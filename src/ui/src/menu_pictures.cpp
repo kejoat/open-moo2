@@ -762,8 +762,7 @@ GameMenuPictures make_game_menu_pictures(const GameMenuSource& source, const for
                     lettered(metal_button(source, model, look, paints), menu_word(word).in(language), paints);
             }
         }
-        const MenuLook stands = word == MenuWord::mods ? MenuLook::dimmed : MenuLook::plain;
-        paste(out.panel, out.buttons.at(i).at(static_cast<std::size_t>(stands)), game_menu_button_at(i));
+        paste(out.panel, out.buttons.at(i).at(static_cast<std::size_t>(MenuLook::plain)), game_menu_button_at(i));
     }
     return out;
 }

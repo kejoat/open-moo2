@@ -235,6 +235,18 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             if (result.error.empty() && o.campaign_dir.empty()) {
                 result.error = "--campaign-dir needs a folder name";
             }
+        } else if (a == "--mod") {
+            o.mods.emplace_back(value());
+            if (result.error.empty() && o.mods.back().empty()) {
+                result.error = "--mod needs the file or the folder of a mod";
+            }
+        } else if (a == "--mods-dir") {
+            o.mods_dir = std::string{value()};
+            if (result.error.empty() && o.mods_dir.empty()) {
+                result.error = "--mods-dir needs a folder name";
+            }
+        } else if (a == "--no-mods") {
+            o.no_mods = true;
         } else if (a == "--campaigns") {
             o.campaigns = true;
         } else if (a == "--guide-play" || a == "--guide-choice") {
@@ -368,6 +380,12 @@ std::string option_conflict(const Options& o) {
     if ((!o.campaign.empty() || o.campaigns) && o.presentation == Presentation::classic) {
         return "--campaign and --campaigns belong to the Remake; Classic is the original game, which has no campaigns";
     }
+    if ((!o.mods.empty() || !o.mods_dir.empty()) && o.presentation == Presentation::classic) {
+        return "--mod and --mods-dir belong to the Remake; Classic is the original game, which has no mods";
+    }
+    if (o.no_mods && !o.mods.empty()) {
+        return "--no-mods does not go with --mod";
+    }
     if (!o.campaign.empty() && (o.campaigns || !o.load.empty() || !o.tactical.empty())) {
         return "--campaign starts a game by itself: it does not go with --campaigns, --load or --tactical";
     }
@@ -484,6 +502,12 @@ std::string_view usage_text() noexcept {
            "  --campaign-dir DIR  the folder the list looks into, a folder per campaign (default: 'campaigns' beside "
            "the\n"
            "                   folder of the save games)\n"
+           "  --mod PATH       Remake: use this mod (.ommod file or folder, repeatable, in this order) for new games "
+           "of\n"
+           "                   this run instead of those switched on in the window Mods (docs/modding/README.md)\n"
+           "  --mods-dir DIR   the folder the window Mods looks into (default: 'mods' beside the folder of the save "
+           "games)\n"
+           "  --no-mods        start without any mod; saved games keep the numbers they were begun with\n"
            "  --colonies       open the colonies list of the current player over the map (needs --load; in the game:\n"
            "                   the COLONIES button)\n"
            "  --research       open the research box over the map (needs --load; in the game: click the research\n"

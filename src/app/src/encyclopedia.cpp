@@ -436,7 +436,7 @@ private:
 
     // Pick pages with their costs, then race pages linked to the picks each race starts with.
     void races_and_abilities() {
-        const sim::RaceRules& r = session_.rules.race();
+        const sim::RaceRules& r = race_rules(session_);
         std::map<std::uint16_t, std::size_t> picks;  // help record -> page
         for (std::uint16_t record = kStatFirst; record <= kPickLast; ++record) {
             BookPage page{.area = BookArea::abilities};

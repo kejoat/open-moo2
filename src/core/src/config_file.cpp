@@ -488,6 +488,38 @@ Key rules_key(std::string_view name, std::string_view mode,
         .optional = true};
 }
 
+// The list of the window Mods; the order counts, so it is not sorted as the rules are.
+Key mods_key() {
+    constexpr std::size_t kMost = 200, kLongest = 100;
+    return {
+        .name = "mods",
+        .meaning =
+            "The mods of the window Mods in their order: id and first digits of the file's number, with a minus "
+            "in front of those that are switched off. Only in the Remake; they count for the next new game.",
+        .values = "empty, or entries like the example with commas between them",
+        .example = "example.busy-yards:1a2b3c4d, -example.other:folder",
+        .read =
+            [](PlayerConfig& c, std::string_view text) {
+                std::vector<std::string> mods;
+                while (!text.empty()) {
+                    const std::size_t comma = std::min(text.find(','), text.size());
+                    const std::string_view one = trim(text.substr(0, comma));
+                    text.remove_prefix(std::min(comma + 1, text.size()));
+                    if (one.empty()) {
+                        continue;
+                    }
+                    if (one.size() > kLongest || mods.size() == kMost ||
+                        one.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789.:-") != std::string_view::npos) {
+                        return false;
+                    }
+                    mods.emplace_back(one);
+                }
+                c.comfort.mods = std::move(mods);
+                return true;
+            },
+        .write = [](const PlayerConfig& c) { return Lines{joined(c.comfort.mods)}; }};
+}
+
 Key build_list_key() {
     return {
         .name = "build_list",
@@ -892,6 +924,7 @@ void add_other_keys(std::vector<Key>& t) {
                            "last_rules_remake speaks for; the others are offered once with the rules of a new game.",
                            0, kMovedSettings, kMovedSettings,
                            [](auto& c) -> auto& { return c.comfort.moved_settings; }));
+    t.push_back(mods_key());
     t.push_back(flag_key("tutorial_offered", "Whether the question about the tutorial at the first start was answered.",
                          [](auto& c) -> auto& { return c.comfort.tutorial_offered; }));
     t.push_back(flag_key("tip_wait_all_told", "Whether the tip about the key for all ships of a battle has come.",

@@ -20,6 +20,7 @@
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/menus.hpp"
+#include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -145,6 +146,12 @@ std::string refuse_tables(Session& session, const std::string& error) {
         refuse_new_game(session, "No game can begin with your rule tables. The log names the table to look at.",
                         "Mit deinen Regeltabellen kann kein Spiel beginnen. Das Protokoll nennt die Tabelle, um die "
                         "es geht.");
+    } else if (!session.new_game_mods.changes.empty()) {
+        refuse_new_game(session,
+                        "No game can begin with the numbers of the mods that are switched on. The log names the table "
+                        "to look at.",
+                        "Mit den Zahlen der eingeschalteten Mods kann kein Spiel beginnen. Das Protokoll nennt die "
+                        "Tabelle, um die es geht.");
     } else {
         refuse_new_game(session, "This galaxy could not be made. Please start the new game once more.",
                         "Diese Galaxie ließ sich nicht erzeugen. Bitte beginne das neue Spiel noch einmal.");
@@ -255,7 +262,7 @@ ui::Transition choose_picks(const Options& options, Session& session, const sim:
                             const Humans& humans, std::uint8_t picture,
                             const std::array<std::int8_t, sim::kPickBytes>& start,
                             const std::optional<std::string>& shown, bool again) {
-    auto art = ui::load_custom_race_art(*session.assets, session.rules.race(), picture, true, again);
+    auto art = ui::load_custom_race_art(*session.assets, new_game_race_rules(session), picture, true, again);
     if (!art) {
         OPENMOO2_LOG_WARN("app", "{}", art.error());
         return ui::Transition::stay();
@@ -283,9 +290,9 @@ ui::Transition choose_custom_picture(const Options& options, Session& session, c
     const std::optional<sim::LastRace> last = offered_last_race(session, humans);
     const sim::Halves halves =
         chosen_for_new_game(session, "fix.ui.last_race_text") ? sim::Halves::fixed : sim::Halves::original;
-    auto race_art =
-        last ? ui::load_race_select_art(*session.assets, session.rules.race(), shown_last_race(session, *last), halves)
-             : ui::load_race_select_art(*session.assets, session.rules.race());
+    auto race_art = last ? ui::load_race_select_art(*session.assets, new_game_race_rules(session),
+                                                    shown_last_race(session, *last), halves)
+                         : ui::load_race_select_art(*session.assets, new_game_race_rules(session));
     if (!race_art) {
         OPENMOO2_LOG_WARN("app", "{}", race_art.error());
         return ui::Transition::stay();
@@ -398,7 +405,7 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
 // The race selection, also for every further human at the computer.
 ui::Transition choose_race(const Options& options, Session& session, const sim::NewGameSettings& settings,
                            const Humans& humans, RaceWay way) {
-    auto race_art = ui::load_race_select_art(*session.assets, session.rules.race());
+    auto race_art = ui::load_race_select_art(*session.assets, new_game_race_rules(session));
     if (!race_art) {
         OPENMOO2_LOG_WARN("app", "{}", race_art.error());
         return ui::Transition::stay();
@@ -406,7 +413,7 @@ ui::Transition choose_race(const Options& options, Session& session, const sim::
     session.right_button = true;
     if (way == RaceWay::sheet && !chosen_for_new_game(session, "fix.ui.race_selection_custom_button")) {
         // The original makes the custom button anew with the label of the last race (0x5CAF8).
-        auto slip = ui::load_race_select_art(*session.assets, session.rules.race(), {}, sim::Halves::original);
+        auto slip = ui::load_race_select_art(*session.assets, new_game_race_rules(session), {}, sim::Halves::original);
         if (slip) {
             auto art = std::make_shared<ui::RaceSelectArt>(**race_art);
             art->buttons.back() = (*slip)->last_race_button;
@@ -502,6 +509,11 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
     // along, for whoever comes back to that page with Escape.
     const auto empires = room ? std::make_shared<sim::EmpireRoom>(*room) : nullptr;
     sim::RememberedRules remembered = remembered_choice(session, mode);
+    // The mods are read now: the screens behind this one show their numbers, and what is read here is what the game
+    // begins with, whatever happens to the files.
+    if (const std::string told = take_mods(options, session); !told.empty()) {
+        session.data_notice = render::utf8_to_font_text(told);
+    }
     auto window = std::make_unique<ui::RulesScreen>(
         std::move(*rules_art), registry, mode, std::move(remembered.enabled),
         [&options, &session, accepted, humans, mode, registry, room,
@@ -544,6 +556,7 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
         },
         session.language);
     window->set_newer(std::move(remembered.newer));
+    window->set_mods(new_game_mod_names(session));
     window->offer_galaxy_settings(empires, accepted.galaxy_size);  // Remake only (#169)
     window->follow_language([&session] { return session.language; });
     window->follow_dimensions(dimensions_of(session));
@@ -708,6 +721,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
         save::Sidecar sc;
         sc.mode = session.game_mode;
         sc.options = session.new_game_rule_options;
+        // From here on the game has its numbers itself and needs none of the files (docs/design/mods.md section 7).
+        sc.rule_changes = session.new_game_mods.changes;
+        sc.mods = session.new_game_mods.mods;
         session.sidecar = std::move(sc);
     }
     // fix.invaders.tables_in_save: a new game starts with the rule tables; the original's cut costs stay in the
@@ -830,7 +846,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
                 return ui::Transition::push(std::move(*screen)).fading(!campaign, !campaign);
             }
             if (button == ui::MenuButton::mods) {
-                return ui::Transition::stay();  // dimmed until there are mods (#158)
+                return open_menu_page(session, ui::MenuWord::mods);
             }
             auto next = button == ui::MenuButton::load_game ? open_load_list(options, session)
                                                             : open_new_game_options(options, session);

@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The window Mods (#158, docs/design/mods.md section 4; Remake only) in the look of the original's dialogs
+// (native-look.md): one list without groups, a switch in front of each mod, small signs that say what is in it, below
+// the list what the chosen one does. The order of the list counts: a lower mod wins. A mod that does not work stands
+// dimmed in the list with the reason.
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/screen.hpp"
+
+namespace openmoo2::ui {
+
+// One mod as the window shows it (UTF-8).
+struct ModRow {
+    std::string title{};
+    std::string signs{};    // "Rules, Sounds"
+    std::string about{};    // author, version, licence
+    std::string text{};     // what it does and when it counts, or why it does not work
+    std::string details{};  // for the box behind DETAILS
+    bool on = false;
+    bool usable = true;  // else it cannot be switched on
+};
+
+inline constexpr MetalPanel kModsPanel{{62, 22}, {236, 58}};
+inline constexpr std::size_t kModRowsVisible = 9;
+enum class ModsButton : std::uint8_t { up, down, details, back };
+inline constexpr std::size_t kModsButtons = 4;
+
+// Where the parts are (screen pixels).
+[[nodiscard]] render::Rect mod_row_rect(std::size_t visible_row) noexcept;
+[[nodiscard]] render::Rect mod_switch_rect(std::size_t visible_row) noexcept;
+[[nodiscard]] render::Rect mods_button_rect(ModsButton button) noexcept;
+
+class ModsScreen final : public Screen {
+public:
+    // Both change the choice and give the list as it is then; rows never leave it.
+    struct Actions {
+        std::function<std::vector<ModRow>(std::size_t row)> toggle{};
+        std::function<std::vector<ModRow>(std::size_t row, bool down)> move{};
+    };
+    // `nothing` is shown instead of the list when it is empty: where the folder is and what to do.
+    ModsScreen(std::shared_ptr<const MetalArt> art, std::vector<ModRow> rows, std::string nothing, Language language,
+               Actions actions);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "mods"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_, scroller_); }
+    [[nodiscard]] bool drag_from(render::Point press) const override { return scroller_.track().contains(press); }
+    void draw(Surface& surface) override;
+
+    [[nodiscard]] std::optional<std::size_t> chosen() const noexcept { return chosen_; }
+    [[nodiscard]] const std::vector<ModRow>& rows() const noexcept { return rows_; }
+
+private:
+    Transition key(const InputEvent& event);
+    Transition press(ModsButton button);
+    void choose(std::size_t row);
+    void toggle(std::size_t row);
+    void move(bool down);
+    void take(std::vector<ModRow> rows);
+    [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
+
+    std::shared_ptr<const MetalArt> art_;
+    std::vector<ModRow> rows_;
+    std::string nothing_;
+    Language language_;
+    Actions actions_;
+    ListScroller scroller_;
+    ButtonRow buttons_;
+    std::optional<std::size_t> chosen_{};
+};
+
+}  // namespace openmoo2::ui

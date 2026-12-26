@@ -71,6 +71,11 @@ struct Options {
     std::string campaign_choices{};  // --campaign-choices "race=9,size=1": the answers at the start, no windows (#994)
     std::string campaign_dir{};
     bool campaigns = false;
+    // Mods (#158, Remake only): --mod PATH (repeatable) uses just these instead of the player's choice, --mods-dir DIR
+    // is where the window looks (default: `mods` in the player's folder), --no-mods starts without any.
+    std::vector<std::string> mods{};
+    std::string mods_dir{};
+    bool no_mods = false;
     // Headless tests of a guide (#532): --guide-play TICKS presses the first button of its box by itself after so many
     // ticks, --guide-choice N takes the N-th of several ways (0 = the first).
     int guide_play = 0;

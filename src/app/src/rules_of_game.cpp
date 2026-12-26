@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <mutex>
+#include <optional>
 #include <utility>
 
 #include "openmoo2/app/app.hpp"
@@ -51,18 +52,83 @@ std::shared_ptr<const Set> made_with(const std::vector<std::shared_ptr<const Set
 
 }  // namespace
 
-// Shared by the copies. The turn's thread asks while the screens do, hence the lock.
-struct RulesOfGame::Made {
-    explicit Made(std::shared_ptr<const content::GameRules> raw)
-        : tables(std::move(raw)),
-          identity{.ruleset = tables->ruleset, .rules_hash = tables->rules_hash, .own = tables->own} {}
-    const std::shared_ptr<const content::GameRules> tables;
+struct RulesOfGame::Tables {
+    explicit Tables(std::shared_ptr<const content::GameRules> read)
+        : raw(std::move(read)), identity{.ruleset = raw->ruleset, .rules_hash = raw->rules_hash, .own = raw->own} {}
+    const std::shared_ptr<const content::GameRules> raw;
     const RulesIdentity identity;
-    std::mutex lock{};
     // Every set stays (about 30 KB, a handful in a run), so a reference into one never points to nothing.
     std::vector<std::shared_ptr<const PlayRules>> games{};
     std::vector<std::shared_ptr<const NewGameSet>> new_games{};
 };
+
+// Shared by the copies. The turn's thread asks while the screens do, hence the lock.
+struct RulesOfGame::Made {
+    explicit Made(std::shared_ptr<const content::GameRules> raw) : base(std::make_shared<Tables>(std::move(raw))) {}
+    // The tables with these numbers, or null when they do not fit; `fault` says why not. They stay as the sets do.
+    Tables* tables(const RuleChangeLines& changes, std::string* fault = nullptr);
+    // The same for who has asked fault() before: the program's own when they do not fit all the same.
+    Tables& tables_or_base(const RuleChangeLines& changes);
+
+    const std::shared_ptr<Tables> base;
+    std::mutex lock{};
+    std::optional<sim::RuleLimits> limits{};
+
+private:
+    std::vector<std::pair<RuleChangeLines, std::shared_ptr<Tables>>> changed_{};
+};
+
+RulesOfGame::Tables* RulesOfGame::Made::tables(const RuleChangeLines& changes, std::string* fault) {
+    if (changes.empty()) {
+        return base.get();
+    }
+    // Nearly every question is about the lines of the running game, the same object each time.
+    for (const auto& [lines, made] : changed_) {
+        if (lines.same_object(changes)) {
+            return made.get();
+        }
+    }
+    for (const auto& [lines, made] : changed_) {
+        if (lines == changes) {
+            std::shared_ptr<Tables> same = made;
+            return changed_.emplace_back(changes, std::move(same)).second.get();
+        }
+    }
+    const auto no = [fault](const std::string& why) -> Tables* {
+        if (fault != nullptr) {
+            *fault = why;
+        }
+        return nullptr;
+    };
+    if (!base->raw->numbers) {  // tables made up by a test
+        return no("the rule tables have no numbers of their own");
+    }
+    auto numbers = with_rule_changes(*base->raw->numbers, changes.lines());
+    if (!numbers) {
+        return no(numbers.error());
+    }
+    auto read = content::game_rules_of(std::move(*numbers));
+    if (!read) {
+        return no(read.error());
+    }
+    read->ruleset = base->raw->ruleset;
+    read->own = base->raw->own;
+    OPENMOO2_LOG_DEBUG("app", "rule tables with {} changed numbers made, SHA-256 {}", changes.lines().size(),
+                       read->rules_hash);
+    auto made = std::make_shared<Tables>(std::make_shared<const content::GameRules>(std::move(*read)));
+    return changed_.emplace_back(changes, std::move(made)).second.get();
+}
+
+RulesOfGame::Tables& RulesOfGame::Made::tables_or_base(const RuleChangeLines& changes) {
+    std::string why;
+    if (Tables* t = tables(changes, &why)) {
+        return *t;
+    }
+    OPENMOO2_LOG_ERROR("app",
+                       "the {} changed numbers of this game do not fit the rule tables, which count as they are: {}",
+                       changes.lines().size(), why);
+    return *base;
+}
 
 RulesOfGame::RulesOfGame(std::shared_ptr<const content::GameRules> tables)
     : made_(tables ? std::make_shared<Made>(std::move(tables)) : nullptr) {}
@@ -70,33 +136,67 @@ RulesOfGame::RulesOfGame(const std::shared_ptr<content::GameRules>& tables)
     : RulesOfGame(std::shared_ptr<const content::GameRules>{tables}) {}
 
 const RulesIdentity& RulesOfGame::identity() const {
-    return made_->identity;
+    return made_->base->identity;
 }
-const sim::RaceRules& RulesOfGame::race() const {
-    return made_->tables->race;
+const RulesIdentity& RulesOfGame::identity(const RuleChangeLines& changes) const {
+    const std::scoped_lock guard(made_->lock);
+    return made_->tables_or_base(changes).identity;
+}
+std::string RulesOfGame::fault(const RuleChangeLines& changes) const {
+    const std::scoped_lock guard(made_->lock);
+    std::string why;
+    (void)made_->tables(changes, &why);
+    return why;
+}
+const RuleFile& RulesOfGame::base() const {
+    return *made_->base->raw->numbers;
+}
+const sim::RuleLimits& RulesOfGame::limits() const {
+    const std::scoped_lock guard(made_->lock);
+    if (!made_->limits) {
+        made_->limits = content::rule_limits(*made_->base->raw->numbers);
+    }
+    return *made_->limits;
 }
 
 // On the heap: the tables are about 27 KiB (issue #232), too much for a 1 MiB stack, also on the turn's thread.
-std::shared_ptr<const PlayRules> RulesOfGame::with(std::span<const std::string> options) const {
+std::shared_ptr<const PlayRules> RulesOfGame::with(const RuleChangeLines& changes,
+                                                   std::span<const std::string> options) const {
     if (!made_) {
         return nullptr;
     }
     const std::scoped_lock guard(made_->lock);
-    if (auto known = made_with(made_->games, options)) {
+    Tables& t = made_->tables_or_base(changes);
+    if (auto known = made_with(t.games, options)) {
         return known;
     }
     auto fresh = std::make_shared<PlayRules>();
-    fill(*fresh, *made_->tables, options);
-    made_->games.push_back(fresh);
+    fill(*fresh, *t.raw, options);
+    t.games.push_back(fresh);
     return fresh;
 }
 
 std::shared_ptr<const PlayRules> play_rules(const Session& session) {
-    return session.rules.with(active_rule_options(session));
+    return session.rules.with(active_rule_changes(session), active_rule_options(session));
 }
 
-std::shared_ptr<const PlayRules> rules_of_file(const Session& session, std::span<const std::string> switches) {
-    return session.rules.with(switches);
+std::shared_ptr<const PlayRules> rules_of_file(const Session& session, std::span<const std::string> switches,
+                                               const RuleChangeLines& changes) {
+    return session.rules.with(changes, switches);
+}
+
+const sim::RaceRules& race_rules(const Session& session) {
+    const std::scoped_lock guard(session.rules.made_->lock);
+    return session.rules.made_->tables_or_base(active_rule_changes(session)).raw->race;
+}
+
+const sim::RaceRules& new_game_race_rules(const Session& session) {
+    const std::scoped_lock guard(session.rules.made_->lock);
+    return session.rules.made_->tables_or_base(session.new_game_mods.changes).raw->race;
+}
+
+const RulesIdentity& rules_identity(const Session& session) {
+    return session.rules.identity(active_rule_changes(session));
 }
 
 std::shared_ptr<const NewGameSet> new_game_rules(const Session& session) {
@@ -104,10 +204,11 @@ std::shared_ptr<const NewGameSet> new_game_rules(const Session& session) {
         return nullptr;
     }
     RulesOfGame::Made& made = *session.rules.made_;
-    const content::GameRules& tables = *made.tables;
     const std::vector<std::string>& options = session.new_game_rule_options;
     const std::scoped_lock guard(made.lock);
-    if (auto known = made_with(made.new_games, options)) {
+    RulesOfGame::Tables& numbers = made.tables_or_base(session.new_game_mods.changes);
+    const content::GameRules& tables = *numbers.raw;
+    if (auto known = made_with(numbers.new_games, options)) {
         return known;
     }
     auto out = std::make_shared<NewGameSet>();
@@ -116,7 +217,7 @@ std::shared_ptr<const NewGameSet> new_game_rules(const Session& session) {
     sim::apply_rule_fixes(out->new_game, options);
     out->galaxy = tables.galaxy;
     out->galaxy_options = sim::galaxy_options_from(options);
-    made.new_games.push_back(out);
+    numbers.new_games.push_back(out);
     return out;
 }
 
@@ -125,6 +226,11 @@ std::span<const std::string> active_rule_options(const Session& session) {
         return session.sidecar->options;
     }
     return {};
+}
+
+const RuleChangeLines& active_rule_changes(const Session& session) {
+    static const RuleChangeLines kNone;
+    return session.sidecar ? session.sidecar->rule_changes : kNone;
 }
 
 bool rule_option_on(const Session& session, std::string_view id) {

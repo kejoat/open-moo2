@@ -13,11 +13,15 @@
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/rule_changes.hpp"
+#include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
 #include "openmoo2/sim/galaxy_rules.hpp"
 #include "openmoo2/sim/new_game_rules.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/race_rules.hpp"
+#include "openmoo2/sim/rule_limits.hpp"
 #include "openmoo2/sim/tactical_rules.hpp"
 #include "openmoo2/sim/turn.hpp"
 
@@ -45,12 +49,18 @@ struct NewGameSet : PlayRules {
 // Which tables these are, for saves and recordings.
 struct RulesIdentity {
     std::string ruleset{};     // base set id ("classic-1.31")
-    std::string rules_hash{};  // rule_set_hash of the resolved set
+    std::string rules_hash{};  // rule_set_hash of the resolved set, with the numbers a game has changed
     bool own = false;          // the player's own tables, not those this program was built with (#936)
 };
 
+// The numbers of the rules a new game begins with instead of the program's, and the mods they come from.
+struct NewGameMods {
+    RuleChangeLines changes{};
+    std::vector<save::RemakeMod> mods{};  // those with a part in `changes`, in their order
+};
+
 // The tables of the program as the session keeps them: they go in, and nobody gets them out again without the switches
-// of a game. Copies share the tables.
+// and the changed numbers of a game (RuleChangeLines, from mods or a save). Copies share the tables.
 class RulesOfGame {
 public:
     RulesOfGame() = default;
@@ -60,19 +70,28 @@ public:
     [[nodiscard]] explicit operator bool() const noexcept { return made_ != nullptr; }
     void reset() noexcept { made_.reset(); }
 
-    // Both need the tables (`operator bool`).
+    // All need the tables (`operator bool`).
+    // The program's own tables, and those with the numbers of a game.
     [[nodiscard]] const RulesIdentity& identity() const;
-    // The costs of the race picks: no switch reaches them.
-    [[nodiscard]] const sim::RaceRules& race() const;
+    [[nodiscard]] const RulesIdentity& identity(const RuleChangeLines& changes) const;
+    // Why no game can go by these numbers, "" = it can. Asked before a game takes them: afterwards they must fit.
+    [[nodiscard]] std::string fault(const RuleChangeLines& changes) const;
+    // The numbers of the program and what each table allows: for the reader of mods.
+    [[nodiscard]] const RuleFile& base() const;
+    [[nodiscard]] const sim::RuleLimits& limits() const;
 
 private:
     friend std::shared_ptr<const PlayRules> play_rules(const Session& session);
     friend std::shared_ptr<const NewGameSet> new_game_rules(const Session& session);
-    friend std::shared_ptr<const PlayRules> rules_of_file(const Session& session,
-                                                          std::span<const std::string> switches);
+    friend std::shared_ptr<const PlayRules> rules_of_file(const Session& session, std::span<const std::string> switches,
+                                                          const RuleChangeLines& changes);
+    friend const sim::RaceRules& race_rules(const Session& session);
+    friend const sim::RaceRules& new_game_race_rules(const Session& session);
 
-    struct Made;  // the tables, their identity and every set that was made of them
-    [[nodiscard]] std::shared_ptr<const PlayRules> with(std::span<const std::string> options) const;
+    struct Tables;  // the program's numbers or a game's, their identity and every set with switches made of them
+    struct Made;    // the tables of the program and those with the numbers of games
+    [[nodiscard]] std::shared_ptr<const PlayRules> with(const RuleChangeLines& changes,
+                                                        std::span<const std::string> options) const;
     std::shared_ptr<Made> made_{};
 };
 
@@ -84,9 +103,18 @@ private:
 [[nodiscard]] std::shared_ptr<const NewGameSet> new_game_rules(const Session& session);
 // Those of a file that is not the running game and names its switches itself: a save that is just being opened, a
 // battle
-// (--tactical).
+// (--tactical). `changes`: the numbers that save has changed.
 [[nodiscard]] std::shared_ptr<const PlayRules> rules_of_file(const Session& session,
-                                                             std::span<const std::string> switches);
+                                                             std::span<const std::string> switches,
+                                                             const RuleChangeLines& changes);
+// The costs of the race picks, which no switch reaches: those of the running game, and of the one being set up. Both
+// stay as long as the tables.
+[[nodiscard]] const sim::RaceRules& race_rules(const Session& session);
+[[nodiscard]] const sim::RaceRules& new_game_race_rules(const Session& session);
+// Which tables the running game goes by, with its changed numbers.
+[[nodiscard]] const RulesIdentity& rules_identity(const Session& session);
+// The numbers the running game has changed; none without a sidecar.
+[[nodiscard]] const RuleChangeLines& active_rule_changes(const Session& session);
 
 // The ids of the switches that are on in the running game; none without a sidecar.
 [[nodiscard]] std::span<const std::string> active_rule_options(const Session& session);
