@@ -16,20 +16,6 @@
 			"why": "It helps everybody who uses the library, and a repair there means that we can drop our own way around it later."
 		},
 		{
-			"id": "Q108",
-			"when": "now",
-			"issue": 1345,
-			"title": "Several users of one computer: shall a new user begin with the settings that lie beside the program?",
-			"asked": "2026-12-26",
-			"about": "This is about a rare case. OpenMOO2 is installed for all users of a computer, and somebody has started it once as administrator. Then a settings file lies beside the program that an ordinary start cannot change. The question is what a player gets who has no settings of their own yet.",
-			"options": [
-				{ "key": "a", "name": "Begin with that file, once", "means": "The first person finds their settings again. Every new user of that computer begins with them too, and can change them for themselves." },
-				{ "key": "b", "name": "Begin with the default settings", "means": "Everybody begins the same way. The log names the file beside the program." }
-			],
-			"recommend": "a",
-			"why": "Whoever has set something up expects to find it again, and nothing is lost for the others."
-		},
-		{
 			"id": "Q107",
 			"when": "now",
 			"issue": 1094,
@@ -67,6 +53,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S149", "issue": 1345, "date": "2026-12-26", "title": "Several users of one computer: the first settings of a new user", "decision": "A new user begins with the default settings, also when a settings file lies beside the program.", "effect": "The first start is the same for everybody. The log names the file beside the program." },
 		{ "id": "S148", "issue": 1387, "date": "2026-12-26", "title": "Playing the Remake with the keyboard alone", "decision": "Everything shall work with the keyboard, step by step. It is built so that controllers can use the same way later.", "effect": "First every window that stops a game without a mouse, then fleets, stars, colonies and the other orders. Classic keeps the keys of the original." },
 		{ "id": "S147", "issue": 731, "date": "2026-12-26", "title": "Distance has more impact on the chance to hit: the numbers", "decision": "The rule goes in as it was built and measured.", "effect": "A rule to choose before a new game of the Remake, off at first. Near ships are hit as before; from far away strong ships miss, too. Classic never has it." },
 		{ "id": "S146", "issue": 1060, "date": "2026-12-26", "title": "Two keys that are off at first now, for players who have the game already", "decision": "The keys for running turns and for letting all ships wait stay on for whoever has the game already. Only new players start with both off.", "effect": "Nobody loses a key they use. New players switch the two keys on in the settings, page Gameplay." },
