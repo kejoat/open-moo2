@@ -42,6 +42,7 @@ openmoo2_add_module(ui
         src/text_edit.cpp
         src/text_edit_draw.cpp
         src/text_input.cpp
+        src/field_mark.cpp
         src/map_boxes.cpp
         src/build_screen.cpp
         src/design_info.cpp

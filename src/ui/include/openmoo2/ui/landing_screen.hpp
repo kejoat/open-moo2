@@ -133,6 +133,8 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
         return overlay_ ? std::vector<HeldButton>{} : std::vector{held_everywhere()};
     }
+    // The scene has no key of its own; in the Remake Enter, Space and Escape are the click that ends it (#1412).
+    [[nodiscard]] MarkFields mark_fields() const override { return {.anywhere = !overlay_ && !finished_}; }
     Transition tick() override;
     void draw(Surface& surface) override;
     void other_opens() override {

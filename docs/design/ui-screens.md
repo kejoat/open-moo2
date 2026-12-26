@@ -4,6 +4,8 @@ Status 2026-12-13 (issue #61, the first game screen: the read-only galaxy map). 
 fleets, ship design, popups) follows this pattern. Decisions behind it: [ADR 0004](../decisions/0004-engine-and-presentation.md)
 (no engine, own 640x480 canvas, Classic/Modern), [ADR 0005](../decisions/0005-architecture-and-determinism.md) (layers,
 simulation driven by commands, player views), [ADR 0012](../decisions/0012-testing-and-parity.md) (pixel audit).
+**A new window of the Remake names its places** (`Screen::mark_fields`), so it can be used without a mouse:
+[`play-without-mouse.md`](play-without-mouse.md).
 
 ## Layers involved
 
