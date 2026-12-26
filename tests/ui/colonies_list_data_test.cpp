@@ -117,7 +117,7 @@ TEST_CASE("colonies list: the screen equals DOSBox captures of the original (nee
         REQUIRE(save);
         auto block = save::read_galaxy_block(*save, save_path);
         REQUIRE(block);
-        auto view = save::to_colonies_list_view(*save, block->current_player, rules, save_path);
+        auto view = save::to_colonies_list_view(*save, block->current_player, rules, save_path, {});
         REQUIRE(view);
         auto art = ui::load_colonies_list_art(assets, *view);
         REQUIRE(art);

@@ -14,7 +14,6 @@
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/content/data_files.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/save/game_state.hpp"
@@ -60,7 +59,7 @@ ReplayPlayer::Foreign ReplayPlayer::foreign(const ReplayProgram& by, std::string
     if (by.turns == 0 && by.version != read_replay_program(this_replay_program()).version) {
         return Foreign::version;
     }
-    if (rules_hash != own.rules->rules_hash) {
+    if (rules_hash != own.rules.identity().rules_hash) {
         return Foreign::rules;
     }
     return language != static_cast<std::uint32_t>(own.assets->language()) ? Foreign::language : Foreign::no;

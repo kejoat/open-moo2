@@ -10,7 +10,6 @@
 
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/own_pictures.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/seats.hpp"
@@ -208,7 +207,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, 
                                                               render::Point pointer, ui::HumanAnswer answered) {
     Shown shown = shown_to_other(session, command);
     auto view = save::to_audience_view(*session.save, static_cast<sim::PlayerId>(other), command.player,
-                                       diplomacy_rules_of(session), session.rules->research);
+                                       play_rules(session)->diplomacy, play_rules(session)->research);
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }

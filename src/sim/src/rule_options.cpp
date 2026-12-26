@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 174> kRegistry{{
+constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.ai.character_picks", F, false, true, "Characters fit the race picks",
      "Charaktere passen zu den Volkseigenschaften",
      "1.31: the goals, ships and weapons a computer player prefers are drawn from its race picks, but better ship "
@@ -1146,7 +1146,7 @@ constexpr std::array<RuleOptionDef, 174> kRegistry{{
      "1.31: cloaked ships can be seen on the galaxy map as if they were not. Option: they stay hidden.",
      "1.31: Getarnte Schiffe können auf der Sternenkarte zu sehen sein, als wären sie es nicht. Option: Sie bleiben "
      "verborgen."},
-}};
+});
 
 // Fixes that are not in the Remake's "Recommended" for now, each with its reason. The register's check reads this list
 // too (scripts/ci/check_fix_register.py).

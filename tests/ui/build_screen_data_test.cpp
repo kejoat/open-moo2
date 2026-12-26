@@ -343,7 +343,7 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
             REQUIRE(r_strings);
             auto galaxy = save::to_game_state(*save, save_path);
             REQUIRE(galaxy);
-            const sim::GalaxyView map_view = sim::galaxy_view(*galaxy, galaxy->current_player);
+            const sim::GalaxyView map_view = sim::galaxy_view(*galaxy, galaxy->current_player, {});
             auto map_art = ui::load_galaxy_map_art(assets, map_view);
             REQUIRE(map_art);
             ui::draw_galaxy_map(surface, **map_art, map_view,
@@ -355,7 +355,7 @@ TEST_CASE("build screen and boxes: equal to DOSBox captures of the original (nee
             only = render::Rect{178, 135, 278, 192};
         } else if (kind == "notice") {
             const sim::EconomyRules& economy = rules->economy;
-            auto view = save::to_colonies_list_view(*save, block->current_player, economy, save_path);
+            auto view = save::to_colonies_list_view(*save, block->current_player, economy, save_path, {});
             REQUIRE(view);
             auto art = ui::load_colonies_list_art(assets, *view);
             REQUIRE(art);

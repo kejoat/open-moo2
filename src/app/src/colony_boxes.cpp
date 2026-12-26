@@ -253,7 +253,7 @@ std::string colony_number_text(const ColonyOnScreen& at, ui::ColonyNumber number
         OPENMOO2_LOG_WARN("app", "colony numbers: {}", state.error().message);
         return {};
     }
-    const auto rules = session_turn_rules(at.session);
+    const auto rules = play_rules(at.session);
     const sim::Economy economy(*state, rules->economy);
     const int c = at.colony;
     Lines out(at);
@@ -323,7 +323,7 @@ ui::Transition garrison_box(const ColonyOnScreen& at) {
     if (!state || !e || !names) {
         return failed("garrison", !state ? state.error().message : (!e ? e.error() : names.error()));
     }
-    const auto rules = session_turn_rules(session);
+    const auto rules = play_rules(session);
     const sim::Economy economy(*state, rules->economy);
     const sim::ground::Block block = sim::garrison_block(*state, economy, rules->combat, at.colony);
     const int owner = economy.owner(at.colony);

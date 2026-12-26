@@ -107,7 +107,7 @@ Opened open_campaign(const Case& c, ui::Assets& assets, const sim::TurnRules& ru
     REQUIRE(block);
     ui::Surface below;
     if (c.on_fleets) {
-        auto fleets = save::to_fleets_view(*save, block->current_player, c.source);
+        auto fleets = save::to_fleets_view(*save, block->current_player, c.source, {});
         REQUIRE(fleets);
         auto fleets_art = ui::load_fleets_art(assets, *fleets);
         REQUIRE(fleets_art);
@@ -115,17 +115,17 @@ Opened open_campaign(const Case& c, ui::Assets& assets, const sim::TurnRules& ru
     } else {
         auto game = save::to_game_state(*save, c.source);
         REQUIRE(game);
-        sim::GalaxyView stars = sim::galaxy_view(*game, block->current_player);
+        sim::GalaxyView stars = sim::galaxy_view(*game, block->current_player, {});
         auto map_art = ui::load_galaxy_map_art(assets, stars);
         REQUIRE(map_art.has_value());
         ui::GalaxyMapScreen(std::move(stars), ui::MapViewport::whole_galaxy(block->whole_galaxy_scale, block->zoom_cap),
                             *map_art)
             .draw(below);
         // The window opens over the fleet panel, which brings the colours of the ships.
-        auto fleets = save::to_fleets_view(*save, block->current_player, c.source);
+        auto fleets = save::to_fleets_view(*save, block->current_player, c.source, {});
         REQUIRE(fleets);
         auto panel = save::to_fleet_panel_view(*save, block->current_player,
-                                               static_cast<std::size_t>(fleets->first_own_icon()), c.source);
+                                               static_cast<std::size_t>(fleets->first_own_icon()), c.source, {});
         REQUIRE(panel);
         auto panel_art = ui::load_fleet_panel_art(assets, *panel,
                                                   save->players[block->current_player].raw[save::kPlayerColourOffset]);

@@ -70,8 +70,8 @@ inline constexpr std::size_t kLeaderNameFieldLength = 20;
 // stars' names) and the demand 7 / gift 3 entries' flags; needs the rule tables for the supply range. Only reads the
 // save. Returns the error when the save cannot be turned into a game state.
 [[nodiscard]] std::optional<SaveError> add_system_offers(sim::AudienceView& view, const SaveFile& save,
-                                                         const sim::TurnRules& rules, std::string_view name = "<save>",
-                                                         const sim::ViewOptions& options = {});
+                                                         const sim::TurnRules& rules, std::string_view name,
+                                                         const sim::ViewOptions& options);
 
 // The race report of the empire `empire`: its portrait data, title words, its spies at the save's current player (the
 // one who looks) and the races it is allied or at war with (docs/re/diplomacy-report.md). Only reads.

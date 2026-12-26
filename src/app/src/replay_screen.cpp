@@ -132,7 +132,9 @@ void ReplayScreen::refresh() {
             for (sim::Star& star : state->galaxy.stars) {
                 star.explored_by = 0xFF;
             }
-            galaxy->set_view(sim::galaxy_view(*state, current, {}));
+            sim::ViewOptions options = session_view_options(s);
+            options.orders_of_others_hidden = false;  // here everything is shown
+            galaxy->set_view(sim::galaxy_view(*state, current, options));
         }
     }
     renew_buttons();

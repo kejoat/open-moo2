@@ -268,7 +268,7 @@ TEST_CASE("tactical: fighters keep the armour of the side that launched them (#8
     for (const int first : {0, monster}) {
         CAPTURE(first);
         Taken t(first);
-        TacticalBattle b(t.file.state, rules().combat, rules().tactical, t.file.pictures);
+        TacticalBattle b(t.file.state, rules().combat, rules().tactical, t.file.pictures, {});
         Combat& c = b.combat();
         c.hooks.best_armour = [](int side) { return side == monster ? 0 : kHeavyArmour; };
         CHECK(c.missile_hits(kFighters, monster, 0) == 0);  // the number the original divides by

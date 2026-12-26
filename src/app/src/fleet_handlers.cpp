@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "fleet_handlers.hpp"
 
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -85,7 +84,7 @@ Expected<sim::FleetsView, std::string> fleets_view_of(Session& session) {
         if (!state) {
             return Unexpected<std::string>{state.error().message};
         }
-        sim::fill_fleet_details(*view, *state, *session_turn_rules(session));
+        sim::fill_fleet_details(*view, *state, *play_rules(session));
     }
     show_names(session, *view);
     return std::move(*view);
@@ -106,7 +105,7 @@ void fill_panel_facts(Session& session, sim::FleetPanelView& view) {
         return;
     }
     if (const auto state = save::to_turn_state(*session.save, session.save_name)) {
-        sim::fill_ship_hits(view.ships, *state, *session_turn_rules(session));
+        sim::fill_ship_hits(view.ships, *state, *play_rules(session));
     }
 }
 
@@ -120,7 +119,7 @@ ui::Transition open_ship_window(Session& session, std::uint16_t ship, const std:
     if (!state) {
         return failed_box(state.error().message);
     }
-    const auto rules = session_turn_rules(session);
+    const auto rules = play_rules(session);
     const log::Mark mark{"[preview, nothing is changed] "};
     if (!steps.empty()) {
         (void)sim::apply_command(*state, *rules,
@@ -153,7 +152,7 @@ std::function<ui::Transition(const sim::TacticalState& state, int ship)> battle_
             return ui::Transition::stay();
         }
         session.scanned_captured = state.combat.ships.u8(ship, sim::sf::departed) == 1;
-        const auto rules = session_turn_rules(session);  // with the repairs of this game
+        const auto rules = play_rules(session);  // with the repairs of this game
         auto window = ui::battle_ship_window(*session.assets, state, rules->combat, rules->design, ship);
         return window ? ui::Transition::push(std::move(*window)) : failed_box(window.error());
     };
@@ -204,8 +203,7 @@ ui::FleetsHooks fleets_hooks(Session& session) {
             return sim::RelocationIssue::unexplored;
         }
         int owner = 0;
-        const auto issue =
-            sim::relocation_goal_issue(*state, *session_turn_rules(session), session.viewer, from, to, &owner);
+        const auto issue = sim::relocation_goal_issue(*state, *play_rules(session), session.viewer, from, to, &owner);
         monster = owner > 0 ? monster_name(session, owner) : std::string{};
         return issue;
     };

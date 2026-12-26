@@ -19,6 +19,7 @@
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/app/own_files.hpp"
 #include "openmoo2/app/replay_record.hpp"
+#include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/run_state.hpp"
 #include "openmoo2/app/start_box.hpp"
 #include "openmoo2/app/undo.hpp"
@@ -68,7 +69,6 @@
 namespace openmoo2::content {
 class DataFiles;
 struct Detection;
-struct GameRules;
 }  // namespace openmoo2::content
 namespace openmoo2::ui {
 class Assets;
@@ -154,9 +154,9 @@ struct SeatMemory;     // what every human of a game at one computer gets back w
 struct Session {
     std::unique_ptr<content::DataFiles> files;
     std::unique_ptr<ui::Assets> assets;
-    std::shared_ptr<const save::SaveFile> save;       // the loaded save, only read
-    std::shared_ptr<const content::GameRules> rules;  // the rule tables (Classic = the 1.31 set)
-    std::string save_name{};                          // the loaded file's name, for messages
+    std::shared_ptr<const save::SaveFile> save;  // the loaded save, only read
+    RulesOfGame rules;                           // the rule tables; read them with play_rules(session)
+    std::string save_name{};                     // the loaded file's name, for messages
     // The race report's last tab: the original keeps it between openings (also for another empire).
     std::shared_ptr<std::size_t> report_tab = std::make_shared<std::size_t>(0);
     // The ship looked at last with SCAN in a battle had been captured: until the program ends the original calls every
@@ -469,10 +469,6 @@ struct Session {
     ~Session();
 };
 
-// Finds and loads the rule tables (data/rules next to the program, or --rules DIR): the 1.31 base set, read once at
-// start. Errors name the folder, file, line and value, or every place that was searched.
-[[nodiscard]] Expected<std::shared_ptr<const content::GameRules>, std::string> load_rules(const Options& options);
-
 // Loads `options.load` with the data of `options.data_dir` and returns its galaxy map screen. Errors name the file and
 // the problem (no data folder, a broken save, missing pictures).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options& options,
@@ -584,21 +580,8 @@ bool store_import_rules(Session& session, const std::vector<std::string>& chosen
 // (#996).
 [[nodiscard]] ui::Transition buy_flow(Session& session, const sim::SetBuildQueue& queue);
 
-// The rule tables of the session's game with its rule options, for the previews of an order; needs `session.rules`.
-[[nodiscard]] std::unique_ptr<sim::TurnRules> session_turn_rules(const Session& session);
-// The same with the rule options of a game that is just being made.
-[[nodiscard]] std::unique_ptr<sim::TurnRules> new_game_turn_rules(const Session& session);
-// Whether the running game has the option of the rule registry (docs/design/rule-options.md).
-[[nodiscard]] bool rule_option_on(const Session& session, std::string_view id);
 // The leader rules as the screens of the running game print them (fix.ui.spy_points); the game itself uses its own.
 [[nodiscard]] sim::LeaderRules shown_leader_rules(const Session& session);
-// What the views of the running game follow: its rule options that change what a screen tells.
-[[nodiscard]] sim::ViewOptions session_view_options(const Session& session);
-// The rules of the leaders and spies with the fixes of this game, for the screens that show their numbers.
-[[nodiscard]] sim::LeaderRules leader_rules_of(const Session& session);
-[[nodiscard]] sim::EspionageRules espionage_rules_of(const Session& session);
-// The same for diplomacy: what an audience offers (#869).
-[[nodiscard]] sim::DiplomacyRules diplomacy_rules_of(const Session& session);
 
 // The colonies list of the loaded save for its current player (`session.save`, `session.assets`, `session.rules`);
 // errors name the record, offset and value or the missing picture. Clicking a row's name opens its colony screen over
@@ -683,9 +666,6 @@ using PrepareCampaign = std::function<Expected<std::shared_ptr<const CampaignGam
 // The same screen for a ship of the player to refit: BUILD hands the design to `chosen`.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_refit_design_screen(
     Session& session, std::uint16_t ship, ui::BuildScreen::DesignChosen chosen);
-
-// The rule options of the running game: from its sidecar (a loaded save or a new game with options), else none.
-[[nodiscard]] std::span<const std::string> active_rule_options(const Session& session);
 
 // Puts the player's settings into the session, at the start and after every change of them: the one place, so that the
 // test that no setting changes a game (tests/app/same_game_test.cpp) sees a new one by itself. `effective`: those in

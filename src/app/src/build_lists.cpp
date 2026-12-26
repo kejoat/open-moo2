@@ -14,7 +14,6 @@
 
 #include "build_screen_parts.hpp"
 #include "openmoo2/app/data_names.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/game_state.hpp"
@@ -52,8 +51,8 @@ std::optional<sim::ColoniesListView> colonies_of(const Session& session) {
     if (!session.save || !session.rules) {
         return std::nullopt;
     }
-    auto view = save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy, session.save_name,
-                                            session_view_options(session));
+    auto view = save::to_colonies_list_view(*session.save, session.viewer, play_rules(session)->economy,
+                                            session.save_name, session_view_options(session));
     if (!view) {
         OPENMOO2_LOG_WARN("app", "build lists: {}", view.error().message);
         return std::nullopt;

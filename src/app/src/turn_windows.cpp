@@ -19,7 +19,6 @@
 #include "battle_questions.hpp"
 #include "game_inputs.hpp"
 #include "openmoo2/app/own_pictures.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
@@ -115,7 +114,7 @@ std::unique_ptr<ui::Screen> advisor(Session& session, bool breakthrough) {
     if (!state) {
         return none(state.error().message);
     }
-    const auto rules = session_turn_rules(session);  // with the game's switches
+    const auto rules = play_rules(session);  // with the game's switches
     auto view = sim::research_box_view(*state, session.viewer, rules->research, false);
     if (!view) {
         return none(view.error());
@@ -250,8 +249,8 @@ void make_statement(sim::AudienceView& view, sim::Rng rng, int message, std::uin
 // The popup about a leader: his portrait and skills, the full name above and `sentence(rank name)` below.
 std::unique_ptr<ui::Screen> leader_notice(Session& session, std::uint8_t leader,
                                           const std::function<std::string(const std::string&)>& sentence) {
-    auto view = save::to_leader_notice_view(*session.save, session.viewer, leader, session.rules->economy,
-                                            leader_rules_of(session), session.save_name);
+    auto view = save::to_leader_notice_view(*session.save, session.viewer, leader, play_rules(session)->economy,
+                                            play_rules(session)->leaders, session.save_name);
     if (!view) {
         OPENMOO2_LOG_WARN("app", "notice about a leader not shown: {}", view.error().message);
         return nullptr;
@@ -274,8 +273,8 @@ std::string leader_level_sentence(Session& session, std::uint8_t leader) {
     if (!session.save || !session.rules || !session.assets) {
         return {};
     }
-    auto view = save::to_leader_notice_view(*session.save, session.viewer, leader, session.rules->economy,
-                                            leader_rules_of(session), session.save_name);
+    auto view = save::to_leader_notice_view(*session.save, session.viewer, leader, play_rules(session)->economy,
+                                            play_rules(session)->leaders, session.save_name);
     // Only the texts of the window: the log has the sentence also while a file with its pictures is missing (#575).
     auto e = session.assets->e_strings();
     if (!view || !e) {
@@ -295,7 +294,7 @@ std::string leader_level_sentence(Session& session, std::uint8_t leader) {
 Window research_window(Session& session) {
     const auto state = open_reports(session);
     const auto finished =
-        state ? sim::next_breakthrough(*state, session.rules->research, session.viewer) : std::nullopt;
+        state ? sim::next_breakthrough(*state, play_rules(session)->research, session.viewer) : std::nullopt;
     const bool breakthrough = finished.has_value();
     if (!session.assets || !session.rules || (!breakthrough && !needs_first_field(session))) {
         return std::nullopt;
@@ -396,8 +395,8 @@ Window message_window(Session& session) {
         }
     }
     const std::uint8_t wordings = question ? std::uint8_t{0} : ui::audience_wordings(*session.assets, message->message);
-    auto view = save::to_audience_view(*session.save, session.viewer, message->empire, diplomacy_rules_of(session),
-                                       session.rules->research);
+    auto view = save::to_audience_view(*session.save, session.viewer, message->empire, play_rules(session)->diplomacy,
+                                       play_rules(session)->research);
     Expected<std::shared_ptr<const ui::AudienceArt>, std::string> art = Unexpected<std::string>{"no view"};
     if (view) {
         show_names(session, *view);
@@ -411,8 +410,9 @@ Window message_window(Session& session) {
             view->talks = true;
             view->request = {.message = message->message, .wording = rng.seed()};
             if (message->message == kExchangeRequest) {
-                view->request.techs = sim::empire_request_techs(
-                    *state, diplomacy_rules_of(session), session.rules->research, session.viewer, message->empire);
+                view->request.techs =
+                    sim::empire_request_techs(*state, play_rules(session)->diplomacy, play_rules(session)->research,
+                                              session.viewer, message->empire);
             }
         } else {
             make_statement(*view, rng, message->message, wordings);
@@ -673,8 +673,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> attack_speech_screen(Session&
     }
     // Through the eyes of the game's current player: with several people the defender's, in Classic as in the original.
     auto view = save::to_audience_view(game, static_cast<sim::PlayerId>(state->current_player),
-                                       static_cast<std::size_t>(q.attacker), diplomacy_rules_of(session),
-                                       session.rules->research);
+                                       static_cast<std::size_t>(q.attacker), play_rules(session)->diplomacy,
+                                       play_rules(session)->research);
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }

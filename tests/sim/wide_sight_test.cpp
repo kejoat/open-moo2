@@ -200,8 +200,8 @@ TEST_CASE("sight with 13 empires: every empire sees on the map what it sees with
         const GameState wide = wide_map(narrow, kUpTo12);
         for (std::size_t e = 0; e < 8; ++e) {
             const auto there = static_cast<PlayerId>(kUpTo12[e]);
-            const GalaxyView a = galaxy_view(narrow, static_cast<PlayerId>(e));
-            const GalaxyView b = galaxy_view(wide, there);
+            const GalaxyView a = galaxy_view(narrow, static_cast<PlayerId>(e), {});
+            const GalaxyView b = galaxy_view(wide, there, {});
             INFO("seed " << seed << ", empire " << e << " is " << there);
             CHECK(differences(a, b, kUpTo12) == 0);
             const MapOverlayView oa = map_overlay_view(narrow, a);
@@ -214,7 +214,7 @@ TEST_CASE("sight with 13 empires: every empire sees on the map what it sees with
                 std::ranges::count_if(a.stars, [](const StarSight& s) { return s.name_tone == NameTone::hidden; }));
         }
         // An empire nobody has met and that has met nobody sees what an empty number sees: no names, no foreign marks.
-        const GalaxyView stranger = galaxy_view(wide, 7);
+        const GalaxyView stranger = galaxy_view(wide, 7, {});
         CHECK(std::ranges::all_of(stranger.stars, [](const StarSight& s) {
             return s.name_tone == NameTone::hidden && !s.explored && !s.gate_first && !s.gate_second &&
                    s.shares.empty() && s.promised_to_colour == 0xFF;

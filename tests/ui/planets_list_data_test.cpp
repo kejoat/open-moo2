@@ -137,7 +137,7 @@ TEST_CASE("planets list: the screen equals DOSBox captures of the original (need
         REQUIRE(save);
         auto block = save::read_galaxy_block(*save, save_path);
         REQUIRE(block);
-        auto view = save::to_planets_list_view(*save, block->current_player, rules, save_path);
+        auto view = save::to_planets_list_view(*save, block->current_player, rules, save_path, {});
         REQUIRE(view);
         ui::name_planet_guards(*view, assets);
         auto art = ui::load_planets_list_art(assets, *view);
@@ -245,7 +245,7 @@ TEST_CASE("planets list: the trip planner's arrival times equal the original's (
         REQUIRE(save);
         auto block = save::read_galaxy_block(*save, save_path);
         REQUIRE(block);
-        auto view = save::to_planets_list_view(*save, block->current_player, rules, save_path);
+        auto view = save::to_planets_list_view(*save, block->current_player, rules, save_path, {});
         REQUIRE(view);
         REQUIRE_FALSE(view->ships.empty());
         std::string word;
@@ -310,7 +310,7 @@ TEST_CASE("planets list: the notice box after an order equals DOSBox captures (n
         REQUIRE(save);
         auto block = save::read_galaxy_block(*save, save_path);
         REQUIRE(block);
-        auto view = save::to_planets_list_view(*save, block->current_player, rules, save_path);
+        auto view = save::to_planets_list_view(*save, block->current_player, rules, save_path, {});
         REQUIRE(view);
         ui::name_planet_guards(*view, assets);
         auto art = ui::load_planets_list_art(assets, *view);

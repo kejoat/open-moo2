@@ -10,7 +10,6 @@
 #include <utility>
 
 #include "battle_questions.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colonies_list.hpp"
@@ -319,8 +318,8 @@ private:
 ui::Transition start_sending(Session& session, std::shared_ptr<const Boxes> boxes, ui::CarriedColonists carried,
                              std::uint16_t to, std::int8_t job, SendingScreen screen) {
     const sim::SendColonists order{.from = carried.colony, .pop = carried.pop, .to = to, .job = job, .count = 1};
-    auto plan = save::plan_send_colonists(*session.save, *session_turn_rules(session), session.viewer, order,
-                                          session.save_name);
+    auto plan =
+        save::plan_send_colonists(*session.save, *play_rules(session), session.viewer, order, session.save_name);
     if (!plan) {
         OPENMOO2_LOG_WARN("app", "send colonists: {}", plan.error().message);
         screen.done(std::nullopt, false);
@@ -339,13 +338,13 @@ std::optional<ui::ColoniesListScreen::Update> pick_up(const Session& session, ui
     if (!session.save || !session.rules || !session.assets) {
         return std::nullopt;
     }
-    auto lifted = save::with_colonists_lifted(*session.save, *session_turn_rules(session), session.viewer,
-                                              colonists.colony, colonists.pop, session.save_name);
+    auto lifted = save::with_colonists_lifted(*session.save, *play_rules(session), session.viewer, colonists.colony,
+                                              colonists.pop, session.save_name);
     if (!lifted) {
         OPENMOO2_LOG_WARN("app", "pick up colonists: {}", lifted.error().message);
         return std::nullopt;
     }
-    auto view = save::to_colonies_list_view(*lifted, session.viewer, session.rules->economy, session.save_name,
+    auto view = save::to_colonies_list_view(*lifted, session.viewer, play_rules(session)->economy, session.save_name,
                                             session_view_options(session));
     if (!view) {
         OPENMOO2_LOG_WARN("app", "pick up colonists: {}", view.error().message);

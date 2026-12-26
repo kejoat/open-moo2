@@ -110,7 +110,7 @@ std::optional<save::SaveFile> lift(const Visit& v, const save::SaveFile& game, s
     if (!pop) {
         return std::nullopt;
     }
-    auto lifted = save::with_colonists_lifted(game, *session_turn_rules(v.session), v.session.viewer, v.colony, *pop,
+    auto lifted = save::with_colonists_lifted(game, *play_rules(v.session), v.session.viewer, v.colony, *pop,
                                               v.session.save_name);
     if (!lifted) {
         OPENMOO2_LOG_WARN("app", "colonists in hand: {}", lifted.error().message);
@@ -131,7 +131,7 @@ bool load_visit(Visit& v, std::string& error) {
         error = view.error().message;
         return false;
     }
-    const auto rules = session_turn_rules(s);
+    const auto rules = play_rules(s);
     auto panel = save::to_colony_panel_view(v.game(), rules->economy, v.colony, s.viewer, s.save_name,
                                             rules->small.fix_bought_item_locked);
     if (!panel) {
@@ -162,7 +162,7 @@ bool load_visit(Visit& v, std::string& error) {
 // numbers are still those from before.
 void show_half_sent(Visit& v, std::uint16_t to, std::uint8_t sent) {
     const Session& s = v.session;
-    const auto rules = session_turn_rules(s);
+    const auto rules = play_rules(s);
     auto state = save::to_turn_state(*s.save, s.save_name);
     if (!state || !v.hand || !v.art || !v.art->panel ||
         !sim::send_colonists(*state, *rules, s.viewer,
@@ -329,7 +329,7 @@ ui::Transition choose_target(const VisitPtr& visit, render::Point pointer) {
     if (!v.art || !v.art->panel) {
         return ui::Transition::stay();
     }
-    const auto rules = session_turn_rules(v.session);
+    const auto rules = play_rules(v.session);
     std::vector<ui::SendRow> rows;
     const std::size_t count = std::min<std::size_t>(game.header.colony_slot_high_water, game.colonies.size());
     for (std::uint16_t c = 0; c < count; ++c) {
@@ -366,7 +366,7 @@ ui::Transition choose_target(const VisitPtr& visit, render::Point pointer) {
 // A click on a building: the sell question, or the notice that one was sold this turn.
 ui::Transition sell(const VisitPtr& visit, std::uint8_t building, bool satellite) {
     const Visit& v = *visit;
-    const auto rules = session_turn_rules(v.session);
+    const auto rules = play_rules(v.session);
     auto state = save::to_turn_state(*v.session.save, v.session.save_name);
     if (!state || !v.art || !v.art->panel) {
         OPENMOO2_LOG_WARN("app", "selling building {} of colony {}: {}", building, v.colony,

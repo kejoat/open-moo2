@@ -189,7 +189,7 @@ TEST_CASE("galaxy map: the static layers equal DOSBox captures of the original (
                 FAIL("bad option '" << word << "' in " << cases_file);
             }
         }
-        sim::GalaxyView view = sim::galaxy_view(*state, state->current_player);
+        sim::GalaxyView view = sim::galaxy_view(*state, state->current_player, {});
         const auto values = save::to_map_values(*save, view.viewer, rules->research, save_path);
         REQUIRE(values);
         view.values = *values;

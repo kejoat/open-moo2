@@ -126,7 +126,7 @@ void note_colony_opened(Session& session, std::uint16_t colony) {
 
 // Colonists still in hand when the colony screen closes go back.
 void leave_colonists_in_hand(Session& session, std::uint16_t colony, std::uint8_t pop) {
-    std::shared_ptr<const sim::TurnRules> rules = session_turn_rules(session);
+    std::shared_ptr<const sim::TurnRules> rules = play_rules(session);
     if (!rules) {
         return;
     }
@@ -142,7 +142,7 @@ void leave_colonists_in_hand(Session& session, std::uint16_t colony, std::uint8_
 
 // Recalculates one colony after a change on its screen.
 void calculate_colony(Session& session, std::uint16_t colony) {
-    std::shared_ptr<const sim::TurnRules> rules = session_turn_rules(session);
+    std::shared_ptr<const sim::TurnRules> rules = play_rules(session);
     if (!rules) {
         return;
     }
