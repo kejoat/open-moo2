@@ -513,8 +513,12 @@ TEST_CASE("message log: a place the player does not know is no place, now and at
     };
     set(viewer, save::kPlayerContactOffset + other, 0);
     set(viewer, save::kPlayerGalacticLoreOffset, 0);
+    set(viewer, save::kPlayerAllSeeingOffset, 0);
     set(other, save::kPlayerEliminatedOffset, 0);
     CHECK_FALSE(empire());
+    set(viewer, save::kPlayerAllSeeingOffset, 1);  // the race pick sees all, as the lore officer does (#1435)
+    CHECK(empire());
+    set(viewer, save::kPlayerAllSeeingOffset, 0);
     set(viewer, save::kPlayerContactOffset + other, 1);
     CHECK(empire());
     set(viewer, save::kPlayerContactOffset + other, 0);
@@ -541,6 +545,7 @@ TEST_CASE("message log: the empires 8 to 12 are places as soon as the player has
         wide->players[e].raw[save::kPlayerEliminatedOffset] = 0;
     }
     me[save::kPlayerGalacticLoreOffset] = 0;
+    me[save::kPlayerAllSeeingOffset] = 0;
     for (std::size_t k = 0; k < 5; ++k) {  // what lies behind the first eight entries: new contacts and their counters
         me[save::kPlayerContactOffset + 8 + k] = k == 1 ? 0 : 1;
     }

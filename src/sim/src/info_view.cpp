@@ -8,6 +8,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/sees_all.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -23,8 +24,6 @@ constexpr std::array<int, 6> kMaintenanceParts{0xB8, 0xBA, 0xBC, 0xBE, 0xC0, 0xC
 constexpr int kMet = 0x584;                                                          // + empire
 constexpr int kHeardOf = 0x58D;  // + empire: listed in the statistics although not met
 constexpr int kPicks = 0x89F;
-constexpr int kSeesAllPick = 0x8BA;
-constexpr int kSeesAllLeader = 0xE75;
 constexpr int kScreenState = 0xE5F;  // bits 0..3 the graphs, 4..6 the page
 // The history arrays in the order of the scales: population, buildings, ships, known technology.
 constexpr std::array<int, kHistoryGraphs> kHistory{0xB9B, 0xCF9, 0x8DF, 0xA3D};
@@ -108,7 +107,7 @@ InfoView make_info_view(const TurnState& state, int viewer, std::span<const Mess
 
     // The order of the lists: the viewer, the met empires, (statistics only) those it only heard of, then what an
     // all-seeing empire sees; the statistics add the eliminated ones.
-    const bool sees_all = players.u8(viewer, kSeesAllPick) != 0 || players.u8(viewer, kSeesAllLeader) != 0;
+    const bool sees_all = empire_sees_all(players.record(viewer));
     const auto alive = [&](int p) { return players.u8(p, kEliminated) == 0; };
     const auto met = [&](int p) { return players.u8_of(viewer, kMet, p) != 0; };
     const auto heard = [&](int p) { return players.u8_of(viewer, kHeardOf, p) != 0; };

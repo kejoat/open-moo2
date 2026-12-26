@@ -84,6 +84,9 @@ struct Empire {
         false;  // player +0xE75 != 0: set by hiring an officer with one of the two skills of leaders.md
     std::uint16_t fuel_range = 0;  // player +0x324: how far its ships can go from a colony, in parsecs
     EmpireMask allies = 0;         // bit n set = allied with empire n (player +0x627 + n is 2)
+
+    // The pick or the lore officer (sees_all.hpp); only the fleet detection asks for the pick alone.
+    [[nodiscard]] constexpr bool sees_everything() const noexcept { return all_seeing || galactic_lore; }
 };
 
 inline constexpr std::size_t kSpecialBytes = 5;  // ship special bit fields (installed, damaged): bit n = special n
