@@ -239,8 +239,8 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 
 ## --- Pictures ---
 
-## Council, audience, news and invaders in your own PNG pictures, if any are in the folder 'pictures' beside
-## the saves.
+## Council, audience, news and invaders in your own pictures (PNG, JPEG, WebP ...), if any are in the folder
+## 'pictures' beside the saves.
 ## Values: true or false. Default: true. Example: own_pictures = false
 ## Only in the Remake.
 #own_pictures = true
@@ -277,10 +277,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.ai.character_picks: Characters fit the race picks
 ##    fix.ai.colony_worth_flags: Computer players rate colonies by their own race
 ##    fix.ai.fighter_space: Fighters take the space they need
+##    fix.ai.secret_attacks: Secret attacks also after the first
 ##  * fix.colony.base_needs_place: Settlement base only with a free planet
 ##  * fix.colony.bought_item_locked: Nothing goes before a bought item
 ##  - fix.colony.foreign_outpost_safe: No settling on a foreign outpost
 ##  - fix.colony.garrison_limit: Trained troops stay in a full colony
+##    fix.colony.lost_refit_officer: Leader of a ship lost with its yard is free
 ##    fix.colony.refit_taken_back: Cancelled refit keeps the ship
 ##  * fix.colony.repeat_cancel_after_purchase: No money from cancelled repeats
 ##  * fix.colony.settler_job_check: Settlers farm where there are fields
@@ -351,9 +353,11 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.galaxy.nebula_mark: Nebulae where you see them
 ##    fix.galaxy.neighbour_promise: A planet to settle near every home
 ##    fix.invaders.bomb_arc: Bombs of the invaders in every direction
+##  - fix.invaders.home_fighters: Fighters at the invaders' home
 ##    fix.invaders.tables_in_save: Invaders stay as strong after loading
 ##  * fix.leaders.captured_on_the_way: No leader for a captured ship
 ##  * fix.leaders.discovery_first: A hero found joins before an offer
+##    fix.leaders.gone_stays_gone: A leader who has left can be hired again
 ##    fix.leaders.mind_reader_guard: Mind readers protect a colony
 ##    fix.leaders.mind_reader_level: Mind readers give what the screen says
 ##    fix.leaders.navigator_at_once: A fleet follows its pilot at once
@@ -410,6 +414,9 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##  * fix.ui.troop_numbers: Numbers of the ground troops
 ##  * fix.ui.unseen_guard: Guards in the planets list
 ##    opt.combat.auto_may_retreat: Ships on AUTO may retreat
+##    opt.combat.black_holes_all_lost: Black holes: both ships are lost
+##    opt.combat.black_holes_defender_lost: Black holes: the defender's ship is lost
+##    opt.combat.officers_help_fighters: Officers strengthen fighters
 ##    opt.combat.one_shot_each: One shot for each special weapon
 ##    opt.combat.ship_initiative: Ship initiative
 ##  * opt.combat.special_destroys_with_initiative: Destroying specials with ship initiative
@@ -554,7 +561,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #stop_arrivals = true
 
-## Running turns stops when a fleet of another empire is new at a star with your colony.
+## Running turns stops when a fleet of another empire flies to a star with your colony, and when it is there.
 ## Values: true or false. Default: true. Example: stop_fleets = false
 ## Only in the Remake.
 #stop_fleets = true
@@ -609,7 +616,8 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #scouts = true
 
-## U on the map, a colony or the colonies list takes back the last order of the turn. Your own keys: key_undo.
+## U takes back the last order of the turn: map, fleet window, colony, lists of colonies and planets, leaders,
+## races. Your own keys: key_undo.
 ## Values: true or false. Default: true. Example: undo_orders = false
 ## Only in the Remake.
 #undo_orders = true
@@ -817,8 +825,8 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 
 ## --- Help and search ---
 
-## A short explanation where the pointer rests: fleets and figures of the map, a colony, the colonies list, the
-## message log and the menus.
+## A short explanation where the pointer rests: the map, a colony, the colonies list, the leaders, a battle,
+## the message log, the menus and a new game.
 ## Values: true or false. Default: true. Example: tooltips = false
 ## Only in the Remake.
 #tooltips = true
