@@ -336,3 +336,33 @@ TEST_CASE("a character counts once: as text while a field is open, else as a key
     CHECK(clicked ==
           std::vector{platform::EventType::mouse_move, platform::EventType::mouse_down, platform::EventType::mouse_up});
 }
+
+TEST_CASE("the wheel: a notch is a row at once, the small steps of a touch pad add up to rows", "[platform]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = {640, 480}, .vsync = false});
+    (void)window.poll_events();
+    // Rows and 120ths of each event the program gets.
+    const auto scroll = [&](std::vector<float> steps, bool flipped = false) {
+        for (const float y : steps) {
+            SDL_Event e{};
+            e.type = SDL_EVENT_MOUSE_WHEEL;
+            e.wheel.y = y;
+            e.wheel.direction = flipped ? SDL_MOUSEWHEEL_FLIPPED : SDL_MOUSEWHEEL_NORMAL;
+            REQUIRE(SDL_PushEvent(&e));
+        }
+        std::vector<std::pair<int, int>> got;
+        for (const platform::Event& e : window.poll_events()) {
+            if (e.type == platform::EventType::mouse_wheel) {
+                got.emplace_back(e.wheel, e.wheel_part);
+            }
+        }
+        return got;
+    };
+    using Rows = std::vector<std::pair<int, int>>;
+    CHECK(scroll({1.0F, -1.0F, 3.0F}) == Rows{{1, 120}, {-1, -120}, {3, 360}});
+    CHECK(scroll({1.0F}, true) == Rows{{-1, -120}});
+    CHECK(scroll({0.25F, 0.25F, 0.25F, 0.25F, 0.25F}) == Rows{{0, 30}, {0, 30}, {0, 30}, {1, 30}, {0, 30}});
+    // The other direction does not have to take back what was left.
+    CHECK(scroll({-0.5F, -0.5F}) == Rows{{0, -60}, {-1, -60}});
+    CHECK(scroll({1.5F, 0.5F}) == Rows{{1, 180}, {1, 60}});
+}

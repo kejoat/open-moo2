@@ -198,6 +198,8 @@ public:
     // Its text is the Remake's own (UTF-8, type_into), so umlauts go in as they are; else it is a name of the game in
     // the codes of its fonts.
     [[nodiscard]] virtual bool takes_umlauts() const noexcept { return false; }
+    // It wants every small step of a touch pad (InputEvent::wheel_part), also those that make no whole row (`wheel` 0).
+    [[nodiscard]] virtual bool takes_wheel_parts() const noexcept { return false; }
     // An opaque screen paints every pixel of the surface, so the screens below it are not drawn. Popups return false.
     [[nodiscard]] virtual bool opaque() const noexcept { return true; }
     // One input event; only the top screen gets input.
