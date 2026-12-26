@@ -73,6 +73,7 @@ void apply_rule_fixes(DiplomacyRules& rules, std::span<const std::string> enable
     rules.fix_relation_overflow = on("fix.diplomacy.relation_overflow");
     rules.fix_spy_truce_pair = on("fix.diplomacy.spy_truce_pair");
     rules.fix_human_exchange_list = on("fix.diplomacy.human_exchange_list");
+    rules.fix_secret_attacks = on("fix.ai.secret_attacks");
 }
 
 void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) noexcept {
@@ -80,6 +81,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     apply_rule_fixes(rules.research, enabled);
     apply_rule_fixes(rules.design, enabled);
     rules.ai.fix_colony_worth_flags = on("fix.ai.colony_worth_flags");
+    rules.ai.fix_secret_attacks = on("fix.ai.secret_attacks");
     apply_rule_fixes(rules.combat, enabled);
     rules.small.fix_claimed_system_keeps_planets = on("fix.specials.claimed_system_keeps_planets");
     rules.small.fix_repeat_cancel_after_purchase = on("fix.colony.repeat_cancel_after_purchase");

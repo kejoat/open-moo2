@@ -134,6 +134,7 @@ public:
 
     [[nodiscard]] Economy& economy() { return econ_; }
     [[nodiscard]] const EconomyRules& economy_rules() const { return er_; }
+    [[nodiscard]] const AiRules& rules() const { return r_; }
     [[nodiscard]] AiData& data() { return data_; }
     [[nodiscard]] AiNeeds& needs() { return needs_; }
     [[nodiscard]] std::vector<std::uint16_t>& strengths() { return strengths_; }

@@ -457,6 +457,11 @@ void AiFleets::invasion_plan() {
             }
         }
     }
+    // A plan of a game begun without the repair may be against nobody (-1): the original then reads the entry of
+    // another empire and declares war on nobody, which breaks a treaty of its own on one side only (#1256).
+    if (ai_.rules().fix_secret_attacks && (owner < 0 || owner >= s.num_players)) {
+        return;
+    }
     const int star = s.planets.u8(t, 2);
     const std::size_t off = 4 * fd_.rows.foe_turn(star, p_, owner, 1);
     if (off + 3 < fd_.at_star.size() && rd32(fd_.at_star, off) != 0) {

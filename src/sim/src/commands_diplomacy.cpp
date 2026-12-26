@@ -1262,6 +1262,9 @@ int refuse_empire(TurnState& ts, const TurnRules& rules, int player, int empire,
             if (target != -1) {  // the planet it had asked for is the goal of its next war
                 ts.players.w16(empire, 0x7C7, target);
                 ts.players.w8(empire, 0x7C9, ts.players.u8_of(empire, 0x887, player));
+                if (rules.diplomacy.fix_secret_attacks) {  // the original never notes whom the plan is against
+                    ts.players.w8(empire, dip::kPlanAgainst, player);
+                }
                 return 0;
             }
             with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { dip.declare_war(empire, player); });

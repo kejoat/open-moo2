@@ -1678,6 +1678,7 @@
   "OPENMOO2_DATA_DIR": "a variable of the program itself; the test that a test run has no data folder of its own is skipped when it is set (tests/app/options_test.cpp)",
   "OPENMOO2_REPLAY_PERF_SAVE": "the game of the hidden measurement of a recording's size and time (tests/app/replay_test.cpp)",
   "OPENMOO2_LOOK_DIR": "writes the sheets of the coloured pictures in all 13 empire colours, for looking at them (tests/ui/empire_look_test.cpp)",
+  "OPENMOO2_SECRET_ATTACKS": "the game of the hidden count of the computer players' secret attacks with and without the repair (tests/app/secret_attacks_count_test.cpp)",
   "OPENMOO2_WIDE_GAME_KEEP": "writes the games for 13 empires of the wide-game group into a folder, to play them in the program",
   "OPENMOO2_REPLAY_PERF_TURNS": "how many turns that measurement plays",
   "OPENMOO2_COUNT_DATA": "data folder of the hidden counts over many galaxies per step of the generator settings (tests/content/galaxy_counts_test.cpp) and of its repairs (tests/content/galaxy_seeds_test.cpp)",

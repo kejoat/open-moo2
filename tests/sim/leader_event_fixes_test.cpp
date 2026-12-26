@@ -87,6 +87,8 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         {"fix.ui.guardian_technologies", [](const TurnRules& r) { return r.small.fix_guardian_technologies; }},
         {"fix.combat.minefield_winner", [](const TurnRules& r) { return r.combat.fix_minefield_winner; }},
         {"fix.ai.fighter_space", [](const TurnRules& r) { return r.design.fix_fighter_space; }},
+        {"fix.ai.secret_attacks",
+         [](const TurnRules& r) { return r.diplomacy.fix_secret_attacks && r.ai.fix_secret_attacks; }},
         {"fix.design.largest_class_simple", [](const TurnRules& r) { return r.design.fix_largest_class_simple; }},
         {"fix.events.diplomatic_events", [](const TurnRules& r) { return r.events.fix_diplomatic_events; }},
         {"fix.events.pirate_loot", [](const TurnRules& r) { return r.events.fix_pirate_loot; }},

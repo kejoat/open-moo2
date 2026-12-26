@@ -11874,6 +11874,96 @@
 			]
 		},
 		{
+			"id": "fix.ai.secret_attacks",
+			"state": "switch",
+			"group": "ai",
+			"title": {
+				"en": "Secret attacks also after the first",
+				"de": "Geheime Angriffe auch nach dem ersten"
+			},
+			"sees": {
+				"en": "A computer player attacks out of peace, and its ruler appears to say why. Each computer player does so once at most, and with several people at one computer it always hits the first of them.",
+				"de": "Ein Computergegner greift mitten im Frieden an, und sein Herrscher erscheint und sagt, warum. Jeder Computergegner tut das höchstens einmal, und bei mehreren Spielern an einem Computer trifft es immer den ersten."
+			},
+			"when": {
+				"en": "On the three harder levels; on the two easiest nobody plans such an attack. With one person at the computer hardly anything changes, because that is the first player and a second plan is rare.",
+				"de": "Auf den drei schwereren Stufen; auf den zwei leichtesten plant kein Computergegner so einen Angriff. Mit nur einem Spieler am Computer ändert sich kaum etwas, denn er ist der erste, und ein zweiter Plan ist selten."
+			},
+			"right": {
+				"en": "Later plans, too, can send a fleet, against the player they were made for. The original has a place for the number of that player but never writes it, so later plans are plans against nobody.",
+				"de": "Auch spätere Pläne können eine Flotte schicken, gegen den Spieler, dem sie gelten. Das Original hat einen Platz für die Nummer dieses Spielers, schreibt sie aber nie hinein. Spätere Pläne richten sich darum gegen niemanden."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Whoever makes a plan notes the player it is against. A computer player still has only one plan at a time: a new one replaces the old one, also when its fleet is under way. A plan against nobody no longer breaks a treaty of the computer player with somebody else, either. With several people at one computer the game gets harder for all but the first: each of them is now attacked about as often as the first.",
+				"de": "Wer einen Plan macht, merkt sich, gegen welchen Spieler er geht. Ein Computergegner hat weiter nur einen Plan zur Zeit: Ein neuer ersetzt den alten, auch wenn dessen Flotte schon unterwegs ist. Ein Plan gegen niemanden bricht auch keinen Vertrag des Computergegners mit einem Dritten mehr. Bei mehreren Spielern an einem Computer wird das Spiel für alle außer dem ersten schwerer: Jeder von ihnen wird nun etwa so oft angegriffen wie der erste."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine",
+					"reading"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q23"
+			},
+			"issue": 985,
+			"commit": null,
+			"built": "2026-12-26",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 985
+				},
+				{
+					"date": "2026-12-25",
+					"event": "checked",
+					"issue": 1105,
+					"note": {
+						"en": "Measured with one person: 25 of 26 pairs of games were the same with and without the repair.",
+						"de": "Gemessen mit einem Spieler: 25 von 26 Spielpaaren waren mit und ohne Reparatur gleich."
+					}
+				},
+				{
+					"date": "2026-12-25",
+					"event": "decided",
+					"issue": 985,
+					"decision": "S135",
+					"note": {
+						"en": "A switch, on in new games of the Remake; games of several people are measured first.",
+						"de": "Ein Schalter, in neuen Spielen des Remakes an; Spiele mit mehreren Spielern an einem Computer werden vorher gemessen."
+					}
+				},
+				{
+					"date": "2026-12-26",
+					"event": "checked",
+					"issue": 985,
+					"note": {
+						"en": "360 pairs of games with two or four people, played by the computer for up to 300 turns: secret attacks on them rose from 143 to 404. The second to fourth person was out of the game in 340 of 600 cases instead of 254, the first in 213 of 360 instead of 206.",
+						"de": "360 Spielpaare mit zwei oder vier Spielern an einem Computer, vom Computer gespielt, bis zu 300 Spielzüge: Die geheimen Angriffe auf sie stiegen von 143 auf 404. Der zweite bis vierte Spieler schied in 340 von 600 Fällen aus statt in 254, der erste in 213 von 360 statt in 206."
+					}
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 985,
+					"decision": "S135",
+					"commit": null,
+					"note": {
+						"en": "It also ends the war declared on nobody (issue 1256).",
+						"de": "Damit endet auch die Kriegserklärung an niemanden (Issue 1256)."
+					}
+				}
+			]
+		},
+		{
 			"id": "none.diplomacy.old_gift_thanks",
 			"state": "refuted",
 			"group": "events",

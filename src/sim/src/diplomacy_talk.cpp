@@ -960,6 +960,9 @@ void Diplomacy::ai_ask_human() {
                 } else if (i16(a, kMemCount, k) > 0) {
                     set16(a, kPlan, 0, tgt);
                     set8(a, kPlanByte9, 0, why[static_cast<std::size_t>(k)]);
+                    if (r_.fix_secret_attacks) {  // the original never notes whom the plan is against
+                        set8(a, kPlanAgainst, 0, k);
+                    }
                     set8(a, kV816, 0, rnd(20) + 0x14);
                     if (ai_war > 0) {
                         peace_all(a);

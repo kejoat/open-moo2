@@ -409,6 +409,135 @@ TEST_CASE("turn: the marks of the stars follow the person who was asked in a bat
     CHECK(t.stars.u8(2, 0x14) == 0);
 }
 
+// Step 14 with a secret plan of empire 1 against a planet of empire 0, where warships stand. Empires 1 and 7 are
+// allies.
+TEST_CASE("turn: a secret plan against nobody breaks no alliance with the repair (#1256, #985)", "[sim][turn]") {
+    TurnRules rules = classic_rules();
+    for (const bool fix : {false, true}) {
+        rules.ai.fix_secret_attacks = fix;
+        for (const int against : {-1, 0}) {
+            CAPTURE(fix, against);
+            TurnState t = empty_state();
+            t.num_players = 8;
+            t.num_stars = t.num_planets = t.num_colonies = 1;
+            for (int p = 0; p < 8; ++p) {
+                t.players.w8(p, 0x28, p == 1 ? 3 : 100);  // only empire 1 plans
+                t.players.w16(p, 0x7C7, 0xFFFF);
+                for (int q = 0; q < 8; ++q) {
+                    t.players.w8(p, 0x584 + q, 1);
+                }
+            }
+            for (const auto& [p, q] : {std::pair{1, 7}, std::pair{7, 1}}) {
+                t.players.w8(p, dip::kTreaty + q, 2);
+                t.players.w8(p, dip::kTrade + q, 1);
+                t.players.w8(p, dip::kResearch + q, 1);
+            }
+            t.players.w8(1, 0x5A0, 3);   // without a drive an empire plans nothing
+            t.players.w16(1, 0x7C7, 0);  // planet 0, whose colony belongs to empire 0
+            t.players.w8(1, 0x7CA, against);
+            t.stars.w16(0, 0x4A, 0);
+            for (int orbit = 1; orbit < 5; ++orbit) {
+                t.stars.w16(0, 0x4A + 2 * orbit, 0xFFFF);
+            }
+            for (int i = 0; i < kShipSlotCount; ++i) {
+                t.ships.w8(i, 0x64, 5);
+            }
+            std::ranges::fill(t.ai_fleet_data.at_star, std::uint8_t{1});  // the plan's fleet is there
+            TurnHooks hooks;
+            for (int step = 1; step <= kTurnStepCount; ++step) {
+                if (step != kStepAiFleetPass) {
+                    hooks.replace[static_cast<std::size_t>(step)] = [](TurnState&) {};
+                }
+            }
+            REQUIRE(run_turn(t, rules, hooks).ok);
+            const auto pact = [&t](int p, int q) {
+                return std::array{t.players.u8(p, dip::kTreaty + q), t.players.u8(p, dip::kTrade + q),
+                                  t.players.u8(p, dip::kResearch + q)};
+            };
+            const std::array whole{2, 1, 1};
+            CHECK(pact(7, 1) == whole);
+            CHECK((pact(1, 7) == whole) == (fix || against == 0));  // the original breaks it on one side
+            CHECK((t.players.u8(1, dip::kTreaty) >= 4) == (against == 0));
+            CHECK((t.players.u8(0, dip::kTreaty + 1) >= 4) == (against == 0));
+            CHECK(t.players.i16(1, 0x7C7) == 0);  // the plan stays
+        }
+    }
+}
+
+// Three people and the computer's empire 1, whose fleet stands at its home (star 0); its plan is a planet at star 1.
+TEST_CASE("turn: a secret plan sends its fleet against the human it notes, also the second and third (#985)",
+          "[sim][turn]") {
+    TurnRules rules = classic_rules();
+    rules.ai.fix_secret_attacks = true;
+    struct Try {
+        int noted;   // the human of the plan
+        int holder;  // who has the planet now
+    };
+    for (const auto& [noted, holder] : {Try{0, 0}, Try{2, 2}, Try{3, 3}, Try{-1, 2}, Try{2, 0}}) {
+        CAPTURE(noted, holder);
+        TurnState t = empty_state();
+        t.num_players = 4;
+        t.num_stars = t.num_planets = t.num_colonies = 2;
+        t.num_ships = 1;
+        for (int p = 0; p < 4; ++p) {
+            t.players.w8(p, 0x28, p == 1 ? 3 : 100);
+            t.players.w16(p, 0x7C7, 0xFFFF);
+            for (int q = 0; q < 4; ++q) {
+                t.players.w8(p, 0x584 + q, 1);
+            }
+        }
+        for (int k = 0; k < 2; ++k) {  // star, planet and colony k
+            t.stars.w16(k, 0x0F, 100 + 60 * k);
+            t.stars.w16(k, 0x11, 100);
+            t.stars.w8(k, 0x29, 0xFF);                              // no wormhole
+            t.stars.set_mask(k, 0x38, 1 << (k == 0 ? 1 : holder));  // who has a colony there
+            for (int orbit = 0; orbit < 5; ++orbit) {
+                t.stars.w16(k, 0x4A + 2 * orbit, orbit == 0 ? k : 0xFFFF);
+            }
+            t.planets.w16(k, 0, k);
+            t.planets.w8(k, 2, k);
+            t.colonies.w8(k, 0, k == 0 ? 1 : holder);
+            t.colonies.w16(k, 2, k);
+        }
+        for (int i = 0; i < kShipSlotCount; ++i) {
+            t.ships.w8(i, 0x64, 5);
+        }
+        t.ships.w8(0, 0x63, 1);
+        t.ships.w8(0, 0x64, 0);
+        t.ships.w16(0, 0x65, 0);
+        t.ships.w16(0, 0x67, 100);
+        t.ships.w16(0, 0x69, 100);
+        t.ships.w16(0, 0x74, 0xFFFF);  // no officer
+        t.players.w8(1, 0x5A0, 3);     // speed
+        t.players.w16(1, 0x324, 20);   // range
+        t.players.w8(1, 0x59E, 0);     // the star where the fleet gathers
+        t.players.w16(1, 0x7C7, 1);
+        t.players.w8(1, 0x7CA, noted);
+        AiFleetData& fd = t.ai_fleet_data;
+        std::ranges::fill(fd.fleet, std::uint8_t{0xFF});
+        const auto slot = static_cast<std::size_t>(fd.fleet_row());
+        fd.fleet[slot] = fd.fleet[slot + 1] = 0;  // of empire 1 at star 0: the first ship of the list
+        fd.ship_list[0] = fd.ship_list[1] = 0;
+        fd.ship_list_count = 1;
+        std::ranges::fill(fd.at_star, std::uint8_t{1});  // it will have arrived with the next movement
+        TurnHooks hooks;
+        for (int step = 1; step <= kTurnStepCount; ++step) {
+            if (step != kStepAiFleetPass) {
+                hooks.replace[static_cast<std::size_t>(step)] = [](TurnState&) {};
+            }
+        }
+        REQUIRE(run_turn(t, rules, hooks).ok);
+        const bool goes = noted == holder;  // a planet that has changed hands is left alone
+        CHECK((t.ships.u8(0, 0x7F) == 6) == goes);
+        CHECK((t.ships.u16(0, 0x65) != 0) == goes);
+        for (const int human : {0, 2, 3}) {
+            CAPTURE(human);
+            CHECK((t.players.u8(1, dip::kTreaty + human) >= 4) == (human == noted));
+            CHECK((t.players.u8(human, dip::kTreaty + 1) >= 4) == (human == noted));
+        }
+    }
+}
+
 TEST_CASE("turn: a colony ship that arrives with a colonise order waits for the player's answer (#204)",
           "[sim][turn]") {
     const TurnRules rules = classic_rules();

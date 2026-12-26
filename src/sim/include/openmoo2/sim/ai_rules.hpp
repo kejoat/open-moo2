@@ -31,6 +31,7 @@ struct AiQueueRow {
 // The numbers of the computer players (ai.* in the rule file).
 struct AiRules {
     bool fix_colony_worth_flags = false;  // fix.ai.colony_worth_flags (set per game, not read from files)
+    bool fix_secret_attacks = false;      // fix.ai.secret_attacks: no war on a number that is no empire (#1256)
     std::array<std::int32_t, kAiBuildingIds> building_tech{};  // enabling technology by building id
     std::array<std::int32_t, 9> hull_weight{};                 // fleet weight of a warship by hull class
     std::array<std::int32_t, 5> strength_bias{};               // by difficulty

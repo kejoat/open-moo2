@@ -496,6 +496,9 @@ void Diplomacy::war_counter_message(int a, int b, I kind) {
         set16(a, kPlan, 0, v837);
         OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} keeps a war plan against planet {} of empire {}", a, v837, b);
         set8(a, kPlanByte9, 0, kind + 0x46);
+        if (r_.fix_secret_attacks) {  // the original never notes whom the plan is against
+            set8(a, kPlanAgainst, 0, b);
+        }
         return;
     }
     const I num = s32((i32(a, kPower, b) + 1) * 100);

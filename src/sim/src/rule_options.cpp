@@ -44,6 +44,15 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "kleinsten, und das Schiff trägt mehr Waffen, als hineinpassen. Behoben: Sie zählen mit ihrem wahren Platz, wie "
      "bei "
      "dir. Solche Schiffe der Computergegner werden schwächer."},
+    {"fix.ai.secret_attacks", F, false, true, "Secret attacks also after the first",
+     "Geheime Angriffe auch nach dem ersten",
+     "1.31: when a computer player plans an attack in secret, only its first plan of the game can send a fleet, and "
+     "only against the first player. Later plans come to nothing. Fix: later plans can send a fleet, too, against "
+     "the player they were made for. With several people at one computer each of them can be attacked this way.",
+     "1.31: Plant ein Computergegner heimlich einen Angriff, kann nur sein erster Plan im Spiel eine Flotte schicken, "
+     "und nur gegen den ersten Spieler. Spätere Pläne führen zu nichts. Behoben: Auch spätere Pläne können "
+     "eine Flotte schicken, gegen den Spieler, dem sie gelten. Bei mehreren Spielern an einem Computer kann es dadurch "
+     "jeden treffen."},
     {"fix.colony.base_needs_place", F, true, true, "Settlement base only with a free planet",
      "Siedlungsbasis nur mit freiem Planeten",
      "1.31: you can build a settlement base although only another empire's outpost is left at the star; it is then "
