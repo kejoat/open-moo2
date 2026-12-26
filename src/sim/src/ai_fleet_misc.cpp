@@ -1243,7 +1243,8 @@ void AiFleets::monster_moves() {
 int AiFleets::create_ship_near(int owner, const std::array<std::uint8_t, 0x63>& design, int star) {
     auto& s = st();
     // The original computes the position in pixels of the galaxy map at its current zoom, so the zoom the player left
-    // the map at changes where the monster appears (quirk). A game of this program always has the whole galaxy here.
+    // the map at changes where the monster appears (quirk). Classic does the same, the Remake always has the whole
+    // galaxy here (TurnState::map_scale).
     // `kIcon` is the size of the largest star icon a loaded game
     // sets (a session that generated a new galaxy keeps 37 until the program ends).
     constexpr int kIcon = 33, kRight = 0x20E, kBottom = 0x1A4, kMargin = 0x15;

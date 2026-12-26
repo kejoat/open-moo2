@@ -500,6 +500,10 @@ void arm_loaded_reports(Session& session, ui::Screen& map);
 // `hooks` are handed to run_turn (the TURN button sets the tactical play hook, turn_run.hpp).
 [[nodiscard]] std::string end_turn(Session& session, const sim::TurnHooks& hooks = {});
 
+// The scale of the map (tenths of a galaxy unit per pixel) that end_turn() gives the rules: in Classic the zoom the
+// player left the map at, which decides where a monster appears (#1233); 0 = the whole galaxy, always in the Remake.
+[[nodiscard]] int zoom_of_turn(const Session& session);
+
 // Applies a player command (issue #184) to the loaded game: the sim validates it on the state of `session.save` and
 // applies it, the result replaces the session's save, the command goes into the journal and `revision` counts up.
 // Every command is logged (info when applied, warning with the reason when refused). A refused command, or one that

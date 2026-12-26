@@ -457,6 +457,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Geht das Geld aus, werden Schiffe verschrottet, bis es reicht, aber der Unterhalt des letzten zählt noch "
      "mit; ab und zu geht daher ein Schiff mehr als nötig. Behoben: nur so viele wie nötig. Auch bei den "
      "Computergegnern."},
+    {"fix.events.arrival_without_zoom", F, false, true, "The map view decides no arrivals",
+     "Der Kartenausschnitt entscheidet keine Ankunft",
+     "1.31: where wandering monsters and invaders appear, when they arrive and all luck after that depend on how far "
+     "you have zoomed the map. Fix: always as on the map of the whole galaxy.",
+     "1.31: Wo wandernde Monster und Eindringlinge auftauchen, wann sie ankommen und alles Glück danach hängen davon "
+     "ab, wie weit du in die Karte hineingezoomt hast. Fix: immer wie auf der Karte der ganzen Galaxie."},
     {"fix.events.diplomatic_events", F, false, true, "Diplomatic events change relations",
      "Diplomatische Ereignisse ändern Beziehungen",
      "1.31: the diplomatic incident and the marriage are always about you and a computer player, and the relation "
@@ -1210,6 +1216,11 @@ constexpr std::array<std::string_view, 5> kHeldBack{
     "fix.invaders.home_fighters",       // the last battle gets harder: the owner's decision (#739)
 };
 
+// Repairs of what only Classic does; the Remake has nothing to repair there. The register's check reads this list too.
+constexpr std::array<std::string_view, 1> kClassicOnly{
+    "fix.events.arrival_without_zoom",  // the zoom of the Remake's map never reaches the rules (#1150, #1233)
+};
+
 // The rules with more than two ways.
 constexpr std::array<RuleChoice, 1> kChoices{{
     {"Two ships in each other's black hole",
@@ -1287,9 +1298,8 @@ const RuleOptionDef* find_rule_option(std::span<const RuleOptionDef> registry, s
     return nullptr;
 }
 
-// Offered once, and without an effect in any game: the map of this program shows no zoom to the rules (#1150).
-bool retired_rule_option(std::string_view id) noexcept {
-    return id == "fix.events.arrival_without_zoom";
+bool classic_only(std::string_view id) noexcept {
+    return std::ranges::find(kClassicOnly, id) != kClassicOnly.end();
 }
 
 // Rules with more than two ways.
@@ -1333,7 +1343,7 @@ bool exclude_each_other(std::string_view a, std::string_view b) noexcept {
 
 // Which options a mode offers, and which of those can be switched on.
 bool available_in(const RuleOptionDef& def, RuleMode mode) noexcept {
-    return def.kind == RuleOptionKind::fix || mode == RuleMode::remake;
+    return mode == RuleMode::remake ? !classic_only(def.id) : def.kind == RuleOptionKind::fix;
 }
 
 bool held_back(std::string_view id) noexcept {
@@ -1392,7 +1402,9 @@ RulePreset detect_preset(std::span<const RuleOptionDef> registry, RuleMode mode,
 Expected<std::vector<std::string>, std::string> validate_rule_options(std::span<const RuleOptionDef> registry,
                                                                       RuleMode mode, std::vector<std::string> enabled) {
     // Every id once, known, offered in the mode and implemented; the ways of one choice exclude each other.
-    std::erase_if(enabled, retired_rule_option);
+    if (mode == RuleMode::remake) {
+        std::erase_if(enabled, classic_only);
+    }
     std::sort(enabled.begin(), enabled.end());
     const char* const mode_name = mode == RuleMode::classic ? "Classic" : "Remake";
     for (std::size_t i = 0; i < enabled.size(); ++i) {
@@ -1425,8 +1437,10 @@ Expected<std::vector<std::string>, std::string> validate_rule_options(std::span<
 
 std::vector<std::string> sanitize_rule_options(std::span<const RuleOptionDef> registry, RuleMode mode,
                                                std::vector<std::string> remembered, std::size_t* dropped) {
-    // What cannot be switched on any more is dropped and counted; what never did anything goes without a word.
-    std::erase_if(remembered, retired_rule_option);
+    // What cannot be switched on any more is dropped and counted; what is for Classic only goes without a word.
+    if (mode == RuleMode::remake) {
+        std::erase_if(remembered, classic_only);
+    }
     std::sort(remembered.begin(), remembered.end());
     remembered.erase(std::unique(remembered.begin(), remembered.end()), remembered.end());
     std::vector<std::string> kept;

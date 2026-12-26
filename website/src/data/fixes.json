@@ -11522,7 +11522,7 @@
 		},
 		{
 			"id": "fix.events.arrival_without_zoom",
-			"state": "removed",
+			"state": "switch",
 			"group": "events",
 			"title": {
 				"en": "The map view decides no arrivals",
@@ -11541,22 +11541,28 @@
 				"de": "Was du ansiehst, darf nicht ändern, was geschieht, schon gar nicht für Wiederholungen und beim Spiel miteinander."
 			},
 			"basis": "program",
-			"reason": {
-				"en": "The fault cannot happen here: the zoom of the map is no part of a game, with or without the switch.",
-				"de": "Der Fehler kann hier nicht vorkommen: Die Vergrößerung der Karte gehört nicht zum Spiel, mit oder ohne Schalter."
+			"repair": {
+				"en": "The place is worked out on the map of the whole galaxy, whatever you look at. The Remake always does so and does not offer the switch; there the zoom of the map is no part of the game.",
+				"de": "Der Ort wird auf der Karte der ganzen Galaxie berechnet, egal was du ansiehst. Das Remake macht es immer so und bietet den Schalter nicht an; dort gehört die Vergrößerung der Karte nicht zum Spiel."
 			},
-			"play": "no",
+			"play": "only_then",
+			"default": {
+				"remake": "none",
+				"classic": "off"
+			},
 			"evidence": {
 				"mark": "verified",
 				"how": [
 					"routine",
 					"played"
 				],
-				"date": "2026-12-24",
+				"date": "2026-12-26",
 				"doc": "docs/re/original-bugs.md",
 				"ref": "160"
 			},
-			"issue": 830,
+			"issue": 1233,
+			"commit": null,
+			"built": "2026-12-26",
 			"history": [
 				{
 					"date": "2026-12-24",
@@ -11576,6 +11582,16 @@
 					"note": {
 						"en": "Taken out: it changed nothing in any game. This program never tells the rules how far the map is zoomed, and a saved game of the original now starts with the whole galaxy, as in the original after loading.",
 						"de": "Herausgenommen: Er änderte in keinem Spiel etwas. Dieses Programm sagt den Regeln nie, wie weit die Karte vergrößert ist, und ein Spielstand des Originals beginnt jetzt mit der ganzen Galaxie, wie im Original nach dem Laden."
+					}
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 1233,
+					"commit": null,
+					"note": {
+						"en": "Back, for Classic only: Classic now tells the rules how far the map is zoomed, as the original does. The same turn played zoomed and not zoomed in the original put the monster at two places, and Classic puts it there too.",
+						"de": "Wieder da, nur für Classic: Classic sagt den Regeln jetzt wie das Original, wie weit die Karte vergrößert ist. Derselbe Spielzug, im Original einmal vergrößert und einmal nicht, setzte das Monster an zwei Orte, und Classic setzt es auch dorthin."
 					}
 				}
 			]

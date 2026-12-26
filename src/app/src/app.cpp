@@ -3049,6 +3049,17 @@ void prepare_end_of_game(Session& session, const sim::TurnState& state, const Ga
 
 }  // namespace
 
+// The scale the player left the map at, when the turn reads it (#1233): only in Classic, as the original, and not with
+// the repair. 0 = the whole galaxy.
+int zoom_of_turn(const Session& session) {
+    if (session.game_mode != save::SidecarMode::classic || session.map_camera.scale == 0 ||
+        rule_option_on(session, "fix.events.arrival_without_zoom")) {
+        return 0;
+    }
+    const auto block = save::read_galaxy_block(*session.save, session.save_name);
+    return block ? std::min(session.map_camera.scale, block->whole_galaxy_scale) : 0;
+}
+
 namespace {
 
 // The turn state of the loaded save with everything the turn needs from the player's data.
@@ -3082,6 +3093,10 @@ Expected<PreparedTurn, std::string> prepare_turn(Session& session) {
     }
     fill_battle_texts(session, ts);
     ts.invaders.prices = session.invader_prices;
+    if (const int zoom = zoom_of_turn(session); zoom != 0) {
+        OPENMOO2_LOG_DEBUG("app", "end turn: the map is zoomed to scale {} (the whole galaxy: {})", zoom, ts.map_scale);
+        ts.map_scale = zoom;
+    }
     return prepared;
 }
 

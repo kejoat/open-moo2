@@ -8,8 +8,9 @@
 //
 // The turn is ended from `start` as the program does it, then the commands follow: what the player did in the windows,
 // in the order in which they opened. "now" as the first command leaves the turn out: `start` was saved with windows
-// still to show, which open when it is loaded. `after` is the save the original wrote on the map then; the seed, the
-// date and every record must be equal.
+// still to show, which open when it is loaded. "zoom=N" as the first command ends the turn with the map zoomed to scale
+// N (10, 15, 20: #1233). `after` is the save the original wrote on the map then; the seed, the date and every record
+// must be equal.
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
@@ -92,6 +93,11 @@ TEST_CASE("a turn and its windows draw what the original draws", "[app][reports]
         if (!orders.empty() && orders.front() == "now") {
             orders.erase(orders.begin());
         } else {
+            if (!orders.empty() && orders.front().starts_with("zoom=")) {
+                session.game_mode = save::SidecarMode::classic;  // the Remake never tells the turn
+                session.map_camera.scale = static_cast<std::uint16_t>(std::stoi(orders.front().substr(5)));
+                orders.erase(orders.begin());
+            }
             REQUIRE(app::end_turn(session).empty());
         }
         for (const std::string& text : orders) {
