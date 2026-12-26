@@ -1090,9 +1090,9 @@ int with_campaign_combat(EconomyState& st, int num_stars, int tactical_off, cons
         levels[static_cast<std::size_t>(l)] = env.officer_level(l);
     }
     CombatState cs(1, 1, kPlayerSlotCount, kLeaderSlotCount);
-    cs.q = RecordTable(kAutoShipRecord, kShipSlotCount);
-    cs.ship_tab = RecordTable(kShipRecord, kShipSlotCount);
-    cs.colony_tab = RecordTable(kColonyRecord, kColonySlotCount);
+    cs.q = RecordTable(kAutoShipRecord, st.ships.count());
+    cs.ship_tab = RecordTable(kShipRecord, st.ships.count());
+    cs.colony_tab = RecordTable(kColonyRecord, st.colonies.count());
     const auto swap_tables = [&st, &cs] {
         std::swap(st.ships, cs.ship_tab);
         std::swap(st.colonies, cs.colony_tab);

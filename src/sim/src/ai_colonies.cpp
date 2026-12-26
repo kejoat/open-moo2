@@ -377,18 +377,18 @@ void Ai::freighter_cheat(int p) {
 
 // Lets the design routine refit a waiting ship with the generator of this pass.
 void Ai::ship_upgrade_cheat(int p) {
-    constexpr std::size_t kBlock = kRefitBlock;
+    const std::size_t block = refit_block(s_.ships.count());
     if (env_ == nullptr || env_->design == nullptr || env_->refit_list == nullptr ||
-        env_->refit_list->size() < static_cast<std::size_t>(p + 1) * kBlock) {
+        env_->refit_list->size() < static_cast<std::size_t>(p + 1) * block) {
         return;
     }
     sync_design(true, p);
     dstate_.rng = s_.rng;
     ShipDesign sd = design_routines();
     auto& list = *env_->refit_list;
-    const auto base = static_cast<std::size_t>(p) * kBlock;
-    RecordTable queue(static_cast<int>(kBlock), 1);
-    for (std::size_t i = 0; i < kBlock; ++i) {
+    const auto base = static_cast<std::size_t>(p) * block;
+    RecordTable queue(static_cast<int>(block), 1);
+    for (std::size_t i = 0; i < block; ++i) {
         queue.w8(0, static_cast<int>(i), list[base + i]);
     }
     RecordTable enroute(data_.star_slots * 10, 1);
@@ -399,7 +399,7 @@ void Ai::ship_upgrade_cheat(int p) {
                                    env_->no_design_global, env_->hull_names);
     s_.rng = dstate_.rng;
     design_ships_back();
-    for (std::size_t i = 0; i < kBlock; ++i) {
+    for (std::size_t i = 0; i < block; ++i) {
         list[base + i] = static_cast<std::uint8_t>(queue.u8(0, static_cast<int>(i)));
     }
     OPENMOO2_LOG_TRACE("sim", "ai colonies: empire {}: refit check done", p);
@@ -839,7 +839,8 @@ void Ai::planner_pass(bool buildings) {
         if (!econ_.is_ai(p)) {
             continue;
         }
-        for (int c = 0; c < kColonySlotCount; ++c) {
+        priority.assign(static_cast<std::size_t>(data_.colony_slots), 0);
+        for (int c = 0; c < data_.colony_slots; ++c) {
             priority[static_cast<std::size_t>(c)] = data_.colony[static_cast<std::size_t>(c * kAiColonyInfo + 5)];
         }
         collect(p);

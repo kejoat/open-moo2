@@ -315,11 +315,10 @@ void AiFleets::assign_defenders(std::vector<Threat>& recs, const StarIndex& inde
     // Until the choice stays: each round may drop the last star.
     bool done = false;
     while (!done && !recs.empty()) {
-        std::array<std::uint8_t, kFleetShipSlots> rec_star{};
-        std::array<std::uint8_t, kFleetShipSlots> via{};
-        std::array<std::uint8_t, kFleetShipSlots> best_turn{};
-        rec_star.fill(0xFF);
-        via.fill(0xFF);
+        const auto ship_slots = static_cast<std::size_t>(sh.count());
+        std::vector<std::uint8_t> rec_star(ship_slots, 0xFF);
+        std::vector<std::uint8_t> via(ship_slots, 0xFF);
+        std::vector<std::uint8_t> best_turn(ship_slots, 0);
         std::vector<std::array<std::uint32_t, kTurns>> assigned(star_slots);
         // Each ship takes the reachable star it gets to first; ties by how far that star is covered.
         for (auto it = ships.rbegin(); it != ships.rend(); ++it) {

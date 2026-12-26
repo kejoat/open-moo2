@@ -78,7 +78,7 @@ private:
 inline int free_ship_records(const EconomyState& st, PlayerId player) {
     constexpr int kShipOwner = 0x63, kShipMode = 0x64, kShipModeFree = 5;
     int n = 0;
-    for (int i = 0; i < kShipSlotCount; ++i) {
+    for (int i = 0; i < st.ships.count(); ++i) {
         if (st.ships.i8(i, kShipOwner) == static_cast<int>(player) &&
             (st.ships.u8(i, kShipMode) == kShipModeFree || st.num_ships <= i)) {
             ++n;

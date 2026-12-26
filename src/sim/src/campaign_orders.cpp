@@ -101,7 +101,7 @@ private:
         const int pool = layout_of(g_.players).code(SpecialOwner::invaders);
         std::vector<int> out;
         const auto take = [&](auto fits) {
-            for (int s = 0; s < kShipSlotCount && out.size() < wanted; ++s) {
+            for (int s = 0; s < g_.ships.count() && out.size() < wanted; ++s) {
                 const bool free = s >= g_.num_ships || g_.ships.u8(s, kShipMode) == kModeFree;
                 if (free && fits(g_.ships.i8(s, kShipOwner)) && std::ranges::find(out, s) == out.end()) {
                     out.push_back(s);
@@ -342,7 +342,7 @@ private:
             return c < 0 || (g_.colonies.i8(c, kColonyOwner) == o.who && g_.colonies.u8(c, kColonyOutpost) != 0);
         };
         bool slot = false;
-        for (int c = 0; c < kColonySlotCount; ++c) {
+        for (int c = 0; c < g_.colonies.count(); ++c) {
             slot = slot || g_.colonies.i8(c, kColonyReserved) == o.who;
         }
         int planet = o.orbit >= 0 ? planet_at(o.star, o.orbit) : -1;
