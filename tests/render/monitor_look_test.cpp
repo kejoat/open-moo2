@@ -102,4 +102,15 @@ TEST_CASE("slow frames ask for the cheap form first, then for no effect", "[rend
     CHECK(watch.last_mean_us() == 60'000);
     watch.reset(true);
     CHECK(run(60'000, 6) == Action::switch_off);
+    // A television with 24 pictures a second is no slow graphics card, one with 20 looks like one (#1277).
+    render::MonitorWatchdog as_built;
+    for (int i = 0; i < 1000; ++i) {
+        REQUIRE(as_built.feed(41'708) == Action::none);
+    }
+    as_built.reset(false);
+    int asked = 0;
+    for (int i = 0; i < 150; ++i) {
+        asked += as_built.feed(50'000) == Action::go_cheap ? 1 : 0;
+    }
+    CHECK(asked == 1);
 }

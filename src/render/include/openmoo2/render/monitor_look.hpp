@@ -29,7 +29,8 @@ class MonitorWatchdog {
 public:
     enum class Action : std::uint8_t { none, go_cheap, switch_off };
 
-    explicit MonitorWatchdog(std::int64_t budget_us = 40'000, int window = 90, int warmup = 60) noexcept
+    // The budget lets a screen with 24 pictures a second pass, whose pictures are 41.7 ms apart (#1277).
+    explicit MonitorWatchdog(std::int64_t budget_us = 45'000, int window = 90, int warmup = 60) noexcept
         : budget_us_(budget_us), window_(window), warmup_(warmup) {}
     // Starts over (other values, other size). `cheap` = the cheap form is drawn already.
     void reset(bool cheap) noexcept;
