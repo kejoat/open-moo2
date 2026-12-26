@@ -1,12 +1,14 @@
 # Scripts of campaigns: Lua in a closed room (issue #159)
 
-Status: first stage, 2026-12-24. Basis: [ADR 0009](../decisions/0009-mods-and-scripting.md),
+Status: first stage, 2026-12-26. Basis: [ADR 0009](../decisions/0009-mods-and-scripting.md),
 [ADR 0014](../decisions/0014-campaigns.md) with the decision S61 (campaigns may carry Lua). The room and its port of Lua
 are adapted from OpenA4 and its two security reviews.
 
 **What works:** the list of functions, the check of every call, the host that starts and stops a script, and the closed
-room with Lua 5.5.1. The build fetches Lua's source from www.lua.org with a fixed checksum (S84). Nothing in the game
-calls the host yet; the campaign (#287) does that.
+room with Lua 5.5.1. The build fetches Lua's source from www.lua.org with a fixed checksum (S84).
+
+**Nothing in the game calls the host yet**, so no script can run in the game. The campaign (#287) will do that, but only
+after everything in section 9 is done.
 
 ## 1. Idea
 
@@ -113,7 +115,7 @@ getmetatable setmetatable print`, and parts of `string`, `table`, `utf8`, `math`
 | Limit | Value |
 |---|---|
 | Length of the script | 64 KiB of UTF-8 text |
-| Characters of the script | none that turn the writing and none that nobody sees; at most 2 accents on a letter, and nothing behind more than 200 blanks in a line; of the control characters (U+0000 to U+001F, U+007F to U+009F, U+2028, U+2029) only tab and the line ends 0x0A and 0x0D 0x0A, which Lua and every other program read alike |
+| Characters of the script | letters of every language, but nothing that makes a line look different from what it does, see below |
 | Instructions per event | 2,000,000, compiling included (4 per byte) |
 | Instructions per turn, all events together | 10,000,000; each event costs 20,000 on top; with fewer than 5,000 left the turn is used up |
 | Memory per event | 16 MiB |
@@ -126,6 +128,20 @@ getmetatable setmetatable print`, and parts of `string`, `table`, `utf8`, `math`
 | A question or an order | costs 200 instructions |
 | Lines of `print` | 32 of 200 bytes per event, 128 per turn |
 | Faults until the script is stopped | 1 |
+
+**Characters of the script.** Comments may be written in every language and with emoji. The host refuses, with the place:
+
+- control characters (U+0000 to U+001F, U+007F to U+009F, U+2028, U+2029) except tab and the line ends 0x0A and
+  0x0D 0x0A, which Lua and every other program read alike;
+- characters that turn the writing. Hebrew and Arabic do not need them in a comment, they can be left out;
+- characters that nobody sees. Joiners and choices of a form, which Persian, Sinhala, Mongolian, Japanese names and emoji
+  need, are allowed behind a character that is no ASCII and no blank, at most 2 in a row. All signs of Lua are ASCII, so
+  nothing of Lua can be hidden with them. An emoji made of a digit and a frame is refused;
+- `--[` and `[`, or `]` and `]`, with nothing between them but characters that are no ASCII (and `=`): with a very thin
+  blank there, a line looks like the start or the end of a long comment and is none. A space between them helps;
+- more than 6 accents, points or tones on one letter;
+- something behind gaps of more than 120 columns in a line. All gaps of 8 columns or more count together, also the
+  indent; a tab counts as 8.
 
 The limits count work, not time, so a script ends at the same place on every PC. Work that one instruction or one
 function of Lua hides has a price, without a lower limit below which it is free:
@@ -216,6 +232,8 @@ answers a question, checks an order or carries one out goes past the script, whi
 
 - **A bad story.** A script can use every order of the list: take the player's money, start wars, end the map. It can
   spoil the game that is played, and only that one.
+- **A reader who does not look closely.** The rules for characters (section 4) stop what cannot be seen. They do not stop
+  what can be seen: letters of two alphabets that look alike, a very long line, or a comment that says something wrong.
 - **Knowledge.** Scripts of campaigns see the whole map, like the campaign's own conditions, not only what the player
   sees. They cannot pass it on except through the campaign's texts and orders. In network play this has to be decided
   again (S17).
@@ -231,8 +249,9 @@ answers a question, checks an order or carries one out goes past the script, whi
   is the job of the command. A command that trusts its caller is a hole.
 - **The rest of the package:** pictures, texts, the archive. Their readers have their own limits (campaign.md, 13).
 - **What the tests cannot see:** the server's run with sanitizers (clang, Linux) watches our own code around Lua; Lua
-  itself is built without them there, but in debug builds with its own checks of the calls into it. The fuzzer (`tests/scripting/review`) watches both, but only when somebody starts it,
-  and random scripts prove nothing about the ones that it did not write.
+  itself is built without them there, but in debug builds with its own checks of the calls into it. The same run plays
+  changed scripts for a few seconds (`fuzz-smoke.fuzz_script`). The large fuzzer (`tests/scripting/review`) watches Lua,
+  too, but only when somebody starts it. Random scripts prove nothing about the ones that no fuzzer wrote.
 - **Unknown hidden work.** The count is only as good as the list of places above, found by reading the source, by the
   attacks of two reviews and by a program that tried every function and operator with hard values (about 140,000 scripts,
   MSVC, gcc and clang: none above 0.5 microseconds per instruction). That is no proof. A place that was missed makes a
@@ -241,32 +260,45 @@ answers a question, checks an order or carries one out goes past the script, whi
 - **The limit of memory** counts bytes of Lua's objects. If they differ between two builds, a script that reaches this
   limit can stop on one PC and not on the other. Honest scripts are far away from it.
 
-## 9. Open
+## 9. Before the campaign (#287) may call the host
 
-1. Two independent security reviews are done and their finds are repaired (#945 to #984). A third look at these repairs by
-   somebody else (#1023, `tests/scripting/room/third_look_test.cpp`) confirms them except for rests of #984 and #981 (#1041 to
-   #1043). In the test build with Lua's own checks one check failed when a limit was reached while variables were being
-   closed (#1058). All four are repaired. Two readers looked at the whole room and at these repairs on 2026-12-25; what they
-   found is repaired as well (#1137 to #1139 and a rest of #1043). Somebody else reads these last repairs before the room is
-   used.
-2. Second stage: question to the player before the first start of a campaign with a script, pages for authors in English
-   and German.
-3. The fuzzer in the regular runs of the server.
-4. The step that joins campaign and host (#287) needs a review of its own. It has to keep a mark of the script in the save
-   and refuse another text, answer a question within about 10 microseconds, show messages as words of the campaign, and call
-   `restore()` when a turn is taken back. The same holds for a turn that is **run again**: a game saved in the middle of a
-   battle computes its turn anew from the start when it is loaded (`TurnWorker` in `app/src/turn_run.cpp`), and a player
-   can drop a turn there. The script's state goes back with the game each time, or orders and limits count twice. A turn
-   runs on a thread of its own: the depth of the stack above has to be measured there, on top of what the turn uses.
-   A question never waits for a window.
-   What the step has to keep to besides:
-   - **An exception of the game ends the event.** After one that leaves the turn, `restore()` puts back the state from
-     before the turn. After a `std::exception` the script is stopped for the rest of the map, also when the fault was the
-     game's: in a game of several players that has to be told to the others.
-   - **The thread that runs scripts gets a stated size of its stack:** 228 KB for the script (656 KB in debug builds, both
-     measured on Windows) and on top what the turn uses, which nobody has measured yet; 2 MB leaves it more than 1 MB. On
-     macOS a new thread has only 512 KB when nobody states a size, and a debug build does not fit into that.
-   - A stop that the PC caused (no memory, another C library) needs a mark of its own: in a game of several players one PC
-     would go on without the script. The same holds for another version of the prices and limits of section 4.
-   - The room checks every amount, not the sum of a turn: `apply()` keeps to the largest numbers of the game.
-5. macOS: the reference script has not been compared there (no build for it yet).
+Everything in this list, and then a security review of that step by somebody who did not write it. Until then the host
+stays without a caller. Without points 1 to 5 the same game can go on differently on another PC or after loading.
+
+1. **The state of the script goes with the game.** `ScriptHost::state()` is in the save, `restore()` is called when a game
+   is loaded, when a turn is taken back, and when a turn is **run again**: a game saved in the middle of a battle
+   computes its turn anew from the start when it is loaded (`TurnWorker` in `app/src/turn_run.cpp`), and a player can
+   drop a turn there. Else orders, messages and limits count twice.
+2. **The save knows the script and the rules it ran with:** a mark of its text, and a number for the prices and limits of
+   section 4. With another text or another number the script does not go on; in a game of several players nobody joins.
+3. **An exception of the game ends the event.** After one that leaves the turn, `restore()` puts back the state from
+   before the turn. After a `std::exception` the script is stopped for the rest of the map, also when the fault was the
+   game's: in a game of several players that has to be told to the others.
+4. **A stop that the PC caused** (no memory, another C library) has a mark of its own. In a game of several players that
+   PC would go on without the script and the others with it, so the common game ends there.
+5. **Answers are the same on every PC.** `ask()` and `refusal()` read only the state of the game: nothing of the language,
+   the settings, the clock or the screen. They never wait for a window and answer within about 10 microseconds, because
+   10,000 of them fit into an event.
+6. **`apply()` trusts nothing.** The room checks the kind and the range of each value, not the sum of a turn: the campaign
+   keeps to the largest numbers of the game and asks its own check for numbers of technologies, leaders and buildings,
+   which go to 999 here and less far in the game. Every id can be one that the script made up.
+7. **The thread that runs scripts gets a stated size of its stack:** 228 KB for the script (656 KB in debug builds, both
+   measured on Windows) and on top what the turn uses, which nobody has measured yet; 2 MB leaves it more than 1 MB. On
+   macOS a new thread has only 512 KB when nobody states a size, and a debug build does not fit into that.
+8. **The next script starts after `notify()`.** Two maps that end each other in their first event would else call each
+   other for ever.
+9. **The player decides.** A question before the first start of a campaign with a script. Texts of `act.message` are
+   marked as words of the campaign, `state().stop` is shown once in the game's own words, `detail()` never.
+10. **Classic:** a test that a campaign with a script starts none there, and that a game without a script draws the same
+    numbers and writes the same save as before.
+
+## 10. Open besides
+
+1. Pages for authors in English and German.
+2. macOS: the reference script has not been compared there (no build for it yet).
+3. The list of known faults of Lua 5.5.1 was read on 2026-12-26 (`portfile.cmake` says what was done about each). Read it
+   again before scripts of strangers are offered, and with every new version of Lua.
+
+Reviews so far: two independent ones (#636, #934), a third look at their repairs (#1023), two readers of the whole room
+(2026-12-25), and one reading while everything was put together (2026-12-26). What they found is repaired: #657 to #660,
+#708 to #712, #836 to #840, #945 to #984, #1041 to #1043, #1058, #1119, #1137 to #1139.
