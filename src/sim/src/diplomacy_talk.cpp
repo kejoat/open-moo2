@@ -672,10 +672,13 @@ void Diplomacy::ai_wish(int a, int b) {
         if (!cand.empty()) {
             const int third = cand[static_cast<std::size_t>(rnd(static_cast<I>(cand.size())) - 1)];
             // The original divides the values of the record after the last empire (a stray register holds the loop's
-            // end value there instead of the chosen third empire); that slot exists and is empty in a real game. With
-            // 13 empires there is no slot behind the last one: empty as well.
+            // end value there instead of the chosen third empire); that slot exists and is empty in a real game, so
+            // nobody asks. With 13 empires there is no slot behind the last one: empty as well. With eight empires
+            // a's word for the ninth is the first one of the next field, and the price comes from that:
+            // fix.diplomacy.joint_war_price takes the third empire there (#1266).
             const bool slot_behind = n() < wide::kSlots;
-            I lvl = slot_behind ? s16(cdiv(i16(a, kV6EF, n()), i16(n(), kV6EF, a) + 1)) : 0;
+            const int priced = r_.fix_joint_war_price && n() == wide::kOld ? third : n();
+            I lvl = slot_behind ? s16(cdiv(i16(a, kV6EF, priced), i16(priced, kV6EF, a) + 1)) : 0;
             if (lvl > 6) {
                 lvl = 6;
             }
