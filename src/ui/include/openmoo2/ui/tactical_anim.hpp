@@ -231,7 +231,7 @@ struct TacticalFrameArt {
     std::optional<bool> tab{};  // the lit tab, where the list is still the other one's (#347)
     std::int32_t clock = 0;     // the time of day for the tremble of fighters, hundredths of a second
     TacticalFrameWindows windows{};
-    BoxScale boxes{};  // the boarding box over a battle with smaller dots (#454)
+    BoxScale boxes{};           // the boarding box over a battle with smaller dots (#454)
     bool hide_cloaked = false;  // the Remake: the panel tells nothing of a hidden enemy ship that has its turn
 };
 // The map with the stacks and the panel of a battle state: what the screen shows when nothing moves. `battle` and
