@@ -31,9 +31,8 @@ constexpr ImportLabels kEnglish{
     .stop_check = "Stop checking",
     .cancel_screen = "Cancel",
     .restart_game = "Restart",
-    .restart_note =
-        "The program restarts now with the new data and opens the main menu. The game you were playing "
-        "was saved to the auto-save slot.",
+    .restart_note = "The program restarts now with the new data and opens the main menu.",
+    .saved_note = "Your running game was saved to slot 10 (auto-save).",
     .hint_keys_back = "Up/Down: choose   Enter: import   Delete: remove   Esc: stop / cancel",
     .folder_key = 'f',
     .image_key = 'i',
@@ -69,9 +68,8 @@ constexpr ImportLabels kGerman{
     .stop_check = "Prüfung stoppen",
     .cancel_screen = "Abbrechen",
     .restart_game = "Neu starten",
-    .restart_note =
-        "Das Programm startet jetzt mit den neuen Daten neu und öffnet das Hauptmenü. Das Spiel, das du "
-        "gespielt hast, wurde im Platz für den automatischen Spielstand gespeichert.",
+    .restart_note = "Das Programm startet jetzt mit den neuen Daten neu und öffnet das Hauptmenü.",
+    .saved_note = "Dein laufendes Spiel wurde auf Platz 10 gespeichert (automatischer Spielstand).",
     .hint_keys_back = "Auf/Ab: wählen   Eingabe: importieren   Entf: entfernen   Esc: stoppen / abbrechen",
     .folder_key = 'o',
     .image_key = 'a',
@@ -398,16 +396,23 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
             break;
         case content::Match::close: {
             const std::size_t differ = d.scores.empty() ? 0 : d.scores.front().different + d.scores.front().extra;
-            out = de(l) ? std::format(
-                              "Gefunden: {}, mit Abweichungen: {} Datei(en) weichen ab oder kommen dazu, "
-                              "zum Beispiel durch einen Patch oder eine Veränderung. Sprachen der Texte: {}. "
-                              "Der Import geht trotzdem; das Spiel nimmt, was passt.",
-                              d.edition_label, differ, language_names(d.languages, l))
-                        : std::format(
-                              "Found: {}, with differences: {} file(s) differ or are extra, for example from a "
-                              "patch or a modification. Languages of the texts: {}. The import still works; "
-                              "the game takes what fits.",
-                              d.edition_label, differ, language_names(d.languages, l));
+            // Missing files take the place of the example: the box has room for ten lines.
+            const std::string missing = std::to_string(check.missing.size());
+            const std::string names = file_list(check.missing, 2, l);
+            const std::string more =
+                check.missing.empty()
+                    ? (de(l) ? ", zum Beispiel durch einen Patch oder eine Veränderung."
+                             : ", for example from a patch or a modification.")
+                    : (de(l) ? ". Fehlende Dateien: " : ". Missing files: ") + missing + " (" + names + ").";
+            out = de(l)
+                      ? std::format(
+                            "Gefunden: {}, mit Abweichungen: {} Datei(en) weichen ab oder kommen dazu{} Sprachen der "
+                            "Texte: {}. Der Import geht trotzdem; das Spiel nimmt, was passt.",
+                            d.edition_label, differ, more, language_names(d.languages, l))
+                      : std::format(
+                            "Found: {}, with differences: {} file(s) differ or are extra{} Languages of the texts: {}. "
+                            "The import still works; the game takes what fits.",
+                            d.edition_label, differ, more, language_names(d.languages, l));
             break;
         }
         case content::Match::incomplete:
@@ -464,6 +469,12 @@ std::string describe_notice(FlowNotice notice, Language l, bool earlier_whole) {
                            "again, or choose a folder or an image.";
         case FlowNotice::already_listed:
             return de(l) ? "Das ist schon in der Liste." : "That is in the list already.";
+        case FlowNotice::dialog_failed:
+            return de(l) ? "Der Dateidialog des Systems ließ sich nicht öffnen (unter Linux braucht er "
+                           "xdg-desktop-portal oder zenity). Du kannst die Kopie auch beim Start nennen: "
+                           "--import-screen --import-source PFAD"
+                         : "The system's file dialog could not be opened (on Linux it needs xdg-desktop-portal or "
+                           "zenity). You can also name your copy at the start: --import-screen --import-source PATH";
         case FlowNotice::nothing_to_import:
             return de(l) ? "Wähle zuerst eine Kopie, die bereit ist." : "Choose a copy that is ready first.";
         case FlowNotice::check_stopped:

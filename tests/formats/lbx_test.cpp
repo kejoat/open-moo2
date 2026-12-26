@@ -220,10 +220,24 @@ TEST_CASE("lbx: check_lbx_layout finds a cut-off or broken file without reading 
     CHECK(check_lbx_layout(write("PAGE.LBX", bytes_of("<html>an error page saved as a file</html>"))).error().code ==
           LbxErrorCode::bad_magic);
     CHECK(check_lbx_layout(dir / "MISSING.LBX").error().code == LbxErrorCode::io);
-    // A video is fine, a cut-off video header is not.
-    const auto video = check_lbx_layout(write("VIDEO.LBX", make_smacker("SMK2", 480, 160, 10)));
+    // A whole film is fine; one byte less, a cut table of its frames or a cut header is not (#1308).
+    Bytes film = make_smacker("SMK2", 480, 160, 10);
+    film.resize(std::size_t{104} + 5 * 10, 0);
+    film[52] = 7;  // bytes of trees
+    for (std::size_t i = 0; i < 10; ++i) {
+        film[104 + 4 * i] = 0x15;  // 20 bytes and a mark
+    }
+    film.resize(film.size() + 7 + std::size_t{10} * 20, 1);
+    const auto video = check_lbx_layout(write("VIDEO.LBX", film));
     REQUIRE(video.has_value());
     CHECK(*video == LbxFileKind::video);
+    for (const std::size_t left : {film.size() - 1, std::size_t{200}, std::size_t{110}, std::size_t{40}}) {
+        INFO(left);
+        const Bytes shorter(film.begin(), film.begin() + static_cast<std::ptrdiff_t>(left));
+        const auto short_film = check_lbx_layout(write("SHORT.LBX", shorter));
+        REQUIRE_FALSE(short_film.has_value());
+        CHECK(short_film.error().code == LbxErrorCode::offset_beyond_file);
+    }
     CHECK(check_lbx_layout(write("VCUT.LBX", bytes_of("SMK2\x01\x00"))).error().code == LbxErrorCode::truncated_video);
     // A file with more bytes after the last offset is still an archive (the parser keeps the tail).
     Bytes tail = good;

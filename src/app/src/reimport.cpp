@@ -23,10 +23,11 @@ namespace {
 // The import screen and everything it needs (its flow with the worker, the system dialogs), as one screen.
 class ReimportScreen final : public ui::Screen {
 public:
-    ReimportScreen(FlowConfig config, platform::Window* window, std::function<void()> restart)
+    ReimportScreen(FlowConfig config, platform::Window* window, std::function<void()> restart, bool game_saved)
         : window_(window), language_(config.language), flow_(std::move(config)), restart_(std::move(restart)) {
         OPENMOO2_LOG_DEBUG("app", "import screen for another copy of the game");
         ImportScreenHost host;
+        host.game_saved = game_saved;
         const Language language = language_;
         if (window_ != nullptr) {
             host.choose_folder = [this] { dialog_.open_folder(*window_, {}); };
@@ -39,6 +40,7 @@ public:
                 if (auto answer = dialog_.take()) {
                     if (!answer->error.empty()) {
                         OPENMOO2_LOG_WARN("app", "file dialog: {}", answer->error);
+                        flow_.tell(FlowNotice::dialog_failed);
                     }
                     return answer->path;
                 }
@@ -75,8 +77,8 @@ private:
 
 // The import screen as a screen of the running program.
 std::unique_ptr<ui::Screen> make_reimport_screen(FlowConfig config, platform::Window* window,
-                                                 std::function<void()> restart) {
-    return std::make_unique<ReimportScreen>(std::move(config), window, std::move(restart));
+                                                 std::function<void()> restart, bool game_saved) {
+    return std::make_unique<ReimportScreen>(std::move(config), window, std::move(restart), game_saved);
 }
 
 std::string reimport_question(const Session& session) {
@@ -122,8 +124,8 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
     config.data_dir = first_start_data_dir(options);
     config.language = session.language;
     const std::string text = render::utf8_to_font_text(reimport_question(session));
-    auto open = [config, restart, &window]() mutable {
-        return ui::Transition::push(make_reimport_screen(std::move(config), &window, std::move(restart)));
+    auto open = [config, restart, &window](bool saved) mutable {
+        return ui::Transition::push(make_reimport_screen(std::move(config), &window, std::move(restart), saved));
     };
     auto question = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, text, nullptr,
                                                            ui::box_text_base(ui::kQuestionKindBase, 0));
@@ -144,12 +146,13 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
                     nullptr, ui::box_text_base(ui::kQuestionKindBase, 0));
                 again->set_follow_up([open](bool go) mutable {
                     OPENMOO2_LOG_DEBUG("app", "go on without saving: {}", go);
-                    return go ? open() : ui::Transition::stay();
+                    return go ? open(false) : ui::Transition::stay();
                 });
                 return ui::Transition::push(std::move(again));
             }
+            return open(true);
         }
-        return open();
+        return open(false);
     });
     return ui::Transition::push(std::move(question));
 }

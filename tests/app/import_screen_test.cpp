@@ -478,7 +478,9 @@ TEST_CASE("import screen: every text fits its box in both languages", "[app][fir
                   layout::button_rect(app::ImportButton::start).w - 2 * layout::kButtonPad);
         }
         CHECK(render::plain_text_width(t.hint_keys_back, layout::kBodyScale) <= 608);
-        CHECK(render::plain_wrap(t.restart_note, layout::kDetail.w - 16, layout::kBodyScale).size() <= 4);
+        CHECK(render::plain_wrap(std::string(t.restart_note) + " " + std::string(t.saved_note), layout::kDetail.w - 16,
+                                 layout::kBodyScale)
+                  .size() <= 4);
         // The hot keys are letters of their labels.
         for (const auto& [label, hot] : {std::pair{t.add_folder, t.folder_key}, std::pair{t.add_image, t.image_key},
                                          std::pair{t.add_drive, t.drive_key}}) {
@@ -536,8 +538,10 @@ TEST_CASE("import screen: every text fits its box in both languages", "[app][fir
         const auto failure_lines =
             render::plain_wrap(app::describe_failure(failed, language), layout::kDetail.w - 16, layout::kBodyScale);
         CHECK(static_cast<std::int32_t>(failure_lines.size()) <= (layout::kPageBox.h - 12) / layout::kBodyLine);
-        for (const app::FlowNotice n : {app::FlowNotice::no_drive, app::FlowNotice::already_listed,
-                                        app::FlowNotice::nothing_to_import, app::FlowNotice::cancelled}) {
+        for (const app::FlowNotice n :
+             {app::FlowNotice::no_drive, app::FlowNotice::already_listed, app::FlowNotice::nothing_to_import,
+              app::FlowNotice::cancelled, app::FlowNotice::dialog_failed}) {
+            CHECK_FALSE(app::describe_notice(n, language).empty());
             CHECK(static_cast<std::int32_t>(
                       render::plain_wrap(app::describe_notice(n, language), layout::kDetail.w - 16, 1).size()) <= 4);
         }

@@ -100,6 +100,37 @@ TEST_CASE("import flow: adds a folder, a disc image, refuses doubles, removes", 
     CHECK(fs::is_empty(root / "scratch"));
 }
 
+TEST_CASE("import flow: a copy that was repaired and added again gets its new verdict (#1306)", "[app][first-start]") {
+    const fs::path root = fx::scratch("flow-again");
+    const c::EditionTable table = fx::fake_table();
+    fx::write_file(root / "game" / "readme.txt", "nothing");
+    fx::write_file(root / "other" / "readme.txt", "nothing");
+    app::ImportFlow flow(config_for(root, table));
+    flow.add_source(root / "game");
+    flow.add_source(root / "other");
+    flow.wait_idle();
+    REQUIRE(flow.snapshot().entries.size() == 2);
+    CHECK_FALSE(flow.snapshot().entries[0].readable);
+    flow.select(1);
+    fx::make_game(root / "game");
+    flow.add_source(root / "game");
+    flow.wait_idle();
+    app::FlowSnapshot s = flow.snapshot();
+    REQUIRE(s.entries.size() == 2);
+    CHECK(s.entries[0].importable());
+    CHECK(s.selected == 0);  // the only one that is ready
+    CHECK(s.notice == app::FlowNotice::none);
+    CHECK(flow.can_import());
+    // Nothing new: the entry stays, and the screen says so.
+    flow.add_source(root / "game");
+    flow.wait_idle();
+    s = flow.snapshot();
+    CHECK(s.entries.size() == 2);
+    CHECK(s.notice == app::FlowNotice::already_listed);
+    flow.tell(app::FlowNotice::dialog_failed);
+    CHECK(flow.snapshot().notice == app::FlowNotice::dialog_failed);
+}
+
 TEST_CASE("import flow: the drive button says so when there is no disc, and lists one that is there",
           "[app][first-start]") {
     const fs::path root = fx::scratch("flow-drive");

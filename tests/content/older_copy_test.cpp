@@ -411,6 +411,64 @@ TEST_CASE("import: over an earlier import everything or nothing", "[content][imp
     }
 }
 
+TEST_CASE("import: what a stopped import of another copy left goes with the next one (#1302)",
+          "[content][import][older]") {
+    const c::EditionTable table = o::table();
+    const fs::path root = o::scratch("leftovers");
+    o::make_folder(root / "box", o::cd_130());
+    o::make_folder(root / "english", o::installed_en());
+    const c::Detection found = c::detect(root / "box", table);
+    c::ImportOptions first = options_for(root, root / "box");
+    first.detection = &found;
+    first.on_file = [](std::string_view name) {
+        if (name == "IFONTS.LBX") {  // the German texts are there by now
+            throw c::ImportError("cancelled", "stopped");
+        }
+    };
+    CHECK_THROWS_AS(c::import_data(first, table), c::ImportError);
+    REQUIRE(fs::exists(root / "data" / "HGSTRNGS.LBX"));
+    REQUIRE(c::data_state(root / "data", false) == c::DataState::unfinished);
+    // Files that are not of the game stay: they are the player's own.
+    o::write_file(root / "data" / "MINE.TXT", "mine");
+    o::write_file(root / "data" / "MYOWN.LBX", "mine");
+    o::write_file(root / "data" / "HFSTRNGS.LBX.part", "half a file");
+    const c::ImportResult r = c::import_data(options_for(root, root / "english"), table);
+    CHECK(r.removed == 3);  // two German files and a French one
+    CHECK(fs::exists(root / "data" / "MINE.TXT"));
+    CHECK(fs::exists(root / "data" / "MYOWN.LBX"));
+    CHECK_FALSE(fs::exists(root / "data" / "HFSTRNGS.LBX.part"));
+    fs::remove(root / "data" / "MYOWN.LBX");
+    CHECK(o::archives(root / "data") == o::expected(o::installed_en()));
+    CHECK(c::verify_data(root / "data").passed());
+    CHECK(c::data_state(root / "data", false) == c::DataState::usable);
+}
+
+TEST_CASE("import: the message of a full disk names what is still to come (#1311)", "[content][import][older]") {
+    const fs::path root = o::scratch("room");
+    // Four files of 700 KB: each one alone is "1 MB", and so is what is free.
+    c::EditionTable four;
+    four.profiles = {{"fake-four", "Four files", "en"}};
+    for (const char* name : {"A.LBX", "B.LBX", "C.LBX", "D.LBX"}) {
+        const std::string b = o::bytes(name, 1) + std::string(std::size_t{700} * 1024, 'z');
+        o::write_file(root / "game" / name, b);
+        four.files.push_back({name, b.size(), openmoo2::sha256_hex(b), 1U});
+    }
+    std::uint64_t room = std::uint64_t{1700} * 1024;  // two of them and a half
+    c::ImportOptions opt = options_for(root, root / "game");
+    opt.simulated_free_bytes = &room;
+    std::vector<std::string> values;
+    try {
+        (void)c::import_data(opt, four);
+    } catch (const c::ImportError& e) {
+        CHECK(e.key() == "not-enough-space");
+        values = e.args();
+    }
+    REQUIRE(values.size() == 4);
+    CHECK(values[0] == "C.LBX");
+    CHECK(values[1] == "2");  // two files of 700 KB
+    CHECK(values[2] == "0");  // 300 KB are free
+}
+
 TEST_CASE("older copy: the built-in table knows what the official patches make of every older edition",
           "[content][patch][older]") {
     const c::EditionTable& table = c::builtin_edition_table();

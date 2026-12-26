@@ -213,13 +213,24 @@ std::string ImportScreen::detail_text() const {
         case FlowPhase::importing:
             return describe_progress(view_, language_);
         case FlowPhase::done:
-            return describe_result(view_, language_) +
-                   (reopened() ? std::string("\n") + std::string(import_labels(language_).restart_note)
-                               : std::string{});
+            return describe_result(view_, language_) + restart_text();
         case FlowPhase::failed:
             return describe_failure(view_, language_);
     }
     return {};
+}
+
+// Opened again: what the restart does, and that the running game was saved, if it was.
+std::string ImportScreen::restart_text() const {
+    if (!reopened()) {
+        return {};
+    }
+    const ImportLabels& t = import_labels(language_);
+    std::string out = "\n" + std::string(t.restart_note);
+    if (host_.game_saved) {
+        out += " " + std::string(t.saved_note);
+    }
+    return out;
 }
 
 std::vector<std::string> ImportScreen::detail_lines() const {
