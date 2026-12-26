@@ -30,8 +30,8 @@ game. Three buttons decide what happens with it:
 
 The same names stand in the file `openmoo2.ini` next to the program, each with an explanation
 ([all settings](https://github.com/kejoat/open-moo2/blob/main/docs/configuration.md)). Its first six sections are these
-pages. A file of an older version is put into them once; your values and your own comments stay, and the old file is kept
-beside it.
+pages. A setting with a `#` in front has its default; without it stands what you have changed. A file of an older version is
+written anew once; your values and your own notes stay, and the old file is kept beside it.
 
 <Screenshot shot="settings" alt="Page Interface of the settings with its lines and the buttons Accept, Default and Cancel" caption="The page Interface. Point at a line to read what it does." />
 
@@ -200,9 +200,12 @@ Only the galaxy map, battles and the lists of colonies, planets and fleets becom
 the room. All other screens fill the window as before. At some sizes small windows, tooltips and the pointer of the original are a
 little smaller, too. When your window has no other size, the line says so.
 
-**The file keeps your changes.** A wrong line does no harm: its default counts. The Remake names the line once after the start,
-Classic only in the log file. Deleting a line brings back its default. Only the picture is different: without the line
-`widescreen` it is "Crisp", as in older versions.
+**The file keeps your changes.** Its first lines explain how it works. To change a setting by hand, take the `#` away,
+write your value and start the game again; to go back to the default, delete your line. Settings you never changed get better defaults
+of newer versions by themselves. Above each setting its default is named. Lines with `##` are explanations and are written anew; your
+own notes begin with `;`, stand on a line of their own, and stay. A wrong line does no harm: its default counts. The Remake names the line once
+after the start, Classic only in the log file.
+If you have the game from before "Fill" became the default, your picture stays as it was.
 
 The game starts as you left it: same monitor, full screen or window with its size and place. If `openmoo2.ini` names a
 monitor or a size, that counts instead, until you choose something else in the settings. A smaller resolution is

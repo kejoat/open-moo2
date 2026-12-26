@@ -20,7 +20,7 @@ Entwicklungsstand.
   Art dort steht.
 - **Später:** mit `F10` die Einstellungen öffnen, Seite **Barrierefreiheit**, erste Zeile. Es wirkt sofort, auch im
   laufenden Spiel.
-- **In der Datei** `openmoo2.ini`: `access_colour_sight = red_green` (oder `blue_yellow`, `none`, `normal`).
+- **In der Datei** `openmoo2.ini`, ohne `#` davor: `access_colour_sight = red_green` (oder `blue_yellow`, `none`, `normal`).
 
 | Auswahl | Für wen | Zeichen zu den Farben | Blaue und orange Linien |
 | --- | --- | --- | --- |
