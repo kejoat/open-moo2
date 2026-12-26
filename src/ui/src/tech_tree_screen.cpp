@@ -42,6 +42,8 @@ Style style_of(TreeLineKind kind) noexcept {
             return {&kRunning, ">"};
         case TreeLineKind::passed_over:
             return {&metal_list::kDim, "x"};
+        case TreeLineKind::never:
+            return {&metal_list::kDim, "/"};
         default:
             return {&metal_list::kLabel, "-"};
     }
@@ -275,11 +277,12 @@ void TechTreeScreen::draw(Surface& surface) {
         }
     }
     draw_scroll_bar(surface, art.scroll, scroll_);
-    constexpr std::array<std::pair<TreeLineKind, Bilingual>, 4> kLegend{
+    constexpr std::array<std::pair<TreeLineKind, Bilingual>, 5> kLegend{
         {{TreeLineKind::known, {"known", "bekannt"}},
          {TreeLineKind::researching, {"in research", "in Forschung"}},
          {TreeLineKind::open, {"open", "offen"}},
-         {TreeLineKind::passed_over, {"passed over", "übergangen"}}}};
+         {TreeLineKind::passed_over, {"passed over", "übergangen"}},
+         {TreeLineKind::never, {"not for your empire", "nicht für dein Reich"}}}};
     std::int32_t x = layout_.legend.x;
     for (const auto& [kind, word] : kLegend) {
         const Style style = style_of(kind);

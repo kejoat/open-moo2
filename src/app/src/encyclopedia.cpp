@@ -662,6 +662,7 @@ std::vector<ui::TreeBranch> tree_branches(Session& session, const ui::Book& book
                 ui::TreeLine line{.kind = app.state == sim::TreeAppState::known         ? ui::TreeLineKind::known
                                           : app.state == sim::TreeAppState::researching ? ui::TreeLineKind::researching
                                           : app.state == sim::TreeAppState::passed_over ? ui::TreeLineKind::passed_over
+                                          : app.state == sim::TreeAppState::never       ? ui::TreeLineKind::never
                                                                                         : ui::TreeLineKind::open,
                                   .text = name_at(static_cast<int>(kAppNameBase) + app.app),
                                   .page = book.page_of_record(static_cast<std::uint16_t>(app.app))};
