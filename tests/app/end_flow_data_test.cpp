@@ -3,10 +3,14 @@
 // The order of the screens at the end of a game with the player's own data (docs/re/hall-of-fame.md section 1). Needs
 // MOO2_LBX_DIR, the data folder; no saves and no captures.
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -45,6 +49,35 @@ std::vector<std::string> run_to_the_end(app::Session& session) {
 }
 
 }  // namespace
+
+TEST_CASE("app: Classic writes the table of a missing hall of fame when it is looked at (needs MOO2_LBX_DIR, #1313)",
+          "[app][endgame][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const std::filesystem::path root = test::unique_root("moo2-hall-look");
+    std::filesystem::create_directories(root);
+    const auto look = [&](save::SidecarMode mode) {
+        app::Session session;
+        session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+        session.assets = std::make_unique<ui::Assets>(*session.files);
+        session.game_mode = mode;
+        session.hall_file = root / "HOF.M2";
+        REQUIRE(app::open_hall_of_fame(session).has_value());
+    };
+    const auto bytes = [&] {
+        std::ifstream in(root / "HOF.M2", std::ios::binary);
+        return std::vector<std::uint8_t>{std::istreambuf_iterator<char>(in), {}};
+    };
+    look(save::SidecarMode::modern);
+    CHECK_FALSE(std::filesystem::exists(root / "HOF.M2"));
+    look(save::SidecarMode::classic);
+    const auto first = bytes();
+    CHECK(first.size() == 452);
+    look(save::SidecarMode::classic);  // the next start of the program shows the same table
+    CHECK(bytes() == first);
+}
 
 TEST_CASE("app: the screens at the end of a game come in the original's order (needs MOO2_LBX_DIR)",
           "[app][endgame][data]") {

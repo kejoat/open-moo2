@@ -3681,7 +3681,7 @@ namespace {
 // the MoveShips command; the boxes use the H strings 0x134 .. 0x13f.
 constexpr std::size_t kHSecondColony = 0x134, kHAlreadySet = 0x138, kHReroute = 0x139, kHRerouteNoStar = 0x13a,
                       kHGuardOutpost = 0x13b, kHGuardColony = 0x13c, kHCourse = 0x13d, kHCourseMany = 0x13e,
-                      kHFlux = 0x13f;
+                      kHFlux = 0x13f, kHNoOrders = 0x75;
 
 // Both the second-ship question and the same-planet message name the star, not the planet (observed).
 std::string star_name_of(Session& session, std::uint16_t star) {
@@ -3798,6 +3798,13 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
                       format_game_text(h_text_of(session, kHAlreadySet),
                                        std::array<FormatArg, 2>{std::string_view{ship_name},
                                                                 std::string_view{star_name_of(session, star)}}));
+    }
+    // Remake: a ship between two stars that takes no orders says so before any question, as on the fleets screen.
+    if (send_out_of_reach(*session.save, ship,
+                          session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic,
+                          [&] { return plan_ships(session, {ship}, star).has_value(); })) {
+        return notice(session, format_game_text(h_text_of(session, kHNoOrders),
+                                                std::array<FormatArg, 1>{std::string_view{ship_name}}));
     }
     std::vector<std::string> questions;
     if (second) {
@@ -3944,7 +3951,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
             OPENMOO2_LOG_WARN("app", "planets list: {}", fresh_art.error());
             return std::nullopt;
         }
-        return ui::PlanetsListScreen::Update{.view = std::move(*fresh), .art = std::move(*fresh_art)};
+        return ui::PlanetsListScreen::Update{
+            .view = std::move(*fresh), .art = std::move(*fresh_art), .parsecs = own_colony_distances(session)};
     });
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
@@ -4406,11 +4414,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& se
     }
     const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
     if (needs_default_hall(session)) {
-        // Only for the eye: the file is written with the first score.
+        // Written at once, highest score first; what is shown is sorted as after a load (docs/re/hall-of-fame.md
+        // section 4).
         const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
         sim::Rng rng{static_cast<std::uint32_t>(now)};
         session.default_hall = make_default_hall(session, rng);
         if (session.default_hall) {
+            save_hall(session, *session.default_hall);
             session.default_hall->normalise();
         }
     }

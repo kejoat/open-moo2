@@ -165,7 +165,7 @@ All parts are 16-bit words (the original adds and stores 16 bits), the empire's 
 
 | Part | Rule |
 |---|---|
-| time | `((size + 1) x 20 + 80) x empires - turns`, with `size` the galaxy size byte (0x191CB2), `empires` the player count and `turns` = stardate counter - 35000 (signed 16 bit); 0 when the empire has no colony people at all |
+| time | `((size + 1) x 20 + 80) x empires - turns`, with `size` the galaxy size byte (0x191CB2), `empires` the player count and `turns` = stardate counter - 35000 (signed 16 bit); 0 when the empire has no colony people at all. A signed word, below 0 in a long game, and the page shows it so (*live* 2026-12-26, 1.31 English, #1312: medium galaxy, 5 empires, turn 690: -90 in the row, `(-60 x 1.0) -59` as the total) |
 | people | the sum of the population byte (+0x0A) of the colonies it owns |
 | conquest | 50 for each empire of the game whose stamp word at +0x1F2 + 2 x k is not 0 (the stamp is set when this empire eliminated k: the stardate, written by `empire_eliminate` into the table of the empire named by byte +0x204 of the dead one) |
 | captured colonists | the word +0x202 x 2 / (size + 1) |

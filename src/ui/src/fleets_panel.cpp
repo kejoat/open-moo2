@@ -377,10 +377,13 @@ void draw_fleets_icon_line(Surface& surface, const FleetsTexts& t, const sim::Fl
     if (text.size() > 2) {
         text.resize(text.size() - 2);
     }
-    const std::uint8_t base = kEmpireTextBase[f.picture % kEmpireTextBase.size()];
+    // The empire's own colour; the pictures of the new colours are no rows of the table.
+    const auto old = static_cast<std::uint8_t>(f.picture % kEmpireTextBase.size());
+    const EmpireInk ink(surface.palette(), kMapEmpires, sim::picture_colour(f.picture).value_or(old));
+    const std::uint8_t base = kEmpireTextBase[ink.row()];
     Colours colours;
-    colours.fill(static_cast<std::uint8_t>(base + 7));
-    colours[0] = base;
+    colours.fill(ink(base + 7));
+    colours[0] = ink(base);
     std::size_t font = 1;
     render::ParagraphStyle style;
     style.font = font;

@@ -5,12 +5,21 @@
 #include "openmoo2/ui/more_overlays.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib>
 #include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
 
 #include "galaxy_fixture.hpp"
+#include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/fleet_figures.hpp"
+#include "openmoo2/ui/fleets_panel.hpp"
+#include "openmoo2/ui/planets_list_screen.hpp"
+#include "openmoo2/ui/score_screen.hpp"
 
 using namespace openmoo2;
 
@@ -214,6 +223,23 @@ TEST_CASE("more overlays: net output in the corner of each job column", "[ui][ov
     CHECK(net.pixels().at({ui::kListPopLimit[1] - 10, ui::kListRowTop + 20}) != 102);
 }
 
+TEST_CASE("score screen: the points for time are below 0 in a long game (#1312)", "[ui][score]") {
+    ui::ScoreArt art;
+    art.fonts = std::make_shared<const render::FontSet>(block_font());
+    const auto page = [&](int time) {
+        auto s = std::make_unique<ui::Surface>();
+        prepare(*s);
+        sim::ScoreView view;
+        view.parts.time = time;
+        ui::draw_score(*s, art, view);
+        return s;
+    };
+    // The rules keep the word of 16 bits: 65486 is -50, three signs wide and not five.
+    CHECK(changed(*page(65486), *page(-50)).w == 0);
+    CHECK(changed(*page(65486), *page(200)).w == 0);  // the blocks of the font are all alike
+    CHECK(changed(*page(65486), *page(12345)).w > 0);
+}
+
 TEST_CASE("more overlays: distances only where an own colony exists", "[ui][overlay]") {
     const render::FontSet fonts = block_font();
     sim::PlanetsListView view;
@@ -234,6 +260,99 @@ TEST_CASE("more overlays: distances only where an own colony exists", "[ui][over
     prepare(none);
     ui::draw_distances(none, fonts, view, state, {});
     CHECK(changed(plain, none).w == 0);
+}
+
+TEST_CASE("more overlays: the planets list takes new distances with a new view (#1317)", "[ui][overlay]") {
+    auto art = std::make_shared<ui::PlanetsListArt>();
+    art->fonts = std::make_shared<const render::FontSet>(block_font());
+    sim::PlanetsListView view;
+    view.planets.resize(2);
+    view.planets[0].star = 0;
+    view.planets[1].star = 1;
+    for (sim::PlanetsListPlanet& p : view.planets) {
+        p.in_range = true;
+    }
+    OverlaySettings on;
+    on.distances = true;
+    const auto picture = [](ui::PlanetsListScreen& screen) {
+        auto s = std::make_unique<ui::Surface>();
+        prepare(*s);
+        screen.draw(*s);
+        return s;
+    };
+    ui::PlanetsListScreen screen(view, art);
+    screen.set_overlays(&on, {-1, 400});
+    bool changes = false;
+    screen.set_refresh([&]() -> std::optional<ui::PlanetsListScreen::Update> {
+        if (!changes) {
+            return std::nullopt;
+        }
+        changes = false;
+        return ui::PlanetsListScreen::Update{.view = view, .art = art, .parsecs = {3, 4}};
+    });
+    ui::PlanetsListScreen opened(view, art);
+    opened.set_overlays(&on, {3, 4});
+    screen.tick();
+    opened.tick();
+    CHECK(changed(*picture(screen), *picture(opened)).w > 0);
+    changes = true;
+    screen.tick();
+    opened.tick();
+    CHECK(changed(*picture(screen), *picture(opened)).w == 0);
+}
+
+TEST_CASE("fleet line: an empire with a new colour is written in its own (#1316)", "[ui][overlay][fleets]") {
+    ui::FleetsTexts texts;
+    texts.fonts = std::make_shared<const render::FontSet>(block_font());
+    texts.h = std::make_shared<const formats::StringTable>();
+    texts.tech = std::make_shared<const std::vector<std::string>>(600, "SHIP");
+    sim::FleetsView view;
+    view.race_names.assign(13, "RACE");
+    view.icons.resize(1);
+    view.icons[0].owner = 0;
+    view.icons[0].counts.by_hull[0] = 3;
+    ui::Surface base;
+    prepare(base);
+    formats::Vga6Palette palette = base.palette();
+    // docs/re/star-system-popup.md: the ramp of each old colour begins here, the body of the text is entry 7.
+    constexpr std::array<int, 8> kRamps{73, 98, 110, 32, 62, 148, 45, 85};
+    constexpr std::array<std::array<int, 3>, 8> kHues{
+        {{63, 0, 0}, {63, 63, 0}, {0, 63, 0}, {60, 60, 60}, {0, 0, 63}, {50, 30, 10}, {50, 0, 50}, {63, 30, 0}}};
+    for (std::size_t old = 0; old < kRamps.size(); ++old) {
+        for (int shade = 0; shade < 8; ++shade) {
+            const auto part = [&](std::size_t c) {
+                return static_cast<std::uint8_t>(kHues[old][c] * (shade + 3) / 10);
+            };
+            palette[static_cast<std::size_t>(kRamps[old] + shade)] = {part(0), part(1), part(2)};
+        }
+    }
+    ui::add_empire_colours(palette, ui::kMapEmpires);
+    // The inks of the line for a picture number: every colour that is not the ground.
+    const auto inks_of = [&](int picture) {
+        view.icons[0].picture = static_cast<std::uint8_t>(picture);
+        ui::Surface s;
+        prepare(s);
+        s.set_palette(palette);
+        ui::draw_fleets_icon_line(s, texts, view, 0);
+        std::set<int> inks;
+        for (std::int32_t y = 0; y < 480; ++y) {
+            for (std::int32_t x = 0; x < 640; ++x) {
+                if (const int p = s.pixels().at({x, y}); p != 200) {
+                    inks.insert(p);
+                }
+            }
+        }
+        return inks;
+    };
+    for (int colour = 0; colour < sim::kEmpireColours; ++colour) {
+        const ui::EmpireInk ink(palette, ui::kMapEmpires, static_cast<std::size_t>(colour));
+        const std::set<int> inks = inks_of(sim::colour_picture(colour));
+        INFO("colour " << colour << ", ink " << int{ink(kRamps[ink.row()] + 7)});
+        CHECK(inks.contains(ink(kRamps[ink.row()] + 7)));
+        for (std::size_t old = 0; old < kRamps.size(); ++old) {
+            CHECK(inks.contains(kRamps[old] + 7) == (static_cast<int>(old) == colour));
+        }
+    }
 }
 
 TEST_CASE("more overlays: research turns only in slots with a figure", "[ui][overlay]") {

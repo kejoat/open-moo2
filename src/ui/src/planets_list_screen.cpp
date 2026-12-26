@@ -878,7 +878,7 @@ void planets_list_view_changed(PlanetsListState& state, const sim::PlanetsListVi
     fix_first_row(state);
 }
 
-bool planets_list_show_star(PlanetsListState& state, const sim::PlanetsListView& view, std::size_t star) {
+bool planets_list_show_star(PlanetsListState& state, const sim::PlanetsListView& view, std::size_t star, bool exact) {
     const auto& order = state.list.order;
     const auto it =
         std::find_if(order.begin(), order.end(), [&](std::size_t i) { return view.planets[i].star == star; });
@@ -888,6 +888,12 @@ bool planets_list_show_star(PlanetsListState& state, const sim::PlanetsListView&
     }
     const auto total = static_cast<std::int32_t>(order.size());
     const auto index = static_cast<std::int32_t>(it - order.begin());
+    if (exact) {
+        const std::int32_t first = std::min(index, std::max(total - state.visible, 0));
+        with_bar(state, [&](ScrollBar& bar) { bar.follow(total, first); });
+        OPENMOO2_LOG_DEBUG("ui", "planets list: star {} is at row {}, first row {}", star, index, first);
+        return true;
+    }
     // The original sets the first row to the planet's place and the position by its own formula; the next drawing pass
     // of the bar (planets_list_bar_frame) clamps the position and moves the row with it.
     state.first = static_cast<std::size_t>(index);
@@ -1399,8 +1405,8 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
                 state_.scanned_star = static_cast<std::int32_t>(i);  // a click on a star scans it ...
                 state_.scan_by_ship = false;
                 OPENMOO2_LOG_DEBUG("ui", "planets list: star {} clicked on the small map", i);
-                if (state_.list.order.size() > layout_.rows() && !planets_list_show_star(state_, view_, i) &&
-                    !closed_box) {
+                if (state_.list.order.size() > layout_.rows() &&
+                    !planets_list_show_star(state_, view_, i, !original_orders_) && !closed_box) {
                     // ... and scrolls the list to it; a star without listed planets opens the warning box instead
                     OPENMOO2_LOG_DEBUG("ui", "planets list: star {} has no listed planet, warning box", i);
                     state_.warning_open = true;
@@ -1540,6 +1546,9 @@ Transition PlanetsListScreen::tick() {
             planets_list_view_changed(state_, view_, fresh->view);
             view_ = std::move(fresh->view);
             art_ = std::move(fresh->art);
+            if (!fresh->parsecs.empty()) {
+                parsecs_ = std::move(fresh->parsecs);
+            }
             check_buttons_ = true;
             state_.refiltered = false;
             for (sim::PlanetsListShip& ship : view_.ships) {
