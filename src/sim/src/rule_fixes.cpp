@@ -83,6 +83,7 @@ void apply_rule_fixes(DiplomacyRules& rules, std::span<const std::string> enable
     rules.fix_relation_overflow = on("fix.diplomacy.relation_overflow");
     rules.fix_spy_truce_pair = on("fix.diplomacy.spy_truce_pair");
     rules.fix_human_exchange_list = on("fix.diplomacy.human_exchange_list");
+    rules.fix_demand_dear_tech = on("fix.diplomacy.demand_dear_tech");
     rules.fix_secret_attacks = on("fix.ai.secret_attacks");
     rules.fix_joint_war_price = on("fix.diplomacy.joint_war_price");
 }
