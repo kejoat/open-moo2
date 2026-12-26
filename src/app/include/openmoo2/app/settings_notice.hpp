@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The notice about lines of the settings file that are not understood (#1092, Remake only): once, and again only when
-// these lines have changed. The log says all of them at every start.
+// The notice about lines of the settings file that are not understood (#1092), and about values the player has written
+// without taking the '#' away (#1060). Remake only; once, and again only when these lines have changed. The log says
+// all of them at every start.
 #include <filesystem>
 #include <span>
 #include <string>

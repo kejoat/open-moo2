@@ -12,6 +12,7 @@
 #include "openmoo2/content/first_start.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/folder_lock.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
@@ -93,17 +94,26 @@ std::string write_text(const fs::path& file, const std::string& text) {
 }
 
 // Writes the settings `text` over a file that held `bytes`. When `text` was not made from these very bytes (another
-// encoding, no text at all, #669), they are kept in a copy first; without a copy nothing is written.
-std::string write_over(const fs::path& file, const std::string& bytes, bool as_it_was, const std::string& text) {
-    if (!as_it_was) {
-        const auto kept = keep_old_copy(file, bytes_of(bytes));
-        if (!kept) {
-            return std::format("'{}' is not changed: {}", content::to_utf8(file), kept.error());
-        }
-        OPENMOO2_LOG_INFO("app", "'{}' is written as UTF-8 text; the file as it was is '{}'", log::path_str(file),
-                          log::path_str(kept->file.filename()));
+// encoding, no text at all, #669) or leaves something of an older version out (#1060), they are kept in a copy first;
+// without a copy nothing is written. `lock`: the folder, which the caller holds.
+std::string write_over(const FolderLock& lock, const fs::path& file, const std::string& bytes, bool as_it_was,
+                       const std::string& text) {
+    if (as_it_was) {
+        return write_text(file, text);
     }
-    return write_text(file, text);
+    const auto kept = keep_old_copy(file, bytes_of(bytes));
+    if (!kept) {
+        return std::format("'{}' is not changed: {}", content::to_utf8(file), kept.error());
+    }
+    std::string error = write_text(file, text);
+    if (error.empty()) {
+        OPENMOO2_LOG_INFO("app", "'{}' is written anew; the file as it was is '{}'", log::path_str(file),
+                          log::path_str(kept->file.filename()));
+    } else if (kept->made && lock.held()) {  // else another program may rely on this copy by now
+        std::error_code ec;
+        fs::remove(kept->file, ec);
+    }
+    return error;
 }
 
 // What the log says about a file whose bytes are no UTF-8 (#1045); empty for every other one.
@@ -117,6 +127,14 @@ std::string encoding_note(const fs::path& file, const std::string& bytes) {
         "and accents",
         content::to_utf8(file), line,
         kNamesAreText ? "such lines are read in the old encoding of this Windows" : "such lines count as they are");
+}
+
+// The log says when the player's notes could not be taken along; the copy beside the file has them.
+void report_left_out(const fs::path& file, const WrittenConfig& written) {
+    if (!written.problem.empty()) {
+        OPENMOO2_LOG_WARN("config", "'{}' gets its settings alone, without the notes in it: {}", log::path_str(file),
+                          written.problem);
+    }
 }
 
 // A file the player protected is not to be changed; replacing it would work on some systems all the same.
@@ -184,6 +202,7 @@ ConfigLocation locate_config(const Options& options, const ConfigPlaces& places)
 // Reads a configuration file; what is not understood becomes a warning.
 LoadedConfig load_config(const fs::path& file, std::chrono::milliseconds patience) {
     LoadedConfig out;
+    const FolderLock lock(file.parent_path());  // an open file could not be exchanged by another program
     const auto text = read_file_text(file, kMostSettingsBytes, patience);
     if (!text) {
         const ReadError& error = text.error();
@@ -222,8 +241,11 @@ LoadedConfig load_config(const fs::path& file, std::chrono::milliseconds patienc
 ConfigCreation create_config(const ConfigLocation& at) {
     ConfigCreation out;
     // Only a file that is certainly not there is written: a folder that does not answer is no missing file (#1113).
-    const auto there = read_file_text(at.file, 0);
-    if (at.file.empty() || there || there.error().why != ReadError::Why::missing) {
+    if (at.file.empty()) {
+        return out;
+    }
+    const FolderLock lock(at.file.parent_path());
+    if (const auto there = read_file_text(at.file, 0); there || there.error().why != ReadError::Why::missing) {
         return out;
     }
     std::error_code ec;
@@ -247,19 +269,19 @@ ConfigCreation create_config(const ConfigLocation& at) {
         }
         ConfigParse parsed = parse_config(*text);
         // Its comments and unknown lines come along; when that cannot be done safely, its values alone.
-        RearrangedConfig ordered = rearrange_config(*text, rule_names());
-        switch (ordered.state) {
-            case RearrangedConfig::State::done:
-                fresh = std::move(ordered.text);
+        RefreshedConfig today = refresh_config(*text, rule_names());
+        switch (today.state) {
+            case RefreshedConfig::State::done:
+                fresh = std::move(today.text);
                 break;
-            case RearrangedConfig::State::in_order:
+            case RefreshedConfig::State::up_to_date:
                 fresh = *text;
                 break;
-            case RearrangedConfig::State::refused:
+            case RefreshedConfig::State::refused:
                 out.problems.push_back(std::format("the comments of '{}' are not taken over, only its settings: {}",
-                                                   content::to_utf8(older), ordered.problem));
+                                                   content::to_utf8(older), today.problem));
                 [[fallthrough]];
-            case RearrangedConfig::State::nothing:
+            case RefreshedConfig::State::nothing:
                 fresh = format_config(parsed.config, rule_names());
                 break;
         }
@@ -278,8 +300,8 @@ ConfigCreation create_config(const ConfigLocation& at) {
     return out;
 }
 
-// Puts an older file in order, once, and keeps the old one beside it.
-ConfigCreation rearrange_file(const fs::path& file) {
+// Brings the file up to date; one of an older version is kept beside it.
+ConfigCreation refresh_file(const fs::path& file) {
     ConfigCreation out;
     std::error_code ec;
     if (file.empty() || !fs::exists(file, ec)) {
@@ -288,42 +310,51 @@ ConfigCreation rearrange_file(const fs::path& file) {
     const std::string name = content::to_utf8(file);
     const auto leave = [&](std::string_view why) {
         out.problems.push_back(
-            std::format("'{}' is of an older version and stays as it is; all its settings count: {}", name, why));
+            std::format("'{}' is not brought up to date and stays as it is; all its settings count: {}", name, why));
         return out;
     };
+    const FolderLock lock(file.parent_path());  // two programs that start at once bring it up to date one by one
     const std::optional<std::string> bytes = read_text(file, kPatience);
     const std::optional<std::string> text = bytes ? config_text(*bytes) : std::nullopt;
     if (!text) {
         return out;  // load_config says it
     }
-    const RearrangedConfig ordered = rearrange_config(*text, rule_names());
-    if (ordered.state == RearrangedConfig::State::refused) {
-        return leave(ordered.problem);
+    const RefreshedConfig today = refresh_config(*text, rule_names());
+    if (today.state == RefreshedConfig::State::refused) {
+        return leave(today.problem);
     }
-    if (ordered.state != RearrangedConfig::State::done) {
+    if (today.state != RefreshedConfig::State::done) {
         return out;
     }
     if (write_protected(file)) {
         return leave("it is write-protected");
     }
-    const auto kept = keep_old_copy(file, bytes_of(*bytes));
-    if (!kept) {
-        return leave(kept.error());
+    // A file whose explanations alone are old needs no copy: nothing of the player is changed.
+    OldCopy old;
+    if (today.copy || *text != *bytes || first_line_not_utf8(*bytes) != 0) {
+        auto kept = keep_old_copy(file, bytes_of(*bytes));
+        if (!kept) {
+            return leave(kept.error());
+        }
+        old = std::move(*kept);
     }
-    const fs::path& backup = kept->file;
-    if (const std::string error = write_text(file, ordered.text); !error.empty()) {
-        if (kept->made) {
-            fs::remove(backup, ec);
+    if (const std::string error = write_text(file, today.text); !error.empty()) {
+        if (old.made && lock.held()) {  // as in write_over
+            fs::remove(old.file, ec);
         }
         return leave(error);
     }
-    if (std::string note = encoding_note(backup, *bytes); !note.empty()) {
+    if (old.file.empty()) {
+        out.done.push_back(std::format("'{}' has the explanations and defaults of this version now", name));
+        return out;
+    }
+    if (std::string note = encoding_note(old.file, *bytes); !note.empty()) {
         out.problems.push_back(std::move(note));  // the new file is UTF-8: nobody else would say it
     }
     out.done.push_back(
-        std::format("'{}' put into the sections of this version; every setting, comment and unknown line "
-                    "is kept, the old file is '{}'",
-                    name, content::to_utf8(backup.filename())));
+        std::format("'{}' written in the form of this version; every changed setting, note and unknown line is kept, "
+                    "the old file is '{}'",
+                    name, content::to_utf8(old.file.filename())));
     return out;
 }
 
@@ -344,12 +375,13 @@ RuleNames rule_names() {
     return names;
 }
 
-// The one change in the player's file; all other lines stay.
+// The one change in the player's file.
 std::string change_program_settings(const fs::path& file, const std::function<void(ProgramSettings&)>& change) {
     std::error_code ec;
     if (file.empty() || !fs::exists(file, ec)) {
         return {};
     }
+    const FolderLock lock(file.parent_path());
     const std::optional<std::string> text = read_text(file);
     if (!text) {
         return std::format("cannot read '{}'; the choice is not saved", content::to_utf8(file));
@@ -361,8 +393,12 @@ std::string change_program_settings(const fs::path& file, const std::function<vo
     const PlayerConfig before = parse_config(*plain).config;
     PlayerConfig config = before;
     change(config.program);
-    return config == before ? std::string{}
-                            : write_over(file, *text, plain == text, update_config(*plain, config, rule_names()));
+    if (config == before) {
+        return {};
+    }
+    const WrittenConfig written = write_config(*plain, before, config, rule_names());
+    report_left_out(file, written);
+    return write_over(lock, file, *text, plain == text && !written.copy, written.text);
 }
 
 LoadedConfig SettingsFile::load() {
@@ -374,16 +410,17 @@ LoadedConfig SettingsFile::load() {
     return loaded;
 }
 
-// Saves what this run has changed; every other line stays as it is in the file now.
-std::string SettingsFile::save(const ComfortSettings& settings, std::chrono::milliseconds patience) {
+// Saves what this run has changed; everything else of the player stays as it is in the file now.
+std::string SettingsFile::save(const ComfortSettings& settings, std::chrono::milliseconds patience,
+                               std::span<const std::string> released) {
     if (file_.empty()) {
         return {};
     }
     const auto refused = [](const fs::path& file, const ReadError& why) {
         return std::format("cannot read '{}': {}; the settings are not saved", content::to_utf8(file), why.text());
     };
-    auto text = read_file_text(file_, kMostSettingsBytes, patience);
-    if (!text && text.error().why == ReadError::Why::missing && !older_.empty()) {
+    if (const auto there = read_file_text(file_, 0);
+        !there && there.error().why == ReadError::Why::missing && !older_.empty()) {
         // The player's settings of an older place come first, else they would be forgotten behind this new file.
         const ConfigCreation taken = create_config({.file = file_, .older = {older_}});
         if (!taken.unread.empty()) {
@@ -396,8 +433,9 @@ std::string SettingsFile::save(const ComfortSettings& settings, std::chrono::mil
             OPENMOO2_LOG_WARN("config", "{}", line);
         }
         older_.clear();
-        text = read_file_text(file_, kMostSettingsBytes, patience);
     }
+    const FolderLock lock(file_.parent_path());  // what another program writes comes before this look or after it
+    const auto text = read_file_text(file_, kMostSettingsBytes, patience);
     std::string error;
     if (!text && text.error().why != ReadError::Why::missing) {
         return refused(file_, text.error());
@@ -408,9 +446,11 @@ std::string SettingsFile::save(const ComfortSettings& settings, std::chrono::mil
     if (!text) {
         error = write_text(file_, format_config(now, rule_names()));
     } else if (!plain) {  // nothing of it counts: a whole new file
-        error = write_over(file_, *text, false, format_config(now, rule_names()));
-    } else if (const std::string updated = update_config(*plain, known_, now, rule_names()); updated != *plain) {
-        error = write_over(file_, *text, *plain == *text, updated);
+        error = write_over(lock, file_, *text, false, format_config(now, rule_names()));
+    } else if (const WrittenConfig written = write_config(*plain, known_, now, rule_names(), released);
+               written.text != *plain) {
+        report_left_out(file_, written);
+        error = write_over(lock, file_, *text, *plain == *text && !written.copy, written.text);
     }
     if (error.empty()) {
         known_ = std::move(now);

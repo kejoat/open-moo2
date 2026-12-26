@@ -55,8 +55,14 @@ void SettingsKeeper::take_window(ProgramChange change) {
     waiting_ = true;
 }
 
+void SettingsKeeper::release(const std::vector<std::string>& keys) {
+    released_.insert(released_.end(), keys.begin(), keys.end());
+    waiting_ = true;
+}
+
 SettingsKeeper::Undo SettingsKeeper::remember() {
     window_changed_ = false;
+    released_.clear();
     lines_.clear();
     waiting_ = false;
     return [this, stored = p_.stored, comfort = p_.comfort, language = p_.session.language,
@@ -79,6 +85,7 @@ SettingsKeeper::Undo SettingsKeeper::remember() {
             call(window);
         }
         lines_.clear();
+        released_.clear();
         waiting_ = false;
         window_changed_ = false;
         // The program wrote the file meanwhile (a save made before an import, #292), with the changes in it.
@@ -99,11 +106,13 @@ void SettingsKeeper::finish() {
 void SettingsKeeper::write(std::chrono::milliseconds patience) {
     waiting_ = false;
     std::ranges::move(std::exchange(lines_, {}), std::back_inserter(late_));
+    std::ranges::move(std::exchange(released_, {}), std::back_inserter(late_released_));
     if (p_.file.path().empty()) {
         late_.clear();
+        late_released_.clear();
         return;
     }
-    std::string error = p_.file.save(p_.stored, patience);
+    std::string error = p_.file.save(p_.stored, patience, late_released_);
     if (error.empty() && !late_.empty()) {
         error = p_.file.change_program([this](ProgramSettings& program) {
             for (const ProgramChange& line : late_) {
@@ -118,6 +127,7 @@ void SettingsKeeper::write(std::chrono::milliseconds patience) {
         return;
     }
     late_.clear();
+    late_released_.clear();
     OPENMOO2_LOG_INFO("app", "settings written to '{}'", log::path_str(p_.file.path()));
 }
 

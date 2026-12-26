@@ -102,24 +102,27 @@ TEST_CASE("configuration file: bad lines are named with line, key and allowed va
     CHECK(p.config == silent_file_config());
 }
 
-TEST_CASE("configuration file: an update touches only the lines whose value changes", "[core][config]") {
+TEST_CASE("configuration file: an update keeps everything of the player's", "[core][config]") {
     std::string text = format_config({});
     CHECK(update_config(text, {}) == text);
 
-    // A file as a player leaves it: own comments, own order and spelling, an unknown line, a wrong value.
+    // A file as a player leaves it: own comments and spelling, an unknown line, a wrong value.
     const std::string own =
         "# mine\r\n[sound]\r\n  Music_Volume=50\r\n; louder\r\neffects_volume = loud\r\n\r\n[mods]\r\nshiny = yes\r\n";
     PlayerConfig c = parse_config(own).config;
     c.comfort.music_volume = 60;
     const std::string out = update_config(own, c);
-    CHECK(out.starts_with("# mine\r\n[sound]\r\n  Music_Volume=60\r\n; louder\r\neffects_volume = loud\r\n"));
-    CHECK(has(out, "[mods]\r\nshiny = yes\r\n"));
+    CHECK(has(out, "\r\n\r\n# mine\r\n\r\n[graphics]\r\n"));
+    CHECK(has(out, "Example: music_volume = 40\r\n  Music_Volume=60\r\n\r\n"));
+    CHECK(
+        has(out, "Example: effects_volume = 80\r\n#effects_volume = 100\r\n; louder\r\neffects_volume = loud\r\n\r\n"));
+    CHECK(out.ends_with("[mods]\r\nshiny = yes\r\n"));
     CHECK(count(out, "\n") == count(out, "\r\n"));
-    CHECK(has(out, "\r\nvoice_volume = 100\r\n"));               // missing keys came in
+    CHECK(has(out, "\r\n#voice_volume = 100\r\n"));              // missing keys came in
     CHECK(out.find("voice_volume = 100") < out.find("[mods]"));  // in their section
     CHECK(count(out, "[sound]") == 1);
     CHECK(count(out, "[graphics]") == 1);
-    CHECK(count(out, "# --- Volume ---") == 0);  // the player's file has keys of it without the heading
+    CHECK(count(out, "## --- Volume ---") == 1);
     CHECK(parse_config(out).config == c);
     CHECK(update_config(out, c) == out);  // stable from then on
 }
@@ -191,7 +194,8 @@ TEST_CASE("configuration file: optional and repeated keys come and go", "[core][
     CHECK(parse_config(update_config("music_volume = 1\nmusic_volume = 2\n", loud)).config == loud);
     // No line end at the end of the file, and a byte order mark at its start.
     const std::string odd = update_config("\xEF\xBB\xBFmusic_volume = 7", loud);
-    CHECK(odd.starts_with("\xEF\xBB\xBFmusic_volume = 7\n"));
+    CHECK(odd.starts_with("\xEF\xBB\xBF## OpenMOO2: "));
+    CHECK(has(odd, "\nmusic_volume = 7\n"));
     CHECK(parse_config(odd).config == loud);
 }
 
@@ -235,8 +239,8 @@ TEST_CASE("config file: only what the program has changed goes into a file other
     CHECK(read.comfort.music_volume == 12);
     CHECK(read.comfort.effects_volume == 5);
     CHECK(read.comfort.skip_intro);
-    CHECK(update_config(text, known, now, {}).starts_with("# new\nmusic_volume = 12\n"));
-    CHECK(update_config(text, known, now, {}).find("mine = 1\n") != std::string::npos);
+    CHECK(has(update_config(text, known, now, {}), "\n# new\nmusic_volume = 12\n"));
+    CHECK(has(update_config(text, known, now, {}), "\nmine = 1\n"));
     // What the file does not have comes from the program: a file that was emptied gets everything back.
     CHECK(parse_config(update_config("", known, now, {})).config == now);
     // A program that could not read the file at its start keeps what an old line of the file stands for.

@@ -305,6 +305,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_page(Session& s
     if (host.remember) {
         screen->set_cancel(host.remember());
     }
+    screen->set_released(host.released);
     screen->set_action_handler([&session, &host, self = screen.get()](std::string_view what) {
         return open_window(session, host, *self, what);
     });

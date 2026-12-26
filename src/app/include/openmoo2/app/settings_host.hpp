@@ -34,7 +34,8 @@ struct SettingsHost {
     // Remembers everything as a page opens; what it returns brings it back (SettingsKeeper::remember). Unset = Cancel
     // hands the old values to `changed`.
     std::function<std::function<void()>()> remember{};
-    bool start_is_set = false;  // the command line decides over every start
+    ui::SettingsScreen::Released released{};  // the rows "Default" has put back
+    bool start_is_set = false;                // the command line decides over every start
     DisplayRows::Chosen display_chosen{};
     // Settings of the program that are no ComfortSettings, and whether the command line has said something else.
     struct ProgramSwitch {

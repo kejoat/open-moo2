@@ -87,7 +87,8 @@ TEST_CASE("settings pages: a row writes the line of the file that bears its name
     const Pages pages;
     const auto line = [](const ComfortSettings& v, std::string_view key) {
         const std::string text = "\n" + format_comfort_settings(v);
-        const std::size_t at = text.find("\n" + std::string{key} + " = ");
+        std::size_t at = text.find("\n" + std::string{key} + " = ");
+        at = at == std::string::npos ? text.find("\n#" + std::string{key} + " = ") : at;  // its default (#1060)
         return at == std::string::npos ? std::string{} : text.substr(at + 1, text.find('\n', at + 1) - at - 1);
     };
     std::size_t checked = 0;

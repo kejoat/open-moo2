@@ -91,11 +91,13 @@ TEST_CASE("remembered window: a file with the old default does not lock the play
     // `true` was never written by the program: a wish.
     CHECK(app::start_display(started({}, "fullscreen = true")).fullscreen == true);
     CHECK(app::start_display(started({}, "fullscreen = true\nstart_as = window")).fullscreen == false);
-    // Saving adds the new setting with its comment and leaves the old line alone.
+    // Saving adds the new setting with its explanation; the old line goes, for nobody has chosen it (#1060).
     const std::string before = "[graphics]\nfullscreen = false\n";
     const std::string after = update_config(before, parse_config(before).config);
-    CHECK(after.find("fullscreen = false\n") != std::string::npos);
-    CHECK(after.find("start_as = auto\n") != std::string::npos);
+    CHECK(after.find("fullscreen = false") == std::string::npos);
+    CHECK(after.find("\n#start_as = auto\n") != std::string::npos);
+    const std::string wish = "[graphics]\nfullscreen = true\n";
+    CHECK(update_config(wish, parse_config(wish).config).find("\nfullscreen = true\n") != std::string::npos);
     CHECK(parse_config(before).warnings.empty());
     CHECK(format_config({}).find("\nfullscreen =") == std::string::npos);
 }
@@ -249,7 +251,7 @@ TEST_CASE("what the player chooses in the settings counts at the next start, wha
     // Shown as: the line of the file changes, also the old one; an open line stays open.
     const auto to_window = [&](platform::Window&, const auto& rows) { rows[0].set(none, 1); };
     CHECK_FALSE(run("# mine\nstart_as = fullscreen\n", to_window).fullscreen);
-    CHECK(read(file).starts_with("# mine\nstart_as = window\n"));
+    CHECK(read(file).find("\n# mine\nstart_as = window\n") != std::string::npos);
     CHECK_FALSE(run("fullscreen = true\n", to_window).fullscreen);
     CHECK(read(file).find("start_as = window\n") != std::string::npos);
     CHECK_FALSE(run("start_as = auto\n", to_window).fullscreen);
@@ -264,7 +266,7 @@ TEST_CASE("what the player chooses in the settings counts at the next start, wha
         rows[2].set(none, 0);
     };
     CHECK(run("resolution = 800x600\n", automatic).resolution == render::Size{});
-    CHECK(read(file).starts_with("resolution = auto\n"));
+    CHECK(read(file).find("\n#resolution = auto\n") != std::string::npos);
     CHECK(run("resolution = 800x600\n", [](auto&, const auto&) {}).resolution == render::Size{800, 600});
 
     // The size of the window.
@@ -287,7 +289,7 @@ TEST_CASE("what the player chooses in the settings counts at the next start, wha
     platform::DisplayControl control(device, platform::plan_start(device.all, {}), {}, {640, 480});
     control.choose_monitor(2);
     CHECK(app::change_program_settings(file, app::display_change(control, app::DisplayChoice::monitor)).empty());
-    CHECK(read(file).starts_with("monitor = Right\n"));
+    CHECK(read(file).find("\nmonitor = Right\n") != std::string::npos);
     std::ofstream(file, std::ios::binary) << "monitor = auto\n";
     CHECK(app::change_program_settings(file, app::display_change(control, app::DisplayChoice::monitor)).empty());
     CHECK(read(file) == "monitor = auto\n");

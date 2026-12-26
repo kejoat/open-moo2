@@ -3,8 +3,9 @@
 #pragma once
 // The configuration file openmoo2.ini (#318, docs/configuration.md): every setting that lasts, in sections. One table
 // (config_file.cpp) describes every key; the file with its comments, the warnings and the example in the documentation
-// come from it; the order and the sections are in setting_places.hpp (#601). This is the pure part; where the file
-// lies, reading and writing it is app::settings_store.
+// come from it; the order and the sections are in setting_places.hpp (#601). A setting nobody has changed stands there
+// as `#key = default` (#1060, docs/design/settings-file.md). This is the pure part; where the file lies, reading and
+// writing it is app::settings_store.
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -68,8 +69,8 @@ struct PlayerConfig {
     friend bool operator==(const PlayerConfig&, const PlayerConfig&) = default;
 };
 
-// What counts for the settings a player's file does not name: the defaults, but for one that was changed for new
-// players only the value of before (#1055: widescreen = crisp).
+// What counts for the settings a file of an older version does not name: the defaults, but for one that was changed for
+// new players only the value of before (#1055: widescreen = crisp). A file of this version means its defaults.
 [[nodiscard]] PlayerConfig silent_file_config();
 
 // A line that is not understood (#1092).
@@ -77,6 +78,7 @@ struct ConfigMistake {
     int line = 0;
     std::string text{};          // as it stands in the file, without the blanks around it
     bool known_setting = false;  // only its value is wrong: the default counts
+    bool switched_off = false;   // a value of the player's behind a '#', where nothing else is chosen (#1060)
     friend bool operator==(const ConfigMistake&, const ConfigMistake&) = default;
 };
 
@@ -88,8 +90,9 @@ struct ConfigParse {
 };
 
 // `key = value` lines; `#` or `;` starts a comment line, `[name]` a section. Key names are unique, so a key counts in
-// any section, and the older settings.ini (no sections) reads the same. A bad line leaves its key at
-// silent_file_config().
+// any section, and the older settings.ini (no sections) reads the same. `#key = value` switches a line off: the
+// default of this version counts. In a file of an older version, where no line has a '#', a line with the default of
+// that version means the same. A bad line leaves its key at the default.
 [[nodiscard]] ConfigParse parse_config(std::string_view text);
 
 // The text of a configuration file from its bytes: UTF-16 with a byte order mark ("Unicode" of some editors) becomes
@@ -112,30 +115,39 @@ using RuleNames = std::span<const RuleName>;
 // A whole new file with every key and its comment.
 [[nodiscard]] std::string format_config(const PlayerConfig& config, RuleNames rules = {});
 
-// `text` (an existing file) with the values of `config`. Only lines whose value changes are touched: comments, order,
-// line ends and unknown lines stay. Missing keys are added to their section with their comment.
-[[nodiscard]] std::string update_config(std::string_view text, const PlayerConfig& config, RuleNames rules = {});
-// The same for a file that others may have changed, or that could not be read before (#1113): only what differs between
-// `known`, what the program took the file to say, and `config` is written; every other line stays as it is now.
+// `text` (an existing file) written anew: sections, explanations and defaults of this version, the player's values,
+// notes, unknown lines and line ends. `known` is what the program took the file to say; only what differs from it in
+// `config` changes, for others may have changed the file since, or nobody could read it before (#1113). A setting that
+// gets its default stands behind a '#' again. `key = default` written by hand stays, but for the keys in `released`
+// ("Default" on a page).
+struct WrittenConfig {
+    std::string text{};
+    bool copy = false;      // lines of the old file are not in it: keep that one beside it
+    std::string problem{};  // why `text` has the values alone, without notes and unknown lines (then `copy` is set)
+};
+[[nodiscard]] WrittenConfig write_config(std::string_view text, const PlayerConfig& known, const PlayerConfig& config,
+                                         RuleNames rules = {}, std::span<const std::string> released = {});
+// Its text alone; the short form knows what the file says now.
 [[nodiscard]] std::string update_config(std::string_view text, const PlayerConfig& known, const PlayerConfig& config,
                                         RuleNames rules);
+[[nodiscard]] std::string update_config(std::string_view text, const PlayerConfig& config, RuleNames rules = {});
 
-// A file of a version before #601 in the sections and the order of this one. Every value, every comment of the player
-// and every line the program does not know stays: comments with their setting, unknown lines with the setting above
-// them, sections of the player at the end. Only the comments the program itself wrote are exchanged. The result is
-// checked against the old text; when anything would be lost, the state is `refused`.
-struct RearrangedConfig {
+// The same without a change, at the start of the program: a file of an older version, or one whose explanations and
+// defaults are not those of this one. The result is checked against the old text; when a value would change or a line
+// of the player would be lost, the state is `refused`.
+struct RefreshedConfig {
     enum class State : std::uint8_t {
-        nothing,   // no setting in it, so there is nothing to put in order
-        in_order,  // has the sections of this version already
-        done,      // `text` is the new file
-        refused,   // the file has to stay as it is; `problem` says why
+        nothing,     // no setting in it, so there is nothing to write
+        up_to_date,  // written anew it would be the same
+        done,        // `text` is the new file
+        refused,     // the file has to stay as it is; `problem` says why
     };
     State state = State::nothing;
     std::string text{};
+    bool copy = false;  // see WrittenConfig
     std::string problem{};
 };
-[[nodiscard]] RearrangedConfig rearrange_config(std::string_view text, RuleNames rules = {});
+[[nodiscard]] RefreshedConfig refresh_config(std::string_view text, RuleNames rules = {});
 
 // "key = value" of every setting that differs from the default, for the log. Texts of the player are only counted.
 [[nodiscard]] std::vector<std::string> changed_settings(const PlayerConfig& config);

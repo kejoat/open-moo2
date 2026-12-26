@@ -124,6 +124,9 @@ public:
     // player cancels and something was changed; the handler hears nothing more. Without it (tests) the handler gets the
     // old values once more.
     void set_cancel(std::function<void()> undo) { undo_ = std::move(undo); }
+    // Hears which rows "Default" has put back (their keys), also those that had their default already (#1060).
+    using Released = std::function<void(const std::vector<std::string>& keys)>;
+    void set_released(Released released) { released_ = std::move(released); }
     // A window that an action row opened changes a value while this screen waits under it (the keys #299, the rules).
     void change(const std::function<void(ComfortSettings& values)>& how) {
         how(values_);
@@ -156,6 +159,7 @@ private:
     ComfortSettings opened_;  // for Cancel
     bool touched_ = false;    // something was changed since
     std::function<void()> undo_{};
+    Released released_{};
     SettingsHandler handler_;
     SettingsList list_;
     std::vector<SettingsLine> lines_;

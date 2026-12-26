@@ -173,6 +173,16 @@ void SettingsScreen::restore_defaults() {
             row.set(values_, *row.standard);
         }
     }
+    if (released_) {
+        std::vector<std::string> keys;
+        for (const SettingRow& row : list_.rows) {
+            const bool stays = row.reset && !*row.reset;
+            if (!stays && !locked(row)) {
+                keys.emplace_back(row.key);
+            }
+        }
+        released_(keys);
+    }
     changed();
 }
 

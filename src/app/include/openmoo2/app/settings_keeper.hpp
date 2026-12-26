@@ -43,6 +43,8 @@ public:
     void take_program(ProgramChange change);
     // The same for the window's settings.
     void take_window(ProgramChange change);
+    // "Default" has put these keys back: a line that names their default stands behind a '#' again (#1060).
+    void release(const std::vector<std::string>& keys);
     // Remembers everything as it is now, when a page opens. The result is what Cancel does.
     [[nodiscard]] Undo remember();
     // The program ends: what an open page has changed is kept, and what could not be written before is tried again.
@@ -56,6 +58,8 @@ private:
     bool window_changed_ = false;
     std::vector<ProgramChange> lines_{};
     std::vector<ProgramChange> late_{};  // accepted, but the file could not be written yet
+    std::vector<std::string> released_{};
+    std::vector<std::string> late_released_{};
 };
 
 }  // namespace openmoo2::app

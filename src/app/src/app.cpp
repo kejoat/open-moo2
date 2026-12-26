@@ -5222,6 +5222,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         .changed = [&kept_settings](const ComfortSettings& values,
                                     bool accepted) { kept_settings.take(values, accepted); },
         .remember = [&kept_settings] { return kept_settings.remember(); },
+        .released = [&kept_settings](const std::vector<std::string>& keys) { kept_settings.release(keys); },
         .start_is_set = start_is_set,
         .display_chosen = display_chosen,
         .vsync = {.get = [&options] { return options.vsync; },

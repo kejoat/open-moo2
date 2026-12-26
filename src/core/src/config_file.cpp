@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The table of all configuration keys, and reading, writing and updating openmoo2.ini from it (#318). Where a key
-// stands in the file is in setting_places.hpp; files of older versions are put into that order in config_rearrange.cpp
-// (#601).
+// The table of all configuration keys and reading openmoo2.ini with it (#318). Where a key stands in the file is in
+// setting_places.hpp, which line is the player's in config_lines.cpp, and the text is written in config_write.cpp.
 #include "openmoo2/core/config_file.hpp"
 
 #include <algorithm>
@@ -64,14 +63,27 @@ constexpr std::array<HeadingNote, 5> kHeadingNotes{{
      "program's own keys; remove the # to change one."},
 }};
 
-// The top of the file, its groups of lines.
-constexpr std::array<std::string_view, 4> kFileHead{
-    "OpenMOO2: all settings that last. Change them here or in the game (F10 in the Remake).",
-    "A line is `name = value`; lines with # are comments. What the command line (openmoo2 --help) or an "
-    "environment variable says wins over this file; what is missing here has its default.",
-    "Wrong lines are named in the log and ignored. The program keeps your comments when it saves.",
-    "The sections follow the pages of the options; what is on no page comes after them.",
-};
+// The top of the file: how it works, for somebody who has never seen such a file. Line by line as it stands there.
+constexpr auto kFileHead = std::to_array<std::string_view>({
+    "OpenMOO2: the settings of the game. You can change them in the game (F10 in the Remake) or here.",
+    "",
+    "HOW THIS FILE WORKS",
+    "  #music_volume = 100   One # in front: you have not changed this setting. The default counts, and when a",
+    "                        newer version has a better default, you get it by itself.",
+    "  music_volume = 40     No # in front: this is your own choice. It stays, also in newer versions.",
+    "",
+    "To change a setting: take the # away, write your value behind the = and save the file. It counts from the",
+    "next start of the game. Above each setting you find what it does, the values it can have and its default.",
+    "To go back to the default: delete your line. The game writes the line with the # again.",
+    "",
+    "Lines with ## are explanations. The game writes them anew, so do not write into them.",
+    "Your own notes stay where they are. Begin them with ; or with one #, like this:  ; quieter at night",
+    "",
+    "When a new version has to write this file in a new form, it first keeps the old one beside it as",
+    "openmoo2-old.ini, the next time as openmoo2-old-2.ini and so on. It never writes over such a copy.",
+    "A line the game does not understand does nothing; the game names it in its log. What you write behind",
+    "openmoo2 on the command line (see openmoo2 --help) counts more than this file.",
+});
 constexpr std::string_view kOnlyRemake = "Only in the Remake.";
 constexpr std::array<std::string_view, 3> kRuleListHead{
     "The ids: fix. = a mistake of the original is repaired, opt. = the rules change (only in the Remake). In the "
@@ -418,27 +430,34 @@ Key log_modules_key() {
             .write = [](const PlayerConfig& c) { return Lines{c.program.log.modules}; }};
 }
 
+constexpr std::string_view kRecommended = "recommended";
+
 Key rules_key(std::string_view name, std::string_view mode,
               std::optional<std::vector<std::string>> ComfortSettings::* field) {
     return {
         .name = std::string{name},
         .meaning = std::format("The rules of your last new {} game, offered again before the next one: the name of a "
                                "preset, or your own choice: ids of the list above, with a minus before the "
-                               "recommended ones you leave out. No line = recommended.",
+                               "recommended ones you leave out.",
                                mode),
         .values = mode == "Classic" ? "recommended, all, none, or ids with commas between them"
                                     : "recommended, none, or ids with commas between them",
-        .example = "",
+        .example = "none",
         .read =
             [field](PlayerConfig& c, std::string_view text) {
                 c.comfort.*field = rule_ids(text);
                 return true;
             },
+        // In the Remake "recommended" is what counts without a choice. In Classic it is a choice: until the first one
+        // the list of saves for several players is the original's (app/game_menu.cpp).
         .write =
-            [field](const PlayerConfig& c) {
+            [field, same = mode != "Classic"](const PlayerConfig& c) {
                 const auto& ids = c.comfort.*field;
-                return ids ? Lines{joined(*ids)} : Lines{};
+                const std::string text = ids ? joined(*ids) : std::string{};
+                return ids && !(same && text == kRecommended) ? Lines{text} : Lines{};
             },
+        .standard = std::string{kRecommended},
+        .reset = [field](PlayerConfig& c) { (c.comfort.*field).reset(); },
         .optional = true};
 }
 
@@ -448,10 +467,13 @@ Key build_list_key() {
         .meaning = std::format("One line per list, at most {}: the new colonies that get it by themselves | what to "
                                "build, in order | its name.",
                                kMaxBuildLists),
-        .values = "none, every, rich or poor | building numbers, trade, housing | a name",
+        .values = "empty, or none, every, rich or poor | building numbers, trade, housing | a name",
         .example = "every | 1 2 housing | My list",
         .read =
             [](PlayerConfig& c, std::string_view text) {
+                if (text.empty()) {
+                    return true;  // no list, as without the line
+                }
                 auto list = parse_build_list(text);
                 auto& lists = c.comfort.build_lists;
                 if (!list || lists.size() >= kMaxBuildLists) {
@@ -473,6 +495,7 @@ Key build_list_key() {
                 }
                 return out;
             },
+        .reset = [](PlayerConfig& c) { c.comfort.build_lists.clear(); },
         .optional = true,
         .several = true,
         .own_text = true};
@@ -499,6 +522,7 @@ Key action_key(std::size_t index) {
                     const auto& keys = c.comfort.keys.keys[index];
                     return keys == kKeyActions[index].keys ? Lines{} : Lines{key_names(keys)};
                 },
+            .standard = key_names(action.keys),
             .optional = true,
             .short_comment = true};
 }
@@ -569,7 +593,7 @@ void add_window_keys(std::vector<Key>& t) {
         choice_key("widescreen",
                    "Use the whole window (wider and higher map, longer lists): crisp = whole pixel sizes and more "
                    "rows where that is possible, fill = always the original's 480 rows, larger and a little softer, "
-                   "off = 640x480 with bars. A file without this line means crisp.",
+                   "off = 640x480 with bars.",
                    std::array<std::string_view, 3>{"off", "crisp", "fill"}, "crisp",
                    [](auto& c) -> auto& { return c.comfort.widescreen; }));
     t.push_back(
@@ -648,7 +672,7 @@ void add_battle_panel_keys(std::vector<Key>& t) {
         "delete this line.";
     for (const Old& o : kOld) {
         t.push_back(flag_key(o.key, kGone, [m = o.on](auto& c) -> auto& { return c.program.old_battle.*m; }));
-        t.back().old = t.back().replaced = true;
+        t.back().old = true;
     }
     // Which window got room first (#891): the tiles have an order of their own.
     t.push_back({.name = "battle_window_order",
@@ -661,16 +685,18 @@ void add_battle_panel_keys(std::vector<Key>& t) {
                          return Lines{
                              "numbers, specials, crew, ships_to_move, target_systems, target_weapons, target_crew"};
                      }});
-    t.back().old = t.back().replaced = true;
+    t.back().old = true;
 }
+
+}  // namespace
 
 // A file from before the tiles: a window that was switched off is hidden, and all of them off was the panel of the
 // original.
-void take_over_windows(PlayerConfig& c) {
-    const OldBattleWindows& old = c.program.old_battle;
+void take_over_windows(PlayerConfig& c, const OldBattleWindows& old) {
+    const OldBattleWindows& all = c.program.old_battle;
     ComfortFeatures& on = c.comfort.comforts;
-    const bool target = old.target_systems || old.target_weapons || old.target_crew;
-    if (!on.battle_numbers && !old.specials && !old.crew && !old.ships_to_move && !target) {
+    const bool target = all.target_systems || all.target_weapons || all.target_crew;
+    if (!on.battle_numbers && !all.specials && !all.crew && !all.ships_to_move && !target) {
         on.battle_tiles = false;
         return;
     }
@@ -686,6 +712,8 @@ void take_over_windows(PlayerConfig& c) {
     hide(on.battle_panel.target, BattleContent::weapons, old.target_weapons);
     hide(on.battle_panel.target, BattleContent::crew, old.target_crew);
 }
+
+namespace {
 
 // The explanation of a switch as a comment: the keys in it are the program's own, since a comment stays as it was
 // written, and the lines that give the player's own ones are named.
@@ -831,6 +859,17 @@ void add_other_keys(std::vector<Key>& t) {
                            2, [](auto& c) -> auto& { return c.comfort.tutorial_step; }));
 }
 
+// The default of a key as the file shows it, and the way back to it.
+void fill_in_default(Key& key) {
+    key.fresh = key.write(PlayerConfig{});
+    if (key.standard.empty() && !key.fresh.empty()) {
+        key.standard = key.fresh.front();
+    }
+    if (!key.reset) {
+        key.reset = [read = key.read, standard = key.standard](PlayerConfig& c) { read(c, standard); };
+    }
+}
+
 // Whether a comfort setting does nothing in Classic: another value of it is lost there.
 bool lost_in_classic(const Key& key) {
     PlayerConfig changed;
@@ -859,6 +898,7 @@ const std::vector<Key>& table() {
             key.section = place == kNoSettingPlace ? kSections.back().name : kSettingPlaces[place].section;
             key.heading = place == kNoSettingPlace ? std::string_view{} : kSettingPlaces[place].heading;
             key.remake_only = key.remake_only || lost_in_classic(key);
+            fill_in_default(key);
         }
         std::ranges::stable_sort(t, {}, [](const Key& key) { return setting_place(key.name); });
         return t;
@@ -876,16 +916,7 @@ const Key* find_key(std::string_view name) {
 
 // --- lines of a file ------------------------------------------------------------------------------------------------
 
-// `key = value`; nullopt without '='.
-std::optional<std::pair<std::string, std::string_view>> split(std::string_view text) {
-    const auto eq = text.find('=');
-    if (eq == std::string_view::npos) {
-        return std::nullopt;
-    }
-    return std::pair{lower(trim(text.substr(0, eq))), trim(text.substr(eq + 1))};
-}
-
-// Recognises a section head, a key line and a switched-off optional key.
+// Recognises a section head, a key line and a switched-off one.
 Line classify(std::string text) {
     Line line{.text = std::move(text)};
     std::string_view body = trim(line.text);
@@ -895,16 +926,12 @@ Line classify(std::string text) {
         line.section = section == kSections.end() ? std::string_view{} : section->name;
         return line;
     }
-    const bool comment = body.starts_with('#') || body.starts_with(';');
-    if (comment) {
-        body.remove_prefix(1);
-    }
-    if (const auto parts = split(body)) {
+    if (const auto parts = parts_of(body)) {
         const Key* key = find_key(parts->first);
-        if (comment) {
-            line.shown = key != nullptr && key->optional ? key : nullptr;
-        } else {
+        if (!is_comment(body)) {
             line.key = key;
+        } else if (key != nullptr && !key->old && value_of(*key, parts->second)) {
+            line.shown = key;  // with another value it is a sentence of the player
         }
     }
     return line;
@@ -912,8 +939,29 @@ Line classify(std::string text) {
 
 }  // namespace
 
-// Breaks `text` at blanks into comment lines of at most 110 characters.
-void add_comment(Lines& out, std::string_view text) {
+std::optional<Lines> value_of(const Key& key, std::string_view value) {
+    PlayerConfig config;
+    return key.read(config, value) ? std::optional{key.write(config)} : std::nullopt;
+}
+
+bool is_comment(std::string_view text) noexcept {
+    return text.starts_with('#') || text.starts_with(';');
+}
+
+std::optional<std::pair<std::string, std::string_view>> parts_of(std::string_view line) {
+    std::string_view text = trim(line);
+    if (is_comment(text)) {
+        text.remove_prefix(1);
+    }
+    const auto eq = text.find('=');
+    if (eq == std::string_view::npos) {
+        return std::nullopt;
+    }
+    return std::pair{lower(trim(text.substr(0, eq))), trim(text.substr(eq + 1))};
+}
+
+// Breaks `text` at blanks.
+void add_comment(Lines& out, std::string_view text, std::string_view mark) {
     constexpr std::size_t kWidth = 108;
     while (!text.empty()) {
         std::size_t end = text.size();
@@ -921,7 +969,7 @@ void add_comment(Lines& out, std::string_view text) {
             end = text.rfind(' ', kWidth);
             end = end == std::string_view::npos ? text.size() : end;
         }
-        out.push_back("# " + std::string{text.substr(0, end)});
+        out.push_back(std::string{mark} + std::string{text.substr(0, end)});
         text = trim(text.substr(end));
     }
 }
@@ -931,94 +979,98 @@ std::string assignment(const Key& key, std::string_view value) {
     return value.empty() ? key.name + " =" : std::format("{} = {}", key.name, value);
 }
 
-// What stands above a key: its meaning, then the allowed values, the default and an example.
-std::vector<Lines> key_comment(const Key& key) {
-    std::vector<Lines> out(1);
-    add_comment(out.back(), key.meaning);
-    if (key.short_comment || key.old) {
-        return out;
-    }
-    std::string facts = std::format("Values: {}.", key.values);
-    if (!key.optional) {
-        const Lines standard = key.write(PlayerConfig{});
-        facts += std::format(" Default: {}.", standard.front().empty() ? "empty" : standard.front());
-        facts += std::format(" Example: {}", assignment(key, key.example));
-    }
-    add_comment(out.emplace_back(), facts);
-    if (key.remake_only) {
-        add_comment(out.emplace_back(), kOnlyRemake);
-    }
-    return out;
-}
-
-// The line or lines of a key.
-Lines key_lines(const Key& key, const Lines& values) {
-    if (values.empty()) {
-        return {"#" + assignment(key, key.example)};
-    }
-    Lines out;
-    for (const std::string& value : values) {
-        out.push_back(assignment(key, value));
-    }
-    return out;
-}
-
-// The top of the file.
-std::vector<Lines> file_head() {
-    std::vector<Lines> out;
-    for (const std::string_view text : kFileHead) {
-        add_comment(out.emplace_back(), text);
-    }
-    return out;
-}
-
-std::string heading_line(std::string_view heading) {
-    return std::format("# --- {} ---", heading);
-}
-
-// What stands below a heading; at the rules the list of them all.
-std::vector<Lines> heading_notes(std::string_view heading, RuleNames rules) {
-    std::vector<Lines> out;
-    if (const auto at = std::ranges::find(kHeadingNotes, heading, &HeadingNote::heading); at != kHeadingNotes.end()) {
-        add_comment(out.emplace_back(), at->note);
-    }
-    if (heading == "Rules" && !rules.empty()) {
-        for (const std::string_view text : kRuleListHead) {
-            add_comment(out.emplace_back(), text);
-        }
-        for (const RuleName& rule : rules) {
-            out.push_back({std::format("#  {} {}: {}",
-                                       rule.held_back     ? '-'
-                                       : rule.recommended ? '*'
-                                                          : ' ',
-                                       rule.id, rule.name)});
-        }
-    }
-    return out;
+std::string untouched_line(const Key& key) {
+    return "#" + assignment(key, key.standard);
 }
 
 namespace {
 
-// All groups of `parts` one below the other.
-void append(Lines& out, const std::vector<Lines>& parts) {
-    for (const Lines& part : parts) {
-        out.insert(out.end(), part.begin(), part.end());
+// What stands above a key. `older`: as before #1060, when an optional key did not say what counts without its line.
+std::vector<Lines> comment_of(const Key& key, bool older) {
+    const std::string_view mark = older ? kOlderMark : kMark;
+    const std::string standard = std::format("Default: {}.", key.standard.empty() ? "empty" : key.standard);
+    std::vector<Lines> out(1);
+    if (key.old || (key.short_comment && older)) {
+        add_comment(out.back(), key.meaning, mark);
+        return out;
     }
+    if (key.short_comment) {
+        add_comment(out.back(), std::format("{}. {}", key.meaning, standard), mark);
+        return out;
+    }
+    add_comment(out.back(), key.meaning, mark);
+    std::string facts = std::format("Values: {}.", key.values);
+    if (!key.optional || !older) {
+        facts += std::format(" {} Example: {}", standard, assignment(key, key.example));
+    }
+    add_comment(out.emplace_back(), facts, mark);
+    if (key.remake_only) {
+        add_comment(out.emplace_back(), kOnlyRemake, mark);
+    }
+    return out;
 }
 
-// A blank line, a heading and its note.
-void add_heading(Lines& out, std::string_view heading, RuleNames rules) {
-    out.emplace_back();
-    out.push_back(heading_line(heading));
-    append(out, heading_notes(heading, rules));
+std::vector<Lines> rule_list_head(std::string_view mark) {
+    std::vector<Lines> out;
+    for (const std::string_view text : kRuleListHead) {
+        add_comment(out.emplace_back(), text, mark);
+    }
+    return out;
 }
 
-// The head of a section.
-void add_section_head(std::vector<std::string>& out, const Section& section) {
-    out.emplace_back();
-    out.push_back(std::format("[{}]", section.name));
-    add_comment(out, section.about);
+}  // namespace
+
+std::vector<Lines> key_comment(const Key& key) {
+    return comment_of(key, false);
 }
+
+std::vector<Lines> older_key_comment(const Key& key) {
+    return comment_of(key, true);
+}
+
+// The top of the file, one paragraph: the player's words can stand below it.
+std::vector<Lines> file_head() {
+    std::vector<Lines> out(1);
+    for (const std::string_view text : kFileHead) {
+        out.back().push_back(text.empty() ? std::string{trim(kMark)} : std::string{kMark} + std::string{text});
+    }
+    return out;
+}
+
+std::string heading_line(std::string_view heading, std::string_view mark) {
+    return std::format("{}--- {} ---", mark, heading);
+}
+
+// What stands below a heading.
+std::vector<Lines> heading_notes(std::string_view heading, std::string_view mark) {
+    std::vector<Lines> out;
+    if (const auto at = std::ranges::find(kHeadingNotes, heading, &HeadingNote::heading); at != kHeadingNotes.end()) {
+        add_comment(out.emplace_back(), at->note, mark);
+    }
+    return out;
+}
+
+// The rules that can be chosen, one below the other.
+std::vector<Lines> rule_list(RuleNames rules) {
+    if (rules.empty()) {
+        return {};
+    }
+    std::vector<Lines> out = rule_list_head(kMark);
+    for (const RuleName& rule : rules) {
+        out.push_back({std::format("{} {} {}: {}", kMark,
+                                   rule.held_back     ? '-'
+                                   : rule.recommended ? '*'
+                                                      : ' ',
+                                   rule.id, rule.name)});
+    }
+    return out;
+}
+
+std::vector<Lines> older_rule_list_head() {
+    return rule_list_head(kOlderMark);
+}
+
+namespace {
 
 constexpr std::string_view kByteOrderMark = "\xEF\xBB\xBF";  // written by some Windows editors
 
@@ -1057,141 +1109,6 @@ std::string join_lines(const TextLines& file) {
     return out;
 }
 
-namespace {
-
-// Replaces the value in a line and keeps what stands before it (indent, spelling and blanks round '=').
-void set_value(Line& line, std::string_view value) {
-    const std::size_t eq = line.text.find('=');
-    const std::size_t from = line.text.find_first_not_of(" \t\r", eq + 1);
-    std::string head = line.text.substr(0, std::min(from, line.text.size()));
-    if (from == std::string::npos) {  // there was no value
-        head = line.text.substr(0, eq + 1) + " ";
-    }
-    line.text = head + std::string{value};
-    line.text.erase(line.text.find_last_not_of(" \t") + 1);  // an empty value leaves no blank behind
-}
-
-// Where the lines of a missing key go: after the key before it under the same heading, else below that heading, else
-// after the key before it in the section, else below the section's head. npos: the file does not have the section.
-std::size_t place_for(const std::vector<Line>& lines, const Key& key) {
-    const auto& keys = table();
-    // Behind the last line of the nearest key before this one, as long as `same` holds.
-    const auto behind = [&](auto same) {
-        for (const Key* before = &key; before != keys.data() && same(*(before - 1));) {
-            --before;
-            for (std::size_t i = lines.size(); i-- > 0;) {
-                if (lines[i].key == before || lines[i].shown == before) {
-                    return i + 1;
-                }
-            }
-        }
-        return std::string::npos;
-    };
-    // Behind the comment that follows line `i`.
-    const auto below = [&](std::size_t i) {
-        ++i;
-        while (i < lines.size() && lines[i].shown == nullptr && trim(lines[i].text).starts_with('#')) {
-            ++i;
-        }
-        return i;
-    };
-    const auto in_section = [&key](const Key& k) { return k.section == key.section; };
-    if (const std::size_t at = behind([&](const Key& k) { return in_section(k) && k.heading == key.heading; });
-        at != std::string::npos) {
-        return at;
-    }
-    if (!key.heading.empty()) {
-        const std::string heading = heading_line(key.heading);
-        const auto at = std::ranges::find_if(lines, [&](const Line& l) { return trim(l.text) == heading; });
-        if (at != lines.end()) {
-            return below(static_cast<std::size_t>(at - lines.begin()));
-        }
-    }
-    if (const std::size_t at = behind(in_section); at != std::string::npos) {
-        return at;
-    }
-    const auto head = std::ranges::find(lines, key.section, &Line::section);
-    return head == lines.end() ? std::string::npos : below(static_cast<std::size_t>(head - lines.begin()));
-}
-
-// Whether the heading of `key` is still to be written: neither it nor a key of it is in the file.
-bool heading_missing(const std::vector<Line>& lines, const Key& key) {
-    if (key.heading.empty()) {
-        return false;
-    }
-    const std::string heading = heading_line(key.heading);
-    return std::ranges::none_of(lines, [&](const Line& l) {
-        const Key* k = l.key != nullptr ? l.key : l.shown;
-        return (k != nullptr && k->section == key.section && k->heading == key.heading) || trim(l.text) == heading;
-    });
-}
-
-// Inserts classified lines at a position.
-void insert_lines(std::vector<Line>& lines, std::size_t at, const std::vector<std::string>& texts) {
-    std::vector<Line> fresh;
-    for (const std::string& text : texts) {
-        fresh.push_back(classify(text));
-    }
-    lines.insert(lines.begin() + static_cast<std::ptrdiff_t>(at), std::make_move_iterator(fresh.begin()),
-                 std::make_move_iterator(fresh.end()));
-}
-
-// Gives a key that stands in the file its new values (an empty list takes its lines away).
-void change_key(std::vector<Line>& lines, const Key& key, const Lines& values) {
-    std::size_t at = lines.size();
-    for (std::size_t i = lines.size(); i-- > 0;) {
-        if (lines[i].key == &key) {
-            at = i;
-            break;  // the last line of a key is the one that counts
-        }
-    }
-    if (!key.several && !values.empty()) {
-        set_value(lines[at], values.front());
-        return;
-    }
-    // Several lines, or none: the new ones take the place of the first old one.
-    const auto first = std::ranges::find(lines, &key, &Line::key);
-    const auto place = static_cast<std::size_t>(first - lines.begin());
-    std::erase_if(lines, [&key](const Line& line) { return line.key == &key; });
-    std::vector<std::string> texts;
-    for (const std::string& value : values) {
-        texts.push_back(assignment(key, value));
-    }
-    if (values.empty() && std::ranges::find(lines, &key, &Line::shown) == lines.end()) {
-        texts.push_back("#" + assignment(key, key.example));
-    }
-    insert_lines(lines, place, texts);
-}
-
-// Writes a key the file does not have yet, in its section.
-void add_key(std::vector<Line>& lines, const Key& key, const Lines& values, RuleNames rules) {
-    // An optional key shown as `#key = ...`: its line goes right below.
-    if (const auto shown = std::ranges::find(lines, &key, &Line::shown); shown != lines.end()) {
-        if (!values.empty()) {
-            std::vector<std::string> texts;
-            for (const std::string& value : values) {
-                texts.push_back(assignment(key, value));
-            }
-            insert_lines(lines, static_cast<std::size_t>(shown - lines.begin()) + 1, texts);
-        }
-        return;
-    }
-    std::size_t at = place_for(lines, key);
-    std::vector<std::string> texts;
-    if (at == std::string::npos) {
-        at = lines.size();
-        add_section_head(texts, *std::ranges::find(kSections, key.section, &Section::name));
-    }
-    if (heading_missing(lines, key)) {
-        add_heading(texts, key.heading, rules);
-    }
-    texts.emplace_back();
-    append(texts, key_comment(key));
-    append(texts, {key_lines(key, values)});
-    insert_lines(lines, at, texts);
-}
-
-}  // namespace
 }  // namespace config_detail
 
 using namespace config_detail;
@@ -1289,14 +1206,16 @@ std::size_t first_line_not_utf8(std::string_view bytes) {
 
 PlayerConfig silent_file_config() {
     PlayerConfig config;
-    config.comfort.widescreen = Widescreen::crisp;
+    for (const OldDefault& before : for_new_players_only()) {
+        find_key(before.key)->read(config, before.value);
+    }
     return config;
 }
 
 ConfigParse parse_config(std::string_view text) {
-    ConfigParse result{.config = silent_file_config()};
+    Reading reading = read_lines(text);
+    ConfigParse result{.config = std::move(reading.config)};
     int line_no = 0;
-    bool tiles = false;
     // A whole sentence for the first ones only: the log of a file that is no settings file stays short.
     constexpr std::size_t kMostSentences = 100;
     const auto warn = [&result](const auto& sentence) {
@@ -1304,15 +1223,22 @@ ConfigParse parse_config(std::string_view text) {
             result.warnings.push_back(sentence());
         }
     };
-    for (const Line& line : split_lines(text).lines) {
+    PlayerConfig tried;  // here the lines are only looked at, `reading` knows which of them count
+    for (const Line& line : reading.file.lines) {
         ++line_no;
-        tiles = tiles || (line.key != nullptr && line.key->name.starts_with("battle_panel_"));
         const std::string_view body = trim(line.text);
-        if (body.empty() || body.starts_with('#') || body.starts_with(';') ||
-            (body.starts_with('[') && body.ends_with(']'))) {
+        if (reading.forgotten[static_cast<std::size_t>(line_no) - 1]) {
+            result.mistakes.push_back(
+                {.line = line_no, .text = std::string{body}, .known_setting = true, .switched_off = true});
+            warn([&] {
+                return std::format("line {}: '{}' has a # in front, so it does not count; the default is kept", line_no,
+                                   body);
+            });
+        }
+        if (body.empty() || is_comment(body) || (body.starts_with('[') && body.ends_with(']'))) {
             continue;
         }
-        const auto parts = split(body);
+        const auto parts = parts_of(body);
         const auto mistake = [&](bool known) {
             result.mistakes.push_back({.line = line_no, .text = std::string{body}, .known_setting = known});
         };
@@ -1322,7 +1248,7 @@ ConfigParse parse_config(std::string_view text) {
         } else if (line.key == nullptr) {
             mistake(false);
             warn([&] { return std::format("line {}: unknown setting '{}' ignored", line_no, parts->first); });
-        } else if (!line.key->read(result.config, parts->second)) {
+        } else if (!line.key->read(tried, parts->second)) {
             mistake(true);
             warn([&] {
                 return std::format("line {}: {} = '{}' is not valid ({}); the default is kept", line_no, parts->first,
@@ -1334,78 +1260,16 @@ ConfigParse parse_config(std::string_view text) {
         result.warnings.push_back(
             std::format("{} more lines are not understood", result.mistakes.size() - result.warnings.size()));
     }
-    if (!tiles) {
-        take_over_windows(result.config);
-    }
     apply_colour_sight(result.config.comfort.access);
     OPENMOO2_LOG_TRACE("core", "configuration read: {} lines, {} warnings", line_no, result.warnings.size());
     return result;
 }
 
-std::string format_config(const PlayerConfig& config, RuleNames rules) {
-    Lines lines;
-    append(lines, file_head());
-    for (const Section& section : kSections) {
-        add_section_head(lines, section);
-        std::string_view heading;
-        for (const Key& key : table()) {
-            if (key.section != section.name || key.old) {
-                continue;
-            }
-            if (key.heading != heading) {
-                heading = key.heading;
-                add_heading(lines, heading, rules);
-            }
-            lines.emplace_back();
-            append(lines, key_comment(key));
-            append(lines, {key_lines(key, key.write(config))});
-        }
-    }
-    std::string out;
-    for (const std::string& line : lines) {
-        out += line;
-        out += '\n';
-    }
-    return out;
-}
-
-std::string update_config(std::string_view text, const PlayerConfig& config, RuleNames rules) {
-    return update_config(text, parse_config(text).config, config, rules);
-}
-
-std::string update_config(std::string_view text, const PlayerConfig& known, const PlayerConfig& config,
-                          RuleNames rules) {
-    // Only keys that are missing or that have changed since `known` are touched.
-    const PlayerConfig before = parse_config(text).config;
-    const PlayerConfig silent = silent_file_config();
-    TextLines file = split_lines(text);
-    for (const Key& key : table()) {
-        if (key.old) {
-            continue;
-        }
-        const Lines wanted = key.write(config);
-        const Lines last = key.write(known);
-        const bool present = std::ranges::find(file.lines, &key, &Line::key) != file.lines.end();
-        if (!present) {
-            // What the program knows of it; without knowing more than what a file without the line means, what this
-            // file means (a line of an older version may stand for this key).
-            const bool ours = wanted != last || last != key.write(silent);
-            OPENMOO2_LOG_TRACE("core", "configuration: key {} added", key.name);
-            add_key(file.lines, key, ours ? wanted : key.write(before), rules);
-        } else if (wanted != last && wanted != key.write(before)) {
-            OPENMOO2_LOG_DEBUG("core", "configuration: key {} changed", key.name);
-            change_key(file.lines, key, wanted);
-        }
-    }
-    return join_lines(file);
-}
-
 std::vector<std::string> changed_settings(const PlayerConfig& config) {
-    const PlayerConfig standard;
     std::vector<std::string> out;
     for (const Key& key : table()) {
         const Lines values = key.write(config);
-        if (values == key.write(standard)) {
+        if (values == key.fresh) {
             continue;
         }
         if (key.own_text) {
@@ -1425,13 +1289,12 @@ std::vector<ConfigKeyInfo> config_keys() {
         if (key.old) {
             continue;
         }
-        const Lines standard = key.write(PlayerConfig{});
         out.push_back({.section = std::string{key.section},
                        .heading = std::string{key.heading},
                        .key = key.name,
                        .meaning = key.meaning,
                        .values = key.values,
-                       .standard = standard.empty() ? std::string{} : standard.front(),
+                       .standard = key.standard,
                        .example = key.example});
     }
     return out;

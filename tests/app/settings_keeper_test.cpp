@@ -114,6 +114,7 @@ struct Running {
                              .rows = ui::page_rows(page, app::all_setting_rows(session, host, &display))});
         screen->set_refresh([this](ComfortSettings&, std::vector<ui::SettingRow>& rows) { display.refresh(rows); });
         screen->set_cancel(keeper.remember());
+        screen->set_released([this](const std::vector<std::string>& keys) { keeper.release(keys); });
         return screen;
     }
 };
@@ -235,6 +236,36 @@ TEST_CASE("settings cancel: Accept writes everything at once, also the lines of 
     next->handle(key(ui::Key::escape));
     CHECK(bytes(run.file) == text);
     CHECK(run.device.full);
+}
+
+TEST_CASE("settings pages: Default puts the # back, also before a default typed by hand (#1060)", "[app][settings]") {
+    const auto line = [](std::string_view was, std::string_view now) {
+        std::string text = format_config({}, app::rule_names());
+        const std::size_t at = text.find(was);
+        REQUIRE(at != std::string::npos);
+        return text.replace(at, was.size(), now);
+    };
+    // One changed setting and one default without its '#', both on the page Sound.
+    std::string text = line("\n#music_volume = 100\n", "\nmusic_volume = 100\n");
+    text.replace(text.find("\n#effects_volume = 100\n"), 23, "\neffects_volume = 40\n");
+    Running run("default", text);
+    const auto press_default = [](ui::SettingsScreen& page) {
+        ui::InputEvent standard = key(ui::Key::character);
+        standard.character = 'd';
+        page.handle(standard);
+    };
+    auto page = run.open(ui::SettingsPage::sound);
+    press_default(*page);
+    page->handle(key(ui::Key::escape));  // Cancel: nothing of it
+    CHECK(bytes(run.file) == text);
+    page = run.open(ui::SettingsPage::sound);
+    page->handle(key(ui::Key::enter));  // Accept without a change
+    CHECK(bytes(run.file) == text);
+    page = run.open(ui::SettingsPage::sound);
+    press_default(*page);
+    CHECK(bytes(run.file) == text);
+    page->handle(key(ui::Key::enter));
+    CHECK(bytes(run.file) == format_config({}, app::rule_names()));
 }
 
 TEST_CASE("settings cancel: a program that ends with a page open keeps the changes (#787)", "[app][settings]") {

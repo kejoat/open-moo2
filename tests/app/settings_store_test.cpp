@@ -10,6 +10,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <thread>
 
 #include "../held_file.hpp"
 #include "../test_tmp.hpp"
@@ -53,6 +54,42 @@ app::Options parsed(std::initializer_list<std::string_view> args) {
 
 }  // namespace
 
+TEST_CASE("configuration store: programs that write in the same moment take nothing from each other (#1060)",
+          "[app][config]") {
+    const auto root = test::unique_root("config-together");
+    const std::string older =
+        "[sound]\n# Music.\n# Values: a whole number 0 to 100. Default: 100. Example: music_volume = 40\n# mine\n"
+        "music_volume = 7\n";
+    constexpr int kRounds = 20;
+    for (int round = 0; round < kRounds; ++round) {
+        INFO("round " << round);
+        const fs::path file = root / std::format("{}", round) / "openmoo2.ini";
+        write(file, older);
+        // Each brings the file of an older version up to date, reads it and changes a setting of its own.
+        const auto start = [&file](int ComfortSettings::* setting) {
+            static_cast<void>(app::refresh_file(file));
+            app::SettingsFile mine(file);
+            ComfortSettings values = mine.load().config.comfort;
+            values.*setting = 33;
+            return mine.save(values, std::chrono::milliseconds{1000});
+        };
+        std::array<std::string, 3> said{};
+        std::thread one([&] { said[0] = start(&ComfortSettings::effects_volume); });
+        std::thread two([&] { said[1] = start(&ComfortSettings::voice_volume); });
+        said[2] = start(&ComfortSettings::animation_speed);
+        one.join();
+        two.join();
+        CHECK(said == std::array<std::string, 3>{});
+        const ComfortSettings now = app::load_config(file).config.comfort;
+        CHECK(now.music_volume == 7);
+        CHECK(now.effects_volume == 33);
+        CHECK(now.voice_volume == 33);
+        CHECK(now.animation_speed == 33);
+        CHECK(read(file).find("\n# mine\nmusic_volume = 7\n") != std::string::npos);
+        CHECK(read(file.parent_path() / "openmoo2-old.ini") == older);
+    }
+}
+
 TEST_CASE("configuration store: a missing file gives the defaults without a warning", "[app][config]") {
     const auto dir = test::unique_root("config-missing");
     const app::LoadedConfig l = app::load_config(dir / "none.ini");
@@ -67,7 +104,7 @@ TEST_CASE("configuration store: only a new player gets the new preset of widescr
     // The first start writes the file with it.
     const app::ConfigLocation fresh{.file = dir / "new" / "openmoo2.ini"};
     CHECK(app::create_config(fresh).problems.empty());
-    CHECK(read(fresh.file).find("\nwidescreen = fill\n") != std::string::npos);
+    CHECK(read(fresh.file).find("\n#widescreen = fill\n") != std::string::npos);
     CHECK(app::load_config(fresh.file).config.comfort.widescreen == Widescreen::fill);
     // A file with the line, without it, empty, and one that is no text.
     const auto file = dir / "openmoo2.ini";
@@ -112,12 +149,12 @@ TEST_CASE("configuration store: saving keeps the player's comments, unknown line
     s.music_volume = 70;
     CHECK(save_settings(file, s).empty());
     const std::string text = read(file);
-    CHECK(text.starts_with("# my own words\nmode = classic\n"));
+    CHECK(text.find("\n# my own words\nmode = classic\n") != std::string::npos);
     std::size_t at = 0;
-    // In the old order, with the missing keys in between.
+    // In the order of the sections.
     for (const std::string_view line : {"\nmusic_volume = 70\n", "\nfuture_key = 5\n", "\nlog_detailed = on\n"}) {
         INFO(line);
-        const std::size_t next = text.find(line, at);  // in the old order, with the missing keys in between
+        const std::size_t next = text.find(line, at);
         REQUIRE(next != std::string::npos);
         at = next;
     }
@@ -268,7 +305,7 @@ TEST_CASE("configuration store: a file of an older version is put in order once,
     const fs::path file = root / "openmoo2.ini";
     const std::string old = "[window]\n# mine\nvsync = false\r\nfuture = 1\n[sound]\nmusic_volume = 5\n";
     write(file, old);
-    const app::ConfigCreation first = app::rearrange_file(file);
+    const app::ConfigCreation first = app::refresh_file(file);
     CHECK(first.problems.empty());
     REQUIRE(first.done.size() == 1);
     CHECK(first.done[0].find("openmoo2-old.ini") != std::string::npos);
@@ -279,20 +316,20 @@ TEST_CASE("configuration store: a file of an older version is put in order once,
     CHECK(app::load_config(file).config == parse_config(old).config);
 
     // Every later start leaves it alone.
-    CHECK(app::rearrange_file(file).done.empty());
+    CHECK(app::refresh_file(file).done.empty());
     CHECK(read(file) == now);
     CHECK_FALSE(fs::exists(root / "openmoo2-old-2.ini"));
     // Another old file does not write over the first copy; the same one needs no second copy.
     write(file, "[window]\nvsync = true\n");
-    CHECK(app::rearrange_file(file).done.size() == 1);
+    CHECK(app::refresh_file(file).done.size() == 1);
     CHECK(read(root / "openmoo2-old.ini") == old);
     CHECK(read(root / "openmoo2-old-2.ini") == "[window]\nvsync = true\n");
     write(file, old);
-    CHECK(app::rearrange_file(file).done.size() == 1);
+    CHECK(app::refresh_file(file).done.size() == 1);
     CHECK_FALSE(fs::exists(root / "openmoo2-old-3.ini"));
 
-    CHECK(app::rearrange_file({}).done.empty());
-    CHECK(app::rearrange_file(root / "none.ini").problems.empty());
+    CHECK(app::refresh_file({}).done.empty());
+    CHECK(app::refresh_file(root / "none.ini").problems.empty());
     CHECK_FALSE(fs::exists(root / "none.ini"));
 }
 
@@ -305,7 +342,7 @@ TEST_CASE("configuration store: an older file that cannot be put in order stays 
     write(shut, old);
     fs::permissions(shut, fs::perms::owner_write | fs::perms::group_write | fs::perms::others_write,
                     fs::perm_options::remove);
-    const app::ConfigCreation refused = app::rearrange_file(shut);
+    const app::ConfigCreation refused = app::refresh_file(shut);
     CHECK(refused.done.empty());
     REQUIRE(refused.problems.size() == 1);
     CHECK(refused.problems[0].find("write-protected") != std::string::npos);
@@ -316,7 +353,7 @@ TEST_CASE("configuration store: an older file that cannot be put in order stays 
 
     const fs::path odd = root / "odd" / "openmoo2.ini";
     write(odd, old + std::string(3, '\0'));
-    CHECK(app::rearrange_file(odd).problems.size() == 1);
+    CHECK(app::refresh_file(odd).problems.size() == 1);
     CHECK(read(odd) == old + std::string(3, '\0'));
     CHECK_FALSE(fs::exists(root / "odd" / "openmoo2-old.ini"));
 
@@ -324,11 +361,133 @@ TEST_CASE("configuration store: an older file that cannot be put in order stays 
     const fs::path full = root / "full" / "openmoo2.ini";
     write(full, old);
     fs::create_directories(root / "full" / "openmoo2-old.ini.tmp" / "x");
-    const app::ConfigCreation failed = app::rearrange_file(full);
+    const app::ConfigCreation failed = app::refresh_file(full);
     CHECK(failed.done.empty());
     CHECK(failed.problems.size() == 1);
     CHECK(read(full) == old);
     CHECK_FALSE(fs::exists(root / "full" / "openmoo2-old.ini"));
+}
+
+TEST_CASE("configuration store: a start brings defaults and explanations up to date, without a copy (#1060, #1134)",
+          "[app][config]") {
+    const auto root = test::unique_root("config-refresh");
+    const fs::path file = root / "openmoo2.ini";
+    const auto files = [&root] { return std::distance(fs::directory_iterator(root), fs::directory_iterator{}); };
+    const std::string today = format_config({}, app::rule_names());
+    const auto with = [&today](std::string_view words, std::string_view line) {
+        const std::size_t from = today.find("## Music.\n");
+        const std::size_t end = today.find("\n\n", from);
+        return today.substr(0, from) + std::string{words} + std::string{line} + today.substr(end + 1);
+    };
+    const std::string words =
+        "## Other words.\n## Values: a whole number 0 to 100. Default: 80. Example: music_volume = 40\n";
+    write(file, with(words, "#music_volume = 80\n"));
+    CHECK(app::load_config(file).config.comfort.music_volume == 100);  // also before the file is written
+    const app::ConfigCreation done = app::refresh_file(file);
+    CHECK(done.done.size() == 1);
+    CHECK(done.problems.empty());
+    CHECK(read(file) == today);
+    CHECK(files() == 1);
+    CHECK(app::refresh_file(file).done.empty());
+    // What the player has chosen stays, also the default of now.
+    write(file, with(words, "music_volume = 100\n"));
+    CHECK(app::refresh_file(file).done.size() == 1);
+    CHECK(read(file).find("Default: 100. Example: music_volume = 40\nmusic_volume = 100\n") != std::string::npos);
+    CHECK(files() == 1);
+
+    // Held, no room, an end in the middle, write-protected: the file of before stays and counts.
+    const std::string older =
+        "[sound]\n# Values: a whole number 0 to 100. Default: 80. Example: music_volume = 40\n"
+        "music_volume = 80\neffects_volume = 5\n";
+    for (const std::string& before : {with(words, "music_volume = 7\n"), older}) {
+        write(file, before);
+        const int volume = before == older ? 100 : 7;
+        {
+            const test::HeldFile held(file);
+            if (held.holds()) {
+                CHECK(app::refresh_file(file).done.empty());
+            }
+        }
+        CHECK(read(file) == before);
+        for (const std::size_t room : {std::size_t{0}, std::size_t{20}, before.size() / 2, std::size_t{5000}}) {
+            const DiskFullAfter disk(room);
+            const app::ConfigCreation failed = app::refresh_file(file);
+            CHECK(failed.done.empty());
+            CHECK(failed.problems.size() == 1);
+            CHECK(read(file) == before);
+            CHECK(files() == 1);  // no copy is left behind either
+        }
+        fs::permissions(file, fs::perms::owner_write | fs::perms::group_write | fs::perms::others_write,
+                        fs::perm_options::remove);
+        CHECK(app::refresh_file(file).problems.size() == 1);
+        CHECK(read(file) == before);
+        CHECK(app::load_config(file).config.comfort.music_volume == volume);
+        fs::permissions(file, fs::perms::owner_write, fs::perm_options::add);
+        write(fs::path(file) += ".tmp", "[sou");  // a program that ended while it wrote
+        CHECK(app::refresh_file(file).done.size() == 1);
+        CHECK(app::load_config(file).config.comfort.music_volume == volume);
+        CHECK(files() == (before == older ? 2 : 1));
+    }
+    CHECK(read(root / "openmoo2-old.ini") == older);
+}
+
+TEST_CASE("configuration store: a copy of an older file never goes over another one (#1060)", "[app][config][older]") {
+    const auto root = test::unique_root("config-copies");
+    const fs::path file = root / "openmoo2.ini";
+    // The player has a file of that name himself, and a program of before has kept one.
+    write(root / "openmoo2-old.ini", "mine\n");
+    write(root / "openmoo2-old-2.ini", "[window]\nvsync = true\n");
+    const std::string older = "[window]\nvsync = false\n";
+    write(file, older);
+    CHECK(app::refresh_file(file).done.size() == 1);
+    CHECK(read(root / "openmoo2-old.ini") == "mine\n");
+    CHECK(read(root / "openmoo2-old-2.ini") == "[window]\nvsync = true\n");
+    CHECK(read(root / "openmoo2-old-3.ini") == older);
+    // An older file that comes while the program runs is kept by the save as well.
+    app::SettingsFile run(file);
+    ComfortSettings now = run.load().config.comfort;
+    write(file, "[window]\nvsync = false\n[sound]\n# mine\nmusic_volume = 6\n");
+    now.effects_volume = 9;
+    CHECK(run.save(now).empty());
+    CHECK(read(root / "openmoo2-old-4.ini") == "[window]\nvsync = false\n[sound]\n# mine\nmusic_volume = 6\n");
+    CHECK(read(file).find("\n# mine\nmusic_volume = 6\n") != std::string::npos);
+    CHECK(app::load_config(file).config.comfort.effects_volume == 9);
+}
+
+TEST_CASE("configuration store: what Classic saves leaves the settings of the Remake as they are (#1060)",
+          "[app][config]") {
+    const auto root = test::unique_root("config-classic");
+    const fs::path file = root / "openmoo2.ini";
+    PlayerConfig c;
+    c.comfort.widescreen = Widescreen::off;
+    c.comfort.fade_speed = 200;
+    c.comfort.comforts.tooltips = false;
+    c.comfort.last_rules_remake = std::vector<std::string>{"none"};
+    write(file, format_config(c, app::rule_names()));
+    const std::string before = read(file);
+    app::SettingsFile run(file);
+    ComfortSettings stored = run.load().config.comfort;
+    // Classic plays with the original's values and changes its own switches in what is stored.
+    const ComfortSettings classic = effective_comfort_settings(stored, true);
+    CHECK(classic.widescreen == Widescreen::off);
+    CHECK_FALSE(classic.comforts.tooltips);
+    stored.game.auto_save = false;
+    stored.last_rules_classic = std::vector<std::string>{"recommended"};
+    CHECK(run.save(stored).empty());
+    std::string expected = before;
+    const auto change = [&expected](std::string_view from, std::string_view to) {
+        const std::size_t at = expected.find(from);
+        REQUIRE(at != std::string::npos);
+        expected.replace(at, from.size(), to);
+    };
+    change("\n#game_auto_save = true\n", "\ngame_auto_save = false\n");
+    // Chosen is something else than never chosen there, so it stands without a '#'.
+    change("\n#last_rules_classic = recommended\n", "\nlast_rules_classic = recommended\n");
+    CHECK(read(file) == expected);
+    // In the Remake both mean the same.
+    stored.last_rules_remake = std::vector<std::string>{"recommended"};
+    CHECK(run.save(stored).empty());
+    CHECK(read(file).find("\n#last_rules_remake = recommended\n") != std::string::npos);
 }
 
 TEST_CASE("configuration store: the first start takes the player's comments of an older file along",
@@ -340,7 +499,7 @@ TEST_CASE("configuration store: the first start takes the player's comments of a
     CHECK(app::create_config(at).done.size() == 1);
     CHECK(read(at.file).find("# mine\r\nmusic_volume = 30\r\nfuture = 1\r\n") != std::string::npos);
     CHECK(read(root / "user" / "settings.ini") == old);
-    CHECK(app::rearrange_file(at.file).done.empty());
+    CHECK(app::refresh_file(at.file).done.empty());
 }
 
 TEST_CASE("configuration store: every setting of the menus has a line in the file", "[app][config]") {
@@ -537,7 +696,7 @@ TEST_CASE(
     };
     const std::string bytes = "music_volume = 7\nsave_dir = D:/M\xFCller\n";
     write(dir / "openmoo2.ini", bytes);
-    CHECK(notes(app::rearrange_file(dir / "openmoo2.ini")) == 1);
+    CHECK(notes(app::refresh_file(dir / "openmoo2.ini")) == 1);
     CHECK(read(dir / "openmoo2-old.ini") == bytes);
     CHECK(app::load_config(dir / "openmoo2.ini").config.comfort.music_volume == 7);
     if constexpr (kNamesAreText) {
@@ -589,7 +748,7 @@ TEST_CASE("settings file: one that another program holds at the start keeps the 
     CHECK(after.language_chosen);
     CHECK(after.game.last_slot == 4);
     CHECK(after.skip_intro);
-    CHECK(read(file).starts_with("# mine\n"));
+    CHECK(read(file).find("\n# mine\n") != std::string::npos);
     CHECK(read(file).find("my_line = 5\n") != std::string::npos);
     // And what the player himself changes from now on counts.
     now.music_volume = 60;

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -69,10 +70,11 @@ struct ConfigCreation {
 };
 [[nodiscard]] ConfigCreation create_config(const ConfigLocation& at);
 
-// A file of a version before #601: puts it into today's order (core rearrange_config), with the old file as a copy
-// beside it (openmoo2-old.ini, openmoo2-old-2.ini, ...). Whatever fails, the file stays as it is and a sentence says
-// why. Does nothing with a file that is in order.
-[[nodiscard]] ConfigCreation rearrange_file(const std::filesystem::path& file);
+// The start of the program: writes the file anew when its explanations or defaults are not those of this version (core
+// refresh_config, #1060). A file of an older version stays as a copy beside it: openmoo2-old.ini, then
+// openmoo2-old-2.ini and so on, never over one that is there. Whatever fails, the file stays as it is and a sentence
+// says why. Does nothing with a file that is up to date.
+[[nodiscard]] ConfigCreation refresh_file(const std::filesystem::path& file);
 
 // The rule options for the comment in the file.
 [[nodiscard]] RuleNames rule_names();
@@ -94,10 +96,12 @@ public:
 
     // load_config; what it says is known from now on.
     [[nodiscard]] LoadedConfig load();
-    // Puts what differs in `settings` from what is known into the file (creating it when missing). Comments, order,
-    // unknown lines and the other sections stay. Goes through a temporary file, so a crash never leaves half a file.
-    // Returns the error text (file and reason), empty on success; after an error the next call tries it again.
-    [[nodiscard]] std::string save(const ComfortSettings& settings, std::chrono::milliseconds patience = {});
+    // Puts what differs in `settings` from what is known into the file (creating it when missing). Everything else the
+    // player has in it stays (core write_config). Goes through a temporary file, so a crash never leaves half a file.
+    // `released`: keys that "Default" has put back. Returns the error text (file and reason), empty on success; after
+    // an error the next call tries it again.
+    [[nodiscard]] std::string save(const ComfortSettings& settings, std::chrono::milliseconds patience = {},
+                                   std::span<const std::string> released = {});
     // change_program_settings for this file.
     [[nodiscard]] std::string change_program(const std::function<void(ProgramSettings&)>& change);
     // Whether something of `settings` has not got into the file yet.

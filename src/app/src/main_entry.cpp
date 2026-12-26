@@ -246,9 +246,9 @@ int start(std::span<const std::string_view> args, Start& known) {
     // The configuration file comes before the log, which it sets up; what it has to say is logged below.
     const ConfigLocation at = locate_config(o, config_places());
     ConfigCreation creation = create_config(at);
-    ConfigCreation ordered = rearrange_file(at.file);  // a file of an older version
-    std::ranges::move(ordered.done, std::back_inserter(creation.done));
-    std::ranges::move(ordered.problems, std::back_inserter(creation.problems));
+    ConfigCreation today = refresh_file(at.file);  // of an older version, or with older defaults
+    std::ranges::move(today.done, std::back_inserter(creation.done));
+    std::ranges::move(today.problems, std::back_inserter(creation.problems));
     LoadedConfig loaded = load_config(at.file);  // its warnings come from run(), which reads it again
     PlayerConfig config = std::move(loaded.config);
     if (!known.language && config.comfort.language_chosen) {
