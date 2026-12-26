@@ -73,6 +73,11 @@ std::string_view window_action(std::string_view screen) noexcept {
     return screen == "build-lists" ? "build_lists" : "";
 }
 
+// The screens where "<" and ">" lead to the other colonies.
+bool knows_signs(std::string_view screen) noexcept {
+    return screen == "colony" || screen == "build";
+}
+
 // The key event as if the chord had been pressed.
 InputEvent with_key(InputEvent event, const KeyChord& chord) noexcept {
     event.shift = chord.shift;
@@ -197,6 +202,9 @@ std::optional<InputEvent> apply_key_bindings(std::string_view screen, const Inpu
                 continue;
             }
             const KeyChord& own = bindings.keys[i][slot];
+            if (event.sign != 0 && pressed.shift && !own.shift && knows_signs(screen)) {
+                continue;  // the press writes < or >, a key of this screen; the own key is the sign without Shift
+            }
             const KeyChord& known = action.keys[slot].none() ? action.keys[0] : action.keys[slot];
             if (!own.none() && same_key(own, pressed)) {
                 return own == action.keys[slot] || known.none() ? event : with_key(event, known);
@@ -220,7 +228,7 @@ std::optional<InputEvent> apply_key_bindings(std::string_view screen, const Inpu
 
 InputEvent with_sign(std::string_view screen, InputEvent event, bool original) noexcept {
     if (event.type == InputEvent::Type::key_down && event.sign != 0 && !event.ctrl && !event.alt &&
-        (original || screen == "colony" || screen == "build")) {
+        (original || knows_signs(screen))) {
         event.key = Key::character;
         event.character = event.sign;
     }

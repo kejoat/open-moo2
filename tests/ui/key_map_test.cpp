@@ -393,6 +393,14 @@ TEST_CASE("keys: < and > are keys of the colony screens, in Classic everywhere (
     const auto bound = ui::apply_key_bindings("colony", comma, keys);
     REQUIRE(bound.has_value());
     CHECK(ui::with_sign("colony", *bound, false).character == 'q');
+    // Chosen without Shift it is the comma alone: "<" still leads to the next colony.
+    keys.keys[action("build_lists")][0] = key_of(',');
+    const auto sign = ui::apply_key_bindings("colony", comma, keys);
+    REQUIRE(sign.has_value());
+    CHECK(ui::with_sign("colony", *sign, false).character == '<');
+    const auto plain = ui::apply_key_bindings("colony", letter(','), keys);
+    REQUIRE(plain.has_value());
+    CHECK(plain->character == 'q');
 }
 
 TEST_CASE("keys: a letter with Ctrl or Alt held is no key of a screen (#1387)", "[ui][keys]") {
