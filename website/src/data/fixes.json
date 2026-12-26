@@ -3030,6 +3030,15 @@
 						"en": "With it: the armour bar of such a ship is right.",
 						"de": "Dazu gehört: Der Balken der Panzerung eines solchen Schiffs stimmt."
 					}
+				},
+				{
+					"date": "2026-12-25",
+					"event": "changed",
+					"issue": 1242,
+					"note": {
+						"en": "A ship without a drive no longer blows itself up on AUTO or for the computer when an enemy is near. The original never does that to such a ship.",
+						"de": "Ein Schiff ohne Antrieb sprengt sich bei AUTO und beim Computer nicht mehr selbst, wenn ein Gegner nahe ist. Das Original tut das mit einem solchen Schiff nie."
+					}
 				}
 			]
 		},
@@ -3855,6 +3864,15 @@
 					"note": {
 						"en": "In a bombardment everything hits at once and in every direction, as in 1.31. Before, missiles of small ships did not reach large planets, and weapons that point backwards did not fire. A torpedo that does nothing in a bombardment of 1.31 still counts.",
 						"de": "Beim Bombardieren trifft alles sofort und in jede Richtung, wie in 1.31. Vorher erreichten Raketen kleiner Schiffe große Planeten nicht, und nach hinten gerichtete Waffen feuerten nicht. Ein Torpedo, der beim Bombardieren in 1.31 nichts tut, zählt weiterhin."
+					}
+				},
+				{
+					"date": "2026-12-25",
+					"event": "changed",
+					"issue": 1243,
+					"note": {
+						"en": "The place of a ship that turns on the spot still depended on the view, and so did the defensive fire at it; the switch covers it since.",
+						"de": "Der Ort eines Schiffs, das sich auf der Stelle dreht, hing noch von der Ansicht ab und damit das Abwehrfeuer darauf; seitdem gilt der Schalter auch dafür."
 					}
 				}
 			]
@@ -10830,6 +10848,15 @@
 					"event": "built",
 					"issue": 817,
 					"commit": null
+				},
+				{
+					"date": "2026-12-25",
+					"event": "changed",
+					"issue": 1221,
+					"note": {
+						"en": "The hero could take the last place, and the offer of the same turn then took the money for nobody. That leader goes back to the pool now and can offer himself again.",
+						"de": "Der Held konnte den letzten Platz nehmen, und das Angebot derselben Runde nahm dann das Geld für niemanden. Dieser Anführer geht jetzt zurück in den Vorrat und kann sich später wieder anbieten."
+					}
 				}
 			]
 		},
