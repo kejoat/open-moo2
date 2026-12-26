@@ -125,8 +125,8 @@ struct ComfortSettings {
     AccessSettings access{};
     KeyBindings keys{};  // the player's own keys (#299)            // Modern: accessibility (#297), all off by default
     Widescreen widescreen = Widescreen::fill;
-    // Modern, with Widescreen::crisp (#454): window pixels per dot of the picture, 1 .. kPictureSizeMax; 0 = automatic.
-    // Where it does not fit the window, render::compute_presentation takes the nearest one that does.
+    // Modern, not with Widescreen::off (#454, #1117): window pixels per dot of the picture, 1 .. kPictureSizeMax; 0 =
+    // automatic. Where it does not fit the window, render::compute_presentation takes the nearest one that does.
     int picture_size = 0;
     // The rules of the player's last new game, per mode, offered again in the next Rules window (open-decisions A1):
     // the word of a preset, or ids, with a minus before those left out (sim/remembered_rules.hpp, #1027); an empty list

@@ -188,7 +188,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 2 | monitor: which monitor shows the game | `monitor` | F |
 |  | 3 | resolution: the monitor's own or a smaller one | `resolution` | F |
 |  | 4 | use of a wide window | `widescreen` | F |
-|  | 5 | picture size of map, battles and lists: automatic or a smaller step (#454); dimmed unless a wide window is used "Crisp" | `picture_size` | - |
+|  | 5 | picture size of map, battles and lists: automatic or a smaller step (#454); dimmed while Widescreen is off | `picture_size` | - |
 |  | 6 | no tearing (VSync) | `vsync` | - |
 | Movement | 7 | speed of the fades | `fade_speed` | F |
 |  | 8 | speed of the animations | `animation_speed` | F |
