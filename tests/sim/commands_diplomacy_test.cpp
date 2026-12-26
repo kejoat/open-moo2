@@ -3,6 +3,7 @@
 // Diplomacy commands (docs/re/diplomacy-actions.md, issue #190) on a small hand-made state: treaty proposals, ending
 // treaties, declaring war, surrender, the ignore and spy-mode buttons, their refusals and the text form. The parity
 // with the original is the data-gated commands_diplomacy_parity_test.cpp.
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib>
@@ -799,34 +800,68 @@ TEST_CASE("diplomacy commands: an exchange of technology names what cannot chang
     CHECK(s.rng.rnd(1000) == rng_before.rnd(1000));  // no draw was made
 }
 
-TEST_CASE("diplomacy commands: an exchange for a technology demanded a moment before (#1227)",
+TEST_CASE("diplomacy commands: an exchange after a demand in the same audience (#1227)",
           "[commands][diplomacy][fixes]") {
-    constexpr int kTaken = 130, kGiven = 129;
-    for (const bool fix : {false, true}) {
-        CAPTURE(fix);
-        TurnRules rules = classic_rules();
-        rules.diplomacy.fix_exchange_demanded_tech = fix;
-        TurnState s = poor_and_rich(90);
-        s.players.w8(kAi, dip::kAppState + kGiven, 0);
-        s.players.w8(kHuman, dip::kAppState + kGiven, 3);
-        // The demand: tried until the empire says yes.
-        CommandResult r;
-        TurnState t = s;
-        for (std::uint32_t seed = 1; seed <= 400 && r.answer != 1; ++seed) {
-            t = s;
-            t.rng = Rng(seed * 7919U);
-            r = apply_command(t, rules, cmd(Demand{.other = kAi, .kind = 6, .target = kTaken}));
-            REQUIRE(r.ok());
+    constexpr int kGiven = 129;
+    // What was demanded, and the line of the exchange taken after it. A technology can bring a second one (24 brings
+    // 14), and a better one of a kind (203) makes a lower one (191) worthless; that one can still be had.
+    struct Case {
+        int demanded;
+        int line;
+        bool known;  // the line's technology came with the demand
+    };
+    for (const Case& c : {Case{130, 130, true}, Case{24, 14, true}, Case{203, 191, false}}) {
+        for (const bool fix : {false, true}) {
+            CAPTURE(c.demanded, c.line, fix);
+            TurnRules rules = classic_rules();
+            rules.diplomacy.fix_exchange_demanded_tech = fix;
+            TurnState s = poor_and_rich(90);
+            s.players.w8(kAi, dip::kAppState + kGiven, 0);
+            s.players.w8(kHuman, dip::kAppState + kGiven, 3);
+            for (int field = 1; field < kResearchFields; ++field) {
+                s.players.w8(kAi, 0xC4 + field, 3);  // far ahead: it says yes sooner
+            }
+            // The demand: with more and more finished fields on every level, which changes the price, until it says
+            // yes.
+            CommandResult r;
+            TurnState t = s;
+            for (int k = 0; k < 5 * kResearchFields && r.answer != 1; ++k) {
+                t = s;
+                t.difficulty = k % 5;
+                for (int field = 2; field <= k / 5; ++field) {
+                    t.players.w8(kHuman, 0xC4 + field, 3);
+                }
+                for (std::uint32_t seed = 1; seed <= 20 && r.answer != 1; ++seed) {
+                    TurnState asked = t;
+                    asked.rng = Rng(seed * 7919U);
+                    r = apply_command(
+                        asked, rules,
+                        cmd(Demand{.other = kAi, .kind = 6, .target = static_cast<std::uint16_t>(c.demanded)}));
+                    REQUIRE(r.ok());
+                    if (r.answer == 1) {
+                        t = std::move(asked);
+                    }
+                }
+            }
+            REQUIRE(r.answer == 1);
+            const auto known = [&t](int empire, int app) { return t.players.u8(empire, dip::kAppState + app) == 3; };
+            REQUIRE(known(kHuman, c.demanded));
+            REQUIRE(known(kHuman, c.line) == c.known);
+            const auto gone = [&r](int app) {
+                return std::ranges::find(r.exchange_lines_gone, app) != r.exchange_lines_gone.end();
+            };
+            CHECK(gone(c.demanded) == fix);
+            CHECK(gone(c.line) == (fix && c.known));
+            // The line of the list that is still open: 1.31 always carries it out, also for nothing.
+            const auto before = t.players.bytes();
+            r = apply_command(
+                t, rules, cmd(ExchangeTech{.other = kAi, .give = kGiven, .take = static_cast<std::uint16_t>(c.line)}));
+            const bool done = !fix || !c.known;
+            CHECK(r.ok() == done);
+            CHECK(known(kAi, kGiven) == done);
+            CHECK(known(kHuman, c.line) == (done || c.known));
+            CHECK((t.players.bytes() == before) == !done);
         }
-        REQUIRE(r.answer == 1);
-        REQUIRE(t.players.u8(kHuman, dip::kAppState + kTaken) == 3);
-        CHECK(r.exchange_line_gone == (fix ? std::optional<std::uint16_t>{kTaken} : std::nullopt));
-        // The line of the list that is still open: 1.31 takes the other technology and gives nothing for it.
-        const auto before = t.players.bytes();
-        r = apply_command(t, rules, cmd(ExchangeTech{.other = kAi, .give = kGiven, .take = kTaken}));
-        CHECK(r.ok() == !fix);
-        CHECK((t.players.u8(kAi, dip::kAppState + kGiven) == 3) == !fix);
-        CHECK((t.players.bytes() == before) == fix);
     }
 }
 

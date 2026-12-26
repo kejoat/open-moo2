@@ -536,7 +536,7 @@ TEST_CASE("audience scene: a demanded technology leaves the list of the exchange
             r.answer = 1;
             r.reply = 0xA9;
             if (fix) {
-                r.exchange_line_gone = std::get<sim::Demand>(c.order).target;
+                r.exchange_lines_gone = {std::get<sim::Demand>(c.order).target};
             }
             return r;
         };

@@ -220,6 +220,7 @@ cannot occur), a second exchange in the same audience.
 
 **After an accepted demand for a technology the lists stay as they are** (*verified*, oracle 2026-12-26, #1227): a line whose
 technology the player got that way can still be agreed to, the empire gains the other one and the player nothing.
+A line that is worth nothing to him by now (he has a better technology of its kind) is carried out like any other: both gain.
 `ExchangeTech` does the same without `fix.diplomacy.exchange_demanded_tech`.
 
 ## Hand-over of a system (*verified* in part 6 and 7: demand 7, gift 3, counter-offer)
