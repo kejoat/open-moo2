@@ -168,7 +168,7 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
         std::size_t out_of_reach = 0;
         for (const ui::BookPage& p : b.pages) {
             const bool unused = p.area == ui::BookArea::technologies && p.record < sim::kResearchApps &&
-                                session.rules->research.app_field[p.record] == sim::kUnreachableField;
+                                app::play_rules(session)->research.app_field[p.record] == sim::kUnreachableField;
             if (unused) {
                 ++out_of_reach;
                 CHECK(p.facts.size() == 1);
