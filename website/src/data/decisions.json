@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q108",
+			"when": "now",
+			"issue": 1345,
+			"title": "Several users of one computer: shall a new user begin with the settings that lie beside the program?",
+			"asked": "2026-12-26",
+			"about": "This is about a rare case. OpenMOO2 is installed for all users of a computer, and somebody has started it once as administrator. Then a settings file lies beside the program that an ordinary start cannot change. The question is what a player gets who has no settings of their own yet.",
+			"options": [
+				{ "key": "a", "name": "Begin with that file, once", "means": "The first person finds their settings again. Every new user of that computer begins with them too, and can change them for themselves." },
+				{ "key": "b", "name": "Begin with the default settings", "means": "Everybody begins the same way. The log names the file beside the program." }
+			],
+			"recommend": "a",
+			"why": "Whoever has set something up expects to find it again, and nothing is lost for the others."
+		},
+		{
 			"id": "Q107",
 			"when": "now",
 			"issue": 1094,
