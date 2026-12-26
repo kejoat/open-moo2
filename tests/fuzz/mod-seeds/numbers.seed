@@ -1,0 +1,7 @@
+{
+ "set": {
+  "council.interval": 20,
+  "economy.building_cost.7": 45,
+  "design.hull.2.0": 300
+ }
+}
