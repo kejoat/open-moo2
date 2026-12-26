@@ -856,6 +856,7 @@ bool NewGameOptionsScreen::number_changed() const {
 
 // Back on top after the Rules window: its number of empires shows at once.
 Transition NewGameOptionsScreen::tick() {
+    look_limited();
     if (number_changed()) {
         look_again();  // the generator's settings may be others, too
         settle_empires();
@@ -881,6 +882,35 @@ void NewGameOptionsScreen::look_again() {
 void NewGameOptionsScreen::limit(OptionLimits limits) {
     limits_ = std::move(limits);
     wanted_ = state_.settings.random_players ? 0 : state_.settings.players;
+    fit_limited();
+}
+
+// The number the player wished, or the next smaller one for which the galaxy has room.
+void NewGameOptionsScreen::fit_limited() {
+    const std::vector<int> fits = open_values(static_cast<std::size_t>(sim::OptionKind::players));
+    if (fits.empty() || fits.front() == 0 || state_.settings.random_players) {
+        return;
+    }
+    int best = 0;
+    for (const int n : fits) {
+        best = n <= wanted_ ? std::max(best, n) : best;
+    }
+    state_.settings.players = static_cast<std::uint8_t>(best > 0 ? best : fits.front());
+}
+
+// Back from the window of the rules, which may give the galaxy more stars.
+void NewGameOptionsScreen::look_limited() {
+    if (!limits_ || !now_) {
+        return;
+    }
+    auto [language, galaxy] = now_();
+    const std::uint8_t size = state_.settings.galaxy_size;
+    const bool other = sim::most_empires(size, galaxy) != sim::most_empires(size, limits_->galaxy);
+    limits_->language = language;
+    limits_->galaxy = galaxy;
+    if (other) {
+        fit_limited();
+    }
 }
 
 // What a click goes through; of the empires those that fit into the chosen size.
@@ -910,20 +940,10 @@ void NewGameOptionsScreen::step_limited(std::size_t option, int by) {
         case sim::OptionKind::difficulty:
             s.difficulty = value;
             break;
-        case sim::OptionKind::galaxy_size: {
+        case sim::OptionKind::galaxy_size:
             s.galaxy_size = value;
-            // The number the player wished comes back as soon as it fits.
-            constexpr auto kPlayers = static_cast<std::size_t>(sim::OptionKind::players);
-            const std::vector<int> fits = open_values(kPlayers);
-            if (!fits.empty() && !s.random_players) {
-                int best = 0;
-                for (const int n : fits) {
-                    best = n <= wanted_ ? std::max(best, n) : best;
-                }
-                s.players = static_cast<std::uint8_t>(best > 0 ? best : fits.front());
-            }
+            fit_limited();
             break;
-        }
         case sim::OptionKind::galaxy_age:
             s.galaxy_age = value;
             break;
@@ -949,11 +969,13 @@ Transition NewGameOptionsScreen::handle_limited(const InputEvent& e) {
     if (!wheel && !click) {
         return Transition::stay();
     }
+    look_limited();
     const bool left = click && e.button == MouseButton::left;
-    const auto who = [&] {
+    const auto who = [&](bool by_way) {
+        const Language language = limits_->language;
         return art_->help ? Transition::push(std::make_unique<HelpBoxScreen>(
-                                art_->help, std::string{kSetByCampaign.in(limits_->language)},
-                                std::string{kSetByCampaignHelp.in(limits_->language)}))
+                                art_->help, std::string{(by_way ? kSetByWay : kSetByCampaign).in(language)},
+                                std::string{(by_way ? kSetByWayHelp : kSetByCampaignHelp).in(language)}))
                           : Transition::stay();
     };
     for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
@@ -966,7 +988,7 @@ Transition NewGameOptionsScreen::handle_limited(const InputEvent& e) {
         } else if (left && open) {
             step_limited(k, 1);
         } else if (click && !open) {
-            return who();
+            return who(limits_->by_way[k]);
         } else if (click && art_->help && static_cast<sim::OptionKind>(k) == sim::OptionKind::players) {
             // The game's own help knows two to eight empires only.
             return Transition::push(std::make_unique<HelpBoxScreen>(
@@ -981,7 +1003,7 @@ Transition NewGameOptionsScreen::handle_limited(const InputEvent& e) {
             continue;
         }
         if (!limits_->switches[k]) {
-            return who();
+            return who(limits_->switches_by_way[k]);
         }
         *flags[k] = left ? !*flags[k] : *flags[k];
         return Transition::stay();
@@ -1008,7 +1030,7 @@ std::string NewGameOptionsScreen::limited_tooltip(render::Point at) const {
         }
         const std::vector<int> values = open_values(k);
         if (limits_->values[k].size() < 2) {
-            return std::string{kSetByCampaign.in(limits_->language)};
+            return std::string{(limits_->by_way[k] ? kSetByWay : kSetByCampaign).in(limits_->language)};
         }
         if (!players) {
             return de ? std::format("Klick: die nächste Möglichkeit. Die Kampagne lässt dir {}.", values.size())
@@ -1023,7 +1045,7 @@ std::string NewGameOptionsScreen::limited_tooltip(render::Point at) const {
     }
     for (std::size_t k = 0; k < kOptionSwitchField.size(); ++k) {
         if (kOptionSwitchField[k].contains(at) && !limits_->switches[k]) {
-            return std::string{kSetByCampaign.in(limits_->language)};
+            return std::string{(limits_->switches_by_way[k] ? kSetByWay : kSetByCampaign).in(limits_->language)};
         }
     }
     return {};
@@ -2342,6 +2364,13 @@ Transition CustomRaceScreen::accept() {
         OPENMOO2_LOG_DEBUG("ui", "custom race: accept refused, the picks are not acceptable ({} left)",
                            state_.race.picks_left(art_->rules));
         refuse(2, state_.race);
+        return Transition::stay();
+    }
+    if (state_.race.gives_too_much(art_->rules)) {
+        // The picks of the picture's race stood there without a click that could be refused.
+        OPENMOO2_LOG_DEBUG("ui", "custom race: accept refused, {} picks given back",
+                           state_.race.penalties(art_->rules));
+        refuse(too_much_given_back(), state_.race);
         return Transition::stay();
     }
     OPENMOO2_LOG_DEBUG("ui", "custom race: accepted with {} picks left, score {} %",

@@ -27,7 +27,9 @@ using OnlyThese =
 
 class StartReader {
 public:
-    StartReader(TellBoth tell, OnlyThese only) : tell_(std::move(tell)), only_(std::move(only)) {}
+    // `saved` = the files of a saved game (FilesFrom).
+    StartReader(TellBoth tell, OnlyThese only, bool saved)
+        : tell_(std::move(tell)), only_(std::move(only)), saved_(saved) {}
 
     // An option in one of its forms: a value, a list, { "from", "to" }, "ask".
     void option(const JsonValue& v, StartOption option, Open& out) const;
@@ -54,6 +56,7 @@ private:
                                                   std::size_t most) const;
     TellBoth tell_;
     OnlyThese only_;
+    bool saved_;
 };
 
 }  // namespace openmoo2::campaign

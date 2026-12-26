@@ -54,7 +54,7 @@ public:
         }
         if (std::ranges::all_of(problems_, &Problem::warning)) {
             // Strict for a save, too (#1410): these parts are as old as their checks, so no older save can hold them.
-            check_start(c_, file_, problems_);
+            check_start(c_, file_, problems_, saved_ ? FilesFrom::save : FilesFrom::author);
         }
     }
 

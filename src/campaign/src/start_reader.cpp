@@ -61,7 +61,8 @@ std::string wanted(StartOption option, bool german) {
     return out;
 }
 
-void add_once(std::vector<int>& list, int value) {
+template <class T>
+void add_once(std::vector<T>& list, const T& value) {
     if (std::ranges::find(list, value) == list.end()) {
         list.push_back(value);
     }
@@ -298,6 +299,7 @@ void StartReader::levels(const JsonValue& v, std::array<bool, kLevels>& out) con
 }
 
 void StartReader::rules(const JsonValue& v, StartRules& out) const {
+    out.rules_line = v.line;
     if (v.is_string() && v.string == "ask") {
         out.open_rules_all = true;
         return;
@@ -310,7 +312,12 @@ void StartReader::rules(const JsonValue& v, StartRules& out) const {
         }
         const sim::RuleOptionDef* const def = sim::find_rule_option(registry, id);
         const std::string name = json_excerpt(item);
-        if (def == nullptr || !sim::selectable_in(*def, sim::RuleMode::remake)) {
+        if (saved_ && id != sim::kFitWindow) {
+            // What a later program offers in another way closes no game that was begun with it (#1410).
+            if (def != nullptr) {
+                add_once(out.open_rules, id);
+            }
+        } else if (def == nullptr || !sim::selectable_in(*def, sim::RuleMode::remake)) {
             tell_(item.line, std::format("\"open\": there is no rule option {} to choose", name),
                   std::format("\"open\": Eine Regel {} steht nicht zur Auswahl", name));
         } else if (id == sim::kFitWindow) {
@@ -321,8 +328,8 @@ void StartReader::rules(const JsonValue& v, StartRules& out) const {
             tell_(item.line,
                   std::format("\"open\": the rule option {} has no line of its own in the rules window", name),
                   std::format("\"open\": Die Regel {} hat keine eigene Zeile im Fenster der Regeln", name));
-        } else if (std::ranges::find(out.open_rules, id) == out.open_rules.end()) {
-            out.open_rules.push_back(id);
+        } else {
+            add_once(out.open_rules, id);
         }
     }
 }

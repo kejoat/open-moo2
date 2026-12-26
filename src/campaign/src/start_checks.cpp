@@ -5,6 +5,7 @@
 // German.
 #include <algorithm>
 #include <format>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -12,14 +13,15 @@
 #include "checks.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/new_game.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 
 namespace openmoo2::campaign {
 namespace {
 
 class StartChecker {
 public:
-    StartChecker(const Campaign& c, std::string_view file, std::vector<Problem>& problems)
-        : c_(c), start_(c.open), file_(file), problems_(problems) {}
+    StartChecker(const Campaign& c, std::string_view file, std::vector<Problem>& problems, FilesFrom from)
+        : c_(c), start_(c.open), file_(file), problems_(problems), saved_(from == FilesFrom::save) {}
 
     void run() {
         own_race();
@@ -211,19 +213,59 @@ private:
                  std::format("{} Reiche sind wählbar (Zeile {}), aber diese Karte hat {} in der Liste",
                              fewest_of(players), players.line, listed));
         }
-        const auto options = sim::galaxy_options_from(options_for(c_, m));
         const Open& size = start_.at(StartOption::size);
         const std::vector<int> sizes =
             m.as_chosen[static_cast<std::size_t>(StartOption::size)] ? size.values : std::vector<int>{m.size};
+        const auto written = sim::galaxy_options_from(options_for(c_, m));
         for (const int one : sizes) {
-            const int most = sim::most_empires(static_cast<std::uint8_t>(one), options);
+            const auto galaxy = static_cast<std::uint8_t>(one);
+            const int most = sim::most_empires(galaxy, written);
+            const int least = m.seed ? most : std::min(most, least_room(galaxy));
             if (fewest > most) {
                 tell(s.line,
                      std::format("{} empires do not fit into a galaxy of size {}, it holds {}", fewest, one, most),
                      std::format("{} Reiche passen nicht in eine Galaxie der Größe {}, sie fasst {}", fewest, one,
                                  most));
+            } else if (fewest > least) {
+                tell(s.line,
+                     std::format("{} empires do not fit into a galaxy of size {} with every rule in \"open\": it may "
+                                 "hold only {}",
+                                 fewest, one, least),
+                     std::format("{} Reiche passen nicht mit jeder Regel in \"open\" in eine Galaxie der Größe {}: "
+                                 "Sie fasst vielleicht nur {}",
+                                 fewest, one, least));
             }
         }
+    }
+    // The fewest empires a galaxy of this size holds on a map without a seed, whatever open rules the player takes.
+    [[nodiscard]] int least_room(std::uint8_t size) {
+        if (!room_) {
+            std::vector<std::string> rules = c_.rule_options;
+            std::erase_if(rules, [](const std::string& id) { return !changes_galaxy(id); });
+            const auto holds = [](const std::vector<std::string>& ids) {  // over all sizes
+                int sum = 0;
+                for (std::uint8_t one = 0; one < sim::kGalaxySizeCount; ++one) {
+                    sum += sim::most_empires(one, sim::galaxy_options_from(ids));
+                }
+                return sum;
+            };
+            for (const sim::GalaxySetting& setting : sim::galaxy_settings()) {
+                const bool open = std::ranges::any_of(setting.steps, [&](const sim::GalaxySettingStep& step) {
+                    return !step.id.empty() && rule_is_open(c_, step.id);
+                });
+                std::vector<std::string> fewest = rules;
+                for (std::size_t step = 0; open && step < setting.count; ++step) {
+                    std::vector<std::string> other = rules;
+                    sim::set_galaxy_setting(other, setting, step);
+                    if (holds(other) < holds(fewest)) {
+                        fewest = std::move(other);
+                    }
+                }
+                rules = std::move(fewest);
+            }
+            room_ = sim::galaxy_options_from(rules);
+        }
+        return sim::most_empires(size, *room_);
     }
     static int fewest_of(const Open& players) {
         int out = sim::kMostPlayers;
@@ -294,6 +336,28 @@ private:
         }
     }
     void rules() {
+        // The window of the rules takes no two that exclude each other. A save is past that: its rules were taken once.
+        if (!saved_ && (start_.open_rules_all || !start_.open_rules.empty())) {
+            std::set<std::string> told;
+            const auto fits = [&](const std::vector<std::string>& rules) {
+                const auto taken =
+                    sim::validate_rule_options(sim::rule_option_registry(), sim::RuleMode::remake, rules);
+                if (!taken && told.insert(taken.error()).second) {
+                    tell(start_.rules_line,
+                         std::format("the player may change the rules (\"open\"), so they must fit together: {}",
+                                     taken.error()),
+                         std::format("der Spieler darf die Regeln ändern (\"open\"), darum müssen sie zusammenpassen: "
+                                     "{}",
+                                     taken.error()));
+                }
+            };
+            fits(c_.rule_options);
+            for (const Station& s : c_.stations) {
+                if (s.map.seed) {
+                    fits(options_for(c_, s.map));
+                }
+            }
+        }
         const auto fixed = std::ranges::find_if(c_.stations, [](const Station& s) { return s.map.seed.has_value(); });
         if (fixed == c_.stations.end()) {
             return;
@@ -312,34 +376,127 @@ private:
         }
     }
 
-    // Whether an event ends the map well.
-    static bool an_event_wins(const Map& m) {
-        return std::ranges::any_of(m.triggers, [](const Trigger& t) {
-            return t.only_if.empty() && std::ranges::any_of(t.then, [](const Effect& e) {
-                       return e.kind == sim::CampaignOrderKind::end_map && e.text != sim::kMissionLost;
-                   });
+    // ---- whether a race can win a map ----
+    // "No" = whatever the player does, "unknown" = it hangs on picks or on another answer. What the game decides counts
+    // as possible. `gone` has the goals that are not there for the race, `never` those and the ones it cannot reach.
+    struct Ways {
+        const Map& map;
+        KnownAnswers known{};
+        std::set<std::string> gone{}, never{};
+    };
+    [[nodiscard]] Truth can(const Ways& w, const Condition& c, bool negated = false) const {
+        const auto turned = [&](bool yes) { return yes != negated ? Truth::yes : Truth::no; };
+        if (c.asks != Asks::game) {
+            const Truth t = truth_of(c_, c, w.known);
+            return t == Truth::unknown ? t : turned(t == Truth::yes);
+        }
+        if (c.kind == sim::ConditionKind::negation) {
+            return c.parts.empty() ? Truth::no : can(w, c.parts.front(), !negated);
+        }
+        if (c.kind == sim::ConditionKind::goal &&
+            (c.state == sim::GoalState::reached ? w.never : w.gone).contains(c.ref)) {
+            return turned(false);
+        }
+        if (c.kind != sim::ConditionKind::all && c.kind != sim::ConditionKind::any) {
+            return Truth::yes;
+        }
+        if (c.parts.empty()) {
+            return turned(false);
+        }
+        // "Not all" is "one of them not", and the other way round.
+        const bool any = (c.kind == sim::ConditionKind::any) != negated;
+        const Truth decides = any ? Truth::yes : Truth::no;
+        Truth out = any ? Truth::no : Truth::yes;
+        for (const Condition& part : c.parts) {
+            const Truth t = can(w, part, negated);
+            if (t == decides) {
+                return decides;
+            }
+            out = t == Truth::unknown ? t : out;
+        }
+        return out;
+    }
+    // Whether an order of the map gives the goal as reached.
+    static bool given(const Map& m, const std::string& goal) {
+        const auto gives = [&](const std::vector<Effect>& list) {
+            return std::ranges::any_of(list, [&](const Effect& e) {
+                return e.kind == sim::CampaignOrderKind::end_goal && e.state == sim::GoalState::reached &&
+                       e.ref == goal;
+            });
+        };
+        const auto then = [&](const auto& e) { return gives(e.then); };
+        return gives(m.at_start) || std::ranges::any_of(m.goals, then) || std::ranges::any_of(m.triggers, then);
+    }
+    static bool ends_well(const std::vector<Effect>& list) {
+        return std::ranges::any_of(list, [](const Effect& e) {
+            return e.kind == sim::CampaignOrderKind::end_map && e.text != sim::kMissionLost;
         });
+    }
+    [[nodiscard]] Truth reached(const Ways& w, const Goal& g) const {
+        return w.never.contains(g.id) ? Truth::no : given(w.map, g.id) ? Truth::yes : can(w, g.when);
+    }
+
+    // What wins a map: all required goals that are there, the usual victory, or an order that ends it.
+    void winnable(const Station& s, int race, const KnownAnswers& known) {
+        Ways w{.map = s.map, .known = known};
+        for (const Goal& g : s.map.goals) {
+            if (truth_of(c_, g.only_if, known) == Truth::no) {
+                w.gone.insert(g.id);
+            }
+        }
+        w.never = w.gone;
+        for (bool more = true; more;) {  // a goal may ask for another one
+            const std::size_t before = w.never.size();
+            for (const Goal& g : s.map.goals) {
+                if (reached(w, g) == Truth::no) {
+                    w.never.insert(g.id);
+                }
+            }
+            more = w.never.size() != before;
+        }
+        const auto there = [&](const auto& e) { return truth_of(c_, e.only_if, known) == Truth::yes; };
+        Truth order = s.map.usual_victory_wins || ends_well(s.map.at_start) ? Truth::yes : Truth::no;
+        const auto or_else = [&](Truth t) { order = order == Truth::no || t == Truth::yes ? t : order; };
+        bool required = false, sure = true;
+        const Goal* closed = nullptr;
+        for (const Goal& g : s.map.goals) {
+            if (!there(g)) {
+                continue;
+            }
+            const Truth t = reached(w, g);
+            if (ends_well(g.then)) {
+                or_else(t);
+            }
+            if (g.required) {
+                required = true;
+                sure = sure && t == Truth::yes;
+                closed = t == Truth::no && closed == nullptr ? &g : closed;
+            }
+        }
+        for (const Trigger& t : s.map.triggers) {
+            if (there(t) && ends_well(t.then)) {
+                or_else(can(w, t.when));
+            }
+        }
+        const std::string en = race_name(race, false), de = race_name(race, true);
+        if (closed != nullptr) {
+            tell(closed->line, std::format("{} can never reach the goal {}", en, closed->id),
+                 std::format("{} kann das Ziel {} nie erreichen", de, closed->id), order != Truth::no);
+        } else if (!required && order == Truth::no) {
+            tell(s.line, std::format("{} has no required goal here", en),
+                 std::format("{} hat hier kein Ziel, das den Sieg bringt", de));
+        } else if (!(required && sure) && order != Truth::yes) {
+            tell(s.line, std::format("whether {} can win here hangs on its picks or on another choice", en),
+                 std::format("ob {} hier siegen kann, hängt von den Eigenschaften oder einer anderen Wahl ab", de),
+                 true);
+        }
     }
 
     // The way of one race through the chart: on every map something wins, and from there it goes on.
     void walk(int race) {
         const KnownAnswers known{.race = race};
         std::set<std::string> seen;
-        std::vector<std::string> open;
-        for (const Link& way : c_.start_ways) {
-            const Truth fits = truth_of(c_, way.when, known);
-            if (fits != Truth::no) {
-                open.push_back(way.to);
-            }
-            if (fits == Truth::yes) {
-                break;
-            }
-        }
-        if (open.empty() || std::ranges::none_of(c_.start_ways, [&](const Link& way) {
-                return truth_of(c_, way.when, known) == Truth::yes;
-            })) {
-            open.push_back(c_.start);
-        }
+        std::vector<std::string> open = first_stations(c_, known);
         while (!open.empty()) {
             const std::string at = std::move(open.back());
             open.pop_back();
@@ -348,14 +505,7 @@ private:
                 continue;
             }
             station_ = s->id;
-            const auto won = [&](const Goal& g) { return g.required && truth_of(c_, g.only_if, known) == Truth::yes; };
-            const auto counts = [&](const Goal& g) { return g.required && !g.only_if.empty(); };
-            const bool wins =
-                s->map.usual_victory_wins || std::ranges::any_of(s->map.goals, won) || an_event_wins(s->map);
-            if (!wins && std::ranges::any_of(s->map.goals, counts)) {
-                tell(s->line, std::format("{} has no required goal here", race_name(race, false)),
-                     std::format("{} hat hier kein Ziel, das den Sieg bringt", race_name(race, true)));
-            }
+            winnable(*s, race, known);
             std::set<std::string> results{std::string{sim::kMissionWon}};
             for (const Link& l : s->map.links) {
                 if (l.on.empty() || l.on == sim::kMissionLost) {
@@ -386,14 +536,16 @@ private:
     const StartRules& start_;
     std::string_view file_;
     std::vector<Problem>& problems_;
+    bool saved_;  // the files of a saved game
     std::string station_{};
     std::set<StartOption> used_{};
+    std::optional<sim::GalaxyOptions> room_{};  // with the open rules that leave the least room
 };
 
 }  // namespace
 
-void check_start(const Campaign& campaign, std::string_view file, std::vector<Problem>& problems) {
-    StartChecker{campaign, file, problems}.run();
+void check_start(const Campaign& campaign, std::string_view file, std::vector<Problem>& problems, FilesFrom from) {
+    StartChecker{campaign, file, problems, from}.run();
 }
 
 }  // namespace openmoo2::campaign

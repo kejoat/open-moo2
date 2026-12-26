@@ -25,6 +25,6 @@ inline constexpr std::size_t kMaxTextFile = std::size_t{1024} * 1024;  // campai
 void check_campaign(const Campaign& campaign, std::string_view file, std::vector<Problem>& problems, FilesFrom from);
 // What the player may choose at the start: every choice gives a galaxy, and every race has a way to an ending
 // (start_checks.cpp). Only for a campaign in which check_campaign() found no mistake.
-void check_start(const Campaign& campaign, std::string_view file, std::vector<Problem>& problems);
+void check_start(const Campaign& campaign, std::string_view file, std::vector<Problem>& problems, FilesFrom from);
 
 }  // namespace openmoo2::campaign
