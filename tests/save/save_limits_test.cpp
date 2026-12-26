@@ -62,10 +62,21 @@ std::vector<std::string> long_orders() {
         queue.items.at(static_cast<std::size_t>(k)) = -50;
         queue.refits.push_back({.ship = 499, .design = design});
     }
+    // The same places with designs that were changed after the choice (#1258): new ships, and refits.
+    sim::DesignRecordBytes bytes{};
+    bytes.fill(0xFF);
+    sim::SetBuildQueue kept_ships{.colony = 249, .items = queue.items};
+    sim::SetBuildQueue kept_refits = kept_ships;
+    for (std::uint8_t k = 0; k < 7; ++k) {
+        kept_ships.kept.push_back({.item = k, .design = bytes});
+        kept_refits.refits.push_back({.ship = 499, .design = std::nullopt, .kept = bytes});
+    }
     return {journal_line({.player = 0, .order = sim::MoveShips{.ships = ships, .star = 71}}),
             journal_line({.player = 0, .order = sim::ScrapShips{.ships = ships}}),
             journal_line({.player = 0, .order = sim::StoreDesign{.slot = 4, .design = design}}),
-            journal_line({.player = 0, .order = queue})};
+            journal_line({.player = 0, .order = queue}),
+            journal_line({.player = 0, .order = kept_ships}),
+            journal_line({.player = 0, .order = kept_refits})};
 }
 
 }  // namespace
