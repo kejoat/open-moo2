@@ -341,6 +341,8 @@ are exact (all pixels of rows and pops equal in six captures).
   with its effects on other buildings and the population limit; the draws of that are not the game's (the screen runs on a generator state of its own). YES removes the building, adds the money, recalculates the colony; the
   place shows a ruin until the screen is entered again, a sold satellite makes the screen place everything anew. A right click on a building
   shows its description ("Boxes").
+- **The yard sold while a ship is refitted in it** (*verified* 2026-12-26, a battleship with its officer aboard): the question names only the price. With YES the list loses the refit and the ship is gone at once (mode 5), without a word. **Its officer
+  keeps the post on the lost ship:** status 1 and the ship's number stay, also after the turn, the officers' page names the lost ship under the portrait, and the pay goes on. POOL sets the officer free.
 - **Keys** (*verified*): `<` next colony and `>` previous colony (in the order of the records), `a` auto build, `b` BUY, E 0x158 LEADERS, Escape
   RETURN. The letter of the CHANGE button does nothing: a hidden field with the same key (a check for a cheat word) is registered before the
   button. Enter is a click at the pointer, on every screen looked at. The remake does the same in Classic; in Remake mode Enter leaves the
@@ -357,7 +359,8 @@ are exact (all pixels of rows and pops equal in six captures).
 
 **Text box** (0xA5EBF): the box of the turn summary in the colours of the colony screen; title font 5 centred at box x + 190, y + 11; text font 3 from
 (x + 20, y + 42), measured in 339 pixels and then printed in the width of the widest line (the breaks stay, a hyphen at the end of a line can stand
-further right, [`formats/lbx-text.md`](formats/lbx-text.md)). It grows to 339 rows of text. Any click or key closes it.
+further right, [`formats/lbx-text.md`](formats/lbx-text.md)). It grows to 339 rows of text. A left click and Escape close it, letters and Space do
+nothing (*verified* 2026-12-26 with two numbers and the description of a building, English).
 
 **Where the numbers come from:** a click on a number's field lists its parts, title in R (string table R) as below. A line is
 tab, value, tab, words; the tab stops are 15 and 65 pixels from the text's left edge, the list ends with an empty line and the total. Only parts that
@@ -385,7 +388,7 @@ The original also writes that total into the colony (+0xEB) until the next recal
 (11,339), 11 pixels apart, font 2: the items that count in a defence with their value, right aligned to x 257. Below, three columns centred at a quarter,
 half and three quarters of the width: vehicles, infantry, militia (a fifth of the colonists who are not conquered) with their picture in the owner's colour, count, hits
 and strength; a kind without units has its column too. The numbers are the defender's side of a ground combat without an attacker
-([`combat.md`](combat.md)). Any click or key closes it.
+([`combat.md`](combat.md)). A left click closes it; it has no key ([`input-fields.md`](input-fields.md) "Boxes").
 
 **Conquered people** (colony +0x12F: 4 = nobody asked yet, 3 = they become citizens, 0 = they are killed, one each turn): the question E 0xB4
 opens over the screen when the state is 4 and a conquered colonist or an android lives in the colony, before any notice. YES sets 0, NO sets 3,

@@ -76,7 +76,7 @@ The other three (*verified* 2026-12-19, save bytes equal; #248):
 |---|---|---|
 | engage | a warship is there and the star's hold byte +0x36 has the empire's bit | clears the bit: the fleet no longer holds its fire at this star. The marks stay, the button is gone (`EngageStar`) |
 | transport | the fleet orbits a star with an own colony and has transports | the marked transports land their marines (4 infantry each) in grid order until the barracks are full; each unloaded ship is gone (`UnloadTransports`). More than one own colony there: the planet choice with E 463 as title, a planet that does not fit E 571. No transport marked: H 0x20, the wrong text (option `fix.ui.no_transport_text` shows H 0xE3) |
-| attack | the star's portal byte +0x40 has the empire's bit, the first ship in table order is a warship and not already ordered there | asks with the number of marked ships; YES orders them through the portal to the extra star (`PortalAttack`); NO leaves the marks. Nothing marked: H 0xE6 (*static*) |
+| attack | the star's portal byte +0x40 has the empire's bit, the first ship in table order is a warship and not already ordered there | asks with the number of marked ships; YES orders them through the portal to the extra star (`PortalAttack`); NO leaves the marks. Nothing marked: H 0xE6 (*verified* 2026-12-26) |
 
 Black area (*verified* 2026-12-24, #235, with six buttons; it also explains the 28 captures of 2026-12-20): before the pictures the original fills **one** rectangle
 (0x70602 small, 0x704A6 large): x from box + 6 to box + width - 6, y from box + 41 down to the first row below the first button, CLOSE, and never
@@ -126,6 +126,9 @@ remembers the grid place of the first ship that was not marked (0 when all were 
 **rank in the ship table**. Grid order and table order differ, so it is often the fleet that has just been sent. The option
 `fix.ui.panel_after_order` ([`original-bugs.md`](original-bugs.md)) shows the ships that stay, or the ordered ones when none stays. After the portal
 attack the panel shows the fleet of the old fleet's first ship in the table.
+
+**Over TURN** (*verified* 2026-12-26, three splits of a fleet of seven): the panel stays open and shows, when the windows of the turn are through, the **same ships as before the turn**: the ones that stayed ("orbiting") when it showed them,
+the ones that were sent (one turn less) when it showed those. It never changes sides by itself.
 
 ## Fleets in transit (*verified* 2026-12-17 and 2026-12-18, #204, #205)
 
