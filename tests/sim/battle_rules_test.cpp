@@ -1,0 +1,392 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The gameplay rules for battles that the owner decided (docs/design/rule-options.md): ships that hold
+// each other in black holes (#756), officers and fighters (#760). Invented battles; each test also shows the battle
+// without the rule, which is the original's.
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/rule_fixes.hpp"
+#include "openmoo2/sim/tactical.hpp"
+#include "openmoo2/sim/tactical_campaign.hpp"
+#include "openmoo2/sim/turn.hpp"
+#include "tactical_cases.inc"
+#include "tactical_test_access.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+using Access = TacticalTestAccess;
+
+namespace {
+
+constexpr const char* kAllLost = "opt.combat.black_holes_all_lost";
+constexpr const char* kDefenderLost = "opt.combat.black_holes_defender_lost";
+constexpr const char* kOfficers = "opt.combat.officers_help_fighters";
+constexpr int kNobody = 0xFF, kFighters = 0x1F, kBombers = 0x1D, kShuttles = 0x1C;
+
+const TurnRules& classic() {
+    static const TurnRules rules = [] {
+        const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
+                                                 content::kClassicRuleSet);
+        REQUIRE(file.has_value());
+        auto r = TurnRules::from_rule_file(*file);
+        REQUIRE(r.has_value());
+        return *r;
+    }();
+    return rules;
+}
+
+// Bare ships in open space: records 1 and 3 belong to the attacker, 2 and 4 to the defender. `id` = the rule in use.
+struct Space {
+    CombatRules rules = classic().combat;
+    TacticalFile file;
+    std::unique_ptr<TacticalBattle> battle;
+
+    explicit Space(const std::string& id, int ships_there = 4) {
+        auto parsed = parse_tactical_state(tactical_cases::kBattles[0].state);
+        REQUIRE(parsed.has_value());
+        file = std::move(*parsed);
+        CombatState& c = file.state.combat;
+        RecordTable all(kCombatShipRecord, ships_there + 1);
+        for (int i = 0; i <= ships_there; ++i) {
+            for (int k = 0; k < kCombatShipRecord; ++k) {
+                all.w8(i, k, c.ships.u8(i == 0 ? 0 : 1, k));
+            }
+        }
+        c.ships = std::move(all);
+        c.count = ships_there + 1;
+        c.colony_slot = -1;
+        file.state.initiative = 0;
+        for (int m = 0; m < kTacticalStacks; ++m) {
+            c.stacks.w16(m, mf::weapon, 0);
+        }
+        for (int i = 1; i < c.count; ++i) {
+            bare(i);
+        }
+        const std::vector<std::string> on{id};
+        apply_rule_fixes(rules, on);
+        battle = std::make_unique<TacticalBattle>(file.state, rules, classic().tactical, EffectPictures{},
+                                                  tactical_options_from(on));
+    }
+    RecordTable& ships() { return file.state.combat.ships; }
+    Combat& combat() { return battle->combat(); }
+
+    void bare(int i) {
+        RecordTable& S = ships();
+        const CombatState& c = file.state.combat;
+        const int side = i % 2 != 0 ? c.attacker_player : c.defender_player;
+        S.w8(i, sf::owner, side);
+        S.w8(i, sf::original_owner, side);
+        for (const int field : {sf::removed, sf::departed, sf::retreating, sf::vortex_turns, sf::shield_type,
+                                sf::cloak_state, sf::flag_48, sf::flag_49}) {
+            S.w8(i, field, 0);
+        }
+        for (const int field : {sf::stasis_by, sf::black_hole_by, sf::tractor_target}) {
+            S.w8(i, field, kNobody);
+        }
+        for (int k = 0; k < 5; ++k) {
+            S.w8(i, sf::specials + k, 0);
+            S.w8(i, sf::damaged_specials + k, 0);
+        }
+        for (int k = 0; k < 8; ++k) {
+            S.w16(i, sf::weapon(k, sf::w_id), 0);
+        }
+        for (int k = 0; k < 4; ++k) {
+            S.w16(i, sf::shield_facing + 2 * k, 0);
+        }
+        S.w16(i, sf::web_damage, 0);
+        S.w16(i, sf::leader, -1);
+        S.w16(i, sf::structure_max, 30000);
+        S.w16(i, sf::structure_damage, 0);
+        S.w16(i, sf::armour, 0);
+        S.w8(i, sf::drive, 2);
+        S.w16(i, sf::drive_max, 100);
+        S.w16(i, sf::drive_hp, 100);
+        S.w8(i, sf::grid_x, 10 + 12 * i);  // too far apart for a blast
+        S.w8(i, sf::grid_y, 30);
+    }
+    // Ship `by` holds ship `t`, whose hole has closed in for so many of its turns; it is lost at the third.
+    void hold(int by, int t, int turns = 2) {
+        ships().w8(t, sf::black_hole_by, by);
+        ships().w8(t, sf::vortex_turns, turns);
+    }
+    // The two steps of a round; the ships that are left.
+    std::vector<int> round() {
+        Access::black_holes(*battle, 0);
+        Access::black_holes(*battle, 1);
+        return left();
+    }
+    std::vector<int> left() {
+        std::vector<int> out;
+        for (int i = 1; i < file.state.combat.count; ++i) {
+            if (ships().u8(i, sf::removed) == 0) {
+                out.push_back(i);
+            }
+        }
+        return out;
+    }
+    // An officer with the skill for more damage on ship i; returns the bonus.
+    int officer(int i, int skill = 8) {
+        CombatState& c = file.state.combat;
+        ships().w16(i, sf::leader, 0);
+        c.leaders.w8(0, lf::skills_a, 0);
+        c.leaders.w8(0, lf::skills_b, skill);
+        c.leaders.w8(0, lf::unavailable, 0);
+        c.leaders.w16(0, 0x24, 500);
+        return combat().leader_skill_b(0);
+    }
+    // A stack of `units` from ship 1 that has reached ship 2.
+    void stack(int weapon, int units) {
+        RecordTable& K = file.state.combat.stacks;
+        K.w16(0, mf::weapon, weapon);
+        K.w16(0, mf::owner, ships().u8(1, sf::owner));
+        K.w16(0, mf::ship, 1);
+        K.w16(0, mf::target, 2);
+        K.w16(0, mf::count, units);
+        K.w8(0, mf::target_is_stack, 0);
+        K.w8(0, mf::shots, 4);
+        K.w8(0, mf::state, 1);
+    }
+};
+
+using Ships = std::vector<int>;
+
+}  // namespace
+
+// ---- ships that hold each other in black holes (#756) --------------------------------------------------------------
+TEST_CASE("black holes: two ships that hold each other, three ways", "[tactical][battle-rules]") {
+    const auto play = [](const std::string& id) {
+        Space s(id, 2);
+        s.hold(1, 2);
+        s.hold(2, 1);
+        const Ships left = s.round();
+        for (const int i : left) {  // free again
+            CHECK(s.ships().u8(i, sf::black_hole_by) == kNobody);
+            CHECK(s.ships().u8(i, sf::vortex_turns) == 0);
+        }
+        return std::pair{left, s.battle->winner()};
+    };
+    CHECK(play("") == std::pair{Ships{2}, -1});
+    CHECK(play(kAllLost) == std::pair{Ships{}, 666});  // nobody has won
+    CHECK(play(kDefenderLost) == std::pair{Ships{1}, 1});
+}
+
+TEST_CASE("black holes: ships that are due in different rounds are no draw", "[tactical][battle-rules]") {
+    for (const std::string id : {"", kAllLost, kDefenderLost}) {
+        CAPTURE(id);
+        for (const int first : {1, 2}) {  // this one is due now, the other one a round later
+            Space s(id, 2);
+            s.hold(3 - first, first, 2);
+            s.hold(first, 3 - first, 1);
+            CHECK(s.round() == Ships{3 - first});
+            CHECK(s.round() == Ships{3 - first});  // it is free, whichever way is chosen
+        }
+        // One ship holds, nobody holds it: always the same.
+        Space one(id, 2);
+        one.hold(1, 2);
+        CHECK(one.round() == Ships{1});
+        // A frozen ship's hole stands still.
+        Space frozen(id, 2);
+        frozen.hold(1, 2);
+        frozen.hold(2, 1);
+        frozen.ships().w8(2, sf::stasis_by, 1);
+        const Ships left = frozen.round();
+        CHECK(std::ranges::find(left, 2) != left.end());
+    }
+}
+
+TEST_CASE("black holes: rings and chains of four ships", "[tactical][battle-rules]") {
+    const auto play = [](const std::string& id, const std::vector<std::pair<int, int>>& holds) {
+        Space s(id);
+        for (const auto& [by, t] : holds) {
+            s.hold(by, t);
+        }
+        return s.round();
+    };
+    // 1 holds 2, 2 holds 3, 3 holds 4, 4 holds 1.
+    const std::vector<std::pair<int, int>> ring{{1, 2}, {2, 3}, {3, 4}, {4, 1}};
+    CHECK(play("", ring) == Ships{2, 4});
+    CHECK(play(kAllLost, ring) == Ships{});
+    CHECK(play(kDefenderLost, ring) == Ships{1, 3});
+    // 1 holds 2, 2 holds 3, 3 holds 4: nobody holds ship 1. Ship 4 is free when its holder is lost before its turn.
+    const std::vector<std::pair<int, int>> chain{{1, 2}, {2, 3}, {3, 4}};
+    CHECK(play("", chain) == Ships{1, 4});
+    CHECK(play(kAllLost, chain) == Ships{1});
+    CHECK(play(kDefenderLost, chain) == Ships{1, 3});
+    // One ship holds two others and is held by one of them.
+    const std::vector<std::pair<int, int>> two{{1, 2}, {1, 4}, {2, 1}};
+    CHECK(play("", two) == Ships{2, 3, 4});
+    CHECK(play(kAllLost, two) == Ships{3});
+    CHECK(play(kDefenderLost, two) == Ships{1, 3});
+}
+
+TEST_CASE("black holes: a ring of three with a ship that has changed sides", "[tactical][battle-rules]") {
+    // Ship 3 was taken: 1 holds 2, 2 holds 3, 3 holds 1, and 2 and 3 fight for the defender now.
+    const auto play = [](const std::string& id) {
+        Space s(id, 3);
+        s.ships().w8(3, sf::owner, s.ships().u8(2, sf::owner));
+        s.hold(1, 2);
+        s.hold(2, 3);
+        s.hold(3, 1);
+        return s.round();
+    };
+    CHECK(play("") == Ships{2});  // 1 goes and frees 2, then 3 is due
+    CHECK(play(kAllLost) == Ships{});
+    CHECK(play(kDefenderLost) == Ships{3});  // 2 goes and frees 3; 1 is still held by 3 and due after it
+}
+
+TEST_CASE("black holes: at the invaders' home the original counts the defender first", "[tactical][battle-rules]") {
+    for (const std::string id : {"", kDefenderLost, kAllLost}) {
+        CAPTURE(id);
+        Space s(id, 2);
+        constexpr int kInvaders = 8;
+        s.file.state.combat.defender_player = kInvaders;
+        s.ships().w8(2, sf::owner, kInvaders);
+        s.hold(1, 2);
+        s.hold(2, 1);
+        CHECK(s.round() == (id == kAllLost ? Ships{} : Ships{1}));
+    }
+}
+
+TEST_CASE("black holes: a whole round, without and with ship initiative", "[tactical][battle-rules]") {
+    for (const bool initiative : {false, true}) {
+        for (const std::string id : {"", kAllLost, kDefenderLost}) {
+            CAPTURE(initiative, id);
+            Space s(id, 2);
+            TacticalOptions options = tactical_options_from({id});
+            options.initiative_vortex_counts = true;
+            s.file.state.initiative = initiative ? 1 : 0;
+            s.file.state.auto_attacker = s.file.state.auto_defender = 1;
+            TacticalBattle battle(s.file.state, s.rules, classic().tactical, {}, options);
+            s.hold(1, 2);
+            s.hold(2, 1);
+            const int result = battle.play_round();
+            REQUIRE(battle.unsupported().empty());
+            CHECK(s.left() == (id.empty() ? Ships{2} : id == kAllLost ? Ships{} : Ships{1}));
+            CHECK(result == (id.empty() ? -1 : id == kAllLost ? 666 : 1));
+        }
+    }
+}
+
+TEST_CASE("black holes: the end of a battle in which both sides lose their last ship", "[tactical][battle-rules]") {
+    Space s(kAllLost, 2);
+    s.hold(1, 2);
+    s.hold(2, 1);
+    REQUIRE(s.round().empty());
+    TacticalSetup setup;
+    setup.state = s.file.state;
+    for (const int i : {1, 2}) {
+        setup.state.combat.ships.w16(i, 0x1E, i);  // its campaign ship
+    }
+    setup.attackers = {1};
+    setup.defenders = {2};
+    BattleFight fight;
+    fight.colony = -1;
+    fight.attacker = setup.state.combat.attacker_player;
+    fight.defender = setup.state.combat.defender_player;
+    fight.fa = {1};
+    fight.fd = {2};
+    TacticalCampaign campaign;
+    campaign.combat = &s.rules;
+    campaign.tactical = &classic().tactical;
+    campaign.design = &classic().design;
+    campaign.setup = &classic().tactical_setup;
+    campaign.num_stars = 6;
+    campaign.num_players = setup.state.combat.players.count();
+    std::vector<int> gone;
+    int experience = 0;
+    TacticalCampaignEnv env;
+    env.remove_ship = [&gone](int ship) { gone.push_back(ship); };
+    env.experience = [&experience](int, int, int) { ++experience; };
+    EconomyState tables;
+    CHECK(tactical_end_of_combat(tables, setup, fight, s.battle->winner(), campaign, env) == 0);  // no winner
+    CHECK(setup.fault.empty());
+    CHECK(gone == Ships{1, 2});
+    CHECK(experience == 0);
+}
+
+// ---- officers and fighters (#760) ----------------------------------------------------------------------------------
+TEST_CASE("officers: the skill for more damage counts for the fighters only with the rule",
+          "[tactical][battle-rules]") {
+    for (const bool with : {false, true}) {
+        CAPTURE(with);
+        Space s(with ? kOfficers : "", 2);
+        CombatState& c = s.file.state.combat;
+        c.fighter_beam_weapon.fill(9);
+        c.fighter_bomb_weapon.fill(0x18);
+        s.ships().w16(2, sf::beam_defence, -500);  // always a full hit
+        const auto strikes = [&s, &c](int weapon, bool bombs) {
+            int sum = 0;
+            c.rng.set_seed(760);
+            for (int k = 0; k < 50; ++k) {
+                s.stack(weapon, 4);
+                sum += bombs ? s.combat().fighter_bomb(0, 0).first : s.combat().fighter_beam(0, 0, 0).first;
+                s.ships().w16(2, sf::structure_damage, 0);
+            }
+            return std::pair{sum, c.rng.seed()};
+        };
+        const auto beams = strikes(kFighters, false);
+        const auto bombs = strikes(kBombers, true);
+        const auto expected = Access::expected_stack(*s.battle, 2, kFighters, 4, s.ships().u8(1, sf::owner));
+        const int bonus = s.officer(1);
+        REQUIRE(bonus > 20);
+        const auto more_beams = strikes(kFighters, false);
+        const auto more_bombs = strikes(kBombers, true);
+        CHECK((more_beams.first > beams.first) == with);
+        CHECK((more_bombs.first > bombs.first) == with);
+        CHECK(s.combat().fighter_percent(s.ships().u8(1, sf::owner)) == (with ? 100 + bonus : 100));
+        CHECK(s.combat().fighter_percent(s.ships().u8(2, sf::owner)) == 100);
+        // The numbers of a weapon with the bonus are rounded as those of a ship's beam.
+        const CombatWeapon w = s.rules.weapon(9);
+        const auto [least, most] = s.combat().fighter_damage(9, s.ships().u8(1, sf::owner));
+        CHECK(least == (with ? ((100 + bonus) * w.dmin + 50) / 100 : w.dmin));
+        CHECK(most == (with ? ((100 + bonus) * w.dmax + 50) / 100 : w.dmax));
+        // The computer players' estimate knows it, too.
+        const int owner = s.ships().u8(1, sf::owner);
+        CHECK((Access::expected_stack(*s.battle, 2, kFighters, 4, owner) > expected) == with);
+        // Shuttles carry troops: no difference.
+        c.set_ordnance(owner, 100);
+        CHECK(Access::expected_stack(*s.battle, 2, kShuttles, 4, owner) ==
+              Access::expected_stack(*s.battle, 1, kShuttles, 4, s.ships().u8(2, sf::owner)));
+        if (!with) {  // byte for byte as without the officer
+            CHECK(more_beams == beams);
+            CHECK(more_bombs == bombs);
+        }
+    }
+}
+
+TEST_CASE("officers: once his ship is lost, taken or gone the fighters have no bonus", "[tactical][battle-rules]") {
+    for (const int what : {0, 1, 2, 3}) {
+        CAPTURE(what);
+        Space s(kOfficers);
+        const int bonus = s.officer(3);
+        const int side = s.ships().u8(1, sf::owner), foe = s.ships().u8(2, sf::owner);
+        CHECK(s.combat().fighter_percent(side) == 100 + bonus);
+        switch (what) {
+            case 0:
+                s.ships().w8(3, sf::removed, 5);
+                break;
+            case 1:
+                s.ships().w8(3, sf::departed, 1);
+                break;
+            case 2:
+                s.ships().w8(3, sf::owner, foe);
+                break;
+            default:
+                s.ships().w16(3, sf::leader, -1);
+                break;
+        }
+        CHECK(s.combat().fighter_percent(side) == 100);
+        // The aim follows the same ships: whoever helps the one helps the other.
+        s.file.state.combat.leaders.w8(0, lf::skills_a, 0x04);
+        CHECK(s.combat().fleet_pilot_bonus(side) == 0);
+        CHECK((s.combat().fleet_pilot_bonus(foe) > 0) == (s.combat().fighter_percent(foe) > 100));
+    }
+}

@@ -169,6 +169,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.galaxy.nebula_mark",
                                                      "fix.galaxy.neighbour_promise",
                                                      "fix.invaders.bomb_arc",
+                                                     "fix.invaders.home_fighters",
                                                      "fix.invaders.tables_in_save",
                                                      "fix.leaders.captured_on_the_way",
                                                      "fix.leaders.discovery_first",
@@ -242,6 +243,10 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK(held_back("fix.combat.bombing_loads"));
     std::erase(remake_recommended, "fix.events.monster_leaves_once");
     CHECK(held_back("fix.events.monster_leaves_once"));
+    std::erase(remake_recommended, "fix.invaders.home_fighters");  // the last battle gets harder (#739, S136)
+    CHECK(held_back("fix.invaders.home_fighters"));
+    CHECK_FALSE(find_rule_option(reg, "fix.invaders.home_fighters")->recommended);
+    CHECK(validate_rule_options(reg, RuleMode::classic, {"fix.invaders.home_fighters"}));
     CHECK_FALSE(held_back("fix.colony.base_needs_place"));
     remake_recommended.emplace_back("opt.combat.special_destroys_with_initiative");
     remake_recommended.emplace_back("opt.ui.refit_price_shown");
@@ -282,6 +287,15 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK(kShipInitiativeRule == "opt.combat.ship_initiative");
     CHECK_FALSE(find_rule_option(reg, kShipInitiativeRule)->recommended);
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {std::string{kShipInitiativeRule}}));
+    // Black holes, officers and fighters (#756, #760): Remake only, off by default.
+    for (const char* id : {"opt.combat.black_holes_all_lost", "opt.combat.black_holes_defender_lost",
+                           "opt.combat.officers_help_fighters"}) {
+        CAPTURE(id);
+        CHECK(validate_rule_options(reg, RuleMode::remake, {id}));
+        CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {id}));
+        CHECK(sanitize_rule_options(reg, RuleMode::classic, {id}).empty());
+        CHECK_FALSE(find_rule_option(reg, id)->recommended);
+    }
     // The two changes of battles with ship initiative (docs/re/tactical-ai.md section 18).
     CHECK(validate_rule_options(
         reg, RuleMode::remake,
@@ -365,4 +379,44 @@ TEST_CASE("rule options: validation", "[sim][rules]") {
 TEST_CASE("rule options: modified rules", "[sim][rules]") {
     CHECK_FALSE(rules_modified({}));
     CHECK(rules_modified({"fix.area.a"}));
+}
+
+TEST_CASE("rule options: a rule with three ways is one choice (#756)", "[options]") {
+    const auto reg = rule_option_registry();
+    const std::string all = "opt.combat.black_holes_all_lost", defender = "opt.combat.black_holes_defender_lost";
+    for (const RuleChoice& c : rule_choices()) {
+        CHECK(c.ways.front().id.empty());  // the original's way
+        for (const auto& text : {c.name_en, c.name_de, c.help_en, c.help_de}) {
+            CHECK_FALSE(text.empty());
+        }
+        for (std::size_t k = 1; k < c.ways.size(); ++k) {
+            const RuleOptionDef* const d = find_rule_option(reg, c.ways.at(k).id);
+            REQUIRE(d != nullptr);
+            CHECK(d->kind == RuleOptionKind::opt);  // never offered in Classic
+            CHECK(rule_choice_of(d->id) == &c);
+        }
+    }
+    const RuleChoice* const choice = rule_choice_of(all);
+    REQUIRE(choice != nullptr);
+    CHECK(rule_choice_of("") == nullptr);
+    CHECK(rule_choice_of("opt.combat.one_shot_each") == nullptr);
+    CHECK(exclude_each_other(all, defender));
+    CHECK_FALSE(exclude_each_other(all, all));
+    CHECK_FALSE(exclude_each_other(all, "opt.combat.one_shot_each"));
+    CHECK(exclude_each_other("opt.galaxy.half_more_stars", "opt.galaxy.double_stars"));
+    CHECK_FALSE(validate_rule_options(reg, RuleMode::remake, {all, defender}));
+    std::size_t dropped = 0;
+    CHECK(sanitize_rule_options(reg, RuleMode::remake, {all, defender}, &dropped) == std::vector<std::string>{all});
+    CHECK(dropped == 1);
+    std::vector<std::string> on{"fix.combat.battle_signs", "opt.view.cloaked_ships_stay_hidden"};
+    const std::vector<std::string> before = on;
+    CHECK(rule_choice_way(*choice, on) == 0);
+    set_rule_choice(on, *choice, 1);
+    CHECK(rule_choice_way(*choice, on) == 1);
+    set_rule_choice(on, *choice, 2);
+    CHECK(rule_choice_way(*choice, on) == 2);
+    CHECK(std::ranges::is_sorted(on));
+    CHECK(on.size() == 3);
+    set_rule_choice(on, *choice, 0);
+    CHECK(on == before);
 }
