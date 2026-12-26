@@ -62,6 +62,10 @@ A short message says so in both cases.
 - Closing the window during a game saves to slot 10, like leaving through the menu. If that fails, the game goes to a
   second file, `CLOSED`, which the load list shows. If that fails too, the window stays open and the game asks. In the Remake
   the automatic save of every 4th turn goes to `CLOSED`, too, when slot 10 is not free.
+- **When an error ends the program during a game,** the game is saved first, to a file of its own, `RESCUED`. No other save is
+  changed. When it happened in the middle of a turn, that is the game from before the turn. In the Remake, Continue asks
+  whether you want to go on with it, because the error may come back; NO opens the last automatic save. In Classic you find
+  it in the load list.
 - **Only looked at a save?** When you load one in the Remake and leave without playing, slot 10 stays as it was.
 - **Closing the window at the end of a game,** during the film, the score or the hall of fame, saves nothing. The automatic save
   from before the end stays.

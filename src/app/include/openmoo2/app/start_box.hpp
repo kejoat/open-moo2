@@ -12,6 +12,7 @@
 #include <string>
 #include <string_view>
 
+#include "openmoo2/app/after_error.hpp"
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 
@@ -43,8 +44,8 @@ enum class StartFault : std::uint8_t {
 };
 
 // The box. `reason` is a sentence of the program or of the system, in English; empty = only the log knows. `logs`: the
-// folder of the log file, empty = there is none.
+// folder of the log file, empty = there is none. `game`: what became of the running game (`running` only).
 [[nodiscard]] StartBox start_box(StartFault fault, std::string_view reason, const std::filesystem::path& logs,
-                                 Language language);
+                                 Language language, const AfterError& game = {});
 
 }  // namespace openmoo2::app
