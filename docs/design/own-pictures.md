@@ -160,6 +160,8 @@ Found by our own test on 2026-12-26, before the library was in any release: a pa
   the checked one and those of the server. `/O1` was right in the trial too, but only without the optimiser no other place can be hit that we have not seen.
 - **Price.** A picture of 7680x2160, the largest shape we know, takes 0.8 (JPEG) or 1.6 seconds (WebP) instead of 0.3 or 0.6, once a run of the program.
 - **Linux.** Not affected: GCC 15.2 with `-O2` (the release) and `-O3`, and Clang 21 with `-O2`. There the file is optimised as usual.
+- **A second precaution there.** The library calls `memset` with a null pointer and the length 0 for an empty row. Nothing happens by it, but the rules of C++ let GCC and Clang conclude that the
+  pointer is not null, and drop checks. `-fno-delete-null-pointer-checks` for this one file forbids that in every Linux build (`src/formats/CMakeLists.txt`). Found by the fuzzer, 2026-12-26.
 - **How it stays so.** The test "what lies in memory behind the end of a file is never read" reads every cut file with different bytes behind it, in every format; it fails in an optimised build
   without the line above. The memory check on Linux cannot find such a fault, because it runs without optimisation and with another compiler. So these tests have to run in an optimised build of
   every compiler we ship with, after each new version of the library or of a compiler ([`../release.md`](../release.md)).
