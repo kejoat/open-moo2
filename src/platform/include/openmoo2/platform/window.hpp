@@ -65,7 +65,8 @@ enum class EventType : std::uint8_t {
     mouse_down,
     mouse_up,
     mouse_wheel,
-    mouse_leave
+    mouse_leave,
+    sound_device  // one was plugged in
 };
 
 // Modifier bits of Event::modifiers (either side of the keyboard).
@@ -162,6 +163,8 @@ public:
     void type_unseen(std::uint32_t character);
     // For test runs: the next `count` pictures do not reach the graphics card, as after a reset of its driver.
     void fail_uploads_unseen(int count);
+    // For test runs: from now on the window counts as minimised, or no longer.
+    void minimise_unseen(bool on);
 
     // Size of the window's drawing area in pixels (high-DPI aware).
     [[nodiscard]] render::Size output_size() const;

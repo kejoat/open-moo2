@@ -168,6 +168,8 @@ public:
     // The music of the screen in front (cue_for_screen). A screen without a cue keeps what plays; after a film, which
     // plays without music, the background music is back at once, as in the original (#872).
     void follow_screen(std::string_view screen_name, int theme = 0);
+    // A sound device was plugged in: music that could not start before starts now; music that plays goes on.
+    void device_came();
     void effect(Effect e, int pitch = 0);
     void order(const EffectOrder& o);
     // Screen clock: starts the follow-up of a one-shot track and keeps the backend fed.

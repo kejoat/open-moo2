@@ -212,6 +212,30 @@ TEST_CASE("game audio: a track that cannot be played is no error", "[audio]") {
     CHECK(rec.started.size() == 1);  // no retry storm
 }
 
+TEST_CASE("game audio: a sound device that is plugged in later brings the music", "[audio]") {
+    Recorder r;
+    r.fail = true;  // no device
+    audio::GameAudio game(r, pick_second);
+    game.follow_screen("galaxy-map");
+    game.follow_screen("galaxy-map");  // asked in every frame: one try only
+    CHECK(r.started == std::vector<int>{2});
+    CHECK(game.current_track() == 0);
+    r.fail = false;
+    game.device_came();
+    CHECK(r.started == std::vector<int>{2, 2});
+    CHECK(game.current_track() == 2);
+    game.device_came();  // another one: the music goes on
+    CHECK(r.started.size() == 2);
+    game.set_volumes(0, 100);
+    game.device_came();  // switched off stays off
+    CHECK(r.started.size() == 2);
+    game.set_volumes(100, 100);
+    game.follow_screen("video");  // a film has no music
+    const std::size_t before = r.started.size();
+    game.device_came();
+    CHECK(r.started.size() == before);
+}
+
 TEST_CASE("game audio: the orders of the ground combat screen name the original's sound entries", "[audio]") {
     using Kind = audio::EffectOrder::Kind;
     Recorder backend;

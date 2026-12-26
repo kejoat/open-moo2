@@ -5212,7 +5212,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     // Declared after the session: it reads the music and sounds from the session's data files.
     GameSound game_sound(session.files.get(), options.mute || options.headless, comfort.music_volume,
                          comfort.effects_volume);
-    audio::GameAudio game_audio(game_sound);
+    // The choice among the tracks comes from the clock, as in the original; a test run always hears the same.
+    const auto clock = std::chrono::system_clock::now().time_since_epoch();
+    const auto seed = static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(clock).count());
+    audio::GameAudio game_audio(game_sound, run_by_machine(options) ? 1U : seed);
     game_audio.set_volumes(comfort.music_volume, comfort.effects_volume);
     session.pending_effects.clear();
     const auto sync_game_audio = [&]() {
@@ -5722,6 +5725,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     break;
                 case platform::EventType::resized:
                     break;
+                case platform::EventType::sound_device:
+                    game_audio.device_came();
+                    break;
             }
         }
         if (close_asked && !stack.fading()) {
@@ -5909,7 +5915,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
         }
         ++frame;
-        if (options.headless) {
+        if (options.headless ||
+            (!options.vsync && frame_limit == 0)) {  // without the screen's pace a whole core would only draw
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
     }
