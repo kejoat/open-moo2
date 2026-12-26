@@ -50,8 +50,9 @@ of the code:
 | Decision | Setting | A file of before |
 |---|---|---|
 | S122 (#1055) | `widescreen`: `fill` instead of `crisp` | keeps `widescreen = crisp`, also when it has no such line |
+| S146 (#1060) | `run_turns` and `battle_wait_all`: off instead of on (S132) | keeps `run_turns = true` and `battle_wait_all = true`, also when it has no such lines |
 
-It is the only one in the decisions. S37 (`turn_warning`, `tooltips`) and #520 (`video_letterbox`) also changed a default from off to on. Their
+They are the only ones in the decisions. S37 (`turn_warning`, `tooltips`) and #520 (`video_letterbox`) also changed a default from off to on. Their
 decisions do not leave older files out, so S126 holds: who never changed them gets the new default.
 
 ## What happens to everything else in the file

@@ -170,8 +170,8 @@ enemy come closer first, but with ten ships it takes ten presses, one after each
   nothing else. A new round starts without the wish.
 - **Without ship initiative** (the default) one side's turn comes after the other's, so there is nobody to wait for: no order is
   given and a line says that it needs ship initiative. The same when every enemy ship has acted.
-- **Off at first** (decision S132, 2026-12-25; on since S87 before), a switch on the page Gameplay, like "run turns". Whoever
-  never changed it gets off, also with an older settings file (S126; Q103 asks the owner); a value the player chose stays. Why Shift + W: it stands beside the original's W, as
+- **Off at first** (decision S132, 2026-12-25; on since S87 before), a switch on the page Gameplay, like "run turns". A settings file keeps what it
+  says, and one from before the switch has it on: off is for new players only (S146). Why Shift + W: it stands beside the original's W, as
   Shift + T beside T; with the switch off, and in Classic, it is the plain WAIT it always was. Own key: `key_battle_wait_all`.
 - Code: `TacticalScreen::let_all_wait`, `TacticalBattle::others_to_act`; tests `tests/ui/battle_wait_all_test.cpp`.
 
