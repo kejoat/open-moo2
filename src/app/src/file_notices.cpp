@@ -129,7 +129,7 @@ void show_file_notice(Session& session, ui::ScreenStack& stack, bool tells) {
         }
         return;
     }
-    if (session.assets == nullptr || stack.empty() || stack.fading() || stack.top()->name() == "video") {
+    if (session.assets == nullptr || stack.empty() || stack.fading() || ui::is_film(stack.top()->name())) {
         return;
     }
     if (const auto notice = session.file_notices.take()) {

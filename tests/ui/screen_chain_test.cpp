@@ -18,6 +18,9 @@ public:
     ui::Transition handle(const ui::InputEvent& e) override {
         return e.type == ui::InputEvent::Type::key_down ? ui::Transition::pop() : ui::Transition::stay();
     }
+    [[nodiscard]] ui::ClickSound click_sound(render::Point) const override {
+        return id_ == 1 ? ui::ClickSound::none : ui::ClickSound::button;
+    }
     void draw(ui::Surface&) override { *drawn_ = id_; }
 
 private:
@@ -49,10 +52,12 @@ TEST_CASE("screen chain: stages follow each other, a null stage is skipped, fini
     ui::Surface surface;
     chain.draw(surface);
     CHECK(drawn == 1);
-    CHECK(chain.name() == "one-key");  // the music cue follows the running stage
+    CHECK(chain.name() == "one-key");                          // the music cue follows the running stage
+    CHECK(chain.click_sound({0, 0}) == ui::ClickSound::none);  // and so does the sound of a click (#1417)
     CHECK(chain.handle(key()).kind == ui::Transition::Kind::stay);
     chain.draw(surface);
     CHECK(drawn == 3);
+    CHECK(chain.click_sound({0, 0}) == ui::ClickSound::button);
     CHECK(chain.stages_started() == 2);
     CHECK(finished == 0);
     CHECK(chain.handle(key()).kind == ui::Transition::Kind::quit);

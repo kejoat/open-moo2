@@ -188,7 +188,6 @@ private:
         int theme = 0;
     };
     void start(const MusicPlan& plan, MusicCue cue);
-    [[nodiscard]] std::optional<MusicCue> wish_of(std::string_view screen_name) const noexcept;
 
     AudioBackend& backend_;
     std::function<unsigned(unsigned)> pick_;
