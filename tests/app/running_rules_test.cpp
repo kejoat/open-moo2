@@ -524,6 +524,77 @@ TEST_CASE("running rules: what a newer program has off stays in the save (#1094,
     CHECK(s.sidecar->newer_options.empty());  // he has seen the list
 }
 
+TEST_CASE("running rules: what a newer program has on stays in the save, and the others can change (#1094, #936)",
+          "[app][rules][running]") {
+    Game g = remake_game("rules-tomorrow-on");
+    app::Session& s = g.session;
+    const std::string unknown = "fix.of.tomorrow";
+    s.sidecar->options.insert(s.sidecar->options.begin(), unknown);
+    const auto there = [&](const Ids& ids) { return std::ranges::count(ids, unknown); };
+    const Ids rules = recommended();
+    REQUIRE(app::change_running_rules(s, turned(rules, "fix.ui.spy_points")).empty());
+    CHECK_FALSE(app::rule_option_on(s, "fix.ui.spy_points"));
+    CHECK(there(s.sidecar->options) == 1);
+    // The same change again is none, and the way back works, too; the copy before it has the unknown one.
+    const auto made = s.save;
+    REQUIRE(app::change_running_rules(s, turned(rules, "fix.ui.spy_points")).empty());
+    CHECK(s.save == made);
+    REQUIRE(app::change_running_rules(s, rules).empty());
+    CHECK(there(s.sidecar->options) == 1);
+    const auto kept = save::load_save_with_sidecar(app::kept_files(s.save_dir).front());
+    REQUIRE(kept.has_value());
+    REQUIRE(kept->sidecar.has_value());
+    CHECK(there(kept->sidecar->options) == 1);
+}
+
+TEST_CASE("running rules: the window does not show what only a newer program knows (#1094, needs MOO2_LBX_DIR)",
+          "[app][rules][running][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("set MOO2_LBX_DIR to the folder with the player's game files");
+    }
+    const fs::path dir = unique_root("rules-unknown") / "saves";
+    const auto s = loaded(made_up_game(dir), data, tables());
+    s->save_dir = dir;
+    s->in_game = true;
+    REQUIRE(app::store_import_rules(*s, recommended()));
+    through_the_windows(*s);
+    s->sidecar->options.emplace_back("fix.of.tomorrow");
+    auto window = app::open_rules_of_settings(*s, ui::RulesPage::fixes, nullptr);
+    REQUIRE(window.has_value());
+    auto& rules = dynamic_cast<ui::RulesScreen&>(**window);
+    REQUIRE(rules.use() == ui::RulesUse::running);
+    CHECK(std::ranges::count(rules.state().enabled, "fix.of.tomorrow") == 0);
+    // Everything recommended is on already: a click on that preset finds nothing that stays another way.
+    rules.set_preset(sim::RulePreset::recommended);
+    CHECK(rules.state().note.empty());
+}
+
+TEST_CASE("running rules: two changes in one turn of a very long game keep both copies (#1094)",
+          "[app][rules][running][saves]") {
+    Game g = remake_game("rules-long");
+    app::Session& s = g.session;
+    // More orders than a save holds: the oldest are missing in it, so they tell nothing about the way.
+    const std::string order = "35001 " + std::string(200, 'x');
+    s.journal.assign(save::kRemakeMaxTextSection / order.size() + 1, order);
+    REQUIRE_FALSE(save::journal_is_whole(s.journal));
+    const Ids first = s.sidecar->options;
+    const Ids second = turned(first, "fix.ui.spy_points");
+    REQUIRE(app::change_running_rules(s, second).empty());
+    REQUIRE(app::kept_files(s.save_dir).size() == 1);
+    REQUIRE(app::change_running_rules(s, turned(second, "fix.ui.score_icons")).empty());
+    std::vector<Ids> kept;
+    for (const fs::path& file : app::kept_files(s.save_dir)) {
+        const auto save = save::load_save_with_sidecar(file);
+        REQUIRE(save.has_value());
+        REQUIRE(save->sidecar.has_value());
+        kept.push_back(save->sidecar->options);
+    }
+    CHECK(kept.size() == 2);
+    CHECK(std::ranges::count(kept, first) == 1);
+    CHECK(std::ranges::count(kept, second) == 1);
+}
+
 TEST_CASE("running rules: what came later is new until he has looked, also after loading (S150, needs MOO2_LBX_DIR)",
           "[app][rules][running][data]") {
     const std::string data = content::environment_variable("MOO2_LBX_DIR");

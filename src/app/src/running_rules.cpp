@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <format>
+#include <functional>
 #include <iterator>
 #include <utility>
 
@@ -31,12 +32,9 @@ bool somebody_is_done(const Session& session) {
     return hotseat_game(session) && std::ranges::any_of(save::living_seats(*session.save), &save::Seat::done);
 }
 
-// A list without what a newer program has written into it ("-fix.of.tomorrow", #936).
-std::vector<std::string> known_ones(std::span<const std::string> options) {
-    std::vector<std::string> out;
-    std::ranges::copy_if(options, std::back_inserter(out), [](const std::string& id) { return !id.starts_with('-'); });
-    std::ranges::sort(out);
-    return out;
+// Not what a newer program has written into the list: "fix.of.tomorrow" is on, "-fix.of.tomorrow" left out (#936).
+bool is_known(const std::string& id) {
+    return sim::find_rule_option(sim::rule_option_registry(), id) != nullptr;
 }
 
 // The names of changed switches for the message log, which keeps only the start of a long text.
@@ -92,6 +90,13 @@ std::string journal_line(std::uint16_t stardate, const std::vector<std::string>&
 }
 
 }  // namespace
+
+std::vector<std::string> known_ones(std::span<const std::string> options) {
+    std::vector<std::string> out;
+    std::ranges::copy_if(options, std::back_inserter(out), is_known);
+    std::ranges::sort(out);
+    return out;
+}
 
 std::optional<ui::Bilingual> rules_fixed_now(const Session& session, bool from_map) {
     if (session.game_mode == save::SidecarMode::classic || !session.save || !session.rules || !session.sidecar) {
@@ -158,8 +163,7 @@ std::string change_running_rules(Session& session, const std::vector<std::string
 
     session.replay.catch_up(session);  // up to here with the old rules
     std::vector<std::string> options = *valid;
-    std::ranges::copy_if(session.sidecar->options, std::back_inserter(options),
-                         [](const std::string& id) { return id.starts_with('-'); });
+    std::ranges::copy_if(session.sidecar->options, std::back_inserter(options), std::not_fn(is_known));
     session.sidecar->options = std::move(options);
     session.sidecar->newer_options.clear();
     session.save = std::move(next);
