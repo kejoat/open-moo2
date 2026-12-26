@@ -336,8 +336,9 @@ TEST_CASE("script room third look: exactly the characters that turn the writing 
         // What an author or the log gets has no such character, no end of a line and no control character.
         const std::string clean = clean_text(text, 100);
         const bool plain = clean == text;
-        // A script has no use for a character that the log would not show.
-        wrong += !control && check_script_text(text).empty() != plain ? 1 : 0;
+        // A script has no use for a character that the log would not show. In a comment, because letters from right to
+        // left are allowed only there.
+        wrong += !control && check_script_text("-- x" + utf8(code)).empty() != plain ? 1 : 0;
         shown += plain && (turns(code) || code < 0x20U || (code >= 0x7FU && code < 0xA0U)) ? 1 : 0;
         wrong += !plain && !clean.starts_with("x\\") ? 1 : 0;
     }
