@@ -234,9 +234,9 @@ TEST_CASE("settings pages: every page opens by its name and closes back, texts f
                     if (picture == page->rows().end()) {
                         break;
                     }
-                    page->change([use = use, size = size](ComfortSettings& v) {
-                        v.widescreen = use;
-                        v.picture_size = size;
+                    page->change([wide = use, chosen = size](ComfortSettings& v) {
+                        v.widescreen = wide;
+                        v.picture_size = chosen;
                     });
                     page->draw(surface);
                     const auto said = page->explanation(static_cast<std::size_t>(picture - page->rows().begin()));

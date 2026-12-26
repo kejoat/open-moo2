@@ -57,10 +57,10 @@ constexpr int kTurns = 50;
 constexpr std::uint32_t kSeed = 0x0940'0050;
 
 // Offsets in the records of the save (docs/re/formats/save.md).
-constexpr std::size_t kControl = 0x28, kTechState = 0x117, kContact = 0x584, kTreaty = 0x627, kResearchField = 0x321;
+constexpr std::size_t kTechState = 0x117, kContact = 0x584, kTreaty = 0x627, kResearchField = 0x321;
 constexpr int kShipKind = 0x11, kShipOwner = 0x63, kShipMode = 0x64, kShipStar = 0x65, kShipX = 0x67, kShipY = 0x69,
               kShipOfficer = 0x74;
-constexpr std::uint8_t kHuman = 100, kKnown = 3, kWar = 4;
+constexpr std::uint8_t kKnown = 3, kWar = 4;
 constexpr std::size_t kTechs = 212;
 
 std::vector<std::string> recommended_rules() {
