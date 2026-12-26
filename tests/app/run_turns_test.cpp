@@ -193,6 +193,7 @@ TEST_CASE("TURN that comes again before the next picture lets the windows of the
         map().set_start_prompt(nullptr);
         // The made-up game has no human: every turn ends it, and TURN would show that end (#1146).
         g.session.game_end.reset();
+        g.session.windows_held = false;
         press(false);
         CHECK(g.session.save->header.stardate_x10 == 35002);
     }
