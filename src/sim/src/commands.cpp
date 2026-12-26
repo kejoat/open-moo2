@@ -179,7 +179,7 @@ CommandResult check_refit(const TurnState& ts, const EconomyState& st, const Tur
     if (!refit_known(st.players, player, rules.small.fix_refit_condition)) {
         return bad("the technologies behind REFIT are not known");
     }
-    if (r.ship >= kShipSlotCount || (!r.design && !r.kept && r.design_slot >= 5)) {
+    if (r.ship >= st.ships.count() || (!r.design && !r.kept && r.design_slot >= 5)) {
         return bad("no such ship or design slot");
     }
     const int s = r.ship;
@@ -316,7 +316,7 @@ void officer_to_pool(EconomyState& st, const TurnRules& rules, int leader) {
     }
     const int target = st.leaders.i16(leader, kLeaderTarget);
     if (target != -1 && st.leaders.u8(leader, kLeaderStatus) != 5 && st.leaders.u8(leader, kLeaderKind) == 0 &&
-        target >= 0 && target < kShipSlotCount && st.ships.i16(target, kShipOfficer) == leader) {
+        target >= 0 && target < st.ships.count() && st.ships.i16(target, kShipOfficer) == leader) {
         st.ships.w16(target, kShipOfficer, 0xFFFF);
     }
     st.leaders.w8(leader, kLeaderStatus, 0);

@@ -67,7 +67,7 @@ void ColonyAttack::bombardment(BombRecord& rec) {
     // The attacker's warships in orbit at the colony's star.
     const int star = s_.planets.u8(col_planet(rec[1]), kPlStar);
     std::vector<int> list;
-    for (int i = 0; i < kShipSlotCount; ++i) {  // every slot of the table, as the original
+    for (int i = 0; i < s_.ships.count(); ++i) {  // every slot of the table, as the original
         if (s_.ships.u16(i, kShStar) == star && s_.ships.u8(i, kShKind) == 0 && s_.ships.u8(i, kShMode) == 0 &&
             s_.ships.u8(i, kShOwner) == rec[0]) {
             list.push_back(i);
@@ -162,7 +162,7 @@ MindControlRefusal ColonyAttack::mind_control_refusal(int attacker, int colony) 
     }
     const int star = s_.planets.u8(col_planet(colony), kPlStar);
     bool ship = false;
-    for (int i = 0; i < kShipSlotCount && !ship; ++i) {  // 0xC60E9
+    for (int i = 0; i < s_.ships.count() && !ship; ++i) {  // 0xC60E9
         ship = s_.ships.u16(i, kShStar) == star && s_.ships.u8(i, kShMode) == 0 &&
                s_.ships.i8(i, kShOwner) == s16(attacker) && s_.ships.u8(i, kShHull) >= 2;
     }

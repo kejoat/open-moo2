@@ -171,10 +171,10 @@ void Ai::found_colony(int planet, int owner) {
     // An outpost that stands on the planet becomes the colony: it keeps its slot and gets building 22.
     const int outpost = s16(pl.u16(planet, kPlColony));
     int c = outpost == -1 ? 0 : outpost;
-    while (outpost == -1 && c < kColonySlotCount && col.i8(c, 1) != owner) {
+    while (outpost == -1 && c < col.count() && col.i8(c, 1) != owner) {
         ++c;
     }
-    if (c >= kColonySlotCount) {
+    if (c >= col.count()) {
         s_.notes.push_back("colony founding: no slot reserved for empire " + std::to_string(owner));
         return;
     }
@@ -230,10 +230,10 @@ void Ai::found_outpost(int planet, int owner) {
     auto& col = s_.colonies;
     auto& pl = s_.planets;
     int c = 0;
-    while (c < kColonySlotCount && col.i8(c, 1) != owner) {
+    while (c < col.count() && col.i8(c, 1) != owner) {
         ++c;
     }
-    if (c >= kColonySlotCount) {
+    if (c >= col.count()) {
         s_.notes.push_back("outpost founding: no slot reserved for empire " + std::to_string(owner));
         return;
     }
@@ -280,7 +280,7 @@ bool Ai::join_colony(int star, int owner) {
     while (c < s_.num_colonies && col.u16(c, 2) != 0xFFFF) {
         ++c;
     }
-    if (c >= kColonySlotCount) {
+    if (c >= col.count()) {
         return false;
     }
     if (c >= s_.num_colonies) {
@@ -350,7 +350,7 @@ std::vector<int> Ai::colonise_pass(int num_stars) {
     };
     // Whether step 40 kept a colony slot for the empire (none when the table is full).
     auto slot_reserved = [&](int e) {
-        for (int c = 0; c < kColonySlotCount; ++c) {
+        for (int c = 0; c < col.count(); ++c) {
             if (col.i8(c, 1) == e) {
                 return true;
             }
