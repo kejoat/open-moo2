@@ -15,7 +15,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
   starts with the 1.31 behaviour, then says what the option changes).
   - `recommended` (fixes): Classic "Recommended" contains the implemented fixes that do not change the gameplay. In
     Remake, "Recommended" is every implemented fix without the ones held back (`kHeldBack` in `rule_options.cpp`, each with its
-    reason; now two: `fix.colony.foreign_outpost_safe` and `fix.colony.garrison_limit`) plus the options with the flag.
+    reason; now five: `fix.colony.foreign_outpost_safe`, `fix.colony.garrison_limit`, `fix.combat.bombing_loads`, `fix.events.monster_leaves_once` and `fix.invaders.home_fighters`) plus the options with the flag.
   - `implemented = false` marks a **stub**: listed (greyed, "not yet implemented") but it cannot be enabled,
     `validate_rule_options` rejects it and no preset contains it. Set it to true only when the Classic behaviour it
     changes is verified in the running original and the rule is written (ADR 0006).
@@ -36,7 +36,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 174 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 178 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): eleven entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them. The one that
@@ -148,6 +148,52 @@ Both on in the Remake's "Recommended", off in Classic, where the menu of the bug
 |---|---|---|
 | `fix.combat.initiative_fraction` | the turn order is sorted by 10 x speed + beam attack instead of speed + attack / 10, truncated; equal values come in the order the original's sort leaves them. Only with ship initiative | its ships stand in the same list; nothing else uses the value, no choice of a computer player and no quick battle |
 | `fix.combat.point_defence_off` | clicks on a weapon: on (1), held for one volley (0, point defence still fires), completely off (-2, `kWeaponShut`), on. The original's "off" (-1) is not reached by a click any more | plays as before: it uses -1 as a note during its turn. "Completely off" counts only while a person steers the ship. Under AUTO, or when a computer player has taken it, the ship defends itself as in the original (all but the area weapon, which stays silent while it is off), and at the end of its turn all its weapons are on again |
+
+## Three choices of the owner for battles (#739, #756, #760)
+
+Off at first, so every game goes on as it was. The `opt.*` rules are Remake only, Classic refuses them; `fix.invaders.home_fighters` (S136) is offered in both modes and held back from every
+"Recommended". Tests: `tests/sim/battle_rules_test.cpp`, `tests/sim/tactical_home_test.cpp`, each also without the switch. The automatic battle (Tactical Combat off, and the battle forecast made of
+it) has neither fighters nor black holes that close in: there none of the three does anything.
+
+**`opt.combat.black_holes_all_lost` and `opt.combat.black_holes_defender_lost`** (S140) are two ways of one rule (`RuleChoice` in `rule_options.hpp`): they exclude each other, the rules window shows one line, and a click
+takes the next way. No option on = the original's way. It is about ships that are due (third count) in the same round while one holds the other.
+
+| Case | Original | All lost | Defender lost |
+|---|---|---|---|
+| A (attacker) and D (defender) hold each other | A is lost, D is free | both; if they were the last, nobody has won (result 666, as when an explosion takes the last two) | D is lost, A is free |
+| ring A1 - D1 - A2 - D2 | both A | all four | both D |
+| D1 holds A, A holds D2, nobody holds D1 | A is lost, D2 is free | A and D2 | D2 first, then A |
+| A holds D1 and D2, D1 holds A | A is lost, both D are free | all three | both D |
+| due in different rounds | the one that is due first; that frees the other | the same | the same |
+
+- "Defender lost" counts the defender's ships first in the step at the end of the round. At the invaders' home the original does that already (there the invaders move first), so it is the same there.
+- "All lost" settles who is due before anybody goes. The ships of the side that is counted second go in the same moment, before the extra turn of the time device they may have.
+- A ship cannot be held by two others: a held ship is no target for the weapon any more. A ring of three needs a ship that has changed sides; tested, too.
+- With ship initiative the holes close in only with `opt.combat.special_destroys_with_initiative`, and then the rule counts there as well.
+
+**`opt.combat.officers_help_fighters`** (S137). 1.31 gives the percentage of the officer's skill to beams, missiles, bombs and special weapons of the whole side, not to the beams 0x3ad57 and bombs 0x3ac20 of its fighters.
+
+- With the rule both limits of the fighters' weapon go up by it, rounded as those of a ship's beam (`Combat::fighter_damage`). Shuttles carry troops and do no damage; the officers' skill for
+  boarding counts for them already, in 1.31 too (`resolve_capture`).
+- **When it ends:** the original asks for the officers' aim at every attack and counts only ships that are still in the battle and on that side (`fleet_pilot_bonus`). The damage does the same: when the officer's ship is lost, taken or gone home, the
+  fighters lose the bonus, also those under way. The percentage of the ships' own weapons is fixed at the start of the battle, as in 1.31.
+- **Computer players:** 1.31 already counts the skill in its estimate of fighters, wrongly; with the rule the estimate is right. The test whether a stack can hurt a ship knows the higher damage, too. The screen names no damage for fighters, so nothing changes there.
+- **Measured** (2026-12-26, 200 battles in each row, 6 equal carriers a side played by the computer, sides swapped, on the first side an officer who gives 37 percent): with middle technology the first side won 88 without the officer, 143 with him and 160 with him and the rule; with all technologies 97, 143 and 157. A strike of fighters did 42 instead of 33 points on average, and 38 instead of 29, both sides counted together.
+
+**`fix.invaders.home_fighters`** (S136). The original's table of the defenders has no fighters, the attack ship of the medium class has three units of weapon 31 (`invader_design`); no other class has any. With the switch the defenders of that class carry
+the same three, behind their other weapons, loaded like those of every ship. In addition to the bombs, not in their place: the attack ship has both in the same hull. That this was meant is a *hypothesis*.
+The computer launches them (tested). Read when a battle is set up, so it works with `fix.invaders.tables_in_save`, which changes how many ships there are.
+**Measured** (2026-12-26, 200 battles in each row and way, played by the computer: 45 to 100 of the largest ships of its design routine with all technologies and a very good crew against three sizes of the home fleet, difficulty 2):
+
+| Home fleet: medium, large, largest ships | 45 attackers | 70 | 100 |
+|---|---|---|---|
+| 3, 1, 1 | 117 won, with the switch 105 | 156, 155 | 175, 173 |
+| 6, 3, 1 | 83, 72 | 139, 137 | 164, 161 |
+| 10, 4, 2 | 51, 38 | 113, 100 | 149, 146 |
+
+In the four closest cases together the attacker won 364 of 800 battles without and 315 with it (46 and 39 of 100). With 8 to 30 attackers and a plain crew nearly every battle was lost both ways (0 to 40 of 200 won).
+
+**Running games (#1094):** all three are read inside a battle only and leave nothing behind in the tables of the game, so a change between two turns counts from the next battle on: harmless. The two ways of the black holes have to be changed together.
 
 ## How to add an option
 

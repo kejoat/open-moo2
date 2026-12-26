@@ -310,6 +310,7 @@ voice_volume = 100
 #    fix.galaxy.nebula_mark: Nebulae where you see them
 #    fix.galaxy.neighbour_promise: A planet to settle near every home
 #    fix.invaders.bomb_arc: Bombs of the invaders in every direction
+#  - fix.invaders.home_fighters: Fighters at the invaders' home
 #    fix.invaders.tables_in_save: Invaders stay as strong after loading
 #  * fix.leaders.captured_on_the_way: No leader for a captured ship
 #  * fix.leaders.discovery_first: A hero found joins before an offer
@@ -369,6 +370,9 @@ voice_volume = 100
 #  * fix.ui.troop_numbers: Numbers of the ground troops
 #  * fix.ui.unseen_guard: Guards in the planets list
 #    opt.combat.auto_may_retreat: Ships on AUTO may retreat
+#    opt.combat.black_holes_all_lost: Black holes: both ships are lost
+#    opt.combat.black_holes_defender_lost: Black holes: the defender's ship is lost
+#    opt.combat.officers_help_fighters: Officers strengthen fighters
 #    opt.combat.one_shot_each: One shot for each special weapon
 #    opt.combat.ship_initiative: Ship initiative
 #  * opt.combat.special_destroys_with_initiative: Destroying specials with ship initiative

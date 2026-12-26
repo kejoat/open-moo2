@@ -10015,12 +10015,15 @@
 			]
 		},
 		{
-			"id": "none.combat.home_fighters",
-			"state": "kept",
+			"id": "fix.invaders.home_fighters",
+			"former": [
+				"none.combat.home_fighters"
+			],
+			"state": "switch",
 			"group": "combat",
 			"title": {
-				"en": "Defenders of the invaders' home have no fighters",
-				"de": "Verteidiger der Heimat der Invasoren haben keine Jäger"
+				"en": "Fighters at the invaders' home",
+				"de": "Jäger in der Heimat der Invasoren"
 			},
 			"sees": {
 				"en": "The defenders never launch fighters, though the same ships do when they attack.",
@@ -10031,15 +10034,19 @@
 				"de": "Im Kampf an der Heimat der Invasoren."
 			},
 			"right": {
-				"en": "Not clear: their fixed equipment has none, and what was meant is not known.",
-				"de": "Nicht klar: Ihre feste Ausrüstung enthält keine, und was gemeint war, ist nicht bekannt."
+				"en": "A guess: the same ships have fighters when they attack, so they should have them at home, too. What was meant is not known.",
+				"de": "Eine Vermutung: Dieselben Schiffe haben beim Angriff Jäger, also sollten sie auch daheim welche haben. Was gemeint war, ist nicht bekannt."
 			},
 			"basis": "judgement",
-			"reason": {
-				"en": "Stays as in the original for now, in both modes: a change would be a change of the game's rules, not a repair.",
-				"de": "Bleibt vorerst wie im Original, in beiden Modi: Eine Änderung wäre eine Änderung der Spielregeln, keine Korrektur."
+			"repair": {
+				"en": "The defenders carry the fighters that the same class has when it attacks: three bays on each medium ship, besides its bombs. The other classes have none in an attack and get none. Computed battles know no fighters.",
+				"de": "Die Verteidiger tragen die Jäger, die dieselbe Klasse beim Angriff hat: drei Hangars auf jedem mittleren Schiff, zusätzlich zu seinen Bomben. Die anderen Klassen haben auch beim Angriff keine und bekommen keine. Berechnete Kämpfe kennen keine Jäger."
 			},
 			"play": "only_then",
+			"default": {
+				"remake": "off",
+				"classic": "off"
+			},
 			"evidence": {
 				"mark": "verified",
 				"how": [
@@ -10050,6 +10057,8 @@
 				"ref": "M75"
 			},
 			"issue": 739,
+			"commit": null,
+			"built": "2026-12-26",
 			"history": [
 				{
 					"date": "2026-12-24",
@@ -10065,16 +10074,34 @@
 						"en": "It stays as in the original for now; a change is kept as an idea for later.",
 						"de": "Es bleibt vorerst wie im Original; eine Änderung ist als Idee für später notiert."
 					}
+				},
+				{
+					"date": "2026-12-25",
+					"event": "decided",
+					"issue": 739,
+					"decision": "S136",
+					"note": {
+						"en": "It becomes a fix that is off at first in both modes, because it changes the play. This replaces the decision to leave it.",
+						"de": "Es wird eine Korrektur, die in beiden Modi am Anfang aus ist, weil sie das Spiel ändert. Das ersetzt die Entscheidung, es so zu lassen."
+					}
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 739
 				}
 			]
 		},
 		{
-			"id": "none.combat.mutual_black_holes",
-			"state": "kept",
+			"id": "opt.combat.black_holes_all_lost",
+			"former": [
+				"none.combat.mutual_black_holes"
+			],
+			"state": "switch",
 			"group": "combat",
 			"title": {
-				"en": "Two ships hold each other in black holes",
-				"de": "Zwei Schiffe halten einander in schwarzen Löchern"
+				"en": "Black holes: both ships are lost",
+				"de": "Schwarze Löcher: beide Schiffe verloren"
 			},
 			"sees": {
 				"en": "Only the attacker's ship is lost; the other one is free again.",
@@ -10089,11 +10116,15 @@
 				"de": "Darüber lässt sich streiten: Die Hilfe des Spiels sagt, dass ein Schiff gerettet ist, wenn das haltende zerstört wird, und genau das geschieht."
 			},
 			"basis": "help",
-			"reason": {
-				"en": "Stays as in the original for now, in both modes: a change would be a change of the game's rules, not a repair.",
-				"de": "Bleibt vorerst wie im Original, in beiden Modi: Eine Änderung wäre eine Änderung der Spielregeln, keine Korrektur."
+			"repair": {
+				"en": "Who is due in a round is settled before anybody is lost, so both ships go. If they were the last ones, nobody has won.",
+				"de": "Wer in einer Runde fällig ist, steht fest, bevor jemand verloren geht; also gehen beide Schiffe. Waren es die letzten, hat niemand gewonnen."
 			},
 			"play": "only_then",
+			"default": {
+				"remake": "off",
+				"classic": "none"
+			},
 			"evidence": {
 				"mark": "verified",
 				"how": [
@@ -10104,6 +10135,8 @@
 				"ref": "D44"
 			},
 			"issue": 756,
+			"commit": null,
+			"built": "2026-12-26",
 			"history": [
 				{
 					"date": "2026-12-24",
@@ -10119,16 +10152,109 @@
 						"en": "It stays as in the original for now; a change is kept as an idea for later.",
 						"de": "Es bleibt vorerst wie im Original; eine Änderung ist als Idee für später notiert."
 					}
+				},
+				{
+					"date": "2026-12-25",
+					"event": "decided",
+					"issue": 756,
+					"decision": "S140",
+					"note": {
+						"en": "It becomes a gameplay rule of the Remake with three ways; the preset is the original. This replaces the decision to leave it.",
+						"de": "Es wird eine Spielregel des Remakes mit drei Möglichkeiten; voreingestellt ist das Original. Das ersetzt die Entscheidung, es so zu lassen."
+					}
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 756
 				}
 			]
 		},
 		{
-			"id": "none.combat.officer_fighter_damage",
-			"state": "kept",
+			"id": "opt.combat.black_holes_defender_lost",
+			"state": "switch",
 			"group": "combat",
 			"title": {
-				"en": "An officer's skill for more damage does not help fighters",
-				"de": "Die Fähigkeit eines Offiziers für mehr Schaden hilft Jägern nicht"
+				"en": "Black holes: the defender's ship is lost",
+				"de": "Schwarze Löcher: Verteidiger verliert"
+			},
+			"sees": {
+				"en": "Only the attacker's ship is lost; the other one is free again.",
+				"de": "Nur das Schiff des Angreifers geht verloren; das andere ist wieder frei."
+			},
+			"when": {
+				"en": "When two ships hold each other in a black hole and both would be destroyed at the same time.",
+				"de": "Wenn zwei Schiffe einander in einem schwarzen Loch halten und beide gleichzeitig zerstört würden."
+			},
+			"right": {
+				"en": "Open to argument: the game's help says that a ship is saved when the one that holds it is destroyed, and that is what happens.",
+				"de": "Darüber lässt sich streiten: Die Hilfe des Spiels sagt, dass ein Schiff gerettet ist, wenn das haltende zerstört wird, und genau das geschieht."
+			},
+			"basis": "help",
+			"repair": {
+				"en": "The black holes round the defender's ships are counted first. His ship is lost, and that frees the attacker's.",
+				"de": "Die schwarzen Löcher um die Schiffe des Verteidigers werden zuerst gezählt. Sein Schiff geht verloren, und das des Angreifers kommt dadurch frei."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "off",
+				"classic": "none"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "D44"
+			},
+			"issue": 756,
+			"commit": null,
+			"built": "2026-12-26",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 648
+				},
+				{
+					"date": "2026-12-24",
+					"event": "decided",
+					"issue": 756,
+					"decision": "S113",
+					"note": {
+						"en": "It stays as in the original for now; a change is kept as an idea for later.",
+						"de": "Es bleibt vorerst wie im Original; eine Änderung ist als Idee für später notiert."
+					}
+				},
+				{
+					"date": "2026-12-25",
+					"event": "decided",
+					"issue": 756,
+					"decision": "S140",
+					"note": {
+						"en": "It becomes a gameplay rule of the Remake with three ways; the preset is the original. This replaces the decision to leave it.",
+						"de": "Es wird eine Spielregel des Remakes mit drei Möglichkeiten; voreingestellt ist das Original. Das ersetzt die Entscheidung, es so zu lassen."
+					}
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 756
+				}
+			]
+		},
+		{
+			"id": "opt.combat.officers_help_fighters",
+			"former": [
+				"none.combat.officer_fighter_damage"
+			],
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Officers strengthen fighters",
+				"de": "Offiziere stärken die Jäger"
 			},
 			"sees": {
 				"en": "Beams and bombs of fighters do the same damage with and without the officer. The skills for a better aim do count.",
@@ -10143,11 +10269,15 @@
 				"de": "Darüber lässt sich streiten: Der Text der Fähigkeit spricht von einem Schiff, nicht von seinen Jägern."
 			},
 			"basis": "judgement",
-			"reason": {
-				"en": "Stays as in the original for now, in both modes: a change would be a change of the game's rules, not a repair.",
-				"de": "Bleibt vorerst wie im Original, in beiden Modi: Eine Änderung wäre eine Änderung der Spielregeln, keine Korrektur."
+			"repair": {
+				"en": "The bonus of the officer also counts for the beams and bombs of the fighters of his side, as long as his ship is in the battle and still on that side. Shuttles with troops do no damage and get nothing. It counts for every side alike.",
+				"de": "Der Bonus des Offiziers zählt auch für die Strahlen und Bomben der Jäger seiner Seite, solange sein Schiff im Kampf ist und noch zu dieser Seite gehört. Fähren mit Truppen machen keinen Schaden und bekommen nichts. Das gilt für jede Seite gleich."
 			},
 			"play": "only_then",
+			"default": {
+				"remake": "off",
+				"classic": "none"
+			},
 			"evidence": {
 				"mark": "verified",
 				"how": [
@@ -10158,6 +10288,8 @@
 				"ref": "D48"
 			},
 			"issue": 760,
+			"commit": null,
+			"built": "2026-12-26",
 			"history": [
 				{
 					"date": "2026-12-24",
@@ -10173,6 +10305,21 @@
 						"en": "It stays as in the original for now; a change is kept as an idea for later.",
 						"de": "Es bleibt vorerst wie im Original; eine Änderung ist als Idee für später notiert."
 					}
+				},
+				{
+					"date": "2026-12-25",
+					"event": "decided",
+					"issue": 760,
+					"decision": "S137",
+					"note": {
+						"en": "It becomes a gameplay rule of the Remake, off at first. This replaces the decision to leave it.",
+						"de": "Es wird eine Spielregel des Remakes, am Anfang aus. Das ersetzt die Entscheidung, es so zu lassen."
+					}
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 760
 				}
 			]
 		},
