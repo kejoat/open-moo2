@@ -121,6 +121,43 @@ TEST_CASE("rules screen: the Remake has one line at the bottom, Classic its expl
     CHECK(screen->explained_text().find(ui::running_mark_text(RunningMark::game_made).en) == 0);
 }
 
+TEST_CASE("rules screen: the answer to a click goes when something else is pointed at (#1094)",
+          "[ui][rules][running]") {
+    ui::RulesScreen screen(nullptr, kReg, RuleMode::remake, {"fix.area.b"}, nullptr);
+    screen.set_running({}, mark_of);
+    const auto point = [&screen](render::Rect r) {
+        (void)screen.handle(mouse(ui::InputEvent::Type::mouse_move, r));
+        return screen.bottom_line();
+    };
+    const auto none = ui::rules_preset_rect(0, RuleMode::remake);
+    const auto recommended = ui::rules_preset_rect(2, RuleMode::remake);
+    const std::string answer = "1 locked entry stays as it is.";
+    const std::string about = point(recommended);
+    (void)point(ui::rules_line_rect(1));  // the first rule is the marked one
+    const auto click_none = [&] {
+        (void)point(none);
+        (void)click(screen, none);
+        CHECK(screen.bottom_line() == answer);
+        CHECK(point(none) == answer);  // the pointer still trembles there
+    };
+    click_none();
+    CHECK(point(recommended) == about);
+    click_none();
+    CHECK(point(ui::rules_page_rect(1)) != answer);
+    click_none();
+    CHECK(point(ui::rules_line_rect(1)) != answer);  // the rule that was marked before
+    click_none();
+    const render::Rect nothing{5, 470, 1, 1};
+    CHECK(point(nothing) == answer);                 // there is nothing else to say
+    CHECK(point(ui::rules_line_rect(1)) != answer);  // also by the way over an empty place
+    // The answer of a window that can only be read.
+    screen.set_use(ui::RulesUse::reading);
+    (void)point(none);
+    (void)click(screen, none);
+    CHECK(screen.bottom_line() != about);
+    CHECK(point(recommended) == about);
+}
+
 TEST_CASE("rules screen: the window is the same before a game and in one (S150)", "[ui][rules][running]") {
     const auto of = [](ui::RulesUse use) {
         auto screen =

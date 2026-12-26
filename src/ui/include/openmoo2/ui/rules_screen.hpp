@@ -16,6 +16,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "openmoo2/core/comfort_settings.hpp"
@@ -136,6 +137,9 @@ private:
     void keep_cursor_in_sight();
     [[nodiscard]] bool whole_height() const noexcept { return state_.mode == sim::RuleMode::remake; }
     void look_at_language() { language_ = language_now_ ? language_now_() : language_; }
+    // What the pointer was on last: a preset, a page or a rule.
+    using Pointed = std::tuple<std::optional<sim::RulePreset>, std::optional<RulesPage>, std::optional<std::size_t>>;
+    Pointed pointed_{};
     // What is under a screen pixel.
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point p) const noexcept;
     [[nodiscard]] std::optional<sim::RulePreset> preset_at(render::Point p) const noexcept;
