@@ -273,8 +273,8 @@ std::string message_text(const Words& words, const sim::MissionNews& news) {
 
 std::vector<CampaignBox> briefing_pages(const CampaignGame& game, const Words& words) {
     std::vector<CampaignBox> out;
-    for (const std::string& page : game.station().map.briefing) {
-        out.push_back({words.say(game.station().title), words.say(page)});
+    for (const campaign::Page& page : game.station().map.briefing) {
+        out.push_back({words.say(game.station().title), words.say(page.text)});
     }
     return out;
 }
@@ -422,8 +422,8 @@ std::vector<CampaignBox> ending_boxes(const Session& session, const campaign::Pa
     const campaign::Station& station = *package.campaign.station(run.station);
     const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
     std::vector<CampaignBox> out;
-    for (const std::string& page : station.ending.epilogue) {
-        out.push_back({words.say(station.title), words.say(page)});
+    for (const campaign::Page& page : station.ending.epilogue) {
+        out.push_back({words.say(station.title), words.say(page.text)});
     }
     if (package.campaign.saving == campaign::Saving::never) {
         return out;

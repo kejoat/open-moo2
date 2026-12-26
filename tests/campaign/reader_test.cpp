@@ -115,9 +115,9 @@ TEST_CASE("campaign: every mistake is a sentence with its line and station", "[c
         {"\"format\": \"openmoo2-campaign\"", "\"format\": \"other\"", "\"format\" must be"},
         {"\"format_version\": \"1.0\"", "\"format_version\": \"2.0\"", "needs a newer version of OpenMOO2"},
         {"\"format_version\": \"1.0\"", "\"format_version\": 1.0", "\"format_version\" must be like"},
-        {"\"race\": 3", "\"race\": 13", "whole number from 0 to 12, not 13"},
+        {"\"race\": 3", "\"race\": 13", "\"race\" is 0 to 12 or \"own\", not 13"},
         {"\"race\": 3", "\"race\": 3.5", "not 3.5"},
-        {"\"race\": 3", "\"race\": \"ask\"", "cannot play it yet"},
+        {"\"race\": 3", "\"race\": \"asks\"", "\"race\" is 0 to 12 or \"own\", not \"asks\""},
         {"\"type\": \"flag\"", "\"type\": \"word\"", "must be one of flag, counter"},
         {"\"id\": \"trust\"", "\"id\": \"met\"", "two of the variable met"},
         {"\"kind\": \"map\"", "\"kind\": \"sequence\"", "a station of the kind \"sequence\" is part of the format"},
@@ -416,14 +416,13 @@ TEST_CASE("campaign: the guide of a map is read, and its mistakes are named (#53
     CHECK(make_mission(*r.campaign, map, Level::easy).at_start[0].kind == sim::CampaignOrderKind::remove_ships);
     CHECK(std::ranges::count(used_texts(*r.campaign), "first.title", &TextUse::key) == 1);
 
-    // The screens of a new game only with a guide that locks them (#1086).
+    // The screens of a new game, with a guide or without: what the campaign has set does not react there (#994).
     const auto screens = [](const std::string& text) {
         return with(text, "\"banner\": 2", "\"banner\": 2, \"screens\": \"new_game\"");
     };
     CHECK(read_campaign(screens(json(steps))).campaign);
-    CHECK(contains(told(screens(small_campaign())), "needs a guide on the first map"));
-    CHECK(contains(told(screens(json(with(steps, "\"guide\": {", "\"guide\": { \"only_marked\": false,")))),
-                   "needs a guide on the first map"));
+    CHECK(read_campaign(screens(small_campaign())).campaign);
+    CHECK(read_campaign(screens(json(with(steps, "\"guide\": {", "\"guide\": { \"only_marked\": false,")))).campaign);
 
     const auto wrong = [&](std::string_view from, std::string_view to, std::string_view sentence) {
         const std::string text = told(json(with(steps, from, to)));
@@ -498,7 +497,7 @@ TEST_CASE("campaign: many warnings never hide a mistake", "[campaign]") {
     const ReadResult good = read_campaign(newer);
     CHECK(good.campaign);
     CHECK(good.problems.size() <= 2 * kMaxProblems);
-    CHECK(contains(told(with(newer, "\"race\": 3", "\"race\": 77")), "\"race\" must be a whole number"));
+    CHECK(contains(told(with(newer, "\"race\": 3", "\"race\": 77")), "\"race\" is 0 to 12"));
     CHECK(contains(told(with(newer, "\"to\": \"good\"", "\"to\": \"nowhere\"")), "nowhere"));
     CHECK(contains(told(with(newer, "\"start\": \"first\"", "\"start\": \"nowhere\"")), "nowhere"));
 }
@@ -880,9 +879,7 @@ TEST_CASE("campaign: a check that came later does not close a saved game", "[cam
          "does not stay"},
         {long_name, "a star has room for"},
         {small_files(with(small_campaign(), place, place + ", { \"id\": \"door\", \"star\": 3 }")),
-         "which is the place gate already"},
-        {small_files(with(small_campaign(), "\"banner\": 2", "\"banner\": 2, \"screens\": \"new_game\"")),
-         "needs a guide on the first map"}};
+         "which is the place gate already"}};
     for (const auto& [files, sentence] : later) {
         INFO(sentence);
         const auto refused = open_package(files);

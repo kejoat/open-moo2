@@ -1,0 +1,101 @@
+{
+  "format": "openmoo2-campaign",
+  "format_version": "1.0",
+  "package": {
+    "id": "example.three-ways",
+    "version": "1.0.0",
+    "title": "title",
+    "summary": "summary",
+    "authors": [{ "name": "OpenMOO2 project", "role": "author" }],
+    "licence": "CC-BY-4.0",
+    "languages": ["en", "de"],
+    "default_language": "en"
+  },
+  "start": [
+    { "when": { "is": "chosen", "option": "race", "one_of": [2] }, "to": "shelter" },
+    { "to": "market" }
+  ],
+  "player": {
+    "race": [2, 4, 9, "own"],
+    "own_race": { "picks": 6, "closed": [{ "pick": 17 }, { "pick": 3, "options": [3] }], "pictures": [1, 4, 6] },
+    "ruler": "ask",
+    "banner": "ask"
+  },
+  "difficulty": { "levels": ["easy", "normal"], "game_levels": { "easy": 0, "normal": 2, "hard": 3 } },
+  "rules": { "preset": "recommended", "open": ["opt.galaxy.no_space_monsters", "opt.galaxy.no_wormholes"] },
+  "choices": {
+    "size": [0, 1],
+    "players": { "from": 3, "to": 5, "begins_with": 4 },
+    "tactical_combat": "ask",
+    "random_events": false
+  },
+  "nodes": [
+    {
+      "id": "shelter",
+      "kind": "map",
+      "title": "shelter.title",
+      "galaxy": { "source": "generated", "seed": "random", "size": 0, "tech_level": 0 },
+      "game": { "tactical_combat": "as_chosen", "random_events": "as_chosen", "invaders": false },
+      "empires": [{ "id": "player", "control": "human" }, { "id": "guests", "control": "computer" }],
+      "briefing": { "pages": [{ "text": "shelter.briefing" }] },
+      "goals": [{ "id": "hold", "need": "required", "points": 60, "when": { "is": "colonies", "who": "player", "count": 3 } }],
+      "links": [{ "on": "won", "to": "market" }]
+    },
+    {
+      "id": "market",
+      "kind": "map",
+      "title": "market.title",
+      "galaxy": { "source": "generated", "seed": "random", "size": "as_chosen", "tech_level": 1 },
+      "game": { "tactical_combat": "as_chosen", "random_events": "as_chosen", "invaders": false },
+      "empires": [
+        { "id": "player", "control": "human" },
+        { "id": "rival", "control": "computer", "race": 9, "instead": 4 }
+      ],
+      "others": "as_chosen",
+      "briefing": {
+        "pages": [
+          { "text": "market.briefing" },
+          { "when": { "is": "chosen", "option": "race", "one_of": ["own"] }, "text": "market.briefing.own" },
+          { "when": { "is": "chosen", "option": "race", "one_of": [2] }, "text": "market.briefing.after_shelter" }
+        ]
+      },
+      "goals": [
+        {
+          "id": "hold",
+          "need": "required",
+          "points": 100,
+          "when": { "is": "owns_systems", "who": "player", "count": 4 },
+          "hold_turns": 5
+        },
+        {
+          "id": "trade",
+          "need": "optional",
+          "points": 40,
+          "only_if": { "is": "chosen", "option": "race", "one_of": [4] },
+          "when": { "is": "treaty", "who": "player", "whom": "rival", "treaty": "trade" }
+        },
+        {
+          "id": "learn",
+          "need": "optional",
+          "points": 40,
+          "only_if": { "is": "race_pick", "pick": 4, "options": [2, 3] },
+          "when": { "is": "technology", "who": "player", "number": 40 }
+        }
+      ],
+      "medals": { "gold_turns": 60, "silver_turns": 100 },
+      "links": [{ "on": "won", "to": "home" }]
+    },
+    {
+      "id": "home",
+      "kind": "ending",
+      "title": "home.title",
+      "result": "victory",
+      "points": 50,
+      "epilogue": [
+        { "text": "home.all" },
+        { "when": { "is": "chosen", "option": "race", "one_of": [2] }, "text": "home.shelter" },
+        { "when": { "is": "chosen", "option": "race", "one_of": ["own"] }, "text": "home.own" }
+      ]
+    }
+  ]
+}

@@ -18,6 +18,9 @@ public:
     Sentences(const Texts& texts, const TextContext& c) : texts_(texts), c_(c), de_(c.language == "de") {}
 
     std::string condition(const Condition& c) const {
+        if (c.asks != Asks::game) {
+            return story();  // decided at the start, nothing of the map is in it
+        }
         const bool own = c_.map == nullptr || empire_number(*c_.map, c.who) == 0;
         const std::string who = own ? std::string{} : empire(c.who);
         const std::int64_t n = c.amount.at(c_.level);
@@ -121,6 +124,9 @@ public:
     // The condition as something that has come true ("The empire X is destroyed"), for what loses a map; `yes` = false
     // says the opposite, so a "not" needs no sentence of its own.
     std::string fact(const Condition& c, bool yes = true) const {
+        if (c.asks != Asks::game) {
+            return story();
+        }
         const Side who = side(c.who);
         const std::int64_t n = c.amount.at(c_.level);
         // "at least 3" and its opposite "fewer than 3"; `less` is the word for what is not counted in pieces.

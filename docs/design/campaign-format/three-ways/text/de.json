@@ -1,0 +1,14 @@
+{
+  "title": "Drei Wege",
+  "summary": "Du bestimmst, wer du bist und wie groß die Galaxie ist. Ein Volk beginnt woanders als die übrigen. Das Beispiel für einen Start mit Auswahl.",
+  "shelter.title": "Der Unterschlupf",
+  "shelter.briefing": "{ruler}, ehe das Volk {player_race} an Handel denken kann, braucht es Verstecke. Gründe zwei weitere Kolonien, dann sehen wir, wer unsere Nachbarn sind.",
+  "market.title": "Der Markt",
+  "market.briefing": "Auf den Markt der vier Sonnen kommen alle, {ruler}: um zu kaufen, um zu lauschen, um zu nehmen. Wer eine Weile vier Systeme hält, macht die Preise.",
+  "market.briefing.own": "Hier hat noch niemand vom Volk {player_race} gehört. Das kann ein Vorteil sein: Sie wissen nicht, wovor sie sich fürchten sollten.",
+  "market.briefing.after_shelter": "In den Verstecken leben Kinder, die noch nie einen Markt gesehen haben. Zeig ihnen einen.",
+  "home.title": "Wir machen den Preis",
+  "home.all": "Die Waagen auf dem Markt sind neu, und sie tragen dein Zeichen.",
+  "home.shelter": "Die alten Verstecke stehen leer. Jemand hat Blumen auf die Türen gemalt.",
+  "home.own": "In den Listen der Kaufleute steht ein neuer Name zwischen den alten: {player_race}."
+}
