@@ -110,7 +110,7 @@ TEST_CASE("switches of screens: spies in points, serious reports, fleets, what t
         {{"fix.ui.spy_points",
           [](app::Session& g) {
               return app::shown_leader_rules(g).skills[kSpySkill][kFormat] !=
-                     app::leader_rules_of(g).skills[kSpySkill][kFormat];
+                     app::play_rules(g)->leaders.skills[kSpySkill][kFormat];
           }},
          {"fix.ui.serious_reports", [](app::Session& g) { return app::summary_opens(g, *g.save); }},
          {"fix.ui.scrap_message", [](app::Session& g) { return app::fleets_hooks(g).fix_scrap_message; }},
