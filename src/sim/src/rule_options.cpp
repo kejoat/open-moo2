@@ -407,6 +407,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: In den Listen für Geschenke und Tausch zwischen zwei menschlichen Spielern fehlt, was ein Computergegner "
      "nicht brauchen könnte, zum Beispiel eine ältere Waffe. Behoben: Zwischen ihnen steht jede Technologie da, die "
      "der andere lernen kann."},
+    {"fix.diplomacy.joint_war_price", F, false, true, "Price for a joint war", "Preis für einen gemeinsamen Krieg",
+     "1.31: when exactly eight empires play and a computer player wants you in a war, the price it names comes "
+     "from a number that has nothing to do with it. Fix: it depends on how strong it is against that enemy.",
+     "1.31: Spielen genau acht Reiche und ein Computergegner will dich für einen Krieg gewinnen, kommt der "
+     "Preis, den er nennt, aus einer Zahl, die nichts damit zu tun hat. Behoben: Er richtet sich danach, wie "
+     "stark er gegen diesen Feind ist."},
     {"fix.diplomacy.relation_overflow", F, false, true, "Relations stop at their limits",
      "Beziehungen enden an ihrer Grenze",
      "1.31: attack a friendly empire without a declaration of war and destroy many of its ships, and it still stays "

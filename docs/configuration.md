@@ -286,6 +286,7 @@ voice_volume = 100
 #    fix.design.refit_value: Value of a finished refit
 #    fix.design.tech_of_player_zero: Computer players design with their own technologies
 #    fix.diplomacy.human_exchange_list: Humans may trade every technology
+#    fix.diplomacy.joint_war_price: Price for a joint war
 #    fix.diplomacy.relation_overflow: Relations stop at their limits
 #  * fix.diplomacy.spy_truce_pair: A promise not to spy goes to who asked
 #    fix.diplomacy.surrender_technologies: All technologies of a surrendered empire

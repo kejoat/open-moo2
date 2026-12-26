@@ -35,6 +35,7 @@ struct DiplomacyRules {
     bool fix_relation_overflow = false;    // fix.diplomacy.relation_overflow: a big change stops at the limit (#820)
     bool fix_spy_truce_pair = false;       // fix.diplomacy.spy_truce_pair: the truce is with the one who asked (#832)
     bool fix_human_exchange_list = false;  // fix.diplomacy.human_exchange_list: humans see every technology (#869)
+    bool fix_joint_war_price = false;      // fix.diplomacy.joint_war_price: by the strength of the right empire (#1266)
 
     // Reads and validates every diplomacy.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<DiplomacyRules, std::string> from_rule_file(const RuleFile& file);

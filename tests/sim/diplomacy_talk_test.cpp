@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Diplomacy talk (issue #128): the C++ port against the generated cases of diplomacy_talk.py.
+#include <cstdint>
+#include <set>
 #include <string>
 
 #include "diplomacy_support.hpp"
@@ -124,4 +126,47 @@ TEST_CASE("diplomacy: a changed rule value is noticed by the talk cases (negativ
     d.research.field_tier[20] += 3;
     d.research.field_tier[30] += 3;
     CHECK(count_bad(d) > 0);
+}
+
+// With eight empires the original works the price out with the first word of the next field (#1266).
+TEST_CASE("diplomacy: the price for a joint war comes from the enemy it is about", "[diplomacy][fixes]") {
+    constexpr int kAsks = 1, kAsked = 0, kEnemy = 2;
+    // What empire 1 offers empire 0, over many draws; empty = it never asks.
+    const auto offers = [](int empires, bool fixed, int stray) {
+        DipRules rules = classic_diplomacy_rules();
+        rules.dip.fix_joint_war_price = fixed;
+        std::set<int> out;
+        for (std::uint32_t seed = 1; seed <= 600; ++seed) {
+            DiplomacyState s;
+            s.core.num_players = empires;
+            s.core.rng.set_seed(seed);
+            RecordTable& p = s.core.players;
+            p.w8(kAsks, dip::kPers, 1);
+            p.w16(kAsks, dip::kV817 + 2 * kAsked, 30000);  // it has wanted something for long
+            p.w32(kAsks, dip::kUpkeep, 10000);             // no trade treaty instead
+            p.w32(kAsked, dip::kUpkeep, 10);
+            p.w32(kAsks, dip::kTreasury, 100000);
+            for (const int e : {kAsks, kAsked}) {
+                p.w8(e, dip::kContact + kEnemy, 1);
+            }
+            p.w8(kAsks, dip::kAtt + kEnemy, 0x100 - 60);
+            p.w8(kAsks, dip::kV717 + kEnemy, 0x20);
+            p.w16(kAsks, dip::kV6EF + 2 * kEnemy, 30);
+            p.w16(kEnemy, dip::kV6EF + 2 * kAsks, 9);
+            p.w16(kAsks, dip::kV6FF, stray);  // of empire 0; the word of a ninth empire would lie here
+            Diplomacy d(s, rules.dip, rules.research);
+            d.ai_wish(kAsks, kAsked);
+            REQUIRE_FALSE(d.failed());
+            if (p.u8(kAsks, dip::kEvPool + kAsked) == 0x7D) {
+                CHECK(p.u8(kAsks, dip::kV7E4 + kAsked) == kEnemy);
+                out.insert(p.u16(kAsks, dip::kOfferWord + 2 * kAsked));
+            }
+        }
+        return out;
+    };
+    CHECK(offers(8, false, 0).empty());
+    CHECK(offers(8, false, 500) == std::set<int>{600});
+    CHECK(offers(8, true, 0) == std::set<int>{300});  // three times as strong
+    CHECK(offers(8, true, 500) == std::set<int>{300});
+    CHECK(offers(7, true, 500).empty());  // as the original: with another number nobody asks
 }

@@ -11563,6 +11563,62 @@
 			]
 		},
 		{
+			"id": "fix.diplomacy.joint_war_price",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Price for a joint war",
+				"de": "Preis für einen gemeinsamen Krieg"
+			},
+			"sees": {
+				"en": "A computer player asks you to join its war and names a price that makes no sense: too high, too low or none.",
+				"de": "Ein Computergegner bittet dich in seinen Krieg und nennt einen Preis, der keinen Sinn ergibt: zu hoch, zu niedrig oder gar keinen."
+			},
+			"when": {
+				"en": "Only when exactly eight empires began the game. With another number nobody ever asks. Read in the code, not seen in a game.",
+				"de": "Nur, wenn genau acht Reiche das Spiel begonnen haben. Bei einer anderen Zahl fragt nie jemand. Im Code gelesen, in keinem Spiel gesehen."
+			},
+			"right": {
+				"en": "The price should follow the strength of both sides in that war.",
+				"de": "Der Preis sollte sich nach der Stärke beider Seiten in diesem Krieg richten."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Compares the asking empire with the enemy it means. How often it asks can change, too.",
+				"de": "Vergleicht das fragende Reich mit dem Feind, den es meint. Auch wie oft es fragt, kann sich ändern."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-26",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R137"
+			},
+			"issue": 1266,
+			"commit": null,
+			"built": "2026-12-26",
+			"history": [
+				{
+					"date": "2026-12-26",
+					"event": "found",
+					"issue": 1266
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 1266,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.diplomacy.relation_overflow",
 			"state": "switch",
 			"group": "events",
