@@ -222,6 +222,11 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             } else if (result.error.empty()) {
                 result.error = std::format("--campaign-level needs 'easy', 'normal' or 'hard', got '{}'", v);
             }
+        } else if (a == "--campaign-choices") {
+            o.campaign_choices = std::string{value()};
+            if (result.error.empty() && o.campaign_choices.empty()) {
+                result.error = "--campaign-choices needs a text like race=9,size=1";
+            }
         } else if (a == "--campaign-dir") {
             o.campaign_dir = std::string{value()};
             if (result.error.empty() && o.campaign_dir.empty()) {
@@ -388,6 +393,9 @@ std::string option_conflict(const Options& o) {
     if (!o.campaign_level.empty() && o.campaign.empty()) {
         return "--campaign-level needs --campaign";
     }
+    if (!o.campaign_choices.empty() && o.campaign.empty()) {
+        return "--campaign-choices needs --campaign";
+    }
     if (o.presentation == Presentation::classic && (o.canvas_width > 0 || o.canvas_from_window)) {
         return "--canvas-width does not work with --classic (Classic always shows the original's 640x480)";
     }
@@ -468,6 +476,7 @@ std::string_view usage_text() noexcept {
            "  --campaign PATH  Remake: start the campaign in this folder (campaign.json and text/, "
            "docs/design/campaign.md)\n"
            "  --campaign-level L  with --campaign: easy, normal (the default) or hard\n"
+           "  --campaign-choices T  with --campaign: what the windows at its start would ask, as race=9,size=1\n"
            "  --campaigns      Remake: open the list of the campaigns over the main menu\n"
            "  --campaign-dir DIR  the folder the list looks into, a folder per campaign (default: 'campaigns' beside "
            "the\n"

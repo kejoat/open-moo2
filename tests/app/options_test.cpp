@@ -347,6 +347,9 @@ TEST_CASE("options: campaigns belong to the Remake (#620)", "[app][options][camp
     CHECK(ok.options.campaign == "folder");
     CHECK(ok.options.campaign_level == "hard");
     CHECK(ok.options.campaign_dir == "all");
+    CHECK(parse({"--campaign", "folder", "--campaign-choices", "race=2"}).options.campaign_choices == "race=2");
+    CHECK(parse({"--campaign-choices", "race=2"}).error == "--campaign-choices needs --campaign");
+    CHECK_FALSE(parse({"--campaign", "folder", "--campaign-choices", ""}).error.empty());
     CHECK(parse({"--campaigns"}).options.campaigns);
     CHECK_FALSE(parse({"--campaign"}).error.empty());
     CHECK_FALSE(parse({"--campaign-level", "brave"}).error.empty());

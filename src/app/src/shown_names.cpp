@@ -9,13 +9,15 @@
 #include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/race_words.hpp"
 
 namespace openmoo2::app {
 namespace {
 
-constexpr std::size_t kRaceByte = 0x25;  // of a player's record: the race of its picture
+constexpr std::size_t kFirstRaceName = 645;  // E string
+constexpr std::size_t kRaceByte = 0x25;      // of a player's record: the race of its picture
 
 // A race name a view took from a record: it is the people's own unless an empire of this name has another picture.
 void show(const Session& session, std::string& name) {
@@ -71,6 +73,13 @@ std::shared_ptr<const ui::RaceSelectArt> shown_race_buttons(Session& session,
     }
     OPENMOO2_LOG_DEBUG("app", "race choice: German words on the buttons");
     return ui::with_race_words(std::move(art), *words);
+}
+
+std::string stored_race(Session& session, const std::string& name, std::uint8_t picture) {
+    const auto strings = session.assets->data_e_strings();
+    const auto own = strings ? (*strings)->at(kFirstRaceName + picture % sim::kRaceCount)
+                             : Expected<std::string_view, formats::TextError>{Unexpected{formats::TextError{}}};
+    return natural_names(session) && own && natural_name(*own, picture) == name ? std::string{*own} : name;
 }
 
 bool natural_names(const Session& session) noexcept {
