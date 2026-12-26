@@ -32,7 +32,7 @@ namespace openmoo2::app {
 [[nodiscard]] ui::Transition ask_before_rules_change(Session& session, const std::vector<std::string>& wanted,
                                                      std::shared_ptr<bool> changed);
 
-// The player has seen what came after his game was begun and leaves it off: it is new no more.
+// The player looks at the rules of his game: what came after it was begun is new no more, also after loading (S150).
 void rules_seen(Session& session);
 
 }  // namespace openmoo2::app
