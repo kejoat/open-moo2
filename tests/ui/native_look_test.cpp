@@ -327,6 +327,17 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
             CHECK(22 + painter.width(body, german ? def.name_de : def.name_en) <= ui::rules_line_rect(0).w);
             CHECK(painter.wrap(body, german ? def.help_de : def.help_en, 528).size() <= 6);
         }
+        // The rules with more than two ways (#756): the name with its longest way on one line, the help.
+        for (const sim::RuleChoice& choice : sim::rule_choices()) {
+            const bool german = lang == Language::german;
+            INFO("rule with several ways: " << choice.name_en);
+            for (const sim::RuleChoice::Way& way : choice.ways) {
+                CHECK(22 + painter.width(body, german ? choice.name_de : choice.name_en) + 8 +
+                          painter.width(body, german ? way.name_de : way.name_en) <=
+                      ui::rules_line_rect(0).w);
+            }
+            CHECK(painter.wrap(body, german ? choice.help_de : choice.help_en, 528).size() <= 6);
+        }
         // The number of empires (#647): the sentence as one line of the rules and the galaxy window, the words beside
         // the arrows, the help, and the limits of a random number on the plate of the options window (#705).
         for (const auto& [wanted, most] : {std::pair{13, 8}, {13, 11}, {8, 8}, {11, 11}}) {
@@ -385,6 +396,9 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
         std::vector<std::string> titles;
         for (const sim::RuleOptionDef& def : sim::rule_option_registry()) {
             titles.emplace_back(german ? def.name_de : def.name_en);
+        }
+        for (const sim::RuleChoice& choice : sim::rule_choices()) {
+            titles.emplace_back(german ? choice.name_de : choice.name_en);
         }
         for (const sim::GalaxySetting& s : sim::galaxy_settings()) {
             titles.emplace_back(german ? s.name_de : s.name_en);

@@ -163,12 +163,6 @@ bool has(const std::vector<std::string>& v, std::string_view id) {
     return std::find(v.begin(), v.end(), id) != v.end();
 }
 
-// Listed on its own line: every ordinary option, and the first one of a rule with more than two ways.
-bool has_line(const sim::RuleOptionDef& d) {
-    const sim::RuleChoice* const choice = sim::rule_choice_of(d.id);
-    return choice == nullptr || choice->ways.at(1).id == d.id;
-}
-
 // Label, dotted leader and right-aligned value, as the costs on the custom race screen.
 void draw_option(NativePainter& painter, const ConsoleArt& art, render::Point box, std::int32_t right, Look look,
                  bool pointed, std::string_view label, std::string_view value) {
@@ -310,7 +304,7 @@ void RulesScreen::show_page(RulesPage page) {
     rows_.clear();
     const sim::RuleOptionKind want = page == RulesPage::fixes ? sim::RuleOptionKind::fix : sim::RuleOptionKind::opt;
     for (const sim::RuleOptionDef& d : registry_) {
-        if (d.kind == want && sim::available_in(d, state_.mode) && has_line(d)) {
+        if (d.kind == want && sim::available_in(d, state_.mode) && sim::has_rule_line(d)) {
             rows_.push_back(&d);
         }
     }
@@ -690,7 +684,7 @@ void RulesScreen::draw_choices(NativePainter& painter) const {
         std::size_t on = 0;
         std::size_t offered = 0;
         for (const sim::RuleOptionDef& d : registry_) {
-            if (d.kind == kind && sim::selectable_in(d, state_.mode) && has_line(d)) {
+            if (d.kind == kind && sim::selectable_in(d, state_.mode) && sim::has_rule_line(d)) {
                 ++offered;
                 on += switched_on(d) ? 1U : 0U;
             }
