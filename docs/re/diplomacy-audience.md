@@ -157,7 +157,9 @@ message in +0x7C9, then the popup that names the attacker, then the battle. Not 
 - **When it can happen** (#1105, 2026-12-25): a planet for a plan is only looked for from difficulty 2 on (0xDBB9F). In whole games of the original (*verified (oracle)*, the person gives no orders) none of 19 at levels 0 and 1 had a plan, 15 at levels 2 to 4 had 17, and 16 of them were used.
 - **Attack without a war:** the war is declared in step 14 when the fleet arrives in the next movement; the table it looks at was made in step 5. When plan, order and arrival fall into one turn (the fleet stands a turn away or nearer) the scene comes and the battle is fought, but **nobody declares war** and the treaty stays as it was. *Verified (oracle)*
   2026-12-25: 11 attacks in whole games, 10 with the war in the same turn, one of this kind (plan and attack in turn 35).
-- **OpenMOO2:** Classic keeps all of this. For new games of the Remake a switch that carries out every plan, against every empire, is decided (S135) and not built yet (#985).
+- **OpenMOO2:** Classic keeps all of this. `fix.ai.secret_attacks` (on in new games of the Remake, S135, #985) writes the human a plan is against into +0x7CA wherever a plan is made (0x53EDB, 0x4F59B, the refused demand 0x6A), so later plans can send a fleet, too,
+  and each of several people can see the scene. An attack without a war stays as it is, and there is room for one plan: a refused demand or a counter message replaces a plan whose fleet is
+  under way (*static*). Computer players never plan against each other: a target is only noted where the other one is a human.
 - **Reasons** a plan can have (*static*): 0x43, 0x47..0x4F, 0x6D, 0x70, 0x72, 0x73, 0x75, 0x77, 0x79, 0xB0, 0xB1, 0xB2.
 - **No consequence:** none of these messages is one that does something. The war was declared in step 14 of the same turn, when the fleet was one
   turn away (the exception above). The empire table is the same, byte for byte, while the scene is open and after it, and the war stands in it already.
