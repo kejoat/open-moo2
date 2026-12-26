@@ -154,6 +154,8 @@ Found by our own test on 2026-12-26, before the library was in any release: a pa
 - **What happens.** The library unpacks such a file in a loop with a state: state 0 reads the first byte of a pair, states 1 and 2 the second. Each state first compares the
   read position with the end of the data. MSVC 19.52 with `/O2` or `/Ox` sees that state 0 always goes on to state 1 or 2 and jumps there directly, but to the place *behind* their
   comparison, as if the one in state 0 still counted. In between the position has moved on by one byte (seen in the machine code it writes).
+- **With which switches.** Only with `/O2 /Ob2` (the preset `windows-checked`), not with the `/O2 /Ob1` of `windows-release`, in which the setup is built: tried 2026-12-26 with MSVC 19.52, the line below
+  taken out. So the tests in the release build alone would not have shown it, and the released program would not have had the fault with this compiler. The next one may decide otherwise.
 - **Whose fault it is.** By our reading the compiler's: the source compares every time, and we found nothing in it that would allow leaving a comparison out. The library's proof covers its
   source, not what a compiler makes of it. With `/Od`, `/O1`, or `/O2` and the stage of the optimiser switched off that joins such jumps (`/d2SSAOptimizer-`), the result is right.
 - **How it is stopped.** `wuffs_library.cpp` has `#pragma optimize("", off)` for MSVC. It stands in the source and not in the build options, so it holds for every Windows build: the release,
@@ -164,7 +166,7 @@ Found by our own test on 2026-12-26, before the library was in any release: a pa
   pointer is not null, and drop checks. `-fno-delete-null-pointer-checks` for this one file forbids that in every Linux build (`src/formats/CMakeLists.txt`). Found by the fuzzer, 2026-12-26.
 - **How it stays so.** The test "what lies in memory behind the end of a file is never read" reads every cut file with different bytes behind it, in every format; it fails in an optimised build
   without the line above. The memory check on Linux cannot find such a fault, because it runs without optimisation and with another compiler. So these tests have to run in an optimised build of
-  every compiler we ship with (the server does it for Linux with every run, for Windows only while it builds the packages), after each new version of the library or of a compiler ([`../release.md`](../release.md)).
+  every compiler we ship with (the server does it with every run: for Linux in the complete release build, for Windows in the small program `openmoo2_reader_tests` of the preset `windows-checked`, #1401), after each new version of the library or of a compiler ([`../release.md`](../release.md)).
 
 ## Limits of the trial
 
