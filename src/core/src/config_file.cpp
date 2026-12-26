@@ -50,7 +50,8 @@ constexpr std::array<HeadingNote, 5> kHeadingNotes{{
     {"Old monitor",
      "The look of an old monitor, in both modes. Only the finished picture changes; needs a graphics card."},
     {"Rules",
-     "The rules and bug fixes are chosen in the Rules window before a new game. A game keeps its rules in its save; the "
+     "The rules and bug fixes are chosen in the Rules window before a new game. A game keeps its rules in its save; "
+     "the "
      "lines here only fill in the window for the next new game."},
     {"Battle",
      "The tiles of a battle's panel need a wide window. Where they have no room, the innermost tile becomes a tab "
