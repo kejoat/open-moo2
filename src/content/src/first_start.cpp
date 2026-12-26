@@ -45,9 +45,10 @@ DataState data_state(const fs::path& dir, bool require_manifest) {
         return DataState::no_data;
     }
     std::error_code ec;
-    // The mark of a stopped import counts also beside the manifest of the import before it.
-    const bool whole = fs::is_regular_file(dir / kManifestName, ec) && !fs::exists(dir / kUnfinishedName, ec);
-    if (whole || !require_manifest) {
+    // The mark of a stopped import counts also beside the manifest of the import before it, and in a folder that the
+    // settings file names.
+    const bool stopped = fs::exists(dir / kUnfinishedName, ec);
+    if (!stopped && (!require_manifest || fs::is_regular_file(dir / kManifestName, ec))) {
         return DataState::usable;
     }
     OPENMOO2_LOG_DEBUG("content", "{}: no manifest or the mark of a stopped import: unfinished", log::path_str(dir));
@@ -65,6 +66,22 @@ std::vector<Candidate> drives_among(const std::vector<fs::path>& mounts) {
         found.push_back({SourceKind::folder, mount, "disc or drive"});
     }
     return found;
+}
+
+std::vector<fs::path> mounts_below(const std::vector<fs::path>& parents) {
+    std::vector<fs::path> mounts;
+    for (const fs::path& parent : parents) {
+        std::error_code ec;
+        for (fs::directory_iterator it(parent, fs::directory_options::skip_permission_denied, ec), end;
+             !ec && it != end; it.increment(ec)) {
+            std::error_code e2;
+            // The user's own folder below /media is a parent itself, no disc.
+            if (it->is_directory(e2) && std::ranges::find(parents, it->path()) == parents.end()) {
+                mounts.push_back(it->path());
+            }
+        }
+    }
+    return mounts;
 }
 
 std::vector<Candidate> discover_drives() {
@@ -98,16 +115,7 @@ std::vector<Candidate> discover_drives() {
         parents.emplace_back(fs::path("/run/media") / user);
     }
 #endif
-    for (const fs::path& parent : parents) {
-        std::error_code ec;
-        for (fs::directory_iterator it(parent, fs::directory_options::skip_permission_denied, ec), end;
-             !ec && it != end; it.increment(ec)) {
-            std::error_code e2;
-            if (it->is_directory(e2)) {
-                mounts.push_back(it->path());
-            }
-        }
-    }
+    mounts = mounts_below(parents);
 #endif
     OPENMOO2_LOG_DEBUG("content", "{} drives or mounts to look at", mounts.size());
     return drives_among(mounts);

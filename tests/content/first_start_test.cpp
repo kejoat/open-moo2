@@ -39,6 +39,21 @@ TEST_CASE("data state: empty, unfinished and usable", "[content][first-start]") 
     io.data_dir = root / "imported";
     (void)c::import_data(io, table);
     CHECK(c::data_state(root / "imported") == c::DataState::usable);
+    // The mark of a stopped import counts in a folder of the settings file, too (#1304).
+    fx::write_file(root / "data" / c::kUnfinishedName, "stopped");
+    CHECK(c::data_state(root / "data", false) == c::DataState::unfinished);
+}
+
+TEST_CASE("mounts: a user's own folder below the folder for media is no disc (#1310)", "[content][first-start]") {
+    const fs::path root = fx::scratch("mounts");
+    fx::make_game(root / "media" / "user" / "DISC");
+    fs::create_directories(root / "media" / "OTHER");
+    fx::write_file(root / "media" / "note.txt", "x");
+    const auto mounts = c::mounts_below({root / "media", root / "media" / "user", root / "nothing"});
+    CHECK(mounts.size() == 2);  // OTHER and user/DISC
+    const auto found = c::drives_among(mounts);
+    REQUIRE(found.size() == 1);
+    CHECK(found[0].root == root / "media" / "user" / "DISC");
 }
 
 TEST_CASE("drives: only mounts that hold game files are listed", "[content][first-start]") {

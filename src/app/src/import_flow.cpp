@@ -4,6 +4,7 @@
 #include "openmoo2/app/import_flow.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <utility>
 
 #include "openmoo2/content/error.hpp"
@@ -38,6 +39,15 @@ bool same_place(const fs::path& a, const fs::path& b) {
         return true;
     }
     return a.lexically_normal() == b.lexically_normal();
+}
+
+// Whether two checks of one place found the same: the files, their damage, the reason it cannot be read.
+bool same_outcome(const content::SourceCheck& a, const content::SourceCheck& b) {
+    return a.readable == b.readable && a.error == b.error &&
+           std::ranges::equal(
+               a.detection.files, b.detection.files, [](const content::SourceFile& x, const content::SourceFile& y) {
+                   return x.name == y.name && x.size == y.size && x.sha256 == y.sha256 && x.damage == y.damage;
+               });
 }
 
 // Which other entries of the list have a good file for every damaged file of entry `index`.
@@ -213,24 +223,32 @@ void ImportFlow::add_checked(content::SourceCheck check) {
         OPENMOO2_LOG_DEBUG("app", "import: check of {} stopped", log::path_str(check.source.root));
         return;
     }
-    for (const content::SourceCheck& have : state_.entries) {
-        if (same_place(have.source.root, check.source.root)) {
-            state_.notice = FlowNotice::already_listed;
-            OPENMOO2_LOG_DEBUG("app", "import: {} is already listed", log::path_str(check.source.root));
-            return;
-        }
+    auto at = std::ranges::find_if(state_.entries, [&check](const content::SourceCheck& have) {
+        return same_place(have.source.root, check.source.root);
+    });
+    if (at != state_.entries.end() && same_outcome(*at, check)) {
+        state_.notice = FlowNotice::already_listed;
+        OPENMOO2_LOG_DEBUG("app", "import: {} is already listed", log::path_str(check.source.root));
+        return;
     }
     const bool usable = check.importable() && check.source.kind != content::SourceKind::imported;
     const bool patch = !check.patches.empty();
     OPENMOO2_LOG_INFO("app", "import: checked {}, edition '{}', importable={}, damaged={}",
                       log::path_str(check.source.root), check.detection.edition_id, usable, check.damaged());
-    state_.entries.push_back(std::move(check));
-    const bool selected_usable = state_.selected < state_.entries.size() - 1 && ready_locked(state_.selected);
+    if (at != state_.entries.end()) {  // the player has repaired it, or another disc lies in the drive
+        check.source = at->source;
+        *at = std::move(check);
+    } else {
+        state_.entries.push_back(std::move(check));
+        at = std::prev(state_.entries.end());
+    }
+    const auto index = static_cast<std::size_t>(at - state_.entries.begin());
+    const bool selected_usable = state_.selected != index && ready_locked(state_.selected);
     if (usable && !selected_usable) {
-        state_.selected = state_.entries.size() - 1;
+        state_.selected = index;
     }
     if (patch) {
-        select_for_patch(state_.entries.back());
+        select_for_patch(state_.entries[index]);
     }
 }
 
@@ -333,6 +351,11 @@ void ImportFlow::add_drives() {
             add_checked(content::check_source(c, *config_.table, check_options()));
         }
     });
+}
+
+void ImportFlow::tell(FlowNotice notice) {
+    const std::scoped_lock lock(mutex_);
+    state_.notice = notice;
 }
 
 // Takes a copy off the list.

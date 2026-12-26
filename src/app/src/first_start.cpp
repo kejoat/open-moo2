@@ -210,6 +210,7 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
             if (auto answer = dialog.take()) {
                 if (!answer->error.empty()) {
                     OPENMOO2_LOG_WARN("app", "file dialog: {}", answer->error);
+                    flow.tell(FlowNotice::dialog_failed);
                 }
                 return answer->path;
             }
