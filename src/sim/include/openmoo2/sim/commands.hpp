@@ -452,6 +452,9 @@ struct CommandResult {
     // The audience's exchange lines (technology the player gets, technology the empire wants), set only by the commands
     // after which the original builds the list again; every other command leaves the list as the audience has it.
     std::optional<std::vector<std::pair<std::uint16_t, std::uint16_t>>> exchange_lines{};
+    // The technology a demand has just brought: its line leaves the list of the exchange. Only with
+    // fix.diplomacy.exchange_demanded_tech; the original keeps the line (#1227).
+    std::optional<std::uint16_t> exchange_line_gone{};
     [[nodiscard]] bool ok() const noexcept { return refusal == CommandRefusal::none; }
 };
 
