@@ -5290,7 +5290,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
     };
     Comforts comforts(options, session, stack, comfort);
-    // A tip was told (#1053): it does not come again, in the next run neither.
+    // A tip was told (#1053): it does not come again, nor in the next run.
     comforts.on_tip_told([&] {
         stored.tip_wait_all_told = comfort.tip_wait_all_told = true;
         store_settings();

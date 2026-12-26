@@ -252,20 +252,22 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 27 | ships explore by themselves | `scouts` | F |
 |  | 28 | take back orders | `undo_orders` | F |
 |  | 29 | endless items leave the build queue | `game_drop_endless_items` | O |
-| Recording | 30 | record the game | `replays` | F |
-|  | 31 | watch the game again: starts the replay; dimmed in the main menu | (opens a window) | F |
+|  | 30 | tips that come once (#1053) | `show_tips` | new |
+|  | 31 | show tips again; dimmed while none has come | (does it at once) | new |
+| Recording | 32 | record the game | `replays` | F |
+|  | 33 | watch the game again: starts the replay; dimmed in the main menu | (opens a window) | F |
 
-31 rows, 7 headings.
+33 rows, 7 headings.
 
 ### Controls
 
 | Heading | Order | Setting | Key | Before |
 |---|---|---|---|---|
-| Keys | 1 | change the keys: opens the page of the own keys (35 actions) | (opens a window) | F, K |
+| Keys | 1 | change the keys: opens the page of the own keys (36 actions) | (opens a window) | F, K |
 |  | 2 | keys for every main screen | `keys_screens` | F |
 |  | 3 | keys for idle colonies and fleets | `keys_idle` | F |
 |  | 4 | keys for the ships of a fleet | `keys_fleets` | F |
-|  | 5 | key that fills the free ship designs (#700) | `design_fill` | new |
+|  | 5 | filling ship designs (#700, #1053) | `design_fill` | new |
 | Mouse | 6 | the game's pointer or the system's | `pointer` | - |
 |  | 7 | wheel moves lists | `wheel_lists` | F |
 |  | 8 | map moves at the edge | `edge_scroll` | F |

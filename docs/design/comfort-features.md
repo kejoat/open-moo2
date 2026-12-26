@@ -54,7 +54,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K22 | **One key for all ships of a battle to wait** (Shift + W) | medium, high with many ships | S | off (S132) | **built** (`battle_wait_all`, #699, below) |
 | K22 | **The view follows the turn in a battle** | medium: ships that have drifted apart are found | S | on | **built** (`battle_follow`, #1096, below) |
 | K22 | **Technology a leader brings**, before the hire: a sign on the portrait, the names in the tooltip, in the hire box and on the card (#704, #1009, below) | medium: is the price worth it? | S | on | **built** (`leaders_gifts`) |
-| K22 | **One key fills the free ship designs** (key F on the design screen) | medium, high for new players | M | on | **built** (`design_fill`, #700, [`design-fill.md`](design-fill.md)) |
+| K22 | **Filling ship designs** (F and FILL for one ship; Shift + D on the build screen for all free ones, S142) | medium, high for new players | M | on | **built** (`design_fill`, #700, [`design-fill.md`](design-fill.md)) |
 | K22 | **Tax rate on the galaxy map**, beside the money (#701, below) | medium: the rate decides the income, but the original hides it in a box | S | on | **built** (`map_tax_rate`) |
 | K23 | **Colonists under way in the turn summary**, with the turn they arrive (#702, below) | medium: the summary named them only on arrival | S | on | **built** (`summary_settlers`) |
 | K24 | **Chance of a breakthrough in the research box** (#703, below) | medium | S | on | **built** (`research_chance`) |
@@ -113,7 +113,10 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 | A, N, W, K, O | fleet panel and fleets screen: the ships of the shown fleet (#296, below) |
 | Shift + W | battle: all own ships that have not acted yet wait (#699, below) |
 | Tab, Shift + Tab (battle) | the next tab of the own side, of the target's side ([`widescreen.md`](widescreen.md) "The panel's tiles") |
-| F (ship design screen) | sensible ships into the free design slots ([`design-fill.md`](design-fill.md)) |
+| F (ship design screen) | weapons and systems for the rest of this ship ([`design-fill.md`](design-fill.md)) |
+| 1 to 5 (ship design screen) | the design of that slot, while nothing was changed |
+| Shift + D (build screen) | sensible ships into the free design slots |
+| O (map of a campaign) | the goals again; listed only in a campaign (#1066) |
 | F10, F11 or Alt+Enter | settings, full screen ([`display.md`](display.md)) |
 | G, Escape on the map | the GAME menu (#236; Escape in Remake only, the original ignores it there) |
 | E (fleet box, fleets screen) | the marked warships explore by themselves, or stop ([`scouts.md`](scouts.md)) |
@@ -174,6 +177,24 @@ enemy come closer first, but with ten ships it takes ten presses, one after each
   says; one without the line gets off. Why Shift + W: it stands beside the original's W, as
   Shift + T beside T; with the switch off, and in Classic, it is the plain WAIT it always was. Own key: `key_battle_wait_all`.
 - Code: `TacticalScreen::let_all_wait`, `TacticalBattle::others_to_act`; tests `tests/ui/battle_wait_all_test.cpp`.
+
+## Where a key is shown (#1053)
+
+Decided as S132 and S142. Each hint follows the switch of its feature: what is off is named nowhere. It names the player's own key.
+In Classic there is none of them.
+
+| Where | What |
+|---|---|
+| battle, with ship initiative and `battle_wait_all` | a quiet blue line above the buttons names the key |
+| the same, after the third ship that waited alone | a tip in a small window, once (`show_tips`, on; "Show tips again" on the page Gameplay brings it back; remembered as `tip_wait_all_told`) |
+| galaxy map, with `run_turns` | TURN shows RUN while Shift is held; a click then does what the key does |
+| ship design, build screen, with `design_fill` | [`design-fill.md`](design-fill.md) |
+
+- No key: no line in the battle and no tip. On the build screen the line then names Shift + click, which still works.
+- With "Larger boxes" the quiet lines have larger letters where there is room (`ui/quiet_line.cpp`). A line that has no room is left out.
+- While the guide of a campaign holds the input no button changes and no tip comes.
+- The words RUN and FILL are put together from letters of the player's own button pictures (`ui/button_words.cpp`).
+- Whether Shift is held is asked once per picture (`platform::Window::shift_held`, `app::Comforts::look`); in an input script: `shift on`.
 
 ## The view follows the turn in a battle (#1096)
 
