@@ -1070,6 +1070,10 @@ void Events::count_waiting(const std::array<bool, kEventKinds>& told) {
             }
         }
         if (st(k) != ev_done) {
+            // A plague counts its turns without an end: they must never look like a wait that has begun.
+            if (st(k) != ev_free && timer(k) > kWaitBase) {
+                w_.events.w8(k, 2, kWaitBase);
+            }
             continue;
         }
         const int counted = timer(k) - kWaitBase;
