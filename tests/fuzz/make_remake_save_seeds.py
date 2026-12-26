@@ -57,6 +57,10 @@ SEEDS = {
     "newer-major.seed": finish(BASE, major=2),
     "bad-sum.seed": finish(BASE)[:-1] + b"\x00",
     "critical-unknown.seed": finish(BASE + section("Xtra", b"must refuse")),
+    # patch lists on the target's own whole games, see remake_save_fuzz.cpp
+    "patch-original.seed": b"patch\x00",
+    "patch-wide.seed": b"patch\x01" + struct.pack("<IB", 5000, 1),
+    "patch-large.seed": b"patch\x02" + struct.pack("<IB", 100000, 200) + struct.pack("<IB", 5000, 3),
     "empty.seed": b"",
 }
 
