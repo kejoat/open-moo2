@@ -173,6 +173,69 @@ std::optional<FileProblem> replace_file(const std::filesystem::path& file, std::
     return take_place(file, patience);
 }
 
+namespace {
+
+// Gives the finished file beside `file` its name when nobody has it. False = not done; `ec` empty: the name is taken.
+bool take_free_name(const std::filesystem::path& file, std::error_code& ec) {
+    ec.clear();
+#if defined(_WIN32)
+    if (::MoveFileExW(beside(file).c_str(), file.c_str(), MOVEFILE_WRITE_THROUGH) != 0) {
+        return true;
+    }
+    const DWORD fault = ::GetLastError();
+    std::error_code ignore;
+    if (fault != ERROR_ALREADY_EXISTS && fault != ERROR_FILE_EXISTS && !std::filesystem::exists(file, ignore)) {
+        ec = std::error_code(static_cast<int>(fault), std::system_category());
+    }
+    return false;
+#else
+    // A second name for the same file is refused when the name exists; a rename would take the place of the other file.
+    if (::link(beside(file).c_str(), file.c_str()) == 0) {
+        drop_beside(file);
+        return true;
+    }
+    const int fault = errno;
+    std::error_code there;
+    if (fault == EEXIST || std::filesystem::exists(file, there)) {
+        return false;
+    }
+    if (fault == EPERM || fault == EOPNOTSUPP || fault == ENOTSUP || fault == ENOSYS || fault == EMLINK) {
+        std::filesystem::rename(beside(file), file, ec);  // a disk without second names (FAT)
+        return !ec;
+    }
+    ec = std::error_code(fault, std::generic_category());
+    return false;
+#endif
+}
+
+}  // namespace
+
+std::optional<FileProblem> create_file(const std::filesystem::path& file, std::span<const std::uint8_t> bytes,
+                                       [[maybe_unused]] std::chrono::milliseconds patience) {
+    std::error_code ec;
+    if (std::filesystem::exists(std::filesystem::symlink_status(file, ec))) {
+        return std::nullopt;
+    }
+    if (const auto problem = write_beside(file, bytes)) {
+        return problem;
+    }
+    bool made = take_free_name(file, ec);
+#if defined(_WIN32)
+    const auto until = std::chrono::steady_clock::now() + patience;
+    while (!made && ec && wait_for_next_try(until)) {  // a virus scanner has the file just written open
+        made = take_free_name(file, ec);
+    }
+#endif
+    if (!made) {
+        drop_beside(file);
+    }
+    if (ec) {
+        OPENMOO2_LOG_DEBUG("core", "'{}' could not be made: {}", log::path_str(file), ec.message());
+        return FileProblem::replace;
+    }
+    return std::nullopt;
+}
+
 Expected<OldCopy, std::string> keep_old_copy(const std::filesystem::path& file, std::span<const std::uint8_t> bytes) {
     constexpr int kMostCopies = 99;
     for (int n = 1; n <= kMostCopies; ++n) {

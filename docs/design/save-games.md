@@ -146,7 +146,7 @@ Then only step 1 is left, and the log says when it failed. The same for test run
 
 **A game that is over is not saved** (#1130). From the first film of its end on it counts as left (`Session::in_game`), in both modes, as after the way back
 to the main menu: slot 10 and `CLOSED` stay as they are, nobody is asked, and *Continue* offers the game from before its last turn. The original changes
-no save at the end either ([`../re/hall-of-fame.md`](../re/hall-of-fame.md)). A game of several people goes on, and is saved, as long as one of them is left. When
+no save at the end either; the score goes into the hall of fame of the program's mode ([`../re/hall-of-fame.md`](../re/hall-of-fame.md) section 4). A game of several people goes on, and is saved, as long as one of them is left. When
 the pictures of the end cannot be read, the player is back on the map and his game is saved as before.
 
 ### An error ends the program (#1179)
