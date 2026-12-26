@@ -30,6 +30,7 @@
 #include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/replay_screen.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"

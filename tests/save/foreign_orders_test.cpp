@@ -103,25 +103,26 @@ TEST_CASE("commands: an order for a thing of another empire is refused and chang
     }
     // The others name nothing of an empire's, or another empire on purpose (talks, spies).
     // Numbers no game of this size has, as the text of an order allows them (#1382).
-    constexpr std::uint16_t kNoShip = kMostShipSlots - 1, kNoColony = kMostColonySlots - 1;
-    SetBuildQueue nowhere{.colony = kNoColony};
+    constexpr auto kNoSuchShip = static_cast<std::uint16_t>(kMostShipSlots - 1);
+    constexpr auto kNoSuchColony = static_cast<std::uint16_t>(kMostColonySlots - 1);
+    SetBuildQueue nowhere{.colony = kNoSuchColony};
     nowhere.items[0] = kQueueTradeGoods;
     for (const Command& order : std::vector<Command>{
              {.player = 0, .order = nowhere},
-             {.player = 0, .order = BuyProduction{.colony = kNoColony}},
-             {.player = 0, .order = MoveColonists{.colony = kNoColony, .pop = 0, .job = 1}},
-             {.player = 0, .order = SendColonists{.from = kNoColony, .pop = 0, .to = own}},
-             {.player = 0, .order = SendColonists{.from = own, .pop = 0, .to = kNoColony}},
-             {.player = 0, .order = SellBuilding{.colony = kNoColony, .building = 1}},
-             {.player = 0, .order = TreatConquered{.colony = kNoColony, .annihilate = true}},
-             {.player = 0, .order = MoveShips{.ships = {kNoShip}, .star = own_star}},
-             {.player = 0, .order = ScrapShips{.ships = {kNoShip}}},
-             {.player = 0, .order = RenameShip{.ship = kNoShip, .name = "Mine"}},
-             {.player = 0, .order = UnloadTransports{.colony = own, .ships = {kNoShip}}},
-             {.player = 0, .order = PortalAttack{.ships = {kNoShip}}},
-             {.player = 0, .order = ColoniseShip{.ship = kNoShip, .accept = true}},
-             {.player = 0, .order = FoundByShip{.ship = kNoShip, .planet = 0}},
-             {.player = 0, .order = LeaderOrders{.steps = {{LeaderAction::assign, kLeader, kNoShip}}}}}) {
+             {.player = 0, .order = BuyProduction{.colony = kNoSuchColony}},
+             {.player = 0, .order = MoveColonists{.colony = kNoSuchColony, .pop = 0, .job = 1}},
+             {.player = 0, .order = SendColonists{.from = kNoSuchColony, .pop = 0, .to = own}},
+             {.player = 0, .order = SendColonists{.from = own, .pop = 0, .to = kNoSuchColony}},
+             {.player = 0, .order = SellBuilding{.colony = kNoSuchColony, .building = 1}},
+             {.player = 0, .order = TreatConquered{.colony = kNoSuchColony, .annihilate = true}},
+             {.player = 0, .order = MoveShips{.ships = {kNoSuchShip}, .star = own_star}},
+             {.player = 0, .order = ScrapShips{.ships = {kNoSuchShip}}},
+             {.player = 0, .order = RenameShip{.ship = kNoSuchShip, .name = "Mine"}},
+             {.player = 0, .order = UnloadTransports{.colony = own, .ships = {kNoSuchShip}}},
+             {.player = 0, .order = PortalAttack{.ships = {kNoSuchShip}}},
+             {.player = 0, .order = ColoniseShip{.ship = kNoSuchShip, .accept = true}},
+             {.player = 0, .order = FoundByShip{.ship = kNoSuchShip, .planet = 0}},
+             {.player = 0, .order = LeaderOrders{.steps = {{LeaderAction::assign, kLeader, kNoSuchShip}}}}}) {
         INFO(to_text(order));
         const auto read = parse_command(to_text(order));
         REQUIRE(read.has_value());
