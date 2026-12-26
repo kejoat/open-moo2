@@ -52,7 +52,7 @@ Classic keeps another game, too, although the original would simply write over t
 depends on it. It shows no box of its own.
 
 A file whose bytes (with the sidecar) are exactly what the program wrote or loaded for the running game is compared, not taken apart (#580); anything else gets
-the whole check. A file replaced in the few milliseconds between that look and the write is written over without a copy.
+the whole check. No other OpenMOO2 can write there between that look and the write ([`kept-games.md`](kept-games.md) "Several programs").
 
 ### Damaged files (#574)
 
