@@ -14,6 +14,10 @@ the program's own folder.
 | `openmoo2-detail.log` | on request | every step with its values | 10 MB x 5 files |
 | `crash/crash-<time>.txt`, `.dmp` | after a crash | where it happened, the last steps, the state of the program | one per crash |
 
+Where the folder `logs` cannot be made or written to (a write-protected stick), a crash report goes to the folder
+`openmoo2-crash` in the system's folder for temporary files. An error that ends the program without a crash writes a report as well,
+and a player who started from the desktop sees a box with the reason, what to do and the folder of the log file.
+
 A full file is renamed (`openmoo2.1.log`, `openmoo2.2.log`, ...) and a new one begins; the oldest is deleted. The sizes and
 numbers can be changed in the section `[log]` of `openmoo2.ini`.
 
@@ -33,11 +37,13 @@ long text (more than 9 KB) the line holds the beginning only, and its length in 
    - in your words: what you did, what you expected, what happened, and in which turn.
 4. Set `log_detailed = false` again.
 
-For one run only, without the file: `openmoo2 --log-file C:\Temp\bug.log`.
+For one run only, without the file: `openmoo2 --log-file C:\Temp\bug.log`. A crash report of that run is then in the folder
+`crash` beside that log file (here `C:\Temp\crash`): attach it too.
 
 **What is in there about you:** the program's folder, the data folder and the folders of your saves are left out of the
 lines (files stand with their name only), and the folder of your user account is written as `~`. What you type into a
-name or search field is not written. The logs hold numbers (ids) with our own neutral words instead of names of stars,
+name or search field is not written. A crash report names files without any folder, wherever they are, and of the game the open
+screen, the rules, the stardate, the number of empires, whose turn it is and the state of the random numbers. The logs hold numbers (ids) with our own neutral words instead of names of stars,
 leaders and technologies, and no texts of the game. A `.dmp` file is a copy of parts of the program's memory: send it
 only if you do not mind that.
 
@@ -61,7 +67,8 @@ in the console, `--log-file FILE` writes the detailed log to that file. The comm
 ## Testing the crash report
 
 For testers only: `openmoo2 --test-crash` starts the program and lets it crash on purpose in its first frame. Afterwards
-`logs/crash` holds a report and `openmoo2.log` says that the option was given. No menu, key or setting reaches it.
+`logs/crash` holds a report and `openmoo2.log` says that the option was given. `--test-error` ends it with an unexpected error
+after the first picture instead. No menu, key or setting reaches it.
 
 For developers: which level for what is in [`coding-style.md`](coding-style.md), the design in
 [ADR 0011](decisions/0011-logging-and-crash-reports.md).

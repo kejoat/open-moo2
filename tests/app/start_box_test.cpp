@@ -87,22 +87,32 @@ TEST_CASE("start box: only for a person who would learn nothing otherwise (#1093
 TEST_CASE("start box: the reason and the folder of the log, in both languages (#1093)", "[app][start]") {
     const std::filesystem::path logs = std::filesystem::path{"Games"} / "logs";
     const std::string folder = content::to_utf8(logs);
-    CHECK(app::start_box("no rule tables", logs, Language::english) ==
+    CHECK(app::start_box(app::StartFault::start, "no rule tables", logs, Language::english) ==
           app::StartBox{.title = "OpenMOO2",
                         .text = "OpenMOO2 cannot start.\n\nThe reason:\nno rule tables\n\n"
+                                "What you can do:\nTry it once more. If that does not help, install OpenMOO2 again, "
+                                "into the same folder.\n\n"
                                 "The log file in this folder says more:\n" +
                                 folder});
-    CHECK(app::start_box("no rule tables", logs, Language::german) ==
+    CHECK(app::start_box(app::StartFault::start, "no rule tables", logs, Language::german) ==
           app::StartBox{.title = "OpenMOO2",
                         .text = "OpenMOO2 kann nicht starten.\n\nDer Grund:\nno rule tables\n\n"
+                                "Was du tun kannst:\nVersuche es noch einmal. Hilft das nicht, installiere OpenMOO2 "
+                                "neu, in denselben Ordner.\n\n"
                                 "Mehr steht in der Logdatei in diesem Ordner:\n" +
                                 folder});
     // No log yet; no reason known.
-    CHECK(app::start_box("x", {}, Language::english).text == "OpenMOO2 cannot start.\n\nThe reason:\nx");
-    CHECK(app::start_box("", {}, Language::german).text == "OpenMOO2 kann nicht starten.");
+    CHECK(app::start_box(app::StartFault::start, "x", {}, Language::english).text ==
+          "OpenMOO2 cannot start.\n\nThe reason:\nx\n\n"
+          "What you can do:\nTry it once more. If that does not help, install OpenMOO2 again, into the same folder.");
+    CHECK(
+        app::start_box(app::StartFault::start, "", {}, Language::german).text ==
+        "OpenMOO2 kann nicht starten.\n\n"
+        "Was du tun kannst:\nVersuche es noch einmal. Hilft das nicht, installiere OpenMOO2 neu, in denselben Ordner.");
     // A text out of a file: no control signs, and never longer than a box can be.
-    CHECK(app::start_box("a\x1B[31mb", {}, Language::english).text.find('\x1B') == std::string::npos);
-    CHECK(app::start_box(std::string(100000, 'x'), logs, Language::english).text.size() < 1200);
+    CHECK(app::start_box(app::StartFault::start, "a\x1B[31mb", {}, Language::english).text.find('\x1B') ==
+          std::string::npos);
+    CHECK(app::start_box(app::StartFault::start, std::string(100000, 'x'), logs, Language::english).text.size() < 1200);
 }
 
 TEST_CASE("start box: main_entry hands it over once, and never without a window (#1093)", "[app][start]") {
@@ -131,6 +141,9 @@ TEST_CASE("start box: main_entry hands it over once, and never without a window 
     }
     CHECK(drivers() == before);
     REQUIRE(shown.size() == 1);
+    // What to do fits: a wrong option is no broken installation.
+    CHECK((shown.front().text.find("without any options") != std::string::npos ||
+           shown.front().text.find("ohne Zusätze") != std::string::npos));
     CHECK(shown.front().text.find("--no-such-option") != std::string::npos);
 }
 
@@ -152,4 +165,29 @@ TEST_CASE("start box: a run that ends before its first picture leaves its reason
     app::note_picture_shown();  // from here on an error is none of the start
     app::note_start_failure("later");
     CHECK(app::start_failure().find("later") == std::string::npos);
+}
+
+TEST_CASE("start box: an error that ends a running game is told too, never without a window (#1337)", "[app][start]") {
+    // The words.
+    const std::filesystem::path logs = std::filesystem::path{"Games"} / "logs";
+    const std::string en = app::start_box(app::StartFault::running, "unhandled error: x", logs, Language::english).text;
+    CHECK(en.starts_with("OpenMOO2 had to stop because of an error.\n\nThe reason:\nunhandled error: x\n\n"));
+    CHECK(en.find("load your last saved game") != std::string::npos);
+    CHECK(en.ends_with(content::to_utf8(logs)));
+    const std::string de = app::start_box(app::StartFault::running, "x", logs, Language::german).text;
+    CHECK(de.starts_with("OpenMOO2 musste wegen eines Fehlers beendet werden.\n\nDer Grund:\nx\n\n"));
+    // --test-error is such an error: a run without a window ends with code 1, and nobody is asked to open a box.
+    const std::filesystem::path root = test::unique_root("start-box-running");
+    const std::string settings = content::to_utf8(root / "openmoo2.ini");
+    const std::string saves = content::to_utf8(root / "saves");
+    const std::string log = content::to_utf8(root / "log" / "x.log");
+    std::vector<app::StartBox> shown;
+    const app::StartBoxHost host{.show = [&shown](const app::StartBox& box) { shown.push_back(box); },
+                                 .output_unseen = true};
+    CHECK(app::main_entry(Args{"--headless", "--mute", "--skip-intro", "--frames", "5", "--window", "640x480",
+                               "--settings", settings, "--save-dir", saves, "--log-file", log, "--test-error"},
+                          host) == 1);
+    CHECK(shown.empty());
+    CHECK(app::picture_shown());
+    CHECK_FALSE(std::filesystem::is_empty(root / "log" / "crash"));
 }

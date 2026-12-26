@@ -5,8 +5,10 @@
 #include <string>
 #include <vector>
 
+#include "../../src/core/src/log_internal.hpp"
 #include "../log_to_file.hpp"
 #include "../test_tmp.hpp"
+#include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/utf8.hpp"
 
@@ -141,4 +143,50 @@ TEST_CASE("of a hidden folder nothing is left where a long message is cut (#1115
     }
     CHECK(cut == 1400);
     CHECK(with_a_part == 0);
+}
+
+TEST_CASE("of a path in a crash report only the last part is left (#1338)", "[core][log][crash]") {
+    const auto shown = [](std::string text, bool cut = false) {
+        text.resize(olog::internal::only_names(text.data(), text.size(), cut));
+        return text;
+    };
+    CHECK(shown(R"(load=D:\Jane Doe\saves\SAVE1.GAM)") == "load=SAVE1.GAM");
+    CHECK(shown("/home/jane/saves/SAVE1.GAM") == "SAVE1.GAM");
+    CHECK(shown(R"(remove: Access is denied.: "D:\Jane Doe\a.txt", "E:\Jane Doe\b.txt")") ==
+          R"(remove: Access is denied.: "a.txt", "b.txt")");
+    CHECK(shown("filesystem error: cannot copy: No such file [/srv/jane doe/a] [/srv/jane doe/b]") ==
+          "filesystem error: cannot copy: No such file [a] [b]");
+    CHECK(shown(R"(cannot read 'D:\O'Neil\x.sav': held (13/2))") == "cannot read 'x.sav': held (13/2)");
+    CHECK(shown(R"(cannot read D:\Jane Doe\x.sav: held)") == "cannot read x.sav: held");
+    CHECK(shown(R"(\\server\Jane Doe\x.sav)") == "x.sav");
+    CHECK(shown(R"(at ~\OpenMOO2\logs\)") == "at logs");
+    CHECK(shown("'/srv/jane'\n/srv/jane/x\nend") == "'jane'\nx\nend");
+    // No paths.
+    for (const char* text :
+         {"", "/", "a / b", "1/2 and/or 3", "./x ../y", "https://example.org", "t: x", "x:y", "~", "\\"}) {
+        CHECK(shown(text) == text);
+    }
+    // A path that is still open where the text was cut: nobody knows whether its end is a folder.
+    CHECK(shown(R"(load=D:\Jane Doe\Janes sa)", true) == "load=");
+    CHECK(shown(R"('D:\Jane Doe\x' and mo)", true) == "'x' and mo");
+}
+
+TEST_CASE("the scopes of a crash report hold no folder, hidden or not (#1338)", "[core][log][crash]") {
+    start();
+    const std::string folder = "/srv/players/Jane Doe/saves";
+    {
+        OPENMOO2_LOG_SCOPE("Short", "load={}", folder + "/SAVE1.GAM");
+        CHECK(olog::current_scopes().back().values == "load=SAVE1.GAM");
+        // Longer than a scope can hold: the cut goes through the folder, the name of the file is still found.
+        OPENMOO2_LOG_SCOPE("Long", "load={}", folder + "/" + std::string(600, 'y') + "/SAVE2.GAM");
+        CHECK(olog::current_scopes().back().values == "load=SAVE2.GAM");
+        OPENMOO2_LOG_SCOPE("LongName", "load={}", folder + "/" + std::string(600, 'y'));
+        const std::string values = olog::current_scopes().back().values;
+        CHECK(values.starts_with("load=yyy"));
+        CHECK(values.ends_with("y..."));
+        const std::string home = openmoo2::crash::home_folder();
+        OPENMOO2_LOG_SCOPE("Home", "dir={}", home);
+        CHECK((home.empty() || olog::current_scopes().back().values == "dir=~"));
+    }
+    olog::shutdown();
 }

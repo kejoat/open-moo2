@@ -40,6 +40,8 @@ void SDLCALL on_dialog_done(void* userdata, const char* const* filelist, int /*f
     } else if (filelist[0] != nullptr) {
         const std::string_view chosen{filelist[0]};
         answer.path = path_from_text(chosen);
+        log::hide_folder(*answer.path);  // also out of the later lines about it (#1338)
+        log::hide_folder(answer.path->parent_path());
         OPENMOO2_LOG_INFO("platform", "file dialog: chose {}", chosen);
     } else {
         OPENMOO2_LOG_DEBUG("platform", "file dialog cancelled");
