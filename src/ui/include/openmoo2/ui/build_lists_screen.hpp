@@ -119,6 +119,7 @@ private:
     void items_changed();
     void toggle(std::int16_t code);
     void click_item(std::size_t index);
+    void step(const InputEvent& event);
     Transition press(std::size_t button);
     Transition type(const InputEvent& event);
 
@@ -131,6 +132,10 @@ private:
     ListScroller item_scroller_;
     ButtonRow buttons_;
     std::optional<std::size_t> picked_{};  // an item picked up: the next click says where it goes
+    enum class Part : std::uint8_t { name, all, items };
+    Part part_ = Part::name;     // what the arrows and Space work on, chosen with Tab
+    std::size_t all_focus_ = 0;  // the marked row of each side while the keyboard is there
+    std::size_t item_focus_ = 0;
 };
 
 // The choice of colonies a list is given to.
@@ -158,6 +163,7 @@ public:
 private:
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
     void choose(std::size_t row, bool on);
+    Transition key(const InputEvent& event);
     void choose_all(bool on);
     Transition press(std::size_t button);
 
@@ -165,6 +171,7 @@ private:
     std::string list_name_;
     std::vector<Colony> colonies_;
     std::vector<bool> on_;
+    std::optional<std::size_t> focus_{};  // the row marked with the arrow keys: Space switches it
     Done done_;
     ListScroller scroller_;
     ButtonRow buttons_;

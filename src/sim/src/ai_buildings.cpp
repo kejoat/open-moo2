@@ -8,6 +8,7 @@
 #include "ai_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/build_plan.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::sim {
@@ -560,6 +561,9 @@ int Ai::can_build(int c, int item_in) const {
             col.u8(c, 0x136 + item) != 0) {
             return 0;
         }
+        if (building_replaced(item, [&](int by) { return col.u8(c, 0x136 + by) != 0; })) {
+            return 0;
+        }
         // Conditions of single buildings.
         switch (item) {
             case 0x12:
@@ -606,17 +610,6 @@ int Ai::can_build(int c, int item_in) const {
                 const int t = col.u8(c, 0xE2);
                 return (t >= 2 && t <= 7) ? 1 : 0;
             }
-            case 0x28:
-                return (col.u8(c, 0x13E) != 0 || col.u8(c, 0x15F) != 0) ? 0 : 1;
-            case 8:
-                return col.u8(c, 0x15F) != 0 ? 0 : 1;
-            case 0x1C:
-                return (col.u8(c, 0x14E) != 0 || col.u8(c, 0x14D) != 0) ? 0 : 1;
-            case 0x18:
-                return col.u8(c, 0x14D) != 0 ? 0 : 1;
-            case 5:
-            case 0x20:
-                return col.u8(c, 0x143) != 0 ? 0 : 1;
             case 3: {
                 int res = 1;
                 for (const int pid : orbit_ids(star)) {

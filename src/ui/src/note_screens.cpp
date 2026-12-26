@@ -285,6 +285,15 @@ Transition NotesScreen::edit(std::size_t row) {
     return hooks_.edit(rows_[row].note.star);
 }
 
+// NEW NOTE: the choice of a star takes the place of the list.
+Transition NotesScreen::add() {
+    Transition next = hooks_.add ? hooks_.add() : Transition::stay();
+    if (next.kind == Transition::Kind::push && next.next) {
+        return Transition::replace(std::move(next.next));
+    }
+    return next;
+}
+
 // Reads the rows again after the editor closed.
 Transition NotesScreen::tick() {
     if (edited_ && hooks_.rows) {  // only the top screen ticks: the editor is closed
@@ -296,8 +305,9 @@ Transition NotesScreen::tick() {
     return Transition::stay();
 }
 
-// Keys: Esc and b close, Enter goes, Del removes, e changes.
+// Keys: Esc and b close, Enter goes, Del removes, e changes, n makes a new one; arrows and paging move the mark.
 Transition NotesScreen::key(const InputEvent& e) {
+    constexpr std::size_t kPage = kNotesRowsVisible - 1;
     const std::size_t last = rows_.empty() ? 0 : rows_.size() - 1;
     switch (e.key) {
         case Key::escape:
@@ -309,6 +319,18 @@ Transition NotesScreen::key(const InputEvent& e) {
             break;
         case Key::down:
             focus_ = std::min(focus_ + 1, last);
+            break;
+        case Key::page_up:
+            focus_ -= std::min(focus_, kPage);
+            break;
+        case Key::page_down:
+            focus_ = std::min(focus_ + kPage, last);
+            break;
+        case Key::home:
+            focus_ = 0;
+            break;
+        case Key::end:
+            focus_ = last;
             break;
         case Key::del:
             if (focus_ < rows_.size() && hooks_.erase) {
@@ -324,6 +346,9 @@ Transition NotesScreen::key(const InputEvent& e) {
             }
             if (e.character == 'e') {
                 return edit(focus_);
+            }
+            if (e.character == 'n') {
+                return add();
             }
             return Transition::stay();
         default:
@@ -344,13 +369,15 @@ Transition NotesScreen::handle(const InputEvent& e) {
         if (*clicked == 1) {
             return Transition::pop();
         }
-        Transition next = hooks_.add ? hooks_.add() : Transition::stay();
-        if (next.kind == Transition::Kind::push && next.next) {
-            return Transition::replace(std::move(next.next));
-        }
-        return next;
+        return add();
     }
-    if (held || buttons_.active() || scroller_.handle(e)) {
+    if (held || buttons_.active()) {
+        return Transition::stay();
+    }
+    if (scroller_.handle(e)) {
+        // Enter, E and Del act on the marked note, so it is always one that is seen.
+        const auto under = e.type == InputEvent::Type::mouse_wheel ? row_at(e.pos) : std::nullopt;
+        focus_ = under.value_or(scroller_.nearest_seen(focus_));
         return Transition::stay();
     }
     if (e.type == InputEvent::Type::mouse_move) {
@@ -415,7 +442,7 @@ void NotesScreen::draw(Surface& surface) {
     draw_scroll_bar(surface, art.scroll, scroller_);
     constexpr Bilingual kGoHint{"Click: go to the star. Right click or E: change.",
                                 "Klick: zum Stern. Rechtsklick oder E: ändern."};
-    constexpr Bilingual kDelHint{"Del: remove the note.", "Entf: Notiz löschen."};
+    constexpr Bilingual kDelHint{"Del: remove the note. N: new note.", "Entf: Notiz löschen. N: neue Notiz."};
     painter.text(metal_list::kHint, {panel.at.x + 32, panel.at.y + kRuleDown + 8}, kGoHint.in(language_));
     painter.text(metal_list::kHint, {panel.at.x + 32, panel.at.y + kRuleDown + 21}, kDelHint.in(language_));
     constexpr std::array<Bilingual, 2> kButtons{{{"New note", "Neue Notiz"}, {"Close", "Schließen"}}};

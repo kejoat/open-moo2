@@ -500,3 +500,24 @@ TEST_CASE("keys: Accept keeps the new keys, Cancel brings the old ones back (#90
     CHECK(page->handle(letter('c')).kind == Kind::pop);
     CHECK(last == opened);
 }
+
+TEST_CASE("keys: the player's own key closes the window it opened (#1353)", "[ui][keys]") {
+    KeyBindings keys;
+    keys.keys[action("message_log")] = {key_of('x'), KeyChord{}};
+    keys.keys[action("notes")] = {key_f(7), KeyChord{}};
+    keys.keys[action("build_lists")] = {key_of('q'), key_of('z')};
+    const auto seen = [&keys](const char* screen, char c) {
+        const auto e = ui::apply_key_bindings(screen, letter(c), keys);
+        return e ? e->character : char{0};
+    };
+    CHECK(seen("message-log", 'x') == 'm');
+    CHECK(seen("build-lists", 'z') == 'q');
+    CHECK(seen("build-lists", 'q') == 'q');
+    const auto own = ui::apply_key_bindings("notes", f(7), keys);
+    REQUIRE(own.has_value());
+    CHECK(own->character == 'b');
+    CHECK(seen("message-log", '3') == '3');  // the window's own keys stay
+    for (const char* screen : {"notes", "build-lists", "build-list-edit", "note-edit", "find"}) {
+        CHECK(seen(screen, 'x') == 'x');  // another window, or a name being typed
+    }
+}
