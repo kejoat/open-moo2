@@ -24,7 +24,9 @@ The applications come in the order of the field's table (4 per field, 0x17590E +
 
 ## Technologies captured with a colony (#1196)
 
-The routine 0x10D0DA (list, count, planet) shows the same room and loop (*static*, 1.31 English; the comparison with a capture is open). It is called
+The routine 0x10D0DA (list, count, planet) shows the same room and loop (*verified* 2026-12-26, 1.31 English, after an invasion with two
+technologies and after mind control: right after the ground battle or the button, one scene, a click for each, the caption, no draw from the random
+stream, then the next window of the turn; which file each picture comes from and the music are *static*). It is called
 at two places, both for a human who has taken a colony and only when he got something: 0xE8CA5 right after the ground battle's screen, 0xE8D3E right
 after mind control, both before the relations change:
 
