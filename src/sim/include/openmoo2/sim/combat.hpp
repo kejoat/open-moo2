@@ -498,6 +498,10 @@ public:
     void recharge_shields();
     void vortex_hit(int a, int t);
     void vortex_turn(int side);
+    // The same with opt.combat.black_holes_all_lost: who is due is settled before anybody is lost, for `side` and for
+    // the ships that a ship lost here holds and that are due later in the same round, when `next` is counted (the same
+    // side again: nobody is).
+    void vortex_turn_all(int side, int next);
     void web_turn(int side);
     int missile_killer(int i, int slot, int m, int range_units);
 

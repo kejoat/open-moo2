@@ -163,6 +163,12 @@ bool has(const std::vector<std::string>& v, std::string_view id) {
     return std::find(v.begin(), v.end(), id) != v.end();
 }
 
+// Listed on its own line: every ordinary option, and the first one of a rule with more than two ways.
+bool has_line(const sim::RuleOptionDef& d) {
+    const sim::RuleChoice* const choice = sim::rule_choice_of(d.id);
+    return choice == nullptr || choice->ways.at(1).id == d.id;
+}
+
 // Label, dotted leader and right-aligned value, as the costs on the custom race screen.
 void draw_option(NativePainter& painter, const ConsoleArt& art, render::Point box, std::int32_t right, Look look,
                  bool pointed, std::string_view label, std::string_view value) {
@@ -304,7 +310,7 @@ void RulesScreen::show_page(RulesPage page) {
     rows_.clear();
     const sim::RuleOptionKind want = page == RulesPage::fixes ? sim::RuleOptionKind::fix : sim::RuleOptionKind::opt;
     for (const sim::RuleOptionDef& d : registry_) {
-        if (d.kind == want && sim::available_in(d, state_.mode)) {
+        if (d.kind == want && sim::available_in(d, state_.mode) && has_line(d)) {
             rows_.push_back(&d);
         }
     }
@@ -389,7 +395,7 @@ void RulesScreen::set_preset(sim::RulePreset preset) {
                        state_.enabled.size());
 }
 
-// Switches one option; the steps of a galaxy setting exclude each other.
+// Switches one option; the steps of a galaxy setting exclude each other. A rule with several ways goes to the next one.
 void RulesScreen::toggle(const sim::RuleOptionDef& def) {
     if (use_ == RulesUse::reading) {
         state_.note = std::string{texts_of(language_).reading};
@@ -401,6 +407,12 @@ void RulesScreen::toggle(const sim::RuleOptionDef& def) {
         return;
     }
     state_.note.clear();
+    if (const sim::RuleChoice* choice = sim::rule_choice_of(def.id)) {
+        const std::size_t next = (sim::rule_choice_way(*choice, state_.enabled) + 1) % choice->ways.size();
+        sim::set_rule_choice(state_.enabled, *choice, next);
+        OPENMOO2_LOG_DEBUG("ui", "rules screen: way {} of {} chosen", next, def.id);
+        return;
+    }
     auto it = std::find(state_.enabled.begin(), state_.enabled.end(), def.id);
     if (it != state_.enabled.end()) {
         state_.enabled.erase(it);
@@ -581,6 +593,10 @@ RulesScreen::Explained RulesScreen::explained() const {
     }
     if (state_.cursor && *state_.cursor < rows_.size()) {
         const sim::RuleOptionDef& d = *rows_[*state_.cursor];
+        if (const sim::RuleChoice* c = sim::rule_choice_of(d.id)) {
+            return language_ == Language::german ? Explained{c->name_de, c->help_de}
+                                                 : Explained{c->name_en, c->help_en};
+        }
         return language_ == Language::german ? Explained{d.name_de, d.help_de} : Explained{d.name_en, d.help_en};
     }
     return {{}, tx.point_at};
@@ -674,9 +690,9 @@ void RulesScreen::draw_choices(NativePainter& painter) const {
         std::size_t on = 0;
         std::size_t offered = 0;
         for (const sim::RuleOptionDef& d : registry_) {
-            if (d.kind == kind && sim::selectable_in(d, state_.mode)) {
+            if (d.kind == kind && sim::selectable_in(d, state_.mode) && has_line(d)) {
                 ++offered;
-                on += has(state_.enabled, d.id) ? 1U : 0U;
+                on += switched_on(d) ? 1U : 0U;
             }
         }
         const render::Rect r = rules_page_rect(i);
@@ -685,11 +701,21 @@ void RulesScreen::draw_choices(NativePainter& painter) const {
     }
 }
 
+// On, or for a rule with several ways: another one than the original's.
+bool RulesScreen::switched_on(const sim::RuleOptionDef& d) const {
+    const sim::RuleChoice* const choice = sim::rule_choice_of(d.id);
+    return choice != nullptr ? sim::rule_choice_way(*choice, state_.enabled) != 0 : has(state_.enabled, d.id);
+}
+
 // The remark behind an option.
 std::string_view RulesScreen::tag_of(const sim::RuleOptionDef& d) const {
     const Texts& tx = texts_of(language_);
     if (!sim::selectable_in(d, state_.mode)) {
         return tx.planned;
+    }
+    if (const sim::RuleChoice* choice = sim::rule_choice_of(d.id)) {
+        const auto& way = choice->ways.at(sim::rule_choice_way(*choice, state_.enabled));
+        return language_ == Language::german ? way.name_de : way.name_en;
     }
     if (has(newer_, d.id)) {
         return tx.is_new;
@@ -732,10 +758,12 @@ void RulesScreen::draw_list(NativePainter& painter) const {
         }
         const sim::RuleOptionDef& d = *rows_[line->row];
         const bool selectable = sim::selectable_in(d, state_.mode);
-        const Look look = !selectable ? Look::unavailable : (has(state_.enabled, d.id) ? Look::taken : Look::free);
+        const Look look = !selectable ? Look::unavailable : (switched_on(d) ? Look::taken : Look::free);
+        const sim::RuleChoice* const choice = sim::rule_choice_of(d.id);
+        const std::string_view name = language_ == Language::german ? (choice != nullptr ? choice->name_de : d.name_de)
+                                                                    : (choice != nullptr ? choice->name_en : d.name_en);
         const bool pointed = state_.cursor == line->row && !state_.at_preset && !state_.at_page;
-        draw_option(painter, art, {kListBoxX, r.y + 2}, kListRight, look, pointed,
-                    language_ == Language::german ? d.name_de : d.name_en, tag_of(d));
+        draw_option(painter, art, {kListBoxX, r.y + 2}, kListRight, look, pointed, name, tag_of(d));
     }
 }
 

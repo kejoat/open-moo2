@@ -407,6 +407,22 @@ void TacticalBattle::round_finish() {
     OPENMOO2_LOG_DEBUG("sim", "battle: round {} ends, winner check {}", s_.round, round_result_);
 }
 
+// The black holes close in on the ships of one side. The original counts the side that moves first, then the other one;
+// opt.combat.black_holes_defender_lost begins with the defender, who is lost before his own victims are.
+void TacticalBattle::black_holes(int phase) {
+    int first = first_side();
+    int second = second_side();
+    if (r_.black_hole_tie == BlackHoleTie::defender_lost) {
+        first = s_.combat.defender_player;
+        second = s_.combat.attacker_player;
+    }
+    if (r_.black_hole_tie == BlackHoleTie::all_lost) {
+        c_.vortex_turn_all(phase == 0 ? first : second, second);
+    } else {
+        c_.vortex_turn(phase == 0 ? first : second);
+    }
+}
+
 // What follows a side's turn: lasting damage of the other side's ships (phase 0), the vortexes of the side (phase 1).
 void TacticalBattle::after_part() {
     stage_ = Stage::part_start;
@@ -415,21 +431,20 @@ void TacticalBattle::after_part() {
             part_ = 4;
             return;
         }
-        for (const int side : {first_side(), second_side()}) {
+        for (const int phase : {0, 1}) {
             if (options_.initiative_vortex_counts) {
-                c_.vortex_turn(side);
+                black_holes(phase);
             }
-            c_.web_turn(side);
+            c_.web_turn(phase == 0 ? first_side() : second_side());
         }
         part_ = 1;
         return;
     }
     const int other = part_ % 2 == 0 ? second_side() : first_side();
-    const int own = part_ % 2 == 0 ? first_side() : second_side();
     if (part_ < 2) {
         c_.web_turn(other);
     } else {
-        c_.vortex_turn(own);
+        black_holes(part_ % 2);
     }
     ++part_;
 }
