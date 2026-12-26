@@ -1233,11 +1233,12 @@
 				"classic": "off"
 			},
 			"evidence": {
-				"mark": "static",
+				"mark": "verified",
 				"how": [
+					"played",
 					"reading"
 				],
-				"date": "2026-12-25",
+				"date": "2026-12-26",
 				"doc": "docs/re/original-bugs.md",
 				"ref": "R136"
 			},
