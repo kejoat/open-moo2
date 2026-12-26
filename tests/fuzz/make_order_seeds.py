@@ -19,6 +19,7 @@ ORDERS = {
     "answer": "answer 0 1 1 0", "conquered": "conquered 0 1 1", "rename-ship": "rename-ship 0 7 Far%20Star",
     "design": "design 0 2 1:9:2:1/4,3,1,2,0;14,1,16,0,5/7/Qtest%201",
     "race-picks": "race-picks 0" + " 0" * 31, "two-answers": "agreed declined buy 0 2", "nothing": "",
+    "long-name": "rename-ship 0 7 " + "-" * 5457,  # each takes three characters in the order's own text (#1463)
 }
 
 

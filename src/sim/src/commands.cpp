@@ -1323,13 +1323,8 @@ Expected<std::int64_t, std::string> number(std::string_view text, std::string_vi
     return v;
 }
 
-}  // namespace
-
-Expected<Command, std::string> parse_command(std::string_view text) {
-    if (text.size() > kMostOrderText) {
-        return Unexpected<std::string>{
-            std::format("an order has at most {} characters, this one has {}", kMostOrderText, text.size())};
-    }
+// parse_command without the look at the length of the order's own text.
+Expected<Command, std::string> read_command(std::string_view text) {
     const auto words = words_of(text);
     if (words.empty()) {
         return Unexpected<std::string>{"empty command"};
@@ -1780,6 +1775,27 @@ Expected<Command, std::string> parse_command(std::string_view text) {
     }
     out.order = order;
     return out;
+}
+
+}  // namespace
+
+Expected<Command, std::string> parse_command(std::string_view text) {
+    const auto too_long = [](std::size_t size) {
+        return Unexpected<std::string>{
+            std::format("an order has at most {} characters, this one has {}", kMostOrderText, size)};
+    };
+    if (text.size() > kMostOrderText) {
+        return too_long(text.size());
+    }
+    auto command = read_command(text);
+    // to_text writes other signs of a name than letters and digits with three (%XX), so a text that holds them as they
+    // are can fit when its order's own text does not: nobody could read that one again (#1463).
+    if (command) {
+        if (const std::size_t size = to_text(*command).size(); size > kMostOrderText) {
+            return too_long(size);
+        }
+    }
+    return command;
 }
 
 }  // namespace openmoo2::sim
