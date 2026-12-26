@@ -32,7 +32,9 @@ EventClipScreen::EventClipScreen(std::shared_ptr<const render::Sprite> frame, st
 // A key or click skips the clip.
 Transition EventClipScreen::handle(const InputEvent& event) {
     const bool key = event.type == InputEvent::Type::key_down;
-    const bool click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
+    // Either button: one routine of the original plays all films (docs/re/videos.md "The play routine").
+    const bool click = event.type == InputEvent::Type::mouse_down &&
+                       (event.button == MouseButton::left || event.button == MouseButton::right);
     return !player_ || key || click ? Transition::pop() : Transition::stay();
 }
 
