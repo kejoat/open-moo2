@@ -202,6 +202,16 @@ TEST_CASE("app: F5 saves in every window of a game and says where it cannot (#11
     CHECK_FALSE(fs::exists(path));
     CHECK(comforts.layer().shown_message() == "Saving inside a turn is switched off");
     g.session.turn.reset();
+    // While an imported save asks for its rules: saved now, it would never ask again (#1216).
+    auto window = std::make_shared<int>(0);
+    g.session.rules_window = window;
+    CHECK(f5("rules"));
+    CHECK_FALSE(fs::exists(path));
+    CHECK(comforts.layer().shown_message() == "Choose the rules of this game first");
+    window.reset();
+    CHECK(f5("council"));
+    CHECK(fs::exists(path));
+    fs::remove(path);
     // The game is over: the screens of its end say so. Before a game the key belongs to the screens.
     g.session.in_game = false;
     CHECK(f5("score"));
