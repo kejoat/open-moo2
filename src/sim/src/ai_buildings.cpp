@@ -24,7 +24,7 @@ constexpr int kOrbits = 5;
 // The records of the data pass; an index outside gives zeros.
 const std::uint8_t* AiData::colony_rec(int c) const {
     static const std::array<std::uint8_t, kAiColonyInfo> zero{};
-    if (c < 0 || c >= kColonySlotCount) {
+    if (c < 0 || c >= colony_slots) {
         return zero.data();
     }
     return colony.data() + static_cast<std::size_t>(c) * kAiColonyInfo;
@@ -38,8 +38,12 @@ const std::uint8_t* AiData::counts(int star_id, int player) const {
     return star.data() + rows.counter(star_id, player, 0);
 }
 
-// New slot counts clear the tables per star, planet and empire.
-void AiData::size_for(int stars, int planets, int empires) {
+// New slot counts clear the tables per star, planet, empire and colony.
+void AiData::size_for(int stars, int planets, int empires, int colonies) {
+    if (colonies != colony_slots) {
+        colony_slots = colonies;
+        colony.assign(static_cast<std::size_t>(colonies) * kAiColonyInfo, 0);
+    }
     if (stars == star_slots && planets == planet_slots && empires == rows.slots) {
         return;
     }

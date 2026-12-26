@@ -34,7 +34,7 @@ struct World {
             s.planets = RecordTable(kPlanetRecord, 5 * slots);
             ms.stars = RecordTable(kStarRecord, slots + 1);
         }
-        fd.size_for(slots, s.planets.count(), kLayout8.slots);
+        fd.size_for(slots, s.planets.count(), kLayout8.slots, s.ships.count());
         s.num_players = 2;
         s.num_ships = 1;
         s.players.w8(0, 0x28, 100);
@@ -68,7 +68,7 @@ struct World {
     }
     void threat(std::uint32_t at, std::uint32_t reach_value, AiData& d, int from_turn = 1) {
         if (slots != kStarSlotCount) {
-            d.size_for(slots, s.planets.count(), kLayout8.slots);
+            d.size_for(slots, s.planets.count(), kLayout8.slots, s.ships.count());
         }
         fd.visible[static_cast<std::size_t>(first * 8)] = 1;  // seen at the star (not en route at turn 0)
         for (int t = from_turn; t < 10; ++t) {

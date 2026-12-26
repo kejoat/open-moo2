@@ -178,10 +178,10 @@ void compare_tables(Compare& same, const Game& a, const Game& b, const Places& t
             same("fleet", s, e, 0, word(a.fd.fleet, static_cast<std::size_t>(e * a.fd.fleet_row() + 2 * s), 2),
                  word(b.fd.fleet, static_cast<std::size_t>(w * b.fd.fleet_row() + 2 * s), 2));
         }
-        for (std::size_t k = 0; k < kRefitBlock; ++k) {
+        for (std::size_t k = 0; k < refit_block(a.fd.ships); ++k) {
             same("refit_list", static_cast<int>(k), e, 0,
-                 a.fd.refit_list[static_cast<std::size_t>(e) * kRefitBlock + k],
-                 b.fd.refit_list[static_cast<std::size_t>(w) * kRefitBlock + k]);
+                 a.fd.refit_list[static_cast<std::size_t>(e) * refit_block(a.fd.ships) + k],
+                 b.fd.refit_list[static_cast<std::size_t>(w) * refit_block(a.fd.ships) + k]);
         }
         for (std::size_t k = 0; ratings && k < kRatingRecord; ++k) {
             same("tech", static_cast<int>(k), e, 0, a.fd.tech[static_cast<std::size_t>(e) * kRatingRecord + k],

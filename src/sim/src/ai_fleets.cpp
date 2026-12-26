@@ -43,30 +43,35 @@ private:
 
 }  // namespace
 
-// Sizes the tables for a larger galaxy or more empires; does nothing for the sizes in use.
-void AiFleetData::size_for(int star_slots, int planet_slots, int empire_slots) {
-    if (star_slots == stars && planet_slots == planets && empire_slots == rows.slots) {
+// Sizes the tables for a larger galaxy, more empires or more ships; does nothing for the sizes in use.
+void AiFleetData::size_for(int star_slots, int planet_slots, int empire_slots, int ship_slots) {
+    if (star_slots == stars && planet_slots == planets && empire_slots == rows.slots && ship_slots == ships) {
         return;
     }
     stars = star_slots;
     planets = planet_slots;
+    ships = ship_slots;
     rows = AiRows{empire_slots};
     const auto s = static_cast<std::size_t>(star_slots);
     const auto e = static_cast<std::size_t>(empire_slots);
-    strength_neb.assign(2 * rows.at(kFleetShipSlots, 0), 0);
+    const auto n = static_cast<std::size_t>(ship_slots);
+    strength_neb.assign(2 * rows.at(ships, 0), 0);
+    bomb.assign(n * 8, 0);
+    ship_list.assign(n * 2, 0);
+    refit_gain.assign(n * 4, 0);
     colony_worth.assign(2 * rows.at(planets, 0), 0);
     star_value.assign(4 * rows.at(stars, 0), 0);
     star_threat.assign(4 * rows.at(stars, 0), 0);
     turns.assign(turns_at(stars, 0, 0), 0);
     stop_cache.assign(stop_at(stars, 0, 0), 0);
-    ship_turns.assign(s * kFleetShipSlots, 0);
-    ship_turns2.assign(s * kFleetShipSlots * 2, 0);
+    ship_turns.assign(s * n, 0);
+    ship_turns2.assign(s * n * 2, 0);
     reach.assign(4 * rows.foe_turn(stars, 0, 0, 0), 0);
     at_star.assign(4 * rows.foe_turn(stars, 0, 0, 0), 0);
     visible.assign(rows.at(stars, 0), 0);
     fleet.assign(static_cast<std::size_t>(fleet_row()) * e, 0);
     tech.assign(kRatingRecord * e, 0);
-    refit_list.assign(kRefitBlock * e, 0);
+    refit_list.assign(refit_block(ships) * e, 0);
     base_worth.assign(static_cast<std::size_t>(worth_row()) * e, 0);
 }
 
@@ -78,8 +83,9 @@ AiFleets::AiFleets(Ai& ai, MovementState& ms, const MovementRules& mr, const Lea
     const int star_slots = ai_.state().stars.count();
     const int planet_slots = ai_.state().planets.count();
     const int empire_slots = layout_of(ai_.state().players).slots;
-    fd_.size_for(star_slots, planet_slots, empire_slots);
-    ai_.data().size_for(star_slots, planet_slots, empire_slots);  // changes nothing after the data pass
+    fd_.size_for(star_slots, planet_slots, empire_slots, ai_.state().ships.count());
+    // Changes nothing after the data pass.
+    ai_.data().size_for(star_slots, planet_slots, empire_slots, ai_.state().colonies.count());
     star_marks_.assign(static_cast<std::size_t>(star_slots) * 10, 0);
     monster_at_.assign(static_cast<std::size_t>(star_slots), 0);
     defence_stale_.assign(static_cast<std::size_t>(star_slots), 0xFF);

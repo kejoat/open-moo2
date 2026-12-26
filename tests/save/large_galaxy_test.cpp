@@ -1459,3 +1459,99 @@ TEST_CASE("wide galaxy: time of 100 turns in every shape", "[.wide-turns]") {
         }
     }
 }
+
+namespace {
+
+// The table with free records at its end, as the turn leaves free ones: `none` lists the bytes that say so.
+sim::RecordTable longer(const sim::RecordTable& from, int count, const std::vector<std::pair<int, int>>& none) {
+    sim::RecordTable out(from.record_size(), count);
+    std::ranges::copy(from.bytes(), out.bytes().begin());
+    for (int i = from.count(); i < count; ++i) {
+        for (const auto& [offset, value] : none) {
+            out.w8(i, offset, value);
+        }
+    }
+    return out;
+}
+
+// Whether the first records of two tables are the same.
+bool same_start(const sim::RecordTable& shorter, const sim::RecordTable& longer) {
+    return std::equal(shorter.bytes().begin(), shorter.bytes().end(), longer.bytes().begin());
+}
+
+}  // namespace
+
+// Step 1 of the larger limits (#1382, docs/design/large-galaxies.md): the simulation asks the tables for their size.
+// No game has other sizes yet; here one gets them.
+TEST_CASE("larger limits: a game plays the same with longer tables of colonies and ships (#1382)",
+          "[galaxy][large][limits]") {
+    constexpr int kColonies = 600, kShips = 1200, kTurns = 60;
+    constexpr int kColonyOwner = 0, kColonyReserve = 1, kColonyPlanet = 2, kShipOwner = 0x63, kShipMode = 0x64;
+    const std::vector<std::pair<int, int>> no_colony{
+        {kColonyOwner, 0xFF}, {kColonyReserve, 0xFF}, {kColonyPlanet, 0xFF}, {kColonyPlanet + 1, 0xFF}};
+    const std::vector<std::pair<int, int>> no_ship{{kShipOwner, 0xFF}, {kShipMode, 5}};
+    const sim::TurnRules tr = turn_rules();
+    for (const std::uint8_t empires : {std::uint8_t{8}, std::uint8_t{13}}) {
+        INFO("empires " << int{empires});
+        auto built = save::build_new_game_save(make_input(empires, 3, 0x2468ACE0, {"opt.galaxy.triple_stars"}), "more");
+        REQUIRE(built.has_value());
+        auto plain = save::to_turn_state(*built, "more");
+        REQUIRE(plain.has_value());
+        plain->players.w8(0, 0x28, 0);  // no human
+        sim::TurnState more = *plain;
+        more.colonies = longer(plain->colonies, kColonies, no_colony);
+        more.ships = longer(plain->ships, kShips, no_ship);
+        for (int turn = 0; turn < kTurns; ++turn) {
+            INFO("turn " << turn);
+            REQUIRE(sim::run_turn(*plain, tr).ok);
+            REQUIRE(sim::run_turn(more, tr).ok);
+            REQUIRE(more.colonies.count() == kColonies);
+            REQUIRE(more.ships.count() == kShips);
+            REQUIRE(same_start(plain->colonies, more.colonies));
+            REQUIRE(same_start(plain->ships, more.ships));
+            REQUIRE((plain->players.bytes() == more.players.bytes()));
+            REQUIRE((plain->planets.bytes() == more.planets.bytes()));
+            REQUIRE((plain->stars.bytes() == more.stars.bytes()));
+            REQUIRE(plain->rng.seed() == more.rng.seed());
+        }
+        CHECK(more.ships.faults() == 0);
+        CHECK(more.colonies.faults() == 0);
+        // Every free record is somebody's to use, also those behind the original's end.
+        const sim::EmpireLayout& lay = sim::layout_of(more.players);
+        int shared = 0;
+        for (int i = plain->ships.count(); i < kShips; ++i) {
+            shared += lay.empire(more.ships.i8(i, kShipOwner)) ? 1 : 0;
+        }
+        CHECK(shared == kShips - plain->ships.count());
+        // The ships move behind the original's 500 records: the turn finds them there.
+        const int count = more.num_ships;
+        for (int i = 0; i < count; ++i) {
+            for (int k = 0; k < more.ships.record_size(); ++k) {
+                more.ships.w8(plain->ships.count() + i, k, more.ships.u8(i, k));
+            }
+            more.ships.w8(i, kShipMode, 5);
+        }
+        more.num_ships = plain->ships.count() + count;
+        // Officers know their ship by its number.
+        for (int l = 0; l < more.leaders.count(); ++l) {
+            if (more.leaders.u8(l, 0x23) == 0 && more.leaders.i16(l, 0x35) >= 0) {
+                more.leaders.w16(l, 0x35, more.leaders.i16(l, 0x35) + plain->ships.count());
+            }
+        }
+        const auto flying = [&](int from) {
+            int n = 0;
+            for (int i = from; i < more.num_ships; ++i) {
+                n += lay.empire(more.ships.i8(i, kShipOwner)) && more.ships.u8(i, kShipMode) < 3 ? 1 : 0;
+            }
+            return n;
+        };
+        const int before = flying(plain->ships.count());
+        REQUIRE(before > 0);
+        for (int turn = 0; turn < 10; ++turn) {
+            INFO("turn " << turn << " with the ships behind record 500");
+            REQUIRE(sim::run_turn(more, tr).ok);
+        }
+        CHECK(flying(plain->ships.count()) > 0);
+        CHECK(more.ships.faults() == 0);
+    }
+}
