@@ -180,6 +180,10 @@ TEST_CASE(
         next->ships[kShip].owner = static_cast<std::uint8_t>(g.session.viewer);
         next->ships[kShip].mode = static_cast<std::uint8_t>(mode);
         next->ships[kShip].star_or_trip = kStar;
+        next->ships[kShip].raw[0x64] = next->ships[kShip].mode;  // the leaders screen reads the record itself
+        next->ships[kShip].raw[0x65] = kStar;
+        next->ships[kShip].raw[0x66] = 0;
+        next->header.raw[save::kDifficultyOffset] = 1;
         const std::size_t first = save::kLeaderOffset - save::kStarGapOffset;
         for (std::size_t r = 0; r < 67; ++r) {
             next->star_gap[first + r * kRecordSize + 0x3A] = 0xFF;  // nobody's

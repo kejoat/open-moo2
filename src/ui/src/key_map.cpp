@@ -32,7 +32,7 @@ bool same_key(const KeyChord& a, const KeyChord& b) noexcept {
 // The action whose key opens and closes the window; empty for every other screen.
 std::string_view window_action(std::string_view screen) noexcept {
     if (screen == "message-log") {
-        return "message_log";
+        return "messages";
     }
     if (screen == "notes") {
         return "notes";
