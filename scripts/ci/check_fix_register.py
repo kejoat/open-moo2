@@ -45,6 +45,11 @@ def read_registry(text: str) -> dict[str, dict]:
         if name not in out:
             raise ValueError(f"{REGISTRY}: kHeldBack names {name}, which is no switch")
         out[name]["held_back"] = True
+    classic = re.search(r"kClassicOnly\{([^}]*)\}", text)  # repairs that the Remake does not offer
+    for name in re.findall(r'^\s*"([^"]+)"', classic[1] if classic else "", re.M):
+        if name not in out:
+            raise ValueError(f"{REGISTRY}: kClassicOnly names {name}, which is no switch")
+        out[name]["classic_only"] = True
     start = text.find("kRegistry = std::to_array<RuleOptionDef>({")
     lines = len(re.findall(r'^    \{"', text[start:text.find("\n});", start)], re.M)) if start >= 0 else None
     if lines != len(out):  # an entry that is written in another way was not read
@@ -62,11 +67,11 @@ def read_groups(text: str) -> list[dict]:
     return [{"en": en, "de": de, "areas": re.findall(r'"([^"]+)"', areas)} for en, de, areas in rows]
 
 
-def default_of(option_id: str, recommended: bool, held_back: bool = False) -> dict:
+def default_of(option_id: str, recommended: bool, held_back: bool = False, classic_only: bool = False) -> dict:
     """What the two modes switch on at first (sim::preset_options): Classic offers no opt.*."""
     if option_id.startswith("opt."):
         return {"remake": "on" if recommended else "off", "classic": "none"}
-    return {"remake": "off" if held_back else "on", "classic": "on" if recommended else "off"}
+    return {"remake": "none" if classic_only else "off" if held_back else "on", "classic": "on" if recommended else "off"}
 
 
 def is_date(value) -> bool:
@@ -174,8 +179,9 @@ def check_code(register: dict, registry: dict[str, dict], menu: list[dict]) -> l
             continue
         if not code["implemented"]:
             bad.append(f"{name}: the program does not offer the switch yet")
-        if e.get("default") != default_of(name, code["recommended"], code.get("held_back", False)):
-            bad.append(f"{name}: the default is {default_of(name, code['recommended'], code.get('held_back', False))} in the program, {e.get('default')} here")
+        default = default_of(name, code["recommended"], code.get("held_back", False), code.get("classic_only", False))
+        if e.get("default") != default:
+            bad.append(f"{name}: the default is {default} in the program, {e.get('default')} here")
         if e.get("title") != {"en": code["en"], "de": code["de"]}:
             bad.append(f"{name}: is called '{code['en']}' / '{code['de']}' in the program")
         if name.startswith("fix.") and code["recommended"] and e.get("play") == "yes":

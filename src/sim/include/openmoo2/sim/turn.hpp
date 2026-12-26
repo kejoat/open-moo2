@@ -237,7 +237,7 @@ struct TurnState {
     std::array<std::string, 5> monster_names{};
     // Galaxy size in map units (save 0x31BE9 / 0x31BEB) and the scale of the galaxy map (0x32892, 0 = worked out from
     // the size): the position of an event's monster depends on them. The original takes the zoom the player left the
-    // map at; here it is always the whole galaxy (save::show_whole_galaxy).
+    // map at, and so does Classic (the app sets it before a turn, #1233); in the Remake it is always the whole galaxy.
     int galaxy_width = 0;
     int galaxy_height = 0;
     int map_scale = 0;

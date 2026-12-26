@@ -270,27 +270,31 @@ TEST_CASE("remembered rules: a running game of the Remake keeps its way with fig
     CHECK(read_saved_options(registry, saved_options(registry, today)) == today);
 }
 
-TEST_CASE("remembered rules: a switch that was taken out is read without a word (#1150)", "[sim][rules]") {
-    const std::string gone = "fix.events.arrival_without_zoom";
+TEST_CASE("remembered rules: a repair for Classic only is read without a word in the Remake (#1150, #1233)",
+          "[sim][rules]") {
+    const std::string zoom = "fix.events.arrival_without_zoom";
     const auto registry = rule_option_registry();
-    CHECK(retired_rule_option(gone));
-    CHECK(find_rule_option(registry, gone) == nullptr);
-    for (const RuleOptionDef& d : registry) {
-        CHECK_FALSE(retired_rule_option(d.id));
-    }
-    // Settings: an own choice loses it, and it is not counted as something that is missing.
+    CHECK(classic_only(zoom));
+    CHECK_FALSE(classic_only("fix.events.flux_test"));
+    REQUIRE(find_rule_option(registry, zoom) != nullptr);
     for (const RuleMode mode : {RuleMode::classic, RuleMode::remake}) {
-        const RememberedRules own = read_remembered(registry, mode, {"fix.events.flux_test", gone});
-        CHECK_FALSE(holds(own.enabled, gone));
+        const bool classic = mode == RuleMode::classic;
+        CAPTURE(classic);
+        // Settings: the Remake leaves it out, and it is not counted as something that is missing.
+        const RememberedRules own = read_remembered(registry, mode, {"fix.events.flux_test", zoom});
+        CHECK(holds(own.enabled, zoom) == classic);
         CHECK(holds(own.enabled, "fix.events.flux_test"));
         CHECK(own.dropped == 0);
-        const auto taken = validate_rule_options(registry, mode, {gone, "fix.events.flux_test"});
+        const auto taken = validate_rule_options(registry, mode, {zoom, "fix.events.flux_test"});
         REQUIRE(taken.has_value());
-        CHECK(*taken == Ids{"fix.events.flux_test"});
+        CHECK(*taken == (classic ? Ids{zoom, "fix.events.flux_test"} : Ids{"fix.events.flux_test"}));
+        // Classic has it in "All" only; the Remake in nothing.
+        CHECK_FALSE(holds(preset_options(registry, mode, RulePreset::recommended), zoom));
+        CHECK(holds(preset_options(registry, mode, RulePreset::all), zoom) == classic);
     }
     CHECK(read_remembered(registry, RuleMode::remake, {"fix.events.flux_test", "fix.made.up"}).dropped == 1);
-    // Saves and recordings: the same game as without it.
-    CHECK(read_saved_options(registry, {"fix.events.flux_test", gone}) ==
+    // Saves and recordings of the Remake: the same game as without it.
+    CHECK(read_saved_options(registry, {"fix.events.flux_test", zoom}) ==
           read_saved_options(registry, {"fix.events.flux_test"}));
 }
 

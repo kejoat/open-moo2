@@ -323,7 +323,7 @@ std::vector<std::string> read_saved_options(std::span<const RuleOptionDef> regis
                                             const std::vector<std::string>& in_the_file) {
     const std::vector<std::string> saved = usable_names(registry, in_the_file);
     Entries list = entries_of(saved);
-    std::erase_if(list.on, retired_rule_option);
+    std::erase_if(list.on, classic_only);
     const std::size_t named = list.on.size();
     const bool parts = add_split_off(registry, list);  // before the others: it looks at what the player ticked
     if (add_always(registry, list) || parts) {

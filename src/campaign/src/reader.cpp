@@ -1302,7 +1302,7 @@ private:
                 }
                 const bool off = id.starts_with('-');
                 id.erase(0, off ? 1 : 0);
-                if (sim::retired_rule_option(id)) {
+                if (sim::classic_only(id)) {
                     continue;
                 }
                 const sim::RuleOptionDef* def = sim::find_rule_option(registry, id);
