@@ -191,7 +191,7 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
             REQUIRE(rule_file);
             const auto turn_rules = sim::TurnRules::from_rule_file(*rule_file);
             REQUIRE(turn_rules);
-            REQUIRE_FALSE(save::add_system_offers(*view, *save, *turn_rules, save_path));
+            REQUIRE_FALSE(save::add_system_offers(*view, *save, *turn_rules, save_path, {}));
         }
         if (!exchange.empty()) {
             view->offers.exchange = exchange;

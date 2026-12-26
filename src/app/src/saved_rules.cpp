@@ -64,7 +64,7 @@ std::string needed(const save::Sidecar& sc, bool german) {
 
 }  // namespace
 
-SavedRules check_saved_rules(const save::LoadedSave& loaded, const content::GameRules* rules, Language language,
+SavedRules check_saved_rules(const save::LoadedSave& loaded, const RulesOfGame& rules, Language language,
                              bool classic) {
     if (!loaded.sidecar) {
         return {};
@@ -92,7 +92,7 @@ SavedRules check_saved_rules(const save::LoadedSave& loaded, const content::Game
             strange.push_back(id);
         }
     }
-    const bool other = rules != nullptr && !sc.rules_hash.empty() && sc.rules_hash != rules->rules_hash;
+    const bool other = rules && !sc.rules_hash.empty() && sc.rules_hash != rules.identity().rules_hash;
     const Version own = version();
     const bool newer = numbers(sc.remake_version) > std::array{own.major, own.minor, own.patch};
     if (!other && strange.empty()) {
@@ -101,8 +101,8 @@ SavedRules check_saved_rules(const save::LoadedSave& loaded, const content::Game
     SavedRules out{.answer = RulesAnswer::log};
     if (other) {
         out.log = std::format("saved with the rules {:.16}{} by version {}, this program has {:.16}{}", sc.rules_hash,
-                              sc.own_rules ? " (own tables)" : "", sc.remake_version, rules->rules_hash,
-                              rules->own ? " (own tables)" : "");
+                              sc.own_rules ? " (own tables)" : "", sc.remake_version, rules.identity().rules_hash,
+                              rules.identity().own ? " (own tables)" : "");
     }
     if (!strange.empty()) {
         out.log += std::format("{}rule switches unknown here: {}", other ? "; " : "", few_of(strange, false));
@@ -112,7 +112,7 @@ SavedRules check_saved_rules(const save::LoadedSave& loaded, const content::Game
     if (classic) {
         return out;
     }
-    if (other && rules->own) {
+    if (other && rules.identity().own) {
         out.once = "own tables now";  // he started them himself
         out.text = german
                        ? "OpenMOO2 läuft mit eigenen Regeltabellen. Dieses Spiel wurde mit anderen Regeln "

@@ -31,6 +31,7 @@ struct PreviewRules {
     sim::CombatRules combat{};
     sim::TacticalRules tactical{};
     sim::DesignRules design{};
+    sim::TacticalOptions battle{};  // the repairs of the game's battles
 };
 
 // Two ships that face each other and some more on both sides: enough for every tile to have something in it.

@@ -81,7 +81,7 @@ std::string replay(const Case& c, const CombatRules& rules, const TacticalRules&
     if (!draw_file.empty()) {
         start->state.combat.rng.set_log(&draws);
     }
-    TacticalBattle b(start->state, rules, tactical, start->pictures);
+    TacticalBattle b(start->state, rules, tactical, start->pictures, {});
     const auto out = b.play(100);
     if (!draw_file.empty()) {
         std::ofstream log(draw_file);

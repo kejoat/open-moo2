@@ -309,7 +309,7 @@ TEST_CASE("planets list: a viewer outside the players is an error", "[save][plan
     const save::Bytes bytes = crafted_save();
     const auto file = save::parse_save(bytes, "crafted");
     REQUIRE(file);
-    const auto view = save::to_planets_list_view(*file, 9, classic_rules(), "crafted");
+    const auto view = save::to_planets_list_view(*file, 9, classic_rules(), "crafted", {});
     REQUIRE_FALSE(view);
     CHECK(view.error().message.find("viewer 9") != std::string::npos);
 }
@@ -323,7 +323,7 @@ TEST_CASE("fleets screen: a lore officer shows the owners of stars of empires no
         b[player_at(0) + 0xE75] = lore;
         const auto parsed = save::parse_save(b, "crafted");
         REQUIRE(parsed.has_value());
-        const auto view = save::to_fleets_view(*parsed, 0, "crafted");
+        const auto view = save::to_fleets_view(*parsed, 0, "crafted", {});
         REQUIRE(view.has_value());
         return int{view->stars.at(1).home_colour};
     };

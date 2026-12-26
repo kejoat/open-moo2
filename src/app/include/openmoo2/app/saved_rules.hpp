@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <string>
 
-#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 
@@ -26,9 +26,9 @@ struct SavedRules {
     std::string once{};  // tell: what it is about; the program says the same only once while it runs
 };
 
-// `rules` null = no tables are open (tests): only what the save needs is looked at. `classic` = a run of Classic, which
-// has no messages of ours: tell becomes log.
-[[nodiscard]] SavedRules check_saved_rules(const save::LoadedSave& loaded, const content::GameRules* rules,
-                                           Language language, bool classic);
+// `rules` empty = no tables are open (tests): only what the save needs is looked at. `classic` = a run of Classic,
+// which has no messages of ours: tell becomes log.
+[[nodiscard]] SavedRules check_saved_rules(const save::LoadedSave& loaded, const RulesOfGame& rules, Language language,
+                                           bool classic);
 
 }  // namespace openmoo2::app

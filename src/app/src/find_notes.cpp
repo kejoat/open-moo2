@@ -11,7 +11,6 @@
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_events.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/fleets.hpp"
@@ -83,8 +82,8 @@ void add_leaders(Session& session, const sim::GalaxyView& view, std::vector<ui::
         return;
     }
     const auto leaders =
-        save::to_leaders_view(*session.save, session.viewer, session.rules->economy, leader_rules_of(session),
-                              session.save_name, -1, waiting_heroes(session));
+        save::to_leaders_view(*session.save, session.viewer, play_rules(session)->economy, play_rules(session)->leaders,
+                              session.save_name, -1, waiting_heroes(session), session_view_options(session));
     if (!leaders) {
         OPENMOO2_LOG_WARN("app", "find: {}", leaders.error().message);
         return;
@@ -240,7 +239,8 @@ std::vector<ui::FindEntry> find_entries(Session& session) {
     }
     if (session.rules) {
         if (const auto colonies =
-                save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy, session.save_name)) {
+                save::to_colonies_list_view(*session.save, session.viewer, play_rules(session)->economy,
+                                            session.save_name, session_view_options(session))) {
             for (const sim::ColoniesListRow& row : colonies->rows) {
                 out.push_back({.kind = ui::FindKind::colony,
                                .name = data_name(session, row.planet_name),

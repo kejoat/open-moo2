@@ -76,7 +76,7 @@ TEST_CASE("shot forecast: chance and damage are those of real shots", "[tactical
             if (diff == 38) {
                 give(S, 2, sp::miss_chance);
             }
-            TacticalBattle b(f.state, f.combat, f.tactical);
+            TacticalBattle b(f.state, f.combat, f.tactical, {}, {});
             for (int weapon = 1; weapon < static_cast<int>(kCombatWeaponCount); ++weapon) {
                 const CombatWeapon w = f.combat.weapon(weapon);
                 if (w.kind != 0 || w.dmax == 0 || (w.flags & (kOnlyShields | kHalfMore)) != 0) {
@@ -122,7 +122,7 @@ TEST_CASE("shot forecast: chance and damage are those of real shots", "[tactical
 
 TEST_CASE("shot forecast: missiles, bombs and devices tell no chance", "[tactical][forecast]") {
     Field f = field(5);
-    const TacticalBattle b(f.state, f.combat, f.tactical);
+    const TacticalBattle b(f.state, f.combat, f.tactical, {}, {});
     const int ordnance = f.state.combat.ordnance[static_cast<std::size_t>(f.state.combat.ships.u8(1, sf::owner))];
     for (int weapon = 1; weapon < static_cast<int>(kCombatWeaponCount); ++weapon) {
         const CombatWeapon w = f.combat.weapon(weapon);
@@ -150,7 +150,7 @@ TEST_CASE("shot forecast: the planet takes half, and nothing is known behind the
     Field f = field(5);
     f.state.combat.ships.w16(1, sf::beam_attack, 300);
     f.state.combat.ships.w16(0, sf::beam_defence, 0);
-    const TacticalBattle b(f.state, f.combat, f.tactical);
+    const TacticalBattle b(f.state, f.combat, f.tactical, {}, {});
     const ShotForecast nominal = b.shot_forecast(1, 11, 0x20, -1, false);  // no loss with the distance
     const ShotForecast planet = b.shot_forecast(1, 11, 0x20, 0, false);
     CHECK(planet.high == nominal.high / 2);

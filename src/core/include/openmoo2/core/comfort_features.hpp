@@ -144,7 +144,7 @@ struct ComfortFlag {
     std::string_view help_german;
 };
 
-inline constexpr std::array<ComfortFlag, 43> kComfortFlags{{
+inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
     {"keys_screens", &ComfortFeatures::screen_keys, "Keys for every screen", "Tasten für alle Bildschirme",
      "A key for every main screen; {help} shows the list of keys.",
      "Eine Taste für jeden Hauptbildschirm; {help} zeigt die Liste der Tasten."},
@@ -305,6 +305,6 @@ inline constexpr std::array<ComfortFlag, 43> kComfortFlags{{
     {"stop_summary", &ComfortFeatures::stop_summary, "Turn summary", "Übersicht nach dem Spielzug",
      "Running turns stops when the turn summary would open by itself.",
      "Der Durchlauf hält an, wenn sich die Übersicht des Spielzugs von selbst öffnen würde."},
-}};
+});
 
 }  // namespace openmoo2

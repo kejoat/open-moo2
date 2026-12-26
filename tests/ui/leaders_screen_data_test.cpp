@@ -208,7 +208,8 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         REQUIRE(save);
         auto block = save::read_galaxy_block(*save, save_path);
         REQUIRE(block);
-        auto view = save::to_leaders_view_after(*save, block->current_player, rules.turn, {}, save_path);
+        auto view = save::to_leaders_view_after(*save, block->current_player, rules.turn, {}, save_path, -1,
+                                                save::WaitingHeroes::listed, {});
         REQUIRE(view);
         std::ifstream raw_file(content::from_utf8(save_path), std::ios::binary);
         const std::vector<std::uint8_t> raw{std::istreambuf_iterator<char>(raw_file), {}};
@@ -223,7 +224,8 @@ TEST_CASE("leaders screen: the screen equals DOSBox captures of the original (ne
         ui::LeadersHost host;
         host.assets = &assets;
         host.preview = [&](const std::vector<sim::LeaderStep>& done) -> std::optional<sim::LeadersView> {
-            auto next = save::to_leaders_view_after(*save, block->current_player, rules.turn, done, save_path);
+            auto next = save::to_leaders_view_after(*save, block->current_player, rules.turn, done, save_path, -1,
+                                                    save::WaitingHeroes::listed, {});
             if (next) {
                 drop_unmarked_courses(*next, raw, static_cast<std::uint8_t>(block->current_player));
             }

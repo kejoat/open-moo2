@@ -12,7 +12,6 @@
 
 #include "game_inputs.hpp"
 #include "openmoo2/app/turn_events.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/races_screen.hpp"
@@ -96,7 +95,7 @@ void send(Session& session, ScoutReport& report) {
         OPENMOO2_LOG_WARN("app", "scouts: no order given: {}", error);
         return;
     }
-    const auto rules = session_turn_rules(session);
+    const auto rules = play_rules(session);
     sim::PerEmpire<bool> war_owner{};
     sim::PerEmpire<bool> war_colour{};
     wars_of(session, war_owner, war_colour);

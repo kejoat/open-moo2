@@ -13,7 +13,6 @@
 
 #include "job_memory.hpp"
 #include "openmoo2/app/app.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
@@ -365,7 +364,7 @@ void ReplayRecorder::start(const Session& session) {
     const save::SaveLayout layout = save::SaveLayout::of(*session.save);
     ReplayRecord r;
     r.version = this_replay_program();
-    r.rules_hash = session.rules->rules_hash;
+    r.rules_hash = session.rules.identity().rules_hash;
     if (session.assets) {
         r.language = static_cast<std::uint32_t>(session.assets->language());
     }
@@ -421,7 +420,7 @@ void ReplayRecorder::take_over(const Session& session) {
     }
     ReplayPart here{
         .version = this_replay_program(),
-        .rules_hash = session.rules->rules_hash,
+        .rules_hash = session.rules.identity().rules_hash,
         .language = session.assets ? static_cast<std::uint32_t>(session.assets->language()) : last.language};
     if (last.version == here.version && last.rules_hash == here.rules_hash && last.language == here.language) {
         return;

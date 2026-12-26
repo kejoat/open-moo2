@@ -251,7 +251,7 @@ TEST_CASE("app: a new ship that goes on to another star stands in orbit until th
     const auto map_now = [&] {
         const auto state = app::map_game_state(session, *session.save, "map");
         REQUIRE(state.has_value());
-        return sim::galaxy_view(*state, 0);
+        return sim::galaxy_view(*state, 0, {});
     };
     {
         const sim::GalaxyView held = map_now();

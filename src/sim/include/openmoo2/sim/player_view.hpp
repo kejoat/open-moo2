@@ -138,7 +138,7 @@ struct ViewOptions {
 [[nodiscard]] ViewOptions view_options_from(const std::vector<std::string>& enabled);
 
 // The view built from the state.
-[[nodiscard]] GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOptions& options = {});
+[[nodiscard]] GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOptions& options);
 
 // The fleet of `owner` in orbit at a star (number into the view's fleet list): the one of the star box's ship strip.
 [[nodiscard]] std::optional<std::size_t> fleet_at_star(const GalaxyView& view, std::size_t star,

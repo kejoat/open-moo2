@@ -160,7 +160,7 @@ TEST_CASE("star system popup: the box equals DOSBox captures of the original (ne
         {
             auto state = save::to_game_state(*save, save_path);
             REQUIRE(state);
-            sim::fill_system_fleets(*view, sim::galaxy_view(*state, block->current_player));
+            sim::fill_system_fleets(*view, sim::galaxy_view(*state, block->current_player, {}));
         }
         ui::PopupOptions options;
         if (arrival) {

@@ -32,7 +32,7 @@ TEST_CASE("tactical boarding: a capture tells the numbers of its fight", "[tacti
     }
     s.auto_attacker = 0;
     s.auto_defender = 0;
-    TacticalBattle b(s, *combat, *tactical, parsed->pictures);
+    TacticalBattle b(s, *combat, *tactical, parsed->pictures, {});
     for (int k = 0; k < 200 && !b.waiting(); ++k) {
         REQUIRE(b.step() != TacticalBattle::Step::round_over);
     }
@@ -109,7 +109,7 @@ TEST_CASE("tactical boarding: a raid tells what it broke", "[tactical]") {
             }
             REQUIRE(t > 0);
             S.w8(t, sf::marines, 12);
-            TacticalBattle b(s, *combat, *tactical, parsed->pictures);
+            TacticalBattle b(s, *combat, *tactical, parsed->pictures, {});
             std::optional<RaidReport> seen;
             if (listen) {
                 b.on_event([&](const TacticalEvent& e, const TacticalState&) {
@@ -169,7 +169,7 @@ TEST_CASE("tactical boarding: with AUTO the box closes by itself, as in the orig
         REQUIRE(t > 0);
         c.ships.w8(t, sf::marines, 12);
         s.current = a;
-        TacticalBattle b(s, *combat, *tactical, parsed->pictures);
+        TacticalBattle b(s, *combat, *tactical, parsed->pictures, {});
         std::optional<bool> seen;
         b.on_event([&seen](const TacticalEvent& e, const TacticalState&) {
             if (e.kind == TacticalEvent::Kind::raid) {

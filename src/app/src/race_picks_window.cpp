@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "game_inputs.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/picks_again.hpp"
@@ -21,7 +20,8 @@ std::optional<ui::Transition> race_picks_window(Session& session) {
     if (!session.save || !session.assets || !session.rules || !turn_windows_wait(session)) {
         return std::nullopt;
     }
-    const sim::PicksAgainRules& rules = session.rules->picks_again;
+    const auto held = play_rules(session);
+    const sim::PicksAgainRules& rules = held->picks_again;
     auto state = save::to_turn_state(*session.save, session.save_name);
     const auto owned = state ? sim::pending_picks_again(*state, rules, session.viewer) : std::nullopt;
     if (!owned) {
@@ -42,8 +42,7 @@ std::optional<ui::Transition> race_picks_window(Session& session) {
         return ui::Transition::pop().fading(true, true);
     };
     return ui::Transition::push(
-               std::make_unique<ui::PicksAgainScreen>(*art, *owned, std::move(accept),
-                                                      rule_option_on(session, "fix.newgame.mutation_choices")))
+               std::make_unique<ui::PicksAgainScreen>(*art, *owned, std::move(accept), rules.fix_owned_price))
         .fading(true, true);
 }
 

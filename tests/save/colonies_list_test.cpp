@@ -142,7 +142,7 @@ TEST_CASE("colonies list: only the viewer's colonies without the outpost byte ar
     const save::Bytes bytes = crafted_save();
     const auto file = save::parse_save(bytes, "crafted");
     REQUIRE(file);
-    const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted");
+    const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted", {});
     REQUIRE(view);
     REQUIRE(view->rows.size() == 3);
     CHECK(view->rows[0].colony == 0);
@@ -165,7 +165,7 @@ TEST_CASE("colonies list: the sort keys, queue items and their names", "[save][c
     const save::Bytes bytes = crafted_save();
     const auto file = save::parse_save(bytes, "crafted");
     REQUIRE(file);
-    const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted");
+    const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted", {});
     REQUIRE(view);
     const sim::ColoniesListRow& r0 = view->rows[0];
     CHECK(r0.population == 2);
@@ -195,7 +195,7 @@ TEST_CASE("colonies list: a ship in refit at the head of the queue (#273)", "[sa
         bytes[ship + 0x64] = mode;
         const auto file = save::parse_save(bytes, "crafted");
         REQUIRE(file);
-        const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted");
+        const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted", {});
         REQUIRE(view);
         CHECK(view->rows[2].item_label == "Hull");
         CHECK(view->rows[2].refit == (mode == 4));
@@ -211,7 +211,7 @@ TEST_CASE("colonies list: turns to completion and the BUY state follow the origi
     const auto turns_of = [&](const save::Bytes& b) {
         const auto file = save::parse_save(b, "crafted");
         REQUIRE(file);
-        const auto view = save::to_colonies_list_view(*file, 0, rules, "crafted");
+        const auto view = save::to_colonies_list_view(*file, 0, rules, "crafted", {});
         REQUIRE(view);
         return view->rows[0];
     };
@@ -306,7 +306,7 @@ TEST_CASE("colonies list: a viewer outside the players is an error", "[save][col
     const save::Bytes bytes = crafted_save();
     const auto file = save::parse_save(bytes, "crafted");
     REQUIRE(file);
-    const auto view = save::to_colonies_list_view(*file, 7, classic_rules(), "crafted");
+    const auto view = save::to_colonies_list_view(*file, 7, classic_rules(), "crafted", {});
     REQUIRE_FALSE(view);
     CHECK(view.error().message.find("viewer 7") != std::string::npos);
 }
@@ -322,7 +322,7 @@ TEST_CASE("colonies list: the distance of a colony is measured from the capital'
     const auto distances = [&](std::uint8_t capital) {
         file->players[0].raw[0x29] = capital;  // planet number of the capital
         file->players[0].raw[0x2A] = 0;
-        const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted");
+        const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted", {});
         REQUIRE(view);
         std::vector<int> out;
         for (const sim::ColoniesListRow& row : view->rows) {
@@ -338,7 +338,7 @@ TEST_CASE("colonies list: the distance of a colony is measured from the capital'
     // Without a capital nothing is nearer than anything else.
     file->players[0].raw[0x2A] = 0xFF;
     file->players[0].raw[0x29] = 0xFF;
-    const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted");
+    const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted", {});
     REQUIRE(view);
     for (const sim::ColoniesListRow& row : view->rows) {
         CHECK(row.distance == 0);
@@ -351,7 +351,7 @@ TEST_CASE("colonies list: a colony on a planet of a star that does not exist is 
     b[planet_at(2) + 2] = 200;  // planet 2 holds a colony of the viewer; the table has 72 stars
     const auto damaged = save::parse_save(b, "damaged.gam");
     REQUIRE(damaged.has_value());
-    const auto view = save::to_colonies_list_view(*damaged, 0, classic_rules(), "damaged.gam");
+    const auto view = save::to_colonies_list_view(*damaged, 0, classic_rules(), "damaged.gam", {});
     REQUIRE_FALSE(view.has_value());
     CHECK(view.error().message.find("star 200") != std::string::npos);
 }

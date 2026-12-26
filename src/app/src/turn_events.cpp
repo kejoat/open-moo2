@@ -17,7 +17,6 @@
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/run_turns.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/fleets.hpp"
@@ -390,9 +389,9 @@ CollectedTurn collect_turn_events(Session& session) {
         add_foreign_fleets(session, sink);  // they are no window: a turn without any can bring them too
         return std::move(sink.out);
     }
-    const auto rules = session_turn_rules(session);
+    const auto rules = play_rules(session);
     // The choices that need the player.
-    if (const auto finished = sim::next_breakthrough(*state, session.rules->research, viewer)) {
+    if (const auto finished = sim::next_breakthrough(*state, play_rules(session)->research, viewer)) {
         const std::string field = tech_name(session, finished->field);
         sink.add(EventKind::research, EventPlace::none, 0,
                  field.empty() ? tr(session, "A research field is finished.", "Ein Forschungsgebiet ist abgeschlossen.")
@@ -404,12 +403,12 @@ CollectedTurn collect_turn_events(Session& session) {
         player_byte(kFirstFieldStateByte) == kFieldKnown) {
         sink.ask(tr(session, "A research field has to be chosen.", "Ein Forschungsgebiet muss gewählt werden."));
     }
-    if (sim::pending_picks_again(*state, session.rules->picks_again, viewer)) {
+    if (sim::pending_picks_again(*state, play_rules(session)->picks_again, viewer)) {
         sink.ask(
             tr(session, "You can choose your race picks again.", "Du kannst deine Volkseigenschaften neu wählen."));
     }
-    if (auto offer = save::to_leader_offer_view(*session.save, viewer, session.rules->economy, leader_rules_of(session),
-                                                session.save_name);
+    if (auto offer = save::to_leader_offer_view(*session.save, viewer, play_rules(session)->economy,
+                                                play_rules(session)->leaders, session.save_name);
         offer && *offer) {
         sink.add(
             EventKind::leader, EventPlace::none, 0,

@@ -188,7 +188,7 @@ TEST_CASE("fleet panel: the panel equals DOSBox captures of the original (needs 
         auto block = save::read_galaxy_block(*save, save_path);
         REQUIRE(block);
         const sim::PlayerId viewer = block->current_player;
-        sim::GalaxyView view = sim::galaxy_view(*game, viewer);
+        sim::GalaxyView view = sim::galaxy_view(*game, viewer, {});
         const auto values = save::to_map_values(*save, viewer, rules->research, save_path);
         REQUIRE(values);
         view.values = *values;
@@ -199,7 +199,7 @@ TEST_CASE("fleet panel: the panel equals DOSBox captures of the original (needs 
         map.hold_counters(held);
         std::unique_ptr<ui::Screen> panel;
         map.set_fleet_handler([&](ui::GalaxyMapScreen& galaxy, std::size_t icon, render::Point anchor) {
-            auto pv = save::to_fleet_panel_view(*save, viewer, icon, save_path);
+            auto pv = save::to_fleet_panel_view(*save, viewer, icon, save_path, {});
             REQUIRE(pv);
             pv->light_as_original();
             auto art = ui::load_fleet_panel_art(assets, *pv, (*save).players[viewer].raw[save::kPlayerColourOffset]);

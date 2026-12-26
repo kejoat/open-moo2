@@ -10,7 +10,6 @@
 #include <utility>
 
 #include "openmoo2/app/data_names.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/colonies_list.hpp"
@@ -179,8 +178,7 @@ ForecastWords forecast_words(Session& session, const save::SaveFile& game, const
     const sim::EmpireLayout& layout = sim::layout_for_slots(game.players.size());
     const bool defences_seen = sim::sees_buildings(seen.system);
     // The battle rules with the switches of this game, as the turn fights with them.
-    const auto combat = std::make_unique<sim::CombatRules>(session.rules->combat);
-    sim::apply_rule_fixes(*combat, active_rule_options(session));
+    const auto rules = play_rules(session);
     ForecastWords out;
     std::vector<std::pair<std::string, std::string>> parts;  // target, what was counted
     bool shields = false;
@@ -212,8 +210,8 @@ ForecastWords forecast_words(Session& session, const save::SaveFile& game, const
                                                  .defender = ships,
                                                  .colony = counted != nullptr ? static_cast<int>(counted->colony) : -1,
                                                  .minefield = seen.system.explored},
-                                                static_cast<int>(game.stars.size()), *combat, session.rules->design,
-                                                session.rules->economy);
+                                                static_cast<int>(game.stars.size()), rules->combat, rules->design,
+                                                rules->economy);
             }
             std::string words = chance_words(forecast, de);
             if (colony != nullptr && counted == nullptr) {

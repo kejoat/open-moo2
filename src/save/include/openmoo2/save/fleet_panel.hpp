@@ -15,14 +15,13 @@ namespace openmoo2::save {
 // Fails like to_fleets_view; an icon number outside the list is an error too. `options` are those of the galaxy view
 // the number comes from: an option that hides ships gives the icons other numbers.
 [[nodiscard]] Expected<sim::FleetPanelView, SaveError> to_fleet_panel_view(const SaveFile& save, sim::PlayerId viewer,
-                                                                           std::size_t icon,
-                                                                           std::string_view name = "<save>",
-                                                                           const sim::ViewOptions& options = {});
+                                                                           std::size_t icon, std::string_view name,
+                                                                           const sim::ViewOptions& options);
 
 // The panel of the fleet that holds ship `slot` (after an order the remaining ships form a new fleet); nullopt when
 // no fleet of the viewer holds it.
 [[nodiscard]] Expected<std::optional<sim::FleetPanelView>, SaveError> fleet_panel_of_ship(
-    const SaveFile& save, sim::PlayerId viewer, std::uint16_t slot, std::string_view name = "<save>",
-    const sim::ViewOptions& options = {});
+    const SaveFile& save, sim::PlayerId viewer, std::uint16_t slot, std::string_view name,
+    const sim::ViewOptions& options);
 
 }  // namespace openmoo2::save

@@ -133,7 +133,7 @@ TEST_CASE("tactical: the computer player's estimates and whole battles match the
         auto file = parse_tactical_state(battle.state);
         REQUIRE(file.has_value());
         TacticalState& s = file->state;
-        TacticalBattle b(s, rules.combat, rules.tactical, file->pictures);
+        TacticalBattle b(s, rules.combat, rules.tactical, file->pictures, {});
         for (const Op& op : ops(battle.ops)) {
             INFO(op.name << " " << (op.args.empty() ? 0 : op.args[0]) << " " << (op.args.size() > 1 ? op.args[1] : 0));
             std::string got;
@@ -308,7 +308,7 @@ TEST_CASE("tactical: a battle with very many missile stacks goes on, with and wi
         }
         CombatRules combat = classic().combat;
         combat.fix_out_of_range_shot = fix;
-        TacticalBattle b(s, combat, classic().tactical, file->pictures);
+        TacticalBattle b(s, combat, classic().tactical, file->pictures, {});
         b.play(2);
         return b.unsupported();
     };

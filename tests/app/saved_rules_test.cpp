@@ -18,6 +18,7 @@
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/save/remake_save.hpp"
@@ -90,7 +91,7 @@ save::LoadedSave loaded_with(const std::function<void(save::Sidecar&)>& change) 
 }
 
 RulesAnswer answer(const std::function<void(save::Sidecar&)>& change, bool own = false, bool classic = false) {
-    return app::check_saved_rules(loaded_with(change), rules_here(own).get(), Language::english, classic).answer;
+    return app::check_saved_rules(loaded_with(change), rules_here(own), Language::english, classic).answer;
 }
 
 }  // namespace
@@ -137,13 +138,13 @@ TEST_CASE("saved rules: an update of the program is no question, own tables and 
             sc.remake_version = by;
             sc.options = {"fix.made.up_elsewhere"};
         });
-        const auto told = app::check_saved_rules(strange, rules_here().get(), Language::english, false);
+        const auto told = app::check_saved_rules(strange, rules_here(), Language::english, false);
         CHECK(told.answer == RulesAnswer::tell);
         CHECK(told.log.find("fix.made.up_elsewhere") != std::string::npos);
         CHECK(told.text.find("does not know: fix.made.up_elsewhere") != std::string::npos);
-        const auto german = app::check_saved_rules(strange, rules_here().get(), Language::german, false);
+        const auto german = app::check_saved_rules(strange, rules_here(), Language::german, false);
         CHECK(german.text.find("nicht kennt: fix.made.up_elsewhere") != std::string::npos);
-        CHECK(app::check_saved_rules(strange, rules_here().get(), Language::english, true).answer == RulesAnswer::log);
+        CHECK(app::check_saved_rules(strange, rules_here(), Language::english, true).answer == RulesAnswer::log);
     }
     // One that was taken out because it did nothing is no news (#1150).
     CHECK(answer([](save::Sidecar& sc) { sc.options = {"fix.events.arrival_without_zoom"}; }) == RulesAnswer::silent);
@@ -152,20 +153,20 @@ TEST_CASE("saved rules: an update of the program is no question, own tables and 
                                                  other_own(sc);
                                                  sc.options = {"fix.made.up_elsewhere"};
                                              }),
-                                             rules_here().get(), Language::english, false);
+                                             rules_here(), Language::english, false);
     CHECK(both.text.find("rule tables of its own") != std::string::npos);
     CHECK(both.text.find("fix.made.up_elsewhere") != std::string::npos);
     // Classic has no messages of ours.
     CHECK(answer(other, true, true) == RulesAnswer::log);
     CHECK(answer(other_own, false, true) == RulesAnswer::log);
     // No sidecar at all: a save of the original.
-    CHECK(app::check_saved_rules(save::LoadedSave{}, rules_here().get(), Language::english, false).answer ==
+    CHECK(app::check_saved_rules(save::LoadedSave{}, rules_here(), Language::english, false).answer ==
           RulesAnswer::silent);
 }
 
 TEST_CASE("saved rules: what the program does not have is named, however long the list is (#936)", "[app][rules]") {
     const auto text = [](const std::function<void(save::Sidecar&)>& change, Language language) {
-        const auto r = app::check_saved_rules(loaded_with(change), nullptr, language, false);
+        const auto r = app::check_saved_rules(loaded_with(change), {}, language, false);
         CHECK(r.answer == RulesAnswer::refuse);
         CHECK_FALSE(r.log.empty());
         return r.text;

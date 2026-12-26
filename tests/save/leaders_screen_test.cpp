@@ -110,7 +110,8 @@ sim::LeadersView view_of(const save::Bytes& bytes, sim::PlayerId viewer = 0) {
     const auto file = save::parse_save(bytes, "crafted");
     REQUIRE(file);
     const Rules rules = classic_rules();
-    auto view = save::to_leaders_view(*file, viewer, rules.economy, rules.leaders, "crafted");
+    auto view = save::to_leaders_view(*file, viewer, rules.economy, rules.leaders, "crafted", -1,
+                                      save::WaitingHeroes::listed, {});
     if (!view) {
         FAIL(view.error().message);
     }
@@ -244,7 +245,7 @@ TEST_CASE("leaders view: a hero nobody has found yet is listed only on request (
     REQUIRE(file);
     const Rules rules = classic_rules();
     const auto records = [&](save::WaitingHeroes waiting) {
-        const auto view = save::to_leaders_view(*file, 0, rules.economy, rules.leaders, "crafted", -1, waiting);
+        const auto view = save::to_leaders_view(*file, 0, rules.economy, rules.leaders, "crafted", -1, waiting, {});
         REQUIRE(view);
         std::vector<int> out;
         for (const auto& row : view->rows[1]) {

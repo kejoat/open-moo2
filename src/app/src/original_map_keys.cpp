@@ -107,7 +107,7 @@ ui::Transition relocate_all(Session& session, std::size_t star) {
     OPENMOO2_LOG_DEBUG("app", "map key: all relocations to star {}", star);
     if (rule_option_on(session, "fix.ui.relocate_unexplored") && session.save) {
         const auto state = save::to_turn_state(*session.save, session.save_name);
-        if (state && sim::relocation_goal_issue(*state, *session_turn_rules(session), session.viewer, -1,
+        if (state && sim::relocation_goal_issue(*state, *play_rules(session), session.viewer, -1,
                                                 static_cast<int>(star), nullptr) == sim::RelocationIssue::unexplored) {
             OPENMOO2_LOG_DEBUG("app", "map key: star {} is not explored: refused", star);
             return session.assets ? warning_box(session, h_text(session, kHToUnexplored)) : ui::Transition::stay();

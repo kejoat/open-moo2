@@ -182,7 +182,7 @@ TEST_CASE("campaign game: the end of a map belongs to the campaign, not to the g
     app::GameEnd end;
     end.over = true;
     end.ending = ui::EndingCase::council_won_by_self;
-    const auto rules = app::session_turn_rules(g.session);
+    const auto rules = app::play_rules(g.session);
     const auto turn = app::campaign_turn(g.session, *state, end, *rules);
     REQUIRE(turn.has_value());
     CHECK_FALSE(end.over);
@@ -529,7 +529,7 @@ TEST_CASE("campaign game: after a ruling of the council that does not end the ma
     state->players.w8_of(1, 0x584, 0, 1);
     state->council.winner = 1;
     state->council.session = state->diplomacy.mode = sim::council_other_elected;
-    const auto rules = app::session_turn_rules(g.session);
+    const auto rules = app::play_rules(g.session);
     const auto talks = [&] {
         auto copy = std::make_unique<sim::TurnState>(*state);
         return sim::apply_command(*copy, *rules, {.player = 0, .order = sim::Surrender{.other = 1}}).refusal !=

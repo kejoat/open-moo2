@@ -154,7 +154,7 @@ TEST_CASE("13 empires: the ships of empire 11 stay its own when one of them is d
             c.ships.w8(i, sf::departed, 0);
         }
         s.effects = 0;
-        TacticalBattle b(s, rules().combat, rules().tactical, file->pictures);
+        TacticalBattle b(s, rules().combat, rules().tactical, file->pictures, {});
         b.combat().hooks.destroy_ship(1, 1);
         return c.ships.u8(2, sf::owner);  // whose the other one is now
     };

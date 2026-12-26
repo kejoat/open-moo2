@@ -314,7 +314,7 @@ TEST_CASE("tactical screen: animation frames equal the original's (needs MOO2_LB
         auto art = ui::load_tactical_art(assets, first_setup);
         INFO((art ? std::string{} : art.error()));
         REQUIRE(art);
-        sim::TacticalBattle battle(state, classic().combat, classic().tactical, file->pictures);
+        sim::TacticalBattle battle(state, classic().combat, classic().tactical, file->pictures, {});
         ui::TacticalPlayer player(
             [&](const sim::TacticalState& s) { return ui::tactical_setup_at(s, c.viewer, c.pointer); });
         player.set_beam_art((*art)->beams);
@@ -762,7 +762,7 @@ TEST_CASE("tactical screen: a ship the computer plays has no ring and pictures b
         s.fast_forward = 0;
         s.auto_attacker = 1;
         s.auto_defender = 1;
-        sim::TacticalBattle battle(s, classic().combat, classic().tactical, start->pictures);
+        sim::TacticalBattle battle(s, classic().combat, classic().tactical, start->pictures, {});
         battle.on_event([&](const sim::TacticalEvent& e, const sim::TacticalState&) {
             drawn += e.kind == sim::TacticalEvent::Kind::drawn ? 1 : 0;
             shots += e.kind == sim::TacticalEvent::Kind::fire_begin && e.computer ? 1 : 0;
@@ -791,7 +791,7 @@ TEST_CASE("tactical screen: a turn of the computer's ship ends with a picture of
         s.fast_forward = 0;
         s.auto_attacker = 1;
         s.auto_defender = 1;
-        sim::TacticalBattle battle(s, classic().combat, classic().tactical, start->pictures);
+        sim::TacticalBattle battle(s, classic().combat, classic().tactical, start->pictures, {});
         bool turning = false;
         Kind before = Kind::drawn;
         battle.on_event([&](const sim::TacticalEvent& e, const sim::TacticalState&) {
@@ -830,7 +830,7 @@ TEST_CASE("tactical screen: a retreat and a raid of the computer tell their pict
         s.auto_defender = 1;
         s.side_auto = 1;
         change(s);
-        sim::TacticalBattle battle(s, classic().combat, classic().tactical, start->pictures);
+        sim::TacticalBattle battle(s, classic().combat, classic().tactical, start->pictures, {});
         std::vector<sim::TacticalEvent> told;
         battle.on_event([&](const sim::TacticalEvent& e, const sim::TacticalState&) { told.push_back(e); });
         for (int k = 0; k < passes && battle.step() != sim::TacticalBattle::Step::waiting; ++k) {
@@ -946,8 +946,8 @@ TEST_CASE("tactical screen: a shot that is shown does the same as one that is no
                     ships.w8(ship, sf::weapon(slot, sf::w_shots), 2);
                 }
                 sim::TacticalState shown = plain;
-                sim::TacticalBattle a(plain, classic().combat, classic().tactical, file->pictures);
-                sim::TacticalBattle b(shown, classic().combat, classic().tactical, file->pictures);
+                sim::TacticalBattle a(plain, classic().combat, classic().tactical, file->pictures, {});
+                sim::TacticalBattle b(shown, classic().combat, classic().tactical, file->pictures, {});
                 ui::TacticalPlayer player([](const sim::TacticalState& s) { return ui::tactical_setup_at(s, 0, {}); });
                 b.on_event([&](const sim::TacticalEvent& e, const sim::TacticalState& s) { player.record(e, s); });
                 sim::TacticalTestAccess::fire_ship(a, ship, target);
@@ -987,7 +987,7 @@ TEST_CASE("tactical screen: released energy is shown as a beam", "[ui][tactical]
     for (int slot = 0; slot < 8; ++slot) {
         ships.w16(kShip, sf::weapon(slot, sf::w_id), 0);
     }
-    sim::TacticalBattle battle(state, classic().combat, classic().tactical, file->pictures);
+    sim::TacticalBattle battle(state, classic().combat, classic().tactical, file->pictures, {});
     std::vector<sim::TacticalEvent> volleys;
     ui::TacticalPlayer player([](const sim::TacticalState& s) { return ui::tactical_setup_at(s, 0, {}); });
     battle.on_event([&](const sim::TacticalEvent& e, const sim::TacticalState& s) {

@@ -220,7 +220,7 @@ TEST_CASE("tactical: an anti-missile weapon at a missile of its own side does no
         K.w16(0, mf::x, x);
         K.w16(0, mf::y, y);
         K.w16(0, mf::count, 200);
-        TacticalBattle b(s, classic().combat, classic().tactical, {});
+        TacticalBattle b(s, classic().combat, classic().tactical, {}, {});
         TacticalTestAccess::fire_at_stack(b, 2, 0);
         CHECK(S.u8(2, sf::weapon(0, sf::w_shots)) == 0);
         CHECK((K.i16(0, mf::count) == 200) == (stack_owner_is_firer != 0));

@@ -31,7 +31,7 @@ Expected<std::shared_ptr<const DesignSource>, std::string> design_source(Session
     }
     look_for_missing_file(session);
     auto source = std::make_shared<DesignSource>();
-    source->rules = session_turn_rules(session);
+    source->rules = play_rules(session);
     if (session.files) {
         if (auto names = content::load_ship_names(*session.files)) {
             source->ship_names = std::move(*names);

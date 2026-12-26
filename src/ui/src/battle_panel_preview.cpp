@@ -199,7 +199,7 @@ std::optional<render::Rect> BattlePanelPreview::tab_place(render::Rect picture, 
 // The panel at its own size, then every small pixel as the mean of those it stands for.
 void BattlePanelPreview::make(std::int32_t width, const BattleTilePlan& plan, render::Size size) {
     sim::TacticalState state = preview_battle(rules_->combat, language_);
-    const sim::TacticalBattle battle(state, rules_->combat, rules_->tactical);
+    const sim::TacticalBattle battle(state, rules_->combat, rules_->tactical, {}, rules_->battle);
     const TacticalSetup setup = tactical_setup_from_state(state, 0);
     const TacticalTarget target{.ship = kTarget};
     TacticalPanel panel =

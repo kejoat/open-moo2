@@ -33,7 +33,7 @@ const std::shared_ptr<const ui::PreviewRules>& rules() {
     static const auto loaded = [] {
         const auto all = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
         REQUIRE(all.has_value());
-        return std::make_shared<const ui::PreviewRules>(ui::PreviewRules{all->combat, all->tactical, all->design});
+        return std::make_shared<const ui::PreviewRules>(ui::PreviewRules{all->combat, all->tactical, all->design, {}});
     }();
     return loaded;
 }

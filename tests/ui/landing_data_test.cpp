@@ -153,7 +153,7 @@ TEST_CASE(
                                .gravity = p.gravity,
                                .special = p.special,
                                .max_population = 0};
-        auto list = save::to_colonies_list_view(*save, c.owner, rules, save_path);
+        auto list = save::to_colonies_list_view(*save, c.owner, rules, save_path, {});
         REQUIRE(list);
         for (const auto& row : list->rows) {
             if (row.colony == p.colony) {
