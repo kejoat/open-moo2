@@ -1903,7 +1903,7 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
     };
     e.tactical_bombardment = [&c, &ts, &st](const std::vector<int>& fleet, int, BombRecord& rec) {
         const auto report = [&c, &rec] {
-            c.effect("battles", {14, rec[1], rec[2], rec[3] | rec[4] << 8, rec[5], rec[6] | rec[7] << 8});
+            c.effect("battles", {14, bombed_colony(rec), rec[2], rec[3] | rec[4] << 8, rec[5], rec[6] | rec[7] << 8});
         };
         if (c.hooks.tactical_bombardment) {
             c.hooks.tactical_bombardment(ts, st, fleet, rec);
@@ -1916,7 +1916,7 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
         te.nebula_by_star_mark = c.r.movement.fix_nebula_mark;
         const std::string why = tactical_bombardment(st, fleet, rec, tactical_campaign(c), te);
         if (!why.empty()) {
-            ts.notes.emplace_back("the tactical bombardment of colony " + std::to_string(rec[1]) +
+            ts.notes.emplace_back("the tactical bombardment of colony " + std::to_string(bombed_colony(rec)) +
                                   " stopped without hits: " + why);
         }
         report();

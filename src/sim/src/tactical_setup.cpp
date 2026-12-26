@@ -1089,10 +1089,10 @@ void Setup::ordnance_values() {
 void Setup::bombard(EconomyState& tables, BombRecord& rec) {
     take_tables();
     s_.effects = 0;
-    cs_.colony_slot = rec[1];
+    cs_.colony_slot = bombed_colony(rec);
     cs_.count = 1;
     cs_.attacker_player = t_.ships.i8(f_.fa.front(), kShOwner);
-    cs_.defender_player = t_.colonies.i8(rec[1], kCoOwner);
+    cs_.defender_player = t_.colonies.i8(bombed_colony(rec), kCoOwner);
     // The original keeps the nebula word and the fighters' weapons of the last tactical battle here; this is the same
     // when that battle was fought at this star.
     cs_.nebula = star_in_nebula() ? 1 : 0;
@@ -1117,7 +1117,7 @@ void Setup::bombard(EconomyState& tables, BombRecord& rec) {
         R().w8(cs_.count, sf::grid_y, 0);
         cs_.count = s16(cs_.count + 1);
     }
-    load_colony(rec[1], false);  // an orbital base does not fight back
+    load_colony(bombed_colony(rec), false);  // an orbital base does not fight back
     ordnance_values();
     R().w8(0, sf::grid_x, 0);
     R().w8(0, sf::grid_y, 0);
@@ -1135,7 +1135,7 @@ void Setup::bombard(EconomyState& tables, BombRecord& rec) {
     tb.bombard_planet();
     out_.unsupported = tb.unsupported();
     if (!out_.unsupported.empty()) {
-        OPENMOO2_LOG_WARN("sim", "bombardment of colony {} stops: {}", rec[1], out_.unsupported);
+        OPENMOO2_LOG_WARN("sim", "bombardment of colony {} stops: {}", bombed_colony(rec), out_.unsupported);
         return;
     }
     const int hits = cs_.ships.i16(0, sf::structure_max) / 100;
@@ -1145,8 +1145,8 @@ void Setup::bombard(EconomyState& tables, BombRecord& rec) {
     rec[5] = static_cast<std::uint8_t>(s_.bio_flag & 0xFF);
     rec[6] = static_cast<std::uint8_t>(s_.bio_count & 0xFF);
     rec[7] = static_cast<std::uint8_t>((s_.bio_count >> 8) & 0xFF);
-    OPENMOO2_LOG_DEBUG("sim", "bombardment of colony {}: {} ships, {} bomb hits, {} biological hits", rec[1],
-                       cs_.count - 1, hits, s_.bio_count);
+    OPENMOO2_LOG_DEBUG("sim", "bombardment of colony {}: {} ships, {} bomb hits, {} biological hits",
+                       bombed_colony(rec), cs_.count - 1, hits, s_.bio_count);
     tables.colonies = cs_.colony_tab;
     tables.rng = cs_.rng;
 }
@@ -1325,8 +1325,8 @@ std::string tactical_bombardment(EconomyState& tables, const std::vector<int>& f
     }
     BattleFight fight;
     fight.fa = fleet;
-    fight.colony = rec[1];
-    fight.star = tables.planets.u8(tables.colonies.i16(rec[1], kCoPlanet), 2);
+    fight.colony = bombed_colony(rec);
+    fight.star = tables.planets.u8(tables.colonies.i16(bombed_colony(rec), kCoPlanet), 2);
     TacticalSetup out;
     Setup(tables, fight, campaign, env, out).bombard(tables, rec);
     return out.unsupported;
