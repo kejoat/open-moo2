@@ -173,7 +173,7 @@ TEST_CASE("remake save: the settings that became rules are counted (#940)", "[sa
 TEST_CASE("remake save: the lines of a newer sidecar stay when the Remake takes the game over (#1220)",
           "[save][remake][sidecar]") {
     Sidecar beside = settings();
-    beside.format_version = kSidecarFormatVersion + 1;
+    beside.format_version = kSidecarRulesVersion + 1;
     // The second has the name of a key of META; the last two are nothing a Remake save can hold.
     beside.unknown = {{"later-thing", "a b  c"},
                       {"mod", "no hash"},
