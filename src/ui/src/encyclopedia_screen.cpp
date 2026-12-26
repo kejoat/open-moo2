@@ -206,7 +206,12 @@ void EncyclopediaScreen::show(std::size_t page) {
     page_scroll_.set_total(0);
     page_scroll_.scroll_to(0);
     stale_ = true;
-    const auto at = std::ranges::find(shown_, page);
+    mark_open_page();
+}
+
+// The open page is the marked one of the list, if it is in it.
+void EncyclopediaScreen::mark_open_page() {
+    const auto at = page_ ? std::ranges::find(shown_, *page_) : shown_.end();
     if (at != shown_.end()) {
         focus_ = static_cast<std::size_t>(at - shown_.begin());
         list_scroll_.show(focus_);
@@ -318,7 +323,11 @@ Transition EncyclopediaScreen::key(const InputEvent& e) {
                 return back();
             }
             if (type_into(query_, e, kQueryMax)) {
+                if (query_.empty() && page_) {
+                    area_ = book_->pages[*page_].area;  // the search may have opened a page of another area
+                }
                 refilter();
+                mark_open_page();
                 OPENMOO2_LOG_DEBUG("ui", "encyclopedia: search of {} characters, {} pages", query_.size(),
                                    shown_.size());
                 if (!query_.empty() && !shown_.empty()) {
