@@ -204,6 +204,12 @@ TEST_CASE("remake save: the lines of a newer sidecar stay when the Remake takes 
     CHECK(many->meta.unknown.size() > 200);
     CHECK(many->meta.unknown.size() < 300);
     CHECK_FALSE(serialized(*many).empty());
+    // Short ones: what stands around each line counts, too.
+    beside.unknown.assign(70'000, {"a", ""});
+    const auto short_lines = from_original_save(original_save(), beside, kOriginOriginal131, "", "s.gam");
+    REQUIRE(short_lines.has_value());
+    CHECK(short_lines->meta.unknown.size() > 10'000);
+    CHECK_FALSE(serialized(*short_lines).empty());
 }
 
 TEST_CASE("remake save: an original save imports, round-trips and exports byte for byte", "[save][remake]") {
