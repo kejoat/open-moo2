@@ -1280,17 +1280,6 @@ ui::GalaxyMapScreen::ValuesSource map_values_source(Session& session);
 ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map, std::size_t icon,
                                 render::Point anchor);
 ui::Transition star_popup(Session& session, std::size_t star, render::Point origin, ui::PopupOptions options);
-// The fleet an open panel shows: another one after an order.
-struct ShownFleet {
-    std::size_t icon = 0;                 // its number in the view's fleet list, which an order builds anew
-    std::optional<std::uint16_t> ship{};  // one of its ships
-    bool follow = true;                   // false in Classic, where the panel comes back as it was opened (#1250)
-
-    void show(std::optional<std::size_t> now, std::uint16_t first) {
-        icon = now.value_or(icon);
-        ship = follow ? std::optional{first} : ship;
-    }
-};
 ui::Transition press_war_button(Session& session, const std::string& name, ui::GalaxyMapScreen& map,
                                 render::Point anchor, ui::FleetPanel& panel, ui::PanelButton button,
                                 const std::shared_ptr<ShownFleet>& shown);
@@ -1954,7 +1943,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
                    .ship = view->ships.empty() ? std::nullopt : std::optional{view->ships.front().slot},
                    .follow = session.game_mode == save::SidecarMode::modern});
     hooks.pass = [&session, &map, shown](const ui::InputEvent& event) {
-        keep_turn_box(session, map, event, {.fleet = true, .number = shown->ship.value_or(0)});
+        keep_turn_box(session, map, event, shown->over_turn());
         return map.pass_for(event);
     };
     hooks.open_star = [&map](std::size_t star) { return map.open_star(star); };
