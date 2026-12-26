@@ -329,6 +329,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.design.refit_value: Value of a finished refit
 ##    fix.design.tech_of_player_zero: Computer players design with their own technologies
 ##    fix.diplomacy.human_exchange_list: Humans may trade every technology
+##    fix.diplomacy.joint_war_price: Price for a joint war
 ##    fix.diplomacy.relation_overflow: Relations stop at their limits
 ##  * fix.diplomacy.spy_truce_pair: A promise not to spy goes to who asked
 ##    fix.diplomacy.surrender_technologies: All technologies of a surrendered empire
@@ -386,6 +387,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##  * fix.ui.load_list_month: Saves for several players with their month
 ##  * fix.ui.load_slot_number: Right slot number for saves of several players
 ##  * fix.ui.lone_repeat: No lone repeat in the build queue
+##  * fix.ui.map_stays: The map stays where you put it
 ##  * fix.ui.message_to_colony: Message of the information screen leads to its colony
 ##  * fix.ui.modem_info_button_disabled: Modem info button disabled
 ##  * fix.ui.no_false_vesa_message: No false graphics-mode message
@@ -409,6 +411,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##  * fix.ui.score_icons: Icon rows of the score screen
 ##  * fix.ui.scrap_message: Message after scrapping a captured ship
 ##  * fix.ui.serious_reports: Forced sales are serious reports
+##  * fix.ui.settlers_lost: Lost settlers are told as lost
 ##  * fix.ui.ship_numbers: Numbers of a ship
 ##  * fix.ui.spy_points: Spy bonuses in points
 ##  * fix.ui.star_and_planet_icons: Marks of brown stars and icons of tiny planets
