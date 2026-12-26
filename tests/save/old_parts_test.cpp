@@ -28,8 +28,8 @@ namespace {
 class Builder {
 public:
     Builder() : bytes_(kRemakeMagic.begin(), kRemakeMagic.end()) {
-        for (const std::uint8_t b : {1, 0, 0, 0}) {  // version 1.0, two numbers of 16 bits
-            bytes_.push_back(b);
+        for (const int b : {1, 0, 0, 0}) {  // version 1.0, two numbers of 16 bits
+            bytes_.push_back(static_cast<std::uint8_t>(b));
         }
     }
     Builder& part(std::string_view tag, std::string_view content) {
