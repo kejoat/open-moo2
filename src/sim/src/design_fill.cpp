@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <utility>
@@ -29,6 +30,7 @@ constexpr int kWarships = 4;            // warships of so many hull classes, and
 constexpr int kDrafts = 8;              // drafts per ship until one is legal
 constexpr std::uint32_t kStream = 700;  // start of the routine's own random numbers
 constexpr int kStandardRack = 5;        // shots of a missile when the routine names no rack of the screen
+constexpr int kSystemWithoutShield = 7;  // rules every shield out (DesignEditor::shield_box_opens)
 
 // A wanted ship.
 struct Wish {
@@ -139,26 +141,38 @@ void use_space(DesignEditor& ship) {
     }
 }
 
+// The routine's draft number `n` of a ship, with what the design screen does not offer taken out. `blank`: the empire
+// with an empty slot kDraftSlot.
+constexpr int kDraftSlot = 0;
+DesignEditor draft_ship(const DesignRules& rules, const CombatRules& combat, const DesignState& blank, int player,
+                        const Wish& wish, int n) {
+    DesignState s = blank;
+    s.rng = Rng{kStream + static_cast<std::uint32_t>(16 * wish.hull + n)};
+    const bool missiles = s.players.u8(player, kPlTechState + kTechPlainWithMissiles) == 3;
+    s.asked_kind = wish.scout ? -1 : missiles ? kKindPlainMissiles : kKindPlain;
+    ShipDesign sd(rules, s);
+    RecordTable d(kDesignRecord, 1);
+    sd.ai_design_ship(player, d, wish.hull, wish.scout ? kScoutDesign : 0, kBestDesigner, {});
+    make_legal(rules, s, sd, player, d);
+    sd.slot_store(player, kDraftSlot, d);
+    return DesignEditor(rules, combat, s, player, kDraftSlot);
+}
+
+// The empire with that slot empty: nothing may be allowed only because an old design had it.
+DesignState with_draft_slot(const DesignRules& rules, const DesignState& own, int player) {
+    DesignState blank = own;
+    const RecordTable nothing(kDesignRecord, 1);
+    ShipDesign(rules, blank).slot_store(player, kDraftSlot, nothing);
+    return blank;
+}
+
 // One ship; nothing when no draft is one the design screen would take.
 std::optional<DesignSpec> design_ship(const DesignRules& rules, const CombatRules& combat, const DesignState& own,
                                       int player, int slot, const Wish& wish) {
-    // The slot is empty for the check: nothing may be allowed only because an old design had it.
-    constexpr int kSlot = 0;
-    DesignState blank = own;
-    const RecordTable nothing(kDesignRecord, 1);
-    ShipDesign(rules, blank).slot_store(player, kSlot, nothing);
+    const DesignState blank = with_draft_slot(rules, own, player);
     std::string why;
     for (int n = 0; n < kDrafts; ++n) {
-        DesignState s = blank;
-        s.rng = Rng{kStream + static_cast<std::uint32_t>(16 * wish.hull + n)};
-        const bool missiles = s.players.u8(player, kPlTechState + kTechPlainWithMissiles) == 3;
-        s.asked_kind = wish.scout ? -1 : missiles ? kKindPlainMissiles : kKindPlain;
-        ShipDesign sd(rules, s);
-        RecordTable d(kDesignRecord, 1);
-        sd.ai_design_ship(player, d, wish.hull, wish.scout ? kScoutDesign : 0, kBestDesigner, {});
-        make_legal(rules, s, sd, player, d);
-        sd.slot_store(player, kSlot, d);
-        DesignEditor ship(rules, combat, s, player, kSlot);
+        DesignEditor ship = draft_ship(rules, combat, blank, player, wish, n);
         if (!wish.scout) {
             ship.set_hull(wish.hull);  // the default name of the design screen
         }
@@ -167,7 +181,7 @@ std::optional<DesignSpec> design_ship(const DesignRules& rules, const CombatRule
         if (spec.name.empty()) {
             spec.name = std::format("Design {}", slot + 1);  // the player's data has no name for it
         }
-        const auto refused = check_design(rules, blank, player, kSlot, spec);
+        const auto refused = check_design(rules, blank, player, kDraftSlot, spec);
         if (!refused) {
             return spec;
         }
@@ -190,7 +204,195 @@ bool holds(const DesignRules& rules, const DesignState& state, int player, int s
     return true;
 }
 
+// The place of a missile's ammunition in the rack list.
+int rack_of(int ammo) {
+    const auto at = std::ranges::find(kDesignRacks, ammo);
+    return at == kDesignRacks.end() ? 1 : static_cast<int>(at - kDesignRacks.begin());
+}
+
+// The filling of one ship: the parts are tried on a copy, so what the player chose never moves.
+class Filler {
+public:
+    Filler(DesignEditor& ship, int most_cost) : ship_(ship) {
+        int bare = ship.price();
+        for (int k = 0; k < kSlots; ++k) {
+            bare -= ship.weapon_at(k) != 0 ? ship.weapon_load(k).first : 0;
+            bare -= ship.special_at(k) != 0 ? ship.special_load(k).first : 0;
+        }
+        limit_ = std::max(most_cost, bare + bare / 2);
+    }
+
+    ShipFill run() {
+        if (room(ship_) <= 0) {
+            return done_;
+        }
+        if (ship_.price() >= limit_) {
+            done_.money = true;
+            return done_;
+        }
+        const DesignSpec plan = plan_for(ship_);
+        std::vector<DesignWeaponSpec> weapons;
+        std::ranges::copy_if(plan.weapons, std::back_inserter(weapons), [](const auto& w) { return w.weapon != 0; });
+        // A ship without a weapon gets its first one before the systems take their share.
+        std::size_t next = 0;
+        while (!armed() && next < weapons.size()) {
+            add_stack(weapons[next++]);
+        }
+        add_systems(plan);
+        for (; next < weapons.size(); ++next) {
+            add_stack(weapons[next]);
+        }
+        if (stacks_.empty()) {
+            add_any_weapon();
+        }
+        add_more();
+        OPENMOO2_LOG_DEBUG("sim", "empire {}: ship of hull {} filled: {} weapons, {} systems, cost {} of {}, room {}",
+                           ship_.player(), plan.hull, done_.weapons, done_.systems, ship_.price(), limit_,
+                           room(ship_));
+        return done_;
+    }
+
+private:
+    // A new weapon slot: how many the plan has and how many there are.
+    struct Stack {
+        int slot = 0;
+        int wanted = 1;
+        int count = 1;
+        bool open = true;
+    };
+
+    static int room(const DesignEditor& ship) {
+        const ShipDesignView v = ship.view();
+        return v.hull_space - v.space_used;
+    }
+    [[nodiscard]] bool armed() const {
+        for (int k = 0; k < kSlots; ++k) {
+            if (ship_.weapon_at(k) != 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // What the routine would build on this hull with the player's own technology.
+    static DesignSpec plan_for(const DesignEditor& ship) {
+        const DesignState blank =
+            with_draft_slot(ship.design_rules(), own_view(ship.state(), ship.player()), ship.player());
+        const Wish wish{.hull = ship.spec().hull};
+        DesignSpec plan;
+        for (int n = 0; n < kDrafts && plan.weapons[0].weapon == 0; ++n) {
+            plan = draft_ship(ship.design_rules(), ship.combat_rules(), blank, ship.player(), wish, n).spec();
+        }
+        plan.hull = static_cast<std::uint8_t>(wish.hull);
+        return plan;
+    }
+
+    // Takes the ship with the new part when hull and money hold it.
+    bool take(DesignEditor&& trial) {
+        if (room(trial) < 0) {
+            return false;
+        }
+        if (trial.price() > limit_) {
+            done_.money = true;
+            return false;
+        }
+        ship_ = std::move(trial);
+        return true;
+    }
+
+    // One weapon of a kind in a free slot.
+    bool add_weapon(const DesignWeaponChoice& choice, int wanted) {
+        const int slot = ship_.slot_for_weapon_row(kSlots - 1);
+        if (ship_.weapon_at(slot) != 0) {
+            return false;
+        }
+        for (int k = 0; choice.weapon == kWeaponOncePerDesign && k < kSlots; ++k) {
+            if (ship_.weapon_at(k) == choice.weapon) {
+                return false;
+            }
+        }
+        DesignEditor trial = ship_;
+        trial.store_weapon(slot, choice);
+        if (trial.weapon_at(slot) != choice.weapon || !take(std::move(trial))) {
+            return false;
+        }
+        stacks_.push_back({.slot = slot, .wanted = std::max(wanted, 1)});
+        ++done_.weapons;
+        return true;
+    }
+    void add_stack(const DesignWeaponSpec& w) {
+        add_weapon({.weapon = w.weapon, .arc = w.arc, .rack = rack_of(w.ammo), .mods = w.mods}, w.count);
+    }
+    // Nothing of the plan fits the space that is left: the best weapon that does.
+    void add_any_weapon() {
+        const int slot = ship_.slot_for_weapon_row(kSlots - 1);
+        for (const DesignWeaponOption& o : ship_.weapon_options(slot, {})) {
+            if (o.weapon > 0 && o.fits && add_weapon(ship_.weapon_choice(slot, o.weapon), 1)) {
+                return;
+            }
+        }
+    }
+
+    // The special systems of the plan, which may take half of what is free.
+    void add_systems(const DesignSpec& plan) {
+        const int space = room(ship_);
+        const int money = limit_ - ship_.price();
+        const int shield = ship_.view().shield;
+        for (const int id : plan.specials) {
+            const int slot = ship_.slot_for_special_row(kSlots - 1);
+            if (ship_.special_at(slot) != 0) {
+                return;
+            }
+            if (id == 0 || (id == kSystemWithoutShield && shield != 0)) {
+                continue;
+            }
+            DesignEditor trial = ship_;
+            if (trial.pick_special(slot, id) != DesignPick::done || 2 * room(trial) < space ||
+                2 * (limit_ - trial.price()) < money) {
+                continue;
+            }
+            if (take(std::move(trial))) {
+                ++done_.systems;
+            }
+        }
+    }
+
+    // One more weapon at a time, always of the new kind that is furthest behind the plan, until nothing fits.
+    void add_more() {
+        while (true) {
+            Stack* next = nullptr;
+            for (Stack& s : stacks_) {
+                if (s.open && (next == nullptr || s.count * next->wanted < next->count * s.wanted)) {
+                    next = &s;
+                }
+            }
+            if (next == nullptr) {
+                return;
+            }
+            if (!ship_.add_weapon(next->slot)) {
+                next->open = false;
+            } else if (ship_.price() > limit_) {
+                ship_.remove_weapon(next->slot);
+                next->open = false;
+                done_.money = true;
+            } else {
+                ++next->count;
+                ++done_.weapons;
+            }
+        }
+    }
+
+    DesignEditor& ship_;
+    int limit_ = 0;
+    std::vector<Stack> stacks_{};
+    ShipFill done_{};
+};
+
 }  // namespace
+
+ShipFill fill_ship(DesignEditor& ship, int most_cost) {
+    return Filler(ship, most_cost).run();
+}
 
 bool design_slot_empty(const RecordTable& players, int player, int slot) {
     bool empty = slot_byte(players, player, slot, 0) == 0 && !armed(players, player, slot);
