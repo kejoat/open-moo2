@@ -493,11 +493,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "hat noch niemand ausprobiert."},
     {"fix.events.monster_news", F, true, true, "Every deed of a monster is told",
      "Jede Tat eines Monsters wird gemeldet",
-     "1.31: attacks and defeats of wandering monsters are often missing in the news, some name no empire, and a "
-     "monster that dies together with the last defender never comes again. Fix: each attack with the name of the "
-     "empire, each defeat and departure. The end of the hydra has a switch of its own.",
+     "1.31: attacks and defeats of wandering monsters are often missing in the news, some name no empire, and nothing "
+     "is told of a monster that dies together with the last defender. Fix: each attack with the name of the empire, "
+     "each defeat and departure. The end of the hydra has a switch of its own.",
      "1.31: Angriffe und Niederlagen wandernder Monster fehlen oft in den Nachrichten, manche nennen kein Reich, und "
-     "ein Monster, das zusammen mit dem letzten Verteidiger stirbt, kommt nie wieder. Behoben: jeder Angriff mit dem "
+     "stirbt ein Monster zusammen mit dem letzten Verteidiger, erfährst du es nicht. Behoben: jeder Angriff mit dem "
      "Namen des Reiches, jede Niederlage und jeder Abzug. Für das Ende der Hydra gibt es einen eigenen Schalter."},
     {"fix.events.no_research_field", F, false, true, "No research event without research",
      "Kein Forschungsereignis ohne Forschung",

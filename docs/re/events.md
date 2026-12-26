@@ -13,7 +13,8 @@ mismatches; the control (two rule values changed) fails 387 of 1,500 cases.
 
 `turn_end_sequence` calls the creation routine `0x2230A` and right after it the per-turn routine `0x206A2`; the
 announcement screen routine `0x2027E` (it draws numbers and edits the monster slots, see below: `0x21371` builds the message of each slot that is in state 4, 5 or 6,
-`0x21B6D` shows it) runs later, then `0x201F9` empties all slots every 20 stardates when none is free.
+`0x21B6D` shows it) runs later, then `0x201F9` empties all slots every 20 stardates when none is free
+(which never happens, see "Every kind once in a game").
 
 ## Kinds 30 and 31 are not events
 
@@ -125,8 +126,18 @@ kinds only announce.
 * Kind 13 is thrown away after the draw; kind 27 is born finished and never announced.
 * Kinds 19 .. 23, news: slot 19 goes from state 4 to 3 in the per-turn routine, so its attack, defeat and departure are never told; slot 23 tells
   nothing at its end (repair: `fix.events.monster_end_told`); the attack stories name the slot's subject, which is -1 there.
-* A monster that attacks and falls together with the last defender (result 0 of the automatic battle) never closes its slot: that kind does not
-  come again.
+* A monster that attacks and falls together with the last defender (result 0 of the automatic battle) never closes its slot: the event runs on
+  to the end of the game. The kind would not come again in any case, see below.
+
+## Every kind once in a game (#1284)
+
+A kind is only drawn while its slot is free (state 0), and an event that is over stays in state 3. The routine that would empty the slots (`0x201F9`, every 20
+stardates) does so only when **none** of the 36 is free, but slot 13 belongs to a kind that is thrown away after the draw, so it is always free. *Verified* with the
+original's routines in the oracle, 2026-12-25: 1,500 draws with all slots in state 3 start no event, with free slots 687; the emptying routine leaves the slots alone when only
+slot 13 is free, and empties them when none is. In 8,049 recorded saves slot 13 is free in every one. Not watched as such in the running game.
+
+For the player: the longer a game, the quieter the news; the lucky race pick brings at most eight gifts in a whole game (the eight good kinds). The program does the same in both
+modes; `Events::periodic_reset` is ported and tested, but nobody calls it, because it could do nothing. A change is a question to the owner.
 
 ## Other writers and readers
 
@@ -135,8 +146,7 @@ kinds only announce.
   about to **bomb a colony** (type, planet, -1), was **beaten** in an automatic or tactical battle (type, -1, the winner), or
   **went away by itself** after the battles (type, -1, -1; retreat pass 0xE71C9: type 10 always, 11, 12 and 14 with
   `rnd(2) == 1`, 13 never; the pass runs once after the battles and again for **every** empire in step 29, so with five empires a monster in
-  orbit stays with 1 in 64, *verified* oracle 2026-12-24, #652). With this the next step 28 ends the event; without it the slot would run for ever and the kind could
-  not happen again. *Verified* 2026-12-23 in the running original: five prepared saves of a real game (one per kind, 15 turns
+  orbit stays with 1 in 64, *verified* oracle 2026-12-24, #652). With this the next step 28 ends the event; without it the slot would run for ever. *Verified* 2026-12-23 in the running original: five prepared saves of a real game (one per kind, 15 turns
   each), every turn equal to the program's.
 * `0x2401F`: a colony disappears: its kind 2, 16, 17 events end (state 3, subject cleared); kind 25, 14, 24 events at its star
   end when fewer than two empires see the star.
