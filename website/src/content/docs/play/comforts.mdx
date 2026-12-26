@@ -33,6 +33,9 @@ The same names stand in the file `openmoo2.ini` next to the program, each with a
 pages. A file of an older version is put into them once; your values and your own comments stay, and the old file is kept
 beside it.
 
+If the folder of the program cannot be written to (installed for all users, AppImage), the file is in `%APPDATA%\OpenMOO2` on
+Windows and in `~/.config/OpenMOO2` on Linux. In portable mode it is in the folder `userdata` beside the program.
+
 <Screenshot shot="settings" alt="Page Interface of the settings with its lines and the buttons Accept, Default and Cancel" caption="The page Interface. Point at a line to read what it does." />
 
 ## Page "Gameplay"
@@ -97,7 +100,7 @@ Point at the lines below the attack window to read what was counted. A battle yo
 
 | Comfort | What it does | At first | Name in the file |
 | --- | --- | --- | --- |
-| Change the keys... | your own key for every action | | `key_...` |
+| Change the keys... | your own keys for most actions | | `key_...` |
 | Keys for every screen | [one key for each main screen](/open-moo2/play/screens/#keys-of-the-remake), F1 lists them | on | `keys_screens` |
 | Keys for idle colonies and fleets | Tab and Shift + Tab jump to the next one | on | `keys_idle` |
 | Keys for the ships of a fleet | A, N, W, K, O | on | `keys_fleets` |

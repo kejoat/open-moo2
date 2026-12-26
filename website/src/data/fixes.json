@@ -5347,8 +5347,8 @@
 				"de": "Ein Reich ergibt sich einem anderen, aber viele seiner Technologien gehen verloren."
 			},
 			"when": {
-				"en": "When a computer player gives up in a long war from turn 150 on, when the other computer players join the elected ruler because you refuse the vote of the council, or when you give up yourself.",
-				"de": "Wenn ein Computergegner in einem langen Krieg ab Spielzug 150 aufgibt, wenn sich die übrigen Computergegner dem gewählten Herrscher anschließen, weil du die Wahl des Rats ablehnst, oder wenn du selbst aufgibst."
+				"en": "When a computer player gives up in a long war from turn 150 on, when the other computer players join the ruler because you refuse the vote of the council, or when you give up yourself.",
+				"de": "Wenn ein Computergegner in einem langen Krieg ab Spielzug 150 aufgibt, wenn sich die übrigen Computergegner dem Herrscher anschließen, weil du die Wahl des Rats ablehnst, oder wenn du selbst aufgibst."
 			},
 			"right": {
 				"en": "All technologies the new master may have, not only the first 82 of the list.",
@@ -8704,8 +8704,8 @@
 				"de": "Du vereinbarst für den nächsten Spielzug Frieden oder erklärst Krieg, speicherst und lädst: Nichts davon geschieht."
 			},
 			"when": {
-				"en": "When the game is loaded before that turn has ended.",
-				"de": "Wenn die Partie geladen wird, bevor dieser Spielzug zu Ende ist."
+				"en": "When a save in the original's format is loaded before that turn has ended. The Remake's own saves keep it.",
+				"de": "Wenn ein Spielstand im Format des Originals geladen wird, bevor dieser Spielzug zu Ende ist. Die eigenen Spielstände des Remakes behalten es."
 			},
 			"right": {
 				"en": "A loaded game goes on as if it had never been left.",

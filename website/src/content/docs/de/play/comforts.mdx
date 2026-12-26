@@ -34,6 +34,9 @@ Dieselben Einstellungen stehen in der Datei `openmoo2.ini` neben dem Programm, j
 Abschnitte sind diese Seiten: graphics, sound, gameplay, controls, interface und accessibility. Eine Datei einer älteren
 Version wird einmal so geordnet; deine Werte und eigenen Kommentare bleiben, und die alte Datei liegt weiter daneben.
 
+Lässt sich in den Ordner des Programms nicht schreiben (für alle Benutzer installiert, AppImage), liegt die Datei unter Windows in
+`%APPDATA%\OpenMOO2` und unter Linux in `~/.config/OpenMOO2`. Im portablen Modus liegt sie im Ordner `userdata` neben dem Programm.
+
 <Screenshot shot="settings" alt="Seite Interface der Einstellungen mit ihren Zeilen und den Knöpfen Accept, Default und Cancel" caption="Die Seite Anzeige (hier auf Englisch). Zeige auf eine Zeile, um zu lesen, was sie tut." />
 
 ## Seite "Spiel"
@@ -103,7 +106,7 @@ ausgehen.
 
 | Hilfe | Was sie tut | Am Anfang | Name in der Datei |
 | --- | --- | --- | --- |
-| Tasten ändern... | eine eigene Taste für jede Aktion | | `key_...` |
+| Tasten ändern... | eigene Tasten für die meisten Aktionen | | `key_...` |
 | Tasten für alle Bildschirme | [eine Taste für jeden Hauptbildschirm](/open-moo2/de/play/screens/#tasten-des-remakes), F1 zeigt sie | an | `keys_screens` |
 | Tasten für Kolonien und Flotten ohne Auftrag | Tab und Umschalt + Tab springen zur nächsten | an | `keys_idle` |
 | Tasten für Schiffe einer Flotte | A, N, W, K, O | an | `keys_fleets` |
