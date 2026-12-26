@@ -821,6 +821,9 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
                 case 6:
                     dip.gain_tech(h, third);
                     loan.gained(rules, dip);
+                    if (rules.diplomacy.fix_exchange_demanded_tech) {
+                        out.exchange_line_gone = static_cast<std::uint16_t>(third);
+                    }
                     break;
                 case 8:
                     dip.start_leave_timer(other, h);
@@ -970,7 +973,8 @@ CommandResult offer_gift(TurnState& ts, const TurnRules& rules, PlayerId player,
 // The audience's "exchange technology" after the player agreed (0x1CB4D): `take` is a technology of the empire that the
 // player may get, `give` the technology the empire wants for it (0 = nothing of the player's is worth as much: the
 // empire is not interested). The lists the menu shows are built with a draw (`Diplomacy::swap_lists`), so the command
-// carries the chosen line and checks only that both technologies can change hands.
+// carries the chosen line and checks only that both technologies can change hands. The original does not look again: a
+// line whose technology the player demanded a moment before still costs him the other one, for nothing (#1227).
 CommandResult exchange_tech(TurnState& ts, const TurnRules& rules, PlayerId player, const ExchangeTech& o,
                             Consent consent) {
     const int other = o.other;
@@ -983,7 +987,12 @@ CommandResult exchange_tech(TurnState& ts, const TurnRules& rules, PlayerId play
         DiplomacyLoan loan(ts, &rules);
         Diplomacy dip(ts.diplomacy, rules.diplomacy, rules.research);
         const auto takes = dip.tech_offer_list(h, other, 0, kTechMax, false);
-        if (std::ranges::none_of(takes, [&](const auto& e) { return e.first == static_cast<int>(o.take); })) {
+        const auto knows = [&](int empire) {
+            return o.take < kResearchApps && ts.diplomacy.core.players.u8(empire, dip::kAppState + o.take) == 3;
+        };
+        const bool twice = !rules.diplomacy.fix_exchange_demanded_tech && !is_human_record(ts, other) && o.give != 0 &&
+                           knows(h) && knows(other);
+        if (!twice && std::ranges::none_of(takes, [&](const auto& e) { return e.first == static_cast<int>(o.take); })) {
             return refuse(CommandRefusal::not_possible,
                           std::format("technology {} is not one empire {} may get from empire {}", o.take, h, other));
         }

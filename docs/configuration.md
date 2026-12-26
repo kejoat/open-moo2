@@ -332,6 +332,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.design.refit_value: Value of a finished refit
 ##    fix.design.tech_of_player_zero: Computer players design with their own technologies
 ##    fix.diplomacy.demand_dear_tech: No dear technology for a mere demand
+##    fix.diplomacy.exchange_demanded_tech: No exchange for what you already got
 ##    fix.diplomacy.human_exchange_list: Humans may trade every technology
 ##    fix.diplomacy.joint_war_price: Price for a joint war
 ##    fix.diplomacy.relation_overflow: Relations stop at their limits
