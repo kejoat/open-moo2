@@ -16,6 +16,7 @@
 
 #include "openmoo2/core/build_lists.hpp"
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -32,7 +33,7 @@ inline constexpr std::size_t kBuildTargetRows = kBuildListsLines - 1;  // the co
 struct BuildListsArt {
     std::shared_ptr<const MetalArt> metal{};
     std::map<std::int16_t, std::string> names{};
-    Language language = Language::english;
+    LiveLanguage language{};
 };
 
 // Where the parts are (screen pixels), for the pointer and the tests.

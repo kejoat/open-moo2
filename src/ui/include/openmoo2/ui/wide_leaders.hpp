@@ -18,6 +18,7 @@
 #include "openmoo2/render/sprite.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/help_areas.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/tall_picture.hpp"
 #include "openmoo2/ui/wide_lists.hpp"
 
@@ -29,7 +30,7 @@ struct LeadersExtras {
     bool card = false;
     bool keys = false;   // N and K switch the two
     bool gifts = false;  // what a leader on offer brings along (#704), at every width
-    Language language = Language::english;
+    LiveLanguage language{};
     bool german_data = false;  // whose letters the names have
     friend bool operator==(const LeadersExtras&, const LeadersExtras&) = default;
 };

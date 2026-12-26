@@ -14,6 +14,7 @@
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -59,7 +60,7 @@ private:
     std::shared_ptr<const render::FontSet> fonts_;
     std::vector<KeyHelp> lines_;
     KeyBindings keys_;
-    Language language_;
+    LiveLanguage language_;
     std::size_t first_ = 0;
 
     void scroll(std::int32_t rows) noexcept;
