@@ -94,7 +94,8 @@ void add_leaders(Session& session, const sim::GalaxyView& view, std::vector<ui::
             std::string where = data_name(session, row.place);
             if (row.status == 1 && !row.refit_at.empty()) {
                 // A ship in a refit belongs to no fleet of the map: the leaders screen opens, which says where it is.
-                where += std::format(", {} {}", tr(session, "refit at", "Umrüsten bei"), data_name(session, row.refit_at));
+                where +=
+                    std::format(", {} {}", tr(session, "refit at", "Umrüsten bei"), data_name(session, row.refit_at));
             } else if (row.status == 1 && row.place_index >= 0) {
                 entry.place = kind == 1 ? EventPlace::star : EventPlace::fleet;
                 entry.number = row.place_index;
