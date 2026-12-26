@@ -1,0 +1,13 @@
+--- a/src/ltm.c
++++ b/src/ltm.c
+@@ -255,8 +255,9 @@
+ static void buildhiddenargs (lua_State *L, CallInfo *ci, const Proto *p,
+                              int totalargs, int nfixparams, int nextra) {
+   int i;
++  ci->u.l.nextraargs = 0;  /* OpenMOO2: only when they are in place, an overflow of the stack leaves here (known fault 10) */
++  luaD_checkstack(L, p->maxstacksize + 1);
+   ci->u.l.nextraargs = nextra;
+-  luaD_checkstack(L, p->maxstacksize + 1);
+   /* copy function to the top of the stack, after extra arguments */
+   setobjs2s(L, L->top.p++, ci->func.p);
+   /* move fixed parameters to after the copied function */
