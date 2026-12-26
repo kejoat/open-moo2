@@ -234,7 +234,7 @@ private:
                 return;
             }
             const std::string_view points = ui::research_unit(assets_.language());
-            std::string cost = std::format("{} {}", r.field_cost[static_cast<std::size_t>(field)], points);
+            std::string cost = std::format("{} {}", r.cost_of(field), points);
             if (field >= sim::kFirstRepeatField) {
                 cost += std::format(", +{} {}", r.hyper_step, points) + tr(" per level", " je Stufe");
             }
