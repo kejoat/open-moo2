@@ -656,12 +656,13 @@ constexpr int kStarOwnerMask = 0x38;
 constexpr int kShipOwner = 0x63, kShipMode = 0x64, kShipPlace = 0x65;
 
 // The list the demand's first three entries pick from (0x1A44D): empires met by both parties, other than both, that
-// are not at war with the partner (kind 0), at war with it (1) or allied with it (2).
+// are not at war with the partner (kind 0), at war with it (1) or allied with it (2). Not one whose treaty with the
+// partner a campaign keeps: a yes would change nothing.
 std::vector<int> demand_empires(const TurnState& ts, int human, int ai, int kind) {
     std::vector<int> out;
     for (int s = 0; s < ts.num_players; ++s) {
-        if (s == human || s == ai || ts.players.u8_of(s, kFirstContact, ai) != 1 ||
-            ts.players.u8_of(s, kFirstContact, human) != 1) {
+        if (s == human || s == ai || treaty_locked(ts.players, ai, s, ts.stardate) ||
+            ts.players.u8_of(s, kFirstContact, ai) != 1 || ts.players.u8_of(s, kFirstContact, human) != 1) {
             continue;
         }
         const int treaty = ts.players.i8_of(s, dip::kTreaty, ai);
