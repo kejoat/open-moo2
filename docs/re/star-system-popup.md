@@ -148,7 +148,8 @@ box + 219 to 225: the formula there).
   the first) print the building's name (see "Details, part 3"; the planet special then comes after them). Gas giants (H 351) and
   asteroid fields (H 352) show one line only (*verified* 2026-12-24).
 - **Maximum population:** the planet-maximum routine for the viewer, with traits and technologies
-  (`save::fill_viewer_populations`, #250).
+  (`save::fill_viewer_populations`, #250). On a settled planet it is the largest limit of the races living there, with the technology and the building of the
+  colony's **owner** (0xE0B4F), so the number of a foreign colony can tell of them. The original does the same, so it is no fault of ours (#1388).
 - **CLOSE button (verified, #250):** the hover state does not change the picture. While the left button is held on it,
   `BUFFER0` 82 frame 1 (67 x 23) is drawn at box + (263, 236); it goes back while the pointer is off the button and lights
   again when it returns. The box closes when the button is released on it; releasing outside keeps the box open.
