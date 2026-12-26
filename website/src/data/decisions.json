@@ -79,29 +79,10 @@
 			],
 			"recommend": "b",
 			"why": "Only with b can the whole game be played with a controller later. It begins with the steps of a, so nothing is lost if you stop there."
-		},
-		{
-			"id": "Q104",
-			"when": "now",
-			"issue": 731,
-			"title": "The numbers for the rule \"distance has more impact on the chance to hit\"",
-			"asked": "2026-12-26",
-			"about": "You decided (S141) to see the numbers before this rule goes in. It is built, for the Remake only, and off at first. Near ships are hit as before; from far away strong ships miss, too. 5 of 100 shots always hit, as today, and a shot that hits does the same damage. Missiles and fighters are not touched. In 300 test battles beams against missiles won 186 without and 186 with the rule; in 300 battles of beams against beams the first fleet won 157 without and 145 with it, which can be chance. The battles take as long as before, and computer players do not stay far away. The table shows the chance to hit without and with the rule.",
-			"points": [
-				{ "title": "Attack 60 above the defence", "rows": [{"label": "near", "text": "100 % without, 100 % with"}, {"label": "10 to 12 squares", "text": "90 % without, 80 % with"}, {"label": "22 squares and more", "text": "66 % without, 25 % with"}] },
-				{ "title": "Attack 100 above the defence", "rows": [{"label": "near", "text": "100 % without, 100 % with"}, {"label": "10 to 12 squares", "text": "100 % without, 100 % with"}, {"label": "22 squares and more", "text": "100 % without, 45 % with"}] },
-				{ "title": "Attack 150 above the defence", "rows": [{"label": "near", "text": "100 % without, 100 % with"}, {"label": "10 to 12 squares", "text": "100 % without, 100 % with"}, {"label": "22 squares and more", "text": "100 % without, 70 % with"}] }
-			],
-			"options": [
-				{ "key": "a", "name": "Take it in as it is", "means": "A rule to choose before a new game of the Remake, off at first." },
-				{ "key": "b", "name": "Take it in, but weaker", "means": "Write into the note about how often a strong ship shall still hit from far away." },
-				{ "key": "c", "name": "Leave it out", "means": "The chance to hit stays as it is, without a choice." }
-			],
-			"recommend": "a",
-			"why": "The way to the enemy counts more, and neither beams nor missiles become too weak by it."
 		}
 	],
 	"solved": [
+		{ "id": "S147", "issue": 731, "date": "2026-12-26", "title": "Distance has more impact on the chance to hit: the numbers", "decision": "The rule goes in as it was built and measured.", "effect": "A rule to choose before a new game of the Remake, off at first. Near ships are hit as before; from far away strong ships miss, too. Classic never has it." },
 		{ "id": "S146", "issue": 1060, "date": "2026-12-26", "title": "Two keys that are off at first now, for players who have the game already", "decision": "The keys for running turns and for letting all ships wait stay on for whoever has the game already. Only new players start with both off.", "effect": "Nobody loses a key they use. New players switch the two keys on in the settings, page Gameplay." },
 		{ "id": "S145", "issue": 1313, "date": "2026-12-26", "title": "The hall of fame of Classic and the Remake", "decision": "Each mode has a table of its own. A table that exists already is copied once to both.", "effect": "Classic fills its table with the ten made-up names at the first look, exactly like the original. The Remake starts empty and only gets scores of its own games." },
 		{ "id": "S144", "issue": 1262, "date": "2026-12-26", "title": "The pictures on the front page on GitHub", "decision": "The galaxy map in the ordinary wide shape stands on top. Below it stand the battle in the red nebula, the city at the lake and the council.", "effect": "The front page of the project shows the program of today with four new pictures." },
