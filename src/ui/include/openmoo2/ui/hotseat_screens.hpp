@@ -61,6 +61,8 @@ public:
     MultiplayerSetupScreen(std::shared_ptr<const MultiplayerSetupArt> art, MultiplayerMode mode, Action action);
     [[nodiscard]] std::string_view name() const noexcept override { return "multiplayer-setup"; }
     Transition handle(const InputEvent& event) override;
+    // The kinds of game and the buttons that can be pressed for the chosen one.
+    [[nodiscard]] MarkFields mark_fields() const override;
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
@@ -155,6 +157,8 @@ public:
                        bool random = false);
     [[nodiscard]] std::string_view name() const noexcept override { return "hotseat-setup"; }
     Transition handle(const InputEvent& event) override;
+    // Its three buttons.
+    [[nodiscard]] MarkFields mark_fields() const override;
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
