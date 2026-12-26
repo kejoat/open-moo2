@@ -5,9 +5,11 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <format>
 #include <fstream>
 #include <system_error>
+#include <thread>
 #include <vector>
 
 #include "openmoo2/core/log.hpp"
@@ -107,6 +109,14 @@ std::optional<FileProblem> write_beside(const std::filesystem::path& file, std::
 std::optional<FileProblem> take_place(const std::filesystem::path& file) {
     std::error_code ec;
     std::filesystem::rename(beside(file), file, ec);
+#if defined(_WIN32)
+    // Windows refuses while somebody has the file open, if only to read it: he is through in a moment (#1060).
+    constexpr int kTries = 10;
+    for (int n = 0; ec && n < kTries; ++n) {
+        std::this_thread::sleep_for(std::chrono::milliseconds{10});
+        std::filesystem::rename(beside(file), file, ec);
+    }
+#endif
     if (ec) {
         OPENMOO2_LOG_DEBUG("core", "'{}' could not be replaced: {}", log::path_str(file), ec.message());
         drop_beside(file);

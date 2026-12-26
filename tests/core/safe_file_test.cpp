@@ -4,10 +4,12 @@
 #include "openmoo2/core/safe_file.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <thread>
 
 #include "../held_file.hpp"
 #include "../test_tmp.hpp"
@@ -47,6 +49,23 @@ TEST_CASE("safe file: the new content takes the old one's place, and a failure l
     CHECK(fs::is_directory(dir / "taken" / "x"));
     CHECK_FALSE(fs::exists(dir / "taken.tmp"));
     CHECK(text_of(file) == "two");
+}
+
+TEST_CASE("safe file: somebody who only reads the file for a moment does not stop it (#1060)", "[core]") {
+    const fs::path dir = test::unique_root("openmoo2-safe-file-read");
+    fs::create_directories(dir);
+    const fs::path file = dir / "a.txt";
+    REQUIRE_FALSE(replace_file(file, bytes_of("before")).has_value());
+    std::ifstream reader(file, std::ios::binary);
+    REQUIRE(reader.is_open());
+    std::thread soon([&reader] {
+        std::this_thread::sleep_for(std::chrono::milliseconds{30});
+        reader.close();
+    });
+    const auto problem = replace_file(file, bytes_of("after"));
+    soon.join();
+    CHECK_FALSE(problem.has_value());
+    CHECK(text_of(file) == "after");
 }
 
 TEST_CASE("safe file: a disk that is full after some bytes costs nothing of the file of before (#1110)", "[core]") {
