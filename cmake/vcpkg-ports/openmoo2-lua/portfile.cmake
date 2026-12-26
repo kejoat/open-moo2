@@ -33,6 +33,10 @@
 #                         only when an equal text happens to have the same address
 #   lstate-ending         when a script is over, nothing of it runs any more and its memory is not collected again; closing
 #                         a variable is counted
+# For the authors of scripts: every fault in a text names its line.
+#   lcode-powers          a power that is an error here (2^0.5) is not calculated while compiling: the error comes when the
+#                         line runs, and a script that never runs it loads
+#   lparser-levels        too many levels of brackets, blocks or functions are an error of the text
 # Known faults of 5.5.1 (www.lua.org/bugs.html, read on 2026-12-26), repaired in our own words:
 #   lapi-message-memory   number 9: no memory for the text of an error is a memory error, not a message made of wrong values
 #   ltm-varargs-overflow  number 10: a function whose "..." did not fit onto the stack has none. Only the library debug
@@ -71,6 +75,8 @@ vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}" PATCHES
     lgc-removed-texts.patch
     lstrlib-match-errors.patch
     ltm-varargs-overflow.patch
+    lcode-powers.patch
+    lparser-levels.patch
 )
 
 file(COPY

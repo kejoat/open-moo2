@@ -116,6 +116,48 @@ TEST_CASE("script room review: compiling ends at the limit too", "[scripting][ro
 }
 
 // #708: the compiler of Lua used addresses as keys, and tables with addresses as keys were looked through.
+// An author finds the line of every fault that Lua sees in the text; one that is only met while the script runs does
+// not keep the rest from loading.
+TEST_CASE("script room review: a fault in the text names its line", "[scripting][room][review]") {
+    const auto nested = [](const char* open, const char* close) {
+        std::string text = "\nlocal x = ";
+        for (int i = 0; i < 150; ++i) {
+            text += open;
+        }
+        text += "1";
+        for (int i = 0; i < 150; ++i) {
+            text += close;
+        }
+        return text;
+    };
+    for (const std::string& text :
+         {nested("(", ")"), nested("{", "}"), nested("- ", ""), nested("function() return ", " end"),
+          std::string("\nlocal x = 2^0.5"), std::string("\nlocal x = 3 + 2^-0.5"), std::string("\nlocal x = 2^1e300"),
+          std::string("\nlocal x = 1 // 0")}) {
+        const EngineResult result = load(text);
+        INFO(text.substr(0, 40) << ": " << result.message);
+        CHECK(result.fault == Fault::error);
+        CHECK(result.message.starts_with("main.lua:2: "));
+    }
+    const EngineResult unused = load("if false then local x = 2^0.5 end local function f() return 2^-1.5 end");
+    INFO(unused.message);
+    CHECK(unused.fault == Fault::none);
+}
+
+// What section 5 of the design tells authors.
+TEST_CASE("script room review: powers and fractions as the design says", "[scripting][room][review]") {
+    const EngineResult result = load(R"lua(
+        local x, n = 1.1, 1074
+        assert(x^3 == x * (x * x) and 2^10 == 1024.0 and 1.1^3 == x^3 and x^-3 == 1 / x^3)
+        assert(2.0^-n == 0 and 2.0^-1000 > 0)
+        for _, form in ipairs({'%a', '%e', '%f', '%g'}) do
+            assert(not pcall(string.format, form, 1/0) and not pcall(string.format, form, 0/0))
+        end
+    )lua");
+    INFO(result.message);
+    CHECK(result.fault == Fault::none);
+}
+
 TEST_CASE("script room review: the count of instructions is always the same", "[scripting][room][review]") {
     // Functions with nil, 0.0 and a number of other constants near the size at which the table of constants grows.
     std::string constants;

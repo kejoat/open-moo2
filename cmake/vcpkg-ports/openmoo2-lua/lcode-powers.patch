@@ -1,0 +1,13 @@
+--- a/src/lcode.c
++++ b/src/lcode.c
+@@ -1408,6 +1408,10 @@
+     }
+     case LUA_OPDIV: case LUA_OPIDIV: case LUA_OPMOD:  /* division by 0 */
+       return (nvalue(v2) != 0);
++    case LUA_OPPOW: {  /* OpenMOO2: other exponents are an error; it comes when the line runs, and names it */
++      lua_Number n = nvalue(v2);
++      return n == l_mathop(floor)(n) && l_mathop(fabs)(n) < 9223372036854775808.0;
++    }
+     default: return 1;  /* everything else is valid */
+   }
+ }
