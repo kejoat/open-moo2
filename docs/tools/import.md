@@ -56,7 +56,7 @@ ends it. For that time the folder needs room for the changed files twice.
 
 The Linux and macOS locations are only read (never written); the paths are tested with synthetic folder trees
 (`tests/content/sources_test.cpp`); the macOS ones follow the usual Electron/CrossOver/Whisky conventions and have not
-been checked on a Mac (ADR 0010: macOS is only built in CI).
+been checked on a Mac (ADR 0010: no macOS package; a build check on the server is planned).
 
 ## Several sources and the English 1.31 texts (#34)
 
