@@ -42,7 +42,8 @@ struct Package {
 // left alone, links are not followed out of the folder.
 [[nodiscard]] Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& path);
 // Reads and checks the files; the error names every mistake.
-[[nodiscard]] Expected<std::shared_ptr<const Package>, std::vector<Problem>> open_package(PackageFiles files);
+[[nodiscard]] Expected<std::shared_ptr<const Package>, std::vector<Problem>> open_package(
+    PackageFiles files, FilesFrom from = FilesFrom::author);
 
 // The files as one block of bytes for the save (section CDEF) and back; unpacking checks every length.
 [[nodiscard]] std::vector<std::uint8_t> pack_files(const PackageFiles& files);
