@@ -266,3 +266,69 @@ TEST_CASE("movement: a changed rule value is noticed by the cases (negative cont
     CHECK(changed([](Rules& r) { r.movement.fuel_tech[3] += 1; }) > 0);
     CHECK(changed([](Rules& r) { r.leaders.level_start[2] += 1; }) > 0);
 }
+
+// A trip over free space is calculated at once instead of parsec by parsec (#1382); it has to end where the walk of the
+// original ends, with nebulae and held stars near the way or not.
+TEST_CASE("movement: the short way of a step ends where the walk parsec by parsec ends (#1382)", "[movement]") {
+    const Rules rules = classic_rules();
+    MovementState s;
+    s.num_stars = 1;
+    s.num_players = 2;
+    Rng rng(0x2468ACE1U);
+    const Movement m(s, rules.movement, rules.leaders);
+    const auto cut = [](std::int64_t v) { return static_cast<int>(static_cast<std::int16_t>(v)); };
+    int free = 0, stopped = 0;
+    for (int n = 0; n < 60'000; ++n) {
+        const std::uint32_t wide = n % 3 == 0 ? 300 : 4800;
+        const int x = static_cast<int>(rng.rnd(wide)), y = static_cast<int>(rng.rnd(wide));
+        const int to_x = static_cast<int>(rng.rnd(wide)), to_y = static_cast<int>(rng.rnd(wide));
+        const int steps = static_cast<int>(rng.rnd(41)) - 1;
+        const bool nebulae = n % 2 == 0;
+        s.stars.w16(0, 0xF, to_x);
+        s.stars.w16(0, 0x11, to_y);
+        s.nebulae.clear();
+        for (int k = 0; k < n % 4; ++k) {
+            MovementNebula neb;
+            neb.x = static_cast<int>(rng.rnd(wide)) - 100;
+            neb.y = static_cast<int>(rng.rnd(wide)) - 100;
+            neb.w = static_cast<int>(rng.rnd(40));
+            neb.h = static_cast<int>(rng.rnd(40));
+            neb.cells.assign(static_cast<std::size_t>(neb.w * neb.h), static_cast<std::uint8_t>(5 + rng.rnd(2)));
+            s.nebulae.push_back(std::move(neb));
+        }
+        s.stars.set_mask(0, 0x39, n % 5 == 0 ? 2 : n % 5 == 1 ? 1 : 0);
+        // The walk, as the original does it.
+        const std::int64_t dx = to_x - x, dy = to_y - y, d2 = dx * dx + dy * dy;
+        std::int64_t dist = 0;
+        while ((dist + 1) * (dist + 1) <= d2) {
+            ++dist;
+        }
+        int px = x, py = y;
+        bool hit = false, zone = false;
+        const int most = steps != 0 ? steps : 1;
+        for (std::int64_t i = 1; i <= most && !(nebulae && hit) && !zone; ++i) {
+            const bool there = 900 * i * i >= d2;
+            const auto part = [&](std::int64_t from, std::int64_t d) {
+                return d < 0 ? from - (i * 30 * -d + dist - 1) / dist : from + (i * 30 * d + dist - 1) / dist;
+            };
+            px = cut(there ? to_x : part(x, dx));
+            py = cut(there ? to_y : part(y, dy));
+            if (nebulae && m.in_nebula(px, py)) {
+                hit = true;
+            } else if (m.in_zone(0, px, py, 0)) {
+                zone = true;
+            }
+            if (there) {
+                break;
+            }
+        }
+        const StepResult got = m.step_position(0, x, y, 0, steps, nebulae);
+        if (got.x != (px & 0xFFFF) || got.y != (py & 0xFFFF) || got.hit_nebula != hit || got.in_zone != zone) {
+            FAIL("trip " << n << " from " << x << ',' << y << " to " << to_x << ',' << to_y << " with " << steps
+                         << " steps: " << got.x << ',' << got.y << " instead of " << px << ',' << py);
+        }
+        ++(hit || zone ? stopped : free);
+    }
+    CHECK(free > 1000);
+    CHECK(stopped > 1000);
+}
