@@ -7,6 +7,7 @@
 #include <string>
 
 #include "../test_tmp.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "synthetic_disc.hpp"
 
 namespace fs = std::filesystem;
@@ -114,6 +115,39 @@ TEST_CASE("disc: raw BIN with and without a cue sheet", "[formats][disc]") {
         }
     }
 }
+
+// #1321, beside #1049: the .bin that finds its sheet, and what else a sheet in the old encoding of Windows shows.
+TEST_CASE("disc: sheet and image named in the old encoding of Windows", "[formats][disc]") {
+    const fs::path dir = unique_root("moo2-disc-old-name");
+    const fs::path name = dir / openmoo2::path_from_text("M\xC3\xBCnchen.bin");
+    fs::path sheet = name;
+    sheet.replace_extension(".cue");
+    write_bytes(name, to_raw(build_iso(sample_files()), 1));
+    write_text(sheet, "FILE \"M\xFCnchen.bin\" BINARY\nTRACK 01 MODE1/2352\nINDEX 01 00:00:00\n");
+    CHECK(check_sample(sheet, SectorMode::mode1_raw) == 4);
+    CHECK(check_sample(name, SectorMode::mode1_raw) == 4);
+}
+
+TEST_CASE("disc: an error about a cue sheet is text that can be shown (#1334)", "[formats][disc]") {
+    for (const std::string& sheet :
+         {std::string("FILE \"a.bin\" W\xC4VE\n"), std::string("FILE \"a.bin\" BINARY\nTRACK 01 M\xD6-DE\n"),
+          std::string("FILE \"a.bin\" BINARY\nTRACK 01 MODE1/2352\nINDEX 01 \xFC\n")}) {
+        const auto r = parse_cue(sheet, "a.cue");
+        REQUIRE_FALSE(r.has_value());
+        INFO(openmoo2::to_valid_utf8(r.error().message));
+        CHECK(openmoo2::is_utf8(r.error().message));
+    }
+}
+
+#if defined(_WIN32)
+// "D:x.bin" is x.bin in the current folder of drive D; a sheet only names what is next to it (#1333).
+TEST_CASE("disc: a cue sheet with a drive and no folder names the image next to it", "[formats][disc]") {
+    const fs::path dir = unique_root("moo2-disc-drive");
+    write_bytes(dir / "w.bin", to_raw(build_iso(sample_files()), 1));
+    write_text(dir / "other.cue", "FILE \"Q:w.bin\" BINARY\nTRACK 01 MODE1/2352\nINDEX 01 00:00:00\n");
+    CHECK(check_sample(dir / "other.cue", SectorMode::mode1_raw) == 4);
+}
+#endif
 
 TEST_CASE("disc: CloneCD IMG and CCD", "[formats][disc]") {
     const fs::path dir = unique_root("moo2-disc-ccd");
