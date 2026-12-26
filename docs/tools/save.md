@@ -159,7 +159,8 @@ so writing a read save reproduces the file byte for byte (`openmoo2::save::seria
 
 `tests/save/`: unit tests with synthetic saves (round trip, offsets, errors, the commands; the Remake format in
 `remake_save_test.cpp`), two libFuzzer targets (`fuzz_save`, seeds from `tests/fuzz/make_save_seeds.py`;
-`fuzz_remake_save`, seeds from `tests/fuzz/make_remake_save_seeds.py`) and two checks that need your own saves: set `MOO2_SAVE_DIR`
+`fuzz_remake_save`, seeds from `tests/fuzz/make_remake_save_seeds.py`; both go on to the links, the map's and the turn's
+state of what they parsed, #1321) and two checks that need your own saves: set `MOO2_SAVE_DIR`
 to a folder with `*.GAM` files (searched recursively; nothing is copied) before configuring. They then check that every
 save round-trips byte for byte (also through `serialize_original_save` and `to_game_state` + `apply_game_state`), that
 every region can be described, and that all field values equal those of the Python reference `savecmp.py`
