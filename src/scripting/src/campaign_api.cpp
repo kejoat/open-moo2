@@ -267,6 +267,11 @@ Expected<Value, std::string> ApiSession::call(Function function, std::span<const
         return answer;
     }
 
+    // Before the limits: an order after the end of the map is no error, whatever came before it.
+    if (map_ends_) {
+        refused_ = "the map ends with this event";
+        return Value{false};
+    }
     if (commands_.size() >= kMaxCommands) {
         return Unexpected{std::format("{}: more than {} commands in one event", full_name(row), kMaxCommands)};
     }
@@ -275,9 +280,7 @@ Expected<Value, std::string> ApiSession::call(Function function, std::span<const
     }
     Command command{.function = function, .args = {args.begin(), args.end()}};
     // Not an error: a good script can meet many battles in one turn.
-    if (map_ends_) {
-        refused_ = "the map ends with this event";
-    } else if (commands_.size() >= commands_left_) {
+    if (commands_.size() >= commands_left_) {
         refused_ = "too many commands in this turn";
     } else if (function == Function::message && messages_ >= messages_left_) {
         refused_ = "too many messages in this turn";

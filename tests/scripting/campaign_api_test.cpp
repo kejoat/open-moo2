@@ -12,9 +12,11 @@
 #include <limits>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "fake_campaign.hpp"
+#include "openmoo2/campaign/campaign.hpp"
 
 using Catch::Matchers::ContainsSubstring;
 using namespace openmoo2;
@@ -79,7 +81,7 @@ TEST_CASE("script functions: every argument of every function is checked", "[scr
                                    text("1a"),
                                    text("_a"),
                                    text("\xC3\xA4"),
-                                   text(std::string(81, 'a')),
+                                   text(std::string(121, 'a')),
                                    text("a..b"),
                                    text(".a"),
                                    text("a."),
@@ -202,6 +204,50 @@ TEST_CASE("script functions: a script gets the same words whatever the game says
     }
 }
 
+// Every order after end_map gives false, also when a limit of the event is reached already: an error would stop the
+// script, and the map would not end.
+TEST_CASE("script functions: an order after the end of the map is no error", "[scripting]") {
+    const std::vector<Value> won{text("won")};
+    const std::vector<Value> key{text("story.end")};
+    const std::vector<Value> counter{text("n"), number(1)};
+    FakeCampaign campaign;
+    {
+        ApiSession session(campaign);
+        for (std::size_t i = 0; i < kMaxMessages; ++i) {
+            REQUIRE(*session.call(Function::message, key) == Value{true});
+        }
+        REQUIRE(*session.call(Function::end_map, won) == Value{true});
+        const auto after = session.call(Function::message, key);
+        REQUIRE(after);
+        CHECK(*after == Value{false});
+        CHECK(session.refused() == "the map ends with this event");
+        CHECK(session.commands().size() == kMaxMessages + 1);
+    }
+    ApiSession session(campaign);
+    for (std::size_t i = 0; i + 1 < kMaxCommands; ++i) {
+        REQUIRE(*session.call(Function::add, counter) == Value{true});
+    }
+    REQUIRE(*session.call(Function::end_map, won) == Value{true});
+    for (const auto& [function, args] : {std::pair{Function::add, counter}, std::pair{Function::end_map, won}}) {
+        const auto after = session.call(function, args);
+        REQUIRE(after);
+        CHECK(*after == Value{false});
+    }
+    CHECK(session.commands().size() == kMaxCommands);
+}
+
+// What a campaign may write into its file, a script may name.
+TEST_CASE("script functions: names are as long as those of a campaign", "[scripting]") {
+    CHECK(kMaxTextKeyLength == campaign::kMaxKeyLength);
+    CHECK(kMaxIdLength == campaign::kMaxIdLength);
+    FakeCampaign campaign;
+    ApiSession session(campaign);
+    const auto longest =
+        session.call(Function::message, std::vector<Value>{text(std::string(campaign::kMaxKeyLength, 'a'))});
+    REQUIRE(longest);
+    CHECK(*longest == Value{true});
+}
+
 TEST_CASE("script functions: a wrong answer of the game is not handed on", "[scripting]") {
     FakeCampaign campaign;
     ApiSession session(campaign);
@@ -220,4 +266,8 @@ TEST_CASE("script functions: the list in the documentation is current", "[script
     std::erase(page, '\r');
     INFO(functions_markdown());
     CHECK(page.find(functions_markdown()) != std::string::npos);
+    // What authors have to know about fractions; the room does it in the test "powers and fractions as the design
+    // says".
+    CHECK(page.find("NaN or infinity for `%a`, `%e`, `%f` and `%g`") != std::string::npos);
+    CHECK(page.find("whole powers are repeated multiplications") != std::string::npos);
 }

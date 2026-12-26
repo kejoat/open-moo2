@@ -86,7 +86,7 @@ Orders take effect after the function has ended, so a question after an order st
 
 | Command | Arguments | What it does |
 |---|---|---|
-| `act.message(text)` | text: a key of a text (at most 80 characters) | shows a text of the campaign |
+| `act.message(text)` | text: a key of a text (at most 120 characters) | shows a text of the campaign |
 | `act.show_goal(goal)` |  | reveals a hidden goal |
 | `act.end_goal(goal, state)` | state: one of reached, failed | ends a goal |
 | `act.set_flag(variable, value)` | value: true or false | sets a flag |
@@ -109,7 +109,7 @@ computer players, monsters and the game's events, allowed and forbidden things.
 
 From Lua itself: `assert error ipairs next pairs pcall xpcall select type tostring tonumber rawequal rawget rawset rawlen
 getmetatable setmetatable print`, and parts of `string`, `table`, `utf8`, `math`. `print` writes into the log.
-`string.format` takes no `%p`, and no `#` for `%g`.
+`string.format` takes no `%p`, no `#` for `%g`, and no NaN or infinity for `%a`, `%e`, `%f` and `%g`.
 
 ## 4. Limits
 
@@ -215,8 +215,10 @@ What ordinary scripts need, with compiling, for an event in which they do someth
   campaign says that its script cannot be used. An own way of writing numbers was not taken: `std::to_chars` does not know
   the signs and widths of `string.format`, and the libraries of some compilers cannot read fractions with
   `std::from_chars`. A longer text than 500 letters is no number, because some libraries read only the first 768 digits.
-- Fractions are allowed inside a script (`+ - * /`, whole powers and `math.sqrt` are exact by IEEE 754; `sin`, `exp`,
-  `log` are missing). **Only whole numbers** pass to the game: `3.0` is refused, `7 // 2` is right.
+- Fractions are allowed inside a script. `+ - * /` and `math.sqrt` are rounded as IEEE 754 demands;
+  whole powers are repeated multiplications, so they round at every step and give the same on every PC. Any other power
+  is an error, and `sin`, `exp`, `log` are missing. **Only whole numbers** pass to the game: `3.0` is refused, `7 // 2`
+  is right.
 - Letters and spaces are ASCII and texts are ordered by bytes, whatever language the system has. If a library has switched the
   decimal point to a comma, no room is made.
 
@@ -341,5 +343,5 @@ offered, with every new version of Lua, and whenever the room gets a new functio
 2. macOS: the reference script has not been compared there (no build for it yet).
 
 Reviews so far: two independent ones (#636, #934), a third look at their repairs (#1023), two readers of the whole room
-(2026-12-25), one reading while everything was put together and a fresh one of the result (both 2026-12-26). What they
+(2026-12-25), and on 2026-12-26 one reading while everything was put together and three of the result. What they
 found is repaired: #657 to #660, #708 to #712, #836 to #840, #945 to #984, #1041 to #1043, #1058, #1119, #1137 to #1139.
