@@ -37,10 +37,8 @@ constexpr Bilingual kTitle{"Galaxy", "Galaxie"};
 constexpr Bilingual kBack{"Back", "Zurück"};
 constexpr Bilingual kOriginal{"Original", "Original"};
 constexpr Bilingual kAccept{"Accept", "Übernehmen"};
-constexpr Bilingual kLongGalaxy{
-    "32:9 is a long, narrow galaxy: the ways are longer, and with few empires many have only one neighbour.",
-    "32:9 ist eine lange, schmale Galaxie: Die Wege sind länger, und bei wenigen Reichen haben viele nur einen "
-    "Nachbarn."};
+constexpr Bilingual kLongGalaxy{"32:9 is a long galaxy: with few empires many have only one neighbour.",
+                                "32:9 ist eine lange Galaxie: Bei wenigen Reichen haben viele nur einen Nachbarn."};
 
 // The scroll bar's arrow, turned from up / down to left / right.
 PixelImage lying(const PixelImage& upright) {
@@ -136,28 +134,65 @@ void GalaxySettingsScreen::step_empires(int by) {
     buttons_.enable(4, room_->random || room_->players() < room_->most);
 }
 
-// The window and the number of empires decide at the start, so the sentence follows them; a long strip is another game
-// and says so.
-std::string GalaxySettingsScreen::shape_note() const {
-    const auto on = [this](std::string_view id) { return std::ranges::binary_search(enabled_, id); };
-    const bool fits = on(sim::kFitWindow);
-    if (fits && !shape_now_) {
-        return {};
+// The galaxies the settings can give.
+std::vector<sim::GalaxyDimensions> GalaxySettingsScreen::galaxies() const {
+    std::vector<sim::GalaxyDimensions> out;
+    if (!dimensions_) {
+        return out;
     }
-    const auto empires = room_ && !room_->random ? std::optional{room_->players()} : std::nullopt;
-    const sim::GalaxyShape shape = fits                                                 ? shape_now_(empires)
-                                   : on(sim::shape_option(sim::GalaxyShape::wide_32_9)) ? sim::GalaxyShape::wide_32_9
-                                                                                        : sim::GalaxyShape::original;
-    std::string out;
-    if (fits) {
-        out = language_ == Language::german
-                  ? std::format("Mit deinem Fenster, wie es jetzt ist: {}.", sim::shape_name(shape))
-                  : std::format("With your window as it is now: {}.", sim::shape_name(shape));
-    }
-    if (shape == sim::GalaxyShape::wide_32_9) {
-        out += (out.empty() ? "" : " ") + std::string{kLongGalaxy.in(language_)};
+    const sim::GalaxyOptions options = sim::galaxy_options_from(enabled_);
+    for (std::uint8_t size = 0; size < sim::kGalaxySizes; ++size) {
+        if (!room_ || size == size_) {
+            out.push_back(dimensions_(size, options));
+        }
     }
     return out;
+}
+
+// "110 stars"; "254 of 331 stars" when the galaxy cannot hold them all; "20 / 36 / 54 / 71 stars" without a size.
+std::string GalaxySettingsScreen::stars_words() const {
+    const std::vector<sim::GalaxyDimensions> all = galaxies();
+    const bool de = language_ == Language::german;
+    if (all.size() == 1 && all.front().stars < all.front().stars_wanted) {
+        return std::format("{} {} {} {}", all.front().stars, de ? "von" : "of", all.front().stars_wanted,
+                           de ? "Sternen" : "stars");
+    }
+    std::string numbers;
+    for (const sim::GalaxyDimensions& d : all) {
+        numbers += std::format("{}{}", numbers.empty() ? "" : " / ", d.stars);
+    }
+    return numbers.empty() ? numbers : numbers + (de ? " Sterne" : " stars");
+}
+
+// A long strip is another game and says so.
+std::string GalaxySettingsScreen::shape_note() const {
+    return sim::galaxy_options_from(enabled_).shape == sim::GalaxyShape::wide_32_9
+               ? std::string{kLongGalaxy.in(language_)}
+               : std::string{};
+}
+
+// Nothing is left out in silence: the number that was asked for stands beside the one there is.
+std::string GalaxySettingsScreen::full_note() const {
+    const std::vector<sim::GalaxyDimensions> all = galaxies();
+    const auto full = std::ranges::find_if(all, [](const auto& d) { return d.stars < d.stars_wanted; });
+    if (full == all.end()) {
+        return {};
+    }
+    const bool de = language_ == Language::german;
+    if (all.size() > 1) {
+        return de ? std::format("Mehr als {} Sterne fasst keine Galaxie; sie wird dann kleiner, die Abstände bleiben.",
+                                sim::kMostStars)
+                  : std::format("No galaxy holds more than {} stars; it is smaller then, the distances stay.",
+                                sim::kMostStars);
+    }
+    return de ? std::format(
+                    "Eine Galaxie fasst höchstens {} Sterne. Diese hat darum {} statt {} und ist kleiner; die "
+                    "Abstände bleiben.",
+                    sim::kMostStars, full->stars, full->stars_wanted)
+              : std::format(
+                    "A galaxy holds at most {} stars. So this one has {} instead of {} and is smaller; the "
+                    "distances stay.",
+                    sim::kMostStars, full->stars, full->stars_wanted);
 }
 
 // Back to the original's values.
@@ -368,10 +403,13 @@ void GalaxySettingsScreen::draw(Surface& surface) {
     TextLook head = rules_option_look(art.palette, true, false);
     head.font = 3;
     painter.text(head, {kNameX, kHelpTop}, empires ? kEmpireTitle.in(language_) : (de ? shown.name_de : shown.name_en));
+    painter.text(head, {kNameX + kHelpWidth, kHelpTop}, stars_words(), TextPlace::right);
     const TextLook text = rules_option_look(art.palette, false, false);
     std::string words{empires ? kEmpireHelp.in(language_) : (de ? shown.help_de : shown.help_en)};
-    if (!empires && &shown == sim::galaxy_setting_of(sim::kFitWindow)) {
-        const std::string about = shape_note();
+    const bool shape = !empires && &shown == sim::galaxy_setting_of(sim::shape_option(sim::GalaxyShape::wide_16_9));
+    const bool stars = !empires && &shown == sim::galaxy_setting_of("opt.galaxy.double_stars");
+    for (const std::string& about :
+         {shape ? shape_note() : std::string{}, shape || stars ? full_note() : std::string{}}) {
         words += about.empty() ? about : ' ' + about;
     }
     const auto lines = painter.wrap(text, words, kHelpWidth);

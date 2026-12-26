@@ -17,6 +17,7 @@
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/utf8.hpp"
+#include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 
 namespace openmoo2::app {
@@ -391,7 +392,7 @@ RuleNames rule_names() {
     static const std::vector<RuleName> names = [] {
         std::vector<RuleName> out;
         for (const sim::RuleOptionDef& rule : sim::rule_option_registry()) {
-            if (rule.implemented) {
+            if (rule.implemented && !sim::earlier_shape(rule.id)) {
                 out.push_back({.id = rule.id,
                                .name = rule.name_en,
                                .recommended = rule.recommended,
