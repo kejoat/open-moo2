@@ -432,6 +432,43 @@ TEST_CASE("an error in a battle: the game before the turn is saved, nothing of t
     }
 }
 
+TEST_CASE("an error in the round in which a turn ends: loading does not run the turn at once (#1179)",
+          "[app][turn][battle-save][saves]") {
+    const fs::path data = battle_data("openmoo2-turn-error");
+    for (const int humans : {1, 2}) {
+        INFO(humans << " humans");
+        const fs::path folder = save_folder("openmoo2-turn-error" + std::to_string(humans));
+        auto g = to_battle(battle_game(folder, 9, humans), data);
+        const int stardate = g->session.save->header.stardate_x10;
+        std::size_t given = 0;
+        const auto loop = [&] {
+            app::LastSave net(g->session, app::write_error_save);
+            for (int n = 0; n < 60000 && g->session.save->header.stardate_x10 == stardate; ++n) {
+                net.game_is_whole();
+                if (fights(*g)) {
+                    play_on(*g, {.name = "AUTO without pictures", .key = 'z'}, given);
+                } else {
+                    if (g->shown() != "turn-battles" && n % 60 == 59) {
+                        g->click({320, 300});
+                    }
+                    g->run(1);
+                }
+            }
+            throw std::runtime_error("made up");
+        };
+        CHECK_THROWS_AS(loop(), std::runtime_error);
+        CHECK(app::after_error().game == app::AfterError::Game::saved);
+        CHECK(app::after_error().file.filename() == "RESCUED.omsave");
+        g.reset();
+        auto back = open(folder / "RESCUED.omsave", data.string(), save::SidecarMode::modern, shared_rules(), folder);
+        CHECK(back->session.save->header.stardate_x10 == stardate);
+        back->run(5);
+        CHECK_FALSE(back->session.turn);
+        CHECK(back->shown() != "turn-battles");
+        CHECK(back->session.save->header.stardate_x10 == stardate);
+    }
+}
+
 TEST_CASE("battle end: a battle that ends otherwise is told, not taken over (#1118)", "[app][turn][battle-save]") {
     const fs::path data = battle_data("openmoo2-battle-end-other");
     const fs::path folder = save_folder("openmoo2-battle-end-other");

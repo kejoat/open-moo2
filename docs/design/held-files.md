@@ -63,7 +63,7 @@ folder of the saves.
 
 | The newer one | What happens |
 |---|---|
-| can be loaded | it is loaded; when a further state of the same game lies beside it, the player is asked first ([`kept-games.md`](kept-games.md)) |
+| can be loaded | it is loaded; when something was written later, or a further state of the same game lies beside it, the player is asked first ([`save-games.md`](save-games.md) "What Continue opens", [`kept-games.md`](kept-games.md)) |
 | is held, or its companion file is | the button works, and the click says that the file cannot be read now; the older game is not opened |
 | is damaged, or this program cannot load it | the player is asked whether the older one is to be loaded; the question names both files and the older one's date |
 
