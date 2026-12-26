@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Program icon (also the window and task bar icon: SDL takes the first one) and file properties (#292).
+// The path of the icon below is UTF-8 (a source folder with an umlaut).
+#pragma code_page(65001)
 #include <winver.h>
 
 1 ICON "@PROJECT_SOURCE_DIR@/packaging/icon/openmoo2.ico"
