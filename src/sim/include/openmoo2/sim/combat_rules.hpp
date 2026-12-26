@@ -67,6 +67,7 @@ struct CombatRules {
     bool fix_monster_news = false;                   // fix.events.monster_news: also when nobody is left (#825)
     bool fix_waste_for_all = false;                  // fix.events.waste_for_all (#826)
     BlackHoleTie black_hole_tie{};                   // opt.combat.black_holes_* (#756)
+    bool officers_help_fighters = false;             // opt.combat.officers_help_fighters (#760)
     std::array<std::int32_t, 6> ground_no_player{};  // armour a, b, rifle a, b, shield a, b of a side that is no player
 
     // A weapon's row; an unknown id gives zeros.
