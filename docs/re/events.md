@@ -137,7 +137,11 @@ original's routines in the oracle, 2026-12-25: 1,500 draws with all slots in sta
 slot 13 is free, and empties them when none is. In 8,049 recorded saves slot 13 is free in every one. Not watched as such in the running game.
 
 For the player: the longer a game, the quieter the news; the lucky race pick brings at most eight gifts in a whole game (the eight good kinds). The program does the same in both
-modes; `Events::periodic_reset` is ported and tested, but nobody calls it, because it could do nothing. A change is a question to the owner.
+modes with the switch off; `Events::periodic_reset` is ported and tested, but nobody calls it, because it could do nothing.
+
+*Read in the routine, never seen to run:* it would have emptied **all** slots at once, in the first turn divisible by 20 in which no slot is free. That includes events that still run
+(a plague would simply be gone), the tally of the stars (slot 30 would start again and tell every quarter a second time) and the date of the last event. The Remake's
+switch `opt.events.come_again` (on in new games) does not copy that: each kind waits for itself, 20 turns after its own end ([`../design/rule-options.md`](../design/rule-options.md)).
 
 ## Other writers and readers
 

@@ -274,6 +274,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK_FALSE(find_rule_option(reg, kZoom)->recommended);
     remake_recommended.emplace_back("opt.combat.special_destroys_with_initiative");
     remake_recommended.emplace_back("opt.ui.refit_price_shown");
+    remake_recommended.emplace_back("opt.events.come_again");  // random events more than once in a game (#1284, S151)
     std::sort(remake_recommended.begin(), remake_recommended.end());
     for (const auto& d : reg) {
         const bool listed =
@@ -310,6 +311,9 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK(validate_rule_options(reg, RuleMode::remake, {"opt.research.dearer_late_fields"}));
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.research.dearer_late_fields"}));
     CHECK(find_rule_option(reg, "opt.research.dearer_late_fields")->recommended == false);
+    // Random events can come again (#1284): Remake only, on in new games.
+    CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.events.come_again"}));
+    CHECK(sanitize_rule_options(reg, RuleMode::classic, {"opt.events.come_again"}).empty());
     // Ship initiative (#940): the player's choice for each Remake game, off unless he takes it; in Classic a setting.
     REQUIRE(find_rule_option(reg, "opt.combat.ship_initiative") != nullptr);
     CHECK(kShipInitiativeRule == "opt.combat.ship_initiative");
