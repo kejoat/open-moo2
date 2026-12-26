@@ -138,16 +138,17 @@ public:
             }
         }
     }
-    // How a pixel of the area looks at that strength: not at all, in the shade, or in the brighter one.
+    // How a pixel of the area looks at that strength: not at all, in the shade, or in the brighter one. `eighths`: of
+    // all pixels, what a sparse shade fills at full strength.
     enum class Tone : std::uint8_t { none, shade, bright };
-    [[nodiscard]] Tone tone(std::int32_t x, std::int32_t y, int strength) const noexcept {
+    [[nodiscard]] Tone tone(std::int32_t x, std::int32_t y, int strength, int eighths) const noexcept {
         const int turn = kSpread[static_cast<std::size_t>(y & 7)][static_cast<std::size_t>(x & 7)];
         const int glow = std::max(strength - kFullShade, 0);
         if (signs_ && strength >= kSignFrom && sign_at(colour_, x, y)) {
             return sparse_ ? Tone::shade : Tone::bright;
         }
         if (sparse_) {  // a glow has more dots of the one shade
-            return turn < std::min(strength, kFullShade) / 4 + glow / 2 ? Tone::shade : Tone::none;
+            return turn < std::min(strength, kFullShade) * eighths / 8 + glow / 2 ? Tone::shade : Tone::none;
         }
         return turn < glow ? Tone::bright : turn < strength ? Tone::shade : Tone::none;
     }
@@ -244,6 +245,8 @@ void AreaPainter::draw(Surface& surface, const sim::GalaxyView& view, const MapV
         const formats::Vga6& behind = palette_[entry];
         return behind.r + behind.g + behind.b == 0;
     };
+    // Glow and dust have no line and are weak at most places, so there a sparse shade gets more dots.
+    const int eighths = style == MapAreaStyle::glow || style == MapAreaStyle::dust ? 3 : 2;
     const std::uint8_t* colour = field_.colour.data();
     const std::uint8_t* lines = field_.line.data();
     const std::uint8_t* strengths = field_.strength.data();
@@ -270,7 +273,7 @@ void AreaPainter::draw(Surface& surface, const sim::GalaxyView& view, const MapV
                 ink = kept.get();
                 inked = mine;
             }
-            const AreaInk::Tone tone = ink->tone(x - left, y - top, strength);
+            const AreaInk::Tone tone = ink->tone(x - left, y - top, strength, eighths);
             if (level > 0 || tone != AreaInk::Tone::none) {
                 *out = ink->on(*out, level, tone == AreaInk::Tone::bright);
             }

@@ -809,8 +809,9 @@ overlay_scan_range = false
 # Only in the Remake.
 overlay_ship_range = false
 
-# Galaxy map: the area around the stars of every empire, as far as you know them, in its colour.
-# Values: off or soft. Default: off. Example: overlay_areas = soft
+# Galaxy map: the area around the stars of every empire, as far as you know them, in its colour. Corridors
+# only join neighbours, they are no routes; dust is no nebula and slows no ship.
+# Values: off, soft, hexagons, glow, corridors, dust or sectors. Default: off. Example: overlay_areas = soft
 # Only in the Remake.
 overlay_areas = off
 

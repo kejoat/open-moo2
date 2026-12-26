@@ -42,7 +42,8 @@ finished map of the player ──> plan ──> field ──> painter ──> pi
    colours and draws nothing.
 3. **Painter** (`AreaPainter`, `AreaInk`): the only place that knows colours. Strength becomes the share of pixels that get the empire's
    shade, by a fixed 8 x 8 pattern that goes with the galaxy. The map's palette has no steps between a dark shade and black, so this is the
-   only way to a soft edge without wrong colours. Green and the five new colours reach one pixel in four at most.
+   only way to a soft edge without wrong colours. Green and the five new colours reach one pixel in four at most; in glow and
+   dust, which have no line, three in eight.
 
 What the frame gives to every style without its doing anything:
 
