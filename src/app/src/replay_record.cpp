@@ -365,6 +365,7 @@ void ReplayRecorder::reset() noexcept {
     anchor_.reset();
     player_fresh_ = false;
     player_jobs_.reset();
+    own_tables_ = false;
 }
 
 // Begins a new recording at the current state.
@@ -414,6 +415,7 @@ void ReplayRecorder::load(const Session& session, std::span<const std::uint8_t> 
             OPENMOO2_LOG_DEBUG("app", "replay: the save's recording goes on, {} entries", read->record.entries.size());
             record_ = std::move(read->record);
             anchor_ = session.save;
+            own_tables_ = !rule_option_on(session, "fix.invaders.tables_in_save");
             take_over(session);
             return;
         }
@@ -457,6 +459,7 @@ void ReplayRecorder::begin_anew(const Session& session, ReplayPart& here) {
         here.invader_prices = format_invader_prices(*session.invader_prices);
     }
     player_fresh_ = true;  // whoever plays it takes this image
+    own_tables_ = false;   // and these tables
 }
 
 void ReplayRecorder::add_part(const Session& session, const ReplayPart& here) {
@@ -566,6 +569,13 @@ void ReplayRecorder::turned(const Session& session, ReplayEntry entry, const sav
     const ReplayBytes to = replay_image(*session.save);
     entry.stardate = before.header.stardate_x10;
     entry.rng = session.save->header.rng_seed;
+    if (std::exchange(own_tables_, false) && entry.kind == ReplayEntry::Kind::turn) {
+        OPENMOO2_LOG_DEBUG("app", "replay: the first turn after a load is kept as it was, for the invaders' tables");
+        entry.kind = ReplayEntry::Kind::taken;
+        if (session.invader_prices) {
+            entry.invader_prices = format_invader_prices(*session.invader_prices);
+        }
+    }
     if (entry.kind == ReplayEntry::Kind::taken) {
         entry.data = replay_patch(replay_image(before), to);
         player_fresh_ = true;  // it is taken as an image
