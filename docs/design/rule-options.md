@@ -592,8 +592,9 @@ kind at most once in a game ([`../re/events.md`](../re/events.md) "Every kind on
 | 29 to 35 | no random events (tally of the stars, messages): not touched |
 
 - **The colony or star of an event is lost:** its slot closes in that moment, as in the original, and the wait begins in the next event step.
-- **Running games, old saves:** they keep their rules, so the switch is off there. It may be switched on or off in a running game: a closed slot without a wait starts one, whatever its timer held, and with the switch off
-  a waiting slot is an ordinary closed one. Saves need nothing new.
+- **Running games, old saves:** they keep their rules, so the switch is off there. It may be switched on or off in a running game: a closed slot without a wait starts one, and with the switch off
+  a waiting slot is an ordinary closed one. Saves need nothing new. A plague counts its turns without an end, so with the switch on
+  the timer of a running event is held at 100; only one that was over with 101 to 119 before the switch came on waits less than 20 turns.
 - **Recordings:** the switch stands in their list of options; without it no byte and no draw differs, so `kTurnCalculation` stays.
 - **Campaigns:** a map with random events and the preset "recommended" has the switch; an author takes it away with `"-opt.events.come_again"`. No order of a campaign starts a random event yet (`game_event` in
   [`campaign.md`](campaign.md) is planned). Such an order has to ask whether the slot is free, or it overwrites a running event.
