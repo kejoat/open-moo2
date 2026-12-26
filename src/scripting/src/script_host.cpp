@@ -68,13 +68,21 @@ constexpr bool within(std::span<const Group> groups, std::uint32_t code) {
 // Characters that turn the direction of the writing: an editor shows such a line in another order than Lua reads it.
 constexpr std::array<Group, 4> kTurning{{{0x061C, 0x061C}, {0x200E, 0x200F}, {0x202A, 0x202E}, {0x2066, 0x2069}}};
 
-// Characters that end a line or cannot be seen: control characters, spaces without width, fillers of Hangul, empty
-// Braille, choices of variants, joiners of hieroglyphs, signs for notes and labels, and numbers that are no characters.
-constexpr std::array<Group, 23> kInvisible{
-    {{0x00, 0x1F},     {0x7F, 0x9F},       {0xAD, 0xAD},       {0x034F, 0x034F},   {0x115F, 0x1160},  {0x17B4, 0x17B5},
-     {0x180B, 0x180F}, {0x200B, 0x200D},   {0x2028, 0x2029},   {0x2060, 0x2065},   {0x206A, 0x206F},  {0x2800, 0x2800},
-     {0x3164, 0x3164}, {0xFDD0, 0xFDEF},   {0xFE00, 0xFE0F},   {0xFEFF, 0xFEFF},   {0xFFA0, 0xFFA0},  {0xFFF0, 0xFFFB},
-     {0xFFFE, 0xFFFF}, {0x13430, 0x1343F}, {0x1BCA0, 0x1BCA3}, {0x1D173, 0x1D17A}, {0xE0000, 0xE0FFF}}};
+// Characters that end a line or cannot be seen: control characters, spaces without width, fillers of Hangul and Khitan,
+// empty Braille, choices of variants, joiners of hieroglyphs, signs for notes and labels, and numbers that are no
+// characters.
+constexpr std::array<Group, 25> kInvisible{
+    {{0x00, 0x1F},       {0x7F, 0x9F},       {0xAD, 0xAD},       {0x034F, 0x034F},   {0x115F, 0x1160},
+     {0x17B4, 0x17B5},   {0x180B, 0x180F},   {0x200B, 0x200D},   {0x2028, 0x2029},   {0x2060, 0x2065},
+     {0x206A, 0x206F},   {0x2800, 0x2800},   {0x3164, 0x3164},   {0xFDD0, 0xFDEF},   {0xFE00, 0xFE0F},
+     {0xFEFF, 0xFEFF},   {0xFFA0, 0xFFA0},   {0xFFF0, 0xFFFB},   {0xFFFE, 0xFFFF},   {0x13430, 0x1343F},
+     {0x16FE4, 0x16FE4}, {0x1BCA0, 0x1BCA3}, {0x1D159, 0x1D159}, {0x1D173, 0x1D17A}, {0xE0000, 0xE0FFF}}};
+
+// Those of them that languages and emoji need: Persian, Sinhala and others join and part letters with them, Mongolian,
+// Japanese names and emoji choose a form. They change the sign before them, so they belong behind one of these.
+constexpr std::array<Group, 5> kJoiners{
+    {{0x180B, 0x180D}, {0x180F, 0x180F}, {0x200C, 0x200D}, {0xFE00, 0xFE0F}, {0xE0100, 0xE01EF}}};
+constexpr int kMaxJoiners = 2;  // in a row: an emoji with a chosen form that is joined to the next one
 
 // Control characters and the two signs of Unicode that end a line or a paragraph: programs show them in different ways.
 constexpr std::array<Group, 3> kControls{{{0x00, 0x1F}, {0x7F, 0x9F}, {0x2028, 0x2029}}};
@@ -85,21 +93,58 @@ bool plain_space(std::string_view text, std::size_t at) {
     return text[at] == '\t' || text[at] == '\n' || text.substr(at, 2) == "\r\n";
 }
 
-// Accents that are drawn over the letter before them; piles of them cover other lines.
-constexpr std::array<Group, 5> kAccents{
-    {{0x0300, 0x036F}, {0x1AB0, 0x1AFF}, {0x1DC0, 0x1DFF}, {0x20D0, 0x20FF}, {0xFE20, 0xFE2F}}};
-constexpr int kMaxAccents = 2;  // on one letter, enough for every language
+// Accents, points and tones that are drawn over or under the letter before them (Latin and Greek, Cyrillic, Hebrew,
+// Arabic, Thai, Lao); piles of them cover other lines.
+constexpr std::array<Group, 14> kMarks{{{0x0300, 0x036F},
+                                        {0x0483, 0x0489},
+                                        {0x0591, 0x05BD},
+                                        {0x0610, 0x061A},
+                                        {0x064B, 0x065F},
+                                        {0x06D6, 0x06DC},
+                                        {0x0E34, 0x0E3A},
+                                        {0x0E47, 0x0E4E},
+                                        {0x0EB4, 0x0EBC},
+                                        {0x0EC8, 0x0ECE},
+                                        {0x1AB0, 0x1AFF},
+                                        {0x1DC0, 0x1DFF},
+                                        {0x20D0, 0x20FF},
+                                        {0xFE20, 0xFE2F}}};
+constexpr int kMaxMarks = 6;  // on one letter: languages need up to three or four, six do not reach the next line
 
-// Characters that leave a gap. So many of them in one line that what stands behind them is out of sight are refused.
-constexpr std::array<Group, 8> kBlanks{{{0x09, 0x09},
+// Characters that leave a gap. What stands behind too many of them in one line is out of sight.
+constexpr std::array<Group, 9> kBlanks{{{0x09, 0x09},
                                         {0x20, 0x20},
                                         {0xA0, 0xA0},
                                         {0x1680, 0x1680},
                                         {0x2000, 0x200A},
                                         {0x202F, 0x202F},
                                         {0x205F, 0x205F},
-                                        {0x3000, 0x3000}}};
-constexpr std::size_t kMaxBlanks = 200;
+                                        {0x3000, 0x3000},
+                                        {0x13441, 0x13442}}};
+constexpr std::size_t kLeastGap = 8;   // columns in a row; the shorter ones between words do not count
+constexpr std::size_t kMaxGaps = 120;  // columns of all gaps of a line together, the one at its beginning too
+
+// The columns that editors show for a blank, at most.
+constexpr std::size_t columns(std::uint32_t blank) {
+    return blank == '\t' ? 8 : blank == 0x3000U || blank == 0x13441U ? 2 : 1;
+}
+
+// Where the bracket stands that would be one sign of Lua together with the one at `at` without the characters between
+// them that are not ASCII; npos if there is none. With one that is hardly seen, a line looks like the start or the end
+// of a comment and is none. Only behind "--" do two "[" begin a comment; two "]" end one everywhere.
+std::size_t parted_bracket(std::string_view text, std::size_t at) {
+    std::size_t first = at;
+    bool strange = false;
+    while (first > 0 && (text[first - 1] == '=' || static_cast<unsigned char>(text[first - 1]) >= 0x80U)) {
+        --first;
+        strange = strange || text[first] != '=';
+    }
+    if (!strange || first == 0 || text[first - 1] != text[at]) {
+        return std::string_view::npos;
+    }
+    --first;
+    return text[at] == ']' || text.substr(0, first).ends_with("--") ? first : std::string_view::npos;
+}
 
 }  // namespace
 
@@ -124,8 +169,11 @@ std::string check_script_text(std::string_view text) {
     if (text.starts_with('\x1b')) {
         return "the script is compiled code, only text is allowed";
     }
-    std::size_t blanks = 0;  // in a row until here
-    int accents = 0;         // since the last letter
+    std::size_t gap = 0;   // columns of blanks in a row until here
+    std::size_t gaps = 0;  // columns of the wide gaps before it in this line
+    int marks = 0;         // since the last letter
+    int joiners = 0;       // since the last character that is seen
+    bool carrier = false;  // whether that one is no ASCII and no blank, so that a joiner may follow
     for (std::size_t at = 0; at < text.size();) {
         if (text[at] == '\0') {
             return std::format("the script has a zero byte at {}", at);
@@ -136,25 +184,47 @@ std::string check_script_text(std::string_view text) {
         }
         const std::uint32_t code = code_point(text.substr(at, length));
         if (within(kTurning, code)) {
-            return std::format("the script has a character that turns the writing at byte {} (U+{:04X})", at, code);
+            return std::format("the script has a character that turns the writing at byte {} (U+{:04X}); leave it out",
+                               at, code);
         }
         if (within(kControls, code) && !plain_space(text, at)) {
             return std::format("the script has a control character at byte {} (U+{:04X})", at, code);
         }
-        if (within(kInvisible, code) && !plain_space(text, at)) {
+        const bool joiner = within(kJoiners, code);
+        joiners = joiner ? joiners + 1 : 0;
+        if (joiner ? !carrier || joiners > kMaxJoiners : within(kInvisible, code) && !plain_space(text, at)) {
             return std::format("the script has a character that nobody sees at byte {} (U+{:04X})", at, code);
         }
-        accents = within(kAccents, code) ? accents + 1 : 0;
-        if (accents > kMaxAccents) {
-            return std::format("the script has more than {} accents on one letter at byte {}", kMaxAccents, at);
+        if (within(kMarks, code)) {
+            if (++marks > kMaxMarks) {
+                return std::format("the script has more than {} accents on one letter at byte {}", kMaxMarks, at);
+            }
+        } else if (!joiner) {
+            marks = 0;
         }
-        if (within(kBlanks, code)) {
-            ++blanks;
-        } else if (blanks > kMaxBlanks && code != '\n' && code != '\r') {
-            return std::format("the script has {} blanks in a row before byte {}, at most {} are allowed", blanks, at,
-                               kMaxBlanks);
-        } else {
-            blanks = 0;
+        if (code == '[' || code == ']') {
+            if (const std::size_t first = parted_bracket(text, at); first != std::string_view::npos) {
+                return std::format(
+                    "the script has two brackets at byte {} that look like the {} of a comment and are none; "
+                    "put a space between them",
+                    first, code == '[' ? "start" : "end");
+            }
+        }
+        const bool blank = within(kBlanks, code);
+        carrier = joiner || (code >= 0x80U && !blank);
+        if (code == '\n') {
+            gap = 0;
+            gaps = 0;
+        } else if (blank) {
+            gap += columns(code);
+        } else if (code != '\r') {
+            gaps += gap >= kLeastGap ? gap : 0;
+            gap = 0;
+            if (gaps > kMaxGaps) {
+                return std::format(
+                    "the script has gaps of {} columns in the line before byte {}, at most {} are allowed", gaps, at,
+                    kMaxGaps);
+            }
         }
         at += length;
     }
@@ -164,7 +234,7 @@ std::string check_script_text(std::string_view text) {
 std::string clean_text(std::string_view text, std::size_t max_bytes) {
     std::string out;
     std::size_t at = 0;
-    int accents = 0;  // since the last letter
+    int marks = 0;  // since the last letter
     while (at < text.size() && at < max_bytes) {
         const std::size_t length = utf8_length(text, at);
         if (length == 0) {
@@ -173,8 +243,8 @@ std::string clean_text(std::string_view text, std::size_t max_bytes) {
             continue;
         }
         const std::uint32_t code = code_point(text.substr(at, length));
-        accents = within(kAccents, code) ? accents + 1 : 0;
-        if (!within(kInvisible, code) && !within(kTurning, code) && accents <= kMaxAccents) {
+        marks = within(kMarks, code) ? marks + 1 : 0;
+        if (!within(kInvisible, code) && !within(kTurning, code) && marks <= kMaxMarks) {
             out += text.substr(at, length);
         } else {
             out += code < 0x80U ? std::format("\\x{:02x}", code) : std::format("\\u{{{:x}}}", code);
