@@ -185,7 +185,8 @@ TEST_CASE("start box: an error that ends a running game is told too, never witho
     const app::StartBoxHost host{.show = [&shown](const app::StartBox& box) { shown.push_back(box); },
                                  .output_unseen = true};
     CHECK(app::main_entry(Args{"--headless", "--mute", "--skip-intro", "--frames", "5", "--window", "640x480",
-                               "--settings", settings, "--save-dir", saves, "--log-file", log, "--test-error"},
+                               "--settings", settings, "--save-dir", saves, "--log-file", log, "--test-error",
+                               "--rules", OPENMOO2_SOURCE_DIR "/data/rules"},
                           host) == 1);
     CHECK(shown.empty());
     CHECK(app::picture_shown());
