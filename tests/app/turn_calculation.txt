@@ -5,6 +5,7 @@ number 1
 rules b2052e7528bd2e65784e1a8bd25ed4353ae23f0f9b8e3d29cea4e24f15482b4a
 recommended fix.ai.character_picks
 recommended fix.ai.colony_worth_flags
+recommended fix.ai.fighter_space
 recommended fix.colony.base_needs_place
 recommended fix.colony.bought_item_locked
 recommended fix.colony.refit_taken_back
@@ -57,7 +58,6 @@ recommended fix.diplomacy.surrender_technologies
 recommended fix.economy.food_from_production
 recommended fix.economy.job_memory
 recommended fix.economy.scrap_count
-recommended fix.events.arrival_without_zoom
 recommended fix.events.diplomatic_events
 recommended fix.events.finished_stays_finished
 recommended fix.events.flux_test
