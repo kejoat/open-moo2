@@ -313,7 +313,7 @@ std::string Texts::find(std::string_view key, std::string_view language) const {
     return std::string{key};
 }
 
-void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Problem>& problems) {
+void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Problem>& problems, FilesFrom from) {
     const auto problem = [&](Problem p) {
         if (room_for(problems, p.warning)) {
             problems.push_back(std::move(p));
@@ -332,7 +332,8 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
                 }
                 const std::string name = texts.find(p.name, language);
                 if (const std::string fault = star_name_fault(name); !fault.empty()) {
-                    problem({.file = std::format("text/{}.json", language),
+                    problem({.warning = from == FilesFrom::save,  // the star's field cuts it
+                             .file = std::format("text/{}.json", language),
                              .line = texts.line(p.name, language),
                              .station = s.id,
                              .text = std::format("the name \"{}\" of the place {} ({}) {}", log::untrusted(name, 60),

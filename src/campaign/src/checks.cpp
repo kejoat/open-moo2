@@ -27,8 +27,8 @@ int index_of(const std::vector<T>& list, std::string_view id) noexcept {
 
 class Checker {
 public:
-    Checker(const Campaign& c, std::string_view file, std::vector<Problem>& problems)
-        : c_(c), file_(file), problems_(problems) {}
+    Checker(const Campaign& c, std::string_view file, std::vector<Problem>& problems, FilesFrom from)
+        : c_(c), file_(file), problems_(problems), saved_(from == FilesFrom::save) {}
 
     void run() {
         once(c_.variables, "variable");
@@ -49,7 +49,8 @@ public:
             problem(
                 first->line,
                 "\"screens\": \"new_game\" needs a guide on the first map that lets only the marked place react: the "
-                "campaign sets everything on these screens, so a choice of the player would count for nothing");
+                "campaign sets everything on these screens, so a choice of the player would count for nothing",
+                saved_);  // the run has these screens behind it
             station_.clear();
         }
         if (problems_.empty() || std::ranges::all_of(problems_, &Problem::warning)) {
@@ -139,8 +140,9 @@ private:
         std::map<int, std::string_view> taken;
         for (const Place& p : m.places) {
             if (const auto [at, fresh] = taken.emplace(p.star, p.id); !fresh) {
-                problem(p.line, std::format("the place {} is star {}, which is the place {} already", p.id, p.star,
-                                            at->second));
+                problem(p.line,
+                        std::format("the place {} is star {}, which is the place {} already", p.id, p.star, at->second),
+                        saved_);  // the last name stays
             }
         }
     }
@@ -370,6 +372,7 @@ private:
     const Campaign& c_;
     std::string_view file_;
     std::vector<Problem>& problems_;
+    bool saved_;  // the files of a saved game (FilesFrom)
     std::string station_{};
     std::set<std::string> results_{};  // of the map that is checked
     bool ends_well_ = false;           // an effect "end_map" of it gives another result than "lost"
@@ -479,8 +482,8 @@ bool room_for(const std::vector<Problem>& problems, bool warning) noexcept {
     return static_cast<std::size_t>(std::ranges::count(problems, warning, &Problem::warning)) < kMaxProblems;
 }
 
-void check_campaign(const Campaign& campaign, std::string_view file, std::vector<Problem>& problems) {
-    Checker{campaign, file, problems}.run();
+void check_campaign(const Campaign& campaign, std::string_view file, std::vector<Problem>& problems, FilesFrom from) {
+    Checker{campaign, file, problems, from}.run();
 }
 
 namespace {

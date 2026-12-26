@@ -22,6 +22,6 @@ inline constexpr std::size_t kMaxTextFile = std::size_t{1024} * 1024;  // campai
 [[nodiscard]] std::vector<TextUse> station_texts(const Station& station);
 
 // What needs the whole file: ids that exist once, names that lead somewhere, links without a circle.
-void check_campaign(const Campaign& campaign, std::string_view file, std::vector<Problem>& problems);
+void check_campaign(const Campaign& campaign, std::string_view file, std::vector<Problem>& problems, FilesFrom from);
 
 }  // namespace openmoo2::campaign
