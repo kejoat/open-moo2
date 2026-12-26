@@ -37,7 +37,7 @@ std::array<std::vector<TreeStep>, kResearchColumns> tech_tree(const ResearchRule
             TreeStep step{.field = field, .cost = rules.field_cost[f], .repeatable = field >= kFirstRepeatField};
             if (step.repeatable) {
                 step.completions = byte(kOffCompletions + field);
-                step.cost += step.completions * rules.hyper_step;
+                step.cost = static_cast<std::int32_t>(rules.cost_of(field, step.completions));
             } else {
                 step.finished = byte(kOffFieldState + field) == kFieldDone;
             }
