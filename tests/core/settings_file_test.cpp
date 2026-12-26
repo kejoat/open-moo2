@@ -359,8 +359,8 @@ TEST_CASE("settings file: an old default stays where it was changed for new play
 }
 
 TEST_CASE("settings file: an older file nobody touched becomes the file of today", "[core][config][older]") {
-    // Only a default that was changed for new players only is written down (S122: the picture width); every other one
-    // that has changed since reaches the player (S126).
+    // Only a default that was changed for new players only is written down (S122: the picture width, S146: two keys);
+    // every other one that has changed since reaches the player (S126).
     for (const char* name : kOldFiles) {
         INFO(name);
         const std::string today = today_of_untouched(old_file(name));
@@ -376,14 +376,20 @@ TEST_CASE("settings file: an older file nobody touched becomes the file of today
               "\ntooltips = false\n"));
 }
 
-TEST_CASE("settings file: two keys that are off at first now go off for whoever never changed them (S126, S132)",
+TEST_CASE("settings file: two keys that are off at first now stay on for whoever has the game already (S132, S146)",
           "[core][config][older]") {
-    // Q103 asks the owner. If they are to stay on: two lines more in kForNewPlayersOnly, and this test the other way.
     for (const char* key : {"run_turns", "battle_wait_all"}) {
         INFO(key);
+        const std::string on = std::format("\n{} = true\n", key), off = std::format("\n{} = false\n", key);
         const std::string old = old_file("2026-12-25.txt");
-        REQUIRE(has(old, std::format("\n{} = true\n", key)));
-        CHECK(has(brought_up_to_date(old), std::format("\n#{} = false\n", key)));
+        REQUIRE(has(old, on));
+        CHECK(has(brought_up_to_date(old), on));
+        CHECK(has(brought_up_to_date(replaced(old, on, off)), off));        // switched off there by the player
+        CHECK(has(brought_up_to_date("[graphics]\nvsync = false\n"), on));  // a file from before the key
+        // The version between had them off at first; a new player has them off.
+        REQUIRE(has(old_file("2026-12-26.txt"), off));
+        CHECK(has(brought_up_to_date(old_file("2026-12-26.txt")), std::format("\n#{} = false\n", key)));
+        CHECK(has(format_config({}), std::format("\n#{} = false\n", key)));
     }
 }
 
