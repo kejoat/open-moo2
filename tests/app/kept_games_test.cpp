@@ -497,6 +497,7 @@ TEST_CASE("kept games: when times and orders say it in a circle, one of the stat
     game.header.stardate_x10 = 35100;
     save::Sidecar settings;
     settings.mode = kRemake;
+    settings.options = g.session.sidecar->options;                    // other rules would be another way (#1094)
     settings.journal.assign(300, "35001 " + std::string(4000, 'x'));  // longer than a save holds: cut
     REQUIRE(save::write_remake_game(unknown, game, settings, save::kOriginNewGame, {}).empty());
     g.session.journal = orders_of("a", 35100);
