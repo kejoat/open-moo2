@@ -44,8 +44,7 @@ and only when at least one is on (`MapOverlays` null or `any()` false = the code
 | M7 | Unexplored star marker | A "?" at every star the viewer has not explored | Plan scouting | `NameTone::hidden` | **now** (`overlay_unexplored`) |
 | M8 | Production summary | Under the name of every own star: a pickaxe with the turns until the first item is done, and a red "!" when a colony builds nothing | Spot idle colonies | `ColoniesListRow` queue data (`sim::star_colonies`) | **now** (`overlay_production`) |
 | M9 | Range of the ships | One dotted outline around everything the own ships can reach from the colonies and outposts of the empire and its allies; while the panel of an own fleet is open, the range of that fleet | Plan outposts and attacks without trying each star | `MapOverlayView::supply`, `ship_range`, `FleetSight::range` | **now** (`overlay_ship_range`) |
-
-| M10 | Areas of the empires (#698) | The area every empire controls, with a border in its colour | See at a glance who lives where and where two empires meet | `NameTone::owner`, `owner_colour` (`sim::held_stars`) | **now** (`overlay_areas`) |
+| M10 | Areas of the empires (#698) | The area every empire controls in its colour, in one of six styles ([`map-areas.md`](map-areas.md)) | See at a glance who lives where and where two empires meet | `NameTone::owner`, `owner_colour` (`sim::held_stars`) | **now** (`overlay_areas`) |
 
 ### Lists and other screens
 
@@ -112,8 +111,7 @@ and only when at least one is on (`MapOverlays` null or `any()` false = the code
     shades of brown and red look nearly the same; the setting for signs beside the colours (`access_signs`) puts the
     empire's shape beside every name, so each area still says whose it is, and the one for lines in blue and orange (`access_line_colours`) keeps the
     green lines visible on brown, orange and yellow.
-  - **Speed:** every row falls into parts, one per star, and distances are worked out only next to a border (`make_area_field`). The result is
-    kept until a star, an owner, the place, the scale or the window changes, the mixed colours until the palette does (`AreaPainter`).
+  - **The six styles**, how they are made, their speed and their tests: [`map-areas.md`](map-areas.md).
 - **L4** shows the speed the trip planner uses (the empire's drive, plus the best navigator among the ships), the
   shortest range and the sum of the command points (hull class + 1 for each ship; a ship built in this turn counts from
   the next one, as in the command summary). There is no money figure per fleet: a ship costs money only when the empire
