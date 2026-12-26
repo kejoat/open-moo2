@@ -89,6 +89,7 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         {"fix.diplomacy.spy_truce_pair", [](const TurnRules& r) { return r.diplomacy.fix_spy_truce_pair; }},
         {"fix.diplomacy.joint_war_price", [](const TurnRules& r) { return r.diplomacy.fix_joint_war_price; }},
         {"fix.ui.settlers_lost", [](const TurnRules& r) { return r.small.fix_settlers_lost; }},
+        {"fix.diplomacy.demand_dear_tech", [](const TurnRules& r) { return r.diplomacy.fix_demand_dear_tech; }},
         {"fix.diplomacy.human_exchange_list", [](const TurnRules& r) { return r.diplomacy.fix_human_exchange_list; }},
         {"fix.combat.bombing_loads", [](const TurnRules& r) { return r.combat.fix_bombing_loads; }},
         {"fix.ui.guardian_technologies", [](const TurnRules& r) { return r.small.fix_guardian_technologies; }},
