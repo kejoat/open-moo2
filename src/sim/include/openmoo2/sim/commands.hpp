@@ -560,7 +560,7 @@ struct MovePlan {
 //   spies <player> <from empire> <to empire> <count>          (the player's own number = at home)
 [[nodiscard]] std::string to_text(const Command& command);
 // The longest text of an order: more than any order needs, and as much as a line of a save's list of orders holds.
-inline constexpr std::size_t kMostOrderText = 4096;
+inline constexpr std::size_t kMostOrderText = 16384;  // a move of 2000 ships has up to 10,000 (#1382)
 // Reads the text form; the error names the word and the value that do not fit.
 [[nodiscard]] Expected<Command, std::string> parse_command(std::string_view text);
 

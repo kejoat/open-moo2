@@ -1291,6 +1291,18 @@ TEST_CASE("commands: the colonise question after an arrival", "[commands]") {
         CHECK((s.stars.u8(0, 0x34) & 1) != 0);  // the star report is a window of its own (turn_windows_test.cpp)
         CHECK(!next_colonise_question(s, kPlayer));
     }
+    SECTION("an order can name every ship of the largest game (#1382)") {
+        MoveShips all{.ships = {}, .star = 1};
+        for (int i = 0; i < kMostShipSlots; ++i) {
+            all.ships.push_back(static_cast<std::uint16_t>(i));
+        }
+        const Command order{.player = kPlayer, .order = all};
+        const std::string text = to_text(order);
+        CHECK(text.size() < kMostOrderText);
+        const auto read = parse_command(text);
+        REQUIRE(read);
+        CHECK(*read == order);
+    }
     SECTION("YES without a colony record for the empire founds nothing, and the ship asks again (#1382)") {
         for (int c = 0; c < s.colonies.count(); ++c) {
             s.colonies.w8(c, 1, 0xFF);

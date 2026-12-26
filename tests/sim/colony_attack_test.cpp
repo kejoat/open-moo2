@@ -19,7 +19,7 @@ using namespace openmoo2::sim;
 
 namespace {
 
-constexpr int kStar = 2, kPlanet = 5, kColony = 0;
+constexpr int kStar = 2, kPlanet = 5, kColony = 0, kFar = 300;
 
 const TurnRules& rules() {
     static const TurnRules r = [] {
@@ -82,6 +82,31 @@ EconomyState world(int pops) {
     s.players.w16(1, 0x29, kPlanet);
     s.num_colonies = 1;
     return s;
+}
+
+// The same world in a game with more colony records (#1382): colony 0 stands in record 300, and record 44, its number
+// cut to a byte, holds a colony that nobody attacks.
+EconomyState far_colony(const EconomyState& from) {
+    constexpr int kRecords = 400;
+    EconomyState s = from;
+    s.colonies = RecordTable(from.colonies.record_size(), kRecords);
+    for (int c = 0; c < kRecords; ++c) {
+        s.colonies.w8(c, 0, 0xFF);
+        s.colonies.w16(c, 2, 0xFFFF);
+    }
+    for (int k = 0; k < from.colonies.record_size(); ++k) {
+        s.colonies.w8(kFar, k, from.colonies.u8(kColony, k));
+        s.colonies.w8(kFar & 0xFF, k, from.colonies.u8(kColony, k));
+    }
+    s.colonies.w16(kFar & 0xFF, 2, kPlanet + 1);
+    s.planets.w16(kPlanet, 0, kFar);
+    s.planets.w16(kPlanet + 1, 0, kFar & 0xFF);
+    s.planets.w8(kPlanet + 1, 2, kStar + 1);
+    s.num_colonies = kFar + 1;
+    return s;
+}
+bool same_record(const RecordTable& a, int i, const RecordTable& b, int k) {
+    return std::ranges::equal(a.record(i), b.record(k));
 }
 
 // Puts a ship of an owner at the colony's star.
@@ -480,4 +505,32 @@ TEST_CASE("colony loss: conquered pops rise for their own empire and can take th
     EconomyState gone = captive();
     gone.players.w8(0, 0x24, 1);  // the old empire is gone
     CHECK(draws(gone) == 0);
+}
+
+TEST_CASE("colony loss: bombs on a colony above 255 hit that one, not the one with its low byte (#1382)",
+          "[sim][colony]") {
+    EconomyState near = world(8);
+    near.colonies.w16(kColony, 0x130, 3);
+    near.colonies.w8(kColony, 0x136 + 7, 1);
+    EconomyState away = far_colony(near);
+    const EconomyState before = away;
+    const auto drop = [](EconomyState& s, int colony) {
+        BombRecord rec{};
+        set_bombed_colony(rec, colony);
+        rec[2] = 1;
+        rec[3] = 6;  // bombs
+        ColonyAttackEnv env;
+        ColonyLoss loss(s, attack_rules(), env);
+        loss.apply_bomb_hits(rec);
+        CHECK(bombed_colony(rec) == colony);
+        return rec;
+    };
+    const BombRecord a = drop(near, kColony);
+    const BombRecord b = drop(away, kFar);
+    CHECK(std::equal(a.begin() + 2, a.begin() + kOldBombRecord, b.begin() + 2));
+    CHECK_FALSE(same_record(before.colonies, kFar, away.colonies, kFar));
+    CHECK(same_record(near.colonies, kColony, away.colonies, kFar));
+    CHECK(same_record(before.colonies, kFar & 0xFF, away.colonies, kFar & 0xFF));
+    CHECK(near.rng.seed() == away.rng.seed());
+    CHECK(away.colonies.faults() == 0);
 }

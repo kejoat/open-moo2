@@ -1572,9 +1572,9 @@ int TacticalBattle::strike_colony(int bombs, int biological) {
         return 0;
     }
     RecordTable& S = ships();
-    std::array<std::uint8_t, 0x49> rec{};
+    BombRecord rec{};
     rec[0] = static_cast<std::uint8_t>(s_.combat.attacker_player & 0xFF);
-    rec[1] = static_cast<std::uint8_t>(s_.combat.colony_slot & 0xFF);
+    set_bombed_colony(rec, s_.combat.colony_slot);
     rec[2] = bombs > 0 ? 1 : 0;
     rec[3] = static_cast<std::uint8_t>(bombs & 0xFF);
     rec[4] = static_cast<std::uint8_t>((bombs >> 8) & 0xFF);

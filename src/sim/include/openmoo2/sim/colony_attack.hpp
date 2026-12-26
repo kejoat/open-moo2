@@ -17,6 +17,7 @@
 
 #include "openmoo2/sim/ai_rules.hpp"
 #include "openmoo2/sim/battles.hpp"
+#include "openmoo2/sim/bomb_record.hpp"
 #include "openmoo2/sim/combat_rules.hpp"
 #include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/economy.hpp"
@@ -25,12 +26,6 @@
 #include "openmoo2/sim/leader_rules.hpp"
 
 namespace openmoo2::sim {
-
-// The bombing record of the original (0x49 bytes, kept byte for byte): +0 attacker, +1 colony, +2 flag, +3 s16 bomb
-// hits, +6 s16 biological hits, +8 s16 infantry killed, +0xA s16 tanks killed, +0xC s16 pops killed, +0xE + id a
-// building destroyed, +0x3F s16 pops killed by biological weapons, +0x41 something was hit, +0x42 the colony is gone,
-// +0x43 s16 production lost, +0x45 s32 bomb hits used.
-using BombRecord = std::array<std::uint8_t, 0x49>;
 
 // What an invasion leaves (the original's buffer part from +0x58): both ground side blocks as the invasion info built
 // them, the generator state before the ground fight (the ground combat screen replays it) and the technologies an
