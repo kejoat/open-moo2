@@ -471,8 +471,9 @@ a lost battle out of the player's hands.
 - **When:** only while the side is on AUTO at the start of the turn, and only for an empire with another colony (`BattleFight::refuge`,
   the condition of 0xe7303, asked for the person's own empire). Also against monsters and invaders: the RETREAT button
   works there too, though the computer players never fight such a battle on the battle screen. Taking AUTO back does not cancel a retreat that was already ordered.
-- **Not part of it:** a battle the game decides without the battle screen, and ships on AUTO without ammunition, which leave in 1.31 already when
-  the computer player they fight has another colony (section 4 there, *static*); this stays as it is.
+- **A ship without ammunition** (#1244): on AUTO it leaves in 1.31 already, but when the computer player it fights has another colony (section 4
+  there, *static*). With the option its own side's colonies count, as in a hopeless battle; without it, and in Classic, it stays as in 1.31.
+- **Not part of it:** a battle the game decides without the battle screen.
 - Code: `TacticalBattle::may_give_up`, `TacticalOptions::auto_may_retreat`. Off, nothing is calculated and no random number is
   drawn. Tests: `tests/sim/tactical_auto_retreat_test.cpp`, `tests/sim/battles_test.cpp`.
 
