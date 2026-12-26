@@ -45,6 +45,8 @@ jobs:
       fresh: ${{ steps.issues.outputs.fresh }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the guard looks at the file names of every commit (#1372)
       # website-only pushes start no CI run (ci.yml paths-ignore), so the game-data guard runs here too
       - name: Guard (no game data, website pictures only own art)
         run: python3 -I scripts/ci/check_no_game_data.py --verbose
