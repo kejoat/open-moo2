@@ -839,6 +839,15 @@ void CampaignGuide::leave() {
 // The guide is over, the game is not.
 void CampaignGuide::end_here() {
     ended_ = true;
+    // The map's mark goes at once: the goals window opens before the next picture and would keep it behind it.
+    if (!stack_.empty()) {
+        for (ui::Screen* screen : {stack_.top(), stack_.under()}) {
+            if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(screen)) {
+                map->point_out(std::nullopt, std::nullopt);
+                pointed_ = false;
+            }
+        }
+    }
     if (session_.campaign) {
         auto after = std::make_shared<CampaignGame>(*session_.campaign);
         after->guide_step = static_cast<int>(guide_->steps.size());

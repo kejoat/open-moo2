@@ -527,6 +527,9 @@ TEST_CASE(
     CHECK_FALSE(click(play, end));
     wait(play, 20);
     REQUIRE(play.stack.top()->name() == "titled-box");  // the goals
+    const auto* behind = dynamic_cast<const ui::GalaxyMapScreen*>(play.stack.under());
+    REQUIRE(behind != nullptr);
+    CHECK_FALSE(behind->viewport().marks.hover_star.has_value());  // nor behind the goals
     for (int i = 0; i < 5 && play.stack.top()->name() != "galaxy-map"; ++i) {
         play.stack.handle(key(ui::Key::enter));
         wait(play, 20);

@@ -362,7 +362,9 @@ bool TutorialLayer::second_click(const InputEvent& event) {
     }
     const auto at = layout();
     const bool on_box = at && at->box.contains(boxes_.to_box(event.pos));
-    if (last_press_ && clock_ - last_press_->tick < kSecondClick && (on_box || last_press_->on_box) &&
+    // The system may allow more time for a double click than the fixed half second.
+    const bool quick = last_press_ && (clock_ - last_press_->tick < kSecondClick || event.clicks % 2 == 0);
+    if (quick && (on_box || last_press_->on_box) &&
         std::abs(event.pos.x - last_press_->at.x) <= kSamePlace &&
         std::abs(event.pos.y - last_press_->at.y) <= kSamePlace) {
         OPENMOO2_LOG_DEBUG("ui", "tutorial: second click at {},{} ignored", event.pos.x, event.pos.y);
