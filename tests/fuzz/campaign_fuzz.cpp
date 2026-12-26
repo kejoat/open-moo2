@@ -14,6 +14,7 @@
 
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/run.hpp"
+#include "openmoo2/campaign/start.hpp"
 #include "openmoo2/campaign/texts.hpp"
 #include "openmoo2/sim/mission.hpp"
 
@@ -67,6 +68,14 @@ void play(const campaign::Campaign& c, const campaign::Station& station, std::sp
     }
 }
 
+void play_all(const campaign::Campaign& c, std::span<const std::uint8_t> data) {
+    for (const campaign::Station& s : c.stations) {
+        if (s.kind == campaign::StationKind::map) {
+            play(c, s, data);
+        }
+    }
+}
+
 }  // namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
@@ -103,9 +112,25 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     const campaign::ReadResult read = campaign::read_campaign(text);
     if (read.campaign.has_value() && size > 0) {
         (void)campaign::used_texts(*read.campaign);
-        for (const campaign::Station& s : read.campaign->stations) {
-            if (s.kind == campaign::StationKind::map) {
-                play(*read.campaign, s, bytes);
+        play_all(*read.campaign, bytes);
+        // What is open at the start (#994): the first answers and, for every option, another one of its values.
+        campaign::Choices choices = campaign::first_choices(*read.campaign);
+        for (std::size_t round = 0; read.campaign->unsettled && round < 2; ++round) {
+            campaign::Package package;
+            package.campaign = *read.campaign;
+            package.sha256 = "0";
+            const campaign::Run run = campaign::start_run(package, campaign::Level::normal, data[0], choices);
+            const auto again = campaign::parse_choices(*read.campaign, "");
+            if (!campaign::check_choices(*read.campaign, run.choices).empty() || !again) {
+                __builtin_trap();  // the reader has let a campaign through that cannot begin
+            }
+            play_all(campaign::settled(*read.campaign, run.choices, run.level), bytes);
+            for (std::size_t k = 0; k < campaign::kStartOptions; ++k) {
+                const auto& values = read.campaign->open.options[k].values;
+                const auto option = static_cast<campaign::StartOption>(k);
+                if (choices.at(option) >= 0 && option != campaign::StartOption::race && !values.empty()) {
+                    choices.set(option, values[data[k % size] % values.size()]);
+                }
             }
         }
     }

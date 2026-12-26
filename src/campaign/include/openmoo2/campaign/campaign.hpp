@@ -18,6 +18,7 @@
 
 #include "openmoo2/campaign/condition.hpp"
 #include "openmoo2/campaign/guide.hpp"
+#include "openmoo2/campaign/start.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/sim/mission.hpp"
 
@@ -30,7 +31,7 @@ inline constexpr int kFormatMinor = 0;
 // Limits of design section 13.
 inline constexpr std::size_t kMaxStations = 200, kMaxVariables = 256, kMaxLinks = 16, kMaxGoals = 12, kMaxFailures = 12,
                              kMaxTriggers = 200, kMaxPlaces = 64, kMaxEffects = 64, kMaxParts = 16,
-                             kMaxConditions = 1000, kMaxPages = 10, kMaxEpilogue = 30, kMaxEmpires = 8,
+                             kMaxConditions = 1000, kMaxPages = 10, kMaxEpilogue = 30, kMaxEmpires = 13,
                              kMaxDesigns = 40, kMaxGroups = 64;
 inline constexpr std::size_t kMaxIdLength = 40, kMaxKeyLength = 120;
 inline constexpr std::int64_t kMaxNumber = 1'000'000'000;
@@ -64,7 +65,8 @@ struct Goal {
     std::string id{};
     bool required = true;
     bool hidden = false;
-    std::string text{};  // empty: the game writes the sentence (sentences.hpp)
+    std::string text{};                // empty: the game writes the sentence (sentences.hpp)
+    std::vector<Condition> only_if{};  // decided at the start: not true = the goal is not there
     Condition when{};
     Number hold_turns = same_number(1);
     Number until_turn{};
@@ -75,21 +77,31 @@ struct Goal {
 struct Failure {
     std::string id{};
     std::string text{};
+    std::vector<Condition> only_if{};
     Condition when{};
     Number hold_turns = same_number(1);
     std::uint32_t line = 0;
 };
 struct Trigger {
     std::string id{};
+    std::vector<Condition> only_if{};
     Condition when{};
     Number repeat_every{};
     std::vector<Effect> then{};
     std::uint32_t line = 0;
 };
-// The first link whose `on` fits the result is taken; an empty `on` always fits.
+// The first link whose `on` fits the result is taken; an empty `on` always fits. `when` asks for the answers at the
+// start.
 struct Link {
     std::string on{};
+    std::vector<Condition> when{};
     std::string to{};
+    std::uint32_t line = 0;
+};
+// A page of a briefing or an epilogue; `when` asks for the answers at the start.
+struct Page {
+    std::string text{};  // text key
+    std::vector<Condition> when{};
     std::uint32_t line = 0;
 };
 // Race, banner and personality of a computer player: -1 = drawn from the seed. The human's are in Campaign.
@@ -97,6 +109,7 @@ struct Empire {
     std::string id{};
     bool human = false;
     int race = -1;
+    int instead = -1;  // its race when the player has taken the first one
     int banner = -1;
     int personality = -1;
     std::string ruler{};  // text key; empty = one of the race's names from the player's data
@@ -116,6 +129,8 @@ struct Place {
     std::uint32_t line = 0;
 };
 
+inline constexpr int kOthersAsChosen = -1;
+
 // A map from the galaxy generator with what is to be done on it.
 struct Map {
     std::optional<std::uint32_t> seed{};  // none = another galaxy in every run
@@ -126,11 +141,13 @@ struct Map {
     bool tactical_combat = true;
     bool random_events = true;
     bool invaders = true;
-    std::vector<Empire> empires{};  // the human is one of them
+    std::array<bool, kStartOptions> as_chosen{};  // the values the player's answers give
+    std::vector<Empire> empires{};                // the human is one of them
+    int others = 0;  // nameless empires up to this number in all; kOthersAsChosen = up to the chosen number
     std::vector<Place> places{};
     std::vector<Design> designs{};
     std::vector<Effect> at_start{};
-    std::vector<std::string> briefing{};  // text keys, one per page
+    std::vector<Page> briefing{};
     std::vector<Goal> goals{};
     std::vector<Failure> failures{};
     std::vector<Trigger> triggers{};
@@ -142,7 +159,7 @@ struct Map {
 struct Ending {
     bool victory = true;
     Number points{};
-    std::vector<std::string> epilogue{};  // text keys, one per page
+    std::vector<Page> epilogue{};
 };
 enum class StationKind : std::uint8_t { map, ending };
 struct Station {
@@ -169,8 +186,12 @@ struct Campaign {
     std::vector<std::string> languages{};
     std::string default_language{};
     std::string start{};
+    std::vector<Link> start_ways{};  // looked at before `start`: the first whose condition is true
+    StartRules open{};               // what is asked at the start
+    bool unsettled = false;          // something waits for the answers: settled() makes the campaign that is played
     Saving saving = Saving::any_time;
-    int race = 0;
+    int race = 0;                          // of an own race the one of its picture
+    std::optional<RacePicks> own_picks{};  // the player's own race; only after settled()
     int banner = 0;
     bool ask_ruler = false;
     // The first map begins with the screens of a new game, set as the campaign says; a guide explains them. The banner
@@ -198,8 +219,9 @@ struct Problem {
     std::uint32_t line = 0;  // 0 = the whole file
     std::string station{};
     std::string text{};
+    std::string text_de{};  // empty = there is only the English one
     // "campaign.json, line 12, station first: ..."
-    [[nodiscard]] std::string sentence() const;
+    [[nodiscard]] std::string sentence(bool german = false) const;
 };
 struct ReadResult {
     std::optional<Campaign> campaign{};  // empty when there is a mistake
@@ -246,11 +268,13 @@ struct TextUse {
 // Whether the option changes what the generator makes from a seed.
 [[nodiscard]] bool changes_galaxy(std::string_view option);
 // The fingerprint of a galaxy: "2-" and SHA-256 over the stars (place, class, size, wormhole, nebula) and their
-// planets. The first kind, before 2026-12-25, has no "2-" and says nothing about wormholes and nebulae.
-enum class FingerprintKind : std::uint8_t { first, second };
+// planets. The first kind, before 2026-12-25, has no "2-" and says nothing about wormholes and nebulae. The one with
+// "3-" leaves out the home planets, which follow the races, so it is the same for every race that fits (#994).
+enum class FingerprintKind : std::uint8_t { first, second, without_homes };
 [[nodiscard]] std::string map_fingerprint(const sim::TurnState& game, FingerprintKind kind = FingerprintKind::second);
 // Whether the galaxy is the one of a fingerprint in a file, of either kind.
 [[nodiscard]] bool has_fingerprint(const sim::TurnState& game, std::string_view fingerprint);
 [[nodiscard]] bool is_fingerprint(std::string_view text) noexcept;
+[[nodiscard]] FingerprintKind fingerprint_kind(std::string_view text) noexcept;
 
 }  // namespace openmoo2::campaign

@@ -18,6 +18,7 @@
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_options.hpp"
+#include "start_reader.hpp"
 
 namespace openmoo2::campaign {
 namespace {
@@ -125,7 +126,14 @@ std::optional<std::array<int, 3>> version_numbers(std::string_view s) {
 class Reader {
 public:
     Reader(std::string_view file, std::vector<Problem>& problems, FilesFrom from)
-        : file_(file), problems_(problems), saved_(from == FilesFrom::save) {}
+        : file_(file),
+          problems_(problems),
+          saved_(from == FilesFrom::save),
+          start_(
+              [this](std::uint32_t line, std::string en, std::string de) { both(line, std::move(en), std::move(de)); },
+              [this](const JsonValue& v, std::string_view what, std::initializer_list<std::string_view> known) {
+                  only(v, what, known);
+              }) {}
 
     std::optional<Campaign> read(std::string_view text) {
         const JsonParseResult parsed = parse_json(text);
@@ -149,6 +157,16 @@ private:
                                  .line = line,
                                  .station = station_,
                                  .text = std::move(text)});
+        }
+    }
+    // A mistake with its sentence in both languages.
+    void both(std::uint32_t line, std::string en, std::string de) {
+        if (room_for(problems_, false)) {
+            problems_.push_back({.file = std::string{file_},
+                                 .line = line,
+                                 .station = station_,
+                                 .text = std::move(en),
+                                 .text_de = std::move(de)});
         }
     }
     void later(std::uint32_t line, std::string_view what) {
@@ -340,6 +358,11 @@ private:
         if (is == nullptr) {
             return;
         }
+        if (is->is_string() && (is->string == "chosen" || is->string == "race_pick")) {
+            unsettled_ = true;
+            is->string == "chosen" ? start_.chosen(v, out) : start_.race_pick(v, out);
+            return;
+        }
         const auto form = std::ranges::find_if(
             kConditions, [&](const ConditionForm& f) { return is->is_string() && is->string == f.name; });
         if (form == kConditions.end()) {
@@ -421,6 +444,38 @@ private:
     Condition condition_in(const JsonValue& v, std::string_view what) {
         const JsonValue* m = need(v, "when", what);
         return m == nullptr ? Condition{} : condition(*m, 1);
+    }
+
+    // "when" of a way or a page and "only_if": what is known before the map begins. Empty = the member is not there.
+    std::vector<Condition> known_condition(const JsonValue& v, std::string_view key) {
+        const JsonValue* m = v.find(key);
+        if (m == nullptr) {
+            return {};
+        }
+        unsettled_ = true;
+        std::vector<Condition> out{condition(*m, 1)};
+        known_only(out.front(), key);
+        return out;
+    }
+    void known_only(const Condition& c, std::string_view key) {
+        using enum ConditionKind;
+        for (const Condition& part : c.parts) {
+            known_only(part, key);
+        }
+        if (c.asks != Asks::game || c.kind == all || c.kind == any || c.kind == negation || c.kind == difficulty) {
+            return;
+        }
+        if (c.kind == flag || c.kind == counter) {
+            later(c.line, std::format("a flag or a counter in \"{}\"", key));
+            return;
+        }
+        both(c.line,
+             std::format("\"{}\" is decided at the start of the campaign: it can ask for \"chosen\", \"race_pick\" and "
+                         "\"difficulty\", not for what happens on a map",
+                         key),
+             std::format("\"{}\" wird beim Start der Kampagne entschieden: Es kann nach \"chosen\", \"race_pick\" und "
+                         "\"difficulty\" fragen, nicht nach dem, was auf einer Karte geschieht",
+                         key));
     }
 
     std::vector<Effect> effects(const JsonValue& v, std::string_view key) {
@@ -673,23 +728,51 @@ private:
                 map.seed = static_cast<std::uint32_t>(whole(*seed, "seed", 0, kHighest));
             }
         }
-        map.size = need_whole(*g, "size", "\"galaxy\"", 0, kSizes - 1);
-        map.age = whole_in(*g, "age", kThree - 1, map.age);
-        map.tech_level = whole_in(*g, "tech_level", kThree - 1, map.tech_level);
+        if (!as_chosen(*g, StartOption::size, map)) {
+            map.size = need_whole(*g, "size", "\"galaxy\"", 0, kSizes - 1);
+        }
+        if (!as_chosen(*g, StartOption::age, map)) {
+            map.age = whole_in(*g, "age", kThree - 1, map.age);
+        }
+        if (!as_chosen(*g, StartOption::tech_level, map)) {
+            map.tech_level = whole_in(*g, "tech_level", kThree - 1, map.tech_level);
+        }
         if (const JsonValue* f = g->find("fingerprint")) {
             if (!f->is_string() || !is_fingerprint(f->string)) {
-                problem(f->line,
-                        std::format("\"fingerprint\" must be 64 digits 0-9 a-f, with \"2-\" before them or not, "
-                                    "not {}",
-                                    json_excerpt(*f)));
+                problem(
+                    f->line,
+                    std::format("\"fingerprint\" must be 64 digits 0-9 a-f, with \"2-\" or \"3-\" before them or not, "
+                                "not {}",
+                                json_excerpt(*f)));
             } else {
                 map.fingerprint = f->string;
             }
         }
     }
 
+    // Whether the field of a map with the option's name takes the player's answer.
+    bool as_chosen(const JsonValue& v, StartOption option, Map& map) {
+        const JsonValue* m = v.find(to_string(option));
+        const bool yes = m != nullptr && StartReader::as_chosen(*m);
+        map.as_chosen[static_cast<std::size_t>(option)] = yes;
+        unsettled_ = unsettled_ || yes;
+        return yes;
+    }
+
+    // "others": a number of empires in all, or the chosen one.
+    void others(const JsonValue& v, Map& map) {
+        if (const JsonValue* m = v.find("others")) {
+            unsettled_ = true;
+            map.others = StartReader::as_chosen(*m)
+                             ? kOthersAsChosen
+                             : static_cast<int>(whole(*m, "others", sim::kMinPlayers, kMaxEmpires));
+        }
+    }
+
     void empires(const JsonValue& v, Map& map) {
-        for (const JsonValue& e : list(v, "empires", sim::kMinPlayers, kMaxEmpires)) {
+        // With others beside them the list may hold the player alone.
+        const std::size_t least = map.others != 0 ? 1 : sim::kMinPlayers;
+        for (const JsonValue& e : list(v, "empires", least, kMaxEmpires)) {
             if (!object(e, "an empire")) {
                 continue;
             }
@@ -699,16 +782,23 @@ private:
             if (const JsonValue* c = need(e, "control", "an empire")) {
                 out.human = word<bool>(*c, "control", {{"computer", false}, {"human", true}});
             }
-            for (const std::string_view key : {"race", "banner", "ruler", "personality"}) {
+            for (const std::string_view key : {"race", "instead", "banner", "ruler", "personality"}) {
                 if (const JsonValue* m = e.find(key); m != nullptr && out.human) {
                     problem(m->line, std::format("\"{}\" of the human's empire: it stands in \"player\"", key));
                 }
             }
             out.race = whole_in(e, "race", kRaces - 1, -1);
+            if (e.find("instead") != nullptr) {
+                unsettled_ = true;
+                out.instead = whole_in(e, "instead", kRaces - 1, -1);
+            }
             out.banner = whole_in(e, "banner", kBanners - 1, -1);
             out.personality = whole_in(e, "personality", kMaxPersonality, -1);
             out.ruler = key_in(e, "ruler");
-            only(e, "an empire", {"id", "control", "race", "banner", "ruler", "personality"});
+            if (e.find("home") != nullptr) {
+                later(e.find("home")->line, "\"home\" of an empire");
+            }
+            only(e, "an empire", {"id", "control", "race", "instead", "banner", "ruler", "personality", "home"});
             map.empires.push_back(std::move(out));
         }
     }
@@ -725,21 +815,24 @@ private:
         }
     }
 
-    // A list of pages with a text each.
-    std::vector<std::string> pages(std::span<const JsonValue> items, std::string_view what) {
-        std::vector<std::string> out;
+    // A list of pages with a text each; `ways` = a page may be for some races only.
+    std::vector<Page> pages(std::span<const JsonValue> items, std::string_view what, bool ways = true) {
+        std::vector<Page> out;
         for (const JsonValue& page : items) {
             if (!object(page, what)) {
                 continue;
             }
-            for (const std::string_view key : {"picture", "when"}) {
-                if (const JsonValue* m = page.find(key)) {
-                    later(m->line, std::format("\"{}\" of {}", key, what));
-                }
+            if (const JsonValue* m = page.find("picture")) {
+                later(m->line, std::format("\"picture\" of {}", what));
+            }
+            if (const JsonValue* m = page.find("when"); m != nullptr && !ways) {
+                later(m->line, std::format("\"when\" of {}", what));
             }
             only(page, what, {"text", "picture", "when"});
             if (const JsonValue* m = need(page, "text", what)) {
-                out.push_back(key_of(*m, "text"));
+                out.push_back({.text = key_of(*m, "text"),
+                               .when = ways ? known_condition(page, "when") : std::vector<Condition>{},
+                               .line = page.line});
             }
         }
         return out;
@@ -750,7 +843,8 @@ private:
             if (!object(g, "a goal")) {
                 continue;
             }
-            only(g, "a goal", {"id", "need", "hidden", "text", "when", "hold_turns", "until_turn", "points", "then"});
+            only(g, "a goal",
+                 {"id", "need", "hidden", "text", "only_if", "when", "hold_turns", "until_turn", "points", "then"});
             Goal out;
             out.line = g.line;
             out.id = id_in(g, "id", "a goal");
@@ -759,6 +853,7 @@ private:
             }
             out.hidden = truth_in(g, "hidden", false);
             out.text = key_in(g, "text");
+            out.only_if = known_condition(g, "only_if");
             out.when = condition_in(g, "a goal");
             out.hold_turns = number_in(g, "hold_turns", 1, kMaxNumber, out.hold_turns);
             out.until_turn = number_in(g, "until_turn", 1, kMaxNumber, out.until_turn);
@@ -773,11 +868,12 @@ private:
             if (!object(f, "a failure")) {
                 continue;
             }
-            only(f, "a failure", {"id", "text", "when", "hold_turns"});
+            only(f, "a failure", {"id", "text", "only_if", "when", "hold_turns"});
             Failure out;
             out.line = f.line;
             out.id = id_in(f, "id", "a failure");
             out.text = key_in(f, "text");
+            out.only_if = known_condition(f, "only_if");
             out.when = condition_in(f, "a failure");
             out.hold_turns = number_in(f, "hold_turns", 1, kMaxNumber, out.hold_turns);
             map.failures.push_back(std::move(out));
@@ -789,7 +885,7 @@ private:
             if (!object(t, "an event")) {
                 continue;
             }
-            only(t, "an event", {"id", "note", "when", "repeat_every", "then"});
+            only(t, "an event", {"id", "note", "only_if", "when", "repeat_every", "then"});
             if (const JsonValue* note = t.find("note")) {
                 constexpr std::size_t kLongestNote = 500;
                 (void)text_of(*note, "note", kLongestNote);
@@ -797,6 +893,7 @@ private:
             Trigger out;
             out.line = t.line;
             out.id = id_in(t, "id", "an event");
+            out.only_if = known_condition(t, "only_if");
             out.when = condition_in(t, "an event");
             out.repeat_every = number_in(t, "repeat_every", 1, kMaxNumber, out.repeat_every);
             (void)need(t, "then", "an event");
@@ -811,11 +908,9 @@ private:
             if (!object(l, "a link")) {
                 continue;
             }
-            if (const JsonValue* m = l.find("when")) {
-                later(m->line, "a link with a condition");
-            }
             only(l, "a link", {"on", "when", "to"});
             out.push_back({.on = l.find("on") != nullptr ? id_in(l, "on", "a link") : std::string{},
+                           .when = known_condition(l, "when"),
                            .to = id_in(l, "to", "a link"),
                            .line = l.line});
         }
@@ -1021,7 +1116,9 @@ private:
             GuideStep step;
             step.line = s.line;
             step.id = id_in(s, "id", "a step of the guide");
-            step.pages = pages(list(s, "pages", 1, kMaxGuidePages), "a page of the guide");
+            for (Page& page : pages(list(s, "pages", 1, kMaxGuidePages), "a page of the guide", false)) {
+                step.pages.push_back(std::move(page.text));
+            }
             for (const JsonValue& p : list(s, "way", 1, kMaxGuideWay)) {
                 if (object(p, "a place of the guide")) {
                     step.way.push_back(guide_place(p));
@@ -1044,18 +1141,23 @@ private:
                 later(m->line, std::format("\"{}\" of a map", key));
             }
         }
-        only(v, "a map", {"id",       "kind",     "map_of",  "title",         "at",       "galaxy",   "game",
-                          "empires",  "places",   "designs", "bring",         "at_start", "briefing", "goals",
-                          "failures", "triggers", "guide",   "usual_victory", "medals",   "links"});
+        only(v, "a map", {"id",       "kind",   "map_of",        "title",  "at",       "galaxy",   "game",  "empires",
+                          "others",   "places", "designs",       "bring",  "at_start", "briefing", "goals", "failures",
+                          "triggers", "guide",  "usual_victory", "medals", "links"});
         if (v.find("map_of") == nullptr) {
             galaxy(v, map);
+            others(v, map);
             empires(v, map);
         }
         if (const JsonValue* g = v.find("game"); g != nullptr && object(*g, "\"game\"")) {
             only(*g, "\"game\"", {"tactical_combat", "random_events", "invaders"});
-            map.tactical_combat = truth_in(*g, "tactical_combat", map.tactical_combat);
-            map.random_events = truth_in(*g, "random_events", map.random_events);
-            map.invaders = truth_in(*g, "invaders", map.invaders);
+            for (const auto& [option, field] : {std::pair{StartOption::tactical_combat, &map.tactical_combat},
+                                                std::pair{StartOption::random_events, &map.random_events},
+                                                std::pair{StartOption::invaders, &map.invaders}}) {
+                if (!as_chosen(*g, option, map)) {
+                    *field = truth_in(*g, to_string(option), *field);
+                }
+            }
         }
         places(v, map);
         designs(v, map);
@@ -1078,6 +1180,7 @@ private:
     }
 
     void ending_station(const JsonValue& v, Ending& ending) {
+        conditions_ = 0;
         if (const JsonValue* m = v.find("steps")) {
             later(m->line, "\"steps\" of an ending");
         }
@@ -1256,19 +1359,80 @@ private:
         if (p == nullptr || !object(*p, "\"player\"")) {
             return;
         }
-        only(*p, "\"player\"", {"race", "banner", "ruler", "screens"});
+        only(*p, "\"player\"", {"race", "own_race", "banner", "ruler", "screens"});
         out.new_game_screens = word_in<bool>(*p, "screens", {{"none", false}, {"new_game", true}}, false);
         if (const JsonValue* m = need(*p, "race", "\"player\"")) {
-            if (m->is_string() && m->string == "ask") {
-                later(m->line, "\"race\": \"ask\"");
-            } else {
-                out.race = static_cast<int>(whole(*m, "race", 0, kRaces - 1));
+            out.race = begins_with(*m, StartOption::race, out);
+        }
+        if (const JsonValue* m = p->find("own_race"); m != nullptr && object(*m, "\"own_race\"")) {
+            start_.own_race(*m, out.open.own);
+            if (out.open.at(StartOption::race).said() && !out.open.at(StartOption::race).allows(kOwnRace)) {
+                both(m->line, "\"own_race\" is only for a campaign whose \"race\" can be \"own\"",
+                     "\"own_race\" gibt es nur in einer Kampagne, deren \"race\" auch \"own\" sein kann");
             }
         }
-        out.banner = whole_in(*p, "banner", kBanners - 1, 0);
+        if (const JsonValue* m = p->find("banner")) {
+            out.banner = begins_with(*m, StartOption::banner, out);
+        }
         if (const JsonValue* m = p->find("ruler")) {
             out.ask_ruler = m->is_string() && m->string == "ask";
             out.ruler = out.ask_ruler ? std::string{} : key_of(*m, "ruler");
+        }
+    }
+
+    // Reads an option of the start; the value the campaign has until somebody chooses (of an own race a picture).
+    int begins_with(const JsonValue& v, StartOption option, Campaign& out) {
+        Open& open = out.open.at(option);
+        start_.option(v, option, open);
+        unsettled_ = unsettled_ || open.asked() || open.drawn || open.begins == kOwnRace;
+        return option == StartOption::race && open.begins == kOwnRace ? 0 : open.begins;
+    }
+
+    // "choices": what the maps take with "as_chosen".
+    void choices(const JsonValue& v, Campaign& out) {
+        const JsonValue* c = v.find("choices");
+        if (c == nullptr || !object(*c, "\"choices\"")) {
+            return;
+        }
+        only(*c, "\"choices\"",
+             {"size", "age", "players", "tech_level", "tactical_combat", "random_events", "invaders"});
+        for (std::size_t i = static_cast<std::size_t>(StartOption::size); i < kStartOptions; ++i) {
+            const auto option = static_cast<StartOption>(i);
+            if (const JsonValue* m = c->find(to_string(option))) {
+                (void)begins_with(*m, option, out);
+            }
+        }
+    }
+
+    // "start": a station, or ways to several, of which the last has no condition.
+    void start(const JsonValue& v, Campaign& out) {
+        const JsonValue* s = need(v, "start", "the file");
+        if (s == nullptr) {
+            return;
+        }
+        if (!s->is_array()) {
+            out.start = id_of(*s, "start");
+            return;
+        }
+        unsettled_ = true;
+        conditions_ = 0;
+        const std::span<const JsonValue> ways = list(v, "start", 2, kMaxChoiceValues);
+        for (const JsonValue& w : ways) {
+            if (!object(w, "a way of \"start\"")) {
+                continue;
+            }
+            only(w, "a way of \"start\"", {"when", "to"});
+            Link way{.when = known_condition(w, "when"), .to = id_in(w, "to", "a way of \"start\""), .line = w.line};
+            const bool last = &w == &ways.back();
+            if (last != way.when.empty()) {
+                both(w.line, "the ways of \"start\" need a \"when\" each, only the last one has none",
+                     "jeder Weg von \"start\" braucht ein \"when\", nur der letzte hat keines");
+            }
+            if (last) {
+                out.start = way.to;
+            } else {
+                out.start_ways.push_back(std::move(way));
+            }
         }
     }
 
@@ -1277,8 +1441,21 @@ private:
         if (d == nullptr || !object(*d, "\"difficulty\"")) {
             return;
         }
-        only(*d, "\"difficulty\"", {"game_levels", "change"});
-        if (const JsonValue* g = d->find("game_levels")) {
+        only(*d, "\"difficulty\"", {"levels", "game_levels", "change"});
+        const JsonValue* const levels = d->find("levels");
+        if (levels != nullptr) {
+            start_.levels(*levels, out.open.levels);
+        }
+        if (const JsonValue* g = d->find("game_levels"); g != nullptr && g->is_string() && g->string == "ask") {
+            (void)begins_with(*g, StartOption::game_level, out);
+            if (levels != nullptr) {
+                both(levels->line,
+                     "\"levels\" and \"game_levels\": \"ask\" exclude each other: with \"ask\" the window offers the "
+                     "five levels of the game",
+                     "\"levels\" und \"game_levels\": \"ask\" schließen sich aus: Mit \"ask\" bietet das Fenster die "
+                     "fünf Stufen des Spiels an");
+            }
+        } else if (g != nullptr) {
             const Number n = number(*g, "game_levels", 0, kGameLevels - 1);
             for (std::size_t i = 0; i < kLevels; ++i) {
                 out.game_levels[i] = static_cast<int>(n.values[i]);
@@ -1293,7 +1470,11 @@ private:
         sim::RulePreset preset = sim::RulePreset::recommended;
         const JsonValue* r = v.find("rules");
         if (r != nullptr && object(*r, "\"rules\"")) {
-            only(*r, "\"rules\"", {"preset", "options"});
+            only(*r, "\"rules\"", {"preset", "options", "open"});
+            if (const JsonValue* open = r->find("open")) {
+                unsettled_ = true;
+                start_.rules(*open, out.open);
+            }
             preset = word_in<sim::RulePreset>(
                 *r, "preset", {{"recommended", sim::RulePreset::recommended}, {"none", sim::RulePreset::none}}, preset);
             constexpr std::size_t kMostOptions = 200, kLongestOption = 80;
@@ -1374,18 +1555,20 @@ private:
         format(v);
         only(v, "the file",
              {"$schema", "format", "format_version", "package", "start", "saving", "player", "difficulty", "rules",
-              "variables", "nodes"});
+              "choices", "variables", "nodes"});
         package(v, out);
-        out.start = id_in(v, "start", "the file");
+        start(v, out);
         out.saving =
             word_in<Saving>(v, "saving", {{"any_time", Saving::any_time}, {"never", Saving::never}}, Saving::any_time);
         player(v, out);
         difficulty(v, out);
         rules(v, out);
+        choices(v, out);
         variables(v, out);
         for (const JsonValue& s : list(v, "nodes", 1, kMaxStations)) {
             station(s, out);
         }
+        out.unsettled = unsettled_;
     }
 
     static constexpr std::int64_t kMaxPoints = 1'000'000;
@@ -1396,6 +1579,8 @@ private:
     std::size_t conditions_ = 0;  // of the map that is read
     bool saved_;                  // the files of a saved game (FilesFrom)
     bool newer_ = false;          // a newer minor version: unknown members are only warnings
+    bool unsettled_ = false;      // Campaign::unsettled
+    StartReader start_;
 };
 
 }  // namespace
@@ -1430,15 +1615,16 @@ std::optional<Level> parse_level(std::string_view name) noexcept {
     return std::nullopt;
 }
 
-std::string Problem::sentence() const {
+std::string Problem::sentence(bool german) const {
+    const bool de = german && !text_de.empty();
     std::string out = file;
     if (line != 0) {
-        out += std::format(", line {}", line);
+        out += std::format(", {} {}", de ? "Zeile" : "line", line);
     }
     if (!station.empty()) {
-        out += std::format(", station {}", station);
+        out += std::format(", {} {}", de ? "Station" : "station", station);
     }
-    return out + ": " + text;
+    return out + ": " + (de ? text_de : text);
 }
 
 const Station* Campaign::station(std::string_view wanted) const noexcept {
