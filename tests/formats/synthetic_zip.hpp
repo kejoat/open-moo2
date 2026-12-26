@@ -15,8 +15,8 @@ namespace openmoo2::test {
 // One entry of the archive to build.
 struct ZipItem {
     std::string name;
-    std::vector<std::uint8_t> data;      // the real content (size and CRC are taken from it)
-    std::vector<std::uint8_t> deflated;  // empty: stored; else the raw deflate stream of `data`
+    std::vector<std::uint8_t> data{};      // the real content (size and CRC are taken from it)
+    std::vector<std::uint8_t> deflated{};  // empty: stored; else the raw deflate stream of `data`
 };
 
 // Appends a little-endian value.

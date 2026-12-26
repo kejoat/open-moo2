@@ -72,7 +72,7 @@ Warnings are errors (`OPENMOO2_WARNINGS_AS_ERRORS=OFF` to relax locally). Format
 [ADR 0005](decisions/0005-architecture-and-determinism.md); the namespace is `openmoo2::<layer>`, headers are
 `openmoo2/<layer>/...`:
 
-`core` (0) < `formats` (1) < `sim` (2) < `content`, `save`, `mods`, `scripting` (3) < `render`, `audio` (4) <
+`core` (0) < `formats` (1) < `sim`, `package` (2) < `content`, `save`, `mods`, `scripting` (3) < `render`, `audio` (4) <
 `ui`, `platform` (5) < `app`, `cli`, `viewer` (6). `ui` draws into render's canvas, so it sits above `render`, beside
 `platform` (#61; the screen structure: [`design/ui-screens.md`](design/ui-screens.md)). Layers without code yet are INTERFACE libraries. The asset viewer is its own program, `openmoo2-viewer` ([`tools/viewer.md`](tools/viewer.md)).
 
