@@ -10,6 +10,7 @@
 #include <format>
 #include <memory>
 #include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -173,11 +174,12 @@ std::string fill_nebulae(const Session& session, sim::TurnState& state) {
     if (!session.files || !session.save) {
         return {};
     }
-    const auto galaxy = save::to_game_state(*session.save, session.save_name);
+    const auto galaxy = save::read_galaxy_block(*session.save, session.save_name);
     if (!galaxy) {
         return galaxy.error().message;
     }
-    auto nebulae = load_movement_nebulae(*session.files, *galaxy, rule_option_on(session, "fix.galaxy.nebula_mark"));
+    auto nebulae = load_movement_nebulae(*session.files, std::span{galaxy->nebulae}.first(galaxy->nebula_count),
+                                         rule_option_on(session, "fix.galaxy.nebula_mark"));
     if (!nebulae) {
         return nebulae.error();
     }

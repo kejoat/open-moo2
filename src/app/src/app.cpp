@@ -1559,12 +1559,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
 }
 
 // The cells of the nebula pictures of a game's nebulae, which the trip planner needs.
-Expected<std::vector<sim::MovementNebula>, std::string> load_movement_nebulae(content::DataFiles& files,
-                                                                              const sim::GameState& galaxy,
-                                                                              bool true_place) {
+Expected<std::vector<sim::MovementNebula>, std::string> load_movement_nebulae(
+    content::DataFiles& files, std::span<const save::NebulaRecord> nebulae, bool true_place) {
     const std::size_t start = true_place ? 0x14 : 0x10;
     std::vector<sim::MovementNebula> out;
-    for (const sim::Nebula& n : galaxy.galaxy.nebulae) {
+    for (const save::NebulaRecord& n : nebulae) {
+        if (n.kind >= sim::kNebulaKinds) {
+            return Unexpected<std::string>{
+                std::format("nebula {}: kind {} is not one of 0 to {}", out.size(), n.kind, sim::kNebulaKinds - 1)};
+        }
         // The smallest picture of the kind (3 map units per cell): width and height at +0, then the cells.
         const std::size_t entry = 9 + 4 * static_cast<std::size_t>(n.kind);
         auto bytes = files.entry("STARBG.LBX", entry);
@@ -1747,21 +1750,16 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
         tell_data_stop(session, DataStop::order, error);
         return failed(error);
     };
-    const bool answers = std::holds_alternative<sim::AnswerEmpire>(command.order) ||
-                         std::holds_alternative<sim::ReadReport>(command.order);
-    if (answers || std::holds_alternative<sim::MoveShips>(command.order) ||
-        std::holds_alternative<sim::PortalAttack>(command.order) ||
-        std::holds_alternative<sim::ColoniseShip>(command.order)) {
-        // Orders that move ships or answer an empire need the nebulae: the trip planner reads their pictures, which are
-        // not in a save. New ships leave for the star their home sends them to with the last answer of a turn.
-        if (const std::string error = fill_nebulae(session, *state); !error.empty()) {
-            return no_data(error);
-        }
+    // Every order has the nebulae, which are not in a save: many plan or count trips, also some that do not look like
+    // it (the last answer after a turn, a building sold). A list of them was twice not complete (#1432, #1433).
+    if (const std::string error = fill_nebulae(session, *state); !error.empty()) {
+        return no_data(error);
     }
     if (const std::string error = fill_ship_texts(session, *state); !error.empty()) {
         return no_data(error);
     }
-    if (answers || sim::is_diplomacy_order(command)) {
+    if (std::holds_alternative<sim::AnswerEmpire>(command.order) ||
+        std::holds_alternative<sim::ReadReport>(command.order) || sim::is_diplomacy_order(command)) {
         // An empire that gains a technology designs ships (AI: draws), named from the player's own data.
         if (const std::string error = fill_ship_names(session, *state); !error.empty()) {
             return no_data(error);
