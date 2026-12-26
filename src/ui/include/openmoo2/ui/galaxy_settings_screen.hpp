@@ -15,6 +15,7 @@
 #include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -64,7 +65,11 @@ private:
     Transition help_at(std::size_t setting) const;
     Transition done() const;
     void step_empires(int by);
-    void look_at_language() { language_ = language_now_ ? language_now_() : language_; }
+    void look_at_language() {
+        if (language_now_) {
+            language_ = language_now_();
+        }
+    }
     void fit_empires();  // after a change of the galaxy
     [[nodiscard]] std::size_t rows() const noexcept;
     void draw_empires(NativePainter& painter) const;
@@ -72,7 +77,7 @@ private:
     std::shared_ptr<const ConsoleArt> art_;
     std::vector<std::string> enabled_;
     Accept accept_;
-    Language language_ = Language::english;
+    LiveLanguage language_{};  // unless language_now_ says it
     std::function<Language()> language_now_{};
     sim::ShapeNow shape_now_{};
     std::size_t cursor_ = 0;  // the setting that is explained
