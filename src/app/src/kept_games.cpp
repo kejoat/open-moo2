@@ -785,6 +785,74 @@ std::optional<std::int64_t> time_of_mark(std::string_view mark) {
 
 }  // namespace
 
+// Whether the player has said NO to `state`, or to one of its game written later, and has played on.
+static bool declined_before(const Session& session, const SavedState& state, std::string_view mark) {
+    return std::ranges::any_of(marks_in(session.options.declined_states), [&](std::string_view m) {
+        const auto declined = time_of_mark(m);
+        return declined && game_of_mark(m) == game_of_mark(mark) && *declined >= state.stamp.time_since_epoch().count();
+    });
+}
+
+NewerStates newer_states(const Session& session, const fs::path& chosen) {
+    NewerStates out;
+    const SavedState mine = chosen.empty() ? SavedState{} : look_at(chosen);
+    std::vector<std::pair<fs::file_time_type, fs::path>> later;
+    for (const fs::path& file : files_in(session.save_dir)) {
+        const std::string name = content::to_upper_ascii(content::to_utf8(file.filename()));
+        std::error_code ec;
+        const fs::file_time_type stamp = fs::last_write_time(file, ec);
+        // Slot 10 and CLOSED are what `chosen` is chosen from (continue_slot).
+        if ((name.ends_with(content::to_upper_ascii(save::kRemakeSuffix)) || name.ends_with(kOriginalSuffix)) && !ec &&
+            !name.starts_with("SAVE10.") && name != "CLOSED.OMSAVE" && (chosen.empty() || stamp > mine.stamp)) {
+            later.emplace_back(stamp, file);
+        }
+    }
+    std::ranges::sort(later, std::ranges::greater{});
+    for (const auto& [stamp, file] : later) {
+        const std::string stem = content::to_upper_ascii(content::to_utf8(file.stem()));
+        const bool rescued = stem == kErrorSaveName;
+        const bool automatic = rescued || stem.starts_with("AUTOSAVE") || stem == kClosedSaveName;
+        const SaveSlot slot = read_save_slot(file, kAutoSaveSlot);
+        if (slot.state != SlotState::ready) {
+            if (automatic && slot.state == SlotState::damaged && out.unreadable.empty()) {
+                out.unreadable = file;
+            }
+            continue;  // whose game another one is nobody can say
+        }
+        const SavedState state = look_at(file);
+        const bool same = mine.known && state.game == mine.game;
+        const bool nothing_new = same && !rescued &&
+                                 (on_the_way(state, mine) ||
+                                  // Written at the same TURN; without all orders on_the_way() cannot tell.
+                                  (state.progress == mine.progress && state.orders == mine.orders));
+        const std::string mark = declined_mark(state.game, state.stamp);
+        if (!state.known || (!same && !automatic) || nothing_new || declined_before(session, state, mark)) {
+            continue;
+        }
+        using Kind = NewerState::Kind;
+        const Kind kind = rescued                          ? Kind::after_error
+                          : !mine.known                    ? Kind::alone
+                          : !same                          ? Kind::other_game
+                          : state.progress > mine.progress ? Kind::further
+                                                           : Kind::same_game;
+        const auto ruler = [&session](const fs::path& of) {
+            const auto read = save::load_save_with_sidecar(of);
+            return read ? ruler_of(session, read->save) : std::string{};
+        };
+        out.newest = NewerState{.kind = kind,
+                                .state = {.file = file,
+                                          .progress = state.progress,
+                                          .chosen = mine.progress,
+                                          .campaign = !state.game.campaign.empty(),
+                                          .mark = mark},
+                                .same = same,
+                                .ruler = ruler(file),
+                                .chosen_ruler = mine.known ? ruler(chosen) : std::string{}};
+        break;
+    }
+    return out;
+}
+
 std::optional<FurtherState> further_state(const Session& session, const fs::path& chosen) {
     const SavedState mine = look_at(chosen);
     if (!mine.known) {
@@ -794,7 +862,8 @@ std::optional<FurtherState> further_state(const Session& session, const fs::path
     for (const fs::path& file : files_in(chosen.parent_path())) {
         const std::string stem = content::to_upper_ascii(content::to_utf8(file.stem()));
         if (file == chosen || !same_format(file, chosen) ||
-            !(is_kept_game(file) || stem.starts_with("AUTOSAVE") || stem == kClosedSaveName || stem == "SAVE10")) {
+            !(is_kept_game(file) || stem.starts_with("AUTOSAVE") || stem == kClosedSaveName || stem == kErrorSaveName ||
+              stem == "SAVE10")) {
             continue;
         }
         if (SavedState other = look_at(file);
@@ -809,12 +878,9 @@ std::optional<FurtherState> further_state(const Session& session, const fs::path
     const SavedState& best =
         *std::ranges::max_element(further, {}, [](const SavedState& k) { return std::pair{k.played, k.progress}; });
     const std::string mark = declined_mark(best.game, best.stamp);
-    for (const std::string_view m : marks_in(session.options.declined_states)) {
-        if (const auto declined = time_of_mark(m);
-            declined && game_of_mark(m) == game_of_mark(mark) && *declined >= best.stamp.time_since_epoch().count()) {
-            OPENMOO2_LOG_DEBUG("app", "continue: the further state {} was declined before", log::path_str(best.file));
-            return std::nullopt;
-        }
+    if (declined_before(session, best, mark)) {
+        OPENMOO2_LOG_DEBUG("app", "continue: the further state {} was declined before", log::path_str(best.file));
+        return std::nullopt;
     }
     return FurtherState{.file = best.file,
                         .progress = best.progress,

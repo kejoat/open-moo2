@@ -54,6 +54,7 @@ private:
         std::optional<sim::InvaderPrices> invader_prices{};
         int council_winner = -1;
         std::uint16_t viewer = 0;
+        bool turn_of_save = false;  // a turn a save had brought in its middle was under way
         // Several humans at one computer: whose view the session held, with the logs of all.
         std::shared_ptr<const SeatMemory> seats{};
         MessageLog log{};
