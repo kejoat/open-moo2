@@ -16,6 +16,9 @@ at a time: 0x1196b8 (table = EAX, count = EDX) sets it, 0x1196f7 clears it, poin
   screen never sees the click; without a hit the screen's own right click runs (leaving, deselecting, a ship's data sheet ...).
 - Many lists end with an area for the whole screen, so the special parts have to come first.
 - The box waits for any click or key. While it is open the list is off.
+- **A message over a screen has no help either** (#1326): the red-lit warning box (start 0x77961) and the notice box (0xa62e0) set the switch to 0
+  while they are open and put it back at the end. *Verified* for the warning of a custom race (English 1.31, headless, 2026-12-26): a right click at (300, 210)
+  closed the box and opened nothing, the next one there opened the help of the place; the other messages are *static* (the same two routines).
 - **No help** (list cleared): council, score, hall of fame, landing, films, the invaders' room, events, the answers of an audience.
 
 ## The box (*verified*, pixel equal)

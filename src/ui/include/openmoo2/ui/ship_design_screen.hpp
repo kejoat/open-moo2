@@ -149,8 +149,8 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "ship-design"; }
     [[nodiscard]] bool takes_text() const noexcept override { return typing_.has_value(); }
     [[nodiscard]] ScreenHelp help() const override {
-        if (!notice_.empty()) {
-            return {};
+        if (!notice_.empty() || !warning_.empty()) {
+            return {};  // any click closes the message
         }
         if (box_open()) {
             return places_.box_help(weapon_ ? weapon_->help() : special_ ? special_->help() : part_->help());

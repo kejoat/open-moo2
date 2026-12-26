@@ -750,9 +750,11 @@ TEST_CASE("planets list: a map star without listed planets opens a modal warning
     click.pos = at;
     screen.handle(click);
     CHECK(screen.state().warning_open);
+    CHECK(screen.help().areas.empty());  // a right click closes the box, too (#1326)
     // modal: a digit does not switch a restriction, it only closes the box
     screen.handle(key(ui::Key::character, '5'));
     CHECK_FALSE(screen.state().warning_open);
+    CHECK_FALSE(screen.help().areas.empty());
     CHECK(screen.state().filters.in_range);
     screen.handle(key(ui::Key::character, '5'));
     CHECK_FALSE(screen.state().filters.in_range);
