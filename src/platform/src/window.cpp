@@ -564,6 +564,7 @@ std::vector<Event> Window::poll_events() {
                     out.type = e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? EventType::mouse_down : EventType::mouse_up;
                     out.pos = {static_cast<std::int32_t>(e.button.x), static_cast<std::int32_t>(e.button.y)};
                     out.button = e.button.button;
+                    out.clicks = e.button.clicks;
                 }
                 events.push_back(out);
                 break;

@@ -84,6 +84,7 @@ struct Event {
     bool pad_extra = false;      // key_down: a key of the number pad the original gets nothing from (PadKey::extra)
     render::Point pos{};         // mouse events: position in window pixels (the same units as output_size())
     std::uint8_t button = 0;     // mouse_down / mouse_up: 1 left, 2 middle, 3 right
+    int clicks = 1;              // mouse_down / mouse_up: which click of a row, by the system's double click time
     // mouse_wheel: whole rows scrolled, positive = up (away from the user). 0 while the small steps of a touch pad have
     // not made up a row yet.
     std::int32_t wheel = 0;

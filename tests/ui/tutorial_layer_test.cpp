@@ -315,6 +315,13 @@ TEST_CASE("tutorial box: the second half of a double click counts for nothing (#
     wait(40);
     CHECK_FALSE(kept(on));
     CHECK_FALSE(kept(beside));  // quick, but somewhere else
+    wait(40);
+    CHECK_FALSE(kept(on));
+    wait(50);  // slower than half a second, but the player's system still counts it as a double click
+    ui::InputEvent slow = mouse(Type::mouse_down, on);
+    slow.clicks = 2;
+    CHECK(layer.second_click(slow));
+    CHECK(layer.second_click(mouse(Type::mouse_up, on)));
     ui::InputEvent right = mouse(Type::mouse_down, beside);
     right.button = ui::MouseButton::right;
     CHECK_FALSE(layer.second_click(right));

@@ -57,6 +57,8 @@ struct InputEvent {
     std::int32_t wheel_part = 0;
     // mouse_down / mouse_up: the click of the chosen button of a group that was let go beside the group (#347).
     bool off_group = false;
+    // mouse_down / mouse_up: which click of a row it is, by the double click time of the player's system (#1406).
+    int clicks = 1;
 };
 
 }  // namespace openmoo2::ui
