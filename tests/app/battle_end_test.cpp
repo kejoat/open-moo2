@@ -611,6 +611,10 @@ TEST_CASE("waiting turn: a record that cannot be read is not written again, Clas
     {
         auto g = open(slot, data.string(), save::SidecarMode::modern, shared_rules(), folder);
         g->session.in_game = true;
+        // Something was played: a mere look at a save writes nothing (#1122).
+        auto played = std::make_shared<save::SaveFile>(*g->session.save);
+        played->stars[0].x = static_cast<std::uint16_t>(played->stars[0].x + 1);
+        g->session.save = std::move(played);
         const auto own = g->session.save;
         REQUIRE(app::close_program(g->options, g->session, true) == nullptr);
         CHECK(lines_of(slot).empty());
