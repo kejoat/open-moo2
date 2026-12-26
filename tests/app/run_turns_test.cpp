@@ -9,6 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
+#include <vector>
 
 #include "../../src/app/src/battle_questions.hpp"
 #include "../save/synthetic_save.hpp"
@@ -607,7 +608,8 @@ TEST_CASE("run turns: while Shift is held the button for the turn shows RUN and 
     const auto picture = [](Game& g) {
         ui::Surface surface;
         g.stack->draw(surface);
-        return surface.pixels();
+        const auto all = surface.pixels().pixels();
+        return std::vector<std::uint8_t>(all.begin(), all.end());
     };
     const auto map_of = [](Game& g) { return dynamic_cast<ui::GalaxyMapScreen*>(g.stack->top()); };
     {
