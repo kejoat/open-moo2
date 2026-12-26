@@ -36,7 +36,10 @@ A window has **places**: what a click may choose or press now. A **mark** stands
 
 ## The mark
 
-A frame of two bright yellow pixels with a dark line outside. It lies round the place and covers none of it. The same in all windows, to be seen from a couch and without telling colours apart (bright against dark). It does not blink, so
+The place looks as if its lamp were on, and four corners stand round it that fade towards their ends, as the original draws them round the
+planet under the pointer (question Q115, choice B, built before the answer). They have the colour of the window's lettering (`MarkFields::light`:
+green, orange, or pale metal where the buttons are grey) and a shape of their own, so they are found without telling colours apart. Where the
+window lights the pointed place itself (`own_light`: the choice of the race) only the corners are added. It does not blink, so
 "calm pictures" changes nothing. A window's own light for the pointer shows as well, as if the pointer were there. It has the dots of its
 window: twice as large in an enlarged box and on a large screen.
 
@@ -53,7 +56,7 @@ window: twice as large in an enlarged box and on a large screen.
 
 ## In the code
 
-- `ui/field_mark.hpp`: the places (`MarkFields`), the way from one to the next (`next_place`), the frame (`draw_field_mark`).
+- `ui/field_mark.hpp`: the places (`MarkFields`), the way from one to the next (`next_place`), the look of the mark (`draw_field_mark`, the only place that draws it).
 - `Screen::mark_fields()`: a window names its places, in its own coordinates, in the order of Tab, and which is the first. That is all it
   has to do. Only what a click may do now: a line that is done, a page that does not exist, a picture that still moves is not in it.
   `held_buttons()` can be the source where it lists all fields.

@@ -16,6 +16,9 @@ namespace openmoo2::ui {
 
 class Surface;
 
+// The colour of the mark: that of the window's own lettering, metal for windows of grey buttons.
+enum class MarkLight : std::uint8_t { metal, green, orange };
+
 // Where the mark can stand on a screen now, in the coordinates of Screen::handle(). A press clicks the middle of the
 // place, so only what a click may do belongs here.
 struct MarkFields {
@@ -24,7 +27,9 @@ struct MarkFields {
     // What Page Up and Page Down click; none = the window gets these keys itself.
     std::optional<render::Rect> page_up{};
     std::optional<render::Rect> page_down{};
-    bool anywhere = false;  // no places, a click wherever it is goes on: Enter, Space and Escape do that
+    MarkLight light = MarkLight::metal;
+    bool own_light = false;  // the window lights the pointed place itself: only the corners are added
+    bool anywhere = false;   // no places, a click wherever it is goes on: Enter, Space and Escape do that
 };
 
 // The ways the mark can go.
@@ -45,7 +50,9 @@ inline constexpr std::int32_t kMarkRestTicks = 20;
 
 inline constexpr std::int32_t kMarkReach = 3;  // so many pixels the mark takes outside of its place
 
-// Draws the mark round a place: two bright pixels with a dark one on the outside, the same on every screen.
-void draw_field_mark(Surface& surface, const render::Rect& place);
+// Draws the mark: the place as if its lamp were on, and four corners round it that fade towards their ends, as the
+// original draws them round the planet under the pointer (docs/re/star-system-popup.md "Brackets").
+void draw_field_mark(Surface& surface, const render::Rect& place, MarkLight light = MarkLight::metal,
+                     bool own_light = false);
 
 }  // namespace openmoo2::ui

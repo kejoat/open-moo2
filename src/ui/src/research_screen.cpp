@@ -398,6 +398,7 @@ void ResearchBoxScreen::hover(render::Point at) noexcept {
 
 MarkFields ResearchBoxScreen::mark_fields() const {
     MarkFields out;
+    out.light = MarkLight::green;
     if (pick_ticks_ > 0 || list_close_ticks_ > 0 || !art_) {
         return out;  // the end of the last click plays
     }
