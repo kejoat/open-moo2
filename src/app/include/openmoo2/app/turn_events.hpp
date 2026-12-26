@@ -58,6 +58,9 @@ void anchor_place(const Session& session, TurnEvent& event);
 // Where a message leads now: its colony as long as the viewer has one on that planet, its fleet as long as the viewer
 // sees it at (or on its way to) that star; else the star. A message without an anchor stays as it is.
 [[nodiscard]] TurnEvent place_now(const Session& session, const sim::GalaxyView& view, TurnEvent event);
+// The same for a line in the window of the log: without a place when a click would lead nowhere (in an older save a
+// lost colony or a fleet that is gone; a star the viewer does not know), so that no line offers a way it does not have.
+[[nodiscard]] TurnEvent reachable_place(const Session& session, const sim::GalaxyView& view, const TurnEvent& event);
 
 // Takes the foreign fleets at the viewer's colonies as known (a game was loaded or a human sat down): the next turn
 // tells only the fleets that are new after that.

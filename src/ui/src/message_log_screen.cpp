@@ -190,21 +190,38 @@ std::optional<std::size_t> MessageLogScreen::chip_at(render::Point at) const noe
     return std::nullopt;
 }
 
-// Moves the marked row.
+// Moves the marked row; without one the first or the last row that is seen is marked.
 void MessageLogScreen::move_focus(int direction) {
     if (shown_.empty()) {
         return;
     }
     const auto last = static_cast<int>(shown_.size()) - 1;
-    const int next = focus_ ? std::clamp(static_cast<int>(*focus_) + direction, 0, last) : (direction > 0 ? 0 : last);
-    focus_ = static_cast<std::size_t>(next);
+    const int top = static_cast<int>(scroller_.first());
+    const int next = focus_          ? static_cast<int>(*focus_) + direction
+                     : direction > 0 ? top
+                                     : top + static_cast<int>(kLogRowsVisible) - 1;
+    focus_ = static_cast<std::size_t>(std::clamp(next, 0, last));
+    chip_focus_.reset();
+    scroller_.show(*focus_);
+}
+
+// Scrolls by `rows` (a page, or beyond the list for its end); the mark goes along and stays in view.
+void MessageLogScreen::page(int rows) {
+    if (shown_.empty()) {
+        return;
+    }
+    const auto last = static_cast<int>(shown_.size()) - 1;
+    scroller_.scroll_by(rows);
+    const int next = focus_ ? static_cast<int>(*focus_) + rows : static_cast<int>(scroller_.first());
+    focus_ = static_cast<std::size_t>(std::clamp(next, 0, last));
     chip_focus_.reset();
     scroller_.show(*focus_);
 }
 
 // Keys: Esc, m and Enter close, arrows and paging, 0 or a shows all, 1 to 7 switch a kind.
 Transition MessageLogScreen::key(const InputEvent& e) {
-    constexpr auto kPage = static_cast<std::int32_t>(kLogRowsVisible) - 1;
+    constexpr int kPage = static_cast<int>(kLogRowsVisible) - 1;
+    const int all = static_cast<int>(shown_.size());
     switch (e.key) {
         case Key::escape:
             return close();
@@ -221,16 +238,18 @@ Transition MessageLogScreen::key(const InputEvent& e) {
             move_focus(1);
             break;
         case Key::page_up:
-            scroller_.scroll_by(-kPage);
+            page(-kPage);
             break;
         case Key::page_down:
-            scroller_.scroll_by(kPage);
+            page(kPage);
             break;
         case Key::home:
-            scroller_.scroll_to(0);
+            focus_ = focus_.value_or(0);
+            page(-all);
             break;
         case Key::end:
-            scroller_.scroll_to(shown_.size());
+            focus_ = focus_.value_or(0);
+            page(all);
             break;
         case Key::character:
             if (e.character == 'm') {
@@ -268,6 +287,8 @@ Transition MessageLogScreen::handle(const InputEvent& e) {
         if (e.type == InputEvent::Type::mouse_wheel) {
             focus_ = row_at(e.pos);
             chip_focus_.reset();
+        } else if (focus_) {
+            focus_ = scroller_.nearest_seen(*focus_);  // the bar was pulled: Enter never goes to an unseen message
         }
         return Transition::stay();
     }

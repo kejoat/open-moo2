@@ -12,6 +12,24 @@
 
 namespace openmoo2::sim {
 
+// A building that stands in the place of a smaller one: the colony cannot build the smaller one any more.
+struct BuildingReplaced {
+    std::int16_t smaller = 0;
+    std::int16_t by = 0;
+};
+inline constexpr std::array<BuildingReplaced, 8> kBuildingsReplaced{
+    {{0x28, 8}, {0x28, 0x29}, {8, 0x29}, {0x1C, 0x18}, {0x1C, 0x17}, {0x18, 0x17}, {5, 0x0D}, {0x20, 0x0D}}};
+// Whether a building that replaces `item` stands; `stands(id)` tells which do.
+template <class Stands>
+[[nodiscard]] bool building_replaced(int item, const Stands& stands) {
+    for (const BuildingReplaced& pair : kBuildingsReplaced) {
+        if (pair.smaller == item && stands(pair.by)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // The new queue of a colony, how many items it took and which have to wait.
 struct BuildPlan {
     std::array<std::int16_t, kQueueSlots> queue{};

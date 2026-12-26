@@ -262,6 +262,48 @@ TEST_CASE("turn events: an old line leads to its own fleet, else to the star (#1
     CHECK(star());
 }
 
+TEST_CASE("turn events: the log offers no way that leads nowhere (#1351)", "[app][log]") {
+    app::Session s = game();
+    place(s, 0, kHome);
+    const auto shown = [&s](const TurnEvent& line) {
+        const auto view = app::session_galaxy_view(s);
+        REQUIRE(view.has_value());
+        return app::reachable_place(s, *view, line);
+    };
+    // Lines of an older save: the number alone.
+    const TurnEvent fleet{
+        .kind = EventKind::fleet, .turn = 1, .place = EventPlace::fleet, .number = kShip, .text = "a fleet"};
+    CHECK(shown(fleet) == fleet);
+    auto next = std::make_shared<save::SaveFile>(*s.save);
+    next->ships[kShip].owner = 0;  // his own new ship has the number: the line was about somebody else's
+    s.save = std::move(next);
+    CHECK(shown(fleet).place == EventPlace::none);
+    CHECK(shown(fleet).text == fleet.text);
+    place(s, save::kShipFreeMode, kHome);
+    CHECK(shown(fleet).place == EventPlace::none);
+    const TurnEvent colony{
+        .kind = EventKind::colony, .turn = 1, .place = EventPlace::colony, .number = 5, .text = "a colony"};
+    CHECK(shown(colony).place == EventPlace::none);  // lost
+    settle(s, 5, 9, 0);
+    CHECK(shown(colony) == colony);
+    // A line of today leads to the star, and says so.
+    TurnEvent today = colony;
+    app::anchor_place(s, today);
+    settle(s, 5, 9, save::kColonyFreeOwner);
+    CHECK(shown(today).place == EventPlace::star);
+    CHECK(shown(today).number == static_cast<std::int32_t>(kHome));
+}
+
+TEST_CASE("turn events: a fleet of monsters in German (#1355)", "[app][log]") {
+    app::Session s = game();
+    s.language = Language::german;
+    auto next = std::make_shared<save::SaveFile>(*s.save);
+    next->ships[kShip].owner = 10;
+    s.save = std::move(next);
+    place(s, 0, kHome);
+    CHECK(fleet_lines(s) == std::vector<std::string>{"Monster: Eine Flotte steht bei Home."});
+}
+
 TEST_CASE("mind control: the Remake tells the former owner, and him alone (#1269)", "[app][log][reports]") {
     app::Session s = game();
     s.game_mode = save::SidecarMode::modern;
