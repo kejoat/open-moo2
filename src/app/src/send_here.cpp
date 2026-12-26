@@ -13,4 +13,10 @@ bool send_settles_here(const save::SaveFile& file, std::uint16_t ship, std::uint
     return s.mode == 0 && s.star_or_trip == star;
 }
 
+bool send_out_of_reach(const save::SaveFile& file, std::uint16_t ship, bool classic,
+                       const std::function<bool()>& has_plan) {
+    constexpr std::uint8_t kInFlight = 1;
+    return !classic && ship < file.ships.size() && file.ships[ship].mode == kInFlight && !has_plan();
+}
+
 }  // namespace openmoo2::app

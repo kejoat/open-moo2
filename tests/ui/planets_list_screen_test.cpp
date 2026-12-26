@@ -176,6 +176,34 @@ TEST_CASE("planets list: clicking a star scrolls to its first listed planet", "[
     CHECK_FALSE(ui::planets_list_show_star(s, view, 999));
 }
 
+TEST_CASE("planets list: in the Remake a clicked star's planet is always among the rows (#1315)", "[ui][planets]") {
+    int missed = 0;  // by the original's rounding, which Classic keeps
+    for (const std::size_t n : {std::size_t{9}, std::size_t{50}, std::size_t{150}, std::size_t{1000}}) {
+        const sim::PlanetsListView view = crowd(n);
+        const ui::PlanetsListState start = ui::planets_list_initial_state(view);
+        for (std::size_t row = 0; row < start.list.order.size(); ++row) {
+            const std::size_t star = view.planets[start.list.order[row]].star;
+            std::size_t place = 0;
+            while (view.planets[start.list.order[place]].star != star) {
+                ++place;
+            }
+            const auto shows = [&](const ui::PlanetsListState& s) {
+                return place >= s.first && place < s.first + static_cast<std::size_t>(s.visible);
+            };
+            ui::PlanetsListState s = start;
+            REQUIRE(ui::planets_list_show_star(s, view, star, true));
+            INFO("planets " << n << ", row " << place << ", first row " << s.first);
+            CHECK(shows(s));
+            ui::planets_list_bar_frame(s);
+            CHECK(shows(s));
+            ui::PlanetsListState original = start;
+            REQUIRE(ui::planets_list_show_star(original, view, star));
+            missed += shows(original) ? 0 : 1;
+        }
+    }
+    CHECK(missed > 0);
+}
+
 TEST_CASE("planets list: a star click near the top is clamped back to the first row", "[ui][planets]") {
     const sim::PlanetsListView view = crowd(21);
     ui::PlanetsListState s = ui::planets_list_initial_state(view);

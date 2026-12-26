@@ -197,7 +197,9 @@ void planets_list_toggle_filter(PlanetsListState& state, const sim::PlanetsListV
 void planets_list_view_changed(PlanetsListState& state, const sim::PlanetsListView& before,
                                const sim::PlanetsListView& now);
 // Scrolls the list to the first listed planet of `star` (a click on the star map); false when it has none.
-bool planets_list_show_star(PlanetsListState& state, const sim::PlanetsListView& view, std::size_t star);
+// `exact` (Remake): the planet is always among the rows; the original's rounding scrolls past it in a long list.
+bool planets_list_show_star(PlanetsListState& state, const sim::PlanetsListView& view, std::size_t star,
+                            bool exact = false);
 // Sets the sort key and sorts the list anew.
 void planets_list_set_sort(PlanetsListState& state, const sim::PlanetsListView& view, sim::PlanetsSort sort);
 
@@ -276,6 +278,7 @@ public:
     struct Update {
         sim::PlanetsListView view;
         std::shared_ptr<const PlanetsListArt> art;
+        std::vector<std::int16_t> parsecs{};  // the distances for set_overlays; empty = as before
     };
     using Refresh = std::function<std::optional<Update>()>;
     void set_refresh(Refresh refresh) { refresh_ = std::move(refresh); }
