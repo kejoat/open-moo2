@@ -367,8 +367,9 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
         const std::uint16_t colony = save.planets[i].colony;
         if (colony != 0xFFFF && (colony >= save.colonies.size() || !save.colonies[colony].used())) {
             bad_colony.add(std::format("planet {} points to colony {} ({})", i, colony,
-                                       colony >= save.colonies.size() ? outside(colony, 0, save.colonies.size() - 1)
-                                                                      : std::string{"slot not in use"}));
+                                       colony >= save.colonies.size()
+                                           ? outside(colony, 0, static_cast<std::int64_t>(save.colonies.size()) - 1)
+                                           : std::string{"slot not in use"}));
         }
     }
     bad_orbit.report(name, "star orbit entries point past the planet table");
