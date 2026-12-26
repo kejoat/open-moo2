@@ -4120,8 +4120,8 @@
 			"state": "switch",
 			"group": "combat",
 			"title": {
-				"en": "Computer players design at their own prices",
-				"de": "Computergegner entwerfen zu eigenen Preisen"
+				"en": "Computer players design ships at their own prices",
+				"de": "Computergegner entwerfen Schiffe zu eigenen Preisen"
 			},
 			"sees": {
 				"en": "Computer players design ships as if weapons cost them what they cost you, and needed as much room. With several players at one computer it depends on who ended the turn last.",

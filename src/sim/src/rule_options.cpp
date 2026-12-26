@@ -362,14 +362,14 @@ constexpr std::array<RuleOptionDef, 174> kRegistry{{
      "game does that. Fix: the design goes on.",
      "1.31: Das Spiel würde beim Entwerfen hängen, wenn das Forschungsgebiet, das auf sich selbst verweist, je als "
      "erforscht gälte. Das kommt in keinem Spiel vor. Behoben: Der Entwurf geht weiter."},
-    {"fix.design.own_prices", F, false, true, "Computer players design at their own prices",
-     "Computergegner entwerfen zu eigenen Preisen",
+    {"fix.design.own_prices", F, false, true, "Computer players design ships at their own prices",
+     "Computergegner entwerfen Schiffe zu eigenen Preisen",
      "1.31: when a computer player designs a ship, its weapons cost and need as much room as for the human at the "
      "computer, with several humans for the one who ended the turn last. Fix: as for the computer player itself. "
-     "Computer players build other ships.",
+     "Changes its designs.",
      "1.31: Entwirft ein Computergegner ein Schiff, kosten die Waffen so viel und brauchen so viel Platz wie für den "
-     "Spieler am Rechner, bei mehreren Spielern für den, der den Spielzug zuletzt beendet hat. Behoben: wie für den "
-     "Computergegner selbst. Computergegner bauen andere Schiffe."},
+     "Spieler am Computer, bei mehreren Spielern für den, der den Spielzug zuletzt beendet hat. Behoben: wie für den "
+     "Computergegner selbst. Ändert seine Entwürfe."},
     {"fix.design.refit_condition", F, true, true, "Refit as soon as warships can be built",
      "Umrüsten, sobald Kriegsschiffe gebaut werden können",
      "1.31: after an early start you can build warships for some time before you may refit one, because that needs a "
