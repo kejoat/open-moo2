@@ -61,6 +61,9 @@ struct NewGameStateInput {
     std::vector<std::array<std::uint8_t, kLeaderRecordBytes>> leader_pool{};  // the 67 records of the leader file
 
     bool post_warp_start = false;  // opt.newgame.post_warp_start: more technologies at an average start
+    // opt.newgame.room_for_ships: more colony and ship slots, in a game that is too large for a save of the original
+    // anyway (docs/design/large-galaxies.md, #1382).
+    bool room_for_ships = false;
     bool no_repair_offer = false;  // fix.research.repair_tech_offer (sim::start_technologies)
 
     // Rule tables (run-time copies owned by the caller).

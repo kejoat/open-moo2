@@ -117,6 +117,7 @@ Expected<save::NewGameStateInput, std::string> state_input(
     in.leader_pool = std::move(*pool);
     const auto& chosen = session.new_game_rule_options;
     in.post_warp_start = std::find(chosen.begin(), chosen.end(), "opt.newgame.post_warp_start") != chosen.end();
+    in.room_for_ships = std::find(chosen.begin(), chosen.end(), "opt.newgame.room_for_ships") != chosen.end();
     in.no_repair_offer = std::find(chosen.begin(), chosen.end(), "fix.research.repair_tech_offer") != chosen.end();
     in.new_game = &rules.new_game;
     in.research = &rules.research;

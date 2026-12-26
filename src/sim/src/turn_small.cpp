@@ -492,10 +492,16 @@ void treaty_values_step(TurnState& ts, const TurnSmallRules& rules, const std::f
 }
 
 void ship_slots_reserve(TurnState& ts, const TurnSmallRules& rules, int viewer) {
+    hand_out_ship_slots(ts, rules, viewer, ts.ships.count() > kShipSlotCount);
+}
+
+void hand_out_ship_slots(TurnState& ts, const TurnSmallRules& rules, int viewer, bool all_in_turn) {
     const EmpireLayout& lay = layout_of(ts.players);
     constexpr int kQueueWords = 7, kQueueFirst = 0x115, kQueueFree = -100, kPlControl = 0x24;
     // Free ship slots are stamped with the empire that may use them this turn: first the invaders' share, then the
-    // local player's queued ships, then everybody's in turn.
+    // local player's queued ships, then everybody's in turn. In a table with more slots than the original's (a game
+    // with opt.newgame.room_for_ships, #1382) the local player has no share of his own, and the turn goes round the
+    // living empires only, so that the last slots go to each as often.
     PerEmpire<int> queued{};
     for (int c = 0; c < ts.num_colonies; ++c) {
         const int owner = ts.colonies.i8(c, kCoOwner);
@@ -515,7 +521,7 @@ void ship_slots_reserve(TurnState& ts, const TurnSmallRules& rules, int viewer) 
     reserve = reserve > rules.ship_slot_cap ? rules.ship_slot_cap : reserve + rules.ship_slot_invader_extra;
     const bool viewer_ok = lay.empire(viewer);
     int viewer_cap = 0;
-    if (ts.game_mode == 0 && viewer_ok) {
+    if (ts.game_mode == 0 && viewer_ok && !all_in_turn) {
         viewer_cap = std::min(queued[static_cast<std::size_t>(viewer)], rules.ship_slot_cap);
     }
     // The rule table names the owner by the original's code: 8 = the invaders, which is an empire with 13 of them.
@@ -541,7 +547,13 @@ void ship_slots_reserve(TurnState& ts, const TurnSmallRules& rules, int viewer) 
     }
     OPENMOO2_LOG_DEBUG("sim", "turn {}: free ship slots: {} for invaders, {} for empire {}, {} shared",
                        turn_text(ts.stardate), reserved, viewer_got, viewer, rest.size());
-    const int empires = ts.num_players;
+    std::vector<int> round;  // who is asked, in this order
+    for (int p = 0; p < ts.num_players; ++p) {
+        if (!all_in_turn || ts.players.u8(p, kPlControl) == 0) {
+            round.push_back(p);
+        }
+    }
+    const int empires = static_cast<int>(round.size());
     if (empires <= 0) {
         return;
     }
@@ -549,10 +561,11 @@ void ship_slots_reserve(TurnState& ts, const TurnSmallRules& rules, int viewer) 
     if (viewer_ok) {
         given[static_cast<std::size_t>(viewer)] = viewer_got;
     }
-    int e = static_cast<int>(ts.stardate % empires);
+    int at = static_cast<int>(ts.stardate % empires);
     std::size_t next = 0;
     int streak = 0;
     while (next < rest.size() && streak < empires) {
+        const int e = round[static_cast<std::size_t>(at)];
         if (given[static_cast<std::size_t>(e)] < queued[static_cast<std::size_t>(e)]) {
             ts.ships.w8(rest[next++], kShOwner, e);
             ++given[static_cast<std::size_t>(e)];
@@ -560,21 +573,22 @@ void ship_slots_reserve(TurnState& ts, const TurnSmallRules& rules, int viewer) 
         } else {
             ++streak;
         }
-        if (++e == empires) {
-            e = 0;
+        if (++at == empires) {
+            at = 0;
         }
     }
     // The remainder goes round the empires whose control byte is 0 (a full round without one ends it: the original
     // would loop forever).
     for (int idle = 0; next < rest.size() && idle < empires;) {
+        const int e = round[static_cast<std::size_t>(at)];
         if (ts.players.u8(e, kPlControl) == 0) {
             ts.ships.w8(rest[next++], kShOwner, e);
             idle = 0;
         } else {
             ++idle;
         }
-        if (++e == empires) {
-            e = 0;
+        if (++at == empires) {
+            at = 0;
         }
     }
 }

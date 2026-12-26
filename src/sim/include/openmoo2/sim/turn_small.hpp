@@ -204,7 +204,11 @@ void star_hold_marks(TurnState& state);
 // `TurnState::invaders.built`, plus two while within the cap) get the reserved owner, then the viewer (the current
 // player, single player only) up to its queued builds (cap), then round robin from stardate mod empires up to each
 // empire's queued builds, the rest to the human-controlled empires. `viewer` = the current player global.
+// In a table with more slots than the original's all living empires are asked in turn and nobody comes first
+// (opt.newgame.room_for_ships, #1382).
 void ship_slots_reserve(TurnState& state, const TurnSmallRules& rules, int viewer);
+// The same with the order named: `all_in_turn` false = the original's.
+void hand_out_ship_slots(TurnState& state, const TurnSmallRules& rules, int viewer, bool all_in_turn);
 
 // Step 41, first half: the contact table of every empire (+0x584) and its range marks (+0x595) are rebuilt from the
 // colonies: two empires are in contact when a colony of one lies within 1.5 times the supply range of the other, a
