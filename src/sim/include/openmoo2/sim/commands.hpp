@@ -561,7 +561,8 @@ struct MovePlan {
 [[nodiscard]] std::string to_text(const Command& command);
 // The longest text of an order: more than any order needs, and as much as a line of a save's list of orders holds.
 inline constexpr std::size_t kMostOrderText = 16384;  // a move of 2000 ships has up to 10,000 (#1382)
-// Reads the text form; the error names the word and the value that do not fit.
+// Reads the text form; the error names the word and the value that do not fit. What is read has a text of its own that
+// is no longer than kMostOrderText either: to_text of it reads back as the same order.
 [[nodiscard]] Expected<Command, std::string> parse_command(std::string_view text);
 
 }  // namespace openmoo2::sim
