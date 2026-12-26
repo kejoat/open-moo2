@@ -156,7 +156,7 @@ SettingsNotice settings_notice_at_start(const Options& options, bool classic, st
 
 void show_settings_notice(Session& session, ui::ScreenStack& stack, SettingsNotice& notice) {
     if (!notice.waits || session.assets == nullptr || stack.empty() || stack.fading() ||
-        stack.top()->name() == "video") {
+        ui::is_film(stack.top()->name())) {
         return;
     }
     notice.waits = false;

@@ -99,7 +99,7 @@ TEST_CASE("game audio: screens choose the cue", "[audio]") {
     // ends.
     CHECK(audio::cue_for_screen("turn-battles") == MusicCue::background);
     CHECK(audio::cue_for_screen("next-player") == MusicCue::background);
-    CHECK_FALSE(audio::cue_for_screen("hand-over").has_value());
+    CHECK(audio::cue_for_screen("hand-over") == MusicCue::background);
     CHECK_FALSE(audio::cue_for_screen("settings").has_value());
     CHECK_FALSE(audio::cue_for_screen("human-answer").has_value());  // the talk's music goes on (recorded, #1004)
     CHECK_FALSE(audio::cue_for_screen("star-system-popup").has_value());
@@ -168,12 +168,13 @@ TEST_CASE("game audio: a screen in front for a moment only counts for the window
     game.follow_screen("tactical");
     CHECK(rec.log == Log{"music 5 loop", "music 5 loop"});
     rec.log.clear();
-    game.follow_screen("council");  // the next member votes: one meeting, one music
-    game.pass_screen("turn-battles");
-    game.follow_screen("hand-over");
-    game.follow_screen("turn-battles");
+    game.follow_screen("hand-over");  // a game loaded from the battle: the call to the computer is its only screen
+    CHECK(rec.log == Log{"music 2 loop"});
+    Recorder first;
+    audio::GameAudio started(first, pick_second);
+    started.follow_screen("hand-over");  // the program was started with such a game
+    CHECK(first.log == Log{"music 2 loop"});
     game.follow_screen("council");
-    CHECK(rec.log == Log{"music 119 loop"});
     game.pass_screen("event-clip");  // a film that ended before anybody heard the silence
     game.follow_screen("notice-box");
     CHECK(rec.log.back() == "music 2 loop");

@@ -24,6 +24,9 @@ public:
 
     // The name of the running stage (the music cues and the video checks go by screen name), "chain" when none runs.
     [[nodiscard]] std::string_view name() const noexcept override { return current_ ? current_->name() : "chain"; }
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override {
+        return current_ ? current_->click_sound(at) : ClickSound::none;
+    }
     [[nodiscard]] bool opaque() const noexcept override;
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
