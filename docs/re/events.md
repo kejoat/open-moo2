@@ -240,8 +240,10 @@ table, draw and the generator state equal the original's in all 529 cases, the f
    even when the trip plan fails.
 
 **Quirk:** the zoom the player left the galaxy map at changes where the monster appears (rounding, and how much of the
-map the fixed limits 526 x 420 cover). The remake always takes the whole galaxy, which is what the original has after
-loading a game (#1150); the zoom of its own map never reaches the rules.
+map the fixed limits 526 x 420 cover). *Verified* 2026-12-26 in play (1.31 English, #1233): from one save and one state of the generator the monster came to (591, 472) with the map
+zoomed to scale 10 and to (591, 469) with the whole galaxy (15); the draws are the same, and the zoom stays after the turn. After loading the original shows the whole galaxy (#1150).
+Classic gives the turn the scale the player left the map at (`zoom_of_turn` in `app.cpp`; with several people the one of who ends the turn), unless `fix.events.arrival_without_zoom` is on. The Remake always
+takes the whole galaxy: what a player looks at decides nothing there, and recordings need no zoom.
 
 ### Ship lost in flight (0x100618)
 

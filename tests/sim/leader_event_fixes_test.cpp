@@ -116,7 +116,8 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         }
     }
     // The news of the hydra's end (#998) is asked for by the news; the technologies of a surrender are older (#775).
-    const std::vector<std::string_view> elsewhere{"fix.events.monster_end_told",
+    // The zoom of the map (#1233) is asked for by the program before the turn.
+    const std::vector<std::string_view> elsewhere{"fix.events.arrival_without_zoom", "fix.events.monster_end_told",
                                                   "fix.diplomacy.surrender_technologies"};
     for (const RuleOptionDef& d : rule_option_registry()) {  // none of these areas is forgotten here
         const bool ours =
