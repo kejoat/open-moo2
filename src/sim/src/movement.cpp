@@ -82,6 +82,16 @@ bool Movement::in_zone(int owner, int x, int y, int star) const {
     return dx * dx + dy * dy < r_.zone_radius_sq;
 }
 
+// Whether a nebula can be met between two points: the rectangle around them and that of a nebula's cells overlap. A
+// quotient below zero counts as cell 0 in in_nebula(), so a nebula begins a cell earlier.
+bool Movement::nebula_between(int x0, int y0, int x1, int y1) const {
+    return std::ranges::any_of(s_.nebulae, [&](const MovementNebula& neb) {
+        const int nx = s16(neb.x), ny = s16(neb.y);
+        return std::max(x0, x1) > nx - kNebulaCell && std::min(x0, x1) < nx + neb.w * kNebulaCell &&
+               std::max(y0, y1) > ny - kNebulaCell && std::min(y0, y1) < ny + neb.h * kNebulaCell;
+    });
+}
+
 // Flies `steps` parsecs towards the star; stops at arrival, in a nebula or in a zone.
 StepResult Movement::step_position(int owner, int x, int y, int dest, int steps, bool check_nebula) const {
     const std::int64_t x0 = s16(x);
@@ -94,6 +104,23 @@ StepResult Movement::step_position(int owner, int x, int y, int dest, int steps,
     const std::int64_t dist = isqrt32(d2);
     const int steps16 = s16(steps);
     const int lim = (steps16 & 0xFFFF) != 0 ? steps16 : 1;
+    // With nothing on the way that could stop the ship only the last parsec counts (#1382: the computer players' tables
+    // ask for a trip between all stars, every turn).
+    const std::uint32_t held = static_cast<std::uint32_t>(s_.stars.mask(dest, kStZoneMask));
+    constexpr int kFewSteps = 1000;  // the squares below stay within 32 bits
+    if (lim >= 1 && lim <= kFewSteps && (held & ~(1U << (static_cast<unsigned>(owner) & 31U))) == 0 &&
+        (!check_nebula ||
+         !nebula_between(static_cast<int>(x0), static_cast<int>(y0), static_cast<int>(dxs), static_cast<int>(dys)))) {
+        const std::int64_t way = std::int64_t{lim} * 30;
+        if (way * way >= d2) {
+            return {static_cast<int>(dxs & 0xFFFF), static_cast<int>(dys & 0xFFFF), false, false};
+        }
+        const auto part = [way, dist](std::int64_t from, std::int64_t d) {
+            return static_cast<int>((d < 0 ? from - (way * -d + dist - 1) / dist : from + (way * d + dist - 1) / dist) &
+                                    0xFFFF);
+        };
+        return {part(x0, dx), part(y0, dy), false, false};
+    }
     std::int64_t i = 1;
     bool hit = false;
     bool zone = false;
