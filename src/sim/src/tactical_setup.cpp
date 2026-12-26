@@ -11,6 +11,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/invaders.hpp"
 #include "openmoo2/sim/minefield.hpp"
 #include "openmoo2/sim/ship_design.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
@@ -123,6 +124,7 @@ private:
     void load_colony(int colony, bool with_base);
     void load_base(int kind);
     void load_home_ship(int row);
+    void add_home_fighters(int i, int row, int slot);
     void load_home();
     void take_tables();
     // The battle's star lies in a nebula: by the pictures as 1.31 asks (its star marks say the same), or by the mark.
@@ -789,6 +791,9 @@ void Setup::load_home_ship(int row) {
         S.w8(i, slot_field(slot, sf::w_state), 1);
         ++slot;
     }
+    if (c_.options.home_fighters && !fortress) {
+        add_home_fighters(i, row, slot);
+    }
     if (fortress) {
         for (int k = 0; k < 8; ++k) {
             S.w8(i, kSlotWorking + k, 1);
@@ -796,6 +801,31 @@ void Setup::load_home_ship(int row) {
     }
     internal_space(i);
     cs_.count = s16(cs_.count + 1);
+}
+
+// fix.invaders.home_fighters: the fighters the same class has when it attacks (invader_design), behind the weapons of
+// the table, loaded as those of every other ship (load_ship). In 1.31 only the middle class has any. They come in
+// addition to the bombs: the attack ship carries both in the same hull.
+void Setup::add_home_fighters(int i, int row, int slot) {
+    constexpr int kWeapons = 0x1C, kFighterKind = 4;
+    RecordTable& S = R();
+    const auto design = invader_design(layout_of(t_.players), row, t_.difficulty, {}, nullptr);
+    for (std::size_t at = kWeapons; at < kWeapons + 64 && slot < 8; at += 8) {
+        const int weapon = design.at(at);
+        if (weapon == 0 || wkind(weapon) != kFighterKind) {
+            continue;
+        }
+        S.w16(i, slot_field(slot, sf::w_id), weapon);
+        S.w8(i, slot_field(slot, sf::w_count), design.at(at + 3));
+        S.w8(i, slot_field(slot, sf::w_shots), design.at(at + 3));
+        S.w8(i, slot_field(slot, sf::w_arc), design.at(at + 4));
+        S.w16(i, slot_field(slot, sf::w_mods), design.at(at + 5));
+        S.w16(i, slot_field(slot, sf::w_ammo), c_.combat->weapon(weapon).reload & 0xFF);
+        S.w8(i, slot_field(slot, sf::w_state), 1);
+        OPENMOO2_LOG_DEBUG("sim", "setup: home ship {} of class {} carries {} units of weapon {}", i, row,
+                           design.at(at + 3), weapon);
+        ++slot;
+    }
 }
 
 // 0x4D141 and 0x4A8D3: the ships at the extra star (at least one of the largest class), the fortress and a planet slot
