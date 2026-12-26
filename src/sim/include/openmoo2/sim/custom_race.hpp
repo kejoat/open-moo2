@@ -6,6 +6,7 @@
 // costs come from the race rule table (RaceRules).
 #include <array>
 #include <cstdint>
+#include <optional>
 
 #include "openmoo2/sim/race_rules.hpp"
 
@@ -13,6 +14,22 @@ namespace openmoo2::sim {
 
 inline constexpr int kCustomRaceBudget = 10;        // picks a race starts with
 inline constexpr int kCustomRacePenaltyLimit = 10;  // the options that give picks back may give 10 in all
+
+// What a campaign allows for an own race (#994, Remake only); without one these are the original's numbers and nothing
+// is closed.
+struct RaceLimits {
+    int picks = kCustomRaceBudget;
+    int give_back = kCustomRacePenaltyLimit;
+    // Closed options, a bit each: per stat group and for the government by index, for the abilities by number.
+    std::array<std::uint8_t, kStatGroups> stat{};
+    std::uint8_t government = 0;
+    std::uint32_t ability = 0;
+
+    // Closes a pick by the number of its byte (see CustomRace), or one option of it: the group's 1..3, the government
+    // 0..3, for the home 1 rich and -1 poor.
+    void close(int pick, std::optional<int> option) noexcept;
+    friend bool operator==(const RaceLimits&, const RaceLimits&) = default;
+};
 
 // How an option of the custom race screen looks and acts: a box that is empty (not affordable), filled (free to take)
 // or bright (taken).
@@ -25,6 +42,7 @@ struct CustomRace {
     std::array<std::uint8_t, kStatGroups> stat{};  // 0 = none, 1..3 = the option taken
     std::uint8_t government = 1;                   // 0..3; the default after "clear" is the dictatorship (index 1)
     std::array<bool, kAbilityOptions> ability{};
+    RaceLimits limits{};
 
     // The race of a premade race's 31 pick bytes (what the screen opens with after choosing a picture).
     [[nodiscard]] static CustomRace from_picks(const std::array<std::int8_t, kPickBytes>& picks) noexcept;
@@ -52,14 +70,17 @@ struct CustomRace {
     // 2026-12-16, docs/re/new-game.md "Accept checks"): one that would take the sum of the picks given back by the
     // penalties (every taken option with a negative cost, of any column) beyond kCustomRacePenaltyLimit, and a click on
     // a food group option while the rock_eater ability is taken. Taking the rock_eater ability empties the food group.
-    enum class Click : std::uint8_t { done, refused_penalties, refused_rock_eater };
+    // A campaign may close options: refused_closed, nothing changes.
+    enum class Click : std::uint8_t { done, refused_penalties, refused_rock_eater, refused_closed };
     // `applied` (optional) receives the state with the refused click applied: the original's screen shows it while
     // the message box is open (picks readout), then the kept state returns.
     Click click_stat(const RaceRules& rules, std::size_t group, std::size_t option,
                      CustomRace* applied = nullptr) noexcept;
     Click click_government(const RaceRules& rules, std::size_t index, CustomRace* applied = nullptr) noexcept;
     Click click_ability(const RaceRules& rules, std::size_t index, CustomRace* applied = nullptr) noexcept;
-    void clear() noexcept;  // the "clear" button: nothing taken, the dictatorship
+    void clear() noexcept;  // the "clear" button: nothing taken, the dictatorship (or the first government not closed)
+    // Takes away what the limits close (the picks of the picture's race may have it).
+    void drop_closed() noexcept;
     // The sum of the picks the taken options give back, as a positive number (0 = none).
     [[nodiscard]] int penalties(const RaceRules& rules) const noexcept;
     // Whether the race may be accepted: no picks overspent (verified: the accept button refuses otherwise).

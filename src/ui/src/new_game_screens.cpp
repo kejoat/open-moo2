@@ -876,7 +876,160 @@ void NewGameOptionsScreen::look_again() {
     }
 }
 
+// ---- the page before a campaign (#994) ----
+
+void NewGameOptionsScreen::limit(OptionLimits limits) {
+    limits_ = std::move(limits);
+    wanted_ = state_.settings.random_players ? 0 : state_.settings.players;
+}
+
+// What a click goes through; of the empires those that fit into the chosen size.
+std::vector<int> NewGameOptionsScreen::open_values(std::size_t option) const {
+    std::vector<int> out = limits_->values[option];
+    if (static_cast<sim::OptionKind>(option) == sim::OptionKind::players) {
+        const int most = sim::most_empires(state_.settings.galaxy_size, limits_->galaxy);
+        std::erase_if(out, [&](int n) { return n > most; });
+    }
+    return out;
+}
+
+void NewGameOptionsScreen::step_limited(std::size_t option, int by) {
+    sim::NewGameSettings& s = state_.settings;
+    const auto kind = static_cast<sim::OptionKind>(option);
+    const bool players = kind == sim::OptionKind::players;
+    const std::vector<int> values = open_values(option);
+    if (values.size() < 2) {
+        return;
+    }
+    const int now = !players ? int{sim::option_index(s, kind)} : s.random_players ? 0 : int{s.players};
+    const auto count = static_cast<std::ptrdiff_t>(values.size());
+    const std::ptrdiff_t at = std::ranges::find(values, now) - values.begin();
+    const int next = values[static_cast<std::size_t>(((at < count ? at : 0) + by + count) % count)];
+    const auto value = static_cast<std::uint8_t>(next);
+    switch (kind) {
+        case sim::OptionKind::difficulty:
+            s.difficulty = value;
+            break;
+        case sim::OptionKind::galaxy_size: {
+            s.galaxy_size = value;
+            // The number the player wished comes back as soon as it fits.
+            constexpr auto kPlayers = static_cast<std::size_t>(sim::OptionKind::players);
+            const std::vector<int> fits = open_values(kPlayers);
+            if (!fits.empty() && !s.random_players) {
+                int best = 0;
+                for (const int n : fits) {
+                    best = n <= wanted_ ? std::max(best, n) : best;
+                }
+                s.players = static_cast<std::uint8_t>(best > 0 ? best : fits.front());
+            }
+            break;
+        }
+        case sim::OptionKind::galaxy_age:
+            s.galaxy_age = value;
+            break;
+        case sim::OptionKind::players:
+            s.random_players = next == 0;
+            s.players = next == 0 ? s.players : value;
+            wanted_ = next;
+            break;
+        case sim::OptionKind::tech_level:
+            s.tech_level = value;
+            break;
+    }
+    OPENMOO2_LOG_DEBUG("ui", "campaign options: option {} set to {}", option, next);
+}
+
+// Only what is open reacts; everything else opens the box that says who has set it.
+Transition NewGameOptionsScreen::handle_limited(const InputEvent& e) {
+    const bool wheel = e.type == InputEvent::Type::mouse_wheel;
+    const bool click = e.type == InputEvent::Type::mouse_down;
+    if (!wheel && !click) {
+        return Transition::stay();
+    }
+    const bool left = click && e.button == MouseButton::left;
+    const auto who = [&] {
+        return art_->help ? Transition::push(std::make_unique<HelpBoxScreen>(
+                                art_->help, std::string{kSetByCampaign.in(limits_->language)},
+                                std::string{kSetByCampaignHelp.in(limits_->language)}))
+                          : Transition::stay();
+    };
+    for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
+        if (!kOptionPictureField[k].contains(e.pos) && !kOptionPlateField[k].contains(e.pos)) {
+            continue;
+        }
+        const bool open = limits_->values[k].size() > 1;
+        if (wheel && open && static_cast<sim::OptionKind>(k) == sim::OptionKind::players) {
+            step_limited(k, e.wheel > 0 ? 1 : -1);
+        } else if (left && open) {
+            step_limited(k, 1);
+        } else if (click && !open) {
+            return who();
+        } else if (click && art_->help && static_cast<sim::OptionKind>(k) == sim::OptionKind::players) {
+            // The game's own help knows two to eight empires only.
+            return Transition::push(std::make_unique<HelpBoxScreen>(
+                art_->help, std::string{kEmpireTitle.in(limits_->language)}, limited_tooltip(e.pos)));
+        }
+        return Transition::stay();
+    }
+    const std::array<bool*, 3> flags{&state_.settings.tactical_combat, &state_.settings.random_events,
+                                     &state_.settings.antarans};
+    for (std::size_t k = 0; k < flags.size(); ++k) {
+        if (!click || !kOptionSwitchField[k].contains(e.pos)) {
+            continue;
+        }
+        if (!limits_->switches[k]) {
+            return who();
+        }
+        *flags[k] = left ? !*flags[k] : *flags[k];
+        return Transition::stay();
+    }
+    if (left && kOptionButtonField[0].contains(e.pos)) {
+        return Transition::pop().fading(true, false);
+    }
+    return left && kOptionButtonField[1].contains(e.pos) && accept_ ? accept_(state_.settings) : Transition::stay();
+}
+
+std::string NewGameOptionsScreen::limited_tooltip(render::Point at) const {
+    const bool de = limits_->language == Language::german;
+    for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
+        if (!kOptionPictureField[k].contains(at) && !kOptionPlateField[k].contains(at)) {
+            continue;
+        }
+        const bool players = static_cast<sim::OptionKind>(k) == sim::OptionKind::players;
+        if (players && limits_->drawn) {
+            const auto [low, high] = *limits_->drawn;
+            return de ? std::format("{} bis {} Reiche, deines mitgezählt. Die Anzahl bleibt geheim.\n{}.", low, high,
+                                    kSetByCampaign.de)
+                      : std::format("{} to {} empires, you included. The number stays secret.\n{}.", low, high,
+                                    kSetByCampaign.en);
+        }
+        const std::vector<int> values = open_values(k);
+        if (limits_->values[k].size() < 2) {
+            return std::string{kSetByCampaign.in(limits_->language)};
+        }
+        if (!players) {
+            return de ? std::format("Klick: die nächste Möglichkeit. Die Kampagne lässt dir {}.", values.size())
+                      : std::format("Click: the next one. The campaign leaves you {} to choose from.", values.size());
+        }
+        std::string numbers;
+        for (const int n : values) {
+            numbers += (numbers.empty() ? "" : ", ") + (n == 0 ? std::string{"?"} : std::to_string(n));
+        }
+        return de ? std::format("Klick oder Mausrad: {} Reiche, deines mitgezählt.", numbers)
+                  : std::format("Click or mouse wheel: {} empires, you included.", numbers);
+    }
+    for (std::size_t k = 0; k < kOptionSwitchField.size(); ++k) {
+        if (kOptionSwitchField[k].contains(at) && !limits_->switches[k]) {
+            return std::string{kSetByCampaign.in(limits_->language)};
+        }
+    }
+    return {};
+}
+
 std::string NewGameOptionsScreen::tooltip(render::Point at) const {
+    if (limits_) {
+        return limited_tooltip(at);
+    }
     if (!room_) {
         return {};
     }
@@ -891,8 +1044,20 @@ std::string NewGameOptionsScreen::tooltip(render::Point at) const {
 // The original's areas; the Remake explains the number of empires itself.
 ScreenHelp NewGameOptionsScreen::help() const {
     ScreenHelp out = help::new_game(static_cast<int>(state_.settings.tech_level));
-    if (room_ && art_->help) {
+    if ((room_ || limits_) && art_->help) {
         out.own.push_back(kPlayersArea);
+    }
+    // Before a campaign a thing it has set explains who has set it, not how to change it.
+    for (std::size_t k = 0; limits_ && art_->help && k < sim::kOptionKinds; ++k) {
+        if (limits_->values[k].size() < 2) {
+            out.own.push_back(kOptionPictureField[k]);
+            out.own.push_back(kOptionPlateField[k]);
+        }
+    }
+    for (std::size_t k = 0; limits_ && art_->help && k < kOptionSwitchField.size(); ++k) {
+        if (!limits_->switches[k]) {
+            out.own.push_back(kOptionSwitchField[k]);
+        }
     }
     return out;
 }
@@ -911,12 +1076,30 @@ std::vector<HeldButton> NewGameOptionsScreen::held_buttons() const {
                        .picture = art_->switches[k][on[k] ? 0 : 1].get(),
                        .at = kOptionSwitchAt[k]});
     }
+    if (limits_) {  // what is set does not move under the pointer
+        std::erase_if(out, [&](const HeldButton& b) {
+            for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
+                if (b.field == kOptionPictureField[k] || b.field == kOptionPlateField[k]) {
+                    return limits_->values[k].size() < 2;
+                }
+            }
+            for (std::size_t k = 0; k < kOptionSwitchField.size(); ++k) {
+                if (b.field == kOptionSwitchField[k]) {
+                    return !limits_->switches[k];
+                }
+            }
+            return false;
+        });
+    }
     out.push_back({.field = kOptionButtonField[0], .picture = art_->buttons[0][1].get(), .at = kOptionsCancelAt});
     out.push_back({.field = kOptionButtonField[1], .picture = art_->buttons[1][1].get(), .at = kOptionsAcceptAt});
     return out;
 }
 
 Transition NewGameOptionsScreen::handle(const InputEvent& e) {
+    if (limits_) {
+        return handle_limited(e);
+    }
     look_again();
     if (room_ && kPlayersArea.contains(e.pos)) {
         if (e.type == InputEvent::Type::mouse_wheel) {
@@ -1052,6 +1235,7 @@ Expected<std::shared_ptr<const RaceSelectArt>, std::string> load_race_select_art
         style.outline_style = 1;
         style.outline_colour = 0;
         art->taken_note = render::layout_paragraph(*art->fonts, style, *note, kRaceTakenBox.w);
+        art->note_style = style;
     }
     if (!l.error().empty()) {
         return Unexpected<std::string>{l.error()};
@@ -1098,12 +1282,15 @@ static void draw_last_race_name(Surface& surface, const RaceSelectArt& art) {
                       art.last_race_name, nullptr);
 }
 
-// The note of a taken race, every line centred on its own.
-static void draw_taken_note(Surface& surface, const RaceSelectArt& art) {
-    render::ParagraphLayout line = art.taken_note;
+// The note of a taken or closed race, every line centred on its own.
+static void draw_race_note(Surface& surface, const RaceSelectArt& art, const render::ParagraphLayout& note) {
+    if (note.lines.empty()) {
+        return;
+    }
+    render::ParagraphLayout line = note;
     line.lines.resize(1);
-    for (std::size_t n = 0; n < art.taken_note.lines.size(); ++n) {
-        line.lines[0] = art.taken_note.lines[n];
+    for (std::size_t n = 0; n < note.lines.size(); ++n) {
+        line.lines[0] = note.lines[n];
         render::TextStyle style;
         style.font = line.style.font;
         std::int32_t width = 0;
@@ -1114,6 +1301,35 @@ static void draw_taken_note(Surface& surface, const RaceSelectArt& art) {
                                {kRaceTakenBox.x + (kRaceTakenBox.w + 1 - width) / 2,
                                 kRaceTakenBox.y + line.pitch * static_cast<std::int32_t>(n)},
                                nullptr);
+    }
+}
+
+// The button of a race that a campaign does not allow: the same colours at two fifths of their light.
+static void darken_button(Surface& surface, std::size_t button) {
+    constexpr int kPart = 2, kOf = 5;
+    const formats::Vga6Palette& screen = surface.palette();
+    std::array<std::optional<std::uint8_t>, 256> dark{};
+    const auto darkened = [&](std::uint8_t now) {
+        if (!dark[now]) {
+            const formats::Vga6 c = screen[now];
+            const std::array<int, 3> want{c.r * kPart / kOf, c.g * kPart / kOf, c.b * kPart / kOf};
+            int best = std::numeric_limits<int>::max();
+            for (std::size_t i = 0; i < screen.size(); ++i) {
+                const int r = screen[i].r - want[0], g = screen[i].g - want[1], b = screen[i].b - want[2];
+                if (const int d = r * r + g * g + b * b; d < best) {
+                    best = d;
+                    dark[now] = static_cast<std::uint8_t>(i);
+                }
+            }
+        }
+        return *dark[now];
+    };
+    const render::Point at = race_button_origin(button);
+    render::Framebuffer8& pixels = surface.pixels();
+    for (std::int32_t y = at.y; y < at.y + kRaceButtonHeight; ++y) {
+        for (std::int32_t x = at.x; x < at.x + kRaceButtonWidth; ++x) {
+            pixels.put({x, y}, darkened(pixels.at({x, y})));
+        }
     }
 }
 
@@ -1128,8 +1344,8 @@ void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSele
     if (art.portrait_palettes[h]) {
         surface.apply(*art.portrait_palettes[h]);
     }
-    if (state.taken[h]) {
-        draw_taken_note(surface, art);
+    if (state.taken[h] || state.closed[h]) {
+        draw_race_note(surface, art, state.taken[h] ? art.taken_note : state.closed_note);
     } else if (state.portrait_visible) {
         surface.draw(*art.portraits[h], {54, 63});
     }
@@ -1143,7 +1359,9 @@ void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSele
     for (std::size_t b = 0; b < kRaceButtons - (state.picture_mode && !last_race ? 1 : 0); ++b) {
         const auto& button = last_race && b == kRaceButtons - 1 ? art.last_race_button : art.buttons[b];
         surface.draw(*button[0], race_button_origin(b));
-        if (b == h && state.lit) {
+        if (state.closed[b]) {
+            darken_button(surface, b);
+        } else if (b == h && state.lit) {
             surface.draw(*button[1], race_button_origin(b));  // the highlight is a delta over frame 0
         }
     }
@@ -1151,7 +1369,7 @@ void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSele
         render::draw_paragraph(surface.pixels(), *art.fonts, art.last_race_description, kRaceDescriptionAt, nullptr);
         draw_last_race_name(surface, art);
     }
-    if (!state.picture_mode && !state.taken[h]) {
+    if (!state.picture_mode && !state.taken[h] && !state.closed[h]) {
         render::draw_paragraph(surface.pixels(), *art.fonts, art.descriptions[h], kRaceDescriptionAt, nullptr);
     }
 }
@@ -1161,6 +1379,14 @@ RaceSelectScreen::RaceSelectScreen(std::shared_ptr<const RaceSelectArt> art, Cho
     state_.picture_mode = picture_mode;
     if (picture_mode) {
         state_.highlight = kRaceButtons - 1;  // the pointer comes from the custom button: its portrait shows
+    }
+}
+
+void RaceSelectScreen::set_closed(const std::array<bool, kRaceButtons>& closed, std::string_view note) {
+    state_.closed = closed;
+    if (art_->fonts) {
+        state_.closed_note =
+            render::layout_paragraph(*art_->fonts, art_->note_style, render::utf8_to_font_text(note), kRaceTakenBox.w);
     }
 }
 
@@ -1181,9 +1407,9 @@ std::vector<HeldButton> RaceSelectScreen::held_buttons() const {
         const bool last_race = state_.picture_mode && b == kRaceButtons - 1;
         // Lit under the pointer, dark while it is held.
         out.push_back({.field = {o.x, o.y, kRaceButtonWidth, kRaceButtonHeight},
-                       .picture = state_.taken[b] ? nullptr
-                                  : last_race     ? art_->last_race_button[0].get()
-                                                  : art_->buttons[b][0].get(),
+                       .picture = state_.taken[b] || state_.closed[b] ? nullptr
+                                  : last_race                         ? art_->last_race_button[0].get()
+                                                                      : art_->buttons[b][0].get(),
                        .at = o});
     }
     return out;
@@ -1198,8 +1424,8 @@ Transition RaceSelectScreen::handle(const InputEvent& e) {
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
         if (const auto b = button_at(e.pos)) {
             state_.highlight = *b;
-            state_.lit = !state_.taken[*b];
-            OPENMOO2_LOG_DEBUG("ui", "race selection: race {} clicked, taken {}", *b, state_.taken[*b]);
+            state_.lit = !state_.taken[*b] && !state_.closed[*b];
+            OPENMOO2_LOG_DEBUG("ui", "race selection: race {} clicked, free {}", *b, state_.lit);
             if (choose_ && state_.lit) {
                 OPENMOO2_LOG_DEBUG("ui", "race selection: race {} chosen", *b);
                 return choose_(static_cast<std::uint8_t>(*b));
@@ -2085,9 +2311,25 @@ CustomRaceScreen::CustomRaceScreen(std::shared_ptr<const CustomRaceArt> art, con
 
 // Shows the warning box; `shown` is on the sheet until it closes, then the old state returns.
 void CustomRaceScreen::refuse(std::size_t message, const sim::CustomRace& shown) {
+    refuse(art_->refusals[message], shown);
+}
+
+// The game's own sentence names its limit of picks given back; a campaign may have another one.
+std::string CustomRaceScreen::too_much_given_back() const {
+    const int limit = state_.race.limits.give_back;
+    if (limit == sim::kCustomRacePenaltyLimit) {
+        return art_->refusals[1];
+    }
+    return render::utf8_to_font_text(
+        language_ == Language::german
+            ? std::format("In dieser Kampagne geben Schwächen höchstens {} Punkte zurück.", limit)
+            : std::format("In this campaign weak sides give back {} picks at most.", limit));
+}
+
+void CustomRaceScreen::refuse(std::string text, const sim::CustomRace& shown) {
     kept_ = state_.race;
     state_.race = shown;
-    state_.warning = art_->refusals[message];
+    state_.warning = std::move(text);
     state_.warning_frame = 0;
     state_.warning_step = 1;
 }
@@ -2200,7 +2442,9 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
                                static_cast<int>(o.kind), o.group, o.index, static_cast<int>(result),
                                state_.race.picks_left(art_->rules));
             if (result == sim::CustomRace::Click::refused_penalties) {
-                refuse(1, shown);
+                refuse(too_much_given_back(), shown);
+            } else if (result == sim::CustomRace::Click::refused_closed) {
+                refuse(render::utf8_to_font_text(kPickNotHere.in(language_)), state_.race);
             } else if (result == sim::CustomRace::Click::refused_rock_eater) {
                 refuse(0, shown);
             }
