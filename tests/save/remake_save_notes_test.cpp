@@ -53,9 +53,9 @@ TEST_CASE("remake save: the notes on the map are kept", "[save][notes]") {
     CHECK(parse_remake_save(*none, "n.omsave")->map_notes.empty());
 }
 
-// A bad line costs itself, not the save (#1264). A bad mark of an empire takes its notes along: they would go to the
-// empire before.
-TEST_CASE("remake save: a note that is not text is left out, the game is saved", "[save][notes]") {
+// A bad line does not cost the save (#1264): a note keeps what is text. A bad mark of an empire takes its notes along:
+// they would go to the empire before.
+TEST_CASE("remake save: a note that is not text is mended, the game is saved", "[save][notes]") {
     using Lines = std::vector<std::string>;
     const auto kept = [](const Lines& lines) {
         const auto bytes = serialize_remake_save(game(lines), "n.omsave");
@@ -67,8 +67,8 @@ TEST_CASE("remake save: a note that is not text is left out, the game is saved",
         return read->map_notes;
     };
     CHECK(kept({"@0", "3 attack a\x01", "4 own", "", "5 own \xFF", "@1", "6 own " + std::string(1100, 'x'), "7 own"}) ==
-          Lines{"@0", "4 own", "@1", "7 own"});
+          Lines{"@0", "3 attack a?", "4 own", "5 own ?", "@1", "6 own " + std::string(1018, 'x'), "7 own"});
     CHECK(kept({"@0", "3 attack", "@1\x02", "4 own", "5 own", "@2", "6 own"}) ==
           Lines{"@0", "3 attack", "@2", "6 own"});
-    CHECK(kept({std::string("a\x01", 2)}).empty());
+    CHECK(kept({std::string("a\x01", 2)}) == Lines{"a?"});
 }

@@ -7766,7 +7766,7 @@
 			"play": "no",
 			"default": {
 				"remake": "on",
-				"classic": "off"
+				"classic": "on"
 			},
 			"evidence": {
 				"mark": "static",

@@ -206,6 +206,25 @@ TEST_CASE("seats: the goal of a fleet in flight that still takes orders is not s
         REQUIRE_FALSE(save::apply_turn_state(*game, *state, "test").has_value());
         CHECK(seen_of_second(*game) == open);
     }
+    // On its way it can pass right over a star that is not its goal: that one stays a secret, too.
+    int third = 0;
+    while (third == theirs || third == own) {
+        ++third;
+    }
+    REQUIRE(third < state->num_stars);
+    state->stars.w16(third, kStarX, state->stars.u16(theirs, kStarX) + 7);
+    state->stars.w16(third, kStarY, state->stars.u16(theirs, kStarY));
+    for (const std::uint16_t ship : ships) {
+        state->ships.w8(ship, kShipMode, 1);
+        state->ships.w16(ship, kShipStar, 500 + theirs);
+        state->ships.w8(ship, kShipTurns, 3);
+        state->ships.w16(ship, kShipX, state->stars.u16(third, kStarX));
+        state->ships.w16(ship, kShipY, state->stars.u16(third, kStarY));
+    }
+    REQUIRE_FALSE(save::apply_turn_state(*game, *state, "test").has_value());
+    CHECK(seen_of_second(*game).find(" " + std::to_string(theirs) + " 3 ") == std::string::npos);
+    CHECK(seen_of_second(*game, save::SidecarMode::classic).find(" " + std::to_string(theirs) + " 3 ") !=
+          std::string::npos);
     // One person at the computer against computer players sees what he always saw.
     state->players.w8(1, 0x28, 1);
     REQUIRE_FALSE(save::apply_turn_state(*game, *state, "test").has_value());

@@ -300,6 +300,7 @@ Per AI `i` and human `j` that have met, with no message queued yet (`message` = 
   empire (message 0x7D, BC word / tech byte / third empire in +0x7CC / +0x7DC / +0x7E4): candidates are met by both, not at war with the other, disliked
   (attitude <= -50), with the AI's war counter against them >= 20 and a positive +0x6EF value larger than theirs; the original then divides the +0x6EF values of the record
   **after the last empire** (a stray register holds the loop end instead of the chosen empire), so the level is `+0x6EF[n] / (+0x6EF[n] + 1)` of that empty slot, at most 6.
+  With eight empires the slot is not empty: its word is +0x6FF of empire 0 (R138, `original-bugs.md`).
   Every wish path ends by clearing the wish pressure (+0x817) of both sides (0x27507).
 
 **6.8 Tech swap and peace partner (part 3, #110; verified (oracle) 2026-12-15).**

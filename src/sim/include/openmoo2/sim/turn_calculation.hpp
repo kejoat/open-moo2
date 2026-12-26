@@ -12,10 +12,12 @@
 //  0  every recording from before this number (until 2026-12-25)
 //  1  2026-12-25, the first one with a number
 //  2  2026-12-26, spy leaders at a blackout (#1223), the offer that waits behind a hero found at a star (#1221)
+//  3  2026-12-26, a computer empire that finds no research to finish looks again (#1267: under the switch
+//     fix.research.ai_pick_nothing_finishable, which older recordings may hold)
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 2;
+inline constexpr std::uint32_t kTurnCalculation = 3;
 
 }  // namespace openmoo2::sim
