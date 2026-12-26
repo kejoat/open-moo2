@@ -240,7 +240,7 @@ TEST_CASE("the user's home folder never stands in a log line or breadcrumb", "[c
     INFO(line);
     CHECK(line.ends_with("file '~/games/a.sav', other '" + home + "x/b', again ~/c"));
     OPENMOO2_LOG_SCOPE("Home", "file={}/x", home);
-    CHECK(openmoo2::log::current_scopes().back().values == "file=~/x");
+    CHECK(openmoo2::log::current_scopes().back().values == "file=x");  // of a path only its last part (#1338)
 }
 
 TEST_CASE("log: control signs of a foreign text stand there as numbers (#1063)", "[core][log]") {
