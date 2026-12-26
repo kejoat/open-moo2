@@ -143,11 +143,26 @@ first meeting waits for the file. A changed file is read again, and so is one th
   language in which limits and overflows are proved when it is compiled. Our own lines around it are not proved, so they are few: `picture_file.cpp`.
 - How it comes in: a recipe in `cmake/vcpkg-ports/openmoo2-wuffs` loads the project's release file, one C file, and checks its hash. We compile it ourselves
   (`wuffs_library.cpp`), only the parts named in `wuffs_parts.hpp`, so the memory check and the fuzzer see into it. Its special code for single processors is off.
-- **On Windows that one file is compiled without optimisation.** The library's proof counts for its source, not for what a compiler makes of it: MSVC with `/O2` lost a check in the
-  reader of packed BMP files, which then read behind a cut file (found by our test, 2026-12-26). It costs little: a JPEG of 7680x2160 takes about 0.9 seconds instead of 0.3, once
-  a run of the program. The test "what lies in memory behind the end of a file is never read" looks for such a fault with every compiler; run it in an optimised build after each new version.
+- On Windows that one file is compiled without optimisation, see "A check that the compiler dropped" below.
 - Not taken in, though the library has them: QOI, netpbm, WBMP, ETC2, NIE, handsum and thumbhash. Hardly a player has a painting in one of them, and every reader is one more way in.
 - Fuzz target `fuzz_picture` with seeds of our own making (`tests/fuzz/make_picture_seeds.py`). New versions: [`../release.md`](../release.md).
+
+### A check that the compiler dropped
+
+Found by our own test on 2026-12-26, before the library was in any release: a packed BMP file that was cut was read behind its end, one byte or more, in the optimised Windows build.
+
+- **What happens.** The library unpacks such a file in a loop with a state: state 0 reads the first byte of a pair, states 1 and 2 the second. Each state first compares the
+  read position with the end of the data. MSVC 19.52 with `/O2` or `/Ox` sees that state 0 always goes on to state 1 or 2 and jumps there directly, but to the place *behind* their
+  comparison, as if the one in state 0 still counted. In between the position has moved on by one byte (seen in the machine code it writes).
+- **Whose fault it is.** By our reading the compiler's: the source compares every time, and we found nothing in it that would allow leaving a comparison out. The library's proof covers its
+  source, not what a compiler makes of it. With `/Od`, `/O1`, or `/O2` and the stage of the optimiser switched off that joins such jumps (`/d2SSAOptimizer-`), the result is right.
+- **How it is stopped.** `wuffs_library.cpp` has `#pragma optimize("", off)` for MSVC. It stands in the source and not in the build options, so it holds for every Windows build: the release,
+  the checked one and those of the server. `/O1` was right in the trial too, but only without the optimiser no other place can be hit that we have not seen.
+- **Price.** A picture of 7680x2160, the largest shape we know, takes 0.8 (JPEG) or 1.6 seconds (WebP) instead of 0.3 or 0.6, once a run of the program.
+- **Linux.** Not affected: GCC 15.2 with `-O2` (the release) and `-O3`, and Clang 21 with `-O2`. There the file is optimised as usual.
+- **How it stays so.** The test "what lies in memory behind the end of a file is never read" reads every cut file with different bytes behind it, in every format; it fails in an optimised build
+  without the line above. The memory check on Linux cannot find such a fault, because it runs without optimisation and with another compiler. So these tests have to run in an optimised build of
+  every compiler we ship with, after each new version of the library or of a compiler ([`../release.md`](../release.md)).
 
 ## Limits of the trial
 
