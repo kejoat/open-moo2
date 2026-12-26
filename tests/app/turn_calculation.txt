@@ -1,11 +1,12 @@
 # How turns are calculated (#1102, src/sim/include/openmoo2/sim/turn_calculation.hpp, docs/design/replay.md).
 # Written by openmoo2_tests "[.write-turn-calculation]", read by tests/app/same_game_test.cpp. Three made-up
 # games of 50 turns: the options they were begun with, their beginnings, and a check number after every tenth turn.
-number 2
+number 3
 rules b2052e7528bd2e65784e1a8bd25ed4353ae23f0f9b8e3d29cea4e24f15482b4a
 recommended fix.ai.character_picks
 recommended fix.ai.colony_worth_flags
 recommended fix.ai.fighter_space
+recommended fix.ai.secret_attacks
 recommended fix.colony.base_needs_place
 recommended fix.colony.bought_item_locked
 recommended fix.colony.lost_refit_officer
@@ -52,6 +53,8 @@ recommended fix.design.own_prices
 recommended fix.design.refit_condition
 recommended fix.design.refit_value
 recommended fix.design.tech_of_player_zero
+recommended fix.diplomacy.demand_dear_tech
+recommended fix.diplomacy.exchange_demanded_tech
 recommended fix.diplomacy.human_exchange_list
 recommended fix.diplomacy.relation_overflow
 recommended fix.diplomacy.spy_truce_pair
@@ -141,6 +144,7 @@ recommended opt.ui.refit_price_shown
 none -fix.colony.bought_item_locked
 none -fix.combat.fled_ship_saved
 none -fix.design.refit_value
+none -fix.diplomacy.exchange_demanded_tech
 none -fix.events.monster_end_told
 none -fix.newgame.mutation_choices
 none -fix.ui.battle_report_names
