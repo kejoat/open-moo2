@@ -224,12 +224,21 @@ TEST_CASE("picture size: automatic, Classic, Off, Fill and the scenes are as bef
             }
             CHECK(step_for(window, step, {}) == 0);  // a screen that gains nothing: the colony
             CHECK(same(player, Widescreen::off, false));
-            CHECK(same(player, Widescreen::fill, false));
             CHECK(layout(classic, Widescreen::crisp, window, step).logical == Size{640, 480});
             // So is a step the window has no room for, and the automatic one itself.
             const int largest = std::min(window.w / 640, window.h / 480);
             const int automatic = layout(player, Widescreen::crisp, window, 0).scale;
             CHECK(same(player, Widescreen::crisp, false) == (step == 0 || step > largest || step == automatic));
+            // "Fill" takes the same steps, and has the window's largest whole one to choose as well (#1117).
+            const int filled = layout(player, Widescreen::fill, window, 0).scale;
+            CHECK(same(player, Widescreen::fill, false) == (step == 0 || step > largest || step == filled));
+            if (const auto chosen = layout(player, Widescreen::fill, window, step); chosen.chosen) {
+                const auto crisp = layout(player, Widescreen::crisp, window, step);
+                CHECK(chosen.logical == crisp.logical);
+                CHECK(chosen.dest == crisp.dest);
+                CHECK(chosen.dest.w >= window.w);
+                CHECK(chosen.dest.h >= window.h);
+            }
         }
     }
     // Classic never sees the value: it is not among the settings it takes from the file.
@@ -264,7 +273,9 @@ TEST_CASE("picture size: a chosen step uses every column and row of the window (
     CHECK(step_for({2560, 1440}, 1, {1280, 720}) == 2);
     CHECK(step_for({1920, 1080}, 1, {961, 540}) == 1);
     CHECK(step_for({1366, 768}, 2, kEndless) == 0);  // no room for 2
-    CHECK(step_for({3840, 2160}, 2, kEndless, Widescreen::fill) == 0);
+    CHECK(step_for({3840, 2160}, 2, kEndless, Widescreen::fill) == 2);
+    CHECK(step_for({3840, 2160}, 2, {960, 540}, Widescreen::fill) == 4);  // 480 rows before, all of 540 now
+    CHECK(step_for({3840, 2160}, 2, {854, 480}, Widescreen::fill) == 0);
     CHECK(step_for({3840, 2160}, 2, kEndless, Widescreen::off) == 0);
     app::Options classic;
     classic.presentation = app::Presentation::classic;
@@ -278,7 +289,11 @@ TEST_CASE("picture size: a chosen step uses every column and row of the window (
     CHECK(factor({2560, 1440}, 2) == 1);
     CHECK(factor({5120, 2880}, 3) == 2);
     CHECK(factor({1280, 720}, 1) == 1);
-    CHECK(app::box_factor({3840, 2160}, player, Widescreen::fill, 2) == 1);
+    // With "Fill" the largest whole step stands for the softened picture; without a step nothing changes.
+    CHECK(app::box_factor({3840, 2160}, player, Widescreen::fill, 2) == 2);
+    CHECK(app::box_factor({3840, 2160}, player, Widescreen::fill, 4) == 1);
+    CHECK(app::box_factor({1920, 1080}, player, Widescreen::fill, 1) == 2);
+    CHECK(app::box_factor({3840, 2160}, player, Widescreen::fill, 0) == 1);
 }
 
 TEST_CASE("picture size: every screen fills the window, and what is pointed at is what is drawn there (#454)",
@@ -453,11 +468,18 @@ TEST_CASE("picture size: from the map to a colony and back nothing moves (#454)"
 
 namespace {
 
+// The settings with "Crisp", where the automatic size is a whole one in most windows.
+ComfortSettings crisp() {
+    ComfortSettings out;
+    out.widescreen = Widescreen::crisp;
+    return out;
+}
+
 // The page Graphics over a window of any size.
 struct Page {
     Size window{3840, 2160};
     app::PictureRow row{[this] { return window; }};
-    ComfortSettings values;
+    ComfortSettings values = crisp();
 
     std::string shown(Language language = Language::english) {
         row.refresh(values);
@@ -490,7 +512,7 @@ TEST_CASE("picture size: the row offers the steps of the window, the next click 
     page.click();
     page.click();
     page.click();
-    CHECK(page.values == ComfortSettings{});  // round again
+    CHECK(page.values == crisp());  // round again
 
     page.window = {1920, 1080};
     CHECK(page.shown() == "Automatic (2x)");
@@ -501,10 +523,10 @@ TEST_CASE("picture size: the row offers the steps of the window, the next click 
     page.click();
     CHECK(page.shown() == "1x");
     page.window = {640, 480};
-    page.values = {};
+    page.values = crisp();
     CHECK(page.shown() == "Automatic (1x)");
     page.click();
-    CHECK(page.values == ComfortSettings{});  // there is nothing else, and the page says why
+    CHECK(page.values == crisp());  // there is nothing else, and the page says why
     REQUIRE(page.row.note(page.row.row()));
     CHECK(page.row.note(page.row.row())->en == "This window is too small for another size.");
     for (const Size window : {Size{3840, 1080}, Size{3840, 1200}, Size{1440, 2560}}) {
@@ -547,13 +569,21 @@ TEST_CASE("picture size: a step from another window stays chosen, and the page s
     CHECK(page.values.picture_size == 1);  // looking changes nothing
 }
 
-TEST_CASE("picture size: only with Crisp, and Defaults sets back both (#454)", "[app][settings][picture-size]") {
+TEST_CASE("picture size: with Fill, too, not with Off, and Defaults sets back both (#454, #1117)",
+          "[app][settings][picture-size]") {
     app::PictureRow row([] { return Size{3840, 2160}; });
     ComfortSettings values;
     values.widescreen = Widescreen::crisp;
     CHECK_FALSE(app::picture_size_lock(values, row.row()));
     values.widescreen = Widescreen::fill;
-    CHECK(app::picture_size_lock(values, row.row()));
+    CHECK_FALSE(app::picture_size_lock(values, row.row()));
+    // Automatic is softened there, so the window's largest whole step is a choice of its own.
+    app::PictureRow filled([] { return Size{1920, 1080}; });
+    filled.refresh(values);
+    REQUIRE(filled.row().choices.size() == 3);
+    CHECK(filled.row().choices[0].label.en == "Automatic (2.3x)");
+    CHECK(filled.row().choices[1].label.en == "2x");
+    CHECK(filled.row().choices[2].label.de == "1x");
     values.widescreen = Widescreen::off;
     CHECK(app::picture_size_lock(values, row.row()));
     ui::SettingRow other;
