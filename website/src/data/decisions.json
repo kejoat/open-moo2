@@ -2,6 +2,42 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q107",
+			"when": "now",
+			"issue": 1094,
+			"title": "Rules of a running game: do the window and the warning look right?",
+			"asked": "2026-12-26",
+			"about": "As you decided, harmless rules of a running game can now be changed in the Remake: 121 of the 174 switches. The other 53 are locked, most of them because they only count while a galaxy is made. You get there with F10 on the galaxy map, page Gameplay, Rules of this game. After Accept a window lists what changes and warns you, and before anything changes the game is saved as a kept game, so you can always go back. Nothing is built in before you have seen it. The one thing to choose is how a locked rule looks in the list.",
+			"points": [
+				{ "title": "Several people at one computer", "rows": [{"label": "Built like this", "text": "The rules can be changed as long as nobody has ended the turn, and the warning says: only when all agree. You sit together, so one question is enough."}] },
+				{ "title": "Campaigns", "rows": [{"label": "Built like this", "text": "In a campaign nothing can be changed: its author sets the rules, and every new map takes them from there again."}] }
+			],
+			"pictures": [
+				{ "title": "a) Locked rules are dark", "note": "The Rules window in a running game. The pointer is on a locked rule, so the reason stands below.", "images": [
+					{ "file": "q107-1.webp", "label": "English", "alt": "Rules window, locked rules dark, English", "width": 640, "height": 480 },
+					{ "file": "q107-2.webp", "label": "German", "alt": "Rules window, locked rules dark, German", "width": 640, "height": 480 }
+				] },
+				{ "title": "b) Locked rules are as bright as the others", "note": "The same moment.", "images": [
+					{ "file": "q107-3.webp", "label": "English", "alt": "Rules window, locked rules bright, English", "width": 640, "height": 480 },
+					{ "file": "q107-4.webp", "label": "German", "alt": "Rules window, locked rules bright, German", "width": 640, "height": 480 }
+				] },
+				{ "title": "The warning after Accept", "note": "It lists what goes on or off and names the copy of the game. Cancel changes nothing.", "images": [
+					{ "file": "q107-5.webp", "label": "English", "alt": "Warning before the rules change, English", "width": 640, "height": 480 },
+					{ "file": "q107-6.webp", "label": "German", "alt": "Warning before the rules change, German", "width": 640, "height": 480 }
+				] },
+				{ "title": "Repairs that came later", "note": "A game begun before some repairs existed: they are marked new and stay off until you switch them on.", "images": [
+					{ "file": "q107-7.webp", "label": "English", "alt": "Rules window with new entries, English", "width": 640, "height": 480 },
+					{ "file": "q107-8.webp", "label": "German", "alt": "Rules window with new entries, German", "width": 640, "height": 480 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "Locked rules are dark", "means": "What you can change stands out at once. The dark lines are harder to read; point at one and its name and the reason stand below in normal brightness." },
+				{ "key": "b", "name": "Locked rules are as bright as the others", "means": "Every line is easy to read. Only the word \"locked\" at the end of the line tells you that a click does nothing." }
+			],
+			"recommend": "a",
+			"why": "In a list of 135 lines you look for what you can change, and that is what the dark lines help with."
+		},
+		{
 			"id": "Q106",
 			"when": "now",
 			"issue": 1387,
