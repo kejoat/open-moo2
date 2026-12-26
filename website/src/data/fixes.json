@@ -8277,12 +8277,15 @@
 			]
 		},
 		{
-			"id": "none.hotseat.system_question",
-			"state": "open",
+			"id": "fix.ui.system_question_side",
+			"former": [
+				"none.hotseat.system_question"
+			],
+			"state": "switch",
 			"group": "screens",
 			"title": {
-				"en": "Two people talk: the wrong ambassador asks",
-				"de": "Zwei Personen verhandeln: Der falsche Botschafter fragt"
+				"en": "The right ambassador offers a system",
+				"de": "Der richtige Botschafter bietet ein System an"
 			},
 			"sees": {
 				"en": "Someone is offered a star system, and their own ambassador asks whether they want it.",
@@ -8297,11 +8300,15 @@
 				"de": "Der Botschafter dessen, der es anbietet."
 			},
 			"basis": "judgement",
-			"reason": {
-				"en": "Known, but no switch is planned yet and no decision is recorded.",
-				"de": "Bekannt, aber noch kein Schalter geplant und keine Entscheidung festgehalten."
+			"repair": {
+				"en": "The question has the picture and the name of the one who offers the system, as every other question of such a talk. No answer and no draw changes.",
+				"de": "Die Frage hat das Bild und den Namen dessen, der das System anbietet, wie jede andere Frage einer solchen Verhandlung. Keine Antwort und keine Zufallszahl ändert sich."
 			},
 			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
 			"evidence": {
 				"mark": "verified",
 				"how": [
@@ -8311,12 +8318,20 @@
 				"date": "2026-12-20",
 				"doc": "docs/re/hotseat.md"
 			},
-			"issue": 291,
+			"issue": 1384,
+			"commit": null,
+			"built": "2026-12-26",
 			"history": [
 				{
 					"date": "2026-12-20",
 					"event": "found",
 					"issue": 291
+				},
+				{
+					"date": "2026-12-26",
+					"event": "built",
+					"issue": 1384,
+					"commit": null
 				}
 			]
 		},
