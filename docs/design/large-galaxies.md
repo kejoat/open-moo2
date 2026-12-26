@@ -1,10 +1,9 @@
 # Larger galaxies and more players (issue #163)
 
-Status 2026-12-17. Owner decision D3 of 2026-12-15 ([`open-decisions.md`](open-decisions.md), ADR
+Status 2026-12-26: the steps 1 (more stars, and wide shapes), 2 (fixed sizes) and 4 (up to 13 empires) are built; step 3 (more colonies and ships) and step 5 (more than 254 stars) are not. Owner decision D3 of 2026-12-15 ([`open-decisions.md`](open-decisions.md), ADR
 [0013](../decisions/0013-scope-and-phases.md)): **larger galaxies and more players than the original are Remake
 (Modern) options in 1.0**; Classic keeps the original's limits. This note lists the limits of the original and of the
-ported simulation, which of them a Remake option may raise and what each raise touches, and the plan in steps. Step 1
-(more stars on a larger map) is implemented; the later steps are proposals.
+ported simulation, which of them a Remake option may raise and what each raise touches, and the plan in steps.
 
 Related: ADR [0005](../decisions/0005-architecture-and-determinism.md) (records with the original's fields and
 capacities), ADR [0006](../decisions/0006-rule-set-and-options.md) and [`rule-options.md`](rule-options.md) (options,
@@ -33,7 +32,7 @@ original are limits of the port too, unless a step lifts them. "Where" names the
 |---|---|---|---|
 | Stars and map size | 1 (done) | 1.5, 2 or 3 times the stars of each size (up to 213) on a map 1.2, 1.4 or 1.8 times as wide and high, plain or wide; technically up to 254 stars | generator, slot counts of the star and planet tables at run time, lane marks of stars from 72 on, byte reads of star numbers, AI table strides, save layer and Remake save, map scale |
 | Colonies and ships | 3 | colony slots in proportion to the planets, more ship slots | colony references held in bytes (audit), AI tables per colony and per ship, the planet limit of the generator, `turn.ship_slot_cap` |
-| More players | 4 | up to 13 empires, each race once (decided 2026-12-23) | record layout 2 of the star, player and ship tables (a wider bit per empire, per-empire arrays, new owner codes for the special owners), every AI loop over 8 empires, diplomacy and council, the message queue, banner colours and the screens with one row per empire, the new game screen; Remake save layout 2 with a migration from layout 1. How many each galaxy holds: [`more-empires.md`](more-empires.md), section 2.6 |
+| More players | 4 (done, #434) | up to 13 empires, each race once (decided 2026-12-23) | record layout 2 of the star, player and ship tables (a wider bit per empire, per-empire arrays, new owner codes for the special owners), every AI loop over 8 empires, diplomacy and council, the message queue, banner colours and the screens with one row per empire, the new game screen; Remake save layout 2 with a migration from layout 1. How many each galaxy holds: [`more-empires.md`](more-empires.md), section 2.6 |
 | More than 254 stars | 5 (only if wanted) | star numbers as words | layout 2 of the planet and star records, the AI caches, the ship location encoding (500 / 1000 bases) |
 
 A raise is always a Remake option (or a Remake new game setting), never Classic. With the option off the game is the
@@ -143,7 +142,7 @@ menus may stand at another scale than the map, so the start asks `app::map_canva
 scale that goes with it.
 
 **Slots**: the star table has `max(72, stars + 1)` slots (73 at least with the wide shape), the planet table five per star slot. Colonies (250), ships
-(500), leaders (67) and players (8) keep the original's tables. With 142 stars or more an empire may therefore meet the end of
+(500) and leaders (67) keep the original's tables, players too up to 8 empires ([`more-empires.md`](more-empires.md) for more). With 142 stars or more an empire may therefore meet the end of
 the colony table late in a game (the original's refusal applies: no new colony when no slot is free); step 3 lifts it.
 
 **Simulation** (all of it behind the slot counts; with 72 slots every value is the original's):
@@ -195,5 +194,5 @@ and tables, data-gated) and the turn parity test run unchanged.
 
 - Step 2 (S44): fixed steps instead of the one switch, for example 1x, 1.5x, 2x and 3x, no free number. Built (#435).
 - Step 4 (S43): up to 13 empires, as many as there are races, each race only once; a custom race takes the place of the
-  race whose picture it uses. Open for the design: the colours of the five further empires (the player's data has eight
-  banner colours) and how screens with one row per empire show 13.
+  race whose picture it uses. Built (#434): the five further empires have colours made from those of the player's data (#616), and the screens
+  with one row per empire show 13 (#631, #632; S88, S89, S92): [`more-empires.md`](more-empires.md).

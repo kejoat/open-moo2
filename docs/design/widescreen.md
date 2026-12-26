@@ -1,6 +1,6 @@
 # Widescreen (issue #164)
 
-Status 2026-12-20. Presentation level 2 of [ADR 0004](../decisions/0004-engine-and-presentation.md): screens with a
+Status 2026-12-26: everything here is built. Presentation level 2 of [ADR 0004](../decisions/0004-engine-and-presentation.md): screens with a
 scrollable view use the extra width, every other screen stays as it is and is centred on a filled background. **No new
 or redrawn graphics**: everything shown comes from the player's own data at run time. A high-resolution interface stays
 out of scope (open-decisions D1). Remake only; Classic keeps 640x480 and its pixels.
@@ -658,27 +658,22 @@ Runs with `--headless`, `--snap`, `--snap-at` or `--input-script` ignore the set
 
 ## Limits
 
-- The council, the audience and all others do not use the extra width. Each would need a layout of its own.
+- The painted scenes (council, audience, news, the invaders' room) keep the original's layout of 640 columns; what stands beside them says "The painted scenes".
 - Nothing that is a rule depends on the visible area: the map is a view only.
 
 With the comforts (#234): tooltips and messages are drawn over the whole picture; the question what lies under the
 pointer is asked in the pixels of the screen on top. Shift + Tab centres a zoomed-in map on the fleet's star. The F1
 list names the wheel and the arrow keys.
 
-## Open questions for the owner
+## Decided
 
-1. Answered (Q86, #1055): `fill` is the default for new players.
-2. Answered (S49): no strips and no uneven dots, the screens fill the height at whole pixels ([`tall-screens.md`](tall-screens.md)).
-3. Scrolling when the pointer touches the window's edge: wanted? (Not built: it disturbs in a window.)
-4. The council: wanted in a wide layout? Proposal: no, its scene is a single picture.
-5. The added columns of the two lists follow the widescreen setting and have no switch of their own. Proposal: keep it so.
-6. Sorting by morale, growth, distance or owner: wanted? (Not built: the sort buttons are pictures of the game, new ones
-   would have to be put together from them.)
-7. The leaders screen gives its rows 60 to 121 columns, although no text needs them. Proposal: keep it, because the two
-   halves stay in balance. The alternative is one more ship in a row and rows of the original's width.
-8. The build screen shows a long building list in two columns. Proposal: keep it; the alternative is the original's one
-   column in small letters, with all the extra width for the description.
-9. The battle's panel is spread over the window. Proposal: keep it; the alternative is one piece in the middle.
-10. Ground combat: the armies and their boxes stand at the edges of the window. Proposal: keep it; the alternative is the original's distance in
-    the middle, where new troops would appear on open ground.
-11. Ship design: the two added columns (cost and space of all weapons of a row) follow the widescreen setting. Proposal: keep it so.
+Nothing is open here (2026-12-26). Where the reason matters:
+
+- `fill` is the default for new players (Q86, #1055). No strips and no uneven dots: the screens fill the height at whole pixels (S49, [`tall-screens.md`](tall-screens.md)).
+- **Kept as they are (S65):** the added columns of the colonies and the planets list, those of ship design, the building list in two columns, and the armies at the edges of
+  ground combat. The added columns follow the widescreen setting and have no switch of their own.
+- **Changed after the same decision:** the leaders screen has a wider star map with names and a card (S70, #469); the bottom panel of the battle has windows with more information, each with
+  its own switch (S68, #468).
+- The map scrolls when the pointer touches the window's edge: a setting, off at first (#437).
+- The colonies list can also be sorted by morale, growth, distance and people (S64, #436).
+- Council, audience, news and the invaders' room fill the height and stand in a frame, or in a picture of the player's own ("The painted scenes"; S74, S115; #617, #618, #904).
