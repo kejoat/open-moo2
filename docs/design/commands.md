@@ -227,7 +227,25 @@ empire's own ships on the map, none twice, all at one place (`no_ships`, `bad_sh
 | `RenameShip{ship, name}`, `rename-ship P SHIP NAME` | the name field of the ship window ([`../re/ship-window.md`](../re/ship-window.md)) | `bad_ship`, `not_allowed` (empty or longer than 15 characters) | the ship's name; in the text form every byte that is neither a letter nor a digit is `%XX` |
 
 Relocated ships leave in `sim::send_new_ships`, which `sim::finish_turn_reports` calls at the end of a turn, or after the last answer when a
-ship asks to settle or another empire has a message, as the original does.
+ship asks to settle or another empire has a message, as the original does. With several people at one computer they leave when their owner sits down.
+
+## What a turn state has and a save does not
+
+A `sim::TurnState` made from a save lacks what the save does not hold. Outside a turn that was the reason for wrong trips (#1431, #1432, #1433),
+so whoever makes such a state and changes the game with it fills these first:
+
+| Field of `TurnState` | Who needs it | Filled by |
+|---|---|---|
+| `diplomacy.flux_state` (hyperspace flux) | the trip planner, fleets and planners of the computer players | `save::to_turn_state` itself, from the events; again before every step of a turn and every move |
+| `movement_shell.nebulae` | every trip that is planned, counted or flown | `fill_nebulae`: every order (`issue_command`), the preview of a trip, exploring ships, sitting down, a turn |
+| `economy_shell.job_memory` / `job_memory` (only without `fix.economy.job_memory`) | every calculation of a colony | `jobs_remembered`: every order, sitting down, a turn |
+| `hull_names`, names of colony ship, outpost ship, transport and scout, `monster_names`, `ship_name_format*` | new designs, new ships, monsters | `fill_ship_texts`: every order, a turn, a map of a campaign. Not when sitting down: nothing is designed or built there |
+| `ship_names`, `invader_names`, `prize_ship_name` | designs of the computer players and the invaders | `fill_ship_names`: a turn, answers and diplomacy (the only orders that give a computer player a technology), a map of a campaign |
+| `effect_pictures`, `tactical_*`, `planet_names`, `base_names` | battles | a turn; no battle outside one |
+| `council.winner`, `people_equal`, `invaders.prices`, the zoom in `map_scale` | steps of a turn | a turn; no order reads them |
+| `ai_data`, `ai_needs`, `ai_strengths`, `ai_fleet_data`, `espionage.star_stat` | the computer players' planners | made by the turn itself before they are read; no order starts a planner |
+
+Copies that are thrown away (previews, the message log after a turn) do without the nebulae: nothing of a trip is shown from them.
 
 
 Each new order type: RE of the exact effect and validation (verified / hypothesis), a struct in the variant with its

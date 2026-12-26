@@ -11181,6 +11181,15 @@
 					"event": "built",
 					"issue": 815,
 					"commit": null
+				},
+				{
+					"date": "2026-12-26",
+					"event": "changed",
+					"issue": 1434,
+					"note": {
+						"en": "The turns shown on the map follow at once, too: after every order and at the end of a turn. Before, the old number stood there until the next move.",
+						"de": "Auch die angezeigten Spielzüge folgen sofort: nach jedem Befehl und am Ende eines Spielzugs. Vorher stand bis zum nächsten Flug die alte Zahl da."
+					}
 				}
 			]
 		},
