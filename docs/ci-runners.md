@@ -49,7 +49,9 @@ locally before such a push); `changes` (docs-only change sets inside a dispatche
 game files, the owner's original media folders, `local/`, AI/workflow files, provenance words and, in every commit up to the pushed one, files whose names say passwords or keys (the first part of `.gitignore`);
 `scripts/ci/check_no_game_data.py`), `tests` (`py_compile`, `unittest discover original/tools/tests`, the layer check
 `scripts/ci/check_layers.py`), `linux` (build + ctest of `linux-gcc-debug`, `linux-gcc-release` (the build of the packages) and the ASan/UBSan preset
-`linux-clang-sanitize`), `windows` (`windows-debug`), and the single required check **`gate (required jobs)`**: it
+`linux-clang-sanitize`; the longest first, because two runners share the three jobs), `windows` (`windows-debug`, then
+`openmoo2_reader_tests` alone from `windows-checked`: core, the readers of files and pictures with the optimiser on,
+#1401), and the single required check **`gate (required jobs)`**: it
 passes only if every other job succeeded or was skipped on purpose. Triggers: push to `main` and manual runs only.
 
 Runner switches (repository variables): `USE_SELF_HOSTED=true` puts only the heavy `linux` build on the shared Linux
@@ -60,6 +62,16 @@ self-hosted runners sccache and the vcpkg caches stay on the runner's disk: the 
 symlink) or `OPENMOO2_LOCAL_DIR` (Windows) at the kit's per-repository cache volume or folder (`OPENA4_LOCAL_DIR`;
 before 2026-12-15 the Linux job missed it and built every port from source); on hosted runners sccache uses the Actions
 cache and the vcpkg binary cache is restored/saved with `actions/cache`.
+
+## macOS: only whether it compiles
+
+`.github/workflows/macos.yml` (#1371, ADR 0010) compiles everything with the preset `macos-clang-debug` on a hosted
+machine, once a week and when started by hand. It runs no test, keeps nothing (no cache, no artifact), has read rights
+only and is not part of the gate: a red run holds nothing up. Its machine `macos-26` is a standard runner, which GitHub
+gives to public repositories
+[free of charge](https://docs.github.com/en/billing/concepts/product-billing/github-actions) (read 2026-12-26). The
+larger ones (labels with `-large` or `-xlarge`) are billed for public repositories, too: never use them. The job is
+skipped in forks, and when GitHub says that the repository is private.
 
 ## CI design carried over from a4
 
