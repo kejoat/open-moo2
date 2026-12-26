@@ -1250,3 +1250,28 @@ TEST_CASE("options screen: a number of empires chosen in the Rules window shows 
     CHECK(screen.state().settings.random_players);
     CHECK(screen.state().settings.players == room->most);
 }
+
+TEST_CASE("name fields: Ctrl and Backspace empty the field, at any time (#1398)", "[ui][newgame]") {
+    ui::InputEvent all = key(ui::Key::backspace);
+    all.ctrl = true;
+    ui::RulerNameScreen ruler(ruler_art(), "Ab", nullptr);
+    ruler.handle(key(ui::Key::character, 'c'));
+    ruler.handle(key(ui::Key::character, 'd'));
+    ruler.handle(key(ui::Key::backspace));
+    REQUIRE(ruler.state().name.size() > 1);
+    ruler.handle(all);
+    CHECK(ruler.state().name.empty());
+    // The home star's name goes the same way through NameField.
+    for (const bool original : {true, false}) {
+        ui::NameField field;
+        field.original = original;
+        field.first_key = false;
+        std::string name = "abc";
+        field.backspace(name, false);
+        CHECK(name == "ab");
+        field.backspace(name, true);
+        CHECK(name.empty());
+        field.backspace(name, true);  // nothing left
+        CHECK(name.empty());
+    }
+}
