@@ -149,8 +149,8 @@ save today says why; closing the window goes to `CLOSED`, as today. Nothing else
 
 ## Continue asks
 
-*Continue* of the Remake loads the save written last. When a **further state of the same game** lies among the kept games, the saves of every turn, in slot 10 or in
-`CLOSED`, it asks first. When there are several, it offers **the one written last**, not the furthest, which may be the lost war:
+*Continue* of the Remake loads the save written last. What was written later than slot 10 and `CLOSED` is asked about first ([`save-games.md`](save-games.md) "What Continue opens"). When nothing was, but a **further
+state of the same game** lies among the kept games, the saves of every turn, in slot 10, `CLOSED` or `RESCUED`, it asks, too. When there are several, it offers **the one written last**, not the furthest, which may be the lost war:
 
 > "You were already further in this game: stardate 3520.0, played on 24 Dec at 22:10. Your last save: stardate 3510.0. Go on with the later one?"
 >
