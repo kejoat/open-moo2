@@ -332,7 +332,7 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
                 }
                 const std::string name = texts.find(p.name, language);
                 if (const std::string fault = star_name_fault(name); !fault.empty()) {
-                    problem({.warning = from == FilesFrom::save,  // the star's field cuts it
+                    problem({.warning = from == FilesFrom::save,  // cut to the field; other signs only look wrong
                              .file = std::format("text/{}.json", language),
                              .line = texts.line(p.name, language),
                              .station = s.id,

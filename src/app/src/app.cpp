@@ -5759,6 +5759,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                         break;  // extra mouse buttons: no meaning yet
                     }
                     m.button = b.value_or(ui::MouseButton::left);
+                    m.clicks = e.clicks;
                     log_input(m, stack);
                     click_sound(m);
                     if (!guide.mouse(m) && !tutorial.mouse(m) && !comforts.mouse(m)) {
