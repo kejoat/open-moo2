@@ -104,7 +104,8 @@ constexpr std::int32_t even_up(std::int64_t v) noexcept {
 
 // The stage that covers the window at a whole-number scale: at each edge at most half a dot is cut off.
 constexpr Size stage_at(Size output, std::int32_t k) noexcept {
-    return {even_up(ceil_div(output.w, k)), even_up(ceil_div(output.h, k))};
+    return {std::min(even_up(ceil_div(output.w, k)), kLongestStage),
+            std::min(even_up(ceil_div(output.h, k)), kLongestStage)};
 }
 
 // The classic picture as large as it goes, on a wider or higher stage.
@@ -127,10 +128,10 @@ Presentation wide_automatic(Size output, const ScalingSettings& s) noexcept {
     Size filled = base;
     Size dest = output;
     if (height_limits) {
-        filled.w = std::max(even_up(ceil_div(w * base.h, h)), base.w);
+        filled.w = std::clamp(even_up(ceil_div(w * base.h, h)), base.w, kLongestStage);
         dest.w = to_i32(ceil_div(std::int64_t{filled.w} * h, base.h));
     } else {
-        filled.h = std::max(even_up(ceil_div(h * base.w, w)), base.h);
+        filled.h = std::clamp(even_up(ceil_div(h * base.w, w)), base.h, kLongestStage);
         dest.h = to_i32(ceil_div(std::int64_t{filled.h} * w, base.w));
     }
     return {.logical = filled, .dest = centre(output, dest), .scale = 0, .smooth = false, .sharp = true};
