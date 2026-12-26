@@ -168,6 +168,9 @@ public:
     // The music of the screen in front (cue_for_screen). A screen without a cue keeps what plays; after a film, which
     // plays without music, the background music is back at once, as in the original (#872).
     void follow_screen(std::string_view screen_name, int theme = 0);
+    // A screen was in front, perhaps only until its next clock tick, which may open another one: a box that comes then
+    // gets its music, not that of the closed screen before it. Nothing starts before follow_screen.
+    void pass_screen(std::string_view screen_name, int theme = 0);
     // A sound device was plugged in: music that could not start before starts now; music that plays goes on.
     void device_came();
     void effect(Effect e, int pitch = 0);
@@ -179,7 +182,13 @@ public:
     [[nodiscard]] TrackId current_track() const noexcept { return track_; }  // 0 = none
 
 private:
+    // What a screen asked for.
+    struct Wish {
+        MusicCue cue = MusicCue::silence;
+        int theme = 0;
+    };
     void start(const MusicPlan& plan, MusicCue cue);
+    [[nodiscard]] std::optional<MusicCue> wish_of(std::string_view screen_name) const noexcept;
 
     AudioBackend& backend_;
     std::function<unsigned(unsigned)> pick_;
@@ -187,6 +196,8 @@ private:
     int effects_ = 100;
     MusicCue cue_ = MusicCue::silence;        // what plays now
     MusicCue requested_ = MusicCue::silence;  // what the screens asked for last
+    std::optional<Wish> passed_{};            // of the last screen passed since follow_screen
+    bool left_ = false;                       // one of them had other music than the screen before
     bool after_film_ = false;                 // the last screen with a cue was a film
     int theme_ = 0;
     TrackId track_ = 0;
