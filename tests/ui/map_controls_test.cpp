@@ -453,6 +453,18 @@ TEST_CASE("galaxy map: what a box over it hands down", "[ui][galaxy]") {
     CHECK(map->pass_for(function_key(4)) == BoxPass::keep);
 }
 
+// docs/re/galaxy-map.md "With a box open": the map moves, the box stays at its old place.
+TEST_CASE("galaxy map: Classic's right click moves the zoomed map under a box", "[ui][galaxy][zoom]") {
+    auto map = screen();
+    const ui::InputEvent beside = press({400, 300}, ui::MouseButton::right);
+    CHECK(map->pass_for(beside) == BoxPass::none);  // the Remake drags with that button
+    ui::MapZoomView zoom{.scale = 20, .corner = {504, 399}};
+    map->set_zoom(&zoom);
+    CHECK(map->pass_for(beside) == BoxPass::aside);
+    CHECK(map->pass_for(press({580, 80}, ui::MouseButton::right)) == BoxPass::hide);  // a help window
+    CHECK(map->pass_for(press({60, 446}, ui::MouseButton::right)) == BoxPass::none);
+}
+
 TEST_CASE("galaxy map: a fleet in a colour that was not on the map asks for its icon", "[ui][galaxy]") {
     auto icon = std::make_shared<render::Sprite>();
     icon->size = {9, 9};

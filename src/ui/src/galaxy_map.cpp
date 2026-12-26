@@ -1635,7 +1635,10 @@ BoxPass GalaxyMapScreen::pass_for(const InputEvent& event) {
         }
     }
     if (event.button != MouseButton::left) {
-        return BoxPass::none;
+        // Classic: it moves the zoomed view, and the box stays where it is.
+        const render::ClipRect a = map_layout_.area();
+        const bool on_map = event.pos.x >= a.x1 && event.pos.x <= a.x2 && event.pos.y >= a.y1 && event.pos.y <= a.y2;
+        return zoom_ != nullptr && on_map ? BoxPass::aside : BoxPass::none;
     }
     if (hit(kTurnButton)) {
         return BoxPass::close;
