@@ -477,7 +477,8 @@ TEST_CASE("open windows: settlers without a free colony record are told so and t
     auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(loaded);
     const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
-    constexpr int kFree = -1, kPlanetKind = 4, kPlanet = 3, kController = 0x37, kDeclined = 0x35, kExplored = 0x33;
+    constexpr int kFree = -1, kPlanetKind = 4, kPlanet = 3, kController = 0x37, kDeclined = 0x35, kExplored = 0x33,
+                  kNew = 0x80;
     struct Place {
         int star = kFree, planet = kFree;
     };
@@ -510,15 +511,21 @@ TEST_CASE("open windows: settlers without a free colony record are told so and t
             const int viewer = g->session.viewer;
             const int ship = state->num_ships;
             if (app::hotseat_game(g->session) || to.planet == kFree || state->stardate == 35000 ||
-                ship >= state->ships.count()) {
+                ship + 1 >= state->ships.count()) {
                 fs::remove_all(folder);
                 break;
             }
             games += way == Way::ordered ? 1 : 0;
-            state->num_ships = ship + 1;
+            state->num_ships = ship + 2;
             for (int k = 0; k < state->ships.record_size(); ++k) {
                 state->ships.w8(ship, k, 0);
+                state->ships.w8(ship + 1, k, 0);
             }
+            // Beside it a warship finished in this turn: it counts and leaves once nothing asks any more.
+            state->ships.w8(ship + 1, 0x63, viewer);
+            state->ships.w16(ship + 1, 0x65, to.star);
+            state->ships.w16(ship + 1, 0x74, 0xFFFF);
+            state->ships.w8(ship + 1, kNew, 1);
             state->ships.w8(ship, 0x11, 1);  // a colony ship in orbit
             state->ships.w8(ship, 0x63, viewer);
             state->ships.w16(ship, 0x65, to.star);
@@ -586,19 +593,18 @@ TEST_CASE("open windows: settlers without a free colony record are told so and t
             if (way == Way::room) {
                 CHECK(colony >= 0);
                 CHECK(g->shown() == "landing");
-                CHECK(g->session.no_room_told.stars.empty());
                 fs::remove_all(folder);
                 continue;
             }
-            CHECK(g->session.save == before);  // nothing founded, the ship still waits
+            CHECK(colony == kFree);  // nothing founded, the ship still waits
+            CHECK(g->session.save->ships[static_cast<std::size_t>(ship)].used());
             if (way == Way::classic) {
-                CHECK(g->session.no_room_told.stars.empty());
+                CHECK(g->session.save == before);
                 CHECK(g->shown() == "galaxy-map");
                 fs::remove_all(folder);
                 continue;
             }
             CHECK(g->shown() == "notice-box");
-            CHECK(g->session.no_room_told.stars.contains(static_cast<std::uint8_t>(to.star)));
             bool summary = false;
             for (int n = 0; n < 40 && g->shown() != "turn-box"; ++n) {
                 CHECK(g->shown() != "planet-choice");  // the same star does not ask twice
@@ -610,12 +616,14 @@ TEST_CASE("open windows: settlers without a free colony record are told so and t
                 }
             }
             CHECK(summary);
+            CHECK(g->session.save->ships[static_cast<std::size_t>(ship) + 1].raw[kNew] == 0);
             // Another turn asks again.
             auto later = *g->session.save;
             auto then = save::to_turn_state(later, "no room");
             REQUIRE(then);
             ++then->stardate;
             then->reports_done = 0;
+            then->colonise_done.fill(0);  // the turn does it
             CHECK(sim::next_colonise_question(*then, static_cast<sim::PlayerId>(viewer)).has_value());
             fs::remove_all(folder);
         }

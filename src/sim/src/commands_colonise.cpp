@@ -176,6 +176,16 @@ ColoniseQuestion question_of(const TurnState& ts, const Waiting& w) {
             .outpost = outpost};
 }
 
+// Whether the turn kept a free colony record for the empire.
+bool has_free_colony(const TurnState& ts, PlayerId player) {
+    for (int c = 0; c < ts.colonies.count(); ++c) {
+        if (ts.colonies.i8(c, 1) == static_cast<int>(player)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // What the box says about a clicked planet: a colony needs a planet without a colony (an outpost may stand there), an
 // outpost any body where nothing stands. 1.31 does not ask whose outpost it is, so the colony takes it over;
 // `own_only` (fix.colony.foreign_outpost_safe, #897) = an outpost of another empire is no place.
@@ -199,15 +209,9 @@ CommandResult check_target(const TurnState& ts, PlayerId player, int star, int p
         return refuse(CommandRefusal::bad_planet,
                       std::format("planet {} holds an outpost of empire {}", planet, ts.colonies.i8(colony, 0)));
     }
-    if (colony == kNone) {
-        bool slot = false;
-        for (int c = 0; c < ts.colonies.count(); ++c) {
-            slot = slot || ts.colonies.i8(c, 1) == static_cast<int>(player);
-        }
-        if (!slot) {
-            return refuse(CommandRefusal::no_free_colony,
-                          std::format("no colony slot is reserved for empire {} (founding needs one)", player));
-        }
+    if (colony == kNone && !has_free_colony(ts, player)) {
+        return refuse(CommandRefusal::no_free_colony,
+                      std::format("no colony slot is reserved for empire {} (founding needs one)", player));
     }
     return {};
 }
@@ -348,6 +352,19 @@ std::optional<ColoniseQuestion> next_colonise_question(const TurnState& ts, Play
 
 bool mark_settled_stars(TurnState& ts, int player, bool settlers_together) {
     return next_star(ts, player, settlers_together, [&ts](int star) { set_star_done(ts, star); }).has_value();
+}
+
+CommandResult settlers_wait(TurnState& ts, const TurnRules& rules, PlayerId player, int star) {
+    if (const auto w = next_star(ts, player, rules.small.fix_settlers_together, [](int) {}); !w || w->star != star) {
+        return no_question(star);
+    }
+    if (has_free_colony(ts, player)) {
+        return refuse(
+            CommandRefusal::not_possible,
+            std::format("empire {} has a free colony slot: the settlers of star {} need an answer", player, star));
+    }
+    set_star_done(ts, star);
+    return {.message = std::format("the settlers at star {} wait for a free colony slot", star)};
 }
 
 CommandResult apply_colonise_command(TurnState& ts, const TurnRules& rules, PlayerId player, const ColoniseShip& o) {

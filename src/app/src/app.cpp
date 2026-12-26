@@ -2184,17 +2184,6 @@ bool windows_stop(Session& session) {
     return session.windows_held;
 }
 
-// The stars whose settlers wait because the game holds no more colonies do not ask twice in a turn (#1382).
-void skip_told_stars(const Session& session, sim::TurnState& state) {
-    if (session.no_room_told.turn != session.save->header.stardate_x10) {
-        return;
-    }
-    for (const std::uint8_t star : session.no_room_told.stars) {
-        std::uint8_t& done = state.colonise_done.at(star / 8U);
-        done = static_cast<std::uint8_t>(done | (1U << (star % 8U)));
-    }
-}
-
 // A refused order to settle: whether it was refused because the game holds no more colonies and the player is told so
 // (#1382). Only the Remake has galaxies with more places than that, so Classic says nothing.
 bool no_room_to_settle(const Session& session, const sim::CommandResult& r) {
@@ -2215,13 +2204,12 @@ std::string no_room_text(const Session& session, bool base) {
                           most, base ? "settlement base" : "ship"));
 }
 
-// The answer YES found no place: the player reads why, the settlers wait, and the windows of the turn go on.
+// The answer YES found no place: the player reads why, the settlers wait, their star does not ask again in this turn,
+// and the windows go on.
 void tell_no_room(Session& session, std::uint8_t star, bool base) {
-    const std::uint16_t turn = session.save->header.stardate_x10;
-    if (session.no_room_told.turn != turn) {
-        session.no_room_told = {.turn = turn, .stars = {}};
-    }
-    session.no_room_told.stars.insert(star);
+    (void)issue_command(session,
+                        sim::Command{.player = session.viewer,
+                                     .order = sim::ReadReport{.kind = sim::ReadReport::Kind::no_room, .number = star}});
     session.pending_reports.push_back(no_room_text(session, base));
 }
 
@@ -2300,7 +2288,6 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         return ui::Transition::stay();
     }
     if (auto state = save::to_turn_state(*session.save, session.save_name)) {
-        skip_told_stars(session, *state);
         if (const auto question = sim::next_colonise_question(
                 *state, session.viewer, rule_option_on(session, "fix.fleets.settlers_together"))) {
             OPENMOO2_LOG_DEBUG("app", "turn_prompt: colonise question for star {}, planet {}, outpost {}",
@@ -2987,7 +2974,6 @@ void arm_research_prompt(Session& session, ui::Screen& map) {
     }
     bool pending = waiting_windows(session) || session.pending_landing;
     if (auto state = save::to_turn_state(*session.save, session.save_name)) {
-        skip_told_stars(session, *state);
         pending = pending || sim::next_colonise_question(*state, session.viewer,
                                                          rule_option_on(session, "fix.fleets.settlers_together"))
                                  .has_value();
@@ -3979,6 +3965,9 @@ ui::Transition settle_here_question(Session& session, std::uint16_t ship, std::u
         !possible || !possible->ok()) {
         OPENMOO2_LOG_DEBUG("app", "settle at once: ship {} may not settle on planet {}: {}", ship, planet,
                            possible ? possible->message : possible.error().message);
+        if (possible && no_room_to_settle(session, *possible)) {
+            return notice(session, no_room_text(session, false));
+        }
         return notice(session, boxes->e(kECannotBuild));
     }
     const bool outpost = session.save->ships[ship].raw[0x11] == 4;

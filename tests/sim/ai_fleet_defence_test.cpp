@@ -68,7 +68,7 @@ struct World {
     }
     void threat(std::uint32_t at, std::uint32_t reach_value, AiData& d, int from_turn = 1) {
         if (slots != kStarSlotCount) {
-            d.size_for(slots, s.planets.count(), kLayout8.slots, s.ships.count());
+            d.size_for(slots, s.planets.count(), kLayout8.slots, s.colonies.count());
         }
         fd.visible[static_cast<std::size_t>(first * 8)] = 1;  // seen at the star (not en route at turn 0)
         for (int t = from_turn; t < 10; ++t) {

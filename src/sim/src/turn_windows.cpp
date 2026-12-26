@@ -283,6 +283,13 @@ CommandResult apply_read_report(TurnState& ts, const TurnRules& rules, PlayerId 
             ts.spy_reports[o.number][1] = ts.spy_reports[o.number][2] = 0xFF;
             done = std::format("record {} of the spies is read", o.number);
             break;
+        case ReadReport::Kind::no_room:
+            if (CommandResult r = settlers_wait(ts, rules, player, o.number); r.ok()) {
+                done = r.message;
+            } else {
+                return r;
+            }
+            break;
         case ReadReport::Kind::all:
             drop_silent_arrivals(ts, player);
             done = "the reports of the turn are read";
