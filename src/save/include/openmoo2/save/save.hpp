@@ -192,18 +192,23 @@ struct SaveFile;
 // Remake galaxy (#163, docs/design/large-galaxies.md) has more star and planet slots: its image exists only in memory
 // (the program saves such a game in the Remake format, remake_save.hpp), and every offset from the star count on moves
 // by the extra bytes. The same for a game with 13 empires (`wide`): 13 player slots, wide star, player and colony
-// records, and the values of the empires 8 to 12 at the very end. The colony and ship tables keep their slot counts.
+// records, and the values of the empires 8 to 12 at the very end. A game with room for more ships (#1382,
+// opt.newgame.room_for_ships) has more colony and ship slots, too.
 struct SaveLayout {
     std::size_t planet_slots = kPlanetSlots;
     std::size_t star_slots = kStarSlots;
     bool wide = false;  // for 13 empires
+    std::size_t colony_slots = kColonySlots;
+    std::size_t ship_slots = kShipSlots;
 
     // The layout of a SaveFile's tables (their sizes).
     [[nodiscard]] static SaveLayout of(const SaveFile& save) noexcept;
-    [[nodiscard]] bool original() const noexcept { return original_galaxy() && !wide; }
+    [[nodiscard]] bool original() const noexcept { return original_galaxy() && !wide && !more_room(); }
     [[nodiscard]] bool original_galaxy() const noexcept {
         return planet_slots == kPlanetSlots && star_slots == kStarSlots;
     }
+    // More colony or ship slots than the original's.
+    [[nodiscard]] bool more_room() const noexcept { return colony_slots != kColonySlots || ship_slots != kShipSlots; }
     [[nodiscard]] std::size_t player_slots() const noexcept { return wide ? kWidePlayerSlots : kPlayerSlots; }
     [[nodiscard]] std::size_t colony_size() const noexcept { return wide ? sim::wide::kColony : kColonySize; }
     [[nodiscard]] std::size_t star_size() const noexcept { return wide ? sim::wide::kStar : kStarSize; }
@@ -213,7 +218,7 @@ struct SaveLayout {
     [[nodiscard]] std::size_t at(std::size_t original_offset) const noexcept {
         std::size_t o = original_offset;
         if (original_offset >= kPlanetCountOffset) {
-            o += kColonySlots * (colony_size() - kColonySize);
+            o += colony_slots * colony_size() - kColonySlots * kColonySize;
         }
         if (original_offset >= kStarCountOffset) {
             o += (planet_slots - kPlanetSlots) * kPlanetSize;
@@ -223,6 +228,9 @@ struct SaveLayout {
         }
         if (original_offset >= kShipCountOffset) {
             o += player_slots() * player_size() - kPlayerSlots * kPlayerSize;
+        }
+        if (original_offset >= kTailOffset) {
+            o += (ship_slots - kShipSlots) * kShipSize;
         }
         return o;
     }
@@ -244,7 +252,7 @@ struct CampaignMarks {
 // A whole save in memory: header, the tables with all their slots, their counts and the parts kept as bytes.
 struct SaveFile {
     SaveHeader header{};
-    std::vector<Colony> colonies{};  // kColonySlots
+    std::vector<Colony> colonies{};  // kColonySlots, or more (SaveLayout)
     std::uint16_t planet_count = 0;
     std::vector<Planet> planets{};  // kPlanetSlots
     std::uint16_t star_count = 0;
@@ -253,7 +261,7 @@ struct SaveFile {
     std::uint16_t player_count = 0;
     std::vector<Player> players{};  // kPlayerSlots, kWidePlayerSlots in a game for 13 empires
     std::uint16_t ship_count = 0;
-    std::vector<Ship> ships{};  // kShipSlots
+    std::vector<Ship> ships{};  // kShipSlots, or more (SaveLayout)
     Bytes tail{};               // everything after the ship table, not described yet
     Bytes wide_tail{};          // a game for 13 empires: what `tail` has no place for (tail_values.hpp), else empty
     CampaignMarks campaign_marks{};

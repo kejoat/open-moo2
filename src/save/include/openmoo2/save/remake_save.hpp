@@ -152,6 +152,13 @@ struct RemakeSave {
     std::vector<std::string> campaign_run{};
     std::vector<std::string> campaign_map{};
     Bytes campaign_files{};
+    // `ROOM`: the slots of the colony and ship tables, only when they are not the original's (#1382). The tables say it
+    // as well; the section is there because a program that does not know such games has to refuse them.
+    struct Room {
+        std::uint32_t colonies = 0, ships = 0;
+        friend bool operator==(const Room&, const Room&) = default;
+    };
+    std::optional<Room> room{};
     Bytes wide_tail{};  // `EMPS`: a game for 13 empires, the rest of SaveFile::wide_tail
     Bytes replay{};     // `rply`: what the game keeps to be watched again (#300), opaque here
     std::vector<RemakeSection> unknown_sections{};
