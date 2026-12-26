@@ -1153,8 +1153,10 @@ void Events::effect_of(int k) {
         }
         recalc(target);
     } else if (k == 8) {
+        // An officer on his way was not aboard: the removal of the ship sends him back to the pool.
         const int ld = w_.ships.i16(target, shLeader);
-        if (ld != -1) {
+        constexpr int kLeaderTravel = 0x37;
+        if (ld != -1 && !(r_.fix_traveller_survives && w_.leaders.i8(ld, kLeaderTravel) > 0)) {
             ev.w16(k, 5, ld);
             push(EventEffectKind::leader_lost, {ld});
         }

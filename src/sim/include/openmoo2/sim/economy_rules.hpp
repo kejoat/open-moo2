@@ -43,6 +43,8 @@ struct EconomyRules {
     // fix.leaders.gone_stays_gone (set per game, not read from files): the officer of a scrapped ship who serves nobody
     // any more does not come back into service (#1386).
     bool fix_gone_stays_gone = false;
+    // fix.leaders.only_serving (set per game, not read from files): a debt lets only leaders in service go (#1423).
+    bool fix_only_serving = false;
     // fix.economy.food_from_production (set per game, not read from files): building 16 stops when the production is
     // used up (#775).
     bool fix_food_from_production = false;

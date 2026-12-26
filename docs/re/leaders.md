@@ -36,7 +36,7 @@ officer, 1 colony leader). The states and the routines that move a record betwee
 | 1 | hired, assigned or on the way (`timer` = travel turns left) | assignment | arrival (timer 0, stays 1), unassign (0), death |
 | 2 | in limbo (a leader being moved on the screen) | the move | cleared to 0 each turn start of the screen code |
 | 3 | counted like 0, 1, 4 by the limits; never written (all 19 places that write the byte were read, 2026-12-24) | - | - |
-| 5 | marooned hero waiting at star `assigned` | new game (star special 8) | rescue (section 7) |
+| 5 | marooned hero waiting at star `assigned`; his employer is 0xFF like that of every free leader | new game (star special 8) | rescue (section 7) |
 | 0xFE | dead | death (ship or colony lost) | never |
 
 Counts used by every limit (`count_kind`): leaders of one kind whose employer is the empire and whose status is 0, 1, 3 or 4.
@@ -64,6 +64,9 @@ leader offered (status 4), accepting pays the cost and hires.
    The range starts small, so **early offers come from the low record numbers** and the pool opens up as the game goes on.
 4. **Make** (0x97AD4): the empire's `+0x5A1` = the record, `+0xE6A` (last offer, stardate x 10) = now, the record's employer = the
    empire. No pick found: `+0x5A1` = -1.
+   **Beaten empires roll too:** nothing asks for the empire's mark +0x24. A beaten computer empire keeps such leaders on its list, each for 30 turns; a beaten human cannot answer, the next offer overwrites +0x5A1, and the
+   record keeps the employer with status 0xFF for the rest of the game, so nobody gets him any more. *Verified (oracle)* in whole games (67 saves of `turn_steps_ref.py --chain`: 22 records on the lists of beaten computer empires,
+   115 lost with a beaten human) and in a save the running original wrote in the turn a human of a hot seat game was beaten (2026-12-24). The Remake skips them (`fix.leaders.no_offers_to_fallen`, #1425).
 5. **Decision**: the **human** sees a popup (hire price and upkeep shown); hire = pay the cost, status 0, gift technologies;
    reject = status 4 (offered). The **AI** (control byte not 100) decides at the start of the next turn (section 6).
 
@@ -72,7 +75,7 @@ leader offered (status 4), accepting pays the cost and hires.
 `commit(record, empire, hire)`: of the empire's other leaders of the same kind (status not dead / not in the pool) there may be
 at most 4: with 4 present the **oldest offer** (largest positive timer) is released to make room, and with no offer among them
 **nothing happens** (*verified* 2026-12-24 with prepared saves: the price is paid all the same and the leader is lost; the offer routine never picks a kind that
-is full, so a game does not get there). Then timer 0, employer = the empire, status 0 (hire) or 4 (offer). A hire gives the **gift technologies**
+is full, so a game does not get there: marooned heroes count here and not in the offer roll, but they name no empire, see section 7). Then timer 0, employer = the empire, status 0 (hire) or 4 (offer). A hire gives the **gift technologies**
 (0x99223): the three tech ids at record +0x2E..+0x30 that the empire is allowed to get; **leader record 0x2F** brings the
 technology of the empire's government class instead (class = government / 2: 0 -> tech #42, 1 -> #92, 2 -> #65, 3 -> #77, other
 classes nothing). A hired ship officer with an officer skill bit 0x10 or 0x20 sets the empire's `+0xE75`. The
@@ -100,7 +103,13 @@ again and the oracle checks it). Upkeep per turn = (cost + 99) / 100, at least 1
 - **Timers** (0x934CF): status 4 -> timer +1, released when it passes 29 (offered **30 turns** at most, counting the turn it
   appeared); status 1 with a positive timer -> -1, and a colony leader that reaches 0 recalculates its star.
 - **Death** (0x941C6): when the ship carrying an officer is lost, or the colony leader's colony: status 0xFE, the ship / star slot
-  cleared. Dead leaders are never reused. **Unassign** (0x944A3) = back to idle (status 0).
+  cleared; the employer stays. Dead leaders are never offered again, with one exception, a debt. **Unassign** (0x944A3) = back to idle (status 0).
+- **Debt** (0xEDFE0, [`economy.md`](economy.md)): the step that dismisses leaders asks for the employer and for the upkeep the leader would have, not for the status. So a **dead** leader who still names the
+  empire is released like the others: he is free again, with the experience of the next level. Leaders who are only offered go too. *Verified* 2026-12-26 in the running original from a prepared save (two dead leaders
+  of the empire came back; one without upkeep and one without an employer stayed dead) and by the oracle in whole turns of a recorded game with every empire in debt. The Remake dismisses only those in service (`fix.leaders.only_serving`, #1423).
+- **The mark of a new level** (+0x38) is set for the leaders of every empire, and only the window of a human clears it (0x949A7). Release and hire leave it: a leader who rose with a computer empire has it still when a
+  human hires him, and the window opens. *Verified* 2026-12-26 for the release (running original: free with the mark; oracle: two more), the hire by the ported routine (section 10), the window by captures ([`leaders-screen.md`](leaders-screen.md)). `fix.leaders.only_serving` (#1424).
+- **Events that take a ship** ([`events.md`](events.md)): kind 8 and kind 26 also kill an officer who is still on his way to that ship. *Verified (oracle)* 2026-12-26, both kinds with a timer of 3. `fix.leaders.traveller_survives` (#1426).
 - **Nobody's officer** (#1386): none of these routines asks whether the leader still serves. A ship that names somebody who has left (it was captured with him on the way, then a debt
   made his empire dismiss him) sends him "idle" when it is lost: status 0 with employer 0xFF. The experience pass, the counts and the offers pass over him, so he is out of the game for
   good; the original saves, loads and plays on. *Verified* 2026-12-26 in the running original from prepared saves: a free leader with the rest of a journey to the lost ship, and one whose empire had fallen while a ship of another empire named him, both came back as nobody's; the original saved the game, loaded it and played on. The Remake keeps him among the free ones (`fix.leaders.gone_stays_gone`).
@@ -128,7 +137,8 @@ leader on a worse ship moves to a better one.
 A star with special 8 gets a **marooned hero** (status 5, `assigned` = star) at galaxy creation ([`galaxy-generator.md`](galaxy-generator.md)).
 When the star's special becomes 0x50 + an empire (a ship of that empire arrived), the empire's turn takes it (0x97F8D): with fewer
 than 4 leaders of that kind it is **hired at once, for free, with its gift technologies**, then idle; with 4 or more it is
-released into the pool instead.
+released into the pool instead. Until then he names **no** empire (employer 0xFF, from the player's leader file): *verified* 2026-12-26 in saves the original wrote: 61 new games (84 such records) and 136 saves of played games (355 records).
+Saves with another number there are prepared ones. So he takes no place from the first empire, does not fall with it, and no debt reaches him.
 
 With the start option at 0x191CB5 = 2 (the technology level of the new game: 0 pre-warp, 1 average, 2 advanced, [`advanced-start.md`](advanced-start.md)) the game offers leaders at the start (0x98489): two shuffles of the 67 records (10 and 25 random
 swaps among the first 10 and the first 25 positions); empires with the pick +0x8B2 get **one** record offered (status 4) from the
