@@ -1,0 +1,16 @@
+--- a/src/lparser.c
++++ b/src/lparser.c
+@@ -569,7 +569,12 @@
+ }
+ 
+ 
+-#define enterlevel(ls)	luaE_incCstack(ls->L)
++/* OpenMOO2: too many levels are a fault of the text, with its line; upstream's error does not name it */
++static void enterlevel (LexState *ls) {
++  if (l_unlikely(getCcalls(ls->L) + 1 >= LUAI_MAXCCALLS))
++    luaX_syntaxerror(ls, "too many levels inside each other");
++  luaE_incCstack(ls->L);
++}
+ 
+ 
+ #define leavelevel(ls) ((ls)->L->nCcalls--)
