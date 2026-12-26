@@ -360,6 +360,7 @@ TEST_CASE("german: every sentence the importer writes has a German form with its
         {"note-pre131-eg", {"cd-1.30", "54", "0", "A.LBX, B.LBX"}},
         {"note-damaged-taken", {"A.LBX", "P1", "P2"}},
         {"note-damaged-skipped", {"A.LBX"}},
+        {"note-leftover-stays", {"P1"}},
         {"note-files-missing", {"5", "A.LBX, B.LBX"}},
         {"note-damaged-kept", {"A.LBX"}},
         {"note-patched", {"old edition", "the patch", "27"}},
@@ -482,6 +483,42 @@ TEST_CASE("stop: the check of a copy can be stopped, and what is queued behind i
     CHECK_FALSE(screen.checking());
     // Now Esc leaves.
     CHECK(screen.handle(esc).kind == ui::Transition::Kind::quit);
+}
+
+TEST_CASE("stop: the second check of a listed copy leaves the list as it was, and the sentence is true (#1306)",
+          "[app][first-start]") {
+    const fs::path root = fx::scratch("stop-second");
+    const c::EditionTable table = big_table();
+    make_big(root / "one");
+    std::atomic<bool> hold{false};
+    std::atomic<bool> entered{false};
+    app::FlowConfig cfg = config_for(root, table);
+    cfg.on_file_hook = [&](std::string_view) {
+        entered = true;
+        for (int i = 0; i < 5000 && hold; ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    };
+    app::ImportFlow flow(cfg);
+    flow.add_source(root / "one");
+    flow.wait_idle();
+    REQUIRE(flow.snapshot().entries.size() == 1);
+    entered = false;
+    hold = true;
+    flow.add_source(root / "one");
+    for (int i = 0; i < 5000 && !entered; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(entered);
+    flow.cancel();
+    hold = false;
+    flow.wait_idle();
+    const app::FlowSnapshot s = flow.snapshot();
+    REQUIRE(s.entries.size() == 1);
+    CHECK(s.entries[0].importable());
+    REQUIRE(s.notice == app::FlowNotice::check_stopped);
+    CHECK(app::describe_notice(s.notice, Language::english).find("the list stays as it was") != std::string::npos);
+    CHECK(app::describe_notice(s.notice, Language::german).find("die Liste bleibt") != std::string::npos);
 }
 
 TEST_CASE("disc image: extracted and hashed once for the check, not again by the import", "[content][first-start]") {

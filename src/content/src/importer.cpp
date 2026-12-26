@@ -227,15 +227,13 @@ bool known_file(const EditionTable& table, std::string_view name, std::string_vi
     return std::ranges::any_of(table.files, [&](const KnownFile& k) { return k.name == name && k.sha256 == sha; });
 }
 
-// The file exists with this size.
-bool has_size(const fs::path& p, std::uint64_t size) {
-    std::error_code ec;
-    return fs::is_regular_file(p, ec) && fs::file_size(p, ec) == size;
-}
-
 // The file exists with this size and hash.
 bool file_is(const fs::path& p, std::uint64_t size, const std::string& sha) {
-    return has_size(p, size) && hash_file(p) == sha;
+    std::error_code ec;
+    if (!fs::is_regular_file(p, ec) || fs::file_size(p, ec) != size) {
+        return false;
+    }
+    return hash_file(p) == sha;
 }
 
 }  // namespace
@@ -1254,9 +1252,11 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                 }
                 if (room < f.size) {
                     // What this file and those after it still need: needed is rounded up, free down (#1311).
+                    // Editions have large files of one size with other contents, so the size alone says nothing.
                     std::uint64_t left = f.size;
                     for (const Planned& p : std::span(plan).subspan(r.files)) {
-                        left += has_size(r.data_dir / p.name, p.size) || (replaces && has_size(stage / p.name, p.size))
+                        left += file_is(r.data_dir / p.name, p.size, p.sha256) ||
+                                        (replaces && file_is(stage / p.name, p.size, p.sha256))
                                     ? 0
                                     : p.size;
                     }
@@ -1301,6 +1301,17 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             }
             write_atomically(stage / std::string(kManifestName), manifest_text(m));
             r.removed = exchange_data(r.data_dir);
+            // An older version could leave files of another copy that no list names. The new data is in place already.
+            try {
+                r.removed += remove_leftovers(r.data_dir, table, plan);
+            } catch (const ImportError& e) {
+                OPENMOO2_LOG_WARN("content", "a file of another copy stays: {}", log::untrusted(e.what()));
+                add_note({"note-leftover-stays",
+                          {e.args().front()},
+                          std::format("'{}' is from another copy of the game and could not be removed; close the "
+                                      "programs that use it and import again",
+                                      e.args().front())});
+            }
         } else {
             r.removed = remove_leftovers(r.data_dir, table, plan);
             write_atomically(r.manifest_path, manifest_text(m));
