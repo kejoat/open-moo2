@@ -7,6 +7,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -656,6 +657,16 @@ void AiFleets::ship_turns_table() {
     std::fill(t.begin(), t.end(), std::uint8_t{0xFF});
     std::fill(fd_.ship_turns2.begin(), fd_.ship_turns2.end(), std::uint8_t{0xFF});
     const auto& rx = ai_.data().range_ext;
+    // Ships of an empire at one point with the same range and navigator have the same trips: a fleet is planned once.
+    using Together = std::array<int, 5>;  // owner, x, y, range, navigator
+    constexpr int kNotAsked = -1;
+    std::map<Together, std::vector<int>> trips;
+    const auto together = [this](int i) -> Together {
+        Scope scope(st(), ms_);
+        const Movement mv(ms_, mr_, lr_);
+        return {ms_.ships.i8(i, kShOwner), ms_.ships.i16(i, kShX), ms_.ships.i16(i, kShY), mv.ship_range(i),
+                mv.officer_bonus(i)};
+    };
     for (int i = st().num_ships - 1; i >= 0; --i) {
         const auto& sh = st().ships;
         if (sh.u8(i, kShMode) != 1) {
@@ -670,9 +681,15 @@ void AiFleets::ship_turns_table() {
             continue;
         }
         const int mask = (1 << (sh.u8(i, kShOwner) & 31)) & fd_.rows.all();
+        std::vector<int>& known = trips[together(i)];
+        known.resize(static_cast<std::size_t>(env_.num_stars), kNotAsked);
         for (int c = env_.num_stars - 1; c >= 0; --c) {
             if ((rx[static_cast<std::size_t>(c)] & mask) != 0 && c != dest) {
-                t[static_cast<std::size_t>(i * fd_.ship_row() + c)] = plan_trip({i}, c)[4];
+                int& turns = known[static_cast<std::size_t>(c)];
+                if (turns == kNotAsked) {
+                    turns = plan_trip({i}, c)[4];
+                }
+                t[static_cast<std::size_t>(i * fd_.ship_row() + c)] = static_cast<std::uint8_t>(turns);
             }
         }
     }
@@ -762,6 +779,9 @@ void AiFleets::reach_table() {
     std::fill(r.begin(), r.end(), std::uint8_t{0});
     const AiRows rows = fd_.rows;
     const auto& rx = ai_.data().range_ext;
+    // Ships of an empire that get everywhere in the same time add their strength in the same places: once for all.
+    using Together = std::array<int, 4>;                       // owner, star, turns until there, stops at any star
+    std::map<Together, std::vector<std::uint32_t>> strengths;  // -> the sum against each foe
     for (int k = fd_.ship_list_count - 1; k >= 0; --k) {
         const int i = ship_at(k);
         const auto& sh = st().ships;
@@ -784,18 +804,26 @@ void AiFleets::reach_table() {
             continue;  // star -1 (a place away from stars): the original indexes before the tables
         }
         const bool neb = st().stars.u8(star, kSNebula) != 0;
+        auto& sums = strengths[{owner, star, left, any_star ? 1 : 0}];
+        sums.resize(static_cast<std::size_t>(std::max(st().num_players, 0)), 0U);
+        for (int foe = st().num_players - 1; foe >= 0; --foe) {
+            const auto& tbl = neb ? ai_.nebula_strengths() : ai_.strengths();
+            const std::size_t idx = rows.at(i, foe);
+            sums[static_cast<std::size_t>(foe)] += foe != owner && idx < tbl.size() ? tbl[idx] : 0U;
+        }
+    }
+    for (const auto& [together, sums] : strengths) {
+        const auto [owner, star, left, any_star] = together;
         for (int foe = st().num_players - 1; foe >= 0; --foe) {
             if (foe == owner) {
                 continue;
             }
-            const auto& tbl = neb ? ai_.nebula_strengths() : ai_.strengths();
-            const std::size_t idx = rows.at(i, foe);
-            const std::uint32_t v = idx < tbl.size() ? tbl[idx] : 0U;
+            const std::uint32_t v = sums[static_cast<std::size_t>(foe)];
             for (int s = env_.num_stars - 1; s >= 0; --s) {
                 if (((rx[static_cast<std::size_t>(s)] >> foe) & 1) == 0 && s != star) {
                     continue;
                 }
-                const int total = left + s16v(turns_with_stop(owner, star, s, any_star));
+                const int total = left + s16v(turns_with_stop(owner, star, s, any_star != 0));
                 for (int slot = total; slot < kAiTurns; ++slot) {
                     add32(r, 4 * rows.foe_turn(s, owner, foe, slot), v);
                 }
