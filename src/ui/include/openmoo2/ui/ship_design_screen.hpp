@@ -83,6 +83,7 @@ struct ShipDesignArt {
     // frames: pressed (the background shows the buttons at rest)
     std::shared_ptr<const render::Sprite> arrow_left{}, arrow_right{}, clear{}, cancel{}, build{}, plus_down{},
         minus_down{};
+    std::shared_ptr<const render::Sprite> fill{}, fill_down{};  // FILL with its rim, and held (#1053, Remake)
     DesignBoxArt boxes{};
     std::shared_ptr<const WarningBoxArt> warning{};
     std::shared_ptr<const NoticeBoxArt> notice{};
@@ -118,6 +119,7 @@ struct ShipDesignLook {
     // A canvas larger than 640x480: where the parts stand, and the background in that size.
     DesignPlaces places{};
     const render::Sprite* wide_background = nullptr;
+    bool fill = false;  // the button FILL is offered; it stands where the canvas has room for it
 };
 
 // Draws the whole screen for one view (separate from the screen class so tests and the comparison with captures can
@@ -182,13 +184,18 @@ public:
     [[nodiscard]] const DesignWeaponBox* weapon_box() const noexcept { return weapon_ ? &*weapon_ : nullptr; }
     // What the working copy points into (the rules, the name list): held as long as the screen lives.
     void keep_alive(std::shared_ptr<const void> source) { source_ = std::move(source); }
-    // The program may put designs into the slots while the screen is open (#700): only when it shows a slot with
-    // nothing open over it and no name being typed. `slots_changed` then shows the slot's new design, unless the player
-    // has changed the one on the screen (`edited`), and tells whoever asked for it with `on_slots_changed`.
+    // It shows a design slot with nothing open over it and no name being typed.
     [[nodiscard]] bool shows_slot() const;
-    [[nodiscard]] bool edited() const { return design_.spec() != start_; }
-    void slots_changed();
-    void on_slots_changed(std::function<void()> told) { told_ = std::move(told); }
+    // Filling the rest of this ship (#1053, Remake): the button FILL left of CLEAR, the first line of the weapon and of
+    // the system window. `fill` changes the working copy and tells the player what it did; none = neither is there.
+    using Fill = std::function<void(sim::DesignEditor& design)>;
+    void set_fill(Fill fill) { fill_ = store_ ? std::move(fill) : Fill{}; }
+    [[nodiscard]] bool fills() const noexcept { return static_cast<bool>(fill_); }
+    // The key for it: false = not now (a name is typed, a window is open, nothing offers it).
+    bool press_fill();
+    [[nodiscard]] bool on_fill_button(render::Point at) const { return !box_open() && hit(at).part == Part::fill; }
+    // False: the game designs the ships itself, the screen only shows them.
+    [[nodiscard]] bool builds() const noexcept { return static_cast<bool>(store_); }
     // Shared with the program, which keeps it for the next opening; call it before the first input.
     void set_memory(std::shared_ptr<DesignScreenMemory> memory);
 
@@ -211,7 +218,8 @@ private:
         name,
         clear,
         cancel,
-        build
+        build,
+        fill
     };
     struct Hit {
         Part part = Part::none;
@@ -247,7 +255,7 @@ private:
     std::shared_ptr<const ShipDesignArt> art_;
     Open open_;
     Store store_;
-    std::function<void()> told_{};
+    Fill fill_{};
     sim::DesignSpec start_{};  // what the slot held: the number keys only leave an unchanged design
 
     DesignPlaces places_{};

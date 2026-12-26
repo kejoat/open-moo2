@@ -5,6 +5,7 @@
 // go, the two columns that are added to the weapon table, and how the background picture is continued. At 640 columns
 // everything is the original's. More than 480 rows (#505) make the lists of weapons and special systems longer.
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "openmoo2/render/sprite.hpp"
@@ -57,6 +58,9 @@ struct DesignPlaces {
     [[nodiscard]] std::int32_t clear_x() const noexcept;
     [[nodiscard]] std::int32_t cancel_x() const noexcept;
     [[nodiscard]] std::int32_t build_x() const noexcept { return extra(); }
+    // The upper left corner of FILL with its metal rim (kDesignFillPart), left of CLEAR (#1053): from 800 columns on,
+    // where the plate with the free space leaves room for it.
+    [[nodiscard]] std::optional<render::Point> fill_at() const noexcept;
 
     // The original's help areas at their new places; the boxes over the screen stand in its middle.
     [[nodiscard]] ScreenHelp help(std::size_t weapons, std::size_t specials) const;
@@ -64,6 +68,10 @@ struct DesignPlaces {
 
     friend bool operator==(const DesignPlaces&, const DesignPlaces&) = default;
 };
+
+// CLEAR with its metal rim on the original's background, from which FILL is made, and the button inside the rim.
+inline constexpr render::Rect kDesignFillPart{371, 438, 75, 31};
+inline constexpr render::Rect kDesignFillButton{3, 5, 68, 23};
 
 // The background in the layout's size. Its holes stay holes.
 [[nodiscard]] render::Sprite make_wide_design_background(const render::Sprite& background, const DesignPlaces& places);
