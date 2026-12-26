@@ -178,6 +178,10 @@ public:
     // colony (0xE2A70), which the caller runs. Not ported: the lost capital (9, 0xECB65) and the pop limit check after
     // 15, 23, 24, 28 (0xEC97C); both leave a note.
     bool remove_building(int c, int id);
+    // A ship under construction leaves the queue with its yard: its record is free again (part of 0xB1E19). With
+    // fix.colony.lost_refit_officer the officer of a ship under refit goes to the pool; in the original nobody frees
+    // the officer.
+    void release_queued_ship(int ship);
     // Production queue: empty slots are closed up (each from the slot on, once), then leading repeat markers dropped.
     void close_queue_gaps(int c);
 
@@ -213,12 +217,12 @@ public:
     // (+0x12C), so the item is known by its price: with the progress it makes up the whole cost. False without a
     // purchase and when the bought item has left the queue by itself: what stands first then only gets the production.
     [[nodiscard]] bool first_item_bought(int c) const;
+    // The bought production that is left over from such an item, 0 when the first item is the bought one.
+    [[nodiscard]] int left_over_production(int c) const;
 
     // ---- for the AI planner (docs/re/ai-colonies.md) ----
     // Production factor in quarters (4 = no penalty) of a pop of `race` on the colony's planet.
     [[nodiscard]] int gravity_factor(int c, int race, int fallback) const;
-    // The bought production that is left over from such an item, 0 when the first item is the bought one.
-    [[nodiscard]] int left_over_production(int c) const;
     // A pop's job base before the floor (job 0 food in half units, 1 industry, 2 research), as a signed 16-bit value.
     // With the job memory of the turn on, the remembered value.
     [[nodiscard]] int race_base(int c, int job, int race) const;

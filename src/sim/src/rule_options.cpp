@@ -79,6 +79,13 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "nächsten Spielzug wieder auf, weil zwei verschiedene Grenzen gelten. Behoben: Einheiten bleiben, solange die "
      "Bevölkerung sie erlaubt. Etwas mehr Truppen. Vorerst in keinem Modus empfohlen: In unseren Testspielen hatten "
      "die Computergegner am Ende weniger Kolonien, im Mittel etwa drei."},
+    {"fix.colony.lost_refit_officer", F, false, true, "Leader of a ship lost with its yard is free",
+     "Anführer eines mit der Werft verlorenen Schiffs ist frei",
+     "1.31: when a yard goes, a large ship that is being refitted there is lost with it. Its leader stays on the list "
+     "as serving on that ship, costs money and helps nobody. Fix: he is free again and can get a new post.",
+     "1.31: Geht eine Werft verloren, ist auch ein großes Schiff weg, das dort umgerüstet wird. Sein Anführer steht "
+     "weiter auf diesem Schiff in der Liste, kostet Geld und hilft niemandem. Behoben: Er ist wieder frei und kann "
+     "einen neuen Posten bekommen."},
     {"fix.colony.refit_taken_back", F, false, true, "Cancelled refit keeps the ship",
      "Abgebrochenes Umrüsten behält das Schiff",
      "1.31: order a refit, then take it out of the queue again or leave the build screen with CANCEL, and the ship is "
