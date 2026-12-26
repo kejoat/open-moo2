@@ -1,6 +1,6 @@
 # Kept games: what stands in the way of a save
 
-Status 2026-12-25 (#556, #990, #1113, #1114, #1122). One rule and one mechanism for everything the program would write over (`app/kept_games.*`). It takes the
+Status 2026-12-26 (#556, #990, #1113, #1114, #1122). One rule and one mechanism for everything the program would write over (`app/kept_games.*`). It takes the
 place of the single `.backup` beside each slot (#556) and of the file `LATER` (#1122, never released). What another program holds:
 [`held-files.md`](held-files.md). The slots themselves: [`save-games.md`](save-games.md).
 
@@ -33,7 +33,7 @@ Before the program writes over a save it looks at what stands there. S is the sa
 |---|---|---|
 | R, and lies on the way to what is written | nothing to keep | the same |
 | R, on another way, or further | kept | written over, as the original |
-| R on another map of the campaign | kept: the last state of a map is a way of its own and one of the five (above that the earliest maps go first), for he may want to end that map better | there is no campaign |
+| R on another map of the campaign | kept: the last state of a map is a way of its own and one of the five (above that the furthest map stays, and of the earlier ones the one with the fewest turns goes first), for he may want to end that map better | there is no campaign |
 | **another game** | kept; when it lies on the way to a kept state of its game, it gets a backup beside the file (`.backup`), as since #556 | the same |
 | another game nobody has played yet (no name, first date: the save Classic makes with every new game, #990) | nothing to keep | the same |
 | a game that is over for every person in it | nothing to keep | the same |
@@ -45,6 +45,9 @@ Before the program writes over a save it looks at what stands there. S is the sa
 **Further** is the later date. In a campaign the maps behind the player count first, then the attempt at the map, then the date: a new attempt of turn 20 is
 further than the lost one of turn 50. A state with a turn that waits in the middle (#439) is further than the same date without it. A file whose time lies in the
 future (a clock that was wrong once) counts as written now.
+
+**The orders do not tell how a battle was fought.** Who loads the state before a battle and fights it once more has two ways with the same orders until he gives the next
+one. Until then the one written last stands for both. From the next order on they are two ways.
 
 **Without orders** (a save of the original, a journal that lost its oldest orders, which begins at about a megabyte) only the date and the time are left, and they cannot tell two
 ways apart. Then every date is a way of its own, and of the running game a file is kept when it is further, or not older than the state that was loaded. A new attempt at the
@@ -64,6 +67,7 @@ The files `KEPT1`, `KEPT2` and so on in the same folder as the save, `.omsave` o
 original file. The number says nothing, it is only a free place; one where a folder stands is passed over.
 
 - **The same game is kept already:** of the kept states and the one that comes, those go that lie on the way to another one; of equal ones the one written last stays.
+  One goes only for a state that stays itself, so a mix of saves with and without orders never takes the last one of a way.
 - **More than five ways** (`kStatesOfGame`): the one goes with which the least is lost beside the others and the running game: first the maps it is ahead of them in a campaign, then the
   turns since their ways parted. It is counted anew after each. The one written last stays when it is worth at least four turns; less than that is what a quick load leaves.
 - **Example.** Lost at 200, now at 190. He loads 150, saves with F5, plays to 152, loads the F5 state again and plays to 153: 200, 190, 152 and 153 are four ways. A game played straight on has one; who tries things out has four or five after a month.
@@ -170,8 +174,10 @@ question. Classic asks nothing, its log says it.
 ## Several programs, several people, no right to write
 
 - **Two people, one folder:** each game has its own place.
-- **Two programs at once:** what one of them has written into a slot is another content for the other, which looks at it before it writes (#580). Two that keep
-  a game in the same fraction of a second could take the same free number; reading back finds it unless the other comes even later. Not closed: it would need a lock file that could stay behind.
+- **Two programs at once:** what one of them has written into a slot is another content for the other, which looks at it before it writes (#580). From that look
+  until the save stands there a program holds the folder (`core/folder_lock.*`: a named mutex on Windows, a lock on the folder itself on Linux); the other one waits up to
+  three seconds. So two never take the same free number, and no game comes between the look and the writing. No file is made for it, and the system takes the lock back when a program
+  ends in any way. An older OpenMOO2 and two computers on one network folder do not know it: there a game written in the same few milliseconds can go without a copy.
 - **A save folder that cannot be written:** nothing can be kept and nothing can be saved; the sentence is the one for the folder (#1084).
 
 ## Classic stays equal
@@ -192,6 +198,7 @@ Classic with and without kept games.
 | two ways in turn | 120 kept, 80 in slot 10: load 120, leave: 80 is kept; load 80, leave: 120 is there; 70 of the same way in another file goes, whatever its time |
 | each game has its place | two games in turn; eleven games, the first one a backup that loads; a new game left after one turn, ten times; the running game among the oldest; equal times; a newer save in another slot; a kept file that is held; one that is damaged; a number used again by another program |
 | the same game | two galaxies with the same names; a campaign over two maps and two attempts; the same game in both formats; a game that is over |
+| two programs | two that save into one folder at the same moments; played with eight on 2026-12-26 |
 | nothing is lost | full disk after each number of bytes that matters; a `KEPT` file held; the slot held and let go in the middle; a folder at every name; a companion file left over |
 | by whom | click, F5, slot 10, every turn, closing, leaving, both modes |
 | old files | backups of version #556 in both formats: listed, loaded with their companion, unchanged after twelve more games; twelve damaged files in one slot |
