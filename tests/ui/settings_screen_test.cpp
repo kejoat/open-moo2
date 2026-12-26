@@ -860,3 +860,38 @@ TEST_CASE("settings: a volume that is dragged stays where it is when a box opens
         CHECK(f.screen.values().music_volume == chosen);
     }
 }
+
+TEST_CASE("settings: after a page of scrolling Space changes a row in sight (#1387)", "[ui][settings]") {
+    // Whether the marked row is one of the lines shown.
+    const auto in_sight = [](const ui::SettingsScreen& s) {
+        for (std::size_t v = 0; v < s.layout().visible(); ++v) {
+            const ui::SettingsLine* line = s.line_at(v);
+            if (line != nullptr && !line->heading && line->row == s.focus()) {
+                return true;
+            }
+        }
+        return false;
+    };
+    Fixture f;
+    f.screen.handle(key(ui::Key::page_down));
+    CHECK_FALSE(f.screen.focus());  // no mark before, none after
+    f.screen.handle(key(ui::Key::home));
+    f.screen.handle(key(ui::Key::down));
+    REQUIRE(f.screen.focus() == 0);
+    for (const ui::Key k : {ui::Key::page_down, ui::Key::end, ui::Key::page_up, ui::Key::home, ui::Key::end}) {
+        f.screen.handle(key(k));
+        INFO("key " << static_cast<int>(k) << ", first line " << f.screen.scroller().first());
+        CHECK(in_sight(f.screen));
+    }
+    const ui::SettingRow& first = f.screen.rows()[0];
+    const auto before = first.get(f.screen.values());
+    f.screen.handle(key(ui::Key::space));
+    CHECK(first.get(f.screen.values()) == before);
+    // The scroll bar pulled to the top as well.
+    const render::Rect track = f.screen.scroller().track();
+    f.screen.handle(mouse(kDown, {track.x + 5, track.y + track.h / 2}));
+    f.screen.handle(mouse(kMove, {track.x + 5, track.y}));
+    f.screen.handle(mouse(kUp, {track.x + 5, track.y}));
+    REQUIRE(f.screen.scroller().first() == 0);
+    CHECK(in_sight(f.screen));
+}
