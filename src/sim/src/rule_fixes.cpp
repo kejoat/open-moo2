@@ -134,6 +134,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.events.fix_finished_events = on("fix.events.finished_stays_finished");
     rules.events.fix_flux_test = on("fix.events.flux_test");
     rules.events.fix_monster_news = on("fix.events.monster_news");
+    rules.events.fix_no_research_field = on("fix.events.no_research_field");
     rules.movement.fix_monster_leaves_once = on("fix.events.monster_leaves_once");
     rules.small.fix_guardian_technologies = on("fix.ui.guardian_technologies");
     rules.council.no_orion = on("opt.galaxy.no_orion");
