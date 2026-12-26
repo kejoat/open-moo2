@@ -18,6 +18,7 @@
 
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/ui/box_scale.hpp"
+#include "openmoo2/ui/field_mark.hpp"
 #include "openmoo2/ui/input.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -110,6 +111,7 @@ public:
     void tick() noexcept {
         ++ticks_;
         lit_ = lit_ > 0 ? lit_ - 1 : 0;
+        rest_ = rest_ > 0 ? rest_ - 1 : 0;
     }
     // Places are pixels of the picture `screen`; the box itself, and a mark in a box, have the dots of `boxes` (#454).
     void show(TutorialBox box, render::Size screen, const BoxScale& boxes = {});
@@ -128,6 +130,10 @@ public:
 
     // Mouse events. A click on a button answers with it, a click on the box's body moves the box.
     Answer handle(const InputEvent& event);
+    // Keys, as on the screens (field_mark.hpp): the first one marks the first button, Left, Right and Tab go to the
+    // other one, Enter and Space press it. The mouse takes the mark away.
+    Answer key(const InputEvent& event);
+    [[nodiscard]] std::optional<std::size_t> marked() const noexcept { return marked_; }
     void draw(Surface& surface);
 
 private:
@@ -149,6 +155,9 @@ private:
     std::vector<TutorialSize> sizes_{};     // that the text fits into, measured at the first drawing
     std::optional<std::size_t> pressed_{};  // the button held down
     bool holds_ = false;                    // the press was ours: so is the release
+    std::optional<std::size_t> marked_{};   // the button marked by keys
+    std::int32_t rest_ = 0;                 // so long Enter is not yet meant for this text
+    render::Point hand_{-1, -1};            // where the mouse was last
 };
 
 }  // namespace openmoo2::ui

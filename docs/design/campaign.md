@@ -712,7 +712,7 @@ On `landing` the button `accept` is that of the question for the star's name, wh
 | `moved` | - | in a battle: the ship whose turn it was has moved, or it is another ship's turn |
 | any condition of section 4 | as there | it is true in the game as it is now, also between two turns |
 
-**What reacts** (`"only_marked": true`, the default): the marked place, the buttons of the box, right clicks that explain, the pointer. Always allowed:
+**What reacts** (`"only_marked": true`, the default): the marked place, the buttons of the box (also with the arrows, Tab and Enter, [`play-without-mouse.md`](play-without-mouse.md)), right clicks that explain, the pointer. Always allowed:
 the menu of the game (GAME, Escape on the map and in a battle), help and settings (F1 and F10, or the key the player has given to help), Alt+F4 and the window's X, and Escape or RETURN from a screen the player
 opened. Everything else does nothing; the mark and the box light up once. **Nobody gets stuck:** a window the step says nothing about (a report, a
 question of the game) reacts as always and has no box; a question belongs to the step only when a screen of its way asks it, and never when it is one of the

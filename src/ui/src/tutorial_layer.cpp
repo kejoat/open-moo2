@@ -283,6 +283,10 @@ void TutorialLayer::show(TutorialBox box, render::Size screen, const BoxScale& b
     if (!box_ || box_->text != box.text) {
         sizes_.clear();
         turn_ = box.close_fit ? 0 : turn_;  // moved aside for one text only
+        if (marked_) {
+            marked_ = 0;
+            rest_ = kMarkRestTicks;
+        }
     }
     box_ = std::move(box);
     boxes_ = boxes.factor > 1 ? boxes : BoxScale::over(screen, 1);
@@ -349,6 +353,10 @@ std::optional<TutorialLayout> TutorialLayer::layout() const {
 // Takes the inputs that are the box's: its buttons, a click on its body, everything while modal.
 TutorialLayer::Answer TutorialLayer::handle(const InputEvent& event) {
     Answer answer;
+    if (event.type != InputEvent::Type::mouse_move || event.pos != hand_) {
+        marked_.reset();
+    }
+    hand_ = event.pos;
     if (event.type == InputEvent::Type::mouse_up && holds_) {
         // The release of our press is ours, also when the box has gone meanwhile.
         holds_ = false;
@@ -387,6 +395,34 @@ TutorialLayer::Answer TutorialLayer::handle(const InputEvent& event) {
     if (inside && !box_->modal) {
         OPENMOO2_LOG_DEBUG("ui", "tutorial: box moved aside");
         ++turn_;  // a click on the body: the box moves away from what it hides
+    }
+    return answer;
+}
+
+TutorialLayer::Answer TutorialLayer::key(const InputEvent& event) {
+    Answer answer;
+    const auto step = mark_step(event);
+    const bool presses = mark_presses(event);
+    if (!box_ || box_->buttons.empty() || !(step || presses)) {
+        return answer;
+    }
+    answer.taken = true;
+    if (!marked_) {
+        marked_ = 0;
+        rest_ = presses ? kMarkRestTicks : 0;
+    } else if (step) {
+        rest_ = 0;
+        const std::size_t count = box_->buttons.size();
+        if (*step == MarkStep::right || *step == MarkStep::next) {
+            marked_ = (*marked_ + 1) % count;
+        } else if (*step == MarkStep::left || *step == MarkStep::previous) {
+            marked_ = (*marked_ + count - 1) % count;
+        }
+    } else if (rest_ > 0) {
+        rest_ = kMarkRestTicks;
+    } else {
+        OPENMOO2_LOG_DEBUG("ui", "tutorial: button {} pressed by key", *marked_);
+        answer.button = marked_;
     }
     return answer;
 }
@@ -480,6 +516,9 @@ void TutorialLayer::draw_box(Surface& surface, const TutorialLayout& layout) con
     for (std::size_t i = 0; i < at->buttons.size(); ++i) {
         draw_socket(painter, *art_, at->buttons[i]);
         draw_button(painter, art_->button, at->buttons[i], box_->buttons[i], pressed_ == i, true);
+    }
+    if (marked_ && *marked_ < at->buttons.size()) {
+        draw_field_mark(surface, at->buttons[*marked_]);
     }
 }
 

@@ -158,6 +158,7 @@ void ScreenStack::push(std::unique_ptr<Screen> screen) {
         below->other_opens();
     }
     screens_.push_back(std::move(screen));
+    told_ = nullptr;
     holding_ = false;
     kept_.reset();
     slide_.reset();
@@ -188,8 +189,26 @@ void ScreenStack::handle(const InputEvent& event) {
         return;
     }
     InputEvent e = event;
+    if (e.type != InputEvent::Type::key_down && !clicking_) {
+        const bool moved = e.type != InputEvent::Type::mouse_move || (e.pos != hand_ && !e.rests);
+        hand_ = e.pos;
+        if (by_keys_ && !moved) {
+            if (marked_place()) {
+                return;  // the hand rests: the mark stays
+            }
+        } else if (std::exchange(by_keys_, false)) {
+            OPENMOO2_LOG_DEBUG("ui", "screen '{}': the mouse takes the mark away", screens_.back()->name());
+            told_ = nullptr;
+            if (e.type != InputEvent::Type::mouse_move) {
+                point_at(hand_);
+                if (finished() || phase_ != Phase::none) {
+                    return;
+                }
+            }
+        }
+    }
     // Pointer places become the top screen's pixels; a key may count as a click of the original.
-    by_mouse_ = e.type != InputEvent::Type::key_down;
+    by_mouse_ = e.type != InputEvent::Type::key_down && !clicking_;
     if (e.type != InputEvent::Type::key_down) {
         raw_pointer_ = e.pos;
         e.pos = unzoomed(e.pos);
@@ -210,6 +229,8 @@ void ScreenStack::handle(const InputEvent& event) {
         if (use != Screen::KeyUse::own) {
             return;
         }
+    } else if (mark_key(e)) {
+        return;
     }
     // A box that is pulled aside has the mouse for itself until its button is let go: no help opens, and no button is
     // clicked where the pointer is then, in Classic either (#986, docs/re/star-system-popup.md "Interaction").
@@ -235,8 +256,8 @@ void ScreenStack::handle(const InputEvent& event) {
     }
     // A double click on a RETURN that lies over TURN would end the turn, as in the original: not in the Remake.
     if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
-        swallow_release_ =
-            !original() && ticks_ - closed_at_ < kSecondClickTicks && screens_.back()->ends_turn_at(e.pos);
+        swallow_release_ = !original() && !clicking_ && ticks_ - closed_at_ < kSecondClickTicks &&
+                           screens_.back()->ends_turn_at(e.pos);
         if (swallow_release_) {
             OPENMOO2_LOG_DEBUG("ui", "screen '{}': second click after a close is ignored, it would end the turn",
                                screens_.back()->name());
@@ -292,6 +313,151 @@ void ScreenStack::handle(const InputEvent& event) {
         }
     }
     apply(screens_.back()->handle(e));
+}
+
+// Playing without a mouse: a key moves the mark or presses the marked place.
+bool ScreenStack::mark_key(const InputEvent& event) {
+    const Screen& top = *screens_.back();
+    const auto step = mark_step(event);
+    const bool presses = mark_presses(event);
+    const bool plain = !event.ctrl && !event.alt;
+    const bool pages = plain && (event.key == Key::page_up || event.key == Key::page_down);
+    const bool back = plain && event.key == Key::escape;
+    if (!(step || presses || pages || back) || !mark_allowed_ || top.takes_text() || holding_ || slide_) {
+        return false;
+    }
+    const MarkFields fields = top.mark_fields();
+    if (fields.anywhere && (presses || back)) {
+        const bool new_window = std::exchange(by_keys_, true) && (told_ != &top || ticks_ < deaf_until_);
+        follow_mark();
+        if (new_window && presses) {
+            deaf_until_ = ticks_ + kMarkRestTicks;  // it was meant for the window before
+        } else {
+            press_place({0, 0, top.frame_size().w, top.frame_size().h});
+        }
+        return true;
+    }
+    if (back) {
+        return false;
+    }
+    if (pages) {
+        const auto& place = event.key == Key::page_up ? fields.page_up : fields.page_down;
+        if (!place) {
+            return false;
+        }
+        by_keys_ = true;
+        follow_mark();
+        press_place(*place);
+        return true;
+    }
+    if (fields.places.empty()) {  // the window's own key; the next window has its mark at once
+        by_keys_ = true;
+        return false;
+    }
+    if (!by_keys_) {  // the first key only shows the mark
+        by_keys_ = true;
+        follow_mark();
+        deaf_until_ = presses ? ticks_ + kMarkRestTicks : 0;
+        return true;
+    }
+    follow_mark();
+    if (finished() || phase_ != Phase::none || screens_.back().get() != &top) {
+        return true;
+    }
+    const std::size_t at = std::min(top.marked().value_or(fields.first), fields.places.size() - 1);
+    if (step) {
+        deaf_until_ = 0;
+        screens_.back()->set_marked(next_place(fields.places, at, *step));
+        follow_mark();
+    } else if (ticks_ < deaf_until_) {
+        deaf_until_ = ticks_ + kMarkRestTicks;  // still the hammering on the window before
+    } else {
+        OPENMOO2_LOG_DEBUG("ui", "screen '{}': key presses place {} of {}", top.name(), at, fields.places.size());
+        press_place(fields.places[at]);
+    }
+    return true;
+}
+
+// Sends the click the way of the mouse, so no rule of a screen has a second way.
+void ScreenStack::press_place(const render::Rect& own) {
+    const std::size_t open = screens_.size();
+    const Screen* const clicked = screens_.back().get();
+    InputEvent click;
+    click.pos = shown_at(clicked->in_picture(render::Point{own.x + own.w / 2, own.y + own.h / 2}));
+    click.button = MouseButton::left;
+    if (mark_press_) {
+        mark_press_(click.pos);
+    }
+    clicking_ = true;
+    for (const auto type : {InputEvent::Type::mouse_move, InputEvent::Type::mouse_down, InputEvent::Type::mouse_up}) {
+        click.type = type;
+        handle(click);
+        if (finished() || phase_ != Phase::none || screens_.size() != open || told_ == nullptr ||
+            screens_.back().get() != clicked) {
+            break;  // what opens with the press knows nothing of its release
+        }
+    }
+    clicking_ = false;
+    holding_ = false;
+    kept_.reset();
+    slide_.reset();
+    swallow_release_ = false;
+    follow_mark();
+}
+
+void ScreenStack::point_at(render::Point at) {
+    InputEvent moved;
+    moved.type = InputEvent::Type::mouse_move;
+    moved.pos = at;
+    const bool was = std::exchange(clicking_, true);
+    handle(moved);
+    clicking_ = was;
+}
+
+// After every step and key: a window that has come up gets the mark, one without places the real pointer.
+void ScreenStack::follow_mark() {
+    if (!by_keys_ || clicking_ || finished() || phase_ != Phase::none) {
+        return;
+    }
+    if (original()) {  // another game was opened: Classic has no mark
+        by_keys_ = false;
+        return;
+    }
+    Screen& top = *screens_.back();
+    const MarkFields fields = mark_allowed_ ? top.mark_fields() : MarkFields{};
+    if (fields.places.empty()) {
+        told_at_ = kFarOff;  // its places come back: it hears of the mark again
+        if (std::exchange(told_, &top) != &top) {
+            deaf_until_ = ticks_ + kMarkRestTicks;
+            if (raw_pointer_ != hand_) {
+                point_at(hand_);
+            }
+        }
+        return;
+    }
+    const std::size_t place = std::min(top.marked().value_or(fields.first), fields.places.size() - 1);
+    top.set_marked(place);
+    const render::Rect& own = fields.places[place];
+    const render::Point at = shown_at(top.in_picture(render::Point{own.x + own.w / 2, own.y + own.h / 2}));
+    if (told_ != &top) {
+        deaf_until_ = ticks_ + kMarkRestTicks;
+    } else if (told_at_ == at) {
+        return;
+    }
+    told_ = &top;
+    told_at_ = at;
+    point_at(at);
+}
+
+std::optional<render::Rect> ScreenStack::marked_place() const {
+    if (!by_keys_ || !mark_allowed_ || original() || screens_.empty() || !screens_.back()->marked()) {
+        return std::nullopt;
+    }
+    const MarkFields fields = screens_.back()->mark_fields();
+    if (fields.places.empty()) {
+        return std::nullopt;
+    }
+    return fields.places[std::min(*screens_.back()->marked(), fields.places.size() - 1)];
 }
 
 // The button at a place: of the top screen, else of the screen below a live box.
@@ -424,6 +590,7 @@ void ScreenStack::reset(std::unique_ptr<Screen> base) {
     phase_ = Phase::none;
     fade_ticks_ = 0;
     pending_ = {};
+    told_ = nullptr;
     holding_ = false;
     kept_.reset();
     closed_at_ = -1000;
@@ -442,6 +609,7 @@ void ScreenStack::note_closed() {
 // One clock tick: the fade, else the top screen.
 void ScreenStack::tick() {
     ++ticks_;
+    follow_mark();
     if (phase_ != Phase::none) {
         ++fade_ticks_;
         if (1 + fade_ticks_ * 7 * fade_speed_ / 1200 >
@@ -540,6 +708,12 @@ void ScreenStack::draw_one(Screen& s, Surface& surface) {
             });
             s.draw_over_held(target);
         }
+        if (&s == screens_.back().get()) {
+            if (const auto place = marked_place()) {
+                target.clear_clip();
+                draw_field_mark(target, *place);
+            }
+        }
     };
     const FrameSides* const sides = s.sides();
     if (sides != nullptr) {
@@ -566,6 +740,21 @@ render::Point ScreenStack::unzoomed(render::Point at) const noexcept {
     }
     const BoxScale boxes = box_scale();
     return boxes.to_whole(zoom_source(*zoom_, boxes.to_box(at)));
+}
+
+// Where a pixel of the picture is seen while its box is enlarged: the middle of the larger dot.
+render::Point ScreenStack::shown_at(render::Point at) const noexcept {
+    if (!zoom_ || screens_.empty() || zoomed_ != screens_.back().get() || !access_look().large_boxes || plain_boxes_) {
+        return at;
+    }
+    const BoxScale boxes = box_scale();
+    const render::Point in = boxes.to_box(at);
+    if (!zoom_->box.contains(in)) {
+        return at;
+    }
+    const std::int32_t half = zoom_->factor / 2;
+    return boxes.to_whole(render::Point{zoom_->dest.x + (in.x - zoom_->box.x) * zoom_->factor + half,
+                                        zoom_->dest.y + (in.y - zoom_->box.y) * zoom_->factor + half});
 }
 
 // What the top screen says about the pointer at a place.
@@ -598,6 +787,7 @@ void ScreenStack::pass_below(const Transition& t) {
     if (t.pass == BoxPass::close || t.pass == BoxPass::none) {
         OPENMOO2_LOG_INFO("ui", "screen '{}' closed", screens_.back()->name());
         screens_.pop_back();
+        told_ = nullptr;
         note_closed();
         apply(screens_.back()->handle(e));
         return;
@@ -612,6 +802,7 @@ void ScreenStack::pass_below(const Transition& t) {
         renew_ = t.pass == BoxPass::hide;
     } else {
         screens_.pop_back();  // the screen below ends or is replaced: this box belonged to it
+        told_ = nullptr;
     }
     apply(std::move(next));
 }
@@ -684,6 +875,7 @@ void ScreenStack::carry_out(Transition t) {
             }
             const bool full = screens_.back()->opaque();
             screens_.pop_back();
+            told_ = nullptr;
             holding_ = false;
             slide_.reset();
             if (t.kind == Transition::Kind::pop) {

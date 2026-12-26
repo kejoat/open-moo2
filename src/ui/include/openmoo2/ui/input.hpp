@@ -56,6 +56,8 @@ struct InputEvent {
     std::int32_t wheel_part = 0;
     // mouse_down / mouse_up: the click of the chosen button of a group that was let go beside the group (#347).
     bool off_group = false;
+    // mouse_move: the hand rests, the picture under it has another size (app::PointerNews).
+    bool rests = false;
 };
 
 }  // namespace openmoo2::ui

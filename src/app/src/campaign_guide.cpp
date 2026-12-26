@@ -393,6 +393,8 @@ void CampaignGuide::tick() {
     // An enlarged box would leave no room for the guide's own, and its places would lie elsewhere.
     stack_.set_plain_boxes(ui::access_look().large_boxes && running() && !stack_.empty() &&
                            look().where == Now::Where::on_way);
+    // While only the marked place reacts, the keys belong to the box.
+    stack_.allow_mark(!running() || stack_.finished() || stack_.empty() || !shut(look()));
     if (tell_goals_ && !stack_.finished() && !stack_.empty() && !stack_.fading() &&
         stack_.top()->name() == "galaxy-map") {
         tell_goals_ = false;
@@ -674,7 +676,11 @@ bool CampaignGuide::key(const ui::InputEvent& event) {
     if (event.key == ui::Key::escape && menu_or_back) {
         return false;
     }
-    if (event.key != ui::Key::other) {
+    // The box can be used without a mouse (#1412): NEXT, the step done by the guide, or the end.
+    const ui::TutorialLayer::Answer got = layer_.key(event);
+    if (got.button) {
+        press(*got.button);
+    } else if (!got.taken && event.key != ui::Key::other) {
         layer_.point_again();
     }
     return true;

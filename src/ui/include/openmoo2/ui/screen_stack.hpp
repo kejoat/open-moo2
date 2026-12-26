@@ -65,6 +65,15 @@ public:
 
     void handle(const InputEvent& event);
     void tick();
+    // Playing without a mouse (Remake, docs/design/play-without-mouse.md): the first arrow, Tab, Enter or Space on a
+    // screen with places (Screen::mark_fields) shows the mark, the next ones move it and press. The mouse takes it
+    // away. While `on` is false the mark is not shown and gets no key (a guide holds the keys).
+    void allow_mark(bool on) noexcept { mark_allowed_ = on; }
+    // Called with the pixel of the picture a key is about to click (its sound).
+    void on_mark_press(std::function<void(render::Point)> told) { mark_press_ = std::move(told); }
+    // Whether the player goes by keys now, and the marked place of the top screen in that screen's coordinates.
+    [[nodiscard]] bool by_keys() const noexcept { return by_keys_; }
+    [[nodiscard]] std::optional<render::Rect> marked_place() const;
     // Cursor number the top screen wants at `at` (kPointerNone with no screen).
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept;
     // Which pointer the player sees: the system's (true) or the original's pictures. May change at any time.
@@ -153,6 +162,20 @@ private:
     void release_held(InputEvent event);                 // the click that was held back
     bool holding_ = false;                               // the left button went down on a button and is still held
     void note_kept();
+    // The mark (field_mark.hpp).
+    bool mark_key(const InputEvent& event);     // true: the key was the mark's
+    void press_place(const render::Rect& own);  // a whole click on a place of the top screen
+    void follow_mark();                         // the top screen hears where the mark stands
+    void point_at(render::Point at);            // it hears of a pointer there, moved by no hand
+    [[nodiscard]] render::Point shown_at(render::Point at) const noexcept;  // the other way of unzoomed()
+    bool by_keys_ = false;
+    bool mark_allowed_ = true;
+    bool clicking_ = false;         // the mouse events come from the mark
+    render::Point hand_{-1, -1};    // where the real pointer is, as handle() got it
+    const Screen* told_ = nullptr;  // the screen that has heard of the mark, and where; never read through
+    render::Point told_at_{};
+    std::int64_t deaf_until_ = 0;  // the tick from which Enter presses the mark (kMarkRestTicks)
+    std::function<void(render::Point)> mark_press_{};
     [[nodiscard]] bool original() const { return original_keys_ && original_keys_(); }
     void click_at_pointer(InputEvent event);  // press and release for the screen on top
     void note_closed();                       // a screen went away: see Screen::ends_turn_at

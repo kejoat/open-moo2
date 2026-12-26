@@ -56,6 +56,9 @@ std::string_view research_roman_numeral(std::uint32_t counter) noexcept {
     return counter < kRoman.size() ? kRoman[counter] : std::string_view{};
 }
 
+// The place of a line for the mark, from the slot's origin: the text with room round it.
+constexpr std::int32_t kMarkLineDx = 7, kMarkLineDy = 39, kMarkLineWidth = 206, kMarkLineGap = 3;
+
 render::Rect research_slot_box(render::Point origin) noexcept {
     return {origin.x + kSlotBoxDx, origin.y + kSlotBoxDy, kSlotBoxW, kSlotBoxH};
 }
@@ -390,6 +393,49 @@ void ResearchBoxScreen::hover(render::Point at) noexcept {
             return;
         }
     }
+}
+
+MarkFields ResearchBoxScreen::mark_fields() const {
+    MarkFields out;
+    if (pick_ticks_ > 0 || list_close_ticks_ > 0 || !art_) {
+        return out;  // the end of the last click plays
+    }
+    if (state_.list) {
+        const ResearchListState& list = *state_.list;
+        if (list.page > 0) {
+            out.page_up = research_list_up_rect(mode(), list.slot);
+            out.places.push_back(*out.page_up);
+        }
+        if (list.page + 1 < art_->lists[list.slot].pages) {
+            out.page_down = research_list_down_rect(mode(), list.slot);
+            out.places.push_back(*out.page_down);
+        }
+        return out;
+    }
+    std::optional<std::size_t> first;
+    for (std::size_t p = 0; p < sim::kResearchColumns; ++p) {
+        const render::Point o = research_slot_origin(mode(), p);
+        if (const auto& head = art_->headers[p][0]) {
+            out.places.push_back({o.x + kResearchHeaderDx, o.y, head->size.w, head->size.h});
+        }
+        const sim::ResearchSlot& slot = view_.slots[p];
+        if (!slot.present || slot.lines.empty() || !pick_) {
+            continue;
+        }
+        first = first.value_or(out.places.size());
+        // A project that gives all its lines is one place.
+        const auto lines = static_cast<std::int32_t>(slot.lines.size());
+        const std::int32_t high = kResearchLinePitch * (slot.all_lines ? lines : 1);
+        for (std::int32_t i = 0; i < (slot.all_lines ? 1 : lines); ++i) {
+            out.places.push_back(
+                {o.x + kMarkLineDx, o.y + kMarkLineDy + kResearchLinePitch * i, kMarkLineWidth, high - kMarkLineGap});
+        }
+    }
+    if (!advisor()) {
+        out.places.push_back(kResearchCancelRect);
+    }
+    out.first = first.value_or(out.places.empty() ? 0 : out.places.size() - 1);
+    return out;
 }
 
 // Escape closes the list or the screen; hover, press, release, help.

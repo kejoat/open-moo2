@@ -335,3 +335,31 @@ TEST_CASE("tutorial: only the marked place reacts, the game menu always does (ne
     ui::InputEvent turn = mouse(ui::InputEvent::Type::mouse_down, {576, 454});
     CHECK(play.guide->mouse(turn));
 }
+
+TEST_CASE("tutorial: it is played to its end with keys alone (#1412, needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][mark][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("tutorial-keys");
+    fs::create_directories(root / "saves");
+    Play play(dir, root, 0, 0);
+    bool won = false;
+    while (!play.over() && play.ticks < kMostTicks) {
+        play.step();
+        if (play.ticks % 30 == 0) {
+            ui::InputEvent enter;
+            enter.type = ui::InputEvent::Type::key_down;
+            enter.key = ui::Key::enter;
+            if (!play.guide->key(enter)) {
+                play.stack.handle(enter);
+            }
+        }
+        won = won || (play.session.campaign && play.session.campaign->state.result == "won");
+    }
+    INFO("stopped at '" << play.stack.top()->name() << "', step " << play.guide->step() + 1 << ", " << play.ticks
+                        << " ticks");
+    CHECK(play.over());
+    CHECK(won);
+}
