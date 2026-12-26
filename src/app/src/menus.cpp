@@ -71,7 +71,7 @@ bool settings_may_open(ui::ScreenStack& stack) {
         return false;
     }
     const std::string_view top = stack.top()->name();
-    return top != "help-box" && top != "video";
+    return top != "help-box" && top != "video" && top != "event-clip";  // F10 ends a film, as every key
 }
 
 ui::Transition open_menu_of_settings(Session& session, const ui::Screen& top) {

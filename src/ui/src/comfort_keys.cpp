@@ -16,8 +16,8 @@ constexpr std::array<std::string_view, 11> kMainScreens{
     "fleet-panel", "research-box",  "star-system-popup", "info"};
 
 // Screens where F1 has no effect: the list itself, the settings, their help boxes and what plays by itself.
-constexpr std::array<std::string_view, 8> kNoHelp{"video",        "settings",  "help-box",    "key-help",
-                                                  "turn-battles", "run-turns", "message-log", "key-page"};
+constexpr std::array<std::string_view, 9> kNoHelp{"video",        "event-clip", "settings",    "help-box", "key-help",
+                                                  "turn-battles", "run-turns",  "message-log", "key-page"};
 
 // Screens where F5 stays an ordinary key: a film, which every key skips, turns that follow each other, which every key
 // stops, the page that asks for a key, and the menu without a game.
