@@ -2,28 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q110",
-			"when": "now",
-			"issue": 1237,
-			"title": "Technology tree of the Remake: what your empire can never get",
-			"asked": "2026-12-26",
-			"about": "Some technologies can never be researched by your empire, for example because another choice in the same field shut them out. Until now the technology tree called them \"open\", and that is not true. The pictures show the same game and place three times.",
-			"pictures": [
-				{ "title": "The technology tree", "note": "Screenshots of the running program, the same game and place.", "images": [
-					{ "file": "q110-1.webp", "label": "a: a sign of its own", "alt": "Technology tree in which some entries are grey with a stroke", "width": 640, "height": 480 },
-					{ "file": "q110-2.webp", "label": "b: left out", "alt": "The same technology tree with fewer entries", "width": 640, "height": 480 },
-					{ "file": "q110-3.webp", "label": "c: as before", "alt": "The same technology tree in which these entries look open", "width": 640, "height": 480 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "A sign of its own", "means": "Grey with a stroke, \"not for your empire\". The tree stays complete, and nobody waits in vain. This is built." },
-				{ "key": "b", "name": "Left out", "means": "The tree only shows what you can get, as the original's own list of a field does. Shorter, but nobody sees that there is more." },
-				{ "key": "c", "name": "As before", "means": "It is called open, although it never comes." }
-			],
-			"recommend": "a",
-			"why": "It tells the truth and still shows the whole tree, so you see what you could get by trade, spies or conquest."
-		},
-		{
 			"id": "Q109",
 			"when": "now",
 			"issue": 1177,
@@ -40,6 +18,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S153", "issue": 1237, "date": "2026-12-26", "title": "Technology tree: what an empire can never get", "decision": "Such technologies get a sign of their own: grey with a stroke, not for your empire.", "effect": "The technology tree of the Remake stays complete and tells the truth about what an empire cannot research itself." },
 		{ "id": "S152", "issue": 1382, "date": "2026-12-26", "title": "Large games of the Remake: room for more ships", "decision": "2000 ships and a place for every planet, and the last places go to the empires in turn. It is a rule of the Remake that is on at first.", "effect": "In new large games four times as many ships can fly, and nobody gets the last places first. Who does not want it switches the rule off before a game. Classic and running games stay as they are." },
 		{ "id": "S151", "issue": 1284, "date": "2026-12-26", "title": "Random events more than once in a game", "decision": "A kind of event can come again 20 turns after it is over. It is a switch among the gameplay rules, on in new games of the Remake. How much harder a long game gets is measured first.", "effect": "Long games stay alive, and a lucky race gets more out of its pick. Classic stays as it is." },
 		{ "id": "S150", "issue": 1094, "date": "2026-12-26", "title": "Rules of a running game: the window", "decision": "Locked rules are dark, and their button still shows whether they are on. Later repairs are marked as new until the player has seen them or saved the rules. The long explanation at the bottom goes: one line at the very bottom is enough. The window looks exactly the same as before a game, with the whole height for the list.", "effect": "Rules that do no harm can be changed in a running game of the Remake, in the same window as before a game, with more lines to see at once." },
