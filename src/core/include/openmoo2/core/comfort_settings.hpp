@@ -16,6 +16,7 @@
 #include "openmoo2/core/comfort_features.hpp"
 #include "openmoo2/core/game_options.hpp"
 #include "openmoo2/core/key_bindings.hpp"
+#include "openmoo2/core/map_area_style.hpp"
 #include "openmoo2/core/monitor_settings.hpp"
 
 namespace openmoo2 {
@@ -36,12 +37,13 @@ struct OverlaySettings {
     bool research_turns = false;  // research box: the turns until the project is done
     bool order_turns = false;     // galaxy map: the turns of own fleets that are ordered to move but have not left yet
     bool ship_range = false;      // galaxy map: how far the own ships can go
-    bool fleet_figures = false;   // fleets screen: speed, range and command points of the shown fleet
+    MapAreaStyle areas = MapAreaStyle::off;  // galaxy map: the area each empire controls, in one of the styles (#698)
+    bool fleet_figures = false;              // fleets screen: speed, range and command points of the shown fleet
 
     // True when a layer of the galaxy map (or the growth line of the list) is on.
     [[nodiscard]] constexpr bool any() const noexcept {
         return scan_range || colony_badges || fleet_ships || arrivals || list_growth || unexplored || colony_state ||
-               production || order_turns || ship_range;
+               production || order_turns || ship_range || areas != MapAreaStyle::off;
     }
     friend bool operator==(const OverlaySettings&, const OverlaySettings&) = default;
 };
