@@ -15,6 +15,7 @@ before every release they are checked for new ones, [`docs/release.md`](docs/rel
 | [libdwarf](https://github.com/davea42/libdwarf-code) | Linux: names in stack traces (brought by cpptrace) | LGPL-2.1 |
 | [zlib](https://zlib.net/), [zstd](https://github.com/facebook/zstd) | Linux: compressed debug information (brought by libdwarf) | Zlib, BSD-3-Clause |
 | [liburing](https://github.com/axboe/liburing) | Linux: file access (brought by SDL3) | MIT or LGPL-2.1 |
+| [Wuffs](https://github.com/google/wuffs) 0.4.0-alpha.13 | the player's own pictures that are no PNG: JPEG, WebP, BMP, TGA, GIF (formats, private); the project's release file, unchanged, with a recipe of our own (`cmake/vcpkg-ports/openmoo2-wuffs`) | MIT (or Apache-2.0), Copyright 2023 The Wuffs Authors |
 | [Catch2](https://github.com/catchorg/Catch2) | unit tests only | BSL-1.0 |
 
 Release packages ship the licence text of every library that is part of the programs, as vcpkg recorded it for that

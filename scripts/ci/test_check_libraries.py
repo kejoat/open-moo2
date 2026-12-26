@@ -35,6 +35,8 @@ PAGES = {
     f"{cl.GITHUB}/lua/lua/releases/latest": "https://github.com/lua/lua/releases",
     f"{cl.GITHUB}/lua/lua/tags.atom": "".join(
         f"<id>tag:github.com,2008:Repository/1/{t}</id>" for t in ("v5.4.9", "v5.5.2", "v5.6.0-rc1")),
+    f"{cl.GITHUB}/google/wuffs/tags.atom": "".join(
+        f"<id>tag:github.com,2008:Repository/1/{t}</id>" for t in ("v0.4.0-alpha.9", "v0.4.0-alpha.14", "v0.3.6", "spin-in-v0.9")),
     f"{cl.GITHUB}/some/action/releases/latest": "https://github.com/some/action/releases/tag/v2.0.0",
     f"{cl.GITHUB}/some/tool/releases/latest": "https://github.com/some/tool/releases/tag/tool%2B2",
     f"{cl.GITHUB}/some/loader/commits.atom": f"<id>tag:github.com,2008:Grit::Commit/{'c' * 40}</id>",
@@ -96,6 +98,13 @@ class ProjectTest(unittest.TestCase):
             "loader": (PIN, "c" * 40, "look"),
         })
         self.assertEqual(rows["fmt"].project, "12.1")
+
+    def test_a_preview_is_compared_with_previews(self):
+        """An own port that is a preview: a newer preview counts, an older whole version does not."""
+        self.write("cmake/vcpkg-ports/openmoo2-wuffs/vcpkg.json",
+                   json.dumps({"name": "openmoo2-wuffs", "version-semver": "0.4.0-alpha.13"}))
+        row = self.rows()[0]["openmoo2-wuffs"]
+        self.assertEqual((row.newest, row.state), ("v0.4.0-alpha.14", "newer"))
 
     def test_a_list_that_does_not_answer_is_named(self):
         def broken(url):
