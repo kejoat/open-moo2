@@ -441,7 +441,7 @@ its number is not 0:
 | maintenance | in brackets R 58 and `0 BC`, or `0 * total + rate * missing : cost BC`; nothing when no point is used |
 
 19 hyphens stand after the total and after the points used. The rate is 10 BC per missing point for a human, 12 - difficulty for an AI. Opening the box recalculates the points (a
-save with edited ships shows new numbers on the panel from then on: eight captures, #235; `Session::command_count` in the remake). Any key or left click closes it.
+save with edited ships shows new numbers on the panel from then on: eight captures, #235; `Session::command_count` in the remake). A left click or Escape closes it, a letter does nothing ([`input-fields.md`](input-fields.md) "Boxes").
 
 **Freighter box** (0x8b519).
 
