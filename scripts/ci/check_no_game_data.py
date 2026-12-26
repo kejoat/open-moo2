@@ -5,18 +5,24 @@
 Checks the files tracked by git (what a push publishes). Run: python3 -I scripts/ci/check_no_game_data.py [--verbose]
 Mirrors the safety net in .gitignore; keep both in sync.
 
+Files that by their name hold passwords or keys (#1372): the names are the first part of .gitignore, below its line
+"# secrets", so there is only one list. They are also looked for in every commit that leads to the current one, because
+a later commit that removes the file leaves it in the public history. Only names are read there, and a message never
+shows content. A shallow clone knows only its newest commit; the server's guard job fetches all of them.
+
 Pictures, fonts, sounds and videos (#64, website-plan.md section 6): in the whole tree the only pictures are the
 project's own art (OWN_ART) and screenshots of the running game in `docs/screenshots/`, each one listed in
 `docs/screenshots/LIST.md` (curated, with the credit line). No fonts, sounds or videos as files (the website's fonts come
 from npm packages at build time): the tool exports the game's pictures as .png and its sounds as .wav.
 """
 import argparse
+import fnmatch
 import functools
 import logging
 import re
 import subprocess
 import sys
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 log = logging.getLogger("guard")
 
@@ -37,6 +43,7 @@ MEDIA_EXTENSIONS = {".woff", ".woff2", ".ttf", ".otf", ".fon", ".fnt", ".wav", "
 # own drawings of the project (never cut from or modelled closely on the game's art)
 OWN_ART_FILES = {"website/public/favicon.svg"}
 OWN_ART_DIRS = ("website/src/assets/art/", "packaging/icon/")
+IGNORE_FILE = Path(__file__).resolve().parents[2] / ".gitignore"
 SCREENSHOT_DIR = "docs/screenshots/"
 SCREENSHOT_LIST = "docs/screenshots/LIST.md"
 # Built from pieces so this file does not match its own pattern.
@@ -49,8 +56,43 @@ def tracked_files() -> list[str]:
     return [p for p in out.decode("utf-8", "surrogateescape").split("\0") if p]
 
 
+def files_of_history() -> dict[str, str]:
+    """Every path that a commit up to the current one added, changed or renamed to -> such a commit."""
+    out = subprocess.run(["git", "log", "-m", "--diff-filter=d", "--no-renames", "--name-only", "-z", "--format=%x01%h"],
+                         check=True, capture_output=True).stdout.decode("utf-8", "surrogateescape")
+    found: dict[str, str] = {}
+    for part in out.split("\x01")[1:]:
+        commit, *paths = [p.strip("\n") for p in part.split("\0")]
+        found.update((p, commit) for p in paths if p)
+    return found
+
+
+@functools.cache
+def secret_names() -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Patterns of names that hold passwords or keys, and the names allowed all the same ('!' in .gitignore)."""
+    _, _, rest = IGNORE_FILE.read_text(encoding="utf-8").partition("# secrets")
+    lines = rest.split("\n\n")[0].splitlines()[1:]
+    lines = [line.strip().lower() for line in lines if line.strip() and not line.startswith("#")]
+    refused = tuple(line for line in lines if not line.startswith("!"))
+    if not refused:
+        raise SystemExit(f"ERROR {IGNORE_FILE}: no names below the line '# secrets', the guard needs them")
+    return refused, tuple(line[1:] for line in lines if line.startswith("!"))
+
+
+def check_secret(path: str) -> str | None:
+    """Why the name of this file, or of a folder above it, says passwords or keys, or None."""
+    refused, allowed = secret_names()
+    for part in PurePosixPath(path.lower()).parts:
+        if part not in allowed and any(fnmatch.fnmatchcase(part, name) for name in refused):
+            return "a file with this name holds passwords or keys and must never be committed (content not shown)"
+    return None
+
+
 def check_path(path: str) -> str | None:
     """Why this path must not be in the tree, or None."""
+    secret = check_secret(path)
+    if secret:
+        return secret
     p = PurePosixPath(path)
     suffix = p.suffix.lower()
     if suffix in BAD_EXTENSIONS:
@@ -120,6 +162,12 @@ def main() -> int:
             continue
         for n in check_content(path):
             problems.append(f"{path}:{n}: provenance word (never name where a game copy came from)")
+    history, tracked = files_of_history(), set(files)
+    log.debug("checking the names of %d files of the history", len(history))
+    for path, commit in sorted(history.items()):
+        reason = check_secret(path)
+        if reason and path not in tracked:
+            problems.append(f"{path}: in commit {commit}: {reason}; take it out of that commit and change what it held")
     for p in problems:
         print(f"::error::{p}" if "GITHUB_ACTIONS" in __import__("os").environ else f"ERROR {p}")
     print(f"guard: {len(files)} files checked, {len(problems)} problem(s)")
