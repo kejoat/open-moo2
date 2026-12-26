@@ -599,8 +599,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     if (secret) {
         const auto least = static_cast<std::uint8_t>(std::max<std::size_t>(sim::kMinPlayers, humans.size()));
         settings.players = sim::draw_players(seed, least, settings.players);
+        OPENMOO2_LOG_DEBUG(
+            "app", "new game: the player shall not know it: {} empires were drawn; this detailed log names them",
+            settings.players);
     }
     settings.random_players = false;
+    // The number as the log's usual level tells it (#1263).
+    const std::string players_told = secret ? "a secret number of" : std::to_string(settings.players);
     // Classic stays at the original's eight empires (docs/design/more-empires.md).
     if (session.game_mode == save::SidecarMode::classic && settings.players > sim::kMaxPlayersChoice) {
         OPENMOO2_LOG_WARN("app", "new game: refused, Classic plays no game with {} empires", settings.players);
@@ -614,7 +619,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     }
     const NewGameChoices& choices = humans.front();
     OPENMOO2_LOG_SCOPE("app::start_new_game", "race={} banner={} size={} players={} humans={}", choices.race,
-                       choices.banner, settings.galaxy_size, settings.players, humans.size());
+                       choices.banner, settings.galaxy_size, players_told, humans.size());
     if (!session.files || !session.assets || !session.rules) {
         return Unexpected<std::string>{"new game: the data folder or the rule tables are not open"};
     }
@@ -646,12 +651,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     const sim::NewGameStart start = sim::new_game_start(rules->new_game, settings, seats, seed, data->picks);
     OPENMOO2_LOG_INFO("app", "new game: difficulty {}, galaxy size {} age {}, {} players, {} humans, seed {:#x}",
                       static_cast<int>(settings.difficulty), static_cast<int>(settings.galaxy_size),
-                      static_cast<int>(settings.galaxy_age), settings.players, humans.size(), seed);
+                      static_cast<int>(settings.galaxy_age), players_told, humans.size(), seed);
     std::vector<std::uint8_t> races;
     for (const sim::PlayerSetup& p : start.players) {
         races.push_back(p.race);
     }
     sim::GalaxySettings gs = sim::new_game_galaxy_settings(settings, start, rules->leaders, seed);
+    gs.secret_players = secret;
     // "Fits my window" ends here: the rules, the save and the recording name the shape, so the same seed and settings
     // give the same map on every computer.
     if (const sim::GalaxyShape shape =
@@ -663,7 +669,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     gs.options = rules->galaxy_options;
     auto galaxy = sim::generate_galaxy(rules->galaxy, *inputs, gs);
     if (!galaxy && galaxy.error() == sim::kNoPlaceForHomes) {
-        OPENMOO2_LOG_WARN("app", "new game: {} ({} empires, galaxy size {})", galaxy.error(), settings.players,
+        OPENMOO2_LOG_WARN("app", "new game: {} ({} empires, galaxy size {})", galaxy.error(), players_told,
                           settings.galaxy_size);
         if (secret) {
             return Unexpected<std::string>{refuse_new_game(

@@ -16,6 +16,7 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <memory>
 #include <numeric>
 #include <optional>
@@ -24,6 +25,7 @@
 #include <utility>
 #include <vector>
 
+#include "../log_to_file.hpp"
 #include "../save/wide_game.hpp"
 #include "../sim/wide_support.hpp"
 #include "../test_tmp.hpp"
@@ -672,6 +674,32 @@ TEST_CASE("new game: a random number of empires is a game like any other (#705)"
     CHECK(numbers.size() > 4);
     // Classic knows no random number: the setting is ignored there.
     CHECK(play(705, true, 5, save::SidecarMode::classic).player_count == 5);
+
+    // The log says at its usual level that the number is secret (#1263), the detailed one names it under a mark. A
+    // number chosen by hand stands there as ever.
+    for (const bool random : {true, false}) {
+        CAPTURE(random);
+        test::log_to(folder / "x.log");
+        const int players = play(709, random, 13, kModern).player_count;
+        const auto has = [](const std::string& line, const std::string& words) {
+            return line.find(words) != std::string::npos;
+        };
+        int told = 0;
+        int secret = 0;
+        int marked = 0;
+        for (const std::string& line : test::end_log(folder / "x.log")) {
+            const bool usual = !has(line, "DEBUG") && !has(line, "TRACE");
+            told += usual && (has(line, std::format("{} players", players)) ||
+                              has(line, std::format("{} empires", players)))
+                        ? 1
+                        : 0;
+            secret += usual && has(line, "a secret number of players") ? 1 : 0;
+            marked += has(line, std::format("the player shall not know it: {} empires", players)) ? 1 : 0;
+        }
+        CHECK(told == (random ? 0 : 2));
+        CHECK(secret == (random ? 2 : 0));
+        CHECK(marked == (random ? 1 : 0));
+    }
     fs::remove_all(folder);
 }
 
