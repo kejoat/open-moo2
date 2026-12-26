@@ -244,6 +244,7 @@ void play_on(Game& g, const Way& way, std::size_t& given) {
     if (battle == nullptr) {
         g.key(ui::Key::escape);  // why an order was refused
     } else if (battle->box_waiting()) {
+        CHECK(battle->help().areas.empty());  // a right click explains nothing behind the box (#1326)
         g.click({320, 300});
     } else if (battle->waiting()) {
         if (way.key != 0 || given >= kPatience) {
