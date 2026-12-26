@@ -18,7 +18,8 @@ after everything in section 9 is done.
 - **Every event starts from nothing:** a new room is made, the text runs, the function runs, the room goes away. No
   value lives on, so a loaded game goes on exactly like one that was never saved. What has to last is a flag or a
   counter of the campaign, and those are in the save.
-- Orders are collected and reach the game only after the script has ended well. A fault changes nothing.
+- Orders are collected and reach the game only after the script has ended well. A fault of the script changes nothing.
+  Only when the game itself fails at one of the orders, the ones before it have been carried out.
 - The first fault stops the script for the rest of the map. The player gets a box with fixed words of the game: turn,
   event and kind of the fault. The words of the script (`error("...")`) go only into the log and to the author's tools,
   cleaned: valid UTF-8, one line, no invisible characters. They are not in the save. The game goes on.
@@ -134,12 +135,18 @@ getmetatable setmetatable print`, and parts of `string`, `table`, `utf8`, `math`
 - control characters (U+0000 to U+001F, U+007F to U+009F, U+2028, U+2029) except tab and the line ends 0x0A and
   0x0D 0x0A, which Lua and every other program read alike;
 - characters that turn the writing. Hebrew and Arabic do not need them in a comment, they can be left out;
+- letters from right to left (Hebrew, Arabic and others) where they could turn code around: editors show the numbers and
+  signs between two of them in reverse order. They are allowed in comments and texts with nothing but the end of that
+  comment or text behind them in the same line, and not when only numbers and signs stand before the comment. Two
+  brackets `[[` or `]]` in such a comment are refused as well, because they are shown the other way round. A comment in a
+  line of its own is always right;
 - characters that nobody sees. Joiners and choices of a form, which Persian, Sinhala, Mongolian, Japanese names and emoji
   need, are allowed behind a character that is no ASCII and no blank, at most 2 in a row. All signs of Lua are ASCII, so
   nothing of Lua can be hidden with them. An emoji made of a digit and a frame is refused;
-- `--[` and `[`, or `]` and `]`, with nothing between them but characters that are no ASCII (and `=`): with a very thin
-  blank there, a line looks like the start or the end of a long comment and is none. A space between them helps;
-- more than 6 accents, points or tones on one letter;
+- the signs `--`, `[` and `[`, or `]` and `]`, with nothing between them but characters that are no ASCII (and `=`
+  between the brackets): with a very thin blank there, a line looks like the start or the end of a long comment and is
+  none. A space between them helps;
+- more than 6 accents, points or tones stacked on one letter, whatever writing they are from;
 - something behind gaps of more than 120 columns in a line. All gaps of 8 columns or more count together, also the
   indent; a tab counts as 8.
 
@@ -263,39 +270,51 @@ answers a question, checks an order or carries one out goes past the script, whi
 ## 9. Before the campaign (#287) may call the host
 
 Everything in this list, and then a security review of that step by somebody who did not write it. Until then the host
-stays without a caller. Without points 1 to 5 the same game can go on differently on another PC or after loading.
+stays without a caller. Without points 1 to 8 the same game can go on differently on another PC or after loading.
 
 1. **The state of the script goes with the game.** `ScriptHost::state()` is in the save, `restore()` is called when a game
    is loaded, when a turn is taken back, and when a turn is **run again**: a game saved in the middle of a battle
-   computes its turn anew from the start when it is loaded (`TurnWorker` in `app/src/turn_run.cpp`), and a player can
+   computes its turn anew from the start when it is loaded (`TurnWorker` in `src/app/src/turn_run.cpp`), and a player can
    drop a turn there. Else orders, messages and limits count twice.
 2. **The save knows the script and the rules it ran with:** a mark of its text, and a number for the prices and limits of
    section 4. With another text or another number the script does not go on; in a game of several players nobody joins.
 3. **An exception of the game ends the event.** After one that leaves the turn, `restore()` puts back the state from
    before the turn. After a `std::exception` the script is stopped for the rest of the map, also when the fault was the
-   game's: in a game of several players that has to be told to the others.
+   game's: in a game of several players that has to be told to the others. When `apply()` throws, the orders before that
+   one stay carried out; so it checks first and changes the game only when nothing can fail any more.
 4. **A stop that the PC caused** (no memory, another C library) has a mark of its own. In a game of several players that
    PC would go on without the script and the others with it, so the common game ends there.
 5. **Answers are the same on every PC.** `ask()` and `refusal()` read only the state of the game: nothing of the language,
    the settings, the clock or the screen. They never wait for a window and answer within about 10 microseconds, because
-   10,000 of them fit into an event.
-6. **`apply()` trusts nothing.** The room checks the kind and the range of each value, not the sum of a turn: the campaign
+   10,000 of them fit into an event. **A number above the limit of section 3 is cut to it** (BC in store can be more than
+   1,000,000,000): the room takes a larger one for a mistake of the game, and an honest script would be stopped.
+6. **Moments come from the rules, not from the screen.** A battle is fought on the screen, by the rules alone, or without
+   tactical combat (`hooks.tactical_play` in `src/sim/src/turn.cpp`), and a forecast fights on a copy of the game
+   (`src/sim/src/battle_forecast.cpp`). `battle_start` and `battle_round` come equally often on every PC, whichever way
+   its player sees the battle, and never out of a forecast.
+7. **No moment is told twice.** A game that is saved after `turn_start` does not tell it again when it is loaded.
+   `ScriptState` does not know which moments of a turn were told; the campaign keeps that in the save.
+8. **The recording.** Its player does not know the campaign (campaign.md, "Replay"), so it runs no script either. A turn
+   in which a script gave orders is recorded as it was, like every turn that the campaign changed.
+9. **`apply()` trusts nothing.** The room checks the kind and the range of each value, not the sum of a turn: the campaign
    keeps to the largest numbers of the game and asks its own check for numbers of technologies, leaders and buildings,
    which go to 999 here and less far in the game. Every id can be one that the script made up.
-7. **The thread that runs scripts gets a stated size of its stack:** 228 KB for the script (656 KB in debug builds, both
-   measured on Windows) and on top what the turn uses, which nobody has measured yet; 2 MB leaves it more than 1 MB. On
-   macOS a new thread has only 512 KB when nobody states a size, and a debug build does not fit into that.
-8. **The next script starts after `notify()`.** Two maps that end each other in their first event would else call each
-   other for ever.
-9. **The player decides.** A question before the first start of a campaign with a script. Texts of `act.message` are
-   marked as words of the campaign, `state().stop` is shown once in the game's own words, `detail()` never.
-10. **Classic:** a test that a campaign with a script starts none there, and that a game without a script draws the same
+10. **The thread that runs scripts gets a stated size of its stack:** 228 KB for the script (656 KB in debug builds, both
+    measured on Windows) and on top what the turn uses, which nobody has measured yet; 2 MB leaves it more than 1 MB. On
+    macOS a new thread has only 512 KB when nobody states a size, and a debug build does not fit into that.
+11. **The next script starts after `notify()`.** Two maps that end each other in their first event would else call each
+    other for ever.
+12. **The player decides.** A question before the first start of a campaign with a script. Texts of `act.message` are
+    marked as words of the campaign, `state().stop` is shown in the game's own words, `detail()` never. It is shown once:
+    the save has a mark for that, or the box comes again after every loading.
+13. **Classic:** a test that a campaign with a script starts none there, and that a game without a script draws the same
     numbers and writes the same save as before.
 
 ## 10. Known faults of Lua 5.5.1
 
 The newest release has 12 faults on its own list (www.lua.org/bugs.html, read on 2026-12-26). **No script in the room can
-reach one that concerns memory.** Those need a part of Lua that the room does not have, and two are repaired all the same:
+reach one that concerns memory.** All of those but number 9, which is repaired, need a part of Lua that the room does not
+have; number 10 is repaired all the same:
 
 | Number | What it is about | In the room |
 |---|---|---|
@@ -319,5 +338,5 @@ offered, with every new version of Lua, and whenever the room gets a new functio
 2. macOS: the reference script has not been compared there (no build for it yet).
 
 Reviews so far: two independent ones (#636, #934), a third look at their repairs (#1023), two readers of the whole room
-(2026-12-25), and one reading while everything was put together (2026-12-26). What they found is repaired: #657 to #660,
-#708 to #712, #836 to #840, #945 to #984, #1041 to #1043, #1058, #1119, #1137 to #1139.
+(2026-12-25), one reading while everything was put together and a fresh one of the result (both 2026-12-26). What they
+found is repaired: #657 to #660, #708 to #712, #836 to #840, #945 to #984, #1041 to #1043, #1058, #1119, #1137 to #1139.
