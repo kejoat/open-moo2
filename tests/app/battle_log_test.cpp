@@ -114,7 +114,7 @@ TEST_CASE("battle log: an attack on the player leaves a line that leads to the s
     q.summary.attacker = 0;
     q.summary.defender = 10;
     b.log(q);
-    CHECK(Battle::only(b.session.log).text.starts_with("Kampf bei Place: Reds gegen Monster,"));
+    CHECK(Battle::only(b.session.log).text.starts_with("Kampf bei Place: Reds gegen Monster;"));
 }
 
 TEST_CASE("battle log: a bombing and an invasion name the attacker and lead to the colony while it is his",

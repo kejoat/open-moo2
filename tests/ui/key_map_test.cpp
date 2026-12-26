@@ -158,7 +158,11 @@ TEST_CASE("keys: no text of the program holds the letter of an action", "[ui][ke
     constexpr std::array<std::string_view, 6> kOther{"comfort_keys.cpp",   "options.cpp",      "input_script.cpp",
                                                      "campaign_boxes.cpp", "score_screen.cpp", "crash.cpp"};
     // Keys that belong to one screen alone and cannot be changed: the whole words, so no other letter slips through.
-    constexpr std::array<std::string_view, 9> kOfOneScreen{
+    constexpr std::array<std::string_view, 13> kOfOneScreen{
+        "With keys: Tab, arrows, Space.",
+        "Mit Tasten: Tab, Pfeile, Leertaste.",
+        "Del: remove the note. N: new note.",
+        "Entf: Notiz löschen. N: neue Notiz.",
         "Right click or E: change",
         "Rechtsklick oder E: ändern",
         "Also its key N.",
@@ -503,7 +507,7 @@ TEST_CASE("keys: Accept keeps the new keys, Cancel brings the old ones back (#90
 
 TEST_CASE("keys: the player's own key closes the window it opened (#1353)", "[ui][keys]") {
     KeyBindings keys;
-    keys.keys[action("message_log")] = {key_of('x'), KeyChord{}};
+    keys.keys[action("messages")] = {key_of('x'), KeyChord{}};
     keys.keys[action("notes")] = {key_f(7), KeyChord{}};
     keys.keys[action("build_lists")] = {key_of('q'), key_of('z')};
     const auto seen = [&keys](const char* screen, char c) {
