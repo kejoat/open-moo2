@@ -4,7 +4,8 @@ OpenMOO2 is licensed under AGPL-3.0-only ([LICENSE](LICENSE)). Code adapted from
 (logging, crash handler, SHA-256, build scripts, scaling rules, the platform layer; a4 commit
 `c990b4e16ef4a2e96c7fe3e3b459c06b145bbdee`) is the owner's own work under the same licence; it contains no game data.
 
-Libraries (fetched with vcpkg, not part of this repository; versions pinned by the baseline in `vcpkg.json`):
+Libraries (fetched with vcpkg, not part of this repository; versions pinned by the baseline in `vcpkg.json`;
+before every release they are checked for new ones, [`docs/release.md`](docs/release.md)):
 
 | Library | Used for | Licence |
 |---|---|---|
