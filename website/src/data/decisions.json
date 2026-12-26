@@ -2,6 +2,26 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q104",
+			"when": "now",
+			"issue": 731,
+			"title": "The numbers for the rule \"distance has more impact on the chance to hit\"",
+			"asked": "2026-12-26",
+			"about": "You decided (S141) to see the numbers before this rule goes in. It is built, for the Remake only, and off at first. Near ships are hit as before; from far away strong ships miss, too. 5 of 100 shots always hit, as today, and a shot that hits does the same damage. Missiles and fighters are not touched. In 300 test battles beams against missiles won 186 without and 186 with the rule; in 300 battles of beams against beams the first fleet won 157 without and 145 with it, which can be chance. The battles take as long as before, and computer players do not stay far away. The table shows the chance to hit without and with the rule.",
+			"points": [
+				{ "title": "Attack 60 above the defence", "rows": [{"label": "near", "text": "100 % without, 100 % with"}, {"label": "10 to 12 squares", "text": "90 % without, 80 % with"}, {"label": "22 squares and more", "text": "66 % without, 25 % with"}] },
+				{ "title": "Attack 100 above the defence", "rows": [{"label": "near", "text": "100 % without, 100 % with"}, {"label": "10 to 12 squares", "text": "100 % without, 100 % with"}, {"label": "22 squares and more", "text": "100 % without, 45 % with"}] },
+				{ "title": "Attack 150 above the defence", "rows": [{"label": "near", "text": "100 % without, 100 % with"}, {"label": "10 to 12 squares", "text": "100 % without, 100 % with"}, {"label": "22 squares and more", "text": "100 % without, 70 % with"}] }
+			],
+			"options": [
+				{ "key": "a", "name": "Take it in as it is", "means": "A rule to choose before a new game of the Remake, off at first." },
+				{ "key": "b", "name": "Take it in, but weaker", "means": "Write into the note about how often a strong ship shall still hit from far away." },
+				{ "key": "c", "name": "Leave it out", "means": "The chance to hit stays as it is, without a choice." }
+			],
+			"recommend": "a",
+			"why": "The way to the enemy counts more, and neither beams nor missiles become too weak by it."
+		},
+		{
 			"id": "Q103",
 			"when": "now",
 			"issue": 1060,
