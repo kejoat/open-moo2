@@ -152,6 +152,7 @@ private:
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
     void set_volume(std::size_t row, std::int32_t pointer_x);
     void move_focus(int direction);
+    void focus_in_sight();
     Transition key(const InputEvent& event);
     Transition act(std::size_t row);
     [[nodiscard]] Transition key_help() const;

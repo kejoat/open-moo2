@@ -111,6 +111,7 @@ private:
     Transition open_galaxy_settings();
     void point_at(render::Point p);
     void move_cursor(std::int32_t step);
+    void cursor_in_sight();
     void fit_empires();
     void look_at_language() { language_ = language_now_ ? language_now_() : language_; }
     // What is under a screen pixel.
