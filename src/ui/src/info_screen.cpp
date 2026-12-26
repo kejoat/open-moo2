@@ -606,7 +606,8 @@ Transition InfoScreen::handle(const InputEvent& event) {
 
 // The help fields.
 ScreenHelp InfoScreen::help() const {
-    ScreenHelp out = help::information(state_, info::statistics_help(view_, state_));
+    ScreenHelp out =
+        help::information(state_, info::statistics_help(view_, state_, art_ ? art_->fonts.get() : nullptr));
     if (!out.areas.empty()) {  // the last one is the page
         out.areas.back().x2 = static_cast<std::int16_t>(out.areas.back().x2 + state_.places.extra());
     }

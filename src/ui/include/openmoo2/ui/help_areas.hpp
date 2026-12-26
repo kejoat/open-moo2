@@ -108,6 +108,7 @@ inline constexpr std::int16_t kAudience = 694;  // the whole scene while an answ
 struct StatisticsHelp {
     render::Point at{};
     std::span<const std::int8_t> picks{};
+    std::int32_t pitch = 13;  // from one line to the next (race_trait_places)
 };
 [[nodiscard]] ScreenHelp information(const InfoState& state, std::span<const StatisticsHelp> shown);
 

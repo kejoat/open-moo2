@@ -269,3 +269,34 @@ TEST_CASE("information screen: a race with many traits shows all of them only wi
     CHECK(ui::race_trait_places(fonts, 14, 0, true).font == 1);
     CHECK(ui::race_trait_places(fonts, 14, 200, true).pitch == 13);  // a larger card has room
 }
+
+// With the closer lines of a full card the help stayed 13 rows a line, as if there were room for all.
+TEST_CASE("information screen: every trait of a full race card has its own help (#1328)", "[ui][info][help]") {
+    auto art = hand_made_art();
+    auto fonts = std::make_shared<render::FontSet>();
+    fonts->faces[1].height = 9;
+    fonts->faces[1].vspace = 2;
+    fonts->faces[2].height = 11;
+    fonts->faces[2].vspace = 2;
+    art->fonts = fonts;
+    constexpr render::Point kFirstLine{226, 86};
+    for (const std::size_t count : {std::size_t{5}, std::size_t{12}, std::size_t{13}, std::size_t{14}}) {
+        sim::InfoView view = view_on(ui::InfoPage::races);
+        for (std::size_t k = 1; k < count; ++k) {
+            view.stat_empires[0].picks.at(k) = 1;
+        }
+        for (const bool all : {false, true}) {
+            INFO(count << " lines, all of them shown: " << all);
+            ui::InfoScreen screen(view, art);
+            screen.set_all_traits(all);
+            const ui::ScreenHelp help = screen.help();
+            const auto places = ui::race_trait_places(*fonts, count, 0, all);
+            const std::int32_t middle = fonts->faces[places.font].height / 2;
+            CHECK((places.pitch == 13) == (!all || count < 12));
+            for (std::size_t k = 0; k < count; ++k) {
+                const std::int32_t y = kFirstLine.y + static_cast<std::int32_t>(k) * places.pitch + middle;
+                CHECK(help.record_at({kFirstLine.x + 20, y}) == (k == 0 ? 474U : 442U + k));
+            }
+        }
+    }
+}
