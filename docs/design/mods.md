@@ -9,7 +9,7 @@ and the first line of code; it does not repeat them. The file itself, its number
 
 Decided and not touched here: S17 (scripts see only what the player may see), S18 (low priority; installable with the common mod managers), S51 (network
 game: the same version, rules and mods), S57 (a campaign's author sets the rules), S58, S61, S63 (files and links, no list, no upload server, no files of others
-checked by the project), S75 and S79 (the button Mods), A5 (rules only before a game), B5 (nothing of the 1.50 patch), values only and no new kinds of things (B1).
+checked by the project), S75 and S79 (the button Mods), A5 (rules before a game; S130: the harmless ones also later), B5 (nothing of the 1.50 patch), values only and no new kinds of things (B1).
 
 In short:
 

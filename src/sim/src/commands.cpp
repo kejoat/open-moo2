@@ -221,6 +221,15 @@ CommandResult check_items(const EconomyState& st, const Ai& ai, int c, const std
         const bool asks = q == kColonyBaseBuilding || (q <= kBuiltFarmer && q >= kBuiltScientist);
         return was_queued(q) || answer == 1 || (asks && answer == 2);
     };
+    // Repeat markers first in a list or behind another one.
+    const auto lone_markers = [](const auto& queue) {
+        int n = 0;
+        for (std::size_t i = 0; i < queue.size(); ++i) {
+            n += queue[i] == kQueueRepeat && (i == 0 || queue[i - 1] == kQueueRepeat) ? 1 : 0;
+        }
+        return n;
+    };
+    const bool more_lone = lone_markers(items) > lone_markers(old_queue);
     int colony_bases = 0;
     for (std::size_t k = 0; k < items.size(); ++k) {
         const int q = items[k];
@@ -228,10 +237,9 @@ CommandResult check_items(const EconomyState& st, const Ai& ai, int c, const std
         if (q == kQueueRepeat) {
             const int before = k == 0 ? kQueueEmpty : items[k - 1];
             // Behind housing or trade goods it means nothing, but a move can put it there (#235). First or behind
-            // another one the original's screen leaves it after a NO (#878): with the switch only where it stands
-            // already.
-            const bool there = old_queue[k] == kQueueRepeat && (k == 0 || old_queue[k - 1] == kQueueRepeat);
-            if (switches.fix_lone_repeat && !there && (k == 0 || before == kQueueRepeat)) {
+            // another one the original's screen leaves it after a NO (#878): with the switch no new one comes, and
+            // those of before go where the list goes (#1094).
+            if (switches.fix_lone_repeat && more_lone && (k == 0 || before == kQueueRepeat)) {
                 return refuse(CommandRefusal::misplaced_repeat,
                               std::format("colony {}: a repeat marker in slot {} after item {}", c, k, before));
             }

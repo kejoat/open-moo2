@@ -42,7 +42,8 @@ constexpr std::int32_t kButtonY = 448;
 // The screen's fixed words in one language.
 struct Texts {
     std::string_view title_classic, title_remake, preset, rules, fixes, changes, planned, changes_gameplay, point_at,
-        not_selectable, back, accept, fixes_help, changes_help, galaxy, reading, is_new, locked, point_at_running;
+        not_selectable, back, accept, fixes_help, changes_help, galaxy, reading, is_new, locked, point_at_running,
+        point_at_remake;
 };
 constexpr Texts kEnglish{"Rules: Classic",
                          "Rules: Remake",
@@ -63,7 +64,8 @@ constexpr Texts kEnglish{"Rules: Classic",
                          "A running game keeps its rules.",
                          "new",
                          "locked",
-                         "Point at an option to read what it changes. The locked ones stay as they are in this game."};
+                         "Point at an option to read what it changes. The locked ones stay as they are in this game.",
+                         "Point at an option to read what it changes."};
 constexpr Texts kGerman{"Regeln: Classic",
                         "Regeln: Remake",
                         "Auswahl",
@@ -84,7 +86,8 @@ constexpr Texts kGerman{"Regeln: Classic",
                         "neu",
                         "fest",
                         "Zeige auf eine Option, um zu lesen, was sie ändert. Die festen bleiben in diesem Spiel, wie "
-                        "sie sind."};
+                        "sie sind.",
+                        "Zeige auf eine Option, um zu lesen, was sie ändert."};
 const Texts& texts_of(Language l) {
     return l == Language::german ? kGerman : kEnglish;
 }
@@ -648,7 +651,10 @@ RulesScreen::Explained RulesScreen::explained() const {
         const sim::RuleOptionDef& d = *rows_[*state_.cursor];
         return language_ == Language::german ? Explained{d.name_de, d.help_de} : Explained{d.name_en, d.help_en};
     }
-    return {{}, use_ == RulesUse::running ? tx.point_at_running : tx.point_at};
+    return {{},
+            use_ == RulesUse::running              ? tx.point_at_running
+            : state_.mode == sim::RuleMode::remake ? tx.point_at_remake
+                                                   : tx.point_at};
 }
 
 std::string RulesScreen::explained_text() const {

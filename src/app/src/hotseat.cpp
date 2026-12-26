@@ -52,12 +52,6 @@ SeatMemory& seats_of(Session& session) {
     return *session.seats;
 }
 
-// Whether the human has not looked yet at what this turn has for him.
-bool first_look_open(const save::SaveFile& game, std::uint16_t empire) {
-    return game.header.stardate_x10 != kFirstStardate && !save::reports_done(game, empire) &&
-           !save::news_shown(game, empire);
-}
-
 // 1234567 -> "1,234,567", as the original prints scores.
 std::string with_commas(int value) {
     std::string digits = std::to_string(value < 0 ? -value : value);
@@ -200,6 +194,11 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
 }
 
 }  // namespace
+
+bool first_look_open(const save::SaveFile& game, std::uint16_t empire) {
+    return game.header.stardate_x10 != kFirstStardate && !save::reports_done(game, empire) &&
+           !save::news_shown(game, empire);
+}
 
 // Whether the game is a hot seat.
 bool hotseat_game(const Session& session) {

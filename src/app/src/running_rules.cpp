@@ -173,8 +173,10 @@ std::string change_running_rules(Session& session, const std::vector<std::string
     note_known_fleets(session);  // another view of the map: what stands there now is not new
     if (session.seats) {
         for (std::size_t e = 0; e < session.seats->views.size(); ++e) {
-            if (session.seats->at_computer != e) {
-                session.seats->views[e].log.seen_fleets = known_fleets(session, static_cast<std::uint16_t>(e));
+            // Whoever has not looked at this turn yet still has to hear of the fleets that came in it.
+            const auto empire = static_cast<std::uint16_t>(e);
+            if (session.seats->at_computer != e && !first_look_open(*session.save, empire)) {
+                session.seats->views[e].log.seen_fleets = known_fleets(session, empire);
             }
         }
     }

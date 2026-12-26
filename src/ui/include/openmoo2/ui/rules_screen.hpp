@@ -97,6 +97,7 @@ public:
     // Why nothing can be switched now, for RulesUse::reading.
     void set_reading_note(Bilingual why) { why_reading_ = why; }
     [[nodiscard]] RulesUse use() const noexcept { return use_; }
+    [[nodiscard]] std::string explained_text() const;  // below the list; the reason of a locked one before it
     Transition tick() override;
     // The same with the number of empires (#647): `room` follows every change of the galaxy's settings; `size` = the
     // chosen size.
@@ -134,7 +135,6 @@ private:
         std::string_view text{};
     };
     [[nodiscard]] Explained explained() const;
-    [[nodiscard]] std::string explained_text() const;  // with the reason of a grey one before it
     [[nodiscard]] bool locked(const sim::RuleOptionDef& def) const noexcept;
     [[nodiscard]] std::string reading_note() const;
     // The remark behind an option in the list: planned, new since the player's own choice, or (Classic) a correction

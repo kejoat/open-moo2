@@ -402,6 +402,16 @@ TEST_CASE("commands: the build queue takes what the build screen could have put 
         CHECK(apply_command(lone, rules, queue({kQueueRepeat, kQueueSpy, -1, -1, -1, -1, -1})).ok());
         CHECK(queue_of(lone)[0] == kQueueRepeat);
         CHECK(apply_command(lone, fixed, queue({kQueueRepeat, kQueueSpy, kQueueSpy, -1, -1, -1, -1})).ok());
+        // The list may change around it (#1094): something goes before it, or it is alone at the end. No second one
+        // comes.
+        CHECK(apply_command(lone, fixed, queue({kQueueSpy, kQueueRepeat, kQueueRepeat, -1, -1, -1, -1})).ok());
+        CHECK(apply_command(lone, fixed, queue({kQueueSpy, kQueueSpy, kQueueRepeat, kQueueRepeat, -1, -1, -1})).ok());
+        CHECK(apply_command(lone, fixed, queue({kQueueSpy, kQueueRepeat, kQueueRepeat, kQueueRepeat, -1, -1, -1}))
+                  .refusal == CommandRefusal::misplaced_repeat);
+        CHECK(apply_command(lone, fixed, queue({kQueueRepeat, -1, -1, -1, -1, -1, -1})).ok());
+        CHECK(apply_command(lone, fixed, queue({kQueueSpy, -1, -1, -1, -1, -1, -1})).ok());
+        CHECK(apply_command(lone, fixed, queue({kQueueSpy, kQueueRepeat, kQueueRepeat, -1, -1, -1, -1})).refusal ==
+              CommandRefusal::misplaced_repeat);  // it is gone, and stays so
         CHECK(build_screen_view(lone, rules, kPlayer, kColony)->lone_repeat);
         CHECK_FALSE(build_screen_view(lone, fixed, kPlayer, kColony)->lone_repeat);
         TurnState moved = small_state();  // what a move on the original's build screen can leave

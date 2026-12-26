@@ -288,7 +288,7 @@ Loss loss_beside(const SavedState& s, const SavedState& other) {
     const bool tell = orders_tell(s, other);
     Loss out{.maps = std::max<std::int64_t>(s.progress.maps - other.progress.maps, 0),
              .turns = s.progress.stardate - (tell ? parting(s, other) : std::int64_t{kFirstStardate})};
-    if (tell && before_rules_change(s, other)) {
+    if (tell && (before_rules_change(s, other) || before_rules_change(other, s))) {
         constexpr std::int64_t kOldRules = 10;  // no turn is lost with it, but the way back to the old rules
         out.turns = std::max(out.turns, kOldRules);
     }

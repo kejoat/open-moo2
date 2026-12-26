@@ -71,6 +71,9 @@ private:
 // The session's game is one of several humans at one computer.
 [[nodiscard]] bool hotseat_game(const Session& session);
 
+// Whether the human has not looked yet at what this turn has for him. His log hears of new fleets at that look (#1170).
+[[nodiscard]] bool first_look_open(const save::SaveFile& game, std::uint16_t empire);
+
 // Who sits at the computer now, the one answer for everything that shows a view of the game (#567): the human of a
 // game of one; with several the one who has sat down, or whom the turn's open window asks; none = nobody, so nothing of
 // any human may be shown (between two turns, after loading, while somebody is called). `Session::viewer` is no answer:

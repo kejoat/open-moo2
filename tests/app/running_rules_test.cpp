@@ -19,6 +19,7 @@
 #include <memory>
 #include <numeric>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -31,6 +32,7 @@
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_record.hpp"
+#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/save/links.hpp"
 #include "openmoo2/save/new_game_state.hpp"
@@ -217,14 +219,16 @@ std::shared_ptr<const content::GameRules> tables() {
 }
 
 // A made-up game with five empires, saved as one of the original.
-fs::path made_up_game(const fs::path& dir) {
+fs::path made_up_game(const fs::path& dir, std::size_t humans = 1) {
     sim::NewGameSettings settings;
     settings.players = 5;
     settings.galaxy_size = 0;
     settings.tech_level = 2;
     settings.difficulty = 4;
     settings.tactical_combat = true;
-    auto built = save::build_new_game_save(test::make_input(settings, 0x1094'0050, test::plain_picks()), "made up");
+    constexpr std::array<sim::HumanSetup, 2> kSeats{{{5, 0}, {2, 3}}};
+    auto built = save::build_new_game_save(
+        test::make_input(settings, 0x1094'0050, test::plain_picks(), std::span{kSeats}.first(humans)), "made up");
     REQUIRE(built.has_value());
     built->header.header_u32_0 = save::kFormatVersion;
     const fs::path file = dir / "MADEUP.GAM";
@@ -367,6 +371,144 @@ TEST_CASE("running rules: orders from before cannot be taken back, and nothing o
     CHECK(s.remembered_jobs.of == nullptr);
     CHECK(save::journal_is_whole(s.journal));
     CHECK(s.journal.back().find(" rules ") != std::string::npos);
+}
+
+TEST_CASE("running rules: many changes in one turn cost the oldest copy, never a newer one (#1094)",
+          "[app][rules][running][saves]") {
+    Game g = remake_game("rules-many");
+    app::Session& s = g.session;
+    constexpr int kChanges = 7;
+    for (int n = 1; n <= kChanges; ++n) {
+        REQUIRE(app::change_running_rules(s, turned(s.sidecar->options, "fix.ui.spy_points")).empty());
+        // The files get other times also where the clock is coarse.
+        const fs::path newest = app::kept_files(s.save_dir).front();
+        const auto now = fs::file_time_type::clock::now();
+        for (const fs::path& file : app::kept_files(s.save_dir)) {
+            fs::last_write_time(file, file == newest ? now : fs::last_write_time(file) - std::chrono::seconds(10));
+        }
+    }
+    // The states tell by their journals how many changes lay behind them: the last five are there.
+    std::vector<std::size_t> behind;
+    for (const fs::path& file : app::kept_files(s.save_dir)) {
+        const auto kept = save::load_save_with_sidecar(file);
+        REQUIRE(kept.has_value());
+        REQUIRE(kept->sidecar.has_value());
+        behind.push_back(kept->sidecar->journal.size());
+    }
+    std::ranges::sort(behind);
+    REQUIRE(behind.size() == app::kStatesOfGame);
+    const std::size_t last = s.journal.size() - 1;
+    for (std::size_t k = 0; k < behind.size(); ++k) {
+        CHECK(behind[k] == last - (behind.size() - 1 - k));
+    }
+}
+
+TEST_CASE("running rules: sums that were stored under the old rules are worked out anew (#1094)",
+          "[app][rules][running]") {
+    const fs::path dir = unique_root("rules-sums") / "saves";
+    const std::string data = make_galaxy_data("rules-sums-data").string();
+    for (const std::string_view id :
+         {"fix.economy.food_from_production", "fix.economy.job_memory", "fix.ui.spy_points"}) {
+        INFO(id);
+        const auto s = loaded(made_up_game(dir), data, tables());
+        s->save_dir = dir;
+        REQUIRE(app::store_import_rules(*s, recommended()));
+        through_the_windows(*s);
+        // The stored income of every empire is a wrong one: whoever calculates finds the right one.
+        auto wrong = save::to_turn_state(*s->save, "game");
+        REQUIRE(wrong.has_value());
+        constexpr int kNetIncome = 0xB2, kWrong = 1234;
+        for (int p = 0; p < wrong->num_players; ++p) {
+            wrong->players.w16(p, kNetIncome, kWrong);
+        }
+        auto next = std::make_shared<save::SaveFile>(*s->save);
+        REQUIRE_FALSE(save::apply_turn_state(*next, *wrong, "game").has_value());
+        s->save = std::move(next);
+        const Ids rules = turned(s->sidecar->options, id);
+        REQUIRE(app::change_running_rules(*s, rules).empty());
+        const auto after = save::to_turn_state(*s->save, "game");
+        REQUIRE(after.has_value());
+        const bool counts = id.starts_with("fix.economy.");
+        const auto new_rules = app::rules_of_file(*s, rules);
+        for (int p = 0; p < after->num_players; ++p) {
+            sim::recalculate_empire(*wrong, *new_rules, p);
+            CHECK((after->players.i16(p, kNetIncome) == kWrong) == !counts);
+            CHECK((after->players.i16(p, kNetIncome) == wrong->players.i16(p, kNetIncome)) == counts);
+        }
+    }
+}
+
+TEST_CASE("running rules: at one computer the next player still hears of the fleets of this turn (#1094, #1170)",
+          "[app][rules][running][hotseat]") {
+    constexpr int kShipKind = 0x11, kShipStar = 0x65, kShipX = 0x67, kShipY = 0x69;
+    const fs::path dir = unique_root("rules-seats") / "saves";
+    const auto s = std::make_unique<app::Session>();
+    s->rules = tables();
+    s->files = std::make_unique<content::DataFiles>(make_galaxy_data("rules-seats-data"));
+    REQUIRE(s->files->error().empty());
+    app::open_assets(*s);
+    s->program_mode = save::SidecarMode::modern;
+    s->comforts = ComfortFeatures{};
+    s->first_of_april = false;
+    auto game = save::read_save_file(made_up_game(dir, 2));
+    REQUIRE(game.has_value());
+    s->save = std::make_shared<const save::SaveFile>(std::move(*game));
+    s->save_name = "game";
+    s->save_dir = dir;
+    s->in_game = true;
+    REQUIRE(app::hotseat_game(*s));
+    REQUIRE(app::store_import_rules(*s, recommended()));
+    const auto sit = [&](std::uint16_t empire) {
+        const auto map = app::take_seat(*s, empire, "game");
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map.has_value());
+    };
+    for (const std::uint16_t empire : {std::uint16_t{0}, std::uint16_t{1}}) {
+        sit(empire);
+        through_the_windows(*s);
+        (void)app::finish_seat(*s);
+    }
+    CHECK(app::rules_fixed_now(*s, true));  // somebody has ended the turn
+    REQUIRE(next_turn(*s).empty());
+    // A warship of a computer player has come to the home of the second human.
+    auto state = save::to_turn_state(*s->save, "game");
+    REQUIRE(state.has_value());
+    int home = -1;
+    for (std::uint16_t c = 0; c < s->save->header.colony_slot_high_water && home < 0; ++c) {
+        home = s->save->colonies[c].owner == 1 ? s->save->planets[s->save->colonies[c].planet].star : -1;
+    }
+    REQUIRE(home >= 0);
+    bool sent = false;
+    for (int i = 0; i < state->num_ships && !sent; ++i) {
+        if (state->ships.u8(i, kShipOwner) == 2 && state->ships.u8(i, kShipMode) == 0 &&
+            state->ships.u8(i, kShipKind) == 0) {
+            state->ships.w16(i, kShipStar, home);
+            state->ships.w16(i, kShipX, s->save->stars[static_cast<std::size_t>(home)].x);
+            state->ships.w16(i, kShipY, s->save->stars[static_cast<std::size_t>(home)].y);
+            sent = true;
+        }
+    }
+    REQUIRE(sent);
+    auto next = std::make_shared<save::SaveFile>(*s->save);
+    REQUIRE_FALSE(save::apply_turn_state(*next, *state, "game").has_value());
+    s->save = std::move(next);
+    // The first human sits down first and changes a rule; then the second one looks at his turn.
+    sit(0);
+    through_the_windows(*s);
+    INFO((app::rules_fixed_now(*s, true) ? std::string{app::rules_fixed_now(*s, true)->en} : ""));
+    CHECK(app::change_running_rules(*s, turned(s->sidecar->options, "fix.ui.spy_points")) == "");
+    const auto fleets_told = [&] {
+        return std::ranges::count_if(s->log.events(), [](const TurnEvent& e) { return e.kind == EventKind::fleet; });
+    };
+    sit(1);
+    CHECK(fleets_told() == 1);
+    CHECK(std::ranges::any_of(s->log.events(), [](const TurnEvent& e) { return e.text.starts_with("Rules changed"); }));
+    // Another change after his look: nothing is told twice.
+    through_the_windows(*s);
+    CHECK(app::change_running_rules(*s, turned(s->sidecar->options, "fix.ui.spy_points")) == "");
+    sit(0);
+    sit(1);
+    CHECK(fleets_told() == 1);
 }
 
 TEST_CASE("running rules: what a newer program has off stays in the save (#1094, #936)", "[app][rules][running]") {
@@ -560,8 +702,8 @@ TEST_CASE("running rules: all open ones change at once and back, saved, loaded a
     const auto s = loaded(made_up_game(dir), data, tables());
     REQUIRE(app::store_import_rules(*s, recommended()));
     const Proof proof = prove(*s, all_open_turned(recommended()), 12, data, dir);
-    CHECK(proof.fault.empty());
     INFO(proof.fault);
+    CHECK(proof.fault.empty());
     CHECK(proof.turns == 26);
     CHECK(app::kept_files(dir).size() == 2);  // one copy for each change
 }

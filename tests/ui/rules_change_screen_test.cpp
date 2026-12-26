@@ -93,6 +93,22 @@ TEST_CASE("rules screen: in a running game the open switches change, the locked 
     CHECK(screen.tick().kind == ui::Transition::Kind::pop);
 }
 
+TEST_CASE("rules screen: only Classic says that a game keeps the rules it was started with (#1094)", "[ui][rules]") {
+    for (const Language language : {Language::english, Language::german}) {
+        const std::string_view keeps = language == Language::german ? "behält die Regeln" : "keeps the rules";
+        const auto below = [&](RuleMode mode, ui::RulesUse use) {
+            ui::RulesScreen screen(nullptr, kReg, mode, {}, nullptr, language);
+            screen.set_use(use);
+            return screen.explained_text();
+        };
+        CHECK(below(RuleMode::classic, ui::RulesUse::new_game).find(keeps) != std::string::npos);
+        for (const ui::RulesUse use : {ui::RulesUse::new_game, ui::RulesUse::settings, ui::RulesUse::reading}) {
+            CHECK_FALSE(below(RuleMode::remake, use).empty());
+            CHECK(below(RuleMode::remake, use).find(keeps) == std::string::npos);
+        }
+    }
+}
+
 TEST_CASE("rules screen: every reason of a locked switch has words in both languages (#1094)", "[ui][rules][running]") {
     for (const RunningMark mark :
          {RunningMark::not_judged, RunningMark::game_made, RunningMark::does_not_fit, RunningMark::no_effect}) {
