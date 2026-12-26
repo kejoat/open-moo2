@@ -279,6 +279,12 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
                 case platform::EventType::mouse_down:
                 case platform::EventType::mouse_up:
                 case platform::EventType::mouse_wheel: {
+                    const bool wheel = e.type == platform::EventType::mouse_wheel;
+                    const bool click =
+                        e.type == platform::EventType::mouse_down || e.type == platform::EventType::mouse_up;
+                    if ((wheel && e.wheel == 0) || (click && e.button > 3)) {
+                        break;  // no whole row yet; a button at the side of the mouse
+                    }
                     ui::InputEvent m;
                     m.type = e.type == platform::EventType::mouse_move   ? ui::InputEvent::Type::mouse_move
                              : e.type == platform::EventType::mouse_down ? ui::InputEvent::Type::mouse_down

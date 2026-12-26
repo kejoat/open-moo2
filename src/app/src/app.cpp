@@ -5698,6 +5698,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 }
                 case platform::EventType::mouse_wheel: {
                     follow_screen();
+                    const bool parts = !stack.empty() && stack.top()->takes_wheel_parts();
+                    if (e.wheel == 0 && !parts) {
+                        break;  // a list moves by whole rows
+                    }
                     ui::InputEvent m;
                     m.type = ui::InputEvent::Type::mouse_wheel;
                     mouse_in_window = e.pos;
@@ -5705,7 +5709,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     m.pos = on_picture(*mouse);
                     m.button = ui::MouseButton::middle;  // screens that only react to the left button ignore it
                     m.wheel = e.wheel;
-                    m.wheel_part = e.wheel_part;
+                    m.wheel_part = parts ? e.wheel_part : 0;
                     log_input(m, stack);
                     if (!guide.mouse(m) && !tutorial.mouse(m) && !comforts.mouse(m)) {
                         stack.handle(m);
