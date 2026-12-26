@@ -686,7 +686,9 @@ void all_at_war(save::SaveFile& game) {
 Ids all_open_turned(const Ids& rules) {
     Ids out = rules;
     for (const sim::RuleOptionDef& d : sim::rule_option_registry()) {
-        if (sim::running_mark(d.id) == sim::RunningMark::open) {
+        const bool fits =
+            std::ranges::none_of(out, [&](const std::string& on) { return sim::exclude_each_other(on, d.id); });
+        if (sim::running_mark(d.id) == sim::RunningMark::open && fits) {  // one way of a rule with several
             out = turned(std::move(out), d.id);
         }
     }
