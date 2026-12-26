@@ -76,7 +76,7 @@ constexpr auto kLines = std::to_array<RuleLine>({
     {"fix.combat.frozen_ship_out", "A ship in suspended time cannot be boarded, and its devices do nothing.",
      "Ein eingefrorenes Schiff lässt sich nicht entern, und seine Geräte wirken nicht."},
     {"fix.combat.hidden_ship_untouchable", "A fully hidden ship can neither be boarded nor hurt by explosions.",
-     "Ein ganz verborgenes Schiff kann weder geentert noch durch Explosionen beschädigt werden."},
+     "Ein ganz verborgenes Schiff lässt sich nicht entern, und Explosionen schaden ihm nicht."},
     {"fix.combat.immobile_ship_end", "A battle ends properly when a ship cannot move; the original can hang.",
      "Ein Kampf endet auch mit einem unbeweglichen Schiff; das Original kann dabei hängen."},
     {"fix.combat.initiative_fraction", "With ship initiative every point of beam attack counts for the order.",
