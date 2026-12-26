@@ -16,8 +16,12 @@ this turn, one after the other. A message names what came back. When there is no
 | a colony or outpost founded, or the question about one answered, a star named | it has happened |
 | any word with another empire: proposals, treaties, war, gifts, demands, answers to requests | the other side has heard it |
 | an order that drew a random number (scrapping a ship another empire built, for example) | the player has seen the result |
-| a report of the turn read, the answer to a leader's offer, a second choice of race picks | asked only once |
+| a message of another empire after the turn heard, the answer to a leader's offer, a second choice of race picks | asked only once |
 | a loaded or new game, a change no order made | it is another game |
+
+The orders given in the windows after a turn (the research choice, the lists of the colonies without a project) can be taken back on the map (#1229). The windows that only
+tell something (arrivals, a leader's new level, spies, the end of the reports) end nothing: their marks are made once more after the order before them went back. One that drew a
+number ends the chain, as every draw. When the choice after a finished research field was taken back, the button TURN asks for it again before it ends the turn.
 
 Nothing crosses a hand-over between players at one computer. A network game (later) allows it only until the turn is
 handed in: the same rule.
@@ -38,12 +42,12 @@ back; they are recorded for the replay like the player's own orders.
 `app/undo.hpp` (`UndoHistory`): `ordered()` is told every applied command, `observe()` runs after every input event
 and tick (what changed since is one step, so one click is one step), `end_chain()` ends the chain, `absorb()` takes in
 what the program does by itself (marks of the screens; the trade goods given to an empty build list on leaving a
-colony; conquered people who become citizens because the government kills nobody); taking the order before it back makes such a change once more where it still applies, so only the player's
+colony; the marks of the windows after a turn, `read()` in `turn_windows.cpp`; conquered people who become citizens because the government kills nobody); taking the order before it back makes such a change once more where it still applies, so only the player's
 order goes back. Every order type is named in `app/src/undo.cpp`; a new one does not compile without a rule. Steps live in
 memory only (at most 100) and are never saved.
 
 ## Tests
 
 `tests/app/undo_test.cpp`: every order type sorted in; bytes, journal and generator after taking back; the ends of the
-chain; with `MOO2_SAVE_DIR` real orders on real games. `tests/app/undo_scouts_test.cpp` (`MOO2_LBX_DIR`,
+chain; `tests/app/undo_windows_data_test.cpp`: orders in the windows after turns of real games; with `MOO2_SAVE_DIR` real orders on real games. `tests/app/undo_scouts_test.cpp` (`MOO2_LBX_DIR`,
 `OPENMOO2_SCOUT_SAVES`): E, STOP, an order by hand and the turns' automatic orders, taken back and replayed.
