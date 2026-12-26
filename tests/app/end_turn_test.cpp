@@ -13,6 +13,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
 
@@ -69,6 +70,31 @@ TEST_CASE("app: end_turn advances the stardate and replaces the session's save",
     CHECK(g.session.save != first);
     CHECK(g.session.save->header.stardate_x10 == 35001);
     CHECK(first->header.stardate_x10 == 35000);  // the old save object stays as it was
+}
+
+// The original works out a monster's place in pixels of the map as the player left it. What is seen on the map decides
+// nothing in the Remake.
+TEST_CASE("app: only Classic tells the turn how far the map is zoomed (#1233)", "[app][turn][classic]") {
+    Game g;
+    setup(g, "openmoo2-end-turn-zoom");
+    REQUIRE(app::open_galaxy_map(g.options, g.session));
+    const auto block = save::read_galaxy_block(*g.session.save, "test");
+    REQUIRE(block);
+    CHECK(app::zoom_of_turn(g.session) == 0);  // after loading: the whole galaxy
+    g.session.map_camera.scale = 10;
+    CHECK(app::zoom_of_turn(g.session) == 10);
+    g.session.map_camera.scale = 60;  // never further away than the whole galaxy
+    CHECK(app::zoom_of_turn(g.session) == block->whole_galaxy_scale);
+    g.session.map_camera.scale = 10;
+    if (!g.session.sidecar) {
+        g.session.sidecar.emplace();
+    }
+    g.session.sidecar->options = {"fix.events.arrival_without_zoom"};
+    CHECK(app::zoom_of_turn(g.session) == 0);
+    g.session.sidecar->options.clear();
+    CHECK(app::zoom_of_turn(g.session) == 10);
+    g.session.game_mode = save::SidecarMode::modern;
+    CHECK(app::zoom_of_turn(g.session) == 0);
 }
 
 // The turn runs on a worker thread with the program's default stack (1 MiB on Windows). The rule tables are about

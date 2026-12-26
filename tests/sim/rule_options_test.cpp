@@ -155,6 +155,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.economy.food_from_production",
                                                      "fix.economy.job_memory",
                                                      "fix.economy.scrap_count",
+                                                     "fix.events.arrival_without_zoom",
                                                      "fix.events.diplomatic_events",
                                                      "fix.events.finished_stays_finished",
                                                      "fix.events.flux_test",
@@ -256,6 +257,13 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK_FALSE(find_rule_option(reg, "fix.invaders.home_fighters")->recommended);
     CHECK(validate_rule_options(reg, RuleMode::classic, {"fix.invaders.home_fighters"}));
     CHECK_FALSE(held_back("fix.colony.base_needs_place"));
+    // A repair of what only Classic does (#1233): the Remake neither offers nor takes it.
+    constexpr const char* kZoom = "fix.events.arrival_without_zoom";
+    std::erase(remake_recommended, kZoom);
+    CHECK(classic_only(kZoom));
+    CHECK(available_in(*find_rule_option(reg, kZoom), RuleMode::classic));
+    CHECK_FALSE(available_in(*find_rule_option(reg, kZoom), RuleMode::remake));
+    CHECK_FALSE(find_rule_option(reg, kZoom)->recommended);
     remake_recommended.emplace_back("opt.combat.special_destroys_with_initiative");
     remake_recommended.emplace_back("opt.ui.refit_price_shown");
     std::sort(remake_recommended.begin(), remake_recommended.end());

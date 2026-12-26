@@ -51,9 +51,9 @@ inline constexpr std::string_view kShipInitiativeRule = "opt.combat.ship_initiat
 [[nodiscard]] const RuleOptionDef* find_rule_option(std::span<const RuleOptionDef> registry,
                                                     std::string_view id) noexcept;
 
-// An id that was a switch once and was taken out because it changed nothing in any game. Old settings, saves,
-// recordings and campaigns may name it: it is left out, and nobody is told.
-[[nodiscard]] bool retired_rule_option(std::string_view id) noexcept;
+// A repair of something that only Classic does (#1233): the Remake does not offer it. Older settings, saves,
+// recordings and campaigns of the Remake may name it: it is left out there, and nobody is told.
+[[nodiscard]] bool classic_only(std::string_view id) noexcept;
 
 // A fix that is in no "Recommended" for now, although it works: the reason stands in the list in rule_options.cpp.
 [[nodiscard]] bool held_back(std::string_view id) noexcept;
@@ -84,7 +84,7 @@ void set_rule_choice(std::vector<std::string>& enabled, const RuleChoice& choice
 // Two options that cannot be on together: ways of one choice or steps of one setting of the galaxy.
 [[nodiscard]] bool exclude_each_other(std::string_view a, std::string_view b) noexcept;
 
-// Classic offers fixes only; Remake offers fixes and rule changes.
+// Classic offers fixes only; the Remake offers rule changes and the fixes that are not for Classic only.
 [[nodiscard]] bool available_in(const RuleOptionDef& def, RuleMode mode) noexcept;
 // Offered in the mode and implemented: what a preset may switch on and the player may enable.
 [[nodiscard]] bool selectable_in(const RuleOptionDef& def, RuleMode mode) noexcept;
