@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The faults of the guide that its reader and its first tester found (#1069, #1079, #1080, #1085, #1087, #1088, #1097),
-// each played with the tutorial or a changed copy of it. Needs MOO2_LBX_DIR.
+// The faults of the guide that its reader and its first tester found (#1069, #1079, #1080, #1085, #1087, #1088, #1097,
+// #1405 to #1409), each played with the tutorial or a changed copy of it. Needs MOO2_LBX_DIR.
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <memory>
+#include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -18,6 +20,8 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/colonies_list_screen.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/pointer.hpp"
@@ -30,7 +34,7 @@ using namespace openmoo2::test::tutorial;
 namespace {
 
 // Steps by their number from 0.
-constexpr std::size_t kLook = 6, kBuild = 8, kScout = 10, kLanded = 15;
+constexpr std::size_t kLook = 6, kBuild = 8, kPeople = 9, kScout = 10, kLanded = 15;
 constexpr const char* kAnyTime = "\"saving\": \"any_time\"";
 constexpr const char* kNever = "\"saving\": \"never\"";
 
@@ -71,6 +75,37 @@ bool click(Play& play, render::Point at) {
         }
     }
     return got;
+}
+
+void wait(Play& play, int ticks) {
+    for (int i = 0; i < ticks; ++i) {
+        play.step();
+    }
+}
+
+// The middle of a button of the box: 0 NEXT or SKIP STEP, 1 END GUIDE.
+render::Point box_button(const Play& play, std::size_t n) {
+    const render::Rect r = play.guide->layer().layout().value().buttons.at(n);
+    return {r.x + r.w / 2, r.y + r.h / 2};
+}
+
+// Whether the box of this step stands over the screen (the one of the step before stays until the next drawing).
+bool box_of(Play& play, std::size_t step, std::string_view screen) {
+    const auto& box = play.guide->layer().shown();
+    return play.guide->step() == step && box && play.stack.top()->name() == screen &&
+           box->title.find(" " + std::to_string(step + 1) + "/") != std::string::npos;
+}
+
+// Presses NEXT and SKIP STEP by hand until the box of this step is there: the guide then does nothing by itself.
+void skip_to(Play& play, std::size_t step, std::string_view screen = "galaxy-map") {
+    while (!box_of(play, step, screen) && play.ticks < kMostTicks) {
+        if (play.ticks % 40 == 0 && play.guide->layer().layout()) {
+            click(play, box_button(play, 0));
+        }
+        play.step();
+    }
+    INFO("stopped at step " << play.guide->step() + 1 << " on '" << play.stack.top()->name() << "'");
+    REQUIRE(box_of(play, step, screen));
 }
 
 // Every ship of a group is gone, as after SCRAP.
@@ -331,6 +366,222 @@ TEST_CASE("guide faults: over the question for the new star's name the box speak
         play.step();  // SKIP STEP presses ACCEPT
     }
     CHECK(play.guide->running());
+}
+
+// Right clicks on a grid of places on every screen of the way, while a player does what the box says. A right click
+// may open a window that explains something; it never leaves the screen, ends a step or changes the game.
+TEST_CASE("guide faults: a right click explains and never leads out of the guide (#1405, needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Play play(data_dir(), folder("guide-right"), 0, 0);
+    play.stack.set_system_pointer(true);
+    const auto right_clicks = [&] {
+        const ui::Screen* const screen = play.stack.top();
+        const std::string name{screen->name()};
+        const std::size_t step = play.guide->step();
+        const auto game = play.session.save;
+        int explained = 0;
+        for (std::int32_t y = 10; y < 480; y += 29) {
+            for (std::int32_t x = 10; x < 640; x += 37) {
+                for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+                    ui::InputEvent e = mouse(type, {x, y});
+                    e.button = ui::MouseButton::right;
+                    if (!play.guide->mouse(e)) {
+                        play.stack.handle(e);
+                    }
+                }
+                explained += play.stack.top() != screen ? 1 : 0;
+                for (int i = 0; i < 5 && play.stack.top() != screen; ++i) {
+                    play.stack.handle(key(ui::Key::escape));
+                    play.stack.tick();
+                }
+                INFO("right click at " << x << "," << y << " on '" << name << "', step " << step + 1);
+                REQUIRE(play.stack.top() == screen);
+                REQUIRE(play.guide->step() == step);
+                REQUIRE(play.session.save == game);
+            }
+        }
+        return explained;
+    };
+    std::set<std::string> screens;
+    std::set<std::pair<std::size_t, std::string>> seen;
+    int explained = 0, on_rules = 0;
+    for (int rest = 0; !play.over() && play.ticks < kMostTicks; ++rest) {
+        play.step();
+        const std::string name{play.stack.top()->name()};
+        if (!play.guide->running() && name == "titled-box") {
+            play.stack.handle(key(ui::Key::enter));
+            continue;
+        }
+        if (rest < 40 || play.ticks % 4 != 0) {
+            continue;
+        }
+        const bool boxed = play.guide->layer().shown().has_value();
+        if (!boxed && name != "notice-box") {
+            continue;
+        }
+        rest = 0;
+        // A place where any click goes on has no mark: there the right button goes on, too.
+        if (boxed && play.guide->layer().shown()->mark && seen.emplace(play.guide->step(), name).second) {
+            const int here = right_clicks();
+            explained += here;
+            on_rules += name == "rules" ? here : 0;
+            screens.insert(name);
+        }
+        if (!boxed) {
+            click(play, {320, 240});
+        } else if (const ui::TutorialBox box = *play.guide->layer().shown(); box.buttons.front() == "Next") {
+            click(play, box_button(play, 0));
+        } else if (!box.mark) {
+            click(play, {320, 240});
+        } else {
+            const bool banners = box.mark->kind == ui::TutorialMarkKind::line && box.mark->parts.size() > 1;
+            const render::Rect at = banners ? box.mark->parts.back() : box.mark->place;
+            const std::int32_t off = name == "tactical" && at.y < 480 - 129 ? ui::kSystemPointerHot : 0;
+            click(play, {at.x + at.w / 2 - off, at.y + at.h / 2 - off});
+        }
+    }
+    INFO("stopped at step " << play.guide->step() + 1 << " on '" << play.stack.top()->name() << "'");
+    CHECK(play.over());
+    CHECK(screens.contains("rules"));
+    CHECK(screens.contains("build"));
+    CHECK(screens.contains("tactical"));
+    CHECK(screens.size() >= 15);
+    CHECK(explained > 0);
+    CHECK(on_rules > 0);  // on an option the page still explains
+}
+
+TEST_CASE("guide faults: a double click on NEXT turns one page and does no step (#1406, needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Play play(data_dir(), folder("guide-double"), 0, 0);
+    int turned = 0;
+    std::size_t last = 0;
+    for (int rest = 0; play.guide->step() < 31 && play.ticks < kMostTicks; ++rest) {
+        play.step();
+        if (rest < 40 || play.ticks % 4 != 0) {
+            continue;
+        }
+        rest = 0;
+        if (!play.guide->layer().shown()) {  // a window of the game between two boxes
+            if (play.stack.top()->name() != "galaxy-map") {
+                play.stack.handle(key(ui::Key::escape));
+            }
+            continue;
+        }
+        const ui::TutorialBox box = *play.guide->layer().shown();
+        const render::Point at = box_button(play, 0);
+        if (box.buttons.front() != "Next") {
+            click(play, at);  // SKIP STEP
+            continue;
+        }
+        const std::size_t step = play.guide->step();
+        const std::string screen{play.stack.top()->name()};
+        const auto game = play.session.save;
+        INFO("step " << step + 1 << " on '" << screen << "'");
+        click(play, at);
+        wait(play, 8);
+        REQUIRE(play.guide->layer().shown());
+        const std::string next = play.guide->layer().shown()->text;
+        CHECK(next != box.text);
+        CHECK(play.guide->layer().layout().value().buttons.front().contains(at));  // the button is there again
+        click(play, at);
+        wait(play, 90);
+        CHECK(play.stack.top()->name() == screen);
+        CHECK(play.session.save == game);
+        REQUIRE(play.guide->layer().shown());
+        CHECK(play.guide->layer().shown()->text == next);
+        CHECK(play.guide->step() <= step + 1);
+        last = play.guide->step();
+        ++turned;
+    }
+    INFO("stopped at step " << play.guide->step() + 1 << " on '" << play.stack.top()->name() << "'");
+    CHECK(turned == 4);  // the first page, both of the battle, and the one before INVADE or BOMBARD
+    CHECK(last == 30);
+}
+
+TEST_CASE(
+    "guide faults: after END GUIDE no second click arrives and the map marks nothing (#1406, #1408, needs "
+    "MOO2_LBX_DIR)",
+    "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = folder("guide-end-mark");
+    Play play(data_dir(), root, 0, 0, changed_copy(root, {{kNever, kAnyTime}}));
+    skip_to(play, kLook);
+    wait(play, 8);
+    const auto marked = [&]() -> std::optional<std::size_t> {
+        const auto* map = dynamic_cast<const ui::GalaxyMapScreen*>(play.stack.top());
+        REQUIRE(map != nullptr);
+        return map->viewport().marks.hover_star;
+    };
+    CHECK(marked().has_value());  // the home star
+    const render::Point end = box_button(play, 1);
+    CHECK_FALSE(click(play, end));
+    CHECK_FALSE(play.guide->running());
+    CHECK_FALSE(click(play, end));
+    wait(play, 20);
+    REQUIRE(play.stack.top()->name() == "titled-box");  // the goals
+    for (int i = 0; i < 5 && play.stack.top()->name() != "galaxy-map"; ++i) {
+        play.stack.handle(key(ui::Key::enter));
+        wait(play, 20);
+    }
+    CHECK_FALSE(marked().has_value());
+}
+
+TEST_CASE("guide faults: back on the map the step about people speaks of COLONIES (#1407, needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const bool german : {false, true}) {
+        CAPTURE(german);
+        Play play(data_dir(), folder("guide-people"), 0, 0);
+        play.session.language = german ? Language::german : Language::english;
+        skip_to(play, kPeople, "colony");
+        for (int i = 0; i < 4 && play.stack.top()->name() != "galaxy-map"; ++i) {
+            CHECK_FALSE(play.guide->key(key(ui::Key::escape)));
+            play.stack.handle(key(ui::Key::escape));
+            wait(play, 20);
+        }
+        REQUIRE(box_of(play, kPeople, "galaxy-map"));
+        const std::string text = play.guide->layer().shown()->text;
+        CHECK(text.find(german ? "Dr\u00FCcke unten COLONIES" : "Press COLONIES below") != std::string::npos);
+        CHECK_FALSE(play.guide->layer().crowded());
+        skip_to(play, kPeople + 1);  // SKIP STEP finishes it from here
+    }
+}
+
+TEST_CASE("guide faults: the summary a right click opens on the list closes with any click (#1409, needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Play play(data_dir(), folder("guide-summary"), 0, 0);
+    skip_to(play, kBuild);
+    const auto middle = [&] {
+        const render::Rect r = play.guide->layer().shown().value().mark.value().place;
+        return render::Point{r.x + r.w / 2, r.y + r.h / 2};
+    };
+    CHECK(click(play, middle()));  // COLONIES
+    wait(play, 20);
+    const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(play.stack.top());
+    REQUIRE(list != nullptr);
+    CHECK_FALSE(click(play, {600, 240}));  // beside the name nothing reacts
+    ui::InputEvent right = mouse(ui::InputEvent::Type::mouse_down, middle());
+    right.button = ui::MouseButton::right;
+    CHECK_FALSE(play.guide->mouse(right));
+    play.stack.handle(right);
+    REQUIRE(list->state().summary);
+    CHECK(click(play, {600, 240}));
+    CHECK(play.stack.top() == list);
+    CHECK_FALSE(list->state().summary);
+    CHECK_FALSE(click(play, {600, 240}));  // the lock is back
 }
 
 // A player who does only what the box says: NEXT, a click on the middle of what is marked, else anywhere. The guide
