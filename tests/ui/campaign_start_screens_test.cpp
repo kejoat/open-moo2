@@ -131,6 +131,7 @@ TEST_CASE("campaign windows: the page of the options goes round the open values 
     page.limit(limits);
     CHECK(page.tooltip(option_at(sim::OptionKind::players)).starts_with("3 bis 6 Reiche"));
     CHECK(page.tooltip(battles) == "Von der Kampagne festgelegt");
+    CHECK(page.handle(press(Key::escape)).kind == Transition::Kind::pop);  // CANCEL's key here, too (#1418)
 }
 
 TEST_CASE("campaign windows: a page without a campaign is the usual one", "[ui][campaign]") {
@@ -182,6 +183,10 @@ TEST_CASE("campaign windows: only the open rules can be switched", "[ui][campaig
         }
     }
     CHECK(rules.state().enabled.size() == start.size() + 1);
+    // The line at the bottom says it for the marked rule, also without a click (#1094).
+    rules.handle(press(Key::down));
+    REQUIRE(rules.page_rows()[*rules.state().cursor]->id != kOpen);
+    CHECK(rules.bottom_line() == kSetByCampaignHelp.en);
     // A preset takes back only what is open.
     rules.set_preset(sim::RulePreset::none);
     CHECK(rules.state().enabled == start);
