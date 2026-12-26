@@ -1187,6 +1187,9 @@ void ColoniesListScreen::canvas_changed() {
 
 // The help fields, with the names of the rows where a right click opens the summary.
 ScreenHelp ColoniesListScreen::help() const {
+    if (state_.summary) {
+        return {};  // the next click only closes the summary
+    }
     ScreenHelp help = layout_.help();
     for (std::size_t row = 0; hidden_features_ && row < layout_.rows(); ++row) {
         if (row_at(row) != nullptr) {
