@@ -6,7 +6,7 @@
 //   "[.events-again]"
 // LUCKY 1: the first empire has the gift of luck, 0: nobody has it. Every arm of a game appends its lines to FILE:
 // "off" and "on" differ only in the switch, "dice" is "off" with one more random number at the start, which tells how
-// much chance alone changes.
+// much chance alone changes. In three of four games that number changes nothing at all: look only at those that differ.
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
