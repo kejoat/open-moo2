@@ -48,12 +48,12 @@ Expected<sim::EconomyState, SaveError> to_economy_state(const SaveFile& save, st
         return Unexpected{error(SaveErrorCode::count_out_of_range, name, kDifficultyOffset,
                                 std::format("difficulty {} outside 0..4", difficulty))};
     }
-    if (save.header.colony_slot_high_water > kColonySlots || save.player_count > save.players.size() ||
-        save.ship_count > kShipSlots) {
+    if (save.header.colony_slot_high_water > save.colonies.size() || save.player_count > save.players.size() ||
+        save.ship_count > save.ships.size()) {
         return Unexpected{error(SaveErrorCode::count_out_of_range, name, kColonyOffset,
                                 std::format("counts colonies {}, players {}, ships {} exceed the tables {}, {}, {}",
                                             save.header.colony_slot_high_water, save.player_count, save.ship_count,
-                                            kColonySlots, save.players.size(), kShipSlots))};
+                                            save.colonies.size(), save.players.size(), save.ships.size()))};
     }
     sim::EconomyState s;
     // A larger Remake galaxy (#163) has more star and planet slots: the tables take the save's slot counts.
@@ -67,7 +67,10 @@ Expected<sim::EconomyState, SaveError> to_economy_state(const SaveFile& save, st
     }
     if (l.wide) {
         s.players = sim::RecordTable(static_cast<int>(l.player_size()), static_cast<int>(l.player_slots()));
-        s.colonies = sim::RecordTable(static_cast<int>(l.colony_size()), static_cast<int>(kColonySlots));
+    }
+    if (l.wide || l.more_room()) {
+        s.colonies = sim::RecordTable(static_cast<int>(l.colony_size()), static_cast<int>(l.colony_slots));
+        s.ships = sim::RecordTable(static_cast<int>(kShipSize), static_cast<int>(l.ship_slots));
     }
     fill(s.colonies, save.colonies);
     fill(s.planets, save.planets);
@@ -113,13 +116,13 @@ void patch_table(Bytes& image, std::size_t offset, const sim::RecordTable& befor
 
 std::optional<SaveError> apply_economy_state(SaveFile& save, const sim::EconomyState& after, std::string_view name) {
     if (after.num_colonies < 0 || after.num_players < 0 || after.num_ships < 0 ||
-        static_cast<std::size_t>(after.num_colonies) > kColonySlots ||
+        static_cast<std::size_t>(after.num_colonies) > save.colonies.size() ||
         static_cast<std::size_t>(after.num_players) > save.players.size() ||
-        static_cast<std::size_t>(after.num_ships) > kShipSlots) {
-        return error(
-            SaveErrorCode::count_out_of_range, name, kColonyOffset,
-            std::format("counts colonies {}, players {}, ships {} exceed the tables {}, {}, {}", after.num_colonies,
-                        after.num_players, after.num_ships, kColonySlots, save.players.size(), kShipSlots));
+        static_cast<std::size_t>(after.num_ships) > save.ships.size()) {
+        return error(SaveErrorCode::count_out_of_range, name, kColonyOffset,
+                     std::format("counts colonies {}, players {}, ships {} exceed the tables {}, {}, {}",
+                                 after.num_colonies, after.num_players, after.num_ships, save.colonies.size(),
+                                 save.players.size(), save.ships.size()));
     }
     // Patch the changed bytes and counts into the file image, then parse it again.
     auto before = to_economy_state(save, name);
