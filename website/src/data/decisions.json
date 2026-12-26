@@ -5,15 +5,16 @@
 			"id": "Q109",
 			"when": "now",
 			"issue": 1177,
-			"title": "Shall we tell the makers of the picture library about two faults we found?",
+			"title": "May we send the two reports to the makers of the picture library?",
 			"asked": "2026-12-26",
-			"about": "Your own pictures may now be JPEG, WebP, BMP, TGA and GIF, with the library Wuffs, as you decided. While testing we found two weak places: the compiler of Microsoft leaves out a check in the reader for packed BMP pictures, and one harmless-looking call could let other compilers do the same. In our program both are made safe. The makers of the library do not know about it. Nobody has written to them, because contact with others needs your word.",
+			"about": "Your note asked whether they have a git where it can be reported under your account. Yes: the library is developed in the open on GitHub (google/wuffs), and your GitHub account can report there. Two short, friendly reports are written and tested. One of the two finds is better told in private first; GitHub has a form for that in their project, and only they see it. The other one is an ordinary public issue. Neither is known there yet. The reports name no game, no private folder and no mail address; they say that an AI tool helped, which the maintainer welcomes. The full text stands on your info page. Our own program is safe already.",
 			"options": [
-				{ "key": "a", "name": "Prepare a report, you send it", "means": "We write a short, friendly text with an example that shows both faults. You send it under the name you like. It would name neither your data nor the original game." },
-				{ "key": "b", "name": "Say nothing", "means": "Our program stays safe. Others who use the library keep the weak places until somebody else finds them." }
+				{ "key": "a", "name": "Send both under my GitHub account", "means": "The private report first, then the public issue. If the makers ask something back, you see it on your info page before anybody answers." },
+				{ "key": "b", "name": "I send them myself", "means": "You copy the two texts from the file into the forms. Nobody else writes there under your name." },
+				{ "key": "c", "name": "Do not send anything", "means": "Our program stays safe. Others who use the library keep the weak places until somebody else finds them." }
 			],
 			"recommend": "a",
-			"why": "It helps everybody who uses the library, and a repair there means that we can drop our own way around it later."
+			"why": "It helps everybody who uses the library. It should not wait long, because our own public notes already describe one of the finds."
 		},
 		{
 			"id": "Q107",
