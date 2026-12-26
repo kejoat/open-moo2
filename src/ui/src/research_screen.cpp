@@ -556,6 +556,8 @@ Transition ResearchBoxScreen::release(render::Point at) {
             OPENMOO2_LOG_DEBUG("ui", "research screen: list of column {} opened", *state_.header_pressed);
             state_.list = ResearchListState{.slot = *state_.header_pressed};
             list_outside_ = false;
+            head_mark_ = marked();
+            forget_mark();
         } else {
             state_.header_pressed.reset();
         }
@@ -587,9 +589,11 @@ void ResearchBoxScreen::release_list(render::Point at) noexcept {
     const Part pressed = std::exchange(list.pressed, Part::none);
     if (pressed == Part::up && research_list_up_rect(mode(), list.slot).contains(at)) {
         --list.page;
+        set_marked(0);  // on the arrow that was pressed, which comes first; on page 1 it is the one that goes on
         OPENMOO2_LOG_DEBUG("ui", "research screen: list turned to page {}", list.page);
     } else if (pressed == Part::down && research_list_down_rect(mode(), list.slot).contains(at)) {
         ++list.page;
+        set_marked(list.page + 1 < art_->lists[list.slot].pages ? 1 : 0);  // the same arrow; on the last page the other
         OPENMOO2_LOG_DEBUG("ui", "research screen: list turned to page {}", list.page);
     } else if (std::exchange(list_outside_, false)) {
         OPENMOO2_LOG_DEBUG("ui", "research screen: list closed by a click beside it");
@@ -616,6 +620,11 @@ Transition ResearchBoxScreen::tick() {
     if (list_close_ticks_ > 0 && --list_close_ticks_ == 0) {
         state_.list.reset();
         state_.header_pressed.reset();
+        if (const auto head = std::exchange(head_mark_, std::nullopt)) {
+            set_marked(*head);  // back on the head the list was opened from
+        } else {
+            forget_mark();
+        }
         hover(pointer_);
     }
     if (advisor() && std::ranges::none_of(view_.slots, &sim::ResearchSlot::present)) {

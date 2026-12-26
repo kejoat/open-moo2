@@ -141,6 +141,9 @@ public:
     // other one, Enter and Space press it. The mouse takes the mark away.
     Answer key(const InputEvent& event);
     [[nodiscard]] std::optional<std::size_t> marked() const noexcept { return marked_; }
+    // The frame stands on a button that can be seen; without it the keys go to the window below again.
+    [[nodiscard]] bool frame_shown() const noexcept { return box_ && !box_->buttons.empty() && marked_; }
+    void drop_frame() noexcept { marked_.reset(); }
     void draw(Surface& surface);
 
 private:
