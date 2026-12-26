@@ -11,7 +11,9 @@
 #include <fstream>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <set>
+#include <span>
 #include <sstream>
 #include <thread>
 
@@ -225,13 +227,15 @@ bool known_file(const EditionTable& table, std::string_view name, std::string_vi
     return std::ranges::any_of(table.files, [&](const KnownFile& k) { return k.name == name && k.sha256 == sha; });
 }
 
+// The file exists with this size.
+bool has_size(const fs::path& p, std::uint64_t size) {
+    std::error_code ec;
+    return fs::is_regular_file(p, ec) && fs::file_size(p, ec) == size;
+}
+
 // The file exists with this size and hash.
 bool file_is(const fs::path& p, std::uint64_t size, const std::string& sha) {
-    std::error_code ec;
-    if (!fs::is_regular_file(p, ec) || fs::file_size(p, ec) != size) {
-        return false;
-    }
-    return hash_file(p) == sha;
+    return has_size(p, size) && hash_file(p) == sha;
 }
 
 }  // namespace
@@ -405,6 +409,38 @@ void put(std::vector<Planned>& plan, Planned item) {
     } else {
         plan.push_back(std::move(item));
     }
+}
+
+// Files of the game that a stopped import of another copy left in the folder: the game chooses its language by the
+// names that are there. Only names the table knows, and only those `plan` lacks; anything else is the player's own.
+// Returns how many archives went.
+std::size_t remove_leftovers(const fs::path& dir, const EditionTable& table, const std::vector<Planned>& plan) {
+    std::set<std::string> planned;
+    for (const Planned& p : plan) {
+        planned.insert(p.name);
+    }
+    std::set<std::string> others;
+    for (const KnownFile& k : table.files) {
+        if (!planned.contains(k.name)) {
+            others.insert(k.name);
+        }
+    }
+    std::size_t gone = 0;
+    for (const std::string& name : others) {
+        for (const fs::path& p : {dir / name, with_part(dir / name)}) {
+            std::error_code ec;
+            const bool was_there = fs::remove(p, ec);
+            if (ec) {
+                throw ImportError("io-error", std::format("cannot remove '{}': {}", to_utf8(p), ec.message()),
+                                  "cannot-remove", {to_utf8(p), ec.message()});
+            }
+            if (was_there && p.extension() != ".part") {
+                OPENMOO2_LOG_DEBUG("content", "{} is from a stopped import of another copy: removed", log::path_str(p));
+                ++gone;
+            }
+        }
+    }
+    return gone;
 }
 
 // Not a game but something that goes with one: an official patch, whole or not, or an archive that is no game.
@@ -957,6 +993,9 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                 donors.push_back(std::move(donor));
             }
         } catch (const ImportError& e) {
+            if (e.code() == "cancelled") {  // the player's stop, no fault of this source
+                throw;
+            }
             if (e.code() == "nothing-needed") {
                 // Not a failure: the main source already has the official versions of what this source holds.
                 OPENMOO2_LOG_INFO("content", "text source '{}': {}", log::path_str(other), log::untrusted(e.what()));
@@ -991,6 +1030,27 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                 add_note({"note-damaged-kept", {f.name}, std::format("{} is damaged and was imported anyway", f.name)});
             }
         }
+    }
+    // Files of the edition that no source had: the import goes on without them, but it says so.
+    std::set<std::string> absent;
+    for (const KnownFile& k : table.files) {
+        if (find_planned(k.name) == plan.end() && !absent.contains(k.name) &&
+            edition_has(table, r.detection.edition_id, k.name)) {
+            absent.insert(k.name);
+        }
+    }
+    if (!absent.empty()) {
+        constexpr std::size_t kMostNames = 4;
+        std::string names;
+        for (const std::string& n : absent | std::views::take(kMostNames)) {
+            names += (names.empty() ? "" : ", ") + n;
+        }
+        names += absent.size() > kMostNames ? ", ..." : "";
+        add_note({"note-files-missing",
+                  {std::to_string(absent.size()), names},
+                  std::format("{} file(s) of the game are missing in your copy: {}. What is in them (pictures, sounds "
+                              "or texts) is missing in the game too",
+                              absent.size(), names)});
     }
     // What the texts of the result are, and the notes that say so.
     std::ranges::sort(r.text_files_replaced);
@@ -1193,12 +1253,20 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                     room = space_ec ? ~std::uint64_t{0} : static_cast<std::uint64_t>(space.available);
                 }
                 if (room < f.size) {
-                    const auto mb = [](std::uint64_t bytes) { return std::to_string((bytes + 1048575) / 1048576); };
+                    // What this file and those after it still need: needed is rounded up, free down (#1311).
+                    std::uint64_t left = f.size;
+                    for (const Planned& p : std::span(plan).subspan(r.files)) {
+                        left += has_size(r.data_dir / p.name, p.size) || (replaces && has_size(stage / p.name, p.size))
+                                    ? 0
+                                    : p.size;
+                    }
+                    const std::string needed = std::to_string((left + 1048575) / 1048576);
+                    const std::string there = std::to_string(room / 1048576);
                     throw ImportError("io-error",
-                                      std::format("not enough free space to copy '{}': {} MB needed, {} MB free where "
-                                                  "'{}' is",
-                                                  f.name, mb(f.size), mb(room), to_utf8(r.data_dir)),
-                                      "not-enough-space", {f.name, mb(f.size), mb(room), to_utf8(r.data_dir)});
+                                      std::format("not enough free space to copy '{}' and the files after it: {} MB "
+                                                  "needed, {} MB free where '{}' is",
+                                                  f.name, needed, there, to_utf8(r.data_dir)),
+                                      "not-enough-space", {f.name, needed, there, to_utf8(r.data_dir)});
                 }
                 copy_bytes(f.path, dest);
                 const std::string back = hash_file(dest);
@@ -1234,6 +1302,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             write_atomically(stage / std::string(kManifestName), manifest_text(m));
             r.removed = exchange_data(r.data_dir);
         } else {
+            r.removed = remove_leftovers(r.data_dir, table, plan);
             write_atomically(r.manifest_path, manifest_text(m));
         }
         fs::remove(mark, ec);

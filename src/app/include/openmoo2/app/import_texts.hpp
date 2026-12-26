@@ -34,6 +34,7 @@ struct ImportLabels {
     std::string_view cancel_screen;  // instead of "Quit": back to the game, nothing changed
     std::string_view restart_game;   // instead of "Start the game": the program restarts with the new data
     std::string_view restart_note;   // on the page after the import
+    std::string_view saved_note;     // behind it, when the running game was saved before
     std::string_view hint_keys_back;
     char folder_key;
     char image_key;
