@@ -7759,6 +7759,15 @@
 					"date": "2026-12-25",
 					"event": "built",
 					"issue": 854
+				},
+				{
+					"date": "2026-12-26",
+					"event": "changed",
+					"issue": 1081,
+					"note": {
+						"en": "The ship window on the map also names the two parsecs a turn that a race with fast ships flies farther.",
+						"de": "Das Schiffsfenster auf der Karte nennt auch die zwei Parsec pro Spielzug, die ein Volk mit schnellen Schiffen weiter fliegt."
+					}
 				}
 			]
 		},

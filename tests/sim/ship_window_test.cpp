@@ -127,6 +127,22 @@ TEST_CASE("ship window: the race's trait counts in full against missiles, as in 
     CHECK(evasion() == plain - 20);
 }
 
+// Seen in the original (2026-12-26): the trait changes the combat speed of the window, not its parsecs.
+TEST_CASE("ship window: the parsecs are those the ship flies, also of a race with fast ships (#1081)",
+          "[sim][ship-window]") {
+    TurnState s = one_warship();
+    TurnRules rules = classic_rules();
+    const int plain = campaign_ship_window(s, rules, 0).drive_parsecs;
+    REQUIRE(plain > 0);
+    s.players.w8(0, 0x8BC, 1);
+    CHECK(campaign_ship_window(s, rules, 0).drive_parsecs == plain);
+    rules.combat.fix_ship_numbers = true;
+    REQUIRE(rules.movement.fast_ships_bonus > 0);
+    CHECK(campaign_ship_window(s, rules, 0).drive_parsecs == plain + rules.movement.fast_ships_bonus);
+    s.players.w8(0, 0x8BC, 0);
+    CHECK(campaign_ship_window(s, rules, 0).drive_parsecs == plain);
+}
+
 TEST_CASE("ship window: without Tactical Combat damage goes off the armour first (#854)", "[sim][ship-window]") {
     TurnState s = one_warship();
     s.options.tactical_combat_off = 1;
