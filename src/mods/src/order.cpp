@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The order of the mods and the numbers they leave (order.hpp).
+#include "openmoo2/mods/order.hpp"
+
+#include <algorithm>
+#include <format>
+#include <map>
+#include <optional>
+#include <tuple>
+#include <utility>
+
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::mods {
+namespace {
+
+using package::Said;
+
+// The mods that still count, and why the others do not.
+class Resolver {
+public:
+    explicit Resolver(const std::vector<std::shared_ptr<const Mod>>& wish) : wish_(wish), in_(wish.size(), true) {}
+
+    LoadOrder run() {
+        one_of_each();
+        needs();
+        conflicts();
+        needs();
+        while (!sorted()) {
+            needs();
+        }
+        for (const LeftOut& l : out_.left_out) {
+            OPENMOO2_LOG_WARN("mods", "mod {} {} does not count: {}", wish_[l.mod]->head.id,
+                              wish_[l.mod]->head.version.text(), log::untrusted(l.why.en));
+        }
+        return std::move(out_);
+    }
+
+private:
+    void leave(std::size_t mod, std::string en, std::string de) {
+        if (in_[mod]) {
+            in_[mod] = false;
+            out_.left_out.push_back({.mod = mod, .why = {std::move(en), std::move(de)}});
+        }
+    }
+    // The mod with this id that counts.
+    [[nodiscard]] std::optional<std::size_t> find(std::string_view id) const {
+        for (std::size_t i = 0; i < wish_.size(); ++i) {
+            if (in_[i] && wish_[i]->head.id == id) {
+                return i;
+            }
+        }
+        return std::nullopt;
+    }
+    [[nodiscard]] std::string title(std::size_t mod, std::string_view language) const {
+        return wish_[mod]->title(language);
+    }
+
+    // Two files of one mod: the first one in the player's order counts.
+    void one_of_each() {
+        for (std::size_t i = 0; i < wish_.size(); ++i) {
+            if (const auto first = find(wish_[i]->head.id); first && *first < i) {
+                leave(i,
+                      std::format("the version {} of this mod is switched on, too", wish_[*first]->head.version.text()),
+                      std::format("die Version {} dieses Mods ist auch eingeschaltet",
+                                  wish_[*first]->head.version.text()));
+            }
+        }
+    }
+
+    // Until nothing changes: who needs something that does not count, does not count either.
+    void needs() {
+        for (bool changed = true; changed;) {
+            changed = false;
+            for (std::size_t i = 0; i < wish_.size(); ++i) {
+                for (const package::Need& n : wish_[i]->head.needs_mods) {
+                    if (in_[i] && !need(i, n)) {
+                        changed = true;
+                    }
+                }
+            }
+        }
+    }
+    bool need(std::size_t i, const package::Need& n) {
+        const auto other = find(n.id);
+        const std::string wanted = n.version.text();
+        if (!other) {
+            leave(i, std::format("it needs the mod {} {}, which is missing or switched off", n.id, wanted),
+                  std::format("er braucht den Mod {} {}, der fehlt oder ausgeschaltet ist", n.id, wanted));
+            return false;
+        }
+        const Mod& m = *wish_[*other];
+        if (!m.head.version.serves(n.version)) {
+            leave(i, std::format("it needs the mod {} {}, here is {}", n.id, wanted, m.head.version.text()),
+                  std::format("er braucht den Mod {} {}, hier ist {}", n.id, wanted, m.head.version.text()));
+            return false;
+        }
+        if (!n.sha256.empty() && n.sha256 != m.sha256) {
+            constexpr std::size_t kDigits = 16;
+            leave(i, std::format("it needs exactly the file {} of the mod {}", n.sha256.substr(0, kDigits), n.id),
+                  std::format("er braucht genau die Datei {} des Mods {}", n.sha256.substr(0, kDigits), n.id));
+            return false;
+        }
+        return true;
+    }
+
+    // The mod that says so is left out, the other one stays. All look at the same mods, so the order does not matter.
+    void conflicts() {
+        const std::vector<bool> before = in_;
+        for (std::size_t i = 0; i < wish_.size(); ++i) {
+            for (const NotWith& n : wish_[i]->not_with) {
+                for (std::size_t k = 0; k < wish_.size(); ++k) {
+                    if (!before[i] || !before[k] || wish_[k]->head.id != n.id) {
+                        continue;
+                    }
+                    const Mod& own = *wish_[i];
+                    const auto why = [&](std::string_view language) {
+                        return n.why.empty() ? std::string{}
+                                             : ": " + own.words.find(n.why, language, own.head.default_language);
+                    };
+                    leave(i, std::format("it does not go together with {}{}", title(k, "en"), why("en")),
+                          std::format("er verträgt sich nicht mit {}{}", title(k, "de"), why("de")));
+                }
+            }
+        }
+    }
+
+    // Puts them in order: what others need first, then the hints, then the player's order. False = a circle was found
+    // and its mods were left out; then the needs have to be looked at again.
+    bool sorted() {
+        out_.order.clear();
+        std::vector<bool> placed(wish_.size(), false);
+        const auto waits_for = [&](std::size_t i, bool hints) -> std::optional<std::size_t> {
+            for (const package::Need& n : wish_[i]->head.needs_mods) {
+                if (const auto other = find(n.id); other && !placed[*other]) {
+                    return other;
+                }
+            }
+            for (const std::string& id : hints ? wish_[i]->after : std::vector<std::string>{}) {
+                if (const auto other = find(id); other && !placed[*other]) {
+                    return other;
+                }
+            }
+            return std::nullopt;
+        };
+        const auto count = static_cast<std::size_t>(std::ranges::count(in_, true));
+        // Hints in a circle do not count; needs in a circle leave their mods out.
+        for (bool hints = true; out_.order.size() < count;) {
+            std::optional<std::size_t> next;
+            for (std::size_t i = 0; i < wish_.size() && !next; ++i) {
+                if (in_[i] && !placed[i] && !waits_for(i, hints)) {
+                    next = i;
+                }
+            }
+            if (next) {
+                placed[*next] = true;
+                out_.order.push_back(*next);
+                hints = true;
+                continue;
+            }
+            if (std::exchange(hints, false)) {
+                continue;
+            }
+            leave_circle(placed, waits_for);
+            return false;
+        }
+        return true;
+    }
+    // Walks along the needs until a mod comes again; everything from there on is the circle.
+    template <class Waits>
+    void leave_circle(const std::vector<bool>& placed, const Waits& waits_for) {
+        std::size_t at = 0;
+        while (!in_[at] || placed[at]) {
+            ++at;
+        }
+        std::vector<std::size_t> way;
+        while (std::ranges::find(way, at) == way.end()) {
+            way.push_back(at);
+            at = waits_for(at, false).value_or(at);
+        }
+        way.erase(way.begin(), std::ranges::find(way, at));
+        std::string names;
+        for (const std::size_t i : way) {
+            names += wish_[i]->head.id + " > ";
+        }
+        names += wish_[way.front()]->head.id;
+        for (const std::size_t i : way) {
+            leave(i, std::format("these mods need each other in a circle: {}", names),
+                  std::format("diese Mods brauchen einander im Kreis: {}", names));
+        }
+    }
+
+    const std::vector<std::shared_ptr<const Mod>>& wish_;
+    std::vector<bool> in_;
+    LoadOrder out_{};
+};
+
+}  // namespace
+
+LoadOrder load_order(const std::vector<std::shared_ptr<const Mod>>& wish) {
+    return Resolver{wish}.run();
+}
+
+ChangedRules apply_mods(const RuleFile& base, const std::vector<std::shared_ptr<const Mod>>& wish,
+                        const std::vector<std::size_t>& order, const sim::RuleLimits& limits) {
+    ChangedRules out{.numbers = base};
+    std::map<std::tuple<std::string_view, std::uint32_t, std::uint32_t>, std::size_t> last;  // who changed it last
+    for (const std::size_t m : order) {
+        for (const Number& n : wish[m]->numbers) {
+            const auto table = out.numbers.tables.find(n.table);
+            if (table == out.numbers.tables.end() || n.row >= table->second.rows || n.col >= table->second.cols) {
+                continue;  // read_mod() has refused such a number
+            }
+            std::int32_t& value = table->second.values[(std::size_t{n.row} * table->second.cols) + n.col];
+            const auto [who, first] = last.try_emplace({n.table, n.row, n.col}, m);
+            if (!first) {
+                if (value != n.value) {
+                    const auto limit = limits.find(n.table);
+                    out.contests.push_back(
+                        {.place = limit == limits.end() ? n.table : place_name(n.table, limit->second, n.row, n.col),
+                         .loser = who->second,
+                         .winner = m});
+                }
+                who->second = m;
+            }
+            value = n.value;
+        }
+    }
+    return out;
+}
+
+}  // namespace openmoo2::mods
