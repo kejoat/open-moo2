@@ -15,6 +15,7 @@
 #include "openmoo2/core/key_bindings.hpp"
 #include "openmoo2/core/map_notes.hpp"
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -51,7 +52,7 @@ private:
     Transition press(std::size_t button);
 
     std::shared_ptr<const MetalArt> art_;
-    Language language_;
+    LiveLanguage language_;
     std::string star_name_;
     MapNote note_;
     Done done_;
@@ -95,7 +96,7 @@ private:
     Transition key(const InputEvent& event);
 
     std::shared_ptr<const MetalArt> art_;
-    Language language_;
+    LiveLanguage language_;
     std::vector<Row> rows_;
     Hooks hooks_;
     std::size_t focus_ = 0;

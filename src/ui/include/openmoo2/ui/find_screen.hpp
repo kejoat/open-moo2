@@ -14,6 +14,7 @@
 
 #include "openmoo2/core/message_log.hpp"
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -78,7 +79,7 @@ private:
 
     std::shared_ptr<const MetalArt> art_;
     std::vector<FindEntry> entries_;
-    Language language_;
+    LiveLanguage language_;
     std::string title_;
     Pick pick_;
     std::string query_{};

@@ -26,6 +26,7 @@
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/research_view.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/research_advisor.hpp"
 #include "openmoo2/ui/research_help.hpp"
 #include "openmoo2/ui/research_list.hpp"
@@ -195,7 +196,7 @@ private:
     ResearchTurns turns_{};
     const bool* chances_shown_ = nullptr;
     ResearchChances chances_{};
-    Language language_ = Language::english;
+    LiveLanguage language_{};
 };
 
 }  // namespace openmoo2::ui
