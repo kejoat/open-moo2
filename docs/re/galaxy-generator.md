@@ -131,7 +131,8 @@ Parsecs between two points = the smallest q with `900 q^2 >= dx^2 + dy^2` (30 un
    else a random entry of the non-food body list is re-rolled as a food planet. Quirk: that list is shared by all
    players and never cleared. The star found is remembered per player (Orion and monsters avoid it).
 6. Home stars are renamed with the home name of the player's race (`STARNAME.LBX` entry 0, player data; a race used
-   twice renames only its first home).
+   twice renames only its first home, the other star keeps its drawn name: *verified* with the original's routine
+   0x7AC71 on 12 saved games with changed races, 2026-12-26, #1281).
 
 ## Orion
 
