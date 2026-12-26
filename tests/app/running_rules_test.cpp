@@ -42,6 +42,8 @@
 
 using namespace openmoo2;
 using namespace openmoo2::test::saves;
+using openmoo2::test::make_galaxy_data;
+using openmoo2::test::unique_root;
 using Ids = std::vector<std::string>;
 
 namespace {
