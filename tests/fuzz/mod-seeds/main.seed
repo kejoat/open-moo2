@@ -1,0 +1,32 @@
+{
+ "format": "openmoo2-mod",
+ "format_version": "1.0",
+ "package": {
+  "id": "example.seed",
+  "version": "1.0.0",
+  "title": "title",
+  "summary": "summary",
+  "authors": [
+   {
+    "name": "OpenMOO2 project",
+    "role": "author"
+   }
+  ],
+  "licence": "CC0-1.0",
+  "languages": [
+   "en",
+   "de"
+  ],
+  "default_language": "en",
+  "needs_game": "0.1.0"
+ },
+ "after": [
+  "example.third"
+ ],
+ "not_with": [
+  {
+   "id": "example.old",
+   "why": "why"
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+{
+  "set": {
+    "economy.building_cost.7": 45,
+    "economy.building_cost.36": 110,
+    "economy.building_cost.34": 160,
+
+    "economy.pollution_tolerance.0": 3,
+    "economy.pollution_tolerance.1": 6,
+    "economy.pollution_tolerance.2": 9,
+
+    "design.hull.2.0": 300,
+    "design.hull.2.2": 40,
+    "combat.hull_tactical.2.0": 40
+  }
+}

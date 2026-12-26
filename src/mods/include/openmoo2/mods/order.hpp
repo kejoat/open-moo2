@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Which of the switched-on mods count, in which order, and what they make of the rule tables (docs/design/mods.md
+// section 6). The same files and the same wish always give the same result.
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/mods/mod.hpp"
+#include "openmoo2/package/problem.hpp"
+
+namespace openmoo2::mods {
+
+// A mod that does not count although it is switched on.
+struct LeftOut {
+    std::size_t mod = 0;  // its place in the wish
+    package::Said why{};
+};
+// Two mods that want different values for one number; the later one has it.
+struct Contest {
+    std::string place{};                // "economy.building_cost.7"
+    std::size_t loser = 0, winner = 0;  // places in the wish
+};
+struct LoadOrder {
+    std::vector<std::size_t> order{};  // places in the wish, the first one counts first
+    std::vector<LeftOut> left_out{};
+};
+
+// `wish` holds the switched-on mods that could be read, in the player's order. A mod whose needs are not there is left
+// out, one that cannot run beside another too, and mods that need each other in a circle; then whatever needs those.
+[[nodiscard]] LoadOrder load_order(const std::vector<std::shared_ptr<const Mod>>& wish);
+
+struct ChangedRules {
+    RuleFile numbers{};
+    std::vector<Contest> contests{};
+};
+// The base set with the numbers of the mods in this order; the last one wins.
+[[nodiscard]] ChangedRules apply_mods(const RuleFile& base, const std::vector<std::shared_ptr<const Mod>>& wish,
+                                      const std::vector<std::size_t>& order, const sim::RuleLimits& limits);
+
+}  // namespace openmoo2::mods

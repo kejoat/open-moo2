@@ -1,0 +1,261 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Reading a mod (#158): the numbers with their limits, every sentence once, and the order of several. No game data.
+#include "openmoo2/mods/mod.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+#include "mod_support.hpp"
+#include "openmoo2/core/rule_changes.hpp"
+#include "openmoo2/mods/order.hpp"
+
+using namespace openmoo2;
+using test::mod_files;
+
+namespace {
+
+// The first mistake, "" = none. Every sentence has its German.
+std::string mistake(const mods::ReadMod& read, Language language = Language::english) {
+    for (const package::Problem& p : read.problems) {
+        CHECK_FALSE(p.text.de.empty());
+    }
+    const auto found = std::ranges::find(read.problems, false, &package::Problem::warning);
+    CHECK((read.mod == nullptr) == (found != read.problems.end()));
+    return found == read.problems.end() ? std::string{} : found->sentence(language);
+}
+bool says(const std::string& text, std::string_view part) {
+    INFO(text);
+    return text.find(part) != std::string::npos;
+}
+std::string of_numbers(const std::string& set) {
+    return mistake(test::read_mod(mod_files("test.numbers", set)));
+}
+
+std::shared_ptr<const mods::Mod> mod(const std::string& id, const std::string& set = {}, const std::string& more = {},
+                                     const std::string& version = "1.0.0", const std::string& head = {}) {
+    const auto read = test::read_mod(mod_files(id, set, more, version, head));
+    INFO(id << ": " << (read.problems.empty() ? std::string{} : read.problems.front().sentence(Language::english)));
+    REQUIRE(read.mod);
+    return read.mod;
+}
+using Wish = std::vector<std::shared_ptr<const mods::Mod>>;
+std::vector<std::string> ids(const Wish& wish, const mods::LoadOrder& order) {
+    std::vector<std::string> out;
+    for (const std::size_t i : order.order) {
+        out.push_back(wish[i]->head.id);
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("mods: every table the program reads has limits, and every number can be named", "[mods][rules]") {
+    const RuleFile& base = *test::shipped_rules().numbers;
+    const sim::RuleLimits& limits = test::shipped_limits();
+    REQUIRE(base.tables.size() > 300);
+    for (const auto& [name, table] : base.tables) {
+        INFO(name);
+        const auto limit = limits.find(name);
+        REQUIRE(limit != limits.end());
+        CHECK(limit->second.rows == table.rows);
+        CHECK(limit->second.cols == table.cols);
+        CHECK(std::ranges::all_of(
+            table.values, [&](std::int32_t v) { return v >= limit->second.lowest && v <= limit->second.highest; }));
+    }
+    CHECK(limits.size() == base.tables.size());
+}
+
+TEST_CASE("mods: numbers by name and place", "[mods][rules]") {
+    const auto read = test::read_mod(
+        mod_files("test.places", R"("economy.building_cost.7": 45, "design.hull.2.0": 300, "council.interval": 20)"));
+    CHECK(mistake(read).empty());
+    REQUIRE(read.mod);
+    const mods::Mod& m = *read.mod;
+    REQUIRE(m.numbers.size() == 3);
+    CHECK(m.tables == 3);
+    CHECK(m.numbers[0].table == "council.interval");
+    CHECK(m.numbers[1].table == "design.hull");
+    CHECK(m.numbers[1].row == 2);
+    CHECK(m.numbers[1].col == 0);
+    CHECK(m.numbers[2].table == "economy.building_cost");
+    CHECK(m.numbers[2].col == 7);
+    CHECK(m.title("de") == "Titel von test.places");
+    CHECK(m.title("fr") == "Title of test.places");
+    CHECK(m.sha256.size() == 64);
+    CHECK(m.content.size() == 64);
+    CHECK(m.content != m.sha256);
+    // The number of the content is that of what is used, whatever the archive looks like.
+    auto files = mod_files("test.places", R"("council.interval": 20)");
+    const auto before = test::read_mod(files);
+    files.emplace_back("readme.txt", "hello");
+    const auto after = test::read_mod(files);
+    REQUIRE(before.mod);
+    REQUIRE(after.mod);
+    CHECK(before.mod->content == after.mod->content);
+    CHECK(before.mod->sha256 != after.mod->sha256);
+}
+
+TEST_CASE("mods: a wrong number is told with file, line and what is allowed", "[mods][rules]") {
+    CHECK(says(of_numbers(R"("economy.building_costs.7": 45)"), "rules/numbers.json, line 1: there is no rule"));
+    CHECK(says(of_numbers(R"("economy.building_cost.49": 45)"), "economy.building_cost.0 to economy.building_cost.48"));
+    CHECK(says(of_numbers(R"("economy.building_cost": 45)"), "no place of this table"));
+    CHECK(says(of_numbers(R"("economy.building_cost.0.7": 45)"), "no place of this table"));
+    CHECK(says(of_numbers(R"("economy.building_cost.07": 45)"), "there is no rule"));
+    CHECK(says(of_numbers(R"("council.interval.0": 45)"), "no place of this table"));
+    CHECK(says(of_numbers(R"("design.hull.2": 45)"), "design.hull.0.0 to design.hull.8.8"));
+    CHECK(says(of_numbers(R"("economy.building_cost.7": 30001)"), "a whole number from 0 to 30000, not 30001"));
+    CHECK(says(of_numbers(R"("economy.building_cost.7": 1.5)"), "a whole number"));
+    CHECK(says(of_numbers(R"("economy.building_cost.7": "45")"), "a whole number"));
+    CHECK(says(of_numbers(R"("economy.building_cost.7": 99999999999999)"), "a whole number"));
+    CHECK(says(of_numbers(R"("economy.building_cost.7": 1, "economy.building_cost.7": 2)"), "not valid JSON"));
+    CHECK(says(of_numbers(R"("../../x": 1)"), "there is no rule"));
+    // The same number in two files.
+    auto files = mod_files("test.twice", R"("council.interval": 20)");
+    files.emplace_back("rules/second.json", R"({"set": {"council.interval": 21}})");
+    CHECK(says(mistake(test::read_mod(files)), "stands in rules/numbers.json too"));
+    // One wrong number, and nothing of the mod is used.
+    CHECK_FALSE(test::read_mod(mod_files("test.half", R"("council.interval": 20, "council.nothing": 1)")).mod);
+    CHECK(says(mistake(test::read_mod(mod_files("test.de", R"("council.nothing": 1)")), Language::german),
+               "Zeile 1: eine Regel"));
+}
+
+TEST_CASE("mods: what is wrong with the other files", "[mods]") {
+    const auto changed = [](const std::string& name, const std::string& text) {
+        auto files = mod_files("test.files", R"("council.interval": 20)");
+        const auto at = std::ranges::find(files, name, &std::pair<std::string, std::string>::first);
+        if (at == files.end()) {
+            files.emplace_back(name, text);
+        } else {
+            at->second = text;
+        }
+        return test::read_mod(files);
+    };
+    CHECK(says(mistake(changed("mod.json", "{")), "not valid JSON"));
+    CHECK(says(mistake(changed("mod.json", R"({"format": "openmoo2-campaign", "format_version": "1.0"})")),
+               "\"format\" must be"));
+    CHECK(says(mistake(changed("text/en.json", "{}")), "the text \"title\" is missing"));
+    CHECK(says(mistake(changed("text/en.json", R"({"title": "a\nb"})")), "one line"));
+    CHECK(says(mistake(changed("rules/numbers.json", "[]")), "one object"));
+    CHECK(says(mistake(changed("rules/numbers.json", "{}")), "\"set\" is missing"));
+    CHECK(says(mistake(changed("rules/numbers.json", R"({"set": {}, "add": {}})")), "there is no \"add\""));
+    CHECK(says(mistake(changed("scripts/main.lua", "x")), "needs scripts"));
+    CHECK(says(mistake(changed("save.omsave", "x")), "does not belong"));
+    // A language nobody named, and what a later version can use, are only told.
+    for (const char* name : {"text/fr.json", "sounds/33.wav", "names/en.json", "pictures/buffer0/1.png"}) {
+        const auto read = changed(name, "{}");
+        INFO(name);
+        CHECK(read.mod);
+        CHECK(read.problems.size() == 1);
+    }
+    CHECK(changed("sounds/33.wav", "x").mod->sounds == 1);
+    CHECK(says(mistake(test::read_mod(mod_files("test.new", "", {}, "1.0.0", R"("needs_game": "99.0.0")"))),
+               "this mod needs OpenMOO2 99.0.0"));
+    CHECK(says(mistake(test::read_mod(mod_files("test.self", "", R"("after": ["test.self"])"))),
+               "the id of another mod"));
+}
+
+TEST_CASE("mods: one of two numbers with the same meaning is told", "[mods][rules]") {
+    const auto warnings = [](const std::string& set) {
+        const auto read = test::read_mod(mod_files("test.pairs", set));
+        CHECK(read.mod);
+        return read.problems.size();
+    };
+    CHECK(warnings(R"("combat.weapons.1.4": 9)") == 1);
+    CHECK(warnings(R"("design.weapon.1.5": 9)") == 1);
+    CHECK(warnings(R"("combat.weapons.1.4": 9, "design.weapon.1.5": 9)") == 0);
+    CHECK(warnings(R"("combat.weapons.1.4": 9, "design.weapon.1.5": 8)") == 2);
+    CHECK(warnings(R"("movement.drive.0.1": 3)") == 1);
+    CHECK(warnings(R"("movement.drive.0.1": 3, "design.drive.1.25": 3)") == 0);
+    CHECK(warnings(R"("economy.climate_food.4": 3)") == 2);  // two others have it
+    CHECK(warnings(R"("economy.building_cost.7": 45)") == 0);
+}
+
+TEST_CASE("mods: the later mod wins, number by number", "[mods][rules]") {
+    const Wish wish{mod("a.one", R"("council.interval": 20, "economy.building_cost.7": 45)"),
+                    mod("a.two", R"("council.interval": 30, "economy.building_cost.8": 46)"),
+                    mod("a.three", R"("economy.building_cost.8": 46)")};
+    const RuleFile& base = *test::shipped_rules().numbers;
+    const auto order = mods::load_order(wish);
+    CHECK(ids(wish, order) == std::vector<std::string>{"a.one", "a.two", "a.three"});
+    CHECK(order.left_out.empty());
+    const auto changed = mods::apply_mods(base, wish, order.order, test::shipped_limits());
+    CHECK(changed.numbers.find("council.interval")->at(0, 0) == 30);
+    CHECK(changed.numbers.find("economy.building_cost")->at(0, 7) == 45);
+    CHECK(changed.numbers.find("economy.building_cost")->at(0, 8) == 46);
+    REQUIRE(changed.contests.size() == 1);  // the same value is no contest
+    CHECK(changed.contests[0].place == "council.interval");
+    CHECK(changed.contests[0].loser == 0);
+    CHECK(changed.contests[0].winner == 1);
+    CHECK(rule_set_hash(mods::apply_mods(base, wish, {}, test::shipped_limits()).numbers) == rule_set_hash(base));
+}
+
+TEST_CASE("mods: needs, hints and the player's order", "[mods]") {
+    const auto needs = [](const std::string& id, const std::string& version) {
+        return R"("needs_mods": [{"id": ")" + id + R"(", "version": ")" + version + R"("}])";
+    };
+    // What another one needs comes first, wherever the player has put it; a hint does the same.
+    Wish wish{mod("t.a", "", "", "1.0.0", needs("t.c", "1.0.0")), mod("t.b", "", R"("after": ["t.d", "t.none"])"),
+              mod("t.c"), mod("t.d")};
+    auto order = mods::load_order(wish);
+    CHECK(order.left_out.empty());
+    CHECK(ids(wish, order) == std::vector<std::string>{"t.c", "t.a", "t.d", "t.b"});
+    // Too old, of another first number, missing, exactly another file; and who needs one of those.
+    wish = {mod("t.old", "", "", "1.1.0"), mod("t.a", "", "", "1.0.0", needs("t.old", "1.2.0")),
+            mod("t.b", "", "", "1.0.0", needs("t.a", "1.0.0")), mod("t.c", "", "", "1.0.0", needs("t.none", "1.0.0")),
+            mod("t.d", "", "", "1.0.0",
+                R"("needs_mods": [{"id": "t.old", "version": "1.0.0", "sha256": ")" + std::string(64, 'a') + "\"}]")};
+    order = mods::load_order(wish);
+    CHECK(ids(wish, order) == std::vector<std::string>{"t.old"});
+    CHECK(order.left_out.size() == 4);
+    // Hints in a circle are no harm, needs in a circle leave their mods out, and whoever needs those.
+    wish = {mod("t.a", "", R"("after": ["t.b"])"), mod("t.b", "", R"("after": ["t.a"])")};
+    CHECK(ids(wish, mods::load_order(wish)) == std::vector<std::string>{"t.a", "t.b"});
+    wish = {mod("t.a", "", "", "1.0.0", needs("t.b", "1.0.0")), mod("t.b", "", "", "1.0.0", needs("t.a", "1.0.0")),
+            mod("t.c", "", "", "1.0.0", needs("t.b", "1.0.0")), mod("t.d")};
+    order = mods::load_order(wish);
+    CHECK(ids(wish, order) == std::vector<std::string>{"t.d"});
+    REQUIRE(order.left_out.size() == 3);
+    CHECK(says(order.left_out[0].why.en, "t.a > t.b > t.a"));
+}
+
+TEST_CASE("mods: two that do not go together, and one mod twice", "[mods]") {
+    const Wish wish{mod("t.a", "", R"("not_with": [{"id": "t.b", "why": "title"}])"), mod("t.b"),
+                    mod("t.b", "", "", "1.1.0")};
+    const auto order = mods::load_order(wish);
+    CHECK(ids(wish, order) == std::vector<std::string>{"t.b"});  // the one that says so goes, the other stays
+    REQUIRE(order.left_out.size() == 2);
+    CHECK(order.left_out[0].mod == 2);
+    CHECK(says(order.left_out[0].why.en, "version 1.0.0"));
+    CHECK(order.left_out[1].mod == 0);
+    CHECK(says(order.left_out[1].why.de, "verträgt sich nicht mit Titel von t.b: Titel von t.a"));
+}
+
+TEST_CASE("mods: no armour of an empire may take away all hit points", "[mods][rules]") {
+    const RuleFile& base = *test::shipped_rules().numbers;
+    CHECK(content::game_rules_of(*with_rule_changes(base, std::vector<std::string>{"combat.armour_bonus 0 1 -99"})));
+    const auto none =
+        content::game_rules_of(*with_rule_changes(base, std::vector<std::string>{"combat.armour_bonus 0 1 -100"}));
+    REQUIRE_FALSE(none.has_value());
+    CHECK(none.error().find("combat.armour_bonus") != std::string::npos);
+}
+
+TEST_CASE("mods: the example of the project is without a mistake or a warning", "[mods]") {
+    const auto archive = package::Archive::open(
+        mods::mod_format(), std::filesystem::path(OPENMOO2_SOURCE_DIR) / "examples" / "mods" / "busy-yards");
+    REQUIRE(archive.has_value());
+    const auto read = mods::read_mod(**archive, *test::shipped_rules().numbers, test::shipped_limits());
+    CHECK(read.problems.empty());
+    REQUIRE(read.mod);
+    CHECK(read.mod->numbers.size() == 9);
+    CHECK(read.mod->tables == 4);
+    CHECK(read.mod->title("de") == "Fleißige Werften");
+    // Every number of it changes something.
+    const RuleFile& base = *test::shipped_rules().numbers;
+    const auto changed = mods::apply_mods(base, {read.mod}, {0}, test::shipped_limits());
+    CHECK(rule_change_lines(base, changed.numbers).size() == 9);
+    CHECK(content::game_rules_of(changed.numbers).has_value());
+}
