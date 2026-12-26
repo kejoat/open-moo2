@@ -30,6 +30,7 @@
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/research.hpp"
 #include "pop_words.hpp"
+#include "turn_campaign.hpp"
 
 namespace openmoo2::sim {
 using namespace econ;
@@ -977,12 +978,9 @@ std::optional<MovePlan> plan_move(TurnState& ts, const TurnRules& rules, PlayerI
     return plan;
 }
 
-CommandResult apply_command(TurnState& state, const TurnRules& rules, const Command& command) {
-    // A ship that an order used up leaves the group of its campaign (campaign_marks.hpp).
-    struct Tidy {
-        TurnState& state;
-        ~Tidy() { tidy_ship_marks(state); }
-    } const tidy{state};
+namespace {
+// Hands the order to its own function.
+CommandResult carry_out(TurnState& state, const TurnRules& rules, const Command& command) {
     // Orders with text the player typed (star and design names) are logged without it.
     OPENMOO2_LOG_DEBUG("sim", "turn {}: order {}: [{}]", turn_text(state.stardate), order_words(command),
                        command_log_text(command));
@@ -1065,6 +1063,22 @@ CommandResult apply_command(TurnState& state, const TurnRules& rules, const Comm
             }
         },
         command.order);
+}
+}  // namespace
+
+CommandResult apply_command(TurnState& state, const TurnRules& rules, const Command& command) {
+    CommandResult result = carry_out(state, rules, command);
+    // A ship that an order used up leaves the group of its campaign (campaign_marks.hpp).
+    tidy_ship_marks(state);
+    // Any order can part a fleet and its pilot: the turns shown are those the ships need from now on (#1434).
+    if (result.ok() && rules.leaders.fix_navigator_at_once) {
+        if (const std::string error =
+                run_movement_routine(state, rules, [](Movement& movement) { movement.follow_pilots(); });
+            !error.empty()) {
+            OPENMOO2_LOG_WARN("sim", "order {}: the pilots of the fleets under way: {}", order_words(command), error);
+        }
+    }
+    return result;
 }
 
 // Short name of a refusal, for messages and logs.

@@ -417,7 +417,9 @@ step 16, which the loop now makes itself with `AiFleets::empire_ratings`, #192),
 `TurnState::ai_strengths`, u16 per ship and empire), `after_player_research` (step 31: replaces the built-in design update
 of an empire that gained apps), `council_vote` (step 46: the human's vote and answer after the AI votes, #481),
 `before_step` / `after_step` (the parity test). The nebula pictures (not in a save) go into
-`TurnState::movement_shell.nebulae`; the hyperspace-flux state is `TurnState::diplomacy.flux_state`.
+`TurnState::movement_shell.nebulae`; the hyperspace-flux state is `TurnState::diplomacy.flux_state`. Both are needed outside a turn as well: the original reads
+the flux from the event itself and has the pictures since the game was loaded ([`../design/commands.md`](../design/commands.md)
+"What a turn state has and a save does not").
 
 Ending a turn in the program (issue #174): `save::apply_turn_state(SaveFile&, TurnState)` is the inverse of
 `to_turn_state`: tables, counts and generator as `apply_economy_state`, the stardate (header u32 at 0x29) and the tail
