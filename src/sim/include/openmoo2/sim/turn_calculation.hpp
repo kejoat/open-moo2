@@ -17,10 +17,14 @@
 //  4  2026-12-26, fix.research.repair_tech_offer also leaves out one draw when a hidden technology shows (#1238), a
 //     demand to an empire whose treaty a campaign keeps (#1225), an exchange for a technology that was demanded a
 //     moment before (#1227), ships on AUTO that leave a battle (#1244, #1246), empty bays (#1245)
+//  5  2026-12-26, new ships and the hyperspace flux (#1431), the turns of ships through a nebula after an answer, after
+//     sitting down and after a sale (#1432, #1433), a changed pilot counts before the ships move (#1434: under the
+//     switch fix.leaders.navigator_at_once, which older recordings may hold), the job values of whoever sits down
+//     (#1440)
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 4;
+inline constexpr std::uint32_t kTurnCalculation = 5;
 
 }  // namespace openmoo2::sim

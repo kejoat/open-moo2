@@ -61,6 +61,7 @@ public:
         m.num_players = ts.num_players;
         m.num_colonies = ts.num_colonies;
         m.game_mode = ts.game_mode;
+        update_flux_state(ts);
         m.restrict_mode = ts.diplomacy.flux_state;
         m.moved = ts.interesting;
         swap_all();

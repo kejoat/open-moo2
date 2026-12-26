@@ -292,6 +292,26 @@ TEST_CASE("fleet orders: new ships wait for the messages of other empires", "[co
     CHECK(s.ships.u16(1, 0x65) == 1001);
 }
 
+TEST_CASE("fleet orders: new ships ask the event whether the hyperspace flux runs (#1431)",
+          "[commands][fleet-orders]") {
+    const TurnRules rules = classic_rules();
+    for (const int event : {0, 1, 2, 4, 5, 6}) {
+        INFO("state of the event " << event);
+        TurnState s = fleet_state();
+        s.stardate = 35010;
+        s.ships.w8(1, kShipNew, 1);
+        s.players.w16(0, 0x324, 10);  // ship range
+        s.players.w8(0, 0x5A0, 3);    // parsecs per turn
+        s.players.w8(0, 0x59F, 1);
+        s.stars.w16(0, 0x54, 1);
+        s.events.w8(9, 1, event);
+        const bool runs = event == 2 || event == 4 || event == 6;
+        CHECK(send_new_ships(s, rules, 0) == (runs ? 0 : 1));
+        CHECK(s.ships.u8(1, kShipNew) == 0);
+        CHECK(s.ships.u8(1, 0x64) == (runs ? 0 : 2));
+    }
+}
+
 TEST_CASE("fleets view: the arrows walk the fleets by their first ship, round the ends", "[fleet-orders]") {
     FleetsView v;
     for (const std::vector<std::uint16_t>& slots : {std::vector<std::uint16_t>{32}, {12, 7}, {}, {33}, {1}}) {

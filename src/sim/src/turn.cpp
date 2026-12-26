@@ -2921,6 +2921,14 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
     OPENMOO2_LOG_DEBUG("sim", "turn {} ends: ok={} draws={} effects={} notes={} colony slots={} ship slots={}",
                        turn_text(ts.stardate), rep.ok, ts.draws.size(), ts.effects.size(), ts.notes.size(),
                        ts.num_colonies, ts.num_ships);
+    // fix.leaders.navigator_at_once: since the ships moved a pilot can have come on board, fallen or left, and the map
+    // shows the turns they need from now on (#1434).
+    if (rep.ok && rules.leaders.fix_navigator_at_once) {
+        with_movement(c, [](Movement& m) {
+            m.follow_pilots();
+            return true;
+        });
+    }
     // The new date, the map's owner marks and what the human empires have to look at.
     if (rep.ok) {
         ++ts.stardate;

@@ -159,6 +159,10 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
     if (!state) {
         return state.error().message;
     }
+    // His new ships leave below, through the nebulae as well (#1432).
+    if (std::string error = fill_nebulae(session, *state); !error.empty()) {
+        return error;
+    }
     const bool first_turn = next.header.stardate_x10 == kFirstStardate;
     const bool waiting = !first_turn && !save::reports_done(next, session.viewer);
     const bool news = waiting && !save::news_shown(next, session.viewer);
@@ -169,6 +173,9 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
     const auto rules = play_rules(session);
     const sim::RecordTable before = state->players;
     const sim::RecordTable ships_before = state->ships;
+    // New ships let all his colonies be calculated: with the job values remembered so far, as in an order (#1440).
+    const sim::JobMemory jobs = jobs_remembered(session, *state, *rules);
+    state->economy_shell.job_memory = jobs;
     sim::take_seat(*state, *rules, static_cast<sim::PlayerId>(session.viewer));
     // The original marks only a story as heard. In the Remake the notice about a wave of the invaders counts as well: a
     // save made after it would bring it once more (#1171).
@@ -185,6 +192,10 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
     }
     if (auto err = save::apply_turn_state(next, *state, session.save_name)) {
         return err->message;
+    }
+    if (state->economy_shell.job_memory != jobs) {
+        remember_jobs(session, session.save,
+                      state->economy_shell.job_memory);  // take_seat() gives them to the new save
     }
     session.pending_summary = waiting && !save::messages_shown(next, session.viewer) && summary_opens(session, next);
     if (waiting && (waiting_windows(session) || !save::reports_done(next, session.viewer))) {

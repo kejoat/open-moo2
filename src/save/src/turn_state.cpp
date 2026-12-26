@@ -66,6 +66,8 @@ Expected<sim::TurnState, SaveError> to_turn_state(const SaveFile& save, std::str
     t.options = research->options;
     t.stardate = research->options.stardate_x10;
     t.rng = eco->rng;
+    // Follows from the events just read; without it a trip planned outside a turn knew no hyperspace flux (#1431).
+    sim::update_flux_state(t);
 
     // The turn code indexes per-empire tables by the colony's owner: refuse a save whose owner byte is out of range
     // instead of letting the simulation read past those tables.
