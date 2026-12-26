@@ -416,6 +416,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##  * fix.ui.ship_numbers: Numbers of a ship
 ##  * fix.ui.spy_points: Spy bonuses in points
 ##  * fix.ui.star_and_planet_icons: Marks of brown stars and icons of tiny planets
+##  * fix.ui.system_question_side: The right ambassador offers a system
 ##  * fix.ui.troop_numbers: Numbers of the ground troops
 ##  * fix.ui.unseen_guard: Guards in the planets list
 ##    opt.combat.auto_may_retreat: Ships on AUTO may retreat

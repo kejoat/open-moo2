@@ -37,6 +37,7 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/rng.hpp"
+#include "openmoo2/ui/audience_screen.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
@@ -284,6 +285,89 @@ TEST_CASE("hotseat: the screens equal DOSBox captures of the original (needs MOO
         ++checked;
     }
     CHECK(checked > 0);
+}
+
+// OPENMOO2_HOTSEAT_TALK_SAVE: two humans who may talk, the first with a system to give away. The same clicks with and
+// without the repair: only the picture of the question about the system differs.
+TEST_CASE("hotseat: the one who offers a system asks whether the other takes it (#1384, needs MOO2_LBX_DIR)",
+          "[app][hotseat][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string talk = content::environment_variable("OPENMOO2_HOTSEAT_TALK_SAVE");
+    if (dir.empty() || talk.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_HOTSEAT_TALK_SAVE is not set");
+    }
+    const std::string dump = content::environment_variable("OPENMOO2_HOTSEAT_DUMP");
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    const auto shared_rules = std::make_shared<content::GameRules>(std::move(*rules));
+    std::vector<std::uint32_t> generators;
+    std::vector<std::vector<std::uint8_t>> games;
+    std::string speakers_header;
+    for (const bool repaired : {false, true}) {
+        CAPTURE(repaired);
+        app::Options options;
+        options.data_dir = dir;
+        options.load = talk;
+        app::Session session;
+        session.rules = shared_rules;
+        session.game_mode = save::SidecarMode::classic;
+        session.program_mode = save::SidecarMode::classic;
+        auto first = app::open_galaxy_map(options, session);
+        INFO((first ? std::string{} : first.error()));
+        REQUIRE(first.has_value());
+        if (!session.sidecar) {
+            session.sidecar.emplace();
+        }
+        session.sidecar->options.clear();
+        if (repaired) {
+            session.sidecar->options = {"fix.ui.system_question_side"};
+        }
+        ui::ScreenStack stack;
+        stack.push(std::move(*first));
+        // The first human sits down, RACES, AUDIENCE, the other human; a treaty, the first one, "a better offer", a
+        // system, a star.
+        for (const char* step : {"click:250,222", "click:421,447", "click:378,432", "click:60,90", "tick:400",
+                                 "click:80,145", "click:70,145", "click:60,187", "click:60,145", "click:167,255"}) {
+            run_step(stack, step);
+        }
+        const auto* scene = dynamic_cast<const ui::AudienceScreen*>(stack.top());
+        REQUIRE(scene != nullptr);
+        REQUIRE(scene->state().level == ui::AudienceLevel::system_ask);
+        REQUIRE(scene->state().system);
+        CHECK((&scene->art_shown() != &scene->art()) == repaired);
+        CHECK((scene->art_shown().header != scene->art().header) == repaired);
+        if (repaired) {
+            // The scene the other human had for the proposal itself: the first one's ambassador and name.
+            CHECK(scene->art_shown().header.find(session.save->players[0].leader) != std::string::npos);
+            CHECK(scene->art().header.find(session.save->players[1].leader) != std::string::npos);
+            CHECK_FALSE(
+                std::ranges::equal(scene->art_shown().loop.front().pixels(), scene->art().loop.front().pixels()));
+        }
+        if (!dump.empty()) {
+            run_step(stack, "tick:150");
+            ui::Surface surface;
+            stack.draw(surface);
+            const formats::Palette pal = surface.rgb_palette();
+            std::vector<std::uint8_t> own;
+            for (std::int32_t at = 0; at < 640 * 480; ++at) {
+                const formats::Rgb c = pal.colors[surface.pixels().at({at % 640, at / 640})];
+                own.insert(own.end(), {c.r, c.g, c.b});
+            }
+            const std::vector<std::uint8_t> out = formats::encode_png_rgb(640, 480, own);
+            std::ofstream(content::from_utf8(dump) / (repaired ? "system-repaired.png" : "system-original.png"),
+                          std::ios::binary)
+                // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+                .write(reinterpret_cast<const char*>(out.data()), static_cast<std::streamsize>(out.size()));
+        }
+        run_step(stack, "click:40,129");  // yes
+        CHECK(&scene->art_shown() == &scene->art());
+        generators.push_back(session.save->header.rng_seed);
+        const auto bytes = save::serialize_save(*session.save);
+        REQUIRE(bytes.has_value());
+        games.push_back(*bytes);
+    }
+    CHECK(generators[0] == generators[1]);
+    CHECK(games[0] == games[1]);
 }
 
 TEST_CASE("hotseat: the Remake calls a human to his battle and hides the game of the others (needs MOO2_LBX_DIR)",
