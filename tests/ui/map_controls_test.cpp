@@ -865,3 +865,18 @@ TEST_CASE("map zoom: the dimmed map takes colours a box has left, until another 
     CHECK(map.left_palette() == nullptr);
     CHECK(ground() == 1);
 }
+
+// The numbers of the original with the tax box over the map (2026-12-26, #809).
+TEST_CASE("map zoom: the view goes to the star of a window at once", "[ui][galaxy-map]") {
+    const ui::MapExtent galaxy{.width = 759, .height = 600, .whole_scale = 15};
+    ui::MapZoomView view{.scale = 10, .corner = {150, 0}};
+    view.starfield.fill({22, 22});
+    const ui::MapZoomView at = ui::centred_at(view, {514, 37}, galaxy);
+    CHECK(at.scale == 10);
+    CHECK(at.corner == render::Point{253, 0});
+    CHECK(at.starfield[0] == render::Point{125, 22});
+    CHECK(at.starfield[2] == render::Point{434, 22});
+    CHECK(ui::centred_at(at, {514, 37}, galaxy) == at);
+    CHECK(ui::centred_at(view, {380, 300}, galaxy).corner == render::Point{127, 100});
+    CHECK(ui::centred_at({}, {514, 37}, galaxy) == ui::MapZoomView{});  // the whole galaxy does not move
+}

@@ -131,6 +131,20 @@ MapZoomView recentred(const MapZoomView& view, render::Point pointer, const MapE
     return out;
 }
 
+// The view with a star in its middle; the starfield follows in one step.
+MapZoomView centred_at(const MapZoomView& view, render::Point at, const MapExtent& extent) noexcept {
+    if (view.scale == 0) {
+        return view;
+    }
+    const auto axis = [&](std::int32_t middle, std::int32_t window, std::int32_t size) {
+        return std::min(std::max(middle - units(window / 2, view.scale), 0), size - units(window, view.scale));
+    };
+    MapZoomView out = view;
+    out.corner = {axis(at.x, kWindowW, extent.width), axis(at.y, kWindowH, extent.height)};
+    drift(out.starfield, out.corner.x - view.corner.x, out.corner.y - view.corner.y);
+    return out;
+}
+
 // Darkens the map outside the rectangle and draws its moving frame.
 void draw_zoom_frame(Surface& surface, const render::ClipRect& frame, std::uint8_t phase,
                      const formats::Vga6Palette* left) {

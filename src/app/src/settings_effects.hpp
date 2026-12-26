@@ -5,6 +5,7 @@
 // small marks the screens leave in the running game (save/player_marks.hpp).
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 
 #include "openmoo2/app/app.hpp"
@@ -21,6 +22,20 @@ namespace openmoo2::app {
 // the box's own 640 x 480 frame). Without the switch, or when nothing opens, `opened` as it is.
 [[nodiscard]] ui::Transition grow_open(const Session& session, render::Point from, render::Rect box,
                                        ui::Transition opened, render::Point frame_shift);
+
+// A window that the original opens for a star over the map (0xC702E, docs/re/game-menu.md "Windows that move the map";
+// Classic only). Zoomed in, the map first goes to the star: always when the star is in sight, and with the switch for
+// growing boxes also when it is not. Nothing moves it back (a fault, fix.ui.map_stays). With that switch the window
+// then grows out of the star. `picture`: the size of its picture, which stands in the middle of the screen.
+[[nodiscard]] ui::Transition open_at_star(Session& session, int star, render::Size picture, ui::Transition opened);
+[[nodiscard]] std::unique_ptr<ui::Screen> open_at_star(Session& session, int star, render::Size picture,
+                                                       std::unique_ptr<ui::Screen> opened);
+// Only the way of the map to the star, for a window that does not grow.
+void show_star_of_window(Session& session, int star);
+// The stars of two such windows: the tax box takes the home world's, the offer of a leader one that has nothing to do
+// with him (the original takes the number of a colony for that of a planet).
+[[nodiscard]] int star_of_tax_box(const Session& session);
+[[nodiscard]] int star_of_leader_offer(const Session& session);
 
 // The box of `opened` without the growing frame: a box that comes back after an order does not grow again.
 [[nodiscard]] ui::Transition box_at_once(ui::Transition opened);

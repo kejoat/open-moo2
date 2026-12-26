@@ -17,6 +17,7 @@
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/map_boxes.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "settings_effects.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -94,8 +95,10 @@ ui::Transition tax_box(Session& session, const sim::TurnState& state) {
         OPENMOO2_LOG_DEBUG("app", "tax rate {} chosen", percent);
         return issue_command(session, sim::Command{.player = session.viewer, .order = order}).ok();
     };
-    return ui::Transition::push(
-        std::make_unique<ui::TaxBoxScreen>(*art, state.players.u8(session.viewer, 0x31), std::move(choose)));
+    const render::Size picture = (*art)->frame->size;
+    return open_at_star(session, star_of_tax_box(session), picture,
+                        ui::Transition::push(std::make_unique<ui::TaxBoxScreen>(
+                            *art, state.players.u8(session.viewer, 0x31), std::move(choose))));
 }
 
 // The command points box.

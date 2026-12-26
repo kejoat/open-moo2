@@ -30,6 +30,7 @@
 #include "openmoo2/ui/ground_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/science_screen.hpp"
+#include "settings_effects.hpp"
 #include "shown_names.hpp"
 
 namespace openmoo2::app {
@@ -741,6 +742,28 @@ Expected<std::shared_ptr<const save::SaveFile>, std::string> battle_snapshot(con
     return std::shared_ptr<const save::SaveFile>{std::move(game)};
 }
 
+namespace {
+
+// A question about a star, opened as the original does it over the map.
+Expected<std::unique_ptr<ui::Screen>, std::string> at_star(Session& session, int star, render::Size picture,
+                                                           Expected<std::unique_ptr<ui::Screen>, std::string> asked) {
+    if (!asked) {
+        return asked;
+    }
+    return open_at_star(session, star, picture, std::move(*asked));
+}
+
+// The star of a colony, -1 = none.
+int star_of_colony(const sim::EconomyState& st, int colony) {
+    if (colony < 0 || colony >= st.colonies.count()) {
+        return -1;
+    }
+    const int planet = st.colonies.i16(colony, 2);
+    return planet >= 0 && planet < st.planets.count() ? st.planets.u8(planet, 2) : -1;
+}
+
+}  // namespace
+
 // The screen of one question of the turn; `reply` gets the answer and lets the turn go on.
 Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
     Session& session, const BattleQuestion& q, std::shared_ptr<const save::SaveFile> snapshot,
@@ -765,9 +788,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
     const sim::BattleFilm film = q.film;
     switch (q.kind) {
         case BattleQuestion::Kind::target:
-            return target_screen(session, q, *snapshot, std::move(confirmed), std::move(reply));
+            return at_star(session, q.star, ui::kPopupSize,
+                           target_screen(session, q, *snapshot, std::move(confirmed), std::move(reply)));
         case BattleQuestion::Kind::choice:
-        case BattleQuestion::Kind::bombing:
+            return at_star(session, star_of_colony(*q.tables, q.choice.colony),
+                           {ui::kColonyPopupBox.w, ui::kColonyPopupBox.h}, colony_screen(session, q, std::move(reply)));
+        case BattleQuestion::Kind::bombing:  // the original leaves the map alone while bombs fall
             return colony_screen(session, q, std::move(reply));
         case BattleQuestion::Kind::invasion:
             return invasion_notice(session, q, *snapshot, std::move(reply));
@@ -778,7 +804,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
         case BattleQuestion::Kind::noncombat:
             return noncombat_notice(session, std::move(reply));
         case BattleQuestion::Kind::monster:
-            return monster_demand_screen(session, q, *snapshot, std::move(reply));
+            return at_star(session, q.star, ui::kScreenSize,  // its picture is as large as the screen
+                           monster_demand_screen(session, q, *snapshot, std::move(reply)));
         case BattleQuestion::Kind::bombed:
             return bombed_screen(session, q, *snapshot, std::move(reply));
         case BattleQuestion::Kind::speech:
