@@ -61,6 +61,19 @@ struct HeldStar {
 // finished view and not the state, so it cannot know more than the player sees.
 [[nodiscard]] std::vector<HeldStar> held_stars(const GalaxyView& view);
 
+// Two stars of one empire that the areas' style "corridors" joins with a band.
+struct StarLink {
+    std::uint16_t from = kNoStar;
+    std::uint16_t to = kNoStar;
+    std::uint8_t colour = 0;
+};
+inline constexpr std::int32_t kLinkParsecs = 8;  // the longest band but for a wormhole's
+
+// The bands between held stars: neighbours are two stars of an empire none of whose other stars is nearer to both. A
+// band that would touch another empire's star is left out, and of two that cross the longer one. Before these come the
+// bands along the wormholes the map shows between two stars of one empire; they may lie under others.
+[[nodiscard]] std::vector<StarLink> star_links(const GalaxyView& view, const std::vector<HeldStar>& held);
+
 // Builds it from a state; changes nothing.
 [[nodiscard]] MapOverlayView map_overlay_view(const GameState& state, const GalaxyView& view);
 

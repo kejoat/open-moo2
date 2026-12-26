@@ -11,6 +11,7 @@
 
 #include "map_star_names.hpp"
 #include "openmoo2/sim/map_overlay.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/map_growth.hpp"
@@ -32,10 +33,83 @@ constexpr std::array<std::uint8_t, 8> kAreaBright{78, 102, kGreenShade, 11, 66, 
 constexpr int kBehindPercent = 80;  // how much of a star or nebula behind the area is left
 constexpr int kLevels = kLineLevels;
 
-// The order in which the pixels of a square of 4 x 4 get a shade that is weaker than full: evenly spread at every
+// The order in which the pixels of a square of 8 x 8 get a shade that is weaker than full: evenly spread at every
 // strength.
-constexpr std::array<std::array<std::uint8_t, 4>, 4> kSpread{
-    {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}}};
+constexpr std::size_t kSpreadSide = 8;
+constexpr std::array<std::array<std::uint8_t, kSpreadSide>, kSpreadSide> kSpread = [] {
+    std::array<std::array<std::uint8_t, kSpreadSide>, kSpreadSide> out{};
+    for (std::size_t y = 0; y < kSpreadSide; ++y) {
+        for (std::size_t x = 0; x < kSpreadSide; ++x) {
+            std::size_t turn = 0;
+            for (std::size_t bit = 0; bit < 3; ++bit) {
+                turn = turn * 4 + ((((x ^ y) >> bit) & 1U) * 2 + ((y >> bit) & 1U));
+            }
+            out[y][x] = static_cast<std::uint8_t>(turn);
+        }
+    }
+    return out;
+}();
+
+// With the signs of the accessibility settings an area is strewn with its empire's shape, the one beside the names: a
+// square of 32 x 32 with two of them, so that two dark shades which look alike are told apart anywhere in the area.
+constexpr std::int32_t kSignField = 32;
+constexpr int kSignFrom = kFullShade / 4;  // a weaker shade has none
+bool sign_at(std::size_t colour, std::int32_t x, std::int32_t y) noexcept {
+    const std::int32_t row = y & (kSignField - 1);
+    const std::int32_t half = kSignField / 2;
+    const std::int32_t sx = (x + (row >= half ? half : 0)) & (kSignField - 1);
+    const std::int32_t sy = row % half;
+    return sx < kSignSize && sy < kSignSize && sign_pixel(colour, sx, sy);
+}
+
+// The nearest of the frame's colours; boxes over the map change some of the others.
+std::uint8_t closest_steady(const formats::Vga6Palette& palette, const formats::Vga6& want) {
+    constexpr std::size_t kSteady = 192;
+    std::int32_t best = std::numeric_limits<std::int32_t>::max();
+    std::size_t found = 0;
+    for (std::size_t i = 0; i < kSteady; ++i) {
+        const std::int32_t d = colour_distance(palette[i], want);
+        if (d < best) {
+            best = d;
+            found = i;
+        }
+    }
+    return static_cast<std::uint8_t>(found);
+}
+
+// The sectors' grid and numbers have no empire's colour.
+constexpr formats::Vga6 kGridColour{13, 13, 16};
+constexpr formats::Vga6 kNumberColour{25, 26, 30};
+// Digits of 3 x 5 pixels, our own: rows from the top, the left pixel is the highest bit.
+constexpr std::array<std::array<std::uint8_t, 5>, 10> kDigits{{{7, 5, 5, 5, 7},
+                                                               {2, 6, 2, 2, 7},
+                                                               {7, 1, 7, 4, 7},
+                                                               {7, 1, 3, 1, 7},
+                                                               {5, 5, 7, 1, 1},
+                                                               {7, 4, 7, 1, 7},
+                                                               {7, 4, 7, 5, 7},
+                                                               {7, 1, 1, 2, 2},
+                                                               {7, 5, 7, 5, 7},
+                                                               {7, 5, 7, 1, 7}}};
+
+// The number of a sector in two digits, inside the box.
+void draw_number(Surface& surface, const AreaLabel& label, const render::ClipRect& box, std::int32_t dot,
+                 std::uint8_t ink) {
+    const auto digit = [&](std::int32_t left, int value) {
+        for (std::int32_t y = 0; y < 5 * dot; ++y) {
+            for (std::int32_t x = 0; x < 3 * dot; ++x) {
+                const render::Point p{left + x, label.at.y + y};
+                if (((kDigits[static_cast<std::size_t>(value)][static_cast<std::size_t>(y / dot)] >> (2 - x / dot)) &
+                     1) != 0 &&
+                    p.x >= box.x1 && p.x <= box.x2 && p.y >= box.y1 && p.y <= box.y2) {
+                    surface.pixels().row(p.y)[static_cast<std::size_t>(p.x)] = ink;
+                }
+            }
+        }
+    };
+    digit(label.at.x, label.number / 10 % 10);
+    digit(label.at.x + 4 * dot, label.number % 10);
+}
 
 }  // namespace
 
@@ -48,7 +122,8 @@ AreaShade area_shade(const formats::Vga6Palette& palette, std::uint8_t colour) {
 // The colours of one empire's area.
 class AreaInk {
 public:
-    AreaInk(const formats::Vga6Palette& palette, std::uint8_t colour) : palette_(&palette) {
+    AreaInk(const formats::Vga6Palette& palette, std::uint8_t colour, bool signs)
+        : palette_(&palette), colour_(colour), signs_(signs) {
         const EmpireInk ink(palette, kMapEmpires, colour);
         line_ = ink(kEmpireText[ink.row()][1]);
         const AreaShade area = area_shade(palette, colour);
@@ -60,8 +135,11 @@ public:
     // How a pixel of the area looks at that strength: not at all, in the shade, or in the brighter one.
     enum class Tone : std::uint8_t { none, shade, bright };
     [[nodiscard]] Tone tone(std::int32_t x, std::int32_t y, int strength) const noexcept {
-        const int turn = kSpread[static_cast<std::size_t>(y & 3)][static_cast<std::size_t>(x & 3)];
+        const int turn = kSpread[static_cast<std::size_t>(y & 7)][static_cast<std::size_t>(x & 7)];
         const int glow = std::max(strength - kFullShade, 0);
+        if (signs_ && strength >= kSignFrom && sign_at(colour_, x, y)) {
+            return sparse_ ? Tone::shade : Tone::bright;
+        }
         if (sparse_) {  // a glow has more dots of the one shade
             return turn < std::min(strength, kFullShade) / 4 + glow / 2 ? Tone::shade : Tone::none;
         }
@@ -86,30 +164,18 @@ public:
                 const int tinted = std::min(back * kBehindPercent / 100 + area, 63);
                 return static_cast<std::uint8_t>((tinted * (kLevels - level) + top * level) / kLevels);
             };
-            known = closest(
-                {part(behind.r, shade.r, line.r), part(behind.g, shade.g, line.g), part(behind.b, shade.b, line.b)});
+            known = closest_steady(*palette_, {part(behind.r, shade.r, line.r), part(behind.g, shade.g, line.g),
+                                               part(behind.b, shade.b, line.b)});
         }
         return static_cast<std::uint8_t>(known);
     }
 
 private:
     static constexpr std::int16_t kUnset = -1;
-    static constexpr std::size_t kSteady = 192;  // the frame's colours; boxes over the map change some of the others
-
-    [[nodiscard]] std::int16_t closest(const formats::Vga6& want) const {
-        std::int32_t best = std::numeric_limits<std::int32_t>::max();
-        std::int16_t found = 0;
-        for (std::size_t i = 0; i < kSteady; ++i) {
-            const std::int32_t d = colour_distance((*palette_)[i], want);
-            if (d < best) {
-                best = d;
-                found = static_cast<std::int16_t>(i);
-            }
-        }
-        return found;
-    }
 
     const formats::Vga6Palette* palette_;
+    std::uint8_t colour_ = 0;
+    bool signs_ = false;
     bool sparse_ = false;
     std::uint8_t line_ = 0;
     std::uint8_t shade_ = 0;
@@ -121,16 +187,29 @@ AreaPlan area_plan(const sim::GalaxyView& view, const MapViewport& viewport, ren
     AreaPlan out{.box = box, .line = line_width(viewport), .style = style};
     const double scale =
         viewport.fine ? viewport.fine->scale : static_cast<double>(std::max<std::uint16_t>(viewport.scale, 1));
-    out.reach = kAreaParsecs * sim::kUnitsPerParsec * 10.0 / scale;
-    for (const sim::HeldStar& held : sim::held_stars(view)) {
-        const sim::StarSight& star = view.stars[held.star];
+    out.unit = 10.0 / scale;
+    out.reach = kAreaParsecs * sim::kUnitsPerParsec * out.unit;
+    out.origin = viewport.to_screen_exactly(0, 0);
+    out.galaxy = {view.width, view.height};
+    const std::vector<sim::HeldStar> held = sim::held_stars(view);
+    for (const sim::HeldStar& h : held) {
+        const sim::StarSight& star = view.stars[h.star];
         const FinePoint c = growing_place(viewport, star.x, star.y);
         const double far = 2.0 * out.reach;  // a star outside the window still shapes the edges inside
-        if (c.x + far >= box.x1 && c.x - far <= box.x2 + 1.0 && c.y + far >= box.y1 && c.y - far <= box.y2 + 1.0) {
-            out.stars.push_back({c.x, c.y, held.colour});
+        // A sector counts all its stars, however far they are.
+        if (style == MapAreaStyle::sectors ||
+            (c.x + far >= box.x1 && c.x - far <= box.x2 + 1.0 && c.y + far >= box.y1 && c.y - far <= box.y2 + 1.0)) {
+            out.stars.push_back({.x = c.x, .y = c.y, .gx = star.x, .gy = star.y, .colour = h.colour});
         }
     }
     std::ranges::stable_sort(out.stars, {}, &AreaStar::x);
+    if (style == MapAreaStyle::corridors) {
+        for (const sim::StarLink& link : sim::star_links(view, held)) {
+            const sim::StarSight& a = view.stars[link.from];
+            const sim::StarSight& b = view.stars[link.to];
+            out.bands.push_back({growing_place(viewport, a.x, a.y), growing_place(viewport, b.x, b.y), link.colour});
+        }
+    }
     return out;
 }
 
@@ -147,29 +226,45 @@ void AreaPainter::draw(Surface& surface, const sim::GalaxyView& view, const MapV
         make_area_field(plan_, field_);
         ++made_;
     }
-    if (inks_.empty() || !(palette_ == surface.palette())) {
+    if (inks_.empty() || !(palette_ == surface.palette()) || signs_ != access_signs()) {
         palette_ = surface.palette();
+        signs_ = access_signs();
         inks_.clear();
         inks_.resize(kAllColours);
     }
     const render::ClipRect& box = plan_.box;
+    // The dots go with the galaxy, so an area does not flicker while the map glides.
+    const auto left = static_cast<std::int32_t>(std::floor(plan_.origin.x));
+    const auto top = static_cast<std::int32_t>(std::floor(plan_.origin.y));
+    const std::uint8_t grid = closest_steady(palette_, kGridColour);
     std::size_t i = 0;
     for (std::int32_t y = box.y1; y <= box.y2; ++y) {
         std::uint8_t* out = surface.pixels().row(y).data() + box.x1;
         for (std::int32_t x = box.x1; x <= box.x2; ++x, ++i, ++out) {
             const std::uint8_t mine = field_.colour[i];
             if (mine >= kAllColours) {
+                // The grid lies behind everything the sky has, too.
+                if (mine == kGridArea && field_.line[i] > 0 && *out == 0) {
+                    *out = grid;
+                }
                 continue;
             }
             std::unique_ptr<AreaInk>& ink = inks_[mine];
             if (!ink) {
-                ink = std::make_unique<AreaInk>(palette_, mine);
+                ink = std::make_unique<AreaInk>(palette_, mine, signs_);
             }
             const std::uint8_t level = field_.line[i];
-            const AreaInk::Tone tone = ink->tone(x, y, field_.strength[i]);
+            const AreaInk::Tone tone = ink->tone(x - left, y - top, field_.strength[i]);
             if (level > 0 || tone != AreaInk::Tone::none) {
                 *out = ink->on(*out, level, tone == AreaInk::Tone::bright);
             }
+        }
+    }
+    if (!field_.labels.empty()) {
+        const std::uint8_t ink = closest_steady(palette_, kNumberColour);
+        const auto dot = static_cast<std::int32_t>(std::max(std::lround(plan_.line), 1L));
+        for (const AreaLabel& label : field_.labels) {
+            draw_number(surface, label, box, dot, ink);
         }
     }
 }

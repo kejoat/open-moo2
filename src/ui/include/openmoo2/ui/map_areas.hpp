@@ -23,18 +23,33 @@ namespace openmoo2::ui {
 inline constexpr std::int32_t kAreaParsecs = 4;
 
 inline constexpr std::uint8_t kNobodysArea = 0xFF;
+inline constexpr std::uint8_t kGridArea = 0xFE;  // a line of the sectors' grid where nobody has a star
 
 // A held star on the canvas.
 struct AreaStar {
     double x = 0.0;  // exact places in pixels
     double y = 0.0;
+    std::int32_t gx = 0;  // the same in the galaxy: a grid asks these, so nothing changes hands while the map glides
+    std::int32_t gy = 0;
     std::uint8_t colour = 0;
     friend bool operator==(const AreaStar&, const AreaStar&) = default;
+};
+
+// A band between two stars of one empire (the style "corridors").
+struct AreaBand {
+    FinePoint from{};
+    FinePoint to{};
+    std::uint8_t colour = 0;
+    friend bool operator==(const AreaBand&, const AreaBand&) = default;
 };
 
 // Everything the areas are worked out from. Two pictures with the same plan have the same areas.
 struct AreaPlan {
     std::vector<AreaStar> stars{};  // from left to right
+    std::vector<AreaBand> bands{};  // the lowest first
+    FinePoint origin{};             // where the galaxy's top-left corner is on the canvas
+    double unit = 1.0;              // pixels per galaxy unit
+    render::Size galaxy{};          // its size in galaxy units
     render::ClipRect box{};         // inclusive
     double reach = 0.0;             // how far an area goes from its star, in pixels
     double line = 1.0;              // how wide the border is
@@ -48,18 +63,26 @@ inline constexpr int kLineLevels = 8;  // steps between a pixel without the bord
 // The level of a pixel `inside` pixels from the border, for a line that goes `line` pixels into the area.
 [[nodiscard]] int line_level(float inside, float line) noexcept;
 
-// How strong the shade is: up to kFullShade the share of pixels (of 16) that have it, above that all have it and so
-// many more of 16 are brighter. The palette has no steps between a dark shade and black, so a soft edge is made of
+// How strong the shade is: up to kFullShade the share of pixels (of 64) that have it, above that all have it and so
+// many more of 64 are brighter. The palette has no steps between a dark shade and black, so a soft edge is made of
 // dots.
-inline constexpr int kFullShade = 16;
-inline constexpr int kMostStrength = 26;
+inline constexpr int kFullShade = 64;
+inline constexpr int kMostStrength = 104;
+
+// The number of a sector, small in its corner.
+struct AreaLabel {
+    render::Point at{};
+    int number = 0;
+};
 
 // Whose area each pixel of the plan's box is, row by row, how strong its shade is and how much of it a line covers.
 struct AreaField {
     render::ClipRect box{};
-    std::vector<std::uint8_t> colour{};    // an empire colour number or kNobodysArea
+    std::vector<std::uint8_t> colour{};    // an empire colour number, kGridArea or kNobodysArea
     std::vector<std::uint8_t> line{};      // 0 .. kLineLevels
     std::vector<std::uint8_t> strength{};  // 0 .. kMostStrength
+    std::vector<AreaLabel> labels{};
+    std::vector<float> work{};  // memory of the corridors, kept for the next time
 
     [[nodiscard]] std::uint8_t at(render::Point p) const noexcept {
         return colour[static_cast<std::size_t>(p.y - box.y1) * static_cast<std::size_t>(box.x2 - box.x1 + 1) +
@@ -96,6 +119,7 @@ private:
     AreaPlan plan_{};
     AreaField field_{};
     formats::Vga6Palette palette_{};
+    bool signs_ = false;                            // the inks have the empires' signs in them (access_signs)
     std::vector<std::unique_ptr<AreaInk>> inks_{};  // by empire colour
     std::size_t made_ = 0;
 };

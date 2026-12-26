@@ -6,7 +6,7 @@ openmoo2_add_module(sim SOURCES src/player_view.cpp src/galaxy_rules.cpp src/gal
  src/galaxy_settings.cpp src/empire_layout.cpp src/empire_fields.cpp
     src/economy_rules.cpp src/planet_prospects.cpp src/economy.cpp src/economy_growth.cpp src/economy_empire.cpp src/economy_turn.cpp
     src/economy_production.cpp src/commands.cpp src/commands_colonise.cpp src/turn_windows.cpp src/commands_diplomacy.cpp src/colonist_transport.cpp src/settlers.cpp src/commands_design.cpp src/colony_orders.cpp src/commands_empire.cpp src/commands_fleet.cpp src/command_summary.cpp src/colony_breakdown.cpp src/diplomacy_player.cpp src/diplomacy_galaxy.cpp src/report_tabs.cpp src/build_screen_view.cpp src/build_plan.cpp src/explore.cpp src/battle_forecast.cpp src/combat_rules.cpp src/combat_core.cpp src/combat_damage.cpp src/combat_missile.cpp
-    src/combat_auto.cpp src/combat_strategic.cpp src/battles.cpp src/colony_attack.cpp src/colony_loss.cpp src/colony_popup.cpp src/star_colonies.cpp
+    src/combat_auto.cpp src/combat_strategic.cpp src/battles.cpp src/colony_attack.cpp src/colony_loss.cpp src/colony_popup.cpp src/star_colonies.cpp src/star_links.cpp
     src/combat_special.cpp src/combat_damage_fixes.cpp src/tactical_damage_fixes.cpp src/ground.cpp src/combat_ground.cpp
     src/tactical_geometry.cpp src/tactical_ai.cpp src/tactical_play.cpp src/tactical_fighters.cpp src/tactical_fixes.cpp src/tactical_turn.cpp src/tactical_moves.cpp src/tactical_order.cpp src/tactical_forecast.cpp src/tactical_text.cpp
     src/tactical_setup.cpp src/tactical_end.cpp

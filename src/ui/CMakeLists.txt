@@ -98,6 +98,7 @@ openmoo2_add_module(ui
         src/build_lists_screen.cpp
         src/more_overlays.cpp
         src/map_area_fields.cpp
+        src/map_area_shapes.cpp
         src/map_areas.cpp
         src/colony_panel.cpp src/colony_send_box.cpp
         src/colony_screen.cpp
