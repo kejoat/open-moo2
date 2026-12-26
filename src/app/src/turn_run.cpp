@@ -110,19 +110,10 @@ public:
 
     // The turn starts with the first wait(). A loaded game brings the record of the turn it was saved in.
     explicit TurnWorker(Session& session) : session_(session) {
-        if (session.rules) {
-            rules_ = session_turn_rules(session);
-        }
         if (session.turn && session.turn->again) {
             record_ = session.turn;
         } else {
             record_ = std::make_shared<TurnRecord>();
-            record_->options = turn_switches(session);
-            record_->council_winner = session.council_winner;
-            record_->invader_prices = session.invader_prices;
-            if (own_jobs(session) && rules_ && !rules_->small.fix_job_memory) {
-                record_->jobs = session.remembered_jobs.memory;
-            }
             session.turn = record_;
         }
         again_ = record_->replaying = record_->again;
@@ -153,6 +144,7 @@ public:
     // screen, or the turn is over.
     State wait() {
         if (!thread_.joinable()) {
+            take_rules();
             record_->kept = false;  // from here on it is the running turn's
             thread_ = std::thread([this] { run(); });
         }
@@ -246,6 +238,23 @@ public:
     [[nodiscard]] std::shared_ptr<TurnRecord> kept() const { return kept_; }
 
 private:
+    // The rules and switches the whole turn runs with, its battles too. Not before it starts: over a loaded game of
+    // the original the player chooses the rules while this object waits already.
+    void take_rules() {
+        if (session_.rules) {
+            rules_ = session_turn_rules(session_);
+        }
+        if (record_->again) {
+            return;  // a turn from a save goes on with those it was started with
+        }
+        record_->options = turn_switches(session_);
+        record_->council_winner = session_.council_winner;
+        record_->invader_prices = session_.invader_prices;
+        if (own_jobs(session_) && rules_ && !rules_->small.fix_job_memory) {
+            record_->jobs = session_.remembered_jobs.memory;
+        }
+    }
+
     [[nodiscard]] bool waiting() const noexcept { return state_ != State::running && state_ != State::done; }
 
     // The turn thread: every hook of the turn asks the screen thread and waits.
