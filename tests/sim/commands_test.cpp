@@ -166,6 +166,27 @@ TEST_CASE("commands: an order has one answer and a largest size (#942)", "[comma
     CHECK(parse_command(ships + " 7 7").error().find("4096") != std::string::npos);
 }
 
+// Found by fuzz_order: each sign of a name that is no letter and no digit takes three characters in the order's own
+// text.
+TEST_CASE("commands: an order whose own text would be too long is refused (#1463)", "[commands][limits]") {
+    const std::string start = "rename-ship 0 7 ";
+    const std::string longest(1360, '-');
+    const auto fits = parse_command(start + longest);
+    REQUIRE(fits.has_value());
+    CHECK(to_text(*fits).size() == kMostOrderText);
+    const auto again = parse_command(to_text(*fits));
+    REQUIRE(again.has_value());
+    CHECK(*again == *fits);
+    // The shortest text that was read as an order nobody could read again.
+    CHECK(parse_command(start + longest + "-").error().find("4099") != std::string::npos);
+    CHECK_FALSE(parse_command("agreed " + start + longest).has_value());
+    const std::string design = "design 0 2 1:9:2:1///";
+    CHECK(parse_command(design + std::string(1358, '_')).has_value());
+    CHECK_FALSE(parse_command(design + std::string(1359, '_')).has_value());
+    // What this program has written is no longer than that, so recordings and lists of orders are read as before.
+    CHECK(parse_command(start + std::string(kMostOrderText - start.size(), 'a')).has_value());
+}
+
 // Orders with a few characters changed, cut and doubled: they are read or refused, and what is read comes back the
 // same.
 TEST_CASE("commands: changed texts of orders are read or refused (#942)", "[commands][limits]") {
