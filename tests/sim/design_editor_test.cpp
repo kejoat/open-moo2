@@ -300,3 +300,52 @@ TEST_CASE("ship design order: a slot keeps parts the empire does not know any mo
     CHECK(e.store(0, s).ok());        // the same weapon, only more of it
     CHECK_FALSE(e.store(1, s).ok());  // a new weapon for this slot
 }
+
+// The weapon box changes arc and rack and leaves on what it does not show: BUILD was lit then and did nothing (#1324).
+TEST_CASE("ship design order: a modification that is not offered stays on its weapon with another arc or rack",
+          "[sim][ship_design][commands]") {
+    constexpr int kSlotWeapon = 0x326 + 0x1C;
+    Yard e;
+    DesignSpec s = e.plain();
+    s.weapons[1] = {.weapon = static_cast<std::uint8_t>(e.missile), .count = 1, .arc = kAllRound, .mods = 0, .ammo = 5};
+    REQUIRE(e.store(0, s).ok());
+    const DesignEditor fresh = e.editor(0);
+    const auto hidden = [&](int weapon, int first, int end) {  // a modification of the kind that is out of reach
+        for (int bit = first; bit < end; ++bit) {
+            if ((fresh.allowed_mods(weapon) >> bit & 1) == 0) {
+                return 1 << bit;
+            }
+        }
+        return 0;
+    };
+    const int beam_mod = hidden(e.beam, 3, 9);
+    const int missile_mod = hidden(e.missile, 9, 14);
+    REQUIRE(beam_mod != 0);
+    REQUIRE(missile_mod != 0);
+    e.state.players.w16(0, kSlotWeapon + 5, beam_mod);
+    e.state.players.w16(0, kSlotWeapon + 8 + 5, missile_mod);
+    DesignEditor d = e.editor(0);
+    REQUIRE(d.set_hull(3, false));  // room enough
+    DesignWeaponChoice arc = d.weapon_choice(0, e.beam);
+    CHECK(arc.mods == beam_mod);
+    arc.arc = 2;
+    d.store_weapon(0, arc);
+    DesignWeaponChoice rack = d.weapon_choice(1, e.missile);
+    rack.rack = 0;
+    d.store_weapon(1, rack);
+    REQUIRE(d.view().can_build);
+    const DesignSpec changed = d.spec();
+    CHECK(changed.weapons[0].arc == 2);
+    CHECK(changed.weapons[0].mods == beam_mod);
+    CHECK(changed.weapons[1].ammo == 2);
+    const CommandResult other = e.store(1, changed);  // for a slot without that weapon it is refused as before
+    CHECK(other.refusal == CommandRefusal::bad_design);
+    CHECK(other.message.find("cannot have the modifications") != std::string::npos);
+    DesignSpec more = changed;
+    more.weapons[0].mods =
+        static_cast<std::uint16_t>(beam_mod | (missile_mod == beam_mod << 1 ? 1 << 14 : beam_mod << 1));
+    CHECK(e.store(0, more).refusal == CommandRefusal::bad_design);  // and so is a further one
+    const CommandResult r = e.store(0, changed);
+    INFO(r.message);
+    CHECK(r.ok());
+}
