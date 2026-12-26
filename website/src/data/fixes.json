@@ -10910,8 +10910,8 @@
 					"event": "changed",
 					"issue": 1221,
 					"note": {
-						"en": "The hero could take the last place, and the offer of the same turn then took the money for nobody. That leader goes back to the pool now and can offer himself again.",
-						"de": "Der Held konnte den letzten Platz nehmen, und das Angebot derselben Runde nahm dann das Geld für niemanden. Dieser Anführer geht jetzt zurück in den Vorrat und kann sich später wieder anbieten."
+						"en": "The hero could take the last place, and the offer of the same turn then took the money for nobody. That leader is free again now and can offer himself later.",
+						"de": "Der Held konnte den letzten Platz nehmen, und das Angebot desselben Spielzugs nahm dann das Geld für niemanden. Dieser Anführer ist jetzt wieder frei und kann sich später noch einmal anbieten."
 					}
 				}
 			]
