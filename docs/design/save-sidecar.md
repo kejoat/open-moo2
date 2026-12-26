@@ -51,6 +51,8 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
 - **Two programs** that write the same place in the same fraction of a second use the same temporary name (`<file>.tmp`). One of them may then read that its save failed. It is left so: a name for each program would leave files behind after every crash.
 - **Not in the sidecar:** the generator state (the save has it), the map view (the save has it). View settings and mods
   are added as new keys later (new keys do not need a new format version, since unknown keys are kept).
+- **Tests:** `tests/save/sidecar_test.cpp` and the libFuzzer target `fuzz_sidecar` (seeds from
+  `tests/fuzz/make_sidecar_seeds.py`): whatever the parser accepts can be written and reads back to the same values.
 
 ## Writing the economy state back
 

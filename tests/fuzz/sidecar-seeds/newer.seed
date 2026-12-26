@@ -1,0 +1,8 @@
+openmoo2-sidecar 4
+remake 0.1.0
+mode modern
+ruleset classic-1.31
+later-key some text ä
+later-empty
+rules-hash aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+save-sha256 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
