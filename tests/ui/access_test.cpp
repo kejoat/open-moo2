@@ -9,6 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 #include <set>
+#include <vector>
 
 #include "colour_sight.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
@@ -245,6 +246,49 @@ TEST_CASE("access: the enlarged box takes clicks where it is seen", "[ui][access
     click.pos = {5, 5};  // beside it: as it is
     stack.handle(click);
     CHECK(clicked == render::Point{5, 5});
+}
+
+// The screen below was told a place inside the small box, and a list there marked a row that is not under the pointer.
+TEST_CASE("access: after a click has closed an enlarged box the pointer is where it is seen (#1329)", "[ui][access]") {
+    struct Closing final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "notice-box"; }
+        [[nodiscard]] bool opaque() const noexcept override { return false; }
+        [[nodiscard]] std::vector<ui::HeldButton> held_buttons() const override { return {ui::held_everywhere()}; }
+        ui::Transition handle(const ui::InputEvent& e) override {
+            return e.type == ui::InputEvent::Type::mouse_down ? ui::Transition::pop() : ui::Transition::stay();
+        }
+        void draw(ui::Surface& s) override { s.pixels().fill_rect({270, 200, 100, 60}, 7); }
+    };
+    struct Below final : ui::Screen {
+        std::vector<render::Point>* moves;
+        explicit Below(std::vector<render::Point>* to) : moves(to) {}
+        [[nodiscard]] std::string_view name() const noexcept override { return "colonies-list"; }
+        ui::Transition handle(const ui::InputEvent& e) override {
+            if (e.type == ui::InputEvent::Type::mouse_move) {
+                moves->push_back(e.pos);
+            }
+            return ui::Transition::stay();
+        }
+        void draw(ui::Surface& s) override { s.fill(3); }
+    };
+    for (const bool large : {false, true}) {
+        const Switches on({.large_boxes = large});
+        std::vector<render::Point> moves;
+        ui::ScreenStack stack;
+        stack.push(std::make_unique<Below>(&moves));
+        stack.push(std::make_unique<Closing>());
+        ui::Surface surface;
+        stack.draw(surface);
+        CHECK(surface.pixels().at({200, 150}) == (large ? 7 : 3));
+        ui::InputEvent click;
+        click.pos = {200, 150};
+        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            click.type = type;
+            stack.handle(click);
+        }
+        CHECK(stack.size() == 1);
+        CHECK(moves == std::vector<render::Point>{{200, 150}});
+    }
 }
 
 TEST_CASE("access: the see-through corners of an enlarged box stay as the screen below (#413)", "[ui][access]") {

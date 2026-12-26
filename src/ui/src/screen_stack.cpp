@@ -367,11 +367,14 @@ void ScreenStack::release_held(InputEvent event) {
 void ScreenStack::click_at_pointer(InputEvent event) {
     const Screen* const clicked = screens_.back().get();
     const std::size_t open = screens_.size();
+    // Where the pointer is without the enlarged box, which may be gone after the click.
+    const render::Point real = unzoomed(raw_pointer_) == pointer_ ? raw_pointer_ : pointer_;
     event.type = InputEvent::Type::mouse_down;
     event.pos = clicked->in_frame(pointer_);
     apply(screens_.back()->handle(event));
     if (!finished() && phase_ == Phase::none &&
         screens_.size() < open) {  // the screen below learns where the pointer is
+        pointer_ = real;
         event.type = InputEvent::Type::mouse_move;
         event.pos = screens_.back()->in_frame(pointer_);
         apply(screens_.back()->handle(event));
