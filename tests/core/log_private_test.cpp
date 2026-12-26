@@ -137,8 +137,8 @@ TEST_CASE("of a hidden folder nothing is left where a long message is cut (#1115
         if (line.find(" [test] ") == std::string::npos) {
             continue;  // what the log says of itself
         }
-        cut += line.ends_with(" bytes)") ? 1 : 0;
-        with_a_part += line.find("/s") != std::string::npos || line.find("players") != std::string::npos ? 1 : 0;
+        cut += line.ends_with(" bytes)") ? 1U : 0U;
+        with_a_part += line.find("/s") != std::string::npos || line.find("players") != std::string::npos ? 1U : 0U;
     }
     CHECK(cut == 1400);
     CHECK(with_a_part == 0);

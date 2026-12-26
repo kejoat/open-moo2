@@ -248,7 +248,7 @@ std::vector<std::string> usable_names(std::span<const RuleOptionDef> registry, c
         if (!room || !seen.insert(entry).second) {
             continue;
         }
-        unknown += find_rule_option(registry, id) == nullptr ? 1 : 0;
+        unknown += find_rule_option(registry, id) == nullptr ? 1U : 0U;
         out.push_back(entry);
     }
     if (out.size() < saved.size()) {
