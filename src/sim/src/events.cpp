@@ -605,16 +605,21 @@ void Events::set_message_event(int k, int subject, bool has_target, int target) 
 void Events::reset_slots() {
     w_.delay = 0;
     w_.last_event = w_.stardate;
-    auto& ev = w_.events;
     for (int k = 0; k < kEventKinds; ++k) {
-        ev.w8(k, 0, 0xFF);
-        ev.w8(k, 1, 0);
-        ev.w8(k, 2, 0);
-        ev.w16(k, 3, kEventNone16);
-        ev.w16(k, 5, kEventNone16);
-        ev.w16(k, 7, kEventNone16);
-        OPENMOO2_LOG_TRACE("sim", "events: all {} slots freed", kEventKinds);
+        free_slot(k);
     }
+    OPENMOO2_LOG_TRACE("sim", "events: all {} slots freed", kEventKinds);
+}
+
+// Empties one slot: its kind can be drawn.
+void Events::free_slot(int k) {
+    auto& ev = w_.events;
+    ev.w8(k, 0, 0xFF);
+    ev.w8(k, 1, ev_free);
+    ev.w8(k, 2, 0);
+    ev.w16(k, 3, kEventNone16);
+    ev.w16(k, 5, kEventNone16);
+    ev.w16(k, 7, kEventNone16);
 }
 
 // Every `slot_period` turns the slots are freed once none is free.
@@ -1032,9 +1037,60 @@ void Events::quake_step(int k) {
     OPENMOO2_LOG_TRACE("sim", "events: quake at colony {}: {} buildings lost", c, n);
 }
 
+// Whether a wandering monster of the slot's kind is anywhere in the galaxy (guards of a planet do not count).
+bool Events::monster_about(int k) const {
+    constexpr int shWanders = 0x14, kInOrbit = 0, kInFlight = 1;
+    const int owner = layout_of(w_.players).code(SpecialOwner::monster_1) + k - 19;
+    for (int i = 0; i < w_.num_ships; ++i) {
+        const int mode = w_.ships.u8(i, shMode);
+        if (w_.ships.u8(i, shOwner) == owner && w_.ships.u8(i, shWanders) == 1 &&
+            (mode == kInOrbit || mode == kInFlight)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// opt.events.come_again: the kinds that are over count their turns, then they are free. `told`: over since the last
+// turn, whose news said so. The slots behind the random kinds hold other things (the tally of the stars, messages), and
+// kind 27 does nothing at all, so its slot stays closed.
+void Events::count_waiting(const std::array<bool, kEventKinds>& told) {
+    constexpr int kFirstMonster = 19, kLastMonster = 23, kWithoutEffect = 27;
+    for (int k = 0; k < r_.random_kinds && k < kEventKinds; ++k) {
+        if (k == kWithoutEffect) {
+            continue;
+        }
+        if (k >= kFirstMonster && k <= kLastMonster) {
+            // Never two crowds of the same monster: as long as one is about, its kind is not over.
+            if (monster_about(k)) {
+                continue;
+            }
+            if (st(k) == ev_running) {
+                set_st(k, ev_done);  // it is gone, and nobody closed the slot
+            }
+        }
+        if (st(k) != ev_done) {
+            continue;
+        }
+        const int counted = timer(k) - kWaitBase;
+        const int before = told[static_cast<std::size_t>(k)] ? kComeAgainAfter - 1 : kComeAgainAfter;
+        const int left = (counted > 0 && counted < kComeAgainAfter ? counted : before) - 1;
+        if (left > 0) {
+            w_.events.w8(k, 2, kWaitBase + left);
+        } else {
+            free_slot(k);
+            OPENMOO2_LOG_DEBUG("sim", "events: kind {} can come again after {}", k, turn_text(w_.stardate));
+        }
+    }
+}
+
 // Once a turn: announcement states settle and every new or running event takes effect.
 void Events::turn_effects() {
     auto& ev = w_.events;
+    std::array<bool, kEventKinds> told{};
+    for (int k = 0; k < kEventKinds; ++k) {
+        told[static_cast<std::size_t>(k)] = st(k) == ev_done_news;
+    }
     if (ev.u8(19, 1) == 4 && !r_.fix_monster_news) {
         ev.w8(19, 1, 3);
     }
@@ -1056,6 +1112,9 @@ void Events::turn_effects() {
             set_st(k, 6);
         }
         effect_of(k);
+    }
+    if (r_.come_again) {
+        count_waiting(told);
     }
 }
 
