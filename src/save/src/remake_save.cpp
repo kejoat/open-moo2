@@ -1134,6 +1134,38 @@ std::vector<std::string> newest_orders(const std::vector<std::string>& journal) 
     return {first, journal.end()};
 }
 
+// The lines of the message log or of the notes that a reader takes. One that is no text must not cost the player every
+// save (#1264): it is left out with what belongs to it, its place lines (`at ...`) or, for the mark of an empire, the
+// lines up to the next mark. Else they would count for the message or the empire before. The log gets no text of a
+// line.
+std::vector<std::string> readable_lines(const std::vector<std::string>& lines, std::string_view what,
+                                        std::string_view file) {
+    std::vector<std::string> out;
+    out.reserve(lines.size());
+    bool bad = false;       // the last message or note was left out
+    bool bad_mark = false;  // the last mark of an empire was left out
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const std::string& line = lines[i];
+        const bool mark = line.starts_with('@');
+        const bool belongs = !mark && (bad_mark || (bad && line.starts_with("at ")));
+        const bool good = is_log_line(line) && decode_utf8(line).has_value();
+        if (mark) {
+            bad_mark = !good;
+        }
+        if (good && !belongs) {
+            bad = false;
+            out.push_back(line);
+            continue;
+        }
+        bad = true;
+        OPENMOO2_LOG_WARN("save", "{}: line {} of {} ({} bytes) is not saved: {}", log::untrusted(file), i + 1, what,
+                          line.size(),
+                          good ? "it belongs to a line that is not saved"
+                               : "not text (UTF-8 without control characters, 1 to 1024 bytes)");
+    }
+    return out;
+}
+
 // An error unless `ok`.
 std::optional<RemakeError> check(bool ok, std::string_view file, std::string detail) {
     if (ok) {
@@ -1255,13 +1287,6 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
                   std::format("generator \"{}\" is unknown (this program has {})", save.generator, kRemakeGenerator));
     for (const std::string& line : save.journal) {
         e = e ? e : check(is_journal_line(line), name, std::format("journal line \"{}\" is not a command line", line));
-    }
-    for (const std::string& line : save.message_log) {
-        e = e ? e
-              : check(is_log_line(line) && decode_utf8(line), name, "a message log line is not printable UTF-8 text");
-    }
-    for (const std::string& line : save.map_notes) {
-        e = e ? e : check(is_log_line(line) && decode_utf8(line), name, "a map note line is not printable UTF-8 text");
     }
     for (const std::string& line : save.build_waits) {
         e = e ? e : check(is_wait_line(line), name, "a line of waiting build items is not printable ASCII");
@@ -1434,6 +1459,8 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     if (!save.campaign_files.empty()) {
         w.section(out, "CDEF", save.campaign_files);
     }
+    const std::vector<std::string> message_log = readable_lines(save.message_log, "the message log", name);
+    const std::vector<std::string> map_notes = readable_lines(save.map_notes, "the map notes", name);
     // The sections of lines. One that is larger could be written, but not be read again.
     struct Lines {
         std::string_view tag;
@@ -1443,9 +1470,9 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     };
     for (const Lines& s :
          {Lines{"TURN", "a waiting turn", save.turn}, Lines{"jrnl", "a journal", save.journal},
-          Lines{"mlog", "a message log", save.message_log, kRemakeMaxLogSection},
-          Lines{"note", "map notes", save.map_notes}, Lines{"bwai", "waiting build items", save.build_waits},
-          Lines{"xplr", "exploring ships", save.scouts}, Lines{"wind", "waiting windows", save.windows}}) {
+          Lines{"mlog", "a message log", message_log, kRemakeMaxLogSection}, Lines{"note", "map notes", map_notes},
+          Lines{"bwai", "waiting build items", save.build_waits}, Lines{"xplr", "exploring ships", save.scouts},
+          Lines{"wind", "waiting windows", save.windows}}) {
         std::string text;
         for (const std::string& line : s.lines) {
             text += line;
@@ -1488,8 +1515,8 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     w.section(out, "SUMS", digest);
     OPENMOO2_LOG_DEBUG("save",
                        "{}: Remake save built, {} bytes: {} tables, {} journal lines, {} log lines, {} map notes",
-                       log::untrusted(name), out.size(), save.tables.size(), save.journal.size(),
-                       save.message_log.size(), save.map_notes.size());
+                       log::untrusted(name), out.size(), save.tables.size(), save.journal.size(), message_log.size(),
+                       map_notes.size());
     return out;
 }
 
