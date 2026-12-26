@@ -10,12 +10,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/read_file.hpp"
 
 namespace openmoo2 {
 
@@ -32,15 +34,19 @@ enum class FileProblem : std::uint8_t {
 [[nodiscard]] bool flush_to_disk(const std::filesystem::path& file);
 
 // The two steps for files that belong together. The first leaves `<file>.tmp`, the second puts it in the place of
-// `file`; `drop_beside` takes a finished one away again.
+// `file`; `drop_beside` takes a finished one away again. Windows refuses the second while anybody has one of the two
+// open, if only to read it (another run of the program, a virus scanner): it is tried again until `patience` is over,
+// as for reading. Nobody waits for a write-protected file or a folder in its place.
 [[nodiscard]] std::optional<FileProblem> write_beside(const std::filesystem::path& file,
                                                       std::span<const std::uint8_t> bytes);
-[[nodiscard]] std::optional<FileProblem> take_place(const std::filesystem::path& file);
+[[nodiscard]] std::optional<FileProblem> take_place(const std::filesystem::path& file,
+                                                    std::chrono::milliseconds patience = kPatience);
 void drop_beside(const std::filesystem::path& file) noexcept;
 
 // Both steps for one file.
 [[nodiscard]] std::optional<FileProblem> replace_file(const std::filesystem::path& file,
-                                                      std::span<const std::uint8_t> bytes);
+                                                      std::span<const std::uint8_t> bytes,
+                                                      std::chrono::milliseconds patience = kPatience);
 
 // Keeps `bytes`, what `file` holds now, beside it as `<name>-old<ending>`, then `-old-2` and so on. A copy that has
 // these very bytes already is enough. The error text when none can be kept.
@@ -52,7 +58,7 @@ struct OldCopy {
                                                            std::span<const std::uint8_t> bytes);
 
 // replace_file by the rule above. `known`: what the writer read there and understood; nullopt = nothing, e.g. a damaged
-// file. When the file holds anything else now, a copy is kept first. `patience`: read_file.hpp.
+// file. When the file holds anything else now, a copy is kept first. `patience`: for reading and for replacing.
 [[nodiscard]] std::optional<FileProblem> replace_known_file(const std::filesystem::path& file,
                                                             std::optional<std::span<const std::uint8_t>> known,
                                                             std::span<const std::uint8_t> bytes,
@@ -70,6 +76,21 @@ public:
     DiskFullAfter& operator=(const DiskFullAfter&) = delete;
     DiskFullAfter(DiskFullAfter&&) = delete;
     DiskFullAfter& operator=(DiskFullAfter&&) = delete;
+};
+
+// For tests only: as long as one lives, take_place calls `next` before each further try instead of waiting; false = its
+// patience is over. So a test counts tries and does not depend on a clock.
+class InsteadOfWaiting {
+public:
+    explicit InsteadOfWaiting(std::function<bool()> next);
+    ~InsteadOfWaiting();
+    InsteadOfWaiting(const InsteadOfWaiting&) = delete;
+    InsteadOfWaiting& operator=(const InsteadOfWaiting&) = delete;
+    InsteadOfWaiting(InsteadOfWaiting&&) = delete;
+    InsteadOfWaiting& operator=(InsteadOfWaiting&&) = delete;
+
+private:
+    std::function<bool()> next_;
 };
 
 // The bytes of a text.

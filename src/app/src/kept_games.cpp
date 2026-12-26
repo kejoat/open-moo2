@@ -12,7 +12,6 @@
 #include <limits>
 #include <span>
 #include <system_error>
-#include <thread>
 #include <tuple>
 #include <utility>
 
@@ -114,19 +113,6 @@ bool holds(const fs::path& file, const save::SaveContent& content, std::chrono::
     const auto sidecar = read_file_text(save::sidecar_path(file), save::kMaxSidecarFile, patience);
     return sidecar ? content.sidecar && *sidecar == *content.sidecar
                    : !content.sidecar && sidecar.error().why == ReadError::Why::missing;
-}
-
-// Writes a file under a name that is free. It cannot take its place while a virus scanner looks at what has just been
-// written, so that is tried again for a moment.
-std::optional<FileProblem> write_new_file(const fs::path& file, std::span<const std::uint8_t> bytes) {
-    constexpr std::chrono::milliseconds kPause{50};
-    const auto until = std::chrono::steady_clock::now() + kPatience;
-    auto problem = openmoo2::replace_file(file, bytes);
-    while (problem == FileProblem::replace && std::chrono::steady_clock::now() < until) {
-        std::this_thread::sleep_for(kPause);
-        problem = openmoo2::replace_file(file, bytes);
-    }
-    return problem;
 }
 
 // The number of a kept game; 0 = the name of something else. In any letter case.
@@ -353,12 +339,12 @@ std::string copy_to(const save::SaveContent& content, const fs::path& from, cons
         return why;
     };
     if (content.sidecar) {
-        if (const auto problem = write_new_file(sidecar, bytes_of(*content.sidecar))) {
+        if (const auto problem = openmoo2::replace_file(sidecar, bytes_of(*content.sidecar))) {
             return give_up(file_problem_text(*problem, content.sidecar->size()));
         }
         written.push_back(sidecar);
     }
-    if (const auto problem = write_new_file(to, content.save)) {
+    if (const auto problem = openmoo2::replace_file(to, content.save)) {
         return give_up(file_problem_text(*problem, content.save.size()));
     }
     written.insert(written.begin(), to);  // the save goes first, so no other end leaves one without its sidecar
@@ -667,9 +653,9 @@ bool keep_as_backup(const fs::path& file) {
         if (!sidecar) {
             fs::remove(beside, ec);
         }
-        auto problem = sidecar ? write_new_file(beside, bytes_of(*sidecar)) : std::nullopt;
+        auto problem = sidecar ? openmoo2::replace_file(beside, bytes_of(*sidecar)) : std::nullopt;
         if (!problem) {
-            problem = write_new_file(place, *content);
+            problem = openmoo2::replace_file(place, *content);
         }
         if (problem) {
             fs::remove(beside, ec);
