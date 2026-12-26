@@ -230,7 +230,7 @@ TEST_CASE("settings pages: every page opens by its name and closes back, texts f
                 // What stands in place of the explanation of the picture size (#454): dimmed, too small, too large.
                 const auto picture = std::ranges::find(page->rows(), "picture_size", &ui::SettingRow::key);
                 CHECK((picture != page->rows().end()) == (info.page == ui::SettingsPage::graphics));
-                for (const auto& [use, size] : {std::pair{Widescreen::fill, 0}, std::pair{Widescreen::crisp, 1},
+                for (const auto& [use, size] : {std::pair{Widescreen::off, 0}, std::pair{Widescreen::crisp, 1},
                                                 std::pair{Widescreen::crisp, kPictureSizeMax}}) {
                     if (picture == page->rows().end()) {
                         break;
