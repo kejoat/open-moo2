@@ -93,6 +93,8 @@ openmoo2_add_module(ui
         src/tutorial_layer.cpp
         src/tutorial_marks.cpp
         src/key_help_screen.cpp
+        src/button_words.cpp
+        src/quiet_line.cpp
         src/fleet_figures.cpp
         src/fleet_marks.cpp
         src/build_lists_screen.cpp

@@ -42,6 +42,10 @@ public:
         const auto at = std::ranges::find_if(screens_, [&](const auto& screen) { return screen->name() == name; });
         return at == screens_.end() ? nullptr : at->get();
     }
+    [[nodiscard]] Screen* find(std::string_view name) noexcept {
+        const auto at = std::ranges::find_if(screens_, [&](const auto& screen) { return screen->name() == name; });
+        return at == screens_.end() ? nullptr : at->get();
+    }
     [[nodiscard]] Screen* top() noexcept { return screens_.empty() ? nullptr : screens_.back().get(); }
     // The screen right under the top one, null when there is none.
     [[nodiscard]] Screen* under() noexcept {

@@ -19,8 +19,8 @@
 
 namespace openmoo2::ui {
 
-// The lines that apply: those whose comfort is switched on.
-[[nodiscard]] std::vector<KeyHelp> active_key_help(const ComfortFeatures& on);
+// The lines that apply: those whose comfort is switched on, and in a campaign its own.
+[[nodiscard]] std::vector<KeyHelp> active_key_help(const ComfortFeatures& on, bool campaign = false);
 
 // Where the second column starts, from the first one.
 inline constexpr std::int32_t kKeyHelpMeaningX = 112;
@@ -43,7 +43,7 @@ class KeyHelpScreen final : public Screen {
 public:
     // `fonts` with composed umlauts (render::with_composed_umlauts).
     KeyHelpScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts,
-                  const ComfortFeatures& on, Language language, const KeyBindings& keys = {});
+                  const ComfortFeatures& on, Language language, const KeyBindings& keys = {}, bool campaign = false);
     [[nodiscard]] std::string_view name() const noexcept override { return "key-help"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
