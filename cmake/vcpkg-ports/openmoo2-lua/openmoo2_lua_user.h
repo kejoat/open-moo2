@@ -14,27 +14,28 @@
 #define l_randomizePivot(L) 0u
 
 // Powers: C's pow() may round differently. Whole exponents by square-and-multiply, any other exponent is an error.
-double openmoo2_lua_numpow(lua_State *L, double a, double b);
+double openmoo2_lua_numpow(lua_State* L, double a, double b);
 #define luai_numpow(L, a, b) openmoo2_lua_numpow(L, a, b)
 
 // NaN and infinities as text (lobject-float-text.patch). Returns 0 for a finite value, which Lua converts itself.
-int openmoo2_lua_nonfinite2str(char *buff, size_t size, double n);
+int openmoo2_lua_nonfinite2str(char* buff, size_t size, double n);
 
 // Hex floats: without this macro Lua uses its own exact formatter instead of sprintf.
 #undef lua_number2strx
 
 // Numbers are read by the same function on every system, and only ASCII spaces may stand in front of them.
-double openmoo2_lua_str2number(const char *s, char **end);
+double openmoo2_lua_str2number(const char* s, char** end);
 #undef lua_str2number
 #define lua_str2number(s, p) openmoo2_lua_str2number((s), (p))
 #undef lua_strx2number
 #define lua_strx2number(s, p) openmoo2_lua_str2number((s), (p))
 
-// Longest text that is read as a number (lobject-number-text.patch). The longest that Lua itself writes has 411 letters.
+// Longest text that is read as a number (lobject-number-text.patch). The longest that Lua itself writes has 411
+// letters.
 #define OPENMOO2_MAX_NUMBER_TEXT 500
 
 // Work reported by the patches, see openmoo2_lua.h: the first may raise an error, the others never do.
-void openmoo2_lua_match_steps(lua_State *L, size_t steps);
+void openmoo2_lua_match_steps(lua_State* L, size_t steps);
 void openmoo2_lua_compare_bytes(size_t bytes);
 // The same in instructions.
 #define openmoo2_lua_work(steps) openmoo2_lua_compare_bytes((size_t)(steps) * 16)
