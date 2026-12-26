@@ -97,6 +97,31 @@ TEST_CASE("encyclopedia: the page about the breakthrough follows the rule for su
     CHECK(page(Language::english).find("also those above the cost") == std::string::npos);
     CHECK(page(Language::german).find("sind nur die Kosten verbraucht") != std::string::npos);
     CHECK(page(Language::german).find("verbraucht, auch die") == std::string::npos);
+
+    // The price of the first level of a repeatable technology is the one the game asks for (#1016).
+    const auto prices = [&session](const std::string& start) {
+        const auto book = app::make_book(session);
+        REQUIRE(book.has_value());
+        int found = 0;
+        for (const ui::BookPage& p : (*book)->pages) {
+            for (const ui::BookFact& fact : p.facts) {
+                if (fact.value.find(session.language == Language::german ? "je Stufe" : "per level") !=
+                    std::string::npos) {
+                    INFO(fact.value);
+                    CHECK(fact.value.starts_with(start));
+                    ++found;
+                }
+            }
+        }
+        return found;
+    };
+    for (const Language language : {Language::english, Language::german}) {
+        session.language = language;
+        session.sidecar->options.clear();
+        CHECK(prices("15000 ") == 8);
+        session.sidecar->options = {"opt.research.dearer_late_fields"};
+        CHECK(prices("25000 ") == 8);
+    }
 }
 
 // H over a box with a text of our own put the encyclopedia on top of it, and the box was there again afterwards.
