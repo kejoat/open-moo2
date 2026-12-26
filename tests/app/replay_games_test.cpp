@@ -480,7 +480,7 @@ void play_and_watch(const std::string& name, std::unique_ptr<Running> r, const s
         if (between) {
             between(*r, played);
         }
-        if (played % 7 == 6) {
+        if (played % 7 == 6 && !app::campaign_forbids_saving(r->session)) {
             r = save_and_load(std::move(r), data, folder, loads++ % 3 != 2);
             if (played % 14 == 13) {  // watched in the middle, too
                 r->session.replay.catch_up(r->session);
@@ -501,7 +501,8 @@ void play_and_watch(const std::string& name, std::unique_ptr<Running> r, const s
               << player.battles << " battles by hand, " << loads << " loads; entries: " << kinds[0] << " orders, "
               << kinds[1] << " turns, " << kinds[2] << " taken, " << kinds[3] << " changes, " << kinds[4]
               << " job values, " << kinds[5] << " programs");
-    if (const std::string keep = content::environment_variable("OPENMOO2_REPLAY_GAMES_KEEP"); !keep.empty()) {
+    if (const std::string keep = content::environment_variable("OPENMOO2_REPLAY_GAMES_KEEP");
+        !keep.empty() && !app::campaign_forbids_saving(r->session)) {
         const fs::path file = content::from_utf8(keep) / (name + "-" + std::to_string(seed) + ".omsave");
         CHECK(app::write_game_save(r->session, *r->session.save, file).empty());
     }
@@ -559,18 +560,62 @@ TEST_CASE("replay games: played through the windows and watched to the end", "[.
     SECTION("the rules of the original") {
         play_and_watch("original-rules", new_game(data, folder, crowded, 1, {}, seed), data, folder, turns, seed);
     }
+    SECTION("saves of the original, with rules chosen after loading") {
+        const std::string saves = content::environment_variable("MOO2_SAVE_DIR");
+        if (saves.empty()) {
+            SKIP("MOO2_SAVE_DIR is not set");
+        }
+        std::vector<fs::path> files;
+        for (const fs::directory_entry& entry : fs::directory_iterator(content::from_utf8(saves))) {
+            files.push_back(entry.path());
+        }
+        std::ranges::sort(files);
+        int played = 0;
+        for (std::size_t n = seed; n < files.size() && played < 4; n += 11) {
+            const fs::path copy = folder / files[n].filename();
+            fs::copy_file(files[n], copy, fs::copy_options::overwrite_existing);
+            auto r = std::make_unique<Running>(data, folder);
+            r->options.load = content::to_utf8(copy);
+            auto map = app::open_galaxy_map(r->options, r->session);
+            if (!map || !r->session.replay.recording()) {
+                continue;  // no save of a game that goes on in the Remake
+            }
+            REQUIRE(app::store_import_rules(r->session, played % 2 == 0 ? recommended : Ids{}));
+            r->session.rules_choice_pending = false;
+            r->stack.push(std::move(*map));
+            ++played;
+            play_and_watch("import-" + files[n].stem().string(), std::move(r), data, folder, turns, seed);
+        }
+        CHECK(played > 0);
+    }
     SECTION("campaigns") {
         for (const std::string_view which : {"data/campaigns/tutorial", "docs/design/campaign-format/the-watch",
                                              "docs/design/campaign-format/one-map"}) {
             auto r = std::make_unique<Running>(data, folder);
             r->options.campaign = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / which);
+            auto menu = app::open_main_menu(r->options, r->session);  // it closes a running game
+            REQUIRE(menu.has_value());
+            r->stack.push(std::move(*menu));
             auto started = app::start_campaign_folder(r->options, r->session);
             INFO(which << ": " << (started ? std::string{} : started.error()));
             REQUIRE(started.has_value());
-            auto menu = app::open_main_menu(r->options, r->session);
-            REQUIRE(menu.has_value());
-            r->stack.push(std::move(*menu));
             r->stack.request(std::move(*started));
+            // The tutorial goes through the windows of a new game first.
+            Player beginner(seed);
+            for (int n = 0; n < 400 && !r->session.in_game && !r->stack.finished(); ++n) {
+                const std::string window = Player::shown(*r);
+                if (window == "new-game-options") {
+                    Player::click(*r, {480, 403});
+                } else if (window == "rules") {
+                    Player::click(*r, {530, 451});
+                } else if (window == "race-select" || window == "banner-select") {
+                    Player::click(*r, {beginner.below(640), beginner.below(480)});
+                } else {
+                    Player::key(*r, ui::Key::enter);
+                }
+            }
+            INFO("the window " << Player::shown(*r));
+            REQUIRE(r->session.in_game);
             play_and_watch("campaign-" + fs::path(which).filename().string(), std::move(r), data, folder, turns, seed);
         }
     }
