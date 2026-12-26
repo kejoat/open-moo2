@@ -601,10 +601,18 @@ Transition RulesScreen::click(render::Point p) {
 void RulesScreen::point_at(render::Point p) {
     state_.at_preset = preset_at(p);
     state_.at_page = page_at(p);
-    if (const auto row = row_at(p); row && row != state_.cursor) {
+    const auto row = row_at(p);
+    if (row && row != state_.cursor) {
         state_.cursor = row;
         state_.note.clear();
     }
+    // The Remake's one line: the answer to a click makes room as soon as something else is pointed at. Beside
+    // everything it stays, there is nothing else to say.
+    const Pointed now{state_.at_preset, state_.at_page, row};
+    if (whole_height() && now != Pointed{} && now != pointed_) {
+        state_.note.clear();
+    }
+    pointed_ = now;
 }
 
 // Moves through the options, keeping the group heading in view.

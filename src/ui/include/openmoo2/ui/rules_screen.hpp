@@ -16,6 +16,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "openmoo2/core/comfort_settings.hpp"
@@ -144,6 +145,9 @@ private:
             language_ = language_now_();
         }
     }
+    // What the pointer was on last: a preset, a page or a rule.
+    using Pointed = std::tuple<std::optional<sim::RulePreset>, std::optional<RulesPage>, std::optional<std::size_t>>;
+    Pointed pointed_{};
     // What is under a screen pixel.
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point p) const noexcept;
     [[nodiscard]] std::optional<sim::RulePreset> preset_at(render::Point p) const noexcept;
