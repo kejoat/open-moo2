@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -692,8 +693,7 @@ struct PageOverMap {
                 return {r.x + std::min(column, r.w - 1), r.y + r.h / 2};
             }
         }
-        FAIL("no such line");
-        return {};
+        throw std::logic_error("no line of the page has the key " + std::string{key});
     }
     // The hand goes to a place of the page.
     void go(Point own) {

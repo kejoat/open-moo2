@@ -5,6 +5,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
+#include <stdexcept>
+#include <string>
 
 #include "../new_game_input.hpp"
 #include "../save/synthetic_save.hpp"
@@ -534,8 +536,7 @@ std::size_t home_of(const save::SaveFile& game, int empire) {
             return c;
         }
     }
-    FAIL("empire " << empire << " has no colony");
-    return 0;
+    throw std::logic_error("empire " + std::to_string(empire) + " has no colony");
 }
 // `people` colonists like the first one, those without a place marked as conquered.
 void crowd(save::Colony& colony, std::size_t people) {

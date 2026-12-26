@@ -16,6 +16,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -632,8 +633,7 @@ app::ReplayRecord spoilt(app::ReplayRecord record, app::ReplayEntry::Kind kind, 
             return record;
         }
     }
-    FAIL("the recording has no such entry");
-    return record;
+    throw std::logic_error("the recording has no entry " + std::to_string(n) + " of the kind");
 }
 
 }  // namespace
