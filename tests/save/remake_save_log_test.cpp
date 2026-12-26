@@ -108,13 +108,21 @@ TEST_CASE("remake save: a game without a log writes no log section, so older fil
     CHECK(std::string(with.begin(), with.end()).find("mlog") != std::string::npos);
 }
 
-// One bad line must not cost every save (#1264); its place line goes with it, or it would count for the message before.
-TEST_CASE("remake save: a log line that is not text is left out, the game is saved", "[save][remake][log]") {
-    const std::vector<std::string> good{"@0", "1 fleet fleet 3 ok", "at 5 1", "3 event none 0 last"};
-    std::vector<std::string> lines = good;
-    lines.insert(lines.begin() + 3, {"2 colony colony 7 bad\x01", "at 9", "2 event none 0 \xFF\xFE", "",
-                                     "2 event none 0 " + std::string(1100, 'x')});
-    const RemakeSave bad = game(lines);
+// One bad line must not cost every save (#1264): a message keeps what is text. A wrong place goes, and so does what
+// follows an empty line, or it would count for the message before.
+TEST_CASE("remake save: a log line that is not text is mended, the game is saved", "[save][remake][log]") {
+    const std::string head = "2 event none 0 ";
+    const RemakeSave bad =
+        game({"@0", "1 fleet fleet 3 ok", "at 5 1", "2 colony colony 7 bad\x01", "at 9", head + "\xFF\xFE\xC3\xA4\xC3",
+              "at 4\x02", "", "at 8", head + std::string(1008, 'x') + "\xC3\xA4", "3 event none 0 last"});
+    const std::vector<std::string> good{"@0",
+                                        "1 fleet fleet 3 ok",
+                                        "at 5 1",
+                                        "2 colony colony 7 bad?",
+                                        "at 9",
+                                        head + "??\xC3\xA4?",
+                                        head + std::string(1008, 'x'),
+                                        "3 event none 0 last"};
     const auto root = test::unique_root("bad-log-lines");
     std::filesystem::create_directories(root);
     const auto file = root / "x.log";
@@ -128,12 +136,14 @@ TEST_CASE("remake save: a log line that is not text is left out, the game is sav
     INFO((back ? std::string{} : back.error().message));
     REQUIRE(back.has_value());
     CHECK(back->message_log == good);
-    CHECK(log.find("line 4 of the message log") != std::string::npos);
-    CHECK(log.find("line 5 of the message log") != std::string::npos);
+    for (const int line : {4, 6, 7, 8, 9, 10}) {
+        INFO(line);
+        CHECK(log.find("line " + std::to_string(line) + " of the message log") != std::string::npos);
+    }
     CHECK(log.find("line 3 of the message log") == std::string::npos);
     CHECK(log.find("colony 7 bad") == std::string::npos);  // what a line says stays out of the log
 
-    CHECK(parse_remake_save(written(game({"1 event none 0 \xFF\xFE"})), "r.omsave")->message_log.empty());
+    CHECK(parse_remake_save(written(game({"at 3\x01"})), "r.omsave")->message_log.empty());
 }
 
 TEST_CASE("remake save: the message log is not in the sidecar given to the original", "[save][remake][log]") {

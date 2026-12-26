@@ -1,11 +1,12 @@
 # How turns are calculated (#1102, src/sim/include/openmoo2/sim/turn_calculation.hpp, docs/design/replay.md).
 # Written by openmoo2_tests "[.write-turn-calculation]", read by tests/app/same_game_test.cpp. Three made-up
 # games of 50 turns: the options they were begun with, their beginnings, and a check number after every tenth turn.
-number 2
+number 3
 rules b2052e7528bd2e65784e1a8bd25ed4353ae23f0f9b8e3d29cea4e24f15482b4a
 recommended fix.ai.character_picks
 recommended fix.ai.colony_worth_flags
 recommended fix.ai.fighter_space
+recommended fix.ai.secret_attacks
 recommended fix.colony.base_needs_place
 recommended fix.colony.bought_item_locked
 recommended fix.colony.lost_refit_officer
@@ -53,6 +54,7 @@ recommended fix.design.refit_condition
 recommended fix.design.refit_value
 recommended fix.design.tech_of_player_zero
 recommended fix.diplomacy.human_exchange_list
+recommended fix.diplomacy.joint_war_price
 recommended fix.diplomacy.relation_overflow
 recommended fix.diplomacy.spy_truce_pair
 recommended fix.diplomacy.surrender_technologies
@@ -108,6 +110,7 @@ recommended fix.ui.list_put_back
 recommended fix.ui.load_list_month
 recommended fix.ui.load_slot_number
 recommended fix.ui.lone_repeat
+recommended fix.ui.map_stays
 recommended fix.ui.message_to_colony
 recommended fix.ui.modem_info_button_disabled
 recommended fix.ui.no_false_vesa_message
@@ -131,6 +134,7 @@ recommended fix.ui.right_button_after_load
 recommended fix.ui.score_icons
 recommended fix.ui.scrap_message
 recommended fix.ui.serious_reports
+recommended fix.ui.settlers_lost
 recommended fix.ui.ship_numbers
 recommended fix.ui.spy_points
 recommended fix.ui.star_and_planet_icons
@@ -148,6 +152,7 @@ none -fix.ui.captured_label
 none -fix.ui.fleet_scroll_bar
 none -fix.ui.list_put_back
 none -fix.ui.lone_repeat
+none -fix.ui.map_stays
 none -fix.ui.message_to_colony
 none -fix.ui.panel_place
 none -fix.ui.planets_both_ships

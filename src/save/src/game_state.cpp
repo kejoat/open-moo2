@@ -167,10 +167,11 @@ void mark_open_goals(const SaveFile& save, std::string_view name, sim::GameState
     if (people < 2) {
         return;
     }
+    // In transit it is between two stars even where it passes right over one. With a new order (mode 2) nothing says
+    // whether it stands at the star of its place or passes it: it counts as standing there.
     const auto between = [&](const sim::Ship& s) {
-        return s.mode != 0 && person(s.owner) && std::ranges::none_of(game.galaxy.stars, [&s](const sim::Star& star) {
-                   return star.x == s.x && star.y == s.y;
-               });
+        const auto at = [&s](const sim::Star& star) { return star.x == s.x && star.y == s.y; };
+        return person(s.owner) && (s.mode == 1 || (s.mode == 2 && std::ranges::none_of(game.galaxy.stars, at)));
     };
     if (std::ranges::none_of(game.ships, between)) {
         return;

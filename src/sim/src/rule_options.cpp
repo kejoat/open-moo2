@@ -984,7 +984,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "had to go for want of money. Fix: it opens for them.",
      "1.31: Mit \"Übersicht nur bei Wichtigem\" bleibt die Übersicht des Spielzugs zu, wenn Schiffe, Gebäude oder "
      "Anführer aus Geldmangel gehen mussten. Behoben: Sie öffnet sich dafür."},
-    {"fix.ui.settlers_lost", F, false, true, "Lost settlers are told as lost", "Verlorene Siedler werden so gemeldet",
+    {"fix.ui.settlers_lost", F, true, true, "Lost settlers are told as lost", "Verlorene Siedler werden so gemeldet",
      "1.31: settlers who reach a star closed by a space anomaly, or a colony that is no longer yours, are gone, "
      "but the turn summary says that they have arrived. Fix: it says that they are lost, and why.",
      "1.31: Siedler, die einen von einer Raumanomalie verschlossenen Stern oder eine Kolonie erreichen, die dir "
@@ -992,11 +992,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "meldet, dass sie verloren sind, und warum."},
     {"fix.ui.ship_numbers", F, true, true, "Numbers of a ship", "Zahlen eines Schiffs",
      "1.31: the design screen counts an engine upgrade twice and leaves a targeting device out, the ship window halves "
-     "a race's defence against missiles, shows negative structure with Tactical Combat off, and adds a ship's shield "
-     "to that of a planet. Fix: the values of the battle.",
+     "a race's defence against missiles, leaves out the extra parsecs of a race with fast ships, shows negative "
+     "structure with Tactical Combat off, and adds a ship's shield to that of a planet. Fix: the real values.",
      "1.31: Der Schiffsentwurf zählt eine Triebwerksverbesserung doppelt und lässt ein Zielgerät aus, das "
-     "Schiffsfenster halbiert die Abwehr eines Volkes gegen Raketen, zeigt ohne taktischen Kampf negative Struktur und "
-     "zählt den Schild eines Schiffs zu dem eines Planeten. Behoben: die Werte des Kampfes."},
+     "Schiffsfenster halbiert die Abwehr eines Volkes gegen Raketen, lässt die zusätzlichen Parsec eines Volkes mit "
+     "schnellen Schiffen weg, zeigt ohne taktischen Kampf negative Struktur und zählt den Schild eines Schiffs zu dem "
+     "eines Planeten. Behoben: die wirklichen Werte."},
     {"fix.ui.spy_points", F, true, true, "Spy bonuses in points", "Spionageboni in Punkten",
      "1.31: bonuses of spies have a percent sign, but they are points added to a roll of 1 to 100. Fix: a plus "
      "sign and no percent.",

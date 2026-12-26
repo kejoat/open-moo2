@@ -1134,15 +1134,43 @@ std::vector<std::string> newest_orders(const std::vector<std::string>& journal) 
     return {first, journal.end()};
 }
 
+// A message or note as a reader takes it: a "?" for every byte that is no text, cut at the longest line without
+// splitting a character. "" for a line that is empty or a mark of an empire or a place: a wrong one says nothing.
+std::string mended_line(std::string_view line) {
+    if (line.starts_with('@') || line.starts_with("at ")) {
+        return {};
+    }
+    std::string out;
+    for (std::size_t i = 0; i < line.size();) {
+        const auto lead = static_cast<unsigned char>(line[i]);
+        std::size_t size = 1;
+        if (lead >= 0xC0) {
+            size = lead >= 0xF0 ? 4 : (lead >= 0xE0 ? 3 : 2);
+        }
+        std::string_view letter = line.substr(i, size);
+        const bool text = is_log_line(letter) && decode_utf8(letter).has_value();
+        if (!text) {
+            letter = "?";
+            size = 1;
+        }
+        if (out.size() + letter.size() > kLogLineMax) {
+            break;
+        }
+        out += letter;
+        i += size;
+    }
+    return out;
+}
+
 // The lines of the message log or of the notes that a reader takes. One that is no text must not cost the player every
-// save (#1264): it is left out with what belongs to it, its place lines (`at ...`) or, for the mark of an empire, the
-// lines up to the next mark. Else they would count for the message or the empire before. The log gets no text of a
-// line.
+// save (#1264): a message or a note is mended. A wrong mark or place is left out with what belongs to it, for the mark
+// of an empire the lines up to the next mark: else they would count for the message or the empire before. The log gets
+// no text of a line.
 std::vector<std::string> readable_lines(const std::vector<std::string>& lines, std::string_view what,
                                         std::string_view file) {
     std::vector<std::string> out;
     out.reserve(lines.size());
-    bool bad = false;       // the last message or note was left out
+    bool bad = false;       // the last message, note or place was left out
     bool bad_mark = false;  // the last mark of an empire was left out
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const std::string& line = lines[i];
@@ -1155,6 +1183,14 @@ std::vector<std::string> readable_lines(const std::vector<std::string>& lines, s
         if (good && !belongs) {
             bad = false;
             out.push_back(line);
+            continue;
+        }
+        if (std::string mended = belongs ? std::string{} : mended_line(line); !mended.empty()) {
+            bad = false;
+            OPENMOO2_LOG_WARN("save",
+                              "{}: line {} of {} ({} bytes) is saved with \"?\" for what is no text, at most {} bytes",
+                              log::untrusted(file), i + 1, what, line.size(), kLogLineMax);
+            out.push_back(std::move(mended));
             continue;
         }
         bad = true;
