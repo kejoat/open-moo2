@@ -46,7 +46,7 @@ repository (<https://github.com/kejoat/open-atrain4>), installed on the VMs unde
 `.github/workflows/ci.yml` (issues #19, #28): pushes to `main` that change only `**/*.md`, `docs/**` or `website/**`
 start **no run at all** (`paths-ignore`, owner rule 2026-12-16 as in a4 #381; run the game-data and game-text checks
 locally before such a push); `changes` (docs-only change sets inside a dispatched run skip the tests and builds), `guard` (rejects
-game files, the owner's original media folders, `local/`, AI/workflow files and provenance words;
+game files, the owner's original media folders, `local/`, AI/workflow files, provenance words and, in every commit up to the pushed one, files whose names say passwords or keys (the first part of `.gitignore`);
 `scripts/ci/check_no_game_data.py`), `tests` (`py_compile`, `unittest discover original/tools/tests`, the layer check
 `scripts/ci/check_layers.py`), `linux` (build + ctest of `linux-gcc-debug`, `linux-gcc-release` (the build of the packages) and the ASan/UBSan preset
 `linux-clang-sanitize`), `windows` (`windows-debug`), and the single required check **`gate (required jobs)`**: it
