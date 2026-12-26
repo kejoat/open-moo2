@@ -151,15 +151,6 @@ std::string refuse_tables(Session& session, const std::string& error) {
     return error;
 }
 
-// The shape "fits my window" means now: that of the map's own area, not of the whole window (#1083). No number of
-// empires = a random one, which the shape must not tell.
-sim::GalaxyShape shape_of_window(const Session& session, std::uint8_t galaxy_size,
-                                 std::optional<std::uint8_t> empires) {
-    const render::Size canvas = session.map_canvas ? session.map_canvas() : render::Size{640, 480};
-    const render::ClipRect area = ui::MapLayout::for_canvas(canvas).area();
-    return sim::shape_for_window(area.x2 - area.x1 + 1, area.y2 - area.y1 + 1, galaxy_size, empires);
-}
-
 // The seed of a game without --seed.
 std::uint32_t clock_seed() {
     const auto now = std::chrono::steady_clock::now().time_since_epoch();
@@ -248,15 +239,6 @@ sim::LastRace shown_last_race(const Session& session, sim::LastRace race) {
         race.name = natural_name(race.name, race.picture);
     }
     return race;
-}
-
-// What is stored for the name on the custom race screen: the data's own name when it is still the one the screen offers
-// for the picture, else what the player typed.
-std::string stored_race(Session& session, const std::string& name, std::uint8_t picture) {
-    const auto strings = session.assets->data_e_strings();
-    const auto own = strings ? (*strings)->at(kRaceNameString + picture % sim::kRaceCount)
-                             : Expected<std::string_view, formats::TextError>{Unexpected{formats::TextError{}}};
-    return natural_names(session) && own && natural_name(*own, picture) == name ? std::string{*own} : name;
 }
 
 // How the race selection is reached: from the options, or back with Escape. `sheet`: from a race sheet that was opened
@@ -570,6 +552,15 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
 }
 
 }  // namespace
+
+// The shape "fits my window" means now: that of the map's own area, not of the whole window (#1083). No number of
+// empires = a random one, which the shape must not tell.
+sim::GalaxyShape shape_of_window(const Session& session, std::uint8_t galaxy_size,
+                                 std::optional<std::uint8_t> empires) {
+    const render::Size canvas = session.map_canvas ? session.map_canvas() : render::Size{640, 480};
+    const render::ClipRect area = ui::MapLayout::for_canvas(canvas).area();
+    return sim::shape_for_window(area.x2 - area.x1 + 1, area.y2 - area.y1 + 1, galaxy_size, empires);
+}
 
 // The next human of a hot seat chooses a race.
 ui::Transition choose_next_human(const Options& options, Session& session, std::shared_ptr<HotseatHumans> humans) {
