@@ -60,7 +60,7 @@ bool quiet_turn(const Session& session, const sim::GalaxyView& map) {
     constexpr std::size_t kStarColoniesByte = 0x38;  // bit per empire with a colony or outpost there
     return std::ranges::none_of(map.fleets, [&](const sim::FleetSight& fleet) {
         const auto slot = save::slot_of_fleet(*session.save, fleet);
-        if (fleet.owner == session.viewer || !slot) {
+        if (fleet.owner == session.viewer || !slot || fleet.goal_hidden) {
             return false;
         }
         const int star = star_of_place(session.save->ships[*slot].star_or_trip);
