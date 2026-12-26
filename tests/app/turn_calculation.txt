@@ -53,6 +53,8 @@ recommended fix.design.own_prices
 recommended fix.design.refit_condition
 recommended fix.design.refit_value
 recommended fix.design.tech_of_player_zero
+recommended fix.diplomacy.demand_dear_tech
+recommended fix.diplomacy.exchange_demanded_tech
 recommended fix.diplomacy.human_exchange_list
 recommended fix.diplomacy.joint_war_price
 recommended fix.diplomacy.relation_overflow
@@ -146,6 +148,7 @@ recommended opt.ui.refit_price_shown
 none -fix.colony.bought_item_locked
 none -fix.combat.fled_ship_saved
 none -fix.design.refit_value
+none -fix.diplomacy.exchange_demanded_tech
 none -fix.events.monster_end_told
 none -fix.newgame.mutation_choices
 none -fix.ui.battle_report_names
