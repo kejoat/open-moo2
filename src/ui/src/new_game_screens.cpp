@@ -1416,7 +1416,7 @@ Transition RulerNameScreen::handle(const InputEvent& e) {
         } else if (e.key == Key::space) {
             c = ' ';
         } else if (e.key == Key::backspace) {
-            field_.backspace(state_.name);
+            field_.backspace(state_.name, e.ctrl);
         } else if (e.key == Key::enter) {
             return finish();
         }
@@ -1574,7 +1574,7 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
         } else if (e.key == Key::space) {
             c = ' ';
         } else if (e.key == Key::backspace) {
-            field_.backspace(state_.name);
+            field_.backspace(state_.name, e.ctrl);
         } else if (e.key == Key::enter) {
             return finish();
         }
