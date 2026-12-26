@@ -577,6 +577,11 @@ undo_orders = true
 # Values: true or false. Default: false. Example: game_drop_endless_items = true
 game_drop_endless_items = false
 
+# A tip in a small window, once, where a key that you have switched on would help.
+# Values: true or false. Default: true. Example: show_tips = false
+# Only in the Remake.
+show_tips = true
+
 # --- Recording ---
 
 # Records the game in its save; V on the map plays it again, only to watch. Off: no new recording begins, one
@@ -607,8 +612,8 @@ keys_idle = true
 # Only in the Remake.
 keys_fleets = true
 
-# Ship design screen: F puts sensible ships into the free slots; your own designs stay as they are. Your own
-# keys: key_design_fill.
+# Ship design: F or FILL fills this ship, what you chose stays. Build screen: Shift + D fills the free
+# designs. Your own keys: key_design_fill, key_fill_designs.
 # Values: true or false. Default: true. Example: design_fill = false
 # Only in the Remake.
 design_fill = true
@@ -737,8 +742,11 @@ game_auto_select_colony = false
 # Build lists
 #key_build_lists = Q, none
 
-# Fill free designs
+# Fill this ship design
 #key_design_fill = F, none
+
+# Fill free designs
+#key_fill_designs = Shift+D, none
 
 # Take back an order
 #key_undo = U, none
@@ -1132,6 +1140,11 @@ new_game_invaders = true
 # Values: a whole number 0 to 1. Default: 0. Example: moved_settings = 1
 # Only in the Remake.
 moved_settings = 0
+
+# Whether the tip about the key for all ships of a battle has come.
+# Values: true or false. Default: false. Example: tip_wait_all_told = true
+# Only in the Remake.
+tip_wait_all_told = false
 
 # Whether the question about the tutorial at the first start was answered.
 # Values: true or false. Default: false. Example: tutorial_offered = true
