@@ -32,6 +32,8 @@ AppSupportURL=https://github.com/kejoat/open-moo2
 AppComments=Open-source remake of Master of Orion II. Needs your own copy of the original game.
 VersionInfoVersion={#AppVersion}
 DefaultDirName={autopf}\OpenMOO2
+; Always ask for the folder: "auto" hides the page when OpenMOO2 is installed, and a portable copy needs a folder of its own.
+DisableDirPage=no
 DefaultGroupName=OpenMOO2
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
@@ -50,7 +52,8 @@ SetupLogging=yes
 SetupArchitecture=x64
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-MinVersion=10.0
+; Windows 10 version 1903: the UTF-8 manifest of the programs counts from there on (packaging/README.txt names it too)
+MinVersion=10.0.18362
 ; Per user by default (no administrator rights); the dialog offers "all users".
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog commandline
@@ -71,6 +74,8 @@ en.LaunchGame=Start OpenMOO2 (on the first start it asks for your own copy of th
 de.LaunchGame=OpenMOO2 starten (beim ersten Start fragt es nach der eigenen Kopie des Originalspiels)
 en.PortableNotWritable=Portable mode needs a folder you can write to without administrator rights, e.g. on a USB stick or in your user folder. Please go back and choose another folder.
 de.PortableNotWritable=Der portable Modus braucht einen Ordner, in den ohne Administratorrechte geschrieben werden kann, z. B. auf einem USB-Stick oder im Benutzerordner. Bitte zurückgehen und einen anderen Ordner wählen.
+en.PortableOverInstalled=OpenMOO2 is already installed in this folder. In portable mode it would no longer find your saves, your settings and the imported game. Please go back and choose another folder for the portable copy.
+de.PortableOverInstalled=In diesem Ordner ist OpenMOO2 bereits installiert. Im portablen Modus würde es die Spielstände, die Einstellungen und das importierte Spiel nicht mehr finden. Bitte zurückgehen und für die portable Kopie einen anderen Ordner wählen.
 en.WelcomeText=OpenMOO2 is a free, open-source remake of the space strategy game Master of Orion II: Battle at Antares (1996). It runs in a window or full screen on today's Windows, in the original 640x480 picture (Classic) or with modern comforts (Remake).%n%nOpenMOO2 contains nothing of the original game. It plays with your own copy: when you start it the first time, it finds an installed copy by itself or asks for the folder or the disc image, checks it and imports it. Your copy is only read.
 de.WelcomeText=OpenMOO2 ist eine freie Open-Source-Neuumsetzung des Weltraum-Strategiespiels Master of Orion II: Battle at Antares (1996). Es läuft im Fenster oder als Vollbild auf aktuellem Windows, im originalen 640x480-Bild (Classic) oder mit modernen Annehmlichkeiten (Remake).%n%nOpenMOO2 enthält nichts vom Originalspiel. Es spielt mit der eigenen Kopie: Beim ersten Start findet es eine installierte Kopie selbst oder fragt nach dem Ordner oder dem Disc-Abbild, prüft sie und importiert sie. Die Kopie wird nur gelesen.
 
@@ -78,11 +83,19 @@ de.WelcomeText=OpenMOO2 ist eine freie Open-Source-Neuumsetzung des Weltraum-Str
 Name: "desktopicon"; Description: "{cm:DesktopTask}"; Flags: unchecked
 Name: "portable"; Description: "{cm:PortableTask}"; Flags: unchecked
 
+[InstallDelete]
+; The program reads every *.rules file of this folder, and a table that stands in two files stops it: an update takes the
+; files of the older version away first. The licences belong to the libraries of this version only.
+Type: files; Name: "{app}\data\rules\classic-1.31\*.rules"
+Type: files; Name: "{app}\docs\licenses\*.txt"
+
 [Files]
 ; The player's own files beside the program (settings, logs) are never part of the setup: an update must not touch them.
 Source: "{#StageDir}\bin\*"; DestDir: "{app}"; Excludes: "openmoo2.ini,settings.ini,logs,userdata"; Flags: ignoreversion recursesubdirs
 Source: "{#StageDir}\data\*"; DestDir: "{app}\data"; Flags: ignoreversion recursesubdirs
 Source: "{#StageDir}\share\doc\OpenMOO2\*"; DestDir: "{app}\docs"; Flags: ignoreversion recursesubdirs
+; Licences of parts that do not come from vcpkg (Inno Setup itself: the setup and the uninstaller contain it)
+Source: "..\licenses\windows\*.txt"; DestDir: "{app}\docs\licenses"; Flags: ignoreversion
 Source: "{#IconFile}"; DestDir: "{app}"; DestName: "openmoo2.ico"; Flags: ignoreversion
 Source: "portable.txt"; DestDir: "{app}"; Tasks: portable; Flags: ignoreversion
 
@@ -101,22 +114,47 @@ Filename: "{app}\openmoo2.exe"; Description: "{cm:LaunchGame}"; Flags: nowait po
 ; not install them, so the uninstaller never removes them: a reinstall or an update keeps them.
 
 [Code]
-// Portable mode writes into the program folder: refuse a folder that needs administrator rights.
-function NextButtonClick(CurPageID: Integer): Boolean;
+// True when the folder is the given one or lies below it.
+function IsBelow(Dir, Parent: String): Boolean;
+begin
+  Result := Pos(Uppercase(AddBackslash(Parent)), Uppercase(AddBackslash(ExpandFileName(Dir)))) = 1;
+end;
+
+// True when a file can be written into the folder. Leaves nothing behind.
+function CanWriteIn(Dir: String): Boolean;
 var
   Probe: String;
+  Existed: Boolean;
+begin
+  Existed := DirExists(Dir);
+  ForceDirectories(Dir);
+  Probe := AddBackslash(Dir) + 'openmoo2-write-test.tmp';
+  Result := SaveStringToFile(Probe, 'x', False);
+  DeleteFile(Probe);
+  if not Existed then
+    RemoveDir(Dir);
+end;
+
+// Portable mode keeps everything in the program folder. It refuses the folder of an installed copy (its saves and settings
+// would seem lost) and one the player cannot write to. The question comes on the tasks page: on the folder page, which
+// stands before it, nobody has chosen portable mode yet. An unattended setup ends here with an exit code other than 0.
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  Dir, Problem: String;
 begin
   Result := True;
-  if (CurPageID = wpSelectDir) and WizardIsTaskSelected('portable') then
+  if (CurPageID <> wpSelectTasks) or not WizardIsTaskSelected('portable') then
+    Exit;
+  Dir := WizardDirValue;
+  Problem := '';
+  // A setup with administrator rights can write into "Program Files", the player who starts the game later cannot.
+  if FileExists(AddBackslash(Dir) + 'openmoo2.exe') and not FileExists(AddBackslash(Dir) + 'portable.txt') then
+    Problem := 'PortableOverInstalled'
+  else if IsBelow(Dir, ExpandConstant('{commonpf}')) or IsBelow(Dir, ExpandConstant('{commonpf32}')) or not CanWriteIn(Dir) then
+    Problem := 'PortableNotWritable';
+  if Problem <> '' then
   begin
-    Probe := AddBackslash(WizardDirValue) + 'openmoo2-write-test.tmp';
-    ForceDirectories(WizardDirValue);
-    if not SaveStringToFile(Probe, 'x', False) then
-    begin
-      MsgBox(CustomMessage('PortableNotWritable'), mbError, MB_OK);
-      Result := False;
-    end
-    else
-      DeleteFile(Probe);
+    SuppressibleMsgBox(CustomMessage(Problem), mbError, MB_OK, IDOK);
+    Result := False;
   end;
 end;
