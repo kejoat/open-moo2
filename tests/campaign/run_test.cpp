@@ -151,7 +151,7 @@ TEST_CASE("campaign run: the lines of a save give the same run and map back", "[
     REQUIRE(parse_marks(section, 2));
     CHECK(*parse_marks(section, 2) == marks);
     CHECK_FALSE(parse_marks(section, 1));  // a group the map does not have
-    for (const std::string line : {"ship 500 0 held", "ship -1 0 held", "ship 2 0 loose", "ship 2 0", "treaty 0 16 5",
+    for (const std::string line : {"ship 2000 0 held", "ship -1 0 held", "ship 2 0 loose", "ship 2 0", "treaty 0 16 5",
                                    "treaty 0 1 0", "treaty 0 1 99999999999"}) {
         CHECK_FALSE(parse_marks(std::vector<std::string>{line}, 2));
     }
