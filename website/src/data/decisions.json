@@ -1,22 +1,9 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
-		{
-			"id": "Q113",
-			"when": "now",
-			"issue": 289,
-			"title": "Story of the campaign: which wording for one sentence, A or B?",
-			"asked": "2026-12-26",
-			"about": "One sentence of the campaign has two possible wordings. It gives away the secret of the story, so it is not shown on this public page. Both wordings and the scenes around them stand on your info page.",
-			"options": [
-				{ "key": "a", "name": "Wording A", "means": "The one in the texts now. Darker, makes more curious, takes a moment to understand." },
-				{ "key": "b", "name": "Wording B", "means": "The clearer one. Understood at once, and one sees the old mistake in it. A few sentences around it change with it." }
-			],
-			"recommend": "b",
-			"why": "It is understood at first reading, and it fits what the player has to choose later."
-		}
 	],
 	"solved": [
+		{ "id": "S157", "issue": 289, "date": "2026-12-26", "title": "Campaign story: the wording of one sentence", "decision": "Wording B, the clearer one.", "effect": "The sentence and the lines beside it are changed in both languages. What it says is a secret of the story." },
 		{ "id": "S156", "issue": 1177, "date": "2026-12-26", "title": "Two faults in the picture library: told to its makers", "decision": "Yes, both reports go out under the owner's GitHub account.", "effect": "The makers of the library know about both weak places. Our own program is safe already; a repair there lets us drop our own way around them later." },
 		{ "id": "S155", "issue": 1430, "date": "2026-12-26", "title": "Wide galaxies: fixed shapes with more stars", "decision": "Only 16:9, 21:9 and 32:9 beside the original shape, none that follows the window. A wider galaxy gets more stars, so the typical way between systems stays the same.", "effect": "Wide galaxies feel like the original and are larger games. Whoever wants the original map and number of stars picks the original shape." },
 		{ "id": "S154", "issue": 23, "date": "2026-12-26", "title": "Network play, campaign editor and mods may be built", "decision": "Work on them may begin now, with low priority.", "effect": "They are built step by step by their plans, after repairs and Classic." },
