@@ -22,6 +22,12 @@ namespace openmoo2::formats {
 inline constexpr std::uint64_t kMaxZipEntryBytes = 256ULL << 20;
 inline constexpr std::size_t kMaxZipEntries = 20000;
 
+// How much of an archive is believed before any memory is taken for it. Files of strangers get less (package layer).
+struct ZipLimits {
+    std::size_t entries = kMaxZipEntries;
+    std::uint64_t directory_bytes = std::uint64_t{16} << 20;
+};
+
 // One entry of the central directory.
 struct ZipEntry {
     std::string name{};        // as stored ('/' separated; a trailing '/' marks a folder)
@@ -30,6 +36,7 @@ struct ZipEntry {
     std::uint64_t compressed_size = 0;
     std::uint64_t size = 0;
     std::uint64_t header_offset = 0;  // local file header
+    std::uint16_t flags = 0;          // bit 3: sizes and sum follow the data and may be missing in the local header
     [[nodiscard]] bool is_directory() const noexcept { return !name.empty() && name.back() == '/'; }
 };
 
@@ -37,7 +44,7 @@ struct ZipEntry {
 class ZipArchive {
 public:
     // Reads the end-of-central-directory record and the central directory.
-    [[nodiscard]] static DiscResult<ZipArchive> open(std::shared_ptr<const ByteSource> source);
+    [[nodiscard]] static DiscResult<ZipArchive> open(std::shared_ptr<const ByteSource> source, ZipLimits limits = {});
 
     [[nodiscard]] const std::vector<ZipEntry>& entries() const noexcept { return entries_; }
     [[nodiscard]] const std::string& name() const noexcept { return source_->name(); }
@@ -45,11 +52,25 @@ public:
     // The whole decompressed entry; checks size and CRC-32.
     [[nodiscard]] DiscResult<std::vector<std::uint8_t>> read(const ZipEntry& entry) const;
 
+    // For archives of strangers, whose bytes may say two things: every local header must name the same entry as the
+    // directory, no two entries may share a byte, and nothing may stand before the first or behind the end record.
+    [[nodiscard]] DiscStatus check_layout() const;
+
 private:
     explicit ZipArchive(std::shared_ptr<const ByteSource> source) : source_(std::move(source)) {}
     std::shared_ptr<const ByteSource> source_;
     std::vector<ZipEntry> entries_{};
+    std::uint64_t directory_at_ = 0;  // the central directory
+    std::uint64_t end_ = 0;           // the first byte behind the end record
 };
+
+// An archive with stored entries only, in the order given (openmoo2-tool mod pack). No time in it: the same files give
+// the same bytes. Empty when a name, a file or their sum is too large for the format.
+struct ZipFile {
+    std::string name{};
+    std::span<const std::uint8_t> bytes{};
+};
+[[nodiscard]] std::vector<std::uint8_t> write_stored_zip(std::span<const ZipFile> files);
 
 // Raw deflate stream (RFC 1951) to exactly `expected` bytes. Error text without a file name (`where` is prefixed).
 [[nodiscard]] DiscResult<std::vector<std::uint8_t>> inflate_raw(std::span<const std::uint8_t> input,
