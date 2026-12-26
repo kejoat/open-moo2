@@ -75,6 +75,11 @@ struct Running {
         settings.comforts.turn_warning = false;  // its question would only cost clicks
         session.comforts = settings.comforts;
         stack.set_fade_speed(0);
+        session.main_menu = [this]() -> ui::Transition {
+            auto menu = app::open_main_menu(options, session);
+            REQUIRE(menu.has_value());
+            return ui::Transition::restart(std::move(*menu));
+        };
         app::install_campaigns(options, session);
         comforts = std::make_unique<app::Comforts>(options, session, stack, settings);
     }
@@ -139,7 +144,8 @@ public:
         int same = 0;
         std::string before;
         for (int n = 0; n < 4000; ++n) {
-            if (r.stack.finished() || r.session.replay.finished() || !r.session.in_game) {
+            if (r.stack.finished() || r.session.replay.finished() || !r.session.in_game ||
+                app::campaign_map_ended(r.session)) {
                 return false;
             }
             const std::string name = shown(r);
