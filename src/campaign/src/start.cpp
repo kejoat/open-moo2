@@ -437,8 +437,7 @@ bool has_fixed_stars(const Campaign& campaign) noexcept {
 
 bool rule_is_open(const Campaign& campaign, std::string_view id) noexcept {
     if (campaign.open.open_rules_all) {
-        // "Fits my window" is no option of the generator, but it becomes a shape, and that one is.
-        return !(has_fixed_stars(campaign) && (id == sim::kFitWindow || changes_galaxy(id)));
+        return !(has_fixed_stars(campaign) && changes_galaxy(id));
     }
     // The ways of one rule, or the steps of one setting of the galaxy, belong together.
     const sim::RuleChoice* const choice = sim::rule_choice_of(id);
@@ -528,9 +527,6 @@ std::string check_choices(const Campaign& campaign, const Choices& choices) {
             // One that a later program no longer offers is no damage: it is left out, as in every save.
             if (sim::classic_only(id) || sim::find_rule_option(registry, id) == nullptr) {
                 continue;
-            }
-            if (id == sim::kFitWindow) {
-                return std::format("the rule option {} depends on the window: name a shape instead", id);
             }
             if (!rule_is_open(campaign, id)) {
                 return std::format("the rule option {} is set by the campaign", log::untrusted(id, 80));

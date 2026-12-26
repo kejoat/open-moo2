@@ -171,6 +171,10 @@ TEST_CASE("many empires: how many a galaxy holds, and those it holds are made (#
     sim::GalaxyOptions cluster;
     cluster.star_cluster = true;
     CHECK(sim::most_empires(1, cluster) == 11);
+    // A wide galaxy has more room (#1430); the wide ones of before have none.
+    CHECK(sim::most_empires(0, sim::galaxy_options_from({"opt.galaxy.shape_16_9"})) == 13);
+    CHECK(sim::most_empires(1, sim::galaxy_options_from({"opt.galaxy.shape_16_9", "opt.galaxy.star_cluster"})) == 13);
+    CHECK(sim::most_empires(0, sim::galaxy_options_from({"opt.galaxy.wide_32_9"})) == 8);
     for (std::uint8_t size = 0; size < sim::kGalaxySizes; ++size) {
         for (std::uint8_t step = 0; step < sim::kStarSteps; ++step) {
             for (int kind = 0; kind < 16; ++kind) {

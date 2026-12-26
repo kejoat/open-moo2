@@ -488,6 +488,7 @@ TEST_CASE("campaign start: every kind of answer begins, is saved and loaded (nee
         "age=0,tech_level=0",
         "tactical_combat=false,random_events=false,invaders=false",
         "rule=+opt.galaxy.wide,players=5",
+        "rule=+opt.galaxy.shape_32_9,players=5",
         "rule=+opt.galaxy.triple_stars,size=0,players=13",
         "rule=+opt.galaxy.more_planets,rule=-fix.ui.queue_moves"};
     for (const std::string& answers : good) {
@@ -502,7 +503,7 @@ TEST_CASE("campaign start: every kind of answer begins, is saved and loaded (nee
         CHECK(loaded.empty());
     }
     // What a save would refuse does not begin.
-    const Changes bad{{"rule=+opt.galaxy.fit_window", "name a shape"},
+    const Changes bad{{"rule=+opt.galaxy.fit_window", "no rule option"},
                       {"rule=+opt.no.such", "no rule option"},
                       {"players=13,size=0", "do not fit"},
                       {"picks=2/0", "is no choice"},
@@ -517,21 +518,20 @@ TEST_CASE("campaign start: every kind of answer begins, is saved and loaded (nee
     }
 }
 
-TEST_CASE("campaign start: the shape of the window with and without stars of the author (needs MOO2_LBX_DIR)",
+TEST_CASE("campaign start: the shape of the galaxy with and without stars of the author (needs MOO2_LBX_DIR)",
           "[app][campaign][data][rules]") {
     const std::string dir = data_folder();
     if (dir.empty()) {
         SKIP("MOO2_LBX_DIR is not set");
     }
     const fs::path root = new_folder("campaign-start-shape");
-    // Six empires on the author's stars: "fits my window" does not react, and the save is taken again.
+    // Six empires on the author's stars: the shape does not react, and the save is taken again.
     {
         Program p{dir};
-        p.session.map_canvas = [] { return render::Size{854, 480}; };
         REQUIRE(p.start_with("one-map", fixed_stars()).empty());
         REQUIRE(p.top() == "rules");
         const std::vector<std::string> before = p.screen<ui::RulesScreen>().state().enabled;
-        switch_rule(p, sim::kFitWindow);
+        switch_rule(p, "opt.galaxy.shape_16_9");
         CHECK(p.screen<ui::RulesScreen>().state().enabled == before);
         CHECK(p.screen<ui::RulesScreen>().state().note == "Set by the campaign");
         p.press(ui::Key::enter);
@@ -539,14 +539,13 @@ TEST_CASE("campaign start: the shape of the window with and without stars of the
         CHECK(p.session.campaign->run.choices.rules_on.empty());
         CHECK(saved_and_loaded(p, root).empty());
     }
-    // Free stars: it becomes the shape by its name.
+    // Free stars: the run has the chosen shape.
     Program p{dir};
-    p.session.map_canvas = [] { return render::Size{854, 480}; };
     REQUIRE(p.start_with("one-map", all_open()).empty());
     REQUIRE(p.top() == "new-game-options");
     p.click(kAcceptOptions);
     REQUIRE(p.top() == "rules");
-    switch_rule(p, sim::kFitWindow);
+    switch_rule(p, "opt.galaxy.shape_16_9");
     p.press(ui::Key::enter);
     REQUIRE(p.top() == "race-select");
     p.stack.tick();
@@ -555,7 +554,7 @@ TEST_CASE("campaign start: the shape of the window with and without stars of the
     REQUIRE(p.top() == "banner-select");
     p.click({ui::kBannerAt[1].x + 20, ui::kBannerAt[1].y + 20});
     REQUIRE(p.top() == "galaxy-map");
-    CHECK(p.session.campaign->run.choices.rules_on == std::vector<std::string>{"opt.galaxy.wide"});
+    CHECK(p.session.campaign->run.choices.rules_on == std::vector<std::string>{"opt.galaxy.shape_16_9"});
     CHECK(saved_and_loaded(p, root).empty());
 }
 

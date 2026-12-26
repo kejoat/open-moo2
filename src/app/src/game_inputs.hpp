@@ -11,7 +11,7 @@
 #include <string_view>
 
 #include "openmoo2/app/app.hpp"
-#include "openmoo2/sim/galaxy_settings.hpp"
+#include "openmoo2/sim/galaxy_generator.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::app {
@@ -35,9 +35,8 @@ namespace openmoo2::app {
 // Whether everything the reports, the message log and the score take from the data can be read.
 [[nodiscard]] std::string check_report_data(const Session& session);
 
-// The shape "fits my window" means now (new_game.cpp). No number of empires = a random one.
-[[nodiscard]] sim::GalaxyShape shape_of_window(const Session& session, std::uint8_t galaxy_size,
-                                               std::optional<std::uint8_t> empires);
+// The size of a galaxy with the rule tables of this session, for the windows that name its stars (new_game.cpp).
+[[nodiscard]] sim::DimensionsOf dimensions_of(const Session& session);
 
 // Before the next try: looks whether the file the last notice was about has come back into the folder.
 void look_for_missing_file(Session& session);

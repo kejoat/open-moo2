@@ -19,6 +19,7 @@
 #include "openmoo2/core/key_bindings.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/utf8.hpp"
+#include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
 
@@ -406,12 +407,18 @@ TEST_CASE("configuration store: a file of an older version is put in order once,
     CHECK(app::refresh_file(file).done.size() == 1);
     CHECK_FALSE(fs::exists(root / "openmoo2-old-3.ini"));
 
-    // An option that got another name (#1083): its old line was the program's and goes, the player's own stays.
+    // Options that got another name or went (#1083, #1430): the old lines were the program's and go, the player's own
+    // stays.
     const fs::path renamed = root / "renamed" / "openmoo2.ini";
-    write(renamed, "[window]\n#    opt.galaxy.wide: Wide galaxy\n#    opt.galaxy.wide: my favourite\nvsync = false\n");
+    write(renamed,
+          "[window]\n#    opt.galaxy.wide: Wide galaxy\n#    opt.galaxy.wide: my favourite\n"
+          "#    opt.galaxy.wide_21_9: Galaxy for 21:9\n#    opt.galaxy.fit_window: Galaxy fits my window\n"
+          "vsync = false\nlast_rules_remake = opt.galaxy.fit_window\n");
     CHECK(app::refresh_file(renamed).problems.empty());
     CHECK(read(renamed).find("Wide galaxy") == std::string::npos);
-    CHECK(read(renamed).find("opt.galaxy.wide: Galaxy for 16:9") != std::string::npos);
+    CHECK(read(renamed).find("opt.galaxy.shape_16_9: Galaxy for 16:9") != std::string::npos);
+    CHECK(read(renamed).find("opt.galaxy.wide_21_9") == std::string::npos);
+    CHECK(read(renamed).find("Galaxy fits my window") == std::string::npos);
     CHECK(read(renamed).find("opt.galaxy.wide: my favourite") != std::string::npos);
 
     CHECK(app::refresh_file({}).done.empty());
@@ -653,7 +660,7 @@ TEST_CASE("configuration store: every setting of the menus has a line in the fil
         changed.last_rules_classic = std::vector<std::string>{std::string{rule.id}};
         in_file(changed);
         CHECK((explained.find(std::format(" {}: {}\n", rule.id, rule.name_en)) != std::string::npos) ==
-              rule.implemented);
+              (rule.implemented && !sim::earlier_shape(rule.id)));
     }
     // The boxes: the build lists and the tutorial's question.
     ComfortSettings changed;

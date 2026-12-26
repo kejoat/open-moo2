@@ -14,6 +14,7 @@
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/texts.hpp"
+#include "openmoo2/sim/galaxy_generator.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 
@@ -66,11 +67,20 @@ TEST_CASE("campaign: a small campaign is read with all its parts", "[campaign]")
         CHECK(old.problems.empty());
         CHECK(old.campaign->rule_options == none.campaign->rule_options);
     }
-    // The maps are the same for everybody, so none follows the player's window (#1083).
+    // No map ever followed the player's window (#1083), and nobody can choose that any more (#1430).
     const ReadResult window =
         read_campaign(with(small_campaign(), "\"start\": \"first\",",
                            "\"start\": \"first\", \"rules\": { \"options\": [\"opt.galaxy.fit_window\"] },"));
-    CHECK(sentences_of(window.problems).find("the same for everybody") != std::string::npos);
+    CHECK(sentences_of(window.problems).find("does not exist") != std::string::npos);
+    // The wide galaxies of before stay what they were.
+    const ReadResult wide =
+        read_campaign(with(small_campaign(), "\"start\": \"first\",",
+                           "\"start\": \"first\", \"rules\": { \"options\": [\"opt.galaxy.wide_21_9\"] },"));
+    REQUIRE(wide.campaign);
+    CHECK(wide.problems.empty());
+    const auto shape = sim::galaxy_options_from(options_for(*wide.campaign, wide.campaign->station("first")->map));
+    CHECK(shape.shape == sim::GalaxyShape::wide_21_9);
+    CHECK(shape.shape_same_stars);
     const Station* first = c.station("first");
     REQUIRE(first != nullptr);
     const Map& map = first->map;

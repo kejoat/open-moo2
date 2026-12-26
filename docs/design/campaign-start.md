@@ -276,7 +276,7 @@ The order of a new game stays: options, rules, race, own race, name, colour (`ap
 - **Level:** always chosen in the list, which shows only the levels the campaign has. In the window it stands as a fixed thing. With `"game_levels": "ask"` it is the other way round: the list says that the next window asks for it.
 - **Number of players:** the size of the galaxy may lower it, as in a normal game, but never below `from`; the number the player wished comes back with a larger galaxy or with rules that give more stars. The page begins with a number that fits, too. A race that leads to another, smaller first map takes as many
   as that one holds. Rules that leave too little room are not taken over: a box names both numbers.
-- **Rules:** a preset changes only what is open. When most rules are fixed, the open ones carry the words "your choice", and the list begins at the first of them. "Fits my window" (#1083) becomes a shape by name when the window is left, so every map of the run has the same.
+- **Rules:** a preset changes only what is open. When most rules are fixed, the open ones carry the words "your choice", and the list begins at the first of them.
 - **An own race** has only the pictures it may have; with a single one the picture window is left out. What the campaign closes looks as if it cost too much, and a click says why. The button of the race used last is not offered, for it may not fit.
 - **BACK and Escape:** each window leads back to the one before it and keeps what was chosen, the typed name too as long as the race and the picture stay the same; behind the rules stands the page of the options, as in a new game. The first one leads to the main menu, as the question for the name does since #1213.
 - **What was chosen is remembered** for START AGAIN (it is a part of the run), not for other campaigns and not for a normal game: neither its rules nor its options nor its last own race change.
@@ -332,7 +332,6 @@ The design was held against the code, the decisions, the tutorial and the saves 
 | level in the list or in the window | two places for one question | always the list, but with `"ask"` always the window |
 | the tutorial | its file says `banner: 2` and lets the player choose; with quiet windows its guide would point at places that do not react | `screens` keeps its meaning, the file and the pictures of the tutorial are untouched |
 | fingerprints | those of today have the home planets in them, so every other race would be refused | the kind `3-` |
-| "Fits my window" | with `"open": "ask"` it would give each map another shape, and a save would depend on the window | settled when the window of the rules is left |
 | the name of an own race | "the program does not keep it" is no longer so | the game keeps it, `{player_race}` says it, and it goes on to the next map |
 | the check of every race against a seed | needs the player's data, which the reader does not have | at the start, for the race that was chosen; by hand with `--campaign-choices` |
 

@@ -312,7 +312,7 @@ void StartReader::rules(const JsonValue& v, StartRules& out) const {
         }
         const sim::RuleOptionDef* const def = sim::find_rule_option(registry, id);
         const std::string name = json_excerpt(item);
-        if (saved_ && id != sim::kFitWindow) {
+        if (saved_) {
             // What a later program offers in another way closes no game that was begun with it (#1410).
             if (def != nullptr) {
                 add_once(out.open_rules, id);
@@ -320,10 +320,7 @@ void StartReader::rules(const JsonValue& v, StartRules& out) const {
         } else if (def == nullptr || !sim::selectable_in(*def, sim::RuleMode::remake)) {
             tell_(item.line, std::format("\"open\": there is no rule option {} to choose", name),
                   std::format("\"open\": Eine Regel {} steht nicht zur Auswahl", name));
-        } else if (id == sim::kFitWindow) {
-            tell_(item.line, std::format("\"open\": the rule option {} depends on the player's window", name),
-                  std::format("\"open\": Die Regel {} hängt vom Fenster des Spielers ab", name));
-        } else if (!sim::has_rule_line(*def)) {
+        } else if (!sim::has_rule_line(*def) && !sim::earlier_shape(id)) {  // that one opens the shape as before
             // Nobody could reach it: it is a further way of a rule and stands in the window by the first one.
             tell_(item.line,
                   std::format("\"open\": the rule option {} has no line of its own in the rules window", name),

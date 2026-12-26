@@ -20,6 +20,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/loop_guard.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/rng.hpp"
 namespace openmoo2::sim {
 
@@ -40,10 +41,15 @@ GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
                   : on("opt.galaxy.double_stars")    ? std::uint8_t{2}
                   : on("opt.galaxy.half_more_stars") ? std::uint8_t{1}
                                                      : std::uint8_t{0};
-    o.shape = on("opt.galaxy.wide_32_9")   ? GalaxyShape::wide_32_9
-              : on("opt.galaxy.wide_21_9") ? GalaxyShape::wide_21_9
-              : on("opt.galaxy.wide")      ? GalaxyShape::wide_16_9
-                                           : GalaxyShape::original;
+    // Of several, which no window allows, the widest.
+    for (const GalaxyShape shape : {GalaxyShape::wide_16_9, GalaxyShape::wide_21_9, GalaxyShape::wide_32_9}) {
+        const std::string_view id = shape_option(shape);
+        const std::string_view earlier = galaxy_setting_of(id)->steps.at(static_cast<std::size_t>(shape)).earlier;
+        if (on(id) || on(earlier)) {
+            o.shape = shape;
+            o.shape_same_stars = !on(id);
+        }
+    }
     const auto step = [&](std::string_view less, std::string_view more) {
         return static_cast<std::int8_t>(on(more) ? 1 : (on(less) ? -1 : 0));
     };
@@ -77,12 +83,43 @@ struct StarStep {
 constexpr std::array<StarStep, kStarSteps> kStarStepFactors{
     {{10, 10, 1000}, {15, 12, 1225}, {20, 14, 1414}, {30, 18, 1732}}};
 
-// How much wider a shape is, and as much lower, in the order of GalaxyShape: 1.27, 1.82, 2.48 and 3.87 : 1.
+// How much wider a shape is than the original's map of the same area, and as much lower, in the order of GalaxyShape:
+// 1.27, 1.82, 2.48 and 3.87 : 1.
 struct ShapeFactor {
     int num;
     int den;
 };
 constexpr std::array<ShapeFactor, 4> kShapeFactors{{{1, 1}, {6, 5}, {7, 5}, {7, 4}}};
+
+// The map of `d` as wide as the shape says and as high as before: the area, the stars, the columns of the grid and the
+// planet limit grow alike, so everything stands as far apart (#1430). `even` becomes the original's shape of that area,
+// so that the homes spread over the whole map.
+void widen(GalaxyDimensions& d, const ShapeFactor& f) {
+    const int num = f.num * f.num, den = f.den * f.den;
+    const int before = d.stars;
+    d.stars_wanted = (d.stars * num + den / 2) / den;
+    d.stars = std::min(d.stars_wanted, kMostStars);
+    d.cols = (d.cols * num + den / 2) / den;
+    d.extent_x = d.extent_x * num / den;
+    d.even_x = d.even_x * f.num / f.den;
+    d.even_y = d.even_y * f.num / f.den;
+    if (d.stars < d.stars_wanted) {
+        // Both sides shrink with the root of the stars that are missing, in thousandths.
+        const auto root = [](int v) {
+            int r = 0;
+            while ((r + 1) * (r + 1) <= v) {
+                ++r;
+            }
+            return r;
+        };
+        const int part = root(1'000'000 / d.stars_wanted * d.stars);
+        for (int* side : {&d.extent_x, &d.extent_y, &d.even_x, &d.even_y, &d.cols}) {
+            *side = *side * part / 1000;
+        }
+    }
+    d.rows = (d.stars + d.cols - 1) / d.cols;
+    d.planet_limit = d.planet_limit * d.stars / before;
+}
 }  // namespace
 
 namespace {
@@ -94,12 +131,14 @@ constexpr HeldBySize kHeld{{{8, 13, 13, 13}, {13, 13, 13, 13}, {13, 13, 13, 13},
 constexpr HeldBySize kHeldCluster{{{8, 13, 13, 13}, {11, 13, 13, 13}, {13, 13, 13, 13}, {13, 13, 13, 13}}};
 }  // namespace
 
-// The most empires a galaxy of this size holds. The wide shape has the same area and holds as many; homes closer
-// together (GalaxyOptions::home_distance) do not raise the number.
+// The most empires a galaxy of this size holds. A wide one has at least 1.44 times the room and holds as many as one
+// with one and a half times the stars (measured in the same way); the wide shapes of before have no more room. Homes
+// closer together (GalaxyOptions::home_distance) do not raise the number.
 int most_empires(std::uint8_t size, const GalaxyOptions& options) noexcept {
     const HeldBySize& held = options.star_cluster ? kHeldCluster : kHeld;
-    return held[std::min<std::size_t>(size, kGalaxySizes - 1)]
-               [std::min<std::size_t>(options.star_step, kStarSteps - 1)];
+    const bool more_room = options.wide() && !options.shape_same_stars;
+    return held[std::min<std::size_t>(size, kGalaxySizes - 1)][std::min<std::size_t>(
+        more_room ? std::max<std::size_t>(options.star_step, 1) : options.star_step, kStarSteps - 1)];
 }
 
 // The galaxy of a new game of size 0..3: star count, placement grid, map extent and table sizes.
@@ -136,12 +175,16 @@ GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, 
     }
     d.even_x = d.extent_x;
     d.even_y = d.extent_y;
+    d.stars_wanted = d.stars;
     if (options.wide()) {
-        // The same area: as much wider as lower. The whole map must fit into 506 x 400 pixels; a wider window shows it
-        // larger (ui::whole_scale_for).
         const ShapeFactor& f = kShapeFactors.at(static_cast<std::size_t>(options.shape));
-        d.extent_x = d.extent_x * f.num / f.den;
-        d.extent_y = d.extent_y * f.den / f.num;
+        if (options.shape_same_stars) {
+            d.extent_x = d.extent_x * f.num / f.den;
+            d.extent_y = d.extent_y * f.den / f.num;
+        } else {
+            widen(d, f);
+        }
+        // The whole map must fit into 506 x 400 pixels; a wider window shows it larger (ui::whole_scale_for).
         d.whole_scale = std::max((d.extent_x * 10 + 505) / 506, (d.extent_y * 10 + 399) / 400);
     }
     // The original's map is 506 x 400 pixels whatever the size row says (the rows are made to fill it); the larger

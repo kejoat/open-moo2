@@ -1174,13 +1174,6 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"opt.galaxy.fewer_specials", O, false, true, "Fewer special finds", "Weniger besondere Funde",
      "1.31: about one system in three holds something special. Option: about one in six.",
      "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa jedes sechste."},
-    {"opt.galaxy.fit_window", O, false, true, "Galaxy fits my window", "Galaxie passend zum Fenster",
-     "1.31: every galaxy has the shape of a 4:3 screen. Option: it gets the shape next to that of your window when the "
-     "game starts: 16:9 from 4 empires on, 21:9 from 5, 32:9 from 8 in a large or huge galaxy; else, and with a random "
-     "number of empires, 1.31's. The game keeps that shape.",
-     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie bekommt die Form, die beim Start des Spiels "
-     "deinem Fenster am nächsten ist: 16:9 ab 4 Reichen, 21:9 ab 5, 32:9 ab 8 in einer großen oder riesigen; sonst und "
-     "bei zufälliger Zahl der Reiche die von 1.31. Das Spiel behält diese Form."},
     {"opt.galaxy.five_planet_homes", O, false, true, "Five planets at home", "Fünf Planeten daheim",
      "1.31: a home system can end with only 2 planets. Option: every home system has 5.",
      "1.31: Ein Heimatsystem kann am Ende nur 2 Planeten haben. Option: Jedes Heimatsystem hat 5."},
@@ -1245,6 +1238,25 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: chance decides how rich in minerals a planet is. Option: richer on average; gravity follows the minerals.",
      "1.31: Wie mineralreich ein Planet ist, bestimmt der Zufall. Option: im Mittel reicher; die Schwerkraft folgt den "
      "Mineralien."},
+    {"opt.galaxy.shape_16_9", O, false, true, "Galaxy for 16:9", "Galaxie für 16:9",
+     "1.31: every galaxy has the shape of a 4:3 screen. Option: it is as high and 1.44 times as wide, with nearly half "
+     "as many stars again (29, 52, 78 or 102), which stand as far apart as before. Remake saves only.",
+     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie ist so hoch und 1,44-mal so breit, mit knapp "
+     "eineinhalbmal so vielen Sternen (29, 52, 78 oder 102), die so weit auseinander stehen wie sonst. Nur "
+     "Remake-Spielstände."},
+    {"opt.galaxy.shape_21_9", O, false, true, "Galaxy for 21:9", "Galaxie für 21:9",
+     "1.31: every galaxy has the shape of a 4:3 screen. Option: it is as high and 1.96 times as wide, with twice as "
+     "many stars (39, 71, 106 or 139), which stand as far apart as before. Turns take longer. Remake saves only.",
+     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie ist so hoch und 1,96-mal so breit, mit "
+     "doppelt so vielen Sternen (39, 71, 106 oder 139), die so weit auseinander stehen wie sonst. Spielzüge dauern "
+     "länger. Nur Remake-Spielstände."},
+    {"opt.galaxy.shape_32_9", O, false, true, "Galaxy for 32:9", "Galaxie für 32:9",
+     "1.31: every galaxy has the shape of a 4:3 screen. Option: it is as high and 3.06 times as wide, with three times "
+     "as many stars (61, 110, 165 or 217), which stand as far apart as before. A long galaxy: with few empires many "
+     "have only one neighbour. Turns take longer. Remake saves only.",
+     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie ist so hoch und 3,06-mal so breit, mit "
+     "dreimal so vielen Sternen (61, 110, 165 oder 217), die so weit auseinander stehen wie sonst. Eine lange Galaxie: "
+     "Bei wenigen Reichen haben viele nur einen Nachbarn. Spielzüge dauern länger. Nur Remake-Spielstände."},
     {"opt.galaxy.smaller_planets", O, false, true, "Smaller planets", "Kleinere Planeten",
      "1.31: chance decides how large a planet is. Option: smaller on average.",
      "1.31: Wie groß ein Planet ist, bestimmt der Zufall. Option: im Mittel kleiner."},
@@ -1258,28 +1270,25 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "map 1.8 times as wide and high. Turns take longer. Remake saves only.",
      "1.31: Eine Galaxie hat 20, 36, 54 oder 71 Sterne (klein bis riesig). Option: dreimal so viele (60, 108, 162, "
      "213) auf einer 1,8-mal so breiten und hohen Karte. Spielzüge dauern länger. Nur Remake-Spielstände."},
-    {"opt.galaxy.wide", O, false, true, "Galaxy for 16:9", "Galaxie für 16:9",
-     "1.31: every galaxy has the shape of a 4:3 screen. Option: it is a fifth wider and a sixth lower, so the whole "
-     "map "
-     "fills a wide window. Number and distances of the stars stay. Remake saves only.",
-     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie ist ein Fünftel breiter und ein Sechstel "
-     "niedriger, die ganze Karte füllt so ein breites Fenster. Zahl und Abstände der Sterne bleiben. Nur "
-     "Remake-Spielstände."},
-    {"opt.galaxy.wide_21_9", O, false, true, "Galaxy for 21:9", "Galaxie für 21:9",
-     "1.31: every galaxy has the shape of a 4:3 screen. Option: it is 1.4 times as wide and as much lower, so the "
-     "whole "
-     "map fills a 21:9 window. The stars stand as close as before, the longest ways are a quarter longer. Remake saves "
-     "only.",
-     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie ist 1,4-mal so breit und ebenso viel "
-     "niedriger, die ganze Karte füllt so ein 21:9-Fenster. Die Sterne stehen so dicht wie sonst, die längsten Wege "
-     "sind ein Viertel länger. Nur Remake-Spielstände."},
-    {"opt.galaxy.wide_32_9", O, false, true, "Galaxy for 32:9", "Galaxie für 32:9",
-     "1.31: every galaxy has the shape of a 4:3 screen. Option: it is 1.75 times as wide and as much lower, for a 32:9 "
-     "window. A long, narrow galaxy: the longest ways are half as long again, and with few empires many have only one "
-     "neighbour. Remake saves only.",
-     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie ist 1,75-mal so breit und ebenso viel "
-     "niedriger, für ein 32:9-Fenster. Eine lange, schmale Galaxie: Die längsten Wege sind um die Hälfte länger, und "
-     "bei wenigen Reichen haben viele nur einen Nachbarn. Nur Remake-Spielstände."},
+    // The wide galaxies as they were made until 2026-12-26 (sim::earlier_shape): in no list, for games and campaigns.
+    {"opt.galaxy.wide", O, false, true, "Galaxy for 16:9, few stars", "Galaxie für 16:9, wenige Sterne",
+     "1.31: every galaxy has the shape of a 4:3 screen. Option: the wide galaxy of earlier versions, wider and lower "
+     "with the original's number of stars. No longer offered; games and campaigns that began with it keep it.",
+     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: die breite Galaxie früherer Versionen, breiter "
+     "und niedriger mit der Sternenzahl des Originals. Sie steht nicht mehr zur Wahl; Spiele und Kampagnen, die mit "
+     "ihr begannen, behalten sie."},
+    {"opt.galaxy.wide_21_9", O, false, true, "Galaxy for 21:9, few stars", "Galaxie für 21:9, wenige Sterne",
+     "1.31: every galaxy has the shape of a 4:3 screen. Option: the wide galaxy of earlier versions, wider and lower "
+     "with the original's number of stars. No longer offered; games and campaigns that began with it keep it.",
+     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: die breite Galaxie früherer Versionen, breiter "
+     "und niedriger mit der Sternenzahl des Originals. Sie steht nicht mehr zur Wahl; Spiele und Kampagnen, die mit "
+     "ihr begannen, behalten sie."},
+    {"opt.galaxy.wide_32_9", O, false, true, "Galaxy for 32:9, few stars", "Galaxie für 32:9, wenige Sterne",
+     "1.31: every galaxy has the shape of a 4:3 screen. Option: the wide galaxy of earlier versions, wider and lower "
+     "with the original's number of stars. No longer offered; games and campaigns that began with it keep it.",
+     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: die breite Galaxie früherer Versionen, breiter "
+     "und niedriger mit der Sternenzahl des Originals. Sie steht nicht mehr zur Wahl; Spiele und Kampagnen, die mit "
+     "ihr begannen, behalten sie."},
     {"opt.newgame.post_warp_start", O, false, true, "Start with more technologies", "Start mit mehr Technologien",
      "1.31: at an average start you know six research fields. Option: every empire then also knows the technologies "
      "that cost up to 250 research points. The other start levels stay as they are.",
@@ -1422,7 +1431,7 @@ const RuleChoice* rule_choice_of(std::string_view id) noexcept {
 
 bool has_rule_line(const RuleOptionDef& def) noexcept {
     const RuleChoice* const choice = rule_choice_of(def.id);
-    return choice == nullptr || choice->ways[1].id == def.id;
+    return (choice == nullptr || choice->ways[1].id == def.id) && !earlier_shape(def.id);
 }
 
 std::size_t rule_choice_way(const RuleChoice& choice, const std::vector<std::string>& enabled) noexcept {
