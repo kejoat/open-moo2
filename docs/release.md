@@ -61,7 +61,8 @@ A batch of its own, nothing else in it, one commit for each group (vcpkg, websit
 - vcpkg: a new `builtin-baseline`. If one library must stay behind, an entry in `overrides` with the reason in its issue.
 - Own recipes (`cmake/vcpkg-ports`): the version, and the hashes in `portfile.cmake`. For Wuffs download the file from both
   addresses in the recipe and compare them, read the project's list of changes and its open issues for the five readers,
-  then run `fuzz_picture` for some minutes.
+  then run `fuzz_picture` for some minutes and the
+  tests `picture files` in an optimised build of each compiler.
 - Website: change `package.json`, build the lock file anew, `npm run check`, `npm run build`, and look at the pages.
 - Downloads: change address **and** hash together. Actions: the full commit, with the exact version as comment.
 - `THIRD_PARTY_NOTICES.md` in the same commit: versions, new or changed licences, known notices. The script compares the

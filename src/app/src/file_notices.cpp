@@ -43,9 +43,8 @@ static std::string_view picture_fault_text(formats::PictureFault fault, bool de)
         case formats::PictureFault::unsupported:
             return de ? "Es ist in einer seltenen Form gespeichert. Speichere es mit einem Bildprogramm neu, als "
                         "gewöhnliches JPEG oder PNG in RGB-Farben."
-                      : "It is saved in a rare form. Save it again with a picture program, as an ordinary JPEG or PNG "
-                        "in "
-                        "RGB colours.";
+                      : "It is saved in a rare form. Save it again with a picture program, as an ordinary JPEG or "
+                        "PNG in RGB colours.";
         case formats::PictureFault::cut_off:
         case formats::PictureFault::damaged:
             break;

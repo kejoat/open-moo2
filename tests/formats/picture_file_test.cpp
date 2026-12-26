@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../picture_seeds.hpp"
@@ -177,6 +178,29 @@ TEST_CASE("picture files: a file that ends too early is never half a picture (#1
         }
         INFO(file.name << ": " << whole.size() << " bytes, whole from " << shortest);
         CHECK(shortest > whole.size() / 3);
+    }
+}
+
+TEST_CASE("picture files: what lies in memory behind the end of a file is never read (#1177)", "[formats][picture]") {
+    // The same cut file with its true rest behind it and with other bytes there: one byte read too far makes a
+    // difference. An optimising compiler has already lost such a check of the library (wuffs_library.cpp).
+    for (const Good& file : good_files()) {
+        const Bytes whole = test::picture_seed(file.name);
+        REQUIRE_FALSE(whole.empty());
+        for (std::size_t end = 0; end < whole.size(); end += end < 700 ? 1 : 13) {
+            const auto right = formats::decode_picture(std::span(whole).first(end));
+            for (const std::uint8_t other : {std::uint8_t{0x00}, std::uint8_t{0x01}, std::uint8_t{0xFF}}) {
+                Bytes changed = whole;
+                std::fill(changed.begin() + static_cast<std::ptrdiff_t>(end), changed.end(), other);
+                const auto read = formats::decode_picture(std::span(std::as_const(changed)).first(end));
+                const bool same = read.has_value() == right.has_value() &&
+                                  (read ? read->rgb == right->rgb : read.error().detail == right.error().detail);
+                if (!same) {
+                    FAIL(file.name << " cut after " << end << " bytes: the bytes behind it (" << int{other}
+                                   << ") count");
+                }
+            }
+        }
     }
 }
 

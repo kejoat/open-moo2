@@ -142,7 +142,10 @@ first meeting waits for the file. A changed file is read again, and so is one th
 - **JPEG, WebP, BMP, TGA, GIF: [Wuffs](https://github.com/google/wuffs)** 0.4.0-alpha.13 (decision S133), a library made for files from anywhere: its code is generated from a
   language in which limits and overflows are proved when it is compiled. Our own lines around it are not proved, so they are few: `picture_file.cpp`.
 - How it comes in: a recipe in `cmake/vcpkg-ports/openmoo2-wuffs` loads the project's release file, one C file, and checks its hash. We compile it ourselves
-  (`wuffs_library.cpp`), only the parts named in `wuffs_parts.hpp`, so the memory check and the fuzzer see into it. Its special code for single processors is off: what is tested is what runs.
+  (`wuffs_library.cpp`), only the parts named in `wuffs_parts.hpp`, so the memory check and the fuzzer see into it. Its special code for single processors is off.
+- **On Windows that one file is compiled without optimisation.** The library's proof counts for its source, not for what a compiler makes of it: MSVC with `/O2` lost a check in the
+  reader of packed BMP files, which then read behind a cut file (found by our test, 2026-12-26). It costs little: a JPEG of 7680x2160 takes about 0.9 seconds instead of 0.3, once
+  a run of the program. The test "what lies in memory behind the end of a file is never read" looks for such a fault with every compiler; run it in an optimised build after each new version.
 - Not taken in, though the library has them: QOI, netpbm, WBMP, ETC2, NIE, handsum and thumbhash. Hardly a player has a painting in one of them, and every reader is one more way in.
 - Fuzz target `fuzz_picture` with seeds of our own making (`tests/fuzz/make_picture_seeds.py`). New versions: [`../release.md`](../release.md).
 

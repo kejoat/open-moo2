@@ -93,7 +93,10 @@ TEST_CASE("tool: picture windows writes the file the game reads", "[cli][own]") 
         }
     }
     std::ofstream(dir / "hall.bmp", std::ios::binary) << bmp;
-    CHECK(run({"picture", "windows", (dir / "hall.bmp").string()}).out == shown.out);
+    const Run from_bmp = run({"picture", "windows", (dir / "hall.bmp").string()});
+    REQUIRE(shown.out.find("# The round") != std::string::npos);
+    REQUIRE(from_bmp.out.find("# The round") != std::string::npos);  // before it stands the name of the file
+    CHECK(from_bmp.out.substr(from_bmp.out.find("# The round")) == shown.out.substr(shown.out.find("# The round")));
 
     // Errors.
     CHECK(run({"picture", "windows"}).code == 2);

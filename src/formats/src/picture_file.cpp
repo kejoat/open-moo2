@@ -98,8 +98,8 @@ Expected<RgbImage, PictureError> read_with(Data data, std::uint64_t most_pixels,
         return fault(PictureFault::too_large, "no memory for the reader");
     }
     // The library only reads from this buffer; its type has no form for that.
-    wuffs_base__io_buffer source = wuffs_base__ptr_u8__reader(const_cast<std::uint8_t*>(data.data()), data.size(),
-                                                              true);  // NOLINT(cppcoreguidelines-pro-type-const-cast)
+    auto* const bytes = const_cast<std::uint8_t*>(data.data());  // NOLINT(cppcoreguidelines-pro-type-const-cast)
+    wuffs_base__io_buffer source = wuffs_base__ptr_u8__reader(bytes, data.size(), true);
     wuffs_base__image_config config{};
     if (const wuffs_base__status status = reader->decode_image_config(&config, &source); !status.is_ok()) {
         return library_fault(status);
