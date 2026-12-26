@@ -192,6 +192,8 @@ TEST_CASE("TURN that comes again before the next picture lets the windows of the
         // Without a window to come TURN works again (the made-up data have no pictures, so none can be clicked away).
         REQUIRE(map().has_start_prompt());
         map().set_start_prompt(nullptr);
+        // The made-up game has no human: every turn ends it, and TURN would show that end (#1146).
+        g.session.game_end.reset();
         press(false);
         CHECK(g.session.save->header.stardate_x10 == 35002);
     }
