@@ -21,10 +21,10 @@ constexpr std::size_t kFont = 4;
 constexpr unsigned kOutline = 4;  // all eight directions, black
 constexpr std::array<std::uint8_t, formats::kFontColourSlots> kColours{0xF8, 0xFE, 0xFD, 0xFB, 0xFC, 0xFD, 0xFE, 0xFF};
 constexpr std::int32_t kTextCentre = 331, kTextWidth = 550, kTextMiddle = 445;
-// The ranking of kind 31: three names a line, the first this far from the left edge of the text's area.
+// The ranking of kind 31: three names a line, the first at this column (pixel-equal to a capture, #1232).
 constexpr std::size_t kRankingColumns = 3;
 constexpr std::int32_t kRankingGap = 4;
-constexpr std::int32_t kRankingLeft = kTextCentre - kTextWidth / 2 + 120;
+constexpr std::int32_t kRankingLeft = 175;
 
 // The text's top row: centred on a fixed row; two and three rows count a little less, longer texts more. The original's
 // height is one less than rows x line pitch (verified with texts of one to four rows).
