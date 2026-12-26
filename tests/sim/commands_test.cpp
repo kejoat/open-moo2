@@ -438,7 +438,7 @@ TEST_CASE("commands: a new ship and a refit take the design they were chosen wit
         CHECK(parse_command(head + "ship-kept 7 0 " + std::string(198, '0')).error().find("item of the kept design") !=
               std::string::npos);
         CHECK_FALSE(parse_command(head + "ship-kept 0 " + std::string(198, '0')).has_value());
-        CHECK_FALSE(parse_command(head + "refit-kept 500 0 " + std::string(198, '0')).has_value());
+        CHECK_FALSE(parse_command(head + "refit-kept 2000 0 " + std::string(198, '0')).has_value());
     }
 }
 
