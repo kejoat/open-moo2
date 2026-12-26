@@ -15,19 +15,21 @@ ship design screen; the one for all designs is `key_fill_designs`.
 
 - The hull, name, picture, shield, computer and **every weapon and system the ship has stay**, with their number and their place. New
   weapons go into free slots. Nothing is stored before BUILD. It works for a refit, too.
-- **What:** the plan of the same routine as below for this hull. A ship without a weapon gets its first one; then the special systems of the
-  plan, which take at most half of the free space and half of the free money; then the plan's weapons, one at a time, always of the kind
+- **What:** the plan of the same routine as below for this hull. A ship without a weapon gets its first one, any that fits when none of
+  the plan does, so that no system takes its room; then the special systems of the plan, which take at most half of the free space and half of the free money; then the plan's weapons, one at a time, always of the kind
   that is furthest behind the plan. Where nothing of the plan fits, the best weapon that does. A system that rules the ship's shield out
   is never added.
 - **Cost:** the whole ship costs at most what the player's **best colony makes in 20 turns** (its production today). A hull that takes most of
   that alone may still cost half as much again as it does without weapons and systems, so that no ship stays unarmed. When this
   limit leaves space free, the message says so, with the number.
+- With all eight weapon rows taken no weapon can be added; the message then points to the plus buttons.
 - The same ship, technology and production give the same result; no random number of the game is used.
 
 ## All free designs
 
 On the build screen: a sensible ship for every free design slot. A message says how many; **U** on the map takes
-the whole filling back. Later, with better technology, it brings the same slots up to date.
+the whole filling back. Later, with better technology, it brings the same slots up to date. Ships and refits that wait in the list keep the
+design they were chosen with (#1258).
 
 **A design of the player is never changed, replaced or deleted.** What is free:
 

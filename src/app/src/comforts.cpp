@@ -332,6 +332,7 @@ bool Comforts::interrupt_run() {
 // The extra keys; true = used up here.
 bool Comforts::key(const ui::InputEvent& event) {
     layer_.dismiss();
+    since_input_ = 0;
     if (event.type == ui::InputEvent::Type::key_down && interrupt_run()) {
         return true;
     }
@@ -372,6 +373,7 @@ bool Comforts::mouse(const ui::InputEvent& event) {
         }
         return false;
     }
+    since_input_ = 0;
     if (event.type != ui::InputEvent::Type::mouse_up) {
         layer_.dismiss();  // not on the release: it may belong to the click that brought the message
     }
@@ -805,16 +807,18 @@ void Comforts::look(bool shift, bool guided) {
     }
 }
 
-// Once, when the player lets a third ship of a battle wait alone: there is a key for all of them.
+// Once, when the player lets a third ship of a battle wait alone: there is a key for all of them. Any key or click
+// closes the window, so it comes only when the player has paused: the next WAIT would take it away unread.
 void Comforts::show_tip() {
     constexpr int kSingleWaits = 3;
+    constexpr int kPause = 45;  // three quarters of a second
     const ComfortFeatures& on = settings_.comforts;
-    if (guided_ || !on.tips || !on.battle_wait_all || settings_.tip_wait_all_told || !session_.assets ||
-        stack_.empty() || stack_.finished() || stack_.fading()) {
+    if (guided_ || since_input_ < kPause || !on.tips || !on.battle_wait_all || settings_.tip_wait_all_told ||
+        !session_.assets || stack_.empty() || stack_.finished() || stack_.fading()) {
         return;
     }
     const auto* battle = dynamic_cast<const ui::TacticalScreen*>(stack_.top());
-    if (battle == nullptr || battle->single_waits() < kSingleWaits || !battle->waiting() ||
+    if (battle == nullptr || battle->single_waits() < kSingleWaits || !battle->waiting() || battle->options().shown() ||
         battle->run()->state.initiative == 0) {
         return;
     }
@@ -845,6 +849,7 @@ void Comforts::tick() {
     }
     refresh_star_marks();
     show_run_note();
+    ++since_input_;
     show_tip();
     if (const ui::Screen* top = stack_.finished() || stack_.empty() ? nullptr : stack_.top(); top != last_top_) {
         last_top_ = top;

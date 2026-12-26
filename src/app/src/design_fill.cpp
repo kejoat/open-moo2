@@ -132,6 +132,10 @@ int best_production(const sim::ColoniesListView& colonies) noexcept {
 }
 
 FillWords ship_fill_words(const sim::ShipFill& fill, int most_cost, int price, bool room) {
+    if (fill.weapons == 0 && fill.systems == 0 && fill.rows_full && room) {
+        return {"All weapon rows are taken: use the plus buttons",
+                "Alle Waffenzeilen sind belegt: Nimm die Plus-Knöpfe"};
+    }
     if (fill.weapons == 0 && fill.systems == 0) {
         return fill.money
                    ? FillWords{std::format("Nothing added: this ship already costs what your best colony builds in {} "
