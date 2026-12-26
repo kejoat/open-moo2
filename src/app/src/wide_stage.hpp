@@ -27,7 +27,7 @@ namespace openmoo2::app {
 
 // The scaling of the run with the current setting; `fills_height`: the visible screen asks for the whole height of the
 // window (ui::Screen::fills_height). `picture_size`: the step of picture_step(); it counts with Widescreen::crisp and
-// not for screens that fill the height.
+// Widescreen::fill (#1117) and not for screens that fill the height.
 [[nodiscard]] render::ScalingSettings run_scaling(const Options& options, Widescreen setting, bool fills_height = false,
                                                   int picture_size = 0) noexcept;
 

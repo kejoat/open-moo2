@@ -314,7 +314,8 @@ TEST_CASE("picture size: the steps of every window of the table in docs/design/t
         CHECK(compute_presentation(r.window, {.mode = AspectMode::wide, .zoom = 1}) ==
               compute_presentation(r.window, {.mode = AspectMode::wide, .zoom = r.steps.smallest}));
     }
-    CHECK(compute_presentation(r.window, {.mode = AspectMode::wide, .zoom = 1, .fill = true}) ==
+    // A step is the same picture with "Fill" (#1117); without one it fills the window as ever.
+    CHECK(compute_presentation(r.window, {.mode = AspectMode::wide, .zoom = 0, .fill = true}) ==
           compute_presentation(r.window, {.mode = AspectMode::wide, .fill = true}));
 }
 
