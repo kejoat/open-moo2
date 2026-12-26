@@ -177,9 +177,12 @@ int star_of_word(int word) noexcept {
     return word >= 1000 ? word - 1000 : (word >= 500 ? word - 500 : word);
 }
 
-// The star of a fleet as the view shows it. In orbit the view's own: a ship of another human here may have orders
-// already (#1185).
+// The star of a fleet as the view shows it, -1 = the viewer must not know it (#1265). In orbit the view's own: a ship
+// of another human here may have orders already (#1185).
 int shown_star(const save::SaveFile& game, const sim::FleetSight& fleet, std::size_t ship) {
+    if (fleet.goal_hidden) {
+        return -1;
+    }
     return fleet.spot == sim::FleetSpot::in_transit ? star_of_word(game.ships[ship].star_or_trip)
                                                     : static_cast<int>(fleet.star);
 }

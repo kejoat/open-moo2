@@ -270,6 +270,9 @@ computer. The **Remake** differs so that nobody sees anything of another empire:
 - the rows of the next player show no score;
 - ships that somebody else sent off in this turn still stand in orbit, without the icon, line and course of a fleet with orders, on the map, in the
   boxes, lists, search, log and replay, until the turn runs (`ViewOptions::orders_of_others_hidden`, #1185; what the original shows there was not looked at);
+- ships of another person between two stars that still take orders (docs/re/fleet-panel.md "Ships in transit take orders", by his technology and his bases) show neither
+  goal, turns nor line, before and after he sends them elsewhere, and the message log says nothing of them until they arrive (`FleetSight::goal_hidden`, #1265). Ships of
+  computer players and those out of his reach show them as ever. The original and Classic show the goal (read in the code, not played);
 - map zoom and position, open boxes, list filters, the tab of the race report, the star looked at last (LEADERS on the fleets screen) and the
   filter of the message log are kept per human, not for all; the places Tab jumped to are forgotten at a hand-over;
 - when a battle needs the decision of a human who is not at the computer, the empty console calls him first, also after loading a game in which

@@ -76,7 +76,8 @@ constexpr std::uint16_t kTripBase = 500;      // star_or_trip: 500 + destination
 constexpr std::uint16_t kOrderedBase = 1000;  // 1000 + destination star when ordered to move
 // The original maps only 1000..1071 to a star number (its 72 slots); a larger Remake galaxy maps all of its stars.
 constexpr std::size_t kOriginalSlots = 72;
-constexpr std::uint16_t kLineLimit = 1500;  // star_or_trip values from here on get no movement line
+constexpr std::uint16_t kLineLimit = 1500;         // star_or_trip values from here on get no movement line
+constexpr std::uint16_t kHiddenGoal = kLineLimit;  // in a view only: the viewer must not know where the ship flies
 constexpr int kStealthRacial = 500;
 constexpr int kStealthSpecial = 500;
 constexpr int kNoScanner = -300;
@@ -452,6 +453,7 @@ std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, co
         }
         if (head.mode == kModeTransit) {
             f.spot = FleetSpot::in_transit;
+            f.goal_hidden = head.star_or_trip == kHiddenGoal;
         } else if (head.star_or_trip >= kTripBase) {
             const std::optional<std::uint16_t> here = star_at(state, head.x, head.y);
             if (head.star_or_trip < kOrderedBase || !here) {
@@ -548,16 +550,24 @@ ViewOptions view_options_from(const std::vector<std::string>& enabled) {
 
 namespace {
 
-// The game with the ordered ships of others back in orbit at the star where they stand; nullopt = there are none.
+// The game with the ordered ships of others back in orbit at the star where they stand, and without the goals of those
+// that can be sent elsewhere on their way; nullopt = there are none.
 std::optional<GameState> without_orders_of_others(const GameState& state, PlayerId viewer) {
     const auto ordered = [viewer](const Ship& s) {
         return s.owner != viewer && s.mode != kModeTransit && s.star_or_trip >= kOrderedBase;
     };
-    if (std::ranges::none_of(state.ships, ordered)) {
+    const auto open = [viewer](const Ship& s) { return s.owner != viewer && s.open_goal; };
+    if (std::ranges::none_of(state.ships, [&](const Ship& s) { return ordered(s) || open(s); })) {
         return std::nullopt;
     }
     GameState out = state;
     for (Ship& s : out.ships) {
+        if (open(s)) {  // also when it has got a new goal in this turn
+            s.mode = kModeTransit;
+            s.star_or_trip = kHiddenGoal;
+            s.trip_turns_left = 0;
+            continue;
+        }
         if (const auto here = ordered(s) ? star_at(state, s.x, s.y) : std::nullopt) {
             s.mode = 0;
             s.star_or_trip = *here;

@@ -13,6 +13,8 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/fields.hpp"
 #include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 
@@ -148,6 +150,47 @@ Expected<GalaxyBlock, SaveError> read_galaxy_block(const SaveFile& save, std::st
     return b;
 }
 
+namespace {
+
+// With several people at the computer: the ships of theirs between two stars that still take orders (#1265).
+void mark_open_goals(const SaveFile& save, std::string_view name, sim::GameState& game) {
+    constexpr std::size_t kEliminated = 0x24, kControl = 0x28;
+    constexpr std::uint8_t kHuman = 100;
+    const auto person = [&](std::size_t p) {
+        return p < save.players.size() && save.players[p].raw[kControl] == kHuman &&
+               save.players[p].raw[kEliminated] == 0;
+    };
+    int people = 0;
+    for (std::size_t p = 0; p < save.players.size(); ++p) {
+        people += person(p) ? 1 : 0;
+    }
+    if (people < 2) {
+        return;
+    }
+    const auto between = [&](const sim::Ship& s) {
+        return s.mode != 0 && person(s.owner) && std::ranges::none_of(game.galaxy.stars, [&s](const sim::Star& star) {
+                   return star.x == s.x && star.y == s.y;
+               });
+    };
+    if (std::ranges::none_of(game.ships, between)) {
+        return;
+    }
+    const auto turn = to_turn_state(save, name);
+    if (!turn) {
+        return;  // the reader of the turn says why
+    }
+    std::size_t at = 0;  // game.ships are the used slots in their order
+    for (std::size_t slot = 0; slot < save.ships.size() && at < game.ships.size(); ++slot) {
+        if (save.ships[slot].mode > 2) {
+            continue;
+        }
+        sim::Ship& ship = game.ships[at++];
+        ship.open_goal = between(ship) && sim::ship_takes_orders(*turn, static_cast<int>(slot));
+    }
+}
+
+}  // namespace
+
 Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::string_view name) {
     auto block = read_galaxy_block(save, name);
     if (!block) {
@@ -275,6 +318,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
         }
         g.ships.push_back(ship);
     }
+    mark_open_goals(save, name, g);
     for (const Colony& c : save.colonies) {
         if (!c.used() || c.planet >= save.planets.size()) {
             continue;

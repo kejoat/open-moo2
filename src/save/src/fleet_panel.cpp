@@ -95,6 +95,10 @@ sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleet
     if (hidden_orders) {
         v.first_mode = 0;
         v.star = sight.star;
+    } else if (sight.goal_hidden) {
+        v.first_mode = kInTransit;
+        v.goal_hidden = true;
+        v.takes_orders = false;
     } else if (!v.ships.empty() && v.ships.front().slot < save.ships.size()) {
         const Ship& first = save.ships[v.ships.front().slot];
         v.first_mode = first.mode;

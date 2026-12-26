@@ -29,7 +29,8 @@ using namespace openmoo2;
 
 namespace {
 
-constexpr int kShipOwner = 0x63, kShipMode = 0x64, kShipStar = 0x65, kShipX = 0x67, kShipY = 0x69, kShipKind = 0x11;
+constexpr int kShipOwner = 0x63, kShipMode = 0x64, kShipStar = 0x65, kShipX = 0x67, kShipY = 0x69, kShipKind = 0x11,
+              kShipTurns = 0x6D;
 constexpr int kStarX = 0x0F, kStarY = 0x11, kMet = 0x584;
 
 // Everything the first person is shown of the fleets of the second one: by the map itself, by what the find window,
@@ -146,4 +147,67 @@ TEST_CASE("seats: the next person's map does not show where the ships of the one
     CHECK(std::ranges::any_of(view->fleets, [own](const sim::FleetSight& f) {
         return f.owner == 1 && f.spot == sim::FleetSpot::star_ordered && f.route_to == own;
     }));
+}
+
+// Ships between two stars that their owner can still send elsewhere (#1265).
+TEST_CASE("seats: the goal of a fleet in flight that still takes orders is not shown to the next person",
+          "[app][hotseat]") {
+    constexpr std::array<sim::HumanSetup, 2> kHumans{{{5, 0}, {2, 3}}};
+    sim::NewGameSettings s;
+    s.players = 4;
+    s.galaxy_size = 1;
+    s.tech_level = 1;
+    auto game = save::build_new_game_save(
+        test::make_input(s, 0x13572468, test::plain_picks(), std::span<const sim::HumanSetup>{kHumans}), "test");
+    REQUIRE(game.has_value());
+    REQUIRE(save::game_mode(*game) == save::GameMode::hotseat);
+    auto state = save::to_turn_state(*game, "test");
+    REQUIRE(state.has_value());
+    const sim::TurnRules rules = test::turn_rules();
+    // They have met; two warships of the second one stand at the home of the first one, where he sees them.
+    const int theirs = home_of(*state, 0), own = home_of(*state, 1);
+    REQUIRE(theirs >= 0);
+    REQUIRE(own >= 0);
+    state->players.w8(0, kMet + 1, 1);
+    state->players.w8(1, kMet, 1);
+    std::vector<std::uint16_t> ships;
+    for (int i = 0; i < state->num_ships && ships.size() < 2; ++i) {
+        if (state->ships.i8(i, kShipOwner) == 1 && state->ships.u8(i, kShipMode) == 0 &&
+            state->ships.u8(i, kShipKind) == 0) {
+            state->ships.w8(i, kShipMode, 1);  // on their way to the first one's home, a few steps before it
+            state->ships.w16(i, kShipStar, 500 + theirs);
+            state->ships.w8(i, kShipTurns, 3);
+            state->ships.w16(i, kShipX, state->stars.u16(theirs, kStarX) + 7);
+            state->ships.w16(i, kShipY, state->stars.u16(theirs, kStarY));
+            ships.push_back(static_cast<std::uint16_t>(i));
+        }
+    }
+    REQUIRE(ships.size() == 2);
+    REQUIRE_FALSE(save::apply_turn_state(*game, *state, "test").has_value());
+    // Out of his reach they fly on for sure, and everybody sees where, as in the original.
+    const std::string sure = seen_of_second(*game);
+    REQUIRE_FALSE(sure.empty());
+    CHECK(sure == seen_of_second(*game, save::SidecarMode::classic));
+    CHECK(sure.find(" " + std::to_string(theirs) + " 3 ") != std::string::npos);
+
+    state->players.w8(1, 0x117 + 0x5B, 3);  // the technology that reaches every ship in flight
+    REQUIRE_FALSE(save::apply_turn_state(*game, *state, "test").has_value());
+    const std::string open = seen_of_second(*game);
+    CHECK(open != sure);
+    CHECK(open.find(" " + std::to_string(theirs) + " 3 ") == std::string::npos);
+    CHECK(seen_of_second(*game, save::SidecarMode::classic) == sure);  // Classic is left as it is
+    // He sends one of them home, then the other one: nothing of it is to be seen.
+    for (const std::uint16_t ship : ships) {
+        const sim::CommandResult r = sim::apply_command(
+            *state, rules,
+            {.player = 1, .order = sim::MoveShips{.ships = {ship}, .star = static_cast<std::uint8_t>(own)}});
+        INFO(r.message);
+        REQUIRE(r.ok());
+        REQUIRE_FALSE(save::apply_turn_state(*game, *state, "test").has_value());
+        CHECK(seen_of_second(*game) == open);
+    }
+    // One person at the computer against computer players sees what he always saw.
+    state->players.w8(1, 0x28, 1);
+    REQUIRE_FALSE(save::apply_turn_state(*game, *state, "test").has_value());
+    CHECK(seen_of_second(*game) == seen_of_second(*game, save::SidecarMode::classic));
 }
