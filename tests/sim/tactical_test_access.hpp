@@ -42,6 +42,8 @@ public:
     static int expected_stack(TacticalBattle& tb, int t, int weapon, int units, int owner) {
         return tb.expected_stack_damage(t, weapon, units, 0, owner);
     }
+    // What the computer sees in the missiles and fighters of a side, and in what they leave of the enemy's beams.
+    static std::pair<int, int> stack_strength(TacticalBattle& tb, int side) { return tb.stack_strength(side); }
     static int retreat_blocked(TacticalBattle& tb, int side) { return tb.dissipator_present(side); }
     static void bombard(TacticalBattle& tb) { tb.bombard_planet(); }
     // The stack the computer would shoot at with ship i, -1 none.
