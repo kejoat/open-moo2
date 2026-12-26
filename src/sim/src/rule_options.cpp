@@ -1299,6 +1299,16 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Option: every level costs 10000 more, so 25000 for the first, for every empire. Late games get longer.",
      "1.31: Das letzte Gebiet eines Zweigs lässt sich immer wieder erforschen, für 15000 Punkte und jedes Mal 10000 "
      "mehr. Option: Jede Stufe kostet 10000 mehr, die erste also 25000, bei jedem Reich. Späte Spiele dauern länger."},
+    {"opt.newgame.room_for_ships", O, true, true, "Room for more ships in large games",
+     "Platz für mehr Schiffe in großen Spielen",
+     "1.31: all empires together have at most 500 ships and 250 colonies, and the last free places go to you first. "
+     "Option: a new game with more than 72 stars, a wide galaxy or more than 8 empires has room for 2000 ships and a "
+     "colony on every planet, and the last places go to all empires in turn. Smaller games stay as they are. Remake "
+     "saves only.",
+     "1.31: Alle Reiche zusammen haben höchstens 500 Schiffe und 250 Kolonien, und die letzten freien Plätze bekommst "
+     "zuerst du. Option: Ein neues Spiel mit mehr als 72 Sternen, breiter Galaxie oder mehr als 8 Reichen hat Platz "
+     "für 2000 Schiffe und eine Kolonie auf jedem Planeten, und die letzten Plätze gehen reihum an alle Reiche. "
+     "Kleinere Spiele bleiben, wie sie sind. Nur Remake-Spielstände."},
     {"opt.research.keep_surplus", O, false, true, "Surplus research is kept", "Überschüssige Forschung bleibt",
      "1.31: a breakthrough uses up all collected research points, also those beyond the cost of the field. Option: "
      "these "

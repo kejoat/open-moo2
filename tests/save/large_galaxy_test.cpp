@@ -1482,7 +1482,8 @@ bool same_start(const sim::RecordTable& shorter, const sim::RecordTable& longer)
 }  // namespace
 
 // Step 1 of the larger limits (#1382, docs/design/large-galaxies.md): the simulation asks the tables for their size.
-// No game has other sizes yet; here one gets them.
+// The free ship records are handed out in the original's order here; the order of a longer table is tested in
+// turn_small_test.cpp.
 TEST_CASE("larger limits: a game plays the same with longer tables of colonies and ships (#1382)",
           "[galaxy][large][limits]") {
     constexpr int kColonies = 600, kShips = 1200, kTurns = 60;
@@ -1501,10 +1502,14 @@ TEST_CASE("larger limits: a game plays the same with longer tables of colonies a
         sim::TurnState more = *plain;
         more.colonies = longer(plain->colonies, kColonies, no_colony);
         more.ships = longer(plain->ships, kShips, no_ship);
+        sim::TurnHooks old_order;
+        old_order.replace[sim::kStepShipSlotsReserve] = [&tr](sim::TurnState& ts) {
+            sim::hand_out_ship_slots(ts, tr.small, ts.current_player, false);
+        };
         for (int turn = 0; turn < kTurns; ++turn) {
             INFO("turn " << turn);
             REQUIRE(sim::run_turn(*plain, tr).ok);
-            REQUIRE(sim::run_turn(more, tr).ok);
+            REQUIRE(sim::run_turn(more, tr, old_order).ok);
             REQUIRE(more.colonies.count() == kColonies);
             REQUIRE(more.ships.count() == kShips);
             REQUIRE(same_start(plain->colonies, more.colonies));
