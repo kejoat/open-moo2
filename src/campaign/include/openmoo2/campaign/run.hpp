@@ -40,10 +40,14 @@ struct Run {
     std::int64_t attempts = 1;              // at this map
     std::vector<std::int64_t> variables{};  // one per variable, as they were when the station was entered
     std::vector<MapResult> results{};       // the maps behind the player, in their order
+    Choices choices{};                      // the answers at the start; none in a campaign that asks nothing
     friend bool operator==(const Run&, const Run&) = default;
 };
 
 [[nodiscard]] Run start_run(const Package& package, Level level, std::uint32_t seed);
+// The same with the player's answers, for a campaign that asks for some: a chosen level of the game decides the level,
+// and what was left to the lot is drawn from the seed. The run stands at the station the answers lead to.
+[[nodiscard]] Run start_run(const Package& package, Level level, std::uint32_t seed, Choices choices);
 // The seed of the galaxy of a map: the author's, else one made from the run's seed and the station's id.
 [[nodiscard]] std::uint32_t map_seed(const Run& run, const Station& station) noexcept;
 

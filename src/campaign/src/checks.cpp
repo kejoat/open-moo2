@@ -43,18 +43,18 @@ public:
         const Station* first = c_.station(c_.start);
         if (first == nullptr) {
             problem(0, std::format("\"start\" names the station {}, which does not exist", c_.start));
-        } else if (c_.new_game_screens && first->kind == StationKind::map &&
-                   (first->map.guide.empty() || !first->map.guide.only_marked)) {
-            station_ = first->id;
-            problem(
-                first->line,
-                "\"screens\": \"new_game\" needs a guide on the first map that lets only the marked place react: the "
-                "campaign sets everything on these screens, so a choice of the player would count for nothing",
-                saved_);  // the run has these screens behind it
-            station_.clear();
+        }
+        for (const Link& way : c_.start_ways) {
+            if (c_.station(way.to) == nullptr) {
+                problem(way.line, std::format("\"start\" names the station {}, which does not exist", way.to));
+            }
         }
         if (problems_.empty() || std::ranges::all_of(problems_, &Problem::warning)) {
             chart();
+        }
+        if (std::ranges::all_of(problems_, &Problem::warning)) {
+            // Strict for a save, too (#1410): these parts are as old as their checks, so no older save can hold them.
+            check_start(c_, file_, problems_);
         }
     }
 
@@ -122,9 +122,16 @@ private:
             problem(e.line, "\"hold\" is for ships of a computer player: nobody orders the human's ships about");
         }
     }
-    // The empires of the computer: no race and no banner twice.
+    // The empires of the computer: no race and no banner twice. What the player may choose himself is looked at in
+    // start_checks.cpp.
     void given_empires(const Map& m) {
-        std::set<int> races{c_.race}, banners{c_.banner};
+        std::set<int> races, banners;
+        if (const Open& race = c_.open.at(StartOption::race); race.values.size() == 1 && !race.allows(kOwnRace)) {
+            races.insert(c_.race);
+        }
+        if (!c_.open.at(StartOption::banner).asked()) {
+            banners.insert(c_.banner);
+        }
         for (const Empire& e : m.empires) {
             if (e.race >= 0 && !races.insert(e.race).second) {
                 problem(e.line, std::format("the race {} of the empire {} is on this map already", e.race, e.id));
@@ -148,6 +155,9 @@ private:
     }
 
     void condition(const Map& m, const Condition& c) {
+        if (c.asks != Asks::game) {
+            return;  // start_checks.cpp
+        }
         if (!c.who.empty()) {
             empire(m, c.who, c.line);
         }
@@ -334,9 +344,28 @@ private:
     // ---- the chart: no circle, nothing that is never reached ----
     void chart() {
         std::vector<int> mark(c_.stations.size(), 0);  // 0 not seen, 1 on the way, 2 done
+        bool round = chart_from(c_.start, mark);
+        for (const Link& way : c_.start_ways) {
+            round = round || chart_from(way.to, mark);
+        }
+        for (std::size_t i = 0; !round && i < mark.size(); ++i) {
+            if (mark[i] == 0) {
+                station_ = c_.stations[i].id;
+                problem(c_.stations[i].line, "no way leads to this station", true);
+            }
+        }
+        station_.clear();
+    }
+
+    // Everything that is reached from a first station; true = a circle was found.
+    bool chart_from(const std::string& start, std::vector<int>& mark) {
         // An own stack instead of recursion: the number of links to follow.
-        std::vector<std::pair<int, std::size_t>> way{{index_of(c_.stations, c_.start), 0}};
-        mark[static_cast<std::size_t>(way.front().first)] = 1;
+        std::vector<std::pair<int, std::size_t>> way{{index_of(c_.stations, start), 0}};
+        int& first = mark[static_cast<std::size_t>(way.front().first)];
+        if (first != 0) {
+            return false;
+        }
+        first = 1;
         while (!way.empty()) {
             const int at = way.back().first;
             const std::vector<Link>& links = c_.stations[static_cast<std::size_t>(at)].map.links;
@@ -353,20 +382,14 @@ private:
                 problem(link.line,
                         std::format("the link to {} makes a circle; a campaign must come to an end", link.to));
                 station_.clear();
-                return;
+                return true;
             }
             if (seen == 0) {
                 seen = 1;
                 way.emplace_back(next, 0);
             }
         }
-        for (std::size_t i = 0; i < mark.size(); ++i) {
-            if (mark[i] == 0) {
-                station_ = c_.stations[i].id;
-                problem(c_.stations[i].line, "no way leads to this station", true);
-            }
-        }
-        station_.clear();
+        return false;
     }
 
     const Campaign& c_;
@@ -419,6 +442,14 @@ public:
 
     sim::MissionCondition condition(const Condition& c) const {
         sim::MissionCondition out;
+        if (c.asks != Asks::game) {
+            // Decided at the start: an empty group is never true for the simulation, and "not" of it always.
+            if (c.asks == Asks::always) {
+                out.kind = ConditionKind::negation;
+                out.parts.emplace_back();
+            }
+            return out;
+        }
         out.kind = c.kind;
         out.who = empire_number(m_, c.who);
         out.whom = empire_number(m_, c.whom);
@@ -499,8 +530,8 @@ void each_text(const Station& s, F&& use) {
     };
     use(s.title, s.line);
     const Map& m = s.map;
-    for (const std::string& page : m.briefing) {
-        use(page, s.line);
+    for (const Page& page : m.briefing) {
+        use(page.text, s.line);
     }
     for (const Place& p : m.places) {
         use(p.name, p.line);
@@ -530,8 +561,8 @@ void each_text(const Station& s, F&& use) {
             use(p.text, p.line);
         }
     }
-    for (const std::string& page : s.ending.epilogue) {
-        use(page, s.line);
+    for (const Page& page : s.ending.epilogue) {
+        use(page.text, s.line);
     }
 }
 
@@ -651,7 +682,8 @@ constexpr std::array<std::string_view, 7> kGeneratorRepairs{
     "fix.newgame.advanced_start_lists",
 };
 
-constexpr std::string_view kSecondKind = "2-";  // before the digits of a fingerprint with wormholes and nebulae
+constexpr std::string_view kSecondKind = "2-";    // before the digits of a fingerprint with wormholes and nebulae
+constexpr std::string_view kWithoutHomes = "3-";  // the same without the home planets
 
 }  // namespace
 
@@ -659,12 +691,17 @@ std::string map_fingerprint(const sim::TurnState& game, FingerprintKind kind) {
     constexpr int kX = 0x0F, kY = 0x11, kSize = 0x13, kClass = 0x16, kWormhole = 0x29, kOrbits = 0x4A, kNebula = 0x6F;
     constexpr int kOrbitCount = 5;
     constexpr int kPlanetFields = 0x11;  // the whole planet record without its colony
+    constexpr int kHome = 0x29;          // of a player's record: the home planet
+    std::set<int> homes;
+    for (int p = 0; kind == FingerprintKind::without_homes && p < game.num_players; ++p) {
+        homes.insert(game.players.u16(p, kHome));
+    }
     Sha256 sha;
     std::string line;
     for (int s = 0; s < game.num_stars; ++s) {
         line = std::format("s {} {} {} {}", game.stars.u16(s, kX), game.stars.u16(s, kY), game.stars.u8(s, kSize),
                            game.stars.u8(s, kClass));
-        if (kind == FingerprintKind::second) {
+        if (kind != FingerprintKind::first) {
             line += std::format(" {} {}", game.stars.u8(s, kWormhole), game.stars.u8(s, kNebula));
         }
         line += '\n';
@@ -675,23 +712,33 @@ std::string map_fingerprint(const sim::TurnState& game, FingerprintKind kind) {
                 continue;
             }
             line = std::format("p {}", o);
-            for (int b = 2; b < kPlanetFields; ++b) {
+            const bool home = homes.contains(planet);
+            line += home ? " home" : "";
+            for (int b = 2; b < kPlanetFields && !home; ++b) {
                 line += std::format(" {}", game.planets.u8(planet, b));
             }
             line += '\n';
             sha.update(std::string_view{line});
         }
     }
-    return (kind == FingerprintKind::second ? std::string{kSecondKind} : std::string{}) + to_hex(sha.finish());
+    return std::string{kind == FingerprintKind::second          ? kSecondKind
+                       : kind == FingerprintKind::without_homes ? kWithoutHomes
+                                                                : std::string_view{}} +
+           to_hex(sha.finish());
 }
 
 bool has_fingerprint(const sim::TurnState& game, std::string_view fingerprint) {
-    return fingerprint == map_fingerprint(game, fingerprint.starts_with(kSecondKind) ? FingerprintKind::second
-                                                                                     : FingerprintKind::first);
+    return fingerprint == map_fingerprint(game, fingerprint_kind(fingerprint));
+}
+
+FingerprintKind fingerprint_kind(std::string_view text) noexcept {
+    return text.starts_with(kSecondKind)     ? FingerprintKind::second
+           : text.starts_with(kWithoutHomes) ? FingerprintKind::without_homes
+                                             : FingerprintKind::first;
 }
 
 bool is_fingerprint(std::string_view text) noexcept {
-    if (text.starts_with(kSecondKind)) {
+    if (fingerprint_kind(text) != FingerprintKind::first) {
         text.remove_prefix(kSecondKind.size());
     }
     return text.size() == 64 &&

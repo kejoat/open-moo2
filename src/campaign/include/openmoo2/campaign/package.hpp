@@ -36,7 +36,7 @@ struct Package {
 };
 
 // One line per problem.
-[[nodiscard]] std::string sentences_of(const std::vector<Problem>& problems);
+[[nodiscard]] std::string sentences_of(const std::vector<Problem>& problems, bool german = false);
 
 // Reads campaign.json and text/*.json of a folder; `path` may also name the campaign.json itself. Other files are
 // left alone, links are not followed out of the folder.
