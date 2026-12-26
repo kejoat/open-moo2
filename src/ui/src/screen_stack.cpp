@@ -711,7 +711,8 @@ void ScreenStack::draw_one(Screen& s, Surface& surface) {
         if (&s == screens_.back().get()) {
             if (const auto place = marked_place()) {
                 target.clear_clip();
-                draw_field_mark(target, *place);
+                const MarkFields fields = s.mark_fields();
+                draw_field_mark(target, *place, fields.light, fields.own_light);
             }
         }
     };

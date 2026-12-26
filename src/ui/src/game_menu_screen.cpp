@@ -239,6 +239,7 @@ bool GameMenuScreen::on_pager(render::Point at) const {
 
 MarkFields GameMenuScreen::mark_fields() const {
     MarkFields out;
+    out.light = MarkLight::orange;
     const bool save = state_.page == GameMenuPage::save;
     if (closing_ || state_.slide || !(save || state_.page == GameMenuPage::load)) {
         return out;

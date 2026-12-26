@@ -1204,6 +1204,8 @@ std::vector<HeldButton> RaceSelectScreen::held_buttons() const {
 
 MarkFields RaceSelectScreen::mark_fields() const {
     MarkFields out;
+    out.light = MarkLight::orange;
+    out.own_light = true;  // the word of the pointed button lights up
     for (std::size_t b = 0; b < buttons(); ++b) {
         if (state_.taken[b]) {
             continue;
@@ -2164,6 +2166,7 @@ std::vector<HeldButton> CustomRaceScreen::held_buttons() const {
 
 MarkFields CustomRaceScreen::mark_fields() const {
     MarkFields out;
+    out.light = MarkLight::green;
     if (!state_.warning.empty()) {
         return out;  // every key closes the box
     }
