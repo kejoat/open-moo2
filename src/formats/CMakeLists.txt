@@ -12,3 +12,13 @@ openmoo2_add_module(formats SOURCES src/palette.cpp src/lbx.cpp src/disc.cpp src
 # here in wuffs_library.cpp and used in picture_file.cpp alone; SYSTEM: its warnings are not ours.
 find_path(WUFFS_INCLUDE_DIR "wuffs/wuffs-v0.4.c" REQUIRED)
 target_include_directories(openmoo2_formats SYSTEM PRIVATE "${WUFFS_INCLUDE_DIR}")
+if(NOT MSVC)
+    # The library hands memset() a null pointer with the length 0 for an empty row (a packed BMP does it). Harmless, but
+    # GCC and Clang may conclude from it that a pointer is not null and drop checks: the first option forbids that in every
+    # build, so the memory check need not refuse it in this one file.
+    set(wuffs_options -fno-delete-null-pointer-checks)
+    if(OPENMOO2_SANITIZE MATCHES "undefined")
+        list(APPEND wuffs_options -fno-sanitize=nonnull-attribute)
+    endif()
+    set_property(SOURCE src/wuffs_library.cpp APPEND PROPERTY COMPILE_OPTIONS ${wuffs_options})
+endif()
