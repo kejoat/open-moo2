@@ -162,7 +162,8 @@ namespace {
 // Offsets in the player record.
 constexpr int kOffPending = 0x30, kOffFieldState = 0xC4, kOffAppState = 0x117, kOffHyper = 0x1D1, kOffAcc = 0x1EB,
               kOffTarget = 0x321, kOffTargetApp = 0x322, kOffGainFlag = 0x323, kOffGovernment = 0x89F,
-              kOffRandomResearch = 0x8B4, kOffFreeResearch = 0x8B5;
+              kOffRandomResearch = 0x8B4, kOffFreeResearch = 0x8B5, kOffSelfRepair = 0x8B0;
+constexpr int kRepairApp = 4;  // does what the pick +0x8B0 does
 
 }  // namespace
 
@@ -208,12 +209,13 @@ void Research::reveal_app(int player, int f) {
     if (f < 0 || f >= kResearchFields) {
         return;
     }
+    const bool no_repair = r_.fix_repair_tech_offer && u8(player, kOffSelfRepair) != 0;
     int pick = -1;
     int avail = 0;
     int cand = 0;
     for (int slot = 3; slot >= 0; --slot) {
         const int a = r_.field_apps[static_cast<std::size_t>(f)][static_cast<std::size_t>(slot)];
-        if (a <= 0) {
+        if (a <= 0 || (no_repair && a == kRepairApp && app_state(player, a) == 0)) {
             continue;
         }
         const int state = app_state(player, a);
