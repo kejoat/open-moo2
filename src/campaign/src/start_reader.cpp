@@ -305,7 +305,7 @@ void StartReader::rules(const JsonValue& v, StartRules& out) const {
     const auto registry = sim::rule_option_registry();
     for (const JsonValue& item : list(v, "open", 1, kMaxOpenRules)) {
         const std::string id = item.is_string() ? item.string : std::string{};
-        if (sim::retired_rule_option(id)) {
+        if (sim::classic_only(id)) {
             continue;
         }
         const sim::RuleOptionDef* const def = sim::find_rule_option(registry, id);
