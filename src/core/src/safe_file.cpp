@@ -5,9 +5,12 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <format>
 #include <fstream>
 #include <system_error>
+#include <thread>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/core/log.hpp"
@@ -34,6 +37,34 @@ namespace {
 // The room DiskFullAfter leaves; the largest number = nobody asks.
 constexpr std::uint64_t kEnough = UINT64_MAX;
 std::atomic<std::uint64_t> room{kEnough};
+
+// What InsteadOfWaiting puts in the place of the wait; null = nobody.
+std::atomic<const std::function<bool()>*> instead_of_waiting{nullptr};
+
+#if defined(_WIN32)
+// Whether it can help to wait: not when a write-protected file or a folder has the name. When there is none yet, it is
+// the file just written that somebody has open, usually a virus scanner.
+bool may_be_let_go(const std::filesystem::path& file) {
+    std::error_code ec;
+    const auto there = std::filesystem::status(file, ec);
+    return !std::filesystem::exists(there) ||
+           (std::filesystem::is_regular_file(there) &&
+            (there.permissions() & std::filesystem::perms::owner_write) != std::filesystem::perms::none);
+}
+
+// Waits before a further try. False = the patience is over.
+bool wait_for_next_try(std::chrono::steady_clock::time_point until) {
+    if (const std::function<bool()>* const next = instead_of_waiting.load(); next != nullptr) {
+        return (*next)();
+    }
+    constexpr std::chrono::milliseconds kPause{50};
+    if (std::chrono::steady_clock::now() >= until) {
+        return false;
+    }
+    std::this_thread::sleep_for(kPause);
+    return true;
+}
+#endif
 
 // How many of `wanted` bytes still fit.
 std::size_t fitting(std::size_t wanted) noexcept {
@@ -104,9 +135,19 @@ std::optional<FileProblem> write_beside(const std::filesystem::path& file, std::
     return std::nullopt;
 }
 
-std::optional<FileProblem> take_place(const std::filesystem::path& file) {
+std::optional<FileProblem> take_place(const std::filesystem::path& file,
+                                      [[maybe_unused]] std::chrono::milliseconds patience) {
     std::error_code ec;
     std::filesystem::rename(beside(file), file, ec);
+#if defined(_WIN32)
+    // Windows refuses while somebody has one of the two open, if only to read it: he is through in a moment (#1060).
+    if (ec && may_be_let_go(file)) {
+        const auto until = std::chrono::steady_clock::now() + patience;
+        while (ec && wait_for_next_try(until)) {
+            std::filesystem::rename(beside(file), file, ec);
+        }
+    }
+#endif
     if (ec) {
         OPENMOO2_LOG_DEBUG("core", "'{}' could not be replaced: {}", log::path_str(file), ec.message());
         drop_beside(file);
@@ -124,11 +165,12 @@ void drop_beside(const std::filesystem::path& file) noexcept {
     std::filesystem::remove(beside(file), ignore);
 }
 
-std::optional<FileProblem> replace_file(const std::filesystem::path& file, std::span<const std::uint8_t> bytes) {
+std::optional<FileProblem> replace_file(const std::filesystem::path& file, std::span<const std::uint8_t> bytes,
+                                        std::chrono::milliseconds patience) {
     if (const auto problem = write_beside(file, bytes)) {
         return problem;
     }
-    return take_place(file);
+    return take_place(file, patience);
 }
 
 Expected<OldCopy, std::string> keep_old_copy(const std::filesystem::path& file, std::span<const std::uint8_t> bytes) {
@@ -174,7 +216,7 @@ std::optional<FileProblem> replace_known_file(const std::filesystem::path& file,
             return FileProblem::copy;
         }
     }
-    return replace_file(file, bytes);
+    return replace_file(file, bytes, patience);
 }
 
 std::string file_problem_text(FileProblem problem, std::size_t bytes) {
@@ -196,6 +238,13 @@ DiskFullAfter::DiskFullAfter(std::uint64_t bytes) noexcept {
 }
 DiskFullAfter::~DiskFullAfter() {
     room.store(kEnough);
+}
+
+InsteadOfWaiting::InsteadOfWaiting(std::function<bool()> next) : next_(std::move(next)) {
+    instead_of_waiting.store(&next_);
+}
+InsteadOfWaiting::~InsteadOfWaiting() {
+    instead_of_waiting.store(nullptr);
 }
 
 std::span<const std::uint8_t> bytes_of(std::string_view text) noexcept {
