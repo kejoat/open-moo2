@@ -38,6 +38,9 @@ public:
     [[nodiscard]] virtual bool is_clock() const noexcept = 0;
     // Stops the stream and drops queued data.
     virtual void close() = 0;
+    // Volume in percent (0 to 100), at once for all that is queued and for every stream opened later. False: this sink
+    // cannot do that, its samples have to come with their volume.
+    virtual bool set_gain(int /*percent*/) noexcept { return false; }
 };
 
 // Plays nothing and is no clock (the video then runs on the screen clock). Used for --mute and headless runs.
