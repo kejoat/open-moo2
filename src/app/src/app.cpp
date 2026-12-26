@@ -4726,8 +4726,8 @@ void set_console_shows_errors(bool shown) noexcept {
 }
 
 // One run of the program; `restart_after_import` is set when the player chose another copy of the game in the settings
-// and imported it: run() then starts the program again with the new data (#292), with the options in `next`.
-static int run_once(const Options& cli_options, bool& restart_after_import, Options& next) {
+// and imported it: run() then starts the program again with the new data (#292), with `restart_options`.
+static int run_once(const Options& cli_options, bool& restart_after_import, Options& restart_options) {
     // The comfort settings (#161) of the configuration file, then the command line on top. main_entry() names the file;
     // none = the defaults, so tests never depend on or change the user's settings.
     const std::filesystem::path settings_file = content::from_utf8(cli_options.settings_file);
@@ -5870,7 +5870,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     OPENMOO2_LOG_INFO("app", "left the main loop after {} frames", frame);
     kept_settings.finish();
     if (restart_after_import) {
-        next = options_of_restart(cli_options, options, keeper.told(), session.language);
+        restart_options = options_of_restart(cli_options, options, keeper.told(), session.language);
     }
     // Scripted runs wait for the edition note; an interactive run that ends early does not wait for the hashing.
     session.finish_edition_check(options.headless || options.frames > 0);
