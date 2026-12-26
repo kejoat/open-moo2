@@ -41,6 +41,9 @@ scaled by the drive's hit points, and without a drive there are none. An early w
 both modes, with the armour of the ship's own hull. In a battle the window works, but the original takes every record without a drive for an orbital base (0x31310) and prints that one's
 full armour, so a whole ship looks damaged; the remake does so only without `fix.combat.fast_ships_without_drive`.
 
+**Parsecs a turn** are the drive's alone: the fast-ships trait raises the combat speed one line below by 4 and leaves this line as it is, although the ship flies 2 more
+(*verified* 2026-12-26, one ship with the trait off and on, #1081). With `fix.ui.ship_numbers` the window on the map adds them; the ship design keeps the drive's number, for there the line describes the drive.
+
 ## Layout
 
 Positions are relative to (159, 46). Pictures: `COMBAT.LBX` 5 (the frame, drawn last, at (-9, -9)) and 11
