@@ -44,6 +44,9 @@ program writes the file the line is back in its section.
 4. **Next to the program**, when that folder can be written to. This is the usual place.
 5. Otherwise the user's folder: `%APPDATA%\OpenMOO2` (Windows), `~/.config/OpenMOO2` (Linux),
    `~/Library/Application Support/OpenMOO2` (macOS). Examples: an installation for all users, an AppImage.
+   A new player begins with the default settings there, also when somebody has started the program as administrator before and a file lies beside
+   the program: an ordinary start cannot change that one, so it does not count (#1345). It stays as it is, and the small log names it at every
+   start. Were those settings yours? Close the program and copy that file into your folder, over the new one.
 
 The small log beside it (`logs/openmoo2.log`, [`logging.md`](logging.md)) says at every start which file is in use and why.
 Test runs have no configuration file unless one of the first two is given.

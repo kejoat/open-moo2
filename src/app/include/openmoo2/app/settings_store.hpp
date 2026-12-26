@@ -38,13 +38,20 @@ struct ConfigLocation {
     ConfigPlace place = ConfigPlace::none;
     std::filesystem::path file{};                // empty = this run has no configuration file
     std::vector<std::filesystem::path> older{};  // files to take over when `file` does not exist, best first
-    std::filesystem::path keep_dir{};            // where the hall of fame lies (the user's folder, not the program's)
-    std::string why{};                           // for the log: why this place
+    // The place beside the program when this run cannot write there: a file in it is nobody's own and does not count
+    // (S149, #1345), so it is none of `older`.
+    std::filesystem::path beside{};
+    std::filesystem::path keep_dir{};  // where the hall of fame lies (the user's folder, not the program's)
+    std::string why{};                 // for the log: why this place
 };
 
 // Order: --settings, OPENMOO2_CONFIG_DIR, portable mode, next to the program if that folder can be written to, else the
 // user's folder. A run by a machine (run_by_machine) has a file only with one of the first two.
 [[nodiscard]] ConfigLocation locate_config(const Options& options, const ConfigPlaces& places);
+
+// The sentence for the log about a file at `at.beside`, with the number of its settings that are not the default; empty
+// when there is none.
+[[nodiscard]] std::string file_beside(const ConfigLocation& at);
 
 // The file's settings and its problems.
 struct LoadedConfig {
