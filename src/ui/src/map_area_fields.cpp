@@ -23,8 +23,8 @@ namespace {
 // one line, which bends smoothly, and a corner is rounded where a line meets the rim or a third empire.
 
 constexpr double kJoin = 0.8;     // how far around the notch between two stars of an empire is filled, in reaches
-constexpr double kCorner = 0.35;  // the same for the corners of an area
-constexpr double kGlow = 0.35;    // how far the glow goes from the border into the area
+constexpr double kCorner = 0.25;  // the same for the corners of an area
+constexpr double kGlow = 0.2;     // how far the glow goes from the border into the area
 constexpr int kCell = 4;          // the heights are worked out every so many pixels, between them they change evenly
 
 // The larger of two heights, with a round edge where they are about the same; and the smaller one.
@@ -78,7 +78,9 @@ Heights heights_of(const AreaPlan& plan, std::size_t cells_x, std::size_t cells_
                 const float here = static_cast<float>(plan.reach) - std::sqrt(dx * dx + dy * dy);
                 float& known = height[j * out.columns + i];
                 if (here > out.none) {
-                    known = known <= out.none ? here : smooth_max(known, here, join);
+                    // Far outside the area the edge gets sharp, or the height would jump where a star's reach ends.
+                    const float deep = 2.0F * (std::min(known, here) - out.none);
+                    known = smooth_max(known, here, std::clamp(deep, 0.01F, join));
                 }
             }
         }
@@ -99,11 +101,19 @@ struct Corners {
     }
 };
 
-// How fast the difference of two heights grows, per pixel: what turns it into a distance to the line between them.
-float steepness(const Corners& p, const Corners& q) noexcept {
-    const float dx = (p.b - q.b) - (p.a - q.a) + (p.d - q.d) - (p.c - q.c);
-    const float dy = (p.c - q.c) - (p.a - q.a) + (p.d - q.d) - (p.b - q.b);
-    return std::max(std::hypot(dx, dy) / (2.0F * kCell), 0.05F);
+// How deep a place of a cell is inside the area of empire `own` (an index of `near`), in about pixels: its height above
+// the rim, or half of what it is above another empire, whichever is less, with round corners. It changes without a jump
+// from cell to cell, also where a far empire's height begins.
+float depth_at(const std::array<Corners, kAllColours>& near, std::size_t n, std::size_t own, float x, float y,
+               float corner) noexcept {
+    const float mine = near[own].at(x, y);
+    float inside = mine;
+    for (std::size_t p = 0; p < n; ++p) {
+        if (p != own) {
+            inside = smooth_min(inside, (mine - near[p].at(x, y)) / 2.0F, corner);
+        }
+    }
+    return inside;
 }
 
 void soft_field(const AreaPlan& plan, std::size_t width, std::size_t height, AreaField& field) {
@@ -113,10 +123,9 @@ void soft_field(const AreaPlan& plan, std::size_t width, std::size_t height, Are
     const auto corner = static_cast<float>(kCorner * plan.reach);
     const auto line = static_cast<float>(plan.line);
     const float glow = std::max(static_cast<float>(kGlow * plan.reach), 1.0F);
-    const float calm = line + glow + 1.0F;              // so far from every border there is only the even shade
-    const float rival = 2.0F * std::max(calm, corner);  // an empire that much lower does not matter
+    const float calm = line + glow + 1.0F;       // so far from every border there is only the even shade
+    const float rival = 2.0F * (calm + corner);  // an empire that much lower does not matter
     std::array<Corners, kAllColours> near{};
-    std::array<std::array<float, kAllColours>, kAllColours> steep{};
     for (std::size_t j = 0; j < cells_y; ++j) {
         const std::size_t bottom = std::min(height, (j + 1) * kCell);
         for (std::size_t i = 0; i < cells_x; ++i) {
@@ -147,26 +156,20 @@ void soft_field(const AreaPlan& plan, std::size_t width, std::size_t height, Are
                 }
                 continue;
             }
-            for (std::size_t p = 0; p < n; ++p) {
-                for (std::size_t q = 0; q < p; ++q) {
-                    steep[p][q] = steep[q][p] = steepness(near[p], near[q]);
-                }
-            }
             for (std::size_t y = j * kCell; y < bottom; ++y) {
                 const float fy = (static_cast<float>(y - j * kCell) + 0.5F) / kCell;
                 for (std::size_t x = i * kCell; x < right; ++x) {
                     const float fx = (static_cast<float>(x - i * kCell) + 0.5F) / kCell;
-                    std::array<float, kAllColours> here{};
                     std::size_t own = 0;
-                    for (std::size_t p = 0; p < n; ++p) {
-                        here[p] = near[p].at(fx, fy);
-                        own = here[p] > here[own] ? p : own;
+                    for (std::size_t p = 1; p < n; ++p) {
+                        own = near[p].at(fx, fy) > near[own].at(fx, fy) ? p : own;
                     }
-                    float inside = here[own];  // pixels to the border
-                    for (std::size_t p = 0; p < n; ++p) {
-                        if (p != own) {
-                            inside = smooth_min(inside, (here[own] - here[p]) / steep[own][p], corner);
-                        }
+                    float inside = depth_at(near, n, own, fx, fy, corner);
+                    if (inside < line + 2.0F) {  // the exact distance to the border, for a line as wide everywhere
+                        constexpr float kPixel = 1.0F / kCell;
+                        const float right_of = depth_at(near, n, own, fx + kPixel, fy, corner) - inside;
+                        const float below = depth_at(near, n, own, fx, fy + kPixel, corner) - inside;
+                        inside /= std::clamp(std::hypot(right_of, below), 0.25F, 1.5F);
                     }
                     const int level = line_level(inside, line);
                     if (inside < 0.0F && level == 0) {
@@ -294,7 +297,7 @@ void glow_field(const AreaPlan& plan, std::size_t width, std::size_t height, Are
 }
 
 // Dust: the soft area without a line, torn by a cloud of our own that stands still in the galaxy.
-constexpr float kDustiest = 78.0F;
+constexpr float kDustiest = 70.0F;
 constexpr double kLargestCloud = 5.0;  // parsecs from one thick place to the next
 constexpr int kOctaves = 6;            // each half as large as the one before
 constexpr double kFinest = 2.5;        // cells: a finer cloud would flicker between the corners, so it fades out
@@ -350,7 +353,8 @@ void dust_field(const AreaPlan& plan, std::size_t width, std::size_t height, Are
         if (high.height < -0.35F * reach) {
             return 0.0F;
         }
-        const float n = cloud(i, j);
+        // Round a star there is always some, so that every one shows whose it is.
+        const float n = std::max(cloud(i, j), 0.7F * smooth_step(0.3F * reach, 0.9F * reach, high.height));
         const float rim = smooth_step(0.0F, 0.75F * reach, high.height + (n - 0.5F) * 1.4F * reach);
         const float peace = smooth_step(0.0F, 0.3F * reach, (high.height - high.other) / 2.0F);
         return kDustiest * rim * peace * smooth_step(0.12F, 0.8F, n);

@@ -93,7 +93,7 @@ TEST_CASE("map areas: a place belongs to the nearest star of an empire, up to th
     const std::int32_t reach = ui::kAreaParsecs * sim::kUnitsPerParsec * 10 / 15;
     CHECK(field.at({a.x - reach + 1, a.y}) == 2);
     CHECK(field.at({a.x - reach - 1, a.y}) == ui::kNobodysArea);
-    CHECK(field.at({a.x, a.y - reach + 1}) == 2);
+    CHECK(field.at({a.x, a.y - reach + 3}) == 2);  // the corner beside the other empire is round
     CHECK(field.at({a.x, a.y - reach - 1}) == ui::kNobodysArea);
     // Two stars of one empire make one area.
     view.stars[1].owner_colour = 2;
@@ -605,6 +605,42 @@ TEST_CASE("map areas: everything stands still in the galaxy while the map glides
         }
         CHECK(wrong <= 20);  // a border exactly in the middle of a pixel may round to either side
         CHECK(marked > 1000);
+    }
+}
+
+TEST_CASE("map areas: an area never ends without its line (#698)", "[ui][overlay]") {
+    const sim::GalaxyView view = many_stars();
+    for (const MapAreaStyle style :
+         {MapAreaStyle::soft, MapAreaStyle::hexagons, MapAreaStyle::sectors, MapAreaStyle::corridors}) {
+        for (const double unit : {0.34, 0.667, 1.1, 1.7, 2.7}) {
+            INFO("style " << word_of(style) << ", pixels per galaxy unit " << unit);
+            const ui::AreaField field = field_of(view, close_up(unit, 300.0, 260.0), style);
+            int open = 0;
+            int ends = 0;
+            // The line can be a pixel further in, or that of the other area where one lies above the other.
+            const auto lined = [&](render::Point p, render::Point step) {
+                const auto line = [&](std::int32_t by) {
+                    return field.line[index_of({p.x + by * step.x, p.y + by * step.y})];
+                };
+                return line(0) > 0 || line(1) > 0 || line(-1) > 0;
+            };
+            for (std::int32_t y = kWindow.y1 + 2; y <= kWindow.y2 - 2; ++y) {
+                for (std::int32_t x = kWindow.x1 + 2; x <= kWindow.x2 - 2; ++x) {
+                    const std::uint8_t mine = field.at({x, y});
+                    if (mine >= ui::kAllColours) {
+                        continue;
+                    }
+                    for (const render::Point out : {render::Point{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                        if (field.at({x + out.x, y + out.y}) != mine) {
+                            ++ends;
+                            open += lined({x, y}, {-out.x, -out.y}) ? 0 : 1;
+                        }
+                    }
+                }
+            }
+            CHECK(open == 0);
+            CHECK(ends > 100);
+        }
     }
 }
 
