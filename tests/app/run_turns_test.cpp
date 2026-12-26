@@ -227,6 +227,7 @@ TEST_CASE("run turns: every reason the player wants stops it, a reason switched 
     for (const Case& c : cases) {
         INFO(static_cast<int>(c.cause));
         g.session.comforts = ComfortFeatures{};
+        g.session.comforts.run_turns = true;  // off at first (S132)
         g.session.run.active = true;
         g.session.run.pending = {{c.cause, "something"}};
         CHECK(app::run_after_turn(g.session, true) == false);
@@ -559,6 +560,7 @@ TEST_CASE("run turns: the log of a run that stops holds no names", "[app][run][l
     Game g;
     setup(g, "openmoo2-run-no-names");
     g.session.comforts = ComfortFeatures{};
+    g.session.comforts.run_turns = true;  // off at first (S132)
     g.session.run.active = true;
     g.session.run.limit = 10;
     g.session.run.done = 2;
