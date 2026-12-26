@@ -34,11 +34,3 @@ colonies-list (#923); the others are of 2026-12-23, and new-game, research and s
 | wiki/ground-battle.webp | ground battle | rules/ground-battle |
 | wiki/race-relations.webp | relations with the other empires | rules/diplomacy |
 | wiki/leaders.webp | leaders screen | rules/leaders |
-| decisions/q107-1.webp | a) Locked rules are dark: English, for question Q107 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
-| decisions/q107-2.webp | a) Locked rules are dark: German, for question Q107 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
-| decisions/q107-3.webp | b) Locked rules are as bright as the others: English, for question Q107 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
-| decisions/q107-4.webp | b) Locked rules are as bright as the others: German, for question Q107 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
-| decisions/q107-5.webp | The warning after Accept: English, for question Q107 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
-| decisions/q107-6.webp | The warning after Accept: German, for question Q107 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
-| decisions/q107-7.webp | Repairs that came later: English, for question Q107 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
-| decisions/q107-8.webp | Repairs that came later: German, for question Q107 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
