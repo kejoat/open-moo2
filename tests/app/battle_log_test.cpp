@@ -13,6 +13,7 @@
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/turn.hpp"
 
