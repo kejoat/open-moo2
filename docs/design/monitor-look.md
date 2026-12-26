@@ -34,7 +34,7 @@ switched on; with the look off the picture is drawn as before.
 - A film that fills the window ([`videos.md`](videos.md) section 5b) gets the look over the whole window, as if the
   window were the monitor: the lines of a 480 row screen, one curve, black bars included.
 - No graphics card that can do it, or a shader that does not load: plain picture, a warning in the log and a sentence
-  on the settings page. Drawing fails: the same. Frames slower than 40 ms on average over 90 frames: first without
+  on the settings page. Drawing fails: the same. Frames slower than 45 ms on average (a television with 24 pictures a second needs 41.7) over 90 frames: first without
   colour stripes and curve, then off.
 - Linux needs Vulkan (`sdl3[vulkan]` in `vcpkg.json`; SDL loads the driver at run time).
 
