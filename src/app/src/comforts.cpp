@@ -480,8 +480,9 @@ void Comforts::open_book() {
         OPENMOO2_LOG_WARN("app", "{}", screen.error());
         return;
     }
-    stack_.request(box != nullptr || research != nullptr ? ui::Transition::replace(std::move(*screen))
-                                                         : ui::Transition::push(std::move(*screen)));
+    // The boxes with texts of our own (settings, rules) have no page, but give way too.
+    const bool over_box = research != nullptr || (stack_.top() != nullptr && stack_.top()->name() == "help-box");
+    stack_.request(over_box ? ui::Transition::replace(std::move(*screen)) : ui::Transition::push(std::move(*screen)));
 }
 
 // The list of the extra keys.
