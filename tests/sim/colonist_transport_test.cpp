@@ -165,7 +165,7 @@ TEST_CASE("colonists under way are grouped by planet and turn, and the turn of a
         arrived = 0;
         pop_transports_step(
             s, [](int, int) { return 20; },
-            [&](int, int planet, int count, int, bool) { arrived += planet == 2 ? count : 0; });
+            [&](int, int planet, int count, int, bool, SettlersLost) { arrived += planet == 2 ? count : 0; });
     };
     turn();
     CHECK(arrived == 0);
