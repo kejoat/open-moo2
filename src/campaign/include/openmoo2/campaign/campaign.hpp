@@ -205,8 +205,14 @@ struct ReadResult {
     std::optional<Campaign> campaign{};  // empty when there is a mistake
     std::vector<Problem> problems{};
 };
+// Where the files come from. A run that was saved began under the checks of an older program: what only the author can
+// put right, and the game can play on with, is a mistake for the author and a warning for a save (#1410). A check that
+// is added later follows this rule (docs/design/campaign.md, "Checks and saved games").
+enum class FilesFrom : std::uint8_t { author, save };
+
 // Reads and checks campaign.json. The texts are checked separately (texts.hpp).
-[[nodiscard]] ReadResult read_campaign(std::string_view json, std::string_view file = "campaign.json");
+[[nodiscard]] ReadResult read_campaign(std::string_view json, std::string_view file = "campaign.json",
+                                       FilesFrom from = FilesFrom::author);
 
 // All text keys the campaign uses, each once, with the line of the first use.
 struct TextUse {

@@ -95,8 +95,9 @@ void set_money(app::Session& session, std::uint8_t money) {
 }
 
 // Puts a campaign on the running game, as a new map does.
-void put_campaign(app::Session& session, const std::string& json) {
-    const auto package = campaign::open_package(test::small_files(json));
+void put_campaign(app::Session& session, const std::string& json,
+                  campaign::FilesFrom from = campaign::FilesFrom::author) {
+    const auto package = campaign::open_package(test::small_files(json), from);
     if (!package) {
         FAIL(campaign::sentences_of(package.error()));
     }
@@ -302,6 +303,56 @@ TEST_CASE("campaign game: damaged parts of a save are named and the running game
     CHECK_FALSE(app::load_into_session(g.options, g.session, file).has_value());
     CHECK(g.session.save == before);
     CHECK(g.session.campaign == campaign);
+}
+
+TEST_CASE("campaign game: a save from before a new check for authors is loaded and played on (#1410)",
+          "[app][campaign][saves]") {
+    Game g = running_game("campaign-old-check", save::SidecarMode::modern);
+    set_money(g.session, 200);
+    // A present that today's checks refuse: the order refuses it by itself, as the older program's did.
+    put_campaign(g.session,
+                 test::with(test::with(patient(), "\"turn\": 3", "\"turn\": 2"),
+                            "{ \"do\": \"message\", \"from\": \"rival\", \"text\": \"hello\" }",
+                            "{ \"do\": \"give_building\", \"who\": \"rival\", \"place\": \"gate\", \"number\": 11 }"),
+                 campaign::FilesFrom::save);
+    REQUIRE(app::save_to_slot(g.session, 3, "old").empty());
+    auto map =
+        app::load_into_session(g.options, g.session, app::game_save_path(g.session, g.session.save_dir, "SAVE3"));
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map.has_value());
+    REQUIRE(g.session.campaign);
+    for (int turn = 0; turn < 3; ++turn) {
+        REQUIRE(app::end_turn(g.session).empty());
+    }
+    CHECK(g.session.campaign->state.triggers.at(0).times == 1);
+}
+
+TEST_CASE("campaign game: a part only a newer version knows is no damage (#1411)", "[app][campaign][saves]") {
+    Game g = running_game("campaign-newer", save::SidecarMode::modern);
+    set_money(g.session, 200);
+    put_campaign(g.session, patient());
+    save::Sidecar later = app::make_sidecar(g.session);
+    later.campaign_map.emplace_back("later 1");
+    const auto before = g.session.save;
+    const auto campaign = g.session.campaign;
+    const std::string own = later.remake_version;
+    for (const bool newer : {true, false}) {
+        for (const Language language : {Language::english, Language::german}) {
+            CAPTURE(newer, language == Language::german);
+            later.remake_version = newer ? "999.0.0" : own;
+            const fs::path file = g.root / "later.omsave";
+            REQUIRE(save::write_remake_game(file, *g.session.save, later, save::kOriginNewGame, "").empty());
+            g.session.language = language;
+            const auto read = app::load_into_session(g.options, g.session, file);
+            REQUIRE_FALSE(read.has_value());
+            INFO(read.error());
+            const bool german = language == Language::german;
+            CHECK(contains(read.error(), german ? "neueren Version" : "newer version") == newer);
+            CHECK(contains(read.error(), german ? "besch\u00E4digt" : "damaged") == !newer);
+            CHECK(g.session.save == before);
+            CHECK(g.session.campaign == campaign);
+        }
+    }
 }
 
 TEST_CASE("campaign game: a campaign that must not be saved leaves no file", "[app][campaign][saves]") {
