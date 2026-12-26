@@ -40,8 +40,9 @@ executable at import would make the game depend on which installer the player us
   - **Remake (Modern) mode**, the default mode, offers the Classic fixes plus enhancements and rule changes. Its
     "Recommended" preset (the default) is every fix and enhancement, minus those the owner removes from the list.
 - **Options:** `fix.<area>.<name>` (bug fixes; available in both modes) and `opt.<area>.<name>` (rule changes and
-  enhancements; Remake only). Each fix carries a "recommended" flag (no gameplay change). Options are chosen only
-  before a game starts (2026-12-15, open-decisions A5), stored in the save sidecar (ADR 0007), shown as "modified
+  enhancements; Remake only). Each fix carries a "recommended" flag (no gameplay change). Options are chosen
+  before a game starts (2026-12-15, open-decisions A5); in a running game of the Remake those that do it no harm can be changed, too
+  (S130, 2026-12-25, #1094). They are stored in the save sidecar (ADR 0007), shown as "modified
   rules"; in multiplayer the host's options apply.
 - An option is implemented only after the Classic behaviour it changes is verified, so "off" is exact.
 - **Vanilla guarantee test:** Classic with "None", and Remake with all options off, give the vanilla rule-set hash;

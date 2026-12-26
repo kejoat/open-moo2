@@ -248,6 +248,9 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "# Size of the galaxy map, the battles and the long lists: window pixels for each dot of the game. Smaller =\n"
     "# you see more of them, with smaller letters; auto = as large as possible, like all other screens. A number\n"
     "# that does not fit the window counts as the nearest one that does. Only with widescreen = crisp.",
+    // Until batch 147 (#1094): the rules of a running game can be changed.
+    "# The rules and bug fixes are chosen in the Rules window before a new game. A game keeps the rules it was\n"
+    "# started with, in its save; the lines here only fill in the window for the next new game.",
 });
 
 }  // namespace
