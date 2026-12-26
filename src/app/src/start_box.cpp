@@ -55,12 +55,36 @@ std::string_view what_to_do(StartFault fault, bool de) {
               : "Try it once more. If that does not help, install OpenMOO2 again, into the same folder.";
 }
 
+// The game that ran, two sentences at most; empty = there was none.
+std::string your_game(const AfterError& game, bool de) {
+    const std::string file = content::to_utf8(game.file.filename());
+    switch (game.game) {
+        case AfterError::Game::saved:
+            return de ? std::format("Deine Partie wurde vorher gespeichert, in der Datei {}. Die Ladeliste zeigt sie.",
+                                    file)
+                      : std::format("Your game was saved first, in the file {}. The load list shows it.", file);
+        case AfterError::Game::unchanged:
+            return de ? std::format("Du hattest seit dem Laden nichts gespielt: {} ist dein letzter Stand.", file)
+                      : std::format("You had played nothing since loading: {} is where you were.", file);
+        case AfterError::Game::lost:
+            return de ? "Deine Partie konnte dabei nicht gespeichert werden. Dein letzter Spielstand ist noch da."
+                      : "Your game could not be saved. Your last saved game is still there.";
+        case AfterError::Game::none:
+            break;
+    }
+    return {};
+}
+
 }  // namespace
 
-StartBox start_box(StartFault fault, std::string_view reason, const std::filesystem::path& logs, Language language) {
+StartBox start_box(StartFault fault, std::string_view reason, const std::filesystem::path& logs, Language language,
+                   const AfterError& game) {
     constexpr std::size_t kMostLetters = 800;  // a box of the system does not scroll
     const bool de = language == Language::german;
     StartBox box{.title = "OpenMOO2", .text = std::string{what_happened(fault, de)}};
+    if (const std::string text = your_game(game, de); fault == StartFault::running && !text.empty()) {
+        box.text += std::format("\n\n{}", text);
+    }
     if (!reason.empty()) {
         const std::string words = log::untrusted(reason, kMostLetters);
         box.text += std::format("\n\n{}\n{}", de ? "Der Grund:" : "The reason:", words);
