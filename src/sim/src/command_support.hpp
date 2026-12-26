@@ -134,6 +134,8 @@ inline int free_planets_at_star(const EconomyState& st, int c, bool needs_place)
 [[nodiscard]] bool is_diplomacy_order(const Command& command);
 [[nodiscard]] CommandResult apply_diplomacy_command(TurnState& ts, const TurnRules& rules, const Command& command);
 // Founding colonies and outposts (commands_colonise.cpp).
+// The settlers that ask at the star wait for a free colony record; the star is done for this turn.
+[[nodiscard]] CommandResult settlers_wait(TurnState& ts, const TurnRules& rules, PlayerId player, int star);
 [[nodiscard]] CommandResult apply_colonise_command(TurnState& ts, const TurnRules& rules, PlayerId player,
                                                    const ColoniseShip& order);
 [[nodiscard]] CommandResult apply_colonise_command(TurnState& ts, const TurnRules& rules, PlayerId player,

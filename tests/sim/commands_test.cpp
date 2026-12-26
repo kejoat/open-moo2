@@ -1301,6 +1301,22 @@ TEST_CASE("commands: the colonise question after an arrival", "[commands]") {
         CHECK(s.planets.u16(0, 0) == 0xFFFF);
         CHECK(s.ships.u8(ship, 0x64) == 0);
         CHECK(next_colonise_question(s, kPlayer));
+        // The player has read why: the star is done for this turn, and the ship is still there.
+        const Command wait{.player = kPlayer, .order = ReadReport{.kind = ReadReport::Kind::no_room, .number = 0}};
+        CHECK(to_text(wait) == "read 0 6 0");
+        const auto back = parse_command(to_text(wait));
+        REQUIRE(back);
+        CHECK(*back == wait);
+        s.colonies.w8(s.num_colonies, 1, kPlayer);  // with a record left the question wants an answer
+        CHECK(apply_command(s, rules, wait).refusal == CommandRefusal::not_possible);
+        s.colonies.w8(s.num_colonies, 1, 0xFF);
+        CHECK(apply_command(s, rules,
+                            {.player = kPlayer, .order = ReadReport{.kind = ReadReport::Kind::no_room, .number = 1}})
+                  .refusal == CommandRefusal::bad_star);
+        REQUIRE(apply_command(s, rules, wait).ok());
+        CHECK(!next_colonise_question(s, kPlayer));
+        CHECK(s.ships.u8(ship, 0x64) == 0);
+        CHECK(s.ships.u16(ship, 0x1C) == 0);  // its order stays for the next turn
     }
     SECTION("YES with an outpost ship founds a bare outpost record") {
         s.ships.w8(ship, 0x11, 4);
