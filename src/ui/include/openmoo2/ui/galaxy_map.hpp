@@ -259,6 +259,7 @@ public:
     void set_camera(MapCamera* camera);
     // Remake (#600): the setting for the seamless zoom, read all the time like the overlays. Null = off.
     void set_seamless(const bool* on);
+    [[nodiscard]] bool takes_wheel_parts() const noexcept override { return seamless(); }
     // Remake (#1005): whether the map looks deep with it, read all the time. Null = off.
     void set_depth(const bool* on) noexcept { depth_ = on; }
     // A zoomed-in map shows this galaxy point in its middle, as far as the limits allow; at once.
