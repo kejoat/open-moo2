@@ -38,6 +38,8 @@ struct DiplomacyRules {
     bool fix_secret_attacks = false;       // fix.ai.secret_attacks: a plan notes the empire it is against (#985)
     bool fix_joint_war_price = false;      // fix.diplomacy.joint_war_price: by the strength of the right empire (#1266)
     bool fix_demand_dear_tech = false;     // fix.diplomacy.demand_dear_tech: a very high price stays a price (#1226)
+    bool fix_exchange_demanded_tech =
+        false;  // fix.diplomacy.exchange_demanded_tech: no exchange for what was just demanded (#1227)
 
     // Reads and validates every diplomacy.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<DiplomacyRules, std::string> from_rule_file(const RuleFile& file);

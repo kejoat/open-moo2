@@ -515,6 +515,43 @@ TEST_CASE("audience scene: the exchange of technology picks a line, asks, then s
           sim::to_text(sim::Command{.player = 0, .order = sim::ExchangeTech{.other = 2, .give = 0, .take = 6}}));
 }
 
+// 1.31 keeps the line of a technology that was demanded a moment before; with the repair the result names it (#1227).
+TEST_CASE("audience scene: a demanded technology leaves the list of the exchange", "[ui][audience][diplomacy]") {
+    for (const bool fix : {false, true}) {
+        CAPTURE(fix);
+        auto a = std::make_shared<ui::AudienceArt>(*art_with_menus());
+        a->demand_menu = {
+            "actions", {"war on", "peace with", "break", "5%", "10%", "spying", "tech", "system", "fleet", "cancel"}};
+        a->exchange_heading = "what tech";
+        a->cancel = "cancel";
+        a->tech_names.assign(83 + 20, "t");
+        sim::AudienceView v = talking_view();
+        v.offers.demand = {false, false, false, false, false, false, true, false, false};
+        v.offers.demand_techs = {5, 6};
+        v.offers.exchange = {{5, 7}, {6, 8}};
+        ui::AudienceScreen screen(v, a);
+        ui::AudienceHandlers h;
+        h.send = [&](const sim::Command& c, bool) {
+            sim::CommandResult r;
+            r.answer = 1;
+            r.reply = 0xA9;
+            if (fix) {
+                r.exchange_line_gone = std::get<sim::Demand>(c.order).target;
+            }
+            return r;
+        };
+        h.refresh = [v] { return std::optional<sim::AudienceView>{v}; };
+        screen.set_handlers(h);
+        skip_entrance(screen);
+        screen.handle(click_at(60, entry_y(2)));  // demand
+        screen.handle(click_at(60, entry_y(6)));  // a technology
+        screen.handle(click_at(60, entry_y(0)));  // the first one
+        screen.handle(click_at(60, entry_y(4)));  // exchange technology
+        REQUIRE(screen.state().level == ui::AudienceLevel::pick);
+        CHECK(screen.state().pick.entries.size() == (fix ? 2 : 3));  // with cancel
+    }
+}
+
 TEST_CASE("audience scene: the system demand and gift list the stars the save layer found",
           "[ui][audience][diplomacy]") {
     auto a = std::make_shared<ui::AudienceArt>(*art_with_menus());

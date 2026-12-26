@@ -769,6 +769,37 @@ TEST_CASE("diplomacy commands: an exchange of technology names what cannot chang
     CHECK(s.rng.rnd(1000) == rng_before.rnd(1000));  // no draw was made
 }
 
+TEST_CASE("diplomacy commands: an exchange for a technology demanded a moment before (#1227)",
+          "[commands][diplomacy][fixes]") {
+    constexpr int kTaken = 130, kGiven = 129;
+    for (const bool fix : {false, true}) {
+        CAPTURE(fix);
+        TurnRules rules = classic_rules();
+        rules.diplomacy.fix_exchange_demanded_tech = fix;
+        TurnState s = poor_and_rich(90);
+        s.players.w8(kAi, dip::kAppState + kGiven, 0);
+        s.players.w8(kHuman, dip::kAppState + kGiven, 3);
+        // The demand: tried until the empire says yes.
+        CommandResult r;
+        TurnState t = s;
+        for (std::uint32_t seed = 1; seed <= 400 && r.answer != 1; ++seed) {
+            t = s;
+            t.rng = Rng(seed * 7919U);
+            r = apply_command(t, rules, cmd(Demand{.other = kAi, .kind = 6, .target = kTaken}));
+            REQUIRE(r.ok());
+        }
+        REQUIRE(r.answer == 1);
+        REQUIRE(t.players.u8(kHuman, dip::kAppState + kTaken) == 3);
+        CHECK(r.exchange_line_gone == (fix ? std::optional<std::uint16_t>{kTaken} : std::nullopt));
+        // The line of the list that is still open: 1.31 takes the other technology and gives nothing for it.
+        const auto before = t.players.bytes();
+        r = apply_command(t, rules, cmd(ExchangeTech{.other = kAi, .give = kGiven, .take = kTaken}));
+        CHECK(r.ok() == !fix);
+        CHECK((t.players.u8(kAi, dip::kAppState + kGiven) == 3) == !fix);
+        CHECK((t.players.bytes() == before) == fix);
+    }
+}
+
 TEST_CASE("diplomacy commands: a refused demand is war, or a plan when the empire has picked a planet (#270)",
           "[commands][diplomacy]") {
     // Recorded in the running original: two such demands in one game, refused one after the other.
