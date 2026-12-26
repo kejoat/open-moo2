@@ -261,6 +261,9 @@ TEST_CASE("settings pages: what the program wrote down while a page was open sta
     stored.game.new_game.players = 3;
     const ComfortSettings now = app::settings_of_page(page, stored);
     CHECK(now.tutorial_offered);
+    // "Show tips again" on the page counts: a tip never comes while a page is open.
+    stored.tip_wait_all_told = true;
+    CHECK_FALSE(app::settings_of_page(page, stored).tip_wait_all_told);
     CHECK(now.game.last_slot == 7);
     CHECK(now.game.new_game.players == 3);
     CHECK(now.music_volume == 30);

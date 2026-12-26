@@ -20,6 +20,7 @@
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/sim/colonies_list_view.hpp"
+#include "openmoo2/sim/design_editor.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/comfort_layer.hpp"
@@ -74,6 +75,12 @@ public:
     // A mouse event on its way to the screens (tooltips follow the pointer). True when they must not get it: the wheel
     // over a list while `wheel_lists` is off.
     [[nodiscard]] bool mouse(const ui::InputEvent& event);
+    // Once per picture and before the input: offers the open screens what the Remake adds to their buttons (#1053).
+    // While Shift is held TURN shows RUN and DESIGN of the build screen FILL. `guided`: the guide of a campaign holds
+    // the input, no button changes then.
+    void look(bool shift, bool guided);
+    // Called when a tip has been told, so that it does not come again (ComfortSettings::tip_wait_all_told).
+    void on_tip_told(std::function<void()> told) { tip_told_ = std::move(told); }
     // One step of the screen clock, after the stack's.
     void tick();
     // Draws the message over the finished picture.
@@ -101,7 +108,15 @@ private:
     void mark_ships(ui::FleetMark what);
     void send_to_last_destination();
     void toggle_exploring();
-    bool fill_designs();  // the free ship design slots (#700, design_fill.cpp)
+    // Filling ship designs (design_fill.cpp).
+    void fill_ship(sim::DesignEditor& design);
+    bool press_fill_ship();
+    void fill_designs();
+    void tell_game_designs();
+    void show_tip();  // the tip after the third single WAIT of a battle
+    // "Shift + W: all ships wait" with the player's own key; empty without one.
+    [[nodiscard]] std::string key_line(std::string_view action, std::string_view english,
+                                       std::string_view german) const;
     // `what`: for the log. `star`: the one the message names.
     void message(std::string_view what, std::string_view english, std::string_view german,
                  std::optional<std::size_t> star = std::nullopt);
@@ -125,6 +140,8 @@ private:
     std::shared_ptr<const render::FontSet> fonts_{};
     render::Size picture_{640, 480};        // of the last drawn picture: the map's panel sits at its right border
     const ui::Screen* last_top_ = nullptr;  // the tooltip belongs to this screen
+    bool guided_ = false;
+    std::function<void()> tip_told_{};
     std::shared_ptr<const save::SaveFile> colonies_of_{};
     std::optional<sim::ColoniesListView> colonies_{};
     const ui::Screen* marked_map_ = nullptr;  // the map that has the marks of this state

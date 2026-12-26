@@ -14,10 +14,12 @@
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/button_words.hpp"
 #include "openmoo2/ui/colony_panel.hpp"
 #include "openmoo2/ui/design_info.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/planet_words.hpp"
+#include "openmoo2/ui/quiet_line.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
 #include "openmoo2/ui/wrapped_text.hpp"
 
@@ -432,6 +434,8 @@ Expected<std::shared_ptr<const BuildScreenArt>, std::string> load_build_screen_a
     art->refit_pressed = load(kBuildArchive, kRefitEntry, 1);
     art->design = load(kBuildArchive, kDesignEntry);
     art->design_pressed = load(kBuildArchive, kDesignEntry, 1);
+    art->fill = respelled(art->design, nullptr, button_word(ButtonWordKind::build_fill));
+    art->fill_pressed = respelled(art->design, art->design_pressed, button_word(ButtonWordKind::build_fill_held));
     art->repeat = load(kBuildArchive, kRepeatEntry, 0);
     art->repeat_on = load(kBuildArchive, kRepeatEntry, 1);
     art->trade_goods_picture = load("COLONY2.LBX", 7);
@@ -849,8 +853,23 @@ void draw_buttons(Surface& surface, const BuildScreenArt& art, const sim::BuildS
     button(BuildButton::ok, art.ok, art.ok_pressed, kBuildOkAt);
     if (view.design_buttons && !state.popup_open) {
         button(BuildButton::refit, art.refit, art.refit_pressed, kBuildRefitAt);
-        button(BuildButton::design, art.design, art.design_pressed, kBuildDesignAt);
+        const bool fill = state.fill && art.fill;
+        button(BuildButton::design, fill ? art.fill : art.design, fill ? art.fill_pressed : art.design_pressed,
+               kBuildDesignAt);
     }
+}
+
+// The quiet line under the ship list, down to the rail below it, as far as the list leaves room (#1053, Remake).
+void draw_fill_line(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
+                    const BuildQueueEditor& editor, const BuildScreenState& state, const BuildLayout& layout) {
+    if (state.fill_line.empty() || state.popup_open || !art.fonts) {
+        return;
+    }
+    const std::size_t rows = build_ship_list(view, editor).size();
+    const BuildListPlace place = layout.ships(rows);
+    const std::int32_t top = place.at(0).y + place.pitch * static_cast<std::int32_t>(rows);
+    const std::int32_t bottom = kBuildShipListBottom + layout.rows;
+    draw_quiet_line(surface, *art.fonts, state.fill_line, {place.x, top, place.width, bottom - top}, QuietAlign::left);
 }
 
 }  // namespace
@@ -900,6 +919,7 @@ void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::B
     draw_queue(surface, art, view, editor, state, layout);
     draw_selection(surface, art, view, editor, state, layout);
     draw_buttons(surface, art, view, editor, state, layout);
+    draw_fill_line(surface, art, view, editor, state, layout);
 }
 
 // See the header.
@@ -914,6 +934,23 @@ BuildScreen::BuildScreen(sim::BuildScreenView view, std::shared_ptr<const BuildS
       editor_(view_) {
     OPENMOO2_LOG_DEBUG("ui", "build screen opens: colony {}, {} ship entries, design buttons {}", view_.colony,
                        view_.ships.size(), view_.design_buttons);
+}
+
+void BuildScreen::offer_fill(bool now, std::string line) {
+    state_.fill = now && fill_ && art_ && art_->fill && view_.design_buttons;
+    fill_line_ = fill_ && view_.design_buttons ? std::move(line) : std::string{};
+    state_.fill_line = on_design_ ? fill_line_ : std::string{};
+}
+
+// The free designs get their ships; the mode of the button ends, as with any other button.
+bool BuildScreen::press_fill() {
+    if (!fill_ || !view_.design_buttons) {
+        return false;
+    }
+    OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: the free designs are filled", view_.colony);
+    state_.design_mode = false;
+    fill_();
+    return true;
 }
 
 // The layout and the larger frame follow the canvas.
@@ -1316,6 +1353,9 @@ Transition BuildScreen::release_button(BuildButton button) {
             // Without the technologies the original answers with its notice, else the two popups open.
             return view_.refit_known ? open_refit() : notice(BuildNotice::no_refit);
         case BuildButton::design:
+            if (state_.fill && press_fill()) {
+                break;
+            }
             state_.design_mode = true;
             editor_.stop_repeat();
             break;
@@ -1496,7 +1536,8 @@ std::vector<HeldButton> BuildScreen::held_buttons() const {
         button(art_->repeat, art_->repeat_on, kBuildRepeatAt)};
     if (view_.design_buttons) {
         out.push_back(button(art_->refit, art_->refit_pressed, kBuildRefitAt));
-        out.push_back(button(art_->design, art_->design_pressed, kBuildDesignAt));
+        out.push_back(state_.fill ? button(art_->fill, art_->fill_pressed, kBuildDesignAt)
+                                  : button(art_->design, art_->design_pressed, kBuildDesignAt));
     }
     // The lines of the lists have fields without a picture.
     const std::size_t buildings = build_building_list(art_->texts, view_).size();
@@ -1525,6 +1566,7 @@ Transition BuildScreen::handle(const InputEvent& event) {
     }
     if (event.type == InputEvent::Type::mouse_move) {
         hover(event.pos);
+        on_design_ = button_at(event.pos) == BuildButton::design;
         state_.pressed = held_ != BuildButton::none && button_at(event.pos) == held_ ? held_ : BuildButton::none;
         return Transition::stay();
     }

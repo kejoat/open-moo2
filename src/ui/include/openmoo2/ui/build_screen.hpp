@@ -118,6 +118,7 @@ struct BuildScreenArt {
     std::shared_ptr<const render::Sprite> refit_pressed{};
     std::shared_ptr<const render::Sprite> design{};
     std::shared_ptr<const render::Sprite> design_pressed{};
+    std::shared_ptr<const render::Sprite> fill{}, fill_pressed{};  // that button with the word FILL (#1053, Remake)
     std::shared_ptr<const render::Sprite> repeat{};
     std::shared_ptr<const render::Sprite> repeat_on{};
     std::shared_ptr<const render::Sprite> trade_goods_picture{};  // COLONY2.LBX 7
@@ -159,6 +160,8 @@ struct BuildScreenState {
     // tables of this screen's palette, not the colony's, so a few translucent pixels look different from then on.
     bool redrawn = false;
     std::uint32_t frame = 0;  // screen ticks (60 Hz): the design under the pointer blinks in DESIGN mode
+    bool fill = false;        // DESIGN shows FILL and fills the free designs (#1053, Remake)
+    std::string fill_line{};  // the quiet line below the ship list while the pointer is on DESIGN; empty = none
 };
 
 // The sorted building list of the screen: trade goods, housing, then the ids sorted by name.
@@ -220,6 +223,20 @@ public:
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
 
     void set_refit_design(OpenRefitDesign open) { open_refit_design_ = std::move(open); }
+    // The second use of DESIGN (#1053, Remake): `fill` puts ships into the free designs; none = there is no second use.
+    void set_fill(std::function<void()> fill) { fill_ = std::move(fill); }
+    [[nodiscard]] bool fills() const noexcept { return static_cast<bool>(fill_); }
+    // `now`: the button shows FILL and does it. `line`: what the quiet line says about it while the pointer is there.
+    void offer_fill(bool now, std::string line);
+    // The key for it; false = not now.
+    bool press_fill();
+    // The designs were changed while this screen is on top: `read` reads the lists anew (designs_changed).
+    void set_designs_reader(std::function<void()> read) { read_designs_ = std::move(read); }
+    void show_designs() {
+        if (read_designs_) {
+            read_designs_();
+        }
+    }
     // A design was stored while the screen was open: the lists, prices and pictures of `view` replace the old ones, the
     // edited queue stays.
     void designs_changed(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art);
@@ -280,6 +297,10 @@ private:
     Switch other_colony_;
     OpenDesign open_design_;
     OpenRefitDesign open_refit_design_{};
+    std::function<void()> fill_{};
+    std::function<void()> read_designs_{};
+    std::string fill_line_{};
+    bool on_design_ = false;  // the pointer is on DESIGN
     bool drop_endless_ = false;
     BuildQueueEditor editor_;
 

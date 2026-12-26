@@ -111,11 +111,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_ship_design_screen(Sessi
             return ui::Transition::pop();
         };
     }
-    auto screen = make_screen(session, *source, std::move(*design), std::move(open), std::move(store));
-    if (screen) {
-        dynamic_cast<ui::ShipDesignScreen&>(**screen).on_slots_changed(std::move(stored));
-    }
-    return screen;
+    return make_screen(session, *source, std::move(*design), std::move(open), std::move(store));
 }
 
 // The design screen for refitting `ship`; BUILD hands the design back.

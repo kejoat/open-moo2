@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <tuple>
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/commands.hpp"
@@ -284,4 +285,110 @@ TEST_CASE("design fill: the order has its own word and is checked like the playe
     std::get<StoreDesign>(wrong.order).design.computer = 5;
     ts.players.w8(0, kTechState + rules().design.computer[5][0], 0);
     CHECK_FALSE(apply_command(ts, rules(), wrong).ok());
+}
+
+namespace {
+
+// The ship of a slot as the design screen opens it, on a hull class.
+DesignEditor ship_on(const DesignState& s, int hull) {
+    DesignEditor ship(rules().design, rules().combat, s, 0, 0);
+    ship.set_hull(hull);
+    ship.clear();
+    return ship;
+}
+constexpr int kRich = 1'000'000;
+
+}  // namespace
+
+TEST_CASE("fill a ship: every hull of every age is legal and full, and the same technology gives the same (#1053)",
+          "[sim][design_fill]") {
+    for (const int tier : {1, 2, 4, 8, 12, 15, 18}) {
+        const DesignState s = empire(tier);
+        for (int hull = 0; hull < 4; ++hull) {
+            INFO("technology up to tier " << tier << ", hull " << hull);
+            DesignEditor ship = ship_on(s, hull);
+            const DesignSpec bare = ship.spec();
+            const ShipFill done = fill_ship(ship, kRich);
+            const DesignSpec d = ship.spec();
+            INFO(design_to_text(d));
+            CHECK(done.weapons > 0);
+            CHECK_FALSE(done.money);
+            CHECK(d.weapons[0].weapon != 0);
+            CHECK_FALSE(check_design(rules().design, s, 0, 0, d).has_value());
+            // Hull, picture, name, shield and computer are the player's.
+            CHECK(std::tie(d.name, d.hull, d.picture, d.shield, d.computer) ==
+                  std::tie(bare.name, bare.hull, bare.picture, bare.shield, bare.computer));
+            CHECK(std::ranges::count_if(d.specials, [](int id) { return id != 0; }) == done.systems);
+            DesignEditor again = ship_on(s, hull);
+            fill_ship(again, kRich);
+            CHECK(again.spec() == d);
+            // No further weapon of the ship fits.
+            for (int k = 0; k < kDesignPartSlots; ++k) {
+                if (ship.weapon_at(k) != 0) {
+                    DesignEditor more = ship;
+                    CHECK_FALSE(more.add_weapon(k));
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("fill a ship: what the player chose stays, in its place and its number (#1053)", "[sim][design_fill]") {
+    const DesignState s = empire(12);
+    DesignEditor ship = ship_on(s, 3);
+    ship.store_weapon(0, ship.weapon_choice(0, kSmallBomb));
+    REQUIRE(ship.weapon_at(0) == kSmallBomb);
+    REQUIRE(ship.add_weapon(0));
+    int special = 0;
+    for (const DesignSpecialOption& o : ship.special_options(0)) {
+        if (o.special != 0 && o.fits && ship.pick_special(0, o.special) == DesignPick::done) {
+            special = o.special;
+            break;
+        }
+    }
+    REQUIRE(special != 0);
+    REQUIRE(ship.view().can_build);
+    const DesignSpec before = ship.spec();
+    const ShipFill done = fill_ship(ship, kRich);
+    CHECK(done.weapons > 0);
+    CHECK(ship.spec().weapons[0] == before.weapons[0]);
+    CHECK(ship.spec().specials[0] == special);
+    CHECK(ship.view().can_build);
+    // All weapon slots taken by the player: nothing is added to his stacks.
+    DesignEditor full = ship_on(s, 3);
+    for (int k = 0; k < kDesignPartSlots; ++k) {
+        full.store_weapon(k, full.weapon_choice(k, kSmallBomb));
+    }
+    REQUIRE(full.weapon_at(kDesignPartSlots - 1) == kSmallBomb);
+    const auto stacks = full.spec().weapons;
+    CHECK(fill_ship(full, kRich).weapons == 0);
+    CHECK(full.spec().weapons == stacks);
+}
+
+TEST_CASE("fill a ship: it costs no more than it may, but a dear hull gets weapons too (#1053)", "[sim][design_fill]") {
+    const DesignState s = empire(12);
+    DesignEditor rich = ship_on(s, 3);
+    const int bare = rich.price();
+    fill_ship(rich, kRich);
+    const int most = bare + (rich.price() - bare) * 3 / 4;
+    REQUIRE(most > bare + bare / 2);
+    DesignEditor ship = ship_on(s, 3);
+    const ShipFill held = fill_ship(ship, most);
+    CHECK(held.money);
+    CHECK(held.weapons > 0);
+    CHECK(ship.price() <= most);
+    // No colony that builds anything: half the price of the bare ship again.
+    DesignEditor poor = ship_on(s, 3);
+    CHECK(fill_ship(poor, 0).weapons > 0);
+    CHECK(poor.price() <= bare + bare / 2);
+    // The ship costs more already: nothing is added, and it says why.
+    DesignEditor own = rich;
+    own.pick_special(0, 0);
+    own.remove_weapon(0);
+    REQUIRE(own.price() >= bare + bare / 2);
+    const DesignSpec before = own.spec();
+    const ShipFill none = fill_ship(own, 0);
+    CHECK(none.money);
+    CHECK(none.weapons == 0);
+    CHECK(own.spec() == before);
 }

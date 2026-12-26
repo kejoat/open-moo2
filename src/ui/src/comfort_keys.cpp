@@ -53,7 +53,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'o', ComfortAction::same_destination}}};
 
 // The list behind F1.
-constexpr std::array<KeyHelp, 43> kHelp{{
+constexpr std::array<KeyHelp, 46> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
     {"P  or  F3", "P  oder  F3", "Planets", "Planeten", &ComfortFeatures::screen_keys},
@@ -80,8 +80,13 @@ constexpr std::array<KeyHelp, 43> kHelp{{
     {"W / K", "W / K", "Fleet: armed / one class", "Flotte: kampffähige / eine Klasse", &ComfortFeatures::fleet_keys},
     {"O", "O", "Fleet: to the last destination", "Flotte: zum letzten Ziel", &ComfortFeatures::fleet_keys},
     {"E", "E", "Fleet: explore by itself", "Flotte: selbst erkunden", &ComfortFeatures::scouts},
-    {"F", "F", "Ship design: fill free slots", "Schiffsentwurf: freie Plätze füllen", &ComfortFeatures::design_fill,
+    {"F", "F", "Ship design: fill this ship", "Schiffsentwurf: dieses Schiff füllen", &ComfortFeatures::design_fill,
      "design_fill"},
+    {"1 to 5", "1 bis 5", "Ship design: show this design", "Schiffsentwurf: diesen Entwurf zeigen", nullptr,
+     "design_slots"},  // keys nobody can change, as those of the campaign's goals
+    {"Shift + D", "Umschalt + D", "Build screen: fill free designs", "Bauliste: freie Entwürfe füllen",
+     &ComfortFeatures::design_fill, "fill_designs"},
+    {"O", "O", "Campaign: the goals again", "Kampagne: die Ziele noch einmal", nullptr, kCampaignKeyLine},
     {"M G D V", "M G D V", "List: morale, growth, distance, people", "Liste: Moral, Wachstum, Abstand, Volk",
      &ComfortFeatures::screen_keys},
     {"N / K", "N / K", "Leaders, wide: names / card", "Anführer, breit: Namen / Steckbrief",
@@ -253,6 +258,9 @@ std::optional<ComfortAction> comfort_action(std::string_view screen, const Input
     if (event.key == Key::character && on.design_fill && !event.shift && event.character == 'f' &&
         screen == "ship-design") {
         return ComfortAction::design_fill;
+    }
+    if (event.key == Key::character && on.design_fill && event.shift && event.character == 'd' && screen == "build") {
+        return ComfortAction::fill_designs;
     }
     if (event.key == Key::character && on.scouts && !event.shift && event.character == 'e' &&
         (screen == kFleetPanel || screen == kFleets)) {

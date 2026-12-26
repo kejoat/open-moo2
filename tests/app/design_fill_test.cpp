@@ -216,13 +216,6 @@ TEST_CASE("fill designs: what the key made is renewed with new technology, until
     CHECK(r.free == 4);
     CHECK(r.filled == 4);
     CHECK(slot_bytes(s, 0, 2) == own);
-    // The slot whose design is being changed on the screen is left out.
-    change(s, [](sim::TurnState& ts) { ts.players.w8(0, kTechState + load_rules()->design.computer[3][0], 3); });
-    const auto open = slot_bytes(s, 0, 3);
-    const auto with_open = app::fill_free_designs(s, 3);
-    CHECK(with_open.kept_open);
-    CHECK(with_open.filled == 3);
-    CHECK(slot_bytes(s, 0, 3) == open);
 }
 
 TEST_CASE("fill designs: one key press is one step to take back, and draws no number", "[app][design_fill][undo]") {
@@ -401,4 +394,28 @@ TEST_CASE("fill designs: real games of every age get legal ships (needs MOO2_SAV
     }
     WARN("empires " << empires << ", ships " << ships);
     CHECK(empires > 0);
+}
+
+TEST_CASE("fill designs: a ship may cost what the best colony builds in twenty turns (#1053)", "[app][design_fill]") {
+    sim::ColoniesListView view;
+    CHECK(app::best_production(view) == 0);
+    view.rows.resize(3);
+    view.rows[0].industry = 12;
+    view.rows[1].industry = 31;
+    view.rows[2].industry = -4;
+    CHECK(app::best_production(view) == 31);
+    CHECK(app::kFillTurns == 20);
+}
+
+TEST_CASE("fill designs: the player is told what was added and why space is left (#1053)", "[app][design_fill]") {
+    const auto words = [](int weapons, int systems, bool money, bool room) {
+        return app::ship_fill_words({.weapons = weapons, .systems = systems, .money = money}, 620, room);
+    };
+    CHECK(words(1, 2, false, false).english == "Ship filled: 1 weapon, 2 systems");
+    CHECK(words(3, 1, false, false).german == "Schiff gefüllt: 3 Waffen, 1 System");
+    CHECK(words(3, 1, true, false).english == "Ship filled: 3 weapons, 1 system");  // full all the same
+    CHECK(words(3, 1, true, true).english.find("20 turns (620)") != std::string::npos);
+    CHECK(words(3, 1, true, true).german.find("20 Spielzügen baut (620)") != std::string::npos);
+    CHECK(words(0, 0, false, false).english == "Nothing more fits into this ship");
+    CHECK(words(0, 0, true, true).german.starts_with("Nichts dazu"));
 }

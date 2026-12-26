@@ -96,7 +96,8 @@ TEST_CASE("input script: the keys of the number pad and Num Lock (#810)", "[app]
     }
     // A key above the letters is no pad key; wrong names and words are errors.
     CHECK(app::parse_input_script("at 1 key 7\n", "s.txt")->events[0].pad_key == 0);
-    for (const char* bad : {"at 1 key pad_10\n", "at 1 key pad_\n", "at 1 numlock\n", "at 1 numlock yes\n"}) {
+    for (const char* bad : {"at 1 key pad_10\n", "at 1 key pad_\n", "at 1 numlock\n", "at 1 numlock yes\n",
+                            "at 1 shift\n", "at 1 shift down\n"}) {
         CAPTURE(bad);
         CHECK_FALSE(app::parse_input_script(bad, "s.txt"));
     }
@@ -291,4 +292,13 @@ TEST_CASE("input script: the German keys come as the platform reports them", "[a
     CHECK(static_cast<unsigned char>(script->events[0].event.character) == 0xE4);
     CHECK(script->events[0].event.shift);
     CHECK(static_cast<unsigned char>(script->events[1].event.character) == 0xDF);
+}
+
+TEST_CASE("input script: Shift held down and let go (#1053)", "[app][input-script]") {
+    const auto r = app::parse_input_script("at 1 shift on\nat 2 click 5 6\nat 3 shift off\n", "s.txt");
+    REQUIRE(r);
+    REQUIRE(r->events.size() == 5);
+    CHECK(r->events[0].shift == true);
+    CHECK_FALSE(r->events[1].shift.has_value());
+    CHECK(r->events[4].shift == false);
 }

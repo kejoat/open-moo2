@@ -4363,13 +4363,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
     // DESIGN: the design screen over the build screen, on the slot that was clicked. A stored design shows in the
     // build screen's lists at once; `self` is the build screen, which stays below the design screen.
     auto self = std::make_shared<ui::BuildScreen*>(nullptr);
-    auto design = [&session, self, colony](int slot) -> ui::Transition {
-        auto screen = open_ship_design_screen(session, slot, [&session, self, colony] {
-            auto next = load_build_screen(session, colony);
-            if (next && *self != nullptr) {
-                (*self)->designs_changed(std::move(next->view), std::move(next->art));
-            }
-        });
+    const std::function<void()> read_designs = [&session, self, colony] {
+        auto next = load_build_screen(session, colony);
+        if (next && *self != nullptr) {
+            (*self)->designs_changed(std::move(next->view), std::move(next->art));
+        }
+    };
+    auto design = [&session, read_designs](int slot) -> ui::Transition {
+        auto screen = open_ship_design_screen(session, slot, read_designs);
         if (!screen) {
             OPENMOO2_LOG_WARN("app", "{}", screen.error());
             return ui::Transition::stay();
@@ -4379,6 +4380,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
     auto screen = std::make_unique<ui::BuildScreen>(std::move(loaded->view), std::move(loaded->art), std::move(commit),
                                                     std::move(buy), std::move(other), std::move(design));
     *self = screen.get();
+    screen->set_designs_reader(read_designs);
     screen->set_buy_with([&session](const sim::SetBuildQueue& queue) { return buy_flow(session, queue); });
     screen->set_drop_endless(session.options.drop_endless_items);
     screen->set_refresh([&session, colony, from_colonies_list](ui::BuildScreen& shown) {
@@ -5288,7 +5290,13 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
     };
     Comforts comforts(options, session, stack, comfort);
-    EdgeScroll edge_scroll;  // the map at the window's edge (#437, Remake)
+    // A tip was told (#1053): it does not come again, in the next run neither.
+    comforts.on_tip_told([&] {
+        stored.tip_wait_all_told = comfort.tip_wait_all_told = true;
+        store_settings();
+    });
+    bool script_shift = false;  // Shift is held down in an input script
+    EdgeScroll edge_scroll;     // the map at the window's edge (#437, Remake)
     // The question of the first start (#306, #1068); its answer goes to the settings file.
     TutorialOffer tutorial(session, stack,
                            tutorial_may_offer(options, classic_mode) && !settings_file.empty() &&
@@ -5552,7 +5560,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         // Platform events become screen events. Which point of the pointer counts depends on the pointer that is seen.
         stack.set_system_pointer(!own_pointer());
         window.take_text(!stack.empty() && stack.top()->takes_text());
-        for (const platform::Event& e : window.poll_events()) {
+        const std::vector<platform::Event> events = window.poll_events();
+        const auto look = [&] { comforts.look(script_shift || window.shift_held(), guide.locks()); };
+        look();
+        for (const platform::Event& e : events) {
             switch (e.type) {
                 case platform::EventType::quit:
                     if (e.by_system) {
@@ -5635,6 +5646,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             const ScriptedEvent& next = script.events[next_event++];
             if (next.close_window) {  // checked at the start: the folder is the run's own (#576)
                 close_window(true, false);
+                continue;
+            }
+            if (next.shift) {
+                script_shift = *next.shift;
+                look();
                 continue;
             }
             if (next.window.w > 0) {
@@ -5740,6 +5756,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 }
             }
         }
+        look();  // a screen may be new since the events
         // Sound, layout, drawing and screenshots.
         sync_game_audio();
         keeper.look();

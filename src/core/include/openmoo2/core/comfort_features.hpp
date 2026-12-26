@@ -35,10 +35,11 @@ struct ComfortFeatures {
     bool find_by_name = true;      // J finds a star, colony, fleet or leader (#298)
     bool map_notes = true;         // the player's own notes on the map (#304)
     bool scouts = true;            // a key lets ships explore by themselves (#301)
-    bool design_fill = true;       // F on the ship design screen fills the free design slots (#700)
+    bool design_fill = true;       // FILL and F fill the ship on the design screen, Shift + D the free designs (#700)
     bool battle_forecast = false;  // how a battle would probably end, before the attack (#303)
     bool undo_orders = true;       // U takes back the orders of the turn (#302)
     bool replays = true;           // the game is recorded and can be watched again (#300)
+    bool tips = true;              // a tip that comes once, for a key that is switched on (#1053)
     bool encyclopedia = true;      // H opens the encyclopedia and the technology tree (#305)
     // They show something the player did not ask for, but help everybody: on by default (#433).
     bool turn_warning = true;    // a question before ending a turn with idle colonies or without a research project
@@ -96,6 +97,7 @@ struct ComfortFeatures {
                 .battle_forecast = false,
                 .undo_orders = false,
                 .replays = false,
+                .tips = false,
                 .encyclopedia = false,
                 .turn_warning = false,
                 .tooltips = false,
@@ -188,9 +190,11 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
     {"scouts", &ComfortFeatures::scouts, "Ships explore by themselves", "Schiffe erkunden selbstständig",
      "Fleet panel and fleets screen: {explore} sends the marked warships from star to unexplored star.",
      "Flottenfenster und Flottenbildschirm: {explore} schickt markierte Kriegsschiffe zu unerforschten Sternen."},
-    {"design_fill", &ComfortFeatures::design_fill, "Fill free ship designs", "Freie Schiffsentwürfe füllen",
-     "Ship design screen: {design_fill} puts sensible ships into the free slots; your own designs stay as they are.",
-     "Schiffsentwurf: {design_fill} füllt freie Entwürfe mit sinnvollen Schiffen; deine eigenen bleiben."},
+    {"design_fill", &ComfortFeatures::design_fill, "Fill ship designs", "Schiffsentwürfe füllen",
+     "Ship design: {design_fill} or FILL fills this ship, what you chose stays. Build screen: {fill_designs} fills the "
+     "free designs.",
+     "Schiffsentwurf: {design_fill} oder FILL füllt dieses Schiff, deine Wahl bleibt. Bauliste: {fill_designs} füllt "
+     "die freien Entwürfe."},
     {"battle_forecast", &ComfortFeatures::battle_forecast, "Battle forecast", "Kampfprognose",
      "Roughly estimates how a battle will end, from what you know: where the attack is chosen, and at the fleet panel "
      "while the pointer is on a star with enemies.",
@@ -205,6 +209,9 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "already begun goes on.",
      "Zeichnet das Spiel im Spielstand auf; {replay} auf der Karte spielt es zum Zusehen noch einmal ab. Aus: Es "
      "beginnt keine neue Aufzeichnung, eine begonnene läuft weiter."},
+    {"show_tips", &ComfortFeatures::tips, "Tips", "Tipps",
+     "A tip in a small window, once, where a key that you have switched on would help.",
+     "Ein Tipp in einem kleinen Fenster, einmal, wo eine eingeschaltete Taste helfen würde."},
     {"turn_warning", &ComfortFeatures::turn_warning, "Ask before a forgotten order", "Frage bei vergessenem Auftrag",
      "Ask before a turn ends while a colony builds nothing or no research is chosen.",
      "Fragt vor dem Ende eines Spielzugs nach, wenn eine Kolonie nichts baut oder keine Forschung gewählt ist."},

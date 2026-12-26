@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Another word on a button (#1053), on made-up pictures, and the quiet line beside one.
+#include "openmoo2/ui/button_words.hpp"
+
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <memory>
+#include <utility>
+
+#include "openmoo2/render/framebuffer.hpp"
+#include "openmoo2/ui/quiet_line.hpp"
+#include "openmoo2/ui/surface.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+// A button of colour 3 with a word of colour 9 in the columns 2 to 4 of the rows 2 and 3.
+std::shared_ptr<const render::Sprite> button() {
+    render::Sprite s;
+    s.size = {12, 6};
+    s.coding = render::Sprite::Coding::raw;
+    s.bytes.assign(72, 3);
+    for (const std::size_t at : {26U, 27U, 28U, 38U}) {
+        s.bytes[at] = 9;
+    }
+    return std::make_shared<const render::Sprite>(std::move(s));
+}
+
+std::uint8_t pixel(const render::Sprite& s, std::int32_t x, std::int32_t y) {
+    render::Framebuffer8 fb({12, 6}, 0);
+    render::draw_sprite(fb, s, {0, 0}, nullptr);
+    return fb.at({x, y});
+}
+
+// Letters of 2, 3, 4 ... pixels in the fonts 0, 1, 2 ...; the fonts are 5, 7, 9 and 11 rows high.
+render::FontSet fonts() {
+    render::FontSet out;
+    for (std::size_t f = 0; f < out.faces.size(); ++f) {
+        out.faces[f].height = 5 + 2 * static_cast<std::int32_t>(f);
+        out.faces[f].advance.fill(static_cast<std::uint8_t>(2 + f));
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("button words: the old word goes, its letters stand at their new places", "[ui][button_words]") {
+    constexpr std::array<ui::LetterPiece, 1> kPieces{{{{2, 2, 3, 2}, {7, 2}}}};
+    const ui::ButtonWord word{{2, 2, 8, 2}, kPieces, {}};
+    const auto made = ui::respelled(button(), nullptr, word);
+    REQUIRE(made);
+    CHECK(pixel(*made, 2, 2) == 3);
+    CHECK(pixel(*made, 7, 2) == 9);
+    CHECK(pixel(*made, 9, 2) == 9);
+    CHECK(pixel(*made, 7, 3) == 9);
+    CHECK(pixel(*made, 8, 3) == 3);  // only ink moves
+    CHECK(pixel(*made, 0, 0) == 3);
+    CHECK_FALSE(ui::respelled(nullptr, nullptr, word));
+    CHECK_FALSE(ui::respelled(button(), nullptr, ui::button_word(ui::ButtonWordKind::map_run)));  // too small for it
+    // The same out of a larger picture.
+    const auto part = ui::respelled_part(*button(), {1, 1, 11, 5}, {{1, 1, 8, 2}, kPieces, {-1, -1}});
+    REQUIRE(part);
+    CHECK(pixel(*part, 6, 1) == 9);
+}
+
+TEST_CASE("button words: every word stays on its button", "[ui][button_words]") {
+    using Kind = ui::ButtonWordKind;
+    const std::array<std::pair<Kind, render::Size>, 6> all{{{Kind::map_run, {65, 26}},
+                                                            {Kind::map_run_held, {65, 26}},
+                                                            {Kind::build_fill, {61, 19}},
+                                                            {Kind::build_fill_held, {61, 19}},
+                                                            {Kind::design_fill, {68, 23}},
+                                                            {Kind::design_fill_held, {68, 23}}}};
+    for (const auto& [kind, size] : all) {
+        const ui::ButtonWord word = ui::button_word(kind);
+        INFO(static_cast<int>(kind));
+        CHECK_FALSE(word.pieces.empty());
+        for (const ui::LetterPiece& p : word.pieces) {
+            for (const render::Point at : {render::Point{p.from.x, p.from.y}, p.to}) {
+                CHECK(at.x >= word.letters.x);
+                CHECK(at.y >= word.letters.y);
+                CHECK(at.x + p.from.w <= word.letters.x + word.letters.w);
+                CHECK(at.y + p.from.h <= word.letters.y + word.letters.h);
+            }
+        }
+        CHECK(word.letters.x + word.letters.w <= size.w);
+        CHECK(word.letters.y + word.letters.h < size.h);
+    }
+}
+
+TEST_CASE("quiet line: small letters, larger ones with larger boxes where they fit, else none", "[ui][quiet_line]") {
+    const render::FontSet f = fonts();
+    const auto small = ui::quiet_text(f, "Shift + W: wait", {100, 20}, false);
+    CHECK(small.font == 1);
+    CHECK(small.lines.size() == 1);
+    CHECK(ui::quiet_text(f, "Shift + W: wait", {100, 20}, true).font == 3);
+    CHECK(ui::quiet_text(f, "Shift + W: wait", {100, 8}, true).font == 1);  // no rows for the larger ones
+    // Too narrow for one line: two, as long as there are rows for them.
+    CHECK(ui::quiet_text(f, "Shift + W: wait", {30, 20}, false).lines.size() == 2);
+    CHECK(ui::quiet_text(f, "Shift + W: wait", {30, 10}, false).lines.empty());
+    CHECK(ui::quiet_text(f, "Shift", {8, 100}, false).lines.empty());
+    CHECK(ui::quiet_text(f, "", {100, 20}, false).lines.empty());
+}

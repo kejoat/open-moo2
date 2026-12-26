@@ -348,6 +348,11 @@ public:
     // as it comes up. `nobody`: no other side has a ship left to act, so waiting changes nothing and no order is given.
     enum class WaitAll : std::uint8_t { started, nobody, not_now };
     WaitAll let_all_wait();
+    // The quiet line above the buttons that names that key (#1053, Remake), UTF-8; empty = none.
+    void set_wait_line(std::string line) { wait_line_ = std::move(line); }
+    [[nodiscard]] const std::string& wait_line() const noexcept { return wait_line_; }
+    // How many ships the player let wait one by one in this battle.
+    [[nodiscard]] int single_waits() const noexcept { return single_waits_; }
     // The Remake's keys for the tabs of the panel (#1015): opens the next one of a side that is not seen.
     void open_next_tab(bool own);
 
@@ -408,6 +413,7 @@ private:
     [[nodiscard]] TacticalPick pick(render::Point at, std::int32_t from_mouse) const;
     [[nodiscard]] TacticalTarget last_target() const;
     [[nodiscard]] BattleTilePlan tiles() const;  // those of a wide panel
+    void draw_wait_line(Surface& surface, const BattleTilePlan& plan) const;
     // Rows the panel stands lower than in the original, and a point of the canvas in the original's rows of the panel.
     [[nodiscard]] std::int32_t down() const noexcept { return canvas_height() - kScreenSize.h; }
     [[nodiscard]] render::Point in_panel_rows(render::Point at) const noexcept { return {at.x, at.y - down()}; }
@@ -439,7 +445,9 @@ private:
     int clicked_ship_ = -1;  // the own ship a click on the map is just choosing: the player sees it, the view stays
     int looked_after_ = -1;  // the ship whose turn it is and that bring_into_view() has seen to
     std::vector<int> to_pass_{};  // ships that get WAIT when they come up in this round (let_all_wait)
-    int scrolled_ = 0;            // passes the pointer has been at the screen's edge
+    std::string wait_line_{};
+    int single_waits_ = 0;
+    int scrolled_ = 0;  // passes the pointer has been at the screen's edge
     bool ended_ = false;
     std::int32_t wait_ = 0;
     std::int64_t ticks_ = 0;         // screen ticks (60 a second)

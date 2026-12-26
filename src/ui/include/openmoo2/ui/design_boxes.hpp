@@ -112,12 +112,16 @@ struct DesignPartBox {
               const DesignBoxLook& look) const;
 };
 
+// The number of the first line of both lists that fills the rest of the ship (#1053): no weapon and no system.
+inline constexpr int kDesignFillLine = -1;
+
 // The box of the special systems.
 struct DesignSpecialBox {
     int slot = 0;
     std::vector<sim::DesignSpecialOption> options{};
     DesignListScroll scroll{};
 
+    [[nodiscard]] bool fill_line() const { return !options.empty() && options.front().special == kDesignFillLine; }
     [[nodiscard]] DesignBoxHit hit(render::Point at) const;
     [[nodiscard]] ScreenHelp help() const;
     void draw(Surface& surface, const DesignBoxArt& art, const render::FontSet& fonts, const ShipDesignTexts& texts,
@@ -144,6 +148,7 @@ struct DesignWeaponBox {
     DesignListScroll scroll{};
 
     [[nodiscard]] bool racks() const noexcept { return choice.weapon > 0 && kind == 1; }
+    [[nodiscard]] bool fill_line() const { return !rows.empty() && rows.front().weapon == kDesignFillLine; }
     [[nodiscard]] DesignBoxHit hit(render::Point at) const;
     [[nodiscard]] ScreenHelp help() const;
     void draw(Surface& surface, const DesignBoxArt& art, const render::FontSet& fonts, const ShipDesignTexts& texts,

@@ -834,3 +834,51 @@ TEST_CASE("build screen: R and D are the keys of REFIT and DESIGN, only where th
     plain.handle(key('d'));
     CHECK_FALSE(plain.design_mode());
 }
+
+TEST_CASE("build screen: with Shift the button for designs fills the free ones (#1053, S142)",
+          "[ui][build][design_fill]") {
+    auto art = std::make_shared<ui::BuildScreenArt>(*synthetic_art());
+    art->design = art->fill = block(61, 19);
+    art->refit = block(61, 19);
+    sim::BuildScreenView v = view();
+    v.design_buttons = true;
+    ui::BuildScreen screen(v, art, {});
+    const std::int32_t x = ui::kBuildDesignAt.x + 5;
+    const std::int32_t y = ui::kBuildDesignAt.y + 5;
+    ui::InputEvent move = click(x, y);
+    move.type = ui::InputEvent::Type::mouse_move;
+    int filled = 0;
+    // Nobody offers it (Classic, or the switch is off): the button is what it was, with and without Shift.
+    screen.handle(move);
+    screen.offer_fill(true, "line");
+    CHECK_FALSE(screen.state().fill);
+    CHECK(screen.state().fill_line.empty());
+    CHECK_FALSE(screen.press_fill());
+    press(screen, x, y);
+    CHECK(screen.design_mode());
+
+    screen.set_fill([&filled] { ++filled; });
+    screen.offer_fill(false, "line");
+    CHECK_FALSE(screen.state().fill);
+    CHECK(screen.state().fill_line == "line");  // the pointer rests on the button
+    press(screen, x, y);
+    CHECK(filled == 0);
+    screen.offer_fill(true, "line");
+    CHECK(screen.state().fill);
+    press(screen, x, y);
+    CHECK(filled == 1);
+    CHECK_FALSE(screen.design_mode());
+    CHECK(screen.press_fill());  // the key
+    CHECK(filled == 2);
+    move.pos = {100, 100};
+    screen.handle(move);
+    screen.offer_fill(true, "line");
+    CHECK(screen.state().fill_line.empty());
+    // With simple battles there is no such button.
+    ui::BuildScreen simple(view(), art, {});
+    simple.set_fill([&filled] { ++filled; });
+    simple.offer_fill(true, "line");
+    CHECK_FALSE(simple.state().fill);
+    CHECK_FALSE(simple.press_fill());
+    CHECK(filled == 2);
+}

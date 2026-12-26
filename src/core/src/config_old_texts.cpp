@@ -147,6 +147,9 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     // Until 2026-12-25 (#1053): both are off at first now.
     "# Values: true or false. Default: true. Example: run_turns = false",
     "# Values: true or false. Default: true. Example: battle_wait_all = false",
+    // Until 2026-12-26 (#1053): the key on the ship design screen fills the ship that is shown.
+    "# Ship design screen: F puts sensible ships into the free slots; your own designs stay as they are. Your own\n"
+    "# keys: key_design_fill.",
     // Until 2026-12-24 (#1027).
     "# The rules of your last new Remake game, offered again before the next one: ids of the list above. No line =\n"
     "# the recommended ones, an empty value = none of them.",

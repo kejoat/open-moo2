@@ -147,6 +147,9 @@ public:
     // and Alt+Enter switch full screen here and are not reported, so no screen sees them.
     [[nodiscard]] std::vector<Event> poll_events();
 
+    // Whether a Shift key is held down now, while this window gets the keys.
+    [[nodiscard]] bool shift_held() const noexcept;
+
     // Another size for a window nobody sees (WindowOptions::unseen), as if the player had dragged its edge.
     void resize_unseen(render::Size size);
 

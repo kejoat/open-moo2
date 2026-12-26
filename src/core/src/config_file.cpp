@@ -860,6 +860,8 @@ void add_other_keys(std::vector<Key>& t) {
                            [](auto& c) -> auto& { return c.comfort.moved_settings; }));
     t.push_back(flag_key("tutorial_offered", "Whether the question about the tutorial at the first start was answered.",
                          [](auto& c) -> auto& { return c.comfort.tutorial_offered; }));
+    t.push_back(flag_key("tip_wait_all_told", "Whether the tip about the key for all ships of a battle has come.",
+                         [](auto& c) -> auto& { return c.comfort.tip_wait_all_told; }));
     // The first tour of older versions (#1068): any value says nothing now, and a file nobody touched loses the lines.
     struct Gone {
         std::string_view name, standard;

@@ -19,6 +19,7 @@
 #include "openmoo2/render/pattern_line.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/button_words.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/map_distance_screen.hpp"
 #include "openmoo2/ui/map_growth.hpp"
@@ -907,6 +908,10 @@ Expected<std::shared_ptr<const GalaxyMapArt>, std::string> load_galaxy_map_art(A
     art->frame_palette = (*frame_pic)->palette;
     art->frame = load(kBuffer0, kFrameEntry);
     art->turn_button = load(kBuffer0, kTurnPictureEntry);
+    art->run_button = respelled(art->turn_button, nullptr, button_word(ButtonWordKind::map_run));
+    if (const auto down = assets.sprite(kBuffer0, kTurnPictureEntry, 1)) {
+        art->run_down = respelled(art->turn_button, *down, button_word(ButtonWordKind::map_run_held));
+    }
     for (std::size_t k = 0; k < kMapButtons; ++k) {
         art->pressed[k] = pressed_picture(assets, kBuffer0, 1 + k);
     }
@@ -1620,6 +1625,10 @@ std::vector<HeldButton> GalaxyMapScreen::held_buttons() const {
     for (std::size_t k = 0; k < kMapButtons; ++k) {
         if (works[k]) {
             const render::Rect field = map_layout_.place(kMapButtonFields[k]);
+            if (run_handler_ && kMapButtonFields[k] == kTurnButton) {
+                out.push_back({field, art_->run_down.get(), {field.x, field.y}});
+                continue;
+            }
             if (wide_frame_) {
                 out.push_back({field, &wide_pressed_[k], {0, 0}});
             } else {
@@ -1872,8 +1881,8 @@ Transition GalaxyMapScreen::respond(const InputEvent& event) {
             return research_handler_ ? research_handler_() : Transition::stay();
         }
         if (turn_handler_ && hit(kTurnButton)) {
-            OPENMOO2_LOG_DEBUG("ui", "galaxy map: TURN button");
-            return turn_handler_();
+            OPENMOO2_LOG_DEBUG("ui", "galaxy map: TURN button, shows RUN {}", shows_run());
+            return run_handler_ ? run_handler_() : turn_handler_();
         }
         if (planets_handler_ && hit(kPlanetsButton)) {
             OPENMOO2_LOG_DEBUG("ui", "galaxy map: PLANETS button");
@@ -2209,6 +2218,10 @@ void GalaxyMapScreen::draw(Surface& surface) {
         panel_text_style_ = draw_map(surface, viewport_);
         if (old_pictures_ && seamless_shown_) {
             draw_old_pictures(surface);
+        }
+        if (run_handler_ && viewport_.turn_button) {
+            surface.clear_clip();
+            surface.draw(*art_->run_button, map_layout_.moved(kTurnPictureAt));
         }
         screen_palette_ = surface.palette();
         constexpr render::Point kFirstBanner{73, 5};

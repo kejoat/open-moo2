@@ -425,6 +425,9 @@ TEST_CASE("configuration store: every setting of the menus has a line in the fil
     changed = {};
     changed.tutorial_offered = true;
     in_file(changed);
+    changed = {};
+    changed.tip_wait_all_told = true;
+    in_file(changed);
 }
 
 TEST_CASE("configuration file: the example in the documentation is the file the program writes", "[app][config]") {

@@ -92,6 +92,8 @@ bool in_key_scope(KeyScope scope, std::string_view screen) noexcept {
             return screen == "tactical";
         case KeyScope::design:
             return screen == "ship-design";
+        case KeyScope::build:
+            return screen == "build";
     }
     return false;
 }

@@ -144,11 +144,12 @@ struct EmpireTextColours {
 
 // Everything the galaxy map draws, loaded once (Assets). Picture numbers: docs/re/galaxy-map.md.
 struct GalaxyMapArt {
-    formats::Vga6Palette base_palette{};                            // FONTS.LBX palette 0
-    std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the same palette entry: the mouse pointers
-    std::optional<formats::PalettePart> frame_palette{};            // palette part of the frame picture
-    std::shared_ptr<const render::Sprite> frame{};                  // BUFFER0.LBX 0
-    std::shared_ptr<const render::Sprite> turn_button{};            // BUFFER0.LBX 2
+    formats::Vga6Palette base_palette{};                             // FONTS.LBX palette 0
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};   // the same palette entry: the mouse pointers
+    std::optional<formats::PalettePart> frame_palette{};             // palette part of the frame picture
+    std::shared_ptr<const render::Sprite> frame{};                   // BUFFER0.LBX 0
+    std::shared_ptr<const render::Sprite> turn_button{};             // BUFFER0.LBX 2
+    std::shared_ptr<const render::Sprite> run_button{}, run_down{};  // the same with the word RUN (#1053, Remake)
     std::array<std::shared_ptr<const render::Sprite>, kMapButtons> pressed{};         // BUFFER0.LBX 1..10, second frame
     std::array<std::shared_ptr<const render::Sprite>, kStarfieldLayers> starfield{};  // STARBG.LBX 0..2
     // STARBG.LBX 6 + 4 * kind + step; only the kinds of the view are loaded (others stay empty).
@@ -389,6 +390,9 @@ public:
     // that shows the new state. Without a handler nothing happens.
     using TurnHandler = std::function<Transition()>;
     void set_turn_handler(TurnHandler handler) { turn_handler_ = std::move(handler); }
+    // While `run` is set the button shows RUN, and a click runs turns instead of ending one (#1053, Remake).
+    void set_run(TurnHandler run) { run_handler_ = art_ && art_->run_button ? std::move(run) : TurnHandler{}; }
+    [[nodiscard]] bool shows_run() const noexcept { return static_cast<bool>(run_handler_); }
     // Opens the panel of fleet icon `icon` as a click on it does (Shift + Tab, #234); a zoomed-in map moves there
     // first.
     [[nodiscard]] Transition open_fleet(std::size_t icon);
@@ -570,6 +574,7 @@ private:
     InfoHandler info_handler_{};
     DesignHandler design_handler_{};
     TurnHandler turn_handler_{};
+    TurnHandler run_handler_{};
     DoneBanners done_banners_{};
     TurnDemand turn_demand_{};
     sim::GalaxyView view_;

@@ -591,6 +591,10 @@ std::vector<Event> Window::poll_events() {
     return events;
 }
 
+bool Window::shift_held() const noexcept {
+    return SDL_GetKeyboardFocus() == impl_->window.get() && (SDL_GetModState() & SDL_KMOD_SHIFT) != 0;
+}
+
 // The next poll_events() reports it, as after a drag.
 void Window::resize_unseen(render::Size size) {
     OPENMOO2_LOG_INFO("platform", "window size {}x{} set by a test run", size.w, size.h);

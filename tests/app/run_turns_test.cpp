@@ -49,7 +49,7 @@ struct Game {
 
 // Starts such a program on the synthetic galaxy save.
 void setup(Game& g, const std::string& name, bool classic = false) {
-    const auto data = test::make_galaxy_data(name + "-data");
+    const auto data = test::make_galaxy_data(name + "-data", true);
     auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
     REQUIRE(parsed.has_value());
     parsed->header.header_u32_0 = save::kFormatVersion;
@@ -597,4 +597,49 @@ TEST_CASE("run turns: the note of a stopped run waits until the map is in front"
     g.stack->tick();  // the window has come and gone
     g.comforts->tick();
     CHECK(g.session.run.note_english.empty());  // told on the bare map
+}
+
+TEST_CASE("run turns: while Shift is held the button for the turn shows RUN and a click runs (#1053, S132)",
+          "[app][run_turns][classic]") {
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.pos = {ui::kTurnButton.x + 10, ui::kTurnButton.y + 10};
+    const auto picture = [](Game& g) {
+        ui::Surface surface;
+        g.stack->draw(surface);
+        return surface.pixels();
+    };
+    const auto map_of = [](Game& g) { return dynamic_cast<ui::GalaxyMapScreen*>(g.stack->top()); };
+    {
+        Game g;
+        setup(g, "openmoo2-run-button");
+        REQUIRE(map_of(g) != nullptr);
+        g.comforts->look(false, false);
+        const auto at_rest = picture(g);
+        CHECK_FALSE(map_of(g)->shows_run());
+        g.comforts->look(true, false);
+        CHECK(map_of(g)->shows_run());
+        CHECK_FALSE(picture(g) == at_rest);
+        g.comforts->look(true, true);  // the guide of a campaign holds the input
+        CHECK_FALSE(map_of(g)->shows_run());
+        g.comforts->look(false, false);
+        CHECK(picture(g) == at_rest);
+        // The click does what the key does.
+        g.comforts->look(true, false);
+        g.stack->handle(click);
+        click.type = ui::InputEvent::Type::mouse_up;
+        g.stack->handle(click);
+        CHECK(g.session.run.active);
+    }
+    // Switched off, and in Classic: Shift changes nothing.
+    for (const bool classic : {false, true}) {
+        Game g;
+        setup(g, classic ? "openmoo2-run-button-classic" : "openmoo2-run-button-off", classic);
+        g.settings.comforts.run_turns = g.session.comforts.run_turns = false;
+        g.comforts->look(false, false);
+        const auto at_rest = picture(g);
+        g.comforts->look(true, false);
+        CHECK_FALSE(map_of(g)->shows_run());
+        CHECK(picture(g) == at_rest);
+    }
 }

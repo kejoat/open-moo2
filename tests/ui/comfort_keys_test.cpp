@@ -48,7 +48,8 @@ TEST_CASE("comfort keys: E sends ships exploring on the fleet panel and the flee
     CHECK_FALSE(ComfortFeatures{}.battle_forecast);  // a matter of taste: off until wanted (#303)
 }
 
-TEST_CASE("comfort keys: F fills the free designs on the ship design screen only", "[ui][design_fill]") {
+TEST_CASE("comfort keys: F fills the ship on the design screen, Shift + D the free designs on the build screen (#1053)",
+          "[ui][design_fill][classic]") {
     ComfortFeatures on;
     CHECK(on.design_fill);  // on at first: nothing happens without the key
     CHECK(ui::comfort_action("ship-design", letter('f'), on) == ComfortAction::design_fill);
@@ -58,8 +59,16 @@ TEST_CASE("comfort keys: F fills the free designs on the ship design screen only
     for (const char c : {'l', 'b', '1', '2', '3', '4', '5'}) {
         CHECK_FALSE(ui::comfort_action("ship-design", letter(c), on));
     }
+    ui::InputEvent free = letter('d');
+    CHECK_FALSE(ui::comfort_action("build", free, on));  // D alone stays the original's DESIGN
+    free.shift = true;
+    CHECK(ui::comfort_action("build", free, on) == ComfortAction::fill_designs);
+    CHECK_FALSE(ui::comfort_action("ship-design", free, on));
+    CHECK_FALSE(ui::comfort_action("galaxy-map", free, on));
+    CHECK_FALSE(ui::comfort_action("build", free, ComfortFeatures::none()));  // what Classic has
     on.design_fill = false;
     CHECK_FALSE(ui::comfort_action("ship-design", letter('f'), on));
+    CHECK_FALSE(ui::comfort_action("build", free, on));
     CHECK_FALSE(ComfortFeatures::none().design_fill);
 }
 
@@ -165,9 +174,13 @@ TEST_CASE("comfort keys: the list shows the keys that are switched on, in both l
     }));
     ComfortFeatures everything;
     everything.run_turns = everything.battle_wait_all = true;
-    const auto all = ui::active_key_help(everything);
+    const auto all = ui::active_key_help(everything, true);
     CHECK(all.size() == ui::key_help().size());
-    CHECK(all.size() == fresh.size() + 2);
+    CHECK(all.size() == fresh.size() + 3);  // the third: the goals of a campaign, only while one is played (#1066)
+    const auto goals = [](const ui::KeyHelp& line) { return line.action == ui::kCampaignKeyLine; };
+    CHECK(std::ranges::none_of(fresh, goals));
+    CHECK(std::ranges::count_if(all, goals) == 1);
+    CHECK(std::ranges::count(all, "1 to 5", &ui::KeyHelp::keys_english) == 1);
     const auto few = ui::active_key_help(ComfortFeatures::none());
     CHECK_FALSE(few.empty());
     CHECK(few.size() < all.size());

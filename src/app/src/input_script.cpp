@@ -274,6 +274,11 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
             }
             num_lock = w[3] == "on";
             continue;
+        } else if (cmd == "shift") {
+            if (w.size() != 4 || (w[3] != "on" && w[3] != "off")) {
+                return fail("'shift' takes on or off");
+            }
+            se.shift = w[3] == "on";
         } else if (cmd == "click" || cmd == "press" || cmd == "release" || cmd == "move") {
             const bool with_button = cmd != "move";
             if (w.size() != 5 && !(with_button && w.size() == 6)) {
@@ -334,7 +339,7 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
             se.window = {static_cast<std::int32_t>(width), static_cast<std::int32_t>(height)};
         } else {
             return fail(
-                std::format("unknown command '{}' (key, text, numlock, click, press, release, move, wheel, "
+                std::format("unknown command '{}' (key, text, numlock, shift, click, press, release, move, wheel, "
                             "window_click, close, window)",
                             cmd));
         }

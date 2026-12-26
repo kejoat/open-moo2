@@ -46,6 +46,7 @@ enum class KeyScope : std::uint8_t {
     book,         // the main screens and the help boxes over them
     battle,       // a tactical battle
     design,       // the ship design screen
+    build,        // the build screen of a colony
 };
 
 struct KeyAction {
@@ -114,10 +115,15 @@ inline constexpr auto kKeyActions = std::to_array<KeyAction>({
      {KeyScope::fleets, KeyScope::fleets}},
     {"build_lists", "Build lists", "Bauvorlagen", {key_of('q'), {}}, {KeyScope::lists, KeyScope::lists}},
     {"design_fill",
-     "Fill free designs",
-     "Freie Entwürfe füllen",
+     "Fill this ship design",
+     "Diesen Entwurf füllen",
      {key_of('f'), {}},
      {KeyScope::design, KeyScope::design}},
+    {"fill_designs",
+     "Fill free designs",
+     "Freie Entwürfe füllen",
+     {key_of('d', true), {}},
+     {KeyScope::build, KeyScope::build}},
     {"undo", "Take back an order", "Befehl zurücknehmen", {key_of('u'), {}}, {KeyScope::orders, KeyScope::orders}},
     {"replay", "Watch the game again", "Spiel noch einmal ansehen", {key_of('v'), {}}, {KeyScope::map, KeyScope::map}},
     {"encyclopedia", "Encyclopedia", "Enzyklopädie", {key_of('h'), {}}, {KeyScope::book, KeyScope::book}},

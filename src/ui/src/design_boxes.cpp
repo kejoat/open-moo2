@@ -10,6 +10,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/scroll_bar.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 
@@ -41,6 +42,14 @@ constexpr int kWeaponPitch = 14, kWeaponTrack = 120, kWeaponFirstRow = 19;
 constexpr int kListX = kWeaponX + 22;
 constexpr std::array<int, 4> kFilterLeft{102, 204, 326, 429};
 constexpr std::array<int, 4> kFilterRight{197, 319, 422, 527};
+
+// The line that fills the rest of the ship (#1053, Remake).
+constexpr Bilingual kFillLine{"Fill the rest of this ship", "Rest des Schiffs füllen"};
+constexpr Bilingual kFillAbout{"weapons and systems, all in one go", "Waffen und Systeme, alles auf einmal"};
+
+std::string fill_words(const Bilingual& words, const ShipDesignTexts& texts) {
+    return render::utf8_to_font_text(words.in(texts.german ? Language::german : Language::english));
+}
 
 // A rectangle from two corners, both inside.
 Rect from_corners(int x0, int y0, int x1, int y1) {
@@ -481,9 +490,9 @@ DesignBoxHit DesignSpecialBox::hit(Point at) const {
 ScreenHelp DesignSpecialBox::help() const {
     const int height = kSystemTop + special_middle(options.size()) + kSystemBottom;
     const int top = box_top(height);
-    std::optional<Rect> none;  // the first row, while it is in sight
-    if (scroll.first() == 0) {
-        none = Rect{kSystemX + 25, top + kSpecialFirstRow, 560, kSpecialPitch};
+    std::optional<Rect> none;  // the row without a system, while it is in sight
+    if (const int row = fill_line() ? 1 : 0; scroll.first() <= row) {
+        none = Rect{kSystemX + 25, top + kSpecialFirstRow + kSpecialPitch * (row - scroll.first()), 560, kSpecialPitch};
     }
     return help::design_special_box({kSystemX, top, kSystemWidth + 1, height + 1}, system_cancel_at(top, height), none);
 }
@@ -515,13 +524,18 @@ void DesignSpecialBox::draw(Surface& surface, const DesignBoxArt& art, const ren
     for (int k = 0; k < DesignListScroll::kVisible && scroll.first() + k < static_cast<int>(options.size()); ++k) {
         const int index = scroll.first() + k;
         const sim::DesignSpecialOption& o = options[static_cast<std::size_t>(index)];
-        const bool open = o.special == 0 || (o.fits && !o.taken && o.excluded_by == 0);
+        const bool open = o.special <= 0 || (o.fits && !o.taken && o.excluded_by == 0);
         const bool hovered = look.hover == DesignBoxHit{.kind = Kind::row, .index = index};
         render::TextStyle style = design_text_style(2, 85, hovered ? 88 : open ? 90 : 87, -1, hovered ? look.pulse : 0);
         style.font = font;
         render::TextStyle tight = style;
         tight.hspace = 1;
         const int y = top + kSpecialFirstRow + kSpecialPitch * k;
+        if (o.special == kDesignFillLine) {
+            print(surface, fonts, tight, {kSystemX + 32, y}, fill_words(kFillLine, texts));
+            print(surface, fonts, tight, {kSystemX + 318, y}, fill_words(kFillAbout, texts));
+            continue;
+        }
         const auto id = static_cast<std::size_t>(o.special);
         if (o.special == 0) {
             print(surface, fonts, style, {kSystemX + 32, y}, texts.h_string(kHSpecialNone));
@@ -605,8 +619,8 @@ ScreenHelp DesignWeaponBox::help() const {
     const WeaponLayout l = weapon_layout(static_cast<int>(rows.size()));
     const Rect box = from_corners(kWeaponX, l.top, kWeaponX + kWeaponWidth, l.low + kWeaponBottom);
     std::optional<Rect> none;
-    if (scroll.first() == 0) {
-        none = Rect{kWeaponX + 28, l.list + kWeaponFirstRow, 571, 13};
+    if (const int row = fill_line() ? 1 : 0; scroll.first() <= row) {
+        none = Rect{kWeaponX + 28, l.list + kWeaponFirstRow + kWeaponPitch * (row - scroll.first()), 571, 13};
     }
     return help::design_weapon_box(box, l.low, racks(), none);
 }
@@ -679,6 +693,11 @@ void DesignWeaponBox::draw(Surface& surface, const DesignBoxArt& art, const rend
         const int y = l.list + kWeaponFirstRow + kWeaponPitch * k;
         if (chosen) {
             sprite(surface, art.marker, {kListX, y + 1});
+        }
+        if (row.weapon == kDesignFillLine) {
+            print(surface, fonts, tight, {kListX + 12, y}, fill_words(kFillLine, texts));
+            print(surface, fonts, tight, {kListX + 305, y}, fill_words(kFillAbout, texts));
+            continue;
         }
         const auto id = static_cast<std::size_t>(row.weapon);
         // The original divides a wrong number here, so the bracket only says whether one of them fits.

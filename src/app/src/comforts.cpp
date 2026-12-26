@@ -9,6 +9,7 @@
 #include <system_error>
 #include <utility>
 
+#include "fleet_handlers.hpp"
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/data_names.hpp"
@@ -22,6 +23,7 @@
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/key_texts.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/colonies_list.hpp"
@@ -35,6 +37,7 @@
 #include "openmoo2/ui/battle_dialogs.hpp"
 #include "openmoo2/ui/battle_tiles_view.hpp"
 #include "openmoo2/ui/battle_windows.hpp"
+#include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
@@ -47,6 +50,7 @@
 #include "openmoo2/ui/message_log_screen.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/research_help.hpp"
+#include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/star_system_popup.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 #include "openmoo2/ui/tooltips.hpp"
@@ -61,6 +65,19 @@ constexpr int kMostScreens = 8;  // more screens than ever lie over the map: a s
 // The last screens of a game, which is over by then.
 bool ends_a_game(std::string_view screen) noexcept {
     return screen == "score" || screen == "hall-of-fame";
+}
+
+// What FILL of the ship design screen does, with the player's own key.
+std::string fill_tooltip(const ui::ShipDesignScreen& screen, render::Point at, const KeyBindings& keys,
+                         Language language) {
+    if (!screen.on_fill_button(at)) {
+        return {};
+    }
+    const std::string name = key_of_action("design_fill", keys, language);
+    const std::string button = name.empty() ? "FILL" : std::format("FILL ({})", name);
+    return language == Language::german
+               ? std::format("{}: füllt den Rest dieses Schiffs\nWas du selbst gewählt hast, bleibt", button)
+               : std::format("{}: fills the rest of this ship\nWhat you chose yourself stays", button);
 }
 
 }  // namespace
@@ -257,6 +274,9 @@ std::string Comforts::tooltip(render::Point at) {
     if (const auto* battle = dynamic_cast<const ui::TacticalScreen*>(top)) {
         return battle->tooltip(at);
     }
+    if (const auto* design = dynamic_cast<const ui::ShipDesignScreen*>(top)) {
+        return fill_tooltip(*design, at, settings_.keys, session_.language);
+    }
     if (const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(top)) {
         return ui::colonies_list_tooltip(at, list->state(), list->view(), session_.language, unit_language(session_),
                                          list->layout());
@@ -329,7 +349,11 @@ bool Comforts::key(const ui::InputEvent& event) {
         return false;
     }
     if (*action == ui::ComfortAction::design_fill) {
-        return fill_designs();
+        return press_fill_ship();
+    }
+    if (*action == ui::ComfortAction::fill_designs) {
+        auto* build = dynamic_cast<ui::BuildScreen*>(stack_.top());
+        return build != nullptr && build->press_fill();
     }
     if (*action == ui::ComfortAction::quick_save && !session_.in_game && !ends_a_game(stack_.top()->name())) {
         return false;  // no game yet: the screens before one keep the key
@@ -498,7 +522,8 @@ void Comforts::open_help() {
     ComfortFeatures on = settings_.comforts;
     const std::int32_t width = std::min(stack_.canvas().w, ui::kTacticalLargestCanvas.w);
     on.battle_tiles = !ui::battle_tiles_for(width, on).tiles.empty();
-    stack_.push(std::make_unique<ui::KeyHelpScreen>(std::move(*art), fonts(), on, session_.language, settings_.keys));
+    stack_.push(std::make_unique<ui::KeyHelpScreen>(std::move(*art), fonts(), on, session_.language, settings_.keys,
+                                                    session_.campaign != nullptr));
 }
 
 // Closes the main screens with Escape until the galaxy map is on top; nullptr when one stays open.
@@ -734,6 +759,83 @@ void Comforts::refresh_star_marks() {
     }
 }
 
+std::string Comforts::key_line(std::string_view action, std::string_view english, std::string_view german) const {
+    const std::string name = key_of_action(action, settings_.keys, session_.language);
+    return name.empty() ? name : std::format("{}: {}", name, session_.language == Language::german ? german : english);
+}
+
+void Comforts::look(bool shift, bool guided) {
+    guided_ = guided;
+    if (stack_.empty() || stack_.finished()) {
+        return;
+    }
+    const ComfortFeatures& on = settings_.comforts;
+    const bool held = shift && !guided && !stack_.fading();
+    ui::Screen* const top = stack_.top();
+    if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(stack_.find(kMapScreen))) {
+        const bool runs = held && map == top && on.run_turns && !session_.run.active;
+        if (runs != map->shows_run()) {
+            map->set_run(runs ? ui::GalaxyMapScreen::TurnHandler{[this, map] { return start_run(session_, *map); }}
+                              : ui::GalaxyMapScreen::TurnHandler{});
+        }
+    }
+    if (auto* battle = dynamic_cast<ui::TacticalScreen*>(stack_.find("tactical"))) {
+        const bool named = on.battle_wait_all && battle->run() != nullptr && battle->run()->state.initiative != 0;
+        battle->set_wait_line(named ? key_line("battle_wait_all", "all ships wait", "alle Schiffe warten")
+                                    : std::string{});
+    }
+    // The filling of ships: as long as the switch is on, whatever screen was opened before.
+    const bool fill = on.design_fill && session_.game_mode == save::SidecarMode::modern;
+    if (auto* design = dynamic_cast<ui::ShipDesignScreen*>(stack_.find("ship-design"));
+        design != nullptr && design->builds() && design->fills() != fill) {
+        design->set_fill(fill ? ui::ShipDesignScreen::Fill{[this](sim::DesignEditor& ship) { fill_ship(ship); }}
+                              : ui::ShipDesignScreen::Fill{});
+    }
+    if (auto* build = dynamic_cast<ui::BuildScreen*>(stack_.find("build"))) {
+        if (build->fills() != fill) {
+            build->set_fill(fill ? std::function<void()>{[this] { fill_designs(); }} : std::function<void()>{});
+        }
+        std::string line = key_line("fill_designs", "fill free designs", "freie Entwürfe füllen");
+        if (line.empty()) {  // no key: the button is still there
+            line = session_.language == Language::german ? "Umschalt + Klick: freie Entwürfe füllen"
+                                                         : "Shift + click: fill free designs";
+        }
+        build->offer_fill(held && build == top, std::move(line));
+    }
+}
+
+// Once, when the player lets a third ship of a battle wait alone: there is a key for all of them.
+void Comforts::show_tip() {
+    constexpr int kSingleWaits = 3;
+    const ComfortFeatures& on = settings_.comforts;
+    if (guided_ || !on.tips || !on.battle_wait_all || settings_.tip_wait_all_told || !session_.assets ||
+        stack_.empty() || stack_.finished() || stack_.fading()) {
+        return;
+    }
+    const auto* battle = dynamic_cast<const ui::TacticalScreen*>(stack_.top());
+    if (battle == nullptr || battle->single_waits() < kSingleWaits || !battle->waiting() ||
+        battle->run()->state.initiative == 0) {
+        return;
+    }
+    const std::string name = key_of_action("battle_wait_all", settings_.keys, session_.language);
+    if (name.empty()) {
+        return;
+    }
+    const std::string text =
+        session_.language == Language::german
+            ? std::format("Tipp: {} lässt alle deine Schiffe auf einmal warten, bis die Gegner dran waren.", name)
+            : std::format("Tip: {} lets all your ships wait at once, until the enemy's have acted.", name);
+    auto box = note_box(session_, render::utf8_to_font_text(text));
+    if (!box.next) {
+        return;
+    }
+    OPENMOO2_LOG_DEBUG("app", "tip about the key for all ships of a battle");
+    stack_.push(std::move(box.next));
+    if (tip_told_) {
+        tip_told_();
+    }
+}
+
 void Comforts::tick() {
     const std::optional<std::uint16_t> here = human_at_computer(session_);
     if (std::exchange(seat_, here) != here) {  // another human at the same computer, or nobody
@@ -742,6 +844,7 @@ void Comforts::tick() {
     }
     refresh_star_marks();
     show_run_note();
+    show_tip();
     if (const ui::Screen* top = stack_.finished() || stack_.empty() ? nullptr : stack_.top(); top != last_top_) {
         last_top_ = top;
         layer_.hide_tooltip();

@@ -21,6 +21,7 @@
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
+#include "openmoo2/ui/quiet_line.hpp"
 #include "openmoo2/ui/tactical_anim.hpp"
 #include "openmoo2/ui/tactical_beams.hpp"
 #include "openmoo2/ui/tactical_boarding.hpp"
@@ -1463,6 +1464,7 @@ Transition TacticalScreen::press(TacticalButton button) {
         case TacticalButton::retreat:
             return order({Kind::retreat});
         case TacticalButton::wait:
+            single_waits_ += waiting() ? 1 : 0;
             return order({Kind::wait});
         case TacticalButton::done:
             return order({Kind::done});
@@ -2119,6 +2121,20 @@ ScreenHelp TacticalScreen::help() const {
     return out;
 }
 
+// The quiet line in the middle above the buttons, over the edge of the panel.
+void TacticalScreen::draw_wait_line(Surface& surface, const BattleTilePlan& plan) const {
+    if (wait_line_.empty() || !run_->panel->fonts) {
+        return;
+    }
+    constexpr std::int32_t kLowest = 345;  // the panel's metal begins five rows below
+    constexpr render::Size kRoom{300, 24};
+    const TacticalPanelPlaces places = TacticalPanelPlaces::for_tiles({canvas_width(), canvas_height()}, plan);
+    const std::int32_t middle =
+        (places.on_canvas(kTacticalButtons[0].hit.x1) + places.on_canvas(kTacticalButtons[1].hit.x2)) / 2;
+    draw_quiet_line(surface, *run_->panel->fonts, wait_line_,
+                    {middle - kRoom.w / 2, kLowest - kRoom.h + down(), kRoom.w, kRoom.h}, QuietAlign::centre);
+}
+
 // Draws an animation frame or the battle's state, then the options panel.
 void TacticalScreen::draw(Surface& surface) {
     if (!run_ || !run_->panel || run_->combat == nullptr) {
@@ -2144,6 +2160,7 @@ void TacticalScreen::draw(Surface& surface) {
                             {.colours = player_->colours()});  // the last beams' colours
         }
     }
+    draw_wait_line(surface, plan);
     options_zoom_.reset();
     if (r.panel->options && options_.shown()) {
         const auto panel = [&](Surface& on) { draw_tactical_options(on, *r.panel->options, options_); };

@@ -404,3 +404,18 @@ TEST_CASE("comfort settings: the old monitor look is off, round-trips and stays 
     CHECK(bad.warnings.size() == 2);
     CHECK(bad.settings.monitor == MonitorSettings{});
 }
+
+TEST_CASE("comfort settings: tips are on at first, a told one is remembered, Classic has none (#1053)",
+          "[core][settings][comforts][classic]") {
+    const ComfortSettings fresh = default_comfort_settings();
+    CHECK(fresh.comforts.tips);
+    CHECK_FALSE(fresh.tip_wait_all_told);
+    CHECK_FALSE(effective_comfort_settings(fresh, true).comforts.tips);
+    const ComfortParse p = parse_comfort_settings("show_tips = false\ntip_wait_all_told = true\n");
+    CHECK(p.warnings.empty());
+    CHECK_FALSE(p.settings.comforts.tips);
+    CHECK(p.settings.tip_wait_all_told);
+    const ComfortParse again = parse_comfort_settings(format_comfort_settings(p.settings));
+    CHECK_FALSE(again.settings.comforts.tips);
+    CHECK(again.settings.tip_wait_all_told);
+}

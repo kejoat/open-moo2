@@ -154,6 +154,20 @@ std::int32_t DesignPlaces::cancel_x() const noexcept {
     return extra() - std::min(extra() / 16, kMostGap);
 }
 
+// As far from CLEAR as that is from CANCEL, or in the middle of the gap where it is narrow.
+std::optional<render::Point> DesignPlaces::fill_at() const noexcept {
+    constexpr std::int32_t kFrom = 800;
+    constexpr std::int32_t kPlateEnd = 361;  // of the plate with the free space
+    const std::int32_t clear = kDesignFillPart.x + clear_x();
+    const std::int32_t free = kPlateEnd + free_x() + plate();
+    if (width < kFrom || clear - free < kDesignFillPart.w) {
+        return std::nullopt;
+    }
+    const std::int32_t gap = cancel_x() - clear_x() + kMetalCuts[2] - kMetalCuts[1] - kDesignFillPart.w;
+    const std::int32_t x = clear - gap - kDesignFillPart.w;
+    return render::Point{x - free < gap ? (free + clear - kDesignFillPart.w) / 2 : x, kDesignFillPart.y + down()};
+}
+
 // The help areas moved with the screen's parts.
 ScreenHelp DesignPlaces::help(std::size_t weapons, std::size_t specials) const {
     ScreenHelp out = help::ship_design(weapons, specials);

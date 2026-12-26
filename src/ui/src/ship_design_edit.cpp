@@ -162,6 +162,13 @@ ShipDesignScreen::Hit ShipDesignScreen::hit(Point at) const {
         Rect{kDesignBuildAt.x + places_.build_x(), kDesignBuildAt.y + places_.down(), 70, 23}.contains(at)) {
         return {Part::build};
     }
+    if (const auto fill = places_.fill_at(); fill && fill_ && art_->fill) {
+        const Rect button{fill->x + kDesignFillButton.x, fill->y + kDesignFillButton.y, kDesignFillButton.w,
+                          kDesignFillButton.h};
+        if (button.contains(at)) {
+            return {Part::fill};
+        }
+    }
     return {};
 }
 
@@ -188,6 +195,7 @@ ClickSound ShipDesignScreen::click_sound(Point at) const {
         case Part::clear:
         case Part::cancel:
         case Part::build:
+        case Part::fill:
             return ClickSound::button;
         default:
             return ClickSound::field;
@@ -227,7 +235,15 @@ Transition ShipDesignScreen::build() {
     return can_build() ? store_(design_) : Transition::stay();
 }
 
-// Keys: typing the name, then an open box, then the screen.
+bool ShipDesignScreen::press_fill() {
+    if (!fill_ || typing_ || box_open() || !notice_.empty() || !warning_.empty()) {
+        return false;
+    }
+    OPENMOO2_LOG_DEBUG("ui", "ship design: the rest of the ship is filled");
+    fill_(design_);
+    return true;
+}
+
 // Shows the design of a slot as it is stored now.
 bool ShipDesignScreen::show_slot(int slot) {
     auto other = open_ ? open_(slot) : std::nullopt;
@@ -244,15 +260,7 @@ bool ShipDesignScreen::shows_slot() const {
     return open_ && !design_.is_refit() && !typing_ && !box_open() && notice_.empty() && warning_.empty();
 }
 
-void ShipDesignScreen::slots_changed() {
-    if (!edited()) {
-        show_slot(design_.slot());
-    }
-    if (told_) {
-        told_();
-    }
-}
-
+// Keys: typing the name, then an open box, then the screen.
 Transition ShipDesignScreen::key(const InputEvent& e) {
     if (typing_) {
         char c = 0;
@@ -409,6 +417,9 @@ Transition ShipDesignScreen::act(const Hit& h) {
             return Transition::pop();
         case Part::build:
             return build();
+        case Part::fill:
+            press_fill();
+            break;
         default:
             break;
     }
@@ -557,6 +568,9 @@ void ShipDesignScreen::open_special(int slot) {
     const auto [cost, space] = design_.special_load(slot);
     leave_out(design_.special_at(slot) > 0 ? cost : 0, design_.special_at(slot) > 0 ? space : 0);
     special_ = DesignSpecialBox{.slot = slot, .options = design_.special_options(slot)};
+    if (fill_) {
+        special_->options.insert(special_->options.begin(), sim::DesignSpecialOption{.special = kDesignFillLine});
+    }
     OPENMOO2_LOG_DEBUG("ui", "ship design: special box of slot {} opened", slot);
     special_->scroll = DesignListScroll(static_cast<int>(special_->options.size()), kListTrackSpecials);
 }
@@ -580,6 +594,9 @@ void ShipDesignScreen::fill_weapon_rows(bool first_time) {
     };
     int bar_row = row_of(b.choice.weapon);
     b.rows.clear();
+    if (fill_) {
+        b.rows.push_back({.weapon = kDesignFillLine});
+    }
     for (const sim::DesignWeaponOption& o : design_.weapon_options(b.slot, b.filter)) {
         b.rows.push_back({.weapon = o.weapon, .fits = o.fits});
     }
@@ -587,7 +604,7 @@ void ShipDesignScreen::fill_weapon_rows(bool first_time) {
     const auto rows = static_cast<int>(b.rows.size());
     if (first_time) {
         b.scroll = DesignListScroll(rows, kListTrackWeapons);
-        if (chosen > 0) {
+        if (chosen > (b.fill_line() ? 1 : 0)) {
             b.scroll.show(chosen);
         }
     } else {
@@ -611,7 +628,7 @@ void ShipDesignScreen::refresh_weapon_rows() {
     b.kind = design_.weapon_kind(b.choice.weapon);
     b.allowed_mods = design_.allowed_mods(b.choice.weapon);
     for (DesignWeaponRow& row : b.rows) {
-        if (row.weapon == 0) {
+        if (row.weapon <= 0) {
             continue;
         }
         // The chosen weapon shows the numbers of its present arc, rack and modifications, the others those of a plain
@@ -627,6 +644,11 @@ void ShipDesignScreen::refresh_weapon_rows() {
 void ShipDesignScreen::choose_weapon(int row) {
     DesignWeaponBox& b = *weapon_;
     const int weapon = b.rows[static_cast<std::size_t>(row)].weapon;
+    if (weapon == kDesignFillLine) {
+        close_box();
+        press_fill();
+        return;
+    }
     if (weapon == b.choice.weapon || weapon == 0) {
         b.choice.weapon = weapon;
         accept_weapon();
@@ -688,6 +710,11 @@ void ShipDesignScreen::box_click(const DesignBoxHit& h) {
     } else if (special_ && h.kind == BoxKind::row) {
         // A special: taken, or why not.
         const sim::DesignSpecialOption o = special_->options[static_cast<std::size_t>(h.index)];
+        if (o.special == kDesignFillLine) {
+            close_box();
+            press_fill();
+            return;
+        }
         const std::string name = tx.name(kDesignNameSpecial + static_cast<std::size_t>(o.special));
         switch (design_.pick_special(special_->slot, o.special)) {
             case sim::DesignPick::done:
@@ -776,6 +803,7 @@ void ShipDesignScreen::draw(Surface& surface) {
         behind_.under = &under_;
         behind_.places = places_;
         behind_.wide_background = wide_background_.get();
+        behind_.fill = fills();
         draw_ship_design(surface, *art_, behind_view_, behind_);
         darken(surface);
         darkened_ = surface.pixels();
@@ -807,6 +835,7 @@ void ShipDesignScreen::draw(Surface& surface) {
         look.special_fits = look.hover_special < 0 || design_.any_special_fits();
         look.pulse = pulse_of(ticks_);
         look.held_size = held_size_;
+        look.fill = fills();
         if (h == pressed_) {
             const auto row_y = [&](int slot) {
                 int row = 0;
@@ -844,6 +873,12 @@ void ShipDesignScreen::draw(Surface& surface) {
                     look.pressed = art_->build;
                     look.pressed_at = {kDesignBuildAt.x + places_.build_x(), kDesignBuildAt.y + places_.down()};
                     break;
+                case Part::fill: {
+                    const Point corner = places_.fill_at().value_or(Point{});
+                    look.pressed = art_->fill_down;
+                    look.pressed_at = {corner.x + kDesignFillButton.x, corner.y + kDesignFillButton.y};
+                    break;
+                }
                 default:
                     break;
             }
