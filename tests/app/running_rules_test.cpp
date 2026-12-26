@@ -168,8 +168,9 @@ void give_large_orders(app::Session& s, std::uint32_t roll) {
         }
     }
     if (roll % 2 == 0 && !waiting.empty()) {
-        (void)give(sim::MoveShips{.ships = {waiting[roll % waiting.size()]},
-                                  .star = static_cast<std::uint8_t>((roll * 7) % state->num_stars)});
+        (void)give(sim::MoveShips{
+            .ships = {waiting[roll % waiting.size()]},
+            .star = static_cast<std::uint8_t>((roll * 7) % static_cast<std::uint32_t>(state->num_stars))});
     }
 }
 
