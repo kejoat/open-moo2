@@ -9,6 +9,7 @@
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/key_map.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/tech_tree_screen.hpp"
 #include "width_change.hpp"
 
@@ -298,4 +299,57 @@ TEST_CASE("height change: the encyclopedia and the technology tree", "[ui][tall]
                                                         std::function<ui::Transition(std::size_t)>{});
         },
         ui::kTreeLargest);
+}
+
+// F10 over the open window: its own words are read anew at each look, what the app has written is made again (#1296).
+TEST_CASE("live language: an open window follows another choice of the player", "[ui][book][language]") {
+    struct Back {  // the other tests expect English
+        ~Back() { ui::set_access_look({}, Language::english); }
+    } back;
+    ui::set_access_look({}, Language::english);
+    const auto of = [](const ui::LiveLanguage& l) { return static_cast<Language>(l); };
+    const ui::LiveLanguage english{Language::english};
+    const ui::LiveLanguage german{Language::german};  // opened so, whatever the program speaks
+    CHECK(of(english) == Language::english);
+    CHECK(of(german) == Language::german);
+
+    const auto book_in = [](std::string_view one, std::string_view two) {
+        auto book = std::make_shared<ui::Book>();
+        for (const std::string_view name : {one, two}) {
+            book->pages.push_back({.area = ui::BookArea::technologies,
+                                   .name = std::string{name},
+                                   .key = std::string{name},
+                                   .text = "Text"});
+        }
+        return std::shared_ptr<const ui::Book>{std::move(book)};
+    };
+    ui::EncyclopediaScreen window(nullptr, book_in("Alpha", "Zulu"), Language::english, 1);
+    window.set_book_source([&] { return book_in("Zeta", "Anton"); });  // the other way round in the list
+    ui::TechTreeScreen tree(nullptr, std::vector<ui::TreeBranch>(8), Language::english, {});
+    tree.set_branch_source([] {
+        std::vector<ui::TreeBranch> out(8);
+        out[0].heading = "Zweig";
+        return out;
+    });
+    ui::InputEvent move;
+    move.type = ui::InputEvent::Type::mouse_move;
+    (void)window.handle(move);
+    (void)tree.handle(move);
+    CHECK(window.book().pages[1].name == "Zulu");
+    CHECK(window.shown() == std::vector<std::size_t>{0, 1});
+    CHECK(tree.branches()[0].heading.empty());
+
+    ui::set_access_look({}, Language::german);
+    CHECK(of(english) == Language::german);
+    CHECK(of(german) == Language::german);
+    CHECK(of(ui::LiveLanguage{Language::german}) == Language::german);
+    (void)window.handle(move);
+    (void)tree.handle(move);
+    CHECK(window.page() == 1);
+    CHECK(window.book().pages[1].name == "Anton");
+    CHECK(window.shown() == std::vector<std::size_t>{1, 0});
+    CHECK(tree.branches()[0].heading == "Zweig");
+
+    ui::set_access_look({}, Language::english);
+    CHECK(of(english) == Language::english);
 }

@@ -16,6 +16,7 @@
 
 #include "openmoo2/core/message_log.hpp"
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -73,7 +74,7 @@ private:
     std::shared_ptr<const MetalArt> art_;
     std::vector<TurnEvent> all_;
     std::vector<TurnEvent> shown_{};
-    Language language_;
+    LiveLanguage language_;
     std::uint8_t mask_;
     Jump jump_;
     std::function<void(std::uint8_t)> filter_changed_;

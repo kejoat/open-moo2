@@ -27,6 +27,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/fleet_marks.hpp"
 #include "openmoo2/ui/fleets_panel.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/scroll_bar.hpp"
@@ -285,7 +286,7 @@ private:
     std::uint64_t revision_ = 0;
     After after_ = After::nothing;
     const OverlaySettings* overlays_ = nullptr;
-    Language language_ = Language::english;
+    LiveLanguage language_{};
     FleetsLayout layout_{};
     render::Framebuffer8 wide_background_{};
     PassClock passes_{};          // the original steps the blinking icon and the lines once a timer tick

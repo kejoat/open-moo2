@@ -154,6 +154,7 @@ EncyclopediaScreen::EncyclopediaScreen(std::shared_ptr<const MetalArt> art, std:
     : art_(std::move(art)),
       book_(std::move(book)),
       language_(language),
+      shown_language_(language),
       tree_(std::move(tree)),
       layout_(encyclopedia_layout(kScreenSize)),
       buttons_({layout_.back, layout_.tree, layout_.close}),
@@ -197,6 +198,26 @@ void EncyclopediaScreen::refilter() {
     list_scroll_.set_total(shown_.size());
     list_scroll_.scroll_to(0);
     focus_ = 0;
+}
+
+// Another language since the last look: the book in it, at the same page, link history and line.
+void EncyclopediaScreen::look_at_language() {
+    if (shown_language_ == language_) {
+        return;
+    }
+    shown_language_ = language_;
+    stale_ = true;
+    auto again = source_ ? source_() : nullptr;
+    if (!again || again->pages.size() != book_->pages.size()) {
+        return;
+    }
+    OPENMOO2_LOG_DEBUG("ui", "encyclopedia: the book again in another language");
+    book_ = std::move(again);
+    refilter();  // the names have another order
+    if (const auto at = page_ ? std::ranges::find(shown_, *page_) : shown_.end(); at != shown_.end()) {
+        focus_ = static_cast<std::size_t>(at - shown_.begin());
+        list_scroll_.show(focus_);
+    }
 }
 
 // Shows a page from its top and marks it in the list.
@@ -372,6 +393,7 @@ std::optional<std::size_t> EncyclopediaScreen::link_at(render::Point at) const n
 
 // Buttons, wheel, scroll bars and clicks; a right click goes back.
 Transition EncyclopediaScreen::handle(const InputEvent& e) {
+    look_at_language();
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
     }
@@ -514,6 +536,7 @@ void EncyclopediaScreen::draw(Surface& surface) {
     if (!art_) {
         return;
     }
+    look_at_language();
     const MetalArt& art = *art_;
     surface.clear_clip();
     surface.set_palette(art.palette);

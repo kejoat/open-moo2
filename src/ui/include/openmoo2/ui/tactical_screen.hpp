@@ -38,6 +38,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/battle_tiles.hpp"
 #include "openmoo2/ui/box_zoom.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/tactical_effects.hpp"
 #include "openmoo2/ui/tactical_options.hpp"
@@ -258,7 +259,7 @@ struct TacticalRun {
     bool super_fast_rules = false;
     // The switches of the Remake's additions in use, which the player may change during the battle; null = none.
     const ComfortFeatures* comforts = nullptr;
-    Language language = Language::english;  // of the remake's own texts
+    LiveLanguage language{};  // of the remake's own texts
     // Saving during the battle (#439): what is done is written down here; null = it is not. A battle that goes on after
     // loading brings its engine, made on `state` with the moves played, and the rounds it has had.
     std::shared_ptr<sim::TacticalMoves> moves{};

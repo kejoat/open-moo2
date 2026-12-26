@@ -725,18 +725,40 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_encyclopedia(Session& se
         return Unexpected<std::string>{art.error()};
     }
     const std::optional<std::size_t> start = (*book)->page_of_record(record == kPlanetColumns ? kPlanetFirst : record);
-    auto tree = [&session, book = *book, art = *art](std::shared_ptr<bool> close_all) -> ui::Transition {
+    // The book in the language of now, made anew when the player has chosen another one meanwhile (#1296).
+    struct Kept {
+        Language language;
+        std::shared_ptr<const ui::Book> book;
+    };
+    const ui::EncyclopediaScreen::BookSource now = [&session,
+                                                    kept = std::make_shared<Kept>(Kept{session.language, *book})] {
+        if (kept->language != session.language) {
+            kept->language = session.language;
+            if (auto again = make_book(session)) {
+                kept->book = std::move(*again);
+            } else {
+                OPENMOO2_LOG_WARN("app", "encyclopedia in another language: {}", again.error());
+            }
+        }
+        return kept->book;
+    };
+    auto tree = [&session, now, art = *art](std::shared_ptr<bool> close_all) -> ui::Transition {
         // A page opened from the tree has no way to another tree: Back leads to the one it came from.
-        auto page = [&session, book, art, close_all](std::size_t n) -> ui::Transition {
-            auto window = std::make_unique<ui::EncyclopediaScreen>(art, book, session.language, n);
+        auto page = [&session, now, art, close_all](std::size_t n) -> ui::Transition {
+            auto window = std::make_unique<ui::EncyclopediaScreen>(art, now(), session.language, n);
             window->set_over_tree(close_all);
+            window->set_book_source(now);
             return ui::Transition::push(std::move(window));
         };
-        return ui::Transition::push(std::make_unique<ui::TechTreeScreen>(
-            art, tree_branches(session, *book), session.language, std::move(page), std::move(close_all)));
+        auto screen = std::make_unique<ui::TechTreeScreen>(art, tree_branches(session, *now()), session.language,
+                                                           std::move(page), std::move(close_all));
+        screen->set_branch_source([&session, now] { return tree_branches(session, *now()); });
+        return ui::Transition::push(std::move(screen));
     };
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::EncyclopediaScreen>(
-        std::move(*art), std::move(*book), session.language, start, std::move(tree))};
+    auto screen = std::make_unique<ui::EncyclopediaScreen>(std::move(*art), std::move(*book), session.language, start,
+                                                           std::move(tree));
+    screen->set_book_source(now);
+    return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
 }  // namespace openmoo2::app
