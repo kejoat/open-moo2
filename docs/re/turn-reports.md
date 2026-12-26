@@ -195,9 +195,9 @@ equals the lower empire number first. **Every living empire is ranked, also one 
 | 3 fleet | for every ship in mode 0 or 1 its size class + 1 (0x2223D) |
 
 *Verified* 2026-12-25 in the running original (1.31 English, headless, a save of eight empires with the slot written in, a = 1): order, a tie (20 people each, the lower number first), five of the six not met, the
-places. The other three values are *read* from the code only. Look: the headline is centred as every story, the names are left-aligned at 120, 245 and 370 from the left edge of the text's area (x 176, 301
-and 426 on the screen), one line height apart; the page counts as three rows for its top. In the box without the studio the first column stands at 10 instead of 120 (*read*).
-A name wider than its column (125) runs into the next one in the original; the Remake cuts it with a full stop, Classic does as the original. The message log (Remake) has the same names in one line.
+places. The other three values are *read* from the code only. Look: the headline is centred as every story, the names are left-aligned at x 175, 300 and 425
+of the screen (pixel-equal in the remake, 2026-12-26; the calls name 120 and a step of 125), one line height apart; the page counts as three rows for its top. In the box without the studio the first column stands at 10 instead of 120 (*read*).
+A name wider than its column (125) runs into the next one in the original, and one in the third column that passes the text's right edge goes on in the next line at the left (seen with a made-up name; not in the remake); the Remake cuts it with a full stop, Classic does as the original. The message log (Remake) has the same names in one line.
 
 **Draws** (*verified (oracle)* 2026-12-24, #920: 4,000 made-up events of all kinds, stories, values and draws as in the table): the builder draws `rnd(4)` for the kinds with a random variant (29, 32 .. 35) **before** the intro
 line's `rnd(4)`; every announcement draws the intro line's `rnd(4)`. They happen after the turn routine and are visible in
