@@ -113,23 +113,10 @@
 			],
 			"recommend": "a",
 			"why": "A key that suddenly does nothing looks like a fault, and a changed file of settings should not take anything away from a player."
-		},
-		{
-			"id": "Q102",
-			"when": "now",
-			"issue": 1313,
-			"title": "One hall of fame for Classic and the Remake, or one for each",
-			"asked": "2026-12-26",
-			"about": "The hall of fame is the table of the ten best scores. Today Classic and the Remake use the same table. The original does not start with an empty one: it fills it with ten invented rulers and scores, and it does so already when somebody only looks at the table for the first time. Classic should do that too. But with one table for both, a single look in Classic would also put the ten invented names into the Remake, which starts with an empty table. They would stay there until better scores push them out one by one, and an own score below the lowest of them would not be entered. Already today this happens after the first game that is played to its end in Classic. So the look is not built in until you have decided.",
-			"options": [
-				{ "key": "a", "name": "Each mode has its own table", "means": "Classic behaves exactly like the original, with the ten invented names from the first look on. The Remake starts empty and only ever gets scores from Remake games. If you have a table already, it is copied once to both, so no score is lost; if invented names are in it, they are then in both. After that the two tables go their own ways." },
-				{ "key": "b", "name": "One table for both, as today", "means": "All your scores stand together, whichever mode you played. The ten invented names come into the Remake too as soon as a game was played to its end in Classic. If Classic also follows the original at the first look, one look there is enough." }
-			],
-			"recommend": "a",
-			"why": "Classic can then be exactly the original, and nothing that is done there changes the Remake. The scores of the two modes are hard to compare anyway, because the Remake can be played with other rules."
 		}
 	],
 	"solved": [
+		{ "id": "S145", "issue": 1313, "date": "2026-12-26", "title": "The hall of fame of Classic and the Remake", "decision": "Each mode has a table of its own. A table that exists already is copied once to both.", "effect": "Classic fills its table with the ten made-up names at the first look, exactly like the original. The Remake starts empty and only gets scores of its own games." },
 		{ "id": "S144", "issue": 1262, "date": "2026-12-26", "title": "The pictures on the front page on GitHub", "decision": "The galaxy map in the ordinary wide shape stands on top. Below it stand the battle in the red nebula, the city at the lake and the council.", "effect": "The front page of the project shows the program of today with four new pictures." },
 		{ "id": "S143", "issue": 698, "date": "2026-12-26", "title": "Areas of the empires on the galaxy map: the styles", "decision": "Soft areas come first in the list. The style with sectors goes; soft areas, hexagons, glow, corridors and dust stay.", "effect": "In the Remake a player can show on the galaxy map which area each known empire holds, in one of five styles. It is off until the player switches it on. Classic never has it." },
 		{ "id": "S142", "issue": 1053, "date": "2026-12-25", "title": "Filling in ship design", "decision": "In ship design FILL only fills the ship one is looking at, with sensible weapons and systems for its free space and cost. All free designs are filled from the build screen: while Shift is held, DESIGN becomes FILL, and a small light blue line names it when the pointer rests there.", "effect": "Remake only. The button stands left of CLEAR; in small windows the first line of the weapon and system windows does the same." },
