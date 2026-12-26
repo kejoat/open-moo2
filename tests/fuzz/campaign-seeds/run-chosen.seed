@@ -1,0 +1,12 @@
+campaign a.b 1.0.0 00
+seed 7
+level easy
+station market 1
+chosen race own
+chosen banner 4
+chosen size 1
+chosen players 4
+chosen tactical_combat true
+chosen picture 4
+chosen picks 2/0/0/0/2/0/0/0/0/0/0/0/0/0/0/-1/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0
+chosen rule +opt.galaxy.no_wormholes

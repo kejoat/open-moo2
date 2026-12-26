@@ -90,6 +90,18 @@ Run start_run(const Package& package, Level level, std::uint32_t seed) {
     return run;
 }
 
+Run start_run(const Package& package, Level level, std::uint32_t seed, Choices choices) {
+    const Campaign& c = package.campaign;
+    if (const int game_level = choices.at(StartOption::game_level); game_level >= 0) {
+        level = game_level < 2 ? Level::easy : game_level > 2 ? Level::hard : Level::normal;
+    }
+    draw_by_lot(c, choices, seed);
+    Run run = start_run(package, level, seed);
+    run.station = c.unsettled ? settled(c, choices, level).start : c.start;
+    run.choices = std::move(choices);
+    return run;
+}
+
 std::uint32_t map_seed(const Run& run, const Station& station) noexcept {
     if (station.map.seed) {
         return *station.map.seed;
@@ -187,6 +199,9 @@ std::vector<std::string> run_lines(const Run& run) {
     for (const std::int64_t v : run.variables) {
         out.push_back(std::format("variable {}", v));
     }
+    for (const std::string& line : choice_lines(run.choices)) {
+        out.push_back("chosen " + line);
+    }
     for (const MapResult& r : run.results) {
         out.push_back(std::format("result {} {} {} {} {} {} {}", r.station, r.result, r.turns, r.attempts, r.points,
                                   to_string(r.medal), to_string(r.level)));
@@ -238,6 +253,9 @@ Expected<Run, std::string> parse_run(std::span<const std::string> lines) {
                 out.variables.push_back(n);
                 ok = true;
             }
+        } else if (key == "chosen") {
+            const auto w = words_of(line, 3);
+            ok = !w.empty() && read_choice(w[1], w[2], out.choices);
         } else if (key == "result") {
             MapResult r;
             if (read_result(line, r)) {

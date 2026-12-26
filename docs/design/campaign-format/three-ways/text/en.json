@@ -1,0 +1,14 @@
+{
+  "title": "Three ways",
+  "summary": "You choose who you are and how large the galaxy is. One people begins somewhere else than the others. The example for a start with choices.",
+  "shelter.title": "The shelter",
+  "shelter.briefing": "{ruler}, before the {player_race} can think of trade they need places to hide. Found two colonies more, then we shall see who our neighbours are.",
+  "market.title": "The market",
+  "market.briefing": "Everybody comes to the market of the four suns, {ruler}: to buy, to listen, to take. Whoever holds four systems for a while makes the prices.",
+  "market.briefing.own": "Nobody here has ever heard of the {player_race}. That can be an advantage: they do not know yet what to be afraid of.",
+  "market.briefing.after_shelter": "The shelters are full of children who have never seen a market. Show them one.",
+  "home.title": "The price is ours",
+  "home.all": "The scales on the market are new, and they bear your sign.",
+  "home.shelter": "The old shelters are empty now. Somebody has painted flowers on the doors.",
+  "home.own": "In the lists of the merchants a new name stands between the old ones: {player_race}."
+}
