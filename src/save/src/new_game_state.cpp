@@ -535,11 +535,14 @@ private:
         if (!g.stars.empty() && g.stars[0].special == kSpecialGuarded && !in_.guarded_star_name.empty()) {
             rename_star(st, 0, in_.guarded_star_name);
         }
+        // Two empires with the same race picture: only the first one's star gets the name, the other keeps the drawn
+        // one.
+        std::array<bool, 256> named{};
         for (int p = 0; p < players(); ++p) {
             const int planet = in_.galaxy.home_planets[static_cast<std::size_t>(p)];
             const int star = pl.u8(planet, kPlStar);
             const std::uint8_t race = in_.start.players[static_cast<std::size_t>(p)].race;
-            if (race < in_.home_star_names.size()) {
+            if (race < in_.home_star_names.size() && !std::exchange(named.at(race), true)) {
                 rename_star(st, star, in_.home_star_names[race]);
             }
         }
