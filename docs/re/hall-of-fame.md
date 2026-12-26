@@ -125,8 +125,7 @@ Classic does the same (`sim::HallOfFame::defaults`); the ten leader names stand 
 player's data. **Looked at from the main menu** without a file (*live* 2026-12-26, English 1.31, #1313): the original writes the table at once (452 bytes, ten falling
 scores), shows it sorted, and a second look shows the same picture and leaves the file as it is. A game that ends later finds that file and loads it sorted, so no
 draws are made then and the lowest entry drops (*static*, 0x9EA3B loads before it fills). Classic
-shows the table for one run of the program and does not write it yet: both modes share one file, and whether they should is open (#1313). The Remake shows an empty
-table as long as there is no file.
+does the same. The Remake has a table of its own that begins empty (below).
 
 **Entering a score** (`sim::HallOfFame::insert`): the last entry (ascending order) whose score is at most the new one
 is the place; every entry below it moves down one place (the lowest drops out) and the new one is stored there; a score
@@ -134,7 +133,22 @@ below every entry changes nothing. The message after the first click is H string
 best entry (a new best), else 40; both take the leader's name. With a set cheat byte (player +0xE69) nothing is entered and the box
 shows H string 23 instead (*live* 2026-12-23). The main menu's HALL OF FAME button shows the same table (`app::open_hall_of_fame`).
 
-Remake file: `HOF.M2` in the user's folder, or beside a named configuration file (headless runs without a settings file keep it in memory only).
+**Our files** (`app/hall_store.*`), in the user's folder, in `userdata` in portable mode, or beside a named configuration file (headless runs without a settings file
+keep the table in memory only). Each mode has its own (S145, #1313):
+
+| Mode | File | Begins |
+|---|---|---|
+| Classic | `HOF.M2`, the original's name and layout; older versions of the program used it for both modes | with the ten made-up entries, at the first look or the first finished game |
+| Remake | `HOF-REMAKE.M2`, the same layout | once as a copy of the `HOF.M2` that is there then, or empty |
+
+- The Remake's file is made by whoever comes first: the Remake when it reads its table, Classic before it writes its own. So neither the made-up entries nor a new score of
+  Classic get into the Remake. That the file is there says that it is done; whoever deletes it gets a new copy of `HOF.M2`.
+- When it cannot be made (no room, `HOF.M2` held by another program) the Remake shows what it could read, and it is tried again the next time. Classic writes no made-up table
+  until it is done. A score of Classic is written all the same: then it comes into both tables, which is better than losing it.
+- Two programs at once: the file is only made where none is (`create_file`, `core/safe_file.hpp`), so nobody replaces a table the other one has just made.
+- A damaged `HOF.M2` is not copied; it stays for Classic, which keeps it as `HOF-old.M2`.
+- An older version started again uses `HOF.M2`, Classic's table, for both modes and does not touch the Remake's.
+- A map of a campaign enters no score in either ([`../design/campaign.md`](../design/campaign.md)).
 
 ## 5. After the end of a game (*live* 2026-12-24, English 1.31)
 

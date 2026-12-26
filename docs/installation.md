@@ -101,7 +101,7 @@ to list given sources instead of searching; a headless or scripted run also need
 | saves | `%APPDATA%\OpenMOO2\saves` | `~/.local/share/OpenMOO2/saves` |
 | settings: [`openmoo2.ini`](configuration.md) | next to the program; if that folder cannot be written to (installed for all users): `%APPDATA%\OpenMOO2` | next to the program; AppImage: `~/.config/OpenMOO2` |
 | [logs](logging.md) and crash reports | the folder `logs` beside `openmoo2.ini` | the same |
-| hall of fame | `%APPDATA%\OpenMOO2` | `~/.config/OpenMOO2` |
+| halls of fame (`HOF.M2` of Classic, `HOF-REMAKE.M2` of the Remake) | `%APPDATA%\OpenMOO2` | `~/.config/OpenMOO2` |
 
 Portable mode (a `portable.txt` next to the program) keeps everything in `userdata` beside it. `OPENMOO2_DATA_DIR` and
 `OPENMOO2_CONFIG_DIR` override the folders. The same import without a window: `openmoo2-tool import run` (see
