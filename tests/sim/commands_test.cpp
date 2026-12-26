@@ -14,6 +14,7 @@
 #include "openmoo2/sim/command_summary.hpp"
 #include "openmoo2/sim/fleet_details.hpp"
 #include "openmoo2/sim/log_words.hpp"
+#include "openmoo2/sim/ship_design.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -202,6 +203,44 @@ TEST_CASE("commands: a new ship and a refit take the design they were chosen wit
         for (std::size_t k = 0; k < second.size(); ++k) {
             REQUIRE(s.players.u8(kPlayer, kSlot + static_cast<int>(k)) == second[k]);  // the slot is not touched
         }
+    }
+    SECTION("several people at one computer: the slot's price is made with the techniques of somebody else") {
+        // At the end of a round the slots get the prices of the person who sits there: a cheap government, small
+        // weapons.
+        constexpr int kGovernment = 0x89F, kFieldState = 0xC4, kFields = 0x4B, kOther = 1;
+        s.players.w8(kPlayer, kGovernment, 4);
+        const DesignRecordBytes own = store("Full", 1, 4);
+        const int today = own[0x5E] | own[0x5F] << 8;
+        s.players.w8(kOther, kGovernment, 1);
+        for (int field = 1; field < kFields; ++field) {
+            s.players.w8(kOther, kFieldState + field, 3);
+        }
+        DesignState round;
+        round.num_players = 2;
+        round.players = s.players;
+        round.ships = s.ships;
+        round.current = kOther;
+        ShipDesign(rules.design, round).refresh_player_designs(kPlayer);
+        s.players = round.players;
+        DesignRecordBytes cheap{};
+        for (std::size_t k = 0; k < cheap.size(); ++k) {
+            cheap[k] = static_cast<std::uint8_t>(s.players.u8(kPlayer, kSlot + static_cast<int>(k)));
+        }
+        const int price = cheap[0x5E] | cheap[0x5F] << 8;
+        CAPTURE(today, price);
+        REQUIRE(price > 0);
+        REQUIRE(3 * price + 3 < today);  // less than any government of the owner gives
+        (void)store("Second", 2, 1);
+        TurnState t = s;
+        order.kept[0].design = cheap;
+        REQUIRE(apply_command(t, rules, {.player = kPlayer, .order = order}).ok());
+        CHECK(ship_is(t, 5, cheap));
+        CHECK(t.ships.u16(5, 0x5E) == price);
+        order.items = {-(kOld + 100), -1, -1, -1, -1, -1, -1};
+        order.kept.clear();
+        order.refits = {{.ship = kOld, .design_slot = 0, .kept = cheap}};
+        REQUIRE(apply_command(s, rules, {.player = kPlayer, .order = order}).ok());
+        CHECK(ship_is(s, kOld, cheap));
     }
     SECTION("two ships of the same slot, before and after the change; an empty place in the list counts") {
         (void)store("Third", 1, 1);

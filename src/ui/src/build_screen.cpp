@@ -1229,20 +1229,29 @@ void BuildScreen::keep_designs(const sim::BuildScreenView& view) {
     }
 }
 
+namespace {
+
+// The pictures of designs that wait in the list but are in no slot any more are only in the art before.
+std::shared_ptr<const BuildScreenArt> with_old_icons(std::shared_ptr<const BuildScreenArt> art,
+                                                     const std::shared_ptr<const BuildScreenArt>& before) {
+    const auto missing = [&](const auto& icon) { return !art->ship_icons.contains(icon.first); };
+    if (!art || !before || std::ranges::none_of(before->ship_icons, missing)) {
+        return art;
+    }
+    auto both = std::make_shared<BuildScreenArt>(*art);
+    both->ship_icons.insert(before->ship_icons.begin(), before->ship_icons.end());
+    return both;
+}
+
+}  // namespace
+
 // See the header.
 void BuildScreen::designs_changed(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art) {
     keep_designs(view);
     keep_refits(view);
-    // The pictures of designs that are in no slot any more are only in the art before.
-    const auto missing = [&](const auto& icon) { return !art->ship_icons.contains(icon.first); };
-    if (art && art_ && std::ranges::any_of(art_->ship_icons, missing)) {
-        auto both = std::make_shared<BuildScreenArt>(*art);
-        both->ship_icons.insert(art_->ship_icons.begin(), art_->ship_icons.end());
-        art = std::move(both);
-    }
     view_ = std::move(view);
     editor_.set_ships(view_.ships);
-    art_ = std::move(art);
+    art_ = with_old_icons(std::move(art), art_);
     OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: designs changed, edits stay", view_.colony);
 }
 
@@ -1260,7 +1269,7 @@ void BuildScreen::bought(sim::BuildScreenView view, std::shared_ptr<const BuildS
         keep_refits(view);
     }
     view_ = std::move(view);
-    art_ = std::move(art);
+    art_ = with_old_icons(std::move(art), art_);
     OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: read anew after BUY", view_.colony);
 }
 
