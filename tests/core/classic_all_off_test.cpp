@@ -50,7 +50,8 @@ const std::set<std::string>& kept_in_classic() {
                                               "battle_missile_warning",
                                               "battle_shields",
                                               "battle_grid",
-                                              "game_last_slot"};
+                                              "game_last_slot",
+                                              "game_declined_states"};  // remembered, Classic never asks
     return kNames;
 }
 
