@@ -473,6 +473,9 @@ a lost battle out of the player's hands.
   works there too, though the computer players never fight such a battle on the battle screen. Taking AUTO back does not cancel a retreat that was already ordered.
 - **A ship without ammunition** (#1244): on AUTO it leaves in 1.31 already, but when the computer player it fights has another colony (section 4
   there, *static*). With the option its own side's colonies count, as in a hopeless battle; without it, and in Classic, it stays as in 1.31.
+- **Not while a hyperspace flux runs** (#1246): a beaten side loses every ship that withdraws then (`BattleSearch::flux_takes`), so AUTO fights
+  on. Ships of a race with the fast-ships trait and those that keep a colony at the star are not lost and may go. The computer players flee all
+  the same, as in 1.31.
 - **Not part of it:** a battle the game decides without the battle screen.
 - Code: `TacticalBattle::may_give_up`, `TacticalOptions::auto_may_retreat`. Off, nothing is calculated and no random number is
   drawn. Tests: `tests/sim/tactical_auto_retreat_test.cpp`, `tests/sim/battles_test.cpp`.
