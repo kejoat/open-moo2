@@ -2,21 +2,6 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
-			"id": "Q112",
-			"when": "later",
-			"issue": 1382,
-			"title": "Large games of the Remake: more ships, and who gets the last places",
-			"asked": "2026-12-26",
-			"about": "All empires of a game together have room for 500 ships and 250 colonies, as in the original. In large games the room for ships runs out: in ten of fourteen long test games played by the computer, mostly between turn 325 and 395, in two crowded ones already from turn 114 and 171 on. The original then hands the free places to the player at the computer first. So the other empires cannot build any ship while yours grows. The colonies never ran out in the tests. Classic, games of the original's size and games already running stay as they are in every case.",
-			"options": [
-				{ "key": "a", "name": "2000 ships and a place for every planet; the last places in turn", "means": "Only in new games of the Remake with a larger galaxy or more than eight empires. Four times as many ships can fly, and if even that is full one day, every empire gets the next free place in turn. A turn with more than 1000 ships took about half as long again as one with 500 to 1000, and a very full saved game was nearly three times as large." },
-				{ "key": "b", "name": "500 ships as today, but the last places in turn", "means": "Turns stay as short as now. Large wars still stop at 500 ships, but the same for everybody. Also only in new large games of the Remake." },
-				{ "key": "c", "name": "Everything as today", "means": "500 ships, and the player at the computer gets the free places first, which makes a full game easier for you. The only news is the sentence that says when no further colony fits." }
-			],
-			"recommend": "a",
-			"why": "Whoever chooses the largest galaxy wants large wars, and with 13 empires there are only 38 ships for each today. With more room, three of the four test games went past 1000 ships. No number is enough for every game, so the last places have to be shared fairly as well."
-		},
-		{
 			"id": "Q110",
 			"when": "now",
 			"issue": 1237,
@@ -55,6 +40,7 @@
 		}
 	],
 	"solved": [
+		{ "id": "S152", "issue": 1382, "date": "2026-12-26", "title": "Large games of the Remake: room for more ships", "decision": "2000 ships and a place for every planet, and the last places go to the empires in turn. It is a rule of the Remake that is on at first.", "effect": "In new large games four times as many ships can fly, and nobody gets the last places first. Who does not want it switches the rule off before a game. Classic and running games stay as they are." },
 		{ "id": "S151", "issue": 1284, "date": "2026-12-26", "title": "Random events more than once in a game", "decision": "A kind of event can come again 20 turns after it is over. It is a switch among the gameplay rules, on in new games of the Remake. How much harder a long game gets is measured first.", "effect": "Long games stay alive, and a lucky race gets more out of its pick. Classic stays as it is." },
 		{ "id": "S150", "issue": 1094, "date": "2026-12-26", "title": "Rules of a running game: the window", "decision": "Locked rules are dark, and their button still shows whether they are on. Later repairs are marked as new until the player has seen them or saved the rules. The long explanation at the bottom goes: one line at the very bottom is enough. The window looks exactly the same as before a game, with the whole height for the list.", "effect": "Rules that do no harm can be changed in a running game of the Remake, in the same window as before a game, with more lines to see at once." },
 		{ "id": "S149", "issue": 1345, "date": "2026-12-26", "title": "Several users of one computer: the first settings of a new user", "decision": "A new user begins with the default settings, also when a settings file lies beside the program.", "effect": "The first start is the same for everybody. The log names the file beside the program." },
