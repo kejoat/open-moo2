@@ -74,7 +74,7 @@ DiscResult<std::vector<std::uint8_t>> inflate_raw(std::span<const std::uint8_t> 
     return std::move(*out);
 }
 
-DiscResult<ZipArchive> ZipArchive::open(std::shared_ptr<const ByteSource> source) {
+DiscResult<ZipArchive> ZipArchive::open(std::shared_ptr<const ByteSource> source, ZipLimits limits) {
     const std::string& name = source->name();
     constexpr std::uint64_t kEocd = 22;
     if (source->size() < kEocd) {
@@ -111,7 +111,7 @@ DiscResult<ZipArchive> ZipArchive::open(std::shared_ptr<const ByteSource> source
     if (total == 0xFFFFU || cd_size == 0xFFFFFFFFU || cd_offset == 0xFFFFFFFFU) {
         return fail(DiscErrorCode::unsupported_format, std::format("{}: zip64 archives are not supported", name));
     }
-    if (total > kMaxZipEntries || cd_size > (16U << 20) || cd_offset + cd_size > source->size()) {
+    if (total > limits.entries || cd_size > limits.directory_bytes || cd_offset + cd_size > source->size()) {
         return fail(DiscErrorCode::bad_filesystem,
                     std::format("{}: the central directory ({} entries, {} bytes at offset {}) does not fit the "
                                 "archive of {} bytes",
@@ -122,6 +122,8 @@ DiscResult<ZipArchive> ZipArchive::open(std::shared_ptr<const ByteSource> source
         return Unexpected<DiscError>{*err};
     }
     ZipArchive zip(source);
+    zip.directory_at_ = cd_offset;
+    zip.end_ = tail_at + at + kEocd;
     std::uint64_t packed = 0;  // bytes of all entries together
     std::size_t p = 0;
     for (std::uint32_t i = 0; i < total; ++i) {
@@ -131,6 +133,7 @@ DiscResult<ZipArchive> ZipArchive::open(std::shared_ptr<const ByteSource> source
         }
         ZipEntry e;
         const std::uint32_t flags = le16(cd, p + 8);
+        e.flags = static_cast<std::uint16_t>(flags);
         e.method = static_cast<std::uint16_t>(le16(cd, p + 10));
         e.crc32 = le32(cd, p + 16);
         e.compressed_size = le32(cd, p + 20);
@@ -215,6 +218,111 @@ DiscResult<std::vector<std::uint8_t>> ZipArchive::read(const ZipEntry& entry) co
         return fail(DiscErrorCode::bad_filesystem,
                     std::format("{}: CRC-32 is {:08x}, the archive says {:08x}", where, crc, entry.crc32));
     }
+    return out;
+}
+
+DiscStatus ZipArchive::check_layout() const {
+    const auto bad = [this](std::string_view what) {
+        return DiscStatus{fail(DiscErrorCode::bad_filesystem, std::format("{}: {}", name(), what)).error};
+    };
+    if (end_ != source_->size()) {
+        return bad(std::format("{} bytes stand behind the end of the archive", source_->size() - end_));
+    }
+    std::vector<const ZipEntry*> order;
+    order.reserve(entries_.size());
+    for (const ZipEntry& e : entries_) {
+        order.push_back(&e);
+    }
+    std::ranges::sort(order, {}, &ZipEntry::header_offset);
+    constexpr std::uint32_t kSizesFollow = 8;
+    std::uint64_t free_from = 0;  // the end of the entry before
+    for (const ZipEntry* e : order) {
+        if (order.front() == e && e->header_offset != 0) {
+            return bad(std::format("{} bytes stand before the first entry", e->header_offset));
+        }
+        if (e->header_offset < free_from) {
+            return bad(std::format("entry '{}' shares its place with another one", e->name));
+        }
+        std::array<std::uint8_t, 30> head{};
+        if (auto err = source_->read(e->header_offset, head)) {
+            return err;
+        }
+        const std::size_t name_length = le16(head, 26);
+        std::vector<std::uint8_t> own(name_length == e->name.size() ? name_length : 0);
+        if (auto err = source_->read(e->header_offset + head.size(), own)) {
+            return err;
+        }
+        const bool follow = (le16(head, 6) & kSizesFollow) != 0;
+        const auto says = [&](std::size_t at, std::uint64_t value) {
+            return le32(head, at) == value || (follow && le32(head, at) == 0);
+        };
+        const bool same_name =
+            std::ranges::equal(own, e->name, [](std::uint8_t a, char b) { return a == static_cast<std::uint8_t>(b); });
+        if (le32(head, 0) != 0x04034B50U || !same_name || le16(head, 6) != e->flags || le16(head, 8) != e->method ||
+            !says(14, e->crc32) || !says(18, e->compressed_size) || !says(22, e->size)) {
+            return bad(std::format("entry '{}' is described in two different ways", e->name));
+        }
+        free_from = e->header_offset + head.size() + name_length + le16(head, 28) + e->compressed_size;
+    }
+    if (free_from > directory_at_) {
+        return bad("the last entry runs into the directory");
+    }
+    return std::nullopt;
+}
+
+std::vector<std::uint8_t> write_stored_zip(std::span<const ZipFile> files) {
+    constexpr std::uint64_t kMostName = 0xFFFF, kMostBytes = 0x7FFFFFFF, kHeaders = 128;
+    std::uint64_t size = 0;
+    for (const ZipFile& f : files) {
+        size += f.bytes.size() + (2 * f.name.size()) + kHeaders;
+        if (f.name.empty() || f.name.size() > kMostName || size > kMostBytes) {
+            return {};
+        }
+    }
+    if (files.size() >= kMostName) {
+        return {};
+    }
+    std::vector<std::uint8_t> out, directory;
+    const auto put = [](std::vector<std::uint8_t>& to, std::uint64_t value, int bytes) {
+        for (int k = 0; k < bytes; ++k) {
+            to.push_back(static_cast<std::uint8_t>(value >> (8 * k)));
+        }
+    };
+    // What both headers have: version, flags, method, date (the first day the format knows), sum, sizes, name.
+    const auto common = [&put](std::vector<std::uint8_t>& to, const ZipFile& f, std::uint32_t crc) {
+        constexpr std::uint32_t kVersion = 20, kFirstDay = 0x00210000;
+        put(to, kVersion, 2);
+        put(to, 0, 4);
+        put(to, kFirstDay, 4);
+        put(to, crc, 4);
+        put(to, f.bytes.size(), 4);
+        put(to, f.bytes.size(), 4);
+        put(to, f.name.size(), 2);
+        put(to, 0, 2);
+    };
+    for (const ZipFile& f : files) {
+        const std::uint32_t crc = crc32_of(f.bytes);
+        put(directory, 0x02014B50U, 4);
+        put(directory, 20, 2);
+        common(directory, f, crc);
+        put(directory, 0, 8);  // comment, disk, attributes
+        put(directory, 0, 2);
+        put(directory, out.size(), 4);
+        directory.insert(directory.end(), f.name.begin(), f.name.end());
+        put(out, 0x04034B50U, 4);
+        common(out, f, crc);
+        out.insert(out.end(), f.name.begin(), f.name.end());
+        out.insert(out.end(), f.bytes.begin(), f.bytes.end());
+    }
+    const std::uint64_t directory_at = out.size();
+    out.insert(out.end(), directory.begin(), directory.end());
+    put(out, 0x06054B50U, 4);
+    put(out, 0, 4);
+    put(out, files.size(), 2);
+    put(out, files.size(), 2);
+    put(out, directory.size(), 4);
+    put(out, directory_at, 4);
+    put(out, 0, 2);
     return out;
 }
 
