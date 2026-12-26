@@ -75,6 +75,9 @@ struct ReplayPart {
     std::uint32_t language = 0;  // of the game data
     std::string invader_prices{};
     ReplayBytes start{};  // a patch from an empty image
+    // The rules of the game changed here (#1094): those it has from here on, as ReplayRecord::options. Nothing = they
+    // are the same as before. A program that does not know this field takes such a recording for damaged.
+    std::optional<std::vector<std::string>> options{};
 };
 [[nodiscard]] ReplayBytes encode_replay_part(const ReplayPart& part);
 [[nodiscard]] std::optional<ReplayPart> parse_replay_part(std::span<const std::uint8_t> data);
@@ -132,6 +135,9 @@ public:
     void ordered(const Session& session, const sim::Command& command);
     // After a turn end. `entry` holds what the turn was given; `before` is the game it started from.
     void turned(const Session& session, ReplayEntry entry, const save::SaveFile& before);
+    // The rules of the running game have changed (#1094; call catch_up() before that): the recording begins anew with
+    // the game as it is now, and the part before it stays.
+    void rules_changed(const Session& session);
     // For the save `written`, which differs from the running game in its name and slot: the recording ends with the
     // game as the file holds it. Empty when nothing is recorded.
     [[nodiscard]] ReplayBytes encode(const Session& session, const save::SaveFile& written) const;
@@ -150,6 +156,9 @@ private:
     void start(const Session& session);
     // Notes that this program goes on with a recording of another one.
     void take_over(const Session& session);
+    // Writes the whole game down once more into `here`.
+    void begin_anew(const Session& session, ReplayPart& here);
+    void add_part(const Session& session, const ReplayPart& here);
 
     std::optional<ReplayRecord> record_{};
     std::shared_ptr<const save::SaveFile> anchor_{};  // the game after the last entry

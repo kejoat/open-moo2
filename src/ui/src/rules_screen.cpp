@@ -42,7 +42,7 @@ constexpr std::int32_t kButtonY = 448;
 // The screen's fixed words in one language.
 struct Texts {
     std::string_view title_classic, title_remake, preset, rules, fixes, changes, planned, changes_gameplay, point_at,
-        not_selectable, back, accept, fixes_help, changes_help, galaxy, reading, is_new;
+        not_selectable, back, accept, fixes_help, changes_help, galaxy, reading, is_new, locked, point_at_running;
 };
 constexpr Texts kEnglish{"Rules: Classic",
                          "Rules: Remake",
@@ -61,7 +61,9 @@ constexpr Texts kEnglish{"Rules: Classic",
                          "available.",
                          "Galaxy",
                          "A running game keeps its rules.",
-                         "new"};
+                         "new",
+                         "locked",
+                         "Point at an option to read what it changes. The grey ones stay as they are in this game."};
 constexpr Texts kGerman{"Regeln: Classic",
                         "Regeln: Remake",
                         "Auswahl",
@@ -79,7 +81,10 @@ constexpr Texts kGerman{"Regeln: Classic",
                         "Änderungen und Zusätze, die es im Original nie gab. Die Zahlen: eingeschaltet / verfügbar.",
                         "Galaxie",
                         "Ein laufendes Spiel behält seine Regeln.",
-                        "neu"};
+                        "neu",
+                        "fest",
+                        "Zeige auf eine Option, um zu lesen, was sie ändert. Die grauen bleiben in diesem Spiel, wie "
+                        "sie sind."};
 const Texts& texts_of(Language l) {
     return l == Language::german ? kGerman : kEnglish;
 }
@@ -165,9 +170,10 @@ bool has(const std::vector<std::string>& v, std::string_view id) {
 
 // Label, dotted leader and right-aligned value, as the costs on the custom race screen.
 void draw_option(NativePainter& painter, const ConsoleArt& art, render::Point box, std::int32_t right, Look look,
-                 bool pointed, std::string_view label, std::string_view value) {
+                 bool pointed, std::string_view label, std::string_view value, bool grey = false) {
     painter.image(art.boxes[static_cast<std::size_t>(look)], box);
-    const TextLook text = option_look(art.palette, look, pointed);
+    // `grey`: the box tells whether it is on, the words that it cannot change.
+    const TextLook text = option_look(art.palette, grey ? Look::unavailable : look, pointed);
     const std::int32_t x = box.x + kLabelOffset;
     const std::int32_t end = x + painter.text(text, {x, box.y}, label);
     const std::int32_t value_x = right - painter.width(text, value);
@@ -200,6 +206,25 @@ std::size_t rules_group(std::string_view id) noexcept {
         }
     }
     return kGroups.size() - 1;
+}
+
+Bilingual running_mark_text(sim::RunningMark mark) noexcept {
+    switch (mark) {
+        case sim::RunningMark::open:
+            break;
+        case sim::RunningMark::game_made:
+            return {"Cannot change now: it counts only while a game is made.",
+                    "Jetzt nicht mehr änderbar: Zählt nur, wenn ein Spiel angelegt wird."};
+        case sim::RunningMark::does_not_fit:
+            return {"Cannot change now: it would not fit what this game has already.",
+                    "Jetzt nicht mehr änderbar: Es würde nicht zu dem passen, was es in diesem Spiel schon gibt."};
+        case sim::RunningMark::no_effect:
+            return {"Changes nothing in the Remake.", "Ändert im Remake nichts."};
+        case sim::RunningMark::not_judged:
+            return {"Cannot change now: not tested in a running game yet.",
+                    "Jetzt nicht änderbar: In einem laufenden Spiel noch nicht geprüft."};
+    }
+    return {};
 }
 
 Bilingual rules_preset_title(sim::RulePreset preset) noexcept {
@@ -368,10 +393,31 @@ void RulesScreen::set_use(RulesUse use) {
     }
 }
 
+void RulesScreen::set_running(std::function<bool()> done, sim::MarkOf mark) {
+    set_use(RulesUse::running);
+    galaxy_offered_ = false;
+    done_ = std::move(done);
+    mark_ = mark;
+}
+
+Transition RulesScreen::tick() {
+    return done_ && done_() ? Transition::pop() : Transition::stay();
+}
+
+// Grey in a running game: it cannot change there.
+bool RulesScreen::locked(const sim::RuleOptionDef& def) const noexcept {
+    return use_ == RulesUse::running && mark_(def.id) != sim::RunningMark::open;
+}
+
+std::string RulesScreen::reading_note() const {
+    const std::string_view why = why_reading_.in(language_);
+    return std::string{why.empty() ? texts_of(language_).reading : why};
+}
+
 // Applies a preset; Custom is only a state.
 void RulesScreen::set_preset(sim::RulePreset preset) {
     if (use_ == RulesUse::reading) {
-        state_.note = std::string{texts_of(language_).reading};
+        state_.note = reading_note();
         return;
     }
     if (preset == sim::RulePreset::custom) {
@@ -382,8 +428,23 @@ void RulesScreen::set_preset(sim::RulePreset preset) {
         OPENMOO2_LOG_DEBUG("ui", "rules screen: the preset All exists in Classic only");
         return;
     }
-    state_.enabled = sim::preset_options(registry_, state_.mode, preset);
+    const std::vector<std::string> wanted = sim::preset_options(registry_, state_.mode, preset);
     state_.note.clear();
+    if (use_ == RulesUse::running) {
+        // Only the open ones; the window says how many of the others are not as in the preset.
+        state_.enabled = sim::with_open_ones(registry_, state_.enabled, wanted, mark_);
+        if (const std::size_t stay = sim::rule_changes(state_.enabled, wanted).size(); stay > 0) {
+            state_.note =
+                language_ == Language::german
+                    ? std::format(
+                          "{} {}", stay,
+                          stay == 1 ? "grauer Eintrag bleibt, wie er ist." : "graue Einträge bleiben, wie sie sind.")
+                    : std::format("{} {}", stay,
+                                  stay == 1 ? "grey entry stays as it is." : "grey entries stay as they are.");
+        }
+    } else {
+        state_.enabled = wanted;
+    }
     fit_empires();
     OPENMOO2_LOG_DEBUG("ui", "rules screen: preset {} applied, {} options on", static_cast<int>(preset),
                        state_.enabled.size());
@@ -392,7 +453,11 @@ void RulesScreen::set_preset(sim::RulePreset preset) {
 // Switches one option; the steps of a galaxy setting exclude each other.
 void RulesScreen::toggle(const sim::RuleOptionDef& def) {
     if (use_ == RulesUse::reading) {
-        state_.note = std::string{texts_of(language_).reading};
+        state_.note = reading_note();
+        return;
+    }
+    if (locked(def)) {  // the explanation below begins with the reason
+        OPENMOO2_LOG_DEBUG("ui", "rules screen: option {} is locked in a running game", def.id);
         return;
     }
     if (!sim::selectable_in(def, state_.mode)) {
@@ -583,7 +648,18 @@ RulesScreen::Explained RulesScreen::explained() const {
         const sim::RuleOptionDef& d = *rows_[*state_.cursor];
         return language_ == Language::german ? Explained{d.name_de, d.help_de} : Explained{d.name_en, d.help_en};
     }
-    return {{}, tx.point_at};
+    return {{}, use_ == RulesUse::running ? tx.point_at_running : tx.point_at};
+}
+
+std::string RulesScreen::explained_text() const {
+    const Explained e = explained();
+    if (!state_.at_preset && !state_.at_page && state_.cursor && *state_.cursor < rows_.size()) {
+        const sim::RuleOptionDef& d = *rows_[*state_.cursor];
+        if (locked(d)) {
+            return std::format("{} {}", running_mark_text(mark_(d.id)).in(language_), e.text);
+        }
+    }
+    return std::string{e.text};
 }
 
 // The explanation again in a help box.
@@ -596,7 +672,7 @@ Transition RulesScreen::help_at(render::Point p) const {
     }
     const Explained e = explained();
     OPENMOO2_LOG_DEBUG("ui", "rules screen: help box opened");
-    return Transition::push(std::make_unique<HelpBoxScreen>(art_->help, std::string{e.title}, std::string{e.text}));
+    return Transition::push(std::make_unique<HelpBoxScreen>(art_->help, std::string{e.title}, explained_text()));
 }
 
 // Keys, buttons, scroll bar, then hover, left and right click.
@@ -691,6 +767,9 @@ std::string_view RulesScreen::tag_of(const sim::RuleOptionDef& d) const {
     if (!sim::selectable_in(d, state_.mode)) {
         return tx.planned;
     }
+    if (locked(d)) {
+        return tx.locked;
+    }
     if (has(newer_, d.id)) {
         return tx.is_new;
     }
@@ -703,6 +782,15 @@ std::string RulesScreen::newer_note() const {
         std::ranges::count_if(newer_, [this](const std::string& id) { return !has(state_.enabled, id); });
     if (missing == 0) {
         return {};
+    }
+    if (use_ == RulesUse::running) {  // the game has them off until the player switches them on
+        if (language_ == Language::german) {
+            return missing == 1 ? "1 Eintrag kam nach dem Beginn dieses Spiels dazu und ist noch aus."
+                                : std::format("{} Einträge kamen nach dem Beginn dieses Spiels dazu und sind noch aus.",
+                                              missing);
+        }
+        return missing == 1 ? "1 entry came after this game was begun and is still off."
+                            : std::format("{} entries came after this game was begun and are still off.", missing);
     }
     if (language_ == Language::german) {
         return missing == 1
@@ -735,7 +823,7 @@ void RulesScreen::draw_list(NativePainter& painter) const {
         const Look look = !selectable ? Look::unavailable : (has(state_.enabled, d.id) ? Look::taken : Look::free);
         const bool pointed = state_.cursor == line->row && !state_.at_preset && !state_.at_page;
         draw_option(painter, art, {kListBoxX, r.y + 2}, kListRight, look, pointed,
-                    language_ == Language::german ? d.name_de : d.name_en, tag_of(d));
+                    language_ == Language::german ? d.name_de : d.name_en, tag_of(d), locked(d));
     }
 }
 
@@ -757,7 +845,7 @@ void RulesScreen::draw_explanation(NativePainter& painter) const {
     }
     painter.text(text, {x + w + 12, y + 2}, remark);
     y += e.title.empty() ? 0 : kHelpPitch + 3;
-    const auto lines = painter.wrap(text, e.text, kHelpWidth);
+    const auto lines = painter.wrap(text, explained_text(), kHelpWidth);
     // The lowest line belongs to the sentence about the number of empires, when they had to become fewer.
     const std::string empires = room_ && room_->lowered() ? empire_note(*room_, language_) : std::string{};
     const std::size_t room = kHelpLines - (empires.empty() ? 0U : 1U);
@@ -803,7 +891,7 @@ void RulesScreen::draw(Surface& s) {
     }
     for (std::size_t i = 0; i < buttons_.count(); ++i) {
         // Opened from a page of the settings it has the page's words.
-        const bool page = use_ == RulesUse::settings;
+        const bool page = use_ == RulesUse::settings || use_ == RulesUse::running;
         const std::string_view label = i == 0 ? (page ? page_button_word(PageButton::cancel).in(language_) : tx.back)
                                        : i == 1
                                            ? (page ? page_button_word(PageButton::accept).in(language_) : tx.accept)

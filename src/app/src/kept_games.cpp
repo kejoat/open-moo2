@@ -230,6 +230,19 @@ std::int64_t date_of_order(std::string_view order) {
     return date;
 }
 
+// The rules of the game changed here (#1094).
+bool is_rules_line(std::string_view order) {
+    const std::size_t space = order.find(' ');
+    return space != std::string_view::npos && order.substr(space + 1).starts_with(kRulesOrder) &&
+           order.substr(space + 1 + kRulesOrder.size()).starts_with(' ');
+}
+
+// Whether `b` is what came of `a` after a change of the rules: `a` is then the last state with the old ones.
+bool before_rules_change(const SavedState& a, const SavedState& b) {
+    const auto [i, j] = std::ranges::mismatch(a.orders, b.orders);
+    return i == a.orders.end() && j != b.orders.end() && is_rules_line(*j);
+}
+
 // Whether the orders tell how two states of one game stand to each other: both are whole and began alike, on one map
 // and in one attempt of a campaign.
 bool orders_tell(const SavedState& a, const SavedState& b) {
@@ -253,7 +266,7 @@ bool on_the_way(const SavedState& a, const SavedState& b) {
     if (orders_tell(a, b)) {
         const auto [i, j] = std::ranges::mismatch(a.orders, b.orders);
         return a.progress <= b.progress && i == a.orders.end() &&
-               (j == b.orders.end() || date_of_order(*j) >= a.progress.stardate);
+               (j == b.orders.end() || (date_of_order(*j) >= a.progress.stardate && !is_rules_line(*j)));
     }
     if (a.progress.maps != b.progress.maps) {
         return false;  // the last state of a map is a way of its own: he may want to end that map better
@@ -272,8 +285,14 @@ struct Loss {
     friend auto operator<=>(const Loss&, const Loss&) = default;
 };
 Loss loss_beside(const SavedState& s, const SavedState& other) {
-    return {.maps = std::max<std::int64_t>(s.progress.maps - other.progress.maps, 0),
-            .turns = s.progress.stardate - (orders_tell(s, other) ? parting(s, other) : std::int64_t{kFirstStardate})};
+    const bool tell = orders_tell(s, other);
+    Loss out{.maps = std::max<std::int64_t>(s.progress.maps - other.progress.maps, 0),
+             .turns = s.progress.stardate - (tell ? parting(s, other) : std::int64_t{kFirstStardate})};
+    if (tell && before_rules_change(s, other)) {
+        constexpr std::int64_t kOldRules = 10;  // no turn is lost with it, but the way back to the old rules
+        out.turns = std::max(out.turns, kOldRules);
+    }
+    return out;
 }
 
 // Which states of one game stay: the end of every way he has played. Above kStatesOfGame the one goes with which the
@@ -616,7 +635,14 @@ bool Keeping::keep(const SavedState& coming, const save::SaveContent& content, c
     OPENMOO2_LOG_INFO("app", "{} holds {} of stardate {}: kept as {}", log::path_str(file),
                       running != nullptr ? "another state of this game" : "another game",
                       date_text(coming.progress.stardate), log::path_str(place));
-    // One game more than there are places for: it becomes a backup.
+    make_room(all, coming, goes);
+    return kept();
+}
+
+// One game more than there are places for: it becomes a backup.
+void Keeping::make_room(const std::vector<SavedState>& all, const SavedState& coming,
+                        std::vector<Superseded>& goes) const {
+    const fs::path dir = coming.file.parent_path();
     std::vector<KeptGame> games = by_game(all, coming);
     if (games.size() + 1 > kKeptGames) {
         const std::size_t too_many = games.size() + 1 - kKeptGames;
@@ -631,7 +657,46 @@ bool Keeping::keep(const SavedState& coming, const save::SaveContent& content, c
             }
         }
     }
-    return kept();
+}
+
+fs::path next_kept_file(const fs::path& dir) {
+    return free_place(dir, save::kRemakeSuffix);
+}
+
+fs::path Keeping::keep_running(const fs::path& dir, const save::SaveFile& game, std::string& problem) {
+    const fs::path place = next_kept_file(dir);
+    problem = place.empty() ? "no free number" : write_game_save(session_, game, place);
+    if (!problem.empty()) {
+        return {};
+    }
+    std::error_code ec;
+    if (const SavedState back = look_at(place); !back.known || back.progress != now_ || back.game != running_) {
+        problem = "the copy cannot be read back";
+        fs::remove(place, ec);
+        session_.own_files->files.erase(place);
+        return {};
+    }
+    // It has a place whatever else is there; of the other states of this game only the ends of their ways stay.
+    const std::vector<SavedState> all = kept_games(dir);
+    std::vector<const SavedState*> states;
+    for (const SavedState& k : all) {
+        if (k.known && k.game == running_ && same_format(k.file, place)) {
+            states.push_back(&k);
+        }
+    }
+    const std::vector<const SavedState*> stay = ways_that_stay(states, nullptr);
+    std::vector<Superseded> goes;
+    SavedState coming{.file = place, .game = running_, .progress = now_};
+    for (const SavedState* k : states) {
+        if (k->file != place && std::ranges::find(stay, k) == stay.end()) {
+            goes.push_back({.file = k->file, .stamp = k->stamp});
+        }
+    }
+    make_room(all, coming, goes);
+    superseded_.insert(superseded_.end(), goes.begin(), goes.end());
+    OPENMOO2_LOG_INFO("app", "the running game of stardate {} is kept as {}", date_text(now_.stardate),
+                      log::path_str(place));
+    return place;
 }
 
 void Keeping::written() {

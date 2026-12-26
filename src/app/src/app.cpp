@@ -787,6 +787,7 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
     if (session.sidecar) {
         sc.overlays = session.sidecar->overlays;
         sc.options = session.sidecar->options;
+        sc.newer_options = session.sidecar->newer_options;
         sc.kept = session.sidecar->kept;  // what a newer program left in the file goes back into it (#936)
         sc.unknown = session.sidecar->unknown;
         sc.format_version = session.sidecar->format_version;
@@ -5253,7 +5254,12 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                                  },
                              .named = options.pointer.has_value() && !options.pointer_from_config},
         .other = settings_action,
-        .canvas = battle_canvas};
+        .canvas = battle_canvas,
+        .over_map =
+            [&stack] {
+                return stack.has("galaxy-map") &&
+                       stack.only({"galaxy-map", "options", "game-menu", "settings", "rules"});
+            }};
     session.map_canvas = [&] { return map_canvas(picture_area(), options, comfort.widescreen, comfort.picture_size); };
     install_settings_pages(session, settings_host, menu_host, classic_mode);
     // F10: the menu with the buttons of the pages, over whatever is open (menus.hpp); on such a menu the key closes it.

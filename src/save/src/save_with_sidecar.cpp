@@ -342,6 +342,7 @@ Expected<LoadedSave, SaveError> load_save_with_sidecar(const std::filesystem::pa
         }
         out.sidecar = std::move(**sidecar);
         if (out.sidecar->mode == SidecarMode::modern) {
+            out.sidecar->newer_options = sim::newer_options(sim::rule_option_registry(), out.sidecar->options);
             out.sidecar->options = sim::read_saved_options(sim::rule_option_registry(), out.sidecar->options);
         }
     }
@@ -362,7 +363,7 @@ std::string write_save_with_sidecar(const std::filesystem::path& path, const Sav
         return bytes.error().message;
     }
     if (settings.mode == SidecarMode::modern) {
-        settings.options = sim::saved_options(sim::rule_option_registry(), settings.options);
+        settings.options = sim::saved_options(sim::rule_option_registry(), settings.options, settings.newer_options);
     }
     // Keys of a newer version can only stand in a file of that version (#936).
     settings.format_version =

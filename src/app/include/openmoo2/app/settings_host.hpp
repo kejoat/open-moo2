@@ -48,6 +48,9 @@ struct SettingsHost {
     ProgramSwitch original_pointer{};
     ui::SettingsScreen::ActionHandler other{};  // "import", "replay"
     std::function<render::Size()> canvas{};     // the canvas a battle gets now, for the tiles of its panel
+    // Nothing but the galaxy map lies under the settings: only there the rules of a running game can be changed
+    // (running_rules.hpp).
+    std::function<bool()> over_map{};
 };
 
 // Every row a page can have: ui::settings_rows(), the window's, the program's and the rules'.
@@ -57,8 +60,9 @@ struct SettingsHost {
 // page was opened, in values no page has a row for: those of `stored` stay. Cancel goes the same way with the values of
 // the moment the page was opened (SettingsKeeper).
 [[nodiscard]] ComfortSettings settings_of_page(const ComfortSettings& page, const ComfortSettings& stored);
-// Why a row cannot be changed now; empty = it can.
-[[nodiscard]] std::optional<ui::Bilingual> setting_lock(const Session& session, const ui::SettingRow& row);
+// Why a row cannot be changed now; empty = it can. `over_map` as in SettingsHost.
+[[nodiscard]] std::optional<ui::Bilingual> setting_lock(const Session& session, const ui::SettingRow& row,
+                                                        bool over_map = true);
 
 // Makes the pages known to the program: Session::settings_page and the game menu's way to them. Classic gets neither:
 // it has the original's own page. `session` and `host` must outlive every screen.
@@ -71,9 +75,10 @@ void install_settings_pages(Session& session, const SettingsHost& host, GameMenu
 // A dialog that leads to the six pages: what F10 opens as long as the menus have no buttons for them (#538, #539).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_menu(Session& session);
 
-// The rules window of the page Gameplay: the rules of the next new game, or, to read, those of the running game.
-// `kept` is told of accepted ones.
+// The rules window of the page Gameplay: the rules of the next new game, or those of the running game, where the open
+// ones can be changed (#1094) or all can only be read. `kept` is told of accepted ones for the next game.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
-    Session& session, ui::RulesPage page, std::function<void(const std::vector<std::string>&)> kept);
+    Session& session, ui::RulesPage page, std::function<void(const std::vector<std::string>&)> kept,
+    bool over_map = true);
 
 }  // namespace openmoo2::app

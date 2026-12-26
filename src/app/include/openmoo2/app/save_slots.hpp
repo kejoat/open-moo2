@@ -209,6 +209,9 @@ bool shift_auto_saves(const Session& session, const std::filesystem::path& dir, 
 [[nodiscard]] std::filesystem::path quick_save_path(const Options& options, const Session& session);
 // Writes the running game to `path` (the format of its mode). Returns the error text, empty on success.
 [[nodiscard]] std::string write_quick_save(const Session& session, const std::filesystem::path& path);
+// The running game as a kept one (kept_games.hpp), before its rules change (#1094): its file, or why there is none.
+// Nothing of the player is written over.
+[[nodiscard]] Expected<std::filesystem::path, std::string> keep_before_rules(const Session& session);
 // Loads `path` as the session's game and returns its galaxy map: nothing of the running game goes on (journal,
 // notices, council, end of game). `at_one_computer`: from the list for several people, so a network game goes on with
 // everybody at this computer. When that fails the running game is unchanged and the error names the file.

@@ -3,8 +3,9 @@
 #pragma once
 // The Rules window of the new-game flow (issues #156, #165, docs/design/rule-options.md, docs/design/ui-screens.md
 // "Remake-only screens"): presets, a "Bug fixes" page, a "Rule changes" page (Remake only) and an explanation per
-// option. Rules are chosen only here, before a game starts (open-decisions A5). The original has no such screen; it is
-// drawn like the custom race screen, which belongs to the same steps (#233, ui/native_look.hpp).
+// option. Rules are chosen here before a game starts; in a running game of the Remake those that do no harm can be
+// changed here, too (#1094). The original has no such screen; it is drawn like the custom race screen, which belongs to
+// the same steps (#233, ui/native_look.hpp).
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -19,6 +20,7 @@
 #include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/sim/running_rules.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -50,8 +52,10 @@ struct RulesLine {
 [[nodiscard]] Bilingual rules_preset_title(sim::RulePreset preset) noexcept;
 
 // Where the rules window stands: a step before a new game, on the page Gameplay of the settings for the next new game,
-// or there in a running game, whose rules can only be read (#540).
-enum class RulesUse : std::uint8_t { new_game, settings, reading };
+// or there in a running game: the open switches can be changed (#1094), or everything can only be read (#540).
+enum class RulesUse : std::uint8_t { new_game, settings, running, reading };
+// What the grey line of a switch says that cannot change in a running game.
+[[nodiscard]] Bilingual running_mark_text(sim::RunningMark mark) noexcept;
 
 // The rules window before a new game: presets, bug fixes and rule changes.
 class RulesScreen final : public Screen {
@@ -87,6 +91,13 @@ public:
     void offer_galaxy_settings();
     // Opened from the settings: another word on the button, or nothing can be switched and only Back is there.
     void set_use(RulesUse use);
+    // A running game (#1094): what `mark` calls open can be switched both ways, the rest is grey and says why. `done`
+    // is asked at every tick: true = the change was made in the window above, this one closes.
+    void set_running(std::function<bool()> done, sim::MarkOf mark = sim::running_mark);
+    // Why nothing can be switched now, for RulesUse::reading.
+    void set_reading_note(Bilingual why) { why_reading_ = why; }
+    [[nodiscard]] RulesUse use() const noexcept { return use_; }
+    Transition tick() override;
     // The same with the number of empires (#647): `room` follows every change of the galaxy's settings; `size` = the
     // chosen size.
     void offer_galaxy_settings(std::shared_ptr<sim::EmpireRoom> room, std::uint8_t size);
@@ -123,6 +134,9 @@ private:
         std::string_view text{};
     };
     [[nodiscard]] Explained explained() const;
+    [[nodiscard]] std::string explained_text() const;  // with the reason of a grey one before it
+    [[nodiscard]] bool locked(const sim::RuleOptionDef& def) const noexcept;
+    [[nodiscard]] std::string reading_note() const;
     // The remark behind an option in the list: planned, new since the player's own choice, or (Classic) a correction
     // that changes how the game plays.
     [[nodiscard]] std::string_view tag_of(const sim::RuleOptionDef& def) const;
@@ -145,6 +159,9 @@ private:
     FrameSides sides_;
     bool galaxy_offered_ = false;
     RulesUse use_ = RulesUse::new_game;
+    sim::MarkOf mark_ = sim::running_mark;
+    std::function<bool()> done_{};
+    Bilingual why_reading_{};
     std::shared_ptr<sim::EmpireRoom> room_{};  // a new game of the Remake only
     std::uint8_t size_ = 0;
 };

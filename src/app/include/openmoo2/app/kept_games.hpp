@@ -57,6 +57,11 @@ public:
     [[nodiscard]] bool make_way(const std::filesystem::path& file);
     // The new save stands there: the kept files whose place is needed go. One that is held goes the next time.
     void written();
+    // The running game itself becomes a kept one in `dir`, before its rules change (#1094): the last state with the old
+    // rules is the end of a way of its own (kRulesOrder). Returns the file; empty = `problem` says why there is none.
+    // Then call written(): what has no place any more goes.
+    [[nodiscard]] std::filesystem::path keep_running(const std::filesystem::path& dir, const save::SaveFile& game,
+                                                     std::string& problem);
 
 private:
     // A kept file that goes. `backup`: into one, for it is the eleventh game.
@@ -66,6 +71,7 @@ private:
         bool backup = false;
     };
     [[nodiscard]] bool keep(const SavedState& coming, const save::SaveContent& content, const SavedState* running);
+    void make_room(const std::vector<SavedState>& all, const SavedState& coming, std::vector<Superseded>& goes) const;
 
     const Session& session_;
     SaveWriter who_;
@@ -74,6 +80,12 @@ private:
     GameProgress now_;
     std::vector<Superseded> superseded_{};
 };
+
+// The word of the journal's line at a change of the rules: "35120 rules 4f2a91c0 +2 -1", the new rules as the start of
+// a hash, then how many go on and off (#1094). It is no order: nobody reads it back but the kept games.
+inline constexpr std::string_view kRulesOrder = "rules";
+// The name the next kept game gets in `dir`; empty = no number is free.
+[[nodiscard]] std::filesystem::path next_kept_file(const std::filesystem::path& dir);
 
 // A copy of a file with its companion beside it with kBackupSuffix, then `.backup-2` and so on up to ten; then the
 // oldest but the first makes room. False = it cannot be made.

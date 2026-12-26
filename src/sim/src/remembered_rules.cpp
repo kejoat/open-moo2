@@ -176,6 +176,11 @@ bool ticked_by_hand(const std::vector<std::string>& on) {
     return 2 * taken < quiet;
 }
 
+// One of the parts of kSplitOff: a list names it for a reason of its own.
+bool split_off(std::string_view id) {
+    return std::ranges::any_of(kSplitOff, [id](const SplitOff& part) { return part.id == id; });
+}
+
 // The split-off parts that a list with these switches would get back, because it does not say that they are off.
 std::vector<std::string> unsaid_parts(std::span<const RuleOptionDef> registry, const std::vector<std::string>& on) {
     std::vector<std::string> out;
@@ -305,17 +310,39 @@ RememberedRules read_remembered(std::span<const RuleOptionDef> registry, RuleMod
     return out;
 }
 
-std::vector<std::string> saved_options(std::span<const RuleOptionDef> registry,
-                                       const std::vector<std::string>& enabled) {
+std::vector<std::string> saved_options(std::span<const RuleOptionDef> registry, const std::vector<std::string>& enabled,
+                                       const std::vector<std::string>& newer) {
     std::vector<std::string> out = enabled;
+    const std::vector<std::string> recommended = preset_options(registry, RuleMode::remake, RulePreset::recommended);
     for (const RuleOptionDef& d : registry) {
-        if (d.remake_always && !has(enabled, d.id)) {
+        const bool worth_saying = d.remake_always || std::ranges::binary_search(recommended, d.id);
+        if (worth_saying && !has(enabled, d.id) && !has(newer, d.id)) {
             out.push_back(kLeftOut + std::string{d.id});
         }
     }
     for (const std::string& id : unsaid_parts(registry, enabled)) {
         out.push_back(kLeftOut + id);
     }
+    return out;
+}
+
+std::vector<std::string> newer_options(std::span<const RuleOptionDef> registry,
+                                       const std::vector<std::string>& in_the_file) {
+    const std::vector<std::string> on = read_saved_options(registry, in_the_file);
+    Entries list = entries_of(usable_names(registry, in_the_file));
+    // Does the list say what it leaves out? Before #1094 only what the Remake always did was named.
+    const bool says_all = std::ranges::any_of(list.known, [&](const std::string& id) {
+        const RuleOptionDef* d = find_rule_option(registry, id);
+        return d != nullptr && !d->remake_always && !split_off(id);
+    });
+    if (!says_all) {
+        if (ticked_by_hand(list.on)) {
+            return {};
+        }
+        std::ranges::move(known_to_old_list(list.on), std::back_inserter(list.known));
+    }
+    std::vector<std::string> out = preset_options(registry, RuleMode::remake, RulePreset::recommended);
+    std::erase_if(out, [&](const std::string& id) { return has(on, id) || has(list.known, id); });
     return out;
 }
 

@@ -1201,6 +1201,33 @@ std::string write_quick_save(const Session& session, const fs::path& path) {
     return err;
 }
 
+Expected<fs::path, std::string> keep_before_rules(const Session& session) {
+    if (!session.save) {
+        return Unexpected<std::string>{"no game is running"};
+    }
+    const bool german = session.language == Language::german;
+    if (session.save_dir.empty()) {
+        return Unexpected<std::string>{german ? "es gibt keinen Ordner für Spielstände (--save-dir nennt einen)"
+                                              : "there is no save folder (give one with --save-dir)"};
+    }
+    if (std::string problem = prepare_folder(session.save_dir); !problem.empty()) {
+        return Unexpected<std::string>{std::move(problem)};
+    }
+    save::SaveFile copy = *game_to_save(session);
+    copy.header.description =
+        render::utf8_to_font_text(german ? "Vor der Änderung der Regeln" : "Before the rules were changed");
+    const FolderLock lock(session.save_dir);  // as in write_over_file
+    Keeping keeping(session, SaveWriter::automatic, copy);
+    std::string problem;
+    fs::path file = keeping.keep_running(session.save_dir, copy, problem);
+    if (file.empty()) {
+        OPENMOO2_LOG_ERROR("app", "the game before a change of its rules is not kept: {}", problem);
+        return Unexpected<std::string>{std::move(problem)};
+    }
+    keeping.written();
+    return file;
+}
+
 Expected<std::unique_ptr<ui::Screen>, std::string> load_into_session(const Options& options, Session& session,
                                                                      const fs::path& path, bool at_one_computer) {
     OPENMOO2_LOG_SCOPE("app::load_into_session", "file={}", log::path_str(path));

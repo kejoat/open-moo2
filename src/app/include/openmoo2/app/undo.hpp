@@ -33,6 +33,7 @@ enum class UndoEnd : std::uint8_t {
     chance,    // something was drawn
     choice,    // an offer or a choice that is asked only once was answered
     changed,   // the game changed in another way
+    rules,     // the rules of the game were changed (#1094)
 };
 
 // What a step takes back, for the message.

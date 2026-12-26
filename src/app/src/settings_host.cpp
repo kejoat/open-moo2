@@ -6,11 +6,14 @@
 #include <array>
 #include <cstddef>
 #include <format>
+#include <iterator>
 #include <utility>
 
+#include "openmoo2/app/running_rules.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/setting_places.hpp"
 #include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/sim/running_rules.hpp"
 #include "openmoo2/ui/battle_panel_preview.hpp"
 #include "openmoo2/ui/battle_panel_screen.hpp"
 #include "openmoo2/ui/battle_tiles_view.hpp"
@@ -39,7 +42,8 @@ ShownRules shown_rules(const Session& session) {
     ShownRules out;
     if (session.in_game) {
         const auto active = active_rule_options(session);
-        out.on.assign(active.begin(), active.end());
+        std::ranges::copy_if(active, std::back_inserter(out.on),
+                             [](const std::string& id) { return !id.starts_with('-'); });  // of a newer program
         if (session.game_mode == save::SidecarMode::classic) {
             out.mode = sim::RuleMode::classic;
         }
@@ -74,9 +78,14 @@ void add_rules_rows(std::vector<ui::SettingRow>& rows, const Session& session) {
         ui::action_row(kRulesKey,
                        running ? ui::Bilingual{"Rules of this game", "Regeln dieses Spiels"}
                                : ui::Bilingual{"Rules of the next game", "Regeln des nächsten Spiels"},
-                       {"What a new game starts with; you are asked again before it. A click opens the list.",
-                        "Womit ein neues Spiel beginnt; davor wirst du noch einmal gefragt. Ein Klick "
-                        "öffnet die Liste."}));
+                       running ? ui::Bilingual{"What this game goes by. Rules that do no harm to a running game can be "
+                                               "changed. A click opens the list.",
+                                               "Wonach dieses Spiel läuft. Regeln, die einem laufenden Spiel nicht "
+                                               "schaden, kannst du ändern. Ein Klick öffnet die Liste."}
+                               : ui::Bilingual{"What a new game starts with; you are asked again before it. A click "
+                                               "opens the list.",
+                                               "Womit ein neues Spiel beginnt; davor wirst du noch einmal gefragt. "
+                                               "Ein Klick öffnet die Liste."}));
     rows.back().value = [&session](Language l) { return preset_word(shown_rules(session), l); };
     rows.push_back(
         ui::action_row(kFixesKey, {"Bug fixes...", "Korrekturen..."},
@@ -215,13 +224,15 @@ ui::Transition open_window(Session& session, const SettingsHost& host, ui::Setti
                            std::string_view what) {
     const bool rules = what == kRulesKey || what == "fixes" || what == "changes";
     if (rules) {
-        auto window = open_rules_of_settings(session, what == "changes" ? ui::RulesPage::changes : ui::RulesPage::fixes,
-                                             [&page](const std::vector<std::string>& ids) {
-                                                 page.change([&ids](ComfortSettings& v) {
-                                                     v.last_rules_remake = ids;
-                                                     v.moved_settings = kMovedSettings;
-                                                 });
-                                             });
+        auto window = open_rules_of_settings(
+            session, what == "changes" ? ui::RulesPage::changes : ui::RulesPage::fixes,
+            [&page](const std::vector<std::string>& ids) {
+                page.change([&ids](ComfortSettings& v) {
+                    v.last_rules_remake = ids;
+                    v.moved_settings = kMovedSettings;
+                });
+            },
+            !host.over_map || host.over_map());
         if (!window) {
             OPENMOO2_LOG_WARN("app", "settings: the rules were not opened: {}", window.error());
             return ui::Transition::stay();
@@ -297,10 +308,9 @@ ComfortSettings settings_of_page(const ComfortSettings& page, const ComfortSetti
     return out;
 }
 
-std::optional<ui::Bilingual> setting_lock(const Session& session, const ui::SettingRow& row) {
+std::optional<ui::Bilingual> setting_lock(const Session& session, const ui::SettingRow& row, bool over_map) {
     if (session.in_game && (row.key == kRulesKey || row.key == kFixesKey || row.key == kChangesKey)) {
-        return ui::Bilingual{"A game keeps the rules it was started with. A click shows them.",
-                             "Ein Spiel behält die Regeln, mit denen es begonnen wurde. Ein Klick zeigt sie."};
+        return rules_fixed_now(session, over_map);
     }
     if (row.key == kReplayKey && !session.in_game && !session.replay.finished()) {
         return ui::Bilingual{"There is no game to watch: load one first.",
@@ -330,10 +340,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_page(Session& s
         std::move(*art), std::move(shown), host.changed,
         ui::SettingsList{.title = ui::settings_page_info(page).title,
                          .rows = ui::page_rows(page, all_setting_rows(session, host, display.get()))});
-    screen->set_lock([&session, self = screen.get()](const ui::SettingRow& row) {
-        const auto why = picture_size_lock(self->values(), row);
-        return why ? why : setting_lock(session, row);
-    });
+    // Asked once: under an open page nothing opens or closes.
+    screen->set_lock(
+        [&session, over_map = !host.over_map || host.over_map(), self = screen.get()](const ui::SettingRow& row) {
+            const auto why = picture_size_lock(self->values(), row);
+            return why ? why : setting_lock(session, row, over_map);
+        });
     screen->set_note([&host, display](const ui::SettingRow& row) { return note_on(row, host, display.get()); });
     screen->set_remark([&host](const ui::SettingRow& row) { return remark_on(row, host); });
     if (display || host.picture != nullptr) {
@@ -377,7 +389,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_menu(Session& s
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
-    Session& session, ui::RulesPage page, std::function<void(const std::vector<std::string>&)> kept) {
+    Session& session, ui::RulesPage page, std::function<void(const std::vector<std::string>&)> kept, bool over_map) {
     if (!session.assets) {
         return Unexpected<std::string>{"the rules window needs the game's pictures: no data folder is open"};
     }
@@ -387,6 +399,26 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
     }
     const auto registry = sim::rule_option_registry();
     ShownRules rules = shown_rules(session);
+    const std::optional<ui::Bilingual> fixed = session.in_game ? rules_fixed_now(session, over_map) : std::nullopt;
+    if (session.in_game && !fixed) {
+        const auto changed = std::make_shared<bool>(false);
+        auto running = std::make_unique<ui::RulesScreen>(
+            std::move(*art), registry, rules.mode, rules.on,
+            [&session, changed, was = rules.on](const std::vector<std::string>& wanted) {
+                if (sim::rule_changes(was, wanted).empty()) {
+                    rules_seen(session);
+                    return ui::Transition::pop();
+                }
+                return ask_before_rules_change(session, wanted, changed);
+            },
+            session.language);
+        running->set_running([changed] { return *changed; });
+        if (session.sidecar) {
+            running->set_newer(session.sidecar->newer_options);
+        }
+        running->show_page(page);
+        return std::unique_ptr<ui::Screen>{std::move(running)};
+    }
     auto window = std::make_unique<ui::RulesScreen>(
         std::move(*art), registry, rules.mode, std::move(rules.on),
         [&session, registry, mode = rules.mode,
@@ -405,6 +437,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
         session.language);
     if (session.in_game) {
         window->set_use(ui::RulesUse::reading);
+        window->set_reading_note(*fixed);
     } else {
         window->set_use(ui::RulesUse::settings);
         window->offer_galaxy_settings();

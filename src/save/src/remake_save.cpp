@@ -1518,9 +1518,10 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
     if (settings) {
         out.meta.ruleset = settings->ruleset;
         out.meta.overlays = settings->overlays;
-        out.meta.options = settings->mode == SidecarMode::modern
-                               ? sim::saved_options(sim::rule_option_registry(), settings->options)
-                               : settings->options;
+        out.meta.options =
+            settings->mode == SidecarMode::modern
+                ? sim::saved_options(sim::rule_option_registry(), settings->options, settings->newer_options)
+                : settings->options;
         out.meta.moved_settings = settings->moved_settings;
         out.meta.rules_hash = settings->rules_hash;
         out.journal = newest_orders(settings->journal);
@@ -1737,6 +1738,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.ruleset = save.meta.ruleset;
     sc.overlays = save.meta.overlays;
     sc.options = sim::read_saved_options(sim::rule_option_registry(), save.meta.options);
+    sc.newer_options = sim::newer_options(sim::rule_option_registry(), save.meta.options);
     sc.moved_settings = save.meta.moved_settings;
     sc.rules_hash = save.meta.rules_hash;
     sc.journal = save.journal;

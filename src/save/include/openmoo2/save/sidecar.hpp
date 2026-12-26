@@ -94,6 +94,9 @@ struct Sidecar {
     std::string ruleset{std::string{kClassicRulesetId}};
     std::vector<std::string> overlays{};
     std::vector<std::string> options{};
+    // Remake: recommended switches that came after this game was begun; they are off, and the player has not seen them
+    // in its rules yet (sim::newer_options, #1094). Not a line of its own: what is not here is named with a minus.
+    std::vector<std::string> newer_options{};
     int moved_settings = 0;    // of kMovedSettings, those `options` speaks for (`moved-settings`); Remake only
     std::string rules_hash{};  // 64 lower-case hex digits
     std::string save_sha256{};

@@ -160,6 +160,9 @@ std::string_view undo_end_text(UndoEnd end, bool german) noexcept {
         case UndoEnd::changed:
             return german ? "Das geht nicht mehr: Das Spiel hat sich inzwischen geändert."
                           : "This cannot be taken back: the game has changed since.";
+        case UndoEnd::rules:
+            return german ? "Das geht nicht mehr: Du hast die Regeln des Spiels geändert."
+                          : "This cannot be taken back: the rules of the game were changed.";
     }
     return german ? "Es gibt keinen Befehl, den du zurücknehmen kannst." : "There is no order to take back.";
 }
