@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "held_walk.hpp"
+#include "openmoo2/ui/leader_notice_screen.hpp"
 #include "openmoo2/ui/leader_offer_screen.hpp"
 #include "speed_fixture.hpp"
 
@@ -252,6 +253,8 @@ TEST_CASE(
     };
     int answers = 0;
     bool hired = true;
+    const ui::LeaderNoticeScreen level(nullptr, sim::LeaderRow{}, "", "");
+    CHECK(level.click_sound({320, 240}) == ui::ClickSound::none);  // recorded in the original (#1402)
     ui::LeaderOfferScreen screen(nullptr, sim::LeaderRow{}, 1, ui::LeaderOfferMode::after_turn, 100, "", [&](bool h) {
         ++answers;
         hired = h;
