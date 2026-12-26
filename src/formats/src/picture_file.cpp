@@ -55,11 +55,11 @@ Unexpected<PictureError> png_fault(const std::string& why) {
 // What the library says. Its messages begin with a sign: '#' an error, '@' a note, '$' it wants more data.
 Unexpected<PictureError> library_fault(wuffs_base__status status) {
     const std::string_view text = status.repr != nullptr ? status.repr : "#no picture";
-    const PictureFault what =
-        text.find("truncated") != std::string_view::npos || text.find("short") != std::string_view::npos
-            ? PictureFault::cut_off
-        : text.find("unsupported") != std::string_view::npos ? PictureFault::unsupported
-                                                             : PictureFault::damaged;
+    const auto says = [text](std::string_view word) { return text.find(word) != std::string_view::npos; };
+    const PictureFault what = says("truncated") || says("short") ? PictureFault::cut_off
+                              // "redirect": a BMP with a JPEG or PNG inside
+                              : says("unsupported") || says("redirect") ? PictureFault::unsupported
+                                                                        : PictureFault::damaged;
     return fault(what, std::string{text.substr(1)});
 }
 
@@ -88,6 +88,12 @@ bool four_colours(Data data, std::size_t behind) {
            data[behind - kHeader + 1] == kHeader && data[behind - kHeader + 7] == 4;
 }
 
+// Whether a WebP is an animation: a bit in its extended header, which the library passes over.
+bool animated_webp(Data data) {
+    constexpr std::size_t kFlags = 20;
+    return starts_with(data, "VP8X", 12) && data.size() > kFlags && (data[kFlags] & 2) != 0;
+}
+
 // Reads with one of the library's readers: the header, the limits, and only then the picture (not when only the size is
 // wanted). The readers are called by their own names: the library's common interface calls functions through pointers
 // of another type, which the check for undefined behaviour refuses.
@@ -110,6 +116,9 @@ Expected<RgbImage, PictureError> read_with(Data data, std::uint64_t most_pixels,
     }
     if (kind == PictureKind::jpeg && four_colours(data, source.meta.ri)) {
         return fault(PictureFault::unsupported, "JPEG with four colours for printing (CMYK)");
+    }
+    if (kind == PictureKind::webp && animated_webp(data)) {
+        return fault(PictureFault::unsupported, "animated WebP");
     }
     if (only_size) {
         return out;
@@ -137,6 +146,10 @@ Expected<RgbImage, PictureError> read_with(Data data, std::uint64_t most_pixels,
             !status.is_ok()) {
             return library_fault(status);
         }
+    }
+    // Every pixel of a JPEG is solid; the library says nothing when the file ends properly without any picture data.
+    if (kind == PictureKind::jpeg && colours[kColours - 1] == 0) {
+        return fault(PictureFault::damaged, "JPEG without picture data");
     }
     out.rgb.resize(pixels * 3);
     for (std::size_t i = 0; i < pixels; ++i) {
