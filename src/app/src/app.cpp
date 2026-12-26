@@ -5239,10 +5239,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     };
     // Clicks of the left button sound as in the original: one sound for fields, another one for the buttons of the
     // screens that tell them apart (a video has none).
-    const auto click_sound = [&](const ui::InputEvent& ev) {
+    // On a box of the guide the click is a plain one, whatever lies below it.
+    const auto click_sound = [&](const ui::InputEvent& ev, bool on_guide = false) {
         if (ev.type == ui::InputEvent::Type::mouse_down && ev.button == ui::MouseButton::left && !stack.empty() &&
             !stack.fading() && stack.top()->name() != "video") {
-            switch (stack.click_sound(ev.pos)) {
+            switch (on_guide ? ui::ClickSound::field : stack.click_sound(ev.pos)) {
                 case ui::ClickSound::none:
                     break;
                 case ui::ClickSound::field:
@@ -5714,7 +5715,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     }
                     m.button = b.value_or(ui::MouseButton::left);
                     log_input(m, stack);
-                    click_sound(m);
+                    click_sound(m, guide.covers(m.pos));
                     if (!guide.mouse(m) && !tutorial.mouse(m) && !comforts.mouse(m)) {
                         stack.handle(m);
                         session.undo.observe(session);
@@ -5793,7 +5794,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 deliver_key(scripted);
             } else {
                 log_input(scripted, stack);
-                click_sound(scripted);
+                click_sound(scripted, guide.covers(scripted.pos));
                 if (!guide.mouse(scripted) && !tutorial.mouse(scripted) && !comforts.mouse(scripted)) {
                     stack.handle(scripted);
                     session.undo.observe(session);
@@ -5826,7 +5827,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
         }
         // A file of the game data was missing for a turn, an order or a window: the player is told (#541).
-        if (!session.data_notice.empty() && !stack.empty() && !stack.fading()) {
+        if (!session.data_notice.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
             const std::string text = std::exchange(session.data_notice, {});
             if (auto box = note_box(session, text); box.next) {
                 stack.push(std::move(box.next));

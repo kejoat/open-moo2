@@ -680,6 +680,10 @@ bool CampaignGuide::key(const ui::InputEvent& event) {
     return true;
 }
 
+bool CampaignGuide::covers(render::Point at) const {
+    return running() && !stack_.finished() && !stack_.empty() && layer_.covers(at);
+}
+
 bool CampaignGuide::mouse(ui::InputEvent& event) {
     using Type = ui::InputEvent::Type;
     if (!running() || stack_.finished() || stack_.empty()) {
