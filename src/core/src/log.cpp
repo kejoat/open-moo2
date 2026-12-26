@@ -99,9 +99,14 @@ public:
                 std::this_thread::yield();
             }
         }
+        // Folders nobody has named to hide_folder() stand in the lines as they are; a report shows none (#1400).
+        // Static: one thread at a time writes a report, and its stack may be nearly used up.
+        static std::array<char, kRingLineChars> shown{};
         std::size_t count = 0;
         for_each_unlocked([&](std::string_view line) {
-            out(line);
+            std::copy_n(line.begin(), line.size(), shown.begin());
+            const std::size_t size = internal::hide_home(shown.data(), line.size());
+            out({shown.data(), internal::only_names(shown.data(), size, line.size() == shown.size())});
             out("\n");
             ++count;
         });
@@ -705,6 +710,13 @@ void hide_folder(const std::filesystem::path& folder) noexcept {
         if (text.size() < 4 || text.find('/') == std::string::npos) {
             return;
         }
+        // The home folder is hidden anyway. Taken out here, it or a folder above it would leave its last part: the
+        // player's name.
+        const std::string home = crash::home_folder();
+        if (home.size() >= text.size() && std::equal(text.begin(), text.end(), home.begin(), same_in_path) &&
+            (home.size() == text.size() || same_in_path(home[text.size()], '/'))) {
+            return;
+        }
         auto& h = hidden();
         const std::scoped_lock lock{h.mutex};
         if (std::ranges::find(h.folders, text) == h.folders.end()) {
@@ -990,6 +1002,22 @@ std::size_t only_names(char* text, std::size_t size, bool cut) noexcept {
         return c == '/' && next != '/' && next != ' ' && next != '\0' &&
                std::string_view{" \t\n'\"([{=<,;:|"}.find(before) != std::string_view::npos;
     };
+    // Whether the quote at `i` ends the path. It does not in "O'Neil", nor before a blank when the path goes on behind
+    // it
+    // ('D:\Players' Games\x'): then a separator comes before the next quote of the line.
+    const auto ends = [&](std::size_t i, char closing) {
+        if (text[i] != closing || in_word(at(i + 1))) {
+            return false;
+        }
+        bool goes_on = false;
+        for (std::size_t j = i + 1; j < size && text[j] != '\n' && text[j] != '"'; ++j) {
+            if (text[j] == closing || (closing == ']' && text[j] == '[')) {
+                return !goes_on;
+            }
+            goes_on = goes_on || separator(text[j]);
+        }
+        return !(goes_on && cut);
+    };
     std::size_t out = 0;
     char before = ' ';
     for (std::size_t in = 0; in < size;) {
@@ -1001,8 +1029,7 @@ std::size_t only_names(char* text, std::size_t size, bool cut) noexcept {
         const char closing = before == '\'' || before == '"' ? before : before == '[' ? ']' : '\0';
         std::size_t end = in + 1;
         for (; end < size && text[end] != '\n' && text[end] != '"'; ++end) {
-            if (closing != '\0' ? text[end] == closing && !in_word(at(end + 1))  // "O'Neil" goes on
-                                : end > in + 1 && text[end] == ':' && at(end + 1) == ' ') {
+            if (closing != '\0' ? ends(end, closing) : end > in + 1 && text[end] == ':' && at(end + 1) == ' ') {
                 break;
             }
         }

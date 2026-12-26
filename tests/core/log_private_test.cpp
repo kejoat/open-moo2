@@ -158,6 +158,10 @@ TEST_CASE("of a path in a crash report only the last part is left (#1338)", "[co
           "filesystem error: cannot copy: No such file [a] [b]");
     CHECK(shown(R"(cannot read 'D:\O'Neil\x.sav': held (13/2))") == "cannot read 'x.sav': held (13/2)");
     CHECK(shown(R"(cannot read D:\Jane Doe\x.sav: held)") == "cannot read x.sav: held");
+    // An apostrophe before a blank inside a folder's name (#1400), and two paths of one line.
+    CHECK(shown(R"(cannot read 'D:\Players' Games\Jane Doe\x.sav': held)") == "cannot read 'x.sav': held");
+    CHECK(shown(R"('D:\Jane Doe\a' and 'E:\Jane Doe\b')") == "'a' and 'b'");
+    CHECK(shown(R"('D:\Players' Games\Jane Do)", true) == "'");
     CHECK(shown(R"(\\server\Jane Doe\x.sav)") == "x.sav");
     CHECK(shown(R"(at ~\OpenMOO2\logs\)") == "at logs");
     CHECK(shown("'/srv/jane'\n/srv/jane/x\nend") == "'jane'\nx\nend");
@@ -188,5 +192,20 @@ TEST_CASE("the scopes of a crash report hold no folder, hidden or not (#1338)", 
         OPENMOO2_LOG_SCOPE("Home", "dir={}", home);
         CHECK((home.empty() || olog::current_scopes().back().values == "dir=~"));
     }
+    olog::shutdown();
+}
+
+TEST_CASE("neither the home folder nor one above it is hidden as a folder: its name would stay (#1400)",
+          "[core][log]") {
+    const std::filesystem::path home = openmoo2::path_from_text(openmoo2::crash::home_folder());
+    if (home.empty()) {
+        SKIP("no home folder is set");
+    }
+    start();
+    olog::hide_folder(home);  // as when the program is started there
+    olog::hide_folder(home.parent_path());
+    const std::string text = openmoo2::crash::home_folder();
+    OPENMOO2_LOG_INFO("test", "in '{}' and '{}/x'", text, text);
+    CHECK(newest() == "in '~' and '~/x'");
     olog::shutdown();
 }

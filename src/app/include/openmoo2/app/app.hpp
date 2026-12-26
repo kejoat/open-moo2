@@ -697,11 +697,14 @@ int run(const Options& options);
 // Whether a window of the program has shown a picture, and the error run() ended with before that (#1093).
 [[nodiscard]] bool picture_shown() noexcept;
 [[nodiscard]] std::string start_failure();
+// Whether that error came from what the command line asked for (--load, --tactical, --campaign and their screens): a
+// new installation would not help (#1400).
+[[nodiscard]] bool start_failed_by_options() noexcept;
 // Both begin anew with every start (#1093): the window of the import is no picture of the game, and neither is the game
 // that ran before another copy of the data was chosen.
 void begin_start() noexcept;
 void note_picture_shown() noexcept;
-void note_start_failure(const std::string& text);
+void note_start_failure(const std::string& text, bool by_options = false);
 
 // Entry point used by main(): parse, handle --help/--version, set up logging and crash handling, run. Exit codes: 0
 // ok, 1 runtime error, 2 invalid command line.

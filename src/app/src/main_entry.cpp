@@ -15,6 +15,10 @@
 #include <string_view>
 #include <vector>
 
+#if !defined(_WIN32)
+#include <unistd.h>
+#endif
+
 #include "openmoo2/app/after_error.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/crash_info.hpp"
@@ -90,12 +94,27 @@ log::Config log_config(const Options& o, const LogSettings& s, const fs::path& f
     return c;
 }
 
+// The folder for reports in the system's one for temporary files; empty = there is none. Where several people share
+// that one, each gets his own (#1400).
+fs::path spare_crash_folder() {
+    std::error_code ec;
+    const fs::path temp = fs::temp_directory_path(ec);
+    if (ec) {
+        return {};
+    }
+#if defined(_WIN32)
+    return temp / "openmoo2-crash";
+#else
+    return temp / std::format("openmoo2-crash-{}", ::getuid());
+#endif
+}
+
 // Crash reports go beside the log file, else to the temporary folder.
 fs::path crash_folder(const Options& o, const fs::path& logs) {
     if (!o.log_file.empty()) {
         return content::from_utf8(o.log_file).parent_path() / "crash";
     }
-    return logs.empty() ? fs::temp_directory_path() / "openmoo2-crash" : logs / "crash";
+    return logs.empty() ? spare_crash_folder() : logs / "crash";
 }
 
 // A remembered rule choice as its preset, or what it adds to and takes from the recommended one.
@@ -158,6 +177,8 @@ void hide_folders(std::span<const std::string_view> args, const ConfigLocation& 
             log::hide_folder(path.parent_path());  // of a file: --load, --log-file
         }
     }
+    std::error_code ec;
+    log::hide_folder(fs::current_path(ec));  // a file of the command line may be named without its folder
     // The program's own folder is another one than that of the file in the portable version and where it is read-only.
     log::hide_folder(content::executable_dir());
     log::hide_folder(content::from_utf8(content::environment_variable("OPENMOO2_RULES_DIR")));
@@ -226,10 +247,8 @@ crash::AppInfo app_info(const Options& o) {
 // What is known of a start when it fails.
 struct Start {
     std::optional<Options> options;
-    fs::path logs;  // the folder of the log file, once there is one
     std::optional<Language> language;
-    std::string failure;  // why it ended before the first picture, or with an error later
-    StartFault fault = StartFault::start;
+    StartFailure failed;
 };
 
 // The whole start; main_entry catches what goes wrong before run() is asked.
@@ -237,8 +256,8 @@ int start(std::span<const std::string_view> args, Start& known) {
     const auto started = std::chrono::steady_clock::now();
     ParseResult parsed = parse_options(args);
     if (!parsed.error.empty()) {
-        known.failure = parsed.error;
-        known.fault = StartFault::options;
+        known.failed.reason = parsed.error;
+        known.failed.fault = StartFault::options;
         std::cerr << "openmoo2: " << parsed.error << '\n';
         return 2;
     }
@@ -284,17 +303,14 @@ int start(std::span<const std::string_view> args, Start& known) {
     if (!log::init(logging, &error)) {
         std::cerr << "openmoo2: logging: " << error << '\n';
     } else if (!logging.small_file.empty()) {
-        known.logs = logs;
+        known.failed.logs = logs;
     }
     const bool on_console = logging.console_level <= log::Level::error && log::level("app") <= log::Level::error;
     set_console_shows_errors(on_console);
     crash::Options crash_options;
     crash_options.report_dir = crash_folder(o, logs);
-    std::error_code no_temp;
-    if (const fs::path temp = fs::temp_directory_path(no_temp); !no_temp) {
-        log::hide_folder(temp);
-        crash_options.spare_dir = temp / "openmoo2-crash";  // a write-protected stick has no room for a report (#1340)
-    }
+    crash_options.spare_dir = spare_crash_folder();  // a write-protected stick has no room for a report (#1340)
+    log::hide_folder(crash_options.spare_dir.parent_path());
     crash_options.app_info = [kept] { return app_info(*kept); };
     if (!crash::install(crash_options, &error)) {
         OPENMOO2_LOG_WARN("app", "crash handler not installed: {}", error);
@@ -312,27 +328,28 @@ int start(std::span<const std::string_view> args, Start& known) {
     log_start(o, args, at, creation, config);
 
     int code = 0;
-    std::string failure;
+    std::string& failure = known.failed.reason;
     if (failure = option_conflict(o); !failure.empty()) {  // the mode may come from the file
         OPENMOO2_LOG_ERROR("app", "{}", failure);
-        known.fault = StartFault::options;
+        known.failed.fault = StartFault::options;
         code = 2;
     } else {
         try {
             code = run(o);
         } catch (const std::exception& e) {
-            failure = std::format("unhandled error: {}", e.what());
-            OPENMOO2_LOG_FATAL("app", "{}", log::names_only(failure));
-            (void)crash::write_report(failure);  // the last steps of the player, as after a crash (#1337)
-            known.fault = picture_shown() ? StartFault::running : StartFault::start;
             code = 1;
+            take_error(known.failed, e, [](const std::string& reason) {
+                OPENMOO2_LOG_FATAL("app", "{}", log::names_only(reason));
+                return crash::write_report(reason);  // the last steps of the player, as after a crash (#1337)
+            });
         }
     }
     if (!failure.empty() && !on_console) {
         std::cerr << "openmoo2: " << log::printable(failure) << '\n';
     }
-    if (code != 0 && (!picture_shown() || known.fault == StartFault::running)) {
-        known.failure = failure.empty() ? start_failure() : failure;
+    if (code != 0 && failure.empty() && !picture_shown()) {
+        failure = start_failure();
+        known.failed.fault = start_failed_by_options() ? StartFault::options : StartFault::start;
     }
     const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - started);
     OPENMOO2_LOG_INFO("start", "ends with code {} after {} s", code, seconds.count());
@@ -351,16 +368,19 @@ int main_entry(std::span<const std::string_view> args, const StartBoxHost& host)
     try {
         code = start(args, known);
     } catch (const std::exception& e) {
-        known.failure = e.what();
+        if (known.failed.reason.empty()) {  // else an error after the one that counts
+            known.failed.reason = e.what();
+        }
         OPENMOO2_LOG_FATAL("start", "the program cannot start: {}", log::names_only(e.what()));
         std::cerr << "openmoo2: the program cannot start: " << log::printable(e.what()) << '\n';
         log::shutdown();
     }
-    if (code != 0 && (!picture_shown() || known.fault == StartFault::running) && host.show &&
+    if (code != 0 && (!picture_shown() || known.failed.fault == StartFault::running) && host.show &&
         start_box_wanted(args, known.options ? &*known.options : nullptr, asked_video_driver(), host.output_unseen)) {
         const Language system =
             content::ui_language_from_environment() == content::UiLanguage::de ? Language::german : Language::english;
-        host.show(start_box(known.fault, known.failure, known.logs, known.language.value_or(system), after_error()));
+        host.show(start_box(known.failed.fault, known.failed.reason, known.failed.logs, known.language.value_or(system),
+                            after_error(), known.failed.report));
     }
     return code;
 }
