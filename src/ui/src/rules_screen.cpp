@@ -63,7 +63,7 @@ constexpr Texts kEnglish{"Rules: Classic",
                          "A running game keeps its rules.",
                          "new",
                          "locked",
-                         "Point at an option to read what it changes. The grey ones stay as they are in this game."};
+                         "Point at an option to read what it changes. The locked ones stay as they are in this game."};
 constexpr Texts kGerman{"Regeln: Classic",
                         "Regeln: Remake",
                         "Auswahl",
@@ -83,7 +83,7 @@ constexpr Texts kGerman{"Regeln: Classic",
                         "Ein laufendes Spiel behält seine Regeln.",
                         "neu",
                         "fest",
-                        "Zeige auf eine Option, um zu lesen, was sie ändert. Die grauen bleiben in diesem Spiel, wie "
+                        "Zeige auf eine Option, um zu lesen, was sie ändert. Die festen bleiben in diesem Spiel, wie "
                         "sie sind."};
 const Texts& texts_of(Language l) {
     return l == Language::german ? kGerman : kEnglish;
@@ -438,9 +438,9 @@ void RulesScreen::set_preset(sim::RulePreset preset) {
                 language_ == Language::german
                     ? std::format(
                           "{} {}", stay,
-                          stay == 1 ? "grauer Eintrag bleibt, wie er ist." : "graue Einträge bleiben, wie sie sind.")
+                          stay == 1 ? "fester Eintrag bleibt, wie er ist." : "feste Einträge bleiben, wie sie sind.")
                     : std::format("{} {}", stay,
-                                  stay == 1 ? "grey entry stays as it is." : "grey entries stay as they are.");
+                                  stay == 1 ? "locked entry stays as it is." : "locked entries stay as they are.");
         }
     } else {
         state_.enabled = wanted;

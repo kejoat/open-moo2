@@ -290,7 +290,7 @@ In doubt it is locked. The hidden test `[.running-rules]` (below) has to pass.
 none may be open. Otherwise the window can only be read and says why. **Several people at one computer:** as long as nobody has ended the turn, and the warning asks them to agree. They sit together, so one
 question is enough; votes over several turns would leave a game with rules nobody can see.
 
-**The window** (`RulesUse::running`): locked lines are grey, their box still tells whether they are on, and the explanation begins with the reason. A preset changes the open ones and says how many grey ones are
+**The window** (`RulesUse::running`): locked lines are dark with the word "locked" behind them, their box still tells whether they are on, and the explanation begins with the reason. A preset changes the open ones and says how many locked ones are
 not as it has them. What was recommended after the game was begun is marked "new" and off; nothing changes by itself. For that a save names every recommended switch it leaves out with a minus
 (`sim::saved_options`); what it names in neither form is new (`sim::newer_options`) until the player has accepted the window once. In a save from before #1094, a recommended switch that is off counts as
 new when the save's newest switch is older, unless the player had begun with "None"; so one he had left out by hand after 2026-12-24 may be called new once.

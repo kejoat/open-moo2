@@ -51,7 +51,8 @@ public:
         std::string text{};
     };
     [[nodiscard]] const std::vector<Line>& lines() const noexcept { return lines_; }
-    [[nodiscard]] std::string warning() const;                                      // everything below the list
+    // The paragraphs below the list; the first one is the warning itself.
+    [[nodiscard]] std::vector<std::string> warning() const;
     [[nodiscard]] const std::string& problem() const noexcept { return problem_; }  // why nothing was changed
 
 protected:
@@ -72,8 +73,10 @@ private:
     FrameSides sides_;
 };
 
-inline constexpr std::size_t kRulesChangeLines = 14;     // of the list, at 480 rows
-inline constexpr std::size_t kRulesChangeTextLines = 9;  // of the warning
+inline constexpr std::size_t kRulesChangeLines = 14;   // of the list, at 480 rows
+inline constexpr std::int32_t kRulesChangePitch = 13;  // of the lines of the warning
+inline constexpr std::int32_t kRulesChangeGap = 5;     // between its paragraphs
+inline constexpr std::int32_t kRulesChangeRoom = 134;  // pixels for all of them
 inline constexpr std::int32_t kRulesChangeTextWidth = 528;
 [[nodiscard]] render::Rect rules_change_button(bool change, std::int32_t rows = kScreenSize.h) noexcept;
 
