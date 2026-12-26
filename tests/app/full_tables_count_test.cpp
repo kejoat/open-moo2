@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Hidden count for #1382: whole games of computer players in the largest galaxies, and how full the tables of the
+// colonies and ships get. Owner's PC only:
+//   MOO2_LBX_DIR=<data folder> OPENMOO2_FULL_TABLES="EMPIRES SIZE DIFFICULTY TECH TACTICAL SEED TURNS FILE [OPTION...]"
+//   openmoo2_tests "[.full-tables]"
+// Appends to FILE one line per turn (the header names the columns) and every 25 turns the share of each empire; every
+// 100 turns the game is kept beside FILE for the measurement of a turn's time.
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <chrono>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "../test_tmp.hpp"
+#include "battle_play.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/seats.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/new_game.hpp"
+#include "openmoo2/sim/rule_options.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::test;
+
+namespace {
+
+using sim::TurnState;
+
+// What the tables hold after a turn, in all and per empire.
+struct Fill {
+    int colonies = 0, outposts = 0, colony_free = 0;  // outposts are part of the colonies
+    int bodies = 0, open_bodies = 0;                  // planets, giants and belts; those without a colony
+    int flying = 0, building = 0, special = 0, ship_free = 0;
+    int queued = 0;        // ships and refits in all queues
+    int no_record = 0;     // living empires without a free ship record
+    int no_slot = 0;       // living empires without a colony slot kept for them
+    int no_slot_wish = 0;  // of these, the ones with a colony or outpost ship or a finished base
+    int living = 0;
+    std::array<int, sim::kMostEmpires> of_colonies{}, of_ships{};
+};
+
+Fill fill_of(const TurnState& ts) {
+    constexpr int kFree = 5, kBuilding = 6, kSettler = 1, kOutpostShip = 4, kQueue = 0x115, kWords = 7;
+    constexpr int kShipKind = 0x11, kBase = 0x136 + 11;
+    const sim::EmpireLayout& lay = sim::layout_of(ts.players);
+    Fill f;
+    std::array<int, sim::kMostEmpires> records{}, slots{}, wish{};
+    for (int c = 0; c < ts.colonies.count(); ++c) {
+        const int owner = ts.colonies.i8(c, 0), reserved = ts.colonies.i8(c, 1);
+        const bool used = c < ts.num_colonies && ts.colonies.u16(c, 2) != 0xFFFF;
+        if (!used) {
+            ++f.colony_free;
+            if (lay.empire(reserved)) {
+                ++slots[static_cast<std::size_t>(reserved)];
+            }
+            continue;
+        }
+        ++f.colonies;
+        f.outposts += ts.colonies.u8(c, 6) != 0 ? 1 : 0;
+        if (!lay.empire(owner)) {
+            continue;
+        }
+        ++f.of_colonies[static_cast<std::size_t>(owner)];
+        wish[static_cast<std::size_t>(owner)] += ts.colonies.u8(c, kBase) != 0 ? 1 : 0;
+        for (int k = 0; k < kWords; ++k) {
+            f.queued += ts.colonies.i16(c, kQueue + 2 * k) <= -100 ? 1 : 0;
+        }
+    }
+    for (int p = 0; p < ts.num_planets; ++p) {
+        ++f.bodies;
+        f.open_bodies += ts.planets.u16(p, 0) == 0xFFFF ? 1 : 0;
+    }
+    for (int s = 0; s < ts.ships.count(); ++s) {
+        const int owner = ts.ships.i8(s, 0x63), mode = ts.ships.u8(s, 0x64);
+        if (s >= ts.num_ships || mode == kFree) {
+            ++f.ship_free;
+            if (lay.empire(owner)) {
+                ++records[static_cast<std::size_t>(owner)];
+            }
+            continue;
+        }
+        if (!lay.empire(owner)) {
+            ++f.special;
+            continue;
+        }
+        ++(mode == kBuilding ? f.building : f.flying);
+        ++f.of_ships[static_cast<std::size_t>(owner)];
+        const int kind = ts.ships.u8(s, kShipKind);
+        wish[static_cast<std::size_t>(owner)] +=
+            mode != kBuilding && (kind == kSettler || kind == kOutpostShip) ? 1 : 0;
+    }
+    for (int e = 0; e < ts.num_players; ++e) {
+        const auto at = static_cast<std::size_t>(e);
+        if (f.of_colonies[at] == 0) {
+            continue;
+        }
+        ++f.living;
+        f.no_record += records[at] == 0 ? 1 : 0;
+        f.no_slot += slots[at] == 0 ? 1 : 0;
+        f.no_slot_wish += slots[at] == 0 && wish[at] != 0 ? 1 : 0;
+    }
+    return f;
+}
+
+}  // namespace
+
+TEST_CASE("full tables: whole games of computer players in the largest galaxies (#1382)", "[.full-tables]") {
+    using Clock = std::chrono::steady_clock;
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    const std::string what = content::environment_variable("OPENMOO2_FULL_TABLES");
+    if (data.empty() || what.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_FULL_TABLES is not set");
+    }
+    int empires = 0, size = 0, difficulty = 0, tech = 0, tactical = 0, turns = 0;
+    std::uint32_t seed = 0;
+    std::string file;
+    std::istringstream words(what);
+    REQUIRE(words >> empires >> size >> difficulty >> tech >> tactical >> seed >> turns >> file);
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const fs::path folder = test::unique_root("openmoo2-full-" + std::to_string(seed) + "-" + std::to_string(empires));
+    fs::create_directories(folder);
+    std::ofstream out(file, std::ios::app);
+    REQUIRE(out);
+
+    Game g;
+    g.options.data_dir = data;
+    g.options.seed = seed;
+    g.session.rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    g.session.game_mode = save::SidecarMode::modern;
+    g.session.program_mode = save::SidecarMode::modern;
+    g.session.save_dir = folder;
+    g.session.files = std::make_unique<content::DataFiles>(content::from_utf8(data));
+    app::open_assets(g.session);
+    g.session.new_game_rule_options = sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake,
+                                                          sim::default_preset(sim::RuleMode::remake));
+    for (std::string option; words >> option;) {
+        g.session.new_game_rule_options.push_back(option);
+    }
+    std::ranges::sort(g.session.new_game_rule_options);
+    sim::NewGameSettings s;
+    s.players = static_cast<std::uint8_t>(empires);
+    s.galaxy_size = static_cast<std::uint8_t>(size);
+    s.difficulty = static_cast<std::uint8_t>(difficulty);
+    s.tech_level = static_cast<std::uint8_t>(tech);
+    s.tactical_combat = tactical != 0;
+    const auto map = app::start_new_game(g.options, g.session, s, app::NewGameChoices{0, "RULER", 0, {}});
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map);
+    save::SaveFile first = *g.session.save;
+    first.players[0].raw[save::kSeatControlOffset] = 0;  // the computer plays the human's empire too
+    g.session.save = std::make_shared<const save::SaveFile>(std::move(first));
+
+    out << "game " << what << '\n'
+        << "turn ms colonies outposts colony_free bodies open_bodies flying building special ship_free queued living "
+           "no_record no_slot no_slot_wish\n";
+    std::string stopped;
+    for (int turn = 1; turn <= turns && stopped.empty(); ++turn) {
+        const auto from = Clock::now();
+        const std::string error = app::end_turn(g.session);
+        const double ms = std::chrono::duration<double, std::milli>(Clock::now() - from).count();
+        if (!error.empty()) {
+            stopped = "error " + error;
+            break;
+        }
+        g.session.pending_reports.clear();
+        g.session.pending_news.clear();
+        g.session.pending_effects.clear();
+        g.session.pending_invaders.reset();
+        g.session.game_end.reset();
+        const auto state = save::to_turn_state(*g.session.save, "count");
+        REQUIRE(state.has_value());
+        const Fill f = fill_of(*state);
+        out << turn << ' ' << static_cast<int>(ms) << ' ' << f.colonies << ' ' << f.outposts << ' ' << f.colony_free
+            << ' ' << f.bodies << ' ' << f.open_bodies << ' ' << f.flying << ' ' << f.building << ' ' << f.special
+            << ' ' << f.ship_free << ' ' << f.queued << ' ' << f.living << ' ' << f.no_record << ' ' << f.no_slot << ' '
+            << f.no_slot_wish << '\n';
+        if (turn % 25 == 0) {
+            out << "share";
+            for (int e = 0; e < state->num_players; ++e) {
+                const auto at = static_cast<std::size_t>(e);
+                out << ' ' << f.of_colonies[at] << '/' << f.of_ships[at];
+            }
+            out << std::endl;
+        }
+        if (turn % 100 == 0) {
+            const fs::path held = file + "-" + std::to_string(turn) + ".omsave";
+            CHECK(app::write_game_save(g.session, *g.session.save, held).empty());
+        }
+        stopped = f.living < 2 ? "one empire left" : "";
+    }
+    out << "end " << (stopped.empty() ? "turns" : stopped) << std::endl;
+    CHECK(stopped.find("error") == std::string::npos);
+    fs::remove_all(folder);
+}
