@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Diplomacy AI initiative (issue #128): the C++ port against the generated cases of diplomacy_ai.py.
+#include <set>
 #include <string>
 
 #include "diplomacy_ai_cases.inc"
@@ -114,4 +115,87 @@ TEST_CASE("diplomacy: a changed rule value is noticed by the AI cases (negative 
         v += 1;
     }
     CHECK(count_bad(d) > 0);
+}
+
+TEST_CASE("secret plans: with the repair every plan notes the empire it is against, and nothing else changes (#985)",
+          "[diplomacy][fixes]") {
+    // The generated cases of the original's routines in which a plan is made.
+    const DipRules classic = classic_diplomacy_rules();
+    DipRules repaired = classic;
+    repaired.dip.fix_secret_attacks = true;
+    int plans = 0;
+    for (const auto& c : dip_cases::ai_cases()) {
+        for (const auto& op : c.ops) {
+            if (op.code != 7 || op.error) {
+                continue;
+            }
+            for (const int noted : {0, 0xFF}) {  // before the first plan of a game, and after it
+                DiplomacyState off = make_dip_state(c);
+                const int a = static_cast<int>(op.args.at(0));
+                const int b = static_cast<int>(op.args.at(1));
+                off.core.players.w16(a, dip::kPlan, 0xFFFF);
+                off.core.players.w8(a, dip::kPlanAgainst, noted);
+                DiplomacyState on = off;
+                Diplomacy(off, classic.dip, classic.research).war_counter_message(a, b, op.args.at(2));
+                Diplomacy(on, repaired.dip, repaired.research).war_counter_message(a, b, op.args.at(2));
+                const bool planned = off.core.players.i16(a, dip::kPlan) != -1;
+                plans += planned ? 1 : 0;
+                INFO("case " << c.name << ", empire " << a << " against " << b << ", planned " << planned);
+                CHECK(off.core.players.u8(a, dip::kPlanAgainst) == noted);
+                CHECK(on.core.players.u8(a, dip::kPlanAgainst) == (planned ? b : noted));
+                on.core.players.w8(a, dip::kPlanAgainst, noted);
+                CHECK(on.core.players.bytes() == off.core.players.bytes());
+                CHECK(on.core.rng.seed() == off.core.rng.seed());
+            }
+        }
+    }
+    CHECK(plans > 0);
+}
+
+TEST_CASE("secret plans: the wish of a computer empire turns into a plan against each of several humans (#985)",
+          "[diplomacy][fixes]") {
+    const DipRules classic = classic_diplomacy_rules();
+    DipRules repaired = classic;
+    repaired.dip.fix_secret_attacks = true;
+    std::set<int> victims;
+    for (const auto& c : dip_cases::ai_cases()) {
+        DiplomacyState start = make_dip_state(c);
+        RecordTable& pl = start.core.players;
+        const int n = start.core.num_players;
+        for (int p = 0; p < n; ++p) {
+            pl.w8(p, dip::kCtl, p < n - 1 ? 100 : 3);  // the last empire is the computer's
+            pl.w8(p, dip::kElim, 0);
+            pl.w16(p, dip::kPlan, 0xFFFF);
+            pl.w8(p, dip::kPlanAgainst, 0xFF);
+            for (int q = 0; q < n; ++q) {
+                pl.w8(p, dip::kTreaty + q, 0);
+                pl.w8(p, dip::kPrevTreaty + q, 0);
+                pl.w8(p, dip::kBond + q, 0);
+                pl.w8(p, dip::kContact + q, 1);
+                pl.w8(p, dip::kOwn + q, 1);
+                pl.w8(p, dip::kV88F + q, 100);  // they have not talked for long
+                pl.w16(p, dip::kMemTarget + 2 * q, 10 + q);
+                pl.w16(p, dip::kMemCount + 2 * q, 5);
+                pl.w32(p, dip::kMemValue + 4 * q, 100000);
+            }
+        }
+        for (std::uint32_t seed = 1; seed <= 60; ++seed) {
+            DiplomacyState off = start;
+            off.core.rng.set_seed(seed * 7919);
+            DiplomacyState on = off;
+            Diplomacy(off, classic.dip, classic.research).ai_ask_human();
+            Diplomacy(on, repaired.dip, repaired.research).ai_ask_human();
+            const int a = n - 1;
+            const int planet = off.core.players.i16(a, dip::kPlan);
+            CHECK(off.core.players.i8(a, dip::kPlanAgainst) == -1);
+            CHECK(on.core.players.i8(a, dip::kPlanAgainst) == (planet == -1 ? -1 : planet - 10));
+            if (planet != -1) {
+                victims.insert(planet - 10);
+            }
+            on.core.players.w8(a, dip::kPlanAgainst, 0xFF);
+            CHECK(on.core.players.bytes() == off.core.players.bytes());
+            CHECK(on.core.rng.seed() == off.core.rng.seed());
+        }
+    }
+    CHECK(victims.size() >= 2);
 }

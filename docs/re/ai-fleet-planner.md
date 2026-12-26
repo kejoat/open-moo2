@@ -319,16 +319,18 @@ table: per star the owner of the last monster (owner 8 and above) in orbit there
 
 **Invasion plan** (0xDB257): the target planet (player +0x7C7, -1 none) and its owner (+0x7CA; nothing writes it: 0 from the
 start of a game, -1 after the first plan was used, [`diplomacy-audience.md`](diplomacy-audience.md)).
-   (When the target's owner is nobody (-1), the declaration works on the memory in front of the empire table; seen once
-   in the oracle in 6000 turns, the port leaves these writes out and is otherwise equal.)
+   (When the target's owner is nobody (-1), step 3 asks for the ships of the empire with the next lower number, and the
+   declaration works on entry -1 of every list: a treaty of its own with the last empire ends on one side only (#1256),
+   and writes go in front of the empire table, which the port leaves out; seen once in the oracle in 6000 turns.
+   `fix.ai.secret_attacks` notes the owner when a plan is made; with it a number that is no empire declares nothing.)
 1. While the empire's war level (0xD1006, worst treaty 4..6 towards a contacted empire) is above 0, the target is
    dropped (-1) and nothing else happens.
 2. If the target planet's colony still belongs to the recorded owner and the fleet index has a fleet at the staging
    star (+0x59E): the fleet (0xD93F8: the ships of the index entry while they belong to the empire and stand at that
    star; ships on mission 5 only at the staging star) gets a trip plan to the target's star; when the plan is possible
    every ship gets mission 6 (+0x7F), the move order is given and the index entry is cleared.
-3. War is declared on the owner (0x51078, `diplomacy.md` section 4) when the owner has strength at the target's star
-   next turn (data table `at_star`, turn 1). This also happens when step 2 found no fleet.
+3. War is declared on the owner (0x51078, `diplomacy.md` section 4) when the planning empire has strength against that
+   owner at the target's star next turn (data table `at_star`, turn 1). This also happens when step 2 found no fleet.
 
 **Transports** (0xDA99C), the empire's ships last first:
 - warships (kind 0) with mission 1 (attack) or 6 (invasion) fill two per-star arrays: 1 for a fleet in orbit, else the
