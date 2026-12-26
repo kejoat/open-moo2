@@ -409,13 +409,17 @@ TEST_CASE("fill designs: a ship may cost what the best colony builds in twenty t
 
 TEST_CASE("fill designs: the player is told what was added and why space is left (#1053)", "[app][design_fill]") {
     const auto words = [](int weapons, int systems, bool money, bool room) {
-        return app::ship_fill_words({.weapons = weapons, .systems = systems, .money = money}, 620, room);
+        return app::ship_fill_words({.weapons = weapons, .systems = systems, .money = money}, 620, 600, room);
     };
     CHECK(words(1, 2, false, false).english == "Ship filled: 1 weapon, 2 systems");
     CHECK(words(3, 1, false, false).german == "Schiff gefüllt: 3 Waffen, 1 System");
     CHECK(words(3, 1, true, false).english == "Ship filled: 3 weapons, 1 system");  // full all the same
     CHECK(words(3, 1, true, true).english.find("20 turns (620)") != std::string::npos);
     CHECK(words(3, 1, true, true).german.find("20 Spielzügen baut (620)") != std::string::npos);
+    // A dear hull may cost more than that: the number is still what the colony builds.
+    const auto dear = app::ship_fill_words({.weapons = 2, .systems = 0, .money = true}, 160, 969, true);
+    CHECK(dear.english.find("builds only 160 in 20 turns") != std::string::npos);
+    CHECK(dear.german.find("in 20 Spielzügen nur 160") != std::string::npos);
     CHECK(words(0, 0, false, false).english == "Nothing more fits into this ship");
     CHECK(words(0, 0, true, true).german.starts_with("Nichts dazu"));
 }

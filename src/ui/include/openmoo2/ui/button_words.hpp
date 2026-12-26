@@ -21,7 +21,8 @@ struct LetterPiece {
 struct ButtonWord {
     render::Rect letters{};
     std::span<const LetterPiece> pieces{};
-    render::Point corner{};  // where the button begins on a picture that shows more than it
+    render::Point corner{};   // where the button begins on a picture that shows more than it
+    bool from_above = false;  // the old word tints the row below it: the metal comes from the row above alone
 };
 
 // Which button and word.

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <utility>
 
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/ui/native_look.hpp"
@@ -50,8 +51,19 @@ constexpr auto kBuildFillHeld = moved_pieces(kBuildFill, {2, 2});
 
 // The picture with the old word wiped off and the pieces of its letters at their new places: only what is letter moves,
 // the shine of the metal stays where it is.
-PixelImage with_word(const PixelImage& image, const ButtonWord& word) {
-    const PixelImage blank = blank_face(image, word.letters);
+PixelImage with_word(PixelImage image, const ButtonWord& word) {
+    // On the build screen the letters are holes over black: at another place something else would show through.
+    for (std::int32_t y = word.letters.y; y < word.letters.y + word.letters.h; ++y) {
+        for (std::int32_t x = word.letters.x; x < word.letters.x + word.letters.w; ++x) {
+            image.set(x, y, std::max(image.at(x, y), std::int16_t{0}));
+        }
+    }
+    PixelImage blank = blank_face(image, word.letters);
+    for (std::int32_t y = word.letters.y; word.from_above && y < word.letters.y + word.letters.h; ++y) {
+        for (std::int32_t x = word.letters.x; x < word.letters.x + word.letters.w; ++x) {
+            blank.set(x, y, image.at(x, word.letters.y - 1));
+        }
+    }
     PixelImage out = blank;
     for (const LetterPiece& p : word.pieces) {
         const render::Point from{p.from.x + word.corner.x, p.from.y + word.corner.y};
@@ -98,13 +110,13 @@ ButtonWord button_word(ButtonWordKind kind) noexcept {
         case ButtonWordKind::map_run_held:
             return {{10, 10, 47, 8}, kRunHeld, {}};
         case ButtonWordKind::build_fill:
-            return {{5, 5, 48, 8}, kBuildFill, {}};
+            return {{5, 5, 52, 8}, kBuildFill, {}};
         case ButtonWordKind::build_fill_held:
-            return {{7, 7, 49, 8}, kBuildFillHeld, {}};
+            return {{7, 7, 52, 8}, kBuildFillHeld, {}};
         case ButtonWordKind::design_fill:
-            return {{12, 7, 45, 8}, kDesignFill, {}};
+            return {{12, 7, 45, 8}, kDesignFill, {}, true};
         case ButtonWordKind::design_fill_held:
-            return {{13, 10, 45, 8}, kDesignFillHeld, {}};
+            return {{13, 10, 45, 8}, kDesignFillHeld, {}, true};
     }
     return {};
 }
@@ -126,7 +138,7 @@ std::shared_ptr<const render::Sprite> respelled(const std::shared_ptr<const rend
             }
         }
     }
-    return to_sprite(with_word(image, word));
+    return to_sprite(with_word(std::move(image), word));
 }
 
 std::shared_ptr<const render::Sprite> respelled_part(const render::Sprite& picture, render::Rect part,

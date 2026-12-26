@@ -383,8 +383,7 @@ TEST_CASE("fill a ship: it costs no more than it may, but a dear hull gets weapo
     CHECK(poor.price() <= bare + bare / 2);
     // The ship costs more already: nothing is added, and it says why.
     DesignEditor own = rich;
-    own.pick_special(0, 0);
-    own.remove_weapon(0);
+    REQUIRE(own.remove_weapon(0));
     REQUIRE(own.price() >= bare + bare / 2);
     const DesignSpec before = own.spec();
     const ShipFill none = fill_ship(own, 0);

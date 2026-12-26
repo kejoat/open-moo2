@@ -25,11 +25,11 @@ constexpr int kTechLargeHull = 0xBA;         // hull class 4 (state byte +0x1D1)
 constexpr int kTechLargestHull = 0x37;       // hull class 5 (+0x14E)
 constexpr int kTechPlainWithMissiles = 100;  // decides between the two plain kinds, as in ai_design_class
 constexpr int kKindPlainMissiles = 0, kKindPlain = 3;
-constexpr int kBestDesigner = 4;        // the difficulty the routine designs for: its best choice of weapons
-constexpr int kWarships = 4;            // warships of so many hull classes, and a scout
-constexpr int kDrafts = 8;              // drafts per ship until one is legal
-constexpr std::uint32_t kStream = 700;  // start of the routine's own random numbers
-constexpr int kStandardRack = 5;        // shots of a missile when the routine names no rack of the screen
+constexpr int kBestDesigner = 4;         // the difficulty the routine designs for: its best choice of weapons
+constexpr int kWarships = 4;             // warships of so many hull classes, and a scout
+constexpr int kDrafts = 8;               // drafts per ship until one is legal
+constexpr std::uint32_t kStream = 700;   // start of the routine's own random numbers
+constexpr int kStandardRack = 5;         // shots of a missile when the routine names no rack of the screen
 constexpr int kSystemWithoutShield = 7;  // rules every shield out (DesignEditor::shield_box_opens)
 
 // A wanted ship.
@@ -247,8 +247,7 @@ public:
         }
         add_more();
         OPENMOO2_LOG_DEBUG("sim", "empire {}: ship of hull {} filled: {} weapons, {} systems, cost {} of {}, room {}",
-                           ship_.player(), plan.hull, done_.weapons, done_.systems, ship_.price(), limit_,
-                           room(ship_));
+                           ship_.player(), plan.hull, done_.weapons, done_.systems, ship_.price(), limit_, room(ship_));
         return done_;
     }
 
@@ -347,8 +346,11 @@ private:
                 continue;
             }
             DesignEditor trial = ship_;
-            if (trial.pick_special(slot, id) != DesignPick::done || 2 * room(trial) < space ||
-                2 * (limit_ - trial.price()) < money) {
+            if (trial.pick_special(slot, id) != DesignPick::done || 2 * room(trial) < space) {
+                continue;
+            }
+            if (2 * (limit_ - trial.price()) < money) {
+                done_.money = true;
                 continue;
             }
             if (take(std::move(trial))) {

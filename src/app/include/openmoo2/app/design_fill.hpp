@@ -31,11 +31,12 @@ DesignFillReport fill_free_designs(Session& session);
 inline constexpr int kFillTurns = 20;
 // The production a turn of the best of these colonies, 0 without one.
 [[nodiscard]] int best_production(const sim::ColoniesListView& colonies) noexcept;
-// What the player is told about a filled ship, in both languages. `room`: a weapon would still fit into the hull.
+// What the player is told about a filled ship, in both languages. `most_cost`: what that colony makes in these turns;
+// `price`: what the ship costs now, more than that for a dear hull; `room`: a good part of the hull is still free.
 struct FillWords {
     std::string english{};
     std::string german{};
 };
-[[nodiscard]] FillWords ship_fill_words(const sim::ShipFill& fill, int most_cost, bool room);
+[[nodiscard]] FillWords ship_fill_words(const sim::ShipFill& fill, int most_cost, int price, bool room);
 
 }  // namespace openmoo2::app
