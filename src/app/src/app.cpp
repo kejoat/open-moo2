@@ -1077,7 +1077,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         }
     }
     session.forget_game();
-    if (choice_lost ||
+    if (save_read->settings_lost ||
         (saved_rules.answer == RulesAnswer::tell && session.rules_told.insert(saved_rules.once).second)) {
         session.rules_notice = std::move(rules_notice);
     }
