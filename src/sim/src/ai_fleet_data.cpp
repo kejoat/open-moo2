@@ -594,7 +594,7 @@ void AiFleets::at_star_and_sighting() {
     std::fill(fd_.visible.begin(), fd_.visible.end(), std::uint8_t{0});
     std::fill(fd_.strength_neb.begin(), fd_.strength_neb.end(), std::uint8_t{0});
     std::fill(fd_.bomb.begin(), fd_.bomb.end(), std::uint8_t{0});
-    const int ship_count = std::min(st().num_ships, kFleetShipSlots);
+    const int ship_count = std::min(st().num_ships, fd_.ships);
     for (std::size_t k = 0; k < rows.at(ship_count, 0) && k < nebula.size(); ++k) {
         wr16(fd_.strength_neb, 2 * k, nebula[k]);
     }
@@ -706,7 +706,7 @@ void AiFleets::ship_list_and_refits() {
         if (owner < 0) {
             continue;
         }
-        const std::size_t base = static_cast<std::size_t>(owner) * kRefitBlock;
+        const std::size_t base = static_cast<std::size_t>(owner) * refit_block(fd_.ships);
         const int n = rd16(refit, base);
         wr32(refit, base + static_cast<std::size_t>(n * kRefitRec + 4), v);
         if (v != 0) {
@@ -719,7 +719,7 @@ void AiFleets::ship_list_and_refits() {
         std::uint32_t gain = 0;
     };
     for (int p = npl - 1; p >= 0; --p) {  // comparator 0xD356F: ascending gain
-        const std::size_t base = static_cast<std::size_t>(p) * kRefitBlock;
+        const std::size_t base = static_cast<std::size_t>(p) * refit_block(fd_.ships);
         const int n = rd16(refit, base);
         std::vector<Rec> recs;
         for (int k = 0; k < n; ++k) {

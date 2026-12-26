@@ -26,17 +26,18 @@
 
 namespace openmoo2::sim {
 
-inline constexpr int kFleetShipSlots = 500;
 inline constexpr std::size_t kRatingRecord = 21;  // bytes per empire of the rating table
 
 // The data pass tables the fleet planner reads (runtime only, never saved), in the original's layout; the names are
 // those of `DATA_TABLES` in original/tools/ai_fleets.py. The default sizes are the original's 72 star and 360 planet
 // slots; a larger Remake galaxy (#163) resizes the star and planet dimensions with size_for (the layout stays: only the
 // dimension grows, so every row stride below is computed from `stars` / `planets`). A game with more than eight empires
-// (#434) resizes the empire dimensions the same way; `rows` knows the places.
+// (#434) resizes the empire dimensions the same way; `rows` knows the places. The ship dimension follows the ship
+// table.
 struct AiFleetData {
     int stars = 72;                                                              // star slots of the game
     int planets = 360;                                                           // planet slots of the game
+    int ships = kShipSlotCount;                                                  // ship slots of the game
     AiRows rows{};                                                               // empire slots of the game
     std::vector<std::uint8_t> strength_neb = std::vector<std::uint8_t>(8000);    // [ship][empire] u16, no shields
     std::vector<std::uint8_t> bomb = std::vector<std::uint8_t>(4000);            // [ship][level 0..3] u16
@@ -59,8 +60,8 @@ struct AiFleetData {
     int ship_list_count = 0;
     friend bool operator==(const AiFleetData&, const AiFleetData&) = default;
 
-    // Resizes the star, planet and empire dimensions (contents cleared) when the slot counts differ.
-    void size_for(int star_slots, int planet_slots, int empire_slots);
+    // Resizes the star, planet, empire and ship dimensions (contents cleared) when the slot counts differ.
+    void size_for(int star_slots, int planet_slots, int empire_slots, int ship_slots);
     // Bytes of the travel tables: `turns` and the first of four of `stop_cache`, from star a to b for empire p.
     [[nodiscard]] std::size_t turns_at(int a, int b, int p) const noexcept { return rows.at(pair(a, b), p); }
     [[nodiscard]] std::size_t stop_at(int a, int b, int p) const noexcept { return 4 * rows.at(pair(a, b), p); }

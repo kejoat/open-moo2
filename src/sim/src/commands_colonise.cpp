@@ -201,7 +201,7 @@ CommandResult check_target(const TurnState& ts, PlayerId player, int star, int p
     }
     if (colony == kNone) {
         bool slot = false;
-        for (int c = 0; c < kColonySlotCount; ++c) {
+        for (int c = 0; c < ts.colonies.count(); ++c) {
             slot = slot || ts.colonies.i8(c, 1) == static_cast<int>(player);
         }
         if (!slot) {

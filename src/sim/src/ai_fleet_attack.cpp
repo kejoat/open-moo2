@@ -17,7 +17,6 @@ namespace openmoo2::sim {
 using namespace aiu;
 
 namespace {
-constexpr int kScoreSlots = 250;  // the score table of attack_from (colony slots)
 constexpr int kMaxTurns = 10;     // trips of 10 turns and more are not considered
 constexpr int kStageMission = 5;  // ship +0x7F of ships that wait at the staging star
 
@@ -336,8 +335,9 @@ void AiFleets::attack_from(int star, std::array<std::uint8_t, 10>* target, int k
         local = *target;
     }
     std::vector<bool> weak(static_cast<std::size_t>(fd_.stars), false);
-    std::vector<int> scores(kScoreSlots, 0);
-    std::vector<int> cats(kScoreSlots, -1);
+    // One entry per colony slot.
+    std::vector<int> scores(static_cast<std::size_t>(e.colonies.count()), 0);
+    std::vector<int> cats(scores.size(), -1);
     const std::vector<int> group = fleet_group(star);
     bool found = false;
     int best = 0;
@@ -401,10 +401,8 @@ void AiFleets::attack_from(int star, std::array<std::uint8_t, 10>* target, int k
         return;
     }
     // Only scores within a third of the best take part.
-    for (int i = kScoreSlots - 1; i >= 0; --i) {
-        if (scores[static_cast<std::size_t>(i)] * 3 < best * 2) {
-            scores[static_cast<std::size_t>(i)] = 0;
-        }
+    for (int& score : scores) {
+        score = score * 3 < best * 2 ? 0 : score;
     }
     const int pick = weighted_choice(scores);
     const int cat = cats[static_cast<std::size_t>(pick)];

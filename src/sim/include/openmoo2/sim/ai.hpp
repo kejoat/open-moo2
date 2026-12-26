@@ -34,8 +34,9 @@ inline constexpr int kAiNeedsBase = 0x19F234, kAiNeedsEnd = 0x19F4B4;
 struct AiData {
     int star_slots = kAiStarSlots;
     int planet_slots = kAiPlanetSlots;
+    int colony_slots = kColonySlotCount;
     AiRows rows{};
-    std::array<std::uint8_t, kColonySlotCount * kAiColonyInfo> colony{};
+    std::vector<std::uint8_t> colony = std::vector<std::uint8_t>(std::size_t{kColonySlotCount} * kAiColonyInfo);
     std::vector<std::uint8_t> star = std::vector<std::uint8_t>(AiRows{}.star(kAiStarSlots));
     std::vector<std::uint8_t> empire = std::vector<std::uint8_t>(AiRows{}.info(AiRows{}.slots, 0));
     std::vector<std::uint8_t> enroute = std::vector<std::uint8_t>(AiRows{}.turn(kAiStarSlots, 0, 0));
@@ -48,8 +49,9 @@ struct AiData {
     std::vector<std::uint16_t> planet_worth = std::vector<std::uint16_t>(AiRows{}.at(kAiPlanetSlots, 0));
     // The base worth before that correction (the original's table 0x17B554; the fleet data pass reads it).
     std::vector<std::uint16_t> planet_base_worth = std::vector<std::uint16_t>(AiRows{}.at(kAiPlanetSlots, 0));
-    // Sizes the tables for a game with these slot counts of stars, planets and empires (cleared when they change).
-    void size_for(int stars, int planets, int empires);
+    // Sizes the tables for a game with these slot counts of stars, planets, empires and colonies (cleared when they
+    // change).
+    void size_for(int stars, int planets, int empires, int colonies);
     [[nodiscard]] const std::uint8_t* colony_rec(int c) const;
     // The 6 counters of `player` at `star` (+0..+5 of the record).
     [[nodiscard]] const std::uint8_t* counts(int star, int player) const;
@@ -115,7 +117,7 @@ struct AiDesignEnv {
     std::string ship_name_format{};  // the ship name option's formats (printf: %s name, %d counter)
     std::string ship_name_format_short{};
     const std::vector<std::string>* ship_names = nullptr;  // the ship name list the AI's designs are named from
-    // The refit lists of the data pass (0xBBA bytes per empire: u16 count, 6-byte entries of ship and gain) the
+    // The refit lists of the data pass (refit_block() bytes per empire: u16 count, 6-byte entries of ship and gain) the
     // late-game refit works on; null leaves the refit off.
     std::vector<std::uint8_t>* refit_list = nullptr;
     int tactical_off = 1;      // Tactical Combat off (1): the strategic equipment update applies
@@ -230,7 +232,7 @@ public:
 
     // ---- the per-empire planner (docs/re/ai-colonies.md 1..5)
     // Colonies the data pass marks to buy first (by colony slot); `freighter_hint` forces the top-up draw.
-    std::array<std::uint8_t, kColonySlotCount> priority{};
+    std::vector<std::uint8_t> priority = std::vector<std::uint8_t>(kColonySlotCount);
     std::array<std::int8_t, wide::kSlots>
         freighter_hint{};            // by empire: 0 draw, 1 forced yes, 2 forced no (turn pairs, tests)
     std::vector<AiEntry> entries{};  // blockaded colonies first

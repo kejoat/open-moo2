@@ -354,7 +354,8 @@ int Ai::live_strength(int ship, int foe, bool nebula) {
 
 std::vector<std::uint16_t> Ai::strength_pass() {
     const EmpireLayout& lay = layout_of(s_.players);
-    data_.size_for(data_.star_slots, data_.planet_slots, lay.slots);  // changes nothing after the data pass
+    data_.size_for(data_.star_slots, data_.planet_slots, lay.slots,
+                   data_.colony_slots);  // changes nothing after the data pass
     const AiRows rows = data_.rows;
     std::vector<std::uint16_t> out(rows.at(s_.num_ships, 0), 0);
     nebula_.assign(rows.at(s_.num_ships, 0), 0);

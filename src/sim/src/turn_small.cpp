@@ -307,7 +307,7 @@ void star_discoveries(TurnState& ts, const TurnSmallRules& r, const StarPresence
 }
 
 void crew_training(TurnState& ts, const TurnSmallRules& r, const LeaderRules& lr) {
-    OPENMOO2_LOG_TRACE("sim", "turn {}: crew training of {} ship slots", turn_text(ts.stardate), kShipSlotCount);
+    OPENMOO2_LOG_TRACE("sim", "turn {}: crew training of {} ship slots", turn_text(ts.stardate), ts.ships.count());
     // Best skill value of the colony leaders of each empire.
     PerEmpire<int> best{};
     for (int lid = 0; lid < kLeaderSlotCount; ++lid) {
@@ -342,7 +342,7 @@ void crew_training(TurnState& ts, const TurnSmallRules& r, const LeaderRules& lr
         }
     }
     // Every ship of an empire gains experience and takes the level it has earned.
-    for (int i = 0; i < kShipSlotCount; ++i) {
+    for (int i = 0; i < ts.ships.count(); ++i) {
         const int owner = ts.ships.i8(i, kShOwner);
         if (ts.ships.i8(i, kShMode) >= 5 || !layout_of(ts.players).empire(owner)) {
             continue;
@@ -525,7 +525,7 @@ void ship_slots_reserve(TurnState& ts, const TurnSmallRules& rules, int viewer) 
     }
     int reserved = 0, viewer_got = 0;
     std::vector<int> rest;
-    for (int i = 0; i < kShipSlotCount; ++i) {
+    for (int i = 0; i < ts.ships.count(); ++i) {
         if (i < ts.num_ships && ts.ships.i8(i, kShMode) != 5) {
             continue;
         }
@@ -591,7 +591,7 @@ void star_controller_pass(TurnState& ts, int base_refund, bool settlers_together
     }
     // The free colony slots (no planet, or past the high-water mark), ascending.
     std::vector<int> free_slots;
-    for (int c = 0; c < kColonySlotCount; ++c) {
+    for (int c = 0; c < ts.colonies.count(); ++c) {
         ts.colonies.w8(c, kCoReserve, 0xFF);
         if (c >= ts.num_colonies || ts.colonies.u16(c, kCoPlanet) == 0xFFFF) {
             free_slots.push_back(c);
