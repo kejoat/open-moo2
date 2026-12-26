@@ -30,7 +30,9 @@ nothing is published yet.
   unknown publisher. Unattended:
   `OpenMOO2-<version>-setup-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER [/DIR="..."] [/TASKS="portable,desktopicon"] [/LOG="setup.log"]`.
   Updating and uninstalling keep saves, settings and the imported game (`%APPDATA%\OpenMOO2`, `openmoo2.ini` and `logs` in
-  the program folder, or `userdata` of a portable folder); delete them by hand to remove them. Only the
+  the program folder, or `userdata` of a portable folder); delete them by hand to remove them. Installed for all users, everybody has settings of
+  their own and begins with the defaults; what somebody sets while the program runs *as administrator* counts only in such starts
+  ([`configuration.md`](configuration.md#where-it-is)). Only the
   rule tables in `data\rules\classic-1.31` are the program's own: an update replaces all `*.rules` files there, added
   ones included.
 - **Linux (x64, also Steam Deck):** make `OpenMOO2-<version>-x86_64.AppImage` executable and run it. Its menu entry has
