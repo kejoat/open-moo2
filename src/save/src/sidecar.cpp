@@ -289,7 +289,8 @@ Expected<std::string, SidecarError> serialize_sidecar(const Sidecar& sidecar, st
         line("command", entry);
     }
     for (const auto& [k, v] : sidecar.unknown) {
-        if (v.find_first_of("\r\n") != std::string::npos) {
+        // A '\r' inside a line is a letter like any other for the reader, so it may stay (#1335).
+        if (v.find('\n') != std::string::npos) {
             return Unexpected{
                 fail(SidecarErrorCode::bad_line, name, 0, std::format("value of key {} contains a line break", k))};
         }
