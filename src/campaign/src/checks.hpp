@@ -18,6 +18,9 @@ inline constexpr std::size_t kMaxTextFile = std::size_t{1024} * 1024;  // campai
 [[nodiscard]] bool is_text_key(std::string_view s) noexcept;
 [[nodiscard]] bool is_language(std::string_view s) noexcept;
 
+// The text keys of one station, each once.
+[[nodiscard]] std::vector<TextUse> station_texts(const Station& station);
+
 // What needs the whole file: ids that exist once, names that lead somewhere, links without a circle.
 void check_campaign(const Campaign& campaign, std::string_view file, std::vector<Problem>& problems);
 

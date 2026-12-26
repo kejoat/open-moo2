@@ -4,6 +4,7 @@
 #include "openmoo2/content/galaxy_inputs.hpp"
 
 #include <cstring>
+#include <utility>
 
 #include "openmoo2/core/log.hpp"
 
@@ -17,10 +18,8 @@ std::uint16_t le16(std::span<const std::uint8_t> b, std::size_t off) {
 
 }  // namespace
 
-Expected<sim::GalaxyInputs, std::string> load_galaxy_inputs(DataFiles& data) {
-    sim::GalaxyInputs in;
-
-    // star names: a table of fixed-size records (count and record size in the first four bytes)
+// A table of fixed-size records (count and record size in the first four bytes).
+Expected<std::vector<std::string>, std::string> load_star_names(DataFiles& data) {
     const auto names = data.entry("STARNAME.LBX", 1);
     if (!names) {
         return Unexpected{names.error()};
@@ -34,10 +33,22 @@ Expected<sim::GalaxyInputs, std::string> load_galaxy_inputs(DataFiles& data) {
         return Unexpected{"STARNAME.LBX entry 1: " + std::to_string(count) + " records of " + std::to_string(size) +
                           " bytes do not fit into " + std::to_string(names->size()) + " bytes"};
     }
+    std::vector<std::string> out;
+    out.reserve(count);
     for (std::size_t k = 0; k < count; ++k) {
         const auto* p = reinterpret_cast<const char*>(names->data() + 4 + k * size);
-        in.star_names.emplace_back(p, strnlen(p, size));
+        out.emplace_back(p, strnlen(p, size));
     }
+    return out;
+}
+
+Expected<sim::GalaxyInputs, std::string> load_galaxy_inputs(DataFiles& data) {
+    sim::GalaxyInputs in;
+    auto names = load_star_names(data);
+    if (!names) {
+        return Unexpected{names.error()};
+    }
+    in.star_names = std::move(*names);
 
     // label fonts: advance widths and spacing of six fonts. The English file is right for every language: star names
     // use only letters and the space, whose widths are equal in all language font files (docs/re/galaxy-generator.md).
