@@ -34,6 +34,9 @@ namespace openmoo2::app {
 // over a question it asks, and not over a page that is open further down (its rules, its keys): that one still holds
 // the older values.
 [[nodiscard]] bool settings_may_open(ui::ScreenStack& stack);
+// Whether the galaxy map is the lowest screen of the running game and only windows of the settings lie over it. What
+// lies under the map does not count: a game that was begun from the main menu stands over the windows that began it.
+[[nodiscard]] bool only_map_open(const ui::ScreenStack& stack);
 // What F10 opens over `top`: in a game the game menu (away from the map without saving, loading, a new game and
 // quitting), else the options screen. It stays when they cannot be made: Classic, or pictures of another size (a mod).
 [[nodiscard]] ui::Transition open_menu_of_settings(Session& session, const ui::Screen& top);
