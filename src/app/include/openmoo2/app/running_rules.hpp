@@ -17,6 +17,10 @@
 
 namespace openmoo2::app {
 
+// The switches that are on in a game's list and that this program knows, sorted. What a newer program has written into
+// it stays in the save, but nobody can show or change it here (#936).
+[[nodiscard]] std::vector<std::string> known_ones(std::span<const std::string> options);
+
 // Why the rules of the running game can only be read now, UTF-8; nothing = the open ones can be changed. `from_map`:
 // nothing but the map lies under the settings. Screens take some rules when they open, and a turn, a battle or a
 // window that waits has begun with the old ones.
