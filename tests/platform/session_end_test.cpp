@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <optional>
+#include <stdexcept>
 
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
@@ -43,6 +44,14 @@ TEST_CASE("session end: only the real end is told, inside the message", "[platfo
     watch.reset();
     SendMessageW(window, WM_ENDSESSION, TRUE, 0);
     CHECK(ended == 1);
+    // An error must not leave through the system's own code.
+    watch.emplace(window, [&ended] {
+        ++ended;
+        throw std::runtime_error("made up");
+    });
+    SendMessageW(window, WM_ENDSESSION, TRUE, 0);
+    CHECK(ended == 2);
+    watch.reset();
     DestroyWindow(window);
 }
 #endif

@@ -3,6 +3,7 @@
 // The end of the Windows session (session_end.hpp): a second procedure in front of the window's own.
 #include "openmoo2/platform/session_end.hpp"
 
+#include <exception>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
@@ -31,8 +32,12 @@ LRESULT CALLBACK watch_proc(HWND window, UINT message, WPARAM w, LPARAM l, UINT_
     if (message == WM_ENDSESSION && w != FALSE) {
         OPENMOO2_LOG_INFO("platform", "the Windows session ends");
         const auto& ended = *reinterpret_cast<const std::function<void()>*>(data);  // NOLINT
-        if (ended) {
-            ended();
+        try {
+            if (ended) {
+                ended();
+            }
+        } catch (const std::exception& e) {  // must not go through the system's own code
+            OPENMOO2_LOG_ERROR("platform", "the end of the session: {}", e.what());
         }
     }
     return DefSubclassProc(window, message, w, l);

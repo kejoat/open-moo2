@@ -264,12 +264,16 @@ TEST_CASE("menus: held files and Continue over the main menu (#1113, #1114, need
         const std::string suffix = classic ? ".GAM" : ".omsave";
         ui::Surface menu;
         p.stack.draw(menu);
-        const auto box = [&](const std::string& name) {
+        const auto box = [&](const std::string& name, bool answer = true) {
             ui::Surface now;
             p.stack.draw(now);
             CHECK_FALSE(std::ranges::equal(menu.pixels().pixels(), now.pixels().pixels()));
             dump(now, "held-" + name + (p.session.language == Language::german ? "-de" : "-en"));
-            p.escape();
+            if (answer) {
+                p.escape();
+            } else {
+                p.stack.request(ui::Transition::pop());
+            }
             CHECK(p.top() == "main-menu");
         };
         for (const Language language : {Language::english, Language::german}) {
@@ -320,6 +324,20 @@ TEST_CASE("menus: held files and Continue over the main menu (#1113, #1114, need
                 CHECK(next.next->name() == "confirm-box");
                 p.stack.push(std::move(next.next));
                 box("older");
+            }
+            // An error has ended the program since then (#1179): alone, and beside an automatic save.
+            fs::copy_file(closed, p.session.save_dir / "RESCUED.omsave");
+            fs::last_write_time(p.session.save_dir / "RESCUED.omsave",
+                                fs::last_write_time(ten) + std::chrono::hours(1));
+            for (const bool beside : {true, false}) {
+                fs::remove(beside ? ten : closed);
+                next = app::continue_game(p.options, p.session);
+                CHECK(next.kind == (classic ? ui::Transition::Kind::stay : ui::Transition::Kind::push));
+                if (next.next) {
+                    CHECK(next.next->name() == "confirm-box");
+                    p.stack.push(std::move(next.next));
+                    box(beside ? "rescued-beside" : "rescued", !beside);  // beside an automatic save NO opens that one
+                }
             }
         }
     }
