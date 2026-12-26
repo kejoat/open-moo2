@@ -17,6 +17,7 @@
 #include "openmoo2/campaign/start.hpp"
 #include "openmoo2/campaign/texts.hpp"
 #include "openmoo2/sim/mission.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 
 namespace {
 
@@ -120,9 +121,11 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             package.campaign = *read.campaign;
             package.sha256 = "0";
             const campaign::Run run = campaign::start_run(package, campaign::Level::normal, data[0], choices);
-            const auto again = campaign::parse_choices(*read.campaign, "");
-            if (!campaign::check_choices(*read.campaign, run.choices).empty() || !again) {
-                __builtin_trap();  // the reader has let a campaign through that cannot begin
+            const auto again = campaign::parse_choices(*read.campaign, "", campaign::Level::normal);
+            const auto back = campaign::parse_run(campaign::run_lines(run));
+            if (!campaign::check_new_run(package, run).empty() || !again || !back ||
+                !campaign::check_run(package, *back).empty()) {
+                __builtin_trap();  // the reader has let a campaign through that cannot begin, or not be loaded
             }
             play_all(campaign::settled(*read.campaign, run.choices, run.level), bytes);
             for (std::size_t k = 0; k < campaign::kStartOptions; ++k) {
@@ -131,6 +134,13 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
                 if (choices.at(option) >= 0 && option != campaign::StartOption::race && !values.empty()) {
                     choices.set(option, values[data[k % size] % values.size()]);
                 }
+            }
+            // A rule the player may switch, as the command line takes it.
+            const auto registry = sim::rule_option_registry();
+            const std::string rule{registry[(std::size_t{data[size / 2]} + size) % registry.size()].id};
+            if (const auto taken = campaign::parse_choices(*read.campaign, "rule=+" + rule, campaign::Level::normal)) {
+                choices.rules_on = taken->rules_on;
+                choices.rules_off = taken->rules_off;
             }
         }
     }

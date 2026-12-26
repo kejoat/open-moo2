@@ -92,10 +92,8 @@ Run start_run(const Package& package, Level level, std::uint32_t seed) {
 
 Run start_run(const Package& package, Level level, std::uint32_t seed, Choices choices) {
     const Campaign& c = package.campaign;
-    if (const int game_level = choices.at(StartOption::game_level); game_level >= 0) {
-        level = game_level < 2 ? Level::easy : game_level > 2 ? Level::hard : Level::normal;
-    }
-    draw_by_lot(c, choices, seed);
+    level = level_of(choices, level);
+    draw_by_lot(c, choices, level, seed);
     Run run = start_run(package, level, seed);
     run.station = c.unsettled ? settled(c, choices, level).start : c.start;
     run.choices = std::move(choices);

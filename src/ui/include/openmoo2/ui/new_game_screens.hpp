@@ -301,6 +301,8 @@ private:
     [[nodiscard]] std::vector<int> open_values(std::size_t option) const;
     void step_limited(std::size_t option, int by);
     Transition handle_limited(const InputEvent& event);
+    void fit_limited();   // the number of empires after another size or other rules
+    void look_limited();  // asks `now_`
     [[nodiscard]] std::string limited_tooltip(render::Point at) const;
     void look_again();  // asks `now_` and whether a window over this one changed the number in `room_`
 

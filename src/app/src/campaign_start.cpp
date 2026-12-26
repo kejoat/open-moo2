@@ -53,6 +53,11 @@ public:
           begin_(std::move(begin)),
           choices_(campaign::first_choices(package_->campaign)),
           banner_(package_->campaign.banner) {
+        if (campaign::asks_picks(package_->campaign)) {  // the picks of the game's races, for the conditions
+            if (auto data = content::load_new_game_data(*session_.files)) {
+                race_picks_ = std::move(data->picks);
+            }
+        }
         look_at_start();
         guided_ = first_ != nullptr && !first_->guide.empty() && first_->guide.only_marked &&
                   !campaign::asks_anything(package_->campaign);
@@ -84,9 +89,25 @@ public:
         return ui::Transition::restart(std::move(*menu), std::move(*screen)).fading(true, false);
     }
 
-    void answer(campaign::Choices choices) {
+    // Takes the answers of the command line; the error says what an own race may not have.
+    std::string answer(campaign::Choices choices) {
         choices_ = std::move(choices);
         look_at_start();
+        if (!choices_.own_race() || !choices_.picks) {
+            return {};
+        }
+        sim::CustomRace race = sim::CustomRace::from_picks(*choices_.picks);
+        race.limits = race_limits(c().open.own);
+        const sim::RaceRules& rules = session_.rules.race();
+        if (!race.acceptable(rules)) {
+            return std::format("the own race costs {} picks, {} are allowed",
+                               race.limits.picks - race.picks_left(rules), race.limits.picks);
+        }
+        return race.gives_too_much(rules) ? std::format(
+                                                "the weak sides of the own race give back {} picks, {} are "
+                                                "allowed",
+                                                race.penalties(rules), race.limits.give_back)
+                                          : std::string{};
     }
     ui::Transition finish();
 
@@ -95,6 +116,10 @@ private:
 
     // The campaign as it would be with the answers so far, for what the windows show.
     void look_at_start() {
+        const int race = campaign::value_of(c(), choices_, StartOption::race);
+        if (race >= 0 && !choices_.own_race() && static_cast<std::size_t>(race) < race_picks_.size()) {
+            choices_.picks = race_picks_[static_cast<std::size_t>(race)];
+        }
         run_ = campaign::start_run(*package_, level_, seed_, choices_);
         settled_ = campaign::settled(package_, run_);
         const campaign::Station* station = settled_->campaign.station(run_.station);
@@ -223,17 +248,23 @@ private:
         screen->set_settings(settings);
         if (!guided_) {
             ui::OptionLimits limits{.language = session_.language, .galaxy = galaxy_options()};
+            const auto by_way = campaign::set_by_the_way(c());
             for (std::size_t k = 0; k < kPageOptions.size(); ++k) {
                 const campaign::Open& open = c().open.at(kPageOptions[k]);
                 limits.values[k] = open.asked() ? open.values : std::vector<int>{};
+                limits.by_way[k] = by_way[static_cast<std::size_t>(kPageOptions[k])];
             }
             for (std::size_t k = 0; k < kPageSwitches.size(); ++k) {
                 limits.switches[k] = c().open.at(kPageSwitches[k]).asked();
+                limits.switches_by_way[k] = by_way[static_cast<std::size_t>(kPageSwitches[k])];
             }
             if (players.drawn) {  // two numbers without a choice between them
                 limits.drawn = {players.values.front(), players.values.back()};
             }
             screen->limit(std::move(limits));
+            // The rules behind this page change how many empires a galaxy holds.
+            screen->follow(
+                [self = shared_from_this()] { return std::pair{self->session_.language, self->galaxy_options()}; });
         }
         return std::unique_ptr<ui::Screen>{std::move(screen)};
     }
@@ -289,12 +320,16 @@ private:
     [[nodiscard]] std::uint8_t size() const { return static_cast<std::uint8_t>(first_ != nullptr ? first_->size : 0); }
     ui::Transition take_rules(const std::vector<std::string>& chosen,
                               const std::shared_ptr<const ui::HelpBoxArt>& help) {
-        if (guided_) {
-            return go_on(Step::rules);
+        if (guided_ || (!c().open.open_rules_all && c().open.open_rules.empty())) {
+            return go_on(Step::rules);  // nothing could be changed
         }
+        const bool german = session_.language == Language::german;
         auto valid = sim::validate_rule_options(sim::rule_option_registry(), sim::RuleMode::remake, chosen);
         if (!valid) {
-            return stay(valid.error());
+            OPENMOO2_LOG_WARN("app", "campaign: the rules are not taken over: {}", valid.error());
+            return ui::Transition::push(std::make_unique<ui::HelpBoxScreen>(
+                help, german ? "Diese Regeln passen nicht zusammen" : "These rules do not fit together",
+                valid.error()));
         }
         // "Fits my window" ends here, so that all maps of the run have the same shape and a save names it.
         const int number = campaign::value_of(c(), choices_, StartOption::players);
@@ -305,7 +340,6 @@ private:
         const int most = sim::most_empires(size(), sim::galaxy_options_from(*valid));
         const int wanted = number > 0 ? number : campaign::fewest_players(c());
         if (wanted > most && first_ != nullptr && first_size_counts()) {
-            const bool german = session_.language == Language::german;
             return ui::Transition::push(std::make_unique<ui::HelpBoxScreen>(
                 help, german ? "Zu wenig Platz" : "Not enough room",
                 german
@@ -358,6 +392,9 @@ private:
         return std::unique_ptr<ui::Screen>{std::move(screen)};
     }
     void take_race(int race) {
+        if (race != choices_.at(StartOption::race)) {
+            ruler_.reset();  // the name was one for the other race
+        }
         if (race == campaign::kOwnRace) {
             if (!choices_.own_race()) {  // else the sheet keeps what was set
                 campaign::Campaign own = c();
@@ -386,6 +423,9 @@ private:
                 auto data = content::load_new_game_data(*self->session_.files);
                 if (!data) {
                     return stay(data.error());
+                }
+                if (picture != self->choices_.picture) {
+                    self->ruler_.reset();
                 }
                 self->choices_.picture = picture;
                 self->choices_.picks = data->picks[picture % sim::kRaceCount];  // the sheet closes what is closed
@@ -454,7 +494,7 @@ private:
     }
     [[nodiscard]] std::uint8_t picture_race() const { return static_cast<std::uint8_t>(settled_->campaign.race); }
     Window ruler_box() {
-        auto name = proposed_name();
+        auto name = ruler_ ? Expected<std::string, std::string>{*ruler_} : proposed_name();
         auto art = ui::load_ruler_name_art(*session_.assets, picture_race(), choices_.own_race());
         if (!art || !name) {
             return Unexpected<std::string>{!art ? art.error() : name.error()};
@@ -498,7 +538,7 @@ private:
     }
 
     static sim::RaceLimits race_limits(const campaign::OwnRace& own) {
-        sim::RaceLimits out{.picks = own.picks, .give_back = own.give_back};
+        sim::RaceLimits out{.picks = own.picks, .give_back = own.give_back, .strict = true};
         for (const campaign::ClosedPick& c : own.closed) {
             out.close(c.pick, c.option == campaign::kWholePick ? std::nullopt : std::optional{c.option});
         }
@@ -518,6 +558,7 @@ private:
     // The guide of the first map leads through windows in which nothing is open (the tutorial): it lets only the marked
     // place react and says why, so they look as always.
     bool guided_ = false;
+    std::vector<campaign::RacePicks> race_picks_{};  // of the game's races, when a condition asks for them
     std::optional<std::string> ruler_{};
     std::optional<std::string> race_name_{};  // of an own race, as its sheet shows it ...
     std::string stored_name_{};               // ... and as the game keeps it
@@ -526,15 +567,15 @@ private:
 
 // Everything is answered: the run begins.
 ui::Transition CampaignWindows::finish() {
-    if (campaign::asks_picks(c()) && !choices_.own_race()) {
-        auto data = content::load_new_game_data(*session_.files);
-        if (!data) {
-            return stop_campaign_with(session_, data.error());
-        }
-        const int race = campaign::value_of(c(), choices_, StartOption::race);
-        choices_.picks = data->picks[static_cast<std::size_t>(std::max(race, 0)) % sim::kRaceCount];
-    }
     look_at_start();
+    if (campaign::asks_picks(c()) && !choices_.picks) {
+        auto data = content::load_new_game_data(*session_.files);
+        return stop_campaign_with(session_, data ? "the picks of the race are missing" : data.error());
+    }
+    // What a save of this run would refuse must not begin.
+    if (const std::string error = campaign::check_new_run(*package_, run_); !error.empty()) {
+        return stop_campaign_with(session_, error);
+    }
     CampaignSeat seat{.banner = choices_.at(StartOption::banner) >= 0 ? choices_.at(StartOption::banner) : banner_,
                       .race_name = stored_name_};
     if (ruler_) {
@@ -571,7 +612,9 @@ Expected<ui::Transition, std::string> begin_campaign_with(const Options& options
                                                           campaign::Level level, std::uint32_t seed,
                                                           campaign::Choices choices, const BeginCampaign& begin) {
     const auto windows = std::make_shared<CampaignWindows>(options, session, std::move(package), level, seed, begin);
-    windows->answer(std::move(choices));
+    if (const std::string error = windows->answer(std::move(choices)); !error.empty()) {
+        return Unexpected<std::string>{std::format("--campaign-choices: {}", error)};
+    }
     return windows->finish();
 }
 

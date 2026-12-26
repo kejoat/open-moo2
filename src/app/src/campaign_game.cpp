@@ -197,11 +197,47 @@ void note_orders(Session& session, std::int64_t stardate, const sim::MissionStep
     }
 }
 
-// Generates the map of the run's station and puts the briefing on it.
-Expected<ui::Transition, std::string> start_map(const Options& options, Session& session,
-                                                const std::shared_ptr<const campaign::Package>& package,
-                                                const campaign::Run& run, const CampaignSeat& seat) {
-    const campaign::Campaign& c = package->campaign;
+// Why the galaxy is not the one this map needs; empty = it is. The log has its fingerprints, for the author.
+std::string wrong_galaxy(const Session& session, const campaign::Station& station, const sim::TurnState& state) {
+    if (const std::string error = campaign::check_places(station.map, state.num_stars); !error.empty()) {
+        return std::format("station {}: {}", station.id, error);
+    }
+    // The author's places are star numbers: another galaxy would put the goals somewhere else.
+    const std::string fingerprint = campaign::map_fingerprint(state);
+    OPENMOO2_LOG_INFO("app", "campaign map {}: fingerprint {}, without the home planets {}", station.id, fingerprint,
+                      campaign::map_fingerprint(state, campaign::FingerprintKind::without_homes));
+    if (station.map.fingerprint.empty() || campaign::has_fingerprint(state, station.map.fingerprint)) {
+        return {};
+    }
+    if (session.rules && session.rules.identity().own) {
+        return campaign_words(session,
+                              "You play with rule tables of your own. With them another galaxy comes out than this "
+                              "campaign needs, so the map cannot be played. Start the game without them.",
+                              "Du spielst mit eigenen Regeltabellen. Damit entsteht eine andere Galaxie, als diese "
+                              "Kampagne sie braucht, und die Karte ist nicht spielbar. Starte das Spiel ohne sie.");
+    }
+    if (campaign::fingerprint_kind(station.map.fingerprint) == campaign::FingerprintKind::without_homes) {
+        return campaign_words(session,
+                              "With this race another galaxy comes out than this campaign needs, so the map cannot be "
+                              "played. Please choose another race. If it is the same with every race, your version of "
+                              "the game or of the game data is the reason.",
+                              "Mit diesem Volk entsteht eine andere Galaxie, als diese Kampagne sie braucht, und die "
+                              "Karte ist nicht spielbar. Bitte wähle ein anderes Volk. Ist es mit jedem Volk so, liegt "
+                              "es an deiner Version des Spiels oder der Spieldaten.");
+    }
+    return campaign_words(session,
+                          "With your version of the game or of the game data another galaxy comes out than this "
+                          "campaign needs. The map cannot be played.",
+                          "Mit deiner Version des Spiels oder der Spieldaten entsteht eine andere Galaxie, als diese "
+                          "Kampagne sie braucht. Die Karte ist nicht spielbar.");
+}
+
+// The new game of the run's station; `prepare` gets it before anybody sees it, and its error ends the start there.
+Expected<std::unique_ptr<ui::Screen>, std::string> generate_map(const Options& options, Session& session,
+                                                                const campaign::Package& package,
+                                                                const campaign::Run& run, const CampaignSeat& seat,
+                                                                const PrepareCampaign& prepare) {
+    const campaign::Campaign& c = package.campaign;
     const campaign::Station& station = *c.station(run.station);
     Options own = options;
     own.seed = campaign::map_seed(run, station);
@@ -209,21 +245,70 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
         own.save_to.clear();
     }
     session.new_game_rule_options = campaign::options_for(c, station.map);
-    sim::MissionStep first;
     const NewGameChoices human{.race = static_cast<std::uint8_t>(c.race),
                                .ruler_name = seat.ruler,
                                .banner = static_cast<std::uint8_t>(seat.banner),
                                .custom_picks = c.own_picks,
                                .custom_name = seat.race_name};
-    auto map =
-        start_new_game(own, session, campaign_map_settings(session, *package, station.map, run.level, seat.banner),
-                       std::span{&human, 1},
-                       [&](save::SaveFile& game) { return prepare_campaign_map(session, package, run, game, first); });
+    return start_new_game(own, session, campaign_map_settings(session, package, station.map, run.level, seat.banner),
+                          std::span{&human, 1}, prepare);
+}
+
+// Before a campaign begins: whether the later maps with stars of their own come out as they must with this race. Else
+// the campaign would end after a victory, hours later. Nothing of it is kept. The error is a sentence.
+std::string later_maps(const Options& options, Session& session, const campaign::Package& package,
+                       const campaign::Run& run, const CampaignSeat& seat) {
+    std::set<std::string> seen{run.station};
+    std::vector<std::string> open{run.station};
+    while (!open.empty()) {
+        const campaign::Station* const at = package.campaign.station(open.back());
+        open.pop_back();
+        if (at == nullptr) {
+            continue;
+        }
+        if (at->map.seed && at->id != run.station) {
+            campaign::Run there = run;
+            there.station = at->id;
+            bool looked = false;
+            std::string error;
+            const auto map = generate_map(
+                options, session, package, there, seat, [&](save::SaveFile& game) -> PrepareCampaign::result_type {
+                    const auto state = save::to_turn_state(game, "new game");
+                    looked = true;
+                    error = state ? wrong_galaxy(session, *at, *state) : state.error().message;
+                    return Unexpected<std::string>{std::string{"it was only looked at"}};
+                });
+            if (!looked && !map) {
+                error = map.error();
+            }
+            if (!error.empty()) {
+                OPENMOO2_LOG_WARN("app", "campaign {}: the later map {} cannot be played", package.campaign.id, at->id);
+                return error;
+            }
+        }
+        for (const campaign::Link& link : at->map.links) {
+            if (seen.insert(link.to).second) {
+                open.push_back(link.to);
+            }
+        }
+    }
+    return {};
+}
+
+// Generates the map of the run's station and puts the briefing on it.
+Expected<ui::Transition, std::string> start_map(const Options& options, Session& session,
+                                                const std::shared_ptr<const campaign::Package>& package,
+                                                const campaign::Run& run, const CampaignSeat& seat) {
+    sim::MissionStep first;
+    auto map = generate_map(options, session, *package, run, seat, [&](save::SaveFile& game) {
+        return prepare_campaign_map(session, package, run, game, first);
+    });
     if (!map) {
         return Unexpected<std::string>{map.error()};
     }
+    const campaign::Campaign& c = package->campaign;
     OPENMOO2_LOG_INFO("app", "campaign {}: map {} starts, level {}, attempt {}, seed {}", c.id, run.station,
-                      campaign::to_string(run.level), run.attempts, *own.seed);
+                      campaign::to_string(run.level), run.attempts, campaign::map_seed(run, *c.station(run.station)));
     session.campaign_start.reset();
     note_orders(session, kStartStardate, first);
     arm_briefing(session, **map, std::move(first.news));
@@ -359,6 +444,9 @@ std::string open_data(const Options& options, Session& session) {
 BeginCampaign beginning(const Options& options, Session& session) {
     return [&options, &session](const std::shared_ptr<const campaign::Package>& package, const campaign::Run& run,
                                 const CampaignSeat& seat) {
+        if (const std::string error = later_maps(options, session, *package, run, seat); !error.empty()) {
+            return stop_campaign_with(session, error);
+        }
         auto entered = enter_station(options, session, package, run, seat);
         return entered ? std::move(*entered) : stop_campaign_with(session, entered.error());
     };
@@ -483,7 +571,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
 
 Expected<ui::Transition, std::string> start_campaign(const Options& options, Session& session,
                                                      std::shared_ptr<const campaign::Package> package,
-                                                     campaign::Level level) {
+                                                     campaign::Level level, std::string_view answers) {
     if (is_classic(session)) {
         return Unexpected<std::string>{std::string{kRemakeOnly}};
     }
@@ -496,23 +584,24 @@ Expected<ui::Transition, std::string> start_campaign(const Options& options, Ses
     session.campaign_start.reset();
     const std::uint32_t seed = options.seed.value_or(clock_seed());
     const campaign::Campaign& c = package->campaign;
-    if (!options.campaign_choices.empty()) {
-        auto choices = campaign::parse_choices(c, options.campaign_choices);
+    if (!c.open.levels[static_cast<std::size_t>(level)] && !c.open.at(campaign::StartOption::game_level).asked()) {
+        return Unexpected<std::string>{campaign_words(session, "This campaign does not have this difficulty.",
+                                                      "Diese Kampagne hat diesen Schwierigkeitsgrad nicht.")};
+    }
+    if (!answers.empty()) {
+        auto choices = campaign::parse_choices(c, answers, level);
         return choices ? begin_campaign_with(options, session, std::move(package), level, seed, std::move(*choices),
                                              beginning(options, session))
                        : Expected<ui::Transition, std::string>{
                              Unexpected<std::string>{std::format("--campaign-choices: {}", choices.error())}};
     }
-    if (!c.open.levels[static_cast<std::size_t>(level)] && !c.open.at(campaign::StartOption::game_level).asked()) {
-        return Unexpected<std::string>{campaign_words(session, "This campaign does not have this difficulty.",
-                                                      "Diese Kampagne hat diesen Schwierigkeitsgrad nicht.")};
-    }
     return open_campaign_windows(options, session, std::move(package), level, seed, beginning(options, session));
 }
 
-// Reads the folder and starts what is in it; `name` is what an error calls it.
+// Reads the folder and starts what is in it; `name` is what an error calls it, `answers` those of --campaign-choices.
 Expected<ui::Transition, std::string> start_folder(const Options& options, Session& session,
-                                                   const std::filesystem::path& folder, const std::string& name) {
+                                                   const std::filesystem::path& folder, const std::string& name,
+                                                   std::string_view answers) {
     auto files = campaign::read_folder(folder);
     if (!files) {
         return Unexpected<std::string>{std::format("{}: {}", name, files.error())};
@@ -526,11 +615,13 @@ Expected<ui::Transition, std::string> start_folder(const Options& options, Sessi
         OPENMOO2_LOG_WARN("app", "campaign: {}", warning.sentence());
     }
     return start_campaign(options, session, std::move(*package),
-                          campaign::parse_level(options.campaign_level).value_or(campaign::Level::normal));
+                          campaign::parse_level(options.campaign_level).value_or(campaign::Level::normal), answers);
 }
 
 Expected<ui::Transition, std::string> start_campaign_folder(const Options& options, Session& session) {
-    return start_folder(options, session, content::from_utf8(options.campaign), "--campaign " + options.campaign);
+    // The answers belong to this one start: the list and the tutorial ask again.
+    return start_folder(options, session, content::from_utf8(options.campaign), "--campaign " + options.campaign,
+                        options.campaign_choices);
 }
 
 std::filesystem::path tutorial_folder(const Options& options) {
@@ -544,7 +635,7 @@ std::filesystem::path tutorial_folder(const Options& options) {
 }
 
 ui::Transition open_tutorial(const Options& options, Session& session) {
-    auto started = start_folder(options, session, tutorial_folder(options), "tutorial");
+    auto started = start_folder(options, session, tutorial_folder(options), "tutorial", {});
     return started ? std::move(*started) : stop_campaign_with(session, started.error());
 }
 
@@ -570,38 +661,8 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
         return Unexpected<std::string>{state.error().message};
     }
     const campaign::Station& station = *package->campaign.station(run.station);
-    if (const std::string error = campaign::check_places(station.map, state->num_stars); !error.empty()) {
-        return Unexpected<std::string>{std::format("station {}: {}", station.id, error)};
-    }
-    // The author's places are star numbers: another galaxy would put the goals somewhere else.
-    const std::string fingerprint = campaign::map_fingerprint(*state);
-    OPENMOO2_LOG_INFO("app", "campaign map {}: fingerprint {}, without the home planets {}", station.id, fingerprint,
-                      campaign::map_fingerprint(*state, campaign::FingerprintKind::without_homes));
-    if (!station.map.fingerprint.empty() && !campaign::has_fingerprint(*state, station.map.fingerprint)) {
-        if (session.rules && session.rules.identity().own) {
-            return Unexpected<std::string>{
-                campaign_words(session,
-                               "You play with rule tables of your own. With them another galaxy comes out than this "
-                               "campaign needs, so the map cannot be played. Start the game without them.",
-                               "Du spielst mit eigenen Regeltabellen. Damit entsteht eine andere Galaxie, als diese "
-                               "Kampagne sie braucht, und die Karte ist nicht spielbar. Starte das Spiel ohne sie.")};
-        }
-        if (campaign::fingerprint_kind(station.map.fingerprint) == campaign::FingerprintKind::without_homes) {
-            return Unexpected<std::string>{campaign_words(
-                session,
-                "With this race another galaxy comes out than this campaign needs, so the map cannot be "
-                "played. Please choose another race. If it is the same with every race, your version of "
-                "the game or of the game data is the reason.",
-                "Mit diesem Volk entsteht eine andere Galaxie, als diese Kampagne sie braucht, und die "
-                "Karte ist nicht spielbar. Bitte wähle ein anderes Volk. Ist es mit jedem Volk so, liegt "
-                "es an deiner Version des Spiels oder der Spieldaten.")};
-        }
-        return Unexpected<std::string>{
-            campaign_words(session,
-                           "With your version of the game or of the game data another galaxy comes out than this "
-                           "campaign needs. The map cannot be played.",
-                           "Mit deiner Version des Spiels oder der Spieldaten entsteht eine andere Galaxie, als diese "
-                           "Kampagne sie braucht. Die Karte ist nicht spielbar.")};
+    if (std::string error = wrong_galaxy(session, station, *state); !error.empty()) {
+        return Unexpected<std::string>{std::move(error)};
     }
     auto out = std::make_shared<CampaignGame>();
     out->mission = rules_of_map(session, *package, station.map, run.level);
@@ -751,17 +812,13 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
         return damaged(!run ? run.error() : state.error());
     }
     // The answers of the start make the campaign that is played (campaign/start.hpp).
-    if (const std::string error = campaign::check_choices((*package)->campaign, run->choices); !error.empty()) {
+    if (const std::string error = campaign::check_run(**package, *run); !error.empty()) {
         return damaged(error);
-    }
-    if (run->choices.at(campaign::StartOption::players) == campaign::kByLot) {
-        return damaged("the number of empires was never drawn");
     }
     *package = campaign::settled(*package, *run);
     const campaign::Campaign& c = (*package)->campaign;
     const campaign::Station* station = c.station(run->station);
-    if (run->sha256 != (*package)->sha256 || station == nullptr || station->kind != campaign::StationKind::map ||
-        run->variables.size() != c.variables.size()) {
+    if (station == nullptr || station->kind != campaign::StationKind::map) {
         return damaged("the run does not belong to the files");
     }
     auto out = std::make_shared<CampaignGame>();

@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
@@ -17,6 +18,8 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
@@ -54,30 +57,45 @@ struct Program {
         REQUIRE(menu.has_value());
         stack.push(std::move(*menu));
     }
-    void start(const std::string& folder, campaign::Level level = campaign::Level::normal,
-               const std::pair<std::string, std::string>& change = {}) {
+    // Starts a sample with some places of its file changed; the error of the start, empty = its first window is there.
+    std::string start_with(const std::string& folder, const std::vector<std::pair<std::string, std::string>>& changes,
+                           const std::string& answers = {}, campaign::Level level = campaign::Level::normal) {
         auto files = campaign::read_folder(fs::path(OPENMOO2_SOURCE_DIR) / "docs/design/campaign-format" / folder);
         REQUIRE(files.has_value());
         for (auto& [name, text] : files->files) {
-            if (name == "campaign.json" && !change.first.empty()) {
-                const std::size_t at = text.find(change.first);
+            if (name != "campaign.json" || changes.empty()) {
+                continue;
+            }
+            std::erase(text, '\r');
+            for (const auto& [from, to] : changes) {
+                const std::size_t at = text.find(from);
+                INFO("not in the file: " << from);
                 REQUIRE(at != std::string::npos);
-                text.replace(at, change.first.size(), change.second);
+                text.replace(at, from.size(), to);
             }
         }
         auto package = campaign::open_package(std::move(*files));
         INFO((package ? std::string{} : campaign::sentences_of(package.error())));
         REQUIRE(package.has_value());
-        auto next = app::start_campaign(options, session, *package, level);
-        INFO((next ? std::string{} : next.error()));
-        REQUIRE(next.has_value());
+        auto next = app::start_campaign(options, session, *package, level, answers);
+        if (!next) {
+            return next.error();
+        }
         stack.request(std::move(*next));
+        return {};
+    }
+    void start(const std::string& folder, campaign::Level level = campaign::Level::normal,
+               const std::vector<std::pair<std::string, std::string>>& changes = {}, const std::string& answers = {}) {
+        const std::string error = start_with(folder, changes, answers, level);
+        INFO(error);
+        REQUIRE(error.empty());
     }
     [[nodiscard]] std::string top() { return std::string{stack.top()->name()}; }
-    void key(ui::Key k) {
+    void press(ui::Key k, char character = 0) {
         ui::InputEvent e;
         e.type = ui::InputEvent::Type::key_down;
         e.key = k;
+        e.character = character;
         stack.handle(e);
     }
     void click(render::Point at, ui::MouseButton button = ui::MouseButton::left) {
@@ -146,14 +164,14 @@ TEST_CASE("campaign start: the windows of the sample, there and back (needs MOO2
         const sim::NewGameSettings before = settings();
         p.click_option(kind);
         CHECK(p.top() == "help-box");
-        p.key(ui::Key::escape);
+        p.press(ui::Key::escape);
         REQUIRE(p.top() == "new-game-options");
         CHECK(settings() == before);
     }
     const render::Point events{ui::kOptionSwitchAt[1].x + 10, ui::kOptionSwitchAt[1].y + 10};
     p.click(events);
     CHECK(p.top() == "help-box");
-    p.key(ui::Key::escape);
+    p.press(ui::Key::escape);
     CHECK_FALSE(settings().random_events);
     CHECK(p.screen<ui::NewGameOptionsScreen>().tooltip(events) == "Set by the campaign");
     const bool battles = settings().tactical_combat;
@@ -167,17 +185,17 @@ TEST_CASE("campaign start: the windows of the sample, there and back (needs MOO2
     const auto on = [&](std::string_view id) { return std::ranges::count(rules().enabled, id) != 0; };
     const std::vector<std::string> before = rules().enabled;
     REQUIRE(rules().cursor.has_value());  // the first open one is shown at once
-    p.key(ui::Key::space);
+    p.press(ui::Key::space);
     CHECK(rules().enabled.size() == before.size() + 1);
-    p.key(ui::Key::home);
-    p.key(ui::Key::tab);
-    p.key(ui::Key::down);
-    p.key(ui::Key::space);  // a repair the campaign has set
+    p.press(ui::Key::home);
+    p.press(ui::Key::tab);
+    p.press(ui::Key::down);
+    p.press(ui::Key::space);  // a repair the campaign has set
     CHECK(rules().enabled.size() == before.size() + 1);
     CHECK(rules().note == "Set by the campaign");
     // The steps of one setting of the galaxy are open together.
     CHECK((on("opt.galaxy.more_space_monsters") || on("opt.galaxy.no_space_monsters")));
-    p.key(ui::Key::enter);
+    p.press(ui::Key::enter);
 
     // The race: 2, 4, 9 and an own one.
     REQUIRE(p.top() == "race-select");
@@ -187,19 +205,19 @@ TEST_CASE("campaign start: the windows of the sample, there and back (needs MOO2
     CHECK_FALSE(p.screen<ui::RaceSelectScreen>().state().lit);
     p.click_race(9);
     REQUIRE(p.top() == "ruler-name");
-    p.key(ui::Key::escape);
+    p.press(ui::Key::escape);
     REQUIRE(p.top() == "race-select");
-    p.key(ui::Key::escape);
+    p.press(ui::Key::escape);
     REQUIRE(p.top() == "new-game-options");
     CHECK(settings().players == 3);
     p.click(kAcceptOptions);
     REQUIRE(p.top() == "rules");
     CHECK(rules().enabled.size() == before.size() + 1);  // what was chosen is still there
-    p.key(ui::Key::enter);
+    p.press(ui::Key::enter);
     p.stack.tick();
     p.click_race(9);
     REQUIRE(p.top() == "ruler-name");
-    p.key(ui::Key::enter);
+    p.press(ui::Key::enter);
     REQUIRE(p.top() == "banner-select");
     p.click({ui::kBannerAt[4].x + 20, ui::kBannerAt[4].y + 20});
 
@@ -250,7 +268,7 @@ TEST_CASE("campaign start: an own race within the limits of the sample (needs MO
     Program p{dir};
     p.start("three-ways", campaign::Level::easy);
     p.click(kAcceptOptions);
-    p.key(ui::Key::enter);
+    p.press(ui::Key::enter);
     REQUIRE(p.top() == "race-select");
     p.stack.tick();
     p.click_race(13);
@@ -275,22 +293,22 @@ TEST_CASE("campaign start: an own race within the limits of the sample (needs MO
         if (closed) {
             p.click({o.box.x + 5, o.box.y + 5});
             CHECK_FALSE(p.screen<ui::CustomRaceScreen>().state().warning.empty());
-            p.key(ui::Key::escape);
+            p.press(ui::Key::escape);
             REQUIRE(p.top() == "custom-race");
         }
     }
     CHECK(race().picks_left(p.session.rules.race()) == 6);
-    p.key(ui::Key::escape);  // back to the pictures, then to the races
+    p.press(ui::Key::escape);  // back to the pictures, then to the races
     REQUIRE(p.top() == "race-select");
     CHECK(p.screen<ui::RaceSelectScreen>().state().picture_mode);
-    p.key(ui::Key::escape);
+    p.press(ui::Key::escape);
     CHECK_FALSE(p.screen<ui::RaceSelectScreen>().state().picture_mode);
     p.click_race(13);
     p.click_race(6);
     p.stack.handle(clear);
     p.click({ui::kCustomAcceptAt.x + 10, ui::kCustomAcceptAt.y + 8});
     REQUIRE(p.top() == "ruler-name");
-    p.key(ui::Key::enter);
+    p.press(ui::Key::enter);
     REQUIRE(p.top() == "banner-select");
     p.click({ui::kBannerAt[1].x + 20, ui::kBannerAt[1].y + 20});
     REQUIRE(p.session.campaign);
@@ -318,9 +336,7 @@ TEST_CASE("campaign start: what the command line answers, and what it must not (
         std::string prints[2];
         for (std::string& print : prints) {
             Program p{dir};
-            p.options.campaign = "three-ways";
-            p.options.campaign_choices = std::string{"players=5,race="} + race;
-            p.start("three-ways", campaign::Level::easy);
+            p.start("three-ways", campaign::Level::easy, {}, std::string{"players=5,race="} + race);
             REQUIRE(p.session.campaign);
             CHECK(p.session.campaign->run.station == station);
             print = std::to_string(p.session.save->stars.size());
@@ -335,11 +351,9 @@ TEST_CASE("campaign start: what the command line answers, and what it must not (
     REQUIRE(files.has_value());
     const auto package = campaign::open_package(std::move(*files));
     REQUIRE(package.has_value());
-    p.options.campaign_choices = "race=7";
-    const auto refused = app::start_campaign(p.options, p.session, *package, campaign::Level::easy);
+    const auto refused = app::start_campaign(p.options, p.session, *package, campaign::Level::easy, "race=7");
     REQUIRE_FALSE(refused.has_value());
     CHECK(refused.error().find("race cannot be 7") != std::string::npos);
-    p.options.campaign_choices.clear();
     const auto hard = app::start_campaign(p.options, p.session, *package, campaign::Level::hard);
     REQUIRE_FALSE(hard.has_value());
     CHECK(hard.error().find("does not have this difficulty") != std::string::npos);
@@ -359,26 +373,427 @@ TEST_CASE("campaign start: a campaign with nothing open starts as before (needs 
     REQUIRE(p.top() == "galaxy-map");  // no window at all
     CHECK(p.session.campaign->run.choices == campaign::Choices{});
     // With "screens" every window is there; what is set says so, the name and the banner are the player's.
-    p.start("one-map", campaign::Level::normal, {"\"banner\": 2", "\"banner\": 2, \"screens\": \"new_game\""});
+    p.start("one-map", campaign::Level::normal, {{"\"banner\": 2", "\"banner\": 2, \"screens\": \"new_game\""}});
     REQUIRE(p.top() == "new-game-options");
     p.click_option(sim::OptionKind::galaxy_size);
     CHECK(p.top() == "help-box");
-    p.key(ui::Key::escape);
+    p.press(ui::Key::escape);
     p.click(kCancelOptions);
     CHECK(p.top() == "main-menu");
-    p.start("one-map", campaign::Level::normal, {"\"banner\": 2", "\"banner\": 2, \"screens\": \"new_game\""});
+    p.start("one-map", campaign::Level::normal, {{"\"banner\": 2", "\"banner\": 2, \"screens\": \"new_game\""}});
     p.click(kAcceptOptions);
     REQUIRE(p.top() == "rules");
-    p.key(ui::Key::enter);
+    p.press(ui::Key::enter);
     REQUIRE(p.top() == "race-select");
     p.stack.tick();
     p.click_race(4);
     CHECK(p.top() == "race-select");
     p.click_race(3);
     REQUIRE(p.top() == "ruler-name");
-    p.key(ui::Key::enter);
+    p.press(ui::Key::enter);
     REQUIRE(p.top() == "banner-select");
     p.click({ui::kBannerAt[6].x + 20, ui::kBannerAt[6].y + 20});
     REQUIRE(p.top() == "galaxy-map");
     CHECK(p.session.save->players.front().raw[0x26] == 6);
+}
+
+namespace {
+using Changes = std::vector<std::pair<std::string, std::string>>;
+
+// The sample "one-map" with everything open that a map without a seed may leave open.
+const Changes& all_open() {
+    static const Changes changes{
+        {R"("player": { "race": 3, "banner": 2 })", R"("player": { "race": "ask", "banner": "ask", "ruler": "ask" })"},
+        {R"("difficulty": { "game_levels": { "easy": 0, "normal": 1, "hard": 3 } })",
+         R"("difficulty": { "game_levels": "ask" })"},
+        {R"("rules": { "preset": "recommended" })",
+         R"("rules": { "preset": "recommended", "open": "ask" },
+            "choices": { "size": "ask", "age": "ask", "tech_level": "ask", "players": "ask", "tactical_combat": "ask",
+                         "random_events": "ask", "invaders": "ask" })"},
+        {R"("seed": 1207, "size": 0, "age": 1, "tech_level": 1)",
+         R"("seed": "random", "size": "as_chosen", "age": "as_chosen", "tech_level": "as_chosen")"},
+        {R"("tactical_combat": true, "random_events": false, "invaders": false)",
+         R"("tactical_combat": "as_chosen", "random_events": "as_chosen", "invaders": "as_chosen")"},
+        {R"("briefing": {)", R"("others": "as_chosen", "briefing": {)"}};
+    return changes;
+}
+// The same sample with its own stars and six empires; the rules are open.
+Changes fixed_stars() {
+    return {{R"("rules": { "preset": "recommended" })", R"("rules": { "preset": "recommended", "open": "ask" })"},
+            {R"("briefing": {)", R"("others": 6, "briefing": {)"}};
+}
+
+// Saves the game of the program and loads it as another one would; empty = it is the same campaign, else what is wrong.
+std::string saved_and_loaded(Program& p, const fs::path& root) {
+    const fs::path file = root / "SAVE1.GAM";
+    if (std::string error = app::write_game_save(p.session, *p.session.save, file); !error.empty()) {
+        return "not saved: " + error;
+    }
+    app::Options load = p.options;
+    load.load = content::to_utf8(file);
+    app::Session again;
+    again.program_mode = again.game_mode = save::SidecarMode::modern;
+    again.rules = p.session.rules;
+    again.language_chosen = true;
+    const auto map = app::open_galaxy_map(load, again);
+    if (!map) {
+        return map.error();
+    }
+    return again.campaign && again.campaign->run == p.session.campaign->run ? std::string{} : "another run";
+}
+fs::path new_folder(const std::string& name) {
+    const fs::path root = test::unique_root(name);
+    fs::create_directories(root);
+    return root;
+}
+// Marks a rule in the window with the arrows and switches it.
+void switch_rule(Program& p, std::string_view id) {
+    const auto rules = [&]() -> const ui::RulesScreen& { return p.screen<ui::RulesScreen>(); };
+    for (int page = 0; page < 2; ++page) {
+        const auto rows = rules().page_rows();
+        const auto at = std::ranges::find_if(rows, [&](const sim::RuleOptionDef* d) { return d->id == id; });
+        if (at != rows.end()) {
+            const auto wanted = static_cast<std::size_t>(at - rows.begin());
+            for (std::size_t n = 0; n < 2 * rows.size() && rules().state().cursor != wanted; ++n) {
+                const auto now = rules().state().cursor;
+                p.press(now && *now > wanted ? ui::Key::up : ui::Key::down);
+            }
+            REQUIRE(rules().state().cursor == wanted);
+            p.press(ui::Key::space);
+            return;
+        }
+        p.press(ui::Key::tab);
+    }
+    FAIL("no line of the window has the rule " << id);
+}
+}  // namespace
+
+TEST_CASE("campaign start: every kind of answer begins, is saved and loaded (needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = new_folder("campaign-start-kinds");
+    const std::vector<std::string> good{
+        "race=0",
+        "race=12,banner=7",
+        "race=own,picture=4,picks=2/0/0/0/2/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0",
+        "game_level=0",
+        "game_level=4",
+        "size=3,players=13,banner=12",
+        "size=0,players=lot",
+        "size=0,age=2,tech_level=2",
+        "age=0,tech_level=0",
+        "tactical_combat=false,random_events=false,invaders=false",
+        "rule=+opt.galaxy.wide,players=5",
+        "rule=+opt.galaxy.triple_stars,size=0,players=13",
+        "rule=+opt.galaxy.more_planets,rule=-fix.ui.queue_moves"};
+    for (const std::string& answers : good) {
+        INFO(answers);
+        Program p{dir};
+        const std::string error = p.start_with("one-map", all_open(), answers);
+        INFO(error);
+        REQUIRE(error.empty());
+        REQUIRE(p.top() == "galaxy-map");
+        const std::string loaded = saved_and_loaded(p, root);
+        INFO(loaded);
+        CHECK(loaded.empty());
+    }
+    // What a save would refuse does not begin.
+    const Changes bad{{"rule=+opt.galaxy.fit_window", "name a shape"},
+                      {"rule=+opt.no.such", "no rule option"},
+                      {"players=13,size=0", "do not fit"},
+                      {"picks=2/0", "is no choice"},
+                      {"rule=+opt.galaxy.more_planets,rule=+opt.galaxy.fewer_planets", "exclude each other"}};
+    for (const auto& [answers, why] : bad) {
+        INFO(answers);
+        Program p{dir};
+        const std::string error = p.start_with("one-map", all_open(), answers);
+        INFO(error);
+        CHECK(error.find(why) != std::string::npos);
+        CHECK_FALSE(p.session.campaign);
+    }
+}
+
+TEST_CASE("campaign start: the shape of the window with and without stars of the author (needs MOO2_LBX_DIR)",
+          "[app][campaign][data][rules]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = new_folder("campaign-start-shape");
+    // Six empires on the author's stars: "fits my window" does not react, and the save is taken again.
+    {
+        Program p{dir};
+        p.session.map_canvas = [] { return render::Size{854, 480}; };
+        REQUIRE(p.start_with("one-map", fixed_stars()).empty());
+        REQUIRE(p.top() == "rules");
+        const std::vector<std::string> before = p.screen<ui::RulesScreen>().state().enabled;
+        switch_rule(p, sim::kFitWindow);
+        CHECK(p.screen<ui::RulesScreen>().state().enabled == before);
+        CHECK(p.screen<ui::RulesScreen>().state().note == "Set by the campaign");
+        p.press(ui::Key::enter);
+        REQUIRE(p.top() == "galaxy-map");
+        CHECK(p.session.campaign->run.choices.rules_on.empty());
+        CHECK(saved_and_loaded(p, root).empty());
+    }
+    // Free stars: it becomes the shape by its name.
+    Program p{dir};
+    p.session.map_canvas = [] { return render::Size{854, 480}; };
+    REQUIRE(p.start_with("one-map", all_open()).empty());
+    REQUIRE(p.top() == "new-game-options");
+    p.click(kAcceptOptions);
+    REQUIRE(p.top() == "rules");
+    switch_rule(p, sim::kFitWindow);
+    p.press(ui::Key::enter);
+    REQUIRE(p.top() == "race-select");
+    p.stack.tick();
+    p.click_race(3);
+    p.press(ui::Key::enter);
+    REQUIRE(p.top() == "banner-select");
+    p.click({ui::kBannerAt[1].x + 20, ui::kBannerAt[1].y + 20});
+    REQUIRE(p.top() == "galaxy-map");
+    CHECK(p.session.campaign->run.choices.rules_on == std::vector<std::string>{"opt.galaxy.wide"});
+    CHECK(saved_and_loaded(p, root).empty());
+}
+
+TEST_CASE("campaign start: ACCEPT in the window of the rules always leads on (needs MOO2_LBX_DIR)",
+          "[app][campaign][data][rules]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    // Two rules that exclude each other are only a warning where nothing is open: the window must not hold anybody.
+    Program p{dir};
+    const Changes two{
+        {R"("preset": "recommended")",
+         R"("preset": "recommended", "options": ["opt.galaxy.fewer_planets", "opt.galaxy.more_planets"])"},
+        {R"("banner": 2)", R"("banner": 2, "screens": "new_game")"}};
+    REQUIRE(p.start_with("one-map", two).empty());
+    p.click(kAcceptOptions);
+    REQUIRE(p.top() == "rules");
+    p.press(ui::Key::enter);
+    CHECK(p.top() == "race-select");
+}
+
+TEST_CASE("campaign start: --campaign-choices answers one start only (needs MOO2_LBX_DIR)", "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const std::string samples = std::string{OPENMOO2_SOURCE_DIR} + "/docs/design/campaign-format";
+    Program p{dir};
+    p.options.campaign = samples + "/three-ways";
+    p.options.campaign_choices = "race=9";
+    p.options.campaign_level = "easy";
+    p.options.campaign_dir = samples;
+    auto first = app::start_campaign_folder(p.options, p.session);
+    INFO((first ? std::string{} : first.error()));
+    REQUIRE(first.has_value());
+    p.stack.request(std::move(*first));
+    REQUIRE(p.top() == "galaxy-map");
+    // The tutorial does not ask for a race; its own windows are there and no box about it.
+    p.options.campaign_dir = std::string{OPENMOO2_SOURCE_DIR} + "/data/campaigns";
+    p.stack.request(app::open_tutorial(p.options, p.session));
+    p.options.campaign_dir = samples;
+    CHECK(p.session.campaign_start);
+    CHECK(p.top() == "new-game-options");
+    // The list: the same campaign asks again. The samples stand by name, this one is the last but one.
+    const auto found = app::campaigns_in(content::from_utf8(samples));
+    const auto place = std::ranges::find_if(found, [](const fs::path& f) { return f.filename() == "three-ways"; });
+    REQUIRE(place != found.end());
+    auto list = app::open_campaign_list(p.options, p.session);
+    REQUIRE(list.has_value());
+    p.stack.request(ui::Transition::restart(std::move(*list)));
+    for (std::size_t n = 0; n < found.size(); ++n) {
+        const auto chosen = p.screen<ui::CampaignListScreen>().chosen();
+        if (chosen && *chosen == static_cast<std::size_t>(place - found.begin())) {
+            break;
+        }
+        p.press(ui::Key::down);
+    }
+    p.press(ui::Key::enter);
+    CHECK(p.top() == "new-game-options");
+    // A level the campaign does not have is refused with answers, too.
+    p.options.campaign_level = "hard";
+    const auto hard = app::start_campaign_folder(p.options, p.session);
+    REQUIRE_FALSE(hard.has_value());
+    CHECK(hard.error().find("does not have this difficulty") != std::string::npos);
+}
+
+TEST_CASE("campaign start: an own race gives back no more than the campaign says (needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const Changes none{{R"("race": 3)", R"("race": "own", "own_race": { "picks": 50, "give_back": 0 })"}};
+    // The first race of the game that has a weak side.
+    Program p{dir};
+    const sim::RaceRules rules = p.session.rules.race();
+    int weak = -1;
+    REQUIRE(p.start_with("one-map", none).empty());
+    for (int race = 0; race < 13 && weak < 0; ++race) {
+        REQUIRE(p.top() == "race-select");
+        p.stack.tick();
+        p.click_race(static_cast<std::size_t>(race));
+        REQUIRE(p.top() == "custom-race");
+        if (p.screen<ui::CustomRaceScreen>().state().race.penalties(rules) > 0) {
+            weak = race;
+        } else {
+            p.press(ui::Key::escape);
+        }
+    }
+    REQUIRE(weak >= 0);
+    const render::Point accept{ui::kCustomAcceptAt.x + 10, ui::kCustomAcceptAt.y + 8};
+    p.click(accept);
+    CHECK(p.top() == "custom-race");
+    CHECK(p.screen<ui::CustomRaceScreen>().state().warning.find("0 picks at most") != std::string::npos);
+    p.press(ui::Key::escape);
+    p.press(ui::Key::character, 'c');
+    p.click(accept);
+    CHECK(p.top() == "galaxy-map");
+    // The command line keeps to it, too: the lowest step of a group gives picks back, the highest one costs some.
+    const std::string rest = "/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0";
+    Program q{dir};
+    CHECK(q.start_with("one-map", none, "picks=2/1" + rest).find("give back") != std::string::npos);
+    const Changes poor{{R"("race": 3)", R"("race": "own", "own_race": { "picks": 0 })"}};
+    CHECK(q.start_with("one-map", poor, "picks=2/3" + rest).find("0 are allowed") != std::string::npos);
+    CHECK(q.start_with("one-map", none, "picks=2/0" + rest).empty());
+}
+
+TEST_CASE("campaign start: the number of empires follows the room of the galaxy (needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Changes many = all_open();
+    std::string& choices = many[2].second;
+    const auto put = [&](const std::string& from, const std::string& to) {
+        REQUIRE(choices.find(from) != std::string::npos);
+        choices.replace(choices.find(from), from.size(), to);
+    };
+    put(R"("size": "ask")", R"("size": [0, 1])");
+    put(R"("players": "ask")", R"("players": { "from": 2, "to": 13, "begins_with": 12 })");
+    Program p{dir};
+    REQUIRE(p.start_with("one-map", many).empty());
+    const auto settings = [&] { return p.screen<ui::NewGameOptionsScreen>().state().settings; };
+    CHECK(settings().players == 8);  // the page shows what is played
+    p.click(kAcceptOptions);
+    REQUIRE(p.top() == "rules");
+    switch_rule(p, "opt.galaxy.double_stars");
+    p.press(ui::Key::enter);
+    REQUIRE(p.top() == "race-select");
+    p.press(ui::Key::escape);
+    REQUIRE(p.top() == "new-game-options");
+    p.stack.tick();
+    CHECK(settings().players == 12);  // there is room now for the number the campaign begins with
+    p.click_option(sim::OptionKind::players);
+    CHECK(settings().players == 13);
+    p.click(kAcceptOptions);
+    p.press(ui::Key::enter);
+    p.stack.tick();
+    p.click_race(3);
+    p.press(ui::Key::enter);
+    p.click({ui::kBannerAt[1].x + 20, ui::kBannerAt[1].y + 20});
+    REQUIRE(p.top() == "galaxy-map");
+    CHECK(p.session.save->player_count == 13);
+}
+
+TEST_CASE("campaign start: a later map with other stars is told before the first one (needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const auto files = campaign::read_folder(fs::path(OPENMOO2_SOURCE_DIR) / "docs/design/campaign-format/one-map");
+    REQUIRE(files.has_value());
+    std::string text = *files->find("campaign.json");
+    std::erase(text, '\r');
+    // The map a second time behind the first one, with a fingerprint of its own.
+    const std::string first_id = "    {\n      \"id\": \"colony\"", home_id = "    {\n      \"id\": \"home\"";
+    const std::string link = R"("links": [{ "on": "won", "to": "home" }])";
+    const std::size_t begin = text.find(first_id), end = text.find(home_id);
+    REQUIRE(begin != std::string::npos);
+    REQUIRE(end != std::string::npos);
+    const Changes race{{R"("race": 3)", R"("race": [3, 5])"}};
+    const auto two_maps = [&](const std::string& print) {
+        std::string later = text.substr(begin, end - begin);
+        for (const auto& [from, to] :
+             Changes{{R"("id": "colony")", R"("id": "later")"},
+                     {R"("seed": 1207)", R"("seed": 1207, "fingerprint": ")" + print + "\""}}) {
+            REQUIRE(later.find(from) != std::string::npos);
+            later.replace(later.find(from), from.size(), to);
+        }
+        return Changes{
+            race.front(), {link, R"("links": [{ "on": "won", "to": "later" }])"}, {home_id, later + home_id}};
+    };
+    // The one it has with this race.
+    std::string print;
+    {
+        Program p{dir};
+        REQUIRE(p.start_with("one-map", race, "race=5").empty());
+        const auto state = save::to_turn_state(*p.session.save, "test");
+        REQUIRE(state.has_value());
+        print = campaign::map_fingerprint(*state, campaign::FingerprintKind::without_homes);
+    }
+    {
+        Program p{dir};
+        const std::string error = p.start_with("one-map", two_maps(print), "race=5");
+        INFO(error);
+        REQUIRE(error.empty());
+        REQUIRE(p.top() == "galaxy-map");
+        CHECK(p.session.campaign->run.station == "colony");
+    }
+    Program p{dir};
+    REQUIRE(p.start_with("one-map", two_maps("3-" + std::string(64, 'a')), "race=5").empty());
+    CHECK_FALSE(p.session.campaign);
+    CHECK(p.top() != "galaxy-map");  // the box that says so
+}
+
+TEST_CASE("campaign start: values by race, and the typed name stays (needs MOO2_LBX_DIR)", "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Program p{dir};
+    p.start("three-ways");
+    const auto at = [](sim::OptionKind kind) {
+        const render::Point o = ui::kOptionPictureAt[static_cast<std::size_t>(kind)];
+        return render::Point{o.x + 20, o.y + 20};
+    };
+    const auto& page = p.screen<ui::NewGameOptionsScreen>();
+    CHECK(page.tooltip(at(sim::OptionKind::tech_level)) == "Depends on your other choices");
+    CHECK(page.tooltip(at(sim::OptionKind::galaxy_age)) == "Set by the campaign");
+    p.click(kAcceptOptions);
+    p.press(ui::Key::enter);
+    p.stack.tick();
+    p.click_race(9);
+    REQUIRE(p.top() == "ruler-name");
+    const auto name = [&] { return p.screen<ui::RulerNameScreen>().state().name; };
+    const std::string proposed = name();
+    p.press(ui::Key::character, 'Q');
+    p.press(ui::Key::character, 'x');
+    const std::string typed = name();
+    REQUIRE(typed != proposed);
+    p.press(ui::Key::enter);
+    if (p.top() == "ruler-name") {
+        p.press(ui::Key::enter);  // the first one ends the typing
+    }
+    REQUIRE(p.top() == "banner-select");
+    p.press(ui::Key::escape);
+    REQUIRE(p.top() == "ruler-name");
+    CHECK(name() == typed);
+    // The same race again keeps it, another one has names of its own.
+    p.press(ui::Key::escape);
+    p.stack.tick();
+    p.click_race(9);
+    CHECK(name() == typed);
+    p.press(ui::Key::escape);
+    p.stack.tick();
+    p.click_race(4);
+    REQUIRE(p.top() == "ruler-name");
+    CHECK(name() != typed);
 }

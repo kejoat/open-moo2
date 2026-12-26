@@ -20,6 +20,15 @@ inline constexpr Bilingual kSetByCampaign{"Set by the campaign", "Von der Kampag
 inline constexpr Bilingual kSetByCampaignHelp{
     "The author of this campaign has set this, so it cannot be changed here.",
     "Das hat der Autor dieser Kampagne festgelegt, darum lässt es sich hier nicht ändern."};
+// The same for something that is not the same on every first map.
+inline constexpr Bilingual kSetByWay{"Depends on your other choices", "Hängt von deiner übrigen Auswahl ab"};
+inline constexpr Bilingual kSetByWayHelp{
+    "This campaign sets it for you, but not the same for every race or every other choice. On the first map you see "
+    "what "
+    "it is.",
+    "Diese Kampagne legt es fest, aber nicht für jedes Volk oder jede andere Auswahl gleich. Auf der ersten Karte "
+    "siehst "
+    "du, was es ist."};
 inline constexpr Bilingual kRaceNotHere{"This campaign cannot be played with this race.",
                                         "Mit diesem Volk ist diese Kampagne nicht spielbar."};
 inline constexpr Bilingual kPictureNotHere{"In this campaign your own race cannot have this picture.",
@@ -32,7 +41,9 @@ inline constexpr Bilingual kYourChoice{"your choice", "deine Wahl"};
 struct OptionLimits {
     // By sim::OptionKind, in the order of the clicks. Empires by their number, 0 = a random one.
     std::array<std::vector<int>, sim::kOptionKinds> values{};
-    std::array<bool, 3> switches{};              // battles by hand, events, invaders: whether they can be switched
+    std::array<bool, 3> switches{};                // battles by hand, events, invaders: whether they can be switched
+    std::array<bool, sim::kOptionKinds> by_way{};  // not to be chosen, and another race or answer gives another value
+    std::array<bool, 3> switches_by_way{};
     std::optional<std::pair<int, int>> drawn{};  // the number of empires is drawn between these two
     Language language = Language::english;
     sim::GalaxyOptions galaxy{};  // how many empires a size holds
