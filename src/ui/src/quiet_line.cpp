@@ -6,7 +6,6 @@
 
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
-#include "openmoo2/ui/wrapped_text.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -29,17 +28,22 @@ QuietText quiet_text(const render::FontSet& fonts, std::string_view utf8, render
     const std::string text = render::utf8_to_font_text(utf8);
     for (std::size_t font = large ? kLargestFont : kSmallFont; !text.empty() && font >= kSmallFont; --font) {
         QuietText out{.font = font, .pitch = fonts.faces[font].height + kLeading};
-        bool fits = true;
-        for (const WrappedLine& line : wrap_text(fonts, letters(font), text, room.w)) {
-            std::string joined;
-            for (const std::string& word : line.words) {
-                joined += joined.empty() ? "" : " ";
-                joined += word;
+        const auto fits = [&](const std::string& line) {
+            return render::text_width(fonts, letters(font), line) <= room.w;
+        };
+        // Word by word, measured as the line is drawn.
+        for (std::size_t from = 0; from < text.size();) {
+            const std::size_t end = std::min(text.find(' ', from), text.size());
+            const std::string word = text.substr(from, end - from);
+            if (!out.lines.empty() && fits(out.lines.back() + ' ' + word)) {
+                out.lines.back() += ' ' + word;
+            } else {
+                out.lines.push_back(word);
             }
-            fits = fits && render::text_width(fonts, letters(font), joined) <= room.w;
-            out.lines.push_back(std::move(joined));
+            from = end + 1;
         }
-        if (fits && static_cast<std::int32_t>(out.lines.size()) * out.pitch - kLeading <= room.h) {
+        if (std::ranges::all_of(out.lines, fits) &&
+            static_cast<std::int32_t>(out.lines.size()) * out.pitch - kLeading <= room.h) {
             return out;
         }
     }
