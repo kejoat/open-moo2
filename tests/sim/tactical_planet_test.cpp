@@ -125,7 +125,7 @@ EconomyState world(int weapon) {
 
 // Bombards the colony with the given ships and returns what was destroyed.
 BombRecord bombard(EconomyState& s, const std::vector<int>& fleet, const TacticalOptions& options = {},
-                   const CombatRules& combat = rules().combat) {
+                   const CombatRules& combat = rules().combat, int colony = kColony) {
     TacticalCampaign tc;
     tc.options = options;
     tc.combat = &combat;
@@ -136,7 +136,7 @@ BombRecord bombard(EconomyState& s, const std::vector<int>& fleet, const Tactica
     tc.num_players = 2;
     BombRecord rec{};
     rec[0] = 0;
-    rec[1] = kColony;
+    set_bombed_colony(rec, colony);
     CHECK(tactical_bombardment(s, fleet, rec, tc, TacticalCampaignEnv{}).empty());
     return rec;
 }
@@ -552,4 +552,28 @@ TEST_CASE("tactical planet: dropped bombs are told with their damage (#252)", "[
         }
         CHECK(compare_tactical_states(ends[0], ends[1]).empty());
     }
+}
+
+TEST_CASE("tactical planet: a bombardment ship by ship of a colony above 255 hits that one (#1382)",
+          "[sim][tactical]") {
+    constexpr int kFar = 300;
+    EconomyState near = world(kBomb);
+    EconomyState away = world(kBomb);
+    away.colonies = RecordTable(near.colonies.record_size(), 400);
+    for (int k = 0; k < near.colonies.record_size(); ++k) {
+        away.colonies.w8(kFar, k, near.colonies.u8(kColony, k));
+    }
+    for (int c = 0; c < away.colonies.count(); ++c) {
+        if (c != kFar) {
+            away.colonies.w8(c, 0, 0xFF);
+        }
+    }
+    away.planets.w16(kPlanet, 0, kFar);
+    away.num_colonies = kFar + 1;
+    const BombRecord a = bombard(near, {0});
+    const BombRecord b = bombard(away, {0}, {}, rules().combat, kFar);
+    CHECK((a[3] | a[4] << 8) > 0);
+    CHECK(std::equal(a.begin() + 2, a.begin() + kOldBombRecord, b.begin() + 2));
+    CHECK(bombed_colony(b) == kFar);
+    CHECK(near.rng.seed() == away.rng.seed());
 }

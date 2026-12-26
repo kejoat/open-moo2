@@ -773,7 +773,7 @@ void add_hits_used(BombRecord& rec, int used) {
 }  // namespace
 
 void ColonyLoss::apply_bomb_hits(BombRecord& rec) {
-    const int c = rec[1];
+    const int c = bombed_colony(rec);
     int bio = rec16(rec, 6);
     int bombs = rec16(rec, 3);
     OPENMOO2_LOG_DEBUG("sim", "colony {}: {} bomb and {} biological hits of empire {}", c, bombs, bio,
@@ -797,11 +797,11 @@ void ColonyLoss::apply_bomb_hits(BombRecord& rec) {
 
 // One hit for the bombing popup, with the draws its pictures make. Returns the hits left, -1 = the bombs end.
 int ColonyLoss::popup_bomb_hit(BombRecord& rec) {
-    OPENMOO2_LOG_TRACE("sim", "colony {}: popup hit, {} bombs and {} biological left", rec[1], rec16(rec, 3),
-                       rec16(rec, 6));
+    OPENMOO2_LOG_TRACE("sim", "colony {}: popup hit, {} bombs and {} biological left", bombed_colony(rec),
+                       rec16(rec, 3), rec16(rec, 6));
     constexpr int kExplosion = 32;  // pixels
     constexpr int kBioSpread = 40;
-    const int c = rec[1];
+    const int c = bombed_colony(rec);
     const int bio = rec16(rec, 6);
     const int bombs = rec16(rec, 3);
     if (bombs + bio <= 0) {

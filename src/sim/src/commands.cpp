@@ -1541,7 +1541,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         return out;
     }
     if (kind == "colonise") {
-        auto ship = number(words[2], "ship slot", 0, 499);
+        auto ship = number(words[2], "ship slot", 0, kMostShipSlots - 1);
         auto yes = number(words[3], "answer", 0, 1);
         if (!ship || !yes) {
             return Unexpected<std::string>{!ship ? ship.error() : yes.error()};
@@ -1551,7 +1551,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         return out;
     }
     if (kind == "found") {
-        auto ship = number(words[2], "ship slot", 0, 499);
+        auto ship = number(words[2], "ship slot", 0, kMostShipSlots - 1);
         auto planet = number(words[3], "planet", 0, 1274);
         if (!ship || !planet) {
             return Unexpected<std::string>{!ship ? ship.error() : planet.error()};
@@ -1649,7 +1649,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
                         .star = static_cast<std::uint8_t>(*star),
                         .colonise_planet = static_cast<std::int16_t>(*planet)};
         for (std::size_t k = 4; k < words.size(); ++k) {
-            auto ship = number(words[k], "ship slot", 0, 499);
+            auto ship = number(words[k], "ship slot", 0, kMostShipSlots - 1);
             if (!ship) {
                 return Unexpected<std::string>{ship.error()};
             }
@@ -1659,7 +1659,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         out.order = std::move(order);
         return out;
     }
-    auto colony = number(words[2], "colony", 0, 249);
+    auto colony = number(words[2], "colony", 0, kMostColonySlots - 1);
     if (!colony) {
         return Unexpected<std::string>{colony.error()};
     }
@@ -1698,7 +1698,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
     }
     if (kind == "send") {
         auto pop = number(words[3], "colonist", 0, 41);
-        auto to = number(words[4], "target colony", 0, 249);
+        auto to = number(words[4], "target colony", 0, kMostColonySlots - 1);
         auto job = number(words[5], "job", kKeepJob, 2);
         auto count = number(words[6], "colonist count", 1, 42);
         if (!pop || !to || !job || !count) {
@@ -1729,7 +1729,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         if (words[w] == "ship-kept" || words[w] == "refit-kept") {
             const bool refit = words[w] == "refit-kept";
             auto which = number(words[w + 1], refit ? "refit ship" : "item of the kept design", 0,
-                                refit ? kShipSlotCount - 1 : kQueueSlots - 1);
+                                refit ? kMostShipSlots - 1 : kQueueSlots - 1);
             auto answer =
                 number(words[w + 2], refit ? "refit officer answer" : "word after the item", 0, refit ? 1 : 0);
             const auto design = record_from_text(words[w + 3]);
@@ -1752,7 +1752,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
             continue;
         }
         if (words[w] == "refit-design") {
-            auto ship = number(words[w + 1], "refit ship", 0, 499);
+            auto ship = number(words[w + 1], "refit ship", 0, kMostShipSlots - 1);
             auto officer = number(words[w + 2], "refit officer answer", 0, 1);
             auto design = design_from_text(words[w + 3]);
             if (!ship || !officer || !design) {
@@ -1767,7 +1767,7 @@ Expected<Command, std::string> parse_command(std::string_view text) {
         if (words[w] != "refit") {
             return Unexpected<std::string>{std::format("build-queue: expected \"refit\", found \"{}\"", words[w])};
         }
-        auto ship = number(words[w + 1], "refit ship", 0, 499);
+        auto ship = number(words[w + 1], "refit ship", 0, kMostShipSlots - 1);
         auto slot = number(words[w + 2], "refit design slot", 0, 4);
         auto officer = number(words[w + 3], "refit officer answer", 0, 1);
         if (!ship || !slot || !officer) {

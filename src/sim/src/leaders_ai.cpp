@@ -45,10 +45,13 @@ bool Leaders::better_ship(int best, int ship) const {
 }
 
 // Travel time of an officer to a ship (0x98E4B without a route table): 0 when the ship it is on (its place word read
-// as a ship number, star codes 500.. and 1000.. reduced first) is at the new ship's position, otherwise 5.
+// as a ship number, star codes 500.. and 1000.. reduced first) is at the new ship's position, otherwise 5. A post is a
+// plain ship number, so with more than the original's 500 ships nothing is reduced.
 int Leaders::ship_travel(int lid, int ship) const {
     int at = s16(s_.leaders.u16(lid, lAssigned));
-    if (at >= 500 && at < 1000) {
+    if (s_.ships.count() > kShipSlotCount) {
+        // a ship number as it stands
+    } else if (at >= 500 && at < 1000) {
         at -= 500;
     } else if (at >= 1000 && at < 1000 + s_.stars.count()) {
         at -= 1000;
