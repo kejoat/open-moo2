@@ -46,6 +46,7 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] std::optional<LiveBox> live_box() const override { return live_; }
     [[nodiscard]] bool disables_map() const noexcept override { return disables_; }
+    [[nodiscard]] ui::ClickSound click_sound(render::Point /*at*/) const override { return ui::ClickSound::field; }
     ui::Transition handle(const ui::InputEvent& event) override {
         return event.type == ui::InputEvent::Type::key_down
                    ? ui::Transition::replace(std::make_unique<Box>(std::nullopt, false))
@@ -69,6 +70,9 @@ public:
     };
     explicit Below(Seen& seen) : seen_(&seen) {}
     [[nodiscard]] std::string_view name() const noexcept override { return "below"; }
+    [[nodiscard]] ui::ClickSound click_sound(render::Point at) const override {
+        return at.x < 300 ? ui::ClickSound::none : ui::ClickSound::button;
+    }
     ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
     void tick_below(std::optional<render::Point> pointer) override {
         ++seen_->ticks;
@@ -273,4 +277,20 @@ TEST_CASE("screen stack: under any other box the screen below stands still and h
     stack.handle(key);
     stack.draw(s);
     CHECK(seen.disabled);
+}
+
+// The original's table of fields holds the map's own buttons with their own sounds while a box is open (#1419).
+TEST_CASE("map box: beside a live box a click sounds like the screen below, under any other box like the box",
+          "[ui][galaxy]") {
+    Below::Seen seen;
+    ui::ScreenStack live;
+    live.push(std::make_unique<Below>(seen));
+    live.push(std::make_unique<Box>(Box::LiveBox{.box = {100, 100, 50, 50}}, false));
+    CHECK(live.click_sound({120, 120}) == ui::ClickSound::field);
+    CHECK(live.click_sound({400, 400}) == ui::ClickSound::button);
+    CHECK(live.click_sound({20, 20}) == ui::ClickSound::none);
+    ui::ScreenStack still;
+    still.push(std::make_unique<Below>(seen));
+    still.push(std::make_unique<Box>(std::nullopt, false));
+    CHECK(still.click_sound({400, 400}) == ui::ClickSound::field);
 }

@@ -124,6 +124,8 @@ public:
     // In the boxes' own picture. Empty when nothing is shown or there is no room for the box: then only the mark is
     // drawn.
     [[nodiscard]] std::optional<TutorialLayout> layout() const;
+    // Whether a point of the picture lies on the box.
+    [[nodiscard]] bool covers(render::Point at) const;
     // True when there is no free place, so that the box covers a part of what it should keep free.
     [[nodiscard]] bool crowded() const { return box_ && !free_layout(); }
 

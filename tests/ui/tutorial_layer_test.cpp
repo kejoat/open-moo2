@@ -243,6 +243,7 @@ TEST_CASE("tutorial box: a button answers on release, the body moves the box, th
     using Type = ui::InputEvent::Type;
     ui::TutorialLayer layer;
     CHECK_FALSE(layer.handle(mouse(Type::mouse_down, {100, 300})).taken);  // nothing shown
+    CHECK_FALSE(layer.covers({100, 300}));
     layer.show({.title = "T 1/10", .text = "text", .buttons = {"a", "b"}}, {640, 480});
     const ui::TutorialLayout first = layer.layout().value();
     const render::Point b = middle(first.buttons[1]);
@@ -371,4 +372,23 @@ TEST_CASE("tutorial box: every word fits inside its button (needs MOO2_LBX_DIR)"
             CHECK(width <= ui::kTutorialButtonWidth - 2 * kBevel);
         }
     }
+}
+
+// The program asks this for the sound of a click: the map under the box would be silent (#1419).
+TEST_CASE("tutorial box: it covers its buttons and its body, nothing beside it", "[ui][tutorial]") {
+    ui::TutorialLayer layer;
+    ui::TutorialBox box;
+    box.title = "1/2";
+    box.text = "Words";
+    box.buttons = {"Next", "End guide"};
+    box.keep.inside = {0, 0, 640, 480};
+    layer.show(box, {640, 480});
+    const auto at = layer.layout();
+    REQUIRE(at);
+    for (const render::Rect& button : at->buttons) {
+        CHECK(layer.covers(middle(button)));
+    }
+    CHECK(layer.covers({at->box.x, at->box.y}));
+    CHECK_FALSE(layer.covers({at->box.x + at->box.w, at->box.y}));
+    CHECK_FALSE(layer.covers({at->box.x, at->box.y - 1}));
 }
