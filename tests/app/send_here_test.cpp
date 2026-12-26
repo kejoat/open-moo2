@@ -21,3 +21,25 @@ TEST_CASE("app: a ship sent to a planet of its own star settles at once in the R
     CHECK_FALSE(app::send_settles_here(file, 2, 7, false));  // not in orbit
     CHECK_FALSE(app::send_settles_here(file, 9, 7, false));  // no such ship
 }
+
+TEST_CASE("app: a ship between two stars that takes no orders is not asked about in the Remake (#1314)",
+          "[app][planets]") {
+    save::SaveFile file;
+    file.ships.resize(3);
+    file.ships[0].mode = 0;
+    file.ships[1].mode = 1;
+    file.ships[2].mode = 2;  // ordered, still in orbit
+    int asked = 0;
+    const auto none = [&asked] {
+        ++asked;
+        return false;
+    };
+    CHECK(app::send_out_of_reach(file, 1, false, none));
+    CHECK_FALSE(app::send_out_of_reach(file, 1, false, [] { return true; }));  // it can be reached
+    asked = 0;
+    CHECK_FALSE(app::send_out_of_reach(file, 1, true, none));  // Classic: as before
+    CHECK_FALSE(app::send_out_of_reach(file, 0, false, none));
+    CHECK_FALSE(app::send_out_of_reach(file, 2, false, none));
+    CHECK_FALSE(app::send_out_of_reach(file, 9, false, none));
+    CHECK(asked == 0);  // the planner is asked for a ship in flight only
+}

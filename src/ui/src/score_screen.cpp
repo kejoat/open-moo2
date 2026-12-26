@@ -326,7 +326,8 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
         ++step;
     };
     // Time and population.
-    row(surface, fonts, places, y, with_number(art.time, view.turns), view.parts.time);
+    // The time part is a signed word: below 0 in a long game (docs/re/council.md section 9a).
+    row(surface, fonts, places, y, with_number(art.time, view.turns), static_cast<std::int16_t>(view.parts.time));
     go_on(22);
     row(surface, fonts, places, y, with_number(art.people, view.people), view.parts.people);
     // Up to 16 icons under the row, 22 pixels apart; a row without them takes less room.
