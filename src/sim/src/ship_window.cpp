@@ -156,6 +156,10 @@ ShipWindowView campaign_ship_window(TurnState& ts, const TurnRules& rules, int s
     // (0x4CF97). Its armour is the one of its own hull; only what no empire has built stays as it was.
     const bool built_by_nobody = r.u8(0, sf::drive) == 0 && layout_of(ts.players).special(r.u8(0, sf::original_owner));
     fill(v, ts.players, ts.leaders, rules.design, rules.combat, built_by_nobody ? std::optional{6} : std::nullopt);
+    // The original prints the drive's number alone (seen 2026-12-26), a trip has the trait's parsecs, too (#1081).
+    if (rules.combat.fix_ship_numbers && !layout_of(ts.players).special(owner) && ts.players.u8(owner, kPlFast) != 0) {
+        v.drive_parsecs += rules.movement.fast_ships_bonus;
+    }
     if (rules.combat.fix_ship_numbers && ts.options.tactical_combat_off != 0) {
         // A battle without Tactical Combat keeps all damage in one word and counts it against points of its own table:
         // hull classes 1 and 5 with better armour have more of them there than here, so a living ship could stand below
