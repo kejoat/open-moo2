@@ -1,0 +1,7 @@
+openmoo2-sidecar 3
+remake 0.1.0
+mode classic
+ruleset classic-1.31
+option fix.popup.colony_ship_count
+rules-hash aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+save-sha256 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
