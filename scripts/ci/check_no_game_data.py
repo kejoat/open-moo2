@@ -30,7 +30,8 @@ BAD_PREFIXES = (
     "original/cd/", "original/editions/", "original/install/", "original/image/", "original/capture/",
     "original/imports/", "local/", ".claude/", "dumps/", "snapshots/", "extracted/", "assets-extracted/", "out/",
 )
-BAD_NAMES = {"CLAUDE.md", "STATUS.md", ".mcp.json"}
+BAD_NAMES = {"CLAUDE.md", "STATUS.md", ".mcp.json", ".ignore"}
+BAD_ROOT_FILES = {"ORIGIN.md"}  # the original's own names (#43)
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".bmp", ".ico", ".svg", ".tif", ".tiff"}
 MEDIA_EXTENSIONS = {".woff", ".woff2", ".ttf", ".otf", ".fon", ".fnt", ".wav", ".mp3", ".ogg", ".flac", ".mp4", ".webm",
                     ".avi", ".mov"}
@@ -62,6 +63,8 @@ def check_path(path: str) -> str | None:
             return f"forbidden folder '{prefix}'"
     if p.name in BAD_NAMES:
         return f"AI/workflow file '{p.name}' must stay local"
+    if path in BAD_ROOT_FILES:
+        return f"'{path}' holds names of the original and must stay local"
     return check_media(path, suffix, listed_screenshots())
 
 

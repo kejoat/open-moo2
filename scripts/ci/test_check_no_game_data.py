@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 kejo.at
-"""Tests of the rules for pictures, sounds and fonts in check_no_game_data.py (#64)."""
+"""Tests of check_no_game_data.py: pictures, sounds and fonts (#64), files that stay local."""
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -38,6 +39,24 @@ class WebsiteMediaTest(unittest.TestCase):
     def test_code_and_text_are_not_media(self):
         self.assertIsNone(guard.check_media("website/src/components/StarMap.astro", ".astro", NONE))
         self.assertIsNone(guard.check_media("docs/re/formats/lbx.md", ".md", NONE))
+
+
+class LocalFilesTest(unittest.TestCase):
+    # paths .gitignore names; `git add -f` gets past .gitignore, the guard must not let them through
+    LOCAL = ("ORIGIN.md", "CLAUDE.md", "STATUS.md", ".mcp.json", ".ignore", "local/x.txt", ".claude/x.md", "a/SAVE1.GAM")
+
+    def test_files_that_stay_local_fail(self):
+        for path in self.LOCAL:
+            self.assertIsNotNone(guard.check_path(path), path)
+
+    def test_gitignore_names_the_same(self):
+        root = Path(__file__).resolve().parents[2]
+        out = subprocess.run(["git", "check-ignore", "--no-index", "--stdin"], input="\n".join(self.LOCAL).encode(), cwd=root,
+                             capture_output=True).stdout.decode()
+        self.assertEqual(set(self.LOCAL) - set(out.split("\n")), set())
+
+    def test_similar_names_are_allowed(self):
+        self.assertIsNone(guard.check_path("docs/re/ORIGIN.md"))  # .gitignore names only the one in the root
 
 
 if __name__ == "__main__":
