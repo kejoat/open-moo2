@@ -19,6 +19,7 @@ and 1920x1080). "Looks good" below is a judgement of these pictures by eye, made
 
 `render::widescreen_canvas_width` gets a partner for the height. At scale `k` the stage is the window divided by `k`; the canvas is the stage,
 at least 640x480. The step `k` is automatic or chosen by the player (#454).
+The stage is at most 8192 long (`kLongestStage`): a window more than about seventeen times as wide as high keeps black beside it (#1272).
 
 | Window | Automatic step | Canvas | More rows | One step smaller |
 |---|---|---|---|---|
