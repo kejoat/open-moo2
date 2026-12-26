@@ -74,6 +74,7 @@ private:
         std::uint32_t stardate = 0;
         ReplayProgram by{};
         Foreign foreign = Foreign::no;
+        std::vector<std::string> options{};  // the rules it was played with (#1094)
     };
 
     ReplayPlayer() = default;

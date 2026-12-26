@@ -170,7 +170,7 @@ std::optional<MusicPlan> plan_music(MusicCue cue, int theme, const std::function
 }
 
 std::optional<MusicCue> cue_for_screen(std::string_view name) noexcept {
-    constexpr std::array<std::string_view, 17> kBackground{"main-menu",
+    constexpr std::array<std::string_view, 18> kBackground{"main-menu",
                                                            "new-game-options",
                                                            "race-select",
                                                            "ruler-name",
@@ -178,6 +178,7 @@ std::optional<MusicCue> cue_for_screen(std::string_view name) noexcept {
                                                            "banner-select",
                                                            "custom-race",
                                                            "rules",
+                                                           "rules-change",
                                                            "galaxy-map",
                                                            "colony",
                                                            "colonies-list",
