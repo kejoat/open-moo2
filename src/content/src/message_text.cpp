@@ -23,6 +23,7 @@ constexpr std::array kGerman{
     Template{"case-clash", "Zwei Dateien unterscheiden sich nur in Groß- und Kleinschreibung: {0} und {1}."},
     Template{"no-lbx-in", "In {0} liegen keine *.LBX-Dateien."},
     Template{"cannot-write", "{0} kann nicht geschrieben werden."},
+    Template{"cannot-remove", "{0} kann nicht gelöscht werden: {1}"},
     Template{"cannot-rename", "{0} kann nicht in {1} umbenannt werden: {2}"},
     Template{"cannot-create", "{0} kann nicht angelegt werden."},
     Template{"write-error", "Schreibfehler in {0} nach {1} Bytes (Datenträger voll?)."},
@@ -48,8 +49,8 @@ constexpr std::array kGerman{
              "Die Kopie {0} stimmt nicht mit der Quelle {1} überein (die Quelle hat sich geändert oder das Schreiben "
              "ist fehlgeschlagen): erwartet {2}, zurückgelesen {3}."},
     Template{"not-enough-space",
-             "Nicht genug freier Platz, um {0} zu kopieren: {1} MB werden gebraucht, {2} MB sind dort frei, wo {3} "
-             "liegt."},
+             "Nicht genug freier Platz, um {0} und die Dateien danach zu kopieren: {1} MB werden gebraucht, {2} MB "
+             "sind dort frei, wo {3} liegt."},
     Template{"no-appdata",
              "Der Datenordner ist nicht zu finden: die Umgebungsvariable APPDATA fehlt (nutze --data-dir oder "
              "OPENMOO2_DATA_DIR)."},
@@ -120,6 +121,10 @@ constexpr std::array kGerman{
              "{0} passt nicht zu: {1} (zum Beispiel weil der Kopie die Sprache des Patches fehlt); der Patch wurde "
              "nicht über deine Kopie gelegt."},
     Template{"note-damaged-taken", "{0} war in {1} beschädigt und wurde aus {2} genommen."},
+    Template{
+        "note-files-missing",
+        "In deiner Kopie fehlen {0} Datei(en) des Spiels: {1}. Was darin ist (Bilder, Töne oder Texte), fehlt auch "
+        "im Spiel."},
     Template{"note-damaged-skipped", "{0} ist beschädigt und für dieses Spiel nicht nötig; sie wurde nicht kopiert."},
     Template{"note-damaged-kept",
              "{0} ist beschädigt und wurde trotzdem übernommen, weil du es erlaubt hast; das Spiel kann damit nicht "

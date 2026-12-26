@@ -347,4 +347,27 @@ TEST_CASE("reopened: cancel goes back, a finished import can only restart", "[ap
     CHECK(de.cancel_screen == "Abbrechen");
     CHECK_FALSE(en.restart_note.empty());
     CHECK_FALSE(de.restart_note.empty());
+    // The page after the import speaks of a saved game only when one was saved (#1303).
+    for (const Language language : {Language::english, Language::german}) {
+        for (const bool saved : {false, true}) {
+            app::ImportFlow flow(config_for(root, table, {{c::SourceKind::folder, root / "game", "test"}}, language));
+            app::ImportScreenHost host;
+            host.leave = [] { return ui::Transition::pop(); };
+            host.game_saved = saved;
+            app::ImportScreen screen(flow, language, std::move(host));
+            flow.search();
+            flow.wait_idle();
+            flow.start_import();
+            settle(flow, screen);
+            REQUIRE(flow.snapshot().phase == app::FlowPhase::done);
+            std::string page;
+            for (const std::string& line : screen.detail_lines()) {
+                page += line + " ";
+            }
+            const app::ImportLabels& t = app::import_labels(language);
+            CHECK(page.find(t.restart_note.substr(0, 20)) != std::string::npos);
+            // The words before the number of the slot; the line may end behind them.
+            CHECK((page.find(language == Language::german ? "laufendes" : "running") != std::string::npos) == saved);
+        }
+    }
 }

@@ -39,6 +39,7 @@ enum class FlowNotice : std::uint8_t {
     none,
     no_drive,           // the drive button found no disc with game files
     already_listed,     // the source is in the list already
+    dialog_failed,      // the system has no file dialog to show
     nothing_to_import,  // the import button without a usable source
     cancelled,          // the import was stopped by the player
     check_stopped,      // the check of a copy was stopped by the player
@@ -121,10 +122,13 @@ public:
     // Looks for installed copies and discs by itself (once; later calls add what is not in the list yet). First in the
     // list is the game imported earlier, when a patch could still bring it to 1.31.
     void search();
-    // Checks a folder, a disc image or an official patch archive and adds it to the list.
+    // Checks a folder, a disc image or an official patch archive and adds it to the list. One that stands there already
+    // takes the place of the old entry when something about it is new.
     void add_source(const std::filesystem::path& path);
     // Adds the discs in drives that hold game files (notice no_drive if there is none).
     void add_drives();
+    // Shows a notice that comes from outside the flow (a file dialog that did not open).
+    void tell(FlowNotice notice);
     void remove(std::size_t index);
     void select(std::size_t index);
     // Imports the selected source; the others in the list that can be imported supply the English 1.31 texts.
