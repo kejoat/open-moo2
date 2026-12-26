@@ -597,7 +597,7 @@ Decision S87 (2026-12-24): wanted; a choice in the window, not the default. Rema
 | council | unchanged: all living empires vote in one hall, for everybody to see |
 | news of an empire that is gone, the score at the end | unchanged, as in every game |
 | save file | name, date and list say nothing about it. Its content must hold the empires; a file of a game for more than eight is larger, and Classic refuses it |
-| log | the small log that is always written holds nothing about it. The detailed log, which the player switches on for a bug report, tells every move of every empire, so the number too |
+| log | the small log that is always written holds nothing about it. The detailed log, which the player switches on for a bug report, tells every move of every empire, so the number too, under a mark that the player shall not know it; its lines of the usual level say "a secret number" (#1263) |
 | colours of some screens | with more than eight empires a few entries of the palette belong to the new banners (4.5); nobody sees a number in that |
 
 ## 5. Steps

@@ -176,6 +176,7 @@ struct GalaxySettings {
     // Advanced start: the leaders the empires are offered, drawn between the wormholes and the stranded leaders
     // ((leader, empire); sim::start_leader_offers). They are not free for the stranded leaders. Empty = no such draws.
     std::function<std::vector<std::pair<std::int32_t, std::int32_t>>(Rng&)> leader_offers{};
+    bool secret_players = false;  // a random number of empires (#705): the usual log does not name it (#1263)
 };
 
 // One star of a new galaxy.
