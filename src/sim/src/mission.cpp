@@ -296,9 +296,21 @@ void carry_out(TurnState& game, const Mission& mission, MissionState& state, con
     }
 }
 
-// The events in their order; each at most once per evaluation.
+// Whether the order ends the map, itself or by a goal it reaches; `goals` = goals already on the way there.
+bool ends_map(const Mission& mission, const CampaignOrder& order, std::size_t goals = 0) {
+    if (order.kind != CampaignOrderKind::end_goal) {
+        return order.kind == CampaignOrderKind::end_map;
+    }
+    const MissionGoal* goal = entry(mission.goals, order.index);
+    return order.state == GoalState::reached && goal != nullptr && goals < mission.goals.size() &&
+           std::ranges::any_of(
+               goal->then, [&](const CampaignOrder& next) { return ends_map(mission, next, goals + 1); });
+}
+
+// The events in their order; each at most once per evaluation. Before the first turn (`begins`) an event that ends the
+// map waits for the end of that turn: no map is over before the player has seen it.
 void run_triggers(TurnState& game, const Mission& mission, MissionState& state, MissionStep& step, std::size_t& done,
-                  const TurnRules* rules) {
+                  const TurnRules* rules, bool begins = false) {
     const std::int64_t turn = mission_turn(game);
     for (std::size_t i = 0; i < mission.triggers.size() && i < state.triggers.size(); ++i) {
         const MissionTrigger& trigger = mission.triggers[i];
@@ -306,6 +318,10 @@ void run_triggers(TurnState& game, const Mission& mission, MissionState& state, 
         const bool may =
             progress.times == 0 || (trigger.repeat_every > 0 && turn - progress.last_turn >= trigger.repeat_every);
         if (!may || !holds(game, mission, state, trigger.when)) {
+            continue;
+        }
+        if (begins && std::ranges::any_of(trigger.then, [&](const CampaignOrder& o) { return ends_map(mission, o); })) {
+            OPENMOO2_LOG_DEBUG("sim", "campaign: event {} ends the map, so it waits for the first turn", i);
             continue;
         }
         ++progress.times;
@@ -547,7 +563,7 @@ MissionStep begin_mission(TurnState& game, const Mission& mission, MissionState&
     MissionStep step;
     std::size_t done = 0;
     carry_out(game, mission, state, mission.at_start, step, done, rules);
-    run_triggers(game, mission, state, step, done, rules);
+    run_triggers(game, mission, state, step, done, rules, true);
     return step;
 }
 

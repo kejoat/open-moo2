@@ -5,6 +5,7 @@
 #include "openmoo2/sim/mission.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <memory>
 #include <string>
 #include <vector>
@@ -414,4 +415,26 @@ TEST_CASE("mission: a goal that an event ends as reached has its effects, too", 
     CHECK(money() == before + 7);
     (void)next_turn(*s, m, state);
     CHECK(money() == before + 7);  // once
+}
+
+TEST_CASE("mission: an event that ends the map waits for the end of the first turn (#1215)", "[sim][mission]") {
+    const auto s = small_game();
+    Mission m = rich_map();
+    m.goals.push_back({.required = false,
+                       .when = is(Kind::turn_reached, -1, 90),
+                       .then = {{.kind = Order::end_map, .text = "peace"}}});
+    const CampaignOrder message{.kind = Order::message, .text = "hello"};
+    CampaignOrder end{.kind = Order::end_map, .text = "peace"};
+    if (GENERATE(false, true)) {  // by way of a goal
+        end = {.kind = Order::end_goal, .index = 1, .state = GoalState::reached};
+    }
+    m.triggers.push_back({.when = is(Kind::turn_reached, -1, 0), .then = {message}});
+    m.triggers.push_back({.when = is(Kind::turn_reached, -1, 0), .then = {message, end}});
+    MissionState state = start_mission(m, {});
+    const MissionStep first = begin_mission(*s, m, state, nullptr);
+    CHECK(first.news.size() == 1);  // the other event has not happened at all
+    CHECK(state.result.empty());
+    CHECK(state.triggers[1].times == 0);
+    (void)next_turn(*s, m, state);
+    CHECK(state.result == "peace");
 }
