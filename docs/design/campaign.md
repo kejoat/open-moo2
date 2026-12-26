@@ -291,6 +291,16 @@ of playing on without the goals.
 | `MISN` (text) | this map: state and held turns of every goal, which events happened, places, marks of ship groups, counters, locks, forbidden things, state of the mission generator |
 | `CDEF` (binary) | `campaign.json`, the galaxy files and the texts the run started with (at most 4 MiB), later also the bag |
 
+**Checks and saved games (for everybody who adds a check, #1410).** The files in `CDEF` go through the same checks as a campaign that is started
+(`campaign::open_package`), but the player who loads a game cannot repair them. So a new check asks first: can the game play on with it?
+
+- **Yes** (an order that refuses itself, a name that is cut, a screen that is long over): it is a mistake for the author and a warning for a save. Pass `saved_`
+  as the `warning` of `problem()` (in `texts.cpp`: `from == FilesFrom::save`), or make it a warning for everybody. Say in a comment what the game does with it.
+- **No** (a name that leads nowhere, a number outside its table): it stays a mistake for both.
+- Each check of the first kind gets its line in the test "campaign: a check that came later does not close a saved game".
+
+A part that cannot be read, in a save of a program with a higher version number, is called "saved by a newer version", not damaged (#1411).
+
 With `CDEF` a run never breaks when the campaign is updated or removed: it is played to the end as it was started; only
 pictures, sound and video come from the installed package and are left out when missing. After an update the campaign
 screen offers to start again from any reached station with the new version.

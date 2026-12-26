@@ -864,3 +864,43 @@ TEST_CASE("campaign: too many ship groups are refused in one sentence", "[campai
     INFO(text);
     CHECK(contains(text, "more than 64 groups of ships"));
 }
+
+// Every check that was added after campaigns could be saved, and that the game can do without (campaign.md, "Checks and
+// saved games"): the author is refused, the player's save is not (#1410).
+TEST_CASE("campaign: a check that came later does not close a saved game", "[campaign]") {
+    const std::string event = "{ \"do\": \"message\", \"from\": \"rival\", \"text\": \"hello\" }";
+    const std::string place = "{ \"id\": \"gate\", \"star\": 3 }";
+    PackageFiles long_name =
+        small_files(with(small_campaign(), place, "{ \"id\": \"gate\", \"star\": 3, \"name\": \"gate.name\" }"));
+    long_name.files[1].second = with(long_name.files[1].second, "\"title\": \"Small\"",
+                                     "\"title\": \"Small\", \"gate.name\": \"A gate that is too long\"");
+    const std::vector<std::pair<PackageFiles, std::string>> later{
+        {small_files(with(small_campaign(), event,
+                          "{ \"do\": \"give_building\", \"who\": \"rival\", \"place\": \"gate\", \"number\": 11 }")),
+         "does not stay"},
+        {long_name, "a star has room for"},
+        {small_files(with(small_campaign(), place, place + ", { \"id\": \"door\", \"star\": 3 }")),
+         "which is the place gate already"},
+        {small_files(with(small_campaign(), "\"banner\": 2", "\"banner\": 2, \"screens\": \"new_game\"")),
+         "needs a guide on the first map"}};
+    for (const auto& [files, sentence] : later) {
+        INFO(sentence);
+        const auto refused = open_package(files);
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(contains(sentences_of(refused.error()), sentence));
+        const auto saved = open_package(files, FilesFrom::save);
+        INFO((saved ? std::string{} : sentences_of(saved.error())));
+        REQUIRE(saved.has_value());
+        CHECK(contains(sentences_of((*saved)->warnings), sentence));
+    }
+    // The same files have the same number, so the run still belongs to them.
+    CHECK((*open_package(small_files(), FilesFrom::save))->sha256 == (*open_package(small_files()))->sha256);
+    // What the game cannot do without stays a mistake.
+    CHECK_FALSE(
+        open_package(small_files(with(small_campaign(), "\"to\": \"good\"", "\"to\": \"nowhere\"")), FilesFrom::save));
+    CHECK_FALSE(open_package(small_files(with(small_campaign(), "\"place\": \"gate\"", "\"place\": \"door\"")),
+                             FilesFrom::save));
+    PackageFiles cut = small_files();
+    cut.files[0].second.resize(cut.files[0].second.size() / 2);
+    CHECK_FALSE(open_package(cut, FilesFrom::save));
+}
