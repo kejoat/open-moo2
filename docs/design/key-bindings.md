@@ -67,7 +67,7 @@ The letters the screens react to themselves stand in `kScreenLetters` (`ui/key_m
 gets its place there**.
 
 **`<` and `>`** lie on another key on every keyboard. The window reports the sign a press writes beside the key (`platform::Event::sign`);
-`ui::with_sign` makes a key of it on the colony and the build screen, after the player's own keys. In Classic it does so on every
+`ui::with_sign` makes a key of it on the colony and the build screen, after an own key chosen with Shift; an own key on the comma alone leaves `<` alone. In Classic it does so on every
 screen, as the original sees only the character; in the Remake a comma with Shift stays a comma elsewhere.
 
 The table of actions is `core/key_bindings.hpp` (`kKeyActions`); a new key of the program gets a line there and, for
