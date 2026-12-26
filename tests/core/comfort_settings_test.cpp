@@ -281,6 +281,7 @@ TEST_CASE("comfort settings: the comforts round-trip, stay in their range and ar
     for (const OverlayFlag& f : kMoreOverlayFlags) {
         s.overlays.*(f.member) = true;
     }
+    s.overlays.areas = MapAreaStyle::soft;
     s.comforts.autosave_slots = 7;
     const ComfortParse p = parse_comfort_settings(format_comfort_settings(s));
     CHECK(p.warnings.empty());
@@ -292,6 +293,23 @@ TEST_CASE("comfort settings: the comforts round-trip, stay in their range and ar
     const ComfortParse bad = parse_comfort_settings("autosave_slots = 11\nquick_save = perhaps\n");
     CHECK(bad.warnings.size() == 2);
     CHECK(bad.settings == silent_file_config().comfort);
+}
+
+TEST_CASE("comfort settings: every style of the areas is kept, an unknown one is off with a warning (#698)",
+          "[core][settings][overlay]") {
+    for (const MapAreaStyleChoice& choice : kMapAreaStyles) {
+        INFO("style " << choice.word);
+        ComfortSettings s;
+        s.overlays.areas = choice.style;
+        const ComfortParse p = parse_comfort_settings(format_comfort_settings(s));
+        CHECK(p.warnings.empty());
+        CHECK(p.settings.overlays.areas == choice.style);
+    }
+    // A style of our own trials that never came into the game.
+    const ComfortParse old = parse_comfort_settings("overlay_areas = sectors\n");
+    CHECK(old.settings.overlays.areas == MapAreaStyle::off);
+    REQUIRE(old.warnings.size() == 1);
+    CHECK(old.warnings.front().find("sectors") != std::string::npos);
 }
 
 TEST_CASE(

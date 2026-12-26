@@ -15,6 +15,7 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/map_growth.hpp"
+#include "openmoo2/ui/map_lines.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -152,7 +153,7 @@ void draw_ship_range(Surface& surface, const sim::GalaxyView& view, const MapVie
         return;
     }
     const std::int32_t r = parsecs * sim::kUnitsPerParsec;
-    const std::uint8_t colour = ColourFinder(surface.palette()).closest({58, 46, 14});
+    const std::uint8_t colour = ColourFinder(surface.palette()).closest(kShipRangeColour);
     const render::ClipRect clip = *surface.clip();
     const auto& supply = overlays.data.supply;
     // A point of one circle that lies inside another one is not part of the outline.

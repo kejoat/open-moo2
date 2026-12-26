@@ -652,6 +652,17 @@ std::vector<Arrival> own_arrivals(const GalaxyView& view) {
     return out;
 }
 
+std::vector<HeldStar> held_stars(const GalaxyView& view) {
+    std::vector<HeldStar> out;
+    for (std::size_t i = 0; i < view.stars.size(); ++i) {
+        const StarSight& star = view.stars[i];
+        if (star.name_tone == NameTone::owner && star.spectral != StarClass::black_hole) {  // those have no name
+            out.push_back({.star = static_cast<std::uint16_t>(i), .colour = star.owner_colour});
+        }
+    }
+    return out;
+}
+
 MapOverlayView map_overlay_view(const GameState& state, const GalaxyView& view) {
     OPENMOO2_LOG_TRACE("sim", "map overlay of empire {}", view.viewer);
     MapOverlayView out;

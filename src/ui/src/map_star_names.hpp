@@ -22,9 +22,6 @@ inline constexpr std::uint8_t kPlainText[2] = {1, 12};
 inline constexpr std::uint8_t kEmpireText[8][2] = {{74, 79}, {99, 104},  {111, 116}, {12, 22},
                                                    {63, 67}, {149, 154}, {46, 51},   {86, 91}};
 
-// Pattern of the viewer's own movement lines and of every other green line (docs/re/galaxy-map.md "Movement lines").
-inline constexpr render::LinePattern kOwnLinePattern = {110, 111, 114, 116, 116, 114, 111, 110};
-
 [[nodiscard]] std::size_t name_font(std::uint16_t scale) noexcept;
 // How wide a star's name is.
 [[nodiscard]] std::int32_t map_name_width(const GalaxyMapArt& art, const MapViewport& viewport,

@@ -156,11 +156,7 @@ change meanwhile (the save slot used last, the answer about the tutorial) are ke
 
 Built this way: `map_tax_rate` (#701, Interface, Galaxy map), `summary_settlers` (#702, Messages), `research_chance` (#703, Lists and boxes), `natural_names` (#1051, Language).
 
-A rule option needs none of this: it appears in the Rules window by itself. The settings that are already wished for:
-
-| Issue | Setting | Where |
-|---|---|---|
-| #698 | area each empire controls | Interface, Galaxy map, after the range of the ships |
+A rule option needs none of this: it appears in the Rules window by itself. No setting is waiting for its place at the moment.
 
 ## Keys
 
@@ -177,7 +173,7 @@ The letters are the same in both languages.
 
 ## Every setting
 
-111 rows on six pages: 105 settings of `openmoo2.ini` and six lines that open a window. The player's own keys stand behind "change the keys",
+112 rows on six pages: 106 settings of `openmoo2.ini` and six lines that open a window. The player's own keys stand behind "change the keys",
 20 keys stay in the file. No key, value or effect changed. The one table is `core/setting_places.hpp`; the tests in `tests/app/settings_host_test.cpp` prove that every key of the file stands on
 exactly one page or has a reason not to, and that a row writes the line that bears its name.
 
@@ -288,36 +284,37 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |  | 6 | own notes on the map | `map_notes` | F |
 | Galaxy map | 7 | scanner range | `overlay_scan_range` | F |
 |  | 8 | range of the ships | `overlay_ship_range` | F |
-|  | 9 | unexplored stars | `overlay_unexplored` | F |
-|  | 10 | colonies per star | `overlay_colony_badges` | F |
-|  | 11 | colonies that shrink, are full, grow | `overlay_colony_state` | F |
-|  | 12 | turns still to build | `overlay_production` | F |
-|  | 13 | ships per fleet | `overlay_fleet_ships` | F |
-|  | 14 | arrival of fleets | `overlay_arrivals` | F |
-|  | 15 | travel time of a fleet with an order | `overlay_order_turns` | F |
-|  | 16 | where new ships go | `game_relocation_lines` | O |
-| Lists and boxes | 17 | growth in the colonies list | `overlay_list_growth` | F |
-|  | 18 | output in the colonies list | `overlay_list_net` | F |
-|  | 19 | distances in the planets list | `overlay_distances` | F |
-|  | 20 | figures of a fleet | `overlay_fleet_figures` | F |
-|  | 21 | turns per research project | `overlay_research_turns` | F |
-| Messages | 22 | message log | `message_log` | F |
-|  | 23 | how many messages it keeps | `log_keep` | F |
-|  | 24 | turn summary | `game_turn_summary` | O |
-|  | 25 | only for serious messages | `game_serious_reports` | O |
-|  | 26 | events as news | `game_event_news` | O |
-| Leaders | 27 | technology a leader brings (#704) | `leaders_gifts` | - |
-|  | 28 | names on their map | `leaders_map_names` | F |
-|  | 29 | one leader in full | `leaders_card` | F |
-| Battle | 30 | where a ship can move | `battle_moves` | B |
-|  | 31 | shield sides | `battle_shields` | B |
-|  | 32 | grid | `battle_grid` | B |
-|  | 33 | the view follows the turn | `battle_follow` | new (#1096) |
-|  | 34 | battle panel in tiles | `battle_tiles` | new (#1015) |
-|  | 35 | weapons with numbers | `battle_numbers` | F |
-|  | 36 | tiles of the battle panel: opens a page with the tiles of both sides, each own tile, tab or hidden, arrows for the order, and a small picture of the panel as it is now (#1099) | (opens a window) | new (#1015) |
+|  | 9 | area each empire controls (#698) | `overlay_areas` | new |
+|  | 10 | unexplored stars | `overlay_unexplored` | F |
+|  | 11 | colonies per star | `overlay_colony_badges` | F |
+|  | 12 | colonies that shrink, are full, grow | `overlay_colony_state` | F |
+|  | 13 | turns still to build | `overlay_production` | F |
+|  | 14 | ships per fleet | `overlay_fleet_ships` | F |
+|  | 15 | arrival of fleets | `overlay_arrivals` | F |
+|  | 16 | travel time of a fleet with an order | `overlay_order_turns` | F |
+|  | 17 | where new ships go | `game_relocation_lines` | O |
+| Lists and boxes | 18 | growth in the colonies list | `overlay_list_growth` | F |
+|  | 19 | output in the colonies list | `overlay_list_net` | F |
+|  | 20 | distances in the planets list | `overlay_distances` | F |
+|  | 21 | figures of a fleet | `overlay_fleet_figures` | F |
+|  | 22 | turns per research project | `overlay_research_turns` | F |
+| Messages | 23 | message log | `message_log` | F |
+|  | 24 | how many messages it keeps | `log_keep` | F |
+|  | 25 | turn summary | `game_turn_summary` | O |
+|  | 26 | only for serious messages | `game_serious_reports` | O |
+|  | 27 | events as news | `game_event_news` | O |
+| Leaders | 28 | technology a leader brings (#704) | `leaders_gifts` | - |
+|  | 29 | names on their map | `leaders_map_names` | F |
+|  | 30 | one leader in full | `leaders_card` | F |
+| Battle | 31 | where a ship can move | `battle_moves` | B |
+|  | 32 | shield sides | `battle_shields` | B |
+|  | 33 | grid | `battle_grid` | B |
+|  | 34 | the view follows the turn | `battle_follow` | new (#1096) |
+|  | 35 | battle panel in tiles | `battle_tiles` | new (#1015) |
+|  | 36 | weapons with numbers | `battle_numbers` | F |
+|  | 37 | tiles of the battle panel: opens a page with the tiles of both sides, each own tile, tab or hidden, arrows for the order, and a small picture of the panel as it is now (#1099) | (opens a window) | new (#1015) |
 
-40 rows, 7 headings: these 36, `natural_names`, and `map_tax_rate`, `research_chance` and `summary_settlers` ("Where a new setting goes").
+41 rows, 7 headings: these 37, `natural_names`, and `map_tax_rate`, `research_chance` and `summary_settlers` ("Where a new setting goes").
 
 ### Accessibility
 

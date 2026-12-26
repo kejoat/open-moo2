@@ -111,6 +111,15 @@ constexpr std::array<SettingChoice, kColourSights.size() - 1> kSightChoices = []
     return out;
 }();
 
+// The styles of the areas on the galaxy map (#698).
+constexpr std::array<SettingChoice, kMapAreaStyles.size()> kAreaChoices = [] {
+    std::array<SettingChoice, kMapAreaStyles.size()> out{};
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        out[i] = {static_cast<int>(kMapAreaStyles[i].style), {kMapAreaStyles[i].english, kMapAreaStyles[i].german}};
+    }
+    return out;
+}();
+
 // The accessibility rows: the one choice for colour blindness, then the single switches.
 void add_access_rows(std::vector<SettingRow>& rows) {
     const ColourSightChoice& own = colour_sight_choice(ColourSight::own);
@@ -289,6 +298,13 @@ std::vector<SettingRow> make_rows() {
     for (const OverlayFlag& f : kMoreOverlayFlags) {
         rows.push_back(switch_row(f.key, {f.english, f.german}, {f.help_english, f.help_german}, kOverlays, f.member));
     }
+    rows.push_back({"overlay_areas", SettingKind::choice, {kMapAreasEnglish, kMapAreasGerman},
+        {kMapAreasHelpEnglish, kMapAreasHelpGerman},
+        [](const ComfortSettings& v) { return static_cast<int>(v.overlays.areas); },
+        [](ComfortSettings& v, int style) {
+            v.overlays.areas = static_cast<MapAreaStyle>(std::clamp(style, 0, static_cast<int>(kMapAreaStyles.size()) - 1));
+        },
+        kAreaChoices});
     for (const ComfortFlag& f : kComfortFlags) {
         rows.push_back(switch_row(f.key, {f.english, f.german}, {f.help_english, f.help_german},
                                   &ComfortSettings::comforts, f.member));

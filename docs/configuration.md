@@ -860,6 +860,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #overlay_ship_range = false
 
+## Galaxy map: the area around the stars of every empire, as far as you know them, in its colour. Corridors
+## only join neighbours, they are no routes; dust is no nebula and slows no ship.
+## Values: off, soft, hexagons, glow, corridors or dust. Default: off. Example: overlay_areas = soft
+## Only in the Remake.
+#overlay_areas = off
+
 ## Galaxy map: a question mark at every star you have not explored.
 ## Values: true or false. Default: false. Example: overlay_unexplored = true
 ## Only in the Remake.
