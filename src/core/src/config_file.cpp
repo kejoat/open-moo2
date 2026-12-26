@@ -383,8 +383,8 @@ Key picture_size_key() {
             .meaning =
                 "Size of the galaxy map, the battles and the long lists: window pixels for each dot of the game. "
                 "Smaller = you see more of them, with smaller letters; auto = as large as possible, like all other "
-                "screens. A number that does not fit the window counts as the nearest one that does. Only with "
-                "widescreen = crisp.",
+                "screens. A number that does not fit the window counts as the nearest one that does. Not with "
+                "widescreen = off.",
             .values = std::format("auto, or a whole number 1 to {}", kPictureSizeMax),
             .example = "2",
             .read =

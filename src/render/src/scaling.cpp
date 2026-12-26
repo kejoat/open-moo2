@@ -142,7 +142,7 @@ Presentation wide(Size output, const ScalingSettings& s) noexcept {
     const Presentation automatic = wide_automatic(output, s);
     const PictureSteps steps = picture_steps(output);
     const std::int32_t k = std::max(s.zoom, steps.smallest);
-    if (s.zoom <= 0 || s.fill || k > steps.largest || k == automatic.scale) {
+    if (s.zoom <= 0 || k > steps.largest || k == automatic.scale) {
         return automatic;
     }
     const Size stage = stage_at(output, k);

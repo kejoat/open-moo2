@@ -43,7 +43,7 @@ The window decides (how it opens and what is remembered: [`display.md`](display.
 
 The maximum of 1280 covers 21:9 at both common heights. 32:9 gets backdrop at the sides.
 
-The setting value `fill` always uses rule 3 (480 rows: larger at 1080p, softer edges).
+The setting value `fill` always uses rule 3 (480 rows: larger at 1080p, softer edges), but for the map, battles and long lists at a size the player has chosen ([`tall-screens.md`](tall-screens.md) "Step 10").
 
 ## The setting
 
