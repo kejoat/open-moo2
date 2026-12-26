@@ -113,7 +113,7 @@ TEST_CASE("rules screen: the Remake has one line at the bottom, Classic its expl
     CHECK(screen->bottom_line().find("we recommend") != std::string::npos);
     over = mouse(ui::InputEvent::Type::mouse_move, ui::rules_page_rect(1));
     screen->handle(over);
-    CHECK(screen->bottom_line().find("never part of the original") != std::string::npos);
+    CHECK(screen->bottom_line().find("the original never had") != std::string::npos);
     // In a running game a locked one says why instead.
     screen->set_running({}, [](std::string_view) noexcept { return RunningMark::game_made; });
     screen->handle(press(ui::Key::down));

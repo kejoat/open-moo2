@@ -216,9 +216,11 @@ In the four closest cases together the attacker won 364 of 800 battles without a
    `opt.*` id goes into its `no_repair` list. `scripts/ci/check_fix_register.py` refuses a switch without one.
 5. **May it change in a running game?** Give it a mark in `src/sim/src/running_rules.cpp`; without one it is locked and a test fails.
    How to judge: "Rules of a running game" below.
-6. Which screens show the value or the choice the switch changes? They take `play_rules(session)` (next section). A screen that works out a rule by itself has to be
+6. **One short sentence** in `src/sim/src/rule_lines.cpp`, English and German, for the line at the bottom of the Rules window: what the player has with the switch on, at most about 85 letters, understandable
+   without anything else. A test fails without it, another one measures it.
+7. Which screens show the value or the choice the switch changes? They take `play_rules(session)` (next section). A screen that works out a rule by itself has to be
    changed by hand: nothing finds it.
-7. Update the table above and, for a mode-specific change, `docs/decisions/0006` only if the decision changes.
+8. Update the table above and, for a mode-specific change, `docs/decisions/0006` only if the decision changes.
 
 ## One way to the rules (#1112)
 
@@ -247,10 +249,19 @@ The original has no such screen; it is drawn like the custom race screen, which 
 [`native-look.md`](native-look.md)). Left: the presets (None, in Classic also All, Recommended, Custom, which lights up when single options
 are switched) and the pages "Bug fixes" and (Remake only) "Rule changes" with the number of options on / available. Right: the options of
 the page, grouped by the area in their id (`rules_group`), with a box each; a remark behind the name tells what is only planned and, in
-Classic, which corrections change how the game plays. Below: the explanation of what is under the pointer. Buttons Back and Accept.
+Classic, which corrections change how the game plays. Buttons Back and Accept.
 Keys: Up/Down select, Space toggles, Tab switches the page, Page Up/Down, Home and End scroll, Enter accepts, Escape goes back. Mouse:
 the wheel scrolls by 3 rows, the scroll bar has arrows and a thumb to drag (#197); the right button opens the explanation as a help
 box, beside the options it goes back.
+
+**The Remake (S150, #1094):** the list has the whole height (23 lines at 480 rows, 26 at 540, 60 at 1080). **One line at the very bottom** says what is under the pointer: what the rule
+does in one sentence (`src/sim/src/rule_lines.cpp`), for a locked one why it is locked, after a click that did nothing why, and when nothing is pointed at how to get more. A right click or **E** opens the whole
+explanation as a help box. What is new, why nothing can be changed now, and fewer empires than wanted stand at the left below the pages (`side_notes`). The window is the same before a game, on the page of the
+settings and in a running game: the same places and the same three buttons; what does nothing there is dark (Galaxy in a running game, Accept when it can only be read). Page Up and Page Down take the marked rule
+along. **Classic** keeps the shorter list with six lines of explanation below it (`whole_height`), pixel for pixel.
+
+For playing without a mouse (`play-without-mouse.md`, step 9) the window keeps its own keys for now: its list is longer than the window, and the common way does not scroll yet. Its places are `rules_preset_rect`,
+`rules_page_rect`, `rules_line_rect` of the lines in sight and `button_places()`; E is what "explain the marked place" does here.
 
 **Language and umlauts (#194)**: the window's own texts (and the registry's `name_de` / `help_de`) are UTF-8 in the
 source. The language is the comfort setting `language = auto|en|de` (settings file; default `auto` = that of the game data,
@@ -339,9 +350,9 @@ In doubt it is locked. The ways of one rule (`RuleChoice`) have the same mark. T
 none may be open. Otherwise the window can only be read and says why. **Several people at one computer:** as long as nobody has ended the turn, and the warning asks them to agree. They sit together, so one
 question is enough; votes over several turns would leave a game with rules nobody can see.
 
-**The window** (`RulesUse::running`): locked lines are dark with the word "locked" behind them, their box still tells whether they are on, and the explanation begins with the reason. A preset changes the open ones and says how many locked ones are
+**The window** (`RulesUse::running`): locked lines are dark with the word "locked" behind them, their box still tells whether they are on, and the line at the bottom says why. A preset changes the open ones and says how many locked ones are
 not as it has them. What was recommended after the game was begun is marked "new" and off; nothing changes by itself. For that a save names every recommended switch it leaves out with a minus
-(`sim::saved_options`); what it names in neither form is new (`sim::newer_options`) until the player has accepted the window once. In a save from before #1094, a recommended switch that is off counts as
+(`sim::saved_options`); what it names in neither form is new (`sim::newer_options`) until the player has opened this window once, whatever he does there (S150); the next save knows it. A window that can only be read does not count. In a save from before #1094, a recommended switch that is off counts as
 new when the save's newest switch is older, unless the player had begun with "None"; so one he had left out by hand after 2026-12-24 may be called new once.
 
 **Accept with changes** opens a warning (`ui::RulesChangeScreen`) with what goes on and off and the name of the copy. Cancel changes nothing, the ticks behind it included. Then one function does it all

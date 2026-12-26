@@ -31,6 +31,7 @@
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/app/settings_host.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -520,6 +521,52 @@ TEST_CASE("running rules: what a newer program has off stays in the save (#1094,
     REQUIRE(app::change_running_rules(s, turned(rules, "fix.ui.spy_points")).empty());
     CHECK(std::ranges::count(s.sidecar->options, "-fix.day.after_tomorrow") == 1);
     CHECK(s.sidecar->newer_options.empty());  // he has seen the list
+}
+
+TEST_CASE("running rules: what came later is new until he has looked, also after loading (S150, needs MOO2_LBX_DIR)",
+          "[app][rules][running][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("set MOO2_LBX_DIR to the folder with the player's game files");
+    }
+    // A game of before: one of today's repairs is neither on nor named as left out.
+    const std::string later = "fix.colony.refit_taken_back";
+    const fs::path dir = unique_root("rules-new") / "saves";
+    const auto first = loaded(made_up_game(dir), data, tables());
+    first->save_dir = dir;
+    first->in_game = true;
+    REQUIRE(app::store_import_rules(*first, turned(recommended(), later)));
+    first->sidecar->newer_options = {later};
+    through_the_windows(*first);
+    const fs::path file = dir / "NEW.omsave";
+    REQUIRE(app::write_game_save(*first, *first->save, file).empty());
+    const auto window_of = [](app::Session& s) {
+        auto window = app::open_rules_of_settings(s, ui::RulesPage::fixes, nullptr);
+        REQUIRE(window.has_value());
+        return std::move(*window);
+    };
+    const auto notes = [](const ui::Screen& window) {
+        return dynamic_cast<const ui::RulesScreen&>(window).side_notes().size();
+    };
+    // Loaded and not looked at: still new, also in the next save.
+    const auto second = loaded(file, data, tables());
+    CHECK(second->sidecar->newer_options == Ids{later});
+    // Not possible now: he only reads, and it stays new.
+    second->pending_reports.emplace_back("read me");
+    CHECK(window_of(*second) != nullptr);
+    CHECK(second->sidecar->newer_options == Ids{later});
+    second->pending_reports.clear();
+    through_the_windows(*second);
+    // The window shows it once; closed with Cancel it is known, and nothing was switched on.
+    const auto window = window_of(*second);
+    CHECK(notes(*window) == 1);
+    CHECK(notes(*window_of(*second)) == 0);
+    CHECK_FALSE(app::rule_option_on(*second, later));
+    REQUIRE(app::write_game_save(*second, *second->save, file).empty());
+    const auto third = loaded(file, data, tables());
+    CHECK(third->sidecar->newer_options.empty());
+    CHECK(notes(*window_of(*third)) == 0);
+    CHECK_FALSE(app::rule_option_on(*third, later));
 }
 
 // ---- games that are played on
