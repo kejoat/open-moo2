@@ -25,6 +25,7 @@
 #include "openmoo2/campaign/run.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/ui/menu_letters.hpp"
 #include "running_game.hpp"
 
 using namespace openmoo2;
@@ -913,6 +914,13 @@ TEST_CASE("kept games: a slot that another program holds is waited for by the au
         app::tell_second_place(g.session);
         REQUIRE(g.session.log.size() == lines + 1);
         CHECK(g.session.log.events().back().text.starts_with("The automatic save is in the file CLOSED"));
+        // The line sends the player to a button by the word that stands on it (#1373).
+        const ui::Bilingual button = ui::menu_word(ui::MenuWord::continue_game);
+        CHECK(g.session.log.events().back().text.find(button.en) != std::string::npos);
+        g.session.language = Language::german;
+        app::tell_second_place(g.session);
+        CHECK(g.session.log.events().back().text.find(button.de) != std::string::npos);
+        g.session.language = Language::english;
     }
     // The second place is looked after, too.
     other_game(g.session, 1004, 35130);

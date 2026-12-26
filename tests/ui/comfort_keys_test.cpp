@@ -182,6 +182,13 @@ TEST_CASE("comfort keys: the list shows the keys that are switched on, in both l
     CHECK(help.handle(letter('x')).kind == ui::Transition::Kind::pop);
 }
 
+TEST_CASE("comfort keys: the list names the sorts of the colonies list as their buttons do (#1373)", "[ui][comforts]") {
+    const auto line = std::ranges::find(ui::key_help(), "M G D V", &ui::KeyHelp::keys_english);
+    REQUIRE(line != ui::key_help().end());
+    CHECK(line->english == "List: morale, growth, distance, people");
+    CHECK(line->german == "Liste: Moral, Wachstum, Entfernung, Volk");
+}
+
 TEST_CASE("comfort keys: a list of keys longer than the box is scrolled", "[ui][comforts]") {
     ui::KeyHelpScreen help(nullptr, nullptr, ComfortFeatures{}, Language::english);
     const std::size_t lines = ui::active_key_help(ComfortFeatures{}).size();
