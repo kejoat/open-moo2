@@ -21,8 +21,9 @@ namespace openmoo2::sim {
 
 // hire: an offered leader enters the service for its price. pool: the leader leaves its post for the officer pool.
 // dismiss: the leader leaves the empire (an offered one is sent away). assign: to ship `target` (an officer) or to the
-// viewer's colonies at star `target` (a colony leader); the leader that holds the post goes to the pool.
-enum class LeaderAction : std::uint8_t { hire, pool, dismiss, assign };
+// viewer's colonies at star `target` (a colony leader); the leader that holds the post goes to the pool. ask: the box
+// "hire him?" was opened, whatever the answer; Classic only, because the original draws there (#1399).
+enum class LeaderAction : std::uint8_t { hire, pool, dismiss, assign, ask };
 
 // One click of the leaders screen.
 struct LeaderStep {

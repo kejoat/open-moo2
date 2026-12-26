@@ -30,8 +30,9 @@ LeaderOrderResult refuse(LeaderRefusal why, std::string message, std::int32_t bc
     return {.refusal = why, .message = std::move(message), .bc = bc};
 }
 
-// What the popup of an offer draws when it opens (0xC5FB0): it stands for the colony with the capitol; an empire
-// without one gets a colony by lot, one draw for each it owns. The colony itself is never seen.
+// What the popup of an offer draws when it opens (0xC5FB0), after a turn and on the leaders screen: it stands for the
+// colony with the capitol; an empire without one gets a colony by lot, one draw for each it owns. The colony itself is
+// never seen.
 void draw_offer_colony(TurnState& ts, int player) {
     std::uint32_t own = 0;
     for (int c = 0; c < ts.num_colonies; ++c) {
@@ -250,6 +251,12 @@ LeaderOrderResult run_leader_steps(TurnState& ts, const TurnRules& rules, Player
                 r = run([&](Leaders& l) { l.commit(lid, me, true); });
                 break;
             }
+            case LeaderAction::ask:
+                if (status != kOffered) {
+                    return refuse(LeaderRefusal::not_possible, std::format("leader {} is already in service", lid));
+                }
+                draw_offer_colony(ts, me);
+                break;
             case LeaderAction::pool:
                 if (!serves) {
                     return refuse(LeaderRefusal::not_possible, std::format("leader {} is not in service", lid));

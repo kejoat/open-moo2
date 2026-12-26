@@ -323,6 +323,10 @@ change right there, not only in the next turn (*verified*: player +0xAC, +0xB2, 
 
 ### Hire popup
 
+**It draws when it opens** (0xC5FB0, *verified* 2026-12-26, #1399, 1.31 English: an empire of four colonies without a capitol, the state of the generator read before and after): nothing with a
+capitol, else `rnd(1)`, `rnd(2)` .. `rnd(n)` for its n colonies, every time the box opens, also when the answer is REJECT. HIRE, REJECT and leaving the screen draw nothing. The box after a turn does the same
+([`turn-reports.md`](turn-reports.md)). Classic notes every opening as a step of the visit (`LeaderAction::ask`); the Remake does not draw here.
+
 `MAINPUPS.LBX` picture 0x30 centred on the screen; offsets from its corner: title (11, 12) 285 x 33 (rank, name, title), portrait (13, 55),
 skill lines from (95, 58) 195 wide, text (14, 149) 281 x 62, REJECT (44, 226), HIRE (175, 226). Buttons: pictures 0x3A, 0x3B on this screen,
 0x31, 0x32 after a turn; there the skill values stand 6 pixels further right. The text after a turn keeps the space its sentences begin with: it counts for the line

@@ -726,6 +726,19 @@
    }
   },
   {
+   "id": "turn-draws-zoom",
+   "why": "Classic: a monster sets out while the map is zoomed in (#1233), and the box of the leaders screen draws without a capitol (#1399)",
+   "tests": [
+    "a turn and its windows draw*",
+    "leaders screen: Classic draws at every opening*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_TURN_DRAW_CASES": "refs:orders/turns-1233.txt",
+    "OPENMOO2_LEADER_BOX_SAVE": "refs:orders/files/1399-start.GAM"
+   }
+  },
+  {
    "id": "colonise-answer",
    "why": "",
    "tests": [
