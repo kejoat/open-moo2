@@ -69,7 +69,9 @@ constexpr auto kKindOf = [](const auto& order) -> Kind {
                                 sim::OfferGift, sim::ExchangeTech, sim::AnswerEmpire, sim::TalkScene>) {
         return ends(UndoEnd::answered);
     } else if constexpr (std::is_same_v<T, sim::ReadReport>) {
-        return ends(UndoEnd::report);
+        // What an empire says is heard for good. The other windows only tell what the turn has brought: read() in
+        // turn_windows.cpp joins them to the step before (#1229).
+        return order.kind == sim::ReadReport::Kind::message ? ends(UndoEnd::report) : back(UndoWhat::other);
     } else {
         static_assert(kOneOf<T, sim::AnswerLeaderOffer, sim::ChoosePicksAgain, sim::OpenBuildScreen>,
                       "an order without an undo rule");
@@ -171,6 +173,7 @@ void UndoHistory::reset() noexcept {
     noted_.reset();
     ended_ = false;
     end_ = UndoEnd::nothing;
+    research_back_ = false;
 }
 
 // Notes an order; one that cannot be taken back, or that drew, ends the chain.
@@ -179,7 +182,7 @@ void UndoHistory::ordered(const sim::Command& command, bool drew) noexcept {
     if (why != UndoEnd::nothing) {
         end_chain(why);
     } else if (drew) {
-        end_chain(UndoEnd::chance);
+        end_chain(std::holds_alternative<sim::ReadReport>(command.order) ? UndoEnd::report : UndoEnd::chance);
     } else if (!noted_) {
         noted_ = undo_what_of(command);
     }
@@ -187,12 +190,13 @@ void UndoHistory::ordered(const sim::Command& command, bool drew) noexcept {
 
 void UndoHistory::end_chain(UndoEnd why) noexcept {
     OPENMOO2_LOG_TRACE("app", "undo: chain ends, reason {}", static_cast<int>(why));
-    steps_.clear();
-    ended_ = true;
-    // The reports after a turn are read before the player can do anything: they do not hide the turn's end.
-    if (why != UndoEnd::report || end_ == UndoEnd::nothing) {
+    // A report read after a turn hides the turn's end only when an order was lost with it.
+    if (why != UndoEnd::report || end_ == UndoEnd::nothing || !steps_.empty()) {
         end_ = why;
     }
+    steps_.clear();
+    ended_ = true;
+    research_back_ = research_back_ && why != UndoEnd::turn;
 }
 
 // The parts of the session a step restores.
@@ -286,6 +290,7 @@ std::optional<UndoWhat> UndoHistory::take_back(Session& session) {
     }
     base_ = state_of(session);
     noted_.reset();
+    research_back_ = research_back_ || step.what == UndoWhat::research;
     OPENMOO2_LOG_INFO("app", "order taken back ({}), {} more steps", undo_what_text(step.what, false), steps_.size());
     return step.what;
 }
