@@ -582,7 +582,13 @@ ClickSound ScreenStack::click_sound(render::Point at) const {
         return ClickSound::none;
     }
     const Screen& top = *screens_.back();
-    return top.click_sound(top.in_frame(unzoomed(at)));
+    const render::Point p = unzoomed(at);
+    // Beside a live box the screen below gets the click (button_at).
+    if (const auto live = top.live_box(); live && screens_.size() > 1 && !live->box.contains(top.in_frame(p))) {
+        const Screen& below = *screens_[screens_.size() - 2];
+        return below.click_sound(below.in_frame(p));
+    }
+    return top.click_sound(top.in_frame(p));
 }
 
 // A box passes input on: it closes, or stays while the screen below opens something.
