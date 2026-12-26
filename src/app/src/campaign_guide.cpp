@@ -682,6 +682,9 @@ bool CampaignGuide::key(const ui::InputEvent& event) {
 
 bool CampaignGuide::mouse(ui::InputEvent& event) {
     using Type = ui::InputEvent::Type;
+    if (layer_.second_click(event)) {  // also right after END GUIDE
+        return true;
+    }
     if (!running() || stack_.finished() || stack_.empty()) {
         return false;
     }
@@ -729,7 +732,9 @@ bool CampaignGuide::mouse(ui::InputEvent& event) {
     }
     const std::string_view name = stack_.top()->name();
     if (event.button == ui::MouseButton::right) {
-        return name == "tactical" || name == "build";  // everywhere else it only explains
+        // In a battle it turns the ship, and some screens it leaves. Everywhere else it only explains.
+        return name == "tactical" ||
+               (event.type == Type::mouse_down && stack_.top()->left_by_right_click(stack_.top()->in_frame(event.pos)));
     }
     if (event.type != Type::mouse_down || event.button != ui::MouseButton::left) {
         return true;  // the wheel and the middle button would move what is marked
@@ -971,11 +976,18 @@ void CampaignGuide::point_on_map(const Now& now) {
         }
     }
     map->point_out(star, fleet);
+    pointed_ = star || fleet;
 }
 
 void CampaignGuide::draw(ui::Surface& surface) {
     if (!running() || stack_.finished() || stack_.empty() || stack_.fading()) {
         layer_.hide();
+        if (!running() && pointed_ && !stack_.empty()) {  // what the map marked last must not outlive the guide
+            if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(stack_.top())) {
+                map->point_out(std::nullopt, std::nullopt);
+                pointed_ = false;
+            }
+        }
         return;
     }
     if (map_looks()) {

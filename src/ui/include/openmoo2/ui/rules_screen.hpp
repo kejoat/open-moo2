@@ -67,6 +67,9 @@ public:
     // A row or line counts where the button is let go (docs/re/input-fields.md): the whole screen is one field.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_, scroller_); }
     [[nodiscard]] bool drag_from(render::Point press) const override { return scroller_.track().contains(press); }
+    [[nodiscard]] bool left_by_right_click(render::Point at) const override {
+        return !preset_at(at) && !page_at(at) && !row_at(at);  // on one of these: its help box
+    }
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }

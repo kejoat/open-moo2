@@ -365,6 +365,9 @@ void ColoniesListScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) cons
             const render::Rect field = list_name_field(row, layout_);
             // The words without the lines of the table.
             give(out, TutorialMarkKind::line, field, {{field.x, field.y + 3, field.w - 3, field.h - 7}});
+            if (state_.summary) {  // a right click has opened it: the next click anywhere only closes it
+                out.field = {0, 0, canvas_width(), canvas_height()};
+            }
             return;
         }
     }
