@@ -292,12 +292,31 @@ stays without a caller. Without points 1 to 5 the same game can go on differentl
 10. **Classic:** a test that a campaign with a script starts none there, and that a game without a script draws the same
     numbers and writes the same save as before.
 
-## 10. Open besides
+## 10. Known faults of Lua 5.5.1
+
+The newest release has 12 faults on its own list (www.lua.org/bugs.html, read on 2026-12-26). **No script in the room can
+reach one that concerns memory.** Those need a part of Lua that the room does not have, and two are repaired all the same:
+
+| Number | What it is about | In the room |
+|---|---|---|
+| 5 | tables that let go of their entries, while memory is short | not reachable: the room has no such tables, also not when a script asks for one later |
+| 9 | the text of an error, while memory is short | was reachable; repaired in the port (#709) |
+| 10 | the arguments of a function that got no stack | not reachable: only the library `debug` can ask for them. Repaired in the port as well, so that a later function cannot open the way |
+| 12 | a file that is closed while it is read | not reachable: no files, and nothing of a script runs when garbage is collected |
+| 8 | the name of a type in the text of an error | not reachable: needs a function that runs when garbage is collected |
+| 4, 6 | closing coroutines | not reachable: no coroutines |
+| 1 | settings of the garbage collector | not reachable: a script cannot change them |
+| 2, 3 | a loop whose end is not a number; the sign of zero | reachable, no harm to memory, the same result on every PC |
+| 7 | what `debug` says about a call | not reachable: no `debug` |
+| 11 | very large exponents in numbers with base 16 | not in the program: numbers are read by the C library |
+
+The tests are in `tests/scripting/room/known_faults_test.cpp`. The list is read again before scripts of strangers are
+offered, with every new version of Lua, and whenever the room gets a new function.
+
+## 11. Open besides
 
 1. Pages for authors in English and German.
 2. macOS: the reference script has not been compared there (no build for it yet).
-3. The list of known faults of Lua 5.5.1 was read on 2026-12-26 (`portfile.cmake` says what was done about each). Read it
-   again before scripts of strangers are offered, and with every new version of Lua.
 
 Reviews so far: two independent ones (#636, #934), a third look at their repairs (#1023), two readers of the whole room
 (2026-12-25), and one reading while everything was put together (2026-12-26). What they found is repaired: #657 to #660,
