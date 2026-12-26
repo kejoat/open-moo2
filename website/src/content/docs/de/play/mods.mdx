@@ -1,0 +1,65 @@
+---
+title: Mods
+description: Was ein Mod ist, wie du einen ins Spiel bringst, einschaltest, mehrere ordnest und einen entfernst, und warum ein Spiel ohne seinen Mod weitergeht.
+sidebar:
+  order: 14
+---
+
+import PageNotes from '../../../../components/PageNotes.astro';
+
+Ein Mod ist eine Datei von einem anderen Spieler, die das Spiel ändert: heute **Zahlen der Regeln**, etwa was ein Gebäude kostet oder wie oft der Rat
+tagt. Mods gehören zum Remake. Classic ist das Original und hat keine.
+
+## Einlegen und einschalten
+
+1. Kopiere die Datei (sie endet auf `.ommod`) in den Ordner `mods`:
+
+| System | Ordner |
+| --- | --- |
+| Windows | `%APPDATA%\OpenMOO2\mods` |
+| Linux | `~/.local/share/OpenMOO2/mods` |
+| Portable Version | der Ordner `mods` in `userdata` neben dem Programm |
+
+2. Öffne das Fenster **Mods**: im Hauptmenü (Taste D) oder im Menü eines laufenden Spiels (Taste M). Ist es leer, nennt es den Ordner.
+3. Klicke auf den Schalter vor dem Mod.
+4. Beginne ein **neues Spiel**. Das Fenster mit den Regeln nennt die Mods, die zählen.
+
+Ein Mod zählt ab dem nächsten neuen Spiel. Das Spiel, das du gerade spielst, behält seine eigenen Regeln.
+
+## Das Fenster
+
+- Die Zeichen rechts sagen, was in einem Mod steckt: Regeln, Namen, Töne, Bilder. Noch zählen nur die Regeln; ein Mod mit den anderen
+  funktioniert, aber ohne sie.
+- Unter der Liste steht, was der gewählte Mod tut. DETAILS zeigt, wer ihn gemacht hat, seine Lizenz, alle Hinweise und seine Prüfnummer.
+- **Ein grauer Mod funktioniert nicht.** Der Text sagt, warum: ein Fehler in der Datei, er braucht eine neuere Version des Spiels, oder Skripte, die
+  später kommen.
+- HÖHER und TIEFER ändern die Reihenfolge. Wollen zwei Mods dieselbe Zahl, **gewinnt der untere**; der Text sagt es.
+- Tasten: Pfeile wählen, Enter schaltet, Umschalt mit einem Pfeil verschiebt den Mod, Escape geht zurück.
+
+Ein Mod kann einen anderen brauchen oder sich mit ihm nicht vertragen. Dann zählt er nicht, und das Fenster sagt, warum. Auch ein neues Spiel sagt es
+dir, bevor es beginnt.
+
+## Dein Spiel braucht die Datei nicht
+
+Der Spielstand enthält die geänderten Zahlen selbst. Du kannst einen Mod löschen, ändern oder eine neuere Version nehmen: Ein begonnenes Spiel geht
+weiter wie bisher, auch auf dem Computer eines Freundes, der den Mod nicht hat. In der Ladeliste steht bei so einem Spiel hinter dem Datum das Wort
+„Mods“.
+
+Eine neue Version eines Mods zählt für das nächste neue Spiel, sobald du sie wieder eingeschaltet hast.
+
+## Ist das sicher?
+
+- Ein Mod enthält kein Programm. Das Spiel liest die Datei, ohne sie zu entpacken, prüft Größe, Namen und Zahlen und lehnt alles ab, wenn eines davon
+  falsch ist.
+- Zahlen haben Grenzen. Ein seltsamer Mod kann ein langweiliges oder sehr schweres Spiel ergeben, aber weder deinen Computer noch deine anderen
+  Spielstände beschädigen.
+- Das Projekt prüft und sammelt keine fremden Mods und bietet keine an. Um eine Datei mit der eines Freundes zu vergleichen, vergleicht die
+  Prüfnummern in DETAILS.
+- Ganz ohne Mods starten: `openmoo2 --no-mods`.
+
+## Selbst einen machen
+
+Dafür brauchst du zehn Minuten und einen Texteditor: [die Anleitung für Autoren](https://github.com/kejoat/open-moo2/blob/main/docs/modding/README.de.md).
+Ein Beispiel liegt bei den Quellen.
+
+<PageNotes checked="in OpenMOO2 (2026-12-26)." words="Mod, Mods, ommod, Modding, Regeln ändern, Mod installieren, Reihenfolge, Konflikt, Ordner, Prüfnummer, Hash, SHA-256" />

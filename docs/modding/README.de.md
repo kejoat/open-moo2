@@ -1,0 +1,31 @@
+# Mods für OpenMOO2 machen
+
+[English](README.md)
+
+Ein Mod ändert das Spiel ohne eigenes Programm: Er ist eine Datei mit **Zahlen**, die an die Stelle der Zahlen des Spiels treten. Mods gehören zum
+Remake; Classic ist das Original und öffnet ihren Ordner nie.
+
+| Du willst | Seite |
+|---|---|
+| in zehn Minuten deinen ersten Mod machen | [`getting-started.de.md`](getting-started.de.md) |
+| `mod.json`, Ordner, Grenzen, Reihenfolge und Meldungen nachschlagen | [`package.md`](package.md) (englisch) |
+| die Zahl finden, die du ändern willst | [`rules.md`](rules.md) (englisch) |
+| einen fertigen ansehen | [`examples/mods/busy-yards`](../../examples/mods/busy-yards/README.md) |
+
+## Was heute geht
+
+- **Zahlen der Regeln:** 341 Tabellen mit fast 10.000 Zahlen: Kosten und Platz von Bauteilen, Schaden, Gebäude, Forschung, Wachstum,
+  Wahrscheinlichkeiten von Ereignissen, die Galaxie, der Rat, die Computerspieler.
+- Noch nicht: Namen, Töne, Bilder (solche Dateien dürfen schon im Mod liegen; sie bleiben mit einem Hinweis weg) und Skripte (so ein Mod wird
+  abgelehnt).
+- Für 1.0 nicht geplant: neue Völker, Technologien, Gebäude oder Schiffsgrößen neben denen des Originals.
+
+## Worauf sich ein Spieler verlassen kann
+
+- Ein Mod zählt **ab dem nächsten neuen Spiel**. Das Spiel behält die geänderten Zahlen in seinem Spielstand. Es geht weiter, wenn der Mod gelöscht,
+  geändert oder durch eine neuere Version ersetzt wird, auch auf einem anderen Computer.
+- Eine Datei mit einem Fehler ändert gar nichts, und das Fenster sagt mit Datei und Zeile, was falsch ist.
+- Ein Mod enthält kein Programm. Das Spiel liest ihn, ohne ihn auf die Festplatte zu entpacken.
+
+Das Projekt bietet keine fremden Mods an und führt keine Liste. Du gibst deine Datei selbst weiter. Was du hineintust und ob du es darfst, ist deine
+Sache; unsere Beispiele enthalten nur eigene Arbeit.
