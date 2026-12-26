@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
@@ -396,6 +397,29 @@ TEST_CASE("rules screen: another language, chosen with F10, counts at once, also
     ui::InputEvent up;
     up.key = ui::Key::up;
     galaxy->handle(up);
+    CHECK(galaxy->language() == Language::english);
+}
+
+// The window over an imported save, the one of a campaign and the one of the settings are told nothing (#1296).
+TEST_CASE("rules screen: a window that nobody tells follows another language, too (#1296)", "[ui][rules][language]") {
+    struct Back {
+        ~Back() { ui::set_access_look({}, Language::english); }
+    } back;
+    ui::set_access_look({}, Language::english);
+    ui::RulesScreen rules(
+        nullptr, sim::rule_option_registry(), RuleMode::remake, {},
+        [](const std::vector<std::string>&) { return ui::Transition::stay(); }, Language::english);
+    rules.offer_galaxy_settings();
+    CHECK(rules.language() == Language::english);
+    ui::set_access_look({}, Language::german);
+    ui::InputEvent g;
+    g.key = ui::Key::character;
+    g.character = 'g';
+    const ui::Transition opened = rules.handle(g);
+    CHECK(rules.language() == Language::german);
+    auto* galaxy = dynamic_cast<ui::GalaxySettingsScreen*>(opened.next.get());
+    REQUIRE(galaxy != nullptr);
+    ui::set_access_look({}, Language::english);
     CHECK(galaxy->language() == Language::english);
 }
 
