@@ -341,6 +341,8 @@ are exact (all pixels of rows and pops equal in six captures).
   with its effects on other buildings and the population limit; the draws of that are not the game's (the screen runs on a generator state of its own). YES removes the building, adds the money, recalculates the colony; the
   place shows a ruin until the screen is entered again, a sold satellite makes the screen place everything anew. A right click on a building
   shows its description ("Boxes").
+- **The yard sold while a ship is refitted in it** (*verified* 2026-12-26, a battleship with its officer aboard): the question names only the price. With YES the list loses the refit and the ship is gone at once (mode 5), without a word. **Its officer
+  keeps the post on the lost ship:** status 1 and the ship's number stay, also after the turn, the officers' page names the lost ship under the portrait, and the pay goes on. POOL sets the officer free.
 - **Keys** (*verified*): `<` next colony and `>` previous colony (in the order of the records), `a` auto build, `b` BUY, E 0x158 LEADERS, Escape
   RETURN. The letter of the CHANGE button does nothing: a hidden field with the same key (a check for a cheat word) is registered before the
   button. Enter is a click at the pointer, on every screen looked at. The remake does the same in Classic; in Remake mode Enter leaves the

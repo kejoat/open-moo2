@@ -134,6 +134,8 @@ Remake file: `HOF.M2` in the user's folder, or beside a named configuration file
 
 - The end of a game changes no save: slot 10 is the same file as before. Back in the main menu CONTINUE is lit when slot 10 holds a game and loads it;
   without that file it is grey.
+- **The table looked at before the first game ends** (*verified* 2026-12-26): HALL OF FAME in the main menu without a `HOF.M2` writes the made-up table; a game won in the same run then loads that file, so the **lowest** made-up entry drops
+  out (395 went, 1555 stayed), not the best one as in a run without a look.
 - **All humans of a hot seat game beaten:** the losing clip starts, then the page of the first human. Seen by loading such a save: the
   turn goes on by itself because no human is left. The clip was cut short in the run, so its full length was not watched.
 - **The invaders' home with Tactical Combat off:** the battle's report over the map (no film was seen before it), then the invaders' clip and the winning clip, the page with

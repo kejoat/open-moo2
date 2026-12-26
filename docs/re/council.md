@@ -131,6 +131,8 @@ that is not over (no case) simply goes on. Ways a game ends, in short: the human
 defeats the extra enemy's home star (3: `battle_outcome` 0xE938C sets the flag +0x1F0 of the winning attacker when the battle is at the extra star, number = star
 count), or a council ruling is accepted (4, 5). Capturing the Orion planet only sets flag +0x1EF (a score part).
 
+*Verified* 2026-12-26 with two and three humans at one computer: cases 2 and 3 name the winner whoever sits at the computer ([`hotseat.md`](hotseat.md) "The end").
+
 *Live* (case 2 above): accept -> the loser clip ran (frame count 387 read from the open stream) for a human who accepted another empire's election.
 
 ## 7. Consumers of `session`

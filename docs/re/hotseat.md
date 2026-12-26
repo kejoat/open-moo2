@@ -229,8 +229,18 @@ nor after the turn.
 - **Two humans:** the mode becomes 0 and the map of the one who is left fades in at once, without the choice of the next player and whoever sits there;
   then his news open, with the story of the fallen empire.
 
-When no human lives the losing end plays (*verified*: the score page and the table for the empire at the computer; the clip *static*); when one empire is left, or somebody takes the last enemy's home star, the ends of a single game play
-(*static*, [`council.md`](council.md) section 6).
+When no human lives the losing end plays (*verified*: the score page and the table for the empire at the computer; the clip *static*).
+
+**A human wins** (*verified* 2026-12-26, two and three humans, Tactical Combat off): the end of a single game plays once, right after the turn, over whoever sits there.
+Nobody is called, the choice of the next player does not come back, and the others are told nothing. The page, the message and the line of the hall of fame are the winner's.
+
+| How | Clips | Seen with |
+|---|---|---|
+| one empire is left: the others lost their last colony in this turn | `GENWINFN` | the second human wins while the first ends the turn last (three humans), and two humans both ways round |
+| the last enemy is another human and loses his last colony in a battle | `GENWINFN`; the page counts the beaten empire and its people | question, notice, report and ground battle over the attacker's map; the first human had ended the turn last |
+| the home of the invaders is beaten, everybody else lives | `ANWINFIN`, `GENWINFN` | no question; the report stands over the map of the human who ended the turn last, who is not the winner |
+
+Classic does the same in all three (same clips, page and line; the same 17 of 80 ships lost at the invaders' home).
 
 ## Fades and sounds (*verified* 2026-12-24)
 
