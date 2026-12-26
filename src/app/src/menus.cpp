@@ -46,6 +46,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_options_screen(Session& 
 }
 
 ui::Transition open_menu_page(Session& session, ui::MenuWord page) {
+    if (page == ui::MenuWord::mods) {
+        return session.open_mods ? session.open_mods() : ui::Transition::stay();
+    }
     const auto to = ui::menu_page(page);
     OPENMOO2_LOG_DEBUG("app", "menus: page {}", ui::menu_word(page).en);
     return to && session.settings_page ? session.settings_page(*to) : ui::Transition::stay();

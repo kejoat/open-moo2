@@ -35,6 +35,13 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
   hash and the original-parity tests run with "None". The registry code that implements an option must therefore
   guard its change behind the option and leave the "off" path untouched.
 
+## One way to the rules, and the numbers of mods
+
+`app::play_rules(session)` gives the rules of the running game, `app::new_game_rules(session)` those of a game that is being set up, `app::race_rules` and
+`app::new_game_race_rules` the costs of the race picks. Since #158 the tables belong to the **game**, too: the lines `Sidecar::rule_changes` (from mods or a
+save) are laid over the program's tables once and kept, then the switches come on top. `rules_identity(session)` is the number of the rules a save or a recording
+notes. Without changed numbers everything is the same object as before.
+
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of

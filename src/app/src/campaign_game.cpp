@@ -248,6 +248,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> generate_map(const Options& o
         own.save_to.clear();
     }
     session.new_game_rule_options = campaign::options_for(c, station.map);
+    session.new_game_mods = {};  // as in start_campaign(), for every further map
     const NewGameChoices human{.race = static_cast<std::uint8_t>(c.race),
                                .ruler_name = seat.ruler,
                                .banner = static_cast<std::uint8_t>(seat.banner),
@@ -686,6 +687,7 @@ Expected<ui::Transition, std::string> start_campaign(const Options& options, Ses
         return Unexpected<std::string>{std::format("the campaign cannot be played:\n{}", wide)};
     }
     session.campaign_start.reset();
+    session.new_game_mods = {};  // of a new game that was not begun: the author sets the rules (S57)
     const std::uint32_t seed = options.seed.value_or(clock_seed());
     const campaign::Campaign& c = package->campaign;
     if (!c.open.levels[static_cast<std::size_t>(level)] && !c.open.at(campaign::StartOption::game_level).asked()) {

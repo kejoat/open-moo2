@@ -88,6 +88,17 @@ SavedRules check_saved_rules(const save::LoadedSave& loaded, const RulesOfGame& 
                                              "as it is.",
                                              what)};
     }
+    // The numbers of the game's mods stand in the save (#158). Tables of another program may have other places.
+    if (const std::string fault = rules ? rules.fault(sc.rule_changes) : std::string{}; !fault.empty()) {
+        return {.answer = RulesAnswer::refuse,
+                .log = std::format("refused, its {} changed numbers do not fit the rule tables: {}",
+                                   sc.rule_changes.lines().size(), fault),
+                .text = german ? "Dieses Spiel hat eigene Zahlen von Mods, die zu den Regeltabellen dieser Version von "
+                                 "OpenMOO2 nicht passen. Der Spielstand bleibt, wie er ist."
+                               : "This game has numbers of its own from mods, which do not fit the rule tables of this "
+                                 "version of OpenMOO2. The saved game stays as it is."};
+    }
+    const std::string here = rules ? rules.identity(sc.rule_changes).rules_hash : std::string{};
     // Switches this program has no more, or not yet. They stay in the save. One with a minus is off (#1030): without it
     // the game is the same.
     std::vector<std::string> strange;
@@ -96,7 +107,7 @@ SavedRules check_saved_rules(const save::LoadedSave& loaded, const RulesOfGame& 
             strange.push_back(id);
         }
     }
-    const bool other = rules && !sc.rules_hash.empty() && sc.rules_hash != rules.identity().rules_hash;
+    const bool other = rules && !sc.rules_hash.empty() && sc.rules_hash != here;
     const Version own = version();
     const bool newer = written_by_newer(sc);
     if (!other && strange.empty()) {
@@ -105,7 +116,7 @@ SavedRules check_saved_rules(const save::LoadedSave& loaded, const RulesOfGame& 
     SavedRules out{.answer = RulesAnswer::log};
     if (other) {
         out.log = std::format("saved with the rules {:.16}{} by version {}, this program has {:.16}{}", sc.rules_hash,
-                              sc.own_rules ? " (own tables)" : "", sc.remake_version, rules.identity().rules_hash,
+                              sc.own_rules ? " (own tables)" : "", sc.remake_version, here,
                               rules.identity().own ? " (own tables)" : "");
     }
     if (!strange.empty()) {

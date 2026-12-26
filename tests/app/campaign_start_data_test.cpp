@@ -276,7 +276,7 @@ TEST_CASE("campaign start: German data has German names on the buttons of both r
     Program p{dir};
     const bool german = p.session.assets->language() == static_cast<unsigned>(formats::Language::german);
     CAPTURE(german);
-    const auto art = ui::load_race_select_art(*p.session.assets, p.session.rules.race());
+    const auto art = ui::load_race_select_art(*p.session.assets, app::new_game_race_rules(p.session));
     REQUIRE(art);
     // How many pixels of the first people's button are not the painted ones.
     const auto other = [&] {
@@ -330,7 +330,7 @@ TEST_CASE("campaign start: an own race within the limits of the sample (needs MO
     clear.key = ui::Key::character;
     clear.character = 'c';
     p.stack.handle(clear);
-    CHECK(race().picks_left(p.session.rules.race()) == 6);
+    CHECK(race().picks_left(app::new_game_race_rules(p.session)) == 6);
     // Pick 17 is the ability 8 of the sheet, and the third step of the industry is pick 3.
     for (const ui::CustomOption& o : ui::custom_options()) {
         const bool closed = (o.kind == ui::CustomOptionKind::ability && o.index == 8) ||
@@ -342,7 +342,7 @@ TEST_CASE("campaign start: an own race within the limits of the sample (needs MO
             REQUIRE(p.top() == "custom-race");
         }
     }
-    CHECK(race().picks_left(p.session.rules.race()) == 6);
+    CHECK(race().picks_left(app::new_game_race_rules(p.session)) == 6);
     p.press(ui::Key::escape);  // back to the pictures, then to the races
     REQUIRE(p.top() == "race-select");
     CHECK(p.screen<ui::RaceSelectScreen>().state().picture_mode);
@@ -675,7 +675,7 @@ TEST_CASE("campaign start: an own race gives back no more than the campaign says
     const Changes none{{R"("race": 3)", R"("race": "own", "own_race": { "picks": 50, "give_back": 0 })"}};
     // The first race of the game that has a weak side.
     Program p{dir};
-    const sim::RaceRules rules = p.session.rules.race();
+    const sim::RaceRules rules = app::new_game_race_rules(p.session);
     int weak = -1;
     REQUIRE(p.start_with("one-map", none).empty());
     for (int race = 0; race < 13 && weak < 0; ++race) {

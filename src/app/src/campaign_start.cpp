@@ -66,8 +66,8 @@ public:
     // The first window, or the campaign itself.
     Expected<ui::Transition, std::string> open() {
         const campaign::Open& races = c().open.at(StartOption::race);
-        own_fits_ =
-            !races.allows(campaign::kOwnRace) || sim::any_race_fits(session_.rules.race(), race_limits(c().open.own));
+        own_fits_ = !races.allows(campaign::kOwnRace) ||
+                    sim::any_race_fits(new_game_race_rules(session_), race_limits(c().open.own));
         if (!own_fits_) {
             OPENMOO2_LOG_WARN("app", "campaign {}: no own race fits {} picks and {} given back", package_->campaign.id,
                               c().open.own.picks, c().open.own.give_back);
@@ -115,7 +115,7 @@ public:
         }
         sim::CustomRace race = sim::CustomRace::from_picks(*choices_.picks);
         race.limits = race_limits(c().open.own);
-        const sim::RaceRules& rules = session_.rules.race();
+        const sim::RaceRules& rules = new_game_race_rules(session_);
         if (!race.acceptable(rules)) {
             return std::format("the own race costs {} picks, {} are allowed",
                                race.limits.picks - race.picks_left(rules), race.limits.picks);
@@ -397,7 +397,7 @@ private:
     // ---- the race ----
     // `back` = come here by Escape: the portrait is there at once.
     Window races(bool back) {
-        auto art = ui::load_race_select_art(*session_.assets, session_.rules.race());
+        auto art = ui::load_race_select_art(*session_.assets, new_game_race_rules(session_));
         if (!art) {
             return Unexpected<std::string>{art.error()};
         }
@@ -446,7 +446,7 @@ private:
 
     // ---- an own race: its picture, then its picks ----
     Window pictures() {
-        auto art = ui::load_race_select_art(*session_.assets, session_.rules.race());
+        auto art = ui::load_race_select_art(*session_.assets, new_game_race_rules(session_));
         if (!art) {
             return Unexpected<std::string>{art.error()};
         }
@@ -479,7 +479,7 @@ private:
     }
     Window sheet() {
         const auto picture = static_cast<std::uint8_t>(std::max(choices_.picture, 0));
-        auto art = ui::load_custom_race_art(*session_.assets, session_.rules.race(), picture);
+        auto art = ui::load_custom_race_art(*session_.assets, new_game_race_rules(session_), picture);
         if (!art) {
             return Unexpected<std::string>{art.error()};
         }

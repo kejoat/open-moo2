@@ -412,6 +412,14 @@ struct Session {
     // The rule options chosen in the Rules window for the game being started (sorted ids, ADR 0006); start_new_game
     // puts them into the sidecar.
     std::vector<std::string> new_game_rule_options{};
+    // What the switched-on mods change in the game being started (#158, Remake only; app/mod_choice.hpp fills it).
+    NewGameMods new_game_mods{};
+    std::vector<std::string> new_game_mod_names{};  // of those that count, for the Rules window
+    // The player's choice in the window Mods (ComfortSettings::mods) and who keeps it. Unset in tests.
+    std::vector<std::string> mods{};
+    std::function<void(const std::vector<std::string>&)> remember_mods{};
+    // Opens the window Mods; set by run() in the Remake.
+    std::function<ui::Transition()> open_mods{};
     // An original save was imported into the Remake format without a sidecar (#203): the Rules window is offered once
     // before the game continues (run() pushes it, open_import_rules_screen builds it); Accept stores the choice.
     bool rules_choice_pending = false;

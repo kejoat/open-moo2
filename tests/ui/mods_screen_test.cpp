@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The window Mods (#158): switching, moving, a mod that does not work, an empty list. No game data needed.
+#include "openmoo2/ui/mods_screen.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace openmoo2;
+using namespace openmoo2::ui;
+
+namespace {
+
+// A list that does what the program does: a click switches, a move swaps two rows.
+struct Shelf {
+    std::vector<ModRow> rows{};
+    std::vector<std::string> calls{};
+
+    explicit Shelf(std::size_t count) {
+        for (std::size_t i = 0; i < count; ++i) {
+            rows.push_back({.title = "Mod " + std::to_string(i), .usable = i != 1});
+        }
+    }
+    ModsScreen screen() {
+        return {nullptr,
+                rows,
+                "nothing",
+                Language::english,
+                {.toggle =
+                     [this](std::size_t row) {
+                         calls.push_back("toggle " + std::to_string(row));
+                         rows[row].on = !rows[row].on;
+                         return rows;
+                     },
+                 .move =
+                     [this](std::size_t row, bool down) {
+                         calls.push_back((down ? "down " : "up ") + std::to_string(row));
+                         std::swap(rows[row], rows[down ? row + 1 : row - 1]);
+                         return rows;
+                     }}};
+    }
+};
+
+InputEvent key(Key k, char c = 0, bool shift = false) {
+    InputEvent e;
+    e.type = InputEvent::Type::key_down;
+    e.key = k;
+    e.character = c;
+    e.shift = shift;
+    return e;
+}
+InputEvent mouse(InputEvent::Type type, render::Rect at, MouseButton button = MouseButton::left) {
+    InputEvent e;
+    e.type = type;
+    e.button = button;
+    e.pos = {at.x + at.w / 2, at.y + at.h / 2};
+    return e;
+}
+Transition press(ModsScreen& screen, ModsButton button) {
+    (void)screen.handle(mouse(InputEvent::Type::mouse_down, mods_button_rect(button)));
+    return screen.handle(mouse(InputEvent::Type::mouse_up, mods_button_rect(button)));
+}
+using Calls = std::vector<std::string>;
+
+}  // namespace
+
+TEST_CASE("window Mods: keys choose, switch and move", "[ui][mods]") {
+    Shelf shelf(3);
+    ModsScreen screen = shelf.screen();
+    CHECK(screen.chosen() == 0U);
+    (void)screen.handle(key(Key::up));
+    CHECK(screen.chosen() == 0U);
+    (void)screen.handle(key(Key::space));
+    CHECK(screen.rows()[0].on);
+    (void)screen.handle(key(Key::enter));
+    CHECK_FALSE(screen.rows()[0].on);
+    (void)screen.handle(key(Key::down, 0, true));  // the mark stays on the mod that is moved
+    CHECK(screen.chosen() == 1U);
+    CHECK(screen.rows()[1].title == "Mod 0");
+    (void)screen.handle(key(Key::character, '+'));
+    CHECK(screen.chosen() == 2U);
+    (void)screen.handle(key(Key::character, '+'));  // it is the last one
+    (void)screen.handle(key(Key::character, '-'));
+    CHECK(screen.chosen() == 1U);
+    CHECK(shelf.calls == Calls{"toggle 0", "toggle 0", "down 0", "down 1", "up 2"});
+    CHECK(screen.handle(key(Key::escape)).kind == Transition::Kind::pop);
+}
+
+TEST_CASE("window Mods: the switch in front of a mod, the rest of its line, the buttons", "[ui][mods]") {
+    Shelf shelf(12);
+    ModsScreen screen = shelf.screen();
+    (void)screen.handle(mouse(InputEvent::Type::mouse_down, mod_row_rect(4)));
+    CHECK(screen.chosen() == 4U);
+    CHECK(shelf.calls.empty());
+    (void)screen.handle(mouse(InputEvent::Type::mouse_down, mod_switch_rect(2)));
+    CHECK(screen.chosen() == 2U);
+    CHECK(screen.rows()[2].on);
+    CHECK(press(screen, ModsButton::up).kind == Transition::Kind::stay);
+    CHECK(screen.chosen() == 1U);
+    CHECK(press(screen, ModsButton::down).kind == Transition::Kind::stay);
+    CHECK(shelf.calls == Calls{"toggle 2", "up 2", "down 1"});
+    CHECK(press(screen, ModsButton::back).kind == Transition::Kind::pop);
+    CHECK(screen.click_sound({mod_row_rect(0).x + 40, mod_row_rect(0).y + 5}) == ClickSound::field);
+    // The buttons stand inside the panel and do not touch.
+    for (std::size_t b = 0; b < kModsButtons; ++b) {
+        const render::Rect r = mods_button_rect(static_cast<ModsButton>(b));
+        CHECK(r.x >= kModsPanel.at.x);
+        CHECK(r.x + r.w <= kModsPanel.at.x + kModsPanel.rect().w);
+        CHECK((b == 0 || r.x >= mods_button_rect(static_cast<ModsButton>(b - 1)).x + r.w));
+    }
+}
+
+TEST_CASE("window Mods: one that does not work cannot be switched on, only off", "[ui][mods]") {
+    Shelf shelf(3);
+    ModsScreen screen = shelf.screen();
+    (void)screen.handle(mouse(InputEvent::Type::mouse_down, mod_switch_rect(1)));
+    CHECK(shelf.calls.empty());
+    CHECK(screen.chosen() == 1U);
+    shelf.rows[1].on = true;
+    ModsScreen again = shelf.screen();
+    (void)again.handle(mouse(InputEvent::Type::mouse_down, mod_switch_rect(1)));
+    CHECK(shelf.calls == Calls{"toggle 1"});
+}
+
+TEST_CASE("window Mods: an empty list does nothing", "[ui][mods]") {
+    Shelf shelf(0);
+    ModsScreen screen = shelf.screen();
+    CHECK_FALSE(screen.chosen());
+    for (const Key k : {Key::up, Key::down, Key::enter, Key::space}) {
+        CHECK(screen.handle(key(k)).kind == Transition::Kind::stay);
+    }
+    for (const ModsButton b : {ModsButton::up, ModsButton::down, ModsButton::details}) {
+        CHECK(press(screen, b).kind == Transition::Kind::stay);
+    }
+    (void)screen.handle(mouse(InputEvent::Type::mouse_down, mod_switch_rect(0)));
+    CHECK(shelf.calls.empty());
+    CHECK(press(screen, ModsButton::back).kind == Transition::Kind::pop);
+}

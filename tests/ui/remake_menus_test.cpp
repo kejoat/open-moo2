@@ -284,14 +284,14 @@ TEST_CASE("menu arrows: rows of two, round at the ends, past buttons without use
     CHECK(next(6, ui::Key::up, true, 7) == 4U);
     CHECK(next(1, ui::Key::up, true, 7) == 6U);
     CHECK(next(2, ui::Key::down, true, 7) == 4U);
-    // The first four and Mods without use: only the others are reached.
+    // The first four and the eleventh without use: only the others are reached.
     const auto pages = [](std::size_t b) { return b >= 4 && b != 10; };
     CHECK(ui::next_menu_button(std::nullopt, ui::Key::down, 12, false, pages) == 4U);
     CHECK(ui::next_menu_button(8, ui::Key::down, 12, false, pages) == 4U);
     CHECK(ui::next_menu_button(3, ui::Key::down, 12, false, [](std::size_t) { return false; }) == 3U);
 }
 
-TEST_CASE("main menu of the Remake: nine buttons, the new ones act, Mods does not", "[ui][menus]") {
+TEST_CASE("main menu of the Remake: nine buttons, and the new ones act", "[ui][menus]") {
     using B = ui::MenuButton;
     std::vector<B> pressed;
     std::vector<MenuWord> explained;
@@ -314,12 +314,13 @@ TEST_CASE("main menu of the Remake: nine buttons, the new ones act, Mods does no
         CHECK(places[row].button == order[row]);
         pressed.clear();
         click(menu, middle(places[row].rect));
-        CHECK(pressed == (order[row] == B::mods ? std::vector<B>{} : std::vector<B>{order[row]}));
+        CHECK(pressed == std::vector<B>{order[row]});
     }
     // Lit under the pointer, a dimmed one never.
+    menu.set_enabled(B::continue_game, false);
     menu.handle(mouse(ui::InputEvent::Type::mouse_move, middle(places[5].rect)));
     CHECK(menu.state().hover == B::options);
-    menu.handle(mouse(ui::InputEvent::Type::mouse_move, middle(places[6].rect)));
+    menu.handle(mouse(ui::InputEvent::Type::mouse_move, middle(places[0].rect)));
     CHECK_FALSE(menu.state().hover);
     // The new buttons explain themselves, the original's keep the player's help texts at their new places.
     for (const std::size_t row : {3U, 5U, 6U}) {
@@ -340,13 +341,13 @@ TEST_CASE("main menu of the Remake: keys", "[ui][menus]") {
         pressed.push_back(b);
         return ui::Transition::stay();
     });
-    for (const char c : {'o', 'a', 'm'}) {
+    for (const char c : {'o', 'a', 'm', 'd'}) {
         menu.handle(key(ui::Key::character, c));
     }
     menu.handle(key(ui::Key::escape));
-    CHECK(pressed == std::vector<B>{B::options, B::campaign, B::multi_player, B::quit_game});
+    CHECK(pressed == std::vector<B>{B::options, B::campaign, B::multi_player, B::mods, B::quit_game});
     pressed.clear();
-    // Without a saved game the first button with a use is New Game; the arrows go past Mods.
+    // Without a saved game the first button with a use is New Game; the arrows go past the others.
     menu.handle(key(ui::Key::enter));
     CHECK(pressed.empty());
     menu.handle(key(ui::Key::down));
@@ -354,6 +355,8 @@ TEST_CASE("main menu of the Remake: keys", "[ui][menus]") {
     menu.handle(key(ui::Key::up));
     CHECK(menu.state().hover == B::quit_game);
     menu.handle(key(ui::Key::up));
+    menu.handle(key(ui::Key::up));
+    CHECK(menu.state().hover == B::mods);
     menu.handle(key(ui::Key::up));
     CHECK(menu.state().hover == B::options);
     menu.handle(key(ui::Key::enter));
@@ -375,6 +378,7 @@ TEST_CASE("main menu of Classic: the original's six buttons, no new key", "[ui][
     }
     menu.handle(key(ui::Key::character, 'o'));
     menu.handle(key(ui::Key::character, 'a'));
+    menu.handle(key(ui::Key::character, 'd'));
     menu.handle(key(ui::Key::down));
     menu.handle(key(ui::Key::enter));
     CHECK(pressed.empty());
@@ -389,7 +393,8 @@ TEST_CASE("game menu of the Remake: twelve buttons", "[ui][menus]") {
         click(g.menu, game_button(b));
     }
     std::vector<std::string> expected{"new", "quit"};
-    expected.insert(expected.end(), kPages.begin(), kPages.end());  // Mods: nothing
+    expected.insert(expected.end(), kPages.begin(), kPages.end());
+    expected.emplace_back("MODS");
     CHECK(g.calls == expected);
     CHECK(click(g.menu, game_button(11)).kind == ui::Transition::Kind::pop);
     // A held button shows it; beside the buttons nothing is held; there is no volume bar any more.
@@ -400,7 +405,7 @@ TEST_CASE("game menu of the Remake: twelve buttons", "[ui][menus]") {
     g.menu.handle(mouse(ui::InputEvent::Type::mouse_up, {283, 165}));
     CHECK(g.menu.click_sound({283, 165}) == ui::ClickSound::none);
     CHECK(g.menu.click_sound(game_button(4)) == ui::ClickSound::button);
-    CHECK(g.menu.click_sound(game_button(10)) == ui::ClickSound::none);
+    CHECK(g.menu.click_sound(game_button(10)) == ui::ClickSound::button);
     // SAVE opens the original's page.
     click(g.menu, game_button(0));
     CHECK(g.menu.state().page == ui::GameMenuPage::save);
@@ -411,7 +416,9 @@ TEST_CASE("game menu of the Remake: keys and help", "[ui][menus]") {
     for (const char c : {'g', 'u', 'p', 'c', 'i', 'a', 'm'}) {
         g.menu.handle(key(ui::Key::character, c));
     }
-    CHECK(g.calls == kPages);
+    std::vector<std::string> expected = kPages;
+    expected.emplace_back("MODS");
+    CHECK(g.calls == expected);
     g.calls.clear();
     g.menu.handle(key(ui::Key::character, 'o'));  // the original's letter for its settings
     CHECK(g.calls == std::vector<std::string>{"GAMEPLAY"});

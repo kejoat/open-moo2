@@ -1221,6 +1221,13 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #tip_wait_all_told = false
 
+## The mods of the window Mods in their order: id and first digits of the file's number, with a minus in front
+## of those that are switched off. Only in the Remake; they count for the next new game.
+## Values: empty, or entries like the example with commas between them. Default: empty. Example: mods =
+## example.busy-yards:1a2b3c4d, -example.other:folder
+## Only in the Remake.
+#mods =
+
 ## Whether the question about the tutorial at the first start was answered.
 ## Values: true or false. Default: false. Example: tutorial_offered = true
 ## Only in the Remake.

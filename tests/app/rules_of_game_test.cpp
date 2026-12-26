@@ -99,7 +99,7 @@ TEST_CASE("rules of the game: without a switch every table is the one that was r
     CHECK(fresh->new_game.races == 1018);
     CHECK(fresh->galaxy.size_limits[0] == 1019);
     CHECK_FALSE(fresh->galaxy_options.any());
-    CHECK(s.rules.race().government_cost[0] == 1020);
+    CHECK(app::race_rules(s).government_cost[0] == 1020);
     CHECK(s.rules.identity().rules_hash == raw->rules_hash);
     CHECK(s.rules.identity().ruleset == raw->ruleset);
     CHECK(s.rules.identity().own == raw->own);
@@ -149,7 +149,7 @@ TEST_CASE("rules of the game: the switches of the running game are in them, neve
     s.rules = other.rules;
     CHECK(app::play_rules(other)->leaders.fix_navigator_text);
     CHECK_FALSE(app::play_rules(s)->leaders.fix_navigator_text);
-    CHECK(app::rules_of_file(s, std::vector<std::string>{"fix.combat.capture_crew"})->combat.fix_capture_crew);
+    CHECK(app::rules_of_file(s, std::vector<std::string>{"fix.combat.capture_crew"}, {})->combat.fix_capture_crew);
     CHECK_FALSE(app::play_rules(s)->combat.fix_capture_crew);
     // The tables themselves have not changed.
     CHECK_FALSE(raw->economy.fix_food_from_production);
@@ -197,7 +197,7 @@ TEST_CASE("rules of the game: no tables, and two threads that ask at once", "[ap
         for (int k = 0; k < 200; ++k) {
             const std::vector<std::string> none;
             right = right && app::play_rules(s)->economy.fix_garrison_limit &&
-                    !app::rules_of_file(s, none)->economy.fix_garrison_limit;
+                    !app::rules_of_file(s, none, {})->economy.fix_garrison_limit;
         }
         return right;
     };
