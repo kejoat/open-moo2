@@ -264,7 +264,9 @@ std::string_view to_string(SaveErrorCode code) noexcept {
 SaveLayout SaveLayout::of(const SaveFile& save) noexcept {
     return {.planet_slots = save.planets.size(),
             .star_slots = save.stars.size(),
-            .wide = save.players.size() > kPlayerSlots};
+            .wide = save.players.size() > kPlayerSlots,
+            .colony_slots = save.colonies.size(),
+            .ship_slots = save.ships.size()};
 }
 
 std::size_t SaveLayout::wide_tail_size() const noexcept {
@@ -281,6 +283,12 @@ Expected<SaveFile, SaveError> parse_save(Span data, std::string_view name, SaveL
                                      std::format("layout of {} planet and {} star slots is below the original's {} "
                                                  "and {}",
                                                  layout.planet_slots, layout.star_slots, kPlanetSlots, kStarSlots))};
+    }
+    if (layout.colony_slots < kColonySlots || layout.ship_slots < kShipSlots) {
+        return Unexpected{
+            make_error(SaveErrorCode::bad_table_size, name, 0,
+                       std::format("layout of {} colony and {} ship slots is below the original's {} and {}",
+                                   layout.colony_slots, layout.ship_slots, kColonySlots, kShipSlots))};
     }
     const std::size_t tail_at = layout.tail_offset();
     if (data.size() < tail_at + layout.wide_tail_size()) {
@@ -301,14 +309,14 @@ Expected<SaveFile, SaveError> parse_save(Span data, std::string_view name, SaveL
         }
     };
     const SaveLayout& l = layout;
-    table(s.colonies, kColonyOffset, l.colony_size(), kColonySlots,
+    table(s.colonies, kColonyOffset, l.colony_size(), l.colony_slots,
           [](auto& r, const Reader& v) { visit_colony(r, v); });
     table(s.planets, l.at(kPlanetOffset), kPlanetSize, l.planet_slots,
           [](auto& r, const Reader& v) { visit_planet(r, v); });
     table(s.stars, l.star_offset(), l.star_size(), l.star_slots, [](auto& r, const Reader& v) { visit_star(r, v); });
     table(s.players, l.at(kPlayerOffset), l.player_size(), l.player_slots(),
           [](auto& r, const Reader& v) { visit_player(r, v); });
-    table(s.ships, l.at(kShipOffset), kShipSize, kShipSlots, [](auto& r, const Reader& v) { visit_ship(r, v); });
+    table(s.ships, l.at(kShipOffset), kShipSize, l.ship_slots, [](auto& r, const Reader& v) { visit_ship(r, v); });
     // The table counts and the two parts without a description yet (kept as bytes).
     s.planet_count = read_u16(data, l.at(kPlanetCountOffset));
     s.star_count = read_u16(data, l.star_count_offset());
@@ -328,7 +336,7 @@ Expected<SaveFile, SaveError> parse_save(Span data, std::string_view name, SaveL
     } counts[] = {{l.at(kPlanetCountOffset), s.planet_count, l.planet_slots, "planet"},
                   {l.star_count_offset(), s.star_count, l.star_slots, "star"},
                   {l.at(kPlayerCountOffset), s.player_count, l.player_slots(), "player"},
-                  {l.at(kShipCountOffset), s.ship_count, kShipSlots, "ship"}};
+                  {l.at(kShipCountOffset), s.ship_count, l.ship_slots, "ship"}};
     for (const auto& c : counts) {
         if (c.value > c.slots) {
             return Unexpected{
@@ -343,17 +351,17 @@ Expected<SaveFile, SaveError> parse_save(Span data, std::string_view name, SaveL
 
 Expected<Bytes, SaveError> serialize_save(const SaveFile& s, std::string_view name) {
     const SaveLayout l = SaveLayout::of(s);
-    // The star and planet tables may be larger than the original's (a larger Remake galaxy), never smaller.
+    // Every table but that of the empires may be larger than the original's (SaveLayout), never smaller.
     const struct {
         std::size_t have;
         std::size_t want;
         bool at_least;
         const char* what;
-    } sizes[] = {{s.colonies.size(), kColonySlots, false, "colony"},
+    } sizes[] = {{s.colonies.size(), kColonySlots, true, "colony"},
                  {s.planets.size(), kPlanetSlots, true, "planet"},
                  {s.stars.size(), kStarSlots, true, "star"},
                  {s.players.size(), l.player_slots(), false, "player"},
-                 {s.ships.size(), kShipSlots, false, "ship"},
+                 {s.ships.size(), kShipSlots, true, "ship"},
                  {s.star_gap.size(), kPlayerCountOffset - kStarGapOffset, false, "star gap"},
                  {s.wide_tail.size(), l.wide_tail_size(), false, "values of the empires 8 to 12"}};
     for (const auto& c : sizes) {
@@ -371,7 +379,7 @@ Expected<Bytes, SaveError> serialize_save(const SaveFile& s, std::string_view na
     } counts[] = {{l.at(kPlanetCountOffset), s.planet_count, l.planet_slots, "planet"},
                   {l.star_count_offset(), s.star_count, l.star_slots, "star"},
                   {l.at(kPlayerCountOffset), s.player_count, l.player_slots(), "player"},
-                  {l.at(kShipCountOffset), s.ship_count, kShipSlots, "ship"}};
+                  {l.at(kShipCountOffset), s.ship_count, l.ship_slots, "ship"}};
     for (const auto& c : counts) {
         if (c.value > c.slots) {
             return Unexpected{
@@ -455,6 +463,12 @@ bool give_standard_size(SaveFile& save) {
 std::optional<SaveError> check_original_layout(const SaveFile& s, std::string_view name) {
     if (s.players.size() > kPlayerSlots) {
         return make_error(SaveErrorCode::not_original_layout, name, 0, std::string{kTooManyEmpires});
+    }
+    if (const SaveLayout l = SaveLayout::of(s); l.more_room()) {
+        return make_error(SaveErrorCode::not_original_layout, name, 0,
+                          std::format("the game has room for {} colonies and {} ships (a rule of the Remake for large "
+                                      "games); the original holds {} and {}",
+                                      l.colony_slots, l.ship_slots, kColonySlots, kShipSlots));
     }
     if (const SaveLayout l = SaveLayout::of(s); !l.original()) {
         return make_error(SaveErrorCode::not_original_layout, name, 0,

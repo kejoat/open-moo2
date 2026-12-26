@@ -308,7 +308,7 @@ Expected<MapMarks, std::string> parse_marks(std::span<const std::string> lines, 
         std::int64_t a = 0, b = 0, until = 0;
         constexpr std::int64_t kLast = 0xFFFF'FFFFLL;
         const bool numbers = !w.empty() && to_number(w[1], a) && to_number(w[2], b);
-        if (key == "ship" && numbers && a >= 0 && a < sim::kShipSlotCount && b >= 0 && b < groups &&
+        if (key == "ship" && numbers && a >= 0 && a < sim::kMostShipSlots && b >= 0 && b < groups &&
             (w[3] == "held" || w[3] == "free")) {
             ships.set_mark(static_cast<int>(a), sim::ship_mark(static_cast<int>(b), w[3] == "held"));
         } else if (key == "treaty" && numbers && a >= 0 && a < sim::kLockRow && b >= 0 && b < sim::kLockRow &&
