@@ -864,6 +864,17 @@ TEST_CASE("settings: a volume that is dragged stays where it is when a box opens
     }
 }
 
+TEST_CASE("settings: Down without a mark goes on from what is in sight, not from the top (#1391)", "[ui][settings]") {
+    Fixture f;
+    f.screen.handle(key(ui::Key::page_down));
+    REQUIRE_FALSE(f.screen.focus());
+    const std::size_t scrolled = f.screen.scroller().first();
+    REQUIRE(scrolled > 1);
+    f.screen.handle(key(ui::Key::down));
+    CHECK(f.screen.focus().value_or(0) > 0);
+    CHECK(f.screen.scroller().first() + 1 >= scrolled);  // at most the heading above it comes into sight
+}
+
 TEST_CASE("settings: after a page of scrolling Space changes a row in sight (#1387)", "[ui][settings]") {
     // Whether the marked row is one of the lines shown.
     const auto in_sight = [](const ui::SettingsScreen& s) {
