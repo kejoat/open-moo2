@@ -26,8 +26,7 @@ constexpr int kSpecialPictures = 8;  // fleet pictures: one per colour, then the
 // before drawing; the byte in the save is not used.
 std::uint8_t visible_owner(const Star& star, const Empire& viewer_empire, PlayerId viewer) noexcept {
     const auto counted = [&](std::size_t empire) {
-        return empire == viewer || viewer_empire.all_seeing || viewer_empire.galactic_lore ||
-               ((viewer_empire.known >> empire) & 1U) != 0;
+        return empire == viewer || viewer_empire.sees_everything() || ((viewer_empire.known >> empire) & 1U) != 0;
     };
     if (viewer < star.colonies.size() && star.colonies[viewer] > 0) {
         return static_cast<std::uint8_t>(viewer);
@@ -605,7 +604,7 @@ GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOption
         // An owner's colour needs a colony of the viewer or of an empire it has met; otherwise an explored star shows
         // its name in the plain colour (verified with save variants 2026-12-15, issues #74 and #91).
         sight.explored = is_empire && ((s.explored_by >> viewer) & 1U) != 0;
-        if (s.wormhole < state.galaxy.stars.size() && (sight.explored || me.all_seeing || me.galactic_lore)) {
+        if (s.wormhole < state.galaxy.stars.size() && (sight.explored || me.sees_everything())) {
             sight.wormhole_to = s.wormhole;
         }
         if (is_empire && s.relocation[viewer] < state.galaxy.stars.size()) {
@@ -620,7 +619,7 @@ GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOption
         }
         if (is_empire && viewer < state.empires.size()) {
             // A hired officer with the lore skill (+0xE75) sees as much as the all-seeing byte (+0x8BA), #286.
-            add_star_marks(sight, s, state, viewer, me.all_seeing || me.galactic_lore);
+            add_star_marks(sight, s, state, viewer, me.sees_everything());
         }
         v.stars.push_back(std::move(sight));
     }

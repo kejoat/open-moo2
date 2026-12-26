@@ -16,6 +16,7 @@
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/fleets_view.hpp"
 #include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/sim/sees_all.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -267,7 +268,7 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
     const sim::GalaxyView seen = sim::galaxy_view(*game, viewer, options);
     const sim::Economy economy(*state, rules);
     const Player& me = save.players[viewer];
-    const bool all_seeing = me.raw[kPlayerGalacticLoreOffset] != 0 || me.raw[kPlayerAllSeeingOffset] != 0;
+    const bool all_seeing = sim::empire_sees_all(me.raw);
     const int range = (3 * s16_at(me.raw, kPlayerShipRangeOffset)) / 2;
     const Context ctx{save, seen, viewer, me, all_seeing, range, static_cast<std::int64_t>(range) * range * 900};
     const bool light_gravity = me.raw[kPlayerLightGravityOffset] != 0;
