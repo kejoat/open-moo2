@@ -254,7 +254,8 @@ std::optional<std::string> check_design(const DesignRules& rules, DesignState st
         (spec.computer >= kDesignComputers || !known(rules.computer[static_cast<std::size_t>(spec.computer)][0]))) {
         return std::format("computer type {} is not known", spec.computer);
     }
-    // Weapons: a combination the slot already had stays allowed, anything else must be offered by the box.
+    // Weapons: a combination the slot already had stays allowed, and so do the modifications of its weapon with another
+    // arc or rack, since the weapon box leaves them on without showing them; anything else must be offered by the box.
     int once = 0;
     for (std::size_t j = 0; j < spec.weapons.size(); ++j) {
         const DesignWeaponSpec& w = spec.weapons[j];
@@ -283,8 +284,11 @@ std::optional<std::string> check_design(const DesignRules& rules, DesignState st
                                w.ammo, w.weapon);
         }
         constexpr int kExclusivePair = 6;  // modifications 1 and 2
-        if ((w.mods & ~offered_mods(rules, sd, state.players, player, w.weapon)) != 0 ||
-            (w.mods & kExclusivePair) == kExclusivePair) {
+        int allowed = offered_mods(rules, sd, state.players, player, w.weapon);
+        for (const DesignWeaponSpec& o : old.weapons) {
+            allowed |= o.weapon == w.weapon ? o.mods : 0;
+        }
+        if ((w.mods & ~allowed) != 0 || (w.mods & kExclusivePair) == kExclusivePair) {
             return std::format("weapon slot {}: weapon {} cannot have the modifications {:#x}", j + 1, w.weapon,
                                w.mods);
         }
