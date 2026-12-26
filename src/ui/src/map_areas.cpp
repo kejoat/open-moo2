@@ -237,6 +237,10 @@ void AreaPainter::draw(Surface& surface, const sim::GalaxyView& view, const MapV
     const auto left = static_cast<std::int32_t>(std::floor(plan_.origin.x));
     const auto top = static_cast<std::int32_t>(std::floor(plan_.origin.y));
     const std::uint8_t grid = closest_steady(palette_, kGridColour);
+    const auto empty = [&](std::uint8_t entry) {
+        const formats::Vga6& behind = palette_[entry];
+        return behind.r + behind.g + behind.b == 0;
+    };
     std::size_t i = 0;
     for (std::int32_t y = box.y1; y <= box.y2; ++y) {
         std::uint8_t* out = surface.pixels().row(y).data() + box.x1;
@@ -244,7 +248,7 @@ void AreaPainter::draw(Surface& surface, const sim::GalaxyView& view, const MapV
             const std::uint8_t mine = field_.colour[i];
             if (mine >= kAllColours) {
                 // The grid lies behind everything the sky has, too.
-                if (mine == kGridArea && field_.line[i] > 0 && *out == 0) {
+                if (mine == kGridArea && field_.line[i] > 0 && empty(*out)) {
                     *out = grid;
                 }
                 continue;

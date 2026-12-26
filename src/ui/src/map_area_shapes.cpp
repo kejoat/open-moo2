@@ -232,22 +232,30 @@ Sectors sectors_of(const AreaPlan& plan) {
     constexpr std::int32_t kSide = kSectorParsecs * sim::kUnitsPerParsec;
     Sectors out{.columns = std::max((plan.galaxy.w + kSide / 2) / kSide, 1),
                 .rows = std::max((plan.galaxy.h + kSide / 2) / kSide, 1)};
-    std::vector<std::array<int, kAllColours>> stars(static_cast<std::size_t>(out.columns * out.rows));
+    struct Count {
+        std::int32_t stars = 0;
+        std::int32_t x = 0;  // all their places added up
+    };
+    std::vector<std::array<Count, kAllColours>> sectors(static_cast<std::size_t>(out.columns * out.rows));
     for (const AreaStar& star : plan.stars) {
         const std::int32_t c = std::clamp(star.gx * out.columns / plan.galaxy.w, 0, out.columns - 1);
         const std::int32_t r = std::clamp(star.gy * out.rows / plan.galaxy.h, 0, out.rows - 1);
         if (star.colour < kAllColours) {
-            ++stars[static_cast<std::size_t>(r * out.columns + c)][star.colour];
+            Count& count = sectors[static_cast<std::size_t>(r * out.columns + c)][star.colour];
+            ++count.stars;
+            count.x += star.gx;
         }
     }
-    for (const std::array<int, kAllColours>& s : stars) {
-        const int most = std::ranges::max(s);
+    for (const std::array<Count, kAllColours>& s : sectors) {
+        const std::int32_t most = std::ranges::max(s, {}, &Count::stars).stars;
         std::vector<std::uint8_t>& owners = out.owners.emplace_back();
         for (std::size_t colour = 0; colour < kAllColours && most > 0; ++colour) {
-            if (s[colour] == most) {
+            if (s[colour].stars == most) {
                 owners.push_back(static_cast<std::uint8_t>(colour));
             }
         }
+        // Several: from left to right as their stars are, so that a star rather stands in its empire's strip.
+        std::ranges::stable_sort(owners, {}, [&](std::uint8_t colour) { return s[colour].x; });
     }
     return out;
 }
@@ -279,7 +287,9 @@ void draw_part(const AreaPlan& plan, const SectorPart& part, AreaField& field) {
             }
             const std::size_t at = index_of(plan, x, y);
             if (nobodys) {
-                if (std::ranges::min(off) < std::max(plan.line / 2.0, 0.5)) {
+                const double wide = std::max(plan.line / 2.0, 1.0);
+                if (off[0] < wide || off[2] < wide || (part.border[1] && off[1] < wide) ||
+                    (part.border[3] && off[3] < wide)) {
                     field.colour[at] = kGridArea;
                     field.line[at] = 1;
                 }
@@ -370,8 +380,10 @@ void sector_field(const AreaPlan& plan, AreaField& field) {
         for (std::int32_t c = 0; c < sectors.columns; ++c) {
             const std::vector<std::uint8_t>& owners = *sectors.at(c, r);
             const SectorPart whole{.x1 = x_of(c), .x2 = x_of(c + 1), .y1 = y_of(r), .y2 = y_of(r + 1)};
-            if (owners.empty()) {
-                draw_part(plan, whole, field);
+            if (owners.empty()) {  // only the grid, each line once
+                SectorPart free = whole;
+                free.border = {true, c + 1 == sectors.columns, true, r + 1 == sectors.rows};
+                draw_part(plan, free, field);
             }
             // As many stars each: upright strips side by side.
             const double strip = (whole.x2 - whole.x1) / static_cast<double>(std::max<std::size_t>(owners.size(), 1));

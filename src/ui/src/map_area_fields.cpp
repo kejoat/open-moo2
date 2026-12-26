@@ -48,13 +48,17 @@ Heights heights_of(const AreaPlan& plan, std::size_t cells_x, std::size_t cells_
     Heights out{.columns = cells_x + 1};
     const auto join = static_cast<float>(kJoin * plan.reach);
     out.none = -join - 2.0F * kCell;
+    // In the order of the colours, not of the stars: where three empires meet the order counts a little, and it must
+    // not change when a star far outside the window comes into the plan.
     for (const AreaStar& star : plan.stars) {
-        auto at = std::ranges::find(out.colours, star.colour);
-        if (at == out.colours.end()) {
+        if (std::ranges::find(out.colours, star.colour) == out.colours.end()) {
             out.colours.push_back(star.colour);
-            out.of.emplace_back((cells_x + 1) * (cells_y + 1), out.none);
-            at = out.colours.end() - 1;
         }
+    }
+    std::ranges::sort(out.colours);
+    out.of.assign(out.colours.size(), std::vector<float>((cells_x + 1) * (cells_y + 1), out.none));
+    for (const AreaStar& star : plan.stars) {
+        const auto at = std::ranges::find(out.colours, star.colour);
         std::vector<float>& height = out.of[static_cast<std::size_t>(at - out.colours.begin())];
         const double far = plan.reach - out.none;
         const auto node = [](double v, std::size_t most) {

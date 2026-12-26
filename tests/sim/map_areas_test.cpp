@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Whose stars the areas of the galaxy map are made of (#698): only what the viewer's own map says already.
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <utility>
 #include <vector>
 
@@ -68,4 +69,88 @@ TEST_CASE("map areas: colonies of unknown empires change nothing, wherever they 
     CHECK(held(after, 0) == held(before, 0));
     CHECK(held(after, 1) == held(before, 1));
     CHECK(held(after, 2).size() == 3);  // it knows its own
+}
+
+// ---- the net of the corridors
+// ----------------------------------------------------------------------------------------
+
+namespace {
+
+sim::StarSight sight(std::uint16_t x, std::uint16_t y, std::uint8_t colour) {
+    return {
+        .x = x, .y = y, .spectral = sim::StarClass::yellow, .name_tone = sim::NameTone::owner, .owner_colour = colour};
+}
+using Links = std::vector<std::pair<int, int>>;
+Links links(const sim::GalaxyView& view) {
+    Links out;
+    for (const sim::StarLink& l : sim::star_links(view, sim::held_stars(view))) {
+        out.emplace_back(l.from, l.to);
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("map areas: bands join neighbours, not every pair of an empire's stars (#698)", "[sim][overlay]") {
+    sim::GalaxyView view;
+    // Three in a row: the outer two have the middle one between them. The fourth is too far.
+    view.stars = {sight(100, 100, 2), sight(200, 100, 2), sight(300, 100, 2), sight(300, 341, 2)};
+    CHECK(links(view) == Links{{0, 1}, {1, 2}});
+    view.stars[3].y = 340;  // eight parsecs
+    CHECK(links(view) == Links{{0, 1}, {1, 2}, {2, 3}});
+    // Another empire's star on the way: no band over it.
+    view.stars = {sight(100, 100, 2), sight(200, 100, 2), sight(150, 120, 4)};
+    CHECK(links(view).empty());
+    view.stars[2].y = 131;
+    CHECK(links(view) == Links{{0, 1}});
+    // Bands of two empires that would cross: the shorter one stays.
+    view.stars = {sight(100, 200, 2), sight(300, 200, 2), sight(200, 120, 4), sight(200, 270, 4)};
+    CHECK(links(view) == Links{{2, 3}});
+}
+
+TEST_CASE("map areas: a wormhole between two stars of an empire is a band as far as the map shows it (#698)",
+          "[sim][overlay]") {
+    sim::GalaxyView view;
+    view.stars = {sight(100, 100, 2), sight(900, 100, 2), sight(900, 600, 4)};
+    CHECK(links(view).empty());
+    view.stars[0].wormhole_to = 1;
+    CHECK(links(view) == Links{{0, 1}});
+    view.stars[1].wormhole_to = 0;  // shown from both ends: one band
+    CHECK(links(view).size() == 1);
+    view.stars[0].wormhole_to = 2;  // to another empire
+    view.stars[1].wormhole_to = sim::kNoStar;
+    CHECK(links(view).empty());
+}
+
+TEST_CASE("map areas: no two bands cross, whatever the stars (#698)", "[sim][overlay]") {
+    sim::GalaxyView view;
+    std::uint32_t n = 11;
+    const auto next = [&](std::uint32_t most) {
+        n = n * 1103515245U + 12345U;
+        return static_cast<std::uint16_t>((n >> 16U) % most);
+    };
+    for (int i = 0; i < 213; ++i) {
+        const std::uint16_t x = next(1500);
+        const std::uint16_t y = next(1200);
+        view.stars.push_back(sight(x, y, static_cast<std::uint8_t>(next(4))));
+    }
+    const std::vector<sim::StarLink> all = sim::star_links(view, sim::held_stars(view));
+    REQUIRE(all.size() > 50);
+    // On which side of the line from star a to star b star p is.
+    const auto side = [&](std::uint16_t a, std::uint16_t b, std::uint16_t p) {
+        const auto x = [&](std::uint16_t i) { return static_cast<std::int64_t>(view.stars[i].x); };
+        const auto y = [&](std::uint16_t i) { return static_cast<std::int64_t>(view.stars[i].y); };
+        const std::int64_t s = (x(b) - x(a)) * (y(p) - y(a)) - (y(b) - y(a)) * (x(p) - x(a));
+        return s > 0 ? 1 : s < 0 ? -1 : 0;
+    };
+    int crossing = 0;
+    for (const sim::StarLink& a : all) {
+        CHECK(view.stars[a.from].owner_colour == view.stars[a.to].owner_colour);
+        for (const sim::StarLink& b : all) {
+            const bool x = side(a.from, a.to, b.from) * side(a.from, a.to, b.to) < 0 &&
+                           side(b.from, b.to, a.from) * side(b.from, b.to, a.to) < 0;
+            crossing += x ? 1 : 0;
+        }
+    }
+    CHECK(crossing == 0);
 }
