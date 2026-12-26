@@ -35,10 +35,10 @@ inline constexpr int kElim = 0x24, kRace = 0x25, kPers = 0x27, kCtl = 0x28, kPop
                      kPrevTreaty = 0x74F, kV7E4 = 0x7E4, kV7EC = 0x7EC, kV7EE = 0x7EE, kV7F6 = 0x7F6, kV7FE = 0x7FE,
                      kV806 = 0x806, kV80E = 0x80E, kV816 = 0x816, kV817 = 0x817, kV88F = 0x88F, kPending = 0x897,
                      kPickB2 = 0x8B2, kPickCharm = 0x8B3, kPickB8 = 0x8B8, kMood = 0x60E, kPlan = 0x7C7,
-                     kFluxFlag = 0x8BC, kMil = 0x60C, kWarCause = 0x787, kPlanByte9 = 0x7C9, kPlanWar = 0x7CB,
-                     kOfferWord = 0x7CC, kOfferByte = 0x7DC, kMemTarget = 0x837, kMemCount = 0x847, kMemValue = 0x857,
-                     kAskReason = 0x887, kV827 = 0x827, kGiftPrice = 0x78F, kGiftTech = 0x7AF, kCouncilVote = 0xE72,
-                     kAppState = 0x117, kTechGov = 0x89F, kHist = 0xB9B;
+                     kFluxFlag = 0x8BC, kMil = 0x60C, kWarCause = 0x787, kPlanByte9 = 0x7C9, kPlanAgainst = 0x7CA,
+                     kPlanWar = 0x7CB, kOfferWord = 0x7CC, kOfferByte = 0x7DC, kMemTarget = 0x837, kMemCount = 0x847,
+                     kMemValue = 0x857, kAskReason = 0x887, kV827 = 0x827, kGiftPrice = 0x78F, kGiftTech = 0x7AF,
+                     kCouncilVote = 0xE72, kAppState = 0x117, kTechGov = 0x89F, kHist = 0xB9B;
 inline constexpr int kRelStep = 0x10;  // the four components lie 0x10 apart
 inline constexpr int kEvMessageOnly = 10000;
 }  // namespace dip
