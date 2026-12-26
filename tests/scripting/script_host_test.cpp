@@ -19,6 +19,7 @@
 #include "fake_campaign.hpp"
 
 using Catch::Matchers::ContainsSubstring;
+using Catch::Matchers::StartsWith;
 using namespace openmoo2;
 using namespace openmoo2::scripting;
 using openmoo2::scripting::test::FakeCampaign;
@@ -459,7 +460,7 @@ TEST_CASE("script host: comments can be written in every language", "[scripting]
         const char* language;
         std::u32string_view comment;
     };
-    const std::array<Text, 22> texts{{
+    const std::array<Text, 25> texts{{
         {"Vietnamese", U"Ti\u1EBFng Vi\u1EC7t ng\u01B0\u1EDDi"},
         {"Vietnamese, taken apart", U"Tie\u0302\u0301ng Vie\u0323\u0302t ngu\u031Bo\u031B\u0300i"},
         {"Hebrew with points", U"\u05D1\u05B0\u05BC\u05E8\u05B5\u05D0\u05E9\u05B4\u05C1\u05D9\u05EA"},
@@ -477,6 +478,9 @@ TEST_CASE("script host: comments can be written in every language", "[scripting]
         {"Japanese", U"\u8CC7\u91D1\u304C\u5C11\u306A\u3044\u3000\u6551\u63F4 \u304B\u3099"},
         {"a Japanese name", U"\u8FBB\U000E0100\u3055\u3093"},
         {"Mongolian", U"\u182E\u1823\u1829\u182D\u1823\u182F\u180B"},
+        {"Mongolian with a vowel of its own at the end", U"\u182E\u1823\u1829\u182D\u180E\u1820"},
+        {"Khmer with spaces of its keyboard", U"\u1794\u17BE\u200B\u17A2\u17D2\u1793\u1780\u200B\u179B\u17C1\u1784"},
+        {"Thai with spaces between words", U"\u0E19\u0E31\u0E01\u200B\u0E40\u0E25\u0E48\u0E19"},
         {"Tibetan", U"\u0F56\u0F66\u0F92\u0FB2\u0F74\u0F56\u0F66"},
         {"French", U"Attention\u202F! 1\u202F000\u00A0BC"},
         {"emoji", U"\u2764\uFE0F \u26A0\uFE0F here"},
@@ -519,9 +523,9 @@ TEST_CASE("script host: a text cannot look like another one", "[scripting][secur
     // Characters without a look behind a sign of Lua, behind a blank, and more of them than an emoji needs.
     for (const std::u32string_view unseen :
          {U"--[\u200D[ off", U"--[\uFE0F[ off", U"--\u200C x", U"-- \u200D", U"--\u00A0\u200D", U"--\u3000\uFE0F",
-          U"-- \u2764\uFE0F\u200D\uFE0F", U"-- \u2764\u200B", U"-- \u2764\u2060", U"-- \u2764\u00AD",
-          U"-- \u2764\U000E0020", U"-- \u2764\U0001D159", U"-- \u2764\U00016FE4", U"\u200Dlocal a = 1",
-          U"\uFEFFlocal a = 1"}) {
+          U"-- \u2764\uFE0F\u200D\uFE0F", U"--\u200B x", U"-- a\u200B", U"-- a\u180E", U"-- \u2764\u200B\u200B\u200B",
+          U"-- \u2764\u2060", U"-- \u2764\u00AD", U"-- \u2764\U000E0020", U"-- \u2764\U0001D159",
+          U"-- \u2764\U00016FE4", U"\u200Dlocal a = 1", U"\uFEFFlocal a = 1"}) {
         const std::string text = utf8(unseen);
         INFO(text);
         CHECK_THAT(check_script_text(text), ContainsSubstring("nobody sees at byte"));
@@ -628,7 +632,14 @@ TEST_CASE("script host: letters from right to left turn no code around", "[scrip
         CHECK_THAT(check_script_text(text), ContainsSubstring("and code or a comment behind them"));
     }
     // An editor that takes the direction from the first letter turns the numbers before it around, too.
-    CHECK_THAT(check_script_text(fill("f(\n1, 1000 -- @\n)")), ContainsSubstring("behind numbers"));
+    // Texts and the ends of long comments as well.
+    for (const char* bad :
+         {"f(\n1, 1000 -- @\n)", "f(\n'1', '1000' -- @\n)", "f(\n\"1\", -- @\n2)", "f(\n[[1]], [[2]] -- @\n)",
+          "--[[ a\n]] -- @", "--[=[ a\n]=] --[[ @ ]]", "--[[ 1 ]] -- @"}) {
+        const std::string text = fill(bad);
+        INFO(text);
+        CHECK_THAT(check_script_text(text), ContainsSubstring("behind numbers, texts or the end of a comment"));
+    }
     // In code Lua does not take them at all.
     CHECK_THAT(check_script_text(fill("local @ = 1")), ContainsSubstring("in no comment"));
     // Their lines show brackets the other way round.
@@ -642,9 +653,10 @@ TEST_CASE("script host: letters from right to left turn no code around", "[scrip
 
 // Marks of every writing count, and one that is not looked for would begin the count anew.
 TEST_CASE("script host: piles are found whatever marks they are made of", "[scripting][security]") {
-    for (const char32_t mark : {U'\u05BF', U'\u05C4', U'\u0670', U'\u06DF', U'\u06EA',     U'\u0730',    U'\u07EB',
-                                U'\u0819', U'\u08D3', U'\u0951', U'\u0F18', U'\u135D',     U'\u1A17',    U'\u1CD0',
-                                U'\u2DE0', U'\u302A', U'\uA66F', U'\uA8E0', U'\U0001D165', U'\U0001E8D0'}) {
+    for (const char32_t mark :
+         {U'\u05BF', U'\u05C4', U'\u0670', U'\u06DF', U'\u06EA',     U'\u0730',    U'\u07EB', U'\u0819',
+          U'\u08D3', U'\u0951', U'\u0F18', U'\u135D', U'\u1A17',     U'\u1CD0',    U'\u0E31', U'\u0EB1',
+          U'\u2DE0', U'\u302A', U'\uA66F', U'\uA8E0', U'\U0001D165', U'\U0001E8D0'}) {
         std::string pile = "-- a";
         std::string mixed = pile;
         for (int i = 0; i < 7; ++i) {
@@ -656,6 +668,35 @@ TEST_CASE("script host: piles are found whatever marks they are made of", "[scri
         CHECK_THAT(check_script_text(mixed), ContainsSubstring("more than 6 accents"));
         CHECK_THAT(clean_text(pile, 100), ContainsSubstring("\\u{"));
     }
+}
+
+// One sign that looks like the two brackets of a long comment, where a comment would begin or end.
+TEST_CASE("script host: no other sign stands for the brackets of a comment", "[scripting][security]") {
+    for (const char32_t sign : {U'\u27E6', U'\u27E7', U'\u301A', U'\u301B'}) {
+        const std::string looks = utf8(sign);
+        for (const std::string& bad : {"--" + looks + " off\nf(1)\n--]]", "--" + utf8(U'\u200A') + looks + " off",
+                                       "--[[ a\n" + looks + "\nf(1)\n]]", "--[[ a\n \t" + looks + " b\n]]"}) {
+            INFO(bad);
+            CHECK_THAT(check_script_text(bad), ContainsSubstring("looks like two brackets"));
+        }
+        CHECK(check_script_text("-- a " + looks + "1" + looks + "\n-- " + looks + "\n--" + utf8(U"\u65E5\u672C") +
+                                looks) == "");
+    }
+    CHECK(check_script_text("--" + utf8(U"\uFF3B\u65E5\u672C\uFF3D")) == "");  // Japanese comments use these
+}
+
+// An author finds the place in an editor and reads what to do.
+TEST_CASE("script host: a refused text comes with its line and advice", "[scripting]") {
+    const std::string alef = utf8(U'\u05D0');
+    CHECK(check_script_text(utf8(U"\uFEFFlocal a")) ==
+          "line 1: the script has a character that nobody sees at byte 0 (U+FEFF); save the file as UTF-8 without BOM");
+    CHECK(check_script_text("a\r\n\nlocal b\xC2\xAD = 1") ==
+          "line 3: the script has a character that nobody sees at byte 11 (U+00AD); leave it out");
+    CHECK_THAT(check_script_text("\nprint('" + alef + "')"),
+               StartsWith("line 2: ") && ContainsSubstring("in a text, write such letters as \\u{...}"));
+    CHECK_THAT(check_script_text("a\nb\xFF"), StartsWith("line 2: ") && ContainsSubstring("save the file as UTF-8"));
+    CHECK_THAT(check_script_text("--[[ x\n]\xE2\x80\x8A]"), StartsWith("line 2: "));
+    CHECK_THAT(check_script_text(std::string(kMaxScriptBytes + 1, '\n')), StartsWith("the script has"));
 }
 
 TEST_CASE("script host: a script that does not load is no script", "[scripting]") {

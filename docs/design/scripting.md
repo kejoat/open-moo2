@@ -130,22 +130,25 @@ getmetatable setmetatable print`, and parts of `string`, `table`, `utf8`, `math`
 | Lines of `print` | 32 of 200 bytes per event, 128 per turn |
 | Faults until the script is stopped | 1 |
 
-**Characters of the script.** Comments may be written in every language and with emoji. The host refuses, with the place:
+**Characters of the script.** Comments may be written in every language and with emoji. The host refuses, with the line and what helps:
 
 - control characters (U+0000 to U+001F, U+007F to U+009F, U+2028, U+2029) except tab and the line ends 0x0A and
   0x0D 0x0A, which Lua and every other program read alike;
 - characters that turn the writing. Hebrew and Arabic do not need them in a comment, they can be left out;
 - letters from right to left (Hebrew, Arabic and others) where they could turn code around: editors show the numbers and
   signs between two of them in reverse order. They are allowed in comments and texts with nothing but the end of that
-  comment or text behind them in the same line, and not when only numbers and signs stand before the comment. Two
+  comment or text behind them in the same line, and not when numbers, texts or the end of a comment stand before them in the line without a letter from A to Z. Two
   brackets `[[` or `]]` in such a comment are refused as well, because they are shown the other way round. A comment in a
   line of its own is always right;
-- characters that nobody sees. Joiners and choices of a form, which Persian, Sinhala, Mongolian, Japanese names and emoji
-  need, are allowed behind a character that is no ASCII and no blank, at most 2 in a row. All signs of Lua are ASCII, so
+- characters that nobody sees. Joiners, spaces between words without a width and choices of a form, which Persian,
+  Sinhala, Khmer, Mongolian, Japanese names and emoji need, are allowed behind a character that is no ASCII and no blank,
+  at most 2 in a row. All signs of Lua are ASCII, so
   nothing of Lua can be hidden with them. An emoji made of a digit and a frame is refused;
 - the signs `--`, `[` and `[`, or `]` and `]`, with nothing between them but characters that are no ASCII (and `=`
   between the brackets): with a very thin blank there, a line looks like the start or the end of a long comment and is
   none. A space between them helps;
+- the single signs U+27E6, U+27E7, U+301A and U+301B, which look like two brackets, directly behind `--` or as the first
+  sign of a line;
 - more than 6 accents, points or tones stacked on one letter, whatever writing they are from;
 - something behind gaps of more than 120 columns in a line. All gaps of 8 columns or more count together, also the
   indent; a tab counts as 8.
@@ -240,7 +243,7 @@ answers a question, checks an order or carries one out goes past the script, whi
 - **A bad story.** A script can use every order of the list: take the player's money, start wars, end the map. It can
   spoil the game that is played, and only that one.
 - **A reader who does not look closely.** The rules for characters (section 4) stop what cannot be seen. They do not stop
-  what can be seen: letters of two alphabets that look alike, a very long line, or a comment that says something wrong.
+  what can be seen: letters or signs that look alike (such as the wide brackets of Japanese), a very long line, or a comment that says something wrong.
 - **Knowledge.** Scripts of campaigns see the whole map, like the campaign's own conditions, not only what the player
   sees. They cannot pass it on except through the campaign's texts and orders. In network play this has to be decided
   again (S17).
