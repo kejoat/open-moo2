@@ -80,7 +80,11 @@ ui::Transition open_replay(Session& session) {
 
 ReplayScreen::ReplayScreen(std::unique_ptr<ReplayPlayer> player, std::shared_ptr<const ui::MetalArt> art,
                            std::uint16_t viewer)
-    : player_(std::move(player)), art_(std::move(art)), view_(viewer), row_(rects(ui::kScreenSize)) {
+    : player_(std::move(player)),
+      art_(std::move(art)),
+      view_(viewer),
+      row_(rects(ui::kScreenSize)),
+      language_(player_->session().language) {
     refresh();
 }
 
@@ -100,6 +104,10 @@ Expected<std::unique_ptr<ReplayScreen>, std::string> ReplayScreen::open(const Se
 void ReplayScreen::canvas_changed() {
     row_ = ui::ButtonRow(rects({canvas_width(), canvas_height()}));
     refresh();
+}
+
+void ReplayScreen::look_at_language() {
+    player_->session().language = language_;
 }
 
 // Builds the map of the shown turn, for one empire or with everything known.
@@ -337,6 +345,7 @@ void ReplayScreen::arrived() {
 
 // Plays on by the chosen speed.
 ui::Transition ReplayScreen::tick() {
+    look_at_language();
     if (ui::Transition box = tell(); box.next) {
         return box;
     }
@@ -360,6 +369,7 @@ ui::Transition ReplayScreen::tick() {
 }
 
 void ReplayScreen::draw(ui::Surface& surface) {
+    look_at_language();
     if (map_) {
         map_->draw(surface);
     }

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "openmoo2/app/replay_player.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/map_layout.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
@@ -53,6 +54,7 @@ private:
     void renew_buttons();  // which of them can be pressed now
     [[nodiscard]] std::string label(ReplayButton b) const;
     [[nodiscard]] bool enabled(ReplayButton b) const;
+    void look_at_language();  // the words follow the player's choice while the window is open (#1296)
     // A sentence of the player that nobody has read yet, as a box; stay() without one.
     ui::Transition tell();
     // Sets out for a turn; a long way is played on by tick(), so that the window answers.
@@ -73,6 +75,7 @@ private:
     bool notice_told_ = false;  // the sentence before the start was shown
     std::string told_{};        // the last stop that was told in a box
     ui::ButtonRow row_;
+    ui::LiveLanguage language_;
 };
 
 }  // namespace openmoo2::app
