@@ -385,6 +385,7 @@ std::vector<std::uint16_t> Ai::strength_pass() {
             continue;
         }
         const int owner = s8c(sh.u8(0, b + kShOwner));
+        bool bombs_known = false;  // the same against every foe
         for (int foe = npl - 1; foe >= 0; --foe) {
             if (foe == owner || pl.u8(foe, 0x24) != 0 || sh.u8(0, b + 0x11) != 0) {
                 continue;
@@ -404,6 +405,10 @@ std::vector<std::uint16_t> Ai::strength_pass() {
             }
             // the original's next two calls for the same ship and foe (the fleet planner's tables)
             nebula_[rows.at(i, foe)] = static_cast<std::uint16_t>(strength_by_shield(i, foe, 0) & 0xFFFF);
+            if (bombs_known) {
+                continue;
+            }
+            bombs_known = true;
             const auto bomb = strength_vs_planet_shields(i);
             for (std::size_t k = 0; k < 4; ++k) {
                 bombs_[static_cast<std::size_t>(i) * 4 + k] = static_cast<std::uint16_t>(bomb[k] & 0xFFFF);

@@ -97,6 +97,7 @@ public:
     [[nodiscard]] static int isqrt32(std::int64_t v) noexcept;
     [[nodiscard]] bool in_nebula(int x, int y) const;
     [[nodiscard]] bool in_zone(int owner, int x, int y, int star) const;
+    [[nodiscard]] bool nebula_between(int x0, int y0, int x1, int y1) const;
     [[nodiscard]] StepResult step_position(int owner, int x, int y, int dest, int steps, bool check_nebula) const;
     void arrive(int ship, int dest);
     void movement_pass();
