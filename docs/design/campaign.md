@@ -489,7 +489,7 @@ Collected with recommendations in ADR [0014](../decisions/0014-campaigns.md).
 
 **Playable:** a campaign in a folder (`campaign.json`, `text/<language>.json`) with one map or several behind each other and
 its endings. `--campaigns` opens the list over the main menu, `--campaign FOLDER --campaign-level easy|normal|hard` starts
-one at once, `--campaign-dir DIR` names the folder of the list (default: `campaigns` beside the folder of the saves).
+one at once (with `--campaign-choices "race=9,size=1"` also without the windows at its start), `--campaign-dir DIR` names the folder of the list (default: `campaigns` beside the folder of the saves).
 
 | Part | Where |
 |---|---|
@@ -503,8 +503,9 @@ one at once, `--campaign-dir DIR` names the folder of the list (default: `campai
 **What the reader accepts today.** Stations `map` (`generated`) and `ending`; every condition marked "today" in section 4;
 the effects `message`, `show_goal`, `end_goal`, `set_flag`, `add`, `end_map`, `give_money`, `reveal_star`; links by result.
 Section 19 adds more of both. Everything else of the format is refused with "is part of the format, but this version of the game
-cannot play it yet", with file, line and station: sequences, choices, `map_of`, `bring`, hand-made galaxies, `"race": "ask"`,
-pictures, epilogues and links with conditions, the other effects. The large
+cannot play it yet", with file, line and station: sequences, choices, `map_of`, `bring`, hand-made galaxies,
+pictures, flags and counters in the conditions of links and epilogues, the other effects. What the player chooses at the start, and what
+depends on his race, is built since #994: [`campaign-start.md`](campaign-start.md), for authors [`../campaign-start-guide.md`](../campaign-start-guide.md). The large
 [example](campaign-format/example/campaign.json) therefore cannot be played yet; [`one-map`](campaign-format/one-map/campaign.json)
 can.
 
@@ -517,8 +518,7 @@ can.
 - **What loses a map is written as a fact** ("The empire X is destroyed", "You hold fewer than 3 star systems"), a goal as a
   task (#1205); `not` turns the fact round. A defeat without a rule of the author (own empire gone, another one elected, a
   hidden goal missed) has its reason in the result window (#1212).
-- **Escape before the first map** goes back: from the question for the ruler's name to the main menu, on the screens of a new
-  game by one screen (#1213).
+- **Escape before the first map** goes back: from the first window to the main menu, else by one window (#1213).
 - **Another galaxy because of own rule tables** (`--rules`) is said with that reason (#1214).
 - **Goals are not judged before the first turn** (section 5), else a map could be over before the player sees it.
 - **A link without `on` does not catch a defeat** (section 3), else the promise "without a link for `lost` the player tries
@@ -553,7 +553,7 @@ can.
 - **Replay (#300):** a turn in which the campaign changed the game is recorded as it was, since the replay does not know the
   campaign. So is an order given while the campaign holds ships or treaties.
 - The program writes the **fingerprint** of every map it starts to its log (`campaign map ...: fingerprint 2-...`), for the
-  author to copy. One with `2-` before the 64 digits also covers the wormhole and the nebula of every star (since 2026-12-25). One
+  author to copy, and behind it the one with `3-`, which leaves out the home planets, for a map whose race can be chosen (#994). One with `2-` before the 64 digits also covers the wormhole and the nebula of every star (since 2026-12-25). One
   without it is of the first kind and stays valid: it is compared as before, without them. A program of the first kind refuses `2-`. The generator reads the letter widths and nebulae of the player's data; measured 2026-12-24 with version 1.31
   in English, German, French, Spanish and Italian: the same four maps (seeds 5 and 1207 at size 0, 77 at size 1, 4242 at size 3) were equal in
   all of them (1207 in English and German only). Other editions are not measured, so a campaign with places should carry the
@@ -737,9 +737,8 @@ to the main menu (#1079). `"only_marked": false` only shows and locks nothing.
 shows. The marks are those of [`tutorial.md`](tutorial.md) ("Marks").
 
 **Other new parts:** the effect `remove_ships` (`who`) takes all ships of an empire that belong to no group, so an author can replace the ships of
-the start. `"screens": "new_game"` in `player` begins the campaign with the screens of a new game; they are set as the file says, the player confirms
-them and chooses a name and a banner. It needs a guide with `"only_marked": true` on that map: else the player could choose a difficulty, rules and a race that the campaign
-does not take, and nobody would tell him (#1086).
+the start. `"screens": "new_game"` in `player` begins the campaign with all windows of a new game; they are set as the file says, the player confirms
+them and chooses a name and a banner. Since #994 it needs no guide: what the campaign has set does not react there and says so (#1086).
 
 **How it works.** `campaign/guide.hpp` is the model. Every screen answers `guide_place()` itself: where is this part, what has to be clicked, is it
 done (`ui/guide_places.*`). `app/campaign_guide.*` asks the screen on top, draws the box of `ui/tutorial_layer.*`, lets events through or not, and
