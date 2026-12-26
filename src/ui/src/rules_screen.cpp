@@ -778,12 +778,14 @@ std::string_view RulesScreen::tag_of(const sim::RuleOptionDef& d) const {
 
 // How many recommended options the player's own choice does not know, and how to get them; empty when all are on.
 std::string RulesScreen::newer_note() const {
-    const auto missing =
-        std::ranges::count_if(newer_, [this](const std::string& id) { return !has(state_.enabled, id); });
+    const bool running = use_ == RulesUse::running;
+    const auto missing = std::ranges::count_if(newer_, [&](const std::string& id) {
+        return !has(state_.enabled, id) && (!running || mark_(id) == sim::RunningMark::open);  // else nothing to get
+    });
     if (missing == 0) {
         return {};
     }
-    if (use_ == RulesUse::running) {  // the game has them off until the player switches them on
+    if (running) {  // the game has them off until the player switches them on
         if (language_ == Language::german) {
             return missing == 1 ? "1 Eintrag kam nach dem Beginn dieses Spiels dazu und ist noch aus."
                                 : std::format("{} Einträge kamen nach dem Beginn dieses Spiels dazu und sind noch aus.",

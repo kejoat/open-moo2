@@ -63,7 +63,9 @@ TEST_CASE("rules screen: in a running game the open switches change, the locked 
     screen.offer_galaxy_settings();
     screen.set_running([&done] { return done; }, mark_of);
     screen.set_newer({"fix.area.c"});
-    CHECK(screen.newer_note().find("after this game was begun") != std::string::npos);
+    CHECK(screen.newer_note() == "1 entry came after this game was begun and is still off.");
+    screen.set_newer({"fix.area.b", "fix.area.c"});  // b is locked: nothing the player could switch on
+    CHECK(screen.newer_note() == "1 entry came after this game was begun and is still off.");
     // Both ways, and the locked one not at all.
     (void)click(screen, ui::rules_line_rect(1));
     CHECK(screen.state().enabled == Ids{"fix.area.a", "fix.area.b"});
