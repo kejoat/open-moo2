@@ -27,6 +27,8 @@ struct CampaignRow {
     std::string about{};    // author and version
     std::string summary{};  // or why it cannot be played
     bool playable = true;
+    std::array<bool, 3> levels{true, true, true};  // easy, normal, hard: those that can be chosen (#994)
+    bool level_later = false;                      // the difficulty is chosen in the windows behind the list
 };
 
 inline constexpr MetalPanel kCampaignPanel{{62, 22}, {236, 58}};
@@ -61,6 +63,8 @@ private:
     Transition key(const InputEvent& event);
     [[nodiscard]] Transition start() const;
     void choose(std::size_t row);
+    void take_level(std::size_t level);
+    [[nodiscard]] bool level_open(std::size_t level) const noexcept;
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
 
     std::shared_ptr<const MetalArt> art_;
