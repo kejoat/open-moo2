@@ -12,6 +12,7 @@
 
 #include "../formats/smk_builder.hpp"
 #include "openmoo2/app/options.hpp"
+#include "openmoo2/ui/event_clip_screen.hpp"
 #include "openmoo2/ui/screen_chain.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -298,6 +299,25 @@ TEST_CASE("video sequence: a key or click ends only the current clip", "[ui][vid
     click.button = ui::MouseButton::right;  // either button skips, as the original (#235)
     CHECK(screen.handle(click).kind == ui::Transition::Kind::pop);
     CHECK(screen.finished_clips() == 2);
+}
+
+TEST_CASE("the film of an event: a key or either button ends it, without the sound of a click", "[ui][video]") {
+    audio::NullSink sink;
+    ui::EventClipScreen screen(nullptr, open_clip(make_clip(30), sink));
+    ui::InputEvent click;
+    for (const auto type : {ui::InputEvent::Type::mouse_move, ui::InputEvent::Type::mouse_up}) {
+        click.type = type;
+        CHECK(screen.handle(click).kind == ui::Transition::Kind::stay);
+    }
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::middle;
+    CHECK(screen.handle(click).kind == ui::Transition::Kind::stay);
+    for (const auto button : {ui::MouseButton::left, ui::MouseButton::right}) {
+        click.button = button;
+        CHECK(screen.handle(click).kind == ui::Transition::Kind::pop);
+    }
+    CHECK(screen.handle(key()).kind == ui::Transition::Kind::pop);
+    CHECK(screen.click_sound({320, 240}) == ui::ClickSound::none);
 }
 
 TEST_CASE("video sequence: skip_rest ends everything", "[ui][video]") {
