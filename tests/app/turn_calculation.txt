@@ -80,6 +80,7 @@ recommended fix.invaders.bomb_arc
 recommended fix.invaders.tables_in_save
 recommended fix.leaders.captured_on_the_way
 recommended fix.leaders.discovery_first
+recommended fix.leaders.gone_stays_gone
 recommended fix.leaders.mind_reader_guard
 recommended fix.leaders.mind_reader_level
 recommended fix.leaders.navigator_at_once

@@ -8,6 +8,7 @@
 #include <array>
 
 #include "economy_internal.hpp"
+#include "leader_service.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 
@@ -238,6 +239,9 @@ void Leaders::release(int lid) {
     s_.leaders.w8(lid, lStatus, stNone);
     s_.leaders.w16(lid, lAssigned, kNoLeader16);
     s_.leaders.w8(lid, lEmployer, 0xFF);
+    if (r_.fix_gone_stays_gone && k == 0) {
+        leave_every_ship(s_.ships, lid);  // also one that an enemy has captured with him on the way
+    }
 }
 
 // Offers run out after their lifetime; assigned leaders count down their travel time.
@@ -259,6 +263,9 @@ void Leaders::timers() {
 }
 
 void Leaders::unassign(int lid) {
+    if (r_.fix_gone_stays_gone && stays_gone(s_.leaders, s_.ships, lid)) {
+        return;
+    }
     const int emp = employer(lid);
     const int asg = assigned(lid);
     const int k = kind(lid);
@@ -281,6 +288,9 @@ void Leaders::unassign(int lid) {
 }
 
 void Leaders::die(int lid) {
+    if (r_.fix_gone_stays_gone && stays_gone(s_.leaders, s_.ships, lid)) {
+        return;
+    }
     const int asg = assigned(lid);
     const int emp = employer(lid);
     const int k = kind(lid);
@@ -383,7 +393,7 @@ void Leaders::commit(int lid, int player, bool hire) {
 void Leaders::assign_colony(int player, int lid, int star, int travel) {
     OPENMOO2_LOG_DEBUG("sim", "empire {}: leader {} to star {}, {} turns", player, lid, star, travel);
     const int prev = s_.stars.i8_of(star, sLeader, player);
-    if (prev >= 0 && prev < kLeaders) {
+    if (prev >= 0 && prev < kLeaders && !(r_.fix_gone_stays_gone && !leader_serves(s_.leaders, prev))) {
         s_.leaders.w8(prev, lTimer, 0);
         s_.leaders.w8(prev, lStatus, stIdle);
         s_.leaders.w16(prev, lAssigned, kNoLeader16);
@@ -401,7 +411,7 @@ void Leaders::assign_colony(int player, int lid, int star, int travel) {
 void Leaders::assign_ship(int lid, int ship, int travel) {
     OPENMOO2_LOG_DEBUG("sim", "leader {} to ship {}, {} turns", lid, ship, travel);
     const int prev = s_.ships.i16(ship, shLeader);
-    if (prev > -1 && prev < kLeaders) {
+    if (prev > -1 && prev < kLeaders && !(r_.fix_gone_stays_gone && stays_gone(s_.leaders, s_.ships, prev))) {
         s_.leaders.w8(prev, lStatus, stIdle);
         s_.leaders.w16(prev, lAssigned, kNoLeader16);
         s_.leaders.w8(prev, lTimer, 0);

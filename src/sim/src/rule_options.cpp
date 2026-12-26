@@ -594,6 +594,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "last place, and the hero found there is lost. Fix: the discovery comes first.",
      "1.31: Das Angebot eines Anführers kommt vor der Entdeckung an einem Stern. Angeheuert oder nur vertagt kann er "
      "den letzten Platz nehmen, und der dort gefundene Held ist verloren. Behoben: Die Entdeckung kommt zuerst."},
+    {"fix.leaders.gone_stays_gone", F, false, true, "A leader who has left can be hired again",
+     "Wer gegangen ist, lässt sich wieder anheuern",
+     "1.31: when a ship is lost, its leader comes back into service without a look at whether he still serves anybody. "
+     "One who had left before then serves nobody and never offers himself again. Fix: he stays among the free leaders, "
+     "and his old ship forgets him.",
+     "1.31: Geht ein Schiff verloren, kommt sein Anführer in den Dienst zurück, ohne dass jemand prüft, ob er noch "
+     "jemandem dient. Wer vorher schon gegangen war, dient dann niemandem und bietet sich nie wieder an. Behoben: Er "
+     "bleibt bei den freien Anführern, und sein altes Schiff vergisst ihn."},
     {"fix.leaders.mind_reader_guard", F, false, true, "Mind readers protect a colony",
      "Gedankenleser schützen eine Kolonie",
      "1.31: a leader who hunts spies keeps a colony from being taken over by mind control, a mind reader does not, "

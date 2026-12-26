@@ -79,7 +79,7 @@ the file with the record, the number and the limit ("colony 3 has 99 colonists, 
 | colony | owner, planet | an empire and a planet of the game |
 | colony | number of its colonists, the kind of each | 0 to 42; 10 kinds (15 in a game for 13 empires) |
 | colony | the seven entries of the build list | a building 0 to 48, a ship slot (-100 to -599), the original's own codes between them |
-| leader in service, on the way or offered | empire; the ship or the star of the post | an empire of the game; a ship slot or star, or none |
+| leader in service, on the way or offered | empire; the ship or the star of the post | an empire of the game, or none for an idle one; a ship slot or star, or none |
 | empire in the game | home planet, the star its computer player gathers at, the leader offered to it | a planet, star or leader, or none |
 | empire in the game | number of colonists on their way, the planet of each | 0 to 25; a planet of the game |
 | ship in use | star or journey; officer; owner | a star of the game; a leader, or none; an empire's number, the invaders, the guardian or a monster |
@@ -108,8 +108,26 @@ first thing after reading, before anything else looks at the game, in all three 
 - **A colonist of a kind that does not exist** (`save::mend_kinds`), also in a colony of 42 or fewer: when somebody leaves, the last word of the list takes
   his place, and that of a 43rd was no colonist any more after a turn of growth. He becomes one of the colony's owner. Only the log tells of it.
 
-What these empires make is then calculated anew, as after an order. The recording inside such a save is given up, and a new one begins with the game as it goes on:
+What the empires of these three make is then calculated anew, as after an order. The recording inside such a save is given up, and a new one begins with the game as it goes on:
 the old one would come out differently from the turn of the fault on. A save from the middle of a turn goes back to the beginning of that turn when it comes out differently.
+
+### Numbers that may name nobody (#1386)
+
+Some of the numbers above may just as well say "none", and the game goes on without any loss. `save::mend_links` writes "none" there right before the check, in all formats and in
+both modes, with one line in the log for each, and the save loads:
+
+| Number | Becomes |
+|---|---|
+| the employer of a leader in service or offered is no empire | he is among the free leaders again, and no ship and no star names him |
+| the post of a leader | none; who was on the way there waits for a new one |
+| the officer of a ship, the governor of a star, the leader offered to an empire, the star a computer player gathers at | none |
+
+**One of these states is no damage:** idle with employer 255. The original's own rules make it ([`leaders.md`](../re/leaders.md) 5, `fix.leaders.gone_stays_gone`), and until 2026-12-26 ours refused every
+save of such a game. Classic leaves that leader alone, as the original does; the Remake puts him back among the free ones. The recording of the game stays whole: it ends
+with the game as the file has it, and what was put right follows as a change.
+
+Everything else stays refused: a planet, star, colony or empire that does not exist has no "none" that would leave the game whole, and a wrong number there means that the file itself is
+damaged.
 
 ### Closing the window (#603)
 

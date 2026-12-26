@@ -60,6 +60,8 @@ struct EndgameRules {
     // fix.diplomacy.surrender_technologies (set per game): a surrendering empire hands over all its technologies
     // (#783).
     bool fix_surrender_technologies = false;
+    // fix.leaders.gone_stays_gone: no ship keeps the leader of an empire that is gone (#1386).
+    bool fix_gone_stays_gone = false;
     std::int32_t council_points = 0;
     std::int32_t time_base = 0;
     std::int32_t time_per_size = 0;

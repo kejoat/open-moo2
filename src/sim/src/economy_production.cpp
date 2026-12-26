@@ -13,6 +13,7 @@
 #include <tuple>
 
 #include "economy_internal.hpp"
+#include "leader_service.hpp"
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/economy.hpp"
@@ -780,7 +781,8 @@ void Economy::release_queued_ship(int ship) {
     }
     constexpr int kLeaderPlace = 0x35, kLeaderOnTheWay = 0x37, kLeaderState = 0x39;
     s_.ships.w16(ship, kShipOfficer, 0xFFFF);
-    if (s_.leaders.i16(officer, kLeaderPlace) == ship) {
+    if (s_.leaders.i16(officer, kLeaderPlace) == ship &&
+        !(r_.fix_gone_stays_gone && stays_gone(s_.leaders, s_.ships, officer))) {
         s_.leaders.w8(officer, kLeaderState, 0);
         s_.leaders.w8(officer, kLeaderOnTheWay, 0);
         s_.leaders.w16(officer, kLeaderPlace, 0xFFFF);

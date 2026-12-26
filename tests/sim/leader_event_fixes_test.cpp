@@ -80,6 +80,10 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         {"fix.leaders.navigator_text", [](const TurnRules& r) { return r.leaders.fix_navigator_text; }},
         {"fix.leaders.navigator_at_once", [](const TurnRules& r) { return r.leaders.fix_navigator_at_once; }},
         {"fix.leaders.discovery_first", [](const TurnRules& r) { return r.leaders.fix_discovery_first; }},
+        {"fix.leaders.gone_stays_gone",
+         [](const TurnRules& r) {
+             return r.leaders.fix_gone_stays_gone && r.economy.fix_gone_stays_gone && r.endgame.fix_gone_stays_gone;
+         }},
         {"fix.leaders.captured_on_the_way", [](const TurnRules& r) { return r.combat.fix_captured_on_the_way; }},
         {"fix.diplomacy.relation_overflow", [](const TurnRules& r) { return r.diplomacy.fix_relation_overflow; }},
         {"fix.diplomacy.spy_truce_pair", [](const TurnRules& r) { return r.diplomacy.fix_spy_truce_pair; }},
@@ -412,6 +416,86 @@ TEST_CASE("leader fixes: who travels to a ship that is taken goes home (#816)", 
     CHECK(sent_home(*off, true, 3).empty());
     CHECK(sent_home(*on, true, 3) == std::vector<int>{7});
     CHECK(sent_home(*on, false, 3).empty());  // the ship stays ours
+}
+
+namespace {
+
+constexpr int kShipOwner = 0x63, kShipMode = 0x64, kShipOfficer = 0x74, kNobody = 0xFF;
+
+// Leader 7 had ship 3, then an enemy got the ship; this is what became of him.
+template <class State>
+void left_a_ship(State& s, int status, int employer, int post, int travel) {
+    s.ships.w8(3, kShipOwner, 2);
+    s.ships.w16(3, kShipOfficer, 7);
+    s.leaders.w8(7, kKind, 0);
+    s.leaders.w8(7, kStatus, status);
+    s.leaders.w8(7, kEmployer, employer);
+    s.leaders.w16(7, kPlace, post);
+    s.leaders.w8(7, kTravel, travel);
+}
+
+}  // namespace
+
+TEST_CASE("leader fixes: who has left does not come back into service with a lost ship (#1386)", "[sim][fixes]") {
+    for (const bool fixed : {false, true}) {
+        const auto r = fixed ? with({"fix.leaders.gone_stays_gone"}) : with({});
+        CAPTURE(fixed);
+        const auto movement = std::make_unique<MovementState>();
+        MovementState& m = *movement;
+        Movement ships(m, r->movement, r->leaders);
+        // His old ship is lost while he is free, dead, offered to an empire, or serves and is on the way.
+        left_a_ship(m, 0xFF, kNobody, -1, 0);
+        ships.leader_release(7);
+        CHECK(m.leaders.u8(7, kStatus) == (fixed ? 0xFF : 0));
+        CHECK(m.leaders.u8(7, kEmployer) == kNobody);
+        CHECK(m.ships.i16(3, kShipOfficer) == (fixed ? -1 : 7));
+        left_a_ship(m, 0xFE, kNobody, -1, 0);
+        ships.leader_release(7);
+        CHECK(m.leaders.u8(7, kStatus) == (fixed ? 0xFE : 0));
+        left_a_ship(m, 4, 1, -1, 12);
+        ships.leader_release(7);
+        CHECK(m.leaders.u8(7, kStatus) == (fixed ? 4 : 0));  // in the original he now serves without his price
+        CHECK(m.leaders.u8(7, kTravel) == (fixed ? 12 : 0));
+        left_a_ship(m, 1, 1, 3, 2);
+        ships.leader_release(7);
+        CHECK(m.leaders.u8(7, kStatus) == 0);
+        CHECK(m.leaders.u8(7, kEmployer) == 1);
+        CHECK(m.ships.i16(3, kShipOfficer) == -1);
+        // A death takes nobody from the free ones.
+        left_a_ship(m, 0xFF, kNobody, -1, 0);
+        ships.leader_dismiss(7);
+        CHECK(m.leaders.u8(7, kStatus) == (fixed ? 0xFF : 0xFE));
+        // The first recorded game: free, with the rest of an old journey to ship 3; leader 9 is on the way to it.
+        left_a_ship(m, 0xFF, kNobody, 3, 3);
+        m.ships.w16(3, kShipOfficer, 9);
+        m.leaders.w8(9, kStatus, 1);
+        m.leaders.w8(9, kEmployer, 2);
+        m.leaders.w16(9, kPlace, 3);
+        m.leaders.w8(9, kTravel, 2);
+        ships.remove_ship(3);
+        CHECK(m.ships.u8(3, kShipMode) == 5);
+        CHECK(m.leaders.u8(7, kStatus) == (fixed ? 0xFF : 0));
+        CHECK(m.leaders.u8(9, kStatus) == (fixed ? 0 : 1));
+        // In service without an employer, from before the repair.
+        left_a_ship(m, 0, kNobody, -1, 0);
+        ships.leader_release(7);
+        CHECK(m.leaders.u8(7, kStatus) == (fixed ? 0xFF : 0));
+
+        // The cause: he goes while an enemy has his ship, and the ship keeps his name.
+        const auto leaders = std::make_unique<LeaderState>();
+        LeaderState& l = *leaders;
+        left_a_ship(l, 1, 1, 3, 0);
+        Leaders(l, r->leaders).release(7);
+        CHECK(l.leaders.u8(7, kStatus) == 0xFF);
+        CHECK(l.ships.i16(3, kShipOfficer) == (fixed ? -1 : 7));
+        // An officer of the new owner takes his place.
+        left_a_ship(l, 0xFF, kNobody, -1, 0);
+        l.leaders.w8(8, kEmployer, 2);
+        l.leaders.w16(8, kPlace, -1);
+        Leaders(l, r->leaders).assign_ship(8, 3, 0);
+        CHECK(l.ships.i16(3, kShipOfficer) == 8);
+        CHECK(l.leaders.u8(7, kStatus) == (fixed ? 0xFF : 0));
+    }
 }
 
 namespace {
