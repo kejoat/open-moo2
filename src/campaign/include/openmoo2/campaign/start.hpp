@@ -43,11 +43,12 @@ inline constexpr std::size_t kStartOptions = 10;
 [[nodiscard]] std::string_view to_string(StartOption option) noexcept;
 [[nodiscard]] std::optional<StartOption> parse_start_option(std::string_view name) noexcept;
 
-inline constexpr int kOwnRace = 13;                  // the value of `race` for an own one, "own" in the file
-inline constexpr int kByLot = 0;                     // the value of `players` for a number nobody is told
-inline constexpr int kMostPicks = 50;                // what an own race may cost, or give back
-inline constexpr std::size_t kMaxChoiceValues = 14;  // of a list
-inline constexpr std::size_t kMaxOpenRules = 200;    // ids in "open"
+inline constexpr int kOwnRace = 13;                   // the value of `race` for an own one, "own" in the file
+inline constexpr int kByLot = 0;                      // the value of `players` for a number nobody is told
+inline constexpr int kMostPicks = 50;                 // what an own race may cost, or give back
+inline constexpr std::size_t kMaxChoiceValues = 14;   // of a list
+inline constexpr std::size_t kMaxOpenRules = 200;     // ids in "open"
+inline constexpr std::size_t kMaxChosenRules = 1000;  // changed by the player: more than there will ever be
 using RacePicks = std::array<std::int8_t, sim::kPickBytes>;
 
 // What the file says about one option: nothing, one value (fixed), or the values the player chooses from.
@@ -83,6 +84,7 @@ struct StartRules {
     std::array<bool, kLevels> levels{true, true, true};  // easy, normal, hard: those the list offers
     bool open_rules_all = false;                         // "open": "ask"
     std::vector<std::string> open_rules{};               // the ids the player may switch
+    std::uint32_t rules_line = 0;
     [[nodiscard]] const Open& at(StartOption option) const noexcept {
         return options[static_cast<std::size_t>(option)];
     }
@@ -117,6 +119,12 @@ struct Choices {
 [[nodiscard]] int value_of(const Campaign& campaign, const Choices& choices, StartOption option) noexcept;
 // Why the answers do not fit the campaign, as a sentence; empty = they fit.
 [[nodiscard]] std::string check_choices(const Campaign& campaign, const Choices& choices);
+// Why the run cannot be played with these files (as the author wrote them); empty = it can. Asked by whoever begins a
+// run and by whoever loads one.
+[[nodiscard]] std::string check_run(const Package& package, const Run& run);
+// The same before a run begins, and more: what a save would refuse, or what no window lets anybody choose, never
+// begins.
+[[nodiscard]] std::string check_new_run(const Package& package, const Run& run);
 // The rules with the player's changes, sorted; and the changes that lead from the campaign's rules to `chosen`.
 [[nodiscard]] std::vector<std::string> chosen_rules(const Campaign& campaign, const Choices& choices);
 // The first map may have more or fewer than the campaign (options_for), so `before` is what the window began with.
@@ -124,10 +132,15 @@ void note_rules(std::vector<std::string> before, std::vector<std::string> chosen
 // The fewest empires that can be chosen; the usual fewest when the campaign says nothing about them.
 [[nodiscard]] int fewest_players(const Campaign& campaign) noexcept;
 
-// How many empires can be chosen: the values of `players` for which a galaxy of this size has room.
-[[nodiscard]] std::vector<int> players_that_fit(const Campaign& campaign, int size, const sim::GalaxyOptions& galaxy);
-// Draws the number of empires that was left to the lot; the same seed gives the same number.
-void draw_by_lot(const Campaign& campaign, Choices& choices, std::uint32_t seed);
+// For how many empires the first map has room, when it takes the chosen number; else the most there can be.
+[[nodiscard]] int room_at_start(const Campaign& campaign, const Choices& choices, Level level);
+// Draws the number of empires that was left to the lot, among those the first map has room for; the same seed gives the
+// same number.
+void draw_by_lot(const Campaign& campaign, Choices& choices, Level level, std::uint32_t seed);
+// The level of the campaign: the one of the list, or what the chosen level of the game counts as.
+[[nodiscard]] Level level_of(const Choices& choices, Level list) noexcept;
+// Which options nobody is asked for have another value on another first map, so that the answers decide them.
+[[nodiscard]] std::array<bool, kStartOptions> set_by_the_way(const Campaign& campaign);
 
 // The campaign as it is played with these answers on this level: nothing in it is open any more.
 [[nodiscard]] Campaign settled(const Campaign& campaign, const Choices& choices, Level level);
@@ -141,7 +154,8 @@ void draw_by_lot(const Campaign& campaign, Choices& choices, std::uint32_t seed)
 // Takes one of them over; false = there is no such answer, or it stands there twice.
 [[nodiscard]] bool read_choice(std::string_view name, std::string_view value, Choices& choices);
 // "race=9,size=1": what is missing is as the windows begin. The error is a sentence.
-[[nodiscard]] Expected<Choices, std::string> parse_choices(const Campaign& campaign, std::string_view text);
+[[nodiscard]] Expected<Choices, std::string> parse_choices(const Campaign& campaign, std::string_view text,
+                                                           Level level);
 
 // ---- conditions that ask for the answers ----
 enum class Truth : std::uint8_t { no, yes, unknown };
@@ -155,5 +169,7 @@ struct KnownAnswers {
 [[nodiscard]] Truth truth_of(const Campaign& campaign, const Condition& condition, const KnownAnswers& known);
 // Whether all conditions of a list are true (none = yes).
 [[nodiscard]] Truth truth_of(const Campaign& campaign, const std::vector<Condition>& all, const KnownAnswers& known);
+// The stations a run may begin at with what is known, in the order of the file.
+[[nodiscard]] std::vector<std::string> first_stations(const Campaign& campaign, const KnownAnswers& known);
 
 }  // namespace openmoo2::campaign

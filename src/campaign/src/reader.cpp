@@ -133,7 +133,8 @@ public:
               [this](std::uint32_t line, std::string en, std::string de) { both(line, std::move(en), std::move(de)); },
               [this](const JsonValue& v, std::string_view what, std::initializer_list<std::string_view> known) {
                   only(v, what, known);
-              }) {}
+              },
+              from == FilesFrom::save) {}
 
     std::optional<Campaign> read(std::string_view text) {
         const JsonParseResult parsed = parse_json(text);
