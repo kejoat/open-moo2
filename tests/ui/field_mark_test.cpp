@@ -428,22 +428,30 @@ TEST_CASE("mark: drawn round the place, only while the player goes by keys", "[u
     Play play;
     ui::Surface surface;
     formats::Vga6Palette colours{};
-    colours[200] = {63, 58, 16};
+    colours[5] = {20, 20, 20};
+    colours[6] = {30, 30, 32};  // the same lit
+    colours[7] = {5, 5, 5};
+    colours[200] = {50, 55, 63};
+    colours[201] = {63, 44, 14};
     surface.set_palette(colours);
     const auto drawn = [&](std::int32_t x, std::int32_t y) {
         play.stack.draw(surface);
         return int{surface.pixels().at({x, y})};
     };
-    CHECK(drawn(99, 105) == 5);
+    CHECK(drawn(98, 98) == 5);
     play.press(Key::down);
-    CHECK(drawn(99, 105) == 200);
-    CHECK(drawn(98, 105) == 200);
-    CHECK(drawn(97, 105) != 5);
-    CHECK(drawn(96, 105) == 5);
-    CHECK(drawn(100, 105) == 5);  // nothing of the place itself is covered
-    CHECK(drawn(250, 105) == 200);
+    CHECK(drawn(98, 98) == 200);  // the corners, outside of the place
+    CHECK(drawn(251, 121) == 200);
+    CHECK(drawn(97, 98) == 7);  // with a shadow
+    CHECK(drawn(96, 98) == 5);
+    CHECK(drawn(175, 98) == 5);   // open between them
+    CHECK(drawn(175, 110) == 6);  // the place itself is lit
+    play.window->fields_.light = ui::MarkLight::orange;
+    play.window->fields_.own_light = true;
+    CHECK(drawn(98, 98) == 201);
+    CHECK(drawn(175, 110) == 5);
     play.stack.handle(mouse(ui::InputEvent::Type::mouse_move, {5, 5}));
-    CHECK(drawn(99, 105) == 5);
+    CHECK(drawn(98, 98) == 5);
 }
 
 TEST_CASE("mark: the click reaches a box with larger dots and an enlarged one", "[ui][mark]") {
