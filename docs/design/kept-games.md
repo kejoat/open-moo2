@@ -57,7 +57,7 @@ same map of a campaign goes before an older one that got as far.
 closing the window leaves slot 10 alone (`nothing_played`): everything a save holds is compared with what was loaded, so orders, notes on the map, build lists, exploring ships, names
 and answers in a waiting window count as played, and a loaded turn that waits in the middle and has not run again yet does not (#1118). While
 the Rules window of an imported save stands, nothing is written either, also with several people at one computer (#1216): slot 10 keeps its game, and the save that is loaded again
-asks again. F5 says there that the rules come first. Classic writes slot 10 as the original.
+asks again. F5 says there that the rules come first, and choosing another copy of the game data saves nothing either. Classic writes slot 10 as the original.
 
 **A finished game** never counts as further. That needs #1130, which has to be in the program before this rule or together with it: until then, closing the
 window while the end is shown wrote the finished game over slot 10. Of those that older versions wrote, a save tells it only after a defeat: no person's empire lives in it. Such a state is not kept, takes no place and is never offered. After a
