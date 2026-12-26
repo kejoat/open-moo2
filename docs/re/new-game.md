@@ -252,7 +252,10 @@ Two rules explain what looked like a different dimming and different greys:
 The lights chase round the frame; the step of a capture is found by trying all seven (`box=N` in the test's case line).
 
 **Name field** (the bar at the top, font 4 at (258, 15)): a click on it starts editing (the text keeps its place, the typed characters are
-appended; there is no select-all); a click anywhere else ends editing (typed keys then do nothing). A character is added while the
+appended; there is no select-all); a click anywhere else ends editing (typed keys then do nothing). **Enter ends it, too,** and does nothing else, wherever the
+pointer is; the letters are the keys of the page again, and the next Enter is the usual click at the pointer. **Escape ends it and gives the name back that
+stood there before the click;** the next Escape goes back to the race selection (*verified* 2026-12-26, English 1.31, headless: Enter with the pointer on the
+field, on an empty place and on a pick, then a letter, `C` and Enter; Escape twice). A character is added while the
 count is below 14 and the advance sum **including the new character** is at most **152** pixels (verified: ten of the widest letter fit,
 nine of them plus five narrow letters fit; 14 narrow letters fit, a 15th does not). Backspace deletes. **Keys when the field is not being
 edited:** `C` clears (like the clear button), `A` accepts (with the same checks), Escape goes back to the race selection; the other letters, the digits and Enter do nothing

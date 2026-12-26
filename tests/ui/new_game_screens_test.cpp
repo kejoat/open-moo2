@@ -1645,3 +1645,43 @@ TEST_CASE("picks again: chosen and accepted with keys alone in the Remake (#1420
         CHECK((accepted == 1 || !screen.warning().empty()));
     }
 }
+
+TEST_CASE("custom race: Enter and Escape end the typing of the name in Classic and in the Remake (#1420)",
+          "[ui][newgame][mark]") {
+    using ui::Key;
+    for (const bool classic : {false, true}) {
+        for (const Key end : {Key::enter, Key::escape}) {
+            CAPTURE(classic, end == Key::enter);
+            sim::CustomRace race;
+            race.ability[2] = true;
+            auto made = std::make_unique<ui::CustomRaceScreen>(
+                custom_art(), race, [](const auto&, const std::string&) { return ui::Transition::stay(); });
+            const auto& state = made->state();
+            openmoo2::test::KeyWalk walk(std::move(made), classic);
+            const auto pointer = [&](ui::InputEvent::Type type, render::Point at) {
+                ui::InputEvent e;
+                e.type = type;
+                e.pos = at;
+                e.button = ui::MouseButton::left;
+                walk.stack.handle(e);
+            };
+            const std::string before = state.name;
+            const render::Point name{ui::kCustomNameField.x + 40, ui::kCustomNameField.y + 5};
+            pointer(ui::InputEvent::Type::mouse_move, name);
+            pointer(ui::InputEvent::Type::mouse_down, name);
+            pointer(ui::InputEvent::Type::mouse_up, name);
+            REQUIRE(state.editing_name);
+            walk.letter('x');
+            const std::string typed = end == Key::enter ? state.name : before;
+            REQUIRE(state.name == before + "x");
+            walk.press({end});
+            CHECK_FALSE(state.editing_name);
+            REQUIRE_FALSE(walk.stack.finished());  // Escape goes back only when nobody types
+            walk.letter('z');
+            CHECK(state.name == typed);
+            CHECK(state.race.ability[2]);
+            walk.letter('c');  // a command again, seen in the original
+            CHECK_FALSE(state.race.ability[2]);
+        }
+    }
+}
