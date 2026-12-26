@@ -270,7 +270,7 @@ Walk walk(const Given& given, const Edit& edit, int asked, const std::array<std:
         }
         for (int k = 0; k < 20 && t->shown() == name && name == "science"; ++k) {  // a click for each technology
             t->click({320, 300});
-            for (int n = 0; n < 60 && t->shown() == name; ++n) {
+            for (int tick = 0; tick < 60 && t->shown() == name; ++tick) {
                 t->stack.tick();
             }
         }
