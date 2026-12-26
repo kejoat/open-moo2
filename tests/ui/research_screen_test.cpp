@@ -8,6 +8,7 @@
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "research_fixture.hpp"
 
 using namespace openmoo2;
@@ -386,4 +387,163 @@ TEST_CASE("research advisor: the same box over the scientist, 81 pixels further 
     }
     CHECK(done.kind == ui::Transition::Kind::pop);
     CHECK(picked == 66);
+}
+
+namespace {
+
+// The research window in a stack, played with keys alone (#1412).
+struct KeyPlay {
+    ui::ScreenStack stack;
+    ui::ResearchBoxScreen* screen = nullptr;
+    int field = -1;
+    int app = -1;
+    KeyPlay(std::shared_ptr<const ui::ResearchBoxArt> art, const sim::ResearchBoxView& view, bool classic = false) {
+        stack.set_original_keys([classic] { return classic; });
+        auto made = std::make_unique<ui::ResearchBoxScreen>(std::move(art), view);
+        screen = made.get();
+        made->set_pick_handler([this](std::uint8_t f, std::uint16_t a) {
+            field = f;
+            app = a;
+            return ui::Transition::pop();
+        });
+        stack.push(std::move(made));
+    }
+    void press(std::initializer_list<ui::Key> keys) {
+        for (const ui::Key k : keys) {
+            ui::InputEvent e;
+            e.key = k;
+            stack.handle(e);
+        }
+    }
+    void wait(int ticks) {
+        for (int i = 0; i < ticks && !stack.finished(); ++i) {
+            stack.tick();
+        }
+    }
+};
+
+}  // namespace
+
+TEST_CASE("research: the advisor is answered with keys alone in the Remake, Classic knows none (#1412)",
+          "[ui][research][mark]") {
+    using ui::Key;
+    Box box("research-keys");
+    box.view.slots[1] = slot_of(29, {{13, false, false}, {66, false, false}});
+    box.view.slots[2] = slot_of(30, {{14, false, false}, {15, false, false}, {16, false, false}});
+    box.view.slots[2].all_lines = true;
+    box.view.slots[3] = slot_of(31, {{70, false, false}});
+    box.load();
+    auto art = std::make_shared<ui::ResearchBoxArt>(*box.art);
+    auto scientist = std::make_shared<ui::ResearchAdvisorArt>();
+    scientist->scientist.fill(77);
+    art->advisor = scientist;
+    art->cancel = {};
+
+    KeyPlay play(art, box.view);
+    play.wait(100);
+    CHECK_FALSE(play.screen->state().slot);  // nothing is marked before the first key
+    play.press({Key::down});
+    CHECK(play.screen->state().slot == std::optional<std::size_t>{1});  // the first line there is, with its light
+    CHECK(play.screen->state().line[1] == 0);
+    CHECK(play.stack.marked_place());
+    play.press({Key::down});
+    CHECK(play.screen->state().line[1] == 1);
+    play.press({Key::escape});  // an answer is needed
+    CHECK(play.stack.size() == 1);
+    play.press({Key::enter});
+    CHECK_FALSE(play.stack.marked_place());  // while the choice blinks
+    play.wait(60);
+    CHECK(play.stack.finished());
+    CHECK(play.field == 29);
+    CHECK(play.app == 66);
+
+    // A project that gives all its lines is one place: head, lines, the next head.
+    KeyPlay whole(art, box.view);
+    whole.press({Key::tab});
+    const std::size_t places = whole.screen->mark_fields().places.size();
+    CHECK(places == 8 + 2 + 1 + 1);
+    whole.press({Key::down, Key::down, Key::down});  // the second line, the head of slot 3, its line
+    CHECK(whole.screen->state().slot == std::optional<std::size_t>{3});
+    whole.press({Key::left});
+    CHECK(whole.screen->state().slot == std::optional<std::size_t>{2});
+    whole.press({Key::enter});
+    whole.wait(60);
+    CHECK(whole.field == 30);
+
+    // Classic: Enter is a click where the pointer is, everything else does nothing.
+    KeyPlay classic(art, box.view, true);
+    classic.press({Key::down, Key::tab, Key::enter, Key::space, Key::enter});
+    classic.wait(60);
+    CHECK_FALSE(classic.stack.marked_place());
+    CHECK_FALSE(classic.screen->state().slot);
+    CHECK(classic.field == -1);
+}
+
+TEST_CASE("research: every line of every slot is reached with the arrows and is the one that is taken (#1412)",
+          "[ui][research][mark]") {
+    Box box("research-keys-all");
+    for (std::size_t s = 0; s < box.view.slots.size(); ++s) {
+        std::vector<sim::ResearchLine> lines;
+        for (std::size_t i = 0; i < 1 + s % 4; ++i) {
+            lines.push_back({static_cast<std::uint16_t>(10 + 4 * s + i), false, false});
+        }
+        box.view.slots[s] = slot_of(static_cast<std::uint8_t>(20 + s), lines);
+    }
+    box.load();
+    KeyPlay play(box.art, box.view);
+    play.press({ui::Key::tab});
+    std::vector<int> met;
+    const std::size_t places = play.screen->mark_fields().places.size();
+    for (std::size_t n = 0; n < places; ++n) {
+        if (const auto slot = play.screen->state().slot) {
+            met.push_back(static_cast<int>(10 + 4 * *slot + play.screen->state().line[*slot]));
+        }
+        play.press({ui::Key::tab});
+    }
+    std::ranges::sort(met);
+    CHECK(met == std::vector<int>{10, 14, 15, 18, 19, 20, 22, 23, 24, 25, 26, 30, 31, 34, 35, 36, 38, 39, 40, 41});
+    // The arrows reach every place, too.
+    const auto rects = play.screen->mark_fields().places;
+    std::vector<bool> seen(rects.size());
+    std::vector<std::size_t> open{0};
+    seen[0] = true;
+    while (!open.empty()) {
+        const std::size_t at = open.back();
+        open.pop_back();
+        for (const auto step : {ui::MarkStep::left, ui::MarkStep::right, ui::MarkStep::up, ui::MarkStep::down}) {
+            const std::size_t to = ui::next_place(rects, at, step);
+            if (!seen[to]) {
+                seen[to] = true;
+                open.push_back(to);
+            }
+        }
+    }
+    CHECK(std::ranges::count(seen, false) == 0);
+}
+
+TEST_CASE("research: the list of a column opens, turns its pages and closes with keys (#1412)",
+          "[ui][research][mark]") {
+    using ui::Key;
+    Box box("research-keys-list");
+    box.view.slots[0] = slot_of(29, {{13, false, false}});
+    box.load();
+    auto art = std::make_shared<ui::ResearchBoxArt>(*box.art);
+    art->lists[0].pages = 3;
+    KeyPlay play(art, box.view);
+    play.press({Key::up, Key::up, Key::enter});  // shown on the line, then its head
+    REQUIRE(play.screen->state().list);
+    CHECK(play.screen->state().list->slot == 0);
+    play.press({Key::page_down, Key::page_down});
+    CHECK(play.screen->state().list->page == 2);
+    play.press({Key::page_down});
+    CHECK(play.screen->state().list->page == 2);
+    play.press({Key::page_up});
+    CHECK(play.screen->state().list->page == 1);
+    CHECK(play.stack.marked_place());  // the two arrows of the list
+    play.press({Key::escape});
+    play.wait(30);
+    CHECK_FALSE(play.screen->state().list);
+    CHECK(play.stack.marked_place());
+    play.press({Key::escape});
+    CHECK(play.stack.finished());
 }
