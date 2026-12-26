@@ -10,6 +10,7 @@
 #include <compare>
 #include <format>
 #include <limits>
+#include <optional>
 #include <span>
 #include <system_error>
 #include <tuple>
@@ -19,6 +20,7 @@
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/open_windows.hpp"
+#include "openmoo2/app/running_rules.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/campaign/run.hpp"
@@ -158,6 +160,8 @@ struct SavedState {
     bool whole = false;
     std::string origin{};
     std::vector<std::string> orders{};
+    // The rules it goes by; not known for a save of the original.
+    std::optional<std::vector<std::string>> rules{};
 };
 
 namespace {
@@ -180,6 +184,7 @@ SavedState state_of(const fs::path& file, save::LoadedSave& save) {
     if (save.sidecar) {
         out.whole = save::journal_is_whole(save.sidecar->journal);
         out.orders = std::move(save.sidecar->journal);
+        out.rules = known_ones(save.sidecar->options);
     }
     return out;
 }
@@ -260,8 +265,9 @@ bool on_the_way(const SavedState& a, const SavedState& b) {
     if (a.progress.attempt != b.progress.attempt) {
         return a.played <= b.played && a.progress <= b.progress;
     }
-    // Without orders only the date and the time are left, and they cannot tell two ways apart.
-    return a.played <= b.played && a.progress == b.progress;
+    // Without orders only the date and the time are left, and they cannot tell two ways apart. But other rules can: the
+    // last state with the old ones is a way of its own (#1094).
+    return a.played <= b.played && a.progress == b.progress && (!a.rules || !b.rules || a.rules == b.rules);
 }
 
 // What is lost with a state when another one stays: the maps it is ahead, then the turns since their ways parted.
@@ -545,6 +551,9 @@ bool Keeping::make_way(const fs::path& file) {
                .whole = save::journal_is_whole(session_.journal),
                .origin = origin_of(session_),
                .orders = session_.journal};
+        if (session_.sidecar) {
+            now.rules = known_ones(session_.sidecar->options);
+        }
         if (const OpenWindow* unread = unread_window(session_); unread != nullptr) {
             now.orders.resize(std::min(unread->journal, now.orders.size()));
         }
