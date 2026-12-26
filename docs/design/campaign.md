@@ -62,7 +62,8 @@ looked up again.
 4. **Briefing box** over the new map: picture, situation, goals with "must" and "may", what ends in defeat, what came
    along. Buttons BACK, NEXT, START. If the map lets the player choose what to bring, that page comes first.
 5. **Playing.** The turn is the normal one. The key O on the map (or the button GOALS of the tracker) opens the goals window: the
-   briefing again, goals with progress ("2 of 3 systems, held 4 of 5 turns"), the journal. In a widescreen window a
+   briefing again, goals with progress ("2 of 3 systems, held 4 of 5 turns"), the journal. A goal about
+   another empire has no progress: how much a stranger has is not the player's to know. In a widescreen window a
    small tracker lists the open goals beside the map; it can be switched off. Progress is announced once, after the
    other reports of the turn.
 6. **End of a map.** When the last required goal is met: *Continue* or *Play on* (for optional goals; the result is
@@ -174,7 +175,8 @@ An **event** (`triggers` in the file) is a condition with effects. It happens on
 
 1. Once before turn 1 (`at_start`, then the events of step 4) and once after each whole turn, in place of the game's own
    end. Goals and failures are first judged at the end of turn 1: `hold_turns` counts turn ends, and no map is over
-   before it began.
+   before it began. So an event whose effects end the map (also by a goal it reaches) waits for the end of turn 1,
+   and `at_start` with such an effect is a mistake (#1215).
 2. Never after a single order: a goal reached by a click counts at the end of the turn. The goals window may show it as
    "reached at the end of this turn".
 3. Update counters and the "held N turns" counts from the state.
@@ -182,7 +184,7 @@ An **event** (`triggers` in the file) is a condition with effects. It happens on
    evaluation.
 5. Goals in file order, then failures. If both a win and a defeat are due, **the win counts**.
 6. The original's own victories (last empire, council, the invaders' home) do not end a campaign map; with
-   `usual_victory: wins_map` they win it. Council and invaders can be switched off per map.
+   `usual_victory: wins_map` they win it, and the goals window says so (#1210). Council and invaders can be switched off per map.
 
 **Commands.** An effect becomes a command with the issuer *campaign* instead of an empire. It runs through
 `sim::apply_command`, is validated (a present to an eliminated empire is refused and logged, never a crash), changes
@@ -502,6 +504,12 @@ can.
   main menu at the end. The tutorial needs it (S78).
 - **`game`** of a map: `tactical_combat`, `random_events`, `invaders` (all on when left out). These switches of a new game
   decide how a map plays, and the format had no place for them.
+- **What loses a map is written as a fact** ("The empire X is destroyed", "You hold fewer than 3 star systems"), a goal as a
+  task (#1205); `not` turns the fact round. A defeat without a rule of the author (own empire gone, another one elected, a
+  hidden goal missed) has its reason in the result window (#1212).
+- **Escape before the first map** goes back: from the question for the ruler's name to the main menu, on the screens of a new
+  game by one screen (#1213).
+- **Another galaxy because of own rule tables** (`--rules`) is said with that reason (#1214).
 - **Goals are not judged before the first turn** (section 5), else a map could be over before the player sees it.
 - **A link without `on` does not catch a defeat** (section 3), else the promise "without a link for `lost` the player tries
   again" would not hold.
@@ -510,8 +518,9 @@ can.
   or it would end every later turn again; the empires talk to each other as after a meeting that elected nobody (#963).
 - **A goal ended by an event** (`end_goal` with `reached`) has its effects like any other, right after the event's own order.
 - **What the checks tell:** at most 50 mistakes and 50 warnings, each counted for itself. A file in `text/` whose language is not in
-  `languages` is not used (warning). A placeholder that names a place or an empire of no map, or no variable, is a warning, also
-  `{place:first/gate}`, which the game cannot fill yet.
+  `languages` is not used (warning). A placeholder that names a place or an empire its own map does not have, or no variable, is a warning,
+  also `{place:first/gate}`, which the game cannot fill yet; an ending knows the places and empires of the map before it. A number behind
+  the end of its list (`{race:13}`) is a warning too and stays as it is. So are two rule options that exclude each other.
 - **A map with a fixed seed is the same on every level** (#958): the game draws stronger races and more monsters on its two highest
   levels, which makes another galaxy from the same seed. So races and galaxy are drawn for the level `normal` stands for, and the
   chosen level decides the rest (production, money and temper of the computer players). A map with `"seed": "random"` keeps the

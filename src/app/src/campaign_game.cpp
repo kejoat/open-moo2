@@ -304,6 +304,55 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
                                [&session] { return to_main_menu(session); });
 }
 
+// The races, the name and the banner before the first map of a campaign. Escape goes back by one, as in a new game.
+struct CampaignSeat {
+    Session& session;  // NOLINT(cppcoreguidelines-avoid-const-or-ref-data-members)
+    std::uint8_t race = 0;
+    std::string ruler{};  // the proposed name
+    std::function<ui::Transition(const std::string& name, std::uint8_t banner)> start{};
+
+    static ui::Transition stay(const std::string& error) {
+        OPENMOO2_LOG_WARN("app", "campaign: {}", error);
+        return ui::Transition::stay();
+    }
+    // The race of the campaign, lit; from here Escape leads to the options below. `back` = come here by Escape.
+    [[nodiscard]] ui::Transition races(bool back) const {
+        auto pictures = ui::load_race_select_art(*session.assets, session.rules.race());
+        if (!pictures) {
+            return stay(pictures.error());
+        }
+        auto screen = std::make_unique<ui::RaceSelectScreen>(std::move(*pictures),
+                                                             [seat = *this](std::uint8_t) { return seat.names(); });
+        screen->set_highlight(race);
+        screen->set_seat({}, [] { return ui::Transition::pop().fading(true, true); });
+        if (back) {
+            return ui::Transition::replace(std::move(screen));
+        }
+        screen->hide_portrait_until_tick();
+        return ui::Transition::replace(std::move(screen)).fading(true, true);
+    }
+    [[nodiscard]] ui::Transition names() const {
+        auto pictures = ui::load_ruler_name_art(*session.assets, race);
+        if (!pictures) {
+            return stay(pictures.error());
+        }
+        auto screen = std::make_unique<ui::RulerNameScreen>(
+            std::move(*pictures), ruler, [seat = *this](const std::string& name) { return seat.banners(name); });
+        screen->set_cancel([seat = *this] { return seat.races(true); });
+        return ui::Transition::replace(std::move(screen));
+    }
+    [[nodiscard]] ui::Transition banners(const std::string& name) const {
+        auto pictures = ui::load_banner_art(*session.assets, race);
+        if (!pictures) {
+            return stay(pictures.error());
+        }
+        auto screen = std::make_unique<ui::BannerScreen>(
+            std::move(*pictures), [begin = start, name](std::uint8_t banner) { return begin(name, banner); });
+        screen->set_seat({}, [seat = *this] { return seat.names(); });
+        return ui::Transition::replace(std::move(screen));
+    }
+};
+
 // The screens of a new game before the first map: everything is set as the campaign wants it, the player confirms and
 // takes a name and a banner. What the campaign needs for its map stays what its author wrote.
 Expected<ui::Transition, std::string> open_new_game_screens(const Options& options, Session& session,
@@ -315,47 +364,20 @@ Expected<ui::Transition, std::string> open_new_game_screens(const Options& optio
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    const auto stay = [](const std::string& error) {
-        OPENMOO2_LOG_WARN("app", "campaign: {}", error);
-        return ui::Transition::stay();
-    };
-    // From the last screen to the first: each opens the next one.
     const auto start = [&options, &session, package, run](const std::string& name, std::uint8_t banner) {
         auto entered = enter_station(options, session, package, run, name, banner);
         return entered ? std::move(*entered) : stop_with(session, entered.error());
     };
-    const auto race = static_cast<std::uint8_t>(c.race);
-    const auto banners = [&session, race, start, stay](const std::string& name) -> ui::Transition {
-        auto pictures = ui::load_banner_art(*session.assets, race);
-        if (!pictures) {
-            return stay(pictures.error());
-        }
-        return ui::Transition::replace(std::make_unique<ui::BannerScreen>(
-            std::move(*pictures), [start, name](std::uint8_t banner) { return start(name, banner); }));
-    };
-    const auto names = [&session, race, ruler, banners, stay](std::uint8_t) -> ui::Transition {
-        auto pictures = ui::load_ruler_name_art(*session.assets, race);
-        return pictures ? ui::Transition::replace(
-                              std::make_unique<ui::RulerNameScreen>(std::move(*pictures), ruler, banners))
-                        : stay(pictures.error());
-    };
-    const auto races = [&session, race, names, stay](const std::vector<std::string>&) -> ui::Transition {
-        auto pictures = ui::load_race_select_art(*session.assets, session.rules.race());
-        if (!pictures) {
-            return stay(pictures.error());
-        }
-        auto screen = std::make_unique<ui::RaceSelectScreen>(std::move(*pictures), names);
-        screen->set_highlight(race);
-        screen->hide_portrait_until_tick();
-        return ui::Transition::replace(std::move(screen)).fading(true, true);
-    };
+    const CampaignSeat seat{
+        .session = session, .race = static_cast<std::uint8_t>(c.race), .ruler = ruler, .start = start};
+    const auto races = [seat](const std::vector<std::string>&) { return seat.races(false); };
     const std::vector<std::string> chosen = campaign::options_for(c, first.map);
-    const auto rules = [&session, chosen, races, stay](const sim::NewGameSettings&) -> ui::Transition {
+    const auto rules = [&session, chosen, races](const sim::NewGameSettings&) -> ui::Transition {
         auto console = ui::load_console_art(*session.assets);
         return console ? ui::Transition::push(
                              std::make_unique<ui::RulesScreen>(std::move(*console), sim::rule_option_registry(),
                                                                sim::RuleMode::remake, chosen, races, session.language))
-                       : stay(console.error());
+                       : CampaignSeat::stay(console.error());
     };
     auto screen = std::make_unique<ui::NewGameOptionsScreen>(std::move(*art), rules);
     screen->set_settings(settings_of(session, *package, first.map, run.level, -1));
@@ -571,12 +593,14 @@ Expected<ui::Transition, std::string> start_campaign(const Options& options, Ses
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    return ui::Transition::restart(std::make_unique<ui::RulerNameScreen>(
+    auto question = std::make_unique<ui::RulerNameScreen>(
         std::move(*art), std::move(*name),
         [&options, &session, package, run](const std::string& ruler) -> ui::Transition {
             auto entered = enter_station(options, session, package, run, ruler, package->campaign.banner);
             return entered ? std::move(*entered) : stop_with(session, entered.error());
-        }));
+        });
+    question->set_cancel([&session] { return to_main_menu(session); });  // Escape: no campaign begins
+    return ui::Transition::restart(std::move(question));
 }
 
 // Reads the folder and starts what is in it; `name` is what an error calls it.
@@ -646,6 +670,14 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
     const std::string fingerprint = campaign::map_fingerprint(*state);
     OPENMOO2_LOG_INFO("app", "campaign map {}: fingerprint {}", station.id, fingerprint);
     if (!station.map.fingerprint.empty() && !campaign::has_fingerprint(*state, station.map.fingerprint)) {
+        if (session.rules && session.rules.identity().own) {
+            return Unexpected<std::string>{
+                campaign_words(session,
+                               "You play with rule tables of your own. With them another galaxy comes out than this "
+                               "campaign needs, so the map cannot be played. Start the game without them.",
+                               "Du spielst mit eigenen Regeltabellen. Damit entsteht eine andere Galaxie, als diese "
+                               "Kampagne sie braucht, und die Karte ist nicht spielbar. Starte das Spiel ohne sie.")};
+        }
         return Unexpected<std::string>{
             campaign_words(session,
                            "With your version of the game or of the game data another galaxy comes out than this "

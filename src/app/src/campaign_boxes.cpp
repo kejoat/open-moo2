@@ -9,6 +9,7 @@
 
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/galaxy_inputs.hpp"
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
@@ -75,6 +76,12 @@ campaign::NameSource names_of(const Session& session) {
         }
         return data_name(session, name);
     };
+    names.star = [&session](int n) -> std::string {
+        const auto list =
+            session.files ? content::load_star_names(*session.files) : Unexpected<std::string>{std::string{"no data"}};
+        const auto at = static_cast<std::size_t>(std::max(n, 0));
+        return list && at < list->size() ? data_name(session, (*list)[at]) : std::string{};
+    };
     if (session.save) {
         const save::SaveFile& game = *session.save;
         names.empire = [&session, &game](int n) {
@@ -99,6 +106,10 @@ struct Words {
           const std::vector<std::int64_t>& variables)
         : texts(package.texts), names(names_of(session)) {
         const campaign::Station* station = package.campaign.station(run.station);
+        // An ending speaks of the map before it, whose game is still open and has the names.
+        if (station != nullptr && station->kind == campaign::StationKind::ending && !run.results.empty()) {
+            station = package.campaign.station(run.results.back().station);
+        }
         context = {.campaign = &package.campaign,
                    .map = station != nullptr && station->kind == campaign::StationKind::map ? &station->map : nullptr,
                    .variables = &variables,
@@ -117,6 +128,16 @@ struct Words {
     campaign::TextContext context{};
 };
 
+// Whether a goal counts something of the player's own, or of nobody (a counter of the story).
+bool about_player(const CampaignGame& game, std::size_t index) {
+    const campaign::Map& map = game.station().map;
+    const campaign::Condition& when = map.goals[index].when;
+    const bool group = when.kind == sim::ConditionKind::group_alive || when.kind == sim::ConditionKind::group_at;
+    const campaign::Effect* made = group ? campaign::group_maker(map, when.ref) : nullptr;
+    const std::string& who = made != nullptr ? made->who : when.who;
+    return who.empty() || campaign::empire_number(map, who) == game.mission.human;
+}
+
 // How far a goal is: "now 1 of 2", "2 of 5 turns in a row", "reached".
 std::string progress_of(const Session& session, const CampaignGame& game, const sim::TurnState* now,
                         std::size_t index) {
@@ -130,7 +151,9 @@ std::string progress_of(const Session& session, const CampaignGame& game, const 
         return words("missed", "verfehlt");
     }
     std::string out;
-    if (now != nullptr && sim::counts_up(goal.when.kind) && goal.when.kind != sim::ConditionKind::turn_reached &&
+    // What another empire has is not the player's to know: of its goals only the sentence is shown.
+    const bool own = about_player(game, index);
+    if (now != nullptr && own && sim::counts_up(goal.when.kind) && goal.when.kind != sim::ConditionKind::turn_reached &&
         goal.when.amount > 1) {
         const std::int64_t value =
             std::max<std::int64_t>(sim::condition_value(*now, game.mission, game.state, goal.when), 0);
@@ -156,6 +179,7 @@ std::string goals_text(const Session& session, const CampaignGame& game, const W
     const auto head = [&](std::string_view en, std::string_view de) {
         out += (out.empty() ? "" : "\n\n") + campaign_words(session, en, de);
     };
+    const bool usual = game.mission.usual_victory_wins;
     for (const bool required : {true, false}) {
         bool first = true;
         for (std::size_t i = 0; i < map.goals.size() && i < game.state.goals.size(); ++i) {
@@ -170,17 +194,70 @@ std::string goals_text(const Session& session, const CampaignGame& game, const W
                    (progress.empty() ? "" : std::format(" ({})", progress));
         }
     }
+    if (usual) {  // the game's own victories, beside the goals of the author
+        const bool alone = std::ranges::none_of(map.goals, &campaign::Goal::required);
+        alone ? head("The map is won when:", "Die Karte ist gewonnen, wenn:")
+              : head("The map is also won when:", "Die Karte ist auch gewonnen, wenn:");
+        out +=
+            "\n- " + campaign_words(session, "All other empires are destroyed", "Alle anderen Reiche sind vernichtet");
+        out += "\n- " + campaign_words(session, "The galactic council elects you", "Der galaktische Rat wählt dich");
+        if (map.invaders) {
+            out += "\n- " +
+                   campaign_words(session, "You take the home of the invaders", "Du eroberst die Heimat der Invasoren");
+        }
+    }
     head("The map is lost when:", "Die Karte ist verloren, wenn:");
     for (const campaign::Failure& failure : map.failures) {
         out += "\n- " + campaign::failure_sentence(words.texts, failure, words.context);
     }
     if (std::ranges::any_of(
             map.goals, [&](const campaign::Goal& g) { return g.required && g.until_turn.at(game.run.level) > 0; })) {
-        out += "\n- " + campaign_words(session, "a goal for the victory is not reached in time",
-                                       "ein Ziel für den Sieg nicht rechtzeitig erreicht ist");
+        out += "\n- " + campaign_words(session, "A goal for the victory is not reached in time",
+                                       "Ein Ziel für den Sieg ist nicht rechtzeitig erreicht");
     }
-    out += "\n- " + campaign_words(session, "your empire is destroyed", "dein Reich vernichtet ist");
+    if (usual) {
+        out += "\n- " + campaign_words(session, "The galactic council elects another empire",
+                                       "Der galaktische Rat wählt ein anderes Reich");
+    }
+    out += "\n- " + campaign_words(session, "Your empire is destroyed", "Dein Reich ist vernichtet");
     return out;
+}
+
+// Why the map is lost when no rule of the author says it; empty = one of his does, or an event ended the map.
+std::string usual_defeat(const Session& session, const CampaignGame& game) {
+    const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
+    constexpr std::size_t kEliminated = 0x24, kBeatInvaders = 0x1F0, kWonCouncil = 0x1F1;
+    if (!session.save || session.save->players.empty()) {
+        return {};
+    }
+    const auto& players = session.save->players;
+    const auto human = static_cast<std::size_t>(game.mission.human);
+    if (human < players.size() && players[human].raw[kEliminated] != 0) {
+        return say("Your empire is destroyed", "Dein Reich ist vernichtet");
+    }
+    const campaign::Map& map = game.station().map;
+    for (std::size_t i = 0; i < map.goals.size() && i < game.state.goals.size(); ++i) {
+        // One that was shown stands in the list as missed.
+        if (map.goals[i].required && game.state.goals[i].state == sim::GoalState::failed &&
+            !game.state.goals[i].shown) {
+            return say("A goal for the victory was not reached in time",
+                       "Ein Ziel für den Sieg wurde nicht rechtzeitig erreicht");
+        }
+    }
+    for (std::size_t p = 0; game.mission.usual_victory_wins && p < players.size(); ++p) {
+        if (p == human) {
+            continue;
+        }
+        if (players[p].raw[kWonCouncil] != 0) {
+            return say("The galactic council has elected another empire",
+                       "Der galaktische Rat hat ein anderes Reich gewählt");
+        }
+        if (players[p].raw[kBeatInvaders] != 0) {
+            return say("Another empire has taken the home of the invaders",
+                       "Ein anderes Reich hat die Heimat der Invasoren erobert");
+        }
+    }
+    return {};
 }
 
 // A message of the map: who speaks and the author's text.
@@ -306,12 +383,18 @@ std::vector<CampaignBox> result_boxes(const Session& session, const CampaignGame
                                                                        : say("not reached", "nicht erreicht"));
         }
     }
+    const std::size_t before = text.size();
     // A failure that has come true holds as long as its rule asks.
     for (std::size_t i = 0; i < map.failures.size() && i < game.state.failures_held.size(); ++i) {
         if (result.result == sim::kMissionLost &&
             game.state.failures_held[i] >= std::max<std::int64_t>(game.mission.failures[i].hold_turns, 1)) {
             text += std::format("\n- {}: {}", say("Defeat", "Niederlage"),
                                 campaign::failure_sentence(words.texts, map.failures[i], words.context));
+        }
+    }
+    if (result.result == sim::kMissionLost && text.size() == before) {
+        if (const std::string why = usual_defeat(session, game); !why.empty()) {
+            text += std::format("\n- {}: {}", say("Defeat", "Niederlage"), why);
         }
     }
     text += std::format("\n\n{}: {}", say("Turns", "Spielzüge"), result.turns);
@@ -340,11 +423,23 @@ std::vector<CampaignBox> ending_boxes(const Session& session, const campaign::Pa
     if (package.campaign.saving == campaign::Saving::never) {
         return out;
     }
+    // The title of an earlier map may name its places: the author's names for them, for its game is gone.
+    const auto title_of = [&](const campaign::Station& map) {
+        if (map.id == run.results.back().station) {
+            return words.say(map.title);
+        }
+        campaign::Run then = run;
+        then.station = map.id;
+        Words earlier{session, package, then, run.variables};
+        earlier.names.place_star = nullptr;
+        earlier.names.empire = nullptr;
+        return earlier.say(map.title);
+    };
     const campaign::Score score = campaign::score_of(run, station.ending);
     std::string text = words.say(package.campaign.title) + "\n";
     for (const campaign::MapResult& r : run.results) {
         const campaign::Station* map = package.campaign.station(r.station);
-        text += std::format("\n- {}: {} {}, {} {}", map != nullptr ? words.say(map->title) : r.station, r.turns,
+        text += std::format("\n- {}: {} {}, {} {}", map != nullptr ? title_of(*map) : r.station, r.turns,
                             say("turns", "Spielzüge"), r.points, say("points", "Punkte"));
     }
     text += std::format("\n\n{}: {}\n{}: {}\n{}: {} ({} %)", say("Turns in all", "Spielzüge zusammen"), score.turns,

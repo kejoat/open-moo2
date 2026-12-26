@@ -267,7 +267,8 @@ TEST_CASE("campaign: goals without a text get a sentence in both languages", "[c
     const Texts& texts = (*package)->texts;
     CHECK(goal_sentence(texts, map.goals[0], context) == "Hold 3 star systems, 2 turns in a row, by stardate 3502.0");
     CHECK(goal_sentence(texts, map.goals[1], context) == "Save 500 BC");
-    CHECK(failure_sentence(texts, map.failures[0], context) == "Rivals: holds the system Sol, 2 turns in a row");
+    CHECK(failure_sentence(texts, map.failures[0], context) ==
+          "The empire Rivals holds the system Sol, 2 turns in a row");
     context.language = "de";
     context.date_separator = ',';
     context.money_unit = "MC";
@@ -566,6 +567,67 @@ TEST_CASE("campaign: a placeholder with a wrong id is told", "[campaign]") {
     CHECK(contains(text, "{counter:trus}"));
 }
 
+TEST_CASE("campaign: a text knows the places and empires of its own map, an ending those of the map before it",
+          "[campaign]") {
+    // The first map leads to the endings; a second one has neither the place nor the empire.
+    const std::string second =
+        "{ \"id\": \"second\", \"kind\": \"map\", \"title\": \"second.title\", "
+        "\"galaxy\": { \"source\": \"generated\", \"seed\": 8, \"size\": 0 }, "
+        "\"empires\": [{ \"id\": \"me\", \"control\": \"human\" }, { \"id\": \"other\", \"control\": \"computer\" }], "
+        "\"goals\": [{ \"id\": \"one\", \"need\": \"required\", \"when\": { \"is\": \"turn_reached\", \"turn\": 5 } "
+        "}], "
+        "\"links\": [{ \"on\": \"won\", \"to\": \"late\" }] },\n"
+        "{ \"id\": \"late\", \"kind\": \"ending\", \"title\": \"good.title\", \"result\": \"victory\", "
+        "\"epilogue\": [{ \"text\": \"late.text\" }] },\n";
+    std::string json =
+        with(with(small_campaign(), "[\"en\", \"de\"]", "[\"en\"]"), "{ \"id\": \"good\", \"kind\": \"ending\"",
+             second + "{ \"id\": \"good\", \"kind\": \"ending\"");
+    json = with(with(json, "\"points\": 50", "\"points\": 50, \"epilogue\": [{ \"text\": \"hello\" }]"),
+                "{ \"on\": \"lost\", \"to\": \"bad\" }", "{ \"on\": \"lost\", \"to\": \"second\" }");
+    json = with(json, "\"to\": \"late\" }", "\"to\": \"late\" }, { \"on\": \"lost\", \"to\": \"bad\" }");
+    PackageFiles files = small_files(json);
+    files.files[1].second =
+        with(files.files[1].second, "{ \"title\"",
+             "{ \"second.title\": \"At {place:gate}\", \"late.text\": \"{empire:other}, {empire:rival}\", \"title\"");
+    const auto package = open_package(files);
+    INFO((package ? std::string{} : sentences_of(package.error())));
+    REQUIRE(package.has_value());
+    const std::string text = sentences_of((*package)->warnings);
+    INFO(text);
+    CHECK(contains(text, "station second: the text second.title has the unknown placeholder {place:gate}"));
+    CHECK(contains(text, "station late: the text late.text has the unknown placeholder {empire:rival}"));
+    CHECK_FALSE(contains(text, "{empire:other}"));
+    CHECK_FALSE(contains(text, "station good"));  // the epilogue after the map that has them
+    CHECK((*package)->warnings.size() == 2);
+}
+
+TEST_CASE("campaign: a number behind the end of its list is told and stays as it is", "[campaign]") {
+    CHECK(
+        unknown_placeholders("{race:12} {race_dat:12} {leader:66} {technology:211} {building:48} {star:828}").empty());
+    CHECK(
+        unknown_placeholders("{race:13} {race_dat:13} {leader:67} {technology:212} {building:49} {star:829}").size() ==
+        6);
+    NameSource names;
+    names.race = [](int) { return std::string{"another word"}; };
+    names.star = [](int n) { return "Star" + std::to_string(n); };
+    CHECK(fill_placeholders("{race:50}", {.names = &names}) == "{race:50}");
+    CHECK(fill_placeholders("{star:12} {star:900}", {.names = &names}) == "Star12 {star:900}");  // #1208
+}
+
+TEST_CASE("campaign: rule options that exclude each other are told, the campaign can still be played", "[campaign]") {
+    const auto read = [](std::string_view options) {
+        return read_campaign(with(small_campaign(), "\"start\": \"first\",",
+                                  "\"start\": \"first\", \"rules\": { \"options\": [" + std::string{options} + "] },"));
+    };
+    const ReadResult two = read("\"opt.galaxy.more_planets\", \"opt.galaxy.fewer_planets\"");
+    CHECK(two.campaign);
+    CHECK(contains(sentences_of(two.problems), "exclude each other"));
+    CHECK(read("\"opt.galaxy.more_planets\", \"opt.galaxy.no_wormholes\"").problems.empty());
+    // One of the two is taken away again.
+    CHECK(
+        read(R"("opt.galaxy.more_planets", "opt.galaxy.fewer_planets", "-opt.galaxy.fewer_planets")").problems.empty());
+}
+
 TEST_CASE("campaign: a name that will be cut is told", "[campaign]") {
     PackageFiles files = small_files(
         with(with(small_campaign(), "[\"en\", \"de\"]", "[\"en\"]"),
@@ -585,4 +647,93 @@ TEST_CASE("campaign: a name that will be cut is told", "[campaign]") {
     INFO(text);
     CHECK(contains(text, "my.ruler has 15 characters, only the first 14"));
     CHECK(contains(text, "guard.name has 16 characters, only the first 15"));
+}
+
+TEST_CASE("campaign: what loses a map is written as a fact, not as a task (#1205)", "[campaign]") {
+    const auto package = open_package(small_files());
+    REQUIRE(package);
+    const Campaign& c = (*package)->campaign;
+    NameSource names;
+    names.empire = [](int e) { return e == 1 ? std::string{"Rivals"} : std::string{"Thirds"}; };
+    names.place_star = [](int) { return std::string{"Sol"}; };
+    names.building = names.technology = names.leader = [](int n) { return "N" + std::to_string(n); };
+    TextContext context{.campaign = &c, .map = &c.station("first")->map, .names = &names, .language = "en"};
+    using Kind = sim::ConditionKind;
+    const auto is = [](Kind kind, std::string who = {}, std::int64_t amount = 1) {
+        Condition out;
+        out.kind = kind;
+        out.who = std::move(who);
+        out.whom = "third";
+        out.place = "gate";
+        out.number = 7;
+        out.amount = same_number(amount);
+        return out;
+    };
+    const auto of = [](Kind kind, std::vector<Condition> parts) {
+        Condition out;
+        out.kind = kind;
+        out.parts = std::move(parts);
+        return out;
+    };
+    const auto say = [&](const Condition& when) {
+        Failure lost;
+        lost.when = when;
+        lost.hold_turns = same_number(1);
+        return failure_sentence((*package)->texts, lost, context);
+    };
+    CHECK(say(is(Kind::turn_reached, {}, 100)) == "The stardate 3510.0 is reached");
+    CHECK(say(is(Kind::eliminated, "rival")) == "The empire Rivals is destroyed");
+    CHECK(say(is(Kind::war, "player")) == "You are at war with the empire Thirds");
+    CHECK(say(is(Kind::ships_at, "rival", 3)) == "The empire Rivals has at least 3 ships in the system Sol");
+    CHECK(say(of(Kind::negation, {is(Kind::owns_systems, "player", 2)})) == "You hold fewer than 2 star systems");
+    CHECK(say(of(Kind::negation, {is(Kind::owns_systems, "player", 1)})) == "You hold no star system");
+    CHECK(say(of(Kind::negation, {is(Kind::owns_star, "player")})) == "You do not hold the system Sol");
+    CHECK(say(of(Kind::negation, {is(Kind::treasury, "player", 50)})) == "You have less than 50 BC");
+    // The opposite of "both" is "one of them not".
+    const std::vector<Condition> two{is(Kind::contact, "player"), is(Kind::technology, "rival")};
+    CHECK(say(of(Kind::all, two)) == "You have met the empire Thirds and the empire Rivals knows the technology N7");
+    CHECK(say(of(Kind::negation, {of(Kind::all, two)})) ==
+          "You have not met the empire Thirds or the empire Rivals does not know the technology N7");
+    // A goal stays a task.
+    CHECK(condition_sentence((*package)->texts, is(Kind::eliminated, "rival"), context) == "Destroy the empire Rivals");
+    context.language = "de";
+    context.date_separator = ',';
+    CHECK(say(is(Kind::turn_reached, {}, 100)) == "Die Sternzeit 3510,0 ist erreicht");
+    CHECK(say(is(Kind::eliminated, "rival")) == "Das Reich Rivals ist vernichtet");
+    CHECK(say(is(Kind::war, "rival")) == "Das Reich Rivals führt einen Krieg mit dem Reich Thirds");
+    CHECK(say(is(Kind::treaty, "player")) == "Zwischen dir und dem Reich Thirds besteht ein Nichtangriffspakt");
+    CHECK(say(of(Kind::negation, {is(Kind::owns_star, "player")})) == "Du hältst das System Sol nicht");
+    CHECK(say(of(Kind::negation, {is(Kind::colonies, "player", 1)})) == "Du hast keine Kolonie");
+    CHECK(say(of(Kind::any, two)) ==
+          "Du bist dem Reich Thirds begegnet oder das Reich Rivals besitzt die Technologie N7");
+    // Every kind has a sentence, both ways and in both languages.
+    for (const char* language : {"en", "de"}) {
+        context.language = language;
+        for (int k = 0; k <= static_cast<int>(Kind::group_at); ++k) {
+            const auto kind = static_cast<Kind>(k);
+            if (kind == Kind::all || kind == Kind::any || kind == Kind::negation) {
+                continue;
+            }
+            INFO(language << " " << k);
+            const bool story =
+                kind == Kind::flag || kind == Kind::counter || kind == Kind::goal || kind == Kind::difficulty;
+            const std::string yes = say(is(kind, "rival")), no = say(of(Kind::negation, {is(kind, "rival")}));
+            CHECK_FALSE(yes.empty());
+            CHECK((yes != no) == !story);
+        }
+    }
+}
+
+TEST_CASE("campaign: at_start cannot end the map (#1215)", "[campaign]") {
+    const auto told = [](std::string_view start, std::string_view then) {
+        std::string json = with(small_campaign(), "\"goals\": [", std::string{start} + "\"goals\": [");
+        json = with(json, "\"at_least\": 500 } }", "\"at_least\": 500 }" + std::string{then} + " }");
+        return sentences_of(read_campaign(json).problems);
+    };
+    const std::string end = R"({ "do": "end_map", "outcome": "won" })";
+    CHECK(contains(told("\"at_start\": [" + end + "], ", ""), "before it has begun"));
+    // By way of a goal, too.
+    const std::string reach = R"("at_start": [{ "do": "end_goal", "goal": "rich", "state": "reached" }], )";
+    CHECK(contains(told(reach, ", \"then\": [" + end + "]"), "before it has begun"));
+    CHECK(told(reach, "").empty());
 }

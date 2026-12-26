@@ -1318,6 +1318,13 @@ private:
                 }
             }
         }
+        // Two that exclude each other (fewer and more planets): one would win without a word. Only a warning, for a
+        // game that was saved with such a campaign goes on.
+        std::vector<std::string> wanted = out.options_on;
+        std::erase_if(wanted, [&](const std::string& id) { return std::ranges::count(out.options_off, id) != 0; });
+        if (const auto fits = sim::validate_rule_options(registry, sim::RuleMode::remake, wanted); !fits) {
+            problem(r != nullptr ? r->line : 0, fits.error(), true);
+        }
         // "none" means the rules of the original, not its slips in the windows: what the Remake always did stays
         // (#1030).
         std::vector<std::string> all = preset == sim::RulePreset::none

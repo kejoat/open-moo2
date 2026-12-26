@@ -115,8 +115,128 @@ public:
             case ConditionKind::difficulty:
                 break;
         }
-        // States of the story itself: only the author can put them into words.
-        return pick("A condition of the story", "Eine Bedingung der Geschichte");
+        return story();
+    }
+
+    // The condition as something that has come true ("The empire X is destroyed"), for what loses a map; `yes` = false
+    // says the opposite, so a "not" needs no sentence of its own.
+    std::string fact(const Condition& c, bool yes = true) const {
+        const Side who = side(c.who);
+        const std::int64_t n = c.amount.at(c_.level);
+        // "at least 3" and its opposite "fewer than 3"; `less` is the word for what is not counted in pieces.
+        const bool none = !yes && n == 1;  // "no star system"
+        const std::string pieces_en = none ? "no" : std::format("{} {}", yes ? "at least" : "fewer than", n);
+        const std::string less_en = std::format("{} {}", yes ? "at least" : "less than", n);
+        const std::string much_de = std::format("{} {}", yes ? "mindestens" : "weniger als", n);
+        const std::string_view no = yes ? "" : " nicht";
+        const bool one = n == 1;
+        switch (c.kind) {
+            case ConditionKind::all:
+                return parts(c, yes, yes);
+            case ConditionKind::any:
+                return parts(c, !yes, yes);
+            case ConditionKind::negation:
+                return c.parts.empty() ? std::string{} : fact(c.parts.front(), !yes);
+            case ConditionKind::turn_reached: {
+                const std::string date = stardate_text(n, c_.date_separator);
+                return pick(std::format("The stardate {} is {}reached", date, yes ? "" : "not "),
+                            std::format("Die Sternzeit {} ist{} erreicht", date, no));
+            }
+            case ConditionKind::owns_star:
+                return pick(std::format("{} the system {}", who.does("hold", "holds", yes), place(c)),
+                            std::format("{} das System {}{}", who.tut("hältst", "hält"), place(c), no));
+            case ConditionKind::owns_systems:
+                return pick(std::format("{} {} star system{}", who.does("hold", "holds"), pieces_en, one ? "" : "s"),
+                            std::format("{} {} Sternsystem{}", who.tut("hältst", "hält"), none ? "kein" : much_de,
+                                        one ? "" : "e"));
+            case ConditionKind::colonies:
+                return pick(
+                    std::format("{} {} colon{}", who.does("have", "has"), pieces_en, one ? "y" : "ies"),
+                    std::format("{} {} Kolonie{}", who.tut("hast", "hat"), none ? "keine" : much_de, one ? "" : "n"));
+            case ConditionKind::population:
+                return pick(std::format("{} a population of {}", who.does("have", "has"), less_en),
+                            std::format("{} eine Bevölkerung von {}", who.tut("hast", "hat"), much_de));
+            case ConditionKind::building: {
+                const std::string what = data(names().building, c.number);
+                const std::string at_en = c.place.empty() ? "" : std::format(" in the system {}", place(c));
+                const std::string at_de = c.place.empty() ? "" : std::format(" im System {}", place(c));
+                return one ? pick(std::format("{} the building {}{}", who.does("have", "has", yes), what, at_en),
+                                  std::format("{} das Gebäude {}{}{}", who.tut("hast", "hat"), what, at_de, no))
+                           : pick(std::format("{} {} x {}{}", who.does("have", "has"), pieces_en, what, at_en),
+                                  std::format("{} {} x {}{}", who.tut("hast", "hat"), much_de, what, at_de));
+            }
+            case ConditionKind::treasury:
+                return pick(std::format("{} {} {}", who.does("have", "has"), less_en, c_.money_unit),
+                            std::format("{} {} {}", who.tut("hast", "hat"), much_de, c_.money_unit));
+            case ConditionKind::income:
+                return pick(
+                    std::format("{} {} {} per turn", who.does("earn", "earns"), less_en, c_.money_unit),
+                    std::format("{} {} {} je Spielzug ein", who.tut("nimmst", "nimmt"), much_de, c_.money_unit));
+            case ConditionKind::technology: {
+                const std::string what = data(names().technology, c.number);
+                return pick(std::format("{} the technology {}", who.does("know", "knows", yes), what),
+                            std::format("{} die Technologie {}{}", who.tut("besitzt", "besitzt"), what, no));
+            }
+            case ConditionKind::ships_at:
+                return pick(std::format("{} {}{} in the system {}", who.does("have", "has"),
+                                        one ? (yes ? "a ship" : "no ship") : std::format("{} ships", pieces_en),
+                                        hull(c), place(c)),
+                            std::format("{} {}{} im System {}", who.tut("hast", "hat"),
+                                        one ? (yes ? "ein Schiff" : "kein Schiff") : std::format("{} Schiffe", much_de),
+                                        hull(c), place(c)));
+            case ConditionKind::leader: {
+                const std::string what = data(names().leader, c.number);
+                return pick(std::format("The leader {} is {}in {}", what, yes ? "" : "not ",
+                                        who.you ? "your service" : std::format("the service of {}", who.whom_en())),
+                            std::format("Der Anführer {} steht{} im Dienst {}", what, no, who.whose_de()));
+            }
+            case ConditionKind::contact:
+                return pick(
+                    std::format("{} {}met {}", who.does("have", "has"), yes ? "" : "not ", side(c.whom).whom_en()),
+                    std::format("{} {}{} begegnet", who.tut("bist", "ist"), side(c.whom).whom_de(), no));
+            case ConditionKind::treaty:
+                return pick(std::format("There is {} between {} and {}", treaty_en(c.treaty, yes), who.whom_en(),
+                                        side(c.whom).whom_en()),
+                            std::format("Zwischen {} und {} besteht {} {}", who.whom_de(), side(c.whom).whom_de(),
+                                        yes ? "ein" : "kein", treaty(c.treaty)));
+            case ConditionKind::war:
+                return pick(std::format("{} {}at war with {}", who.does("are", "is"), yes ? "" : "not ",
+                                        side(c.whom).whom_en()),
+                            std::format("{} {} Krieg mit {}", who.tut("führst", "führt"), yes ? "einen" : "keinen",
+                                        side(c.whom).whom_de()));
+            case ConditionKind::eliminated:
+                return who.you
+                           ? pick(yes ? "Your empire is destroyed" : "Your empire still stands",
+                                  yes ? "Dein Reich ist vernichtet" : "Dein Reich besteht noch")
+                           : pick(std::format("The empire {} {}", who.name, yes ? "is destroyed" : "still stands"),
+                                  std::format("Das Reich {} {}", who.name, yes ? "ist vernichtet" : "besteht noch"));
+            case ConditionKind::explored:
+                return pick(
+                    std::format("{} {}explored the system {}", who.does("have", "has"), yes ? "" : "not ", place(c)),
+                    std::format("{} das System {}{} erkundet", who.tut("hast", "hat"), place(c), no));
+            case ConditionKind::won_council:
+                return pick(std::format("{} {}won the vote of the galactic council", who.does("have", "has"),
+                                        yes ? "" : "not "),
+                            std::format("{} die Wahl im galaktischen Rat{} gewonnen", who.tut("hast", "hat"), no));
+            case ConditionKind::beat_guardian:
+                return pick(std::format("{} {}defeated the guardian of the forbidden system", who.does("have", "has"),
+                                        yes ? "" : "not "),
+                            std::format("{} den Wächter des verbotenen Systems{} besiegt", who.tut("hast", "hat"), no));
+            case ConditionKind::beat_invaders:
+                return pick(
+                    std::format("{} {}taken the home of the invaders", who.does("have", "has"), yes ? "" : "not "),
+                    std::format("{} die Heimat der Invasoren{} erobert", who.tut("hast", "hat"), no));
+            case ConditionKind::group_alive:
+            case ConditionKind::group_lost:
+            case ConditionKind::group_at:
+                return group_fact(c, yes);
+            case ConditionKind::flag:
+            case ConditionKind::counter:
+            case ConditionKind::goal:
+            case ConditionKind::difficulty:
+                break;
+        }
+        return story();
     }
 
     // " , 5 turns in a row", or nothing.
@@ -133,6 +253,81 @@ public:
     }
 
 private:
+    // An empire in a sentence: the player is spoken to, another one is named.
+    struct Side {
+        bool you = true;
+        std::string name{};
+        // "You hold", "The empire X does not hold". A `yes` of false only for verbs with "do".
+        [[nodiscard]] std::string does(std::string_view yours, std::string_view theirs, bool yes = true) const {
+            const std::string head = you ? "You" : std::format("The empire {}", name);
+            return yes ? std::format("{} {}", head, you ? yours : theirs)
+                       : std::format("{} {} not {}", head, you ? "do" : "does", yours);
+        }
+        [[nodiscard]] std::string tut(std::string_view yours, std::string_view theirs) const {
+            return you ? std::format("Du {}", yours) : std::format("Das Reich {} {}", name, theirs);
+        }
+        [[nodiscard]] std::string whom_en() const { return you ? "you" : std::format("the empire {}", name); }
+        [[nodiscard]] std::string whom_de() const { return you ? "dir" : std::format("dem Reich {}", name); }
+        [[nodiscard]] std::string whose_de() const {
+            return you ? "deines Reiches" : std::format("des Reiches {}", name);
+        }
+    };
+    Side side(const std::string& id) const {
+        const bool you = id.empty() || c_.map == nullptr || empire_number(*c_.map, id) == 0;
+        return {.you = you, .name = you ? std::string{} : empire(id)};
+    }
+    // The parts of an "all" or "any" as facts; inside a sentence they begin with a small letter.
+    std::string parts(const Condition& c, bool together, bool yes) const {
+        std::string out;
+        for (const Condition& part : c.parts) {
+            std::string one = fact(part, yes);
+            if (!out.empty()) {
+                out += together ? pick(" and ", " und ") : pick(" or ", " oder ");
+                if (!one.empty() && one.front() >= 'A' && one.front() <= 'Z') {
+                    one.front() = static_cast<char>(one.front() - 'A' + 'a');
+                }
+            }
+            out += one;
+        }
+        return out;
+    }
+    // States of the story itself: only the author can put them into words.
+    std::string story() const { return pick("A condition of the story", "Eine Bedingung der Geschichte"); }
+    // What has become of a ship group.
+    std::string group_fact(const Condition& c, bool yes) const {
+        const Effect* made = c_.map != nullptr ? group_maker(*c_.map, c.ref) : nullptr;
+        const Side who = side(made != nullptr ? made->who : std::string{});
+        const std::string ships_en = who.you ? "the ships entrusted to you" : "the ships of " + who.whom_en();
+        const std::string ships_de = who.you ? "der dir anvertrauten Schiffe" : "der Schiffe " + who.whose_de();
+        if (c.kind == ConditionKind::group_lost) {
+            return pick(std::format("{} of {} are lost", yes ? "All" : "Not all", ships_en),
+                        std::format("{} {} sind verloren", yes ? "Alle" : "Nicht alle",
+                                    who.you ? "dir anvertrauten Schiffe" : "Schiffe " + who.whose_de()));
+        }
+        const std::int64_t n = c.amount.at(c_.level);
+        const bool at = c.kind == ConditionKind::group_at;
+        const std::string_view are_en = yes && n == 1 ? "is" : "are", are_de = yes && n == 1 ? "ist" : "sind";
+        return pick(std::format("{} {} of {} {} {}", yes ? "At least" : "Fewer than", n, ships_en, are_en,
+                                at ? std::format("in the system {}", place(c)) : std::string{"left"}),
+                    std::format("{} {} {} {} {}", yes ? "Mindestens" : "Weniger als", n, ships_de, are_de,
+                                at ? std::format("im System {}", place(c)) : std::string{"übrig"}));
+    }
+    // "a trade treaty", "no trade treaty".
+    std::string treaty_en(sim::TreatyKind kind, bool yes) const {
+        switch (kind) {
+            case sim::TreatyKind::non_aggression:
+                return yes ? "a non-aggression pact" : "no non-aggression pact";
+            case sim::TreatyKind::alliance:
+                return yes ? "an alliance" : "no alliance";
+            case sim::TreatyKind::trade:
+                return yes ? "a trade treaty" : "no trade treaty";
+            case sim::TreatyKind::research:
+                return yes ? "a research treaty" : "no research treaty";
+            case sim::TreatyKind::none:
+                break;
+        }
+        return {};
+    }
     // A ship group by whose it is and, when it is held, where it lies.
     std::string group(const Condition& c) const {
         const Effect* made = c_.map != nullptr ? group_maker(*c_.map, c.ref) : nullptr;
@@ -237,7 +432,7 @@ std::string goal_sentence(const Texts& texts, const Goal& goal, const TextContex
 
 std::string failure_sentence(const Texts& texts, const Failure& failure, const TextContext& context) {
     const Sentences write{texts, context};
-    return failure.text.empty() ? write.condition(failure.when) + write.held(failure.hold_turns)
+    return failure.text.empty() ? write.fact(failure.when) + write.held(failure.hold_turns)
                                 : say(texts, failure.text, context);
 }
 

@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 
+#include "../../src/app/src/campaign_boxes.hpp"
 #include "../campaign/campaign_support.hpp"
 #include "../new_game_input.hpp"
 #include "../save/synthetic_save.hpp"
@@ -573,4 +574,113 @@ TEST_CASE("campaign game: F5 says why a campaign cannot be saved (#925)", "[app]
     REQUIRE(comforts.key(f5));
     CHECK(comforts.layer().shown_message() == "Spiel gespeichert");
     CHECK(fs::exists(app::quick_save_path(g.options, g.session)));
+}
+
+TEST_CASE("campaign game: the goals tell nothing of what another empire has", "[app][campaign]") {
+    Game g = running_game("campaign-strangers", save::SidecarMode::modern);
+    put_campaign(g.session, patient());
+    CHECK(contains(app::goal_boxes(g.session, *g.session.campaign).front().text, " of 500)"));
+    put_campaign(g.session, test::with(patient(), "\"is\": \"treasury\", \"who\": \"player\"",
+                                       "\"is\": \"treasury\", \"who\": \"rival\""));
+    const std::string text = app::goal_boxes(g.session, *g.session.campaign).front().text;
+    INFO(text);
+    CHECK(contains(text, "500"));             // the goal itself
+    CHECK_FALSE(contains(text, " of 500)"));  // but not how rich the other one is
+    CHECK(contains(text, " of 3)"));          // the player's own systems
+}
+
+TEST_CASE("campaign game: an ending names the places and empires of the map before it", "[app][campaign]") {
+    Game g = running_game("campaign-ending-names", save::SidecarMode::modern);
+    put_campaign(g.session,
+                 test::with(patient(), "\"points\": 50", "\"points\": 50, \"epilogue\": [{ \"text\": \"hello\" }]"));
+    campaign::Run run = g.session.campaign->run;
+    run.results.push_back({.station = run.station, .result = "won"});
+    run.station = "good";
+    const auto boxes = app::ending_boxes(g.session, *g.session.campaign->package, run);
+    REQUIRE_FALSE(boxes.empty());
+    INFO(boxes.front().text);
+    CHECK(contains(boxes.front().text, "saw"));
+    CHECK_FALSE(contains(boxes.front().text, "{"));
+}
+
+TEST_CASE("campaign game: a ship group of another empire has no progress either (#1206)", "[app][campaign]") {
+    for (const bool own : {true, false}) {
+        Game g = running_game("campaign-stranger-ships", save::SidecarMode::modern);
+        const std::string start =
+            R"("designs": [{ "id": "guard", "name": "hello", "hull": 1, "picture": 2, "drive": 0, "armour": 2,)"
+            R"( "shield": 1, "computer": 0 }], "at_start": [{ "do": "create_ships", "who": ")" +
+            std::string{own ? "player" : "rival"} +
+            R"(", "place": "gate", "design": "guard", "count": 2, "group": "fleet" }], "goals": [)";
+        put_campaign(g.session, test::with(test::with(patient(), "\"goals\": [", start),
+                                           R"("is": "treasury", "who": "player", "at_least": 500)",
+                                           R"("is": "group_alive", "group": "fleet", "count": 4)"));
+        const std::string text = app::goal_boxes(g.session, *g.session.campaign).front().text;
+        INFO(text);
+        CHECK(contains(text, " of 4)") == own);
+    }
+}
+
+TEST_CASE("campaign game: the goals tell the game's own victories when they count (#1210)", "[app][campaign]") {
+    Game g = running_game("campaign-usual", save::SidecarMode::modern);
+    const auto goals = [&](const std::string& json) {
+        put_campaign(g.session, json);
+        return app::goal_boxes(g.session, *g.session.campaign).front().text;
+    };
+    CHECK_FALSE(contains(goals(patient()), "council"));
+    const std::string usual = test::with(patient(), "\"places\":", "\"usual_victory\": \"wins_map\", \"places\":");
+    const std::string both = goals(usual);
+    INFO(both);
+    CHECK(contains(both,
+                   "The map is also won when:\n- All other empires are destroyed\n- The galactic council elects "
+                   "you\n- You take the home of the invaders"));
+    CHECK(contains(both, "- The galactic council elects another empire\n- Your empire is destroyed"));
+    const std::string alone = goals(test::with(test::with(usual, "\"need\": \"required\"", "\"need\": \"optional\""),
+                                               "\"places\":", "\"game\": { \"invaders\": false }, \"places\":"));
+    CHECK(contains(alone, "The map is won when:"));
+    CHECK_FALSE(contains(alone, "invaders"));
+}
+
+TEST_CASE("campaign game: a defeat without a rule of the author says why (#1212)", "[app][campaign]") {
+    constexpr std::size_t kEliminated = 0x24, kWonCouncil = 0x1F1;
+    Game g = running_game("campaign-why-lost", save::SidecarMode::modern);
+    put_campaign(g.session, test::with(patient(), "\"places\":", "\"usual_victory\": \"wins_map\", \"places\":"));
+    const auto whole = g.session.save;
+    const auto text = [&](std::size_t player, std::size_t byte) {
+        auto game = std::make_shared<save::SaveFile>(*whole);
+        game->players[player].raw[byte] = 1;
+        g.session.save = game;
+        return app::result_boxes(g.session, *g.session.campaign, {.station = "first", .result = "lost", .turns = 4})
+            .front()
+            .text;
+    };
+    CHECK(contains(text(0, kEliminated), "- Defeat: Your empire is destroyed"));
+    CHECK(contains(text(1, kWonCouncil), "- Defeat: The galactic council has elected another empire"));
+    // A rule of the author stands there alone.
+    auto lost = std::make_shared<app::CampaignGame>(*g.session.campaign);
+    lost->state.failures_held[0] = 2;
+    g.session.campaign = lost;
+    const std::string his = text(1, kWonCouncil);
+    INFO(his);
+    CHECK(contains(his, "- Defeat: The empire "));
+    CHECK_FALSE(contains(his, "council"));
+}
+
+TEST_CASE("campaign game: another galaxy by rule tables of one's own is said so (#1214)", "[app][campaign]") {
+    Game g = running_game("campaign-own-rules", save::SidecarMode::modern);
+    const auto package = campaign::open_package(test::small_files(test::with(
+        test::small_campaign(), "\"size\": 0", "\"size\": 0, \"fingerprint\": \"" + std::string(64, 'a') + "\"")));
+    REQUIRE(package.has_value());
+    const auto refused = [&] {
+        sim::MissionStep first;
+        save::SaveFile game = *g.session.save;
+        const auto ready = app::prepare_campaign_map(
+            g.session, *package, campaign::start_run(**package, campaign::Level::normal, 5), game, first);
+        return ready ? std::string{} : ready.error();
+    };
+    CHECK(contains(refused(), "version of the game"));
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    rules->own = true;
+    g.session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    CHECK(contains(refused(), "rule tables of your own"));
 }

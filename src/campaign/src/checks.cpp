@@ -212,6 +212,18 @@ private:
         }
     }
 
+    // Whether the effect ends the map, itself or by a goal it reaches; `goals` = goals already on the way there.
+    static bool ends_map(const Map& m, const Effect& e, std::size_t goals = 0) {
+        if (e.kind != CampaignOrderKind::end_goal) {
+            return e.kind == CampaignOrderKind::end_map;
+        }
+        const int at = index_of(m.goals, e.ref);
+        return e.state == sim::GoalState::reached && at >= 0 && goals < m.goals.size() &&
+               std::ranges::any_of(
+                   m.goals[static_cast<std::size_t>(at)].then,
+                   [&](const Effect& next) { return ends_map(m, next, goals + 1); });
+    }
+
     // The names in the steps of the guide.
     void guide(const Map& m) {
         once(m.guide.steps, "step of the guide");
@@ -272,6 +284,11 @@ private:
             problem(s.line, "a map with \"seed\": \"random\" cannot have a \"fingerprint\"");
         }
         effects(m, m.at_start);
+        for (const Effect& e : m.at_start) {
+            if (ends_map(m, e)) {
+                problem(e.line, "\"at_start\" ends the map before it has begun; an event can do that after a turn");
+            }
+        }
         for (const Goal& g : m.goals) {
             condition(m, g.when);
             effects(m, g.then);
@@ -465,15 +482,10 @@ void check_campaign(const Campaign& campaign, std::string_view file, std::vector
     Checker{campaign, file, problems}.run();
 }
 
-std::vector<TextUse> used_texts(const Campaign& campaign) {
-    std::vector<TextUse> out;
-    std::set<std::string> seen;
-    std::string station;
-    const auto use = [&](const std::string& key, std::uint32_t line) {
-        if (!key.empty() && seen.insert(key).second) {
-            out.push_back({key, line, station});
-        }
-    };
+namespace {
+// Calls `use(key, line)` for every text of the station, in the order of the file; a key may come more than once.
+template <class F>
+void each_text(const Station& s, F&& use) {
     const auto of_effects = [&](const std::vector<Effect>& list) {
         for (const Effect& e : list) {
             if (e.kind == CampaignOrderKind::message) {
@@ -481,49 +493,74 @@ std::vector<TextUse> used_texts(const Campaign& campaign) {
             }
         }
     };
-    use(campaign.title, 0);
-    use(campaign.summary, 0);
-    use(campaign.ruler, 0);
-    for (const Station& s : campaign.stations) {
-        station = s.id;
-        use(s.title, s.line);
-        const Map& m = s.map;
-        for (const std::string& page : m.briefing) {
-            use(page, s.line);
+    use(s.title, s.line);
+    const Map& m = s.map;
+    for (const std::string& page : m.briefing) {
+        use(page, s.line);
+    }
+    for (const Place& p : m.places) {
+        use(p.name, p.line);
+    }
+    for (const Empire& e : m.empires) {
+        use(e.ruler, e.line);
+    }
+    for (const Design& d : m.designs) {
+        use(d.name, d.line);
+    }
+    of_effects(m.at_start);
+    for (const Goal& g : m.goals) {
+        use(g.text, g.line);
+        of_effects(g.then);
+    }
+    for (const Failure& f : m.failures) {
+        use(f.text, f.line);
+    }
+    for (const Trigger& t : m.triggers) {
+        of_effects(t.then);
+    }
+    for (const GuideStep& step : m.guide.steps) {
+        for (const std::string& page : step.pages) {
+            use(page, step.line);
         }
-        for (const Place& p : m.places) {
-            use(p.name, p.line);
-        }
-        for (const Empire& e : m.empires) {
-            use(e.ruler, e.line);
-        }
-        for (const Design& d : m.designs) {
-            use(d.name, d.line);
-        }
-        of_effects(m.at_start);
-        for (const Goal& g : m.goals) {
-            use(g.text, g.line);
-            of_effects(g.then);
-        }
-        for (const Failure& f : m.failures) {
-            use(f.text, f.line);
-        }
-        for (const Trigger& t : m.triggers) {
-            of_effects(t.then);
-        }
-        for (const GuideStep& step : m.guide.steps) {
-            for (const std::string& page : step.pages) {
-                use(page, step.line);
-            }
-            for (const GuidePlace& p : step.way) {
-                use(p.text, p.line);
-            }
-        }
-        for (const std::string& page : s.ending.epilogue) {
-            use(page, s.line);
+        for (const GuidePlace& p : step.way) {
+            use(p.text, p.line);
         }
     }
-    return out;
+    for (const std::string& page : s.ending.epilogue) {
+        use(page, s.line);
+    }
+}
+
+// Collects keys, each once, with the station of the first use.
+class Uses {
+public:
+    void add(const std::string& key, std::uint32_t line, const std::string& station) {
+        if (!key.empty() && seen_.insert(key).second) {
+            out.push_back({key, line, station});
+        }
+    }
+    std::vector<TextUse> out{};
+
+private:
+    std::set<std::string> seen_{};
+};
+}  // namespace
+
+std::vector<TextUse> used_texts(const Campaign& campaign) {
+    Uses uses;
+    for (const std::string* key : {&campaign.title, &campaign.summary, &campaign.ruler}) {
+        uses.add(*key, 0, {});
+    }
+    for (const Station& s : campaign.stations) {
+        each_text(s, [&](const std::string& key, std::uint32_t line) { uses.add(key, line, s.id); });
+    }
+    return std::move(uses.out);
+}
+
+std::vector<TextUse> station_texts(const Station& station) {
+    Uses uses;
+    each_text(station, [&](const std::string& key, std::uint32_t line) { uses.add(key, line, station.id); });
+    return std::move(uses.out);
 }
 
 int empire_number(const Map& map, std::string_view id) noexcept {

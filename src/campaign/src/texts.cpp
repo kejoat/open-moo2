@@ -43,13 +43,21 @@ std::string named(const std::function<std::string(int)>& name, int number) {
     return out.empty() ? std::to_string(number) : out;
 }
 
-constexpr std::array<std::string_view, 6> kNumbered{"race", "race_dat", "leader", "technology", "building", "star"};
+// What is named by a number, and the highest number that is one: behind it stand other words of the game.
+struct Numbered {
+    std::string_view kind;
+    int highest;
+};
+constexpr std::array<Numbered, 6> kNumbered{
+    {{"race", 12}, {"race_dat", 12}, {"leader", 66}, {"technology", 211}, {"building", 48}, {"star", 828}}};
 constexpr std::array<std::string_view, 3> kWithId{"place", "empire", "counter"};
 constexpr std::array<std::string_view, 2> kAlone{"ruler", "player_race"};
 
 bool is_known(const Placeholder& p) {
     const auto in = [&](const auto& list) { return std::ranges::find(list, p.kind) != list.end(); };
-    return (in(kNumbered) && number_of(p.value)) || (in(kWithId) && !p.value.empty()) ||
+    const auto numbered = std::ranges::find(kNumbered, p.kind, &Numbered::kind);
+    const std::optional<int> number = numbered == kNumbered.end() ? std::nullopt : number_of(p.value);
+    return (number && *number <= numbered->highest) || (in(kWithId) && !p.value.empty()) ||
            (in(kAlone) && p.value.empty());
 }
 
@@ -72,16 +80,23 @@ void each_placeholder(std::string_view text, Plain&& plain, Inside&& f) {
     }
 }
 
-// Whether {place:x}, {empire:x} or {counter:x} names something no map (or no variable) of the campaign has.
-bool leads_nowhere(const Campaign& campaign, const Placeholder& p) {
+// Whether {place:x}, {empire:x} or {counter:x} names something the text cannot know at this station: a map knows its
+// own places and empires, an ending those of the map before it. `station` = null for a text of the whole campaign.
+bool leads_nowhere(const Campaign& campaign, const Station* station, const Placeholder& p) {
     if (p.kind == "counter") {
         return std::ranges::find(campaign.variables, p.value, &Variable::id) == campaign.variables.end();
     }
     if (p.kind != "place" && p.kind != "empire") {
         return false;
     }
-    return std::ranges::none_of(campaign.stations, [&](const Station& s) {
+    const auto has = [&](const Station& s) {
         return p.kind == "place" ? place_star(s.map, p.value) >= 0 : empire_number(s.map, p.value) >= 0;
+    };
+    if (station == nullptr || station->kind == StationKind::map) {
+        return station == nullptr || !has(*station);
+    }
+    return std::ranges::none_of(campaign.stations, [&](const Station& s) {
+        return has(s) && std::ranges::find(s.map.links, station->id, &Link::to) != s.map.links.end();
     });
 }
 
@@ -292,23 +307,40 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
                          .station = use.station,
                          .text = std::format("the text {} is missing{}", use.key,
                                              needed ? "" : "; the one of the default language is shown")});
+            }
+        }
+    }
+    // The placeholders, for every station that shows the text.
+    const auto placeholders = [&](const TextUse& use, const Station* station) {
+        for (const std::string& language : campaign.languages) {
+            if (!texts.has(use.key, language)) {
                 continue;
             }
             std::vector<std::string> unknown;
             each_placeholder(
                 texts.find(use.key, language), [](std::string_view) {},
                 [&](std::string_view inside) {
-                    if (const Placeholder p = split(inside); !is_known(p) || leads_nowhere(campaign, p)) {
+                    if (const Placeholder p = split(inside); !is_known(p) || leads_nowhere(campaign, station, p)) {
                         unknown.emplace_back(inside);
                     }
                 });
             for (const std::string& name : unknown) {
                 problem({.warning = true,
-                         .file = file,
+                         .file = std::format("text/{}.json", language),
                          .station = use.station,
                          .text = std::format("the text {} has the unknown placeholder {{{}}}", use.key,
                                              log::untrusted(name, 60))});
             }
+        }
+    };
+    for (const TextUse& use : used_texts(campaign)) {
+        if (use.station.empty()) {
+            placeholders(use, nullptr);
+        }
+    }
+    for (const Station& s : campaign.stations) {
+        for (const TextUse& use : station_texts(s)) {
+            placeholders(use, &s);
         }
     }
 }
