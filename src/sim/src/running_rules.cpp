@@ -107,6 +107,7 @@ constexpr auto kMarks = std::to_array<Marked>({
     {"fix.invaders.tables_in_save", M::does_not_fit},
     {"fix.leaders.captured_on_the_way", M::open},
     {"fix.leaders.discovery_first", M::open},
+    {"fix.leaders.gone_stays_gone", M::open},
     {"fix.leaders.mind_reader_guard", M::open},
     {"fix.leaders.mind_reader_level", M::open},
     {"fix.leaders.navigator_at_once", M::open},
