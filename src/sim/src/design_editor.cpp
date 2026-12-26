@@ -271,13 +271,15 @@ int DesignEditor::slot_for_special_row(int row) const {
     return first_free(template_, kTSId, std::clamp(row, 0, kSlots - 1));
 }
 
+// A full stack says no even when the hull has room: whoever adds "as long as it says yes" has to come to an end.
 bool DesignEditor::add_weapon(int slot) {
-    if (weapon_at(slot) == 0 || !routines().count_increment_fits(template_, slot)) {
+    if (weapon_at(slot) == 0 || g16(template_, kTWCount + 2 * slot) >= kDesignWeaponCountMax ||
+        !routines().count_increment_fits(template_, slot)) {
         OPENMOO2_LOG_DEBUG("sim", "design editor: no further weapon in slot {}", slot);
         return false;
     }
     OPENMOO2_LOG_DEBUG("sim", "design editor: one more weapon in slot {}", slot);
-    p16(template_, kTWCount + 2 * slot, std::min(g16(template_, kTWCount + 2 * slot) + 1, kDesignWeaponCountMax));
+    p16(template_, kTWCount + 2 * slot, g16(template_, kTWCount + 2 * slot) + 1);
     recalculate();
     return true;
 }

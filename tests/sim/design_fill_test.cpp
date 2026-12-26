@@ -19,6 +19,7 @@ using namespace openmoo2::sim;
 namespace {
 
 constexpr int kTechState = 0x117, kFieldState = 0xC4, kDesigns = 0x326, kRecord = 99, kHuman = 100;
+constexpr int kSmallBomb = 21;  // the weapon that takes the least room
 constexpr DesignSlots kAll{true, true, true, true, true};
 
 const TurnRules& rules() {
@@ -92,6 +93,22 @@ std::vector<int> hulls(const std::vector<DesignFill>& fills) {
     return out;
 }
 
+// Filling a hull ends only when the editor refuses at last. Asked first and a fixed number of times, so that a fault
+// there fails a test instead of keeping it running for ever.
+void require_full_stack_refused(const DesignState& s) {
+    DesignState full = s;
+    DesignSpec spec;
+    spec.name = "Qfull";
+    spec.hull = kDesignLargestHull;
+    spec.picture = kDesignLargestPicture;
+    spec.weapons[0] = {.weapon = kSmallBomb, .count = kDesignWeaponCountMax, .arc = 0x10, .mods = 0, .ammo = 0};
+    store_design(rules().design, full, 0, 0, spec);
+    DesignEditor ship(rules().design, rules().combat, full, 0, 0);
+    REQUIRE(ship.weapon_at(0) == kSmallBomb);
+    REQUIRE(ship.view().space_used < ship.view().hull_space);
+    REQUIRE_FALSE(ship.add_weapon(0));
+}
+
 }  // namespace
 
 TEST_CASE("design fill: every ship of an early, middle and late game is legal and uses its hull",
@@ -124,6 +141,54 @@ TEST_CASE("design fill: every ship of an early, middle and late game is legal an
         const ShipDesign best(rules().design, copy);
         for (const DesignFill& f : fills) {
             CHECK(f.design.computer == best.look_computer(0));
+        }
+    }
+}
+
+TEST_CASE("design fill: a weapon so small that all stacks are full ends the filling", "[sim][design_fill]") {
+    // One tiny bomb and the largest hull, nothing else: eight stacks of 99 leave room over.
+    DesignState s = empire(0);
+    for (std::size_t app = 1; app < rules().design.app_field.size(); ++app) {
+        s.players.w8(0, kTechState + static_cast<int>(app), 0);
+    }
+    s.players.w8(0, kTechState + 0x37, 3);
+    s.players.w8(0, kTechState + rules().design.weapon[kSmallBomb][0], 3);
+    for (const int field : {5, 13, 23, 41, 46, 55}) {
+        s.players.w8(0, kFieldState + field, 3);
+    }
+    for (int slot = 0; slot < 4; ++slot) {
+        player_design(s, slot, 0, 0);
+    }
+    require_full_stack_refused(s);
+    const auto fills = plan(s, {false, false, false, false, true});
+    REQUIRE(fills.size() == 1);
+    const DesignSpec& d = fills[0].design;
+    INFO(design_to_text(d));
+    CHECK(fills[0].slot == 4);
+    CHECK(d.hull == kDesignLargestHull);
+    CHECK(std::ranges::all_of(d.weapons, [](const DesignWeaponSpec& w) {
+        return w.weapon == kSmallBomb && w.count == kDesignWeaponCountMax;
+    }));
+    CHECK_FALSE(check_design(rules().design, s, 0, 4, d).has_value());
+}
+
+TEST_CASE("design fill: empires that left shields and armour behind get legal ships too", "[sim][design_fill]") {
+    require_full_stack_refused(empire(18));
+    const DesignRules& r = rules().design;
+    for (int tier = 1; tier <= 18; ++tier) {
+        DesignState s = empire(tier);
+        for (std::size_t k = 1; k < r.shield.size(); ++k) {
+            s.players.w8(0, kTechState + r.shield[k][0], 0);
+        }
+        for (std::size_t k = 1; k < r.armour.size(); ++k) {
+            s.players.w8(0, kTechState + r.armour[k][0], 0);
+        }
+        INFO("technology up to tier " << tier);
+        const auto fills = plan(s);
+        CHECK(fills.size() == 5);
+        for (const DesignFill& f : fills) {
+            INFO(design_to_text(f.design));
+            CHECK_FALSE(check_design(r, s, 0, f.slot, f.design).has_value());
         }
     }
 }
