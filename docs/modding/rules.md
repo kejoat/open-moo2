@@ -1,0 +1,36 @@
+# The numbers of the rules
+
+```json
+{ "set": { "council.interval": 20, "economy.building_cost.7": 45, "design.hull.2.0": 300 } }
+```
+
+A name is the table and the place in it, counted from 0:
+
+| Table | Written as |
+|---|---|
+| a single value | `council.interval` |
+| one row | `economy.building_cost.7` = column 7 |
+| rows and columns | `design.hull.2.0` = row 2, column 0 |
+
+**Which there are:** `openmoo2-tool mod rules` lists every table with its lowest and highest allowed value and the numbers of today; `mod rules design`
+only those that begin so. What rows and columns mean stands above each table in the files of
+[`data/rules/classic-1.31`](../../data/rules/classic-1.31). Buildings, technologies, weapons and hulls are numbers there.
+
+The numbers are those of the original (version 1.31). Rules that are no number (in which order something happens, which building gives which bonus) are
+part of the program and cannot be changed.
+
+## Pairs
+
+Some numbers stand in two tables, one for a screen and one for the battle: the top damage of the weapons (`combat.weapons.N.4` and `design.weapon.N.5`),
+the hit points of the hulls (`design.hull.N.2` and `combat.hull_tactical.N.0`), the speed of the drives, the food of the climates and some more. Change
+both. The check tells you the other name.
+
+## What to think of
+
+- **The computer players** use your numbers, too, but judge weapons and buildings partly by fixed values of their own. They may never build a weapon you
+  made strong.
+- **Numbers of the galaxy** (`galaxy`, `newgame`) only count when the galaxy is made. If no galaxy can be made of them, the new game says so, and the log
+  names the table.
+- **Rule options** (the Rules window before a new game) work on top of your numbers.
+- Try a new mod for some turns. The limits keep the game from breaking, not from becoming dull.
+- A name that is once in this list stays valid in later versions of the game.

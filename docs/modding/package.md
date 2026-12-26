@@ -1,0 +1,71 @@
+# The file of a mod
+
+A zip archive with the ending `.ommod`, or a folder with the same content while you work on it. The game reads the file and never unpacks it.
+
+```
+busy-yards.ommod
+├── mod.json                     the head (needed)
+├── text/en.json, text/de.json   the words of the mod: title, summary (needed for the default language)
+├── rules/yards.json             numbers; as many files as you like, any name
+├── readme.txt, licence.txt      for people; the game does not read them
+├── names/ sounds/ music/ pictures/   for later versions of the game: left out with a note
+└── scripts/                     for later: a mod with it is refused
+```
+
+Anything else in the archive is a mistake, not passed over. In a folder other files are left alone.
+
+## mod.json
+
+| Field | | |
+|---|---|---|
+| `format` | needed | `openmoo2-mod` |
+| `format_version` | needed | `1.0`. A file of a newer 1.x is read; what this version of the game does not know is left out with a note |
+| `package.id` | needed | small letters, digits, `-`, at least one dot, at most 80 characters: `your-name.your-title`. Two files with one id are versions of one mod |
+| `package.version` | needed | three numbers, `1.2.0` |
+| `package.title`, `.summary` | title needed | **names of texts** in `text/`. A title has one line of at most 60 characters, a summary at most 1000 |
+| `package.authors` | needed | list of `{ "name", "role" }`; `role` may be left out |
+| `package.licence` | needed | under which licence others may use it, for example `CC0-1.0` |
+| `package.languages`, `.default_language` | needed | `en`, `de`, `pt-BR`; texts missing in a language come from the default one |
+| `package.needs_game` | | the oldest version of OpenMOO2 it works with |
+| `package.needs_mods` | | list of `{ "id", "version", "sha256" }`: these must be switched on, at least in this version with the same first number; with `sha256` exactly this file |
+| `package.based_on` | | list of texts: whose work it builds on |
+| `after` | | list of ids: a hint, these come before this one |
+| `not_with` | | list of `{ "id", "why" }`: does not go together with these; `why` is the name of a text |
+
+## Order
+
+1. A mod counts when it is switched on, without a mistake, and everything it needs counts, too.
+2. Of two mods that do not go together the one that says so (`not_with`) is left out.
+3. What others need comes first, then the hints in `after`, then the player's order in the window.
+4. The numbers are laid over the game's one after the other. The **last one wins**, number by number; the window says who wants the same number.
+5. Mods that need each other in a circle are left out. Of two versions of one mod the upper one in the list counts.
+
+## Limits
+
+| | |
+|---|---|
+| the file; everything in it together | 64 MiB; 256 MiB |
+| files in it; a file of words or numbers; a sound or picture | 500; 1 MiB; 32 MiB |
+| growth when unpacked | at most 100 times (files above 64 KiB) |
+| names | small letters, digits, `_`, `-`, one ending; only the folders above |
+| texts | no signs that cannot be seen or turn the direction of the text |
+
+## Check number
+
+The window (DETAILS) and `openmoo2-tool mod check` show the SHA-256 of the file. Two people with the same number have the same mod. A folder has none.
+A file that has changed since it was switched on does not count until the player switches it on again.
+
+## Messages
+
+Each names the file and the line. The most common:
+
+| Message | What to do |
+|---|---|
+| `mod.json: the file is missing; it must lie at the top and not in a folder` | pack the content of the folder, not the folder |
+| `this file does not belong into the package` | wrong folder or ending, a capital letter or a space in the name |
+| `this is not valid JSON (line 3, column 5: ...)` | often a comma too many or missing at the end of the line before |
+| `there is no rule "..."` | `openmoo2-tool mod rules` lists all names |
+| `"..." is no place of this table` | the message names the first and the last place |
+| `"..." must be a whole number from 0 to 30000` | no fraction, no quotation marks |
+| `"..." and "..." mean the same number` | a note, not a mistake: [`rules.md`](rules.md) "Pairs" |
+| `these numbers do not go together` | each is allowed, but not all of them at once, for example weights whose sum is 0 |
