@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
@@ -902,12 +903,23 @@ Transition HelpBoxScreen::handle(const InputEvent& e) {
     return Transition::stay();
 }
 
+std::vector<std::string> wrap_paragraphs(const NativePainter& painter, const TextLook& look, std::string_view text,
+                                         std::int32_t width) {
+    std::vector<std::string> out;
+    while (!text.empty()) {
+        const std::size_t end = std::min(text.find('\n'), text.size());
+        std::ranges::move(painter.wrap(look, text.substr(0, end), width), std::back_inserter(out));
+        text.remove_prefix(std::min(end + 1, text.size()));
+    }
+    return out;
+}
+
 void HelpBoxScreen::draw(Surface& surface) {
     if (!art_ || !art_->box || !art_->fonts) {
         return;
     }
     NativePainter painter(surface, surface.palette(), art_->fonts.get());
-    const auto lines = painter.wrap(kHelpBoxText, text_, kHelpBoxTextWidth);
+    const auto lines = wrap_paragraphs(painter, kHelpBoxText, text_, kHelpBoxTextWidth);
     render::Point at = draw_help_box(surface, painter, *art_->box, title_, lines.size());
     for (const auto& line : lines) {
         painter.line(kHelpBoxText, at, line);

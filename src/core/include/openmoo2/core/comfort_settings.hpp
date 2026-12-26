@@ -137,6 +137,9 @@ struct ComfortSettings {
     // How many of the kMovedSettings `last_rules_remake` speaks for; the others are still taken from `game` when a new
     // Remake game is offered its rules (#940).
     int moved_settings = 0;
+    // The mods of the window Mods in their order (#158, app/mod_choice.hpp): "example.busy-yards:1a2b3c4d", with a
+    // minus in front when it is switched off. They only choose what the next new game begins with.
+    std::vector<std::string> mods{};
     // The player's build lists (#295), in his order. The switch is ComfortFeatures::build_lists.
     std::vector<BuildList> build_lists{};
     // The folder of the save games (#236, docs/design/save-games.md), UTF-8; empty = the per-user default folder.

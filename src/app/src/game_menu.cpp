@@ -135,6 +135,7 @@ ui::SaveRow row_of(const Session& session, const SaveSlot& slot) {
         // #873).
         row.stardate =
             std::format("{}{}.{}", h_text(session, kHStardate), slot.stardate_x10 / 10, slot.stardate_x10 % 10);
+        row.stardate += slot.mods ? ", Mods" : "";
         row.icon = std::min<std::uint8_t>(slot.game_mode, 2);
     }
     if (slot.time && slot.time->month >= 1 && slot.time->month <= 12) {
