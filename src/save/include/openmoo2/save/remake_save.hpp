@@ -152,6 +152,9 @@ struct RemakeSave {
     std::vector<std::string> campaign_run{};
     std::vector<std::string> campaign_map{};
     Bytes campaign_files{};
+    // `RULE`: the numbers of the rule tables this game has changed (docs/design/mods.md section 7), empty = none. A
+    // program that does not know the section refuses the save: it would play the game by other rules.
+    RuleChangeLines rule_changes{};
     Bytes wide_tail{};  // `EMPS`: a game for 13 empires, the rest of SaveFile::wide_tail
     Bytes replay{};     // `rply`: what the game keeps to be watched again (#300), opaque here
     std::vector<RemakeSection> unknown_sections{};

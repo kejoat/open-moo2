@@ -16,12 +16,16 @@
 #include <vector>
 
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/rule_changes.hpp"
 
 namespace openmoo2::save {
 
 // Version 2 (#184) added the `command` journal; version 3 (#223) the `invader-prices` line. Older files are read as
 // they are (no journal, no tables).
 inline constexpr std::uint32_t kSidecarFormatVersion = 4;
+// Written only for a game with changed numbers of the rules (`mod` and `rule` lines, #158): every other game keeps the
+// version it had, byte for byte.
+inline constexpr std::uint32_t kSidecarRulesVersion = 5;
 // The newest is `moved-settings` (kMovedSettings in core/game_options.hpp): a game that holds fewer of them takes the
 // others from the player's settings, once, when it is loaded (app/moved_settings.hpp).
 // Longest journal line value: an order names every ship it moves (500 of them). Longer ones: journal_lines().
@@ -68,6 +72,9 @@ struct RemakeMod {
     std::string sha256{};
     friend bool operator==(const RemakeMod&, const RemakeMod&) = default;
 };
+// "<id> <version> <sha256>", the value of a `mod` line here and in a Remake save.
+[[nodiscard]] std::optional<RemakeMod> parse_mod_line(std::string_view value);
+[[nodiscard]] std::string mod_line(const RemakeMod& mod);
 // A section of a newer minor version this reader does not know (ancillary: kept and written back unchanged).
 struct RemakeSection {
     std::array<char, 4> tag{};
@@ -99,6 +106,11 @@ struct Sidecar {
     std::vector<std::string> newer_options{};
     int moved_settings = 0;    // of kMovedSettings, those `options` speaks for (`moved-settings`); Remake only
     std::string rules_hash{};  // 64 lower-case hex digits
+    // The numbers of the rule tables this game has changed (docs/design/mods.md section 7), and the mods they come
+    // from. The game goes by the numbers alone; the mods are only named. Without numbers there are none here: a mod
+    // that is named without them is one this program cannot give the game (KeptParts::mods).
+    RuleChangeLines rule_changes{};
+    std::vector<RemakeMod> mods{};
     std::string save_sha256{};
     // The command journal (`command` lines): the text form of every player command the program applied to this game,
     // each prefixed with the stardate x 10 it was given at (docs/design/commands.md "Journal"), oldest first.
@@ -134,7 +146,7 @@ struct Sidecar {
     std::shared_ptr<const KeptParts> kept{};
     // Keys of a newer format version that this reader does not know, kept in file order and written back unchanged.
     std::vector<std::pair<std::string, std::string>> unknown{};
-    bool from_newer = false;  // format_version above kSidecarFormatVersion: the caller warns
+    bool from_newer = false;  // format_version above kSidecarRulesVersion: the caller warns
     friend bool operator==(const Sidecar&, const Sidecar&) = default;
 };
 

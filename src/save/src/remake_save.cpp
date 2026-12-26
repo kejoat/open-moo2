@@ -563,6 +563,12 @@ private:
             }
             return waiting_turn(s);
         }
+        if (tag == "RULE") {
+            if (auto e = once(s, seen_rule_)) {
+                return e;
+            }
+            return rule_changes(s);
+        }
         if (is_critical(s.tag)) {
             return err(RemakeErrorCode::unknown_section, s.at,
                        std::format("critical section {} is unknown to this program (format {}.{}): the game would be "
@@ -632,18 +638,11 @@ private:
                 }
                 names.push_back(value);
             } else if (key == "mod") {
-                const std::size_t a = value.find(' ');
-                const std::size_t b = a == std::string::npos ? a : value.find(' ', a + 1);
-                RemakeMod mod;
-                if (b != std::string::npos) {
-                    mod = {.id = value.substr(0, a),
-                           .version = value.substr(a + 1, b - a - 1),
-                           .sha256 = value.substr(b + 1)};
-                }
-                if (b == std::string::npos || !is_name(mod.id) || !is_name(mod.version) || !is_hash(mod.sha256)) {
+                auto mod = parse_mod_line(value);
+                if (!mod) {
                     e = bad_key(s, key, value, "not \"<id> <version> <sha256>\"");
                 }
-                m.mods.push_back(std::move(mod));
+                m.mods.push_back(std::move(mod).value_or(RemakeMod{}));
             } else if (key == "rules-hash" || key == "origin-sha256") {
                 e = twice(s, key, key == "rules-hash" ? hash : origin_hash);
                 if (!e && !is_hash(value)) {
@@ -1049,6 +1048,19 @@ private:
         return std::nullopt;
     }
 
+    // The changed numbers of the rules (#158). Whether the tables have such places is asked when the game is loaded.
+    std::optional<RemakeError> rule_changes(const Section& s) {
+        std::vector<std::string> lines;
+        if (auto e = campaign_lines(s, "the changed numbers of the rules", lines)) {
+            return e;
+        }
+        if (const std::string fault = rule_changes_fault(lines); !fault.empty()) {
+            return err(RemakeErrorCode::bad_value, s.at, std::format("section RULE: {}", fault));
+        }
+        out_.rule_changes = RuleChangeLines{std::move(lines)};
+        return std::nullopt;
+    }
+
     // The turn that waits (#439): printable ASCII lines; what a line means is the reader's (app/turn_record.hpp).
     std::optional<RemakeError> waiting_turn(const Section& s) {
         if (s.payload.size() > kRemakeMaxTextSection) {
@@ -1080,7 +1092,8 @@ private:
     RemakeSave out_{};
     bool seen_meta_ = false, seen_game_ = false, seen_rand_ = false, seen_jrnl_ = false, seen_mlog_ = false,
          seen_bwai_ = false, seen_note_ = false, seen_xplr_ = false, seen_rply_ = false, seen_turn_ = false,
-         seen_wind_ = false, seen_emps_ = false, seen_camp_ = false, seen_misn_ = false, seen_cdef_ = false;
+         seen_rule_ = false, seen_wind_ = false, seen_emps_ = false, seen_camp_ = false, seen_misn_ = false,
+         seen_cdef_ = false;
 };
 
 // ---- writing ----
@@ -1314,7 +1327,7 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     }
     for (const RemakeMod& mod : m.mods) {
         e = e ? e
-              : check(is_name(mod.id) && is_name(mod.version) && is_hash(mod.sha256), name,
+              : check(parse_mod_line(mod_line(mod)).has_value(), name,
                       std::format("mod \"{} {} {}\" is not \"<id> <version> <sha256>\"", mod.id, mod.version,
                                   mod.sha256));
     }
@@ -1336,6 +1349,9 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     for (const std::string& line : save.turn) {
         e = e ? e : check(is_wait_line(line), name, "a line of the waiting turn is not printable ASCII");
     }
+    if (const std::string fault = rule_changes_fault(save.rule_changes.lines()); !fault.empty()) {
+        e = e ? e : make_error(RemakeErrorCode::bad_value, name, 0, fault);
+    }
     for (const auto* lines : {&save.campaign_run, &save.campaign_map}) {
         for (const std::string& line : *lines) {
             e = e ? e : check(is_wait_line(line), name, "a line of the campaign is not printable ASCII");
@@ -1353,7 +1369,7 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         (void)w.text_line(meta, "META", "option", o);
     }
     for (const RemakeMod& mod : m.mods) {
-        (void)w.text_line(meta, "META", "mod", std::format("{} {} {}", mod.id, mod.version, mod.sha256));
+        (void)w.text_line(meta, "META", "mod", mod_line(mod));
     }
     if (m.moved_settings != 0) {
         (void)w.text_line(meta, "META", "moved-settings", std::to_string(m.moved_settings));
@@ -1471,6 +1487,19 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     }
     if (!save.wide_tail.empty()) {
         w.section(out, "EMPS", save.wide_tail);
+    }
+    if (!save.rule_changes.empty()) {
+        std::string text;
+        for (const std::string& line : save.rule_changes.lines()) {
+            text += line;
+            text += '\n';
+        }
+        if (text.size() > kRemakeMaxTextSection) {
+            return Unexpected{make_error(RemakeErrorCode::too_large, name, 0,
+                                         std::format("changed numbers of the rules of {} bytes, at most {}",
+                                                     text.size(), kRemakeMaxTextSection))};
+        }
+        w.section(out, "RULE", text);
     }
     for (const auto& [tag, lines] : {std::pair{"CAMP", &save.campaign_run}, std::pair{"MISN", &save.campaign_map}}) {
         std::string text;
@@ -1609,6 +1638,8 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
                 : settings->options;
         out.meta.moved_settings = settings->moved_settings;
         out.meta.rules_hash = settings->rules_hash;
+        out.rule_changes = settings->rule_changes;
+        out.meta.mods = settings->mods;
         out.journal = newest_orders(settings->journal);
         out.message_log = settings->message_log;
         out.map_notes = settings->map_notes;
@@ -1623,7 +1654,9 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.invader_prices = settings->invader_prices;
         out.meta.own_rules = settings->own_rules;
         if (settings->kept) {  // of a newer program: back into the file as it came
-            out.meta.mods = settings->kept->mods;
+            if (out.meta.mods.empty()) {
+                out.meta.mods = settings->kept->mods;
+            }
             out.meta.unknown = settings->kept->meta;
             out.game_unknown = settings->kept->game;
             out.rand_unknown = settings->kept->rand;
@@ -1799,7 +1832,7 @@ Expected<SaveFile, RemakeError> to_original_save(const RemakeSave& save, std::st
                                      "does not fit the original's save: it is a game of a campaign, whose goals the "
                                      "original does not know")};
     }
-    if (!save.meta.mods.empty()) {
+    if (!save.meta.mods.empty() && save.rule_changes.empty()) {
         const RemakeMod& mod = save.meta.mods.front();
         return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, 0,
                                      std::format("does not fit the original's save: the game needs the mod {} {}, "
@@ -1827,6 +1860,10 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.newer_options = sim::newer_options(sim::rule_option_registry(), save.meta.options);
     sc.moved_settings = save.meta.moved_settings;
     sc.rules_hash = save.meta.rules_hash;
+    // With their numbers in the save the mods are only named; without them this program cannot give what they do.
+    sc.rule_changes = save.rule_changes;
+    const bool numbers = !save.rule_changes.empty();
+    sc.mods = numbers ? save.meta.mods : std::vector<RemakeMod>{};
     sc.journal = save.journal;
     sc.message_log = save.message_log;
     sc.map_notes = save.map_notes;
@@ -1840,7 +1877,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.replay = save.replay;
     sc.invader_prices = save.invader_prices;
     sc.own_rules = save.meta.own_rules;
-    KeptParts kept{.mods = save.meta.mods,
+    KeptParts kept{.mods = numbers ? std::vector<RemakeMod>{} : save.meta.mods,
                    .meta = save.meta.unknown,
                    .game = save.game_unknown,
                    .rand = save.rand_unknown,

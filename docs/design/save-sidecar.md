@@ -12,7 +12,7 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
   allowed), first line `openmoo2-sidecar 1`. Same style as the rule tables: readable, diffable, no library. Numbers
   only in decimal; names are `[a-z0-9._-]+`. A text format is enough because the sidecar is small (a few hundred
   bytes) and written rarely.
-- **Keys (format version 4; version 1 had no `command` lines, version 2 no `invader-prices`, version 3 no `moved-settings`; older files are read as they are):**
+- **Keys (format version 4; version 1 had no `command` lines, version 2 no `invader-prices`, version 3 no `moved-settings`; older files are read as they are). Version 5 is written only for a game with changed numbers of the rules, every other game keeps 4:**
 
 | Key | Meaning | Rule |
 |---|---|---|
@@ -22,7 +22,9 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
 | `overlay` | one overlay rule set per line, in the order applied | repeatable, at most 1,024; Modern only |
 | `option` | one enabled option (`fix.<area>.<name>`, `opt.<area>.<name>`, ADR 0006) per line; Remake: with a minus before the id a switch that is off although the Remake always did so (#1030, [`rule-options.md`](rule-options.md) "Running games") | repeatable, at most 1,024; Classic: `fix.*` only |
 | `moved-settings` | how many of the player's settings that became rules of a Remake game `option` speaks for (1 = ship initiative, #940); a game with fewer takes the others from the player's settings when it is loaded ([`settings.md`](settings.md)) | optional, once; Modern only; format version 4 |
-| `rules-hash` | SHA-256 (64 hex digits) of the resolved rule set (`rule_set_hash`, below) | required |
+| `mod` | `<id> <version> <sha256>` of a mod whose numbers follow (#158) | repeatable; Modern only; format version 5 |
+| `rule` | one changed number of the rule tables, as a line of the section `RULE` ([`remake-save.md`](remake-save.md)) | repeatable, sorted; Modern only; format version 5; `mod` without `rule` is an error |
+| `rules-hash` | SHA-256 (64 hex digits) of the resolved rule set (`rule_set_hash`, below), with the changed numbers | required |
 | `save-sha256` | SHA-256 of the save file it belongs to | required |
 | `invader-prices` | the invaders' cost and maximum tables, 19 numbers: 9 costs, 9 maxima of the attack table, the cost-cut flag 0/1 (`fix.invaders.tables_in_save`, #223) | optional, once; format version 3 |
 | `command` | one applied player command: stardate x 10, a space, its text form (printable ASCII, up to 4,096 characters: an order names all its ships; [`commands.md`](commands.md) "Journal") | repeatable, oldest first; format version 2 (#184) |
@@ -49,7 +51,7 @@ file next to it. Implementation: `src/save/include/openmoo2/save/sidecar.hpp`; t
   puts back what was there and is an error for the player. Whenever the program ends, one whole game is there: when the sidecar is missing or does not belong to the save and the `.old` file does, the load takes that one. `settle_sidecar` puts it back in its place
   before anybody saves there, makes the backup of another game's save or moves the automatic saves on; a move (`move_save_with_sidecar`) keeps the same order. When it cannot be put back, the slot is not saved to, so it is never written over.
 - **Two programs** that write the same place in the same fraction of a second use the same temporary name (`<file>.tmp`). One of them may then read that its save failed. It is left so: a name for each program would leave files behind after every crash.
-- **Not in the sidecar:** the generator state (the save has it), the map view (the save has it). View settings and mods
+- **Not in the sidecar:** the generator state (the save has it), the map view (the save has it). View settings
   are added as new keys later (new keys do not need a new format version, since unknown keys are kept).
 - **Tests:** `tests/save/sidecar_test.cpp` and the libFuzzer target `fuzz_sidecar` (seeds from
   `tests/fuzz/make_sidecar_seeds.py`): whatever the parser accepts can be written and reads back to the same values.
