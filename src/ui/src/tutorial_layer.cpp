@@ -375,6 +375,11 @@ bool TutorialLayer::second_click(const InputEvent& event) {
     return false;
 }
 
+bool TutorialLayer::covers(render::Point at) const {
+    const auto place = layout();
+    return place && place->box.contains(boxes_.to_box(at));
+}
+
 // Takes the inputs that are the box's: its buttons, a click on its body, everything while modal.
 TutorialLayer::Answer TutorialLayer::handle(const InputEvent& event) {
     Answer answer;

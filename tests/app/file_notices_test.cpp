@@ -4,15 +4,33 @@
 #include "openmoo2/app/file_notices.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <memory>
 #include <set>
 #include <string>
+#include <utility>
 
+#include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/settings_notice.hpp"
 #include "openmoo2/render/plain_font.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
 using Kind = app::FileNotice::Kind;
+
+namespace {
+// Stands there under the name of a real screen.
+class Named final : public ui::Screen {
+public:
+    explicit Named(std::string name) : name_(std::move(name)) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return name_; }
+    ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::pop(); }
+    void draw(ui::Surface& /*surface*/) override {}
+
+private:
+    std::string name_;
+};
+}  // namespace
 
 TEST_CASE("file notices: whole sentences in both languages that name the file (#1113)", "[app][files]") {
     const std::filesystem::path file = std::filesystem::path{"somewhere"} / "openmoo2.ini";
@@ -99,4 +117,30 @@ TEST_CASE("file notices: once for each kind, and none where nobody is told (#111
     app::show_file_notice(session, stack, false);
     CHECK(session.file_notices.empty());
     CHECK(stack.empty());
+}
+
+TEST_CASE("file notices: over a film they wait, the small one of an event too, and come after it (#1416)",
+          "[app][files]") {
+    for (const char* film : {"video", "event-clip"}) {
+        INFO(film);
+        app::Session session;
+        session.files = std::make_unique<content::DataFiles>(test::make_galaxy_data("openmoo2-notices-film"));
+        session.assets = std::make_unique<ui::Assets>(*session.files);
+        session.file_notices.add(Kind::settings_not_saved, "a.ini");
+        app::SettingsNotice lines{.waits = true};
+        ui::ScreenStack stack;
+        stack.push(std::make_unique<Named>("galaxy-map"));
+        stack.push(std::make_unique<Named>(film));
+        app::show_file_notice(session, stack, true);
+        app::show_settings_notice(session, stack, lines);
+        CHECK_FALSE(session.file_notices.empty());
+        CHECK(lines.waits);
+        CHECK(stack.top()->name() == film);
+        stack.handle({.type = ui::InputEvent::Type::key_down});  // it ends
+        REQUIRE(stack.top()->name() == "galaxy-map");
+        app::show_file_notice(session, stack, true);
+        app::show_settings_notice(session, stack, lines);
+        CHECK(session.file_notices.empty());
+        CHECK_FALSE(lines.waits);
+    }
 }
