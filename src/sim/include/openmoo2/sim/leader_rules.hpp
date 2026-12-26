@@ -57,6 +57,7 @@ struct LeaderRules {
     // Two switches of the spies' rules (EspionageRules), here only for the words that explain the skills.
     bool words_spy_hunter = false;
     bool words_mind_reader_level = false;
+    bool words_fighters = false;  // opt.combat.officers_help_fighters (#760)
     bool fix_navigator_text =
         false;  // fix.leaders.navigator_text: the panel names the speed a pilot really gives (#814)
     bool fix_navigator_at_once = false;  // fix.leaders.navigator_at_once: a fleet under way follows its pilot (#815)
