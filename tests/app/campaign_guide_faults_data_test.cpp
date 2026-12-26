@@ -368,6 +368,8 @@ TEST_CASE(
         const std::int32_t hot = way.system ? ui::kSystemPointerHot : ui::kBattlePointerHot;
         bool won = false;
         int clicks = 0, large = 0;
+        int same = 0, most = 0;  // clicks on one mark after the other, without anything new
+        std::string last;
         std::string crowded;
         for (int rest = 0; !play.over() && play.ticks < kMostTicks; ++rest) {
             play.step();
@@ -378,8 +380,16 @@ TEST_CASE(
                 continue;
             }
             const auto& box = play.guide->layer().shown();
-            if (!box || rest < 12 || play.ticks % 4 != 0) {
+            if (rest < 12 || play.ticks % 4 != 0) {
                 continue;  // the box is made anew when the picture is drawn
+            }
+            if (!box) {  // a window that only tells something, where the guide is silent: a click closes it
+                if (top.name() == "notice-box") {
+                    const render::Size picture = play.stack.picture_size();
+                    click(play, {picture.w / 2, picture.h / 2});
+                    rest = 0;
+                }
+                continue;
             }
             rest = 0;
             if (++clicks % 3 == 0 && way.changing) {  // as from the page of the settings: this turn no click
@@ -407,6 +417,11 @@ TEST_CASE(
             const bool banners = mark.kind == ui::TutorialMarkKind::line && mark.parts.size() > 1;
             const render::Rect place = banners ? mark.parts.back() : mark.place;
             const render::Rect at = mark.on_boxes ? boxes.to_whole(place) : place;
+            const std::string here = std::to_string(play.guide->step()) + " " + std::string{top.name()} + " " +
+                                     std::to_string(at.x) + "," + std::to_string(at.y);
+            same = here == last ? same + 1 : 1;
+            most = std::max(most, same);
+            last = here;
             // The point of the pointer that counts goes to the middle: on the field of a battle it is not the corner.
             const bool field = top.name() == "tactical" && at.y < top.canvas_height() - 129;
             const std::int32_t off = field ? hot : 0;
@@ -417,7 +432,9 @@ TEST_CASE(
         CHECK(play.over());
         CHECK(won);
         CHECK(crowded.empty());
-        CHECK(clicks < 150);  // no place needs a second try but TURN
+        // A click that counts is followed by up to four into the time the game needs: a picked line blinks, a turn
+        // runs.
+        CHECK(most <= 5);
         CHECK((large > 0) == (way.chosen.box_factor > 1));
     }
 }

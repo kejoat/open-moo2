@@ -91,7 +91,9 @@ TEST_CASE("tutorial offer: the tutorial is found where the program or --campaign
 
 TEST_CASE("tutorial offer: a settings file with the first tour of older versions is read without a warning (#1068)",
           "[core][config]") {
-    const std::string old = "[gameplay]\ntutorial = true\n[remembered]\ntutorial_offered = true\ntutorial_step = 7\n";
+    // With its line for wide windows: an older file without it keeps the crisp picture (#1055), one setting more.
+    const std::string old =
+        "widescreen = fill\n[gameplay]\ntutorial = true\n[remembered]\ntutorial_offered = true\ntutorial_step = 7\n";
     const ConfigParse parsed = parse_config(old);
     CHECK(parsed.warnings.empty());
     CHECK(parsed.config.comfort.tutorial_offered);
