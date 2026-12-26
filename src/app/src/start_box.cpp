@@ -33,9 +33,10 @@ StartBox start_box(std::string_view reason, const std::filesystem::path& logs, L
         box.text += std::format("\n\n{}\n{}", de ? "Der Grund:" : "The reason:", words);
     }
     if (!logs.empty()) {
-        box.text += std::format(
-            "\n\n{}\n{}", de ? "Mehr steht im Protokoll in diesem Ordner:" : "The log file in this folder says more:",
-            content::to_utf8(logs));
+        box.text +=
+            std::format("\n\n{}\n{}",
+                        de ? "Mehr steht in der Logdatei in diesem Ordner:" : "The log file in this folder says more:",
+                        content::to_utf8(logs));
     }
     return box;
 }

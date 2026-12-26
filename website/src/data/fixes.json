@@ -4120,12 +4120,12 @@
 			"state": "switch",
 			"group": "combat",
 			"title": {
-				"en": "AI ship design pays its own prices",
-				"de": "KI-Schiffsentwurf mit eigenen Preisen"
+				"en": "Computer players design at their own prices",
+				"de": "Computergegner entwerfen zu eigenen Preisen"
 			},
 			"sees": {
 				"en": "Computer players design ships as if weapons cost them what they cost you, and needed as much room. With several players at one computer it depends on who ended the turn last.",
-				"de": "Computergegner entwerfen Schiffe, als kosteten Waffen sie so viel wie dich und brauchten so viel Platz. Bei mehreren Spielern an einem Rechner hängt es davon ab, wer den Zug zuletzt beendet hat."
+				"de": "Computergegner entwerfen Schiffe, als kosteten Waffen sie so viel wie dich und brauchten so viel Platz. Bei mehreren Spielern an einem Rechner hängt es davon ab, wer den Spielzug zuletzt beendet hat."
 			},
 			"when": {
 				"en": "In every design by a computer player.",

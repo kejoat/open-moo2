@@ -156,7 +156,8 @@ inline constexpr std::array<ComfortFlag, 43> kComfortFlags{{
      "{quick_save} saves the game at once, {quick_load} loads that save.",
      "{quick_save} speichert sofort, {quick_load} lädt diesen Spielstand."},
     {"save_in_battle", &ComfortFeatures::save_in_battle, "Save in a battle", "Im Kampf speichern",
-     "Esc opens the game menu in a battle, {quick_save} saves in every window of a turn. After loading, the game goes on "
+     "Esc opens the game menu in a battle, {quick_save} saves in every window of a turn. After loading, the game goes "
+     "on "
      "exactly there.",
      "Esc öffnet im Kampf das Spielmenü, {quick_save} speichert in jedem Fenster eines Spielzugs. Nach dem Laden geht "
      "das Spiel genau dort weiter."},

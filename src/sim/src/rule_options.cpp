@@ -41,7 +41,8 @@ constexpr std::array<RuleOptionDef, 174> kRegistry{{
      "smallest kind, so the ship carries more weapons than fit. Fix: they count with their real space, as for you. "
      "Such ships of the computer players get weaker.",
      "1.31: Entwirft ein Computergegner ein Schiff, zählen die zwei größeren Arten von Jägern nur mit dem Platz der "
-     "kleinsten, und das Schiff trägt mehr Waffen, als hineinpassen. Behoben: Sie zählen mit ihrem wahren Platz, wie bei "
+     "kleinsten, und das Schiff trägt mehr Waffen, als hineinpassen. Behoben: Sie zählen mit ihrem wahren Platz, wie "
+     "bei "
      "dir. Solche Schiffe der Computergegner werden schwächer."},
     {"fix.colony.base_needs_place", F, true, true, "Settlement base only with a free planet",
      "Siedlungsbasis nur mit freiem Planeten",
@@ -868,7 +869,8 @@ constexpr std::array<RuleOptionDef, 174> kRegistry{{
      "Richtiger Knopf für ein eigenes Volk",
      "1.31: after Escape the button for a custom race carries the label of the last race. Fix: it keeps its own. Only "
      "in Classic: in the Remake it always does.",
-     "1.31: Nach Escape trägt der Knopf für ein eigenes Volk die Aufschrift des letzten Volkes. Behoben: Er behält seine "
+     "1.31: Nach Escape trägt der Knopf für ein eigenes Volk die Aufschrift des letzten Volkes. Behoben: Er behält "
+     "seine "
      "eigene. Nur in Classic: Im Remake ist das immer so."},
     {"fix.ui.race_traits_all", F, true, true, "All traits of a race in the statistics",
      "Alle Eigenschaften eines Volkes in der Statistik",

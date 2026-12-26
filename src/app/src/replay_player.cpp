@@ -161,7 +161,7 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
                 : "mit Spieldaten in einer anderen Sprache gespielt und lassen sich mit diesen "
                   "nicht noch einmal abspielen.";
         p->notice_ =
-            german ? std::format("Die Wiederholung beginnt bei Sternzeit {}. Die Züge davor wurden {}", from, de)
+            german ? std::format("Die Wiederholung beginnt bei Sternzeit {}. Die Spielzüge davor wurden {}", from, de)
                    : std::format("The replay begins at stardate {}. The turns before it were played {}", from, en);
     }
     const bool otherwise = std::ranges::any_of(p->turn_ends_, [&p](std::size_t at) {
@@ -171,11 +171,12 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
     });
     if (otherwise) {
         p->notice_ += p->notice_.empty() ? "" : " ";
-        p->notice_ += german ? "Eine andere Version des Programms hat dieses Spiel aufgezeichnet und vielleicht manche "
-                               "Züge anders berechnet. Dann bleibt die Wiederholung dort stehen. Deinem Spiel schadet "
-                               "das nicht."
-                             : "Another version of the program recorded this game and may have calculated some turns "
-                               "differently. Then the replay stops there. Your game itself is not harmed.";
+        p->notice_ +=
+            german ? "Eine andere Version des Programms hat dieses Spiel aufgezeichnet und vielleicht manche "
+                     "Spielzüge anders berechnet. Dann bleibt die Wiederholung dort stehen. Deinem Spiel schadet "
+                     "das nicht."
+                   : "Another version of the program recorded this game and may have calculated some turns "
+                     "differently. Then the replay stops there. Your game itself is not harmed.";
     }
     return p;
 }
@@ -375,8 +376,9 @@ bool ReplayPlayer::step() {
         OPENMOO2_LOG_ERROR("app", "replay: turn {}: {}", turn_ + 1, e.what());
         return stop(
             shadow_.language == Language::german
-                ? std::format("Dieser Zug lässt sich nicht noch einmal abspielen ({}). Näheres steht im Protokoll.",
-                              where(entry.stardate))
+                ? std::format(
+                      "Dieser Spielzug lässt sich nicht noch einmal abspielen ({}). Näheres steht in der Logdatei.",
+                      where(entry.stardate))
                 : std::format("This turn cannot be played again ({}). The log has the details.",
                               where(entry.stardate)));
     }
@@ -405,14 +407,14 @@ bool ReplayPlayer::play(const ReplayEntry& entry) {
             case Foreign::rules:
                 return stop(german
                                 ? std::format("Ab hier ({}) wurde mit anderen Regeltabellen gespielt, als das Programm "
-                                              "jetzt hat. Diese Züge lassen sich nicht noch einmal abspielen.",
+                                              "jetzt hat. Diese Spielzüge lassen sich nicht noch einmal abspielen.",
                                               at)
                                 : std::format("From here on ({}) the game was played with other rule tables than the "
                                               "program has now. These turns cannot be played again.",
                                               at));
             case Foreign::language:
                 return stop(german ? std::format("Ab hier ({}) wurde mit Spieldaten in einer anderen Sprache gespielt. "
-                                                 "Diese Züge lassen sich nicht noch einmal abspielen.",
+                                                 "Diese Spielzüge lassen sich nicht noch einmal abspielen.",
                                                  at)
                                    : std::format("From here on ({}) the game was played with game data in another "
                                                  "language. These turns cannot be played again.",
@@ -420,7 +422,7 @@ bool ReplayPlayer::play(const ReplayEntry& entry) {
             case Foreign::version:
             case Foreign::no:
                 return stop(german ? std::format("Ab hier ({}) wurde mit einer anderen Version des Programms gespielt. "
-                                                 "Diese Züge lassen sich mit dieser nicht noch einmal abspielen.",
+                                                 "Diese Spielzüge lassen sich mit dieser nicht noch einmal abspielen.",
                                                  at)
                                    : std::format("From here on ({}) the game was played with another version of the "
                                                  "program. These turns cannot be played again with this one.",
