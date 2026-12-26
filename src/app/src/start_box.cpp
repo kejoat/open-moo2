@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The box of a start that failed: when and with which words (start_box.hpp).
+// The box of a start that failed or of an error that ended the program: when and with which words (start_box.hpp).
 #include "openmoo2/app/start_box.hpp"
 
 #include <algorithm>
@@ -24,14 +24,48 @@ bool start_box_wanted(std::span<const std::string_view> args, const Options* opt
     return !run_by_machine(known);
 }
 
-StartBox start_box(std::string_view reason, const std::filesystem::path& logs, Language language) {
+namespace {
+
+// The first line: what happened.
+std::string_view what_happened(StartFault fault, bool de) {
+    if (fault == StartFault::running) {
+        return de ? "OpenMOO2 musste wegen eines Fehlers beendet werden." : "OpenMOO2 had to stop because of an error.";
+    }
+    return de ? "OpenMOO2 kann nicht starten." : "OpenMOO2 cannot start.";
+}
+
+std::string_view what_to_do(StartFault fault, bool de) {
+    switch (fault) {
+        case StartFault::options:
+            return de ? "Starte OpenMOO2 ohne Zusätze oder berichtige sie in der Verknüpfung. Einen Spielstand lädst "
+                        "du "
+                        "im Spiel, im Hauptmenü."
+                      : "Start OpenMOO2 without any options, or correct them in the shortcut. A saved game is loaded "
+                        "in "
+                        "the game itself, from the main menu.";
+        case StartFault::running:
+            return de ? "Starte OpenMOO2 neu und lade deinen letzten Spielstand. Kommt der Fehler wieder, dann melde "
+                        "ihn bitte und schicke die Dateien aus dem Ordner unten mit."
+                      : "Start OpenMOO2 again and load your last saved game. If the error comes back, please report it "
+                        "and send the files of the folder below with it.";
+        case StartFault::start:
+            break;
+    }
+    return de ? "Versuche es noch einmal. Hilft das nicht, installiere OpenMOO2 neu, in denselben Ordner."
+              : "Try it once more. If that does not help, install OpenMOO2 again, into the same folder.";
+}
+
+}  // namespace
+
+StartBox start_box(StartFault fault, std::string_view reason, const std::filesystem::path& logs, Language language) {
     constexpr std::size_t kMostLetters = 800;  // a box of the system does not scroll
     const bool de = language == Language::german;
-    StartBox box{.title = "OpenMOO2", .text = de ? "OpenMOO2 kann nicht starten." : "OpenMOO2 cannot start."};
+    StartBox box{.title = "OpenMOO2", .text = std::string{what_happened(fault, de)}};
     if (!reason.empty()) {
         const std::string words = log::untrusted(reason, kMostLetters);
         box.text += std::format("\n\n{}\n{}", de ? "Der Grund:" : "The reason:", words);
     }
+    box.text += std::format("\n\n{}\n{}", de ? "Was du tun kannst:" : "What you can do:", what_to_do(fault, de));
     if (!logs.empty()) {
         box.text +=
             std::format("\n\n{}\n{}",

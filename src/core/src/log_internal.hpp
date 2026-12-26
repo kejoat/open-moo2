@@ -37,4 +37,10 @@ std::size_t write_recent_lines(const RawOut& out) noexcept;
 // Shortens the user's home folder to "~" in place and returns the new length. No heap after the first call.
 std::size_t hide_home(char* text, std::size_t size) noexcept;
 
+// Leaves of every full path in a text only its last part, in place, and returns the new length: "/srv/Jane Doe/x.gam"
+// reads "x.gam". It knows no list of folders, so it needs no lock and no heap (crash-safe) and also hides a folder
+// nobody has named. A path without quotes reaches to ": " or the end of the line: rather too much is taken than a part
+// of a name left. `cut`: the text goes on behind its end, so a path that is still open there is dropped as a whole.
+std::size_t only_names(char* text, std::size_t size, bool cut) noexcept;
+
 }  // namespace openmoo2::log::internal

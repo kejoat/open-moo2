@@ -8,6 +8,7 @@ openmoo2_add_module(app
         src/texts_notice.cpp
         src/main_entry.cpp
         src/start_box.cpp
+        src/crash_info.cpp
         src/settings_notice.cpp
         src/file_notices.cpp
         src/hall_store.cpp
