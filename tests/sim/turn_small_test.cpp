@@ -10,6 +10,8 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <functional>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
@@ -457,6 +459,26 @@ TEST_CASE("turn small: pops on their way arrive, or are lost without room or at 
     pop_transports_step(blocked, [](int, int) { return 4; });
     CHECK(blocked.colonies.u8(0, kPops) == 1);
     CHECK(blocked.players.i16(0, kCount) == 1);
+
+    // Why nobody moved in goes to the report; the original tells of a blockade and a full colony only (#1301).
+    const auto why = [&start](const std::function<void(TurnState&)>& change) {
+        TurnState s = start();
+        change(s);
+        std::pair<int, SettlersLost> out{-1, SettlersLost::no};
+        pop_transports_step(
+            s, [](int, int) { return 4; },
+            [&out](int, int, int, int killed, bool, SettlersLost lost) { out = {killed, lost}; });
+        CHECK((s.colonies.u8(0, kPops) == 2) == (out == std::pair{0, SettlersLost::no}));
+        return out.second;
+    };
+    CHECK(why([](TurnState&) {}) == SettlersLost::no);
+    CHECK(why([](TurnState& s) {
+              s.events.w8(25, 1, 2);
+              s.events.w16(25, 3, 0);
+          }) == SettlersLost::star_closed);
+    CHECK(why([](TurnState& s) { s.colonies.w8(0, 0, 1); }) == SettlersLost::colony_gone);
+    CHECK(why([](TurnState& s) { s.colonies.w8(0, 6, 1); }) == SettlersLost::colony_gone);  // an outpost
+    CHECK(why([](TurnState& s) { s.planets.w16(5, 0, 0xFFFF); }) == SettlersLost::colony_gone);
 }
 
 TEST_CASE("turn small: ships in orbit take the best drive and are repaired at an own colony (#192)", "[sim][turn]") {

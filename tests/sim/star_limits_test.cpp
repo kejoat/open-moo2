@@ -185,7 +185,8 @@ TEST_CASE("star limits: colonists reach a planet above 255 and the message names
     t.players.w16(0, kCount, 1);
     t.players.w32(0, kList, (static_cast<std::uint32_t>(kFarPlanet & 0xFF) << 8) | (1U << 20) | (2U << 26));
     int told = -1;
-    pop_transports_step(t, [](int, int) { return 9; }, [&told](int, int planet, int, int, bool) { told = planet; });
+    pop_transports_step(
+        t, [](int, int) { return 9; }, [&told](int, int planet, int, int, bool, SettlersLost) { told = planet; });
     CHECK(t.colonies.u8(0, kPops) == 2);
     CHECK(t.colonies.u8(1, kPops) == 1);
     CHECK(told == kFarPlanet);

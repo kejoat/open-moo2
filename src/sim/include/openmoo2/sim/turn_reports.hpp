@@ -162,7 +162,10 @@ struct InvaderNotice {
 [[nodiscard]] Message rising_message(int colony_planet, int rebel_empire, int rebels, int rebels_lost);
 // Settlers arrived at a planet (kind 0, subtype 5): `arrived` pops, `killed` by the population limit, `blockade` = a
 // blockade killed them all.
-[[nodiscard]] Message settlers_message(int planet, int arrived, int killed, bool blockade);
+// `lost` (fix.ui.settlers_lost) stands in a byte the original does not read: its text and older programs' stay the
+// same.
+[[nodiscard]] Message settlers_message(int planet, int arrived, int killed, bool blockade,
+                                       SettlersLost lost = SettlersLost::no);
 // A ship lost in flight to the warp beast (kind 9): ship index or 0xFFFF (none), star, officer record or 0xFF, the
 // officer's fate (0 killed, 1 pool, 2 other ship) and whether the viewer is the victim.
 [[nodiscard]] Message beast_message(int ship, int star, int leader, int fate, bool victim);

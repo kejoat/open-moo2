@@ -71,6 +71,9 @@ struct InfoReference {
     std::vector<InfoListEntry> topics{};
     std::vector<Record> records{};
 };
+// The format of a part whose text is the program's own (SummaryPart::r_string below 0), in the letters of the game's
+// fonts and the language of the game's data.
+[[nodiscard]] std::string own_summary_format(const sim::SummaryPart& part, bool german);
 // The texts of messages of the turn summary in the player's language.
 [[nodiscard]] Expected<std::vector<std::string>, std::string> summary_texts(
     Assets& assets, std::span<const sim::SummaryMessage> messages);

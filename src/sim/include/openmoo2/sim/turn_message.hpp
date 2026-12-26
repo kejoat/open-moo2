@@ -52,6 +52,9 @@ enum class ColonyNote : std::uint8_t {  // byte 3 of a record of kind `colony`; 
 };
 
 // A message record of the turn summary: kind, priority and field bytes.
+// Why settlers who reached their goal are gone although no blockade stopped them (byte 7 of ColonyNote::settlers).
+enum class SettlersLost : std::uint8_t { no, star_closed, colony_gone };
+
 struct Message {
     int kind = 0;                         // byte 0
     int priority = 0;                     // byte 1
