@@ -240,8 +240,11 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
                 const fs::path plain = folder / "PLAIN.omsave";
                 REQUIRE(app::write_quick_save(g->session, plain).empty());
                 CHECK(lines_of(plain).empty());
+                const fs::path ten = folder / "SAVE10.omsave";  // still of the battle before
+                fs::remove(ten);
                 CHECK(app::leave_program(g->options, g->session).kind == ui::Transition::Kind::quit);
-                CHECK(lines_of(folder / "SAVE10.omsave").empty());
+                // Nothing of the turn is left, so nothing was played since loading: nothing is written (#1122).
+                CHECK((!fs::exists(ten) || lines_of(ten).empty()));
                 auto start = open(c.save, data, save::SidecarMode::modern, rules, folder);
                 for (std::size_t k = 0; k + 1 < c.start.size(); ++k) {  // as far as the last human's turn
                     start->run(60);
