@@ -709,6 +709,27 @@ TEST_CASE("colonies list screen: in the Remake a right click on a name shows the
     CHECK_FALSE(screen.state().summary);
 }
 
+TEST_CASE("colonies list screen: a right click on the open planet summary closes it and opens no help (#1325)",
+          "[ui][colonies][help]") {
+    ui::ScreenStack stack;
+    auto owned = std::make_unique<ui::ColoniesListScreen>(twelve_colonies(), test_art(), nullptr);
+    const ui::ColoniesListScreen& screen = *owned;
+    owned->set_hidden_features(true);
+    stack.push(std::move(owned));
+    std::vector<std::size_t> opened;
+    stack.set_help_opener([&opened](std::size_t record, ui::HelpLook) -> std::unique_ptr<ui::Screen> {
+        opened.push_back(record);
+        return nullptr;
+    });
+    stack.handle(right_click(50, 50));
+    REQUIRE(screen.state().summary);
+    stack.handle(right_click(300, 200));  // over a column that has a help text
+    CHECK_FALSE(screen.state().summary);
+    CHECK(opened.empty());
+    stack.handle(right_click(300, 200));
+    CHECK(opened == std::vector<std::size_t>{517});
+}
+
 TEST_CASE("colonies list screen: in the Remake the stars of the small map select and scroll (#251)", "[ui][colonies]") {
     sim::ColoniesListView view = twelve_colonies();
     view.map_scale = 10;
