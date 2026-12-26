@@ -1,6 +1,8 @@
 # How a campaign starts: what is open, and ways by race (issue #994)
 
-Status 2026-12-24: **a format on paper, to be reviewed; nothing of it is built.** It is step 1b of [`campaign-next.md`](campaign-next.md).
+Status 2026-12-26: **built** (issue #994), but for what section 10 names. It is step 1b of [`campaign-next.md`](campaign-next.md). For authors there is a page with the forms and
+examples only: [`../campaign-start-guide.md`](../campaign-start-guide.md); the sample is [`three-ways`](campaign-format/three-ways/campaign.json). Section 9 says what the critical reading before the
+building changed.
 
 **Decided by the owner (S105, 2026-12-24):** a campaign sets which races can be played; what happens may depend on the race, with several ways through one campaign; it starts through the usual windows
 of a new game, and for each option the campaign says: fixed, a small choice, or free as in a normal game. Everything else on this page (names, forms, rules) is a proposal.
@@ -10,14 +12,15 @@ In short:
 - **One way to write every option:** a value, a list or a lowest and a highest number, `"ask"`, or nothing.
 - **One new condition, `chosen`,** asks for any of these options, the race above all. Ways, goals, texts and endings use it.
 - **The question is asked once,** at the start. A map says `"as_chosen"` where it wants the answer.
-- **A map with fixed stars leaves nothing open that would move them.** Some races move something too (measured); the check wants a seed that fits all of them. `home` says which empire sits at which home star (section 5).
+- **A map with fixed stars leaves nothing open that would move them.** Some races move something too (measured); a fingerprint without the home planets notices it at the start (section 5).
+- **The answers make a campaign without questions** (`settled()`): behind the start nothing knows that something was open, so goals, boxes, saves and later maps work as before.
 - A file written before this loads and plays as it did, byte for byte.
 
 ## 1. The four forms
 
 | Form | Means | In the window |
 |---|---|---|
-| a value: `"size": 1` | fixed | shown, quiet: a click does nothing, the tooltip says "set by the campaign" |
+| a value: `"size": 1` | fixed | shown, quiet: a click changes nothing, the tooltip and a box say "Set by the campaign" |
 | a list: `"size": [1, 2]`, or `{ "from": 2, "to": 6 }` for numbers | a choice among these | a click goes round these values only |
 | `"ask"` | free as in a normal game | as always |
 | left out | what it is today | quiet |
@@ -34,11 +37,11 @@ Four places in the file; three of them exist.
 | `player` | `race` | 0 to 12, and `"own"` for an own race; `"ask"` = the 13 and an own one | a mistake, as today |
 | | `own_race` | only with `"own"` or `"ask"`, see below | 10 picks, as in a normal game |
 | | `ruler` | a text key = fixed; `"ask"` | a name of the race, nobody asks |
-| | `banner` | 0 to 7; to 12 with more than eight empires | colour 0 |
-| | `screens` | `"new_game"`: all windows, also when nothing is open (from the tutorial, #532) | only windows in which something is open |
-| `difficulty` | `levels` (new) | `easy`, `normal`, `hard` | all three, as today |
-| | `game_levels` | as today, one of the game's five levels for each of the three; or `"ask"`: the window offers all five, and the first two count as `easy`, the third as `normal`, the last two as `hard` | as today |
-| `rules` | `open` (new) | ids of the options a player may change, or `"ask"` for all of them | none |
+| | `banner` | 0 to 7; `"ask"` offers 13 when more than eight empires play | colour 0 |
+| | `screens` | `"new_game"`: all windows, also when nothing is open; the ruler's name and the banner are the player's then, whatever stands beside it (the tutorial, #532) | only windows in which something is open |
+| `difficulty` | `levels` (new) | `easy`, `normal`, `hard`: those the list offers | all three, as today |
+| | `game_levels` | as today, one of the game's five levels for each of the three; or `"ask"`: the window offers all five, and the first two count as `easy`, the third as `normal`, the last two as `hard`. Not together with `levels` | as today |
+| `rules` | `open` (new) | ids of the options a player may change, or `"ask"` for all of them. When a map has fixed stars, `"ask"` leaves out what changes the galaxy, and an id of that kind is a mistake | none |
 | `choices` (new) | `size` | 0 to 3 | each map says it itself, as today |
 | | `age` | 0 to 2 | the same |
 | | `players` | 2 to 13, all empires with the player | the same |
@@ -46,7 +49,7 @@ Four places in the file; three of them exist.
 | | `tactical_combat`, `random_events`, `invaders` | `true`, `false`, `"ask"` | the same |
 
 **`players` drawn by lot:** in a range or with `"ask"` the random number (#705) is one of the things a player can choose, as in the usual window. `{ "from": 3, "to": 6, "drawn": true }` leaves no choice: the window
-shows the question mark with its two numbers.
+shows the question mark, the tooltip its two numbers. The number is drawn from the seed of the run when the campaign begins, among those that fit into the galaxy, and nobody is told.
 
 **An own race:** `"own_race": { "picks": 10, "give_back": 10, "closed": [ { "pick": 17 }, { "pick": 3, "options": [3] } ], "pictures": [1, 4, 6] }`
 
@@ -67,7 +70,8 @@ shows the question mark with its two numbers.
 - **`others`** (new) fills the map with nameless computer players up to the chosen number, or up to a number written there. The empires of the list are always on the map, so goals can speak of them; of the others no goal
   can speak, because they have no id. With `others` the list may hold the player alone. Today a campaign knows eight empires and eight colours; this step lifts both to 13
   ([`more-empires.md`](more-empires.md) section 4.6).
-- **`instead`** (new): the race of this empire when the player has taken the first one himself. An own race takes the race of its picture off the map, as in a normal
+- **`others` on a later, smaller map** takes as many as that galaxy holds.
+- **`instead`** (new): the race of this empire when the player has taken the first one himself. It must not be the race of another empire of the map; that the player could take it, too, does no harm, for he has only one. An own race takes the race of its picture off the map, as in a normal
   game, so `instead` counts then too. `banner` needs no such field: the player's colour wins, and the empire takes the next free one.
 
 **Asked once.** A later map uses `"as_chosen"` or its own value. It cannot open the windows again. *Why:* the story, the limits of what comes along and the save count on one answer; and nobody wants to set the galaxy
@@ -76,7 +80,8 @@ again in the middle of a campaign. If authors ask for it, a field at the map can
 ## 3. Ways by race
 
 **The condition.** `{ "is": "chosen", "option": "race", "one_of": [2, 5] }` is true when the player plays one of these; `"own"` stands for an own race. An own race is **not** the race of its picture. The same condition asks for
-every other option (`size`, `players`, `tech_level` and so on), so there is one word and not eight. It is a fact of the whole run and may stand wherever a condition stands, also inside a map.
+every other option (`banner`, `game_level`, `size`, `age`, `players`, `tech_level`, `tactical_combat`, `random_events`, `invaders`), so there is one word and not eight. It is a fact of the whole run and may stand wherever a
+condition stands, also inside a map. There it is taken out when the campaign begins: a goal "race 5, and four systems" is "four systems" for race 5, so it needs no sentence of its own in the goals window.
 
 `{ "is": "race_pick", "pick": 17 }` or with `"options": [2, 3]` asks what the race can do, for the 13 and for own ones alike. Both ask for what was chosen at the start: a race that changes its picks in the
 middle of a map does not change its story.
@@ -84,11 +89,12 @@ middle of a map does not change its story.
 | Where it is used | How |
 |---|---|
 | the first station | `start` may be a list like the links of a station: `[ { "when": {...}, "to": "first_b" }, { "to": "first_a" } ]`. The first that fits is taken; the last one has no condition |
-| ways, choices | `when` of a link, `needs` of an option, as planned in step 1 |
-| texts | `when` of a page of the briefing, a line of a talk, a paragraph of an ending |
-| goals, failures, events | `only_if` (new): looked at once, when the map is entered. A goal that does not fit is not there: not shown, not counted, no points |
+| ways | `when` of a link: the first link that fits the result and the answers |
+| texts | `when` of a page of the briefing or of the epilogue |
+| goals, failures, events | `only_if` (new). A goal that does not fit is not there: not shown, not counted, no points; an effect on it is left out, and a condition that asks for it is never true |
 
-`only_if` is a word of its own because `when` of a goal is the goal itself. It may ask what is known before a map begins: `chosen`, `race_pick`, `flag`, `counter`, `difficulty`.
+`only_if` is a word of its own because `when` of a goal is the goal itself. `when` in this table and `only_if` are decided when the campaign begins, so they may ask for `chosen`, `race_pick` and `difficulty`, also with
+`all`, `any` and `not`. A flag or a counter there belongs to step 1 of [`campaign-next.md`](campaign-next.md) and is refused with that sentence; a condition of the map (treasury, war) is a mistake.
 
 **One file or a series?** Both give the player the same thing, one entry and then the page of the peoples.
 
@@ -98,12 +104,12 @@ middle of a map does not change its story.
 | limits | all ways together: 200 stations, 5000 texts, 1 MiB of text in a language | the same for each people alone |
 | race | `race` is a list, `start` a list | `race` is one value, `package.series` says the place |
 
-**The page of the peoples** takes the place of the usual race window when the campaign belongs to a series, or when its `start` is a list that asks for the race. It comes **first**, before the other windows. In all other campaigns the usual
-race window stands at its usual place, after the options.
+**The page of the peoples** (S105) comes with the series, step 13 of [`campaign-next.md`](campaign-next.md). Until then the usual race window stands at its usual place, after the options and the rules, in every
+campaign: the races that cannot be chosen are dark, and a sentence stands in the place of their portrait.
 
 ## 4. Three examples
 
-The numbers of the races are made up like everything else here.
+The numbers of the races are made up like everything else here. B is close to the sample [`three-ways`](campaign-format/three-ways/campaign.json), which can be played. C uses `home` and `series`, which are not built.
 
 **A. As free as a normal game,** with a task. The shortest file that leaves everything open:
 
@@ -251,28 +257,31 @@ So for a map with a seed of its own:
 
 1. `size`, `age`, `players`, `tech_level` and `others` must be values. `"as_chosen"` is refused: *"the map first_map has fixed stars (seed 4711), so its size cannot be chosen: write a number, or \"seed\": \"random\""*.
    Rules that change the galaxy cannot be opened while such a map exists.
-2. **The seed has to fit every race that can come to the map.** Nothing new is written for it. The tool, and the start for the race that was chosen, make the galaxy and compare it, without the home planets, with the fingerprint in the file; the tool does it for every
-   race that can be chosen, for own races once for each mix of the traits that matter (rich or poor home, no food, water). *"with the seed 4711 race 8 gets another galaxy than race 5: 6 stars are different. Take another seed."* The tool that finds maps (step 10
-   of [`campaign-next.md`](campaign-next.md)) offers only seeds that fit. New is only a fingerprint that leaves out the home planets.
-3. **`"home": "place"`** of an empire (new), also of the player: it sits at this place, which must be one of the home stars of the galaxy. Without it the generator says who sits where, and the player always gets the first home. With it, two files of a
+2. **The seed has to fit every race that can come to the map.** The start compares the galaxy with the fingerprint in the file, for the race that was chosen. A map on which the race can be chosen needs the fingerprint
+   that begins with **`3-`**: it leaves out the home planets. The program writes it into its log for every map it starts; the older kinds are a mistake there. When the galaxy is another one the player is told that it may be the race.
+   An author tries every race with `--campaign-choices "race=5"`. A tool that does so by itself, and one that finds seeds that fit, belong to step 10 of [`campaign-next.md`](campaign-next.md).
+3. *Not built:* **`"home": "place"`** of an empire, also of the player: it sits at this place, which must be one of the home stars of the galaxy. Without it the generator says who sits where, and the player always gets the first home. With it, two files of a
    series, or two maps of one file, show the same stars from different homes. *Hypothesis:* the galaxy stays the same, because the homes are made star by star and not empire by empire; rule 2 finds out if it does not.
 4. **The number of empires is the same wherever the same stars are wanted.** It changes the galaxy, so files of a series that share a star map have equally many empires. That is the simple rule; section 9 has a proposal for more.
 5. With `"seed": "random"` nothing of this counts, and no goal may name a star, as today.
 
 ## 6. The windows
 
-The order of a new game stays: options, rules, race, own race, name, colour. In front stands the page of the peoples where there is one, and it takes the place of the race window.
+The order of a new game stays: options, rules, race, own race, name, colour (`app/campaign_start.cpp`).
 
-- A window in which nothing is open is **left out**. With nothing open at all the campaign starts as today. `"screens": "new_game"` shows all of them.
-- What is fixed stands there **as it is**, reacts to nothing and says "set by the campaign" in its tooltip and in the box of a right click.
-- **Level:** the level alone opens no window, it is chosen in the list as today. When the options window is shown for something else, the level is chosen there, and the list has one button START instead of three. The window shows the game's picture for the level, and goes round the levels the campaign allows.
-- **Number of players:** the size of the galaxy may lower it, as in a normal game, but never below `from`.
-- **BACK and CANCEL:** each window leads back to the one before it and keeps what was chosen; the first one leads back to the list.
-- **What was chosen is remembered** for START AGAIN, not for other campaigns and not for a normal game.
+- A window in which nothing is open is **left out**. With nothing open at all the campaign starts as before. `"screens": "new_game"` shows all of them, with a guide or without: since what is set reacts to
+  nothing, the guide that #1086 asked for is no longer needed. Where a guide that lets only the marked place react leads through windows with nothing open (the tutorial), they look as in every new game.
+- What is fixed stands there **as it is**. The tooltip says "Set by the campaign", and so does a box after a click, left or right, for the tooltips can be switched off.
+- **Level:** always chosen in the list, which shows only the levels the campaign has. In the window it stands as a fixed thing. With `"game_levels": "ask"` it is the other way round: the list says that the next window asks for it.
+- **Number of players:** the size of the galaxy may lower it, as in a normal game, but never below `from`; the number the player wished comes back with a larger galaxy. Rules that leave too little room are not taken over: a box names both numbers.
+- **Rules:** a preset changes only what is open. When most rules are fixed, the open ones carry the words "your choice", and the list begins at the first of them. "Fits my window" (#1083) becomes a shape by name when the window is left, so every map of the run has the same.
+- **An own race** has only the pictures it may have; with a single one the picture window is left out. What the campaign closes looks as if it cost too much, and a click says why. The button of the race used last is not offered, for it may not fit.
+- **BACK and Escape:** each window leads back to the one before it and keeps what was chosen; behind the rules stands the page of the options, as in a new game. The first one leads to the main menu, as the question for the name does since #1213.
+- **What was chosen is remembered** for START AGAIN (it is a part of the run), not for other campaigns and not for a normal game: neither its rules nor its options nor its last own race change.
 
 ## 7. The checks
 
-All of them before the first start, by the reader, with file, line and value. "Every race" means the ones that can be chosen, and `"own"` as one of its own.
+All of them before the first start, by the reader, with file, line and value, in English and German (`campaign/src/start_reader.cpp`, `start_checks.cpp`). "Every race" means the ones that can be chosen, and `"own"` as one of its own.
 
 | Checked | Sentence (example) |
 |---|---|
@@ -281,39 +290,52 @@ All of them before the first start, by the reader, with file, line and value. "E
 | an option that no map uses | warning: *line 12: "age" can be chosen, but no map uses it* |
 | **every race has a way to an ending** | *race 9 can be chosen (line 6), but from the station first_a (line 40) no link leads on for it* |
 | every race has a required goal on every map it can reach | *on the map first_a race 4 has no required goal* |
-| an empire has the race the player may take, without `instead`; or `instead` can be taken as well | *line 28: the player may be race 9 himself; write what the rival is then: "instead"* |
+| an empire has the race the player may take, without `instead`; or `instead` is the race of another empire of the map | *line 28: the player may be race 9 himself; write what the rival is then: "instead"* |
 | a condition asks for a race nobody can choose | warning: *line 44: race 11 cannot be chosen, this is never true* |
 | **every combination gives a galaxy**: the fewest players fit into every size allowed, with the rules that may be open; the empires of the list are not more than the fewest players | *13 players do not fit into a galaxy of size 0, which can be chosen (line 11)* |
-| fixed stars, section 5: something open that moves them; a seed that does not fit every race; a `home` that is no home star, or two empires at one | as there; *the place middle is star 12, which is no home star; the home stars of this galaxy are 3 and 9* (seen when the galaxy is made, by the tool and at the start) |
+| fixed stars, section 5: something open that moves them; a race to choose without the fingerprint `3-` | as there |
 | an own race with nothing left to choose, or without any government | *line 7: with 0 picks and nothing to give back only the race without any pick is left* (a warning); *line 7: all four governments are closed* |
 
-**How the ways are checked.** The chart is walked once for each race. Conditions on race and picks are decided, everything else counts as possible; for an own race a condition on a pick counts as possible too, unless the pick is closed. 14 walks over at most
-200 stations. So the check may let a way pass that a story never opens, but never refuses one that can be gone.
+**How the ways are checked.** The chart is walked once for each race. Conditions on the race are decided; a condition on picks is open for all of them (those of the game's races stand in the player's data, which the reader does not have), but for a pick that is closed for own races.
+From every station that can be reached one link must be sure to fit the victory, and every other result a link names; so the last link of a result has no condition, or its conditions leave no race out. 14 walks over at most 200 stations.
 
 **Limits against damaged files:** lists have at most 14 values (`rules.open` 200, as `options`), `start` at most 14 links, conditions four levels, as elsewhere. Numbers are looked at before anything is made of them.
 
 ## 8. Save, replay, tests
 
-- **What was chosen is part of the run**, in the section `CAMP`: `chosen <option> <value>`, for an own race `chosen picks` with its 31 numbers, and the name and colour as today. The lines are written only for options the campaign leaves open, so saves of
-  older campaigns stay as they are. When loading, each value is held against the campaign again.
+- **What was chosen is part of the run**, in the section `CAMP`: `chosen <option> <value>`, for an own race `chosen picture` and `chosen picks` with its 31 numbers, `chosen rule +id` or `-id` for each rule the player changed; name and colour stand in the game as before. The lines are
+  written only for options the campaign leaves open, so saves of older campaigns stay byte for byte as they are, and they load and go on. When loading, each value is held against the campaign again. A program from before this step refuses a save with such a line, as it refuses the campaign.
 - **The same choices and the same seed give the same game**, also in the replay. A number drawn by lot is drawn from the seed of the run.
-- **Without windows** for tests and for authors: `--campaign FOLDER --campaign-choices "race=9,size=1,players=4"`. What is missing begins with the first value. What is not allowed is refused with the sentence of the check.
-- **Tests:** each option in each form; every wrong value once; each check of section 7 with a file that breaks it; every race of sample B from the start to its ending by a script; saved and loaded behind each window and on each map; the samples of
-  today byte for byte as before; a normal new game pixel for pixel as before; windows in English and German; damaged files through the fuzz target. Classic knows none of it.
-
-**Size and order:** (1) format, checks, start with `--campaign-choices`, condition and ways, sample B: M to L. (2) the windows and the page of the peoples: M. Before (1): the repairs of #898 and the guide of #532 on main, and step 1 of [`campaign-next.md`](campaign-next.md) (links and
-endings by condition), or both are built together.
+- **Without windows** for tests and for authors: `--campaign FOLDER --campaign-choices "race=9,size=1,players=4"`, also `players=lot`, `race=own,picture=4,picks=2/0/1/...` and `rule=+id`. What is missing begins as the windows do. What is not allowed is refused with a sentence.
+- **Tests:** `tests/campaign/start_test.cpp` (forms, mistakes in both languages, the walk, the answers, the run), `tests/app/campaign_start_data_test.cpp` (the windows of the sample there and back, an own race, saved and loaded, every race of the sample to its first station; needs
+  the player's data), `tests/ui/campaign_start_screens_test.cpp` (what is set does not react). The fuzz target plays accepted campaigns with the first answers and with others. Classic knows none of it: it refuses campaigns, and without one no window changes.
 
 **The editor** (#288) shows all of it on its page *who plays*: each option as a line with *fixed*, *a choice*, *free*. The guide leaves everything fixed but the name and the colour.
 
-## 9. For the review
+## 9. What the critical reading changed (2026-12-26)
 
-1. **One word `chosen`** for all options, instead of a condition for each: shorter to learn, but its sentence in the goals window has to be built for each option.
-2. **Asked once** (section 2). The brief left it open whether a later map may ask again.
-3. **An own race is not the race of its picture** (section 3). A story for race 5 therefore does not open for an own race with that picture, unless the author writes `"own"`.
-4. **`home`** (section 5) is the only place where this step reaches into the making of a new game. An earlier version of this page had a word that made the stars independent of the races; the measurement showed that a fitting seed does the same without it. If later no seed can be found
-   that fits all races and all wishes, the idea is there: draw the galaxy as if no race had any pick, then make each home planet fit.
-5. **Another number of empires on the same stars is open.** The simple rule stands in section 5: equally many empires. *Proposal for more, if somebody needs it:* `"empty_homes": 1` in `galaxy`: so many home
-   stars more are drawn than there are empires, and stay good planets without a colony. It reaches a little further into the making of a new game, so it belongs to step 10 of [`campaign-next.md`](campaign-next.md) and is not needed for this step.
-6. **The name of an own race:** the program does not keep the name typed in that window today (read in the code), so `{player_race}` could only say the name of the picture's race. It has to be kept in the run, or the texts of an author read wrongly.
-7. Not on this page, because nothing has asked for it: several people in one campaign; a race that is chosen anew in the middle; the galaxy page of the rules window as an option of its own (it is opened with the rules).
+The design was held against the code, the decisions, the tutorial and the saves before it was built.
+
+| Point | What was wrong or open | Now |
+|---|---|---|
+| S57 ("the author sets the rules, the player chooses the difficulty") | `open` rules and a fixed level seemed to break it | S105 is the later word: the author decides for each option. Left out, both are as S57 says |
+| `chosen` as a condition of the simulation | it would need a sentence for each option, a state in the save of every map, and a look at every place that reads the campaign | decided once: `settled()` makes a campaign without questions. The simulation knows no new condition |
+| goals that are not there | an event may show or end such a goal, a condition may ask for it, and its effects may make a ship group others name | the effect is left out, the condition is never true, the group keeps its name and is never made |
+| flags in `only_if` | they are known when a map is entered, not at the start | refused for now, with step 1 |
+| `instead` "can be taken as well" | the example B of this page broke the rule itself | the player has one race only, so the rule is: not the race of another empire of the map |
+| level in the list or in the window | two places for one question | always the list, but with `"ask"` always the window |
+| the tutorial | its file says `banner: 2` and lets the player choose; with quiet windows its guide would point at places that do not react | `screens` keeps its meaning, the file and the pictures of the tutorial are untouched |
+| fingerprints | those of today have the home planets in them, so every other race would be refused | the kind `3-` |
+| "Fits my window" | with `"open": "ask"` it would give each map another shape, and a save would depend on the window | settled when the window of the rules is left |
+| the name of an own race | "the program does not keep it" is no longer so | the game keeps it, `{player_race}` says it, and it goes on to the next map |
+| the check of every race against a seed | needs the player's data, which the reader does not have | at the start, for the race that was chosen; by hand with `--campaign-choices` |
+
+## 10. Not built
+
+1. **The page of the peoples and `series`:** step 13 of [`campaign-next.md`](campaign-next.md); `series` is an unknown field until then.
+2. **`home`** (section 5): refused with "is part of the format, but this version of the game cannot play it yet". It reaches into the making of a new game and nothing at the start needs it. An earlier version of this page had a word that made the stars independent of the
+   races; the measurement showed that a fitting seed does the same. If later no seed can be found that fits all races and all wishes, the idea is there: draw the galaxy as if no race had any pick, then make each home planet fit.
+3. **Another number of empires on the same stars.** The simple rule stands in section 5: equally many empires. *Proposal for more, if somebody needs it:* `"empty_homes": 1` in `galaxy`: so many home stars more are drawn than there are empires, and stay good planets without a colony.
+4. **Tools:** one that tries every race on a map with fixed stars, one that finds seeds that fit (step 10).
+5. The other sentences of the reader (all that is older than this step) are still only in English.
+6. Not on this page, because nothing has asked for it: several people in one campaign; a race that is chosen anew in the middle; the galaxy page of the rules window as an option of its own (it is opened with the rules).
