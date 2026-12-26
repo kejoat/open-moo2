@@ -132,7 +132,9 @@ DemandAnswer Diplomacy::demand_answer(int h, int a, int kind, int third, I star_
                 break;
             case 6: {
                 const I v = static_cast<I>(tech_.tech_value(h, third, tech_.rival_tiers(h)));
-                score = base - cdiv(s32(v * 100), s16(best_field_cost(h)));
+                // On the harder levels the product does not fit 32 bits either (#1226).
+                const I price = r_.fix_demand_dear_tech ? v * 100 : s32(v * 100);
+                score = base - cdiv(price, s16(best_field_cost(h)));
                 break;
             }
             case 7: {
