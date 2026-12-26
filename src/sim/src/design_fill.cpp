@@ -238,6 +238,9 @@ public:
         while (!armed() && next < weapons.size()) {
             add_stack(weapons[next++]);
         }
+        if (!armed()) {  // the systems would take room the only weapon needs
+            add_any_weapon();
+        }
         add_systems(plan);
         for (; next < weapons.size(); ++next) {
             add_stack(weapons[next]);
@@ -303,6 +306,7 @@ private:
     bool add_weapon(const DesignWeaponChoice& choice, int wanted) {
         const int slot = ship_.slot_for_weapon_row(kSlots - 1);
         if (ship_.weapon_at(slot) != 0) {
+            done_.rows_full = true;
             return false;
         }
         for (int k = 0; choice.weapon == kWeaponOncePerDesign && k < kSlots; ++k) {

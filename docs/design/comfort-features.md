@@ -186,7 +186,7 @@ In Classic there is none of them.
 | Where | What |
 |---|---|
 | battle, with ship initiative and `battle_wait_all` | a quiet blue line above the buttons names the key |
-| the same, after the third ship that waited alone | a tip in a small window, once (`show_tips`, on; "Show tips again" on the page Gameplay brings it back; remembered as `tip_wait_all_told`) |
+| the same, after the third ship that waited alone | a tip in a small window, once, as soon as the player pauses: the next key would close it unread (`show_tips`, on; "Show tips again" on the page Gameplay brings it back; remembered as `tip_wait_all_told`) |
 | galaxy map, with `run_turns` | TURN shows RUN while Shift is held; a click then does what the key does |
 | ship design, build screen, with `design_fill` | [`design-fill.md`](design-fill.md) |
 
