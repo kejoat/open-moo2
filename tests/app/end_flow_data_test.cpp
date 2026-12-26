@@ -3,11 +3,14 @@
 // The order of the screens at the end of a game with the player's own data (docs/re/hall-of-fame.md section 1). Needs
 // MOO2_LBX_DIR, the data folder; no saves and no captures.
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/hall_store.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/screen_chain.hpp"
@@ -47,6 +50,31 @@ std::vector<std::string> run_to_the_end(app::Session& session) {
 }
 
 }  // namespace
+
+TEST_CASE(
+    "app: a look at the hall of fame: Classic writes its made-up table, the Remake stays empty (needs MOO2_LBX_DIR)",
+    "[app][endgame][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const std::filesystem::path root = test::unique_root("moo2-hall-look");
+    std::filesystem::create_directories(root);
+    // What a start of the program in this mode shows, #1313.
+    const auto look = [&](save::SidecarMode mode) {
+        app::Session session;
+        session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+        session.assets = std::make_unique<ui::Assets>(*session.files);
+        session.game_mode = mode;
+        session.hall_file = app::hall_file_in(root, mode == save::SidecarMode::classic);
+        REQUIRE(app::open_hall_of_fame(session).has_value());
+        return app::load_hall(session.hall_file).hall.entries;
+    };
+    const auto first = look(save::SidecarMode::classic);
+    CHECK(first.front().score > 0);  // ten entries, the lowest first
+    CHECK(look(save::SidecarMode::modern) == sim::HallOfFame{}.entries);
+    CHECK(look(save::SidecarMode::classic) == first);  // the next start shows the same
+}
 
 TEST_CASE("app: the screens at the end of a game come in the original's order (needs MOO2_LBX_DIR)",
           "[app][endgame][data]") {
