@@ -427,6 +427,18 @@ TEST_CASE("damage repairs: bays keep every fighter that comes home (#762)", "[ta
     });
 }
 
+TEST_CASE("damage repairs: the computer counts only the fighters that are aboard (#1245)", "[tactical]") {
+    // Three bays of which one is full: as strong as a ship with one bay.
+    const auto strength = [](int bays, int aboard) {
+        Arena a("fix.combat.fighters_reload");
+        a.weapon(kMe, 0, kFighters, bays);
+        a.state().combat.fighters_aboard[{kMe, 0}] = aboard;
+        return Access::stack_strength(a.battle(), a.ships().u8(kMe, sf::owner));
+    };
+    CHECK(strength(3, 4) == strength(1, 4));
+    CHECK(strength(3, 12) != strength(1, 4));
+}
+
 TEST_CASE("damage repairs: fighters stay with their side when their carrier is taken (#763)", "[tactical]") {
     both("fix.combat.captured_carrier_fighters", [](const std::string& id, bool repaired) {
         const auto taken = [&](Arena& a) {
