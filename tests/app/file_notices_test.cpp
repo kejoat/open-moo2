@@ -44,7 +44,8 @@ TEST_CASE("file notices: a picture that cannot be used, with the reason and what
             const std::string text = app::file_notice_text(notice, language);
             INFO(text);
             CHECK(text.starts_with(language == Language::german ? "Dein Bild 16x9.jpg " : "Your picture 16x9.jpg "));
-            CHECK(text.ends_with('.'));
+            // Not "the usual picture": another one of the folder may be shown.
+            CHECK(text.ends_with(language == Language::german ? " ein anderes Bild." : " another picture."));
             texts.insert(text);
         }
     }
