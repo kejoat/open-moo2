@@ -234,7 +234,7 @@ voice_volume = 100
 # shows which.
 # The list is that of the version that wrote it; openmoo2 --print-config prints the newest.
 #    fix.ai.character_picks: Characters fit the race picks
-#    fix.ai.colony_worth_flags: AI rates colonies with its own traits
+#    fix.ai.colony_worth_flags: Computer players rate colonies by their own race
 #    fix.ai.fighter_space: Fighters take the space they need
 #  * fix.colony.base_needs_place: Settlement base only with a free planet
 #  * fix.colony.bought_item_locked: Nothing goes before a bought item
@@ -279,8 +279,8 @@ voice_volume = 100
 #    fix.combat.system_exact_damage: Devices break at their last point
 #    fix.combat.turn_missile_warning: Missile warning when turning
 #    fix.design.largest_class_simple: Simple battles: the largest ships too
-#  * fix.design.miniaturization_loop: Miniaturization chain loop
-#    fix.design.own_prices: AI ship design pays its own prices
+#  * fix.design.miniaturization_loop: No hang while a ship is designed
+#    fix.design.own_prices: Computer players design ships at their own prices
 #  * fix.design.refit_condition: Refit as soon as warships can be built
 #    fix.design.refit_value: Value of a finished refit
 #    fix.design.tech_of_player_zero: Computer players design with their own technologies
@@ -402,7 +402,7 @@ voice_volume = 100
 #    opt.galaxy.wide: Galaxy for 16:9
 #    opt.galaxy.wide_21_9: Galaxy for 21:9
 #    opt.galaxy.wide_32_9: Galaxy for 32:9
-#    opt.newgame.post_warp_start: Post-warp start
+#    opt.newgame.post_warp_start: Start with more technologies
 #    opt.research.keep_surplus: Surplus research is kept
 #    opt.tech.cloak_expires_for_all_players: Cloaking wears off for every player
 #  * opt.ui.refit_price_shown: Refit price in the choice
@@ -474,8 +474,8 @@ autosave_slots = 1
 # Only in the Remake.
 quick_save = true
 
-# Esc opens the game menu in a battle, F5 saves in every window of a turn; the save goes on exactly there.
-# Your own keys: key_quick_save.
+# Esc opens the game menu in a battle, F5 saves in every window of a turn. After loading, the game goes on
+# exactly there. Your own keys: key_quick_save.
 # Values: true or false. Default: true. Example: save_in_battle = false
 # Only in the Remake.
 save_in_battle = true
