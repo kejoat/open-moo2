@@ -1,6 +1,6 @@
-# Pictures of the player's own (issues #904, #1021)
+# Pictures of the player's own (issues #904, #1021, #1177)
 
-Status 2026-12-24: council, audience, news and the invaders' room. Remake only; Classic never looks for such pictures.
+Status 2026-12-26: council, audience, news and the invaders' room; PNG, JPEG, WebP, BMP, TGA and GIF files. Remake only; Classic never looks for such pictures.
 
 A player may put his own painting behind these scenes. The council, which has seats and figures of its own rules, comes first; "The other scenes" below says
 what is different there. The council's painting is shown in true colours with the window's own pixels, as wide as
@@ -11,8 +11,8 @@ candidates, the texts and the menus. **The program contains and ships no such pi
 
 1. Folder `pictures/council` beside the folder of the save games (Windows `%APPDATA%\OpenMOO2\pictures\council`, Linux
    `~/.local/share/OpenMOO2/pictures/council`; with a save folder of your own beside that one).
-2. One picture for each shape of window you use, as an ordinary PNG file (8 bits, not interlaced), with any name: `16x9.png`, `21x9.png`, `32x9.png`.
-3. Beside each a text file with the same name, `16x9.txt`: where its windows are. `openmoo2-tool picture windows 16x9.png --out 16x9.txt` makes
+2. One picture for each shape of window you use, with any name: `16x9.jpg`, `21x9.png`, `32x9.webp`. "Kinds of files" below says which files work.
+3. Beside each a text file with the same name, `16x9.txt`: where its windows are. `openmoo2-tool picture windows 16x9.jpg --out 16x9.txt` makes
    it ([`../tools/picture.md`](../tools/picture.md)).
 4. The setting `own_pictures` (options, page Graphics, on by default) switches them off without removing the files. The setting `widescreen` must
    be on, because the picture fills the window.
@@ -27,6 +27,23 @@ The other scenes have folders beside it, need no text file, and are switched off
 | `pictures/news` | the news studio |
 | `pictures/invaders` | the invaders' speaker close up |
 | `pictures/invaders-cave` | their cave, with which that scene begins (less than 3 seconds) |
+
+### Kinds of files
+
+| Ending | Works | Does not |
+|---|---|---|
+| `.png` | 8 bits for each colour, not interlaced | 16 bits, interlaced |
+| `.jpg`, `.jpeg` | colour and grey, also progressive ones | colours for printing (CMYK), 12 bits, lossless, arithmetic coding |
+| `.webp` | with and without loss | animations |
+| `.bmp`, `.tga` | the usual ones, also packed | rare variants |
+| `.gif` | the first picture of an animation | the other pictures |
+
+- **Two files with the same name:** the first of this order wins: PNG, `.jpg`, `.jpeg`, WebP, BMP, TGA, GIF. With `16x9.png` and `16x9.jpg` in the folder only the PNG
+  is used, even when it is damaged. Large and small letters count as the same. The log names the file that was left out.
+- The content decides how a file is read, not its ending: a JPEG named `.png` works.
+- The picture is shown as it is stored. A note "turn me" of a camera and colour profiles are not followed, and transparent places are not see-through.
+- **A picture that cannot be used** gives the usual painting. The first one in a run of the program is named in a box, in English or German, with the reason and what
+  helps; the log names all of them. The same goes for a damaged PNG.
 
 ## Which picture, and where
 
@@ -102,11 +119,13 @@ A picture may come from anywhere. Before it is used:
 | Check | Limit |
 |---|---|
 | ordinary file, size | 64 MB (a painting of 7680x2160 has about 33); the text file 16 KB |
-| kind | PNG by its first bytes, whatever its name; chunks with their check sums; the decoder is our own (`formats::decode_png`) |
+| kind | by its first bytes, whatever its name (`formats::picture_kind`); TGA has no mark, so its header must be a possible one |
 | dimensions | from the header, before anything is unpacked: 8192 on a side, 20 million pixels |
-| unpacked data | exactly as much as the dimensions say |
+| memory | the library says before it unpacks how much it needs; more than 16 bytes for each pixel and 16 MB is refused |
+| content | whole and without contradiction: a file that ends too early is refused, never shown half. PNG has check sums; in the other formats a changed byte can also give a picture with wrong spots |
+| time | a JPEG with more than 32 passes is refused (the library's own limit) |
 | text file | every number is whole and fits the picture, at most 32 windows of at most a third of its width and height, the size line equals the picture's size |
-| folder | the first 16 PNG files among the first 1000 entries |
+| folder | 16 pictures among the first 1000 entries, PNG files first |
 
 What fails gives the usual painting and **one line in the small log** (`logs/openmoo2.log`, always kept) with the file and the reason. It also says how many pictures of a folder can be used. A picture that changed between the look at the folder and the
 meeting is checked again.
@@ -114,8 +133,20 @@ meeting is checked again.
 A picture is read once: it stays in memory until the program ends (as many bytes as it has pixels, times 3; at most 64 MB for all of them, the oldest goes first), so only the
 first meeting waits for the file. A changed file is read again, and so is one that only could not be read at that moment, for example because it was still being copied.
 
+## Who reads what
+
+`formats::decode_picture` (`formats/picture_file.*`) is the one way for the game and for `openmoo2-tool picture`.
+
+- **PNG: our own reader**, as before #1177. The library can read PNG too, also the 16-bit and interlaced files ours refuses. Ours stays, because the program needs it anyway (tests,
+  captures), because every file that worked works the same, and because one reader for each format is enough.
+- **JPEG, WebP, BMP, TGA, GIF: [Wuffs](https://github.com/google/wuffs)** 0.4.0-alpha.13 (decision S133), a library made for files from anywhere: its code is generated from a
+  language in which limits and overflows are proved when it is compiled. Our own lines around it are not proved, so they are few: `picture_file.cpp`.
+- How it comes in: a recipe in `cmake/vcpkg-ports/openmoo2-wuffs` loads the project's release file, one C file, and checks its hash. We compile it ourselves
+  (`wuffs_library.cpp`), only the parts named in `wuffs_parts.hpp`, so the memory check and the fuzzer see into it. Its special code for single processors is off: what is tested is what runs.
+- Not taken in, though the library has them: QOI, netpbm, WBMP, ETC2, NIE, handsum and thumbhash. Hardly a player has a painting in one of them, and every reader is one more way in.
+- Fuzz target `fuzz_picture` with seeds of our own making (`tests/fuzz/make_picture_seeds.py`). New versions: [`../release.md`](../release.md).
+
 ## Limits of the trial
 
-- PNG only, because the program reads nothing else. A JPEG has to be saved as PNG first; the program says so in its log when it finds one. Reading it would need another library.
 - The player's part of a picture stands still.
 - The films and the main menu do not take such pictures.

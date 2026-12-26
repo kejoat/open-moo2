@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // `openmoo2-tool picture windows` (#904) on a made-up painting: the file it writes is one the game reads.
 #include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -67,6 +69,31 @@ TEST_CASE("tool: picture windows writes the file the game reads", "[cli][own]") 
     CHECK(windows->windows.size() == 12);
     CHECK(run({"picture", "windows", picture, "--out", file}).code == 1);  // it exists
     CHECK(run({"picture", "windows", picture, "--out", file, "--force"}).code == 0);
+
+    // Another format gives the same windows (#1177): a BMP, whose rows go from below and whose colours are turned
+    // round.
+    const formats::RgbImage hall = test::painted_hall(size, test::hall_windows(size));
+    std::string bmp = {'B', 'M'};
+    const auto put = [&bmp](std::uint32_t value, int bytes) {
+        for (int k = 0; k < bytes; ++k) {
+            bmp.push_back(static_cast<char>(static_cast<std::uint8_t>(value >> (8 * k))));
+        }
+    };
+    const auto length = static_cast<std::uint32_t>(hall.rgb.size());  // 1000 * 3 needs no filling
+    for (const std::uint32_t value :
+         {54 + length, 0U, 54U, 40U, hall.width, hall.height, 1U | (24U << 16), 0U, length, 2835U, 2835U, 0U, 0U}) {
+        put(value, 4);
+    }
+    for (std::size_t row = hall.height; row-- > 0;) {
+        for (std::size_t x = 0; x < hall.width; ++x) {
+            const std::uint8_t* at = &hall.rgb[((row * hall.width) + x) * 3];
+            put(at[2], 1);
+            put(at[1], 1);
+            put(at[0], 1);
+        }
+    }
+    std::ofstream(dir / "hall.bmp", std::ios::binary) << bmp;
+    CHECK(run({"picture", "windows", (dir / "hall.bmp").string()}).out == shown.out);
 
     // Errors.
     CHECK(run({"picture", "windows"}).code == 2);
