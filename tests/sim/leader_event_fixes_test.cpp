@@ -770,6 +770,45 @@ TEST_CASE("events come again: which slots are freed, and when (#1284)", "[sim][f
             CHECK(turns_until_free(w, *off, 16) == -1);
         }
     }
+    SECTION("after a plague of any length: 20 turns, whether research ends it or its colony is lost") {
+        const auto rules = with({"opt.events.come_again", "fix.events.finished_stays_finished"});
+        // A plague at a colony without research, whose timer stands at `timer`.
+        const auto plague = [&w](int timer) {
+            w.events.w8(16, 0, 0);
+            w.events.w8(16, kState, ev_running);
+            w.events.w8(16, kTimer, timer);
+            w.events.w16(16, kTarget, 0);
+            w.events.w16(16, kValue, 50);
+            w.events.w16(16, kRest, 50);
+        };
+        const auto cured = [&w, &rules] {
+            w.events.w16(16, kValue, 0);
+            Events(w, rules->events).turn_effects();
+            CHECK(w.events.u8(16, kState) == ev_done_news);
+            CHECK(turns_until_free(w, *rules, 16) == kComeAgainAfter - 1);
+        };
+        for (int length = 90; length <= 270; ++length) {
+            CAPTURE(length);
+            for (const bool lost : {false, true}) {
+                plague(0xFF);  // as a new one has it
+                for (int t = 0; t < length; ++t) {
+                    Events(w, rules->events).turn_effects();
+                }
+                if (lost) {
+                    Events(w, rules->events).clear_events_of_colony(0);
+                    CHECK(w.events.u8(16, kState) == ev_done);
+                    CHECK(turns_until_free(w, *rules, 16) == kComeAgainAfter);
+                } else {
+                    cured();
+                }
+            }
+        }
+        for (int timer = 95; timer <= 135; ++timer) {  // the switch comes on in the turn that ends it
+            CAPTURE(timer);
+            plague(timer);
+            cured();
+        }
+    }
     SECTION("switched off while a kind waits it stays closed, switched on again it goes on") {
         w.events.w8(6, kState, ev_done);
         for (int t = 0; t < 5; ++t) {

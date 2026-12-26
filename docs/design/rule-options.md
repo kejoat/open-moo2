@@ -367,7 +367,7 @@ game is offered first; in a running game it shows that game's rules (`RulesUse`,
 
 Remake only, status 2026-12-26. In Classic and in campaigns a game keeps the rules it was begun with: the file of a campaign names them, and each new map takes them from there.
 
-**The marks** (`sim::RunningMark`, `src/sim/src/running_rules.cpp`): each switch is `open` (it can be switched both ways, 137 today) or locked with one of three reasons:
+**The marks** (`sim::RunningMark`, `src/sim/src/running_rules.cpp`): each switch is `open` (it can be switched both ways, 138 today) or locked with one of three reasons:
 `game_made` (it counts only while a game is made, 40), `does_not_fit` (what the game has already would not fit the other rule, 3), `no_effect` (it changes nothing in the Remake, 11).
 A switch without a mark is locked, and `tests/sim/running_rules_test.cpp` fails for it. Before a switch is marked open, somebody has read every place that asks it: what does it store in the game or in the
 program's memory, does anything count from an earlier moment, is something written by one rule and read by the other, what do computer players in the middle of a plan do, what do a save and a recording say?
@@ -587,8 +587,9 @@ kind at most once in a game ([`../re/events.md`](../re/events.md) "Every kind on
 | 29 to 35 | no random events (tally of the stars, messages): not touched |
 
 - **The colony or star of an event is lost:** its slot closes in that moment, as in the original, and the wait begins in the next event step.
-- **Running games, old saves:** they keep their rules, so the switch is off there. It may be switched on or off in a running game: a closed slot without a wait starts one, whatever its timer held, and with the switch off
-  a waiting slot is an ordinary closed one. Saves need nothing new.
+- **Running games, old saves:** they keep their rules, so the switch is off there. It may be switched on or off in a running game: a closed slot without a wait starts one, and with the switch off
+  a waiting slot is an ordinary closed one. Saves need nothing new. A plague counts its turns without an end, so with the switch on
+  the timer of a running event is held at 100; only one that was over with 101 to 119 before the switch came on waits less than 20 turns.
 - **Recordings:** the switch stands in their list of options; without it no byte and no draw differs, so `kTurnCalculation` stays.
 - **Campaigns:** a map with random events and the preset "recommended" has the switch; an author takes it away with `"-opt.events.come_again"`. No order of a campaign starts a random event yet (`game_event` in
   [`campaign.md`](campaign.md) is planned). Such an order has to ask whether the slot is free, or it overwrites a running event.

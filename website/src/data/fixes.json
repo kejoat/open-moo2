@@ -9008,8 +9008,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "A kind can come again 20 turns after it is over, a kind of monster only when none of it is left. Remake only, because it changes every long game.",
-				"de": "Eine Art kann 20 Spielzüge nach ihrem Ende wiederkommen, eine Monsterart nur, wenn keines davon mehr da ist. Nur im Remake, weil es jede lange Partie ändert."
+				"en": "A kind can come again 20 turns after it is over, a kind of monster only when none of it wanders about any more. Remake only, because it changes every long game.",
+				"de": "Eine Art kann 20 Spielzüge nach ihrem Ende wiederkommen, eine Monsterart nur, wenn keines davon mehr umherfliegt. Nur im Remake, weil es jede lange Partie ändert."
 			},
 			"play": "yes",
 			"default": {

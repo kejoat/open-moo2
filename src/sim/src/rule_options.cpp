@@ -1119,10 +1119,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"opt.events.come_again", O, true, true, "Events can come again", "Ereignisse kommen wieder",
      "1.31: every kind of random event comes at most once in a game. So long games grow quiet, and a lucky race runs "
      "out of gifts. Option: a kind can come again 20 turns after it is over, a kind of monster only when none of it "
-     "is left.",
+     "wanders about any more.",
      "1.31: Jede Art von Zufallsereignis kommt höchstens einmal in einer Partie. Lange Partien werden still, und ein "
      "Volk mit Glück bekommt keine Geschenke mehr. Option: Eine Art kann 20 Spielzüge nach ihrem Ende wiederkommen, "
-     "eine Monsterart nur, wenn keines davon mehr da ist."},
+     "eine Monsterart nur, wenn keines davon mehr umherfliegt."},
     {"opt.galaxy.closer_homes", O, false, true, "Closer home systems", "Heimatsysteme näher beieinander",
      "1.31: the home systems keep a minimum distance. Option: about 70 % of it, so the empires meet "
      "sooner.",
