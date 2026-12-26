@@ -18,6 +18,12 @@
 namespace openmoo2::app {
 namespace {
 
+// A turn that works on its copy of the game. Not one that waits on the map for a file, nor one that a save brought and
+// that has not come to its place yet: these two stand in a save as they were read.
+bool turn_runs(const Session& session) {
+    return session.turn && !session.turn->kept && !session.turn->replaying;
+}
+
 // The one of the program: the box that tells of the error opens after the session is gone.
 AfterError& told() noexcept {
     static AfterError after;
@@ -66,6 +72,7 @@ void LastSave::game_is_whole() {
     whole_.invader_prices = session_.invader_prices;
     whole_.council_winner = session_.council_winner;
     whole_.viewer = session_.viewer;
+    whole_.turn_of_save = turn_runs(session_) && session_.turn->again;
 }
 
 bool LastSave::put_back() {
@@ -89,18 +96,21 @@ bool LastSave::put_back() {
     session_.open_window->after = session_.save;  // so its lists and its place in the recording count
     // A turn that stands in a battle or at a question works on a copy of the game: it did not happen. One that a save
     // brought and that has not come to its place yet goes back as it was read, as does one that waits for a file.
-    bool other = false;
-    if (session_.turn && !session_.turn->kept && !session_.turn->replaying) {
-        other = session_.turn->again;
+    bool other = whole_.turn_of_save;  // it may be over since, in the round that failed
+    if (turn_runs(session_)) {
+        other = other || session_.turn->again;
         OPENMOO2_LOG_INFO("app", "the game is taken as it was before the turn");
         session_.turn.reset();  // the thread of the turn has its own pointer
-        if (hotseat_game(session_)) {
-            // Else loading would run the turn at once, with the same error: one human can go on and end it again.
-            auto open = std::make_shared<save::SaveFile>(*session_.save);
-            save::set_turn_done(*open, session_.viewer, false);
-            session_.save = std::move(open);
-            session_.open_window->before = session_.open_window->after = session_.save;
-        }
+    }
+    // Everybody at this computer is done, also when the turn is over since: loading would run it at once, with the same
+    // error. One of them can go on and end his turn again.
+    const std::vector<save::Seat> humans = save::living_seats(*session_.save);
+    if (!session_.turn && hotseat_game(session_) && !humans.empty() && std::ranges::all_of(humans, &save::Seat::done)) {
+        const bool lives = std::ranges::find(humans, session_.viewer, &save::Seat::empire) != humans.end();
+        auto open = std::make_shared<save::SaveFile>(*session_.save);
+        save::set_turn_done(*open, lives ? session_.viewer : humans.front().empire, false);
+        session_.save = std::move(open);
+        session_.open_window->before = session_.open_window->after = session_.save;
     }
     forget_battle_lines(session_);
     return other;
@@ -117,8 +127,11 @@ void LastSave::save_whole() {
     after.game = AfterError::Game::lost;  // until it is known better
     const bool other = put_back();
     if (campaign_forbids_saving(session_)) {
-        after.why = "the campaign allows no saving";
-    } else if (!other && nothing_played(session_)) {
+        after.game = AfterError::Game::never;
+        OPENMOO2_LOG_INFO("app", "after the error: the campaign allows no saving, the game is gone");
+        return;
+    }
+    if (!other && nothing_played(session_)) {
         after.game = AfterError::Game::unchanged;
         after.file = session_.own_files->loaded_from;
     } else {
