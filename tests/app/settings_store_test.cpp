@@ -259,6 +259,7 @@ TEST_CASE("configuration store: the place of the file", "[app][config]") {
         const app::ConfigLocation user = app::locate_config(plain, places);
         CHECK(user.place == app::ConfigPlace::user);
         CHECK(user.file == root / "user" / "openmoo2.ini");
+        CHECK(user.beside == (dir.empty() ? fs::path{} : dir / "openmoo2.ini"));
     }
     CHECK_FALSE(fs::exists(root / "user"));  // looking writes nothing
 }
@@ -285,6 +286,36 @@ TEST_CASE("configuration store: the first start takes over an older settings.ini
     CHECK(second.done.empty());
     CHECK(second.problems.empty());
     CHECK(read(at.file) == "music_volume = 31\n");
+}
+
+TEST_CASE("configuration store: a new player does not begin with an administrator's settings (S149, #1345)",
+          "[app][config]") {
+    const auto root = test::unique_root("config-administrator");
+    // As locate_config names them where the program's folder cannot be written to.
+    const app::ConfigLocation at =
+        app::locate_config(app::Options{}, {.program_dir = root / "program", .user_dir = root / "user"});
+    REQUIRE(at.place == app::ConfigPlace::user);
+    CHECK(app::file_beside(at).empty());  // nothing there
+    PlayerConfig classic;
+    classic.program.mode = GameMode::classic;
+    classic.comfort.music_volume = 20;
+    const std::string theirs = format_config(classic, app::rule_names());
+    write(at.beside, theirs);
+
+    CHECK(app::create_config(at).done.size() == 1);
+    CHECK(read(at.file) == format_config({}, app::rule_names()));
+    CHECK(read(at.beside) == theirs);
+    const std::string said = app::file_beside(at);
+    CHECK(said.find(content::to_utf8(at.beside)) != std::string::npos);
+    CHECK(said.find("2 of its settings") != std::string::npos);
+
+    // The player's own file of before still comes along.
+    fs::remove(at.file);
+    write(root / "user" / "settings.ini", "music_volume = 30\n");
+    CHECK(app::create_config(at).done.size() == 1);
+    const PlayerConfig own = app::load_config(at.file).config;
+    CHECK(own.comfort.music_volume == 30);
+    CHECK(own.program.mode == GameMode::remake);
 }
 
 TEST_CASE("configuration store: the first start without an older file writes all defaults", "[app][config]") {
