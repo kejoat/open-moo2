@@ -119,6 +119,14 @@ TEST_CASE("comfort keys: F5 saves in every window of a game, in the Remake only 
     }
 }
 
+TEST_CASE("comfort keys: F1 ends a film like every key and opens no list over it (#1402)", "[ui][comforts]") {
+    for (const char* film : {"video", "event-clip"}) {
+        INFO(film);
+        CHECK_FALSE(ui::comfort_action(film, function(1), ComfortFeatures{}));
+    }
+    CHECK(ui::comfort_action("notice-box", function(1), ComfortFeatures{}) == ComfortAction::help);
+}
+
 TEST_CASE("comfort keys: Shift + T never ends a single turn", "[ui][comforts]") {
     ComfortFeatures on;
     ui::InputEvent run = letter('t');
