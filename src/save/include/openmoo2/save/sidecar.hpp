@@ -24,7 +24,7 @@ namespace openmoo2::save {
 inline constexpr std::uint32_t kSidecarFormatVersion = 4;
 // The newest is `moved-settings` (kMovedSettings in core/game_options.hpp): a game that holds fewer of them takes the
 // others from the player's settings, once, when it is loaded (app/moved_settings.hpp).
-// Longest journal line value: an order names every ship it moves (500 of them), or a design for every refit it queues.
+// Longest journal line value: an order names every ship it moves (500 of them). Longer ones: journal_lines().
 inline constexpr std::size_t kSidecarCommandMax = 4096;
 // Most `option` and most `overlay` lines of a game, here and in a Remake save: every question about a rule looks
 // through them (#1064). A game names each of our switches once at most, and there are fewer than 200.
@@ -134,6 +134,11 @@ struct Sidecar {
     bool from_newer = false;  // format_version above kSidecarFormatVersion: the caller warns
     friend bool operator==(const Sidecar&, const Sidecar&) = default;
 };
+
+// The lines of the journal for one order: "<stardate x 10> <text>". A text too long for one line goes on in lines
+// "<stardate x 10> + <rest>", cut at blanks, so an order of any length can be saved and older versions read it too
+// (#1332). Everybody who puts an order into a journal takes them.
+[[nodiscard]] std::vector<std::string> journal_lines(std::int64_t stardate, std::string_view text);
 
 [[nodiscard]] Expected<Sidecar, SidecarError> parse_sidecar(std::string_view text, std::string_view name = "<memory>");
 // Validates like the parser (a Sidecar that would not parse back is an error) and writes the canonical text.
