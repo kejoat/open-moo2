@@ -138,6 +138,45 @@ TEST_CASE("battles: a tactical battle knows which empire has another colony", "[
     }
 }
 
+// While a hyperspace flux runs a beaten side loses the ships that withdraw, so AUTO has nowhere to go (#1246).
+TEST_CASE("battles: a hyperspace flux leaves the ships on AUTO no way out", "[sim][battles]") {
+    for (const bool flux : {false, true}) {
+        for (const bool fast : {false, true}) {
+            for (const bool stays : {false, true}) {  // the defender has a second colony at the same star
+                CAPTURE(flux, fast, stays);
+                EconomyState s = two_empires(false);
+                s.players.w8(1, 0x28, 100);
+                warship(s, 0, 0, kStar);
+                warship(s, 1, 1, kStar);
+                for (const int owner : {0, 1}) {
+                    s.players.w8(owner, 0x8BC, fast ? 1 : 0);
+                    s.colonies.w8(s.num_colonies, 0, owner);
+                    s.colonies.w16(s.num_colonies++, 2, 20 + owner);
+                    s.planets.w8(20 + owner, 2, owner == 1 && stays ? kStar : 6);
+                }
+                if (stays) {
+                    s.stars.w16(kStar, 0x4A + 2, 21);
+                    s.planets.w16(21, 0, 2);
+                }
+                std::vector<BattleFight> fights;
+                BattleEnv env;
+                env.strength = [](int ship, int) { return ship == 0 ? 100 : 30; };
+                env.bomb_strengths = [](int) { return std::array<int, 4>{50, 50, 50, 50}; };
+                env.colony_value = [](int, int) { return 10; };
+                env.flux_running = [flux] { return flux; };
+                env.tactical = [&fights](BattleFight& f) {
+                    fights.push_back(f);
+                    return 1;
+                };
+                BattleSearch bs(s, 8, 0, 0, env);
+                bs.run();
+                REQUIRE_FALSE(fights.empty());
+                CHECK(fights.front().refuge == std::array<bool, 2>{!flux || fast, !flux || fast || stays});
+            }
+        }
+    }
+}
+
 TEST_CASE("battles: a beaten side without a colony at the star withdraws, transports are lost", "[sim][battles]") {
     EconomyState s = two_empires(false);
     s.players.w8(1, 0x627 + 0, 0);  // empire 1 has no treaty and a peaceful personality: it does not attack
