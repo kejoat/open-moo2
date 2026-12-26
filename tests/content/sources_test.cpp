@@ -264,6 +264,14 @@ TEST_CASE("import: a disc image and the English 1.31 texts from a second source"
         REQUIRE(r.notes.size() == 1);
         CHECK(r.notes[0].find("nothing-here") != std::string::npos);
     }
+    SECTION("so is a cue sheet that names a missing image in the old encoding of Windows (#1049)") {
+        t::write_text(root / "bad.cue", "FILE \"M\xFCnchen.bin\" BINARY\nTRACK 01 MODE1/2352\nINDEX 01 00:00:00\n");
+        opt.text_sources = {root / "bad.cue", root / "en"};
+        const c::ImportResult r = c::import_data(opt, table);
+        CHECK(r.english_texts == "1.31");  // the good source after it still counts
+        REQUIRE(r.notes.size() == 1);
+        CHECK(r.notes[0].find("bad.cue") != std::string::npos);
+    }
     SECTION("an English 1.31 main source needs no second one") {
         opt.source = root / "en";
         const c::ImportResult r = c::import_data(opt, table);
