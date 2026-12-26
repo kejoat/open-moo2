@@ -242,6 +242,53 @@ TEST_CASE("turn small: the free ship slots go to the invaders, the viewer and th
     CHECK(t.ships.u8(9, 0x63) == 0);
 }
 
+// opt.newgame.room_for_ships (#1382): in the longer table nobody comes first, and the last slots go to each living
+// empire as often, whoever is out of the game.
+TEST_CASE("turn small: in a table with more room the last ship slots go to all empires in turn (#1382)",
+          "[sim][turn][limits]") {
+    const TurnRules r = classic_rules();
+    constexpr int kEmpires = 5, kTurns = 42;
+    // `slots` are left behind the two of the invaders; the empires 1 and 2 are out, 0 sits at the computer.
+    const auto shares = [&r](int slots, bool longer) {
+        TurnState t = free_ships_state(kEmpires);
+        t.game_mode = 0;
+        t.ships = RecordTable(kShipRecord, longer ? kMostShipSlots : kShipSlotCount);
+        t.num_ships = t.ships.count();
+        t.num_colonies = kEmpires;
+        for (int c = 0; c < kEmpires; ++c) {
+            const bool out = c == 1 || c == 2;
+            t.players.w8(c, 0x24, out ? 1 : 0);
+            t.colonies.w8(c, 0, out ? 0xFF : c);
+            t.colonies.w16(c, 2, c);
+            t.colonies.w8(c, 6, 0);
+            for (int k = 0; k < 7; ++k) {
+                t.colonies.w16(c, 0x115 + 2 * k, 0xFFFF);
+            }
+        }
+        std::array<int, kEmpires> got{};
+        const int first = t.ships.count() - slots - 2;
+        for (int turn = 0; turn < kTurns; ++turn) {
+            t.stardate = 35001 + turn;
+            for (int i = 0; i < t.ships.count(); ++i) {
+                t.ships.w8(i, 0x63, 0);
+                t.ships.w8(i, 0x64, i < first ? 0 : 5);
+            }
+            ship_slots_reserve(t, r.small, 0);
+            for (int i = first + 2; i < t.ships.count(); ++i) {
+                ++got.at(static_cast<std::size_t>(t.ships.u8(i, 0x63)));
+            }
+        }
+        return got;
+    };
+    for (const int slots : {1, 2, 3}) {
+        INFO("slots " << slots);
+        CHECK(shares(slots, true) ==
+              std::array<int, kEmpires>{slots * kTurns / 3, 0, 0, slots * kTurns / 3, slots * kTurns / 3});
+        // The original's table: the player at the computer takes them all.
+        CHECK(shares(slots, false) == std::array<int, kEmpires>{slots * kTurns, 0, 0, 0, 0});
+    }
+}
+
 TEST_CASE("turn small: the viewer gets slots for its queued ships in single player", "[sim][turn]") {
     const TurnRules r = classic_rules();
     TurnState t = free_ships_state(2);
