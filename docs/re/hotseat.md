@@ -192,7 +192,8 @@ the answer 0x8A in every other case, the cost in patience once in all of them; o
 - **A system** (0x1A1FD): the other human is asked as well, "will you accept this system" (JIMTEXT 78, heading 75, entries 79 and 80) over the map of the
   stars. Under the map stand the star (JIMTEXT2 58), the number of the owner's colonists there (56) and size and climate of each of his colonies, with a
   mark (57) at his capital, whose lines are brighter (*static*). **A bug of the original:** the sides change, but the picture and the header are
-  those the first human sees, so the second one is asked by his own ambassador; nothing changes back after the answer. The question also sets the map's
+  those the first human sees, so the second one is asked by his own ambassador; nothing changes back after the answer. `fix.ui.system_question_side` (#1384) shows the picture and the name of the one who offers;
+  after the answer the speaker's scene is there again, without a new draw. The question also sets the map's
   choice of a background (0x191F0A, save 0x31BE8) to 0; the remake does not.
 
 Accepting signs the treaty and the offer changes hands; anything else shows the refusal of a proposal. The proposal costs its patience once, accepted or

@@ -10,6 +10,7 @@
 
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/own_pictures.hpp"
+#include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/seats.hpp"
@@ -200,13 +201,13 @@ Expected<std::shared_ptr<const ui::AudienceArt>, std::string> with_header(Sessio
     return std::shared_ptr<const ui::AudienceArt>{std::move(own)};
 }
 
-// The scene as the human `other` sees it: the ambassador of the one who speaks, the order as a text, his answers.
-Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, std::size_t other,
-                                                              const sim::Command& command,
-                                                              const std::vector<std::uint16_t>& choices,
-                                                              render::Point pointer, ui::HumanAnswer answered) {
-    Shown shown = shown_to_other(session, command);
-    auto view = save::to_audience_view(*session.save, static_cast<sim::PlayerId>(other), command.player,
+// The scene in which `other` hears the human `speaker`: his ambassador, and his name at the top.
+struct SpokenTo {
+    sim::AudienceView view{};
+    std::shared_ptr<ui::AudienceArt> art{};
+};
+Expected<SpokenTo, std::string> scene_of(Session& session, std::size_t other, std::size_t speaker) {
+    auto view = save::to_audience_view(*session.save, static_cast<sim::PlayerId>(other), speaker,
                                        play_rules(session)->diplomacy, play_rules(session)->research);
     if (!view) {
         return Unexpected<std::string>{view.error().message};
@@ -218,8 +219,21 @@ Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, 
         return Unexpected<std::string>{art.error()};
     }
     auto own = std::make_shared<ui::AudienceArt>(**art);
-    own->header = filled(session, kHeader,
-                         {{0x80, leader_of(session, command.player)}, {0x82, std::to_string(command.player + 1)}});
+    own->header = filled(session, kHeader, {{0x80, leader_of(session, speaker)}, {0x82, std::to_string(speaker + 1)}});
+    return SpokenTo{.view = std::move(*view), .art = std::move(own)};
+}
+
+// The scene as the human `other` sees it: the ambassador of the one who speaks, the order as a text, his answers.
+Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, std::size_t other,
+                                                              const sim::Command& command,
+                                                              const std::vector<std::uint16_t>& choices,
+                                                              render::Point pointer, ui::HumanAnswer answered) {
+    Shown shown = shown_to_other(session, command);
+    auto scene = scene_of(session, other, command.player);
+    if (!scene) {
+        return Unexpected<std::string>{scene.error()};
+    }
+    const std::shared_ptr<ui::AudienceArt> own = std::move(scene->art);
     own->counter_menu = {};
     const auto jim = [&](std::size_t n) -> Expected<std::string, std::string> {
         auto text = session.assets->language_message("JIMTEXT.LBX", n);
@@ -265,7 +279,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> other_side(Session& session, 
         }
         own->counter_menu.entries.push_back(*cancel);
     }
-    auto screen = std::make_unique<ui::HumanAnswerScreen>(std::move(*view), std::move(own), shown.text, pointer,
+    auto screen = std::make_unique<ui::HumanAnswerScreen>(std::move(scene->view), own, shown.text, pointer,
                                                           std::move(answered), exchange != nullptr);
     screen->hold(std::make_shared<AnswersInTalk>(session, other));
     screen->set_own_pictures(own_pictures(session, OwnPicture::audience));
@@ -326,8 +340,18 @@ void set_talk_handlers(Session& session, std::size_t other, ui::AudienceHandlers
     handlers.other_answers = [&session, other]() -> std::shared_ptr<void> {
         return std::make_shared<AnswersInTalk>(session, other);
     };
-    handlers.describe_system = [&session](std::int32_t number) {
-        return describe_system(session, session.viewer, static_cast<std::size_t>(number));
+    handlers.describe_system = [&session, other](std::int32_t number) {
+        ui::AudienceSystem out = describe_system(session, session.viewer, static_cast<std::size_t>(number));
+        if (rule_option_on(session, "fix.ui.system_question_side")) {
+            auto scene = scene_of(session, other, session.viewer);
+            if (scene) {
+                out.asks = std::move(scene->art);
+                out.asks_colour = scene->view.colour;
+            } else {
+                OPENMOO2_LOG_WARN("app", "question about a system: {}", scene.error());
+            }
+        }
+        return out;
     };
 }
 

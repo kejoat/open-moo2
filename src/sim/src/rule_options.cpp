@@ -1015,6 +1015,15 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "pictures of three climates are swapped. Fix: the owner's colour and the right pictures.",
      "1.31: Auf den kleinen Karten zeigt ein brauner Stern nie seinen Besitzer, und in der Planetenliste der Kolonie "
      "sind die kleinsten Bilder dreier Klimazonen vertauscht. Behoben: Farbe des Besitzers und richtige Bilder."},
+    {"fix.ui.system_question_side", F, true, true, "The right ambassador offers a system",
+     "Der richtige Botschafter bietet ein System an",
+     "1.31: two people at one computer talk, and one offers the other a star system. The question whether to take it "
+     "comes from the second person's own ambassador. Fix: the ambassador of the one who offers it asks. Only the "
+     "picture changes.",
+     "1.31: Zwei Personen an einem Computer verhandeln, und eine bietet der anderen ein Sternensystem an. Die Frage, "
+     "ob "
+     "sie es nimmt, stellt ihr eigener Botschafter. Behoben: Es fragt der Botschafter dessen, der es anbietet. Nur das "
+     "Bild ändert sich."},
     {"fix.ui.troop_numbers", F, true, true, "Numbers of the ground troops", "Zahlen der Bodentruppen",
      "1.31: in the box of an invasion the strength of a computer empire leaves out a bonus that is listed above "
      "it, and the governor who helps the troops is not named; the garrison box leaves his points out; the box after "
