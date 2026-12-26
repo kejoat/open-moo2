@@ -153,6 +153,39 @@ TEST_CASE("tactical: a hopeless battle ends with the ships on AUTO gone, not des
     }
 }
 
+// 1.31 asks for the colonies of the computer player, whoever the ship belongs to (docs/re/tactical-ai.md section 4).
+TEST_CASE("tactical: ships on AUTO without ammunition go by the colonies of their own side (#1244)", "[tactical]") {
+    for (const bool option : {false, true}) {
+        for (const bool own : {false, true}) {
+            for (const bool other : {false, true}) {
+                CAPTURE(option, own, other);
+                Battle t(option);
+                TacticalState& s = t.state();
+                s.ai_retreat = other ? 1 : 0;
+                s.refuge = {own, other};
+                RecordTable& S = t.ships();
+                t.disarm();  // an unarmed ship counts as out of ammunition
+                S.w16(2, sf::armour, 0);
+                for (int k = 0; k < 8; ++k) {  // nobody shoots: the battle is not hopeless
+                    S.w16(2, sf::weapon(k, sf::w_id), 0);
+                }
+                for (const int i : {1, 3}) {
+                    S.w16(i, sf::structure_max, 10000);
+                    S.w8(i, sf::drive, 3);
+                    S.w8(i, sf::base_speed, 10);
+                    S.w16(i, sf::drive_max, 100);
+                    S.w16(i, sf::drive_hp, 100);
+                }
+                for (int steps = 0; steps < 60 && t.b->winner() == 0 && t.b->unsupported().empty(); ++steps) {
+                    static_cast<void>(t.b->step());
+                }
+                CHECK(t.b->unsupported().empty());
+                CHECK((S.u8(1, sf::retreating) != 0) == (option ? own : other));
+            }
+        }
+    }
+}
+
 // Classic refuses the option, so its battles never have it; in the Remake it is in no preset.
 TEST_CASE("tactical: Classic has no retreat of ships on AUTO (#707)", "[tactical][classic]") {
     const auto registry = rule_option_registry();

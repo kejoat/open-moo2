@@ -1063,9 +1063,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"opt.combat.auto_may_retreat", O, false, true, "Ships on AUTO may retreat", "Schiffe auf AUTO dürfen fliehen",
      "1.31: when AUTO plays your ships, they fight a hopeless battle to the end; those of the computer players "
      "retreat. "
-     "Option: yours retreat too, by the same rule, if you own another colony.",
+     "Option: yours retreat too, by the same rule, if you own another colony; then also a ship without ammunition.",
      "1.31: Spielt AUTO deine Schiffe, kämpfen sie einen aussichtslosen Kampf zu Ende; die der Computergegner fliehen. "
-     "Option: Deine fliehen nach derselben Regel auch, wenn du eine weitere Kolonie besitzt."},
+     "Option: Deine fliehen nach derselben Regel auch, wenn du eine weitere Kolonie besitzt; ebenso ein Schiff ohne "
+     "Munition."},
     {"opt.combat.black_holes_all_lost", O, false, true, "Black holes: both ships are lost",
      "Schwarze Löcher: beide Schiffe verloren",
      "1.31: when two ships hold each other in black holes and both are due in the same round, the attacker's ship is "
