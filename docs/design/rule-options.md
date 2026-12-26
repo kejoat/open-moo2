@@ -15,7 +15,8 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
   starts with the 1.31 behaviour, then says what the option changes).
   - `recommended` (fixes): Classic "Recommended" contains the implemented fixes that do not change the gameplay. In
     Remake, "Recommended" is every implemented fix without the ones held back (`kHeldBack` in `rule_options.cpp`, each with its
-    reason; now two: `fix.colony.foreign_outpost_safe` and `fix.colony.garrison_limit`) plus the options with the flag.
+    reason; now four: `fix.colony.foreign_outpost_safe`, `fix.colony.garrison_limit`, `fix.combat.bombing_loads` and
+    `fix.events.monster_leaves_once`) plus the options with the flag.
   - `implemented = false` marks a **stub**: listed (greyed, "not yet implemented") but it cannot be enabled,
     `validate_rule_options` rejects it and no preset contains it. Set it to true only when the Classic behaviour it
     changes is verified in the running original and the rule is written (ADR 0006).
