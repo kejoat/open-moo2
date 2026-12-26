@@ -33,6 +33,7 @@ maintained (community claim). macOS release packages need signing and notarisati
 ## Consequences
 
 - CI matrix as a4 (Windows MSVC, Linux GCC + Clang with sanitizers, macOS Clang build only).
+  State 2026-12-26: Windows and Linux run; the macOS build is not set up yet.
 
 ## Open questions for the owner
 
