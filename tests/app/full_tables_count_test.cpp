@@ -4,6 +4,7 @@
 // colonies and ships get. Owner's PC only:
 //   MOO2_LBX_DIR=<data folder> OPENMOO2_FULL_TABLES="EMPIRES SIZE DIFFICULTY TECH TACTICAL SEED TURNS FILE [OPTION...]"
 //   openmoo2_tests "[.full-tables]"
+// The recommended rules of the Remake and every OPTION; one with a minus before it is off.
 // Appends to FILE one line per turn (the header names the columns) and every 25 turns the share of each empire; every
 // 100 turns the game is kept beside FILE for the measurement of a turn's time.
 #include <algorithm>
@@ -13,9 +14,12 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <map>
 #include <memory>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../test_tmp.hpp"
@@ -146,7 +150,11 @@ TEST_CASE("full tables: whole games of computer players in the largest galaxies 
     g.session.new_game_rule_options = sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake,
                                                           sim::default_preset(sim::RuleMode::remake));
     for (std::string option; words >> option;) {
-        g.session.new_game_rule_options.push_back(option);
+        if (option[0] == '-') {
+            std::erase(g.session.new_game_rule_options, option.substr(1));
+        } else {
+            g.session.new_game_rule_options.push_back(option);
+        }
     }
     std::ranges::sort(g.session.new_game_rule_options);
     sim::NewGameSettings s;
@@ -166,10 +174,18 @@ TEST_CASE("full tables: whole games of computer players in the largest galaxies 
         << "turn ms colonies outposts colony_free bodies open_bodies flying building special ship_free queued living "
            "no_record no_slot no_slot_wish\n";
     std::string stopped;
+    std::map<int, double> spent;  // step of the turn -> milliseconds
     for (int turn = 1; turn <= turns && stopped.empty(); ++turn) {
         const auto from = Clock::now();
-        const std::string error = app::end_turn(g.session);
+        auto at_step = from;
+        sim::TurnHooks clocks;
+        clocks.before_step = [&at_step](TurnState&, int) { at_step = Clock::now(); };
+        clocks.after_step = [&at_step, &spent](TurnState&, const sim::StepRun& run) {
+            spent[run.step] += std::chrono::duration<double, std::milli>(Clock::now() - at_step).count();
+        };
+        const std::string error = app::end_turn(g.session, clocks);
         const double ms = std::chrono::duration<double, std::milli>(Clock::now() - from).count();
+        spent[0] += ms;  // the whole turn, with what the program does around the steps
         if (!error.empty()) {
             stopped = "error " + error;
             break;
@@ -192,6 +208,18 @@ TEST_CASE("full tables: whole games of computer players in the largest galaxies 
                 const auto at = static_cast<std::size_t>(e);
                 out << ' ' << f.of_colonies[at] << '/' << f.of_ships[at];
             }
+            // The steps that took the longest in the last 25 turns: number and ms per turn; 0 = the whole turn.
+            std::vector<std::pair<double, int>> longest;
+            for (const auto& [step, sum] : spent) {
+                longest.emplace_back(sum / 25, step);
+            }
+            std::ranges::sort(longest, std::greater<>{});
+            longest.resize(std::min<std::size_t>(longest.size(), 9));
+            out << "\nsteps";
+            for (const auto& [each, step] : longest) {
+                out << ' ' << step << ':' << static_cast<int>(each);
+            }
+            spent.clear();
             out << std::endl;
         }
         if (turn % 100 == 0) {
