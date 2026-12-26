@@ -64,6 +64,10 @@ Eine kurze Meldung sagt es in beiden Fällen.
   Scheitert das, kommt die Partie in eine zweite Datei, `CLOSED`, die die Ladeliste zeigt. Scheitert auch das, bleibt das
   Fenster offen und das Spiel fragt. Im Remake geht auch der automatische Spielstand jedes 4. Spielzugs nach `CLOSED`, wenn Platz 10
   nicht frei ist.
+- **Beendet ein Fehler das Programm mitten in einer Partie,** wird sie vorher gespeichert, in einer eigenen Datei, `RESCUED`.
+  Kein anderer Spielstand ändert sich dabei. Geschah es mitten in einem Spielzug, ist es die Partie von vor diesem Zug. Im
+  Remake fragt das Fortsetzen im Hauptmenü, ob du damit weiterspielen willst, denn der Fehler kann wiederkommen; NEIN öffnet
+  den letzten automatischen Spielstand. In Classic steht sie in der Ladeliste.
 - **Einen Spielstand nur angesehen?** Lädst du im Remake einen und verlässt das Spiel, ohne zu spielen, bleibt Platz 10, wie er war.
 - **Schließt du das Fenster am Ende einer Partie,** beim Film, bei den Punkten oder in der Ruhmeshalle, wird nichts gespeichert. Der
   automatische Spielstand von vor dem Ende bleibt.

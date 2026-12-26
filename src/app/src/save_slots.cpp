@@ -929,6 +929,33 @@ std::string write_new_game_save(const Session& session, std::uint32_t setup_end)
                       std::move(copy), SaveWriter::automatic);
 }
 
+// The folder of the saves the program writes by itself.
+static const fs::path& own_save_dir(const Session& session) {
+    return !session.auto_save_dir.empty() ? session.auto_save_dir : session.save_dir;
+}
+
+fs::path error_save_path(const Session& session) {
+    const fs::path& dir = own_save_dir(session);
+    return dir.empty() ? fs::path{} : game_save_path(session, dir, kErrorSaveName);
+}
+
+std::string write_error_save(const Session& session) {
+    if (!session.save) {
+        return "no game is running";
+    }
+    const fs::path file = error_save_path(session);
+    if (file.empty()) {
+        return "there is no save folder";
+    }
+    if (std::string problem = prepare_folder(file.parent_path()); !problem.empty()) {
+        return problem;
+    }
+    save::SaveFile copy = *game_to_save(session);
+    copy.header.description = render::utf8_to_font_text(
+        session.language == Language::german ? "Nach einem Fehler gespeichert" : "Saved after an error");
+    return write_over_file(session, copy, file, SaveWriter::automatic);
+}
+
 // The game goes to the second place beside slot 10, whose failure `first` is; `first` when that does not work either.
 static std::string write_second_place(const Session& session, const fs::path& dir, std::string first) {
     if (dir.empty() || !prepare_folder(dir).empty()) {
@@ -1024,6 +1051,51 @@ ContinueGame continue_slot(const Session& session, SaveSlot slot) {
         return {.slot = std::move(older), .instead_of = std::move(newer)};
     }
     return {.slot = std::move(slot)};
+}
+
+std::optional<SaveSlot> newer_error_save(const Session& session, const ContinueGame& found) {
+    if (session.save_dir.empty() || session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
+        return std::nullopt;  // the original continues with slot 10 alone
+    }
+    const fs::path file =
+        find_file(files_of(session.save_dir), std::format("{}{}", kErrorSaveName, save::kRemakeSuffix));
+    if (file.empty()) {
+        return std::nullopt;
+    }
+    std::error_code ec;
+    const fs::file_time_type when = fs::last_write_time(file, ec);
+    const auto newer_than = [&](const SaveSlot& slot) {
+        return slot.state == SlotState::empty || when > fs::last_write_time(slot.file, ec);
+    };
+    if (!newer_than(found.slot) || (found.instead_of && !newer_than(*found.instead_of))) {
+        return std::nullopt;
+    }
+    SaveSlot slot = read_save_slot(file, kAutoSaveSlot);
+    if (slot.state != SlotState::ready) {
+        OPENMOO2_LOG_WARN("app", "continue: the game saved after an error is left out: {}", slot.problem);
+        return std::nullopt;
+    }
+    return slot;
+}
+
+std::string error_save_question(const Session& session, const SaveSlot& after_error, const ContinueGame& found) {
+    const bool de = session.language == Language::german;
+    const std::string date = stardate_text(session, after_error.stardate_x10);
+    std::string text =
+        de ? std::format(
+                 "Ein Fehler hat OpenMOO2 beendet. Die Partie wurde dabei gespeichert: Sternzeit {}. Der "
+                 "Fehler kann wiederkommen. Mit dieser Partie weiterspielen?",
+                 date)
+           : std::format(
+                 "An error ended OpenMOO2. The game was saved then: stardate {}. The error may come back. Go "
+                 "on with this game?",
+                 date);
+    if (found.slot.state == SlotState::ready) {
+        const std::string other = stardate_text(session, found.slot.stardate_x10);
+        text += de ? std::format(" NEIN lädt den letzten automatischen Spielstand: Sternzeit {}.", other)
+                   : std::format(" NO loads the last automatic save: stardate {}.", other);
+    }
+    return text;
 }
 
 std::string older_game_question(const Session& session, const ContinueGame& found) {

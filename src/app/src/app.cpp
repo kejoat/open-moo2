@@ -60,6 +60,7 @@
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/input_script.hpp"
 #include "openmoo2/app/kept_games.hpp"
+#include "openmoo2/app/last_save.hpp"
 #include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/own_pictures.hpp"
@@ -5563,7 +5564,19 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
             OPENMOO2_LOG_DEBUG("app", "no notice about the texts: {}", e.what());
         }
     }
-    window.on_session_end([&] { close_window(saves_on_close, false); });
+    // An error leaves the loop: the last whole game is saved to a file of its own (#1179).
+    // A test run does it only when it makes up the error and names a folder.
+    const bool saves_on_error = saves_on_close || (options.test_error && !options.save_dir.empty());
+    LastSave last_save(session, saves_on_error ? LastSave::Save{write_error_save} : LastSave::Save{});
+    window.on_session_end([&] {
+        try {
+            close_window(saves_on_close, false);
+        } catch (const std::exception& e) {  // from here it could not go through the system to the main loop
+            OPENMOO2_LOG_ERROR("app", "the end of the session: {}", e.what());
+            last_save.save_now();
+            running = false;
+        }
+    });
     while (running && (frame_limit == 0 || frame < frame_limit)) {
         scene = {};                // its picture belongs to a screen that may close now
         if (options.test_crash) {  // the hidden test option only (#451)
@@ -5772,6 +5785,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 }
             }
         }
+        last_save.game_is_whole();
         // Sound, layout, drawing and screenshots.
         sync_game_audio();
         keeper.look();
@@ -5849,6 +5863,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
         }
     }
     window.on_session_end({});  // nothing is left to save
+    last_save.loop_ended();
     OPENMOO2_LOG_INFO("app", "left the main loop after {} frames", frame);
     kept_settings.finish();
     // Scripted runs wait for the edition note; an interactive run that ends early does not wait for the hashing.

@@ -35,6 +35,7 @@ openmoo2_add_module(app
         src/game_sound.cpp
         src/first_start.cpp
         src/home_star.cpp
+        src/last_save.cpp
         src/import_flow.cpp
         src/import_screen.cpp
         src/import_texts.cpp
