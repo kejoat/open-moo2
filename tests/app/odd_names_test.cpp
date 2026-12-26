@@ -10,7 +10,6 @@
 #include <string_view>
 #include <vector>
 
-#include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
@@ -25,6 +24,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/save/save.hpp"
+#include "running_game.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -56,12 +56,7 @@ bool made(const fs::path& file) {
 
 // A made-up save as a file.
 void write_save(const fs::path& file) {
-    auto save = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
-    REQUIRE(save.has_value());
-    save->header.header_u32_0 = save::kFormatVersion;
-    save->header.colony_slot_high_water = 10;
-    save->header.stardate_x10 = 35001;
-    REQUIRE(save::write_original_save_file(file, *save).has_value());
+    REQUIRE(save::write_original_save_file(file, test::saves::synthetic_game(7, 35001)).has_value());
 }
 
 // The whole program with a made-up game and a script, headless.
@@ -105,8 +100,9 @@ TEST_CASE("odd names: the program starts with one in the folders of saves, campa
     options.campaign_dir = content::to_utf8(dir / "campaigns");
     options.settings_file = content::to_utf8(dir / "settings" / "openmoo2.ini");
     options.language = GENERATE(Language::english, Language::german);
-    CHECK(run_program(dir, options, "at 0 close\nat 9 key escape\n") == 0);
-    CHECK(fs::exists(dir / "saves" / "SAVE10.omsave"));  // the window was closed: the game goes to slot 10
+    options.turns = 1;  // a mere look at a game would write nothing (#1122)
+    CHECK(run_program(dir, options, "at 5 close\nat 9 key escape\n") == 0);
+    CHECK(fs::exists(dir / "saves" / "SAVE10.omsave"));  // closed after a turn: the game goes to slot 10
 
     // The other files are still there for the lists.
     app::Session session;

@@ -36,7 +36,7 @@ TEST_CASE("unreadable files: a folder in the place of the settings gives a messa
     const fs::path dir = test::unique_root("unreadable-settings");
     const app::LoadedConfig loaded = app::load_config(folder_at(dir / "openmoo2.ini"));
     CHECK_FALSE(loaded.warnings.empty());
-    CHECK(loaded.config == PlayerConfig{});
+    CHECK(loaded.config == silent_file_config());  // he is no new player
     // The place of the window, and what the notice about the settings remembers.
     app::Options options;
     options.keep_dir = content::to_utf8(dir);
