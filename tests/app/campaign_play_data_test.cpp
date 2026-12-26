@@ -9,10 +9,12 @@
 #include <string>
 #include <vector>
 
+#include "../../src/app/src/campaign_boxes.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/galaxy_inputs.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
@@ -298,4 +300,126 @@ TEST_CASE("campaign: a map with a fixed seed is the same on every level (needs M
     }
     WARN(other << " of " << maps << " maps are not the same on every level");
     CHECK(other == 0);
+}
+
+namespace {
+// The player's data open for a campaign, without a window; empty without MOO2_LBX_DIR.
+struct Opened {
+    app::Options options{};
+    app::Session session{};
+    explicit Opened(const std::string& dir) {
+        options.headless = true;
+        options.data_dir = dir;
+        session.program_mode = session.game_mode = save::SidecarMode::modern;
+        auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+        REQUIRE(rules.has_value());
+        session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+        session.language_chosen = true;
+        session.main_menu = [this]() -> ui::Transition {
+            auto menu = app::open_main_menu(options, session);
+            REQUIRE(menu.has_value());
+            return ui::Transition::restart(std::move(*menu));
+        };
+        app::install_campaigns(options, session);
+    }
+};
+// The example campaign with `player` added to what it says of the player.
+std::shared_ptr<const campaign::Package> example_with(const std::string& player) {
+    auto files = campaign::read_folder(fs::path(OPENMOO2_SOURCE_DIR) / "docs/design/campaign-format/one-map");
+    REQUIRE(files.has_value());
+    for (auto& [name, text] : files->files) {
+        if (name == "campaign.json" && !player.empty()) {
+            const std::string from = "\"banner\": 2";
+            text.replace(text.find(from), from.size(), from + ", " + player);
+            // The screens of a new game need a guide; this one speaks on the map only, so it locks none of them.
+            const std::string goals = "\"goals\": [";
+            text.replace(text.find(goals), goals.size(),
+                         R"("guide": { "steps": [{ "id": "one", "pages": [{ "text": "title" }], )"
+                         R"("way": [{ "on": "galaxy-map" }] }] }, )" +
+                             goals);
+        }
+    }
+    auto package = campaign::open_package(std::move(*files));
+    INFO((package ? std::string{} : campaign::sentences_of(package.error())));
+    REQUIRE(package.has_value());
+    return *package;
+}
+}  // namespace
+
+TEST_CASE("campaign: the questions before the first map can be left with Escape (#1213, needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Opened o{dir};
+    ui::ScreenStack stack;
+    stack.set_fade_speed(0);
+    auto menu = app::open_main_menu(o.options, o.session);
+    REQUIRE(menu.has_value());
+    stack.push(std::move(*menu));
+    const auto start = [&](const std::string& player) {
+        auto next = app::start_campaign(o.options, o.session, example_with(player), campaign::Level::normal);
+        INFO((next ? std::string{} : next.error()));
+        REQUIRE(next.has_value());
+        stack.request(std::move(*next));
+    };
+    start("\"ruler\": \"ask\"");
+    REQUIRE(stack.top()->name() == "ruler-name");
+    stack.handle(press(ui::Key::escape));
+    CHECK(stack.top()->name() == "main-menu");
+    CHECK_FALSE(o.session.campaign);
+
+    // With the screens of a new game Escape goes back one by one, as it does there.
+    start("\"screens\": \"new_game\"");
+    REQUIRE(stack.top()->name() == "new-game-options");
+    // Clicks every place of a grid until another screen is there.
+    const auto click_through = [&](const std::string& here) {
+        for (int y = 460; y > 20 && stack.top()->name() == here; y -= 12) {
+            for (int x = 620; x > 20 && stack.top()->name() == here; x -= 20) {
+                for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+                    if (stack.top()->name() == here) {
+                        ui::InputEvent e;
+                        e.type = type;
+                        e.pos = {x, y};
+                        e.button = ui::MouseButton::left;
+                        stack.handle(e);
+                    }
+                }
+            }
+        }
+    };
+    click_through("new-game-options");
+    REQUIRE(stack.top()->name() == "rules");
+    click_through("rules");
+    REQUIRE(stack.top()->name() == "race-select");
+    stack.tick();
+    click_through("race-select");
+    REQUIRE(stack.top()->name() == "ruler-name");
+    stack.handle(press(ui::Key::enter));
+    REQUIRE(stack.top()->name() == "banner-select");
+    stack.handle(press(ui::Key::escape));
+    REQUIRE(stack.top()->name() == "ruler-name");
+    stack.handle(press(ui::Key::escape));
+    REQUIRE(stack.top()->name() == "race-select");
+    stack.handle(press(ui::Key::escape));
+    CHECK(stack.top()->name() == "new-game-options");
+    CHECK(o.session.campaign_start);
+}
+
+TEST_CASE("campaign: a text names a star of the game's own list (#1208, needs MOO2_LBX_DIR)", "[app][campaign][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Opened o{dir};
+    REQUIRE(app::open_main_menu(o.options, o.session).has_value());
+    campaign::Package changed = *example_with({});
+    const auto names = content::load_star_names(*o.session.files);
+    REQUIRE(names.has_value());
+    REQUIRE(names->size() == 829);  // the highest number the checks allow is 828
+    changed.texts.set("en", "title", "To {star:12} and {star:828}");
+    const campaign::Run run = campaign::start_run(changed, campaign::Level::normal, 5);
+    const std::string text = app::campaign_say(o.session, changed, run, run.variables, "title");
+    CHECK(text == "To " + (*names)[12] + " and " + (*names)[828]);
 }
