@@ -1041,8 +1041,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     if (save_read->sidecar) {
         auto read = read_campaign_game(session, *save_read->sidecar, save_read->save);
         if (!read) {
-            OPENMOO2_LOG_WARN("app", "{}: {}", log::path_str(load_path), read.error());
-            return Unexpected<std::string>{damaged_save_text(session, load_path)};
+            const bool newer = written_by_newer(*save_read->sidecar);
+            OPENMOO2_LOG_WARN("app", "{}: {} (written by version {})", log::path_str(load_path), read.error(),
+                              save_read->sidecar->remake_version);
+            return Unexpected<std::string>{newer ? newer_save_text(session, load_path)
+                                                 : damaged_save_text(session, load_path)};
         }
         campaign = std::move(*read);
         if (campaign && session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {

@@ -124,7 +124,8 @@ std::optional<std::array<int, 3>> version_numbers(std::string_view s) {
 // The reading itself. Every function goes on after a mistake, so the author sees all of them at once.
 class Reader {
 public:
-    Reader(std::string_view file, std::vector<Problem>& problems) : file_(file), problems_(problems) {}
+    Reader(std::string_view file, std::vector<Problem>& problems, FilesFrom from)
+        : file_(file), problems_(problems), saved_(from == FilesFrom::save) {}
 
     std::optional<Campaign> read(std::string_view text) {
         const JsonParseResult parsed = parse_json(text);
@@ -555,9 +556,10 @@ private:
             out.orbit = whole_in(v, "orbit", kMaxOrbit, -1);
             out.number = need_whole(v, "number", what, 1, kMaxBuilding);
             if (!sim::building_stays(out.number)) {
-                problem(v.line, std::format("the building {} does not stay in a colony: it changes the planet and is "
-                                            "used up",
-                                            out.number));
+                problem(v.line,
+                        std::format("the building {} does not stay in a colony: it changes the planet and is used up",
+                                    out.number),
+                        saved_);  // the order refuses it by itself
             }
         } else if (name == "create_colony") {
             who_and_place({"do", "who", "place", "orbit", "count"}, CampaignOrderKind::create_colony);
@@ -1392,6 +1394,7 @@ private:
     std::vector<Problem>& problems_;
     std::string station_{};
     std::size_t conditions_ = 0;  // of the map that is read
+    bool saved_;                  // the files of a saved game (FilesFrom)
     bool newer_ = false;          // a newer minor version: unknown members are only warnings
 };
 
@@ -1443,7 +1446,7 @@ const Station* Campaign::station(std::string_view wanted) const noexcept {
     return found == stations.end() ? nullptr : &*found;
 }
 
-ReadResult read_campaign(std::string_view json, std::string_view file) {
+ReadResult read_campaign(std::string_view json, std::string_view file, FilesFrom from) {
     ReadResult out;
     if (json.size() > kMaxTextFile) {
         out.problems.push_back(
@@ -1451,13 +1454,13 @@ ReadResult read_campaign(std::string_view json, std::string_view file) {
              .text = std::format("the file has {} bytes, at most {} are allowed", json.size(), kMaxTextFile)});
         return out;
     }
-    auto campaign = Reader{file, out.problems}.read(json);
+    auto campaign = Reader{file, out.problems, from}.read(json);
     const auto mistakes = [&] {
         return std::ranges::any_of(out.problems, [](const Problem& p) { return !p.warning; });
     };
     // The links and names are looked at once every part could be read; else one mistake would be told many times.
     if (campaign && !mistakes()) {
-        check_campaign(*campaign, file, out.problems);
+        check_campaign(*campaign, file, out.problems, from);
     }
     if (campaign && !mistakes()) {
         out.campaign = std::move(campaign);

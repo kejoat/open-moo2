@@ -822,9 +822,14 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
     if (!files) {
         return damaged(files.error());
     }
-    auto package = campaign::open_package(std::move(*files));
+    auto package = campaign::open_package(std::move(*files), campaign::FilesFrom::save);
     if (!package) {
-        return damaged(package.error().front().sentence());
+        const auto mistake =
+            std::ranges::find_if(package.error(), [](const campaign::Problem& p) { return !p.warning; });
+        return damaged(mistake == package.error().end() ? std::string{} : mistake->sentence());
+    }
+    for (const campaign::Problem& warning : (*package)->warnings) {
+        OPENMOO2_LOG_INFO("app", "campaign of the save: {}", log::untrusted(warning.sentence(), 400));
     }
     auto run = campaign::parse_run(sidecar.campaign_run);
     auto state = campaign::parse_mission(sidecar.campaign_map);
