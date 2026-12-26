@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q103",
+			"when": "now",
+			"issue": 1060,
+			"title": "Two keys that are off at first now: also for players who have the game already?",
+			"asked": "2026-12-26",
+			"about": "Since your decision S132 the keys for \"Run turns\" (Shift + T) and \"All ships wait\" (Shift + W) are off when somebody starts the game for the first time. Until now they were on for everybody. The new settings file gives a changed default to everybody who has never touched that setting (S126). So these two keys would stop working, without a word, for players who have used them for a while.",
+			"options": [
+				{ "key": "a", "name": "They stay on for whoever has the game already", "means": "Only new players start with both keys off, as with the picture width (S122). Nobody loses a key they use." },
+				{ "key": "b", "name": "Off for everybody who never changed them", "means": "The same start for all. Who misses the keys switches them on again in the settings, page Gameplay. This is how it is built at the moment." }
+			],
+			"recommend": "a",
+			"why": "A key that suddenly does nothing looks like a fault, and a changed file of settings should not take anything away from a player."
+		},
+		{
 			"id": "Q102",
 			"when": "now",
 			"issue": 1313,
