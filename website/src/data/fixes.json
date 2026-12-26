@@ -4627,6 +4627,15 @@
 					"date": "2026-12-17",
 					"event": "found",
 					"issue": 187
+				},
+				{
+					"date": "2026-12-26",
+					"event": "checked",
+					"issue": 1247,
+					"note": {
+						"en": "Two recorded battles came here again. In both a ship is dead before the first shot, and they stop the same way without any repair.",
+						"de": "Zwei aufgezeichnete Kämpfe kamen wieder hierher. In beiden ist ein Schiff vor dem ersten Schuss tot, und ohne jede Korrektur enden sie genauso."
+					}
 				}
 			]
 		},
