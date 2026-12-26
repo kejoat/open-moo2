@@ -8,6 +8,7 @@
 #include <format>
 #include <iostream>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -15,6 +16,7 @@
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/crash_info.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/app/start_box.hpp"
@@ -155,6 +157,9 @@ void hide_folders(std::span<const std::string_view> args, const ConfigLocation& 
             log::hide_folder(path.parent_path());  // of a file: --load, --log-file
         }
     }
+    // The program's own folder is another one than that of the file in the portable version and where it is read-only.
+    log::hide_folder(content::executable_dir());
+    log::hide_folder(content::from_utf8(content::environment_variable("OPENMOO2_RULES_DIR")));
     log::hide_folder(at.file.parent_path());
     log::hide_folder(at.keep_dir);
     log::hide_folder(content::from_utf8(config.program.data_dir));
@@ -208,12 +213,22 @@ std::string asked_video_driver() {
     return driver.empty() ? content::environment_variable("SDL_VIDEODRIVER") : driver;
 }
 
+// What a crash report says about the run: how it was started and which game is played (crash_info.hpp).
+crash::AppInfo app_info(const Options& o) {
+    crash::AppInfo info{{"mode", std::string{mode_name(o)}},
+                        {"headless", o.headless ? "yes" : "no"},
+                        {"save", o.load.empty() ? "-" : log::path_str(content::from_utf8(o.load).filename())}};
+    std::ranges::move(running_game_info(), std::back_inserter(info));
+    return info;
+}
+
 // What is known of a start when it fails.
 struct Start {
     std::optional<Options> options;
     fs::path logs;  // the folder of the log file, once there is one
     std::optional<Language> language;
-    std::string failure;  // why it ended before the first picture
+    std::string failure;  // why it ended before the first picture, or with an error later
+    StartFault fault = StartFault::start;
 };
 
 // The whole start; main_entry catches what goes wrong before run() is asked.
@@ -222,10 +237,12 @@ int start(std::span<const std::string_view> args, Start& known) {
     ParseResult parsed = parse_options(args);
     if (!parsed.error.empty()) {
         known.failure = parsed.error;
+        known.fault = StartFault::options;
         std::cerr << "openmoo2: " << parsed.error << '\n';
         return 2;
     }
-    Options& o = parsed.options;
+    const auto kept = std::make_shared<Options>(std::move(parsed.options));  // a crash report may ask for them later
+    Options& o = *kept;
     if (o.show_help) {
         std::cout << usage_text();
         return 0;
@@ -272,11 +289,12 @@ int start(std::span<const std::string_view> args, Start& known) {
     set_console_shows_errors(on_console);
     crash::Options crash_options;
     crash_options.report_dir = crash_folder(o, logs);
-    crash_options.app_info = [&o] {
-        return crash::AppInfo{{"mode", std::string{mode_name(o)}},
-                              {"headless", o.headless ? "yes" : "no"},
-                              {"save", o.load.empty() ? "-" : log::path_str(content::from_utf8(o.load).filename())}};
-    };
+    std::error_code no_temp;
+    if (const fs::path temp = fs::temp_directory_path(no_temp); !no_temp) {
+        log::hide_folder(temp);
+        crash_options.spare_dir = temp / "openmoo2-crash";  // a write-protected stick has no room for a report (#1340)
+    }
+    crash_options.app_info = [kept] { return app_info(*kept); };
     if (!crash::install(crash_options, &error)) {
         OPENMOO2_LOG_WARN("app", "crash handler not installed: {}", error);
     }
@@ -296,20 +314,23 @@ int start(std::span<const std::string_view> args, Start& known) {
     std::string failure;
     if (failure = option_conflict(o); !failure.empty()) {  // the mode may come from the file
         OPENMOO2_LOG_ERROR("app", "{}", failure);
+        known.fault = StartFault::options;
         code = 2;
     } else {
         try {
             code = run(o);
         } catch (const std::exception& e) {
             failure = std::format("unhandled error: {}", e.what());
-            OPENMOO2_LOG_FATAL("app", "{}", failure);
+            OPENMOO2_LOG_FATAL("app", "{}", log::names_only(failure));
+            (void)crash::write_report(failure);  // the last steps of the player, as after a crash (#1337)
+            known.fault = picture_shown() ? StartFault::running : StartFault::start;
             code = 1;
         }
     }
     if (!failure.empty() && !on_console) {
         std::cerr << "openmoo2: " << log::printable(failure) << '\n';
     }
-    if (code != 0 && !picture_shown()) {
+    if (code != 0 && (!picture_shown() || known.fault == StartFault::running)) {
         known.failure = failure.empty() ? start_failure() : failure;
     }
     const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - started);
@@ -330,15 +351,15 @@ int main_entry(std::span<const std::string_view> args, const StartBoxHost& host)
         code = start(args, known);
     } catch (const std::exception& e) {
         known.failure = e.what();
-        OPENMOO2_LOG_FATAL("start", "the program cannot start: {}", e.what());
+        OPENMOO2_LOG_FATAL("start", "the program cannot start: {}", log::names_only(e.what()));
         std::cerr << "openmoo2: the program cannot start: " << log::printable(e.what()) << '\n';
         log::shutdown();
     }
-    if (code != 0 && !picture_shown() && host.show &&
+    if (code != 0 && (!picture_shown() || known.fault == StartFault::running) && host.show &&
         start_box_wanted(args, known.options ? &*known.options : nullptr, asked_video_driver(), host.output_unseen)) {
         const Language system =
             content::ui_language_from_environment() == content::UiLanguage::de ? Language::german : Language::english;
-        host.show(start_box(known.failure, known.logs, known.language.value_or(system)));
+        host.show(start_box(known.fault, known.failure, known.logs, known.language.value_or(system)));
     }
     return code;
 }

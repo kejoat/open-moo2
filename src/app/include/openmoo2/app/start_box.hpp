@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// What a player sees when the program cannot start (#1093): one plain box of the system with the reason and the folder
-// of the log file. A start from the desktop has no console, so nobody would read the reason there. The text and the
-// decision stand here; the box itself is opened by the function main() hands over, so no test can ever open one.
+// What a player sees when the program cannot start (#1093) or an unexpected error ends it (#1337): one plain box of the
+// system with the reason, what to do and the folder of the log file. A start from the desktop has no console, so nobody
+// would read the reason there. The text and the decision stand here; the box itself is opened by the function main()
+// hands over, so no test can ever open one.
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <span>
@@ -33,8 +35,16 @@ struct StartBoxHost {
 [[nodiscard]] bool start_box_wanted(std::span<const std::string_view> args, const Options* options,
                                     std::string_view video_driver, bool output_unseen);
 
+// What went wrong: it says what the player can do.
+enum class StartFault : std::uint8_t {
+    options,  // the command line; also a file dropped onto the program
+    start,    // everything else before the first picture
+    running,  // an error ended the program after it had shown a picture
+};
+
 // The box. `reason` is a sentence of the program or of the system, in English; empty = only the log knows. `logs`: the
 // folder of the log file, empty = there is none.
-[[nodiscard]] StartBox start_box(std::string_view reason, const std::filesystem::path& logs, Language language);
+[[nodiscard]] StartBox start_box(StartFault fault, std::string_view reason, const std::filesystem::path& logs,
+                                 Language language);
 
 }  // namespace openmoo2::app
