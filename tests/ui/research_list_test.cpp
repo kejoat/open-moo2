@@ -103,6 +103,8 @@ TEST_CASE("research list: a header click opens it, arrows turn pages, a click ou
     const render::Point header{102, 31};
     (void)screen.handle(mouse(ui::InputEvent::Type::mouse_down, header));
     REQUIRE(screen.state().header_pressed == std::size_t{0});
+    CHECK(screen.click_sound(header) == ui::ClickSound::button);
+    CHECK(screen.click_sound({102, 60}) == ui::ClickSound::none);  // a field of research
     ui::Surface surface;
     screen.draw(surface);
     CHECK(surface.pixels().at(header) == 50);                               // the pressed picture
@@ -118,7 +120,7 @@ TEST_CASE("research list: a header click opens it, arrows turn pages, a click ou
     CHECK(surface.pixels().at({532, 77}) == 71);
     CHECK(surface.pixels().at({533, 398}) == 72);
     CHECK(screen.click_sound({533, 398}) == ui::ClickSound::button);
-    CHECK(screen.click_sound({300, 300}) == ui::ClickSound::field);
+    CHECK(screen.click_sound({300, 300}) == ui::ClickSound::none);  // recorded in the original, 2026-12-26 (#1402)
     // The up arrow does nothing on the first page, a line neither.
     click(screen, {534, 80});
     click(screen, {320, 80});

@@ -55,6 +55,8 @@ public:
     TurnSummaryScreen(std::shared_ptr<const TurnSummaryArt> art, std::vector<std::string> rows, RowHandler open_row);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "turn-summary"; }
+    // The original's field has no sound (docs/re/game-audio.md).
+    [[nodiscard]] ClickSound click_sound(render::Point /*at*/) const override { return ClickSound::none; }
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kTurnSummary); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;

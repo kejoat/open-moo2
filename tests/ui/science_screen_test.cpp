@@ -55,6 +55,7 @@ int ticks_to_end(ui::ScienceScreen& screen, int most) {
 
 TEST_CASE("science scene: one application after the other, then the monitor closes", "[ui][reports]") {
     ui::ScienceScreen screen(art(2), true);
+    CHECK(screen.click_sound({320, 240}) == ui::ClickSound::none);  // recorded in the original (#1402)
     // A click while the room comes up is lost.
     (void)screen.handle(click());
     CHECK(ticks_to_end(screen, 300) == -1);
@@ -118,6 +119,7 @@ TEST_CASE("arrival report: the box of the find goes first, then the report", "[u
     escape.key = ui::Key::escape;
     CHECK(with_find.handle(escape).kind == ui::Transition::Kind::pop);
     ui::ArrivalReportScreen nothing(popup, nullptr, nullptr);
+    CHECK(nothing.click_sound({320, 240}) == ui::ClickSound::none);  // recorded in the original (#1402)
     CHECK(nothing.handle(escape).kind == ui::Transition::Kind::pop);
 }
 
