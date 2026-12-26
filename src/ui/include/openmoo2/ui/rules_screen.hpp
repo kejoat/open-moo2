@@ -76,7 +76,8 @@ public:
     [[nodiscard]] const RulesState& state() const noexcept { return state_; }
     [[nodiscard]] const ListScroller& scroller() const noexcept { return scroller_; }
 
-    // The registry entries listed on the current page, in the order of the list (by group, then as registered).
+    // The registry entries listed on the current page, in the order of the list (by group, then as registered). A rule
+    // with more than two ways (sim::RuleChoice) stands there once, by its first option.
     [[nodiscard]] const std::vector<const sim::RuleOptionDef*>& page_rows() const noexcept { return rows_; }
     // The line shown at `visible_line`, or null below the end of the list.
     [[nodiscard]] const RulesLine* line_at(std::size_t visible_line) const noexcept;
@@ -125,7 +126,9 @@ private:
     [[nodiscard]] Explained explained() const;
     // The remark behind an option in the list: planned, new since the player's own choice, or (Classic) a correction
     // that changes how the game plays.
+    // For a rule with more than two ways: the way that is chosen.
     [[nodiscard]] std::string_view tag_of(const sim::RuleOptionDef& def) const;
+    [[nodiscard]] bool switched_on(const sim::RuleOptionDef& def) const;
     void draw_choices(NativePainter& painter) const;
     void draw_list(NativePainter& painter) const;
     void draw_explanation(NativePainter& painter) const;
