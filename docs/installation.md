@@ -36,8 +36,8 @@ nothing is published yet.
 - **Linux (x64, also Steam Deck):** make `OpenMOO2-<version>-x86_64.AppImage` executable and run it. Its menu entry has
   the action *OpenMOO2 Classic*; `./OpenMOO2-<version>-x86_64.AppImage --classic` starts Classic, and
   `./OpenMOO2-<version>-x86_64.AppImage --tool import detect` runs the command line tool.
-- **macOS:** no package, not tested. The plan is to check on the server that it compiles
-  ([ADR 0010](decisions/0010-platforms-and-packaging.md)); this check does not exist yet.
+- **macOS:** no package, not tested. The server only tries once a week whether it compiles
+  ([ADR 0010](decisions/0010-platforms-and-packaging.md), [`ci-runners.md`](ci-runners.md)).
 
 **What the system needs.** Windows 10 version 1903 or later, or Windows 11, 64 bit; the Visual C++ runtime is inside
 the package, nothing else has to be installed. Linux: 64-bit x86 with a desktop (X11 or Wayland) and a C library at
