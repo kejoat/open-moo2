@@ -1,7 +1,12 @@
 # OpenMOO2
 
-<p align="center"><img src="docs/screenshots/remake-galaxy-map.png" alt="OpenMOO2 showing the galaxy map of a game loaded from an original save: stars, nebulae, a black hole, the side panels and the TURN button" width="800"></p>
-<p align="center"><sub>Screenshot: Master of Orion II: Battle at Antares (c) 1996 Simtex / MicroProse (English 1.31 data, running in OpenMOO2)</sub></p>
+<p align="center"><img src="docs/screenshots/readme-galaxy-map.webp" alt="Galaxy map in a wide window: stars with the names of colonies in the colours of their empires, fleets with their routes, two nebulae and the panel with money, food and research" width="100%"></p>
+<p align="center">
+<img src="docs/screenshots/readme-space-battle.webp" alt="Space battle in a red nebula: orange ships at the left fire a beam and torpedoes at blue ships at the right, below them the panel with weapons and buttons" width="32%">
+<img src="docs/screenshots/readme-colony.webp" alt="Colony late in a game: a city at a lake in evening light, above it the output and the colonists at work" width="32%">
+<img src="docs/screenshots/readme-council.webp" alt="Galactic council: the two candidates in the hall and the question whom you vote for" width="32%">
+</p>
+<p align="center"><sub>Screenshots: Master of Orion II: Battle at Antares (c) 1996 Simtex / MicroProse (English 1.31 data, running in OpenMOO2)</sub></p>
 
 <p align="center">
 <a href="https://github.com/sponsors/kejoat"><img src="https://img.shields.io/badge/Sponsor-GitHub-EA4AAA?logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
@@ -30,18 +35,23 @@ rules in our own words: no extracted assets, texts or code listings.
 
 ## Status
 
-In development, no release yet. The remake already plays from an original save or a new game: turns with the
-original's rules (computer empires byte-equal with the original over long test runs), colony, build and research
-orders, colonising, diplomacy, battles in the turn (AUTO), the galactic council and the end of the game, music and
-sound, and a Rules window with Classic and Remake modes and optional bug fixes. **The first start needs no command
-line:** without game data the program opens an import screen (English and German) that finds an installed copy of
-the game by itself, or lets you choose its folder, a disc image or the disc, says in plain words what it found,
-imports it once and starts the game; your copy is only read. It supports the English and German retail CDs, the
-current GOG and Steam versions and installs updated with the community 1.50 patch. The Windows setup (per user, no
-administrator rights, with a portable option) and the Linux AppImage are built on request from the sources and not
-yet published: see [`docs/installation.md`](docs/installation.md). Still missing for 1.0 among others: giving orders
-in tactical battles by hand and some animations and screens. Details on the [website](https://kejoat.github.io/open-moo2/);
-planning and decisions in [`docs/design/remake-planning.md`](docs/design/remake-planning.md) and
+In development: whole games can be played with a program you build yourself, but it is not finished and **there is no
+download yet**.
+
+- **What works:** a new game or an original save, from the first colony to the end of the game: colonies, research, ship
+  design, diplomacy, spies, leaders and events, space battles by hand or computed, ground battles, the galactic council,
+  music, sound and films. Several people can take turns at one computer.
+- **Two modes:** *Classic* plays like the official 1.31, with a menu of optional bug fixes. *Remake*, the default, fills
+  wide and high windows and adds a tutorial, games with up to 13 empires, galaxies shaped for wide screens and many
+  comforts that can be switched on and off.
+- **First start:** an import screen (English and German) finds an installed copy by itself, or takes a folder, a disc
+  image or the disc.
+- **Still open for 1.0:** many known faults are being repaired, and the battles by hand still need an independent test.
+  Network play does not exist yet. The Windows setup and the Linux AppImage are not published
+  ([`docs/installation.md`](docs/installation.md)); macOS has not been tried.
+
+What is in the works, planned and finished lately: [Remake status](https://kejoat.github.io/open-moo2/remake/status/).
+Planning and decisions: [`docs/design/remake-planning.md`](docs/design/remake-planning.md) and
 [`docs/decisions/`](docs/decisions/).
 
 | Where | What |
