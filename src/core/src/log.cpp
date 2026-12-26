@@ -687,6 +687,13 @@ std::string untrusted(std::string_view text, std::size_t max_bytes) {
     return out;
 }
 
+std::string names_only(std::string_view text) {
+    std::string out{text};
+    out.resize(internal::hide_home(out.data(), out.size()));
+    out.resize(internal::only_names(out.data(), out.size(), false));
+    return out;
+}
+
 void hide_folder(const std::filesystem::path& folder) noexcept {
     try {
         std::string text = path_str(folder);
@@ -955,6 +962,69 @@ std::size_t hide_home(char* text, std::size_t size) noexcept {
             in = end;
         } else {
             text[out++] = text[in++];
+        }
+    }
+    return out;
+}
+
+std::size_t only_names(char* text, std::size_t size, bool cut) noexcept {
+    const auto separator = [](char c) { return c == '/' || c == '\\'; };
+    const auto in_word = [](char c) {
+        return static_cast<unsigned char>(c) >= 0x80U || (c >= '0' && c <= '9') ||
+               (lower_ascii(c) >= 'a' && lower_ascii(c) <= 'z');
+    };
+    const auto at = [&](std::size_t i) { return i < size ? text[i] : '\0'; };
+    // "D:\", "\\server", "~/" and "/srv", but neither "1/2" nor "and/or" nor "./x".
+    const auto starts = [&](std::size_t i, char before) {
+        if (in_word(before)) {
+            return false;
+        }
+        const char c = text[i];
+        if (separator(at(i + 1)) && (c == '~' || c == '\\')) {
+            return true;
+        }
+        if (in_word(c) && static_cast<unsigned char>(c) < 0x80U && at(i + 1) == ':' && separator(at(i + 2))) {
+            return true;
+        }
+        const char next = at(i + 1);
+        return c == '/' && next != '/' && next != ' ' && next != '\0' &&
+               std::string_view{" \t\n'\"([{=<,;:|"}.find(before) != std::string_view::npos;
+    };
+    std::size_t out = 0;
+    char before = ' ';
+    for (std::size_t in = 0; in < size;) {
+        if (!starts(in, before)) {
+            before = text[in++];
+            text[out++] = before;
+            continue;
+        }
+        const char closing = before == '\'' || before == '"' ? before : before == '[' ? ']' : '\0';
+        std::size_t end = in + 1;
+        for (; end < size && text[end] != '\n' && text[end] != '"'; ++end) {
+            if (closing != '\0' ? text[end] == closing && !in_word(at(end + 1))  // "O'Neil" goes on
+                                : end > in + 1 && text[end] == ':' && at(end + 1) == ' ') {
+                break;
+            }
+        }
+        if (end == size && cut) {
+            break;
+        }
+        std::size_t last = end;
+        while (last > in + 1 && separator(text[last - 1])) {
+            --last;
+        }
+        std::size_t first = last;
+        while (first > in && !separator(text[first - 1])) {
+            --first;
+        }
+        before = 'x';  // what follows begins no path
+        while (first < last) {
+            text[out++] = text[first++];
+        }
+        in = end;
+        if (in < size) {
+            before = text[in++];
+            text[out++] = before;
         }
     }
     return out;

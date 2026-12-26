@@ -6,6 +6,7 @@
 #include <atomic>
 #include <cstring>
 #include <iterator>
+#include <string>
 
 #include "log_internal.hpp"
 #include "openmoo2/core/log.hpp"
@@ -179,10 +180,19 @@ void set_scope_values(ScopeEntry& entry, std::string_view fmt, std::format_args 
     try {
         const auto it = std::vformat_to(TruncatingIterator{first, last}, fmt, args);
         char* end = it.position();
-        if (it.truncated() && end - first >= 3) {
+        bool cut = it.truncated();
+        // Of a path only the last part (#1338): the scopes stand in a crash report. The whole text is needed for that,
+        // because in a cut one nobody knows where a folder ends.
+        if (std::find_if(first, end, [](char c) { return c == '/' || c == '\\'; }) != end) {
+            const std::string whole = names_only(std::vformat(fmt, args));
+            const std::size_t n = std::min(whole.size(), static_cast<std::size_t>(last - first));
+            std::copy_n(whole.begin(), n, first);
+            end = first + n;
+            cut = n < whole.size();
+        }
+        if (cut && end - first >= 3) {
             std::ranges::fill(end - 3, end, '.');
         }
-        end = first + internal::hide_home(first, static_cast<std::size_t>(end - first));
         *end = '\0';
     } catch (...) {
         constexpr std::string_view kError = "<scope format error>";

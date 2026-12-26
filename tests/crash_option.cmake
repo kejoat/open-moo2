@@ -1,36 +1,65 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 kejo.at
-# The hidden --test-crash option (#451): the program fails, writes a crash report and the small log, and neither holds a
-# folder of the test. Run with -DGAME=<openmoo2> -DRULES=<data/rules> -DWORK=<folder>.
+# What the program writes when it fails (#451, #1337, #1338, #1339, #1340): the hidden options --test-crash and --test-error
+# end it, a crash report and the small log are there, and no file holds a folder of the test, of the program or of the
+# rules. Run with -DGAME=<openmoo2> -DRULES=<data/rules> -DWORK=<folder>.
 file(REMOVE_RECURSE "${WORK}")
-file(MAKE_DIRECTORY "${WORK}/config" "${WORK}/private-data-folder")
 set(ENV{OPENMOO2_CONFIG_DIR} "${WORK}/config")
-execute_process(COMMAND "${GAME}" --rules "${RULES}" --headless --mute --skip-intro --frames 5 --window 640x480 --test-crash
-                        --data "${WORK}/private-data-folder" --save-dir "${WORK}/private-saves"
-                RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 60)
-if(code STREQUAL "0")
-    message(FATAL_ERROR "--test-crash ended with code 0\n${out}${err}")
-endif()
-file(GLOB reports "${WORK}/config/logs/crash/crash-*.txt")
-if(NOT reports)
-    message(FATAL_ERROR "no crash report (code ${code})\n${out}${err}")
-endif()
+# Where the reports of a program go that can write nowhere else.
+file(MAKE_DIRECTORY "${WORK}/Jane Doe temp")
+foreach(name IN ITEMS TMP TEMP TMPDIR)
+    set(ENV{${name}} "${WORK}/Jane Doe temp")
+endforeach()
+get_filename_component(program "${GAME}" DIRECTORY)
+get_filename_component(rules "${RULES}" ABSOLUTE)
+
+# One run that must fail with a report in `folder`; `wanted` is a text of the report. The rest are further options.
+function(fails what folder wanted)
+    file(MAKE_DIRECTORY "${WORK}/Jane Doe data")
+    execute_process(COMMAND "${GAME}" --rules "${RULES}" --headless --mute --skip-intro --frames 5 --window 640x480
+                            --data "${WORK}/Jane Doe data" --save-dir "${WORK}/Jane Doe saves" ${ARGN}
+                    RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 60)
+    if(code STREQUAL "0")
+        message(FATAL_ERROR "${what}: ended with code 0\n${out}${err}")
+    endif()
+    file(GLOB reports "${folder}/crash-*.txt")
+    list(LENGTH reports count)
+    if(NOT count EQUAL 1)
+        message(FATAL_ERROR "${what}: ${count} crash reports instead of one (code ${code})\n${out}${err}")
+    endif()
+    file(READ "${reports}" text)
+    if(NOT text MATCHES "${wanted}" OR NOT text MATCHES "game: none" OR NOT text MATCHES "End of report")
+        message(FATAL_ERROR "${what}: the report has not '${wanted}', the game or the end:\n${text}")
+    endif()
+    file(GLOB logs "${WORK}/config/logs/*.log" "${WORK}/Jane Doe log/*.log")
+    foreach(log IN LISTS logs)
+        file(READ "${log}" lines)
+        string(APPEND text "${lines}")
+    endforeach()
+    foreach(private IN ITEMS "${WORK}" "${program}" "${rules}")
+        file(TO_NATIVE_PATH "${private}" native)
+        foreach(spelling IN ITEMS "${private}" "${native}")
+            string(FIND "${text}" "${spelling}" found)
+            if(NOT found EQUAL -1)
+                message(FATAL_ERROR "${what}: the folder '${spelling}' is in the report or a log:\n${text}")
+            endif()
+        endforeach()
+    endforeach()
+    file(REMOVE_RECURSE "${folder}")
+endfunction()
+
+fails("a crash" "${WORK}/config/logs/crash" "App info" --test-crash)
 file(READ "${WORK}/config/logs/openmoo2.log" small)
 if(NOT small MATCHES "command line:")
     message(FATAL_ERROR "the small log has no start line:\n${small}")
 endif()
-foreach(report IN LISTS reports)
-    file(READ "${report}" text)
-    string(FIND "${text}${small}" "${WORK}/private" found)
-    if(NOT found EQUAL -1)
-        message(FATAL_ERROR "a folder of the test is in the report or the small log:\n${small}")
-    endif()
-endforeach()
-file(TO_NATIVE_PATH "${WORK}/private" native)
-foreach(report IN LISTS reports)
-    file(READ "${report}" text)
-    string(FIND "${text}${small}" "${native}" found)
-    if(NOT found EQUAL -1)
-        message(FATAL_ERROR "a folder of the test is in the report or the small log:\n${small}")
-    endif()
-endforeach()
+# An error that leaves the main loop: the reason names a file, without its folder.
+fails("an error" "${WORK}/config/logs/crash" "reason:   unhandled error: --test-error: cannot open 'openmoo2.ini'"
+      --test-error)
+# The detailed log of one run has its reports beside it (docs/logging.md) and tells where the rules are.
+fails("a run with --log-file" "${WORK}/Jane Doe log/crash" "App info" --test-crash --log debug --log-file
+      "${WORK}/Jane Doe log/bug.log")
+# No folder for the logs: the report goes to the temporary folder.
+file(REMOVE_RECURSE "${WORK}/config/logs")
+file(WRITE "${WORK}/config/logs" "a file where the folder should be")
+fails("a crash without a log folder" "${WORK}/Jane Doe temp/openmoo2-crash" "App info" --test-crash)

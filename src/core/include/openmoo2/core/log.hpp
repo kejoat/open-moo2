@@ -147,6 +147,9 @@ struct ScopeInfo {
 // `mark_lines`: a further line begins with "    | ", so it does not read like a message of its own.
 [[nodiscard]] std::string printable(std::string_view text, bool mark_lines = true);
 
+// A text with only the last part of every full path in it: for the words of an exception, which name any folder.
+[[nodiscard]] std::string names_only(std::string_view text);
+
 // Leaves a folder of the player out of every later line of every place: "<folder>/x" reads "x", and the folder alone
 // reads as its last part. For the program's, the data and the save folders (the home folder is hidden anyway). A path
 // given without any separator is not a folder to hide. shutdown() forgets them; call it before init() to cover every
