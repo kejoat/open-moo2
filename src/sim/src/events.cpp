@@ -719,6 +719,10 @@ void Events::determine_event() {
                 kind = -1;
             }
         }
+        // The original gives and steals the research of a field nobody has chosen.
+        if (r_.fix_no_research_field && (kind == 3 || kind == 0x12) && pl.u8(victim, pResearchTarget) == 0) {
+            kind = -1;
+        }
         if (kind == 0xF && treasury(victim) < r_.min_treasury) {
             kind = -1;
         }
