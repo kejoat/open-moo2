@@ -277,7 +277,7 @@ A game for more than 8 empires can be kept in memory, saved, loaded and played; 
 | `wide_tail` (`src/save/src/tail_values.hpp`) | what the end of the original's file has no place for: the bits and entries of the empires 8 to 12 for "reports read", "messages read", "news read", "something happened" and the message shares; 63 more messages and 32 more spy reports |
 | `widen_save`, `narrow_save` (`openmoo2/save/wide_save.hpp`) | layout 1 -> 2 -> 1, the same bytes. New places are empty (0; "none" for the leader, the target of new ships and the promise at a star). The generator (step 8) can start from it |
 | Remake format | [`remake-save.md`](remake-save.md): record layout 2, section `EMPS` |
-| recording of a game | begins with `RPL2` instead of `RPL1`; otherwise the same |
+| recording of a game | begins with `RPL2` instead of `RPL1`; otherwise the same (`RPL3` with more colony and ship records, [`replay.md`](replay.md)) |
 
 - **The lists shared by the empires grow in proportion** (section 3): 163 messages instead of 100, 82 spy reports instead of 50.
 - **Who refuses such a game**, always before anything of the running game changes: Classic, in English and German (loading; it also
