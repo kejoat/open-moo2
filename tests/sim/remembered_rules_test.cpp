@@ -251,7 +251,7 @@ TEST_CASE("remembered rules: a running game keeps what the Remake always did (#1
     // What such a game gets are repairs of the Remake's "Recommended", and nothing else.
     const Ids recommended = preset_options(real, RuleMode::remake, RulePreset::recommended);
     const Ids old = read_saved_options(real, {});
-    CHECK(old.size() == 20);
+    CHECK(old.size() == 21);
     for (const std::string& id : old) {
         INFO(id);
         CHECK(holds(recommended, id));

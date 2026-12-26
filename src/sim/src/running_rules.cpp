@@ -87,7 +87,7 @@ constexpr auto kMarks = std::to_array<Marked>({
     {"fix.economy.food_from_production", M::open},
     {"fix.economy.job_memory", M::open},
     {"fix.economy.scrap_count", M::open},
-    {"fix.events.arrival_without_zoom", M::open},
+    {"fix.events.arrival_without_zoom", M::no_effect},
     {"fix.events.diplomatic_events", M::open},
     {"fix.events.finished_stays_finished", M::open},
     {"fix.events.flux_test", M::open},
