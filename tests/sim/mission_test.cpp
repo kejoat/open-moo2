@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
@@ -437,4 +438,26 @@ TEST_CASE("mission: an event that ends the map waits for the end of the first tu
     CHECK(state.triggers[1].times == 0);
     (void)next_turn(*s, m, state);
     CHECK(state.result == "peace");
+}
+
+TEST_CASE("mission: goals that reach each other are looked at once before the first turn (#1215)", "[sim][mission]") {
+    constexpr int kGoals = 12, kEach = 6;
+    const auto s = small_game();
+    Mission m;
+    for (int g = 0; g < kGoals; ++g) {
+        MissionGoal goal{.when = is(Kind::turn_reached, -1, 90)};
+        for (int k = 1; k <= kEach; ++k) {
+            goal.then.push_back({.kind = Order::end_goal, .index = (g + k) % kGoals, .state = GoalState::reached});
+        }
+        m.goals.push_back(goal);
+    }
+    m.triggers.push_back({.when = is(Kind::turn_reached, -1, 0),
+                          .then = {{.kind = Order::end_goal, .index = 0, .state = GoalState::reached}}});
+    MissionState state = start_mission(m, {});
+    const auto start = std::chrono::steady_clock::now();
+    (void)begin_mission(*s, m, state, nullptr);
+    CHECK(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() < 5.0);
+    CHECK(state.result.empty());
+    CHECK(state.triggers[0].times == 1);  // it does not end the map, so it happens at once
+    CHECK(state.goals.back().state == GoalState::reached);
 }

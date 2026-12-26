@@ -212,16 +212,15 @@ private:
         }
     }
 
-    // Whether the effect ends the map, itself or by a goal it reaches; `goals` = goals already on the way there.
-    static bool ends_map(const Map& m, const Effect& e, std::size_t goals = 0) {
+    // Whether the effect ends the map, itself or by a goal it reaches; `seen` = the goals looked at, each once.
+    static bool ends_map(const Map& m, const Effect& e, std::set<std::string_view>& seen) {
         if (e.kind != CampaignOrderKind::end_goal) {
             return e.kind == CampaignOrderKind::end_map;
         }
         const int at = index_of(m.goals, e.ref);
-        return e.state == sim::GoalState::reached && at >= 0 && goals < m.goals.size() &&
-               std::ranges::any_of(
-                   m.goals[static_cast<std::size_t>(at)].then,
-                   [&](const Effect& next) { return ends_map(m, next, goals + 1); });
+        return e.state == sim::GoalState::reached && at >= 0 && seen.insert(e.ref).second &&
+               std::ranges::any_of(m.goals[static_cast<std::size_t>(at)].then,
+                                   [&](const Effect& next) { return ends_map(m, next, seen); });
     }
 
     // The names in the steps of the guide.
@@ -269,7 +268,7 @@ private:
         once(m.designs, "design");
         groups_ = ship_groups(m);
         if (groups_.size() > kMaxGroups) {
-            problem(s.line, std::format("{} groups of ships on one map, at most {}", groups_.size(), kMaxGroups));
+            problem(s.line, std::format("more than {} groups of ships on one map", kMaxGroups));
         }
         given_empires(m);
         stars_once(m);
@@ -285,8 +284,10 @@ private:
         }
         effects(m, m.at_start);
         for (const Effect& e : m.at_start) {
-            if (ends_map(m, e)) {
-                problem(e.line, "\"at_start\" ends the map before it has begun; an event can do that after a turn");
+            // Only a warning: a game that was saved with such a campaign goes on.
+            if (std::set<std::string_view> seen; ends_map(m, e, seen)) {
+                problem(e.line, "\"at_start\" ends the map before it has begun; an event can do that after a turn",
+                        true);
             }
         }
         for (const Goal& g : m.goals) {
@@ -603,7 +604,8 @@ void each_group_maker(const Map& map, F&& f) {
 std::vector<std::string> ship_groups(const Map& map) {
     std::vector<std::string> out;
     each_group_maker(map, [&out](const Effect& e) {
-        if (std::ranges::find(out, e.ref) == out.end()) {
+        // One more than allowed is enough for the check that refuses them.
+        if (out.size() <= kMaxGroups && std::ranges::find(out, e.ref) == out.end()) {
             out.push_back(e.ref);
         }
     });
