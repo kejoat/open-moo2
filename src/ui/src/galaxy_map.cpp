@@ -1661,6 +1661,21 @@ std::vector<HeldButton> GalaxyMapScreen::held_buttons() const {
     return out;
 }
 
+// The sounds of the original's fields, read from its running program (docs/re/game-audio.md): GAME and the value boxes
+// sound like plain fields, the other buttons like buttons; on the map itself only a star or a fleet sounds.
+ClickSound GalaxyMapScreen::click_sound(render::Point at) const {
+    const auto on = [&](render::Rect field) { return map_layout_.place(field).contains(at); };
+    if (on(kGameButton) || std::ranges::any_of(kValueBoxes, on)) {
+        return ClickSound::field;
+    }
+    if (std::ranges::any_of(kMapButtonFields, on)) {
+        return ClickSound::button;
+    }
+    const render::ClipRect map = map_layout_.area();
+    const bool on_map = at.x >= map.x1 && at.x <= map.x2 && at.y >= map.y1 && at.y <= map.y2;
+    return on_map && (icon_at(at) || star_at(at)) ? ClickSound::field : ClickSound::none;
+}
+
 // 'T' or the TURN button.
 bool GalaxyMapScreen::ends_turn(const InputEvent& event) const {
     if (event.type == InputEvent::Type::key_down) {

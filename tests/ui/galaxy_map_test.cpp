@@ -450,6 +450,21 @@ TEST_CASE("galaxy map: the first fleet is on top, icons are cut by the map windo
 }
 
 // #117: a click inside a fleet icon's rectangle does not pick the star below it.
+TEST_CASE("galaxy map screen: the sounds of the clicks are those of the original's fields (#1419)", "[ui][galaxy]") {
+    const ui::GalaxyMapScreen screen(test_view(), ui::MapViewport::whole_galaxy(15, 1), nullptr);
+    const auto sound = [&](render::Rect r) { return screen.click_sound({r.x + r.w / 2, r.y + r.h / 2}); };
+    for (const render::Rect& button : ui::kMapButtonFields) {
+        INFO(button.x << "," << button.y);
+        CHECK(sound(button) == (button.x == ui::kGameButton.x ? ui::ClickSound::field : ui::ClickSound::button));
+    }
+    for (const render::Rect& box : ui::kValueBoxes) {
+        CHECK(sound(box) == ui::ClickSound::field);
+    }
+    CHECK(screen.click_sound({121 + 3, 121 - 2}) == ui::ClickSound::field);  // star 0
+    CHECK(screen.click_sound({121 + 30, 121}) == ui::ClickSound::none);      // empty space
+    CHECK(screen.click_sound({5, 200}) == ui::ClickSound::none);             // the frame
+}
+
 TEST_CASE("galaxy map screen: a click on a fleet icon does not pick the star (#117)", "[ui][galaxy][fleets]") {
     content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-fleets-click"));
     ui::Assets assets(files);
@@ -470,6 +485,7 @@ TEST_CASE("galaxy map screen: a click on a fleet icon does not pick the star (#1
     ui::InputEvent click;
     click.type = ui::InputEvent::Type::mouse_down;
     click.pos = {136, 108};  // inside the 5x5 icon at (134, 106), within the star's pick radius
+    CHECK(screen.click_sound(click.pos) == ui::ClickSound::field);
     CHECK(screen.handle(click).kind == ui::Transition::Kind::stay);
     CHECK(picked == 99);
     click.pos = {121 + 3, 121 - 2};  // on the star, outside the icon

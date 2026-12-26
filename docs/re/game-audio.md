@@ -92,6 +92,25 @@ creation calls with a constant: 41 on about 100 of them (area fields), 40 on the
 Entries in `audio::Effect` are the ones with a known role. A sound is **not** tied to a language: all five 1.31
 installs hold the same 68 entries.
 
+### The fields of the main screens and their sounds
+
+*Verified* 2026-12-26 (one game in the running English 1.31): read from the table of the click fields ([`input-fields.md`](input-fields.md)), whose records hold the key at +0x34 and the sound at +0x35. Several clicks recorded the same day agree.
+"Ours" = what our program plays (`Screen::click_sound`), the same in both modes.
+
+| Screen | 40 (button) | 41 (field) | none | Ours |
+|---|---|---|---|---|
+| Galaxy map | TURN, both zoom buttons, the six buttons of the bottom bar | GAME, the five value boxes; stars and fleets | the rest of the map | equal (#1419) |
+| Colonies list | the scroll arrows, RETURN | the seven sort buttons | every cell of the rows, the scroll bar | 41 everywhere |
+| Planets list | the scroll arrows, RETURN | the three sort buttons, the five filters, the button for a colony ship, the rows, the stars of the small map | the scroll bar | 41 everywhere |
+| Fleets | the arrows of the map, ALL, LEADERS, RETURN | relocation, the filters, ships, stars (SCRAP was not lit) | the rest | has its own `click_sound`, not compared field by field |
+| Leaders | the arrows of the system, RETURN | POOL, DISMISS (HIRE was not lit), the two tabs, the leaders, planets and stars | the rest | 41 everywhere |
+| Races (no empire known yet) | RETURN | - | the rest | 41 everywhere |
+| Information (reference) | RETURN | the five choices at the left | the lines of the lists | 41 everywhere |
+| Colony | RETURN, LEADERS, CHANGE, BUY | the switch of the auto build | colonists, buildings, planets, the lists at the left, the rest | 41 everywhere |
+| Star box (an unexplored system) | CLOSE | one small field low in the box, not identified | the title, the rest of the box | 41 everywhere |
+
+The sound comes when the button is let go (the field counts on release); ours comes when it goes down.
+
 ## Voices
 
 There are no spoken lines: SOUND.LBX holds only effects, the streamed archives only music, and no other routine loads a
@@ -117,6 +136,6 @@ source exists.
   (`app::tick_screens`, `GameAudio::pass_screen`): the window that opens right after a battle, a landing, a talk or the invaders' room has the background music, as in the original. The diplomacy screen
   gives the other empire's theme through `ui::Screen::music_theme`. A left click on any screen except a video plays the
   field click (entry 41) unless the screen says otherwise (`Screen::click_sound`: silent and button fields); ending a turn plays entry 51 in the Remake only.
-- Classic and Remake alike. Not done yet: the sounds of single fields on the map and other screens without an own `click_sound` (always the default click), the combat effects of
+- Classic and Remake alike. Not done yet: the sounds of single fields on the screens without an own `click_sound` (always the default click, table above), the combat effects of
   missiles, fighters, explosions and boarding, loading the archives lazily by entry (an archive is read whole on first use: about
   29 MB for the first music, 22 MB for the HD tracks).
