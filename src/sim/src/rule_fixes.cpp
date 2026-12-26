@@ -49,6 +49,7 @@ void apply_rule_fixes(ResearchRules& rules, std::span<const std::string> enabled
     rules.fix_ai_pick_nothing_finishable = on("fix.research.ai_pick_nothing_finishable");
     rules.fix_ai_quirks = on("fix.research.ai_quirks");
     rules.fix_first_turn_points = on("fix.research.first_turn_points");
+    rules.fix_repair_tech_offer = on("fix.research.repair_tech_offer");
     rules.fix_repeat_cost_shown = on("fix.ui.repeat_cost_shown");
     rules.fix_turns_shown = on("fix.ui.research_turns");
     rules.keep_surplus = on("opt.research.keep_surplus");
