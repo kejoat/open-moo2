@@ -56,7 +56,8 @@ another design in between, the order brings the 99 bytes of the old one along: `
 same text as ever. An order without these words, from an older save or recording, takes the slot as it always did, so old games
 and recordings play the same; the form of the save does not change. A program from before 2026-12-26 cannot read the new words: it goes
 on with the save, but stops a recording there. The bytes are checked (`cmd::check_kept_design`; `bad_design`, for a refit
-`bad_refit`): a warship of hull 0..5 with a name, known parts, room for them, and a price that some government could have. This check is looser than BUILD's,
+`bad_refit`): a warship of hull 0..5 with a name, known parts, room for them, and a price above 0. The price is not compared with the owner's of
+today: with several people at one computer the slots hold prices made with the techniques and the government of the last one who sat there. This check is looser than BUILD's,
 because the computer players' routine makes the first designs of a game. A refit that is taken out again or cancelled is never refused because of its slot.
 
 **UI wiring (2026-12-17, issue #193):** CHANGE on the colony screen and the queue text of a colonies list row open the

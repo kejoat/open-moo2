@@ -138,7 +138,7 @@ std::optional<std::string> check_kept_design(const RecordTable& players, const T
         }
     }
     RecordTable t(kDesignTemplate, 1);
-    const std::int64_t price = sd.cost_of_design(player, d, &t);
+    (void)sd.cost_of_design(player, d, &t);  // for the space
     // The routine counts the fighters 29 and 30 with the space of 31 (docs/re/ship-design.md section 10).
     constexpr int kFirstFighter = 29, kCountedFighter = 31;
     std::int64_t used = g32(t, kTSpaceUsed);
@@ -155,9 +155,10 @@ std::optional<std::string> check_kept_design(const RecordTable& players, const T
     if (used > g32(t, kTHullSpace)) {
         return std::format("the kept design needs {} space, the hull has {}", used, g32(t, kTHullSpace));
     }
-    // Its price is the one of the day it was made. Techniques only make it cheaper, a government to a third at most.
-    if (3 * static_cast<std::int64_t>(d.u16(0, kDCost)) + 3 < price) {
-        return std::format("the kept design costs {}, today it would be {}", d.u16(0, kDCost), price);
+    // Its price is the one the slot held. With several people at one computer the slots get the prices of whoever sat
+    // there at the end of the round (refresh_player_designs), so it says nothing about the owner's price of today.
+    if (d.u16(0, kDCost) == 0) {
+        return "the kept design costs 0";
     }
     return std::nullopt;
 }

@@ -853,6 +853,45 @@ TEST_CASE("build screen: another design in a slot changes nothing that is in the
     }
 }
 
+// BUY orders the first item only, with the rule that gives refits back; what waits behind it keeps its picture (#1258).
+TEST_CASE("build screen: a refit that waits keeps the picture of its old design over a purchase", "[ui][build]") {
+    sim::BuildScreenView v = view();
+    v.design_buttons = true;
+    v.refit_known = true;
+    v.refit_kept = true;
+    v.queue.fill(sim::kQueueEmpty);
+    v.queue[0] = 5;
+    v.refit_ships = {{.ship = 7, .name = "Old", .hull = 1}};
+    v.refit_designs[0] = {.named = true, .name = "A", .hull = 1};
+    v.refit_designs[0].record[0x5C] = 8;
+    const auto art = [](std::size_t icon) {
+        auto a = std::make_shared<ui::BuildScreenArt>(*synthetic_art());
+        a->refit = block(62, 19);
+        a->refit_popups = std::make_shared<ui::RefitPopupArt>();
+        a->ship_icons.emplace(icon, block(4, 4));
+        return a;
+    };
+    ui::BuildScreen screen(v, art(8), nullptr);
+    const ui::Transition ship = press(screen, 500, 385);
+    REQUIRE(ship.kind == ui::Transition::Kind::push);
+    const ui::Transition popup = ship.next->handle(click(ui::kRefitShipCentre.x, ui::kRefitShipCentre.y));
+    REQUIRE(popup.kind == ui::Transition::Kind::replace);
+    const render::Rect row = ui::refit_design_row_rect(0);
+    CHECK(popup.next->handle(click(row.x + 5, row.y + 5)).kind == ui::Transition::Kind::pop);
+    sim::BuildScreenView other = v;
+    other.refit_designs[0].record[0x5C] = 9;
+    screen.designs_changed(other, art(9));
+    REQUIRE(screen.art().ship_icons.contains(8));
+    sim::BuildScreenView paid = other;
+    paid.bought = 40;
+    screen.bought(paid, art(9));
+    CHECK(screen.editor().refit_waits(-107));
+    REQUIRE(screen.view().queue_ships.size() == 1);
+    CHECK(screen.view().queue_ships[0].design[0x5C] == 8);
+    CHECK(screen.art().ship_icons.contains(8));
+    CHECK(screen.art().ship_icons.contains(9));
+}
+
 // The order without the marker of the item bought this turn is refused with the bug fix on, so OK keeps it (#693).
 TEST_CASE("build screen: BUY keeps the screen open and reads the colony anew when the box is gone (#719)",
           "[ui][build]") {
