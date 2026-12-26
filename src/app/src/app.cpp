@@ -5634,6 +5634,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     window.on_session_end([&] { close_window(saves_on_close, false); });
     while (running && (frame_limit == 0 || frame < frame_limit)) {
         scene = {};                // its picture belongs to a screen that may close now
+        note_running_game(session, stack.empty() ? std::string_view{} : stack.top()->name());
         if (options.test_crash) {  // the hidden test option only (#451)
             OPENMOO2_LOG_INFO("app", "--test-crash: crashing now on purpose, a crash report follows");
             std::terminate();
@@ -5641,7 +5642,6 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (options.test_error && picture_shown()) {  // likewise, a frame later: an error of a running game (#1337)
             throw std::runtime_error("--test-error: cannot open '" + options.settings_file + "'");
         }
-        note_running_game(session, stack.empty() ? std::string_view{} : stack.top()->name());
         // Platform events become screen events. Which point of the pointer counts depends on the pointer that is seen.
         stack.set_system_pointer(!own_pointer());
         window.take_text(!stack.empty() && stack.top()->takes_text());
