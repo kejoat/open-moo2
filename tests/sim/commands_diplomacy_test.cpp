@@ -652,24 +652,31 @@ TurnState poor_and_rich(int feeling) {
 
 TEST_CASE("diplomacy commands: a dear technology is not given to whom the empire hates, with the repair (#1226)",
           "[commands][diplomacy][fixes]") {
-    for (const bool fix : {false, true}) {
-        CAPTURE(fix);
-        TurnRules rules = classic_rules();
-        rules.diplomacy.fix_demand_dear_tech = fix;
-        int given = 0;
-        int war = 0;
-        for (int app = 1; app < kResearchApps; ++app) {
-            TurnState s = poor_and_rich(-60);
-            const CommandResult r = apply_command(
-                s, rules, cmd(Demand{.other = kAi, .kind = 6, .target = static_cast<std::uint16_t>(app)}));
-            if (!r.ok()) {
-                continue;  // not on the list
+    // The value grows with the difficulty: from 1 on the price of some technologies does not even fit 32 bits.
+    for (int difficulty = 0; difficulty <= 4; ++difficulty) {
+        for (const bool fix : {false, true}) {
+            CAPTURE(difficulty, fix);
+            TurnRules rules = classic_rules();
+            rules.diplomacy.fix_demand_dear_tech = fix;
+            int war = 0;
+            std::vector<int> given;
+            for (int app = 1; app < kResearchApps; ++app) {
+                TurnState s = poor_and_rich(-60);
+                s.difficulty = difficulty;
+                const CommandResult r = apply_command(
+                    s, rules, cmd(Demand{.other = kAi, .kind = 6, .target = static_cast<std::uint16_t>(app)}));
+                if (!r.ok()) {
+                    continue;  // not on the list
+                }
+                war += r.reply == 0xA5 ? 1 : 0;
+                if (r.answer == 1) {
+                    given.push_back(app);
+                }
             }
-            given += r.answer == 1 ? 1 : 0;
-            war += r.reply == 0xA5 ? 1 : 0;
+            CAPTURE(given);
+            CHECK(war > 0);
+            CHECK(given.empty() == fix);  // 1.31: a price that does not fit turns the no into a yes
         }
-        CHECK(war > 0);
-        CHECK((given > 0) == !fix);  // 1.31: a price beyond 16 bits turns the no into a yes
     }
 }
 
