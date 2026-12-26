@@ -29,6 +29,39 @@ bool same_key(const KeyChord& a, const KeyChord& b) noexcept {
     return a.kind == b.kind && a.code == b.code && (punctuation || a.shift == b.shift);
 }
 
+// The letters and signs a screen reacts to itself, beside the actions of kKeyActions. A new letter of a screen gets
+// its place here.
+struct ScreenLetters {
+    std::string_view screen;
+    std::string_view letters;
+    std::string_view english;
+    std::string_view german;
+};
+constexpr std::array<ScreenLetters, 11> kScreenLetters{{
+    {"galaxy-map", "o", "goals of a campaign", "Ziele einer Kampagne"},
+    {"main-menu", "clnmhqao", "main menu", "Hauptmenü"},
+    {"colonies-list", "npfisrbmgdv+-", "list of colonies", "Kolonienliste"},
+    {"planets-list", "12345co+-", "list of planets", "Planetenliste"},
+    {"fleets", "sarluc+-,.", "fleets screen", "Flottenseite"},
+    {"leaders", "pdhscxnk+-,.", "leaders screen", "Anführerseite"},
+    {"races", "ardi", "races screen", "Völkerseite"},
+    {"colony", "bal", "colony", "Kolonie"},
+    {"build", "erdb", "build screen", "Bauliste"},
+    {"ship-design", "lbmosa12345", "ship design", "Schiffsentwurf"},
+    {"tactical", "coasbrwdtz", "battle", "Kampf"},
+}};
+
+// Whether a letter of this scope works on the screen; every other key does wherever its scope says.
+bool letter_works(KeyScope scope, std::string_view screen) noexcept {
+    if (!in_key_scope(scope, screen)) {
+        return false;
+    }
+    if ((scope == KeyScope::help || scope == KeyScope::save) && !is_main_screen(screen)) {
+        return false;  // it may be part of a name being typed there, or an answer
+    }
+    return !is_battle_screen(screen) || scope == KeyScope::battle;  // the battle's own letters
+}
+
 // The action whose key opens and closes the window; empty for every other screen.
 std::string_view window_action(std::string_view screen) noexcept {
     if (screen == "message-log") {
@@ -44,6 +77,7 @@ std::string_view window_action(std::string_view screen) noexcept {
 InputEvent with_key(InputEvent event, const KeyChord& chord) noexcept {
     event.shift = chord.shift;
     event.character = 0;
+    event.sign = 0;
     event.number = 0;
     switch (chord.kind) {
         case KeyChord::Kind::character:
@@ -135,12 +169,22 @@ KeyChord chord_of(const InputEvent& event) noexcept {
 std::optional<InputEvent> apply_key_bindings(std::string_view screen, const InputEvent& event,
                                              const KeyBindings& bindings) {
     const KeyChord pressed = chord_of(event);
+    if (event.type == InputEvent::Type::key_down && (event.ctrl || event.alt) && event.key == Key::character &&
+        screen != kKeyPageName) {
+        // As in the original (docs/re/input-fields.md): Ctrl + D is not D. The page of the keys refuses it in words.
+        InputEvent none = event;
+        none.key = Key::other;
+        none.character = 0;
+        return none;
+    }
     if (event.type != InputEvent::Type::key_down || event.ctrl || event.alt || pressed.none()) {
         return event;
     }
+    const bool shifted = pressed.kind == KeyChord::Kind::character && pressed.shift;
     const bool typed = pressed.kind == KeyChord::Kind::character || pressed.kind == KeyChord::Kind::space;
     const std::string_view closes = window_action(screen);
     bool moved_away = false;
+    bool letter_moved = false;
     for (std::size_t i = 0; i < kKeyActions.size(); ++i) {
         const KeyAction& action = kKeyActions[i];
         for (std::size_t slot = 0; slot < 2; ++slot) {
@@ -149,15 +193,8 @@ std::optional<InputEvent> apply_key_bindings(std::string_view screen, const Inpu
                 same_key(bindings.keys[i][slot], pressed)) {
                 return with_key(event, action.keys[0]);
             }
-            if (!in_key_scope(action.scope[slot], screen)) {
+            if (!(typed ? letter_works(action.scope[slot], screen) : in_key_scope(action.scope[slot], screen))) {
                 continue;
-            }
-            const bool everywhere = action.scope[slot] == KeyScope::help || action.scope[slot] == KeyScope::save;
-            if (everywhere && typed && !is_main_screen(screen)) {
-                continue;  // a letter may be part of a name being typed there, or an answer
-            }
-            if (typed && is_battle_screen(screen) && action.scope[slot] != KeyScope::battle) {
-                continue;  // the battle's own letters
             }
             const KeyChord& own = bindings.keys[i][slot];
             const KeyChord& known = action.keys[slot].none() ? action.keys[0] : action.keys[slot];
@@ -166,9 +203,46 @@ std::optional<InputEvent> apply_key_bindings(std::string_view screen, const Inpu
             }
             moved_away = moved_away ||
                          (!action.keys[slot].none() && same_key(action.keys[slot], pressed) && !same_key(own, pressed));
+            KeyChord plain = pressed;
+            plain.shift = false;
+            letter_moved = letter_moved || (shifted && !action.keys[slot].none() &&
+                                            same_key(action.keys[slot], plain) && !same_key(own, plain));
         }
     }
+    if (!moved_away && letter_moved) {
+        // Many screens take a letter with Shift as the letter: the press counts as the one without Shift.
+        InputEvent plain = event;
+        plain.shift = false;
+        return apply_key_bindings(screen, plain, bindings);
+    }
     return moved_away ? std::nullopt : std::optional{event};
+}
+
+InputEvent with_sign(std::string_view screen, InputEvent event, bool original) noexcept {
+    if (event.type == InputEvent::Type::key_down && event.sign != 0 && !event.ctrl && !event.alt &&
+        (original || screen == "colony" || screen == "build")) {
+        event.key = Key::character;
+        event.character = event.sign;
+    }
+    return event;
+}
+
+// Only a key without Shift hides the letter: with it the letter alone still reaches the screen.
+std::vector<std::string_view> hidden_letters(const KeyBindings& bindings, std::size_t action, std::size_t slot,
+                                             Language language) {
+    std::vector<std::string_view> out;
+    const KeyChord& chord = bindings.keys[action][slot];
+    if (chord.kind != KeyChord::Kind::character || !same_key(chord, key_of(chord.code)) ||
+        chord == kKeyActions[action].keys[slot]) {
+        return out;
+    }
+    for (const ScreenLetters& s : kScreenLetters) {
+        if (s.letters.find(chord.code) != std::string_view::npos &&
+            letter_works(kKeyActions[action].scope[slot], s.screen)) {
+            out.push_back(language == Language::german ? s.german : s.english);
+        }
+    }
+    return out;
 }
 
 // Other actions on the same key on a shared screen.

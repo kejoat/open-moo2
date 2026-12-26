@@ -53,7 +53,7 @@ constexpr std::array<LetterKey, 5> kFleetLetters{{{'a', ComfortAction::mark_all}
                                                   {'o', ComfortAction::same_destination}}};
 
 // The list behind F1.
-constexpr std::array<KeyHelp, 43> kHelp{{
+constexpr std::array<KeyHelp, 44> kHelp{{
     {"F1", "F1", "This list", "Diese Liste", &ComfortFeatures::screen_keys},
     {"C  or  F2", "C  oder  F2", "Colonies", "Kolonien", &ComfortFeatures::screen_keys},
     {"P  or  F3", "P  oder  F3", "Planets", "Planeten", &ComfortFeatures::screen_keys},
@@ -86,6 +86,7 @@ constexpr std::array<KeyHelp, 43> kHelp{{
      &ComfortFeatures::screen_keys},
     {"N / K", "N / K", "Leaders, wide: names / card", "Anführer, breit: Namen / Steckbrief",
      &ComfortFeatures::screen_keys, "leaders_page"},  // keys of that screen alone, not the fleet's N and K
+    {"< / >", "< / >", "Colony, building: next / previous", "Kolonie, Bauen: nächste / vorige", nullptr},
     {"Q", "Q", "Colony, list: build lists", "Kolonie, Liste: Bauvorlagen", &ComfortFeatures::build_lists},
     {"Click, wheel", "Klick, Mausrad", "Battle, wide: ships to move", "Kampf, breit: Schiffe am Zug",
      &ComfortFeatures::battle_tiles},

@@ -610,13 +610,14 @@ void draw_scene(render::Framebuffer8& canvas) {
 }
 
 // A key of the platform as the screens' input event; keys without a meaning become Key::other.
-ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers) noexcept {
+ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers, std::uint32_t sign) noexcept {
     namespace k = platform::keys;
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;
     e.shift = (modifiers & platform::kModShift) != 0;
     e.ctrl = (modifiers & platform::kModCtrl) != 0;
     e.alt = (modifiers & platform::kModAlt) != 0;
+    e.sign = static_cast<char>(sign);
     if (keycode >= k::f1 && keycode <= k::f12) {
         e.key = ui::Key::function;
         e.number = static_cast<std::uint8_t>(keycode - k::f1 + 1);
@@ -5423,7 +5424,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             if (!bound) {
                 return;  // the key was moved away from its action
             }
-            meant = *bound;
+            const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+            meant = ui::with_sign(stack.top()->name(), *bound, classic);
         }
         if (comforts.key(meant)) {
             return;
@@ -5633,7 +5635,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     }
     window.on_session_end([&] { close_window(saves_on_close, false); });
     while (running && (frame_limit == 0 || frame < frame_limit)) {
-        scene = {};                // its picture belongs to a screen that may close now
+        scene = {};  // its picture belongs to a screen that may close now
         note_running_game(session, stack.empty() ? std::string_view{} : stack.top()->name());
         if (options.test_crash) {  // the hidden test option only (#451)
             OPENMOO2_LOG_INFO("app", "--test-crash: crashing now on purpose, a crash report follows");
@@ -5665,7 +5667,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                         deliver_text(e.key);
                         break;
                     }
-                    if (const ui::InputEvent pressed = key_event(e.key, e.modifiers);
+                    if (const ui::InputEvent pressed = key_event(e.key, e.modifiers, e.sign);
                         !(pressed.key == ui::Key::character && (pressed.ctrl || pressed.alt) && !stack.empty() &&
                           stack.top()->takes_text() && !stack.top()->takes_umlauts())) {
                         deliver_key(pressed);  // a name of the game takes no letter pressed with Ctrl or Alt (#874)

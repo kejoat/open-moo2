@@ -45,6 +45,7 @@ struct InputEvent {
     Type type = Type::key_down;
     Key key = Key::other;
     char character = 0;       // Key::character
+    char sign = 0;            // key_down: '<' or '>' when the press writes it, on whichever key (ui::with_sign)
     std::uint8_t number = 0;  // Key::function: 1..12
     bool shift = false;
     bool ctrl = false;

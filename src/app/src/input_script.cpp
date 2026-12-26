@@ -105,7 +105,7 @@ std::string parse_key(std::string_view text, ui::InputEvent& e) {
         }
     }
     if (name.size() == 1 && ((name[0] >= 'a' && name[0] <= 'z') || (name[0] >= '0' && name[0] <= '9') ||
-                             name[0] == '+' || name[0] == '-')) {
+                             std::string_view{"+-<>,./"}.find(name[0]) != std::string_view::npos)) {
         e.key = ui::Key::character;
         e.character = name[0];
         return {};
@@ -121,7 +121,9 @@ std::string parse_key(std::string_view text, ui::InputEvent& e) {
         }
     }
     return std::format(
-        "unknown key '{}' (a named key, a pad_ key, f1..f12, a lower-case letter, a digit, +, - or an umlaut)", text);
+        "unknown key '{}' (a named key, a pad_ key, f1..f12, a lower-case letter, a digit, one of + - < > , . / or an "
+        "umlaut)",
+        text);
 }
 
 // The keys of the number pad by their names in a script; 0 = none of them.

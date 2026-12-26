@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <iterator>
 #include <string>
 
 #include "openmoo2/core/log.hpp"
@@ -95,6 +96,16 @@ std::optional<std::pair<std::size_t, std::size_t>> KeyPageScreen::cell_at(render
     return std::nullopt;
 }
 
+// Who else uses the key of a cell: other actions, then the screens that have the letter themselves.
+std::vector<std::string_view> KeyPageScreen::rivals(std::size_t action, std::size_t slot) const {
+    std::vector<std::string_view> out;
+    for (const std::size_t other : key_conflicts(bindings_, action, slot)) {
+        out.push_back(language_ == Language::german ? kKeyActions[other].german : kKeyActions[other].english);
+    }
+    std::ranges::copy(hidden_letters(bindings_, action, slot, language_), std::back_inserter(out));
+    return out;
+}
+
 // The line below the list: what to do, or who else uses the pointed key.
 std::string KeyPageScreen::note() const {
     const bool de = language_ == Language::german;
@@ -107,12 +118,11 @@ std::string KeyPageScreen::note() const {
                   : "Press the new key. Delete: no key, Esc: cancel.";
     }
     if (focus_) {
-        const std::vector<std::size_t> others = key_conflicts(bindings_, focus_->first, focus_->second);
+        const std::vector<std::string_view> others = rivals(focus_->first, focus_->second);
         if (!others.empty()) {
             std::string out = de ? "Doppelt belegt, auch: " : "Used twice, also by: ";
             for (std::size_t k = 0; k < others.size(); ++k) {
-                const KeyAction& a = kKeyActions[others[k]];
-                out += std::string{k == 0 ? "" : ", "} + std::string{de ? a.german : a.english};
+                out += std::string{k == 0 ? "" : ", "} + std::string{others[k]};
             }
             return out;
         }
@@ -147,6 +157,13 @@ void KeyPageScreen::reset_action(std::size_t action) {
     }
 }
 
+// The list was scrolled under the mark: it goes to the nearest line in sight.
+void KeyPageScreen::focus_in_sight() {
+    if (focus_) {
+        focus_->first = scroller_.nearest_seen(focus_->first);
+    }
+}
+
 // While a cell waits, the next key is bound; else arrows move and Enter starts.
 Transition KeyPageScreen::key(const InputEvent& e) {
     if (waiting_) {
@@ -170,7 +187,8 @@ Transition KeyPageScreen::key(const InputEvent& e) {
     constexpr auto kPage = static_cast<std::int32_t>(kKeyPageLines) - 1;
     const auto move = [&](int rows, int slots) {
         const auto last = static_cast<int>(kKeyActions.size()) - 1;
-        const int row = focus_ ? std::clamp(static_cast<int>(focus_->first) + rows, 0, last) : 0;
+        const int row =
+            focus_ ? std::clamp(static_cast<int>(focus_->first) + rows, 0, last) : static_cast<int>(scroller_.first());
         const int slot = focus_ ? std::clamp(static_cast<int>(focus_->second) + slots, 0, 1) : 0;
         focus_ = std::pair{static_cast<std::size_t>(row), static_cast<std::size_t>(slot)};
         scroller_.show(focus_->first);
@@ -198,6 +216,9 @@ Transition KeyPageScreen::key(const InputEvent& e) {
         case Key::enter:
         case Key::space:
             waiting_ = focus_;
+            if (!focus_) {
+                move(0, 0);  // nothing is marked yet: the first line in sight
+            }
             break;
         case Key::del:
             if (focus_) {
@@ -206,9 +227,11 @@ Transition KeyPageScreen::key(const InputEvent& e) {
             break;
         case Key::page_up:
             scroller_.scroll_by(-kPage);
+            focus_in_sight();
             break;
         case Key::page_down:
             scroller_.scroll_by(kPage);
+            focus_in_sight();
             break;
         default:
             break;
@@ -255,7 +278,17 @@ Transition KeyPageScreen::handle(const InputEvent& e) {
     if (const auto clicked = buttons_.handle(e)) {
         return press(kPageButtons[*clicked]);
     }
-    if (button_held || buttons_.active() || scroller_.handle(e)) {
+    if (button_held || buttons_.active()) {
+        return Transition::stay();
+    }
+    if (scroller_.handle(e)) {
+        if (!waiting_) {
+            // With the wheel another cell is under the pointer now.
+            if (const auto cell = cell_at(e.pos); cell && e.type == InputEvent::Type::mouse_wheel) {
+                focus_ = cell;
+            }
+            focus_in_sight();
+        }
         return Transition::stay();
     }
     if (e.type == InputEvent::Type::mouse_move) {
@@ -313,7 +346,7 @@ void KeyPageScreen::draw(Surface& surface) {
         painter.text(kLabel, {kPanel.at.x + kKeyPageNameLeft, r.y + kTextDown}, de ? action.german : action.english);
         for (std::size_t slot = 0; slot < 2; ++slot) {
             const std::pair cell{i, slot};
-            const bool twice = !key_conflicts(bindings_, i, slot).empty();
+            const bool twice = !rivals(i, slot).empty();
             std::string text = waiting_ == cell ? "?" : key_cell_text(bindings_.keys[i][slot], language_);
             if (twice) {
                 text += " !";  // a sign, not only the colour

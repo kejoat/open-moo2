@@ -5,6 +5,7 @@
 // languages (MOO2_LBX_DIR, owner's PC only).
 #include "openmoo2/ui/native_look.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 #include <string>
@@ -313,6 +314,29 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
                 CHECK(painter.width(body, "(" + ui::key_cell_text(chord, lang) + ")") <= first.w);
             }
         }
+        // What the page says of a key used twice, for every letter on every action (#1298).
+        std::size_t note_lines = 0;
+        for (std::size_t row = 0; row < kKeyActions.size(); ++row) {
+            for (std::size_t slot = 0; slot < 2; ++slot) {
+                for (char c = 'a'; c <= 'z'; ++c) {
+                    KeyBindings keys;
+                    keys.keys[row][slot] = key_of(c);
+                    ui::KeyPageScreen page(nullptr, keys, lang, {});
+                    ui::InputEvent press;
+                    press.key = ui::Key::down;
+                    for (std::size_t n = 0; n <= row; ++n) {
+                        (void)page.handle(press);
+                    }
+                    press.key = ui::Key::right;
+                    for (std::size_t n = 0; n < slot; ++n) {
+                        (void)page.handle(press);
+                    }
+                    REQUIRE(page.focus() == std::pair{row, slot});
+                    note_lines = std::max(note_lines, painter.wrap(body, page.note(), ui::kPageTextWidth).size());
+                }
+            }
+        }
+        CHECK(note_lines <= 3);
         for (const ui::KeyHelp& line : ui::key_help()) {
             INFO("key: " << line.english);
             const bool german = lang == Language::german;

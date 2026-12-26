@@ -8,7 +8,8 @@ In the Remake every action the program reaches with a key can get other keys: se
 One line per action with two keys. A click on a key waits for the new one (Esc cancels, Delete gives the key up); a
 right click on a line gives the action the program's own keys back; Default does so for every action. Accept keeps the keys, Cancel brings the old ones back. A key that two
 actions use on the same screen is marked with "!" and another colour, and the text below the list names the other
-action. F10, F11, Alt+Enter, Esc, Enter and the arrow keys cannot be chosen.
+action. The same for a key that hides a letter of a screen itself, such as S (SCRAP) on the fleets screen (#1298): the text names the
+screen. A key with Shift hides nothing, the letter alone still works there. The list never scrolls away from its mark (#1387). F10, F11, Alt+Enter, Esc, Enter and the arrow keys cannot be chosen.
 
 ## The number pad
 
@@ -50,6 +51,8 @@ The characters of a name are the original's own codes, so saves stay readable fo
 
 The screens and the comforts know only the program's own keys. `ui::apply_key_bindings` turns a pressed key into the
 key of the action it is bound to, before anything sees the press, and drops a key that was moved away from its action.
+A letter that was moved away does nothing with Shift either, unless Shift + letter is an action's own key (Shift + T). A letter, digit or sign
+with Ctrl or Alt held is no key (both modes, as in the original).
 Each key works on the screens its action belongs to (`KeyScope`): a letter for the galaxy map does nothing to a name
 being typed elsewhere. The list of keys (F1) shows the player's keys, its second column moving right for long ones (which are then written shorter, "Umsch.+B"); the tooltips name no keys. An action without a key
 has a dash there ("- / N", #884); a line whose keys belong to one screen alone names that in `KeyHelp::action` and keeps its letters (#883).
@@ -59,6 +62,13 @@ has a dash there ("- / N", #884); a line whose keys belong to one screen alone n
 the tutorial are always right. The comments of the settings file show the program's own keys and name the lines of the player's. Keys that
 cannot be chosen and those of one screen alone (N and K on the leaders screen, E in the list of notes) are written as they are.
 A test in `tests/ui/key_map_test.cpp` looks for fixed letters in all texts of the program.
+
+The letters the screens react to themselves stand in `kScreenLetters` (`ui/key_map.cpp`), only for the "!": **a new letter of a screen
+gets its place there**.
+
+**`<` and `>`** lie on another key on every keyboard. The window reports the sign a press writes beside the key (`platform::Event::sign`);
+`ui::with_sign` makes a key of it on the colony and the build screen, after the player's own keys. In Classic it does so on every
+screen, as the original sees only the character; in the Remake a comma with Shift stays a comma elsewhere.
 
 The table of actions is `core/key_bindings.hpp` (`kKeyActions`); a new key of the program gets a line there and, for
 F1, one in `ui/comfort_keys.cpp`.

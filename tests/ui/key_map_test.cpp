@@ -377,6 +377,131 @@ TEST_CASE("keys: the number pad is the same key as the one above the letters (#8
     CHECK(last.keys[row][0] == key_of('7'));
 }
 
+TEST_CASE("keys: < and > are keys of the colony screens, in Classic everywhere (#1387)", "[ui][keys]") {
+    ui::InputEvent comma = letter(',', true);  // the American comma with Shift
+    comma.sign = '<';
+    CHECK(ui::with_sign("colony", comma, false).character == '<');
+    CHECK(ui::with_sign("build", comma, false).character == '<');
+    CHECK(ui::with_sign("fleets", comma, false).character == ',');  // the Remake: still the key of the next fleet
+    CHECK(ui::with_sign("fleets", comma, true).character == '<');
+    comma.ctrl = true;
+    CHECK(ui::with_sign("colony", comma, true).character == ',');
+    // The player's own key goes first.
+    comma.ctrl = false;
+    KeyBindings keys;
+    keys.keys[action("build_lists")][0] = key_of(',', true);
+    const auto bound = ui::apply_key_bindings("colony", comma, keys);
+    REQUIRE(bound.has_value());
+    CHECK(ui::with_sign("colony", *bound, false).character == 'q');
+}
+
+TEST_CASE("keys: a letter with Ctrl or Alt held is no key of a screen (#1387)", "[ui][keys]") {
+    for (const std::string_view screen : {"galaxy-map", "colony", "ship-design", "main-menu"}) {
+        for (const bool alt : {false, true}) {
+            ui::InputEvent e = letter('d');
+            (alt ? e.alt : e.ctrl) = true;
+            const auto seen = ui::apply_key_bindings(screen, e, KeyBindings{});
+            REQUIRE(seen.has_value());
+            CHECK(seen->key == ui::Key::other);
+            CHECK(seen->character == 0);
+        }
+    }
+    // The page of the keys still sees it, to say that it cannot be chosen; Alt with a function key is a key of Classic.
+    ui::InputEvent e = letter('d');
+    e.ctrl = true;
+    CHECK(ui::apply_key_bindings(ui::kKeyPageName, e, KeyBindings{})->character == 'd');
+    ui::InputEvent alt_f5 = f(5);
+    alt_f5.alt = true;
+    CHECK(ui::apply_key_bindings("galaxy-map", alt_f5, KeyBindings{})->key == ui::Key::function);
+}
+
+TEST_CASE("keys: a letter moved away is dead with Shift, too (#1387)", "[ui][keys]") {
+    KeyBindings keys;
+    keys.keys[action("colonies")] = {key_of('k'), key_f(2)};
+    CHECK_FALSE(ui::apply_key_bindings("galaxy-map", letter('c', true), keys));
+    // Another action has the letter now: with Shift it is the same one.
+    keys.keys[action("planets")] = {key_of('c'), key_f(3)};
+    REQUIRE(ui::apply_key_bindings("galaxy-map", letter('c', true), keys));
+    CHECK(ui::apply_key_bindings("galaxy-map", letter('c', true), keys)->character == 'p');
+    // Shift + T has an action of its own: it stays when T is moved, and moved itself it never ends the turn.
+    keys = {};
+    keys.keys[action("end_turn")][0] = key_of('x');
+    REQUIRE(ui::apply_key_bindings("galaxy-map", letter('t', true), keys));
+    CHECK(ui::apply_key_bindings("galaxy-map", letter('t', true), keys)->shift);
+    keys = {};
+    keys.keys[action("run_turns")][0] = key_of('x', true);
+    CHECK_FALSE(ui::apply_key_bindings("galaxy-map", letter('t', true), keys));
+    // Without own keys nothing changes.
+    CHECK(ui::apply_key_bindings("galaxy-map", letter('c', true), KeyBindings{})->shift);
+}
+
+TEST_CASE("keys: the page warns of a key that hides a letter of a screen (#1298)", "[ui][keys]") {
+    using Names = std::vector<std::string_view>;
+    const auto hidden = [](std::string_view id, std::size_t slot, KeyChord chord) {
+        KeyBindings keys;
+        keys.keys[action(id)][slot] = chord;
+        return ui::hidden_letters(keys, action(id), slot, Language::english);
+    };
+    CHECK(hidden("fleet_armed", 0, key_of('s')) == Names{"fleets screen"});
+    CHECK(hidden("colonies", 1, key_of('o')) == Names{"goals of a campaign", "list of planets"});
+    CHECK(hidden("undo", 0, key_of('d')) == Names{"list of colonies", "leaders screen", "races screen"});
+    CHECK(hidden("quick_load", 0, key_of('n')) == Names{"main menu", "list of colonies", "leaders screen"});
+    // The screen still gets the letter alone, or never sees this key.
+    CHECK(hidden("fleet_armed", 0, key_of('s', true)).empty());
+    CHECK(hidden("colonies", 0, key_of('s')).empty());  // on the map only
+    CHECK(hidden("build_lists", 0, key_of('c')).empty());
+    CHECK(hidden("undo", 0, key_f(7)).empty());
+    for (std::size_t i = 0; i < kKeyActions.size(); ++i) {
+        for (std::size_t slot = 0; slot < 2; ++slot) {
+            INFO(kKeyActions[i].id << " slot " << slot);
+            CHECK(ui::hidden_letters(KeyBindings{}, i, slot, Language::german).empty());
+        }
+    }
+    // The text below the list says it.
+    KeyBindings keys;
+    const std::size_t row = action("colonies");
+    keys.keys[row][1] = key_of('1');
+    ui::KeyPageScreen page(nullptr, keys, Language::english, {});
+    const render::Rect cell = ui::key_page_cell_rect(row, 1);
+    ui::InputEvent move = click({cell.x + 2, cell.y + 2});
+    move.type = ui::InputEvent::Type::mouse_move;
+    (void)page.handle(move);
+    CHECK(page.note() == "Used twice, also by: list of planets");
+}
+
+TEST_CASE("keys: the mark of the page is always in sight (#1387)", "[ui][keys]") {
+    KeyBindings last;
+    ui::KeyPageScreen page(nullptr, KeyBindings{}, Language::english, [&](const KeyBindings& k) { last = k; });
+    // Nothing is marked at first: Enter marks the first line, then it asks for the key.
+    (void)page.handle(press(ui::Key::enter));
+    REQUIRE(page.focus());
+    CHECK(page.focus()->first == 0);
+    CHECK_FALSE(page.waiting());
+    (void)page.handle(press(ui::Key::page_down));
+    REQUIRE(page.scroller().first() > 0);
+    CHECK(page.focus()->first == page.scroller().first());
+    (void)page.handle(press(ui::Key::enter));
+    CHECK(page.waiting() == page.focus());
+    (void)page.handle(f(5));
+    CHECK(last.keys[0] == KeyBindings{}.keys[0]);
+    CHECK(last.keys[page.focus()->first][0] == key_f(5));
+    // Back up with the mark at the bottom.
+    (void)page.handle(press(ui::Key::page_down));
+    for (int n = 0; n < 40; ++n) {
+        (void)page.handle(press(ui::Key::down));
+    }
+    CHECK(page.focus()->first == kKeyActions.size() - 1);
+    (void)page.handle(press(ui::Key::page_up));
+    CHECK(page.focus()->first == page.scroller().first() + ui::kKeyPageLines - 1);
+    // The wheel marks the cell that comes under the pointer.
+    const render::Rect cell = ui::key_page_cell_rect(2, 1);
+    ui::InputEvent wheel = click({cell.x + 2, cell.y + 2}, ui::MouseButton::middle);
+    wheel.type = ui::InputEvent::Type::mouse_wheel;
+    wheel.wheel = 1;
+    (void)page.handle(wheel);
+    CHECK(page.focus() == std::pair{page.scroller().first() + 2, std::size_t{1}});
+}
+
 TEST_CASE("keys: a key used twice names both actions", "[ui][keys]") {
     KeyBindings keys;
     for (std::size_t i = 0; i < kKeyActions.size(); ++i) {

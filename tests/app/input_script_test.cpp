@@ -6,6 +6,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
+#include <string>
+#include <string_view>
 
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
@@ -130,6 +132,17 @@ TEST_CASE("input script: a click at a pixel of the window (#454)", "[app][input-
     CHECK(r->events[0].unseen());
     CHECK(error_of("at 1 window_click 5\n") == "s.txt:1: 'window_click' takes x y");
     CHECK(error_of("at 1 window_click -1 5\n").starts_with("s.txt:1: x must be a whole number"));
+}
+
+TEST_CASE("input script: the signs that are keys of the original (#1387)", "[app][input-script]") {
+    for (const char c : std::string_view{"<>,./+-"}) {
+        const auto r = app::parse_input_script(std::string{"at 1 key "} + c + "\n", "s.txt");
+        INFO(c);
+        REQUIRE(r);
+        REQUIRE(r->events.size() == 1);
+        CHECK(r->events[0].event.key == ui::Key::character);
+        CHECK(r->events[0].event.character == c);
+    }
 }
 
 TEST_CASE("input script: errors name file, line and value", "[app][input-script]") {

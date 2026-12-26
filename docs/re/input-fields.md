@@ -133,7 +133,9 @@ Rectangles as x, y, width x height.
 - boarding refused: one field over the whole screen, Escape and Enter close it.
 - **a letter with Ctrl or Alt held does nothing** (*verified* 2026-12-25, English 1.31, headless DOSBox, #1199: S, B, O, C, W, A, Z, T, D, R with Ctrl, with
   Alt and with both; S alone and with Shift works). The low byte of the word is then 1 to 26 or 0, no letter. Ctrl + `[` arrives as Escape (0x1A1B) and
-  closed the options panel. Other screens were not tried.
+  closed the options panel. The same (*verified* 2026-12-26, each with Ctrl and
+  with Alt, #1394) on the map (C, P, F, L, R, I, G, T, D), in the GAME menu (S, L, N, Q, O) and in the colonies list (its seven
+  letters for sorting; Ctrl + `[` closes the list as Escape does). Other screens: *hypothesis*, they take the same word.
 
 ## The number pad
 
