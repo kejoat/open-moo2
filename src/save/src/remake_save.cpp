@@ -1563,11 +1563,12 @@ static void keep_sidecar_lines(const Sidecar& settings, RemakeMeta& meta, std::s
     std::size_t lost = 0;
     for (const auto& [key, value] : settings.unknown) {
         std::string line = std::format("{} {} {}", settings.format_version, key, value);
-        if (!is_text_value(line) || line.size() > room) {
+        const std::size_t cost = kSidecarLineKey.size() + line.size() + 2;  // with the blank and the line's end
+        if (!is_text_value(line) || cost > room) {
             ++lost;
             continue;
         }
-        room -= line.size();
+        room -= cost;
         meta.unknown.emplace_back(kSidecarLineKey, std::move(line));
     }
     if (lost != 0) {
