@@ -78,12 +78,14 @@ struct Event {
     // key_down: SDL keycode (keys:: constants; letters and digits are their ASCII code). A key of the number pad comes
     // with the code of the key it stands for (pad_key). text: the character, a Unicode code point.
     std::uint32_t key = 0;
-    std::uint8_t modifiers = 0;   // key_down: kMod* bits
-    bool pad_extra = false;       // key_down: a key of the number pad the original gets nothing from (PadKey::extra)
-    render::Point pos{};          // mouse events: position in window pixels (the same units as output_size())
-    std::uint8_t button = 0;      // mouse_down / mouse_up: 1 left, 2 middle, 3 right
-    std::int32_t wheel = 0;       // mouse_wheel: rows scrolled, positive = up (away from the user)
-    std::int32_t wheel_part = 0;  // the same in 120ths of a row: a touch pad sends far less than one row at a time
+    std::uint8_t modifiers = 0;  // key_down: kMod* bits
+    bool pad_extra = false;      // key_down: a key of the number pad the original gets nothing from (PadKey::extra)
+    render::Point pos{};         // mouse events: position in window pixels (the same units as output_size())
+    std::uint8_t button = 0;     // mouse_down / mouse_up: 1 left, 2 middle, 3 right
+    // mouse_wheel: whole rows scrolled, positive = up (away from the user). 0 while the small steps of a touch pad have
+    // not made up a row yet.
+    std::int32_t wheel = 0;
+    std::int32_t wheel_part = 0;  // what this event alone scrolled, in 120ths of a row
     bool by_system = false;       // quit: the system ends the program (a signal), so nobody can answer a question
 };
 
