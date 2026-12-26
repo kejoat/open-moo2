@@ -36,8 +36,9 @@ enum EventState : std::uint8_t {
 };
 
 // opt.events.come_again (#1284): so many turns after an event is over its kind can come again. The slot counts in its
-// timer, which nothing reads in a slot that is over: kWaitBase + the turns left. No timer of a running event gets
-// there, so a slot closed by any other routine, or in a game from before the switch, is seen as new and starts to wait.
+// timer, which nothing reads in a slot that is over: kWaitBase + the turns left. The timer of a running event is
+// held at kWaitBase (only a plague gets there), so a slot closed by any other routine is seen as new and starts to
+// wait.
 inline constexpr int kComeAgainAfter = 20;
 inline constexpr int kWaitBase = 100;
 
