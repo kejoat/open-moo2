@@ -151,7 +151,7 @@ std::string replay(const Case& c, std::map<std::string, int>& kinds) {
         return "parse: " + (start ? end.error() : start.error());
     }
     TacticalState& s = start->state;
-    TacticalBattle b(s, rules.combat, rules.tactical, start->pictures);
+    TacticalBattle b(s, rules.combat, rules.tactical, start->pictures, {});
     std::size_t next = 0;
     int rounds = 0;
     while (b.unsupported().empty()) {
@@ -226,7 +226,8 @@ std::unique_ptr<Battle> human_battle() {
     }
     s.auto_attacker = 0;
     s.auto_defender = 0;
-    out->b = std::make_unique<TacticalBattle>(s, classic().combat, classic().tactical, out->file.pictures);
+    out->b = std::make_unique<TacticalBattle>(s, classic().combat, classic().tactical, out->file.pictures,
+                                              sim::TacticalOptions{});
     for (int k = 0; k < 200 && !out->b->waiting(); ++k) {
         REQUIRE(out->b->step() != TacticalBattle::Step::round_over);
     }

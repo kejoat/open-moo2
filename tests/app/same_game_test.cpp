@@ -96,17 +96,22 @@ save::SaveFile warlike_game(std::size_t humans) {
     return std::move(*built);
 }
 
+// The rule tables of the source, as they were read.
+const std::shared_ptr<const content::GameRules>& raw_tables() {
+    static const auto kRules = [] {
+        auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+        REQUIRE(loaded.has_value());
+        return std::make_shared<const content::GameRules>(std::move(*loaded));
+    }();
+    return kRules;
+}
+
 // A program that plays such a game.
 class Program {
 public:
     Program(const fs::path& data, save::SaveFile game, std::vector<std::string> rules, const ComfortSettings& stored,
             bool classic = false) {
-        static const auto kRules = [] {
-            auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
-            REQUIRE(loaded.has_value());
-            return std::make_shared<const content::GameRules>(std::move(*loaded));
-        }();
-        s.rules = kRules;
+        s.rules = raw_tables();
         s.files = std::make_unique<content::DataFiles>(data);
         REQUIRE(s.files->error().empty());
         app::open_assets(s);
@@ -144,7 +149,7 @@ public:
         if (s.save->players[empire].raw[kResearchField] == 0) {
             auto research = save::to_research_state(*s.save, "same game");
             REQUIRE(research.has_value());
-            const auto choices = sim::Research(*research, s.rules->research).human_choices(empire);
+            const auto choices = sim::Research(*research, play_rules(s)->research).human_choices(empire);
             REQUIRE(choices.has_value());
             if (!choices->empty()) {
                 const auto& pick = (*choices)[roll % choices->size()];
@@ -587,7 +592,7 @@ void by_another_program(Program& p, std::uint32_t turns) {
 
 // The player starts the program with other rule tables, or with his own again, and loads the game.
 void with_tables(Program& p, const std::string& hash) {
-    auto other = std::make_shared<content::GameRules>(*p.s.rules);
+    auto other = std::make_shared<content::GameRules>(*raw_tables());
     other->rules_hash = hash;
     p.s.rules = std::move(other);
     save_and_load(p);
@@ -667,7 +672,7 @@ TEST_CASE("replay: another program goes on with a recorded game (#1102)", "[app]
     using Kind = app::ReplayEntry::Kind;
     const fs::path data = test::make_galaxy_data("openmoo2-replay-programs");
     const auto p = recorded(data);
-    const std::string own = p->s.rules->rules_hash;
+    const std::string own = p->s.rules.identity().rules_hash;
     const std::string other(64, 'a');
     const auto record = [&p]() -> const app::ReplayRecord& { return *p->s.replay.record(); };
 
@@ -761,7 +766,7 @@ TEST_CASE("replay: another program goes on with a recorded game (#1102)", "[app]
     }
     SECTION("an update brings new rule tables: the running game is recorded anew from there") {
         // The game began with the tables of the program before; nobody has those any more.
-        auto before = std::make_shared<content::GameRules>(*p->s.rules);
+        auto before = std::make_shared<content::GameRules>(*raw_tables());
         before->rules_hash = other;
         p->s.rules = before;
         p->s.replay.load(p->s, {});
@@ -1125,7 +1130,7 @@ TEST_CASE("turns: whoever changes how they are calculated raises the number (#11
     REQUIRE(file.recommended.size() > 30);
     REQUIRE(file.none.size() > 5);
     const std::string rules_now =
-        Program(test::make_galaxy_data("openmoo2-turn-number"), warlike_game(1), {}, {}).s.rules->rules_hash;
+        Program(test::make_galaxy_data("openmoo2-turn-number"), warlike_game(1), {}, {}).s.rules.identity().rules_hash;
     const bool same_tables = rules_now == file.rules;
     const Results now = play_the_guard(file);
     const std::string renew =
@@ -1165,7 +1170,8 @@ TEST_CASE("turns: write tests/app/turn_calculation.txt", "[.write-turn-calculati
     const auto registry = sim::rule_option_registry();
     file.recommended = sim::saved_options(registry, recommended_rules());
     file.none = sim::saved_options(registry, {});
-    file.rules = Program(test::make_galaxy_data("openmoo2-turn-number"), warlike_game(1), {}, {}).s.rules->rules_hash;
+    file.rules =
+        Program(test::make_galaxy_data("openmoo2-turn-number"), warlike_game(1), {}, {}).s.rules.identity().rules_hash;
     std::string text =
         "# How turns are calculated (#1102, src/sim/include/openmoo2/sim/turn_calculation.hpp, "
         "docs/design/replay.md).\n"

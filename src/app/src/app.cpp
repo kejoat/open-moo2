@@ -83,7 +83,6 @@
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/paths.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/content/warnings.hpp"
 #include "openmoo2/core/crash.hpp"
 #include "openmoo2/core/game_format.hpp"
@@ -821,9 +820,9 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
         sc.invader_prices = format_invader_prices(*session.invader_prices);
     }
     if (session.rules) {
-        sc.ruleset = session.rules->ruleset;
-        sc.rules_hash = session.rules->rules_hash;
-        sc.own_rules = session.rules->own;
+        sc.ruleset = session.rules.identity().ruleset;
+        sc.rules_hash = session.rules.identity().rules_hash;
+        sc.own_rules = session.rules.identity().own;
     }
     return sc;
 }
@@ -898,10 +897,6 @@ std::filesystem::path game_save_path(const Session& session, const std::filesyst
     return dir / file;
 }
 
-// Declared here, defined with the turn further down.
-static std::unique_ptr<sim::TurnRules> make_turn_rules(const content::GameRules& g,
-                                                       std::span<const std::string> options = {});
-
 // Works out anew what the empires make whose colonies lost their surplus (`crowded`) or were put right otherwise
 // (`mended`), and says so in the log. Only colonies of humans stay in `crowded`: nobody is told about the others.
 // Returns what went wrong.
@@ -924,7 +919,7 @@ static std::string calculate_mended(const Session& session, save::LoadedSave& lo
         if (loaded.sidecar) {
             options = loaded.sidecar->options;
         }
-        const auto rules = make_turn_rules(*session.rules, options);
+        const auto rules = rules_of_file(session, options);
         std::set<int> owners(mended.begin(), mended.end());
         for (const save::CrowdedColony& c : crowded) {
             owners.insert(c.owner);
@@ -989,7 +984,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     }
     // The rules of the save (#936): what this program cannot give refuses it, before the running game is given up.
     const auto rules_of_save = [&](Language language) {
-        return check_saved_rules(*save_read, session.rules.get(), language,
+        return check_saved_rules(*save_read, session.rules, language,
                                  session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic);
     };
     const SavedRules saved_rules = rules_of_save(session.language);
@@ -1253,14 +1248,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     return map;
 }
 
-// The galaxy view follows the rule options of the running game (opt.view.cloaked_ships_stay_hidden).
-sim::ViewOptions session_view_options(const Session& session) {
-    const auto ids = active_rule_options(session);
-    sim::ViewOptions out = sim::view_options_from(std::vector<std::string>(ids.begin(), ids.end()));
-    out.orders_of_others_hidden = session.game_mode == save::SidecarMode::modern;
-    return out;
-}
-
 // The viewer's view of the loaded save; nullopt without one.
 std::optional<sim::GalaxyView> session_galaxy_view(const Session& session) {
     if (!session.save) {
@@ -1420,8 +1407,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         return ui::Transition::push(std::move(*box));
     });
     // The other pictures of the right panel: tax rate, command summary, freighters, help (#243).
-    install_map_boxes(session, *map,
-                      [&session] { return make_turn_rules(*session.rules, active_rule_options(session)); });
+    install_map_boxes(session, *map, [&session] { return play_rules(session); });
     // The PLANETS button opens the planets list.
     map->set_planets_handler([&session]() -> ui::Transition {
         auto list = open_planets_list(session);
@@ -1632,40 +1618,6 @@ void apply_settings(Session& session, const ComfortSettings& effective) {
     session.keys = effective.keys;
 }
 
-std::span<const std::string> active_rule_options(const Session& session) {
-    if (session.sidecar) {
-        return session.sidecar->options;
-    }
-    return {};
-}
-
-// On the heap: the tables are about 27 KiB (issue #232), too much to pass by value on a 1 MiB stack, also on the
-// turn's worker thread.
-static std::unique_ptr<sim::TurnRules> make_turn_rules(const content::GameRules& g,
-                                                       std::span<const std::string> options) {
-    auto r = std::make_unique<sim::TurnRules>();
-    r->economy = g.economy;
-    r->research = g.research;
-    r->diplomacy = g.diplomacy;
-    r->espionage = g.espionage;
-    r->leaders = g.leaders;
-    r->events = g.events;
-    r->council = g.council;
-    r->movement = g.movement;
-    r->ai = g.ai;
-    r->design = g.design;
-    r->crew = g.combat.crew;
-    // The battles of step 25 and the AI ratings of the data pass read the combat tables (#187).
-    r->combat = g.combat;
-    r->tactical = g.tactical;
-    r->tactical_setup = g.tactical_setup;
-    r->picks_again = g.picks_again;
-    r->small = g.turn_small;
-    r->endgame = g.endgame;
-    sim::apply_rule_fixes(*r, options);  // the chosen fixes (#194); none = the original 1.31 rules
-    return r;
-}
-
 // Whether the player is told now that a save does not work: at first and then every ten turns. `told`: when he was told
 // last, 0 = never; another game may have begun since.
 static bool tell_again(std::int32_t& told, std::int64_t stardate_x10) {
@@ -1775,7 +1727,7 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     }
     // Whether the order drew random numbers matters to the undo.
     const std::uint32_t generator = state->rng.seed();
-    const auto rules = make_turn_rules(*session.rules, active_rule_options(session));
+    const auto rules = play_rules(session);
     const sim::JobMemory jobs_before = jobs_remembered(session, *state, *rules);
     const bool fresh_jobs = !own_jobs(session);
     state->economy_shell.job_memory = jobs_before;
@@ -1834,8 +1786,7 @@ ui::GalaxyMapScreen::ValuesSource map_values_source(Session& session) {
         if (of != session.save) {
             of = session.save;
             values.reset();
-            auto fresh =
-                save::to_map_values(*of, session.viewer, session_turn_rules(session)->research, session.save_name);
+            auto fresh = save::to_map_values(*of, session.viewer, play_rules(session)->research, session.save_name);
             if (fresh) {
                 values = *fresh;
             } else {
@@ -1886,8 +1837,7 @@ std::optional<sim::MovePlan> plan_ships(const Session& session, const std::vecto
     if (!state) {
         return std::nullopt;
     }
-    return sim::plan_move(*state, *make_turn_rules(*session.rules), session.viewer, ships,
-                          static_cast<std::uint8_t>(star));
+    return sim::plan_move(*state, *play_rules(session), session.viewer, ships, static_cast<std::uint8_t>(star));
 }
 
 namespace {
@@ -2059,7 +2009,7 @@ Expected<std::shared_ptr<const ui::StarSystemPopupArt>, std::string> system_box_
     }
     if (session.rules) {
         if (auto state = save::to_economy_state(game, session.save_name)) {
-            save::fill_viewer_populations(*system, game, sim::Economy(*state, session.rules->economy));
+            save::fill_viewer_populations(*system, game, sim::Economy(*state, play_rules(session)->economy));
         }
     }
     // The fleet strip of the box needs the galaxy map's visibility rules: derive the view from the save again.
@@ -2393,7 +2343,8 @@ std::string colony_figures_text(Session& session, const MapBoxes& boxes, std::ui
         return text;
     }
     const bool fixed = rule_option_on(session, "fix.ui.planet_numbers");
-    const sim::ColonyOutlook o = sim::colony_outlook(*state, session.rules->economy, planet, session.viewer, fixed);
+    const sim::ColonyOutlook o =
+        sim::colony_outlook(*state, play_rules(session)->economy, planet, session.viewer, fixed);
     constexpr std::string_view left =
                                    "\x1A"
                                    "0",
@@ -2859,8 +2810,8 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
                            .special = p.special,
                            .max_population = 0};
     if (session.rules) {
-        if (auto list = save::to_colonies_list_view(*session.save, c.owner, session.rules->economy, session.save_name,
-                                                    session_view_options(session))) {
+        if (auto list = save::to_colonies_list_view(*session.save, c.owner, play_rules(session)->economy,
+                                                    session.save_name, session_view_options(session))) {
             for (const auto& row : list->rows) {
                 if (row.colony == colony) {
                     facts.max_population = row.max_population;
@@ -2949,13 +2900,13 @@ void set_own_help(Session& session) {
     }
     constexpr unsigned kGermanData = 1;
     const Language language = session.assets->language() == kGermanData ? Language::german : Language::english;
-    session.assets->set_own_help(
-        [rules = session.rules, hulls = std::move(hulls), language](std::size_t record) -> std::optional<std::string> {
-            if (record != sim::kBuildingHelpRecord[ui::kMinefieldBuilding]) {
-                return std::nullopt;
-            }
-            return ui::minefield_help(rules->combat, hulls, language);
-        });
+    session.assets->set_own_help([rules = play_rules(session), hulls = std::move(hulls),
+                                  language](std::size_t record) -> std::optional<std::string> {
+        if (record != sim::kBuildingHelpRecord[ui::kMinefieldBuilding]) {
+            return std::nullopt;
+        }
+        return ui::minefield_help(rules->combat, hulls, language);
+    });
 }
 
 }  // namespace
@@ -3046,8 +2997,8 @@ void prepare_end_of_game(Session& session, const sim::TurnState& state, const Ga
         }
     }
     for (const int who : end.score_empires) {
-        session.end_scores.push_back(sim::make_score_view(drawn ? *drawn : state, session.rules->endgame, costs, who,
-                                                          rule_option_on(session, "fix.ui.score_icons")));
+        session.end_scores.push_back(sim::make_score_view(drawn ? *drawn : state, play_rules(session)->endgame, costs,
+                                                          who, rule_option_on(session, "fix.ui.score_icons")));
     }
 }
 
@@ -3058,7 +3009,7 @@ namespace {
 // The turn state of the loaded save with everything the turn needs from the player's data.
 struct PreparedTurn {
     std::unique_ptr<sim::TurnState> state;
-    std::unique_ptr<sim::TurnRules> rules;  // on the heap (issue #232)
+    std::shared_ptr<const PlayRules> rules;
 };
 
 Expected<PreparedTurn, std::string> prepare_turn(Session& session) {
@@ -3071,8 +3022,7 @@ Expected<PreparedTurn, std::string> prepare_turn(Session& session) {
     if (!state) {
         return Unexpected<std::string>{state.error().message};
     }
-    PreparedTurn prepared{std::make_unique<sim::TurnState>(std::move(*state)),
-                          make_turn_rules(*session.rules, active_rule_options(session))};
+    PreparedTurn prepared{std::make_unique<sim::TurnState>(std::move(*state)), play_rules(session)};
     sim::TurnState& ts = *prepared.state;
     // Everything the turn takes from the player's data, before anything of the turn happens: without one of the files
     // it does not run, and the game stays as it is (#541). The nebula pictures are not in a save; the texts go into the
@@ -3184,7 +3134,6 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     // The tactical battles of step 25 (#187): the rule options, and the switches the last battle left, which are the
     // player's and in no save. Ship initiative is the player's in Classic and the game's in the Remake (#940).
     {
-        const std::span<const std::string> active = active_rule_options(session);
         const BattleSwitches& on = switches.battle;
         state->tactical_settings = {.speed = on.fast ? 1 : 0,
                                     .legal_boxes = on.moves ? 1 : 0,
@@ -3192,7 +3141,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
                                     .shields = on.shields ? 1 : 0,
                                     .grid = on.grid ? 1 : 0,
                                     .initiative = switches.ship_initiative ? 1 : 0};
-        state->tactical_options = sim::tactical_options_from(std::vector<std::string>(active.begin(), active.end()));
+        state->tactical_options = prepared->rules->battle;
     }
     state->people_equal = session.game_mode == save::SidecarMode::modern && hotseat_game(session);
     // The turn itself; afterwards the battle switches the player left are remembered.
@@ -3348,7 +3297,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
     if (!session.save || !session.assets || !session.rules) {
         return Unexpected<std::string>{"leaders screen: no save, data or rule tables are loaded"};
     }
-    const std::shared_ptr<const sim::TurnRules> rules = make_turn_rules(*session.rules, active_rule_options(session));
+    const std::shared_ptr<const sim::TurnRules> rules = play_rules(session);
     if (star && (*star < 0 || static_cast<std::size_t>(*star) >= session.save->stars.size())) {
         star.reset();  // nothing shown yet
     }
@@ -3432,9 +3381,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
     if (!session.save || !session.assets || !session.rules) {
         return Unexpected<std::string>{"diplomacy screen: no save, data or rule tables are loaded"};
     }
-    const auto& rules = *session.rules;
-    auto view = save::to_races_view(*session.save, session.viewer, rules.economy, rules.research, rules.diplomacy,
-                                    espionage_rules_of(session));
+    const auto rules = play_rules(session);
+    auto view = save::to_races_view(*session.save, session.viewer, rules->economy, rules->research, rules->diplomacy,
+                                    play_rules(session)->espionage);
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
@@ -3522,9 +3471,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
             return std::nullopt;
         }
         seen = session.revision;
-        const auto& r = *session.rules;
-        auto fresh = save::to_races_view(*session.save, session.viewer, r.economy, r.research, r.diplomacy,
-                                         espionage_rules_of(session));
+        const auto r = play_rules(session);
+        auto fresh = save::to_races_view(*session.save, session.viewer, r->economy, r->research, r->diplomacy,
+                                         play_rules(session)->espionage);
         if (!fresh) {
             return std::nullopt;
         }
@@ -3601,14 +3550,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
     if (!session.save || !session.assets || !session.rules) {
         return Unexpected<std::string>{"audience scene: no save, data or rule tables are loaded"};
     }
-    const auto& rules = *session.rules;
+    const auto rules = play_rules(session);
     auto view =
-        save::to_audience_view(*session.save, session.viewer, empire, diplomacy_rules_of(session), rules.research);
+        save::to_audience_view(*session.save, session.viewer, empire, play_rules(session)->diplomacy, rules->research);
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
-    if (const auto error = save::add_system_offers(*view, *session.save, *session_turn_rules(session),
-                                                   session.save_name, session_view_options(session))) {
+    if (const auto error = save::add_system_offers(*view, *session.save, *play_rules(session), session.save_name,
+                                                   session_view_options(session))) {
         return Unexpected<std::string>{error->message};
     }
     limit_talk(session, empire, *view);
@@ -3636,16 +3585,16 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
         if (!preview) {
             return issue_command(session, command);
         }
-        auto result = save::preview_command(*session.save, *session_turn_rules(session), command, session.save_name);
+        auto result = save::preview_command(*session.save, *play_rules(session), command, session.save_name);
         if (!result) {
             return sim::CommandResult{.refusal = sim::CommandRefusal::unsupported, .message = result.error().message};
         }
         return *result;
     };
     handlers.refresh = [&session, empire]() -> std::optional<sim::AudienceView> {
-        auto fresh = save::to_audience_view(*session.save, session.viewer, empire, diplomacy_rules_of(session),
-                                            session.rules->research);
-        if (!fresh || save::add_system_offers(*fresh, *session.save, *session_turn_rules(session), session.save_name,
+        auto fresh = save::to_audience_view(*session.save, session.viewer, empire, play_rules(session)->diplomacy,
+                                            play_rules(session)->research);
+        if (!fresh || save::add_system_offers(*fresh, *session.save, *play_rules(session), session.save_name,
                                               session_view_options(session))) {
             return std::nullopt;
         }
@@ -3739,15 +3688,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
     auto run = std::make_unique<ui::TacticalRun>();
     run->state = std::move(file->state);
     run->pictures = file->pictures;
-    const auto combat = std::make_shared<sim::CombatRules>(session.rules->combat);
-    sim::apply_rule_fixes(*combat, switches);
-    run->combat = combat.get();  // kept by on_end below
-    run->options = sim::tactical_options_from(switches);
+    const auto rules = rules_of_file(session, switches);  // kept by on_end below
+    run->combat = &rules->combat;
+    run->options = rules->battle;
     if (std::ranges::find(switches, sim::kShipInitiativeRule) != switches.end()) {
         run->state.initiative = 1;  // a battle file holds it itself; the switch adds it (#940)
     }
-    run->rules = &session.rules->tactical;
-    run->design = &session.rules->design;
+    run->rules = &rules->tactical;
+    run->design = &rules->design;
     run->sound = [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); };
     run->scan = battle_scan(session);
     run->comforts = &session.comforts;
@@ -3762,8 +3710,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
     run->panel = std::move(*panel);
     auto setup = ui::tactical_setup_from_state(run->state, ui::tactical_human_side(run->state));
     const std::string dump = options.tactical_dump;
-    run->on_end = [dump, expected, combat, want_result, want_rounds](const ui::TacticalRun& r, int result, int rounds,
-                                                                     std::string_view unsupported) {
+    run->on_end = [dump, expected, rules, want_result, want_rounds](const ui::TacticalRun& r, int result, int rounds,
+                                                                    std::string_view unsupported) {
         OPENMOO2_LOG_INFO("app", "tactical battle ended: result {} after {} rounds{}{}", result, rounds,
                           unsupported.empty() ? "" : ", stopped: ", unsupported);
         if (expected) {
@@ -3866,7 +3814,7 @@ ui::Transition notice(Session& session, const std::string& text) {
     auto box = std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, text, ui::kNoticeTextBaseMap);
     // Seen in the original (#409): once no ship is left to send, its notices here ignore Escape.
     if (session.save && session.rules) {
-        const auto view = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy,
+        const auto view = save::to_planets_list_view(*session.save, session.viewer, play_rules(session)->economy,
                                                      session.save_name, session_view_options(session));
         if (view && ui::planets_list_none_free(*view)) {
             box->ignore_escape();
@@ -3988,7 +3936,7 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
     // 3. a monster guards the star: the question names the star and the monster (observed: 0x13b outpost, 0x13c colony
     // ship).
     if (session.rules) {
-        if (auto view = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy,
+        if (auto view = save::to_planets_list_view(*session.save, session.viewer, play_rules(session)->economy,
                                                    session.save_name, session_view_options(session))) {
             ui::name_planet_guards(*view, *session.assets);
             const std::string_view guard = sim::planet_guard(*view, star, planet);
@@ -4032,8 +3980,8 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
 // The planets list's trip times come from the planner that also moves the ships: the message after an order names the
 // same turns as the line under the map (nebulae, officers and rival zones count).
 Expected<sim::PlanetsListView, save::SaveError> planets_view(Session& session) {
-    auto view = save::to_planets_list_view(*session.save, session.viewer, session.rules->economy, session.save_name,
-                                           session_view_options(session));
+    auto view = save::to_planets_list_view(*session.save, session.viewer, play_rules(session)->economy,
+                                           session.save_name, session_view_options(session));
     if (view) {
         ui::name_planet_guards(*view, *session.assets);
         if (session.program_mode.value_or(session.game_mode) != save::SidecarMode::classic) {
@@ -4045,7 +3993,7 @@ Expected<sim::PlanetsListView, save::SaveError> planets_view(Session& session) {
     if (!state) {
         return view;
     }
-    const auto rules = make_turn_rules(*session.rules);
+    const auto rules = play_rules(session);
     for (sim::PlanetsListShip& ship : view->ships) {
         for (std::size_t s = 0; s < ship.eta.size(); ++s) {
             const auto plan = sim::plan_move(*state, *rules, session.viewer, {ship.slot}, static_cast<std::uint8_t>(s));
@@ -4121,8 +4069,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
     if (!session.save || !session.assets || !session.rules) {
         return Unexpected<std::string>{"colonies list: no save, data or rule tables are loaded"};
     }
-    auto view = save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy, session.save_name,
-                                            session_view_options(session));
+    auto view = save::to_colonies_list_view(*session.save, session.viewer, play_rules(session)->economy,
+                                            session.save_name, session_view_options(session));
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
@@ -4155,7 +4103,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
             return std::nullopt;
         }
         seen = session.revision;
-        auto fresh = save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy,
+        auto fresh = save::to_colonies_list_view(*session.save, session.viewer, play_rules(session)->economy,
                                                  session.save_name, session_view_options(session));
         if (!fresh) {
             OPENMOO2_LOG_WARN("app", "colonies list: {}", fresh.error().message);
@@ -4190,7 +4138,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session&
     if (!state) {
         return Unexpected<std::string>{state.error().message};
     }
-    const auto rules = session_turn_rules(session);  // with the game's switches
+    const auto rules = play_rules(session);  // with the game's switches
     auto view = sim::research_box_view(*state, session.viewer, rules->research);
     if (!view) {
         return Unexpected<std::string>{view.error()};
@@ -4214,40 +4162,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_research_screen(Session&
 }
 
 sim::LeaderRules shown_leader_rules(const Session& session) {
-    const sim::LeaderRules rules = leader_rules_of(session);  // with the repairs of this game (#811 to #814)
+    const sim::LeaderRules rules = play_rules(session)->leaders;  // with the repairs of this game (#811 to #814)
     return rule_option_on(session, "fix.ui.spy_points") ? sim::with_spy_points(rules) : rules;
-}
-
-// Is this rule option on in the running game?
-bool rule_option_on(const Session& session, std::string_view id) {
-    const auto options = active_rule_options(session);
-    return std::ranges::find(options, id) != options.end();
-}
-
-sim::LeaderRules leader_rules_of(const Session& session) {
-    sim::LeaderRules rules = session.rules->leaders;
-    sim::apply_rule_fixes(rules, active_rule_options(session));
-    return rules;
-}
-
-sim::DiplomacyRules diplomacy_rules_of(const Session& session) {
-    sim::DiplomacyRules rules = session.rules->diplomacy;
-    sim::apply_rule_fixes(rules, active_rule_options(session));
-    return rules;
-}
-
-sim::EspionageRules espionage_rules_of(const Session& session) {
-    sim::EspionageRules rules = session.rules->espionage;
-    sim::apply_rule_fixes(rules, active_rule_options(session));
-    return rules;
-}
-
-std::unique_ptr<sim::TurnRules> new_game_turn_rules(const Session& session) {
-    return make_turn_rules(*session.rules, session.new_game_rule_options);
-}
-
-std::unique_ptr<sim::TurnRules> session_turn_rules(const Session& session) {
-    return make_turn_rules(*session.rules, active_rule_options(session));
 }
 
 namespace {
@@ -4260,7 +4176,7 @@ ui::Transition buy_with_question(Session& session, std::uint16_t colony,
         OPENMOO2_LOG_WARN("app", "buy: no save, data or rule tables are loaded");
         return ui::Transition::stay();
     }
-    const auto rules = make_turn_rules(*session.rules, active_rule_options(session));
+    const auto rules = play_rules(session);
     auto preview = first ? save::preview_buy_with(*session.save, *rules, session.viewer, *first, session.save_name)
                          : save::preview_buy(*session.save, *rules, session.viewer, colony, session.save_name);
     auto notice_art = ui::load_notice_box_art(*session.assets);
@@ -4342,8 +4258,7 @@ ui::Transition buy_flow(Session& session, const sim::SetBuildQueue& queue) {
 // The build screen's view of a colony.
 Expected<sim::BuildScreenView, std::string> read_build_view(const Session& session, std::uint16_t colony) {
     auto view =
-        save::to_build_screen_view(*session.save, *make_turn_rules(*session.rules, active_rule_options(session)),
-                                   session.viewer, colony, session.save_name);
+        save::to_build_screen_view(*session.save, *play_rules(session), session.viewer, colony, session.save_name);
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
@@ -4690,21 +4605,6 @@ ui::VideoFit video_fit(const Options& options, const ComfortSettings& settings) 
     return options.presentation == Presentation::modern && (options.video_letterbox || settings.video_letterbox)
                ? ui::VideoFit::letterbox
                : ui::VideoFit::native;
-}
-
-// The rule tables shipped with the program (or --rules DIR).
-Expected<std::shared_ptr<const content::GameRules>, std::string> load_rules(const Options& options) {
-    const auto root = content::find_rule_root(content::executable_dir(), content::from_utf8(options.rules_dir));
-    if (!root) {
-        return Unexpected{root.error()};
-    }
-    auto rules = content::load_game_rules(*root);
-    if (!rules) {
-        return Unexpected{"rule tables: " + rules.error()};
-    }
-    OPENMOO2_LOG_INFO("app", "rule tables '{}' from '{}'{}", content::kClassicRuleSet, log::path_str(*root),
-                      rules->own ? ", not those of the program" : "");
-    return std::make_shared<const content::GameRules>(std::move(*rules));
 }
 
 // What the box of a failed start asks (start_box.hpp).

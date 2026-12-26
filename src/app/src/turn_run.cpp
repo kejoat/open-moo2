@@ -32,7 +32,6 @@
 #include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/paths.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/render/text.hpp"
@@ -111,7 +110,7 @@ public:
     // The turn starts with the first wait(). A loaded game brings the record of the turn it was saved in.
     explicit TurnWorker(Session& session) : session_(session) {
         if (session.rules) {
-            rules_ = session_turn_rules(session);
+            rules_ = play_rules(session);
         }
         if (session.turn && session.turn->again) {
             record_ = session.turn;
@@ -568,7 +567,7 @@ private:
     }
 
     Session& session_;
-    std::unique_ptr<const sim::TurnRules> rules_{};  // null without rule tables
+    std::shared_ptr<const PlayRules> rules_{};  // null without rule tables
     std::mutex m_;
     std::condition_variable cv_;
     State state_ = State::running;

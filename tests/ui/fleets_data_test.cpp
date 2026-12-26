@@ -112,7 +112,7 @@ TEST_CASE("fleets screen: the screen equals DOSBox captures of the original (nee
         REQUIRE(save);
         auto block = save::read_galaxy_block(*save, save_path);
         REQUIRE(block);
-        auto view = save::to_fleets_view(*save, block->current_player, save_path);
+        auto view = save::to_fleets_view(*save, block->current_player, save_path, {});
         REQUIRE(view);
         auto state = save::to_turn_state(*save, save_path);
         REQUIRE(state);

@@ -8,7 +8,6 @@
 #include <format>
 #include <utility>
 
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/setting_places.hpp"
 #include "openmoo2/sim/rule_options.hpp"
@@ -199,11 +198,11 @@ std::shared_ptr<ui::BattlePanelPreview> panel_preview(Session& session, Language
     if (!session.assets || !session.rules) {
         return nullptr;
     }
-    auto preview =
-        ui::load_battle_panel_preview(*session.assets,
-                                      std::make_shared<const ui::PreviewRules>(ui::PreviewRules{
-                                          session.rules->combat, session.rules->tactical, session.rules->design}),
-                                      language);
+    const auto rules = play_rules(session);
+    auto preview = ui::load_battle_panel_preview(*session.assets,
+                                                 std::make_shared<const ui::PreviewRules>(ui::PreviewRules{
+                                                     rules->combat, rules->tactical, rules->design, rules->battle}),
+                                                 language);
     if (!preview) {
         OPENMOO2_LOG_WARN("app", "battle panel page: no picture of the panel: {}", preview.error());
         return nullptr;

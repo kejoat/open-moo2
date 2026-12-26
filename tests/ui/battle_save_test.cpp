@@ -116,7 +116,8 @@ std::shared_ptr<sim::TacticalMoves> through_text(const sim::TacticalMoves& moves
 std::unique_ptr<ui::TacticalRun> loaded(unsigned number, const sim::TacticalMoves& moves) {
     auto run = battle(number);
     run->moves = through_text(moves);
-    run->battle = std::make_unique<sim::TacticalBattle>(run->state, *run->combat, *run->rules, run->pictures);
+    run->battle = std::make_unique<sim::TacticalBattle>(run->state, *run->combat, *run->rules, run->pictures,
+                                                        sim::TacticalOptions{});
     const sim::PlayedMoves played = sim::play_moves(*run->battle, *run->moves, run->max_rounds, {},
                                                     ui::keep_open_boxes(*run, run->moves->open_boxes));
     INFO(played.problem);
@@ -353,7 +354,7 @@ TEST_CASE("battle save: the switches of the options panel belong to the moves (#
     }
     CHECK(switches == 5);
     auto run = battle(2);
-    sim::TacticalBattle again(run->state, *run->combat, *run->rules, run->pictures);
+    sim::TacticalBattle again(run->state, *run->combat, *run->rules, run->pictures, {});
     const auto played = sim::play_moves(again, *through_text(*screen->run()->moves), 12, {});
     CHECK(played.problem.empty());
     CHECK(played.grid == screen->options().switches[ui::TacticalSwitch::grid]);
@@ -373,13 +374,13 @@ TEST_CASE("battle save: moves that do not fit are refused, damaged ones never cr
     CHECK(none.list.empty());
     // An order while no ship waits.
     auto run = battle(0);
-    sim::TacticalBattle fight(run->state, *run->combat, *run->rules, run->pictures);
+    sim::TacticalBattle fight(run->state, *run->combat, *run->rules, run->pictures, {});
     sim::TacticalMoves early;
     REQUIRE(early.read("order done"));
     CHECK_FALSE(sim::play_moves(fight, early, 12, {}).problem.empty());
     // Too many steps end as soon as the battle is over or cannot go on.
     auto endless = battle(0);
-    sim::TacticalBattle long_fight(endless->state, *endless->combat, *endless->rules, endless->pictures);
+    sim::TacticalBattle long_fight(endless->state, *endless->combat, *endless->rules, endless->pictures, {});
     sim::TacticalMoves many;
     REQUIRE(many.read("step 2000000"));
     REQUIRE(many.read("step 2000000"));
@@ -388,7 +389,7 @@ TEST_CASE("battle save: moves that do not fit are refused, damaged ones never cr
     Random random(77);
     for (int n = 0; n < 200; ++n) {
         auto wild = battle(static_cast<unsigned>(n));
-        sim::TacticalBattle b(wild->state, *wild->combat, *wild->rules, wild->pictures);
+        sim::TacticalBattle b(wild->state, *wild->combat, *wild->rules, wild->pictures, {});
         sim::TacticalMoves moves;
         for (int k = 0; k < 30; ++k) {
             moves.add({.times = static_cast<std::uint32_t>(1 + random() % 40)});

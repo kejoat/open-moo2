@@ -27,7 +27,6 @@
 #include "openmoo2/content/galaxy_inputs.hpp"
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/paths.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
@@ -61,12 +60,10 @@ constexpr std::size_t kScoutNameMessage = 4;
 constexpr std::array<std::size_t, save::kMonsterKinds> kMonsterNameString{659, 173, 246, 272, 281, 324};
 
 // Collects what build_new_game_save() needs: the generated galaxy and the texts of the player's data.
-Expected<save::NewGameStateInput, std::string> state_input(Session& session, const content::NewGameData& data,
-                                                           const sim::NewGameSettings& settings, std::uint32_t seed,
-                                                           const sim::NewGameStart& start,
-                                                           const sim::GeneratedGalaxy& galaxy,
-                                                           const sim::GalaxyInputs& inputs,
-                                                           std::span<const NewGameChoices> humans) {
+Expected<save::NewGameStateInput, std::string> state_input(
+    Session& session, const content::NewGameData& data, const sim::NewGameSettings& settings, std::uint32_t seed,
+    const sim::NewGameStart& start, const sim::GeneratedGalaxy& galaxy, const sim::GalaxyInputs& inputs,
+    std::span<const NewGameChoices> humans, const NewGameSet& rules) {
     save::NewGameStateInput in;
     in.settings = settings;
     in.seed = seed;
@@ -121,15 +118,15 @@ Expected<save::NewGameStateInput, std::string> state_input(Session& session, con
     const auto& chosen = session.new_game_rule_options;
     in.post_warp_start = std::find(chosen.begin(), chosen.end(), "opt.newgame.post_warp_start") != chosen.end();
     in.no_repair_offer = std::find(chosen.begin(), chosen.end(), "fix.research.repair_tech_offer") != chosen.end();
-    in.new_game = &session.rules->new_game;
-    in.research = &session.rules->research;
-    in.design = &session.rules->design;
-    in.economy = &session.rules->economy;
-    in.leaders = &session.rules->leaders;
-    in.ai = &session.rules->ai;
-    in.movement = &session.rules->movement;
-    in.turn_small = &session.rules->turn_small;
-    in.diplomacy = &session.rules->diplomacy;
+    in.new_game = &rules.new_game;
+    in.research = &rules.research;
+    in.design = &rules.design;
+    in.economy = &rules.economy;
+    in.leaders = &rules.leaders;
+    in.ai = &rules.ai;
+    in.movement = &rules.movement;
+    in.turn_small = &rules.small;
+    in.diplomacy = &rules.diplomacy;
     return in;
 }
 
@@ -143,7 +140,7 @@ std::string refuse_new_game(Session& session, std::string_view english, std::str
 // No game can be made of these rule tables (#937): the player is told, the log has `error` with the table's name. With
 // the shipped tables nobody has seen this; the player's own can ask for a galaxy that cannot be.
 std::string refuse_tables(Session& session, const std::string& error) {
-    if (session.rules->own) {
+    if (session.rules.identity().own) {
         refuse_new_game(session, "No game can begin with your rule tables. The log names the table to look at.",
                         "Mit deinen Regeltabellen kann kein Spiel beginnen. Das Protokoll nennt die Tabelle, um die "
                         "es geht.");
@@ -275,7 +272,7 @@ ui::Transition choose_picks(const Options& options, Session& session, const sim:
                             const Humans& humans, std::uint8_t picture,
                             const std::array<std::int8_t, sim::kPickBytes>& start,
                             const std::optional<std::string>& shown, bool again) {
-    auto art = ui::load_custom_race_art(*session.assets, session.rules->race, picture, true, again);
+    auto art = ui::load_custom_race_art(*session.assets, session.rules.race(), picture, true, again);
     if (!art) {
         OPENMOO2_LOG_WARN("app", "{}", art.error());
         return ui::Transition::stay();
@@ -304,8 +301,8 @@ ui::Transition choose_custom_picture(const Options& options, Session& session, c
     const sim::Halves halves =
         chosen_for_new_game(session, "fix.ui.last_race_text") ? sim::Halves::fixed : sim::Halves::original;
     auto race_art =
-        last ? ui::load_race_select_art(*session.assets, session.rules->race, shown_last_race(session, *last), halves)
-             : ui::load_race_select_art(*session.assets, session.rules->race);
+        last ? ui::load_race_select_art(*session.assets, session.rules.race(), shown_last_race(session, *last), halves)
+             : ui::load_race_select_art(*session.assets, session.rules.race());
     if (!race_art) {
         OPENMOO2_LOG_WARN("app", "{}", race_art.error());
         return ui::Transition::stay();
@@ -418,7 +415,7 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
 // The race selection, also for every further human at the computer.
 ui::Transition choose_race(const Options& options, Session& session, const sim::NewGameSettings& settings,
                            const Humans& humans, RaceWay way) {
-    auto race_art = ui::load_race_select_art(*session.assets, session.rules->race);
+    auto race_art = ui::load_race_select_art(*session.assets, session.rules.race());
     if (!race_art) {
         OPENMOO2_LOG_WARN("app", "{}", race_art.error());
         return ui::Transition::stay();
@@ -426,7 +423,7 @@ ui::Transition choose_race(const Options& options, Session& session, const sim::
     session.right_button = true;
     if (way == RaceWay::sheet && !chosen_for_new_game(session, "fix.ui.race_selection_custom_button")) {
         // The original makes the custom button anew with the label of the last race (0x5CAF8).
-        auto slip = ui::load_race_select_art(*session.assets, session.rules->race, {}, sim::Halves::original);
+        auto slip = ui::load_race_select_art(*session.assets, session.rules.race(), {}, sim::Halves::original);
         if (slip) {
             auto art = std::make_shared<ui::RaceSelectArt>(**race_art);
             art->buttons.back() = (*slip)->last_race_button;
@@ -621,7 +618,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     if (!session.files || !session.assets || !session.rules) {
         return Unexpected<std::string>{"new game: the data folder or the rule tables are not open"};
     }
-    if (const std::string error = sim::player_count_error(session.rules->new_game, settings.players); !error.empty()) {
+    auto rules = new_game_rules(session);
+    if (const std::string error = sim::player_count_error(rules->new_game, settings.players); !error.empty()) {
         return Unexpected<std::string>{refuse_tables(session, std::format("new game: {}", error))};
     }
     look_for_missing_file(session);
@@ -645,9 +643,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
                          .banner = static_cast<std::uint8_t>(human.banner % sim::banner_count(settings.players)),
                          .picks = human.custom_picks});
     }
-    sim::NewGameRules start_rules = session.rules->new_game;
-    sim::apply_rule_fixes(start_rules, session.new_game_rule_options);
-    const sim::NewGameStart start = sim::new_game_start(start_rules, settings, seats, seed, data->picks);
+    const sim::NewGameStart start = sim::new_game_start(rules->new_game, settings, seats, seed, data->picks);
     OPENMOO2_LOG_INFO("app", "new game: difficulty {}, galaxy size {} age {}, {} players, {} humans, seed {:#x}",
                       static_cast<int>(settings.difficulty), static_cast<int>(settings.galaxy_size),
                       static_cast<int>(settings.galaxy_age), settings.players, humans.size(), seed);
@@ -655,7 +651,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     for (const sim::PlayerSetup& p : start.players) {
         races.push_back(p.race);
     }
-    sim::GalaxySettings gs = sim::new_game_galaxy_settings(settings, start, session.rules->leaders, seed);
+    sim::GalaxySettings gs = sim::new_game_galaxy_settings(settings, start, rules->leaders, seed);
     // "Fits my window" ends here: the rules, the save and the recording name the shape, so the same seed and settings
     // give the same map on every computer.
     if (const sim::GalaxyShape shape =
@@ -663,8 +659,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
         sim::settle_shape(session.new_game_rule_options, shape)) {
         OPENMOO2_LOG_INFO("app", "new game: the galaxy fits the window, shape {}", sim::shape_name(shape));
     }
-    gs.options = sim::galaxy_options_from(session.new_game_rule_options);
-    auto galaxy = sim::generate_galaxy(session.rules->galaxy, *inputs, gs);
+    rules = new_game_rules(session);  // with the settled shape
+    gs.options = rules->galaxy_options;
+    auto galaxy = sim::generate_galaxy(rules->galaxy, *inputs, gs);
     if (!galaxy && galaxy.error() == sim::kNoPlaceForHomes) {
         OPENMOO2_LOG_WARN("app", "new game: {} ({} empires, galaxy size {})", galaxy.error(), settings.players,
                           settings.galaxy_size);
@@ -689,18 +686,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     }
     // The game state of the new game (issue #182): the same records as a loaded save, so the TURN button ends turns on
     // it and --save-to writes it.
-    auto state = state_input(session, *data, settings, seed, start, *galaxy, *inputs, humans);
+    auto state = state_input(session, *data, settings, seed, start, *galaxy, *inputs, humans, *rules);
     if (!state) {
         return Unexpected<std::string>{std::format("new game: {}", state.error())};
     }
-    // The computer players' first ships are designed with the repairs chosen for this game, as all later ones (#976),
-    // and the technologies of an advanced start are chosen with those of their research (#995).
-    const auto design = std::make_unique<sim::DesignRules>(session.rules->design);
-    sim::apply_rule_fixes(*design, session.new_game_rule_options);
-    state->design = design.get();
-    const auto research = std::make_unique<sim::ResearchRules>(session.rules->research);
-    sim::apply_rule_fixes(*research, session.new_game_rule_options);
-    state->research = research.get();
     std::uint32_t setup_end = 0;
     auto built = save::build_new_game_save(*state, "new game", &setup_end);
     if (!built) {

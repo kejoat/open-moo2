@@ -272,7 +272,7 @@ TEST_CASE("race selection: Escape in the name box keeps a race of one's own (#11
             to_races(game, 'n');
             fill_sheet(game);
             const auto picks = sheet_of(game).race.to_picks();
-            const int left = sheet_of(game).race.picks_left(game.session.rules->race);
+            const int left = sheet_of(game).race.picks_left(game.session.rules.race());
             for (int round = 0; detours && round < 2; ++round) {
                 CAPTURE(round);
                 click(game.stack, kAcceptSheet);
@@ -285,7 +285,7 @@ TEST_CASE("race selection: Escape in the name box keeps a race of one's own (#11
                 }
                 press(game.stack, ui::Key::escape);
                 CHECK(sheet_of(game).race.to_picks() == picks);
-                CHECK(sheet_of(game).race.picks_left(game.session.rules->race) == left);
+                CHECK(sheet_of(game).race.picks_left(game.session.rules.race()) == left);
                 CHECK(sheet_of(game).name == typed);
             }
             click(game.stack, kAcceptSheet);
@@ -340,7 +340,7 @@ TEST_CASE("race selection: Escape in the name box keeps a race of one's own (#11
             click(game.stack, kAcceptSheet);
             REQUIRE(game.stack.top()->name() == "ruler-name");
             press(game.stack, ui::Key::escape);
-            CHECK(sheet_of(game).race.picks_left(game.session.rules->race) >= 0);
+            CHECK(sheet_of(game).race.picks_left(game.session.rules.race()) >= 0);
             press(game.stack, ui::Key::escape);
             REQUIRE(game.stack.top()->name() == "race-select");
             CHECK((drawn(game) == fresh) == (repaired || !classic));

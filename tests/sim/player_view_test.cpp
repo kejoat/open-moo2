@@ -15,7 +15,7 @@ TEST_CASE("player view: every star and nebula, in table order", "[sim][view]") {
     g.galaxy.stars.push_back({.name = "Sol", .x = 10, .y = 20, .size = 1, .spectral = sim::StarClass::yellow});
     g.galaxy.stars.push_back({.name = "Hole", .x = 30, .y = 40, .size = 0, .spectral = sim::StarClass::black_hole});
     g.galaxy.nebulae.push_back({.x = 5, .y = 6, .kind = 11});
-    const sim::GalaxyView v = sim::galaxy_view(g, 3);
+    const sim::GalaxyView v = sim::galaxy_view(g, 3, {});
     CHECK(v.viewer == 3);
     CHECK(v.width == 506);
     REQUIRE(v.stars.size() == 2);
@@ -41,7 +41,7 @@ TEST_CASE("player view: a star name needs an explored star or a colony of a know
     star("d", sim::kNoOwner, 0b001, {});  // explored, nobody's: plain
     star("e", sim::kNoOwner, 0b110, {});  // explored by others only: hidden
     star("f", 2, 0, {});                  // owner byte without a colony, unexplored: hidden
-    const sim::GalaxyView v = sim::galaxy_view(g, 0);
+    const sim::GalaxyView v = sim::galaxy_view(g, 0, {});
     CHECK(v.stars[0].name_tone == sim::NameTone::owner);
     CHECK(v.stars[0].owner_colour == 4);
     CHECK(v.stars[0].name == "a");
@@ -52,8 +52,8 @@ TEST_CASE("player view: a star name needs an explored star or a colony of a know
     CHECK(v.stars[5].name_tone == sim::NameTone::hidden);
     // an empire that has met empire 1 sees its colony in its colour
     g.empires[0].known = 0b011;
-    CHECK(sim::galaxy_view(g, 0).stars[1].name_tone == sim::NameTone::owner);
-    CHECK(sim::galaxy_view(g, 0).stars[1].owner_colour == 6);
+    CHECK(sim::galaxy_view(g, 0, {}).stars[1].name_tone == sim::NameTone::owner);
+    CHECK(sim::galaxy_view(g, 0, {}).stars[1].owner_colour == 6);
 }
 
 // #91: the original recomputes a star's owner for the viewer before drawing, so an unset owner byte (255) does not
@@ -71,7 +71,7 @@ TEST_CASE("player view: the star owner is derived from the colonies, not read fr
     star(2, {1, 3, 3});                 // 4: the viewer's own colony wins over larger foreign ones
     star(1, {0, 0, 0});                 // 5: owner byte without a colony: hidden
     star(sim::kNoOwner, {0, 0, 0, 5});  // 6: colony of an empire index without a record: hidden
-    const sim::GalaxyView v = sim::galaxy_view(g, 0);
+    const sim::GalaxyView v = sim::galaxy_view(g, 0, {});
     const auto colour_of = [&](std::size_t i) { return v.stars[i].name_tone == sim::NameTone::owner; };
     CHECK(colour_of(0));
     CHECK(v.stars[0].owner_colour == 6);
@@ -84,8 +84,8 @@ TEST_CASE("player view: the star owner is derived from the colonies, not read fr
     CHECK(v.stars[6].name_tone == sim::NameTone::hidden);
     // an empire the viewer has not met does not count: empire 1's colonies are ignored when the viewer knows only 2
     g.empires[0].known = 0b0101;
-    CHECK(sim::galaxy_view(g, 0).stars[2].owner_colour == 2);
-    CHECK(sim::galaxy_view(g, 0).stars[0].name_tone == sim::NameTone::hidden);
+    CHECK(sim::galaxy_view(g, 0, {}).stars[2].owner_colour == 2);
+    CHECK(sim::galaxy_view(g, 0, {}).stars[0].name_tone == sim::NameTone::hidden);
 }
 
 // #286: a hired officer with the lore skill (player +0xE75) lets the viewer see every star as the "sees everything"
@@ -96,9 +96,9 @@ TEST_CASE("player view: a lore officer shows the names of unexplored stars like 
     g.galaxy.stars.push_back({.name = "a", .colonies = {1}});
     g.galaxy.stars.push_back({.name = "b"});
     g.galaxy.stars.push_back({.name = "c", .colonies = {0, 1}});
-    CHECK(sim::galaxy_view(g, 0).stars[1].name_tone == sim::NameTone::hidden);
+    CHECK(sim::galaxy_view(g, 0, {}).stars[1].name_tone == sim::NameTone::hidden);
     g.empires[0].galactic_lore = true;
-    const sim::GalaxyView v = sim::galaxy_view(g, 0);
+    const sim::GalaxyView v = sim::galaxy_view(g, 0, {});
     CHECK(v.stars[0].name_tone == sim::NameTone::owner);
     CHECK(v.stars[1].name_tone == sim::NameTone::plain);
     CHECK(v.stars[1].foreign_unexplored);
@@ -108,7 +108,7 @@ TEST_CASE("player view: a lore officer shows the names of unexplored stars like 
     CHECK(v.stars[2].foreign_unexplored);
     CHECK_FALSE(v.stars[0].foreign_unexplored);
     g.galaxy.stars[2].explored_by = 0b001;
-    const sim::GalaxyView known = sim::galaxy_view(g, 0);
+    const sim::GalaxyView known = sim::galaxy_view(g, 0, {});
     CHECK(known.stars[2].name_tone == sim::NameTone::owner);
     CHECK_FALSE(known.stars[2].foreign_unexplored);
 }
@@ -139,7 +139,7 @@ TEST_CASE("fleets: ships with the same state, position and owner form one fleet,
     sim::GameState g = fleet_state();
     g.ships = {ship_at_star(0, 1, 100, 50), ship_at_star(0, 2, 200, 50), ship_at_star(0, 1, 100, 50)};
     g.ships.push_back({.owner = 0, .mode = 2, .star_or_trip = 1002, .x = 100, .y = 50});  // ordered from star 1
-    const sim::GalaxyView v = sim::galaxy_view(g, 0);
+    const sim::GalaxyView v = sim::galaxy_view(g, 0, {});
     REQUIRE(v.fleets.size() == 3);
     CHECK(v.fleets[0].star == 1);
     CHECK(v.fleets[0].ships == 2);
@@ -157,7 +157,7 @@ TEST_CASE("fleets: icon slots at a star and the viewer's fleet taking the primar
     g.ships.push_back(ship_at_star(2, 0, 0, 50));  // same fleet as the second ship
     g.ships.push_back({.owner = 9, .mode = 0, .star_or_trip = 0, .x = 0, .y = 50});
     g.ships.push_back(ship_at_star(0, 0, 0, 50));  // the viewer's fleet comes last
-    const sim::GalaxyView v = sim::galaxy_view(g, 0);
+    const sim::GalaxyView v = sim::galaxy_view(g, 0, {});
     REQUIRE(v.fleets.size() == 5);
     // empire 1 arrived first and held the primary slot; the viewer displaces it, which then takes the slot the
     // counter has reached (the second foreign fleet is slot 2, the third and every later one slot 3)
@@ -182,16 +182,16 @@ TEST_CASE("fleets: a foreign ship in transit is seen within the scan range, a la
     };
     g.ships = {transit(60, 0), transit(61, 0), transit(61, 1), transit(90, 1), transit(91, 1)};
     // 60 units = 2 parsecs: 2 - 2 = 0 >= stealth 0; 61 = 3 parsecs: -1; hull 1 in transit: stealth -1; 90: 3, 91: 4
-    const sim::GalaxyView v = sim::galaxy_view(g, 0);
+    const sim::GalaxyView v = sim::galaxy_view(g, 0, {});
     REQUIRE(v.fleets.size() == 3);
     CHECK(v.fleets[0].x == 60);
     CHECK(v.fleets[1].x == 61);  // the hull 1 ship; the hull 0 ship at 61 is hidden
     CHECK(v.fleets[1].ships == 1);
     CHECK(v.fleets[2].x == 90);
     // the best scanner tech and a range building of the colony reach further
-    g.empires[0].scanner_state = {3, 1, 1};            // range 4
-    g.colonies[0].range_bonus = 2;                     // 6
-    CHECK(sim::galaxy_view(g, 0).fleets.size() == 4);  // the two ships at 61 are one fleet
+    g.empires[0].scanner_state = {3, 1, 1};                // range 4
+    g.colonies[0].range_bonus = 2;                         // 6
+    CHECK(sim::galaxy_view(g, 0, {}).fleets.size() == 4);  // the two ships at 61 are one fleet
 }
 
 TEST_CASE("fleets: a ship of the viewer scans too, a working scanner special adds 2", "[sim][view][fleets]") {
@@ -199,40 +199,40 @@ TEST_CASE("fleets: a ship of the viewer scans too, a working scanner special add
     sim::Ship own{.owner = 0, .mode = 1, .star_or_trip = 501, .x = 0, .y = 50};
     sim::Ship far_foreign{.owner = 1, .mode = 1, .star_or_trip = 502, .x = 150, .y = 50};  // 5 parsecs away
     g.ships = {own, far_foreign};
-    CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);  // range 2: hidden
+    CHECK(sim::galaxy_view(g, 0, {}).fleets.size() == 1);  // range 2: hidden
     g.ships[0].specials[0] = 1U << 5;
-    CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);  // 2 + 2 - 5 = -1 < 0: still hidden
-    g.ships[1].x = 120;                                // 4 parsecs: 4 - 4 = 0
-    CHECK(sim::galaxy_view(g, 0).fleets.size() == 2);
+    CHECK(sim::galaxy_view(g, 0, {}).fleets.size() == 1);  // 2 + 2 - 5 = -1 < 0: still hidden
+    g.ships[1].x = 120;                                    // 4 parsecs: 4 - 4 = 0
+    CHECK(sim::galaxy_view(g, 0, {}).fleets.size() == 2);
     g.ships[0].damaged[0] = 1U << 5;  // a damaged special does not count
-    CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);
+    CHECK(sim::galaxy_view(g, 0, {}).fleets.size() == 1);
     g.ships[1].x = 0;  // on the same spot: always seen
-    CHECK(sim::galaxy_view(g, 0).fleets.size() == 2);
+    CHECK(sim::galaxy_view(g, 0, {}).fleets.size() == 2);
 }
 
 TEST_CASE("fleets: racial stealth, damaged cloaking bits and monsters hide ships", "[sim][view][fleets]") {
     sim::GameState g = fleet_state();
     g.colonies.push_back({.owner = 0, .star = 0});
     g.ships = {ship_at_star(1, 0, 0, 50)};
-    CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);  // on the colony's spot: scan value 1000
+    CHECK(sim::galaxy_view(g, 0, {}).fleets.size() == 1);  // on the colony's spot: scan value 1000
     g.ships = {sim::Ship{.owner = 1, .mode = 1, .star_or_trip = 501, .x = 30, .y = 50}};
-    CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);
+    CHECK(sim::galaxy_view(g, 0, {}).fleets.size() == 1);
     g.empires[1].racial_stealth = true;  // 500 > 1
-    CHECK(sim::galaxy_view(g, 0).fleets.empty());
+    CHECK(sim::galaxy_view(g, 0, {}).fleets.empty());
     g.empires[1].racial_stealth = false;
     for (const unsigned bit : {6U, 23U, 31U}) {
         g.ships[0].damaged = {};
         g.ships[0].damaged[bit / 8] = static_cast<std::uint8_t>(1U << (bit % 8));
-        CHECK(sim::galaxy_view(g, 0)
+        CHECK(sim::galaxy_view(g, 0, {})
                   .fleets.empty());  // 1.31 reads the damaged bits (the 1.40b23 fix tests the installed)
     }
     g.ships[0].damaged = {};
     g.ships[0].specials[0] = 1U << 6;  // installed but not damaged: no effect
-    CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);
+    CHECK(sim::galaxy_view(g, 0, {}).fleets.size() == 1);
     // the viewer that sees everything also sees what stealth hides
     g.ships[0].damaged[0] = 1U << 6;
     g.empires[0].all_seeing = true;
-    CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);
+    CHECK(sim::galaxy_view(g, 0, {}).fleets.size() == 1);
     g.empires[0].all_seeing = false;
 
     // opt.view.cloaked_ships_stay_hidden: a device that works hides the ship, a broken one no more (#1153); off keeps
@@ -241,12 +241,12 @@ TEST_CASE("fleets: racial stealth, damaged cloaking bits and monsters hide ships
     for (const unsigned bit : {6U, 23U, 31U}) {
         g.ships[0].specials = {};
         g.ships[0].specials[bit / 8] = static_cast<std::uint8_t>(1U << (bit % 8));
-        CHECK(sim::galaxy_view(g, 0).fleets.size() == 1);
+        CHECK(sim::galaxy_view(g, 0, {}).fleets.size() == 1);
         CHECK(sim::galaxy_view(g, 0, sim::ViewOptions{}).fleets.size() == 1);
         const auto hides = sim::view_options_from({"opt.view.cloaked_ships_stay_hidden"});
         CHECK(sim::galaxy_view(g, 0, hides).fleets.empty());
         g.ships[0].damaged = g.ships[0].specials;
-        CHECK(sim::galaxy_view(g, 0).fleets.empty());
+        CHECK(sim::galaxy_view(g, 0, {}).fleets.empty());
         CHECK(sim::galaxy_view(g, 0, hides).fleets.size() == 1);
         // Another device that still works hides it all the same.
         const unsigned other = bit == 6U ? 23U : 6U;
@@ -262,12 +262,12 @@ TEST_CASE("fleets: racial stealth, damaged cloaking bits and monsters hide ships
     g.ships = {sim::Ship{.owner = 14, .mode = 0, .star_or_trip = 2, .x = 200, .y = 50},
                sim::Ship{.owner = 14, .mode = 1, .star_or_trip = 503, .x = 30, .y = 50}};
     g.colonies[0].range_bonus = 6;
-    CHECK(sim::galaxy_view(g, 0).fleets.empty());
+    CHECK(sim::galaxy_view(g, 0, {}).fleets.empty());
     g.galaxy.stars[2].explored_by = 1;
-    REQUIRE(sim::galaxy_view(g, 0).fleets.size() == 1);
-    CHECK(sim::galaxy_view(g, 0).fleets[0].star == 2);  // the moving monster stays hidden
-    g.ships[1].shield = 1;                              // a shield puts it on the stealth path: in range, seen
-    CHECK(sim::galaxy_view(g, 0).fleets.size() == 2);
+    REQUIRE(sim::galaxy_view(g, 0, {}).fleets.size() == 1);
+    CHECK(sim::galaxy_view(g, 0, {}).fleets[0].star == 2);  // the moving monster stays hidden
+    g.ships[1].shield = 1;                                  // a shield puts it on the stealth path: in range, seen
+    CHECK(sim::galaxy_view(g, 0, {}).fleets.size() == 2);
 }
 
 TEST_CASE("fleets: movement line and eta of own and foreign fleets (#113)", "[sim][view][fleets]") {
@@ -281,7 +281,7 @@ TEST_CASE("fleets: movement line and eta of own and foreign fleets (#113)", "[si
         {.owner = 4, .mode = 0, .star_or_trip = 0, .x = 0, .y = 50},                            // in orbit: no line
     };
     g.colonies = {{.owner = 0, .star = 1}, {.owner = 5, .star = 0, .outpost = true}};
-    const sim::GalaxyView v = sim::galaxy_view(g, 0);
+    const sim::GalaxyView v = sim::galaxy_view(g, 0, {});
     REQUIRE(v.fleets.size() == 5);
     // The list is sorted by slot (transit first), so look the fleets up by owner; the ordered fleet of the viewer is
     // the one that is not in transit.
@@ -312,19 +312,19 @@ TEST_CASE("player view: a wormhole line needs an explored end, the lore flag or 
     g.galaxy.stars.push_back({.name = "c", .explored_by = 0, .wormhole = 0});
     g.galaxy.stars.push_back({.name = "d", .explored_by = 0b001, .wormhole = 0xFF});  // no wormhole
     g.galaxy.stars.push_back({.name = "e", .explored_by = 0b001, .wormhole = 200});   // partner outside the table
-    sim::GalaxyView v = sim::galaxy_view(g, 0);
+    sim::GalaxyView v = sim::galaxy_view(g, 0, {});
     CHECK(v.stars[0].wormhole_to == 2);
     CHECK(v.stars[1].wormhole_to == sim::kNoStar);  // not explored: the other end's own line is not drawn either
     CHECK(v.stars[2].wormhole_to == sim::kNoStar);
     CHECK(v.stars[3].wormhole_to == sim::kNoStar);
     CHECK(v.stars[4].wormhole_to == sim::kNoStar);
     g.empires[0].galactic_lore = true;
-    v = sim::galaxy_view(g, 0);
+    v = sim::galaxy_view(g, 0, {});
     CHECK(v.stars[1].wormhole_to == 3);
     CHECK(v.stars[2].wormhole_to == 0);
     g.empires[0].galactic_lore = false;
     g.empires[0].all_seeing = true;
-    CHECK(sim::galaxy_view(g, 0).stars[2].wormhole_to == 0);
+    CHECK(sim::galaxy_view(g, 0, {}).stars[2].wormhole_to == 0);
 }
 
 // #222: a foreign fleet's course is known to the view whether or not its line is drawn (the selected fleet shows it).
@@ -332,7 +332,7 @@ TEST_CASE("fleets: the course of a foreign fleet is kept although its line is hi
     sim::GameState g = fleet_state();
     g.empires[0].all_seeing = true;
     g.ships = {{.owner = 2, .mode = 1, .star_or_trip = 501, .x = 130, .y = 70, .trip_turns_left = 2}};
-    const sim::GalaxyView v = sim::galaxy_view(g, 0);
+    const sim::GalaxyView v = sim::galaxy_view(g, 0, {});
     REQUIRE(v.fleets.size() == 1);
     CHECK(v.fleets[0].line_to == sim::kNoStar);  // no colony of the viewer and no outpost at the destination
     CHECK(v.fleets[0].route_to == 1);
@@ -414,7 +414,7 @@ TEST_CASE("player view: names of outposts, of shared, promised and foreign stars
     g.galaxy.stars[1].gate_second_empires = 0b010;
     g.galaxy.stars[3].gate_first_empires = 0b001;
 
-    sim::GalaxyView v = sim::galaxy_view(g, 0);
+    sim::GalaxyView v = sim::galaxy_view(g, 0, {});
     CHECK(v.stars[0].outposts_only);
     CHECK(v.stars[0].shares.empty());  // one empire only
     CHECK(v.stars[0].promised_to_colour == 0xFF);
@@ -430,7 +430,7 @@ TEST_CASE("player view: names of outposts, of shared, promised and foreign stars
     CHECK_FALSE(v.stars[3].gate_first);  // never explored
 
     g.empires[0].all_seeing = true;
-    v = sim::galaxy_view(g, 0);
+    v = sim::galaxy_view(g, 0, {});
     CHECK(v.stars[1].shares.size() == 3);
     CHECK_FALSE(v.stars[1].foreign_unexplored);
     CHECK(v.stars[2].foreign_unexplored);
@@ -446,7 +446,7 @@ TEST_CASE("fleets: only the original counts ships the viewer does not see (#845)
     hidden.hull = 2;
     hidden.damaged[0] = 1U << 6;
     g.ships = {seen, hidden, hidden};
-    const sim::GalaxyView original = sim::galaxy_view(g, 0);
+    const sim::GalaxyView original = sim::galaxy_view(g, 0, {});
     REQUIRE(original.fleets.size() == 1);
     CHECK(original.fleets[0].ships == 1);
     CHECK(original.fleets[0].counts.by_hull[0] == 1);

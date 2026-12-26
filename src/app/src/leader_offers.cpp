@@ -5,7 +5,6 @@
 #include <utility>
 
 #include "game_inputs.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/ui/leader_offer_screen.hpp"
@@ -18,8 +17,8 @@ std::optional<ui::Transition> leader_offer_prompt(Session& session, std::functio
     if (!session.save || !session.assets || !session.rules) {
         return std::nullopt;
     }
-    const auto& rules = *session.rules;
-    auto offer = save::to_leader_offer_view(*session.save, session.viewer, rules.economy, leader_rules_of(session),
+    const auto rules = play_rules(session);
+    auto offer = save::to_leader_offer_view(*session.save, session.viewer, rules->economy, play_rules(session)->leaders,
                                             session.save_name);
     if (!offer) {
         OPENMOO2_LOG_WARN("app", "leader offer: {}", offer.error().message);
@@ -49,7 +48,7 @@ std::optional<ui::Transition> leader_offer_prompt(Session& session, std::functio
     // empire can never have are left out (#704).
     std::string gifts = ui::leader_gift_text(*session.assets, view);
     if (session.comforts.leader_gifts) {
-        const auto turn_rules = session_turn_rules(session);
+        const auto turn_rules = play_rules(session);
         if (auto real =
                 save::to_leader_gifts(*session.save, session.viewer, view.row.record, *turn_rules, session.save_name)) {
             gifts = ui::leader_gift_text(*session.assets, *real, session.language);

@@ -610,11 +610,11 @@ SaveSlot read_save_slot(const fs::path& file, int number) {
     }
     slot.game_mode = static_cast<std::uint8_t>(save::game_mode(s));
     slot.state = slot.game_mode > 1 ? SlotState::network : SlotState::ready;
-    if (SavedRules rules = check_saved_rules(*loaded, nullptr, Language::english, false);
+    if (SavedRules rules = check_saved_rules(*loaded, {}, Language::english, false);
         rules.answer == RulesAnswer::refuse) {
         slot.state = SlotState::damaged;
         slot.problem = std::move(rules.log);
-        slot.needs = {std::move(rules.text), check_saved_rules(*loaded, nullptr, Language::german, false).text};
+        slot.needs = {std::move(rules.text), check_saved_rules(*loaded, {}, Language::german, false).text};
     }
     OPENMOO2_LOG_TRACE("app", "place {}: {} stardate {} game mode {} remake={}", number, log::path_str(file),
                        slot.stardate_x10, slot.game_mode, slot.remake);

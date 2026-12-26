@@ -18,7 +18,6 @@
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/data_files.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
@@ -144,7 +143,7 @@ Expected<std::vector<ui::SeatRow>, std::string> seat_rows(Session& session, cons
         const save::Player& player = session.save->players[seat.empire];
         // A 16-bit word of the original: early deaths of colonies make it negative.
         const auto score = static_cast<std::int16_t>(
-            sim::make_score_view(*state, session.rules->endgame, costs, seat.empire).parts.score);
+            sim::make_score_view(*state, play_rules(session)->endgame, costs, seat.empire).parts.score);
         const std::string points = with_commas(score);
         const std::string race = shown_race(session, player);
         const std::array<FormatArg, 3> args{std::string_view{player.leader}, std::string_view{race},
@@ -173,7 +172,7 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
     if (news) {
         collect_turn_reports(session, *state);
     }
-    const auto rules = session_turn_rules(session);
+    const auto rules = play_rules(session);
     const sim::RecordTable before = state->players;
     const sim::RecordTable ships_before = state->ships;
     sim::take_seat(*state, *rules, static_cast<sim::PlayerId>(session.viewer));

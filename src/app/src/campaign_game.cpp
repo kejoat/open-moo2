@@ -19,7 +19,6 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/paths.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/render/text.hpp"
@@ -341,7 +340,7 @@ Expected<ui::Transition, std::string> open_new_game_screens(const Options& optio
                         : stay(pictures.error());
     };
     const auto races = [&session, race, names, stay](const std::vector<std::string>&) -> ui::Transition {
-        auto pictures = ui::load_race_select_art(*session.assets, session.rules->race);
+        auto pictures = ui::load_race_select_art(*session.assets, session.rules.race());
         if (!pictures) {
             return stay(pictures.error());
         }
@@ -462,7 +461,7 @@ std::filesystem::path shipped_campaigns(const Options& options) {
     if (!options.campaign_dir.empty()) {
         return {};
     }
-    const auto rules = content::find_rule_root(content::executable_dir(), content::from_utf8(options.rules_dir));
+    const auto rules = rules_folder(options);
     return rules ? rules->parent_path() / "campaigns" : std::filesystem::path{};
 }
 
@@ -666,7 +665,7 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
             return Unexpected<std::string>{error};
         }
     }
-    first = sim::begin_mission(*state, out->mission, out->state, new_game_turn_rules(session).get());
+    first = sim::begin_mission(*state, out->mission, out->state, new_game_rules(session).get());
     if (first.game_changed || named) {
         if (auto error = save::apply_turn_state(game, *state, "new game")) {
             return Unexpected<std::string>{error->message};

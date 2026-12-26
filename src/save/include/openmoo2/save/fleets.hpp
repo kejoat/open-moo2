@@ -29,8 +29,8 @@ inline constexpr std::size_t kLeaderStatusOffset = 0x39;  // signed; below 0 = n
 
 // Fails like to_game_state for a damaged galaxy block and for a viewer outside the players.
 [[nodiscard]] Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::PlayerId viewer,
-                                                                  std::string_view name = "<save>",
-                                                                  const sim::ViewOptions& options = {});
+                                                                  std::string_view name,
+                                                                  const sim::ViewOptions& options);
 
 // The fleet of the map view (a number into `view.fleets`) that holds the save's ship `slot`; nullopt when there is
 // none. The view numbers only the ships on the map, so the two numbers differ as soon as a slot before it is free.

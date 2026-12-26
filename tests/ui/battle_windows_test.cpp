@@ -226,7 +226,7 @@ TEST_CASE("battle windows: numbers of the weapon lines", "[ui][tactical][wide]")
     put(4, 17, 5, 15, 0);   // without ammunition
     S.w8(foe, sf::grid_x, S.u8(cur, sf::grid_x) + 1);
     S.w8(foe, sf::grid_y, S.u8(cur, sf::grid_y));
-    const sim::TacticalBattle battle(s, classic().combat, classic().tactical);
+    const sim::TacticalBattle battle(s, classic().combat, classic().tactical, {}, {});
     const auto n = ui::battle_numbers(s, battle, classic().combat, cur, {.ship = foe});
     REQUIRE(n.size() == 4);
     CHECK(n[0].row == 0);
@@ -485,7 +485,7 @@ TEST_CASE("battle windows: the texts have room in English and German (needs MOO2
         S.w16(ship, sf::shield_max, 1000);
         S.w8(ship, sf::marines, 200);
     }
-    const sim::TacticalBattle battle(*p.state, classic().combat, classic().tactical);
+    const sim::TacticalBattle battle(*p.state, classic().combat, classic().tactical, {}, {});
     for (const Language language : {Language::english, Language::german}) {
         for (const int ship : {0, foe}) {
             auto rows = ui::battle_system_rows(*p.state, &battle, classic().combat, nullptr, ship, language);

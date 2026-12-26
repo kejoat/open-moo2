@@ -14,7 +14,6 @@
 #include "battle_log.hpp"
 #include "event_films.hpp"
 #include "openmoo2/app/forecast.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/german_names.hpp"
 #include "openmoo2/core/log.hpp"
@@ -318,7 +317,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
         const int record = ui::ground_officer(block, whole);
         std::string officer;
         if (record >= 0 && record < st.leaders.count()) {
-            const int level = session.rules ? sim::Economy(*q.tables, session.rules->economy).officer_level(record) : 0;
+            const int level =
+                session.rules ? sim::Economy(*q.tables, play_rules(session)->economy).officer_level(record) : 0;
             officer = ui::ground_officer_name(**e, st.leaders.u8(record, kLeaderKind) == 0, level,
                                               leader_name(st.leaders, record));
         }

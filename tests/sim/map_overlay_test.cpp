@@ -20,7 +20,7 @@ TEST_CASE("map overlay: own colonies and outposts per star and the scanner range
                   {.owner = 0, .star = 0, .range_bonus = 0},
                   {.owner = 0, .star = 0, .outpost = true},
                   {.owner = 1, .star = 1}};
-    const sim::GalaxyView view = sim::galaxy_view(g, 0);
+    const sim::GalaxyView view = sim::galaxy_view(g, 0, {});
     const sim::MapOverlayView o = sim::map_overlay_view(g, view);
     CHECK(o.viewer_colour == 3);
     REQUIRE(o.stars.size() == 2);
@@ -67,20 +67,20 @@ TEST_CASE("map overlay: the range of the own ships and the stars it counts from"
     sim::Ship tanks = plain;
     tanks.specials[1] = 0x08;  // special 11
     g.ships = {tanks};
-    const sim::GalaxyView far = sim::galaxy_view(g, 0);
+    const sim::GalaxyView far = sim::galaxy_view(g, 0, {});
     REQUIRE(far.fleets.size() == 1);
     CHECK(far.fleets[0].range == 8);  // (5 * 3 + 1) / 2
     CHECK(far.fleets[0].order_eta == 3);
     CHECK(far.fleets[0].eta == -1);  // the original shows no turns before the fleet leaves
     g.ships.push_back(plain);
-    CHECK(sim::galaxy_view(g, 0).fleets[0].range == 5);  // the shortest one counts
+    CHECK(sim::galaxy_view(g, 0, {}).fleets[0].range == 5);  // the shortest one counts
     const sim::MapOverlayView o = sim::map_overlay_view(g, far);
     CHECK(o.ship_range == 5);
     CHECK(o.supply == std::vector<std::uint16_t>{0, 2});  // the own star and the ally's
     // Another empire's fleet tells neither its orders nor its range.
     g.empires[1].known = 0xFF;
     g.empires[1].all_seeing = true;
-    const sim::GalaxyView other = sim::galaxy_view(g, 1);
+    const sim::GalaxyView other = sim::galaxy_view(g, 1, {});
     for (const sim::FleetSight& f : other.fleets) {
         CHECK(f.order_eta == -1);
         CHECK(f.range == 0);

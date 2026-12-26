@@ -21,7 +21,6 @@
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/paths.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
@@ -111,7 +110,8 @@ std::string forgotten_orders(const Session& session) {
     }
     const bool de = session.language == Language::german;
     std::string text;
-    if (auto view = save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy)) {
+    if (auto view = save::to_colonies_list_view(*session.save, session.viewer, play_rules(session)->economy,
+                                                session.save_name, session_view_options(session))) {
         std::size_t idle = 0;
         std::string first;
         for (const sim::ColoniesListRow& row : view->rows) {
@@ -179,7 +179,8 @@ std::vector<std::int16_t> own_colony_distances(const Session& session) {
     if (!session.save || !session.rules) {
         return {};
     }
-    auto view = save::to_colonies_list_view(*session.save, session.viewer, session.rules->economy);
+    auto view = save::to_colonies_list_view(*session.save, session.viewer, play_rules(session)->economy,
+                                            session.save_name, session_view_options(session));
     if (!view) {
         OPENMOO2_LOG_WARN("app", "distances to the own colonies: {}", view.error().message);
         return {};
@@ -210,7 +211,8 @@ const sim::ColoniesListView* Comforts::colonies() {
     if (colonies_of_ != session_.save) {
         colonies_of_ = session_.save;
         colonies_.reset();
-        if (auto view = save::to_colonies_list_view(*session_.save, session_.viewer, session_.rules->economy)) {
+        if (auto view = save::to_colonies_list_view(*session_.save, session_.viewer, play_rules(session_)->economy,
+                                                    session_.save_name, session_view_options(session_))) {
             colonies_ = std::move(*view);
         } else {
             OPENMOO2_LOG_WARN("app", "figures of the empire: {}", view.error().message);

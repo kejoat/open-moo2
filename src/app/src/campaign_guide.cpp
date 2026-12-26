@@ -9,7 +9,6 @@
 #include <utility>
 
 #include "campaign_boxes.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/colonies_list.hpp"
@@ -333,7 +332,9 @@ bool CampaignGuide::done(const campaign::GuideStep& step) {
         }
         case GuideEnd::building:
         case GuideEnd::works: {
-            const auto list = save::to_colonies_list_view(*session_.save, session_.viewer, session_.rules->economy);
+            const auto list =
+                save::to_colonies_list_view(*session_.save, session_.viewer, play_rules(session_)->economy,
+                                            session_.save_name, session_view_options(session_));
             const int star = star_of(step.place);
             return list && std::ranges::any_of(list->rows, [&](const sim::ColoniesListRow& row) {
                        if (static_cast<int>(row.star) != star) {

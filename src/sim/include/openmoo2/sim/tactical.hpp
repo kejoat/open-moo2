@@ -203,7 +203,7 @@ struct ShotForecast {
 class TacticalBattle {
 public:
     TacticalBattle(TacticalState& state, const CombatRules& rules, const TacticalRules& tactical,
-                   EffectPictures pictures = {}, TacticalOptions options = {});
+                   EffectPictures pictures, TacticalOptions options);
     TacticalBattle(const TacticalBattle&) = delete;  // the combat hooks refer to this object
     TacticalBattle& operator=(const TacticalBattle&) = delete;
 

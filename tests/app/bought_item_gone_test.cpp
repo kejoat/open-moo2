@@ -82,7 +82,8 @@ app::Session loaded_game() {
     }
     auto game = save::parse_save(bytes, "s.gam");
     REQUIRE(game.has_value());
-    const auto refused = save::apply_turn_state(*game, stuck_colony(s.rules->ai.building_tech[kFactory]), "s.gam");
+    const auto refused =
+        save::apply_turn_state(*game, stuck_colony(play_rules(s)->ai.building_tech[kFactory]), "s.gam");
     INFO((refused ? refused->message : std::string{}));
     REQUIRE_FALSE(refused.has_value());
     const auto written = save::serialize_save(*game);

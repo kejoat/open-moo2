@@ -16,7 +16,6 @@
 
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/content/new_game_data.hpp"
-#include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/research_state.hpp"
@@ -91,7 +90,8 @@ public:
     explicit Builder(Session& session)
         : session_(session),
           assets_(*session.assets),
-          rules_(*session.rules),
+          held_(play_rules(session)),
+          rules_(*held_),
           german_data_(session.assets->language() == 1) {}
 
     Expected<std::shared_ptr<const ui::Book>, std::string> build() {
@@ -408,7 +408,7 @@ private:
 
     // Pick pages with their costs, then race pages linked to the picks each race starts with.
     void races_and_abilities() {
-        const sim::RaceRules& r = rules_.race;
+        const sim::RaceRules& r = session_.rules.race();
         std::map<std::uint16_t, std::size_t> picks;  // help record -> page
         for (std::uint16_t record = kStatFirst; record <= kPickLast; ++record) {
             BookPage page{.area = BookArea::abilities};
@@ -569,7 +569,8 @@ private:
 
     Session& session_;
     ui::Assets& assets_;
-    const content::GameRules& rules_;
+    std::shared_ptr<const PlayRules> held_;
+    const PlayRules& rules_;
     bool german_data_ = false;
     std::shared_ptr<const std::vector<std::string>> names_{};
     std::map<int, std::size_t> tech_page_{};
@@ -603,7 +604,8 @@ std::vector<ui::TreeBranch> tree_branches(Session& session, const ui::Book& book
         const auto i = static_cast<std::size_t>(index);
         return i < (*names)->size() ? (**names)[i] : std::string{};
     };
-    const sim::ResearchRules& rules = session.rules->research;
+    const auto held = play_rules(session);
+    const sim::ResearchRules& rules = held->research;
     const auto state = own_research(session);
     const std::uint16_t reader = human_at_computer(session).value_or(session.viewer);
     const auto tree = sim::tech_tree(rules, state ? &*state : nullptr, static_cast<int>(reader));

@@ -113,7 +113,7 @@ DesignFillReport fill_free_designs(Session& session, std::optional<int> open) {
     designs.tactical_off = 0;
     designs.ship_names = &state->ship_names;
     designs.scout_name = state->scout_name;
-    const auto rules = session_turn_rules(session);
+    const auto rules = play_rules(session);
     for (sim::DesignFill& fill : sim::plan_design_fill(rules->design, rules->combat, designs, session.viewer, free)) {
         const auto result = issue_command(
             session, sim::Command{.player = session.viewer,
