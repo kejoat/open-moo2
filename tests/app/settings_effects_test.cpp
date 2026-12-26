@@ -12,6 +12,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/player_marks.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -84,6 +85,60 @@ TEST_CASE("settings: a box that comes back after an order does not grow again", 
     CHECK(open().next->name() == "growing-box");
     CHECK(app::box_at_once(open()).next->name() == "turn-note");
     CHECK(app::box_at_once(ui::Transition::stay()).next == nullptr);
+}
+
+// The windows that the original opens for a star over the map (#809), and the repair (#818).
+TEST_CASE("settings: a window of a star moves the zoomed map in Classic, and the repair leaves it",
+          "[app][settings-switches]") {
+    Game g;
+    setup(g, "openmoo2-switch-star");
+    REQUIRE(app::open_galaxy_map(g.options, g.session).has_value());
+    app::Session& s = g.session;
+    const auto block = save::read_galaxy_block(*s.save, "s.gam");
+    REQUIRE(block.has_value());
+    // One star in sight of the view at the corner, and one out of sight.
+    auto changed = std::make_shared<save::SaveFile>(*s.save);
+    changed->stars[1].x = 400;
+    changed->stars[1].y = 300;
+    changed->stars[2].x = static_cast<std::uint16_t>(block->galaxy_width - 1);
+    changed->stars[2].y = static_cast<std::uint16_t>(block->galaxy_height - 1);
+    s.save = changed;
+    const ui::MapZoomView start{.scale = 10};
+    const auto open = [&](int star) {
+        s.map_zoom = start;
+        auto window = app::open_at_star(s, star, {300, 200},
+                                        ui::Transition::push(std::make_unique<ui::TurnNoteScreen>(nullptr, nullptr)));
+        REQUIRE(window.next != nullptr);
+        return std::string{window.next->name()};
+    };
+    s.options.expanding_help = false;
+    CHECK(open(1) == "turn-note");
+    CHECK(s.map_zoom.corner != start.corner);
+    CHECK(open(2) == "turn-note");
+    CHECK(s.map_zoom.corner == start.corner);  // out of sight, and without growing boxes: nothing moves
+    CHECK(open(-1) == "turn-note");
+    CHECK(s.map_zoom == start);
+    s.options.expanding_help = true;
+    CHECK(open(1) == "growing-box");
+    CHECK(open(2) == "growing-box");
+    CHECK(s.map_zoom.corner != start.corner);
+    s.map_zoom = {};
+    app::show_star_of_window(s, 1);
+    CHECK(s.map_zoom == ui::MapZoomView{});  // the whole galaxy
+
+    // The repair: the map stays, and a window without its star in sight opens at once.
+    save::Sidecar rules;
+    rules.options = {"fix.ui.map_stays"};
+    s.sidecar = rules;
+    CHECK(open(1) == "growing-box");
+    CHECK(s.map_zoom == start);
+    CHECK(open(2) == "turn-note");
+    CHECK(s.map_zoom == start);
+    s.sidecar.reset();
+    // The Remake has its camera and never did so.
+    s.game_mode = save::SidecarMode::modern;
+    CHECK(open(1) == "turn-note");
+    CHECK(s.map_zoom == start);
 }
 
 TEST_CASE("settings: a turn is quiet without a mark for the player and without strangers at his stars",
