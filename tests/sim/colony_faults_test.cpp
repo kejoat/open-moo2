@@ -853,3 +853,33 @@ TEST_CASE("faults: BUY pays the rest of the item that inherits a purchase (#1180
     CHECK(s.colonies.u8(0, 0x136 + kYard) == 1);
     CHECK(s.colonies.u16(0, kCarry) == 0);
 }
+
+TEST_CASE("faults: the officer of a refit that is lost with its yard goes to the pool (#1259)", "[sim][faults]") {
+    constexpr int kYard = 8, kLeader = 5, kLeaderPlace = 0x35, kLeaderState = 0x39;
+    for (const bool fix : {false, true}) {
+        for (const bool sold : {true, false}) {
+            CAPTURE(fix, sold);
+            const auto rules = rules_with(fix ? std::vector<std::string>{"fix.colony.lost_refit_officer"}
+                                              : std::vector<std::string>{});
+            TurnState s = with_ship(kYard, 0, 2);
+            s.ships.w8(1, kShipMode, 4);  // under refit, its officer stayed aboard
+            s.ships.w16(1, 0x74, kLeader);
+            s.leaders.w8(kLeader, 0x3A, kPlayer);
+            s.leaders.w8(kLeader, kLeaderState, 1);
+            s.leaders.w16(kLeader, kLeaderPlace, 1);
+            if (sold) {
+                const auto r = apply_command(
+                    s, *rules, Command{.player = kPlayer, .order = SellBuilding{.colony = 0, .building = kYard}});
+                INFO(r.message);
+                REQUIRE(r.ok());
+            } else {
+                destroyed(s, *rules, kYard);
+            }
+            CHECK(s.ships.u8(1, kShipMode) == 5);  // the ship is gone in both
+            CHECK(s.leaders.u8(kLeader, 0x3A) == kPlayer);
+            CHECK(s.leaders.u8(kLeader, kLeaderState) == (fix ? 0 : 1));
+            CHECK(s.leaders.i16(kLeader, kLeaderPlace) == (fix ? -1 : 1));
+            CHECK(s.ships.i16(1, 0x74) == (fix ? -1 : kLeader));
+        }
+    }
+}

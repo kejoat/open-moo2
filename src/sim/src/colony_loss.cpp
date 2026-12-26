@@ -81,9 +81,7 @@ void ColonyLoss::delete_queue_slot(int c, int slot) {
     const int item = col.i16(c, kCoQueue + 2 * slot);
     OPENMOO2_LOG_TRACE("sim", "colony {}: queue slot {} (item {}) deleted", c, slot, item);
     if (item <= -100) {  // a ship under construction is released
-        const int ship = -(item + 100);
-        s_.ships.w8(ship, kShMode, 5);
-        s_.ships.w16(ship, kShStar, 0xFFFF);
+        econ_.release_queued_ship(-(item + 100));
     }
     // The slots behind move up; a "repeat" marker (-10) that lands in the slot is squeezed out as well.
     do {
