@@ -1243,7 +1243,7 @@
 				"ref": "R136"
 			},
 			"issue": 1259,
-			"commit": null,
+			"commit": "0b4a1c8f5",
 			"built": "2026-12-25",
 			"history": [
 				{
@@ -10892,7 +10892,7 @@
 				"ref": "R137"
 			},
 			"issue": 1386,
-			"commit": null,
+			"commit": "2ad7b245e",
 			"built": "2026-12-26",
 			"history": [
 				{
