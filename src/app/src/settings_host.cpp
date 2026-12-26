@@ -41,9 +41,7 @@ struct ShownRules {
 ShownRules shown_rules(const Session& session) {
     ShownRules out;
     if (session.in_game) {
-        const auto active = active_rule_options(session);
-        std::ranges::copy_if(active, std::back_inserter(out.on),
-                             [](const std::string& id) { return !id.starts_with('-'); });  // of a newer program
+        out.on = known_ones(active_rule_options(session));
         if (session.game_mode == save::SidecarMode::classic) {
             out.mode = sim::RuleMode::classic;
         }

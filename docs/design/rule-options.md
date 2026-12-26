@@ -346,13 +346,14 @@ In doubt it is locked. The ways of one rule (`RuleChoice`) have the same mark. T
 | `opt.galaxy.no_orion` | the council and the score ask it all through the game |
 | `fix.invaders.tables_in_save` | its prices count from the start of the game and are lost with the program otherwise |
 
-**When:** on the galaxy map with nothing else open below the settings (`SettingsHost::over_map`), no turn that runs, no window that waits (`rules_fixed_now`). Screens take some rules when they open, so
+**When:** on the galaxy map with nothing else open below the settings (`SettingsHost::over_map`, `only_map_open`: the map is the lowest screen of the game; what began the game, the main menu and the page
+of a new game, may still lie under it), no turn that runs, no window that waits (`rules_fixed_now`). Screens take some rules when they open, so
 none may be open. Otherwise the window can only be read and says why. **Several people at one computer:** as long as nobody has ended the turn, and the warning asks them to agree. They sit together, so one
 question is enough; votes over several turns would leave a game with rules nobody can see.
 
 **The window** (`RulesUse::running`): locked lines are dark with the word "locked" behind them, their box still tells whether they are on, and the line at the bottom says why. A preset changes the open ones and says how many locked ones are
 not as it has them. What was recommended after the game was begun is marked "new" and off; nothing changes by itself. For that a save names every recommended switch it leaves out with a minus
-(`sim::saved_options`); what it names in neither form is new (`sim::newer_options`) until the player has opened this window once, whatever he does there (S150); the next save knows it. A window that can only be read does not count. In a save from before #1094, a recommended switch that is off counts as
+(`sim::saved_options`); what it names in neither form is new (`sim::newer_options`) until the player has opened this window once, whatever he does there (S150); the next save knows it. A window that can only be read does not count. A switch that only a newer program knows is neither shown nor changed and stays in the save as it is (`known_ones`). In a save from before #1094, a recommended switch that is off counts as
 new when the save's newest switch is older, unless the player had begun with "None"; so one he had left out by hand after 2026-12-24 may be called new once.
 
 **Accept with changes** opens a warning (`ui::RulesChangeScreen`) with what goes on and off and the name of the copy. Cancel changes nothing, the ticks behind it included. Then one function does it all

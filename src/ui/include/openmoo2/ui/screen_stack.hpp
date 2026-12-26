@@ -38,10 +38,13 @@ public:
     [[nodiscard]] bool has(std::string_view name) const noexcept {
         return std::ranges::any_of(screens_, [&](const auto& screen) { return screen->name() == name; });
     }
-    // Whether every open screen has one of these names.
-    [[nodiscard]] bool only(std::initializer_list<std::string_view> names) const noexcept {
-        return std::ranges::all_of(
-            screens_, [&](const auto& screen) { return std::ranges::find(names, screen->name()) != names.end(); });
+    // The names of the open screens, bottom to top.
+    [[nodiscard]] std::vector<std::string_view> names() const {
+        std::vector<std::string_view> out;
+        for (const auto& screen : screens_) {
+            out.push_back(screen->name());
+        }
+        return out;
     }
     // The screen of this name, null when it is not open.
     [[nodiscard]] const Screen* find(std::string_view name) const noexcept {

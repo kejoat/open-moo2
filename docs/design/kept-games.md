@@ -48,7 +48,7 @@ future (a clock that was wrong once) counts as written now.
 
 **A change of the rules** (#1094) keeps the running game itself first, under the name "Before the rules were changed". The journal gets a line for the change (`35120 rules 4f2a91c0 +2 -1`), and
 the state before such a line is the end of a way of its own: playing on does not make it needless. When a game has more than five ways, both sides of such a change count as at least ten turns, so of many changes the oldest
-state goes first.
+state goes first. Where the orders are not whole, two states with other rules are never on the way to each other, either.
 
 **The orders do not tell how a battle was fought.** Who loads the state before a battle and fights it once more has two ways with the same orders until he gives the next
 one. Until then the one written last stands for both. From the next order on they are two ways.

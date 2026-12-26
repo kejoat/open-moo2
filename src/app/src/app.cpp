@@ -5359,11 +5359,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                              .named = options.pointer.has_value() && !options.pointer_from_config},
         .other = settings_action,
         .canvas = battle_canvas,
-        .over_map =
-            [&stack] {
-                return stack.has("galaxy-map") &&
-                       stack.only({"galaxy-map", "options", "game-menu", "settings", "rules"});
-            }};
+        .over_map = [&stack] { return only_map_open(stack); }};
     session.map_canvas = [&] { return map_canvas(picture_area(), options, comfort.widescreen, comfort.picture_size); };
     install_settings_pages(session, settings_host, menu_host, classic_mode);
     // F10: the menu with the buttons of the pages, over whatever is open (menus.hpp); on such a menu the key closes it.

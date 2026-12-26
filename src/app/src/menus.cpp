@@ -2,10 +2,14 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/app/menus.hpp"
 
+#include <algorithm>
+#include <array>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
@@ -62,16 +66,35 @@ ui::Transition explain_menu_word(Session& session, ui::MenuWord word) {
                                             std::string{about.in(session.language)}));
 }
 
+namespace {
+
+// The menus with the buttons of the settings, and a page of the settings.
+constexpr std::array<std::string_view, 3> kSettingsWindows{"options", "game-menu", "settings"};
+
+bool is_settings_window(std::string_view name) noexcept {
+    return std::ranges::find(kSettingsWindows, name) != kSettingsWindows.end();
+}
+
+}  // namespace
+
 bool is_menu_of_settings(const ui::Screen& screen) noexcept {
-    return screen.name() == "options" || screen.name() == "game-menu";
+    return is_settings_window(screen.name()) && screen.name() != "settings";
 }
 
 bool settings_may_open(ui::ScreenStack& stack) {
-    if (stack.fading() || stack.empty() || stack.has("settings") || stack.has("game-menu") || stack.has("options")) {
+    if (stack.fading() || stack.empty() || std::ranges::any_of(stack.names(), is_settings_window)) {
         return false;
     }
     const std::string_view top = stack.top()->name();
     return top != "help-box" && top != "video";
+}
+
+bool only_map_open(const ui::ScreenStack& stack) {
+    // What was open before the game began is none of its screens. Everything unknown over the map counts as open.
+    const std::vector<std::string_view> names = stack.names();
+    const auto lowest = std::ranges::find_if(names, ui::is_main_screen);
+    return lowest != names.end() && *lowest == "galaxy-map" &&
+           std::ranges::all_of(lowest + 1, names.end(), is_settings_window);
 }
 
 ui::Transition open_menu_of_settings(Session& session, const ui::Screen& top) {
