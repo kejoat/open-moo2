@@ -161,7 +161,9 @@ jobs:
       matrix:
         # linux-clang-sanitize = ASan + UBSan; linux-gcc-release = the build of the packages (package.yml): with
         # optimisation gcc reports more, and warnings are errors
-        preset: [linux-gcc-debug, linux-gcc-release, linux-clang-sanitize]
+        # The longest job first: there are two Linux runners for three jobs, and GitHub hands them out in this order. With
+        # linux-clang-sanitize last it waited 20 of the 47 minutes of a run for a free runner (measured 2026-12-26, #1371).
+        preset: [linux-clang-sanitize, linux-gcc-release, linux-gcc-debug]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install tools
@@ -250,6 +252,18 @@ jobs:
       - name: Build and test
         shell: pwsh
         run: ./build.ps1 -Preset windows-debug
+      - name: Readers of files, core and pictures in the optimised build
+        # windows-debug cannot show what the optimiser of MSVC does: it once dropped a check for the end of the data in the
+        # picture library (#1177, #1401; docs/design/own-pictures.md). Only this small program, not a second whole build.
+        # windows-checked and not windows-release: the check was lost with /Ob2 only, which the release does not use.
+        # Also after a red step before it, so that one run shows both.
+        if: success() || failure()
+        shell: pwsh
+        run: |
+          ./build.ps1 configure -Preset windows-checked
+          ./build.ps1 build -Preset windows-checked -Target openmoo2_reader_tests
+          & local/build/windows-checked/tests/openmoo2_reader_tests.exe
+          if ($LASTEXITCODE -ne 0) { throw "openmoo2_reader_tests failed in the optimised build: exit code $LASTEXITCODE" }
       - name: sccache statistics
         if: always()
         run: sccache --show-stats
