@@ -7,7 +7,8 @@
 .DESCRIPTION
     1. cmake --install <BuildDir> into <OutDir>\stage (programs, MSVC runtime, rule tables, licences, notices; never game data)
     2. the version from "openmoo2.exe --version" (the CMake project version, the one place it is set)
-    3. ISCC packaging\windows\openmoo2.iss -> <OutDir>\OpenMOO2-<version>-setup-x64.exe
+    3. the symbols (.pdb) of both programs into <OutDir>\symbols: a crash report of this package is read with them
+    4. ISCC packaging\windows\openmoo2.iss -> <OutDir>\OpenMOO2-<version>-setup-x64.exe
 
     Inno Setup 7 is looked up in -Iscc, $env:OPENMOO2_ISCC, local\tools\innosetup-*\ISCC.exe (main working tree) and
     Program Files. It is never installed by this script. Nothing is published: the setup stays in <OutDir>
@@ -38,6 +39,7 @@ function Find-Iscc {
     if ($Iscc) { return $Iscc }
     if ($env:OPENMOO2_ISCC) { return $env:OPENMOO2_ISCC }
     # Tools live in the main working tree's local\ (also when building from a git worktree)
+    $ErrorActionPreference = 'Continue'  # in this function only: Windows PowerShell 5.1 stops at the error text of git otherwise
     $common = & git -C $Repo rev-parse --path-format=absolute --git-common-dir 2>$null
     $locals = @(Join-Path $Repo 'local')
     if ($LASTEXITCODE -eq 0 -and $common) { $locals += Join-Path (Split-Path -Parent ([string]$common).Trim()) 'local' }
@@ -70,12 +72,33 @@ if ($LASTEXITCODE -ne 0) { throw "cmake --install failed ($LASTEXITCODE)" }
 $exe = Join-Path $stage 'bin\openmoo2.exe'
 if (-not (Test-Path $exe)) { throw "the install step did not produce $exe" }
 if (-not (Test-Path (Join-Path $stage 'data\rules'))) { throw 'the install step copied no rule tables (data\rules)' }
+# Every Visual C++ runtime file the programs name must lie beside them: CMake only warns when it does not find them, and
+# a start on this PC would not notice, because a PC that builds has them anyway.
+$runtime = foreach ($program in Get-ChildItem (Join-Path $stage 'bin') -Filter 'openmoo2*.exe') {
+    $text = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($program.FullName))
+    [regex]::Matches($text, '(?i)\b(msvcp|vcruntime|concrt|vccorlib)140\w*\.dll') | ForEach-Object { $_.Value.ToLowerInvariant() }
+}
+$runtime = @($runtime | Sort-Object -Unique)
+if ($runtime.Count -eq 0) { throw 'the programs name no Visual C++ runtime file: this check does not fit the build any more' }
+foreach ($dll in $runtime) {
+    if (-not (Test-Path (Join-Path $stage "bin\$dll"))) { throw "the install step copied no $dll (Visual C++ runtime; are the redistributable files of the Build Tools installed?)" }
+}
+Write-Verbose "Visual C++ runtime: $($runtime -join ', ')"
 $licences = @(Get-ChildItem (Join-Path $stage 'share\doc\OpenMOO2\licenses') -Filter '*.txt' -ErrorAction SilentlyContinue)
 if ($licences.Count -eq 0) { throw 'the install step copied no third-party licence texts (vcpkg build?)' }
 foreach ($doc in 'LICENSE', 'THIRD_PARTY_NOTICES.md') {
     if (-not (Test-Path (Join-Path $stage "share\doc\OpenMOO2\$doc"))) { throw "the install step copied no $doc" }
 }
 Write-Verbose "$($licences.Count) third-party licence texts"
+
+# Kept beside the package, never inside: without them the addresses in a crash report cannot be turned into names.
+$symbols = Join-Path $out 'symbols'
+if (Test-Path $symbols) { Remove-Item $symbols -Recurse -Force }
+New-Item -ItemType Directory -Force $symbols | Out-Null
+foreach ($pdb in 'src\app\openmoo2.pdb', 'src\cli\openmoo2-tool.pdb') {
+    if (-not (Test-Path (Join-Path $build $pdb))) { throw "the build has no symbols: $(Join-Path $build $pdb)" }
+    Copy-Item (Join-Path $build $pdb) $symbols
+}
 
 # The version comes from the program itself, so it can never disagree with CMakeLists.txt
 $versionLine = (& $exe --version | Out-String).Trim()
