@@ -10,10 +10,12 @@
 #include <iterator>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "../held_file.hpp"
 #include "../test_tmp.hpp"
+#include "openmoo2/core/read_file.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -211,7 +213,10 @@ TEST_CASE("safe file: whoever makes a file first has it, the others leave it (#1
                 while (ready < kPrograms) {  // all at once
                 }
                 if (!create_file(file, bytes_of(content))) {
-                    seen[static_cast<std::size_t>(p)] = text_of(file);
+                    // As the program reads it: Windows holds a file for a moment while it gets its name.
+                    if (auto text = read_file_text(file, 100'000, kPatience)) {
+                        seen[static_cast<std::size_t>(p)] = std::move(*text);
+                    }
                 }
             });
         }
