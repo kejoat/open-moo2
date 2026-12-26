@@ -160,13 +160,19 @@ folders), and the AppImage's programs are stripped.
 ```
 
 ```sh
+./build.sh configure linux-gcc-release
 ./build.sh build linux-gcc-release
 bash packaging/linux/build-appimage.sh local/build/linux-gcc-release local/package/linux   # downloads appimagetool, hash-checked
 ```
 
 CI builds both only when started by hand: *Actions > Packages > Run workflow* with `build_packages` ticked (off by default;
-`.github/workflows/package.yml`). The run smoke-tests them (silent install, version, notices, portable install,
+`.github/workflows/package.yml`). The run smoke-tests them (`packaging/windows/smoke-test.ps1`, on a throw-away machine
+only: silent install, version, notices, an update that keeps the player's files, portable mode and the folders it refuses,
 uninstall, a headless start that must not open the import screen) and keeps them as artifacts of the run for a few days.
+Both scripts put the symbols of the programs into the folder `symbols` beside the package, and the run keeps them too:
+without the symbols of exactly that build a crash report shows addresses instead of names. For a release they must be
+kept as long as the release; they name folders of the machine that built them.
+Licences of parts that vcpkg does not know lie in `packaging/licenses/`.
 Nothing is published, no tag, no release: releases happen only on the owner's word. The icons come from
 `packaging/make_icons.py` (an own design, committed). Usage for players: [`installation.md`](installation.md).
 

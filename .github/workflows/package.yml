@@ -78,38 +78,21 @@ jobs:
       - name: Build the setup
         shell: pwsh
         run: ./packaging/windows/build-installer.ps1 -BuildDir local/build/windows-release -OutDir local/package/windows -Verbose
-      - name: Smoke test (silent per-user install, version, notices, no import screen when scripted, uninstall)
+      - name: Smoke test (install, update, portable mode and the folders it refuses, uninstall)
         shell: pwsh
-        run: |
-          $setup = Get-ChildItem local/package/windows -Filter 'OpenMOO2-*-setup-x64.exe' | Select-Object -First 1
-          $dir = Join-Path $env:RUNNER_TEMP 'OpenMOO2'
-          $p = Start-Process $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER',"/DIR=`"$dir`"" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "setup failed: $($p.ExitCode)" }
-          $v = (& (Join-Path $dir 'openmoo2.exe') --version | Out-String).Trim()
-          Write-Host "installed: $v"
-          foreach ($f in 'docs/THIRD_PARTY_NOTICES.md', 'docs/LICENSE', 'data/rules') {
-            if (-not (Test-Path (Join-Path $dir $f))) { throw "missing in the install: $f" }
-          }
-          if (-not (Get-ChildItem (Join-Path $dir 'docs/licenses') -Filter '*.txt')) { throw 'no third-party licence texts' }
-          # A headless run without game data must not open the import screen and must end with 0.
-          & (Join-Path $dir 'openmoo2.exe') --headless --mute --frames 3 --window 640x480
-          if ($LASTEXITCODE -ne 0) { throw "headless start failed: $LASTEXITCODE" }
-          $u = Start-Process (Join-Path $dir 'unins000.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait -PassThru
-          if ($u.ExitCode -ne 0) { throw "uninstall failed: $($u.ExitCode)" }
-      - name: Smoke test (portable install keeps everything in the folder)
-        shell: pwsh
-        run: |
-          $setup = Get-ChildItem local/package/windows -Filter 'OpenMOO2-*-setup-x64.exe' | Select-Object -First 1
-          $dir = Join-Path $env:RUNNER_TEMP 'OpenMOO2-portable'
-          $p = Start-Process $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER','/TASKS=portable',"/DIR=`"$dir`"" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "portable setup failed: $($p.ExitCode)" }
-          if (-not (Test-Path (Join-Path $dir 'portable.txt'))) { throw 'portable.txt missing' }
-          if (Test-Path (Join-Path $dir 'unins000.exe')) { throw 'a portable install must have no uninstaller' }
+        run: ./packaging/windows/smoke-test.ps1 -PackageDir local/package/windows
       - name: Upload the setup (artifact of this run)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: openmoo2-windows-setup
           path: local/package/windows/OpenMOO2-*-setup-x64.exe
+          retention-days: ${{ inputs.retention_days }}
+          if-no-files-found: error
+      - name: Upload the symbols (they turn the addresses in a crash report of this package into names)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: openmoo2-windows-symbols
+          path: local/package/windows/symbols
           retention-days: ${{ inputs.retention_days }}
           if-no-files-found: error
       - name: Save vcpkg caches
@@ -152,18 +135,30 @@ jobs:
         run: desktop-file-validate packaging/linux/openmoo2.desktop
       - name: Build the AppImage
         run: bash packaging/linux/build-appimage.sh local/build/linux-gcc-release local/package/linux
-      - name: Smoke test (version, tool, no import screen when scripted)
+      - name: Smoke test (version, tool, no import screen when scripted, licences)
         run: |
           app="$(ls local/package/linux/OpenMOO2-*-x86_64.AppImage)"
           chmod +x "$app"
           APPIMAGE_EXTRACT_AND_RUN=1 "$app" --version
           APPIMAGE_EXTRACT_AND_RUN=1 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy "$app" --headless --mute --frames 3 --window 640x480
           APPIMAGE_EXTRACT_AND_RUN=1 "$app" --tool --help
+          # The licence of every library in the package, the start program of the AppImage included
+          package="$PWD/$app"; cd "$RUNNER_TEMP"; "$package" --appimage-extract >/dev/null
+          for name in appimage-runtime cpptrace fmt libdwarf sdl3 spdlog zlib zstd; do
+            [ -s "squashfs-root/usr/share/doc/OpenMOO2/licenses/$name.txt" ] || { echo "::error::no licence text of $name"; exit 1; }
+          done
       - name: Upload the AppImage (artifact of this run)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: openmoo2-linux-appimage
           path: local/package/linux/OpenMOO2-*-x86_64.AppImage
+          retention-days: ${{ inputs.retention_days }}
+          if-no-files-found: error
+      - name: Upload the symbols (they turn the addresses in a crash report of this package into names)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: openmoo2-linux-symbols
+          path: local/package/linux/symbols
           retention-days: ${{ inputs.retention_days }}
           if-no-files-found: error
       - name: Save vcpkg caches
