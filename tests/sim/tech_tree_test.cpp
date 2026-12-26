@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <optional>
+#include <ranges>
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/research_view.hpp"
@@ -71,6 +73,7 @@ TEST_CASE("tech tree: known, in research, passed over and open from the empire's
     set(0xC4 + steps[0].field, 3);         // finished
     set(0x117 + steps[0].apps[0].app, 3);  // with its first application
     set(0x117 + steps[0].apps[1].app, 1);
+    set(0x117 + steps[1].apps[1].app, 1);
     set(0x117 + steps[1].apps[1].app, 3, 1);  // what another empire knows is not shown
     set(0x321, steps[1].field);               // the running project
     set(0x322, steps[1].apps[0].app);
@@ -101,4 +104,56 @@ TEST_CASE("tech tree: known, in research, passed over and open from the empire's
     for (const sim::TreeApp& app : step(steps[1].field).apps) {
         CHECK(app.state == State::researching);
     }
+}
+
+TEST_CASE("tech tree: what research never gives this empire is not called open (#1237)", "[sim][research]") {
+    constexpr int kField = 0xC4, kApp = 0x117, kRandomResearch = 0x8B4, kGovernment = 6;
+    const sim::ResearchRules rules = classic_rules();
+    sim::ResearchState state{};
+    state.num_players = 1;
+    state.options.invader_attacks = 1;
+    // The state of an application in the tree of the empire.
+    const auto of = [&](int app) {
+        std::optional<State> out;
+        for (const auto& branch : sim::tech_tree(rules, &state, 0)) {
+            for (const sim::TreeStep& step : branch) {
+                const auto found = std::ranges::find(step.apps, app, &sim::TreeApp::app);
+                if (found != step.apps.end()) {
+                    out = found->state;
+                }
+            }
+        }
+        INFO("application " << app);
+        REQUIRE(out.has_value());
+        return *out;
+    };
+    const auto& forms = rules.field_apps[kGovernment];
+    REQUIRE(std::ranges::count_if(forms, [](int app) { return app > 0; }) == 4);
+    state.players.w8(0, kApp + forms[1], 1);  // the next form of the own government
+    CHECK(of(forms[1]) == State::open);
+    CHECK(of(forms[0]) == State::never);
+    CHECK(of(forms[3]) == State::never);
+    // Any other one: offered, not offered, known from somebody else.
+    constexpr int kSome = 4;
+    CHECK(of(kSome) == State::never);
+    state.players.w8(0, kApp + kSome, 1);
+    CHECK(of(kSome) == State::open);
+    state.players.w8(0, kApp + kSome, 3);
+    CHECK(of(kSome) == State::known);
+    state.players.w8(0, kApp + kSome, 0);
+    // A race that cannot choose does not learn what is hidden, but what no game of this kind offers.
+    state.players.w8(0, kRandomResearch, 1);
+    CHECK(of(kSome) == State::open);
+    CHECK(of(forms[0]) == State::never);
+    const auto by_hand = std::ranges::find_if(std::views::iota(1, sim::kResearchApps), [&](int app) {
+        return rules.app_flag[static_cast<std::size_t>(app)] == 0 &&
+               rules.app_field[static_cast<std::size_t>(app)] > 0 &&
+               rules.app_field[static_cast<std::size_t>(app)] < 0x4A;
+    });
+    CHECK(of(*by_hand) == State::open);
+    state.options.tactical_combat_off = 1;
+    CHECK(of(*by_hand) == State::never);
+    // Finished without it stays "passed over", and without a game everything is open.
+    state.players.w8(0, kField + kGovernment, 3);
+    CHECK(of(forms[0]) == State::passed_over);
 }
