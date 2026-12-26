@@ -3665,12 +3665,12 @@
 						"see": "Ein neues Spiel mit einer Mod, die die Karte ändert, beendet sich",
 						"when": "Die Heimatsterne der anderen hat der Spieler noch nicht gesehen",
 						"want": "Es startet",
-						"note": "Es gibt noch keine Mods; die Galaxie wird beim Erzeugen geprüft"
+						"note": "Mods ändern nur Zahlen der Regeln; die Galaxie wird beim Erzeugen geprüft"
 					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "safe",
-					"note": "There are no mods yet; the galaxy is checked when it is made"
+					"note": "Mods change only numbers of the rules; the galaxy is checked when it is made"
 				},
 				{
 					"n": 223,
@@ -3681,12 +3681,12 @@
 						"see": "Ein Held, den eine Änderung der Karte entfernt hat, bietet sich zweimal an",
 						"when": "Gespiegelte Karten",
 						"want": "Einmal",
-						"note": "Es gibt noch keine gespiegelten Karten und keine Mods"
+						"note": "Es gibt noch keine gespiegelten Karten"
 					},
 					"kind": "remake",
 					"source": "orion2re",
 					"state": "safe",
-					"note": "There are no mirrored maps and no mods yet"
+					"note": "There are no mirrored maps yet"
 				}
 			]
 		}
