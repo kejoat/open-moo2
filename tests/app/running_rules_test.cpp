@@ -601,7 +601,7 @@ TEST_CASE("running rules: no turn is paid twice or not at all (#1094)", "[app][r
 // The proof with real games: OPENMOO2_RUNNING_RULES_PART "3/8" plays the third of eight parts of the open switches, so
 // that eight programs share the work. Every switch plays at least three games, and more until one was seen in which it
 // did something; what is only shown never does. Every second game has its battles on the battle screen (AUTO).
-TEST_CASE("running rules: every open switch in the middle of the player's games (#1094)", "[.running-rules][data]") {
+TEST_CASE("running rules: every open switch in the middle of the player's games (#1094)", "[.running-rules]") {
     constexpr std::size_t kFewest = 3, kMost = 30;
     constexpr int kEnoughTurns = 40;
     const std::string data = content::environment_variable("MOO2_LBX_DIR");
