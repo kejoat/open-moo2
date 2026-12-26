@@ -88,8 +88,10 @@ struct ScriptState {
 };
 
 // Why a text cannot be a script at all: too long, compiled code, broken UTF-8, or a person who reads it would see
-// another one than Lua: characters that turn the writing or that nobody sees, control characters but tab and the line
-// ends 0x0A and 0x0D 0x0A, piles of accents, and something behind more than 200 blanks in a line. Empty if it can.
+// another one than Lua: characters that turn the writing, control characters but tab and the line ends 0x0A and
+// 0x0D 0x0A, characters that nobody sees (but the joiners that languages and emoji need, behind a character that is no
+// ASCII), two brackets that look like the start or the end of a comment, piles of accents, and something behind wide
+// gaps in a line. Letters of every language pass. Empty if it can.
 [[nodiscard]] std::string check_script_text(std::string_view text);
 
 // Words of a script for the log or an author's tool: always valid UTF-8, one line, nothing invisible and nothing that

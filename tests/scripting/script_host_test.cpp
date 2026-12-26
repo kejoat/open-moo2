@@ -4,12 +4,15 @@
 #include "openmoo2/scripting/script_host.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include <format>
 #include <functional>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -53,6 +56,29 @@ void count_one(ApiSession& session) {
 }
 
 const EventInfo kTurnEnd{.event = Event::turn_end, .turn = 3};
+
+// A character as UTF-8; the checks of texts need many of them in a row.
+std::string utf8(char32_t code) {
+    const auto byte = [](char32_t bits) { return static_cast<char>(bits); };
+    if (code < 0x80U) {
+        return {byte(code)};
+    }
+    if (code < 0x800U) {
+        return {byte(0xC0U | code >> 6U), byte(0x80U | (code & 0x3FU))};
+    }
+    if (code < 0x10000U) {
+        return {byte(0xE0U | code >> 12U), byte(0x80U | (code >> 6U & 0x3FU)), byte(0x80U | (code & 0x3FU))};
+    }
+    return {byte(0xF0U | code >> 18U), byte(0x80U | (code >> 12U & 0x3FU)), byte(0x80U | (code >> 6U & 0x3FU)),
+            byte(0x80U | (code & 0x3FU))};
+}
+std::string utf8(std::u32string_view text) {
+    std::string out;
+    for (const char32_t code : text) {
+        out += utf8(code);
+    }
+    return out;
+}
 
 }  // namespace
 
@@ -420,17 +446,111 @@ TEST_CASE("script host: what is not a text of a script is refused before anythin
         CHECK_THAT(why(unseen), ContainsSubstring("nobody sees at byte 1 (U+"));
     }
     CHECK_THAT(why("--[\xE2\x81\xA0[ off\nact.end_map('x')\n--]]"), ContainsSubstring("byte 3 (U+2060)"));
-    // Something far behind the end of what an editor shows, and piles of accents that cover other lines.
-    CHECK_THAT(why("local a" + std::string(201, ' ') + "b"), ContainsSubstring("201 blanks in a row before byte 208"));
-    CHECK_THAT(why("--" + std::string(5000, '\t') + "b"), ContainsSubstring("5000 blanks"));
-    CHECK_THAT(why("-- a\xCC\x81\xCC\x82\xCC\x83"), ContainsSubstring("accents on one letter at byte 8"));
     CHECK(engine.loads == 0);
     CHECK(check_script_text("local x = 1\t-- one\n\r\nlocal y = 2\r\n\tlocal z = 3\n").empty());
     CHECK(why("-- \xC3\xA4 \xE2\x82\xAC \xF0\x9F\x98\x80").empty());
-    CHECK(check_script_text("a" + std::string(200, ' ') + "b -- a\xCC\x81\xCC\x82\n" + std::string(900, ' ') + "\r\n")
-              .empty());
     CHECK(why(std::string(kMaxScriptBytes, ' ')).empty());
     CHECK(engine.loads == 2);
+}
+
+// #1043: an author can write comments in every language, with every sign that its keyboard gives.
+TEST_CASE("script host: comments can be written in every language", "[scripting][security]") {
+    struct Text {
+        const char* language;
+        std::u32string_view comment;
+    };
+    const std::array<Text, 22> texts{{
+        {"Vietnamese", U"Ti\u1EBFng Vi\u1EC7t ng\u01B0\u1EDDi"},
+        {"Vietnamese, taken apart", U"Tie\u0302\u0301ng Vie\u0323\u0302t ngu\u031Bo\u031B\u0300i"},
+        {"Hebrew with points", U"\u05D1\u05B0\u05BC\u05E8\u05B5\u05D0\u05E9\u05B4\u05C1\u05D9\u05EA"},
+        {"Hebrew for singing", U"\u05D1\u05BC\u05B0\u05E8\u05B5\u05D0\u05E9\u05C1\u05B4\u0596\u05D9\u05EA"},
+        {"Arabic with vowels", U"\u0627\u0644\u0644\u0651\u064E\u0647\u064F \u0645\u064F\u062D\u064E"},
+        {"Persian", U"\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645"},
+        {"Thai", U"\u0E16\u0E49\u0E32\u0E1C\u0E39\u0E49\u0E40\u0E25\u0E48\u0E19"},
+        {"Hindi", U"\u092F\u0926\u093F \u0916\u093F\u0932\u093E\u0921\u093C\u0940"},
+        {"Hindi, joined", U"\u0915\u094D\u200D\u0937 \u0930\u094D\u200D\u092F"},
+        {"Sinhala", U"\u0DC1\u0DCA\u200D\u0DBB\u0DD3"},
+        {"Greek of old times, taken apart", U"\u03C9\u0314\u0342\u0345 \u03B1\u0313\u0301"},
+        {"Lithuanian", U"i\u0328\u0307\u0301"},
+        {"Sanskrit in Latin letters", U"kr\u0323\u0304\u0301"},
+        {"Korean", U"\uD55C\uAD6D\uC5B4 \u1112\u1161\u11AB"},
+        {"Japanese", U"\u8CC7\u91D1\u304C\u5C11\u306A\u3044\u3000\u6551\u63F4 \u304B\u3099"},
+        {"a Japanese name", U"\u8FBB\U000E0100\u3055\u3093"},
+        {"Mongolian", U"\u182E\u1823\u1829\u182D\u1823\u182F\u180B"},
+        {"Tibetan", U"\u0F56\u0F66\u0F92\u0FB2\u0F74\u0F56\u0F66"},
+        {"French", U"Attention\u202F! 1\u202F000\u00A0BC"},
+        {"emoji", U"\u2764\uFE0F \u26A0\uFE0F here"},
+        {"a family as emoji", U"\U0001F468\u200D\U0001F469\u200D\U0001F467"},
+        {"emoji with form and joiner", U"\U0001F469\u200D\u2764\uFE0F\u200D\U0001F468"},
+    }};
+    for (const Text& text : texts) {
+        INFO(text.language);
+        CHECK(check_script_text(
+                  std::format("local a = 1 -- {}\n-- [1] {}\n", utf8(text.comment), utf8(text.comment))) == "");
+    }
+    // A paragraph in one line, an indent with a comment at the end, blanks with nothing behind them, brackets.
+    std::string paragraph = "-- ";
+    for (int i = 0; i < 400; ++i) {
+        paragraph += "word ";
+    }
+    CHECK(check_script_text(paragraph) == "");
+    CHECK(check_script_text(std::string(5, '\t') + "local a = 1" + std::string(80, ' ') + "-- b") == "");
+    CHECK(check_script_text("local a = 1\n" + std::string(900, ' ') + "\r\nlocal b = 2" + std::string(900, '\t')) ==
+          "");
+    CHECK(check_script_text("local a = b[c[1]] --[==[ x ]] ]==]\n--[ x\n-- [\xC3\xA4[1] ]\nlocal d = [[\xC3\xA4]]") ==
+          "");
+}
+
+// #1043: nothing makes a line look like something else than it is for Lua.
+TEST_CASE("script host: a text cannot look like another one", "[scripting][security]") {
+    const std::string order = "act.give_money('player', 1)";
+    // Comments that look as if they went on, and others that look as if they were over: with spaces as thin as a dot,
+    // with marks on the bracket, between the signs "=", with a joiner behind a character of its kind.
+    for (const std::u32string_view between :
+         {U"\u200A", U"\u2009", U"\u2006", U"\u202F", U"\u00A0", U"\u0323", U"=\u200A", U"\u200A=", U"\u200A\u200A",
+          U"\u0E38", U"\u302A", U"\U00013442"}) {
+        INFO(utf8(between));
+        CHECK_THAT(check_script_text(std::format("--[{}[ off\n{}\n--]]", utf8(between), order)),
+                   ContainsSubstring("two brackets at byte 2 that look like the start of a comment"));
+        CHECK_THAT(
+            check_script_text(std::format("--[[ x ]{}]\nif a then return end\n--[[ y ]]\n{}", utf8(between), order)),
+            ContainsSubstring("two brackets at byte 7 that look like the end of a comment"));
+    }
+    // Characters without a look behind a sign of Lua, behind a blank, and more of them than an emoji needs.
+    for (const std::u32string_view unseen :
+         {U"--[\u200D[ off", U"--[\uFE0F[ off", U"--\u200C x", U"-- \u200D", U"--\u00A0\u200D", U"--\u3000\uFE0F",
+          U"-- \u2764\uFE0F\u200D\uFE0F", U"-- \u2764\u200B", U"-- \u2764\u2060", U"-- \u2764\u00AD",
+          U"-- \u2764\U000E0020", U"-- \u2764\U0001D159", U"-- \u2764\U00016FE4", U"\u200Dlocal a = 1",
+          U"\uFEFFlocal a = 1"}) {
+        const std::string text = utf8(unseen);
+        INFO(text);
+        CHECK_THAT(check_script_text(text), ContainsSubstring("nobody sees at byte"));
+    }
+    // Something out of sight at the end of a line: behind one gap, behind many, with tabs and with wide blanks.
+    CHECK_THAT(check_script_text("local a = 1" + std::string(121, ' ') + order),
+               ContainsSubstring("gaps of 121 columns in the line before byte 132"));
+    CHECK(check_script_text("local a = 1" + std::string(120, ' ') + order) == "");
+    CHECK_THAT(check_script_text("--" + std::string(16, '\t') + "b"), ContainsSubstring("gaps of 128 columns"));
+    CHECK_THAT(check_script_text(std::format("a{:61}b{:60}c", "", "")), ContainsSubstring("gaps of 121 columns"));
+    CHECK_THAT(check_script_text(std::string(60, ' ') + "a" + std::string(61, ' ') + "b"),
+               ContainsSubstring("gaps of 121 columns"));
+    std::string wide = "--";
+    for (int i = 0; i < 61; ++i) {
+        wide += "\xE3\x80\x80";
+    }
+    CHECK_THAT(check_script_text(wide + "b"), ContainsSubstring("gaps of 122 columns"));
+    // Piles on one letter that cover other lines, whatever language the marks are from.
+    for (const char32_t mark : {U'\u0301', U'\u0483', U'\u05B0', U'\u0651', U'\u0E49', U'\u0EC8', U'\u20DD'}) {
+        std::string pile = "-- a";
+        for (int i = 0; i < 6; ++i) {
+            pile += utf8(mark);
+        }
+        CHECK(check_script_text(pile + "b") == "");
+        CHECK_THAT(check_script_text(pile + utf8(mark)),
+                   ContainsSubstring("more than 6 accents on one letter at byte"));
+        // A joiner between them starts no new pile.
+        CHECK_THAT(check_script_text(pile + utf8(U'\u200D') + utf8(mark)), ContainsSubstring("more than 6 accents"));
+    }
 }
 
 TEST_CASE("script host: a script that does not load is no script", "[scripting]") {
@@ -470,9 +590,13 @@ TEST_CASE("script host: words of a script are cleaned", "[scripting][security]")
     CHECK(clean_text("\xCD\x8F\xEF\xB8\x8F\xF3\xA0\x84\x81\xEF\xBE\xA0", 100) ==
           "\\u{34f}\\u{fe0f}\\u{e0101}\\u{ffa0}");
     CHECK(clean_text("\xF0\x93\x90\xB0", 100) == "\\u{13430}");
-    // Two accents on a letter are writing, a pile of them is not.
-    CHECK(clean_text("a\xCC\x81\xCC\x82 b\xCC\x81\xCC\x82\xCC\x83\xCC\x84", 100) ==
-          "a\xCC\x81\xCC\x82 b\xCC\x81\xCC\x82\\u{303}\\u{304}");
+    // Some accents on a letter are writing, a pile of them is not.
+    std::string accents;
+    for (int i = 0; i < 6; ++i) {
+        accents += "\xCC\x81";
+    }
+    CHECK(clean_text("a" + accents + " b" + accents + "\xCC\x83\xCC\x84", 100) ==
+          "a" + accents + " b" + accents + "\\u{303}\\u{304}");
     // Cut between two characters, never inside of one.
     CHECK(clean_text("\xC3\xA4\xC3\xB6\xC3\xBC", 3) == "\xC3\xA4\xC3\xB6...(6 bytes)");
     CHECK(clean_text("", 3).empty());
