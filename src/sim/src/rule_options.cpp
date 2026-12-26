@@ -991,6 +991,13 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Schiff "
      "des Angreifers verloren und das des Verteidigers ist frei. Option: Das Schiff des Verteidigers geht verloren und "
      "das des Angreifers ist frei."},
+    {"opt.combat.officers_help_fighters", O, false, true, "Officers strengthen fighters", "Offiziere stärken die Jäger",
+     "1.31: an officer who raises the damage of the fleet's weapons does nothing for its fighters. Option: their beams "
+     "and bombs get the same bonus, as long as his ship is in the battle. For everybody. Computed battles have no "
+     "fighters.",
+     "1.31: Ein Offizier, der den Schaden der Waffen der Flotte erhöht, bringt ihren Jägern nichts. Option: Ihre "
+     "Strahlen und Bomben bekommen denselben Bonus, solange sein Schiff im Kampf ist. Gilt für alle. Berechnete Kämpfe "
+     "kennen keine Jäger."},
     {"opt.combat.one_shot_each", O, false, true, "One shot for each special weapon", "Ein Schuss je Spezialwaffe",
      "1.31: several trap weapons or planet breakers in one slot all go off at one target. Option: each shot "
      "uses one of them; the others can take another target. Changes battles.",

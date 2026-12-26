@@ -41,6 +41,29 @@ int Combat::fighter_bomb_weapon(int owner) const {
     return s16(s_.fighter_bomb_weapon[static_cast<std::size_t>(place)]);
 }
 
+// opt.combat.officers_help_fighters: the skill that raises the damage of the side's ships. Asked at every attack, like
+// the skills for the aim (fleet_pilot_bonus): lost, taken or gone home, the officer's ship helps this side no more.
+int Combat::fighter_percent(int owner) const {
+    int best = 0;
+    for (int j = 0; j < s_.count && r_.officers_help_fighters; ++j) {
+        if (on_side(j, owner) && s_.ships.i16(j, sf::leader) > -1) {
+            best = std::max(best, leader_skill_b(s_.ships.i16(j, sf::leader)));
+        }
+    }
+    return 100 + best;
+}
+
+// Rounded as the beams of a ship (beam_aim); at 100 percent the weapon's own numbers.
+std::pair<int, int> Combat::fighter_damage(int weapon, int owner) const {
+    const CombatWeapon w = r_.weapon(weapon);
+    const int percent = fighter_percent(owner);
+    if (percent == 100) {
+        return {w.dmin, w.dmax};
+    }
+    const int low = std::max((percent * w.dmin + 50) / 100, 1);
+    return {low, std::max((percent * w.dmax + 50) / 100, low)};
+}
+
 // The bombs of a fighter stack on its target: {damage, shields took}.
 std::pair<int, int> Combat::fighter_bomb(int m, int facing) {
     RecordTable& K = s_.stacks;
@@ -50,8 +73,9 @@ std::pair<int, int> Combat::fighter_bomb(int m, int facing) {
     const CombatWeapon w = r_.weapon(s16(type));
     const int flags = s16(w.flags);
     const int mods = (w.flags & 0x100) != 0 ? 0x40 : 0;
-    const int lo = w.dmin & 0xFFFF;
-    const int span = s16(w.dmax - lo);
+    const auto [least, most] = fighter_damage(s16(type), owner);
+    const int lo = least & 0xFFFF;
+    const int span = s16(most - lo);
     int tot1 = 0;
     int tot2 = 0;
     for (int i = 0; s16(i) < K.i16(m, mf::count); ++i) {
@@ -79,8 +103,9 @@ std::pair<int, int> Combat::fighter_beam(int m, int facing, int at_missile) {
     const CombatWeapon w = r_.weapon(s16(type));
     const int flags = s16(w.flags);
     const int mods = (w.flags & 0x100) != 0 ? 0x40 : 0;
-    const int lo = w.dmin & 0xFFFF;
-    const int span = s16(w.dmax - lo);
+    const auto [least, most] = fighter_damage(s16(type), owner);
+    const int lo = least & 0xFFFF;
+    const int span = s16(most - lo);
     // To hit: the fighters' attack minus the target's defence.
     int base = 0;
     if (at_missile == 0) {

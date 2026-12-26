@@ -120,6 +120,10 @@ std::string words(const sim::LeaderRules& rules, std::uint8_t skill, const Skill
             return de ? std::format("Bringt {} Kommandopunkte mehr", value)
                       : std::format("Adds {} command points", value);
         case ordnance:
+            if (rules.words_fighters) {
+                return de ? std::format("Die Waffen der Flotte und ihrer Jäger wirken {}% stärker", value)
+                          : std::format("The weapons of the fleet and its fighters do {}% more damage", value);
+            }
             return de ? std::format("Raketen, Torpedos und Bomben der Flotte wirken {}% stärker", value)
                       : std::format("Missiles, torpedoes and bombs of the fleet do {}% more damage", value);
         case research_points:
