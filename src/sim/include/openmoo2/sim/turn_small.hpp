@@ -16,6 +16,7 @@
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/invaders.hpp"
 #include "openmoo2/sim/research.hpp"
+#include "openmoo2/sim/turn_message.hpp"
 
 namespace openmoo2::sim {
 
@@ -76,6 +77,9 @@ struct TurnSmallRules {
     // fix.fleets.settlers_together: every waiting settler ship and base counts for the right to settle, and one
     // that finds no place does not hold up the others (#767).
     bool fix_settlers_together = false;
+    // fix.ui.settlers_lost: the summary says so when a closed star or a lost colony cost the settlers their lives
+    // (#1301)
+    bool fix_settlers_lost = false;
     // fix.colony.base_needs_place: a settlement base needs a planet that is free for it, a base without one is
     // reported, one given up gives back one (#768, #769, #770).
     bool fix_base_needs_place = false;
@@ -171,12 +175,13 @@ bool pop_joins_colony(TurnState& state, int colony, std::uint32_t pop,
 // (`race_limit(colony, race)`: the most pops of a race the colony can hold); without room, at a blockaded or closed
 // star, or when the empire has no colony there any more, it is lost.
 //
-// `report(empire, planet, arrived, killed, blockaded)` is called per empire for every planet pops arrived at (highest
-// planet first): `killed` counts those the colony had no room for, `blockaded` is the star's blockade bit for the
-// empire (the settlers' message of docs/re/turn-reports.md section 4). Empty = no report.
-void pop_transports_step(
-    TurnState& state, const std::function<int(int colony, int race)>& race_limit,
-    const std::function<void(int empire, int planet, int arrived, int killed, bool blockaded)>& report = {});
+// `report(empire, planet, arrived, killed, blockaded, lost)` is called per empire for every planet pops arrived at
+// (highest planet first): `killed` counts those the colony had no room for, `blockaded` is the star's blockade bit for
+// the empire (the settlers' message of docs/re/turn-reports.md section 4), `lost` says why all of them are gone without
+// a blockade, which the original does not tell (#1301). Empty = no report.
+void pop_transports_step(TurnState& state, const std::function<int(int colony, int race)>& race_limit,
+                         const std::function<void(int empire, int planet, int arrived, int killed, bool blockaded,
+                                                  SettlersLost lost)>& report = {});
 
 // Step 39: every ship in orbit of an empire takes the best drive the empire knows (`drive[empire]`, the combat speed
 // follows `speed(drive, hull class)`), and every warship at a star where its empire has a colony is repaired and

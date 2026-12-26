@@ -2832,8 +2832,9 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                             with_economy(c, [&](Economy& e) { limit = e.colony_race_max_pop(colony, race); });
                             return limit;
                         },
-                        [&c](int empire, int planet, int arrived, int killed, bool blockade) {
-                            c.message(empire, settlers_message(planet, arrived, killed, blockade));
+                        [&c](int empire, int planet, int arrived, int killed, bool blockade, SettlersLost lost) {
+                            c.message(empire, settlers_message(planet, arrived, killed, blockade,
+                                                               c.r.small.fix_settlers_lost ? lost : SettlersLost::no));
                         });
                     break;
                 case kStepColonyGroundPass:
