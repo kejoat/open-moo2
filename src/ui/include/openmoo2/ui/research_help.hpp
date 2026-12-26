@@ -34,7 +34,7 @@ void add_research_help(Assets& assets, ResearchHelpArt& art, std::uint16_t app);
 void draw_research_help(Surface& surface, const ResearchHelpArt& art, const Assets::HelpRecord& record,
                         std::int32_t cost, BoxPlace place);
 
-// Any click or key closes it.
+// Any click or key closes it; with the original's keys only Escape does, and Enter as a click.
 class ResearchHelpBox final : public Screen {
 public:
     ResearchHelpBox(std::shared_ptr<const ResearchHelpArt> art, std::uint16_t app, std::int32_t cost, BoxPlace place)
@@ -44,6 +44,7 @@ public:
     Transition handle(const InputEvent& event) override;
     // A click counts where and when the button is let go, as in the original.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return one_field_key(key); }
     void draw(Surface& surface) override;
     [[nodiscard]] std::uint16_t app() const noexcept { return app_; }
     [[nodiscard]] std::int32_t cost() const noexcept { return cost_; }

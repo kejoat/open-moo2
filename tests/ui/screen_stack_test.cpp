@@ -9,9 +9,14 @@
 #include <string>
 #include <vector>
 
+#include "openmoo2/ui/garrison_box.hpp"
+#include "openmoo2/ui/help_window.hpp"
+#include "openmoo2/ui/leader_notice_screen.hpp"
+#include "openmoo2/ui/map_boxes.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
+#include "openmoo2/ui/research_help.hpp"
 
 using namespace openmoo2;
 
@@ -927,4 +932,47 @@ TEST_CASE("screen stack: a message that a click opens is not closed by the same 
     CHECK(screen.message);  // the next click counts at its release
     send(ui::InputEvent::Type::mouse_up);
     CHECK_FALSE(screen.message);
+}
+
+TEST_CASE("screen stack: with the original's keys a letter closes no help box, and the garrison box has no key (#1397)",
+          "[ui][screens]") {
+    // The boxes that are one field over the whole screen, without pictures.
+    const auto box = [](int which) -> std::unique_ptr<ui::Screen> {
+        switch (which) {
+            case 0:
+                return std::make_unique<ui::HelpWindow>(nullptr, ui::HelpLook::map);
+            case 1:
+                return std::make_unique<ui::SummaryBoxScreen>(nullptr, nullptr, "a", "b");
+            case 2:
+                return std::make_unique<ui::ResearchHelpBox>(nullptr, std::uint16_t{1}, 0, ui::BoxPlace::map);
+            case 3:
+                return std::make_unique<ui::LeaderNoticeScreen>(nullptr, sim::LeaderRow{}, "a", "b");
+            default:
+                return std::make_unique<ui::GarrisonBox>(nullptr, ui::GroundTexts{}, std::vector<ui::GroundLine>{},
+                                                         sim::ground::Block{});
+        }
+    };
+    for (int which = 0; which < 5; ++which) {
+        CAPTURE(which);
+        bool original = true;
+        ui::ScreenStack stack;
+        stack.set_fade_speed(0);
+        stack.set_original_keys([&original] { return original; });
+        stack.push(std::make_unique<Buttoned>());
+        stack.push(box(which));
+        stack.handle(key(ui::Key::character, 'x'));
+        stack.handle(key(ui::Key::space));
+        CHECK(stack.size() == 2);
+        stack.handle(key(ui::Key::escape));
+        CHECK(stack.size() == (which == 4 ? 2U : 1U));
+        if (which == 4) {
+            stack.handle(key(ui::Key::enter));  // a click at the pointer
+            CHECK(stack.size() == 1);
+        }
+        // The Remake keeps its comfort: any key.
+        original = false;
+        stack.push(box(which));
+        stack.handle(key(ui::Key::character, 'x'));
+        CHECK(stack.size() == 1);
+    }
 }
