@@ -157,7 +157,8 @@ TEST_CASE("rules screen: E opens the whole explanation in the Remake, a page tak
         if (mode == RuleMode::classic) {
             CHECK(t.kind == ui::Transition::Kind::stay);
             screen.handle(press(ui::Key::page_down));
-            CHECK(screen.state().cursor == 0);
+            // Here, too: Space never switches a rule that is out of sight (#1391).
+            CHECK(screen.state().cursor.value_or(0) > 0);
             continue;
         }
         REQUIRE(t.kind == ui::Transition::Kind::push);
