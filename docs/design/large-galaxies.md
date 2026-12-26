@@ -1,6 +1,6 @@
 # Larger galaxies and more players (issue #163)
 
-Status 2026-12-26: the steps 1 (more stars, and wide shapes), 2 (fixed sizes) and 4 (up to 13 empires) are built; step 3 (more colonies and ships) and step 5 (more than 254 stars) are not. Owner decision D3 of 2026-12-15 ([`open-decisions.md`](open-decisions.md), ADR
+Status 2026-12-27: the steps 1 (more stars, and wide shapes), 2 (fixed sizes), 3 (more colonies and ships) and 4 (up to 13 empires) are built; step 5 (more than 254 stars) is only an idea. Owner decision D3 of 2026-12-15 ([`open-decisions.md`](open-decisions.md), ADR
 [0013](../decisions/0013-scope-and-phases.md)): **larger galaxies and more players than the original are Remake
 (Modern) options in 1.0**; Classic keeps the original's limits. This note lists the limits of the original and of the
 ported simulation, which of them a Remake option may raise and what each raise touches, and the plan in steps.
@@ -31,7 +31,7 @@ original are limits of the port too, unless a step lifts them. "Where" names the
 | Raise | Step | To | What it touches |
 |---|---|---|---|
 | Stars and map size | 1 (done) | 1.5, 2 or 3 times the stars of each size (up to 213) on a map 1.2, 1.4 or 1.8 times as wide and high, plain or wide; technically up to 254 stars | generator, slot counts of the star and planet tables at run time, lane marks of stars from 72 on, byte reads of star numbers, AI table strides, save layer and Remake save, map scale |
-| Colonies and ships | 3 | one colony slot per planet slot, 2000 ship slots (proposal; its step A is built) | see "More colonies and ships" below |
+| Colonies and ships | 3 (done) | one colony slot per planet slot, 2000 ship slots, as a rule for new large games | see "More colonies and ships" below |
 | More players | 4 (done, #434) | up to 13 empires, each race once (decided 2026-12-23) | record layout 2 of the star, player and ship tables (a wider bit per empire, per-empire arrays, new owner codes for the special owners), every AI loop over 8 empires, diplomacy and council, the message queue, banner colours and the screens with one row per empire, the new game screen; Remake save layout 2 with a migration from layout 1. How many each galaxy holds: [`more-empires.md`](more-empires.md), section 2.6 |
 | More than 254 stars | 5 (only if wanted) | star numbers as words | layout 2 of the planet and star records, the AI caches, the ship location encoding (500 / 1000 bases) |
 
@@ -142,8 +142,7 @@ menus may stand at another scale than the map, so the start asks `app::map_canva
 scale that goes with it.
 
 **Slots**: the star table has `max(72, stars + 1)` slots (73 at least with the wide shape), the planet table five per star slot. Colonies (250), ships
-(500) and leaders (67) keep the original's tables. In the largest games the ship table gets full (measured in
-"More colonies and ships" below); step 3 is to lift it.
+(500) and leaders (67) keep the original's tables, unless the rule of step 3 gives the first two more ("More colonies and ships" below).
 
 **Simulation** (all of it behind the slot counts; with 72 slots every value is the original's):
 - The slot counts are read from the tables (`RecordTable::count()`), not from constants: turn step 35's claims, the
@@ -192,14 +191,29 @@ and tables, data-gated) and the turn parity test run unchanged.
 
 ## More colonies and ships (step 3, #1382)
 
-Status 2026-12-26: measured; step A below is built and changes no game. How many places a large game gets, and who gets the last ones,
-is a question to the owner. **Classic, games of the original's size and running games keep 250 colonies and 500 ships.**
+Built 2026-12-26 as the rule `opt.newgame.room_for_ships` ("Room for more ships in large games", decision S152): Remake only, on in new
+games, in the registry like every rule. Such a game has **2000 ship records, a colony record for every planet record** (360 to 1275), and
+**the last free ship records go to all living empires in turn**. Off, a game has the original's 500 and 250 in the original's order.
 
-### What was measured
+### Where the rule counts, and why there
+
+**Only in new games that no save of the original can hold anyway:** more than 72 stars, another shape than the original's, or more than eight
+empires (`!SaveLayout::original()`). In every other game the switch does nothing.
+
+- **It costs nothing there.** A game of the original's size can be given back to the original (`openmoo2-tool save convert`), and longer tables would
+  take that away from every new game of the Remake, for a limit that such a game hardly reaches (377 ships at most in the one measured).
+- **It is the smallest risk.** Games of that size are what is compared with the original; their tables, orders and saves stay byte for byte.
+- **The tables say it, not the switch.** It is read once, when the tables of a new game are made. From then on everybody asks the tables: how many
+  records there are, and whether the last ones go round (more than 500 ship records). So a running game never changes, an old save plays as it
+  did, and nothing can come apart. In the rules of a running game the switch means nothing.
+
+Classic never has it: the rule is refused there, and a save with longer tables too, in English and German.
+
+### What was measured before
 
 Fourteen whole games of computer players, one seed each: the Remake with its recommended rules and the player's data, 400 turns, without a
-window (hidden test `[.full-tables]` in `tests/app/full_tables_count_test.cpp`). Bodies are planets, giants and belts. Two ship
-records always stay free for the invaders, so 498 ships are all there can be.
+window (hidden test `[.full-tables]` in `tests/app/full_tables_count_test.cpp`), with 500 ship records. Bodies are planets, giants and belts. Two
+ship records always stay free for the invaders, so 498 ships are all there can be.
 
 | Empires, galaxy, difficulty (0 to 4) | Bodies | Most colonies | Most ships | All empires but one without a free ship record |
 |---|---|---|---|---|
@@ -218,64 +232,75 @@ records always stay free for the invaders, so 498 ships are all there can be.
 | 8, huge, the original's stars, 4 | 191 | 95 | 377 | never |
 | 5, huge, 3 times, 4 | 533 | 112 | 243 | never |
 
-- **The ships run out:** in ten of the fourteen games, mostly between turn 325 and 395, in the crowded ones much earlier.
-- **The colonies did not,** partly because the ships did: with room for 2000 ships the crowded game went to 256.
-- **It is not the same for all.** Every turn the free ship records are shared out (`ship_slots_reserve`, the original's rule): two for the invaders,
-  up to 20 for the player at the computer, and only the rest goes round the empires. In a full game the others get nothing. In the crowded
-  game the empire in the player's place, played by the computer like all others, went from 87 ships in turn 150 to 256 in turn 275, and
-  every other one had fewer by then. With several people at one computer nobody goes first. Free colony records go round all empires.
-- **Is anybody told?** The build screen refuses a new ship with the original's notice. Computer players build none. A full colony table said
-  nothing (repaired, below).
+The original hands the free records out every turn (`ship_slots_reserve`): two to the invaders, up to 20 to the player at the computer, and only
+the rest goes round the empires. In a full game the others got nothing: in the crowded game (third row) the empire in the player's place, played
+by the computer like all others, went from 87 ships in turn 150 to 256 in turn 275, and every other one had fewer by then. With several people at
+one computer nobody goes first.
 
-**The same seeds with four times the records** (a program made only for this: 1000 colonies, 2000 ships):
+### With the rule
 
-| Game | Ships at the end | Most colonies | Mean turn in ms per hundred turns, 500 ships | With 2000 |
-|---|---|---|---|---|
-| first row of the table above | 498 / 1214 | 215 / 210 | 68, 155, 713, 1159 | 122, 215, 685, 1337 |
-| second (never full) | 196 / 196 | 116 / 116 | 61, 113, 230, 349 | 52, 89, 218, 418 |
-| third | 498 / 1998, full again from about turn 309 | 231 / 256 | 764, 1439, 1260, 1211 | 523, 1495, 1768, 1366 |
-| seventh | 498 / 1029 | 184 / 200 | 75, 122, 389, 513 | 85, 142, 344, 688 |
+The same two seeds with 500, 1000 and 2000 ship records (the hidden test takes `ships=N`):
 
-- **Empty records cost nothing one can see.** Ships cost time: the median turn took 1.0 s with 500 to 1000 ships and 1.4 to 1.6 s with 1000 to 2000.
-  Other programs ran beside it, so these times only serve to compare.
-- **Twice the records was not played.** Three of the four games went past 1000 ships, so there it would be full as well, only later.
-- **No number is enough for every game.** So what happens in a full game has to be fair and has to be said, whatever the number is.
-- The save of the third game grows from 289 to 775 KB.
+| Seed of | Ship records | Most ships | Most colonies | All empires but one without a free ship record | Mean turn in ms per hundred turns, before the shortcuts below | With them |
+|---|---|---|---|---|---|---|
+| the third row, 300 turns | 500 | 498 | 223 | from turn 114, in 161 turns | 403, 1217, 1143 | 406, 762, 773 |
+| the third row, 300 turns | 1000 | 998 | 274 | from turn 156, in 66 turns | 565, 1562, 1511 | 476, 774, 1085 |
+| the third row, 300 turns | 2000 | 1998 | 262 | from turn 253, in 33 turns | 582, 1432, 1704 | 416, 530, 689 |
+| the first row, 400 turns | 500 | 498 | 215 | from turn 336, in 23 turns | 84, 226, 786, 1184 | 74, 139, 537, 742 |
+| the first row, 400 turns | 1000 | 998 | 217 | from turn 379, in 11 turns | 107, 246, 827, 1485 | 53, 134, 356, 549 |
+| the first row, 400 turns | 2000 | 1215 | 217 | never | 87, 222, 792, 1498 | 102, 208, 525, 720 |
 
-### What knows the two numbers
+- **2000 is not enough for every game** (the crowded one was full again). That is why the last records go round: nobody comes first, and empires that
+  are out of the game are not asked, so each living one gets as many (test `turn small: in a table with more room ...`).
+- A save of the crowded game has about 0.8 MB instead of 0.3.
 
-| Place | What | Step |
+**The time of a turn.** Nearly all of it was step 5, the tables of the computer players, and most of that did not depend on the ships: the trips
+between all stars for every empire, walked parsec by parsec, and the trips of ships under way, planned one by one although fleets fly together. Now a
+trip over free space (no nebula in the rectangle between both ends, no held star at the end) is calculated at once, a fleet is planned
+once, and its strength is added once (`Movement::step_position`, `AiFleets::ship_turns_table`, `reach_table`, `Ai::strength_pass`). Every result is
+the same: a test compares 60,000 trips with the walk, the kept games below end with the same bytes, and all comparison groups are equal.
+
+| Kept game, five turns, six rounds each | Before | Now |
 |---|---|---|
-| `src/sim`: loops over all records; the computer players' tables per ship and colony (strengths, bombs, travel times, fleet list, refit list, priorities, attack scores); the tables of a calculated battle | used the constants | A, built |
-| the bombing record, byte +1 (`BombRecord`: `colony_attack.cpp`, `events.cpp`, `tactical_play.cpp`, `tactical_setup.cpp`) | the only colony number found in **one byte**: from 256 on another colony would be bombed | B |
-| the journey of an officer (`Leaders::ship_travel`) | takes a post from 500 on for a star, though it is a ship number | B |
-| text of the orders (`commands.cpp`, `commands_fleet.cpp`, `commands_leaders.cpp`), `--colony` | refuse ships above 499 and colonies above 249 | B: the text allows the most there can be, the order asks the game |
-| build lists (a ship is -100 minus its number), 500 + star and 1000 + star in a ship's place, messages (name planets), events (16 bits) | room enough, or no ship number at all | nothing |
-| `SaveLayout`, `save.cpp`, `economy_state.cpp`, `colony_state.cpp`, `game_state.cpp`, `colonies_list.cpp`, `new_game_state.cpp`, `remake_save.cpp` | fixed sizes, and the offsets of everything behind the two tables | C |
-| recordings (`replay_record.cpp`, `replay_player.cpp`) | keep the numbers of planet and star records; the two new ones go in, under a new mark, so an older program refuses | C |
-| campaigns (`campaign/src/run.cpp`) | ships of a group up to number 499; their maps have eight empires at most | C: the game's own number |
-| screens (fleets, lists, build and refit windows) | take their rows from the game | D: a look with 2000 ships |
-| network plan ([`network-steps.md`](network-steps.md)) | tests its messages with 500 ships | D: with the most a game can have |
-| the generator's planet limit | grows with the stars already | nothing |
+| crowded, 500 records, turn 200 | 1.2 to 1.7 s | 0.64 to 0.81 s |
+| crowded, 2000 records, turn 200 (1580 ships) | 1.6 to 1.8 s | 0.82 to 1.10 s |
+| crowded, 2000 records, turn 300 (1998 ships) | 1.9 to 2.3 s | 0.76 to 0.88 s |
+| first row above, 2000 records, turn 400 (1200 ships) | 1.4 to 2.0 s | 0.71 to 1.08 s |
 
-### Steps, each provable alone
+Other programs ran on the PC at the same time, so these times only serve to compare. This helps every game, also in Classic; no result changes.
 
-| Step | What | Proof |
-|---|---|---|
-| **A (built)** | the simulation asks its tables for their size | the comparison groups; the same game in longer tables is equal record for record over 60 turns, with 8 and 13 empires, and ships behind number 500 go on (test `larger limits`) |
-| B | the colony of a bombing in 16 bits, officers on ships from 500 on, the text of the orders | the comparison groups; a battle for colony 300 hits colony 300 |
-| C | save, recording and campaign with both tables of any size. A game keeps the size it was started with, as with 13 empires; the Remake format stores the number of records already, so no new record layout | today's games and old files byte for byte; Classic and the export refuse; an older program refuses with a message; damaged files under the sanitizers |
-| D | new games of the Remake with more than 72 stars or more than eight empires get the larger tables; help texts | 400 turns with 13 empires, saved and loaded in between; time of a turn; Classic never |
-| E | the last ship records go round all empires, only in games with the larger tables | in a full table every empire gets its turn |
+### What knew the two numbers
 
-**Recommended sizes:** 2000 ships, and one colony record for every planet record (815 with 162 stars, 1070 with 213).
+| Place | What it does now |
+|---|---|
+| `src/sim`: loops over all records; the computer players' tables per ship and colony; the tables of a calculated battle | asks the table (`RecordTable::count()`) |
+| the bombing record (`openmoo2/sim/bomb_record.hpp`) | the original keeps the colony in one byte; a byte of ours behind its 0x49 holds the rest of a number above 255 |
+| the journey of an officer (`Leaders::ship_travel`) | in a longer table a post is a ship number as it stands; the original takes one from 500 on for a star |
+| text of the orders, `--colony` | allows the most there can be (`kMostShipSlots` 2000, `kMostColonySlots` 1275); the order asks the game. A text has at most 16384 characters: a move of 2000 ships has 10,000 |
+| `SaveLayout` | `colony_slots`, `ship_slots`; every offset behind the two tables moves |
+| the Remake's save | the section `ROOM` ([`remake-save.md`](remake-save.md)): a program from before the rule refuses the file with "was saved by a newer version of OpenMOO2" (tried with one) |
+| recordings | the mark `RPL3` with both numbers ([`replay.md`](replay.md)) |
+| campaigns | ships of a group up to number 1999. A map gets the longer tables by the same rule as every new game |
+| access to single fields of a save (`fields.cpp`) | as many colony and ship records as the save has |
+| build lists (a ship is -100 minus its number), 500 + star and 1000 + star in a ship's place, messages (name planets), events (16 bits) | room enough, or no ship number at all: unchanged |
 
-### A full colony table is said (built)
+### A full colony table is said
 
-Only a galaxy of the Remake has more bodies than colony records. YES to the question of a ship or base that wants to settle did nothing then,
-and the windows behind it (reports, messages, the summary) did not come. Now the player reads that the galaxy holds at most 250 colonies and
-outposts and that the ship waits; the windows go on, and the next turn asks again. The button of the fleet panel says the same.
-Classic says nothing, as before.
+With the rule every planet has a colony record. A large game without it, or one from before, can still run out of them. YES to the question of a
+ship or base that wants to settle did nothing then, and the windows behind it did not come. Now the player reads that the galaxy holds at most 250
+colonies and outposts and that the ship waits; the order `ReadReport` "no room" keeps the star quiet for this turn, so the windows go on and new ships
+leave for their gathering stars; the next turn asks again. The button of the fleet panel and the planets list say the same. Classic says
+nothing, as before.
+
+### Checked
+
+- Without the rule: all comparison groups with the original; the games of `tests/app/turn_calculation.txt` are the same.
+- The same game in longer tables, with the original's order of the free records, is equal record for record over 60 turns, with 8 and 13 empires.
+- With the rule (`tests/save/room_for_ships_test.cpp`, `tests/app/same_game_test.cpp`): which new games get it; turns straight through and with a save after each;
+  recorded and played again; sections and tables that do not agree are refused; Classic and the export refuse.
+- Three games of 13 computer players, 400 turns, with saving and loading after every 25th turn, equal after every turn (hidden test `[.long-game]`); 13 empires always
+  have the longer tables now.
+- The map, the fleets, the colonies list and the planets list opened in a game with 1998 ships; the first three looked at.
 
 ## Decided by the owner (2026-12-23, Remake only)
 
