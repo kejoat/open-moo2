@@ -104,6 +104,7 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         {"fix.events.flux_test", [](const TurnRules& r) { return r.events.fix_flux_test; }},
         {"fix.events.monster_news",
          [](const TurnRules& r) { return r.events.fix_monster_news && r.combat.fix_monster_news; }},
+        {"fix.events.no_research_field", [](const TurnRules& r) { return r.events.fix_no_research_field; }},
         {"fix.events.monster_leaves_once", [](const TurnRules& r) { return r.movement.fix_monster_leaves_once; }},
         {"fix.events.waste_for_all", [](const TurnRules& r) { return r.combat.fix_waste_for_all; }}};
     const auto none = with({});
@@ -634,6 +635,37 @@ TEST_CASE("event fixes: comets, monsters, relations, stars without research (#81
             CHECK(change->v == (human && rules == on.get() ? turned : as_original));
         }
     }
+}
+
+TEST_CASE("event fixes: no event about research for an empire without a field (#1285)", "[sim][fixes]") {
+    constexpr int kPoints = 0x1EB, kField = 0x321, kChosen = 7;
+    // How often the two kinds come in 4000 turns of empires that have points, with or without a field.
+    const auto hit = [](const TurnRules& r, bool chosen) {
+        std::map<int, int> out;
+        for (std::uint32_t seed = 1; seed <= 4000; ++seed) {
+            auto w = galaxy(seed * 104729U, 300);
+            for (int p = 0; p < 3; ++p) {
+                w->players.w32(p, kPoints, 500);
+                w->players.w8(p, kField, chosen ? kChosen : 0);
+            }
+            Events(*w, r.events).determine_event();
+            for (const int kind : {3, 18}) {
+                out[kind] += w->events.u8(kind, kState) == ev_new ? 1 : 0;
+            }
+        }
+        return out;
+    };
+    const auto off = with({});
+    const auto on = with({"fix.events.no_research_field"});
+    auto before = hit(*off, false);
+    auto after = hit(*on, false);
+    for (const int kind : {3, 18}) {
+        INFO("kind " << kind);
+        CHECK(before[kind] > 0);
+        CHECK(after[kind] == 0);
+    }
+    CHECK(hit(*on, true) == hit(*off, true));  // nobody with a field notices the switch
+    CHECK(hit(*on, true)[3] > 0);
 }
 
 TEST_CASE("event fixes: an insult never makes friends, a marriage no enemies, and each counts once (#819)",
