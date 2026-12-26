@@ -4,7 +4,7 @@ r"""What a person does in an audience, by the original's own routines in the rou
 tests/sim/commands_diplomacy_parity_test.cpp (issue #1038, docs/re/diplomacy-actions.md).
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\audience_ref.py OUTDIR SAVE.GAM [...]
-        [--count N] [--seed K] [--only KIND[,KIND...]] [--people] [--no-war] [--exe FILE]
+        [--count N] [--seed K] [--only KIND[,KIND...]] [--people] [--no-war] [--demanded] [--exe FILE]
 
 Kinds: propose, break, war, demand, gift, exchange, surrender (the entries of the audience), answer (yes or no to an empire
 that asks something after a turn) and hear (a statement without a question). Every case takes one of the saves, changes the
@@ -12,6 +12,7 @@ diplomacy between the empires at random (turn_steps_ref.py's `talks` and more), 
 and writes the tables before and after it. Menus, pictures, texts, sounds and waiting are stand-ins: a menu gets a line that
 the original itself offers as usable. --people: the partner is a second person at the same computer who answers at once.
 --no-war: nobody is at war and the two have a pact and treaties (the end of a treaty, #1067).
+--demanded: the person knows the technology of the exchange line already, as after a demand in the same audience (#1227).
 
 OUTDIR/cNNN.txt are the case files (25 cases each, for OPENMOO2_DIPLOMACY_ORDER_CASES), beside them the saves and tables. The
 names in the ship designs are left out of the comparison: the emulator has neutral texts. Local data only, never commit the
@@ -145,6 +146,7 @@ class Audience(TurnRunner):
         self.text = self.o.alloc(0x40)
         self.o.write(self.text, b"x\0")
         self.demanded = 0
+        self.line = None                         # the line of the exchange lists to take; None = any
         for at in F_DEMAND_ANSWER:
             self.o.uc.hook_add(UC_HOOK_CODE, self._on_demand, begin=at, end=at)
 
@@ -293,7 +295,7 @@ def entry(r: Audience, rng: random.Random, kind: str, h: int, a: int, people: bo
         text = f"gift {h} {a} {k} {value}"
     else:
         n = s16(o.r16(G_LINES))
-        i = among(rng, n)
+        i = among(rng, n) if r.line is None else r.line
         take, give = o.r8(G_TAKE + i), o.r8(G_GIVE + i)
 
         def his(count):
@@ -380,6 +382,7 @@ def main() -> int:
     ap.add_argument("--only", default=",".join(KINDS), help="kinds of cases, with commas")
     ap.add_argument("--people", action="store_true", help="the partner is a second person at the same computer")
     ap.add_argument("--no-war", action="store_true", help="no wars, the two have a pact and treaties")
+    ap.add_argument("--demanded", action="store_true", help="the person has the technology of the exchange line already")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     kinds = a.only.split(",")
@@ -410,6 +413,9 @@ def main() -> int:
                 o.call(F_MENU_FLAGS, eax=h, edx=who, ebx=runner.text + 0x10, max_insn=MAX_INSN)
             elif kind == "exchange":
                 o.call(F_LISTS, eax=h, edx=who, ebx=G_LINES, ecx=G_TAKE, stack=(G_GIVE,), max_insn=MAX_INSN)
+                runner.line = among(rng, s16(o.r16(G_LINES))) if a.demanded else None
+                if a.demanded:
+                    o.w8(runner.st.addr("player", h) + 0x117 + o.r8(G_TAKE + runner.line), KNOWN)
             old, state = runner.tables(), o.r32(RNG_STATE)
             order = comes(runner, rng, kind, h, who, m) if m else entry(runner, rng, kind, h, who, a.people)
         except Skip:
