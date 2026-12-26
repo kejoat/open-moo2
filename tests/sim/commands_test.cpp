@@ -163,7 +163,7 @@ TEST_CASE("commands: an order has one answer and a largest size (#942)", "[comma
         ships += " 7";
     }
     CHECK(parse_command(ships).has_value());
-    CHECK(parse_command(ships + " 7 7").error().find("4096") != std::string::npos);
+    CHECK(parse_command(ships + " 7 7").error().find("16384") != std::string::npos);
 }
 
 // Orders with a few characters changed, cut and doubled: they are read or refused, and what is read comes back the
