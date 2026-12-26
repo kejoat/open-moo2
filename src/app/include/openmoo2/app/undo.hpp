@@ -30,7 +30,7 @@ enum class UndoEnd : std::uint8_t {
     turn,      // the turn ended or was handed in
     settled,   // a colony or outpost was founded, or the question about one answered
     answered,  // another empire was dealt with
-    report,    // a report of the turn was read
+    report,    // another empire's message after a turn was heard, or a report that drew something was read
     chance,    // something was drawn
     choice,    // an offer or a choice that is asked only once was answered
     changed,   // the game changed in another way
@@ -90,6 +90,8 @@ public:
 
     [[nodiscard]] std::size_t size() const noexcept { return steps_.size(); }
     [[nodiscard]] UndoEnd end() const noexcept { return end_; }
+    // A choice of research was taken back in this turn: TURN asks for it once more when the game has none now (#1229).
+    [[nodiscard]] bool research_back() const noexcept { return research_back_; }
 
 private:
     // The game as it was before a step.
@@ -115,6 +117,7 @@ private:
     std::optional<UndoWhat> noted_{};  // the first order since then
     bool ended_ = false;               // end_chain() since then
     UndoEnd end_ = UndoEnd::nothing;
+    bool research_back_ = false;
 };
 
 }  // namespace openmoo2::app

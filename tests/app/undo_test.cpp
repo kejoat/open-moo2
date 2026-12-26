@@ -101,7 +101,11 @@ TEST_CASE("undo: every order is sorted in, those that tell or answer something e
     CHECK(end_of(sim::ExchangeTech{}) == UndoEnd::answered);
     CHECK(end_of(sim::AnswerEmpire{}) == UndoEnd::answered);
     CHECK(end_of(sim::TalkScene{}) == UndoEnd::answered);
-    CHECK(end_of(sim::ReadReport{}) == UndoEnd::report);
+    CHECK(end_of(sim::ReadReport{.kind = sim::ReadReport::Kind::message}) == UndoEnd::report);
+    for (const auto kind : {sim::ReadReport::Kind::breakthrough, sim::ReadReport::Kind::arrival,
+                            sim::ReadReport::Kind::leader, sim::ReadReport::Kind::spies, sim::ReadReport::Kind::all}) {
+        CHECK(end_of(sim::ReadReport{.kind = kind}) == UndoEnd::nothing);
+    }
     CHECK(end_of(sim::AnswerLeaderOffer{}) == UndoEnd::choice);
     CHECK(end_of(sim::ChoosePicksAgain{}) == UndoEnd::choice);
     CHECK(end_of(sim::OpenBuildScreen{}) == UndoEnd::choice);
@@ -176,9 +180,20 @@ TEST_CASE("undo: what cannot be taken back ends the chain", "[app][undo]") {
     change(s, {.player = 0, .order = sim::SetBuildQueue{}});  // the program's order at the start of the turn
     s.undo.observe(s);
     CHECK(s.undo.size() == 0);
-    change(s, {.player = 0, .order = sim::ReadReport{}});  // reading the reports does not hide the turn's end
+    const sim::Command heard{.player = 0, .order = sim::ReadReport{.kind = sim::ReadReport::Kind::message}};
+    change(s, heard);  // reading the reports does not hide the turn's end
     s.undo.observe(s);
     CHECK(s.undo.end() == app::UndoEnd::turn);
+    change(s, {.player = 0, .order = sim::ReadReport{.kind = sim::ReadReport::Kind::arrival}}, 7);  // nor does a draw
+    s.undo.observe(s);
+    CHECK(s.undo.end() == app::UndoEnd::turn);
+    change(s, kTax);  // an order in the windows is lost with the message, and that is what the player reads (#1229)
+    s.undo.observe(s);
+    REQUIRE(s.undo.size() == 1);
+    change(s, heard);
+    s.undo.observe(s);
+    CHECK(s.undo.size() == 0);
+    CHECK(s.undo.end() == app::UndoEnd::report);
 
     two_orders();
     auto other = std::make_shared<save::SaveFile>(*s.save);  // a change that no order made
@@ -247,6 +262,25 @@ TEST_CASE("undo: what the program did after an order is done again when the orde
     CHECK(bytes_of(s) != first);
     s.undo.observe(s);
     CHECK_FALSE(s.undo.take_back(s).has_value());
+}
+
+TEST_CASE("undo: a research choice taken back is known until the turn ends (#1229)", "[app][undo]") {
+    app::Session s;
+    synthetic(s);
+    s.undo.observe(s);
+    CHECK_FALSE(s.undo.research_back());
+    change(s, kTax);
+    s.undo.observe(s);
+    (void)s.undo.take_back(s);
+    CHECK_FALSE(s.undo.research_back());
+    change(s, {.player = 0, .order = sim::ChooseResearch{}});
+    s.undo.observe(s);
+    CHECK(s.undo.take_back(s) == app::UndoWhat::research);
+    CHECK(s.undo.research_back());
+    s.undo.end_chain(app::UndoEnd::settled);
+    CHECK(s.undo.research_back());
+    s.undo.end_chain(app::UndoEnd::turn);
+    CHECK_FALSE(s.undo.research_back());
 }
 
 // Without fix.economy.job_memory the next calculation begins with the values of the colony calculated last: after an

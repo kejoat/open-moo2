@@ -71,12 +71,22 @@ Window skip(const char* what, const std::string& why) {
     return std::nullopt;
 }
 
-// Marks one report read; false when the game refused.
+// Marks one report read; false when the game refused. The orders the player gave in the windows before can still be
+// taken back (#1229): the mark joins the last one and is made again after it. The mark of a finished research field
+// belongs to the choice of the next one and goes back with it.
 bool read(Session& session, Read kind, std::uint8_t number = 0, std::uint8_t wordings = 0) {
-    return issue_command(session,
-                         sim::Command{.player = session.viewer,
-                                      .order = sim::ReadReport{.kind = kind, .number = number, .wordings = wordings}})
-        .ok();
+    const sim::Command command{.player = session.viewer,
+                               .order = sim::ReadReport{.kind = kind, .number = number, .wordings = wordings}};
+    session.undo.observe(session);
+    if (!issue_command(session, command).ok()) {
+        return false;
+    }
+    if (kind == Read::breakthrough) {
+        session.undo.absorb(session);
+    } else {
+        session.undo.absorb(session, [command](Session& s) { (void)issue_command(s, command); });
+    }
+    return true;
 }
 
 // The state of the game while the reports of the viewer's turn are not through yet.
@@ -560,6 +570,14 @@ Window conquered_window(Session& session) {
         return skip("colony with conquered people", screen.error());
     }
     return ui::Transition::push(std::move(*screen));
+}
+
+bool research_choice_waits(const Session& session) {
+    if (needs_first_field(session)) {
+        return true;
+    }
+    const auto state = open_reports(session);
+    return state && sim::next_breakthrough(*state, play_rules(session)->research, session.viewer).has_value();
 }
 
 bool turn_windows_wait(const Session& session) {

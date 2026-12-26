@@ -1543,6 +1543,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             arm_turn_windows(session, *self);
             return ui::Transition::stay();
         }
+        if (session.undo.research_back() && research_choice_waits(session)) {
+            // The player took back the choice he made after the last turn: he is asked again, as he was then (#1229).
+            OPENMOO2_LOG_DEBUG("app", "TURN waits: the research choice was taken back");
+            arm_turn_windows(session, *self);
+            return ui::Transition::stay();
+        }
         if (auto question = surrendered() ? std::nullopt : ask_before_turn(session, *self)) {
             return std::move(*question);
         }
