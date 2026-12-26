@@ -86,7 +86,7 @@ enum class Kind : std::uint8_t {
     boolean,
     integer,   // min to max
     id,        // name given by the author: a to z first, then also digits and _, at most 40 characters
-    text_key,  // key of a text of the campaign: parts like an id, joined by dots, at most 80 characters
+    text_key,  // key of a text of the campaign: parts like an id, joined by dots, at most 120 characters
     choice,    // one of `choices`
 };
 
@@ -138,8 +138,9 @@ public:
 // Limits of one event, besides those of the room (room.hpp).
 inline constexpr std::size_t kMaxCommands = 64;
 inline constexpr std::size_t kMaxMessages = 4;
+// As long as in the file of a campaign (campaign.hpp; a test compares them).
 inline constexpr std::size_t kMaxIdLength = 40;
-inline constexpr std::size_t kMaxTextKeyLength = 80;
+inline constexpr std::size_t kMaxTextKeyLength = 120;
 
 // The calls of one event: checks every call, answers questions at once and collects commands. Nothing is applied here,
 // so an event that ends with a fault changes nothing.
