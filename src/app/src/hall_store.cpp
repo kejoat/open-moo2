@@ -80,8 +80,19 @@ std::filesystem::path hall_file_in(const std::filesystem::path& folder, bool cla
     return folder / (classic ? kClassicHallName : kRemakeHallName);
 }
 
+bool wants_first_hall(const std::filesystem::path& file) {
+    if (file.empty()) {
+        return false;
+    }
+    if (is_missing(file)) {
+        return true;
+    }
+    const LoadedHall there = read_hall(file);
+    return !there.known && !there.unread;
+}
+
 void write_first_hall(const std::filesystem::path& file, const sim::HallOfFame& hall) {
-    if (file.empty() || !is_missing(file)) {
+    if (!wants_first_hall(file)) {
         return;
     }
     if (!remake_has_its_own(file)) {
@@ -90,7 +101,9 @@ void write_first_hall(const std::filesystem::path& file, const sim::HallOfFame& 
         return;
     }
     const std::vector<std::uint8_t> bytes = hall.serialize();
-    if (const auto problem = create_file(file, bytes)) {
+    // Only where none is, or in the place of a damaged one: another program may have written a table meanwhile.
+    if (const auto problem =
+            is_missing(file) ? create_file(file, bytes) : replace_known_file(file, std::nullopt, bytes, kPatience)) {
         OPENMOO2_LOG_WARN("app", "hall of fame: '{}': {}", log::path_str(file),
                           file_problem_text(*problem, bytes.size()));
     }

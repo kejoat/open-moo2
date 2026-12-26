@@ -239,13 +239,14 @@ TEST_CASE("hall of fame: a copy that fails loses nothing and is tried again (#13
     }
     SECTION("Classic: no made-up table before the Remake has its own, but a score is never lost") {
         fs::remove(classic);
-        fs::create_directories(dir / "HOF-REMAKE.M2.tmp" / "x");  // nothing can be written beside the Remake's file
-        app::write_first_hall(classic, shared);
-        CHECK_FALSE(fs::exists(classic));
-        REQUIRE(finish_game(classic, score("In Classic", 300)));
-        CHECK(has(classic, "In Classic"));
-        CHECK_FALSE(fs::exists(remake));
-        fs::remove_all(dir / "HOF-REMAKE.M2.tmp");
+        {
+            const DiskFullAfter disk(0, app::kRemakeHallName);
+            app::write_first_hall(classic, shared);
+            CHECK_FALSE(fs::exists(classic));
+            REQUIRE(finish_game(classic, score("In Classic", 300)));
+            CHECK(has(classic, "In Classic"));
+            CHECK_FALSE(fs::exists(remake));
+        }
         CHECK(has(remake, "In Classic"));
     }
     if (fs::exists(classic) && !has(classic, "In Classic")) {
@@ -266,14 +267,25 @@ TEST_CASE("hall of fame: a damaged shared table stays for Classic, the Remake be
     CHECK_FALSE(has(remake, "In Classic"));
 }
 
-TEST_CASE("hall of fame: several programs that make the Remake's table at once agree on one (#1313)", "[app][hall]") {
-    const fs::path dir = test::unique_root("hall-at-once");
-    const fs::path file = dir / "made.bin";
+TEST_CASE("hall of fame: Classic fills a damaged table at the look, not one that is held (#1313)", "[app][hall]") {
+    const fs::path dir = test::unique_root("hall-look-damaged");
+    const fs::path classic = app::hall_file_in(dir, true);
     fs::create_directories(dir);
-    const std::string first(452, 'a');
-    CHECK_FALSE(create_file(file, bytes_of(first)));
-    CHECK(read(file) == first);
-    CHECK_FALSE(create_file(file, bytes_of(std::string(452, 'b'))));  // there already: it stays
-    CHECK(read(file) == first);
-    CHECK(files_in(dir) == 1);
+    sim::HallOfFame made_up;
+    (void)made_up.insert(score("Made up", 5).entry);
+    CHECK(app::wants_first_hall(classic));
+    CHECK_FALSE(app::wants_first_hall({}));
+    std::ofstream(classic, std::ios::binary) << "no table";
+    CHECK(app::wants_first_hall(classic));
+    {
+        const test::HeldFile held(classic);
+        if (held.holds()) {
+            CHECK_FALSE(app::wants_first_hall(classic));
+        }
+    }
+    app::write_first_hall(classic, made_up);
+    CHECK(has(classic, "Made up"));
+    CHECK(read(dir / "HOF-old.M2") == "no table");
+    CHECK_FALSE(app::wants_first_hall(classic));
+    CHECK_FALSE(has(app::hall_file_in(dir, false), "Made up"));
 }
