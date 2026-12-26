@@ -14,6 +14,7 @@
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/picks_again_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
 
@@ -1132,6 +1133,52 @@ TEST_CASE("custom race: refusals open a box that any key closes, the name field 
     CHECK(accepted == 2);
     screen.handle(click_down({131, 20}));  // the bar around the name is not part of its field
     CHECK_FALSE(screen.state().editing_name);
+}
+
+// Any click closes a box over the sheet; a right one opened the help of what lies behind it.
+TEST_CASE("custom race: a right click on a warning closes it and opens no help (#1326)", "[ui][newgame][help]") {
+    ui::ScreenStack stack;
+    auto owned = std::make_unique<ui::CustomRaceScreen>(
+        custom_art(), sim::CustomRace{}, [](const auto&, const std::string&) { return ui::Transition::stay(); });
+    const ui::CustomRaceScreen& screen = *owned;
+    for (const std::size_t penalty : {2U, 3U, 4U}) {
+        owned->handle(click_down(ability_at(penalty)));
+    }
+    stack.push(std::move(owned));
+    int opened = 0;
+    stack.set_help_opener([&opened](std::size_t, ui::HelpLook) -> std::unique_ptr<ui::Screen> {
+        ++opened;
+        return nullptr;
+    });
+    ui::InputEvent right = click_down(ability_at(5));
+    right.button = ui::MouseButton::right;
+    REQUIRE(screen.state().warning == "limit");
+    stack.handle(right);
+    CHECK(screen.state().warning.empty());
+    CHECK(opened == 0);
+    stack.handle(right);
+    CHECK(opened == 1);
+}
+
+TEST_CASE("picks again: no help while the introduction or a warning is open (#1326)", "[ui][newgame][help]") {
+    auto art = std::make_shared<ui::PicksAgainArt>();
+    auto sheet = std::make_shared<ui::CustomRaceArt>(*custom_art());
+    sheet->rules.stat_cost[1][1] = 1;  // a food bonus
+    art->sheet = sheet;
+    art->notice = std::make_shared<ui::NoticeBoxArt>();
+    ui::PicksAgainScreen screen(art, sim::CustomRace{}, {});
+    CHECK(screen.help().areas.empty());
+    screen.handle(key(ui::Key::escape));
+    CHECK_FALSE(screen.help().areas.empty());
+    screen.handle(click_down(ability_at(9)));  // rock_eater: no food picks beside it
+    const auto food = ui::custom_options()[4];
+    REQUIRE(food.group == 1);
+    screen.handle(click_down({food.box.x + 2, food.box.y + 2}));
+    REQUIRE(screen.warning() == "food");
+    CHECK(screen.help().areas.empty());
+    screen.handle(click_down(ability_at(5)));
+    CHECK(screen.warning().empty());
+    CHECK_FALSE(screen.help().areas.empty());
 }
 
 // Options art with pictures that can be drawn.
