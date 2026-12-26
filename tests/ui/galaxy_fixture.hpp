@@ -124,8 +124,24 @@ inline formats::Bytes single_pixel_screen(std::uint16_t x, std::uint16_t y, std:
     return make_picture(640, 480, {RleFrame(y).run(x, {colour}).done()});
 }
 
-// Writes the data folder described above and returns it.
-inline std::filesystem::path make_galaxy_data(const std::string& name) {
+// A picture of the size of the map's button for the end of a turn: plain metal of colour 3, "letters" of colour 9.
+inline formats::Bytes turn_button_picture() {
+    RleFrame f(0);
+    for (int r = 0; r < 26; ++r) {
+        Bytes row(65, 3);
+        for (std::size_t x = 10; r >= 9 && r < 17 && x < 54; x += 2) {
+            row[x] = 9;
+        }
+        f.run(0, row);
+        if (r < 25) {
+            f.down(1);
+        }
+    }
+    return make_picture(65, 26, {f.done()});
+}
+
+// Writes the data folder described above and returns it. `turn_button`: that button in its real size.
+inline std::filesystem::path make_galaxy_data(const std::string& name, bool turn_button = false) {
     const std::filesystem::path dir = unique_root(name);
     std::filesystem::create_directories(dir);
     write_galaxy_file(dir / "FONTS.LBX", make_lbx({make_galaxy_font_entry(), make_palette_entry()}));
@@ -143,6 +159,9 @@ inline std::filesystem::path make_galaxy_data(const std::string& name) {
                                   return f.done();
                               }()},
                               0, 0, 0, PartSpec{.start = 0, .colours = {{0, 0, 0}, {63, 63, 63}}});
+    if (turn_button) {
+        buffer0[2] = turn_button_picture();
+    }
     for (std::size_t c = 0; c < 6; ++c) {
         for (std::size_t i = 0; i < 6; ++i) {
             buffer0[148 + 6 * c + i] =

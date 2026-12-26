@@ -6,6 +6,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <memory>
+#include <optional>
+#include <utility>
 
 #include "openmoo2/content/rule_set.hpp"
 #include "speed_fixture.hpp"
@@ -99,40 +102,140 @@ TEST_CASE("ship design screen: the number keys show another slot only while the 
     CHECK(s.design().slot() == 3);
 }
 
-TEST_CASE("ship design screen: a slot filled by the program is shown, a design being changed is not (#700)",
+namespace {
+
+// A one-colour picture.
+std::shared_ptr<const render::Sprite> block(render::Size size) {
+    render::Sprite s;
+    s.size = size;
+    s.coding = render::Sprite::Coding::raw;
+    s.bytes.assign(static_cast<std::size_t>(size.w * size.h), 7);
+    return std::make_shared<const render::Sprite>(std::move(s));
+}
+
+std::shared_ptr<const ui::ShipDesignArt> art_with_fill() {
+    auto art = std::make_shared<ui::ShipDesignArt>();
+    art->fill = block({75, 31});
+    return art;
+}
+
+// The screen with the button's picture, and how often it was asked to fill.
+struct Filling {
+    int asked = 0;
+    ui::ShipDesignScreen screen;
+    Filling()
+        : screen(
+              editor(2), art_with_fill(), [](int k) -> std::optional<sim::DesignEditor> { return editor(k); },
+              [](const sim::DesignEditor&) { return ui::Transition::pop(); }) {
+        screen.set_fill([this](sim::DesignEditor& ship) {
+            ++asked;
+            ship.set_name("Qfilled");
+        });
+    }
+};
+
+}  // namespace
+
+TEST_CASE("ship design screen: the key fills the shown ship, not while a name is typed or a window is open (#1053)",
           "[ui][ship_design][design_fill]") {
-    int slots = 0;  // openings of a slot after the first
-    ui::ShipDesignScreen s(editor(2), std::make_shared<ui::ShipDesignArt>(),
-                           [&](int k) -> std::optional<sim::DesignEditor> {
-                               ++slots;
-                               auto e = editor(k);
-                               e.set_hull(3);
-                               return e;
-                           });
-    int told = 0;
-    s.on_slots_changed([&] { ++told; });
+    Filling f;
+    ui::ShipDesignScreen& s = f.screen;
     CHECK(s.shows_slot());
-    CHECK_FALSE(s.edited());
-    s.slots_changed();
+    CHECK(s.press_fill());
+    CHECK(f.asked == 1);
+    CHECK(s.design().spec().name == "Qfilled");
     CHECK(s.design().slot() == 2);
-    CHECK(s.design().spec().hull == 3);
-    CHECK(slots == 1);
-    CHECK(told == 1);
-    click(s, 170, 92);  // the third size: now the player is at work
-    CHECK(s.edited());
-    s.slots_changed();
-    CHECK(s.design().spec().hull == 2);
-    CHECK(slots == 1);
-    CHECK(told == 2);
     // A name being typed and an open box keep the key.
     click(s, 60, 25);
     REQUIRE(s.typing());
     CHECK_FALSE(s.shows_slot());
+    CHECK_FALSE(s.press_fill());
     s.handle(key(ui::Key::escape));
     CHECK(s.shows_slot());
     click(s, 300, 175);  // the first weapon
     REQUIRE(s.weapon_box() != nullptr);
     CHECK_FALSE(s.shows_slot());
+    CHECK_FALSE(s.press_fill());
+    CHECK(f.asked == 1);
+    // Without the offer, and where the game designs the ships, there is nothing.
+    s.set_fill({});
+    s.handle(key(ui::Key::escape));
+    CHECK_FALSE(s.press_fill());
+    ui::ShipDesignScreen shown(editor(2), std::make_shared<ui::ShipDesignArt>());
+    shown.set_fill([](sim::DesignEditor&) {});
+    CHECK_FALSE(shown.builds());
+    CHECK_FALSE(shown.fills());
+}
+
+TEST_CASE("ship design screen: FILL stands left of CLEAR from 800 columns on (#1053, S142)",
+          "[ui][ship_design][design_fill]") {
+    CHECK_FALSE(ui::DesignPlaces::for_width(640).fill_at());
+    CHECK_FALSE(ui::DesignPlaces::for_width(798).fill_at());
+    for (const render::Size canvas : {render::Size{800, 600}, {854, 480}, {960, 540}, {1280, 720}}) {
+        INFO(canvas.w << " x " << canvas.h);
+        const ui::DesignPlaces p = ui::DesignPlaces::for_canvas(canvas);
+        const auto at = p.fill_at();
+        REQUIRE(at);
+        const std::int32_t plate = 361 + p.free_x() + p.plate();  // the right end of the free space's
+        CHECK(at->x > plate);
+        CHECK(at->x + ui::kDesignFillPart.w < ui::kDesignFillPart.x + p.clear_x());
+        CHECK(at->y == ui::kDesignFillPart.y + p.down());
+
+        Filling f;
+        f.screen.set_canvas(canvas);
+        const render::Point middle{at->x + 37, at->y + 15};
+        CHECK(f.screen.on_fill_button(middle));
+        CHECK(f.screen.click_sound(middle) == ui::ClickSound::button);
+        click(f.screen, middle.x, middle.y);
+        CHECK(f.asked == 1);
+        CHECK(f.screen.design().weapon_at(0) == 3);  // CLEAR beside it was not hit
+        f.screen.set_fill({});
+        CHECK_FALSE(f.screen.on_fill_button(middle));
+        click(f.screen, middle.x, middle.y);
+        CHECK(f.asked == 1);
+    }
+}
+
+TEST_CASE("ship design screen: the first line of both windows fills the ship (#1053, S142)",
+          "[ui][ship_design][design_fill]") {
+    Filling f;
+    ui::ShipDesignScreen& s = f.screen;
+    // The first line of an open box, wherever the box stands.
+    const auto first_line = [](const auto& box) {
+        for (std::int32_t y = 0; y < 480; ++y) {
+            if (box.hit({300, y}) == ui::DesignBoxHit{.kind = ui::DesignBoxHit::Kind::row, .index = 0}) {
+                return render::Point{300, y + 2};
+            }
+        }
+        return render::Point{};
+    };
+    click(s, 300, 188);  // an empty row
+    REQUIRE(s.weapon_box() != nullptr);
+    CHECK(s.weapon_box()->fill_line());
+    CHECK(s.weapon_box()->scroll.first() == 0);  // "no weapon", the chosen one, does not push it out of sight
+    CHECK(s.weapon_box()->rows[1].weapon == 0);
+    render::Point line = first_line(*s.weapon_box());
+    click(s, line.x, line.y);
+    CHECK(s.weapon_box() == nullptr);
+    CHECK(f.asked == 1);
+    click(s, 300, 325);  // a row for a special system
+    REQUIRE(s.special_box() != nullptr);
+    CHECK(s.special_box()->fill_line());
+    CHECK(s.special_box()->options[1].special == 0);
+    line = first_line(*s.special_box());
+    click(s, line.x, line.y);
+    CHECK(s.special_box() == nullptr);
+    CHECK(f.asked == 2);
+    // Classic and with the switch off: the original's lists.
+    s.set_fill({});
+    click(s, 300, 188);
+    REQUIRE(s.weapon_box() != nullptr);
+    CHECK_FALSE(s.weapon_box()->fill_line());
+    CHECK(s.weapon_box()->rows[0].weapon == 0);
+    s.handle(key(ui::Key::escape));
+    click(s, 300, 325);
+    REQUIRE(s.special_box() != nullptr);
+    CHECK_FALSE(s.special_box()->fill_line());
 }
 
 TEST_CASE("ship design screen: sizes, picture arrows and count buttons change the design", "[ui][ship_design]") {

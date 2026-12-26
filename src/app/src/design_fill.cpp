@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The key that fills the free ship design slots (#700, design_fill.hpp) and what it tells the player.
+// Filling ship designs (#700, #1053, design_fill.hpp) and what the player is told about it.
 #include "openmoo2/app/design_fill.hpp"
 
 #include <algorithm>
@@ -14,6 +14,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 
 namespace openmoo2::app {
@@ -66,8 +67,8 @@ sim::DesignSlots free_design_slots(const Session& session) {
     return state && session.viewer < state->num_players ? free_slots(session, state->players) : sim::DesignSlots{};
 }
 
-DesignFillReport fill_free_designs(Session& session, std::optional<int> open) {
-    OPENMOO2_LOG_SCOPE("app::fill_free_designs", "viewer={} open={}", session.viewer, open.value_or(-1));
+DesignFillReport fill_free_designs(Session& session) {
+    OPENMOO2_LOG_SCOPE("app::fill_free_designs", "viewer={}", session.viewer);
     using Stop = DesignFillReport::Stop;
     if (!session.comforts.design_fill || session.game_mode != save::SidecarMode::modern) {
         return {.stop = Stop::off};
@@ -84,10 +85,7 @@ DesignFillReport fill_free_designs(Session& session, std::optional<int> open) {
         return {.stop = Stop::game_designs};
     }
     DesignFillReport report;
-    sim::DesignSlots free = free_slots(session, state->players);
-    if (open && *open >= 0 && *open < sim::kDesignScreenSlots) {
-        report.kept_open = std::exchange(free[static_cast<std::size_t>(*open)], false);
-    }
+    const sim::DesignSlots free = free_slots(session, state->players);
     report.free = static_cast<int>(std::ranges::count(free, true));
     if (report.free == 0) {
         return report;
@@ -125,42 +123,97 @@ DesignFillReport fill_free_designs(Session& session, std::optional<int> open) {
     return report;
 }
 
-// The key on the design screen; false = the screen keeps it (a name is typed, a box is open, a refit).
-bool Comforts::fill_designs() {
+int best_production(const sim::ColoniesListView& colonies) noexcept {
+    int best = 0;
+    for (const sim::ColoniesListRow& row : colonies.rows) {
+        best = std::max(best, int{row.industry});
+    }
+    return best;
+}
+
+FillWords ship_fill_words(const sim::ShipFill& fill, int most_cost, bool room) {
+    if (fill.weapons == 0 && fill.systems == 0) {
+        return fill.money
+                   ? FillWords{std::format("Nothing added: this ship already costs what your best colony builds in {} "
+                                           "turns",
+                                           kFillTurns),
+                               std::format("Nichts dazu: Dieses Schiff kostet schon, was deine beste Kolonie in {} "
+                                           "Spielzügen baut",
+                                           kFillTurns)}
+                   : FillWords{"Nothing more fits into this ship", "In dieses Schiff passt nichts mehr"};
+    }
+    FillWords out;
+    out.english = std::format("Ship filled: {} weapon{}, {} system{}", fill.weapons, fill.weapons == 1 ? "" : "s",
+                              fill.systems, fill.systems == 1 ? "" : "s");
+    out.german = std::format("Schiff gefüllt: {} Waffe{}, {} System{}", fill.weapons, fill.weapons == 1 ? "" : "n",
+                             fill.systems, fill.systems == 1 ? "" : "e");
+    if (fill.money && room) {
+        out.english += std::format("\nSpace is left: it costs no more than your best colony builds in {} turns ({})",
+                                   kFillTurns, most_cost);
+        out.german += std::format(
+            "\nPlatz ist frei: Es kostet nicht mehr, als deine beste Kolonie in {} Spielzügen "
+            "baut ({})",
+            kFillTurns, most_cost);
+    }
+    return out;
+}
+
+// The rest of the ship on the design screen, by the key, the button FILL or the line in the two windows.
+void Comforts::fill_ship(sim::DesignEditor& design) {
+    const sim::ColoniesListView* list = colonies();
+    const int most = list != nullptr ? kFillTurns * best_production(*list) : 0;
+    const sim::ShipFill done = sim::fill_ship(design, most);
+    OPENMOO2_LOG_INFO("app", "design slot {} filled: {} weapons and {} systems more, cost {} of {}", design.slot(),
+                      done.weapons, done.systems, design.price(), most);
+    // A hull that costs most of that alone may take more (sim::fill_ship): the number is what it was held to.
+    const FillWords words = ship_fill_words(done, std::max(most, design.price()), design.any_weapon_fits());
+    message("the ship on the design screen filled", words.english, words.german);
+}
+
+// The key on the design screen; false = the screen keeps it (a name is typed, a box is open).
+bool Comforts::press_fill_ship() {
     auto* screen = dynamic_cast<ui::ShipDesignScreen*>(stack_.top());
-    if (screen == nullptr || !screen->shows_slot()) {
+    if (screen == nullptr) {
         return false;
     }
+    if (!screen->builds() && screen->shows_slot()) {
+        tell_game_designs();
+        return true;
+    }
+    return screen->press_fill();
+}
+
+void Comforts::tell_game_designs() {
+    message("the game designs the ships", "The game designs the ships itself", "Das Spiel entwirft die Schiffe selbst");
+}
+
+// The free designs, from the build screen. The screen shows the new ones at once.
+void Comforts::fill_designs() {
     using Stop = DesignFillReport::Stop;
-    const DesignFillReport r =
-        fill_free_designs(session_, screen->edited() ? std::optional{screen->design().slot()} : std::nullopt);
+    const DesignFillReport r = fill_free_designs(session_);
     switch (r.stop) {
         case Stop::off:
-            return false;
         case Stop::no_data:
-            return true;  // the notice about the file follows, or the log has the reason
+            return;  // the notice about the file follows, or the log has the reason
         case Stop::game_designs:
-            message("the game designs the ships", "The game designs the ships itself",
-                    "Das Spiel entwirft die Schiffe selbst");
-            return true;
+            tell_game_designs();
+            return;
         case Stop::none:
             break;
     }
     if (r.filled > 0) {
-        screen->slots_changed();
+        if (auto* screen = dynamic_cast<ui::BuildScreen*>(stack_.top())) {
+            screen->show_designs();
+        }
         message("design slots filled",
                 r.filled == 1 ? "1 free slot filled" : std::format("{} free slots filled", r.filled),
                 r.filled == 1 ? "1 freier Entwurf gefüllt" : std::format("{} freie Entwürfe gefüllt", r.filled));
     } else if (r.free > 0) {
         message("free designs up to date", "The free slots are up to date", "Die freien Entwürfe sind aktuell");
-    } else if (r.kept_open) {
-        message("free slot is being changed", "Only this slot is free, and you are changing it",
-                "Nur dieser Entwurf ist frei, und du änderst ihn gerade");
     } else {
         message("no free design slot", "No free slot: all designs count as yours",
                 "Kein Entwurf frei: Alle zählen als deine");
     }
-    return true;
 }
 
 }  // namespace openmoo2::app
