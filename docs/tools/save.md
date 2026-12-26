@@ -60,7 +60,7 @@ openmoo2-tool --json save dump SAVE1.GAM --all
   A save of another size than 208,000 bytes is refused as in the program (`not-original-layout`); one that lacks only bytes at its very end gets them back.
   **Export** (a Remake save): the 1.31 file when the game fits the original's tables (`remake-does-not-fit` names what
   does not), byte-identical to the imported file for an unchanged import, plus `OUT.openmoo2` with the game's settings
-  (mode `modern`, rule set, options, journal) so the remake loads it as the same game; without a recorded rules hash
+  (mode `modern`, rule set, options, changed numbers, journal) so the remake loads it as the same game; without a recorded rules hash
   (an import the program has not saved yet) no sidecar is written. What the original's save has no place for (message log, notes, waiting build
   items, orders to explore, unread news, the recording) stays behind; `warnings` names it. IN is never changed; OUT and, when one is written,
   `OUT.openmoo2` must not exist unless `--overwrite` is given (`exists`), and IN and OUT must differ (`same-file`).
