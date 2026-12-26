@@ -475,6 +475,53 @@ TEST_CASE("import: the message of a full disk names what is still to come (#1311
     CHECK(values[0] == "C.LBX");
     CHECK(values[1] == "2");  // two files of 700 KB
     CHECK(values[2] == "0");  // 300 KB are free
+
+    // Over an earlier import whose files have the same sizes and other contents: they all count.
+    c::EditionTable both = four;
+    both.profiles.push_back({"fake-other", "Four other files", "en"});
+    for (const c::KnownFile& f : four.files) {
+        std::string b = o::read_file(root / "game" / f.name);
+        b.back() = 'q';
+        o::write_file(root / "other" / f.name, b);
+        both.files.push_back({f.name, b.size(), openmoo2::sha256_hex(b), 2U});
+    }
+    c::ImportOptions over = options_for(root, root / "other");
+    fs::remove_all(root / "data");
+    (void)c::import_data(over, both);
+    over.source = root / "game";
+    room = std::uint64_t{100} * 1024;
+    over.simulated_free_bytes = &room;
+    values.clear();
+    try {
+        (void)c::import_data(over, both);
+    } catch (const c::ImportError& e) {
+        values = e.args();
+    }
+    REQUIRE(values.size() == 4);
+    CHECK(values[0] == "A.LBX");
+    CHECK(values[1] == "3");  // four files of 700 KB
+}
+
+TEST_CASE("import: a folder that an older version has mixed is put right by the next import (#1302)",
+          "[content][import][older]") {
+    const c::EditionTable table = o::table();
+    const fs::path root = o::scratch("mixed");
+    o::make_folder(root / "english", o::installed_en());
+    (void)c::import_data(options_for(root, root / "english"), table);
+    // No list names these: a German text of the game and a file of the player.
+    o::write_file(root / "data" / "HGSTRNGS.LBX", o::bytes("HGSTRNGS.LBX", 3));
+    o::write_file(root / "data" / "MYOWN.LBX", "mine");
+    const c::ImportResult r = c::import_data(options_for(root, root / "english"), table);
+    CHECK(r.removed == 1);
+    CHECK_FALSE(fs::exists(root / "data" / "HGSTRNGS.LBX"));
+    CHECK(fs::exists(root / "data" / "MYOWN.LBX"));
+    CHECK(c::verify_data(root / "data").passed());
+    // One that cannot go (here a folder with something in it has its name): the import is good all the same and says
+    // so.
+    o::write_file(root / "data" / "HGSTRNGS.LBX" / "x", "in the way");
+    const c::ImportResult stays = c::import_data(options_for(root, root / "english"), table);
+    CHECK(has_note(stays, "note-leftover-stays"));
+    CHECK(c::verify_data(root / "data").passed());
 }
 
 TEST_CASE("older copy: the built-in table knows what the official patches make of every older edition",

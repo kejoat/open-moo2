@@ -125,6 +125,9 @@ constexpr std::array kGerman{
         "note-files-missing",
         "In deiner Kopie fehlen {0} Datei(en) des Spiels: {1}. Was darin ist (Bilder, Töne oder Texte), fehlt auch "
         "im Spiel."},
+    Template{"note-leftover-stays",
+             "{0} stammt aus einer anderen Kopie des Spiels und konnte nicht gelöscht werden. Schließe die Programme, "
+             "die die Datei benutzen, und importiere noch einmal."},
     Template{"note-damaged-skipped", "{0} ist beschädigt und für dieses Spiel nicht nötig; sie wurde nicht kopiert."},
     Template{"note-damaged-kept",
              "{0} ist beschädigt und wurde trotzdem übernommen, weil du es erlaubt hast; das Spiel kann damit nicht "
