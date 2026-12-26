@@ -4,6 +4,7 @@
 // Rule sets on disk (docs/design/rule-tables.md): data/rules/<set>/*.rules. Classic = the base set `classic-1.31`
 // alone; Modern = the base plus the chosen overlay sets in order. Files are only read, never written.
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,6 +26,7 @@
 #include "openmoo2/sim/picks_again.hpp"
 #include "openmoo2/sim/race_rules.hpp"
 #include "openmoo2/sim/research_rules.hpp"
+#include "openmoo2/sim/rule_limits.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/tactical_rules.hpp"
 #include "openmoo2/sim/turn_small.hpp"
@@ -66,7 +68,8 @@ struct GameRules {
     sim::DesignRules design{};
     sim::NewGameRules new_game{};
     sim::RaceRules race{};
-    sim::PicksAgainRules picks_again{};  // the race picks chosen again after technology #62
+    sim::PicksAgainRules picks_again{};         // the race picks chosen again after technology #62
+    std::shared_ptr<const RuleFile> numbers{};  // what these were read from: a mod changes numbers of it (#158)
 };
 // Whether the files of <root>/<base> are those this program was built with (names and text; line ends do not count).
 [[nodiscard]] bool shipped_rule_set(const std::filesystem::path& root, std::string_view base = kClassicRuleSet);
@@ -75,6 +78,12 @@ struct GameRules {
 [[nodiscard]] Expected<GameRules, std::string> load_game_rules(const std::filesystem::path& root,
                                                                std::string_view base = kClassicRuleSet,
                                                                const std::vector<std::string>& overlays = {});
+
+// The same from numbers that are in memory: a set with the changes of mods. `own` and `ruleset` are the caller's.
+[[nodiscard]] Expected<GameRules, std::string> game_rules_of(RuleFile numbers);
+
+// Every table the program reads, with its shape and its lowest and highest value.
+[[nodiscard]] sim::RuleLimits rule_limits(const RuleFile& numbers);
 
 // Where the rule files are: `explicit_root` if given (--rules), else the variable OPENMOO2_RULES_DIR, else data/rules
 // next to the program or in one of its parent folders (an installed package, or a build inside the source tree). The
