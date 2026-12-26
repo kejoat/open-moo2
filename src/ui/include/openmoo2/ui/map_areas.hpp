@@ -82,7 +82,10 @@ struct AreaField {
     std::vector<std::uint8_t> line{};      // 0 .. kLineLevels
     std::vector<std::uint8_t> strength{};  // 0 .. kMostStrength
     std::vector<AreaLabel> labels{};
-    std::vector<float> work{};  // memory of the corridors, kept for the next time
+    // Memory of the styles, kept for the next time: asking for it anew costs more than the work in it.
+    std::vector<float> work{};
+    std::vector<std::vector<float>> heights{};
+    std::vector<std::vector<float>> depths{};
 
     [[nodiscard]] std::uint8_t at(render::Point p) const noexcept {
         return colour[static_cast<std::size_t>(p.y - box.y1) * static_cast<std::size_t>(box.x2 - box.x1 + 1) +

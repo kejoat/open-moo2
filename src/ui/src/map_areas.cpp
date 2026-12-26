@@ -131,6 +131,12 @@ public:
         bright_ = area.bright;
         sparse_ = area.sparse;
         known_.fill(kUnset);
+        for (std::size_t i = 0; i < palette.size(); ++i) {  // nothing behind: the shade itself
+            if (palette[i].r + palette[i].g + palette[i].b == 0) {
+                known_[i] = shade_;
+                known_[static_cast<std::size_t>(kLevels) * 256 + i] = bright_;
+            }
+        }
     }
     // How a pixel of the area looks at that strength: not at all, in the shade, or in the brighter one.
     enum class Tone : std::uint8_t { none, shade, bright };
@@ -150,14 +156,11 @@ public:
         if (level >= kLevels) {
             return line_;
         }
-        const formats::Vga6& behind = (*palette_)[under];
-        if (level <= 0 && behind.r + behind.g + behind.b == 0) {
-            return bright ? bright_ : shade_;
-        }
         const bool glows = bright && level <= 0;
         const auto kind = static_cast<std::size_t>(glows ? kLevels : level);
         std::int16_t& known = known_[kind * 256 + under];
         if (known == kUnset) {
+            const formats::Vga6& behind = (*palette_)[under];
             const formats::Vga6& shade = (*palette_)[glows ? bright_ : shade_];
             const formats::Vga6& line = (*palette_)[line_];
             const auto part = [&](int back, int area, int top) {
@@ -241,34 +244,43 @@ void AreaPainter::draw(Surface& surface, const sim::GalaxyView& view, const MapV
         const formats::Vga6& behind = palette_[entry];
         return behind.r + behind.g + behind.b == 0;
     };
-    std::size_t i = 0;
+    const std::uint8_t* colour = field_.colour.data();
+    const std::uint8_t* lines = field_.line.data();
+    const std::uint8_t* strengths = field_.strength.data();
+    AreaInk* ink = nullptr;  // of the pixel before: mostly it stays the same
+    std::uint8_t inked = kNobodysArea;
     for (std::int32_t y = box.y1; y <= box.y2; ++y) {
         std::uint8_t* out = surface.pixels().row(y).data() + box.x1;
-        for (std::int32_t x = box.x1; x <= box.x2; ++x, ++i, ++out) {
-            const std::uint8_t mine = field_.colour[i];
+        for (std::int32_t x = box.x1; x <= box.x2; ++x, ++out) {
+            const std::uint8_t mine = *colour++;
+            const std::uint8_t level = *lines++;
+            const std::uint8_t strength = *strengths++;
             if (mine >= kAllColours) {
                 // The grid lies behind everything the sky has, too.
-                if (mine == kGridArea && field_.line[i] > 0 && empty(*out)) {
+                if (mine == kGridArea && level > 0 && empty(*out)) {
                     *out = grid;
                 }
                 continue;
             }
-            std::unique_ptr<AreaInk>& ink = inks_[mine];
-            if (!ink) {
-                ink = std::make_unique<AreaInk>(palette_, mine, signs_);
+            if (mine != inked) {
+                std::unique_ptr<AreaInk>& kept = inks_[mine];
+                if (!kept) {
+                    kept = std::make_unique<AreaInk>(palette_, mine, signs_);
+                }
+                ink = kept.get();
+                inked = mine;
             }
-            const std::uint8_t level = field_.line[i];
-            const AreaInk::Tone tone = ink->tone(x - left, y - top, field_.strength[i]);
+            const AreaInk::Tone tone = ink->tone(x - left, y - top, strength);
             if (level > 0 || tone != AreaInk::Tone::none) {
                 *out = ink->on(*out, level, tone == AreaInk::Tone::bright);
             }
         }
     }
     if (!field_.labels.empty()) {
-        const std::uint8_t ink = closest_steady(palette_, kNumberColour);
+        const std::uint8_t figure = closest_steady(palette_, kNumberColour);
         const auto dot = static_cast<std::int32_t>(std::max(std::lround(plan_.line), 1L));
         for (const AreaLabel& label : field_.labels) {
-            draw_number(surface, label, box, dot, ink);
+            draw_number(surface, label, box, dot, figure);
         }
     }
 }

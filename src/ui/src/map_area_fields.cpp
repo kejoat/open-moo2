@@ -7,6 +7,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <span>
 #include <vector>
 
 #include "map_area_styles.hpp"
@@ -25,7 +26,12 @@ namespace {
 constexpr double kJoin = 0.8;     // how far around the notch between two stars of an empire is filled, in reaches
 constexpr double kCorner = 0.25;  // the same for the corners of an area
 constexpr double kGlow = 0.2;     // how far the glow goes from the border into the area
-constexpr int kCell = 4;          // the heights are worked out every so many pixels, between them they change evenly
+
+// The heights are worked out at the corners of cells of so many pixels, between them they change evenly. The closer
+// the map, the flatter they are, so the cells grow with the reach: the error stays a small part of a pixel.
+std::size_t cell_of(const AreaPlan& plan) noexcept {
+    return plan.reach < 56.0 ? 4 : plan.reach < 320.0 ? 8 : 16;
+}
 
 // The larger of two heights, with a round edge where they are about the same; and the smaller one.
 float smooth_max(float a, float b, float round) noexcept {
@@ -38,16 +44,28 @@ float smooth_min(float a, float b, float round) noexcept {
 
 // The heights of the empires at the corners of the cells.
 struct Heights {
+    std::size_t cell = 4;
     std::size_t columns = 0;
-    std::vector<std::uint8_t> colours{};   // the empires that have one
-    std::vector<std::vector<float>> of{};  // by empire, row by row
-    float none = 0.0F;                     // where an empire has no star near
+    std::vector<std::uint8_t> colours{};  // the empires that have one
+    std::span<std::vector<float>> of{};   // by empire, row by row
+    float none = 0.0F;                    // where an empire has no star near
 };
 
-Heights heights_of(const AreaPlan& plan, std::size_t cells_x, std::size_t cells_y) {
-    Heights out{.columns = cells_x + 1};
+// `count` grids of `size` numbers in memory that may have been used before.
+std::span<std::vector<float>> grids(std::vector<std::vector<float>>& memory, std::size_t count, std::size_t size,
+                                    float value) {
+    memory.resize(std::max(memory.size(), count));
+    for (std::size_t i = 0; i < count; ++i) {
+        memory[i].assign(size, value);
+    }
+    return std::span(memory).first(count);
+}
+
+Heights heights_of(const AreaPlan& plan, std::size_t cells_x, std::size_t cells_y, AreaField& field) {
+    Heights out{.cell = cell_of(plan), .columns = cells_x + 1};
+    const std::size_t cell = out.cell;
     const auto join = static_cast<float>(kJoin * plan.reach);
-    out.none = -join - 2.0F * kCell;
+    out.none = -join - 2.0F * static_cast<float>(cell);
     // In the order of the colours, not of the stars: where three empires meet the order counts a little, and it must
     // not change when a star far outside the window comes into the plan.
     for (const AreaStar& star : plan.stars) {
@@ -56,32 +74,49 @@ Heights heights_of(const AreaPlan& plan, std::size_t cells_x, std::size_t cells_
         }
     }
     std::ranges::sort(out.colours);
-    out.of.assign(out.colours.size(), std::vector<float>((cells_x + 1) * (cells_y + 1), out.none));
+    out.of = grids(field.heights, out.colours.size(), (cells_x + 1) * (cells_y + 1), out.none);
     for (const AreaStar& star : plan.stars) {
         const auto at = std::ranges::find(out.colours, star.colour);
         std::vector<float>& height = out.of[static_cast<std::size_t>(at - out.colours.begin())];
         const double far = plan.reach - out.none;
-        const auto node = [](double v, std::size_t most) {
-            return static_cast<std::size_t>(std::clamp(v / kCell, 0.0, static_cast<double>(most)));
+        const auto node = [cell](double v, std::size_t most) {
+            return static_cast<std::size_t>(std::clamp(v / static_cast<double>(cell), 0.0, static_cast<double>(most)));
         };
         const double x0 = star.x - plan.box.x1;
         const double y0 = star.y - plan.box.y1;
         if (x0 + far < 0.0 || y0 + far < 0.0) {
             continue;
         }
-        const std::size_t last_x = node(x0 + far, cells_x);
         const std::size_t last_y = node(y0 + far, cells_y);
         for (std::size_t j = node(y0 - far, cells_y); j <= last_y; ++j) {
-            const auto dy = static_cast<float>(static_cast<double>(j * kCell) - y0);
-            for (std::size_t i = node(x0 - far, cells_x); i <= last_x; ++i) {
-                const auto dx = static_cast<float>(static_cast<double>(i * kCell) - x0);
-                const float here = static_cast<float>(plan.reach) - std::sqrt(dx * dx + dy * dy);
-                float& known = height[j * out.columns + i];
-                if (here > out.none) {
-                    // Far outside the area the edge gets sharp, or the height would jump where a star's reach ends.
-                    const float deep = 2.0F * (std::min(known, here) - out.none);
-                    known = smooth_max(known, here, std::clamp(deep, 0.01F, join));
-                }
+            const double dy = static_cast<double>(j * cell) - y0;
+            const double half = std::sqrt(std::max(far * far - dy * dy, 0.0));
+            if (x0 + half < 0.0) {
+                continue;
+            }
+            const std::size_t first = node(x0 - half, cells_x);
+            const std::size_t last = node(x0 + half, cells_x);
+            float* const row = height.data() + j * out.columns;
+            const auto reach = static_cast<float>(plan.reach);
+            const auto up = static_cast<float>(dy * dy);
+            const auto off = static_cast<float>(-x0);
+            const float none = out.none;
+            const auto side = static_cast<float>(cell);
+            // Far outside the area the edge gets sharp, or the height would jump where a star's reach ends. Without
+            // branches: this is the innermost loop of the whole layer.
+            for (std::size_t i = first; i <= last; ++i) {
+                const float dx = static_cast<float>(static_cast<std::int32_t>(i)) * side + off;
+                const float raw = reach - std::sqrt(dx * dx + up);
+                const float here = raw > none ? raw : none;
+                const float known = row[i];
+                const float low = known < here ? known : here;
+                const float high = known < here ? here : known;
+                const float deep = 2.0F * (low - none);
+                const float wide = deep < 0.01F ? 0.01F : deep;
+                const float round = wide > join ? join : wide;
+                const float gap = round - (high - low);
+                const float near = gap > 0.0F ? gap : 0.0F;
+                row[i] = high + near * near / (4.0F * round);
             }
         }
     }
@@ -101,86 +136,153 @@ struct Corners {
     }
 };
 
-// How deep a place of a cell is inside the area of empire `own` (an index of `near`), in about pixels: its height above
-// the rim, or half of what it is above another empire, whichever is less, with round corners. It changes without a jump
-// from cell to cell, also where a far empire's height begins.
-float depth_at(const std::array<Corners, kAllColours>& near, std::size_t n, std::size_t own, float x, float y,
-               float corner) noexcept {
-    const float mine = near[own].at(x, y);
-    float inside = mine;
-    for (std::size_t p = 0; p < n; ++p) {
-        if (p != own) {
-            inside = smooth_min(inside, (mine - near[p].at(x, y)) / 2.0F, corner);
+// The empires that have a corner of a cell, with their values at all four; where there is only one, no pixel asks.
+struct CellOwners {
+    std::array<Corners, 4> heights{};
+    std::size_t count = 0;
+
+    // The number in `heights` of the empire a place of the cell belongs to.
+    [[nodiscard]] std::size_t at(float x, float y) const noexcept {
+        std::size_t best = 0;
+        for (std::size_t p = 1; p < count; ++p) {
+            best = heights[p].at(x, y) > heights[best].at(x, y) ? p : best;
+        }
+        return best;
+    }
+};
+CellOwners owners_of(const Heights& heights, const std::vector<std::uint8_t>& own,
+                     const std::array<std::size_t, 4>& at) noexcept {
+    CellOwners out;
+    for (const std::size_t corner : at) {
+        const std::size_t e = own[corner];
+        bool known = e == kNobodysArea;
+        for (std::size_t p = 0; p < out.count; ++p) {
+            known = known || out.heights[p].empire == e;
+        }
+        if (!known) {
+            const std::vector<float>& h = heights.of[e];
+            out.heights[out.count++] = {e, h[at[0]], h[at[1]], h[at[2]], h[at[3]]};
         }
     }
-    return inside;
+    return out;
+}
+
+// How deep every corner of the cells is inside the area of every empire, in about pixels: its height above the rim, or
+// half of what it is above another empire, whichever is less, with round corners. It changes without a jump from cell
+// to cell, also where a far empire's height begins. Below zero = outside.
+struct Depths {
+    std::vector<std::uint8_t> own{};     // the highest empire at a corner, or kNobodysArea
+    std::span<std::vector<float>> of{};  // by empire
+};
+Depths depths_of(const Heights& heights, float corner, AreaField& field) {
+    Depths out;
+    const std::size_t nodes = heights.of.front().size();
+    out.own.assign(nodes, kNobodysArea);
+    out.of = grids(field.depths, heights.of.size(), nodes, heights.none);
+    std::array<std::size_t, kAllColours> near{};
+    for (std::size_t node = 0; node < nodes; ++node) {
+        float best = heights.none;
+        for (std::size_t e = 0; e < heights.of.size(); ++e) {
+            const float h = heights.of[e][node];
+            if (h > best) {
+                best = h;
+                out.own[node] = static_cast<std::uint8_t>(e);
+            }
+        }
+        if (best <= heights.none) {
+            continue;
+        }
+        // Only these can round a corner here: their half distance is less than `corner` above the rim's.
+        std::size_t n = 0;
+        for (std::size_t e = 0; e < heights.of.size() && n < near.size(); ++e) {
+            if (heights.of[e][node] > heights.none) {
+                near[n++] = e;
+            }
+        }
+        for (std::size_t p = 0; p < n; ++p) {
+            const float mine = heights.of[near[p]][node];
+            float inside = mine;
+            for (std::size_t q = 0; q < n; ++q) {
+                if (q != p) {
+                    inside = smooth_min(inside, (mine - heights.of[near[q]][node]) / 2.0F, corner);
+                }
+            }
+            out.of[near[p]][node] = inside;
+        }
+    }
+    return out;
 }
 
 void soft_field(const AreaPlan& plan, std::size_t width, std::size_t height, AreaField& field) {
-    const std::size_t cells_x = (width + kCell - 1) / kCell;
-    const std::size_t cells_y = (height + kCell - 1) / kCell;
-    const Heights heights = heights_of(plan, cells_x, cells_y);
-    const auto corner = static_cast<float>(kCorner * plan.reach);
+    const std::size_t cell = cell_of(plan);
+    const auto side = static_cast<float>(cell);
+    const std::size_t cells_x = (width + cell - 1) / cell;
+    const std::size_t cells_y = (height + cell - 1) / cell;
+    const Heights heights = heights_of(plan, cells_x, cells_y, field);
+    if (heights.of.empty()) {
+        return;
+    }
+    const Depths depths = depths_of(heights, static_cast<float>(kCorner * plan.reach), field);
     const auto line = static_cast<float>(plan.line);
     const float glow = std::max(static_cast<float>(kGlow * plan.reach), 1.0F);
-    const float calm = line + glow + 1.0F;       // so far from every border there is only the even shade
-    const float rival = 2.0F * (calm + corner);  // an empire that much lower does not matter
-    std::array<Corners, kAllColours> near{};
+    // How strong the shade is that far inside: a glow along the border, then the even shade.
+    const auto strength_at = [&](float inside) {
+        const float dark = std::clamp((inside - line) / glow, 0.0F, 1.0F);
+        return static_cast<float>(kFullShade) + (1.0F - dark) * (1.0F - dark) * (kMostStrength - kFullShade);
+    };
     for (std::size_t j = 0; j < cells_y; ++j) {
-        const std::size_t bottom = std::min(height, (j + 1) * kCell);
+        const std::size_t bottom = std::min(height, (j + 1) * cell);
         for (std::size_t i = 0; i < cells_x; ++i) {
-            // Who matters in this cell.
-            std::size_t n = 0;
-            float best = 0.0F;
-            for (std::size_t e = 0; e < heights.of.size() && n < near.size(); ++e) {
-                const float* at = heights.of[e].data() + j * heights.columns + i;
-                const Corners c{e, at[0], at[1], at[heights.columns], at[heights.columns + 1]};
-                if (c.high() > heights.none) {
-                    near[n++] = c;
-                    best = std::max(best, c.low());
-                }
+            const std::size_t node = j * heights.columns + i;
+            const std::array<std::size_t, 4> at{node, node + 1, node + heights.columns, node + heights.columns + 1};
+            const CellOwners owners = owners_of(heights, depths.own, at);
+            std::array<Corners, 4> deep{};
+            bool outside = true;
+            for (std::size_t p = 0; p < owners.count; ++p) {
+                const std::vector<float>& d = depths.of[owners.heights[p].empire];
+                deep[p] = {owners.heights[p].empire, d[at[0]], d[at[1]], d[at[2]], d[at[3]]};
+                outside = outside && deep[p].high() < -1.0F;
             }
-            const auto gone = std::remove_if(near.begin(), near.begin() + static_cast<std::ptrdiff_t>(n),
-                                             [&](const Corners& c) { return c.high() < best - rival; });
-            n = static_cast<std::size_t>(gone - near.begin());
-            if (std::none_of(near.begin(), gone, [](const Corners& c) { return c.high() > -1.0F; })) {
+            if (outside) {
                 continue;
             }
-            const std::size_t right = std::min(width, (i + 1) * kCell);
-            if (n == 1 && near[0].low() > calm) {
-                for (std::size_t y = j * kCell; y < bottom; ++y) {
-                    const auto from = static_cast<std::ptrdiff_t>(y * width + i * kCell);
-                    const auto count = static_cast<std::ptrdiff_t>(right - i * kCell);
-                    std::fill_n(field.colour.begin() + from, count, heights.colours[near[0].empire]);
-                    std::fill_n(field.strength.begin() + from, count, static_cast<std::uint8_t>(kFullShade));
-                }
-                continue;
-            }
-            for (std::size_t y = j * kCell; y < bottom; ++y) {
-                const float fy = (static_cast<float>(y - j * kCell) + 0.5F) / kCell;
-                for (std::size_t x = i * kCell; x < right; ++x) {
-                    const float fx = (static_cast<float>(x - i * kCell) + 0.5F) / kCell;
-                    std::size_t own = 0;
-                    for (std::size_t p = 1; p < n; ++p) {
-                        own = near[p].at(fx, fy) > near[own].at(fx, fy) ? p : own;
+            const std::size_t right = std::min(width, (i + 1) * cell);
+            if (owners.count == 1 && deep[0].low() > line + 1.0F) {  // no line: the shade changes evenly, too
+                const Corners& d = deep[0];
+                const Corners shade{0, strength_at(d.a), strength_at(d.b), strength_at(d.c), strength_at(d.d)};
+                const std::uint8_t colour = heights.colours[d.empire];
+                for (std::size_t y = j * cell; y < bottom; ++y) {
+                    const float fy = (static_cast<float>(y - j * cell) + 0.5F) / side;
+                    const float left = shade.at(0.0F, fy);
+                    const float step = (shade.at(1.0F, fy) - left) / side;
+                    for (std::size_t x = i * cell; x < right; ++x) {
+                        const float fx = static_cast<float>(x - i * cell) + 0.5F;
+                        field.colour[y * width + x] = colour;
+                        field.strength[y * width + x] = static_cast<std::uint8_t>(left + step * fx + 0.5F);
                     }
-                    float inside = depth_at(near, n, own, fx, fy, corner);
+                }
+                continue;
+            }
+            for (std::size_t y = j * cell; y < bottom; ++y) {
+                const float fy = (static_cast<float>(y - j * cell) + 0.5F) / side;
+                for (std::size_t x = i * cell; x < right; ++x) {
+                    const float fx = (static_cast<float>(x - i * cell) + 0.5F) / side;
+                    const Corners& d = deep[owners.at(fx, fy)];
+                    float inside = d.at(fx, fy);
                     if (inside < line + 2.0F) {  // the exact distance to the border, for a line as wide everywhere
-                        constexpr float kPixel = 1.0F / kCell;
-                        const float right_of = depth_at(near, n, own, fx + kPixel, fy, corner) - inside;
-                        const float below = depth_at(near, n, own, fx, fy + kPixel, corner) - inside;
-                        inside /= std::clamp(std::hypot(right_of, below), 0.25F, 1.5F);
+                        const float right_of = (d.b - d.a) + (d.d - d.c - d.b + d.a) * fy;
+                        const float below = (d.c - d.a) + (d.d - d.c - d.b + d.a) * fx;
+                        const float steep = std::sqrt(right_of * right_of + below * below) / side;
+                        inside /= std::clamp(steep, 0.25F, 1.5F);
                     }
-                    const int level = line_level(inside, line);
+                    const int level = inside > line + 1.0F ? 0 : line_level(inside, line);
                     if (inside < 0.0F && level == 0) {
                         continue;
                     }
-                    const std::size_t at = y * width + x;
-                    const float dark = std::clamp((inside - line) / glow, 0.0F, 1.0F);
-                    const float light = (1.0F - dark) * (1.0F - dark) * (kMostStrength - kFullShade);
-                    field.colour[at] = heights.colours[near[own].empire];
-                    field.line[at] = static_cast<std::uint8_t>(level);
-                    field.strength[at] = static_cast<std::uint8_t>(kFullShade + std::lround(light));
+                    const std::size_t pixel = y * width + x;
+                    field.colour[pixel] = heights.colours[d.empire];
+                    field.line[pixel] = static_cast<std::uint8_t>(level);
+                    field.strength[pixel] = static_cast<std::uint8_t>(strength_at(inside) + 0.5F);
                 }
             }
         }
@@ -215,9 +317,11 @@ Highest highest_at(const Heights& heights, std::size_t node) noexcept {
 template <typename Strength>
 void cloud_field(const AreaPlan& plan, std::size_t width, std::size_t height, AreaField& field,
                  const Strength& strength_at) {
-    const std::size_t cells_x = (width + kCell - 1) / kCell;
-    const std::size_t cells_y = (height + kCell - 1) / kCell;
-    const Heights heights = heights_of(plan, cells_x, cells_y);
+    const std::size_t cell = cell_of(plan);
+    const auto side = static_cast<float>(cell);
+    const std::size_t cells_x = (width + cell - 1) / cell;
+    const std::size_t cells_y = (height + cell - 1) / cell;
+    const Heights heights = heights_of(plan, cells_x, cells_y, field);
     if (heights.of.empty()) {
         return;
     }
@@ -234,7 +338,7 @@ void cloud_field(const AreaPlan& plan, std::size_t width, std::size_t height, Ar
     }
     const std::size_t columns = cells_x + 1;
     for (std::size_t j = 0; j < cells_y; ++j) {
-        const std::size_t bottom = std::min(height, (j + 1) * kCell);
+        const std::size_t bottom = std::min(height, (j + 1) * cell);
         for (std::size_t i = 0; i < cells_x; ++i) {
             const std::size_t node = j * columns + i;
             const std::array<std::size_t, 4> at{node, node + 1, node + columns, node + columns + 1};
@@ -242,34 +346,31 @@ void cloud_field(const AreaPlan& plan, std::size_t width, std::size_t height, Ar
             if (s.high() < 0.5F) {
                 continue;
             }
-            // The empires at the corners; where there is only one, no pixel has to ask.
-            std::array<Corners, 4> near{};
-            std::size_t n = 0;
-            for (const std::size_t corner : at) {
-                const std::size_t e = own[corner];
-                if (e != kNobodysArea && std::none_of(near.begin(), near.begin() + static_cast<std::ptrdiff_t>(n),
-                                                      [&](const Corners& c) { return c.empire == e; })) {
-                    const std::vector<float>& h = heights.of[e];
-                    near[n++] = {e, h[at[0]], h[at[1]], h[at[2]], h[at[3]]};
-                }
+            const CellOwners owners = owners_of(heights, own, at);
+            const std::size_t right = std::min(width, (i + 1) * cell);
+            // Each empire takes the others' corners for negative, so all of them end where they meet.
+            std::array<Corners, 4> shades{};
+            for (std::size_t p = 0; p < owners.count; ++p) {
+                const std::size_t e = owners.heights[p].empire;
+                const auto seen = [&](std::size_t corner) {
+                    return own[corner] == e ? strong[corner] : -strong[corner];
+                };
+                shades[p] = {e, seen(at[0]), seen(at[1]), seen(at[2]), seen(at[3])};
             }
-            const std::size_t right = std::min(width, (i + 1) * kCell);
-            for (std::size_t y = j * kCell; y < bottom; ++y) {
-                const float fy = (static_cast<float>(y - j * kCell) + 0.5F) / kCell;
-                const float left = s.a + (s.c - s.a) * fy;
-                const float step = (s.b + (s.d - s.b) * fy - left) / kCell;
-                for (std::size_t x = i * kCell; x < right; ++x) {
-                    const float fx = static_cast<float>(x - i * kCell) + 0.5F;
-                    const auto shade = static_cast<int>(left + step * fx + 0.5F);
-                    if (shade <= 0) {
-                        continue;
+            for (std::size_t p = 0; p < owners.count; ++p) {
+                const std::uint8_t colour = heights.colours[shades[p].empire];
+                for (std::size_t y = j * cell; y < bottom; ++y) {
+                    const float fy = (static_cast<float>(y - j * cell) + 0.5F) / side;
+                    const float left = shades[p].at(0.0F, fy);
+                    const float step = (shades[p].at(1.0F, fy) - left) / side;
+                    for (std::size_t x = i * cell; x < right; ++x) {
+                        const float fx = static_cast<float>(x - i * cell) + 0.5F;
+                        const auto shade = static_cast<int>(left + step * fx + 0.5F);
+                        if (shade > 0) {
+                            field.colour[y * width + x] = colour;
+                            field.strength[y * width + x] = static_cast<std::uint8_t>(std::min(shade, kMostStrength));
+                        }
                     }
-                    std::size_t mine = 0;
-                    for (std::size_t p = 1; p < n; ++p) {
-                        mine = near[p].at(fx / kCell, fy) > near[mine].at(fx / kCell, fy) ? p : mine;
-                    }
-                    field.colour[y * width + x] = heights.colours[near[mine].empire];
-                    field.strength[y * width + x] = static_cast<std::uint8_t>(std::min(shade, kMostStrength));
                 }
             }
         }
@@ -300,7 +401,6 @@ void glow_field(const AreaPlan& plan, std::size_t width, std::size_t height, Are
 constexpr float kDustiest = 70.0F;
 constexpr double kLargestCloud = 5.0;  // parsecs from one thick place to the next
 constexpr int kOctaves = 6;            // each half as large as the one before
-constexpr double kFinest = 2.5;        // cells: a finer cloud would flicker between the corners, so it fades out
 
 // A number from 0 to 1 for a corner of the cloud's grid, always the same one.
 float cloud_corner(std::int32_t x, std::int32_t y, std::uint32_t octave) noexcept {
@@ -325,22 +425,24 @@ float cloud_layer(double x, double y, std::uint32_t octave) noexcept {
 void dust_field(const AreaPlan& plan, std::size_t width, std::size_t height, AreaField& field) {
     const auto reach = static_cast<float>(plan.reach);
     // How much each layer of the cloud counts at this zoom.
+    // A cloud finer than two and a half cells would flicker between their corners, so it fades out before.
+    const double finest = 20.0 * std::sqrt(std::max(plan.reach, 20.0) / 80.0);
     std::array<float, kOctaves> weight{};
     std::array<double, kOctaves> size{};  // in galaxy units
     float all = 0.0F;
     for (int o = 0; o < kOctaves; ++o) {
         const auto k = static_cast<std::size_t>(o);
         size[k] = kLargestCloud * sim::kUnitsPerParsec / std::exp2(o);
-        const double cells = size[k] * plan.unit / kCell;
-        const auto seen = static_cast<float>(std::clamp(cells / kFinest - 1.0, 0.0, 1.0));
+        const auto seen = static_cast<float>(std::clamp(size[k] * plan.unit / finest - 1.0, 0.0, 1.0));
         weight[k] = seen * std::pow(0.62F, static_cast<float>(o));
         all += weight[k];
     }
+    const std::size_t cell = cell_of(plan);
     const auto cloud = [&](std::size_t i, std::size_t j) {
         const double gx =
-            (static_cast<double>(plan.box.x1) + static_cast<double>(i * kCell) - plan.origin.x) / plan.unit;
+            (static_cast<double>(plan.box.x1) + static_cast<double>(i * cell) - plan.origin.x) / plan.unit;
         const double gy =
-            (static_cast<double>(plan.box.y1) + static_cast<double>(j * kCell) - plan.origin.y) / plan.unit;
+            (static_cast<double>(plan.box.y1) + static_cast<double>(j * cell) - plan.origin.y) / plan.unit;
         float sum = 0.0F;
         for (std::size_t k = 0; k < weight.size(); ++k) {
             if (weight[k] > 0.0F) {
