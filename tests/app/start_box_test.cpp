@@ -135,6 +135,8 @@ TEST_CASE("start box: after an error in a running game it says what became of th
         const std::string lost = text(running, language, {.game = Game::lost, .file = {}, .why = "disk full"});
         CHECK(lost.size() > text(running, language, {}).size());
         CHECK(lost.find("disk full") == std::string::npos);  // that is for the log
+        // Nobody knows whether there is an older one.
+        CHECK(lost.find(language == Language::german ? "letzten Spielstand" : "last saved game") == std::string::npos);
     }
 }
 

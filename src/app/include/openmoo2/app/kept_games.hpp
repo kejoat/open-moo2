@@ -88,8 +88,8 @@ private:
 [[nodiscard]] std::vector<std::filesystem::path> kept_files(const std::filesystem::path& dir);
 
 // Of the states of the game in `chosen` that are further than it, the one written last: among the kept games, the
-// saves of every turn, slot 10 and CLOSED beside it. None = there is none, or the player said NO to one of that time or
-// a later one and played on.
+// saves of every turn, slot 10, CLOSED and RESCUED beside it. None = there is none, or the player said NO to one of
+// that time or a later one and played on.
 struct FurtherState {
     std::filesystem::path file{};
     GameProgress progress{};
@@ -98,6 +98,27 @@ struct FurtherState {
     std::string mark{};  // what a NO remembers (declined_mark)
 };
 [[nodiscard]] std::optional<FurtherState> further_state(const Session& session, const std::filesystem::path& chosen);
+// What was written after the save Continue would load by itself (`chosen`, empty = there is none) and is not on the way
+// to it (#1179): of its game every save, of another game only what the program saves by itself. The one written last.
+struct NewerState {
+    enum class Kind : std::uint8_t {
+        after_error,  // an error ended the program then (kErrorSaveName)
+        further,      // of the same game, and further
+        same_game,    // of the same game, on another way
+        other_game,
+        alone,  // `chosen` is empty or cannot be read
+    };
+    Kind kind = Kind::alone;
+    FurtherState state{};                 // `chosen`: only when it can be read
+    bool same = false;                    // of the same game as `chosen`
+    std::string ruler{}, chosen_ruler{};  // UTF-8; the second one empty = nothing is known of `chosen`
+};
+struct NewerStates {
+    std::optional<NewerState> newest{};
+    // An automatic save written later still that cannot be loaded, or not now.
+    std::filesystem::path unreadable{};
+};
+[[nodiscard]] NewerStates newer_states(const Session& session, const std::filesystem::path& chosen);
 // The remembered NOs with this one: one for each game, the last kKeptGames.
 [[nodiscard]] std::string with_declined(std::string_view remembered, std::string_view mark);
 

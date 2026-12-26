@@ -4988,8 +4988,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import) {
                 continue;
             }
             const auto r = play_rules(session);
-            const auto races = save::to_races_view(*session.save, session.viewer, r->economy, r->research, r->diplomacy,
-                                                   r->espionage);
+            const auto races =
+                save::to_races_view(*session.save, session.viewer, r->economy, r->research, r->diplomacy, r->espionage);
             const bool met = races && std::ranges::any_of(races->rows, [empire](const sim::RaceRow& row) {
                                  return row.empire == empire && row.contact && !row.eliminated;
                              });

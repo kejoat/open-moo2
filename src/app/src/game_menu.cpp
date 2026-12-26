@@ -594,12 +594,45 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_load_list(co
         [] { return ui::Transition::pop().fading(true, true); })};
 }
 
+// What Continue finds (docs/design/save-games.md "What Continue opens"). `base`: slot 10 or CLOSED. In the Remake
+// `newest`: the state written last, when that is another one; `unreadable`: a file written later still.
+struct Continued {
+    ContinueGame base{};
+    std::optional<NewerState> newest{};
+    std::optional<SaveSlot> unreadable{};
+};
+static Continued look_for_continue(const Session& session, const SaveSlot& ten) {
+    Continued out{.base = continue_slot(session, ten)};
+    if (session.save_dir.empty() || session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
+        return out;  // the original continues with slot 10 alone
+    }
+    // Slot 10 is damaged and there is no CLOSED: whatever can be loaded is offered.
+    const bool dead = out.base.slot.state == SlotState::damaged && !told_to_wait(session, out.base.slot);
+    if (dead) {
+        out.base.instead_of = std::exchange(out.base.slot, {});
+    }
+    NewerStates newer = newer_states(session, out.base.slot.file);
+    out.newest = std::move(newer.newest);
+    std::error_code ec;
+    const auto written = [&ec](const std::filesystem::path& file) {
+        return std::filesystem::last_write_time(file, ec);
+    };
+    if (const auto& bad = out.base.instead_of;
+        bad && (!out.newest || written(bad->file) > written(out.newest->state.file))) {
+        out.unreadable = bad;
+    }
+    if (!newer.unreadable.empty() && (!out.unreadable || written(newer.unreadable) > written(out.unreadable->file))) {
+        out.unreadable = read_save_slot(newer.unreadable, kAutoSaveSlot);
+    }
+    return out;
+}
+
 // Which of "continue" and "load" the main menu offers.
 MainMenuSaves main_menu_saves(const Session& session) {
     const std::vector<SaveList> lists = list_saves(session);
-    const ContinueGame found = continue_slot(session, lists.front().slots[kAutoSaveSlot - 1]);
-    return {.can_continue = found.slot.state == SlotState::ready || told_to_wait(session, found.slot) ||
-                            newer_error_save(session, found).has_value(),
+    const Continued found = look_for_continue(session, lists.front().slots[kAutoSaveSlot - 1]);
+    return {.can_continue = found.base.slot.state == SlotState::ready || told_to_wait(session, found.base.slot) ||
+                            found.newest || (found.unreadable && told_to_wait(session, *found.unreadable)),
             .can_load = std::ranges::any_of(lists, [](const SaveList& l) { return !l.empty(); })};
 }
 
@@ -643,29 +676,44 @@ static ui::Transition continue_found(const Options& options, Session& session, c
     return into_game(load_slot(options, session, slot, true));
 }
 
-// The main menu's "continue": the auto-save, or after an error the player's choice.
+// The main menu's "continue". In the Remake nothing written later is passed over without a word (#1179).
 ui::Transition continue_game(const Options& options, Session& session) {
-    ContinueGame found = continue_slot(session, list_saves(session).front().slots[kAutoSaveSlot - 1]);
-    const std::optional<SaveSlot> after_error = newer_error_save(session, found);
-    if (!after_error) {
-        return continue_found(options, session, found);
+    Continued found = look_for_continue(session, list_saves(session).front().slots[kAutoSaveSlot - 1]);
+    if (found.unreadable) {
+        if (told_to_wait(session, *found.unreadable)) {
+            OPENMOO2_LOG_WARN("app", "continue: {}", found.unreadable->problem);
+            return notice(session, render::utf8_to_font_text(unreadable_save_text(session, *found.unreadable)));
+        }
+        // The question about a damaged file names the newest one that can be loaded.
+        SaveSlot next = found.newest ? read_save_slot(found.newest->state.file, kAutoSaveSlot) : found.base.slot;
+        return continue_found(options, session, {.slot = std::move(next), .instead_of = std::move(found.unreadable)});
     }
-    OPENMOO2_LOG_INFO("app", "continue: the player is asked about {}, saved after an error",
-                      log::path_str(after_error->file));
-    const bool other = found.slot.state == SlotState::ready;
-    const std::string text = render::utf8_to_font_text(error_save_question(session, *after_error, found));
+    if (!found.newest) {
+        return continue_found(options, session, found.base);
+    }
+    const FurtherState& state = found.newest->state;
+    OPENMOO2_LOG_INFO("app", "continue: the player is asked about {}, written after {}", log::path_str(state.file),
+                      found.base.slot.file.empty() ? "nothing else" : log::path_str(found.base.slot.file));
     std::function<ui::Transition()> no;  // unset = the box closes
-    if (other) {
-        no = [&options, &session, found = std::move(found)] {
-            ui::Transition next = continue_found(options, session, found);
+    if (const SaveSlot& slot = found.base.slot; slot.state == SlotState::ready && !found.base.instead_of) {
+        no = [&options, &session, slot, mark = state.mark] {
+            ui::Transition game = into_game(load_slot(options, session, slot, true));
+            session.own_files->declined = mark;  // counts when he has played on
+            return game;
+        };
+    } else if (slot.state == SlotState::ready || told_to_wait(session, slot)) {
+        no = [&options, &session, base = found.base] {
+            ui::Transition next = continue_found(options, session, base);
             // A further question or a notice takes the place of this one.
             return next.kind == ui::Transition::Kind::push ? ui::Transition::replace(std::move(next.next))
                                                            : std::move(next);
         };
     }
     auto box = question_box(
-        session, text,
-        [&options, &session, slot = *after_error] { return into_game(load_slot(options, session, slot, false)); },
+        session, render::utf8_to_font_text(newer_state_question(session, *found.newest, found.base.slot.file)),
+        [&options, &session, file = state.file] {
+            return into_game(load_slot(options, session, read_save_slot(file, kAutoSaveSlot), false));
+        },
         std::move(no));
     return box ? ui::Transition::push(std::move(box)) : ui::Transition::stay();
 }

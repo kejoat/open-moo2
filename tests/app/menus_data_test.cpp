@@ -464,6 +464,83 @@ TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_
     }
 }
 
+// Whatever was written last is offered, and YES opens it; NO opens what Continue has by itself (#1179).
+// OPENMOO2_SCREEN_DUMP: a folder for the pictures.
+TEST_CASE("menus: Continue hides no newer state (#1179, needs MOO2_LBX_DIR)", "[app][menus][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    struct Put {
+        std::string name;
+        std::uint32_t seed;
+        int date;
+        int minutes_ago;
+        std::string order{};
+    };
+    struct Row {
+        std::string name;
+        std::vector<Put> files;
+        int yes;  // the date that comes; 0 = Continue asks nothing, `no` comes
+        int no;   // 0 = the box closes
+    };
+    const std::vector<Row> rows{
+        {"rescued", {{"SAVE10", 3, 35012, 60}, {"RESCUED", 3, 35013, 30}}, 35013, 35012},
+        {"every-turn", {{"SAVE10", 3, 35012, 60}, {"RESCUED", 3, 35013, 30}, {"AUTOSAVE", 3, 35015, 10}}, 35015, 35012},
+        {"back", {{"SAVE10", 3, 35200, 60}, {"AUTOSAVE", 3, 35070, 10, "35060 x"}}, 35070, 35200},
+        {"slot", {{"SAVE10", 3, 35200, 60}, {"SAVE3", 3, 35070, 10, "35060 x"}}, 35070, 35200},
+        {"other", {{"SAVE10", 3, 35200, 60}, {"RESCUED", 5, 35013, 30}, {"AUTOSAVE", 5, 35015, 10}}, 35015, 35200},
+        {"other-rescued", {{"SAVE10", 3, 35200, 60}, {"RESCUED", 5, 35013, 30}}, 35013, 35200},
+        {"alone", {{"AUTOSAVE", 3, 35015, 10}}, 35015, 0},
+        {"same", {{"SAVE10", 3, 35012, 60}, {"AUTOSAVE", 3, 35012, 59}}, 0, 35012},
+        {"played-on", {{"SAVE10", 3, 35016, 5}, {"RESCUED", 3, 35013, 30}, {"AUTOSAVE", 3, 35015, 10}}, 0, 35016},
+        {"slot-of-another", {{"SAVE10", 3, 35200, 60}, {"SAVE3", 5, 35070, 10}}, 0, 35200},
+    };
+    for (const Language language : {Language::english, Language::german}) {
+        for (const Row& row : rows) {
+            for (const bool yes : {true, false}) {
+                INFO(row.name << ", YES: " << yes << ", German: " << (language == Language::german));
+                Program p(data, false);
+                p.session.language = language;
+                const fs::path dir = test::unique_root("menus-newest");
+                fs::remove_all(dir);
+                fs::create_directories(dir);
+                p.session.save_dir = dir;
+                for (const Put& file : row.files) {
+                    save::SaveFile game = test::saves::synthetic_game(file.seed, static_cast<std::uint16_t>(file.date));
+                    game.players[0].leader = file.seed == 3 ? "Ann" : "Bob";
+                    save::Sidecar settings;
+                    settings.mode = save::SidecarMode::modern;
+                    if (!file.order.empty()) {
+                        settings.journal.push_back(file.order);
+                    }
+                    const fs::path at = dir / (file.name + ".omsave");
+                    REQUIRE(save::write_remake_game(at, game, settings, save::kOriginNewGame, {}).empty());
+                    fs::last_write_time(at, fs::file_time_type::clock::now() - std::chrono::minutes(file.minutes_ago));
+                }
+                CHECK(app::main_menu_saves(p.session).can_continue);
+                p.stack.request(app::continue_game(p.options, p.session));
+                CHECK((p.top() == "confirm-box") == (row.yes != 0));
+                if (p.top() == "confirm-box") {
+                    ui::Surface question;
+                    p.stack.draw(question);
+                    dump(question, "newest-" + row.name + (language == Language::german ? "-de" : "-en"));
+                    if (yes) {
+                        p.stack.handle(press(ui::Key::enter));
+                    } else {
+                        p.escape();
+                    }
+                }
+                const int expected = row.yes != 0 && yes ? row.yes : row.no;
+                CHECK(p.session.in_game == (expected != 0));
+                if (p.session.in_game) {
+                    CHECK(p.session.save->header.stardate_x10 == expected);
+                }
+            }
+        }
+    }
+}
+
 TEST_CASE("menus: F10 in a game (needs MOO2_LBX_DIR)", "[app][menus][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
     if (dir.empty()) {

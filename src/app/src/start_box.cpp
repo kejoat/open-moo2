@@ -34,7 +34,8 @@ std::string_view what_happened(StartFault fault, bool de) {
     return de ? "OpenMOO2 kann nicht starten." : "OpenMOO2 cannot start.";
 }
 
-std::string_view what_to_do(StartFault fault, bool de) {
+// `load`: there is a saved game to go on with, as far as the program knows.
+std::string_view what_to_do(StartFault fault, bool load, bool de) {
     switch (fault) {
         case StartFault::options:
             return de ? "Starte OpenMOO2 ohne Zusätze oder berichtige sie in der Verknüpfung. Einen Spielstand lädst "
@@ -44,6 +45,13 @@ std::string_view what_to_do(StartFault fault, bool de) {
                         "in "
                         "the game itself, from the main menu.";
         case StartFault::running:
+            if (!load) {
+                return de ? "Starte OpenMOO2 neu. Kommt der Fehler wieder, dann melde ihn bitte und schicke die "
+                            "Dateien "
+                            "aus dem Ordner unten mit."
+                          : "Start OpenMOO2 again. If the error comes back, please report it and send the files of the "
+                            "folder below with it.";
+            }
             return de ? "Starte OpenMOO2 neu und lade deinen letzten Spielstand. Kommt der Fehler wieder, dann melde "
                         "ihn bitte und schicke die Dateien aus dem Ordner unten mit."
                       : "Start OpenMOO2 again and load your last saved game. If the error comes back, please report it "
@@ -67,8 +75,11 @@ std::string your_game(const AfterError& game, bool de) {
             return de ? std::format("Du hattest seit dem Laden nichts gespielt: {} ist dein letzter Stand.", file)
                       : std::format("You had played nothing since loading: {} is where you were.", file);
         case AfterError::Game::lost:
-            return de ? "Deine Partie konnte dabei nicht gespeichert werden. Dein letzter Spielstand ist noch da."
-                      : "Your game could not be saved. Your last saved game is still there.";
+            return de ? "Deine Partie konnte dabei nicht gespeichert werden. Ältere Spielstände sind unverändert."
+                      : "Your game could not be saved. Older saved games are unchanged.";
+        case AfterError::Game::never:
+            return de ? "Deine Kampagne erlaubt kein Speichern. Die Karte ist deshalb verloren."
+                      : "Your campaign allows no saving, so the map is lost.";
         case AfterError::Game::none:
             break;
     }
@@ -89,7 +100,9 @@ StartBox start_box(StartFault fault, std::string_view reason, const std::filesys
         const std::string words = log::untrusted(reason, kMostLetters);
         box.text += std::format("\n\n{}\n{}", de ? "Der Grund:" : "The reason:", words);
     }
-    box.text += std::format("\n\n{}\n{}", de ? "Was du tun kannst:" : "What you can do:", what_to_do(fault, de));
+    box.text +=
+        std::format("\n\n{}\n{}", de ? "Was du tun kannst:" : "What you can do:",
+                    what_to_do(fault, game.game != AfterError::Game::lost && game.game != AfterError::Game::never, de));
     if (!logs.empty()) {
         box.text +=
             std::format("\n\n{}\n{}",

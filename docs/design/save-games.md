@@ -144,7 +144,7 @@ again, and a game that cannot be shown must not take the place of the last good 
 |---|---|
 | while drawing, with the sound, in the graphics driver | the game with the last order |
 | after an order in the same round | the game before that order |
-| in a battle, at a question or anywhere else in a turn, also right after its end | the game before TURN, without the turn: it works on a copy, and its record may hold half a move. With several people at one computer one of them has to end his turn again, else loading would run it at once |
+| in a battle, at a question or anywhere else in a turn, also in the round in which it ends | the game before TURN, without the turn: it works on a copy, and its record may hold half a move. With several people at one computer one of them has to end his turn again, else loading would run it at once |
 | nothing was played since the game was loaded (Remake) | nothing: its file has it. A file from the middle of a battle has not: then the game before that turn is saved, for the battle may bring the error again |
 | in the main menu, at the end of a game, in the round in which another game was loaded or begun, in a campaign that forbids saving, in a test run | nothing |
 
@@ -152,8 +152,28 @@ again, and a game that cannot be shown must not take the place of the last good 
 An error while saving is only logged; the first one goes on to `main_entry`, which writes it to the log. A crash (`std::terminate`, a wrong memory access)
 saves nothing, for the memory cannot be trusted then.
 
-**Continue in the Remake asks** while no automatic save is newer (`newer_error_save`), for the error may come again: YES opens the rescued game, NO the last
-automatic save. The load list shows the file under "Saved after an error". Classic shows it there too and continues with slot 10 alone, as the original.
+**The box after the error** names the file. When the game could not be saved it promises nothing: older saves are unchanged, and in a campaign that forbids
+saving the map is lost.
+
+### What Continue opens
+
+**One rule (Remake): of all states the one written last is offered, and nothing newer is passed over without a word** (#1179). Continue has slot 10 or `CLOSED` by itself, whichever
+is newer (`continue_slot`). Before it opens that one it looks for anything written later (`newer_states`) and asks. YES opens the later one, NO that slot.
+
+| Written later than that slot | Continue |
+|---|---|
+| `RESCUED`, of any game | asks, and says that the error may come again |
+| any save of the same game, also `AUTOSAVE`, `QUICKSAVE` and the slots 1 to 9 | asks with the dates of both; also when the later one is not as far, because the player had gone back |
+| `AUTOSAVE` or a `CLOSED` of Classic, of another game | asks, and names the rulers of both |
+| a save that lies on the way to that slot ([`kept-games.md`](kept-games.md)), or holds the same as the one of the same TURN | nothing: nothing is lost |
+| slots and quick saves of another game | nothing: the player put them there himself |
+| an automatic save that is held or damaged | says so, as for slot 10 ([`held-files.md`](held-files.md)) and offers the newest one that can be loaded |
+| no slot 10 and no `CLOSED`, or a damaged one alone | the newest of `RESCUED` and `AUTOSAVE` is offered |
+
+Of several the one written last is offered, so a save of every turn that is newer than `RESCUED` comes before it. After a NO nothing of that game written up to then is asked about any
+more, once the player has played on (`declined_states`). When nothing was written later, a state that is further is still offered ([`kept-games.md`](kept-games.md) "Continue asks"); `RESCUED` is one of those, too.
+In ordinary play nobody sees a question: leaving writes slot 10 last. The load list shows `RESCUED` under "Saved after an error".
+**Classic** shows it there, too, and continues with slot 10 alone, as the original.
 
 ## What the player sees
 
