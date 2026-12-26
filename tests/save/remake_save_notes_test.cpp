@@ -51,8 +51,24 @@ TEST_CASE("remake save: the notes on the map are kept", "[save][notes]") {
     REQUIRE(none.has_value());
     CHECK(none->size() < bytes->size());
     CHECK(parse_remake_save(*none, "n.omsave")->map_notes.empty());
+}
 
-    RemakeSave bad = save;
-    bad.map_notes = {std::string("a\x01", 2)};
-    CHECK_FALSE(serialize_remake_save(bad, "n.omsave").has_value());
+// A bad line costs itself, not the save (#1264). A bad mark of an empire takes its notes along: they would go to the
+// empire before.
+TEST_CASE("remake save: a note that is not text is left out, the game is saved", "[save][notes]") {
+    using Lines = std::vector<std::string>;
+    const auto kept = [](const Lines& lines) {
+        const auto bytes = serialize_remake_save(game(lines), "n.omsave");
+        INFO((bytes ? std::string{} : bytes.error().message));
+        REQUIRE(bytes.has_value());
+        const auto read = parse_remake_save(*bytes, "n.omsave");
+        INFO((read ? std::string{} : read.error().message));
+        REQUIRE(read.has_value());
+        return read->map_notes;
+    };
+    CHECK(kept({"@0", "3 attack a\x01", "4 own", "", "5 own \xFF", "@1", "6 own " + std::string(1100, 'x'), "7 own"}) ==
+          Lines{"@0", "4 own", "@1", "7 own"});
+    CHECK(kept({"@0", "3 attack", "@1\x02", "4 own", "5 own", "@2", "6 own"}) ==
+          Lines{"@0", "3 attack", "@2", "6 own"});
+    CHECK(kept({std::string("a\x01", 2)}).empty());
 }

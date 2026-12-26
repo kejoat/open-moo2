@@ -3,7 +3,12 @@
 // The message log in the Remake save (#293, docs/design/remake-save.md section `mlog`): written and read back, an older
 // file without it, damaged lines, and a game given back to the original starts without one.
 #include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <string>
+#include <vector>
 
+#include "../log_to_file.hpp"
+#include "../test_tmp.hpp"
 #include "openmoo2/core/message_log.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/save/economy_state.hpp"
@@ -103,13 +108,32 @@ TEST_CASE("remake save: a game without a log writes no log section, so older fil
     CHECK(std::string(with.begin(), with.end()).find("mlog") != std::string::npos);
 }
 
-TEST_CASE("remake save: a log line that is not text is refused when writing and when reading", "[save][remake][log]") {
-    const RemakeSave bad = game({"1 event none 0 ok", std::string("2 event none 0 bad\x01")});
-    auto out = serialize_remake_save(bad, "r.omsave");
-    REQUIRE_FALSE(out.has_value());
-    CHECK(out.error().message.find("message log") != std::string::npos);
-    const RemakeSave invalid_utf8 = game({"1 event none 0 \xFF\xFE"});
-    CHECK_FALSE(serialize_remake_save(invalid_utf8, "r.omsave").has_value());
+// One bad line must not cost every save (#1264); its place line goes with it, or it would count for the message before.
+TEST_CASE("remake save: a log line that is not text is left out, the game is saved", "[save][remake][log]") {
+    const std::vector<std::string> good{"@0", "1 fleet fleet 3 ok", "at 5 1", "3 event none 0 last"};
+    std::vector<std::string> lines = good;
+    lines.insert(lines.begin() + 3, {"2 colony colony 7 bad\x01", "at 9", "2 event none 0 \xFF\xFE", "",
+                                     "2 event none 0 " + std::string(1100, 'x')});
+    const RemakeSave bad = game(lines);
+    const auto root = test::unique_root("bad-log-lines");
+    std::filesystem::create_directories(root);
+    const auto file = root / "x.log";
+    test::log_to(file);
+    const Bytes b = written(bad);
+    std::string log;
+    for (const std::string& line : test::end_log(file)) {
+        log += line + '\n';
+    }
+    const auto back = parse_remake_save(b, "r.omsave");
+    INFO((back ? std::string{} : back.error().message));
+    REQUIRE(back.has_value());
+    CHECK(back->message_log == good);
+    CHECK(log.find("line 4 of the message log") != std::string::npos);
+    CHECK(log.find("line 5 of the message log") != std::string::npos);
+    CHECK(log.find("line 3 of the message log") == std::string::npos);
+    CHECK(log.find("colony 7 bad") == std::string::npos);  // what a line says stays out of the log
+
+    CHECK(parse_remake_save(written(game({"1 event none 0 \xFF\xFE"})), "r.omsave")->message_log.empty());
 }
 
 TEST_CASE("remake save: the message log is not in the sidecar given to the original", "[save][remake][log]") {
