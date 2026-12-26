@@ -154,6 +154,25 @@ TEST_CASE("ship design editor: the boxes offer only what the empire knows", "[si
     CHECK(d.special_known());
 }
 
+TEST_CASE("ship design editor: a full stack takes no further weapon, whatever room is left", "[sim][ship_design]") {
+    constexpr int kSmallBomb = 21;
+    Yard e;
+    e.learn(weapon_tech(e.rules.design, kSmallBomb));
+    DesignEditor d = e.editor(1);
+    REQUIRE(d.set_hull(kDesignLargestHull));
+    d.store_weapon(0, d.weapon_choice(0, kSmallBomb));
+    REQUIRE(d.view().weapons.at(0).count == 1);
+    int more = 0;
+    for (int k = 0; k < 2 * kDesignWeaponCountMax; ++k) {  // not "while it says yes": a wrong yes would never end
+        more += d.add_weapon(0) ? 1 : 0;
+    }
+    CHECK(more == kDesignWeaponCountMax - 1);
+    CHECK(d.view().weapons.at(0).count == kDesignWeaponCountMax);
+    CHECK(d.view().space_used < d.view().hull_space);
+    REQUIRE(d.remove_weapon(0));
+    CHECK(d.add_weapon(0));
+}
+
 TEST_CASE("ship design editor: counts, boxes and CLEAR change space and cost, the hull sets the limit",
           "[sim][ship_design]") {
     const Yard e;

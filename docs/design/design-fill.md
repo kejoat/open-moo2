@@ -37,7 +37,7 @@ A new game starts with a scout and four warships, one per hull class, all from t
 3. **Weapons and systems:** that same routine, always asked for its plain kind of warship (the one it builds most often) and for its
    best choice of weapons, whatever the difficulty of the game. It shares the hull out among special systems, missiles, beams and bombs.
 4. **Legal:** the routine may take arcs, shots and modifications the design screen does not offer; they are replaced by offered ones.
-   What does not fit goes out; what space is left gets more of the ship's own weapons, one of each in turn.
+   What does not fit goes out; what space is left gets more of the ship's own weapons, one of each in turn, 99 of one stack at most.
 5. **Check:** every ship passes the check of the player's own BUILD (`sim::check_design`: known technology, space, exclusions, name)
    as if its slot were empty. A draft that fails is thrown away, the next one is tried (8 at most).
 
