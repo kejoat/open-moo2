@@ -375,6 +375,35 @@ TEST_CASE("build queue editor: NO leaves a lone repeat marker, unless a rule lea
     CHECK(e.queue() == Queue{5, kE, kE, kE, kE, kE, kE});
 }
 
+TEST_CASE("build queue editor: BUY names the old designs by the places of its own order (#1258)",
+          "[ui][build][refit_back]") {
+    sim::BuildScreenView v = view_with({kE, kE, kE, kE, kE, kE, kE});
+    v.refit_kept = true;
+    v.free_ship_records = 3;
+    v.ships = {{-50, false}, {-51, false}};
+    ui::BuildQueueEditor e(v);
+    CHECK(e.keep_design(0, {}) == std::nullopt);  // nothing waits
+    REQUIRE(e.click_ship(-51) == ui::BuildNotice::none);
+    REQUIRE(e.add_refit({.ship = 6, .design_slot = 2}) == ui::BuildNotice::none);
+    REQUIRE(e.click_ship(-50) == ui::BuildNotice::none);
+    sim::DesignRecordBytes old{};
+    old[0] = 'Q';
+    const auto code = e.keep_design(0, old);
+    REQUIRE(code.has_value());
+    CHECK(e.queue() == Queue{-51, -106, *code, kE, kE, kE, kE});
+    REQUIRE(e.click_ship(-50) == ui::BuildNotice::none);
+    CHECK(e.click_ship(-50) == ui::BuildNotice::no_free_ship);  // the kept one takes a record as well
+    const sim::SetBuildQueue buy = e.buy_command();
+    CHECK(buy.items == Queue{-51, -50, -50, kE, kE, kE, kE});  // the refit waits for OK
+    REQUIRE(buy.kept.size() == 1);
+    CHECK(buy.kept[0].item == 1);
+    CHECK(buy.kept[0].design == old);
+    const sim::SetBuildQueue ok = e.command();
+    CHECK(ok.items == Queue{-51, -106, -50, -50, kE, kE, kE});
+    REQUIRE(ok.kept.size() == 1);
+    CHECK(ok.kept[0].item == 2);
+}
+
 TEST_CASE("build queue editor: a refit with a full queue answers with its own notice", "[ui][build]") {
     ui::BuildQueueEditor e(view_with({kTG, kSpy, kHouse, 5, 6, 7, 8}));
     CHECK(e.add_refit({.ship = 1, .design_slot = 0, .officer_to_pool = false}) == ui::BuildNotice::refit_queue_full);

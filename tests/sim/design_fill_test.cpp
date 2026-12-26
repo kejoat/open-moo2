@@ -251,6 +251,45 @@ TEST_CASE("design fill: the same technology gives the same ships, whatever the o
     CHECK_FALSE(plan(s).empty());
 }
 
+// The first designs of a game are the computer players' routine's. A ship put into the build list with one of them
+// keeps it when the slot gets another design; the check of that order has to let every one of them pass (#1258).
+TEST_CASE("kept designs: whatever the design routine makes is accepted (#1258)", "[sim][design_fill][commands]") {
+    for (int tier = 1; tier <= 18; ++tier) {
+        const DesignState known = empire(tier);
+        bool fighters = false;
+        for (const std::size_t weapon : {29U, 30U, 31U}) {
+            fighters = fighters || known.players.u8(0, kTechState + rules().design.weapon[weapon][0]) == 3;
+        }
+        for (int kind = 0; kind <= 6; ++kind) {
+            if ((kind == 1 || kind == 4) && !fighters) {
+                continue;  // the kinds with fighters are only drawn when there is one
+            }
+            for (int hull = 0; hull <= 5; ++hull) {
+                DesignState s = known;
+                s.asked_kind = kind;
+                s.current = 0;
+                s.rng = Rng{static_cast<std::uint32_t>(100 * tier + 10 * kind + hull)};
+                RecordTable d(kRecord, 1);
+                ShipDesign(rules().design, s).ai_design_ship(0, d, hull, 0, tier % 5, {});
+                TurnState ts;
+                ts.num_players = 2;
+                ts.num_colonies = 1;
+                ts.players = s.players;
+                ts.colonies.w8(0, 0, 0);
+                SetBuildQueue order{.colony = 0, .items = {-50, -1, -1, -1, -1, -1, -1}};
+                order.kept.push_back({.item = 0});
+                for (int k = 0; k < kRecord; ++k) {
+                    order.kept[0].design[static_cast<std::size_t>(k)] = static_cast<std::uint8_t>(d.u8(0, k));
+                }
+                order.kept[0].design[0] = 'Q';  // the largest hull has no name here
+                const CommandResult r = apply_command(ts, rules(), {.player = 0, .order = order});
+                INFO("tier " << tier << ", kind " << kind << ", hull " << hull << ": " << r.message);
+                CHECK(r.refusal != CommandRefusal::bad_design);
+            }
+        }
+    }
+}
+
 TEST_CASE("design fill: an empty slot has no name, weapon or special system", "[sim][design_fill]") {
     DesignState s = empire(1);
     CHECK(design_slot_empty(s.players, 0, 2));
