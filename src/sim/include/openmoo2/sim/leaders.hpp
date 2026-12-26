@@ -120,6 +120,7 @@ private:
     // Limits and picks.
     [[nodiscard]] bool counts_towards_limit(int lid) const;
     [[nodiscard]] bool finds_place(int lid, int player) const;
+    void take_offers_back(int player);  // fix.leaders.no_offers_to_fallen (#1425)
     [[nodiscard]] std::int64_t turns_played() const { return s_.stardate - r_.start_stardate; }
     [[nodiscard]] bool famous_of(int player) const;
     // Records a side effect for the caller.

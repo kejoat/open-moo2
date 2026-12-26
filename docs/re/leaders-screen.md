@@ -48,8 +48,8 @@ hires an offered leader, assigns a leader to a ship or a star, sends one back to
 *Verified* by captures with offers, idle, working, travelling, limbo leaders.
 
 - A **leader record** is listed on the page of its kind (record byte +0x23: 0 ship officer, 1 colony leader) when its **employer**
-  (+0x3A) is the viewer and its status (+0x39) is 0 to 5 (not the pool 0xFF, not dead 0xFE). Status 5 is the hero who waits at a star: his employer byte is 0,
-  so **the first empire's list shows him** before anybody has found him, without a status line (*verified* 2026-12-24). The Remake leaves him out (#595). The first **four** in record order
+  (+0x3A) is the viewer and its status (+0x39) is 0 to 5 (not the pool 0xFF, not dead 0xFE). Status 5 is the hero who waits at a star: in a played game his employer is
+  0xFF, so nobody's list shows him (*verified* 2026-12-26, [`leaders.md`](leaders.md) 7). In a prepared save that names an empire there, that empire's list shows him without a status line (*verified* 2026-12-24); the Remake leaves him out in any case (#595). The first **four** in record order
   fill the panels, so a fifth leader of a kind is not shown (*verified* 2026-12-24 with prepared saves of five and six; a game never has more than four, see
   [`leaders.md`](leaders.md) section 4). HIRE is lit for every offer of the kind, also for one that found no panel (0x9427B).
 - Status words under the portrait (H string numbers, see "Texts"): 0 idle, 2 on the move on the screen, 1 the ship's or star's name,

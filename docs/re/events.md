@@ -259,8 +259,8 @@ takes the whole galaxy: what a player looks at decides nothing there, and record
 ### Ship lost in flight (0x100618)
 
 Every turn the event of kind 26 runs, its empire loses one ship in flight (mode 1): a reservoir pick from the highest slot down,
-`rnd(k)` for the k-th candidate. Its leader goes to the pool first. He stays there when he is still travelling
-(leader +0x37 > 0). Otherwise he leaves the empire, except when the player byte +0x1CA is 3: then he takes over the ship of
+`rnd(k)` for the k-th candidate. Its leader goes to the pool first (0x944A3), which clears his travel time. The next test, "he stays there when he is still travelling
+(leader +0x37 > 0)", therefore never holds: who was on his way is treated like one on board (*verified (oracle)* 2026-12-26, #1426; kind 8 does not ask at all). He leaves the empire, except when the player byte +0x1CA is 3: then he takes over the ship of
 kind 0 with the largest hull that has no leader and flies in the same fleet (same owner, mode, position, goal, speed byte +0x6C; the
 highest slot wins ties), stays in the pool when the fleet has no such ship, and leaves when there is no other ship. The lost
 ship gets mode 8 and is cleared by the next turn's clean-up step.

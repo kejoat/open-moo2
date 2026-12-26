@@ -60,9 +60,12 @@ struct LeaderRules {
     bool words_fighters = false;  // opt.combat.officers_help_fighters (#760)
     bool fix_navigator_text =
         false;  // fix.leaders.navigator_text: the panel names the speed a pilot really gives (#814)
-    bool fix_navigator_at_once = false;  // fix.leaders.navigator_at_once: a fleet under way follows its pilot (#815)
-    bool fix_discovery_first = false;    // fix.leaders.discovery_first: a hero found joins before an offer (#817)
-    bool fix_gone_stays_gone = false;    // fix.leaders.gone_stays_gone: nobody serves without an employer (#1386)
+    bool fix_navigator_at_once = false;    // fix.leaders.navigator_at_once: a fleet under way follows its pilot (#815)
+    bool fix_discovery_first = false;      // fix.leaders.discovery_first: a hero found joins before an offer (#817)
+    bool fix_gone_stays_gone = false;      // fix.leaders.gone_stays_gone: nobody serves without an employer (#1386)
+    bool fix_only_serving = false;         // fix.leaders.only_serving: a level gained elsewhere is no news (#1424)
+    bool fix_no_offers_to_fallen = false;  // fix.leaders.no_offers_to_fallen: nobody offers to a fallen empire (#1425)
+    bool fix_traveller_survives = false;   // fix.leaders.traveller_survives: not aboard, not lost (#1426)
 
     // Reads and validates every leaders.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<LeaderRules, std::string> from_rule_file(const RuleFile& file);

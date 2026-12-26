@@ -26,8 +26,9 @@ inline constexpr std::size_t kLeaderNameLength = 15;       // record +0: the nam
 inline constexpr std::size_t kPlayerCapitalOffset = 0x29;  // player: planet number of the capital (s16)
 inline constexpr std::size_t kStarLeaderOffset = 0x42;  // star: + empire = the empire's colony leader record, 0xFF none
 
-// A hero who waits at a star and whom nobody has found yet names the first empire as his employer. The original lists
-// him there (Classic), the Remake does not: he gives away what waits at that star (#595).
+// A hero who waits at a star and whom nobody has found yet names no empire in a played game (docs/re/leaders.md 7). A
+// prepared save may name one: the original lists him there (Classic), the Remake does not, he gives away what waits at
+// that star (#595).
 enum class WaitingHeroes : std::uint8_t { listed, hidden };
 
 // `shown_star`: a star whose system the view holds too, with or without a colony of the viewer.

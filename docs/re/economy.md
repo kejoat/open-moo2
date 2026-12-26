@@ -292,7 +292,7 @@ lockstep of the no-contact run (nine turns with a computer empire in deficit).
    come home (0xEDCBF: over the empires 0..n-1 that are alive, the empire's own pool included, the spy counts of
    +0xE57 + k are lowered until their sum covers the deficit; then 0xE2D09); scrap (1,0,0) (0,0,0); leaders with upkeep
    are dismissed (0xEDFE0: records 66..0 employed by the empire with officer upkeep above 0, one at a time, each back to
-   the pool by 0x933F2, then 0xE2D72, message kind 0x16); last a sale of every building but the capital.
+   the pool by 0x933F2, then 0xE2D72, message kind 0x16; dead and merely offered ones too, [`leaders.md`](leaders.md) 5); last a sale of every building but the capital.
 
 The building removal routine (0x145EA) clears the presence byte; 3, 14 rebuild the star masks; 8, 40, 41 first release
 queued ships of hull class 2 and above (0xB1E19) and rebuild the masks; 45 rebuilds them and recounts the other empires'
