@@ -392,3 +392,41 @@ TEST_CASE("tutorial box: it covers its buttons and its body, nothing beside it",
     CHECK_FALSE(layer.covers({at->box.x + at->box.w, at->box.y}));
     CHECK_FALSE(layer.covers({at->box.x, at->box.y - 1}));
 }
+
+TEST_CASE("tutorial box: its buttons with keys: the first key marks, the next ones move and press (#1412)",
+          "[ui][tutorial][mark]") {
+    const auto key = [](ui::Key k) {
+        ui::InputEvent e;
+        e.key = k;
+        return e;
+    };
+    ui::TutorialLayer layer;
+    CHECK_FALSE(layer.key(key(ui::Key::enter)).taken);  // nothing shown
+    layer.show({.title = "T", .text = "one", .buttons = {"next", "end"}}, {640, 480});
+    CHECK_FALSE(layer.marked());
+    CHECK_FALSE(layer.key(key(ui::Key::character)).taken);
+    CHECK_FALSE(layer.key(key(ui::Key::escape)).taken);
+    CHECK(layer.key(key(ui::Key::enter)).taken);
+    CHECK(layer.marked() == 0);
+    CHECK_FALSE(layer.key(key(ui::Key::enter)).button);  // hammering
+    const auto wait = [&] {
+        for (int i = 0; i < ui::kMarkRestTicks; ++i) {
+            layer.tick();
+        }
+    };
+    wait();
+    CHECK(layer.key(key(ui::Key::enter)).button == 0);
+    layer.show({.title = "T", .text = "two", .buttons = {"skip", "end"}}, {640, 480});
+    CHECK_FALSE(layer.key(key(ui::Key::space)).button);  // meant for the text before
+    CHECK_FALSE(layer.key(key(ui::Key::right)).button);
+    CHECK(layer.marked() == 1);
+    CHECK(layer.key(key(ui::Key::space)).button == 1);
+    (void)layer.key(key(ui::Key::tab));
+    CHECK(layer.marked() == 0);
+    (void)layer.key(key(ui::Key::left));
+    CHECK(layer.marked() == 1);
+    layer.show({.title = "T", .text = "three", .buttons = {"skip", "end"}}, {640, 480});
+    CHECK(layer.marked() == 0);  // never the end of the tutorial by accident
+    (void)layer.handle(mouse(ui::InputEvent::Type::mouse_move, {5, 5}));
+    CHECK_FALSE(layer.marked());
+}
