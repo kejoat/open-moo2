@@ -2,6 +2,52 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q105",
+			"when": "now",
+			"issue": 698,
+			"title": "The areas of the empires on the galaxy map: which style comes first, and does one go?",
+			"asked": "2026-12-26",
+			"about": "All six styles you chose are built and work. The setting stays off until the player switches it on, and Classic never has it. Every style shows only the empires you know. The numbers 01 to 15 are those of your picture. Two things are open: which style comes first after \"Off\", and whether one of the six should go.",
+			"pictures": [
+				{ "title": "Off", "note": "The map without the layer: how it is today, and how it stays until somebody switches it on.", "images": [
+					{ "file": "q105-1.webp", "label": "16:9, the whole galaxy", "alt": "Galaxy map in 16:9, whole galaxy: Off", "width": 840, "height": 480 },
+					{ "file": "q105-2.webp", "label": "Very wide (32:9), closer", "alt": "Galaxy map in a very wide window, closer: Off", "width": 1590, "height": 420 }
+				] },
+				{ "title": "01 Soft areas", "note": "Round areas with a border in the colour of the empire and a glow inside along it. One sees at a glance whose area it is and exactly where two empires meet.", "images": [
+					{ "file": "q105-3.webp", "label": "16:9, the whole galaxy", "alt": "Galaxy map in 16:9, whole galaxy: 01 Soft areas", "width": 840, "height": 480 },
+					{ "file": "q105-4.webp", "label": "Very wide (32:9), closer", "alt": "Galaxy map in a very wide window, closer: 01 Soft areas", "width": 1590, "height": 420 }
+				] },
+				{ "title": "03 Hexagons", "note": "A grid of hexagons that stands still in the galaxy. The outer edge is strong, the edges inside are weak. As exact as the soft areas, but it looks more like a board game.", "images": [
+					{ "file": "q105-5.webp", "label": "16:9, the whole galaxy", "alt": "Galaxy map in 16:9, whole galaxy: 03 Hexagons", "width": 840, "height": 480 },
+					{ "file": "q105-6.webp", "label": "Very wide (32:9), closer", "alt": "Galaxy map in a very wide window, closer: 03 Hexagons", "width": 1590, "height": 420 }
+				] },
+				{ "title": "04 Glow", "note": "A soft light round every star, no line. The quietest of the six; where one empire ends is only a dark gap.", "images": [
+					{ "file": "q105-7.webp", "label": "16:9, the whole galaxy", "alt": "Galaxy map in 16:9, whole galaxy: 04 Glow", "width": 840, "height": 480 },
+					{ "file": "q105-8.webp", "label": "Very wide (32:9), closer", "alt": "Galaxy map in a very wide window, closer: 04 Glow", "width": 1590, "height": 420 }
+				] },
+				{ "title": "05 Corridors", "note": "Bands between neighbouring stars of one empire, and a ring round each star. The map stays black and free. The bands are no routes, the help text says so.", "images": [
+					{ "file": "q105-9.webp", "label": "16:9, the whole galaxy", "alt": "Galaxy map in 16:9, whole galaxy: 05 Corridors", "width": 840, "height": 480 },
+					{ "file": "q105-10.webp", "label": "Very wide (32:9), closer", "alt": "Galaxy map in a very wide window, closer: 05 Corridors", "width": 1590, "height": 420 }
+				] },
+				{ "title": "10 Dust", "note": "Coloured dust over the area, no line. Real nebulae are brighter and have several colours, so they can be told apart; only a purple empire beside a purple nebula comes close.", "images": [
+					{ "file": "q105-11.webp", "label": "16:9, the whole galaxy", "alt": "Galaxy map in 16:9, whole galaxy: 10 Dust", "width": 840, "height": 480 },
+					{ "file": "q105-12.webp", "label": "Very wide (32:9), closer", "alt": "Galaxy map in a very wide window, closer: 10 Dust", "width": 1590, "height": 420 }
+				] },
+				{ "title": "15 Sectors", "note": "Numbered squares. A square belongs to the empire with most stars in it and is split when two have as many. Coarse: in square 07 a yellow name stands in the orange half.", "images": [
+					{ "file": "q105-13.webp", "label": "16:9, the whole galaxy", "alt": "Galaxy map in 16:9, whole galaxy: 15 Sectors", "width": 840, "height": 480 },
+					{ "file": "q105-14.webp", "label": "Very wide (32:9), closer", "alt": "Galaxy map in a very wide window, closer: 15 Sectors", "width": 1590, "height": 420 }
+				] }
+			],
+			"options": [
+				{ "key": "a", "name": "Soft areas first, sectors go", "means": "Five styles stay: soft areas, hexagons, glow, corridors, dust." },
+				{ "key": "b", "name": "Soft areas first, all six stay", "means": "The sectors stay as the last one in the list." },
+				{ "key": "c", "name": "Hexagons first, all six stay", "means": "The soft areas come second." },
+				{ "key": "d", "name": "Something else", "means": "Write which one comes first, which one goes, or what should look different." }
+			],
+			"recommend": "a",
+			"why": "The soft areas show both things best: whose area it is, and where exactly it ends. The sectors are the only style in which a star often stands in the colour of another empire, because a whole square gets one owner."
+		},
+		{
 			"id": "Q104",
 			"when": "now",
 			"issue": 731,

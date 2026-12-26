@@ -42,3 +42,17 @@ colonies-list (#923); the others are of 2026-12-23, and new-game, research and s
 | decisions/q101-9.webp | 4: third small picture: 4a, for question Q101 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
 | decisions/q101-10.webp | 4: third small picture: 4b, for question Q101 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
 | decisions/q101-11.webp | 4: third small picture: 4c, for question Q101 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q105-1.webp | Off: 16:9, the whole galaxy, for question Q105 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q105-2.webp | Off: Very wide (32:9), closer, for question Q105 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q105-3.webp | 01 Soft areas: 16:9, the whole galaxy, for question Q105 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q105-4.webp | 01 Soft areas: Very wide (32:9), closer, for question Q105 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q105-5.webp | 03 Hexagons: 16:9, the whole galaxy, for question Q105 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q105-6.webp | 03 Hexagons: Very wide (32:9), closer, for question Q105 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q105-7.webp | 04 Glow: 16:9, the whole galaxy, for question Q105 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q105-8.webp | 04 Glow: Very wide (32:9), closer, for question Q105 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q105-9.webp | 05 Corridors: 16:9, the whole galaxy, for question Q105 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q105-10.webp | 05 Corridors: Very wide (32:9), closer, for question Q105 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q105-11.webp | 10 Dust: 16:9, the whole galaxy, for question Q105 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q105-12.webp | 10 Dust: Very wide (32:9), closer, for question Q105 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q105-13.webp | 15 Sectors: 16:9, the whole galaxy, for question Q105 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
+| decisions/q105-14.webp | 15 Sectors: Very wide (32:9), closer, for question Q105 | OpenMOO2 (English 1.31 data), headless capture or test picture made from it, 2026-12-26 |
