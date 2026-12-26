@@ -81,6 +81,7 @@ struct EventRules {
     bool fix_traveller_survives = false;     // fix.leaders.traveller_survives: not aboard, not lost (#1426)
     bool fix_monster_news = false;           // fix.events.monster_news: every deed of a monster is told once (#825)
     bool fix_no_research_field = false;      // fix.events.no_research_field: no research, no event about it (#1285)
+    bool come_again = false;                 // opt.events.come_again: a kind that is over is free again later (#1284)
 
     // Reads them from the rule file.
     [[nodiscard]] static Expected<EventRules, std::string> from_rule_file(const RuleFile& file);

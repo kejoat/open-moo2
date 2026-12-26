@@ -38,7 +38,7 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 191 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 192 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them. `fix.events.arrival_without_zoom` repairs something only
@@ -574,6 +574,30 @@ a lost battle out of the player's hands.
 - **Not part of it:** a battle the game decides without the battle screen.
 - Code: `TacticalBattle::may_give_up`, `TacticalOptions::auto_may_retreat`. Off, nothing is calculated and no random number is
   drawn. Tests: `tests/sim/tactical_auto_retreat_test.cpp`, `tests/sim/battles_test.cpp`.
+
+**`opt.events.come_again`** (#1284; decision S151 of 2026-12-26; Remake only, on in new games): a kind of random event can come again 20 turns after it is over. 1.31 draws every
+kind at most once in a game ([`../re/events.md`](../re/events.md) "Every kind once in a game"). Code: `Events::count_waiting`, at the end of the event step.
+
+- **Which mark says that a kind has come:** the state of its slot. 0 = can be drawn, 3 = over. The switch empties the slot again; the draw itself is not changed (its chance, its five tries, its conditions).
+- **The wait** stands in the timer byte of the closed slot (100 + the turns left; nothing reads the timer of an event that is over). End told in the news of turn T: the earliest new one is drawn in turn T + 20.
+
+| Kinds | Over when |
+|---|---|
+| 0, 1, 3 to 8, 10 to 12, 15, 18, 28 | at once, in the turn they come |
+| 2 comet, 24 exploding star | the countdown ends or the danger is averted |
+| 9, 17, 25, 26 | by chance after 4 turns, at the latest after about 20 |
+| 14 pirates, 16 plague | ships or research end them; **as long as nobody does, they run on and the kind stays closed** |
+| 19 to 23 monsters | none of that kind wanders about any more (guards of a planet do not count). So two crowds of the same monster never fly at once, also with `fix.events.monster_leaves_once`. A slot that still "runs" without a monster is closed |
+| 13, 27 | never drawn / without any effect: not freed |
+| 29 to 35 | no random events (tally of the stars, messages): not touched |
+
+- **The colony or star of an event is lost:** its slot closes in that moment, as in the original, and the wait begins in the next event step.
+- **Running games, old saves:** they keep their rules, so the switch is off there. It may be switched on or off in a running game: a closed slot without a wait starts one, whatever its timer held, and with the switch off
+  a waiting slot is an ordinary closed one. Saves need nothing new.
+- **Recordings:** the switch stands in their list of options; without it no byte and no draw differs, so `kTurnCalculation` stays.
+- **Campaigns:** a map with random events and the preset "recommended" has the switch; an author takes it away with `"-opt.events.come_again"`. No order of a campaign starts a random event yet (`game_event` in
+  [`campaign.md`](campaign.md) is planned). Such an order has to ask whether the slot is free, or it overwrites a running event.
+- Tests: `tests/sim/leader_event_fixes_test.cpp` ("events come again"). Whole games with and without it: `tests/app/events_again_count_test.cpp` (hidden, needs game data).
 
 **`opt.research.keep_surplus`** (#706; decision S87 of 2026-12-24: wanted, off at first; Remake only, in no preset): the research points beyond
 the cost of a field stay after a breakthrough and count for the next field. 1.31 sets the collected points to 0
