@@ -152,7 +152,10 @@ TEST_CASE("switches of screens: information, races and planets (needs MOO2_LBX_D
                 }
             }
         }
-        FAIL("no line of the summary takes a click");
+        const bool line_found = false;
+        INFO("no line of the summary takes a click");
+        CHECK(line_found);
+        return false;
     };
     check_each(s, {{"fix.ui.race_traits_all",
                     [&](app::Session& g) {
