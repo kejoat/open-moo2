@@ -687,3 +687,49 @@ TEST_CASE("game menu: the mark waits until the panel stands (#1420)", "[ui][game
     REQUIRE(slides.state().slide);
     CHECK(slides.mark_fields().places.empty());
 }
+
+TEST_CASE("game menu: Enter pressed several times quickly loads and saves nothing (#1420)", "[ui][game-menu][mark]") {
+    using ui::Key;
+    for (const bool save : {false, true}) {
+        CAPTURE(save);
+        Log log;
+        ui::GameMenuState start = still();
+        start.fresh_names = true;
+        auto made = std::make_unique<ui::GameMenuScreen>(blank_art(false), start, actions(log, 3));
+        const auto& state = made->state();
+        test::KeyWalk walk(std::move(made));
+        walk.press({Key::down});  // the player goes by keys already
+        walk.wait(30);
+        walk.letter(save ? 's' : 'l');
+        const auto wanted = save ? ui::GameMenuPage::save : ui::GameMenuPage::load;
+        REQUIRE(state.page == wanted);
+        for (int n = 0; n < 4; ++n) {  // the hand goes on, five times a second
+            walk.wait(12);
+            walk.press({Key::enter});
+        }
+        CHECK(log.calls.empty());
+        CHECK_FALSE(state.edit);
+        CHECK(walk.stack.marked_place());
+        walk.wait(ui::kMarkRestTicks);  // the player has looked: now it counts
+        walk.press({Key::enter});
+        CHECK((state.edit.has_value() || !log.calls.empty()));
+    }
+}
+
+TEST_CASE("game menu: LOAD and SAVE each begin on the slot used last (#1420)", "[ui][game-menu][mark]") {
+    using ui::Key;
+    Log log;
+    ui::GameMenuState start = still();
+    start.fresh_names = true;
+    auto made = std::make_unique<ui::GameMenuScreen>(blank_art(false), start, actions(log, 3));
+    const auto& state = made->state();
+    test::KeyWalk walk(std::move(made));
+    walk.letter('l');
+    walk.choose(ui::kSaveRows + 1);  // CANCEL
+    REQUIRE(state.page == ui::GameMenuPage::main);
+    walk.wait(30);
+    walk.letter('s');
+    REQUIRE(state.page == ui::GameMenuPage::save);
+    walk.wait(30);
+    CHECK(walk.stack.top()->marked() == 0);
+}

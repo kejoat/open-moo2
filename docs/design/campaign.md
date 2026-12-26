@@ -731,7 +731,7 @@ question of the game) reacts as always and has no box; a question belongs to the
 program (leave, load, another copy of the game: `ConfirmBoxScreen::set_beside_game`, #1069); a screen that is not on the way marks its own way back; and when the marked thing is not in
 sight, nothing is locked. **The second half of a double click** on the box, or on something in whose place the box stands by now, counts for nothing for half a
 second (`TutorialLayer::second_click`, #1406): SKIP STEP comes to the place of NEXT. When the ships a step wants to send are gone (scrapped, lost), the guide says so and ends; where nothing is saved it asks whether to go back
-to the main menu (#1079). `"only_marked": false` only shows and locks nothing.
+to the main menu (#1079). `"only_marked": false` only shows and locks nothing; its box is then used with the mouse only.
 
 **The box** never lies over the marked place, over the parts of the screen it speaks of, or over a ship in a battle; when there is no room only the mark
 shows. The marks are those of [`tutorial.md`](tutorial.md) ("Marks").

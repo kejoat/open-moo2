@@ -439,7 +439,7 @@ void ScreenStack::follow_mark() {
     top.set_marked(place);
     const render::Rect& own = fields.places[place];
     const render::Point at = shown_at(top.in_picture(render::Point{own.x + own.w / 2, own.y + own.h / 2}));
-    if (told_ != &top) {
+    if (told_ != &top || told_at_ == kFarOff) {  // another window, or another page of it: its places have come back
         deaf_until_ = ticks_ + kMarkRestTicks;
     } else if (told_at_ == at) {
         return;

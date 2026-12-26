@@ -805,7 +805,8 @@ private:
     std::function<Transition()> cancel_{};
     CustomRaceState state_{};
     PassClock passes_{PassClock::kHalfTimerPasses};
-    sim::CustomRace kept_{};  // the race to return to when the refusal box closes
+    sim::CustomRace kept_{};     // the race to return to when the refusal box closes
+    std::string name_before_{};  // the name when its typing began; Escape gives it back
     FrameSides sides_;
 };
 

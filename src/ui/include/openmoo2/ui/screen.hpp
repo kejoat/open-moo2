@@ -437,6 +437,9 @@ protected:
     // A screen inside this one gets the same canvas.
     void share_canvas(Screen& inner) const { inner.set_canvas(wide() ? canvas_ : whole_, boxes_, chosen_); }
 
+    // Another page of this window opens: the mark begins at its first place, not where it stood on the page before.
+    void forget_mark() noexcept { marked_.reset(); }
+
     [[nodiscard]] const std::optional<LiveBox>& box_above() const noexcept { return box_above_; }
 
     // True while another screen lies on this one.

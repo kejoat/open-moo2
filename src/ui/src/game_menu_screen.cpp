@@ -288,6 +288,7 @@ void GameMenuScreen::turn_list(bool forward) {
 // Changes the page and takes what it shows: volumes, save lists, last slot.
 void GameMenuScreen::open_page(GameMenuPage page) {
     state_.page = page;
+    forget_mark();
     OPENMOO2_LOG_DEBUG("ui", "game menu: page {}", static_cast<int>(page));
     state_.pressed.reset();
     state_.active.reset();
