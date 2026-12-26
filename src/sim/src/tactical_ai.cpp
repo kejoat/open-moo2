@@ -1411,9 +1411,13 @@ void TacticalBattle::ai_ship_turn() {
     const int owner = S.u8(cur, sf::owner);
     const int mode = mode_of(owner);
     OPENMOO2_LOG_DEBUG("sim", "ai turn: ship {} of side {}, mode {}", cur, owner, mode);
+    // A ship without ammunition asks in the original whether the computer player has another colony, also when it is a
+    // person's; with opt.combat.auto_may_retreat his own colonies count, as in a hopeless battle (#1244).
+    const bool empire = !layout_of(s_.combat.players).special(owner);  // monsters have no player record
+    const bool own_colonies = options_.auto_may_retreat && empire && s_.combat.players.u8(owner, pf::control) == 0x64;
+    const bool may_leave = empire && (own_colonies ? may_give_up(owner) : s_.ai_retreat == 1);
     if ((out_of_ammo(cur) != 0 || mode == 0xFF) && (S.u8(cur, sf::drive) != 0 || c_.drifts(cur)) &&
-        dissipator_present(owner) == 0 && !layout_of(s_.combat.players).special(owner) &&
-        (s_.ai_retreat == 1 || (mode == 0xFF && may_give_up(owner))) && !held(cur)) {
+        dissipator_present(owner) == 0 && may_leave && !held(cur)) {
         S.w8(cur, sf::retreating, 1);
         S.w8(cur, 0x47, 0xFF);
         OPENMOO2_LOG_DEBUG("sim", "ai turn: ship {} will retreat (mode {}, out of ammunition {})", cur, mode,
