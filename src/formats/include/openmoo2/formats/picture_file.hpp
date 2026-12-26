@@ -43,7 +43,8 @@ inline constexpr std::uint64_t kMostSidePixels = std::uint64_t{kMostPictureSide}
 [[nodiscard]] Expected<PngSize, PictureError> picture_size(std::span<const std::uint8_t> data,
                                                            std::uint64_t most_pixels = kMostSidePixels);
 
-// Reads a whole picture; of an animation the first picture. Transparent pixels keep the colour that is stored for them.
+// Reads a whole picture; of an animation the first picture. Transparent pixels keep the colour that is stored for them
+// (in a GIF they are black).
 // Needs up to 20 bytes for each pixel while it works.
 [[nodiscard]] Expected<RgbImage, PictureError> decode_picture(std::span<const std::uint8_t> data,
                                                               std::uint64_t most_pixels = kMostSidePixels);
