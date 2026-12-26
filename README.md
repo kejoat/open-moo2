@@ -14,7 +14,7 @@
 <a href="https://kejoat.github.io/open-moo2/">kejoat.github.io/open-moo2</a></h3>
 
 Reverse engineering of **Master of Orion II: Battle at Antares** (Simtex/MicroProse, 1996), the DOS space strategy
-game, and later an open-source remake that runs on current systems.
+game, and **OpenMOO2**, an open-source remake for current systems that plays with the data of your own copy.
 
 Goals:
 
@@ -22,26 +22,31 @@ Goals:
 2. A faithful remake that plays like the official 1.31 release, with the fixes of the community patches available as
    options.
 
-**This repository contains no game data.** The game is still sold. To use the tools or a future remake you need
-your own copy; its data is read from your installation at run time. The import is planned to support the English
-and German retail CDs, the current GOG and Steam versions and installs updated with the community 1.50 patch
+**This repository contains no game data.** The game is still sold. To use the tools or the remake you need
+your own copy; the program imports its data once and only reads your copy. It supports the English and German retail
+CDs, the current GOG and Steam versions and installs updated with the community 1.50 patch
 ([ADR 0001](docs/decisions/0001-reference-edition-and-import-sources.md)). Documentation here describes formats and
 rules in our own words: no extracted assets, texts or code listings.
 
 ## Status
 
-In development, no release yet. The remake already plays from an original save or a new game: turns with the
-original's rules (computer empires byte-equal with the original over long test runs), colony, build and research
-orders, colonising, diplomacy, battles in the turn (AUTO), the galactic council and the end of the game, music and
-sound, and a Rules window with Classic and Remake modes and optional bug fixes. **The first start needs no command
-line:** without game data the program opens an import screen (English and German) that finds an installed copy of
-the game by itself, or lets you choose its folder, a disc image or the disc, says in plain words what it found,
-imports it once and starts the game; your copy is only read. It supports the English and German retail CDs, the
-current GOG and Steam versions and installs updated with the community 1.50 patch. The Windows setup (per user, no
-administrator rights, with a portable option) and the Linux AppImage are built on request from the sources and not
-yet published: see [`docs/installation.md`](docs/installation.md). Still missing for 1.0 among others: giving orders
-in tactical battles by hand and some animations and screens. Details on the [website](https://kejoat.github.io/open-moo2/);
-planning and decisions in [`docs/design/remake-planning.md`](docs/design/remake-planning.md) and
+In development: whole games can be played with a program you build yourself, but it is not finished and **there is no
+download yet**.
+
+- **What works:** a new game or an original save, from the first colony to the end of the game: colonies, research, ship
+  design, diplomacy, spies, leaders and events, space battles by hand or computed, ground battles, the galactic council,
+  music, sound and films. Several people can take turns at one computer.
+- **Two modes:** *Classic* plays like the official 1.31, with a menu of optional bug fixes. *Remake*, the default, uses
+  wide and high windows and adds games with up to 13 empires, more settings for the galaxy and many comforts, each with
+  its own switch.
+- **First start:** an import screen (English and German) finds an installed copy by itself, or takes a folder, a disc
+  image or the disc.
+- **Still open for 1.0:** many known faults are being repaired, and the battles by hand still need an independent test.
+  Network play does not exist yet. The Windows setup and the Linux AppImage are not published
+  ([`docs/installation.md`](docs/installation.md)); macOS is only compiled, not tested.
+
+What is in the works, planned and finished lately: [Remake status](https://kejoat.github.io/open-moo2/remake/status/).
+Planning and decisions: [`docs/design/remake-planning.md`](docs/design/remake-planning.md) and
 [`docs/decisions/`](docs/decisions/).
 
 | Where | What |
@@ -67,7 +72,7 @@ C++20 with CMake presets and vcpkg; one command per platform (details, prerequis
 
 `openmoo2` starts the game (Remake); `openmoo2 --classic` starts Classic, the original's 640x480 picture. The first
 start imports your own copy of the game through the import screen ([`docs/installation.md`](docs/installation.md));
-`openmoo2 --load SAVE1.GAM` shows the galaxy map of your own 1.31 save, read-only, `--data <folder>` names the imported
+`openmoo2 --load SAVE1.GAM` opens your own 1.31 save, `--data <folder>` names the imported
 data. The same import runs without a window as `openmoo2-tool import run`.
 Settings: `openmoo2.ini` next to the program ([`docs/configuration.md`](docs/configuration.md)); logs for a bug report:
 [`docs/logging.md`](docs/logging.md).
