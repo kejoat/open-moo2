@@ -21,7 +21,7 @@ constexpr std::int32_t kTop = 49;
 constexpr std::int32_t kLinePitch = 16;
 constexpr std::int32_t kScrollX = 577;
 constexpr std::int32_t kWarningTop = 284;
-constexpr std::int32_t kTextPitch = 13;
+constexpr std::int32_t kTextPitch = kRulesChangePitch;
 constexpr render::Point kNameBarAt{131, 0};
 constexpr render::Point kTitleAt{321, 15};
 
@@ -75,25 +75,26 @@ RulesChangeScreen::RulesChangeScreen(std::shared_ptr<const ConsoleArt> art,
                        facts_.copy);
 }
 
-std::string RulesChangeScreen::warning() const {
+std::vector<std::string> RulesChangeScreen::warning() const {
     const bool german = language_ == Language::german;
-    std::string out = german ? "Regeln mitten im Spiel zu ändern kann zu unvorhergesehenen Problemen führen."
-                             : "Changing rules in the middle of a game can lead to unforeseen problems.";
-    out += german ? std::format(
-                        " Deshalb wird das Spiel davor so gespeichert, wie es jetzt ist: als {} auf der Seite "
-                        "\"aufgehoben\" der Ladeliste. Willst du zurück, dann lade es dort.",
-                        facts_.copy)
-                  : std::format(
-                        " So the game is saved first as it is now: as {} on the page \"kept\" of the load "
-                        "list. Load it there if you want to go back.",
-                        facts_.copy);
-    out += german ? " Die neuen Regeln gelten ab sofort. Was schon geschehen ist, bleibt, und die Befehle dieses "
-                    "Spielzugs lassen sich danach nicht mehr zurücknehmen."
-                  : " The new rules count from now on. What has happened stays, and the orders of this turn cannot be "
-                    "taken back afterwards.";
+    std::vector<std::string> out;
+    out.emplace_back(german ? "Regeln mitten im Spiel zu ändern kann zu unvorhergesehenen Problemen führen."
+                            : "Changing rules in the middle of a game can lead to unforeseen problems.");
+    out.push_back(german ? std::format("Das Spiel wird davor so gespeichert, wie es jetzt ist: als {} auf der Seite "
+                                       "\"aufgehoben\" der Ladeliste. Willst du zurück, dann lade es dort.",
+                                       facts_.copy)
+                         : std::format("The game is saved first as it is now: as {} on the page \"kept\" of the load "
+                                       "list. Load it there if you want to go back.",
+                                       facts_.copy));
+    out.emplace_back(german
+                         ? "Die neuen Regeln gelten ab sofort. Was schon geschehen ist, bleibt. Die Befehle dieses "
+                           "Spielzugs lassen sich danach nicht mehr zurücknehmen."
+                         : "The new rules count from now on. What has happened stays. The orders of this turn cannot "
+                           "be taken back afterwards.");
     if (facts_.several) {
-        out += german ? " Sie gelten für alle an diesem Computer: Ändere sie nur, wenn alle einverstanden sind."
-                      : " They count for everybody at this computer: change them only when all agree.";
+        out.emplace_back(german
+                             ? "Sie gelten für alle an diesem Computer: Ändere sie nur, wenn alle einverstanden sind."
+                             : "They count for everybody at this computer: change them only when all agree.");
     }
     return out;
 }
@@ -200,11 +201,16 @@ void RulesChangeScreen::draw(Surface& s) {
                  problem_.empty() ? (german ? "Bitte beachten" : "Please note")
                                   : (german ? "Nichts geändert" : "Nothing was changed"));
     y += kTextPitch + 8;
-    const TextLook text = rules_option_look(art.palette, !problem_.empty(), false);
-    const std::vector<std::string> wrapped =
-        painter.wrap(text, problem_.empty() ? warning() : problem_, kRulesChangeTextWidth);
-    for (std::size_t i = 0; i < wrapped.size() && i < kRulesChangeTextLines; ++i, y += kTextPitch) {
-        painter.line(text, {kLeft + kHeadingOffset, y}, wrapped[i]);
+    // The first paragraph is the warning itself: bright, as what went wrong.
+    bool first = true;
+    for (const std::string& paragraph : problem_.empty() ? warning() : std::vector<std::string>{problem_}) {
+        const TextLook text = rules_option_look(art.palette, first, false);
+        for (const std::string& line : painter.wrap(text, paragraph, kRulesChangeTextWidth)) {
+            painter.line(text, {kLeft + kHeadingOffset, y}, line);
+            y += kTextPitch;
+        }
+        y += kRulesChangeGap;
+        first = false;
     }
     draw_scroll_bar(s, art.scroll, scroller_);
     for (std::size_t i = 0; i < buttons_.count(); ++i) {

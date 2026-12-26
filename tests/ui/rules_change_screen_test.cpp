@@ -78,7 +78,7 @@ TEST_CASE("rules screen: in a running game the open switches change, the locked 
     CHECK(screen.newer_note().empty());
     (void)click(screen, ui::rules_preset_rect(0, RuleMode::remake));
     CHECK(screen.state().enabled == Ids{"fix.area.b"});
-    CHECK(screen.state().note == "1 grey entry stays as it is.");
+    CHECK(screen.state().note == "1 locked entry stays as it is.");
     // The galaxy is there: no window for it.
     ui::InputEvent galaxy = press(ui::Key::character);
     galaxy.character = 'g';
@@ -121,10 +121,12 @@ TEST_CASE("rules change: the warning lists what changes, Cancel changes nothing 
     CHECK(screen->lines()[3].heading);
     CHECK(screen->lines()[4].text == "B-de");
     CHECK_FALSE(screen->lines()[4].on);
-    CHECK(screen->warning().find("KEPT3") != std::string::npos);
-    CHECK(screen->warning().find("unvorhergesehenen Problemen") != std::string::npos);
-    CHECK(screen->warning().find("einverstanden") != std::string::npos);
-    CHECK(window(Language::english, false)->warning().find("agree") == std::string::npos);
+    const std::vector<std::string> warning = screen->warning();
+    REQUIRE(warning.size() == 4);
+    CHECK(warning[0].find("unvorhergesehenen Problemen") != std::string::npos);
+    CHECK(warning[1].find("KEPT3") != std::string::npos);
+    CHECK(warning[3].find("einverstanden") != std::string::npos);
+    CHECK(window(Language::english, false)->warning().size() == 3);  // nobody else has to agree
     // Escape, the right mouse button and Cancel.
     CHECK(screen->handle(press(ui::Key::escape)).kind == ui::Transition::Kind::pop);
     CHECK(screen->handle(mouse(ui::InputEvent::Type::mouse_down, {300, 300, 2, 2}, ui::MouseButton::right)).kind ==
@@ -161,7 +163,13 @@ TEST_CASE("rules change: the texts fit the windows in both languages (needs MOO2
     for (const Language language : {Language::english, Language::german}) {
         const ui::RulesChangeScreen screen(*art, rule_option_registry(), {.on = {"fix.ui.spy_points"}},
                                            {.copy = "KEPT99", .several = true}, nullptr, language);
-        CHECK(painter.wrap(text, screen.warning(), ui::kRulesChangeTextWidth).size() <= ui::kRulesChangeTextLines);
+        std::int32_t height = 0;
+        for (const std::string& paragraph : screen.warning()) {
+            height += static_cast<std::int32_t>(painter.wrap(text, paragraph, ui::kRulesChangeTextWidth).size()) *
+                          ui::kRulesChangePitch +
+                      ui::kRulesChangeGap;
+        }
+        CHECK(height <= ui::kRulesChangeRoom);
         for (const RuleOptionDef& d : rule_option_registry()) {
             INFO(d.id);
             const std::string_view name = language == Language::german ? d.name_de : d.name_en;
