@@ -21,6 +21,7 @@ inline constexpr std::int32_t kWheelParts = 120;
 struct FinePoint {
     double x = 0.0;
     double y = 0.0;
+    friend bool operator==(const FinePoint&, const FinePoint&) = default;
 };
 // The galaxy point at the map window's corner.
 [[nodiscard]] FinePoint fine_corner(const FineView& view, const MapLayout& layout) noexcept;
