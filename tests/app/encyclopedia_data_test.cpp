@@ -12,12 +12,17 @@
 
 #include "../save/synthetic_save.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/encyclopedia.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
+#include "openmoo2/ui/help_window.hpp"
+#include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tech_tree_screen.hpp"
 #include "openmoo2/ui/text_input.hpp"
 
@@ -92,6 +97,47 @@ TEST_CASE("encyclopedia: the page about the breakthrough follows the rule for su
     CHECK(page(Language::english).find("also those above the cost") == std::string::npos);
     CHECK(page(Language::german).find("sind nur die Kosten verbraucht") != std::string::npos);
     CHECK(page(Language::german).find("verbraucht, auch die") == std::string::npos);
+}
+
+// H over a box with a text of our own put the encyclopedia on top of it, and the box was there again afterwards.
+TEST_CASE("encyclopedia: every kind of help box gives way to it (#1330, needs MOO2_LBX_DIR)", "[app][book][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    // What lies below the box.
+    struct Below final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "settings"; }
+        ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::stay(); }
+        void draw(ui::Surface& s) override { s.fill(0); }
+    };
+    app::Session session;
+    session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+    session.assets = std::make_unique<ui::Assets>(*session.files);
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    session.game_mode = save::SidecarMode::modern;
+    const app::Options options;
+    const ComfortSettings settings = default_comfort_settings();
+    const ui::InputEvent h{.type = ui::InputEvent::Type::key_down, .key = ui::Key::character, .character = 'h'};
+    for (const bool own_text : {true, false}) {
+        INFO((own_text ? "a box with a text of our own" : "a box of the game data"));
+        ui::ScreenStack stack;
+        stack.push(std::make_unique<Below>());
+        if (own_text) {
+            stack.push(std::make_unique<ui::HelpBoxScreen>(nullptr, "Title", "Text"));
+        } else {
+            stack.push(ui::open_help_window(*session.assets, 517, ui::HelpLook::plain, true));
+        }
+        REQUIRE(stack.top()->name() == "help-box");
+        app::Comforts comforts(options, session, stack, settings);
+        CHECK(comforts.key(h));
+        CHECK(stack.top()->name() == "encyclopedia");
+        CHECK(stack.size() == 2);
+        stack.request(ui::Transition::pop());
+        CHECK(stack.top()->name() == "settings");
+    }
 }
 
 // What the choices of the running game leave out has no cost on its page; without a game every page is general (#1159).
