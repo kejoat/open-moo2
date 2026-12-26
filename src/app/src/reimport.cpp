@@ -81,6 +81,11 @@ std::unique_ptr<ui::Screen> make_reimport_screen(FlowConfig config, platform::Wi
     return std::make_unique<ReimportScreen>(std::move(config), window, std::move(restart), game_saved);
 }
 
+// The rules of an imported save are being asked: nothing was played, and a save would never ask again (#1216).
+static bool rules_are_asked(const Session& session) {
+    return !session.rules_window.expired() && nothing_played(session);
+}
+
 std::string reimport_question(const Session& session) {
     const bool de = session.language == Language::german;
     const std::string_view end = de ? "Brichst du auf dem nächsten Bildschirm ab, ändert sich nichts."
@@ -97,6 +102,14 @@ std::string reimport_question(const Session& session) {
             campaign_saving_text(session),
             de ? "Nach dem Import startet das Programm neu, das laufende Spiel ist dann verloren. " + std::string{end}
                : "After the import the program restarts, and the running game is lost. " + std::string{end});
+    }
+    if (rules_are_asked(session)) {
+        return std::format("{} {}",
+                           de ? "Eine andere Kopie der Spieldaten wählen? Nach dem Import startet das Programm neu. "
+                                "Lade den Spielstand danach noch einmal, dann fragt er wieder nach den Regeln."
+                              : "Choose another copy of the game data? The program restarts after the import. Load "
+                                "the save again afterwards, and it asks for its rules again.",
+                           end);
     }
     return std::format("{} {}",
                        de ? "Eine andere Kopie der Spieldaten wählen? Das laufende Spiel wird vorher auf Platz 10 "
@@ -135,7 +148,7 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
         if (!yes) {
             return ui::Transition::stay();
         }
-        if (session.in_game && !campaign_forbids_saving(session)) {
+        if (session.in_game && !campaign_forbids_saving(session) && !rules_are_asked(session)) {
             if (const std::string err = write_auto_save(session); !err.empty()) {
                 OPENMOO2_LOG_WARN("app", "the game could not be saved before another copy is chosen: {}", err);
                 auto again = std::make_unique<ui::ConfirmBoxScreen>(
