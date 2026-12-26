@@ -33,7 +33,7 @@ recommended" works for any point. Section 1 lists them all on one page.
 | A2 | decided per change of the 1.40b23 list (0.1): items 4-8 and 10 fixes in Classic and Remake, 1-2 optional Remake options, 3 and 9 Remake options; no "1.40 rules" preset needed | decided | #156 |
 | A3 | as recommended (a) | decided | #15 |
 | A4 | as recommended (a) | decided | #156 |
-| A5 | **rules are chosen only before the game starts; no changes in a running game** (option a) | decided | #156 |
+| A5 | **rules are chosen only before the game starts; no changes in a running game** (option a); changed for the Remake by S130 (2026-12-25): what does no harm can be changed | decided | #156, #1094 |
 | A6 | Classic works with the original's saves; **Modern gets its own save format** and should load original and community-patch saves; mixing 1.31 and 1.40 saves between players to be checked | decided in principle (amends ADR 0007) | #157 |
 | A7 | as recommended; in addition an own **central server** that can host games, developed in a separate non-public repository | decided | #23 |
 | B1 | as recommended (a4's answers), plus: research **mod.io** as an optional online index, keep mods installable by **Vortex / Nexus Mods**, same mods by hash in network play | decided + research | #158 |

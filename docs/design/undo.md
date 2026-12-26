@@ -17,6 +17,7 @@ this turn, one after the other. A message names what came back. When there is no
 | any word with another empire: proposals, treaties, war, gifts, demands, answers to requests | the other side has heard it |
 | an order that drew a random number (scrapping a ship another empire built, for example) | the player has seen the result |
 | a report of the turn read, the answer to a leader's offer, a second choice of race picks | asked only once |
+| a change of the game's rules (#1094) | the orders were given under the old ones; the way back is the kept game |
 | a loaded or new game, a change no order made | it is another game |
 
 Nothing crosses a hand-over between players at one computer. A network game (later) allows it only until the turn is

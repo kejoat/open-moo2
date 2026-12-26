@@ -214,7 +214,8 @@ TEST_CASE("remake save: what the Remake always did stays on in a game that does 
     // Off on purpose: the save says so, and it is off after loading.
     RemakeSave none = imported();
     none.meta.options = sim::saved_options(registry, {});
-    CHECK(none.meta.options.size() == always.size());
+    CHECK(none.meta.options.size() ==
+          sim::preset_options(registry, sim::RuleMode::remake, sim::RulePreset::recommended).size());
     auto back = parse_remake_save(serialized(none), "none.omsave");
     REQUIRE(back.has_value());
     CHECK(remake_settings_sidecar(*back).options.empty());

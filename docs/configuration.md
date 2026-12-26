@@ -225,8 +225,8 @@ voice_volume = 100
 # Rules, battles, saving, the end of the turn and helpers.
 
 # --- Rules ---
-# The rules and bug fixes are chosen in the Rules window before a new game. A game keeps the rules it was
-# started with, in its save; the lines here only fill in the window for the next new game.
+# The rules and bug fixes are chosen in the Rules window before a new game. A game keeps its rules in its
+# save; the lines here only fill in the window for the next new game.
 # The ids: fix. = a mistake of the original is repaired, opt. = the rules change (only in the Remake).
 # Recommended in the Remake: every fix. but those with a -, and the opt. with a *. Recommended in Classic: the
 # fix. with a *.

@@ -215,6 +215,8 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "#  * fix.ui.race_selection_custom_button: Custom race button and picture",
     "#  * fix.ui.redraw_bounds_checks: Redraw bounds checks",
     "#    opt.newgame.post_warp_start: Post-warp start",
+    "# The rules and bug fixes are chosen in the Rules window before a new game. A game keeps the rules it was\n"
+    "# started with, in its save; the lines here only fill in the window for the next new game.",
 });
 
 }  // namespace

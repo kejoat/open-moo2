@@ -24,7 +24,8 @@ naming), [`open-decisions.md`](open-decisions.md) sections 0 and 0.1. Code: `src
 - **Presets:** Classic None / All / Recommended (default Recommended); Remake None / Recommended (default) / Custom
   ("All" is not offered: it differs from Recommended only by the fixes held back, which can be switched on by itself). Custom = any other set.
   `detect_preset` names the preset a set equals.
-- **Chosen only before a game starts** (open-decisions A5): the Rules window is a step of the new-game flow
+- **Chosen before a game starts** (open-decisions A5): the Rules window is a step of the new-game flow; in a running game of the
+  Remake the harmless ones can be changed (S130, "Rules of a running game" below)
   (options screen -> Rules window -> race selection). The set is stored as `option` lines in the save sidecar
   ([`save-sidecar.md`](save-sidecar.md)); a game with any option on is shown as "modified rules". Classic sidecars may
   hold `fix.*` options only.
@@ -164,9 +165,11 @@ Both on in the Remake's "Recommended", off in Classic, where the menu of the bug
    ([`replay.md`](replay.md) "Another version of the program").
 4. A repair of a fault of the original gets its entry in the register ([`fix-register.md`](fix-register.md)); any other
    `opt.*` id goes into its `no_repair` list. `scripts/ci/check_fix_register.py` refuses a switch without one.
-5. Which screens show the value or the choice the switch changes? They take `play_rules(session)` (next section). A screen that works out a rule by itself has to be
+5. **May it change in a running game?** Give it a mark in `src/sim/src/running_rules.cpp`; without one it is locked and a test fails.
+   How to judge: "Rules of a running game" below.
+6. Which screens show the value or the choice the switch changes? They take `play_rules(session)` (next section). A screen that works out a rule by itself has to be
    changed by hand: nothing finds it.
-6. Update the table above and, for a mode-specific change, `docs/decisions/0006` only if the decision changes.
+7. Update the table above and, for a mode-specific change, `docs/decisions/0006` only if the decision changes.
 
 ## One way to the rules (#1112)
 
@@ -265,7 +268,44 @@ half of them began with nothing and was ticked by hand; there the new switch is 
 (`option -fix.colony.foreign_outpost_safe`). Classic files hold only `fix.*` lines (an older program would drop the whole file), so there the part is simply off.
 
 **From the settings (#540, Remake):** the page Gameplay opens the same window. Outside a game it changes `last_rules_remake`, so what the next new
-game is offered first; in a running game it shows that game's rules and switches nothing (`RulesUse`, `open_rules_of_settings`).
+game is offered first; in a running game it shows that game's rules (`RulesUse`, `open_rules_of_settings`).
+
+## Rules of a running game (#1094, S130)
+
+Remake only, status 2026-12-26. In Classic and in campaigns a game keeps the rules it was begun with: the file of a campaign names them, and each new map takes them from there.
+
+**The marks** (`sim::RunningMark`, `src/sim/src/running_rules.cpp`): each switch is `open` (it can be switched both ways, 121 today) or locked with one of three reasons:
+`game_made` (it counts only while a game is made, 40), `does_not_fit` (what the game has already would not fit the other rule, 3), `no_effect` (it changes nothing in the Remake, 10).
+A switch without a mark is locked, and `tests/sim/running_rules_test.cpp` fails for it. Before a switch is marked open, somebody has read every place that asks it: what does it store in the game or in the
+program's memory, does anything count from an earlier moment, is something written by one rule and read by the other, what do computer players in the middle of a plan do, what do a save and a recording say?
+In doubt it is locked. The hidden test `[.running-rules]` (below) has to pass.
+
+| Locked, and it does not look so | Why |
+|---|---|
+| `fix.galaxy.nebula_mark` | the marks of the stars come from the making of the galaxy, but flights and battles ask the switch every turn |
+| `opt.galaxy.no_orion` | the council and the score ask it all through the game |
+| `fix.invaders.tables_in_save` | its prices count from the start of the game and are lost with the program otherwise |
+
+**When:** on the galaxy map with nothing else open below the settings (`SettingsHost::over_map`), no turn that runs, no window that waits (`rules_fixed_now`). Screens take some rules when they open, so
+none may be open. Otherwise the window can only be read and says why. **Several people at one computer:** as long as nobody has ended the turn, and the warning asks them to agree. They sit together, so one
+question is enough; votes over several turns would leave a game with rules nobody can see.
+
+**The window** (`RulesUse::running`): locked lines are grey, their box still tells whether they are on, and the explanation begins with the reason. A preset changes the open ones and says how many grey ones are
+not as it has them. What was recommended after the game was begun is marked "new" and off; nothing changes by itself. For that a save names every recommended switch it leaves out with a minus
+(`sim::saved_options`); what it names in neither form is new (`sim::newer_options`) until the player has accepted the window once. In a save from before #1094, a recommended switch that is off counts as
+new when the save's newest switch is older, unless the player had begun with "None"; so one he had left out by hand after 2026-12-24 may be called new once.
+
+**Accept with changes** opens a warning (`ui::RulesChangeScreen`) with what goes on and off and the name of the copy. Cancel changes nothing, the ticks behind it included. Then one function does it all
+(`app::change_running_rules`): it refuses a locked switch whoever asks, and
+1. keeps the game as it is now (`keep_before_rules`, a kept game: [`kept-games.md`](kept-games.md)); without a copy nothing changes;
+2. puts the game right (`sim::settle_changed_rules`): sums that were stored under the old rules (`fix.economy.food_from_production`, `fix.economy.job_memory`), an attack of a monster that was told already
+   (`fix.events.monster_news`);
+3. forgets what the program remembers of the old rules (job values, command points, known fleets), ends the chain of orders that can be taken back, and writes a line into the journal and the message log;
+4. begins the recording anew there ([`replay.md`](replay.md)); a replay goes on over the change.
+
+**The proof with real games:** `openmoo2_tests "[.running-rules]"` with `MOO2_LBX_DIR` and `MOO2_SAVE_DIR`: every open switch by itself, all at once and "None", each in a game of the player's own. 25 turns with it the
+other way, 25 turns back; after each change the game is saved and loaded by a second program, and both play the next turn alike; no record names one that is not there; at the end the recording is played from
+its beginning. `OPENMOO2_RUNNING_RULES_PART=3/8` plays the third of eight parts, so that eight programs share the work. One that fails there is locked.
 
 ## Implemented fixes (#194)
 

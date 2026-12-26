@@ -1680,6 +1680,7 @@
   "OPENMOO2_LOOK_DIR": "writes the sheets of the coloured pictures in all 13 empire colours, for looking at them (tests/ui/empire_look_test.cpp)",
   "OPENMOO2_WIDE_GAME_KEEP": "writes the games for 13 empires of the wide-game group into a folder, to play them in the program",
   "OPENMOO2_REPLAY_PERF_TURNS": "how many turns that measurement plays",
+  "OPENMOO2_RUNNING_RULES_PART": "which part of the open switches the hidden proof for the rules of a running game plays, e.g. 3/8 (tests/app/running_rules_test.cpp, docs/design/rule-options.md)",
   "OPENMOO2_COUNT_DATA": "data folder of the hidden counts over many galaxies per step of the generator settings (tests/content/galaxy_counts_test.cpp) and of its repairs (tests/content/galaxy_seeds_test.cpp)",
   "OPENMOO2_DIGEST_FILE": "output of the hidden comparison of the new games of two programs (tests/content/new_game_digest_test.cpp)",
   "OPENMOO2_TURN_PERF_SAVE": "the game of the hidden measurement of the turn time (tests/save/large_galaxy_test.cpp)",
