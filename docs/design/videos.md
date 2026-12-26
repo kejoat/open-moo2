@@ -185,7 +185,7 @@ LGPL-2.1, result of a source security review).
 
 The logo, the intro and the ending films use the window's own pixels: the largest size with their own proportions, so a
 film touches the sides or the top and bottom, whatever the shape of the window. Nothing is cut off. The switch is
-`video_letterbox` (F10, page Graphics, "Enlarge the films"), on by default; a saved `false` stays, Classic never does it. The clips of
+`video_letterbox` (F10, page Graphics, "Enlarge the films"), on by default; Classic never does it. The clips of
 events play inside a frame of the game and stay as they are. The name stayed too: a letterbox is a film shown whole with
 bars, which is what it does.
 

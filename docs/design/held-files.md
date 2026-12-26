@@ -45,13 +45,13 @@ of the tutorial and the last save slot are in `openmoo2.ini`.
 
 ## The settings: only what has changed
 
-A run of the program knows what it has read of `openmoo2.ini` (`SettingsFile`, `app/settings_store.hpp`) and writes only what is different
-since. So
+A run of the program knows what it has read of `openmoo2.ini` (`SettingsFile`, `app/settings_store.hpp`) and changes only what is different
+since; the rest of the player's lines it takes from the file as it is now ([`settings-file.md`](settings-file.md)). So
 
 - a file that could not be read at the start keeps every setting but the ones the player has changed in this run;
 - what an editor or a second running program has written meanwhile stays, unless this run has changed the same setting;
 - a file that was emptied or deleted meanwhile gets everything back the program knows, also mode, folders and window;
-- a file in an old encoding or with old line ends, and one that is no text at all, is kept as `openmoo2-old.ini` first, as before (#669, #1045).
+- a file of an older version, in an old encoding or with old line ends, and one that is no text at all, is kept as `openmoo2-old.ini` first (#669, #1045, #1060).
 
 While the file is held at the start, the program also does not know which mode, data folder and save folder it names: it starts the
 Remake with the usual folders, and says so. No file is changed by that, and the next start is right again; a game played in this run is in the usual

@@ -71,6 +71,26 @@ TEST_CASE("settings notice: the words in both languages (#1092)", "[app][config]
     CHECK(app::settings_notice({}, file, Language::english).empty());
 }
 
+TEST_CASE("settings notice: a value behind a # in both languages (#1060)", "[app][config]") {
+    const std::filesystem::path file = "openmoo2.ini";
+    const ConfigMistake off{.line = 7, .text = "#music_volume = 40", .known_setting = true, .switched_off = true};
+    std::vector<ConfigMistake> m{off};
+    CHECK(app::settings_notice(m, file, Language::english) ==
+          "Line 7 in openmoo2.ini has a # in front, so the default counts:\n#music_volume = 40\nTake the # away if it "
+          "is to count.");
+    CHECK(app::settings_notice(m, file, Language::german) ==
+          "Vor Zeile 7 in openmoo2.ini steht ein #, deshalb gilt der Standardwert:\n#music_volume = 40\nNimm das # "
+          "weg, wenn sie gelten soll.");
+    m = {off, {.line = 9, .text = "odd line"}, off};
+    m.back().line = 12;
+    CHECK(app::settings_notice(m, file, Language::english) ==
+          "Line 9 in openmoo2.ini is not understood:\nodd line\nIt has no effect.\nLines 7 and 12 in openmoo2.ini "
+          "have a # in front, so they do not count. Take the # away if they are to count.");
+    CHECK(app::settings_notice(m, file, Language::german)
+              .ends_with("\nVor den Zeilen 7 und 12 in openmoo2.ini steht ein #, deshalb gelten sie nicht. Nimm das # "
+                         "weg, wenn sie gelten sollen."));
+}
+
 TEST_CASE("settings notice: once for each change of the lines (#1092)", "[app][config]") {
     const std::filesystem::path dir = test::unique_root("settings-notice");
     std::filesystem::create_directories(dir);

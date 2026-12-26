@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// What the player hears about lines of the settings file that are not understood (settings_notice.hpp).
+// What the player hears about lines of the settings file that are not understood or stand behind a '#'
+// (settings_notice.hpp).
 #include "openmoo2/app/settings_notice.hpp"
 
 #include <algorithm>
 #include <format>
+#include <functional>
 #include <system_error>
 #include <utility>
 
@@ -52,15 +54,14 @@ std::string numbers(std::span<const ConfigMistake> mistakes, bool de) {
     return out;
 }
 
-}  // namespace
+// The line itself, short and without control signs.
+std::string shown(const ConfigMistake& mistake) {
+    constexpr std::size_t kMostLetters = 80;
+    return log::untrusted(to_valid_utf8(mistake.text), kMostLetters);
+}
 
-std::string settings_notice(std::span<const ConfigMistake> mistakes, const std::filesystem::path& file,
-                            Language language) {
-    const bool de = language == Language::german;
-    const std::string name = path_to_text(file.filename());
-    if (mistakes.empty()) {
-        return {};
-    }
+// The words about lines that are not understood.
+std::string not_understood(std::span<const ConfigMistake> mistakes, const std::string& name, bool de) {
     if (mistakes.size() > 1) {
         const auto known = static_cast<std::size_t>(std::ranges::count(mistakes, true, &ConfigMistake::known_setting));
         const std::string_view then =
@@ -74,13 +75,51 @@ std::string settings_notice(std::span<const ConfigMistake> mistakes, const std::
         return de ? std::format("Die Zeilen {} in {} werden nicht verstanden. {}", numbers(mistakes, true), name, then)
                   : std::format("Lines {} in {} are not understood. {}", numbers(mistakes, false), name, then);
     }
-    constexpr std::size_t kMostLetters = 80;
     const ConfigMistake& m = mistakes.front();
-    const std::string text = log::untrusted(to_valid_utf8(m.text), kMostLetters);
     const std::string_view then = m.known_setting ? (de ? "Es gilt der Standardwert." : "The default counts.")
                                                   : (de ? "Sie hat keine Wirkung." : "It has no effect.");
-    return de ? std::format("Zeile {} in {} wird nicht verstanden:\n{}\n{}", m.line, name, text, then)
-              : std::format("Line {} in {} is not understood:\n{}\n{}", m.line, name, text, then);
+    return de ? std::format("Zeile {} in {} wird nicht verstanden:\n{}\n{}", m.line, name, shown(m), then)
+              : std::format("Line {} in {} is not understood:\n{}\n{}", m.line, name, shown(m), then);
+}
+
+// The words about values of the player's behind a '#' (#1060).
+std::string switched_off(std::span<const ConfigMistake> lines, const std::string& name, bool de) {
+    if (lines.size() > 1) {
+        return de ? std::format(
+                        "Vor den Zeilen {} in {} steht ein #, deshalb gelten sie nicht. Nimm das # weg, wenn "
+                        "sie gelten sollen.",
+                        numbers(lines, true), name)
+                  : std::format(
+                        "Lines {} in {} have a # in front, so they do not count. Take the # away if they are "
+                        "to count.",
+                        numbers(lines, false), name);
+    }
+    const ConfigMistake& m = lines.front();
+    return de ? std::format(
+                    "Vor Zeile {} in {} steht ein #, deshalb gilt der Standardwert:\n{}\nNimm das # weg, wenn "
+                    "sie gelten soll.",
+                    m.line, name, shown(m))
+              : std::format(
+                    "Line {} in {} has a # in front, so the default counts:\n{}\nTake the # away if it is to "
+                    "count.",
+                    m.line, name, shown(m));
+}
+
+}  // namespace
+
+std::string settings_notice(std::span<const ConfigMistake> mistakes, const std::filesystem::path& file,
+                            Language language) {
+    const bool de = language == Language::german;
+    const std::string name = path_to_text(file.filename());
+    std::vector<ConfigMistake> wrong(mistakes.begin(), mistakes.end());
+    const auto off = std::ranges::stable_partition(wrong, std::logical_not{}, &ConfigMistake::switched_off);
+    const std::vector<ConfigMistake> behind(off.begin(), off.end());
+    wrong.erase(off.begin(), off.end());
+    std::string out = wrong.empty() ? std::string{} : not_understood(wrong, name, de);
+    if (!behind.empty()) {
+        out += (out.empty() ? "" : "\n") + switched_off(behind, name, de);
+    }
+    return out;
 }
 
 bool settings_notice_due(std::span<const ConfigMistake> mistakes, const std::filesystem::path& told) {

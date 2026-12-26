@@ -220,7 +220,7 @@ TEST_CASE("comfort settings: the language and the remembered rule choice round-t
     // Unset values write no rule lines at all.
     CHECK(format_comfort_settings(s).find("\nlast_rules") == std::string::npos);
     // Nobody chose a language: the file says so, and the program takes the data's (#235).
-    CHECK(format_comfort_settings(s).find("\nlanguage = auto\n") != std::string::npos);
+    CHECK(format_comfort_settings(s).find("\n#language = auto\n") != std::string::npos);
     CHECK_FALSE(parse_comfort_settings(format_comfort_settings(s)).settings.language_chosen);
     s.language = Language::german;
     s.language_chosen = true;
@@ -323,14 +323,13 @@ TEST_CASE("comfort settings: running turns and all ships waiting are off at firs
         const std::size_t place = setting_place(key);
         REQUIRE(place != kNoSettingPlace);
         CHECK(kSettingPlaces[place].section == "gameplay");
-        // A file keeps what it says; one that does not name the switch has it off, too.
+        // A file keeps what it says; for older files without a choice see settings_file_test.cpp (Q103).
         const ComfortParse on = parse_comfort_settings(std::string{key} + " = true\n");
         CHECK(on.warnings.empty());
         CHECK(on.settings.comforts.*member);
         CHECK(effective_comfort_settings(on.settings, false).comforts.*member);
         CHECK_FALSE(effective_comfort_settings(on.settings, true).comforts.*member);
         CHECK(parse_comfort_settings(format_comfort_settings(on.settings)).settings.comforts.*member);
-        CHECK_FALSE(parse_comfort_settings("music_volume = 30\n").settings.comforts.*member);
     }
 }
 
@@ -355,16 +354,15 @@ TEST_CASE("comfort settings: a file that does not name widescreen keeps the pres
     CHECK(parse_comfort_settings("").settings.widescreen == Widescreen::crisp);
     CHECK(parse_comfort_settings("music_volume = 30\n").settings.widescreen == Widescreen::crisp);
     CHECK(parse_comfort_settings("widescreen = fill\n").settings.widescreen == Widescreen::fill);
-    ComfortSettings only = silent_file_config().comfort;  // the only difference to a new player
-    only.widescreen = Widescreen::fill;
-    CHECK(only == default_comfort_settings());
+    CHECK(silent_file_config().comfort.widescreen == Widescreen::crisp);
+    CHECK(default_comfort_settings().widescreen == Widescreen::fill);
     CHECK(silent_file_config().program == ProgramSettings{});
 }
 
 TEST_CASE("comfort settings: the picture size is automatic, round-trips and is not in Classic (#454)",
           "[core][settings]") {
     CHECK(default_comfort_settings().picture_size == 0);
-    CHECK(format_comfort_settings({}).find("\npicture_size = auto\n") != std::string::npos);
+    CHECK(format_comfort_settings({}).find("\n#picture_size = auto\n") != std::string::npos);
     for (const int size : {0, 1, 3, kPictureSizeMax}) {
         CAPTURE(size);
         ComfortSettings s;
