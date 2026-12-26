@@ -10,6 +10,9 @@
 // OPENMOO2_LOG_SCOPE chains of all threads, the stack trace, the last log lines and the app info. On Windows a minidump
 // (.dmp, same name) is written next to it.
 //
+// Private things: of every path in the reason, the scopes, the stack trace and the app info only the last part is
+// written; the log lines are cleaned when they are made (log::hide_folder).
+//
 // Limits (best effort): the report is written from inside the crashing process. The safe sections (header, scopes,
 // raw stack addresses, log lines) use no heap and no blocking locks and are written first, unbuffered, so they
 // survive if a later step fails; symbol resolution (cpptrace) and the app info callback allocate and may fail after
@@ -32,19 +35,20 @@ using AppInfoProvider = std::function<AppInfo()>;
 // NOLINTBEGIN(readability-redundant-member-init): GCC -Wmissing-field-initializers needs them for designated init
 struct Options {
     std::filesystem::path report_dir{};  // created by install()
+    std::filesystem::path spare_dir{};   // optional; takes the reports when report_dir cannot be made or written to
     AppInfoProvider app_info{};          // optional; called while writing a report (may run in a signal handler)
     bool minidump = true;                // Windows only
 };
 // NOLINTEND(readability-redundant-member-init)
 
 // Installs the handlers (once per process) or replaces the options of an earlier install(). Returns false and
-// logs an ERROR if the report directory cannot be created.
+// logs an ERROR if neither the report directory nor the spare one can be created.
 bool install(const Options& options, std::string* error = nullptr);
 
 // Writes a report now without terminating (e.g. after a FATAL error). Returns the report path, empty on failure.
 std::filesystem::path write_report(std::string_view reason);
 
-// Folder of the reports, empty before install().
+// Folder of the reports (the spare one after a report had to go there), empty before install().
 [[nodiscard]] std::filesystem::path report_dir();
 
 // Copies the log files (openmoo2::log::log_files()), the crash reports and minidumps of report_dir() and the given

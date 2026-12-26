@@ -275,12 +275,25 @@ void write_stderr(std::string_view text) noexcept {
 // ---------------------------------------------------------------------------------------------------------------
 // Installed state. Read by the crash path without locks (written only by install()).
 
+// A folder for reports; empty = there is none.
+struct Folder {
+    FixedString<NativeChar, kMaxPath> native;  // for the system
+    FixedString<char, kMaxPath> utf8;          // for messages
+    void set(const std::filesystem::path& dir) {
+        native.clear();
+        native.append(dir.native());
+        utf8.clear();
+        utf8.append(log::path_str(dir));
+    }
+};
+
 struct State {
     std::mutex mutex;  // serialises install() and option reads outside the crash path
     Options options;
-    FixedString<NativeChar, kMaxPath> dir_native;  // report folder, native encoding
-    FixedString<char, kMaxPath> dir_utf8;          // report folder for messages
+    std::array<Folder, 2> folders;     // report_dir and spare_dir
+    std::atomic<std::size_t> used{0};  // the one that took the last report
     bool installed = false;
+    [[nodiscard]] const Folder& folder() const noexcept { return folders.at(used.load() % folders.size()); }
 };
 
 // The one installed state.
@@ -361,6 +374,25 @@ std::uint64_t process_id() noexcept {
 #endif
 }
 
+// A text of unknown origin (an exception's words, the app info) without the player's folders. Neither heap nor locks,
+// so it also works when the crash came out of the log itself. The answer lives until the next call: one thread at a
+// time writes a report.
+std::string_view without_folders(std::string_view text) noexcept {
+    static std::array<char, 8192> buffer{};
+    std::size_t size = std::min(text.size(), buffer.size());
+    std::copy_n(text.begin(), size, buffer.begin());
+    const bool cut = size < text.size();
+    size = log::internal::hide_home(buffer.data(), size);
+    return {buffer.data(), log::internal::only_names(buffer.data(), size, cut)};
+}
+
+// Our source files below the repository, every other file (a library, the program itself) with its name only.
+std::string shown_file(const std::string& file) {
+    const std::string_view below = log::detail::relative_source_path(file);
+    const bool whole = below.starts_with('/') || below.starts_with('\\') || (below.size() > 1 && below[1] == ':');
+    return std::string{whole ? log::detail::source_file_name(below) : below};
+}
+
 // Report sections; `exception` is the EXCEPTION_POINTERS* on Windows (minidump), else nullptr.
 void write_body(const RawOut& out, std::string_view reason, std::string_view report_name, void* exception) noexcept {
     Text line;
@@ -384,7 +416,7 @@ void write_body(const RawOut& out, std::string_view reason, std::string_view rep
     out(", ");
     out(kBuild);
     out("\nreason:   ");
-    out(reason);
+    out(without_folders(reason));
     out("\n\n== Active scopes (OPENMOO2_LOG_SCOPE, outermost first) ==\n");
     log::internal::write_all_scopes(out);
 
@@ -402,7 +434,8 @@ void write_body(const RawOut& out, std::string_view reason, std::string_view rep
             if (objects) {
                 cpptrace::get_safe_object_frame(g_frames[i], &g_object_frame);
                 out(" ");
-                out(std::string_view{g_object_frame.object_path, std::ranges::find(g_object_frame.object_path, '\0')});
+                out(log::detail::source_file_name(
+                    {g_object_frame.object_path, std::ranges::find(g_object_frame.object_path, '\0')}));
                 out("+");
                 out(log::internal::to_hex(g_object_frame.address_relative_to_object_start, num));
             }
@@ -428,11 +461,14 @@ void write_body(const RawOut& out, std::string_view reason, std::string_view rep
         } else {
             trace = cpptrace::generate_trace();
         }
+        for (cpptrace::stacktrace_frame& frame : trace.frames) {
+            frame.filename = shown_file(frame.filename);  // of a frame without symbols it is the program's own path
+        }
         out(trace.to_string(false));
         out("\n");
     } catch (const std::exception& e) {
         out("(symbolization failed: ");
-        out(e.what());
+        out(without_folders(e.what()));
         out(")\n");
     } catch (...) {
         out("(symbolization failed)\n");
@@ -445,7 +481,7 @@ void write_body(const RawOut& out, std::string_view reason, std::string_view rep
             for (const auto& [key, value] : provider()) {
                 out(key);
                 out(": ");
-                out(value);
+                out(without_folders(value));
                 out("\n");
             }
         } else {
@@ -453,7 +489,7 @@ void write_body(const RawOut& out, std::string_view reason, std::string_view rep
         }
     } catch (const std::exception& e) {
         out("(app info provider failed: ");
-        out(e.what());
+        out(without_folders(e.what()));
         out(")\n");
     } catch (...) {
         out("(app info provider failed)\n");
@@ -465,7 +501,7 @@ void write_body(const RawOut& out, std::string_view reason, std::string_view rep
         out("(disabled)\n");
     } else {
         FixedString<NativeChar, kMaxPath> dump_path;
-        dump_path.append(state().dir_native.view());
+        dump_path.append(state().folder().native.view());
         dump_path.append_ascii(kSeparator);
         dump_path.append_ascii(report_name);
         dump_path.append_ascii(".dmp");
@@ -503,18 +539,18 @@ void write_body(const RawOut& out, std::string_view reason, std::string_view rep
     out("\n== End of report ==\n");
 }
 
-// Creates crash-<stamp>[-n].txt in the report folder and writes the report. Returns false if no file could be
-// created. `name_out` receives the file name without extension.
-bool write_report_file(std::string_view reason, void* exception, FixedString<char, 64>& name_out) noexcept {
-    const State& st = state();
-    if (!st.installed) {
-        write_stderr("openmoo2: crash before openmoo2::crash::install(); no report written. Reason: ");
-        write_stderr(reason);
-        write_stderr("\n");
-        return false;
-    }
+// Makes a folder whose parent is there, without heap (the spare one is made only when it is needed). It may be there.
+void make_folder(const NativeChar* path) noexcept {
+#if defined(_WIN32)
+    CreateDirectoryW(path, nullptr);
+#else
+    static_cast<void>(::mkdir(path, 0700));
+#endif
+}
+
+// Creates crash-<stamp>[-n].txt in a folder; `name_out` receives the file name without extension.
+bool create_report(RawFile& file, const Folder& folder, FixedString<char, 64>& name_out) noexcept {
     const UtcTime now = utc_now();
-    RawFile file;
     for (unsigned attempt = 0; attempt < 100; ++attempt) {
         name_out.clear();
         name_out.append_ascii("crash-");
@@ -524,21 +560,42 @@ bool write_report_file(std::string_view reason, void* exception, FixedString<cha
             name_out.append_dec(attempt);
         }
         FixedString<NativeChar, kMaxPath> path;
-        path.append(st.dir_native.view());
+        path.append(folder.native.view());
         path.append_ascii(kSeparator);
         path.append_ascii(name_out.view());
         path.append_ascii(".txt");
         if (file.create_new(path.c_str())) {
-            break;
+            return true;
         }
-        if (attempt == 99) {
+    }
+    return false;
+}
+
+// Writes the report into the report folder, else into the spare one. Returns false if no file could be created.
+bool write_report_file(std::string_view reason, void* exception, FixedString<char, 64>& name_out) noexcept {
+    State& st = state();
+    if (!st.installed) {
+        write_stderr("openmoo2: crash before openmoo2::crash::install(); no report written. Reason: ");
+        write_stderr(reason);
+        write_stderr("\n");
+        return false;
+    }
+    RawFile file;
+    st.used = 0;
+    if (!create_report(file, st.folders[0], name_out)) {
+        const Folder& spare = st.folders[1];
+        if (!spare.native.view().empty()) {
+            make_folder(spare.native.c_str());
+        }
+        if (spare.native.view().empty() || !create_report(file, spare, name_out)) {
             write_stderr("openmoo2: cannot create a crash report in ");
-            write_stderr(st.dir_utf8.view());
+            write_stderr(st.folders[0].utf8.view());
             write_stderr(". Reason: ");
             write_stderr(reason);
             write_stderr("\n");
             return false;
         }
+        st.used = 1;
     }
     write_body(file.out(), reason, name_out.view(), exception);
     file.close();
@@ -555,7 +612,7 @@ void report_crash(std::string_view reason, void* exception) noexcept {
         write_stderr("openmoo2: crashed (");
         write_stderr(reason);
         write_stderr("); report written to ");
-        write_stderr(state().dir_utf8.view());
+        write_stderr(state().folder().utf8.view());
         write_stderr(kSeparator);
         write_stderr(name.view());
         write_stderr(".txt\n");
@@ -744,16 +801,39 @@ std::string utc_stamp() {
 bool install(const Options& options, std::string* error) {
     OPENMOO2_LOG_SCOPE("CrashInstall", "dir={}", log::path_str(options.report_dir));
     State& st = state();
-    std::error_code ec;
-    const std::filesystem::path dir = std::filesystem::absolute(options.report_dir, ec);
-    if (!ec) {
-        std::filesystem::create_directories(dir, ec);
+    // The full path of a folder that is there now, or why not.
+    std::string problem;
+    const auto made = [&problem](const std::filesystem::path& given) {
+        std::error_code ec;
+        std::filesystem::path dir = std::filesystem::absolute(given, ec);
+        if (!ec) {
+            std::filesystem::create_directories(dir, ec);
+        }
+        if (!ec && !given.empty() && dir.native().size() + 64 < kMaxPath) {
+            return dir;
+        }
+        problem = ec ? ec.message() : std::string{"empty or too long"};
+        return std::filesystem::path{};
+    };
+    std::filesystem::path dir = made(options.report_dir);
+    std::filesystem::path spare;
+    const std::string first_problem = problem;
+    if (dir.empty() && !options.spare_dir.empty()) {
+        dir = made(options.spare_dir);
+        if (!dir.empty()) {
+            OPENMOO2_LOG_WARN("core", "cannot use crash report folder '{}': {}; reports go to '{}'",
+                              log::path_str(options.report_dir), first_problem, log::path_str(dir));
+        }
+    } else if (!options.spare_dir.empty()) {
+        std::error_code ec;  // made when a report needs it
+        spare = std::filesystem::absolute(options.spare_dir, ec);
+        if (ec || spare.native().size() + 64 >= kMaxPath) {
+            spare.clear();
+        }
     }
-    const auto& native = dir.native();
-    if (ec || options.report_dir.empty() || native.size() + 64 >= kMaxPath) {
+    if (dir.empty()) {
         const std::string text =
-            std::format("cannot use crash report folder '{}': {}", log::path_str(options.report_dir),
-                        ec ? ec.message() : std::string{"empty or too long"});
+            std::format("cannot use crash report folder '{}': {}", log::path_str(options.report_dir), first_problem);
         OPENMOO2_LOG_ERROR("core", "{}", text);
         if (error != nullptr) {
             *error = text;
@@ -764,10 +844,11 @@ bool install(const Options& options, std::string* error) {
         const std::scoped_lock lock{st.mutex};
         st.options = options;
         st.options.report_dir = dir;
-        st.dir_native.clear();
-        st.dir_native.append(native);
-        st.dir_utf8.clear();
-        st.dir_utf8.append(log::path_str(dir));
+        st.options.spare_dir = spare;
+        st.folders[0].set(dir);
+        st.folders[1].set(spare);
+        st.used = 0;
+        static_cast<void>(without_folders("ready"));  // finds the home folder now, for that needs the heap once
         if (!st.installed) {
             std::set_terminate(&on_terminate);
             install_platform_handlers();
@@ -780,7 +861,8 @@ bool install(const Options& options, std::string* error) {
 
 std::filesystem::path write_report(std::string_view reason) {
     if (!begin_report(false)) {
-        OPENMOO2_LOG_ERROR("core", "crash report not written (another report is in progress), reason: {}", reason);
+        OPENMOO2_LOG_ERROR("core", "crash report not written (another report is in progress), reason: {}",
+                           log::names_only(reason));
         return {};
     }
     log::flush();
@@ -788,17 +870,21 @@ std::filesystem::path write_report(std::string_view reason) {
     const bool ok = write_report_file(reason, nullptr, name);
     end_report();
     if (!ok) {
-        OPENMOO2_LOG_ERROR("core", "crash report not written to '{}', reason: {}", log::path_str(report_dir()), reason);
+        OPENMOO2_LOG_ERROR("core", "crash report not written to '{}', reason: {}", log::path_str(report_dir()),
+                           log::names_only(reason));
         return {};
     }
     auto path = report_dir() / (std::string{name.view()} + ".txt");
-    OPENMOO2_LOG_INFO("core", "report written to '{}' (reason: {})", log::path_str(path), reason);
+    OPENMOO2_LOG_INFO("core", "report written to '{}' (reason: {})", log::path_str(path), log::names_only(reason));
     return path;
 }
 
 std::filesystem::path report_dir() {
     const std::scoped_lock lock{state().mutex};
-    return state().installed ? state().options.report_dir : std::filesystem::path{};
+    if (!state().installed) {
+        return {};
+    }
+    return state().used == 0 ? state().options.report_dir : state().options.spare_dir;
 }
 
 std::string home_folder() {

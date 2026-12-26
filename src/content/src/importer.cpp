@@ -712,7 +712,7 @@ bool finish_staged_import(const fs::path& data_dir) {
 }
 
 ImportResult import_data(const ImportOptions& options, const EditionTable& table) {
-    OPENMOO2_LOG_SCOPE("content::import_data", "source={} dry_run={}", to_utf8(options.source), options.dry_run);
+    OPENMOO2_LOG_SCOPE("content::import_data", "dry_run={} source={}", options.dry_run, to_utf8(options.source));
     ImportResult r;
     r.dry_run = options.dry_run;
     r.data_dir = options.data_dir.empty() ? default_data_dir() : options.data_dir;

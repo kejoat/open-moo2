@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// In-process parts of the crash handler (report writing without crashing, support bundle). Real crashes are tested
-// end-to-end through openmoo2-cli selftest-crash (tests/cli/check_crash_report.cmake).
+// In-process parts of the crash handler (report writing without crashing, support bundle). A real crash is
+// tested with the program itself (tests/crash_option.cmake).
 #include "openmoo2/core/crash.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -156,4 +156,59 @@ TEST_CASE("support bundle hides the home folder in its text files", "[core][cras
     const std::string copy = read_file(bundle / "logs" / "openmoo2.log");
     CHECK(copy.find("the user's folder is '~'") != std::string::npos);
     CHECK(copy.find(home) == std::string::npos);
+}
+
+TEST_CASE("a crash report holds no folder in its reason, its app info and its stack trace (#1338)", "[core][crash]") {
+    const fs::path dir = scratch("crash-private");
+    openmoo2::log::Config config;
+    config.read_env = false;
+    REQUIRE(openmoo2::log::init(config));
+    REQUIRE(openmoo2::crash::install({.report_dir = dir / "reports", .app_info = [] {
+                                          return openmoo2::crash::AppInfo{{"file", "/srv/Jane Doe/game.sav"}};
+                                      }}));
+    // Longer than what a report keeps of a reason: a path that the cut goes through is left out.
+    for (const std::string& before : {std::string{}, std::string(8160, 'x') + " "}) {
+        const std::string text = read_file(
+            openmoo2::crash::write_report(before + "cannot open \"/srv/Jane Doe/a.sav\", \"D:\\Jane Doe\\b.sav\" in " +
+                                          openmoo2::crash::home_folder()));
+        INFO(text);
+        CHECK(text.find("Jane") == std::string::npos);
+        CHECK(text.find("file: game.sav") != std::string::npos);
+        CHECK((!before.empty() || text.find("cannot open \"a.sav\", \"b.sav\"") != std::string::npos));
+        // Neither the program nor the sources with a folder outside the repository.
+        const auto between = [&text](std::string_view from, std::string_view to) {
+            const std::size_t at = text.find(from);
+            REQUIRE(at != std::string::npos);
+            return text.substr(at, text.find(to, at) - at);
+        };
+        const std::string traces =
+            between("== Stack trace (raw", "== Last log lines") + between("== Stack trace (symbolized)", "== App info");
+        CHECK(traces.find(openmoo2::log::path_str(fs::current_path())) == std::string::npos);
+        const std::string home = openmoo2::crash::home_folder();
+        CHECK((home.empty() || traces.find(home) == std::string::npos));
+    }
+    openmoo2::log::shutdown();
+}
+
+TEST_CASE("the spare folder takes the reports when the first one cannot (#1340)", "[core][crash]") {
+    const fs::path dir = scratch("crash-spare");
+    std::ofstream{dir / "logs"} << "a file where the folder should be";
+    // The folder cannot even be made.
+    CHECK_FALSE(openmoo2::crash::install({.report_dir = dir / "logs" / "crash"}));
+    REQUIRE(openmoo2::crash::install({.report_dir = dir / "logs" / "crash", .spare_dir = dir / "spare"}));
+    CHECK(openmoo2::crash::write_report("one").parent_path() == fs::absolute(dir / "spare"));
+    // It was there and takes no file later on; the spare one is made only then.
+    const fs::path later = dir / "later";
+    REQUIRE(openmoo2::crash::install({.report_dir = later, .spare_dir = dir / "spare-2"}));
+    CHECK_FALSE(fs::exists(dir / "spare-2"));
+    fs::remove(later);
+    std::ofstream{later} << "gone";
+    const fs::path report = openmoo2::crash::write_report("two");
+    CHECK(report.parent_path() == fs::absolute(dir / "spare-2"));
+    CHECK(fs::exists(report));
+    CHECK(openmoo2::crash::report_dir() == fs::absolute(dir / "spare-2"));
+    // As soon as the first one works again, it is used again.
+    fs::remove(later);
+    fs::create_directories(later);
+    CHECK(openmoo2::crash::write_report("three").parent_path() == fs::absolute(later));
 }
