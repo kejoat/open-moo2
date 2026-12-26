@@ -201,7 +201,9 @@ TEST_CASE("campaign start: every mistake has a sentence in both languages", "[ca
         return changed({{kPlayer, std::string{kPlayer} + " \"rules\": { \"open\": " + std::string{open} + " },"}});
     };
     says(rules("[\"opt.no.such\"]"), "there is no rule option \"opt.no.such\"", "steht nicht zur Auswahl");
-    says(rules("[\"opt.galaxy.fit_window\"]"), "depends on the player's window", "hängt vom Fenster des Spielers ab");
+    says(rules("[\"opt.galaxy.fit_window\"]"), "there is no rule option", "steht nicht zur Auswahl");
+    const Campaign wide = read(rules("[\"opt.galaxy.wide\"]"));  // of before #1430: it opens the shape
+    CHECK(rule_is_open(wide, "opt.galaxy.shape_32_9"));
     CHECK(read(rules("[\"opt.galaxy.no_wormholes\"]")).open.open_rules.size() == 1);
     CHECK(read(rules("\"ask\"")).open.open_rules_all);
     // The level.
@@ -557,8 +559,7 @@ TEST_CASE("campaign start: what begins can be saved and loaded, for every kind o
                 INFO(d.id << " " << on);
                 Choices one = first;
                 (on ? one.rules_on : one.rules_off).emplace_back(d.id);
-                const bool free =
-                    rule_is_open(c, d.id) && d.id != sim::kFitWindow && sim::selectable_in(d, sim::RuleMode::remake);
+                const bool free = rule_is_open(c, d.id) && sim::selectable_in(d, sim::RuleMode::remake);
                 bool loads = false;
                 const bool starts = begins(*package, one, loads);
                 CHECK((!starts || loads));
@@ -573,16 +574,16 @@ TEST_CASE("campaign start: what begins can be saved and loaded, for every kind o
     }
 }
 
-TEST_CASE("campaign start: with fixed stars the shape of the window is closed, too", "[campaign]") {
+TEST_CASE("campaign start: with fixed stars the shape of the galaxy is closed, too", "[campaign]") {
     const Campaign fixed = read(with_rules("\"open\": \"ask\"", true));
-    CHECK_FALSE(rule_is_open(fixed, sim::kFitWindow));
+    CHECK_FALSE(rule_is_open(fixed, "opt.galaxy.shape_16_9"));
     CHECK_FALSE(rule_is_open(fixed, "opt.galaxy.wide"));
     const Campaign free = read(with_rules("\"open\": \"ask\""));
-    CHECK(rule_is_open(free, sim::kFitWindow));
-    // By hand it needs a name: a save with "the window" would be another galaxy at every size of it.
+    CHECK(rule_is_open(free, "opt.galaxy.shape_16_9"));
+    // The shape "Window" of before (#1430) is no rule any more.
     const auto window = parse_choices(free, "rule=+opt.galaxy.fit_window", Level::normal);
     REQUIRE_FALSE(window);
-    CHECK(contains(window.error(), "name a shape instead"));
+    CHECK(contains(window.error(), "no rule option"));
     CHECK_FALSE(parse_choices(free, "rule=+opt.no.such", Level::normal).has_value());
 }
 

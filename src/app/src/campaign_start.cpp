@@ -349,9 +349,7 @@ private:
                 [self = shared_from_this()](std::string_view id) { return campaign::rule_is_open(self->c(), id); });
             if (c().open.open_rules_all && !campaign::has_fixed_stars(c())) {
                 screen->offer_galaxy_settings();
-                screen->follow_window([self = shared_from_this()](std::optional<std::uint8_t> number) {
-                    return shape_of_window(self->session_, self->size(), number);
-                });
+                screen->follow_dimensions(dimensions_of(session_));
             }
         }
         return std::unique_ptr<ui::Screen>{std::move(screen)};
@@ -370,11 +368,7 @@ private:
                 help, german ? "Diese Regeln passen nicht zusammen" : "These rules do not fit together",
                 valid.error()));
         }
-        // "Fits my window" ends here, so that all maps of the run have the same shape and a save names it.
         const int number = campaign::value_of(c(), choices_, StartOption::players);
-        sim::settle_shape(
-            *valid, shape_of_window(session_, size(),
-                                    number > 0 ? std::optional{static_cast<std::uint8_t>(number)} : std::nullopt));
         // How many empires there are to be, against the room these rules leave.
         const int most = sim::most_empires(size(), sim::galaxy_options_from(*valid));
         const int wanted = number > 0 ? number : campaign::fewest_players(c());

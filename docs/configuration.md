@@ -443,7 +443,6 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    opt.galaxy.farther_homes: Home systems farther apart
 ##    opt.galaxy.fewer_planets: Fewer planets
 ##    opt.galaxy.fewer_specials: Fewer special finds
-##    opt.galaxy.fit_window: Galaxy fits my window
 ##    opt.galaxy.five_planet_homes: Five planets at home
 ##    opt.galaxy.friendlier_climates: Friendlier climates
 ##    opt.galaxy.half_more_stars: One and a half times the stars
@@ -462,12 +461,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    opt.galaxy.rich_neighbour_planet: Stronger neighbour planet
 ##    opt.galaxy.richer_home_systems: Richer home systems
 ##    opt.galaxy.richer_minerals: Richer minerals
+##    opt.galaxy.shape_16_9: Galaxy for 16:9
+##    opt.galaxy.shape_21_9: Galaxy for 21:9
+##    opt.galaxy.shape_32_9: Galaxy for 32:9
 ##    opt.galaxy.smaller_planets: Smaller planets
 ##    opt.galaxy.star_cluster: Dense star cluster
 ##    opt.galaxy.triple_stars: Three times the stars
-##    opt.galaxy.wide: Galaxy for 16:9
-##    opt.galaxy.wide_21_9: Galaxy for 21:9
-##    opt.galaxy.wide_32_9: Galaxy for 32:9
 ##    opt.newgame.post_warp_start: Start with more technologies
 ##    opt.research.dearer_late_fields: Dearer late technologies
 ##    opt.research.keep_surplus: Surplus research is kept

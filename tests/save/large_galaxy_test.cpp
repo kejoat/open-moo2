@@ -8,12 +8,16 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <chrono>
+#include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -28,6 +32,8 @@
 #include "openmoo2/sim/ai_fleets.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
+#include "openmoo2/sim/galaxy_settings.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "synthetic_save.hpp"
@@ -682,18 +688,36 @@ TEST_CASE("large galaxy: an original-size game keeps the original's layout and e
     CHECK_FALSE(save::serialize_save(s, "small").has_value());
 }
 
-TEST_CASE("wide galaxy: a Remake rule change in no preset, off = the same galaxy", "[galaxy][large][wide]") {
-    const sim::RuleOptionDef* def = sim::find_rule_option(sim::rule_option_registry(), "opt.galaxy.wide");
-    REQUIRE(def != nullptr);
-    CHECK(sim::available_in(*def, sim::RuleMode::remake));
-    CHECK_FALSE(sim::available_in(*def, sim::RuleMode::classic));
-    CHECK(def->implemented);
-    CHECK_FALSE(def->recommended);
-    CHECK(sim::galaxy_options_from({"opt.galaxy.wide"}).shape == sim::GalaxyShape::wide_16_9);
+TEST_CASE("wide galaxy: Remake rule changes in no preset, never in Classic, off = the same galaxy (#1430)",
+          "[galaxy][large][wide]") {
+    const auto registry = sim::rule_option_registry();
+    using Shape = sim::GalaxyShape;
+    const std::vector<std::tuple<std::string, std::string, Shape>> shapes{
+        {"opt.galaxy.shape_16_9", "opt.galaxy.wide", Shape::wide_16_9},
+        {"opt.galaxy.shape_21_9", "opt.galaxy.wide_21_9", Shape::wide_21_9},
+        {"opt.galaxy.shape_32_9", "opt.galaxy.wide_32_9", Shape::wide_32_9}};
+    for (const auto& [now, before, shape] : shapes) {
+        INFO(now);
+        for (const std::string& id : {now, before}) {
+            const sim::RuleOptionDef* def = sim::find_rule_option(registry, id);
+            REQUIRE(def != nullptr);
+            CHECK(sim::available_in(*def, sim::RuleMode::remake));
+            CHECK_FALSE(sim::available_in(*def, sim::RuleMode::classic));
+            CHECK_FALSE(sim::validate_rule_options(registry, sim::RuleMode::classic, {id}).has_value());
+            CHECK(sim::validate_rule_options(registry, sim::RuleMode::remake, {id}).has_value());
+            CHECK(def->implemented);
+            CHECK_FALSE(def->recommended);
+            CHECK(sim::has_rule_line(*def) == (id == now));  // the one of before is offered no more
+            CHECK(sim::galaxy_options_from({id}).shape == shape);
+            CHECK(sim::galaxy_options_from({id}).shape_same_stars == (id == before));
+        }
+        CHECK_FALSE(sim::validate_rule_options(registry, sim::RuleMode::remake, {now, before}).has_value());
+    }
     CHECK_FALSE(sim::galaxy_options_from({}).wide());
+    CHECK(sim::find_rule_option(registry, "opt.galaxy.fit_window") == nullptr);
 }
 
-TEST_CASE("wide galaxy: the same stars and area in the shape of a wide window, every size", "[galaxy][large][wide]") {
+TEST_CASE("wide galaxy: the shapes of before, the same stars and area, every size", "[galaxy][large][wide]") {
     const auto inputs = synthetic_inputs();
     using Shape = sim::GalaxyShape;
     const Shape shape = GENERATE(Shape::wide_16_9, Shape::wide_21_9, Shape::wide_32_9);
@@ -705,6 +729,7 @@ TEST_CASE("wide galaxy: the same stars and area in the shape of a wide window, e
             plain.star_step = step;
             sim::GalaxyOptions on = plain;
             on.shape = shape;
+            on.shape_same_stars = true;
             const auto p = sim::galaxy_dimensions(rules().galaxy, size, plain);
             const auto d = sim::galaxy_dimensions(rules().galaxy, size, on);
             CHECK(d.stars == p.stars);
@@ -743,6 +768,177 @@ TEST_CASE("wide galaxy: the same stars and area in the shape of a wide window, e
             }
         }
     }
+}
+
+TEST_CASE("wide galaxy: as high and wider, with as many more stars, every size (#1430)", "[galaxy][large][wide]") {
+    using Shape = sim::GalaxyShape;
+    // The stars of the four sizes with the original's number, as the texts and the website say them.
+    const std::map<Shape, std::array<int, 4>> stars{{Shape::wide_16_9, {29, 52, 78, 102}},
+                                                    {Shape::wide_21_9, {39, 71, 106, 139}},
+                                                    {Shape::wide_32_9, {61, 110, 165, 217}}};
+    const std::map<Shape, double> wider{{Shape::wide_16_9, 1.44}, {Shape::wide_21_9, 1.96}, {Shape::wide_32_9, 3.0625}};
+    int full = 0;
+    for (const auto& [shape, count] : stars) {
+        for (std::uint8_t size = 0; size < 4; ++size) {
+            for (std::uint8_t step = 0; step < sim::kStarSteps; ++step) {
+                INFO(sim::shape_name(shape) << ", size " << int{size} << ", star step " << int{step});
+                sim::GalaxyOptions plain;
+                plain.star_step = step;
+                sim::GalaxyOptions on = plain;
+                on.shape = shape;
+                const auto p = sim::galaxy_dimensions(rules().galaxy, size, plain);
+                const auto d = sim::galaxy_dimensions(rules().galaxy, size, on);
+                CHECK((step > 0 || d.stars == count[size]));
+                CHECK(p.stars_wanted == p.stars);
+                CHECK(std::abs(d.stars_wanted - p.stars * wider.at(shape)) <= 0.5);
+                CHECK(d.stars == std::min(d.stars_wanted, sim::kMostStars));
+                // The room of a star is that of the original's shape, also when the galaxy cannot hold them all.
+                const double room = static_cast<double>(d.extent_x) * d.extent_y / d.stars;
+                const double before = static_cast<double>(p.extent_x) * p.extent_y / p.stars;
+                CHECK(std::abs(room / before - 1.0) < 0.02);
+                const double form = static_cast<double>(d.extent_x) / d.extent_y;
+                const double form_before = static_cast<double>(p.extent_x) / p.extent_y;
+                CHECK(std::abs(form / form_before / wider.at(shape) - 1.0) < 0.01);
+                CHECK((d.stars < d.stars_wanted || d.extent_y == p.extent_y));
+                full += d.stars < d.stars_wanted ? 1 : 0;
+                CHECK(d.scale == p.scale);
+                CHECK(d.cols * d.rows >= d.stars);
+                CHECK(sim::wide_galaxy(d.extent_x, d.extent_y));
+                CHECK(d.extent_x * 10 / d.whole_scale <= 506);
+                CHECK(d.extent_y * 10 / d.whole_scale <= 400);
+                CHECK(d.star_slots > sim::kOriginalStarSlots);  // no save of the original can hold it
+                CHECK(d.star_slots <= 255);
+            }
+        }
+    }
+    CHECK(full == 10);  // docs/design/large-galaxies.md names them
+}
+
+TEST_CASE("wide galaxy: neighbours stand as near as in the original's shape (#1430)", "[galaxy][large][wide]") {
+    const auto inputs = synthetic_inputs();
+    struct Mean {
+        double nearest = 0;  // from a star to the next one
+        double around = 0;   // stars within 6 parsecs of a home
+        double rival = 0;    // from a home to the next one
+        double least = 1;    // the part of the stars next to the home that has the fewest, against an equal share
+    };
+    const auto measure = [&](std::uint8_t size, sim::GalaxyShape shape) {
+        constexpr int kSeeds = 24;
+        Mean m;
+        for (int i = 0; i < kSeeds; ++i) {
+            auto gs = galaxy_settings(size, 8, (static_cast<std::uint32_t>(i) + 1U) * 2654435761U, false);
+            gs.options.shape = shape;
+            const auto g = sim::generate_galaxy(rules().galaxy, inputs, gs);
+            INFO((g ? std::string{} : g.error()));
+            REQUIRE(g.has_value());
+            const auto way = [&g](std::size_t a, std::size_t b) {
+                return std::hypot(g->stars[a].x - g->stars[b].x, g->stars[a].y - g->stars[b].y) / 30.0;
+            };
+            const std::size_t n = g->stars.size();
+            std::vector<std::size_t> homes;
+            for (const std::int32_t p : g->home_planets) {
+                homes.push_back(g->planets[static_cast<std::size_t>(p)].star);
+            }
+            std::vector<int> share(homes.size(), 0);
+            double sum = 0;
+            for (std::size_t a = 0; a < n; ++a) {
+                double best = 1e9;
+                for (std::size_t b = 0; b < n; ++b) {
+                    best = a == b ? best : std::min(best, way(a, b));
+                }
+                sum += best;
+                const auto next = std::ranges::min_element(homes, {}, [&](std::size_t h) { return way(a, h); });
+                ++share[static_cast<std::size_t>(next - homes.begin())];
+            }
+            m.nearest += sum / static_cast<double>(n) / kSeeds;
+            for (const std::size_t h : homes) {
+                double rival = 1e9;
+                for (std::size_t s = 0; s < n; ++s) {
+                    m.around += s != h && way(h, s) <= 6.0 ? 1.0 / (8 * kSeeds) : 0.0;
+                }
+                for (const std::size_t other : homes) {
+                    rival = other == h ? rival : std::min(rival, way(h, other));
+                }
+                m.rival += rival / (8 * kSeeds);
+            }
+            m.least = std::min(m.least, std::ranges::min(share) * 8.0 / static_cast<double>(n));
+        }
+        return m;
+    };
+    for (std::uint8_t size = 0; size < 4; ++size) {
+        const Mean before = measure(size, sim::GalaxyShape::original);
+        for (const sim::GalaxyShape shape :
+             {sim::GalaxyShape::wide_16_9, sim::GalaxyShape::wide_21_9, sim::GalaxyShape::wide_32_9}) {
+            const Mean now = measure(size, shape);
+            INFO("size " << int{size} << ", " << sim::shape_name(shape) << ": nearest " << now.nearest << " / "
+                         << before.nearest << ", around a home " << now.around << " / " << before.around
+                         << ", nearest rival " << now.rival << " / " << before.rival << ", least share " << now.least);
+            CHECK(std::abs(now.nearest / before.nearest - 1.0) < 0.04);
+            CHECK(now.around / before.around > 0.9);
+            CHECK(now.around / before.around < 1.3);
+            CHECK(now.rival > before.rival);  // the homes use the larger map
+            CHECK(now.least > 0.1);           // and none of them is squeezed in
+        }
+    }
+}
+
+namespace {
+
+// What stands in the galaxy, as one number.
+std::uint64_t number_of(const sim::GeneratedGalaxy& g) {
+    std::uint64_t h = 0xCBF29CE484222325ULL;
+    const auto add = [&h](std::int64_t v) { h = (h ^ static_cast<std::uint64_t>(v)) * 0x100000001B3ULL; };
+    add(g.width);
+    add(g.height);
+    for (const sim::GeneratedStar& s : g.stars) {
+        for (const int v : {int{s.name_index}, int{s.x}, int{s.y}, int{s.size}, int{s.special}, int{s.wormhole},
+                            static_cast<int>(s.spectral)}) {
+            add(v);
+        }
+    }
+    for (const sim::GeneratedPlanet& p : g.planets) {
+        for (const int v : {int{p.star}, int{p.kind}, int{p.size}, int{p.climate}, int{p.minerals}, int{p.special}}) {
+            add(v);
+        }
+    }
+    add(static_cast<std::int64_t>(g.draws));
+    return h;
+}
+
+}  // namespace
+
+// A campaign names the seed and the options of its maps, and its goals name their stars. The numbers come from the
+// program before #1430.
+TEST_CASE("wide galaxy: a campaign or a game that names a shape of before gets the map of before (#1430)",
+          "[galaxy][large][wide]") {
+    const auto inputs = synthetic_inputs();
+    const std::vector<std::pair<std::vector<std::string>, std::array<std::uint64_t, 4>>> maps{
+        {{"opt.galaxy.wide"},
+         {0x75E4FDF2EE33FAE8ULL, 0x8EA43F65A0367B1FULL, 0xA36F188F6678980BULL, 0x7E1E4C2A5B646D38ULL}},
+        {{"opt.galaxy.wide_21_9"},
+         {0xA106C689AE448564ULL, 0xE8E92624214DF023ULL, 0x55601BD988D0B72BULL, 0x1BBB35C4608BD90BULL}},
+        {{"opt.galaxy.wide_32_9"},
+         {0x4B44D115BA331105ULL, 0xFD562BF86CA0B6B2ULL, 0x5C26DB665DAFFAD6ULL, 0xE37221D321DC3B35ULL}},
+        {{"opt.galaxy.double_stars", "opt.galaxy.wide"},
+         {0x0E363FCE8A0247C7ULL, 0x613CED5B5FF6EB55ULL, 0x02E2A84E4DB92CDEULL, 0xDF3390CE495B74A9ULL}},
+        {{"fix.galaxy.generator_quirks", "fix.galaxy.nebula_mark", "opt.galaxy.wide_32_9"},
+         {0x4B44D115BA331105ULL, 0xFD562BF86CA0B6B2ULL, 0x5C26DB665DAFFAD6ULL, 0x82B2FD63193AE47EULL}},
+        {{"opt.galaxy.triple_stars", "opt.galaxy.star_cluster", "opt.galaxy.wide_21_9"},
+         {0xC7640AA83DDEDC15ULL, 0xD59392C072F9F102ULL, 0xFE05B1DB9DDEC1D8ULL, 0x9561260D810841A4ULL}},
+    };
+    for (const auto& [ids, numbers] : maps) {
+        for (std::uint8_t size = 0; size < 4; ++size) {
+            auto gs = galaxy_settings(size, 5, 1430U + size, false);
+            gs.options = sim::galaxy_options_from(ids);
+            const auto g = sim::generate_galaxy(rules().galaxy, inputs, gs);
+            REQUIRE(g.has_value());
+            INFO(ids.back() << ", size " << int{size} << ", " << g->stars.size() << " stars");
+            CHECK(number_of(*g) == numbers[size]);
+        }
+    }
+    // A save and a recording keep the name, and what it means with it.
+    const auto registry = sim::rule_option_registry();
+    CHECK(std::ranges::count(sim::read_saved_options(registry, {"opt.galaxy.wide_32_9"}), "opt.galaxy.wide_32_9") == 1);
 }
 
 TEST_CASE("wide galaxy: turns, the Remake save and its shape, no original save", "[galaxy][large][wide][save]") {
@@ -1066,15 +1262,16 @@ TEST_CASE("more stars: every size, step and shape can be opened, played and load
                                          "opt.galaxy.triple_stars"};
     for (std::uint8_t size = 0; size < 4; ++size) {
         for (const std::string& step : steps) {
-            for (const bool wide : {false, true}) {
+            for (const char* shape :
+                 {"", "opt.galaxy.wide", "opt.galaxy.shape_16_9", "opt.galaxy.shape_21_9", "opt.galaxy.shape_32_9"}) {
                 std::vector<std::string> options;
                 if (!step.empty()) {
                     options.push_back(step);
                 }
-                if (wide) {
-                    options.emplace_back("opt.galaxy.wide");
+                if (*shape != '\0') {
+                    options.emplace_back(shape);
                 }
-                INFO("size " << int{size} << ", step '" << step << "', wide " << wide);
+                INFO("size " << int{size} << ", step '" << step << "', shape '" << shape << "'");
                 auto built = save::build_new_game_save(make_input(3, size, 1150, options), "size");
                 REQUIRE(built.has_value());
                 REQUIRE(save::read_galaxy_block(*built, "size").has_value());
@@ -1175,18 +1372,20 @@ TEST_CASE("more stars: time of a turn in the largest galaxy", "[.turn-perf]") {
     }
 }
 
-// The widest map there is: every table and limit has to take it (#1083).
+// The widest map there is, and with the most stars: every table and limit has to take it (#1083, #1430).
 TEST_CASE("galaxy shapes: the widest galaxy, 32:9 with three times the stars, is played, saved and loaded",
           "[galaxy][large][wide][save]") {
-    const auto in = make_input(8, 3, 0x13572468, {"opt.galaxy.triple_stars", "opt.galaxy.wide_32_9"});
+    const auto in = make_input(8, 3, 0x13572468, {"opt.galaxy.triple_stars", "opt.galaxy.shape_32_9"});
     auto built = save::build_new_game_save(in, "widest");
     REQUIRE(built.has_value());
     const auto block = save::read_galaxy_block(*built, "widest");
     INFO((block ? std::string{} : block.error().message));
     REQUIRE(block.has_value());
-    CHECK(block->galaxy_width == 4781);
-    CHECK(block->galaxy_height == 1234);
-    CHECK(block->whole_galaxy_scale == 95);
+    CHECK(built->star_count == sim::kMostStars);
+    CHECK(built->star_count == 254);
+    CHECK(block->galaxy_width == 5220);
+    CHECK(block->galaxy_height == 1347);
+    CHECK(block->whole_galaxy_scale == 104);
     auto state = save::to_turn_state(*built, "widest");
     REQUIRE(state.has_value());
     const sim::TurnRules tr = turn_rules();
@@ -1206,4 +1405,57 @@ TEST_CASE("galaxy shapes: the widest galaxy, 32:9 with three times the stars, is
     const auto again = save::to_game_save(*parsed, "widest");
     REQUIRE(again.has_value());
     CHECK(save::read_galaxy_block(*again, "widest").has_value());
+}
+
+// Not part of a normal run (hidden tag): 100 turns of computer empires in the huge galaxy of every shape (#1430).
+TEST_CASE("wide galaxy: time of 100 turns in every shape", "[.wide-turns]") {
+    using Clock = std::chrono::steady_clock;
+    constexpr int kControl = 0x28, kTurns = 100;
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto tr = sim::TurnRules::from_rule_file(*file);
+    REQUIRE(tr.has_value());
+    std::cout << "| Empires | Shape | Stars | 100 turns, s | Turns 1 to 20, ms | Turns 81 to 100, ms | Longest, ms | "
+                 "Colonies | Ships |\n";
+    for (const std::uint8_t empires : {std::uint8_t{5}, std::uint8_t{8}}) {
+        for (const std::vector<std::string>& ids : {std::vector<std::string>{},
+                                                    {"opt.galaxy.shape_16_9"},
+                                                    {"opt.galaxy.shape_21_9"},
+                                                    {"opt.galaxy.shape_32_9"},
+                                                    {"opt.galaxy.triple_stars"}}) {
+            auto built = save::build_new_game_save(make_input(empires, 3, 0x2468ACE0, ids), "time");
+            REQUIRE(built.has_value());
+            auto state = save::to_turn_state(*built, "time");
+            REQUIRE(state.has_value());
+            state->players.w8(0, kControl, 0);  // no human
+            std::vector<double> ms;
+            for (int turn = 0; turn < kTurns; ++turn) {
+                const auto begin = Clock::now();
+                REQUIRE(sim::run_turn(*state, *tr).ok);
+                ms.push_back(std::chrono::duration<double, std::milli>(Clock::now() - begin).count());
+                state->effects.clear();
+            }
+            CHECK(state->stars.faults() == 0);
+            CHECK(state->planets.faults() == 0);
+            const auto mean = [&ms](int from, int to) {
+                double sum = 0;
+                for (int k = from; k < to; ++k) {
+                    sum += ms[static_cast<std::size_t>(k)];
+                }
+                return sum / (to - from);
+            };
+            int colonies = 0, ships = 0;
+            for (int c = 0; c < state->num_colonies; ++c) {
+                colonies += state->colonies.i8(c, 0) >= 0 ? 1 : 0;
+            }
+            for (int s = 0; s < state->num_ships; ++s) {
+                ships += state->ships.u8(s, 0x64) < 5 ? 1 : 0;  // not a free record
+            }
+            std::cout << "| " << int{empires} << " | " << (ids.empty() ? "original" : ids.front()) << " | "
+                      << state->num_stars << " | " << mean(0, kTurns) * kTurns / 1000 << " | " << mean(0, 20) << " | "
+                      << mean(80, 100) << " | " << std::ranges::max(ms) << " | " << colonies << " | " << ships
+                      << " |\n";
+        }
+    }
 }

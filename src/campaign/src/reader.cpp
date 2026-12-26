@@ -1490,11 +1490,7 @@ private:
                     continue;
                 }
                 const sim::RuleOptionDef* def = sim::find_rule_option(registry, id);
-                if (id == sim::kFitWindow) {
-                    problem(o.line, std::format("the rule option {} depends on the player's window, and the maps of a "
-                                                "campaign are the same for everybody; name a shape instead",
-                                                shown(id)));
-                } else if (def == nullptr || !sim::selectable_in(*def, sim::RuleMode::remake)) {
+                if (def == nullptr || !sim::selectable_in(*def, sim::RuleMode::remake)) {
                     problem(o.line, std::format("the rule option {} {}", shown(id),
                                                 def == nullptr ? "does not exist" : "cannot be switched on yet"));
                 } else {

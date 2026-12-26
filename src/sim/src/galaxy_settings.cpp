@@ -79,17 +79,15 @@ constexpr std::array<GalaxySetting, 10> kSettings{{
      4},
     {"Shape",
      "Form",
-     "The same stars and area, the map gets wider and lower. Window: the shape that suits your window at the start, "
-     "16:9 from 4 empires on, 21:9 from 5, 32:9 from 8 in a large or huge galaxy, with a random number the original's.",
-     "Gleiche Sterne und Fläche, die Karte wird breiter und niedriger. Fenster: die Form, die beim Start zu deinem "
-     "Fenster passt, 16:9 ab 4 Reichen, 21:9 ab 5, 32:9 ab 8 in einer großen oder riesigen Galaxie, bei zufälliger "
-     "Zahl die des Originals.",
+     "A wide galaxy is as high as the original's and wider, with as many more stars: nearly 1.5 times for 16:9, twice "
+     "for 21:9, 3 times for 32:9. The stars stand as far apart as before.",
+     "Eine breite Galaxie ist so hoch wie die des Originals und breiter, mit entsprechend mehr Sternen: knapp "
+     "1,5-mal so viele bei 16:9, doppelt so viele bei 21:9, dreimal bei 32:9. Ihre Abstände bleiben gleich.",
      {{{"", "Original", "Original"},
-       {"opt.galaxy.wide", "16:9", "16:9"},
-       {"opt.galaxy.wide_21_9", "21:9", "21:9"},
-       {"opt.galaxy.wide_32_9", "32:9", "32:9"},
-       {kFitWindow, "Window", "Fenster"}}},
-     5},
+       {"opt.galaxy.shape_16_9", "16:9", "16:9", "opt.galaxy.wide"},
+       {"opt.galaxy.shape_21_9", "21:9", "21:9", "opt.galaxy.wide_21_9"},
+       {"opt.galaxy.shape_32_9", "32:9", "32:9", "opt.galaxy.wide_32_9"}}},
+     4},
 }};
 
 }  // namespace
@@ -112,7 +110,7 @@ std::span<const GalaxySetting> galaxy_settings() noexcept {
 const GalaxySetting* galaxy_setting_of(std::string_view id) noexcept {
     for (const GalaxySetting& s : kSettings) {
         for (const GalaxySettingStep& step : s.steps) {
-            if (!id.empty() && step.id == id) {
+            if (!id.empty() && (step.id == id || step.earlier == id)) {
                 return &s;
             }
         }
@@ -120,32 +118,16 @@ const GalaxySetting* galaxy_setting_of(std::string_view id) noexcept {
     return nullptr;
 }
 
-// The nearest shape by its ratio: the limits lie at the geometric means of 1.27, 1.82, 2.48 and 3.87.
-GalaxyShape shape_for_window(std::int32_t width, std::int32_t height, std::uint8_t size,
-                             std::optional<std::uint8_t> empires) noexcept {
-    const auto wider_than = [&](std::int64_t hundredths) { return std::int64_t{width} * 100 > height * hundredths; };
-    constexpr std::uint8_t kLargeGalaxy = 2;
-    constexpr int kEnoughFor16 = 4, kEnoughFor21 = 5, kEnoughFor32 = 8;  // not an empire
-    const int number = empires.value_or(0);
-    if (wider_than(310) && size >= kLargeGalaxy && number >= kEnoughFor32) {
-        return GalaxyShape::wide_32_9;
-    }
-    if (wider_than(212) && number >= kEnoughFor21) {
-        return GalaxyShape::wide_21_9;
-    }
-    return wider_than(152) && number >= kEnoughFor16 ? GalaxyShape::wide_16_9 : GalaxyShape::original;
-}
-
 std::string_view shape_option(GalaxyShape shape) noexcept {
     switch (shape) {
         case GalaxyShape::original:
             break;
         case GalaxyShape::wide_16_9:
-            return "opt.galaxy.wide";
+            return "opt.galaxy.shape_16_9";
         case GalaxyShape::wide_21_9:
-            return "opt.galaxy.wide_21_9";
+            return "opt.galaxy.shape_21_9";
         case GalaxyShape::wide_32_9:
-            return "opt.galaxy.wide_32_9";
+            return "opt.galaxy.shape_32_9";
     }
     return {};
 }
@@ -155,23 +137,39 @@ std::string_view shape_name(GalaxyShape shape) noexcept {
     return kNames.at(static_cast<std::size_t>(shape));
 }
 
-bool settle_shape(std::vector<std::string>& enabled, GalaxyShape shape) {
-    if (std::erase(enabled, kFitWindow) == 0) {
-        return false;
+// The options of before, by the steps that replace them.
+bool earlier_shape(std::string_view id) noexcept {
+    return !id.empty() && std::ranges::any_of(kSettings, [&](const GalaxySetting& s) {
+        return std::ranges::any_of(s.steps, [&](const GalaxySettingStep& step) { return step.earlier == id; });
+    });
+}
+
+bool renew_shapes(std::vector<std::string>& ids) {
+    constexpr std::string_view kWindow = "opt.galaxy.fit_window";
+    bool any = false;
+    for (std::string& id : ids) {
+        std::string_view now;
+        if (id == kWindow) {
+            now = shape_option(GalaxyShape::wide_16_9);
+        } else if (earlier_shape(id)) {
+            const GalaxySetting& setting = *galaxy_setting_of(id);
+            now = std::ranges::find(setting.steps, std::string_view{id}, &GalaxySettingStep::earlier)->id;
+        }
+        if (!now.empty()) {
+            OPENMOO2_LOG_DEBUG("sim", "galaxy settings: the kept choice {} is {} now", id, now);
+            id = now;
+            any = true;
+        }
     }
-    if (const std::string_view id = shape_option(shape); !id.empty()) {
-        enabled.emplace_back(id);
-        std::sort(enabled.begin(), enabled.end());
-        enabled.erase(std::unique(enabled.begin(), enabled.end()), enabled.end());
-    }
-    return true;
+    return any;
 }
 
 // The step the enabled ids select.
 std::size_t galaxy_setting_step(const GalaxySetting& setting, const std::vector<std::string>& enabled) noexcept {
     for (std::size_t i = 0; i < setting.count; ++i) {
-        const std::string_view id = setting.steps[i].id;
-        if (!id.empty() && std::find(enabled.begin(), enabled.end(), id) != enabled.end()) {
+        const GalaxySettingStep& step = setting.steps[i];
+        if (std::ranges::any_of(
+                enabled, [&](const std::string& id) { return !id.empty() && (id == step.id || id == step.earlier); })) {
             return i;
         }
     }

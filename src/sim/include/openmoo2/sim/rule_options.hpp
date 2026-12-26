@@ -76,7 +76,7 @@ struct RuleChoice {
 [[nodiscard]] std::span<const RuleChoice> rule_choices() noexcept;
 [[nodiscard]] const RuleChoice* rule_choice_of(std::string_view id) noexcept;  // null: an ordinary switch
 // Stands on a line of its own wherever rules are listed or counted: every ordinary option, and the first one of a rule
-// with more than two ways.
+// with more than two ways. Not the wide galaxies of before (earlier_shape): a list names them only when they are on.
 [[nodiscard]] bool has_rule_line(const RuleOptionDef& def) noexcept;
 // The way a list of enabled ids chooses, and the change to another one; the list stays sorted.
 [[nodiscard]] std::size_t rule_choice_way(const RuleChoice& choice, const std::vector<std::string>& enabled) noexcept;

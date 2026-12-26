@@ -48,11 +48,15 @@ public:
     // As RulesScreen::follow_language.
     void follow_language(std::function<Language()> now) { language_now_ = std::move(now); }
     [[nodiscard]] Language language() const noexcept { return language_; }
-    // A new game (#1083): the shape "fits my window" gives with the window as it is now and so many empires (none = a
-    // random number); the text about the shape says it.
-    void follow_window(sim::ShapeNow now) { shape_now_ = std::move(now); }
-    // The sentence about the chosen shape: what the window gives now, or what a 32:9 galaxy is like. Empty = nothing.
+    // How large the galaxy gets with the tables of the game (#1430); without it the window names no number of stars.
+    void follow_dimensions(sim::DimensionsOf of) { dimensions_ = std::move(of); }
+    // The number of stars: "110 stars", or of all four sizes where none is chosen yet (the settings).
+    [[nodiscard]] std::string stars_words() const;
+    // Behind the text about the shape: what a 32:9 galaxy is like. Empty = nothing.
     [[nodiscard]] std::string shape_note() const;
+    // Behind the texts about the stars and the shape: that the galaxy cannot hold as many stars as the settings ask
+    // for.
+    [[nodiscard]] std::string full_note() const;
 
 private:
     struct Place {
@@ -72,6 +76,7 @@ private:
     }
     void fit_empires();  // after a change of the galaxy
     [[nodiscard]] std::size_t rows() const noexcept;
+    [[nodiscard]] std::vector<sim::GalaxyDimensions> galaxies() const;  // of the chosen size, or of all four
     void draw_empires(NativePainter& painter) const;
 
     std::shared_ptr<const ConsoleArt> art_;
@@ -79,12 +84,12 @@ private:
     Accept accept_;
     LiveLanguage language_{};  // unless language_now_ says it
     std::function<Language()> language_now_{};
-    sim::ShapeNow shape_now_{};
+    sim::DimensionsOf dimensions_{};
     std::size_t cursor_ = 0;  // the setting that is explained
     ButtonRow buttons_;       // back, original, accept; with the number of empires its two arrows
     FrameSides sides_;
     std::optional<sim::EmpireRoom> room_{};
-    std::uint8_t size_ = 0;
+    std::uint8_t size_ = 0;  // with room_
     std::function<void(const sim::EmpireRoom&)> keep_{};
 };
 
