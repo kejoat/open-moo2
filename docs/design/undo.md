@@ -17,6 +17,7 @@ this turn, one after the other. A message names what came back. When there is no
 | any word with another empire: proposals, treaties, war, gifts, demands, answers to requests | the other side has heard it |
 | an order that drew a random number (scrapping a ship another empire built, for example) | the player has seen the result |
 | a message of another empire after the turn heard, the answer to a leader's offer, a second choice of race picks | asked only once |
+| a change of the game's rules (#1094) | the orders were given under the old ones; the way back is the kept game |
 | a loaded or new game, a change no order made | it is another game |
 
 The orders given in the windows after a turn (the research choice, the lists of the colonies without a project) can be taken back on the map (#1229). The windows that only
