@@ -41,6 +41,8 @@ struct RunState {
     int done = 0;   // turns the run has ended
     // What wants the player after the turn that just ended, in the order the windows come (set by record_turn_events).
     std::vector<PendingStop> pending{};
+    // The stars own ships reached in the turn that just ended (set by note_arrivals, only while a run is active).
+    std::vector<std::uint16_t> arrived{};
     // Why the last run ended, in both languages, until the map is in front and has shown it once.
     std::string note_english{};
     std::string note_german{};

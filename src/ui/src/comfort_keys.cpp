@@ -82,7 +82,7 @@ constexpr std::array<KeyHelp, 43> kHelp{{
     {"E", "E", "Fleet: explore by itself", "Flotte: selbst erkunden", &ComfortFeatures::scouts},
     {"F", "F", "Ship design: fill free slots", "Schiffsentwurf: freie Plätze füllen", &ComfortFeatures::design_fill,
      "design_fill"},
-    {"M G D V", "M G D V", "List: morale, growth, distance, people", "Liste: Moral, Wachstum, Abstand, Volk",
+    {"M G D V", "M G D V", "List: morale, growth, distance, people", "Liste: Moral, Wachstum, Entfernung, Volk",
      &ComfortFeatures::screen_keys},
     {"N / K", "N / K", "Leaders, wide: names / card", "Anführer, breit: Namen / Steckbrief",
      &ComfortFeatures::screen_keys, "leaders_page"},  // keys of that screen alone, not the fleet's N and K

@@ -17,6 +17,7 @@
 #include "openmoo2/core/message_log.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_message.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
 
 namespace openmoo2::app {
@@ -62,6 +63,14 @@ void note_known_fleets(Session& session);
 // Reads the state of `session.save` (after a turn, before its windows) and the session's pending reports. Changes
 // nothing.
 [[nodiscard]] CollectedTurn collect_turn_events(Session& session);
+
+// What a record of the turn summary stops a run as, whether the summary opens or not; `none` = it only tells.
+[[nodiscard]] StopCause record_cause(const sim::Message& record) noexcept;
+
+// During a run of turns: remembers the stars where a ship of the viewer that was under way in `before` is in orbit now.
+// The report of the original tells the first arrival at a star only. Called by end_turn before the program gives orders
+// of its own.
+void note_arrivals(Session& session, const save::SaveFile& before);
 
 // Whether the player's settings make `cause` stop a run (the questions always do).
 [[nodiscard]] bool stop_wanted(StopCause cause, const ComfortFeatures& settings) noexcept;

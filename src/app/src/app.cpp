@@ -3233,6 +3233,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - turn_started).count());
     session.save = std::move(next);
     remember_jobs(session, session.save, state->job_memory);
+    note_arrivals(session, *before);
     if (campaign) {
         store_campaign_turn(session, std::move(*campaign));
     }

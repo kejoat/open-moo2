@@ -124,37 +124,30 @@ std::string colony_planet(Session& s, const sim::TurnState& ts, int colony) {
                                             static_cast<std::uint16_t>(planet)));
 }
 
-// The kind, place and stop of a record of the turn summary.
-struct RecordClass {
-    EventKind kind = EventKind::event;
-    bool battle = false;
-};
-// Which kind of event a summary record is, and whether it is a battle.
-RecordClass classify(const sim::Message& m) {
+// Which kind of event a summary record is.
+EventKind record_kind(const sim::Message& m) {
     using K = sim::MessageKind;
     switch (static_cast<K>(m.kind)) {
         case K::colony:
-            return {m.u8(3) == static_cast<int>(sim::ColonyNote::annihilated) ? EventKind::fleet : EventKind::colony,
-                    m.u8(3) == static_cast<int>(sim::ColonyNote::annihilated)};
+            return m.u8(3) == static_cast<int>(sim::ColonyNote::annihilated) ? EventKind::fleet : EventKind::colony;
         case K::treasury:
-            return {EventKind::colony, false};
+            return EventKind::colony;
         case K::ship_scrapped:
-            return {EventKind::fleet, false};
         case K::colony_lost:
         case K::retreat_losses:
-            return {EventKind::fleet, true};
+            return EventKind::fleet;
         case K::spy_lost:
         case K::defending_spies_lost:
         case K::spy_caught:
-            return {EventKind::spy, false};
+            return EventKind::spy;
         case K::treaty:
-            return {EventKind::diplomacy, false};
+            return EventKind::diplomacy;
         case K::artifacts:
-            return {EventKind::research, false};
+            return EventKind::research;
         case K::leader_dismissed:
-            return {EventKind::leader, false};
+            return EventKind::leader;
         default:
-            return {EventKind::event, false};
+            return EventKind::event;
     }
 }
 
@@ -199,6 +192,21 @@ std::vector<FleetAt> fleets_at_colonies(Session& session) {
         }
     }
     return out;
+}
+
+// The own ships that reached a star in a run of turns: a reason to stop, no message. A first arrival has its report.
+void add_own_arrivals(Session& session, Sink& sink) {
+    for (const std::uint16_t star : session.run.arrived) {
+        const bool told = std::ranges::any_of(sink.out.events, [star](const CollectedEvent& e) {
+            return e.cause == StopCause::arrival && e.event.number == star;
+        });
+        if (!told) {
+            sink.add(EventKind::fleet, EventPlace::star, star,
+                     fmt(tr(session, "Ships have arrived at {}.", "Schiffe sind bei {} angekommen."),
+                         star_name(session, star)),
+                     StopCause::arrival, false);
+        }
+    }
 }
 
 // Fleets of others at a star with a colony of the viewer, as far as the viewer sees them; new ones become an event.
@@ -259,6 +267,59 @@ TurnEvent news_event(const Session& session, const sim::TurnState& state, const 
         event.number = other;
     }
     return event;
+}
+
+// What a summary record stops a run as. The events that go on for several turns stop it by their news only.
+StopCause record_cause(const sim::Message& record) noexcept {
+    using K = sim::MessageKind;
+    switch (static_cast<K>(record.kind)) {
+        case K::colony: {
+            const auto note = static_cast<sim::ColonyNote>(record.u8(3));  // a rising may cost the colony
+            return note == sim::ColonyNote::annihilated || note == sim::ColonyNote::rising ? StopCause::battle
+                                                                                           : StopCause::none;
+        }
+        case K::colony_lost:
+        case K::retreat_losses:
+        case K::ship_scrapped:
+            return StopCause::battle;
+        case K::spy_lost:
+        case K::defending_spies_lost:
+        case K::spy_caught:
+            return StopCause::spy;
+        case K::treaty:
+            return StopCause::diplomacy;
+        case K::leader_dismissed:
+            return StopCause::leader;
+        case K::monster_born:
+        case K::monster_left:
+            return StopCause::event;
+        case K::warp_beast:  // byte 7: the ship it took was the reader's; without one it is told every turn
+            return record.i16(2) != -1 && record.u8(7) != 0 ? StopCause::battle : StopCause::none;
+        default:
+            return StopCause::none;
+    }
+}
+
+// Own ships that were on their way before the turn and are in orbit after it.
+void note_arrivals(Session& session, const save::SaveFile& before) {
+    std::vector<std::uint16_t>& arrived = session.run.arrived;
+    arrived.clear();
+    if (!session.run.active || !session.save) {
+        return;
+    }
+    constexpr std::uint8_t kInOrbit = 0, kUnderWay = 1, kOrdered = 2;
+    const std::size_t slots = std::min(before.ships.size(), session.save->ships.size());
+    for (std::size_t n = 0; n < slots; ++n) {
+        const save::Ship& was = before.ships[n];
+        const save::Ship& now = session.save->ships[n];
+        const bool same = was.owner == session.viewer && now.owner == was.owner && now.name == was.name;
+        if (same && (was.mode == kUnderWay || was.mode == kOrdered) && now.mode == kInOrbit &&
+            now.star_or_trip < session.save->stars.size() &&
+            std::ranges::find(arrived, now.star_or_trip) == arrived.end()) {
+            arrived.push_back(now.star_or_trip);
+        }
+    }
+    OPENMOO2_LOG_DEBUG("app", "run of turns: own ships arrived at {} stars", arrived.size());
 }
 
 // Does the player's setting stop a run of turns for this cause?
@@ -372,10 +433,9 @@ CollectedTurn collect_turn_events(Session& session) {
                     continue;
                 }
                 const sim::Message m = sim::message_from_bytes(records[i]);
-                const RecordClass c = classify(m);
                 const bool colony = messages[i].colony >= 0;
-                sink.add(c.kind, colony ? EventPlace::colony : EventPlace::none, colony ? messages[i].colony : 0,
-                         data_name(session, (*texts)[i]), c.battle ? StopCause::battle : StopCause::none);
+                sink.add(record_kind(m), colony ? EventPlace::colony : EventPlace::none,
+                         colony ? messages[i].colony : 0, data_name(session, (*texts)[i]), record_cause(m));
             }
         } else {
             OPENMOO2_LOG_WARN("app", "events of the turn: summary texts: {}", texts ? "wrong count" : texts.error());
@@ -386,7 +446,8 @@ CollectedTurn collect_turn_events(Session& session) {
     }
     // The windows that look at the game (they open only while the reports of the turn are not through).
     if (!session.rules || state->stardate == kFirstStardate || ((state->reports_done >> viewer) & 1) != 0) {
-        add_foreign_fleets(session, sink);  // they are no window: a turn without any can bring them too
+        add_own_arrivals(session, sink);  // they are no window: a turn without any can bring them too
+        add_foreign_fleets(session, sink);
         return std::move(sink.out);
     }
     const auto rules = play_rules(session);
@@ -572,6 +633,7 @@ CollectedTurn collect_turn_events(Session& session) {
             break;
         }
     }
+    add_own_arrivals(session, sink);
     add_foreign_fleets(session, sink);
     return std::move(sink.out);
 }
@@ -636,7 +698,7 @@ void tell_second_place(Session& session) {
                                 "The automatic save is in the file CLOSED: slot 10 was not free. CONTINUE in the main "
                                 "menu finds it.",
                                 "Der automatische Spielstand liegt in der Datei CLOSED: Platz 10 war nicht frei. "
-                                "CONTINUE im Hauptmenü findet ihn.")});
+                                "FORTSETZEN im Hauptmenü findet ihn.")});
 }
 
 // Fills the log and the run's stop list; skipped with several humans or when nobody asks.

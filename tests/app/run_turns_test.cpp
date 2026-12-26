@@ -259,6 +259,47 @@ TEST_CASE("run turns: every reason the player wants stops it, a reason switched 
     CHECK(app::run_after_turn(g.session, true) == false);
 }
 
+TEST_CASE("run turns: an own ship that arrives stops a run, at a star visited before as well (#1373)", "[app][run]") {
+    constexpr std::size_t kShip = 2, kTo = 7;
+    Game g;
+    setup(g, "openmoo2-run-arrive");
+    // Not with a whole turn: in the made-up game it ends the game and gives the ship to somebody else.
+    const auto game = [&g](std::uint8_t mode, std::uint16_t star) {
+        auto save = std::make_shared<save::SaveFile>(*g.session.save);
+        for (save::Ship& s : save->ships) {
+            s.mode = save::kShipFreeMode;
+        }
+        save->header.stardate_x10 = 35001;
+        save::Ship& ship = save->ships[kShip];
+        ship.owner = static_cast<std::uint8_t>(g.session.viewer);
+        ship.mode = mode;
+        ship.star_or_trip = star;
+        return save;
+    };
+    const auto arrivals_after = [&g](const save::SaveFile& before, const std::shared_ptr<save::SaveFile>& now) {
+        g.session.save = now;
+        app::note_arrivals(g.session, before);
+        app::record_turn_events(g.session);
+        return std::ranges::count(g.session.run.pending, app::StopCause::arrival, &app::PendingStop::cause);
+    };
+    const auto there = game(0, kTo);
+    g.session.run.active = true;
+    g.session.run.limit = 10;
+    g.session.run.done = 1;
+    for (const std::uint8_t under_way : {std::uint8_t{1}, std::uint8_t{2}}) {
+        CHECK(arrivals_after(*game(under_way, 500 + kTo), there) == 1);
+        CHECK_FALSE(app::run_after_turn(g.session, true));
+        g.session.run.active = true;
+    }
+    CHECK(arrivals_after(*there, there) == 0);                            // it stays there
+    CHECK(arrivals_after(*game(1, 500 + kTo), game(1, 500 + kTo)) == 0);  // still on its way
+    const auto lost = game(0, kTo);
+    lost->ships[kShip].owner = 1;
+    CHECK(arrivals_after(*game(1, 500 + kTo), lost) == 0);
+    g.session.run.active = false;  // outside a run nobody asks
+    CHECK(arrivals_after(*game(1, 500 + kTo), there) == 0);
+}
+
 TEST_CASE("run turns: not with more than one human, not in Classic, not when switched off", "[app][run]") {
     Game many;
     setup(many, "openmoo2-run-many");

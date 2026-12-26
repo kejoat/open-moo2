@@ -7,6 +7,7 @@
 // the same game as single turns whose windows are clicked away. Runs when MOO2_LBX_DIR names the data folder and
 // OPENMOO2_TURN_WINDOW_CASES the case file of tests/app/turn_windows_data_test.cpp (the third word of a line is a
 // save).
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -21,7 +22,9 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/sim/turn_reports.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
@@ -142,7 +145,14 @@ TEST_CASE("the events of a turn equal the windows the program shows", "[app][log
             return it == events.end() ? 0 : it->second;
         };
         const int arrivals = count(app::StopCause::arrival, EventKind::fleet);
-        const int statements = count(app::StopCause::diplomacy, EventKind::diplomacy);
+        // A treaty and a dismissed leader are records of the summary: they stop a run too, but have no window (#1373).
+        const auto statements = static_cast<int>(std::ranges::count_if(turn.events, [](const app::CollectedEvent& e) {
+            return e.cause == app::StopCause::diplomacy && e.event.place == EventPlace::empire;
+        }));
+        const auto records = save::queued_messages(*g.session.save, g.session.viewer);
+        const auto dismissed = static_cast<int>(std::ranges::count_if(records, [](const sim::MessageRecord& r) {
+            return app::record_cause(sim::message_from_bytes(r)) == app::StopCause::leader;
+        }));
         const int requests = count(app::StopCause::question, EventKind::diplomacy);
         int joins = 0;  // an officer at an arrival: his notice opens first, then the report again
         for (const app::CollectedEvent& e : turn.events) {
@@ -151,7 +161,7 @@ TEST_CASE("the events of a turn equal the windows the program shows", "[app][log
         for (const app::CollectedEvent& e : turn.events) {
             CHECK((e.event.text.empty() || e.event.text.front() != ' '));  // no blank in front of a line (#293)
         }
-        const int levels = count(app::StopCause::leader, EventKind::leader) - joins;
+        const int levels = count(app::StopCause::leader, EventKind::leader) - joins - dismissed;
         const int spies = count(app::StopCause::spy, EventKind::spy);
         if (count(app::StopCause::question, EventKind::colony) + count(app::StopCause::question, EventKind::research) +
                 count(app::StopCause::question, EventKind::fleet) + count(app::StopCause::question, EventKind::leader) +

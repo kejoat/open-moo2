@@ -513,7 +513,7 @@ game_enemy_moves = false
 # Only in the Remake.
 stop_arrivals = true
 
-# Running turns stops when a fleet of another empire is new at a star with your colony.
+# Running turns stops when a fleet of another empire flies to a star with your colony, and when it is there.
 # Values: true or false. Default: true. Example: stop_fleets = false
 # Only in the Remake.
 stop_fleets = true
@@ -567,7 +567,8 @@ build_lists = true
 # Only in the Remake.
 scouts = true
 
-# U on the map, a colony or the colonies list takes back the last order of the turn. Your own keys: key_undo.
+# U takes back the last order of the turn: map, fleet window, colony, lists of colonies and planets, leaders,
+# races. Your own keys: key_undo.
 # Values: true or false. Default: true. Example: undo_orders = false
 # Only in the Remake.
 undo_orders = true
@@ -775,8 +776,8 @@ natural_names = true
 
 # --- Help and search ---
 
-# A short explanation where the pointer rests: fleets and figures of the map, a colony, the colonies list, the
-# message log and the menus.
+# A short explanation where the pointer rests: the map, a colony, the colonies list, the leaders, a battle,
+# the message log, the menus and a new game.
 # Values: true or false. Default: true. Example: tooltips = false
 # Only in the Remake.
 tooltips = true

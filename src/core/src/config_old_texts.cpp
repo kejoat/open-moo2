@@ -215,6 +215,11 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     "#  * fix.ui.race_selection_custom_button: Custom race button and picture",
     "#  * fix.ui.redraw_bounds_checks: Redraw bounds checks",
     "#    opt.newgame.post_warp_start: Post-warp start",
+    // Until 2026-12-26 (#1373).
+    "# U on the map, a colony or the colonies list takes back the last order of the turn. Your own keys: key_undo.",
+    "# A short explanation where the pointer rests: fleets and figures of the map, a colony, the colonies list, the\n"
+    "# message log and the menus.",
+    "# Running turns stops when a fleet of another empire is new at a star with your colony.",
 });
 
 }  // namespace

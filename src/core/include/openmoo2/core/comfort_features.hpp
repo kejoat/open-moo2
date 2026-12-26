@@ -197,8 +197,10 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "Schätzt grob, wie ein Kampf ausgeht, nach dem, was du weißt: bei der Wahl des Angriffs und am Flottenfenster, "
      "wenn der Zeiger auf einem Stern mit Gegnern steht."},
     {"undo_orders", &ComfortFeatures::undo_orders, "Take back orders", "Befehle zurücknehmen",
-     "{undo} on the map, a colony or the colonies list takes back the last order of the turn.",
-     "{undo} auf der Karte, bei einer Kolonie oder in der Kolonieliste nimmt den letzten Befehl zurück."},
+     "{undo} takes back the last order of the turn: map, fleet window, colony, lists of colonies and planets, leaders, "
+     "races.",
+     "{undo} nimmt den letzten Befehl zurück: Karte, Flottenfenster, Kolonie, Kolonie- und Planetenliste, Anführer, "
+     "Völker."},
     {"replays", &ComfortFeatures::replays, "Record the game", "Spiel aufzeichnen",
      "Records the game in its save; {replay} on the map plays it again, only to watch. Off: no new recording begins, "
      "one "
@@ -209,10 +211,10 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "Ask before a turn ends while a colony builds nothing or no research is chosen.",
      "Fragt vor dem Ende eines Spielzugs nach, wenn eine Kolonie nichts baut oder keine Forschung gewählt ist."},
     {"tooltips", &ComfortFeatures::tooltips, "Tooltips", "Kurzhilfen",
-     "A short explanation where the pointer rests: fleets and figures of the map, a colony, the colonies list, the "
-     "message log and the menus.",
-     "Eine kurze Erklärung, wo der Zeiger ruht: Flotten und Werte der Karte, eine Kolonie, die Kolonieliste, das "
-     "Meldungsprotokoll und die Menüs."},
+     "A short explanation where the pointer rests: the map, a colony, the colonies list, the leaders, a battle, the "
+     "message log, the menus and a new game.",
+     "Eine kurze Erklärung, wo der Zeiger ruht: Karte, Kolonie, Kolonieliste, Anführer, Kampf, Meldungsprotokoll, "
+     "Menüs und neues Spiel."},
     {"edge_scroll", &ComfortFeatures::edge_scroll, "Scroll the map at the edge", "Karte am Rand verschieben",
      "The zoomed galaxy map scrolls while the pointer touches the edge of the window.",
      "Die vergrößerte Sternenkarte verschiebt sich, solange der Zeiger den Fensterrand berührt."},
@@ -285,8 +287,8 @@ inline constexpr auto kComfortFlags = std::to_array<ComfortFlag>({
      "Running turns stops when one of your ships has arrived at a star.",
      "Der Durchlauf hält an, wenn eines deiner Schiffe an einem Stern angekommen ist."},
     {"stop_fleets", &ComfortFeatures::stop_fleets, "Fleets of others", "Fremde Flotten",
-     "Running turns stops when a fleet of another empire is new at a star with your colony.",
-     "Der Durchlauf hält an, wenn eine fremde Flotte neu an einem Stern mit deiner Kolonie steht."},
+     "Running turns stops when a fleet of another empire flies to a star with your colony, and when it is there.",
+     "Der Durchlauf hält an, wenn eine fremde Flotte zu einem Stern mit deiner Kolonie fliegt und wenn sie dort ist."},
     {"stop_battles", &ComfortFeatures::stop_battles, "Battles", "Kämpfe",
      "Running turns stops after a battle, a lost colony or lost ships.",
      "Der Durchlauf hält nach einem Kampf, einer verlorenen Kolonie oder verlorenen Schiffen an."},

@@ -157,6 +157,36 @@ TEST_CASE("turn events: the line about a sabotage leads to the colony where it h
     CHECK(told == 1);
 }
 
+// The switches name these; with the summary switched off nothing else stops a run for them (#1373).
+TEST_CASE("turn events: a record of the summary stops a run as what the switches name", "[app][log]") {
+    using app::StopCause;
+    using sim::ColonyNote;
+    using sim::MessageKind;
+    const auto cause = [](MessageKind kind) { return app::record_cause(sim::make_message(kind)); };
+    CHECK(cause(MessageKind::treaty) == StopCause::diplomacy);
+    CHECK(cause(MessageKind::leader_dismissed) == StopCause::leader);
+    for (const MessageKind kind : {MessageKind::spy_lost, MessageKind::defending_spies_lost, MessageKind::spy_caught}) {
+        CHECK(cause(kind) == StopCause::spy);
+    }
+    for (const MessageKind kind : {MessageKind::colony_lost, MessageKind::retreat_losses, MessageKind::ship_scrapped}) {
+        CHECK(cause(kind) == StopCause::battle);
+    }
+    CHECK(cause(MessageKind::monster_born) == StopCause::event);
+    CHECK(cause(MessageKind::monster_left) == StopCause::event);
+    // Told again in every turn they last: they must not stop every turn.
+    for (const MessageKind kind : {MessageKind::flux, MessageKind::anomaly, MessageKind::treasury, MessageKind::joke}) {
+        CHECK(cause(kind) == StopCause::none);
+    }
+    CHECK(app::record_cause(sim::beast_message(0xFFFF, 0, 0xFF, 0, true)) == StopCause::none);
+    CHECK(app::record_cause(sim::beast_message(4, 0, 0xFF, 0, false)) == StopCause::none);
+    CHECK(app::record_cause(sim::beast_message(4, 0, 0xFF, 0, true)) == StopCause::battle);
+    CHECK(app::record_cause(sim::colony_message(ColonyNote::rising, 1)) == StopCause::battle);
+    CHECK(app::record_cause(sim::colony_message(ColonyNote::annihilated, 1)) == StopCause::battle);
+    for (const ColonyNote note : {ColonyNote::produced, ColonyNote::plague, ColonyNote::boom, ColonyNote::comet}) {
+        CHECK(app::record_cause(sim::colony_message(note, 1)) == StopCause::none);
+    }
+}
+
 TEST_CASE("turn events: the program's own report has readable umlauts in the log", "[app][log]") {
     app::Session s = game();
     s.language = Language::german;

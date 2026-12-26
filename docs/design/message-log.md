@@ -14,9 +14,10 @@ one empire that is played (`Session::viewer`):
 |---|---|---|---|
 | the news of the random events (`collect_turn_reports`, with the place its story names) | events | colony, star or empire | events |
 | a wave of invaders | events | none | events |
-| the records of the turn summary (`save::queued_messages`, worded by `ui::summary_texts`) | colonies, fleets, spies, diplomacy, research, leaders, events by the kind of the record | the colony the record names | a lost colony, a battle: battles; else the summary |
+| the records of the turn summary (`save::queued_messages`, worded by `ui::summary_texts`) | colonies, fleets, spies, diplomacy, research, leaders, events by the kind of the record | the colony the record names | what its switch names (below); else the summary |
 | a finished research field | research | none | a question |
-| a ship arrived (the arrival report), an officer waits there | fleets, leaders | star | arrivals, leaders |
+| a ship arrived at a star for the first time (the arrival report), an officer waits there | fleets, leaders | star | arrivals, leaders |
+| any other arrival of an own ship, only while turns run (`note_arrivals`) | no line in the log | - | arrivals |
 | a leader reached a new level | leaders | none | leaders |
 | what the spies did | spies | none, or the colony | spies |
 | an empire speaks / asks | diplomacy | empire | diplomacy / a question |
@@ -25,6 +26,10 @@ one empire that is played (`Session::viewer`):
 | a fleet of another empire is new at a star with a colony, or on its way to it | fleets | fleet | other fleets |
 | a notice of the program (a failed auto-save), the end of the game | events | none | always |
 
+- **Records of the summary** stop a run by what they are, also when the summary is switched off or shows serious messages only
+  (`record_cause`, #1373): a treaty = diplomacy; a dismissed leader = leaders; a lost or caught spy = spies; a lost colony, a
+  rising, lost, scrapped or swallowed own ships = battles; a monster that is born or leaves = events. What is told again in every
+  turn it lasts (the flux, an anomaly, a plague, a boom, a comet) stops nothing here: its news did when it began.
 - The texts are the ones the windows show: the player's own E and R strings with the names filled in, the summary rows
   of the turn summary. Where a window shows a scene without a sentence (a message of an empire, a finished field) the
   log has a short sentence of its own, in English and German. Texts of the game stay out of the repository: the log
@@ -130,8 +135,8 @@ front again with no further window of the turn to come, so it never covers the c
   turn. A run **never answers a question**.
 - **The warning before a turn** (`turn_warning`, on by default since #433) asks once, before the run starts; YES starts
   the run, which then goes on without it. A colony that runs out of work later stops the run as above.
-- **By the settings** (each a switch, all on by default): `stop_arrivals`, `stop_fleets` (a new fleet of another empire
-  at a colony), `stop_battles`, `stop_diplomacy` (messages and contact), `stop_leaders`, `stop_spies`, `stop_events`,
+- **By the settings** (each a switch, all on by default): `stop_arrivals` (an own ship that was under way
+  is in orbit now, at any star), `stop_fleets` (a new fleet of another empire at a colony or on its way there), `stop_battles`, `stop_diplomacy` (messages and contact), `stop_leaders`, `stop_spies`, `stop_events`,
   `stop_summary` (the turn summary would open; the original's own switches for it decide that).
 - **The limit**: `run_limit` turns at most (1 to 100, default 20; the settings offer 5 to 100). The turn that reaches it
   is shown as after a single turn.

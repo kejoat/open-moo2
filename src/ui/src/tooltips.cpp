@@ -27,7 +27,7 @@ constexpr std::int32_t kListIconPitch = 18;
 // Count of the colonists in one job.
 std::string job_line(const sim::ColonyView& view, std::size_t job, Language language) {
     static constexpr std::array<std::array<std::string_view, sim::kJobCount>, 2> kJobs{
-        {{"Farmers", "Workers", "Scientists"}, {"Bauern", "Arbeiter", "Forschende"}}};
+        {{"Farmers", "Workers", "Scientists"}, {"Bauern", "Arbeiter", "Wissenschaftler"}}};
     const auto count = std::ranges::count_if(
         view.pops, [&](const sim::PopSight& p) { return p.job == static_cast<std::uint8_t>(job) && p.employed; });
     return std::format("{}: {}", kJobs[language == Language::german ? 1 : 0][job], count);
@@ -124,7 +124,7 @@ std::string map_panel_tooltip(render::Point at, render::Size canvas, const sim::
         case ValueBox::food:
             return de ? std::format("Nahrung: {:+} pro Spielzug", v.food) : std::format("Food: {:+} a turn", v.food);
         case ValueBox::freighters:
-            return de ? std::format("Frachtschiffe: {} von {} frei", v.freighters_free, v.freighters)
+            return de ? std::format("Frachter: {} von {} frei", v.freighters_free, v.freighters)
                       : std::format("Freighters: {} of {} free", v.freighters_free, v.freighters);
         case ValueBox::research:
             return de ? std::format("Forschung: {} Punkte pro Spielzug\nKlick: Projekt wählen", v.research)
