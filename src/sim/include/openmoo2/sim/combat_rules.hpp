@@ -66,6 +66,7 @@ struct CombatRules {
     bool fix_captured_on_the_way = false;            // fix.leaders.captured_on_the_way (#816)
     bool fix_monster_news = false;                   // fix.events.monster_news: also when nobody is left (#825)
     bool fix_waste_for_all = false;                  // fix.events.waste_for_all (#826)
+    bool distance_counts_more = false;               // opt.combat.distance_counts_more (#731)
     BlackHoleTie black_hole_tie{};                   // opt.combat.black_holes_* (#756)
     bool officers_help_fighters = false;             // opt.combat.officers_help_fighters (#760)
     std::array<std::int32_t, 6> ground_no_player{};  // armour a, b, rifle a, b, shield a, b of a side that is no player

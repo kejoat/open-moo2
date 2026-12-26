@@ -164,14 +164,15 @@ int TacticalBattle::target_legal(int weapon, int mods, int t, int flag) const {
 
 // ---- expected damage (0xec0de, 0x290da, 0x28eae, 0x289c4) ---------------------------------------------------------
 // Sum over the 100 hit rolls of the damage that passes the shield: 100 times the expected damage of one beam.
-int TacticalBattle::actual_expected_damage(int dmin, int dmax, int threshold, int diff, int shield) noexcept {
+int TacticalBattle::actual_expected_damage(int dmin, int dmax, int threshold, int diff, int shield,
+                                           int first) noexcept {
     std::int64_t total = 0;
     if (dmax <= shield) {
         return 0;
     }
     const std::int64_t span = static_cast<std::int64_t>(dmax) + 1 - dmin;
     const std::int64_t den = 100 - static_cast<std::int64_t>(threshold);
-    for (int roll = 1; roll <= 100; ++roll) {
+    for (int roll = first; roll <= 100; ++roll) {
         const std::int64_t v = roll >= 96 ? 100 : std::min<std::int64_t>(static_cast<std::int64_t>(roll) + diff, 100);
         if (v < threshold) {
             continue;
@@ -229,6 +230,7 @@ int TacticalBattle::expected_beam_damage(int a, int k, int t, int units, int rng
     int diff = 0;
     int pct = 100;
     int thr = 0;
+    int first = 1;
     // Range band, hit bonus and damage percent of a beam weapon, and the attacker's advantage over the defence.
     if (w_kind(w) == 0) {
         // the estimate reads the range tables up to band 12 (the words after them, see TacticalRules::range_tail)
@@ -266,6 +268,7 @@ int TacticalBattle::expected_beam_damage(int a, int k, int t, int units, int rng
         } else {
             diff = att - S.i16(t, sf::beam_defence);
         }
+        first = c_.least_throw(diff, hit, wflags);
     }
     // The damage limits with the ordnance bonus; against the planet halved and reduced by its shield.
     const int owner = S.u8(a, sf::owner);
@@ -288,7 +291,7 @@ int TacticalBattle::expected_beam_damage(int a, int k, int t, int units, int rng
         lo = std::max<std::int64_t>(lo, 0);
         hi = std::max<std::int64_t>(hi, 0);
     }
-    const std::int64_t e = actual_expected_damage(static_cast<int>(lo), static_cast<int>(hi), thr, diff, shield);
+    const std::int64_t e = actual_expected_damage(static_cast<int>(lo), static_cast<int>(hi), thr, diff, shield, first);
     return s32(e * s16(units));
 }
 

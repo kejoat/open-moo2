@@ -285,7 +285,9 @@ public:
     [[nodiscard]] int best_armour(int owner) const;
     [[nodiscard]] int best_ship_shield(int owner) const;
     // The computer player's estimates: damage, target worth, retreat, role and fire target.
-    [[nodiscard]] static int actual_expected_damage(int dmin, int dmax, int threshold, int diff, int shield) noexcept;
+    // `first`: the smallest throw that can hit (Combat::least_throw).
+    [[nodiscard]] static int actual_expected_damage(int dmin, int dmax, int threshold, int diff, int shield,
+                                                    int first = 1) noexcept;
     // `here`: rng is how far apart the two are now, not a range the computer thinks about.
     [[nodiscard]] int expected_slot_damage(int a, int k, int t, int is_stack, int rng, bool here = true);
     [[nodiscard]] int target_value(int a, int t, int with_range);
