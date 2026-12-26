@@ -114,6 +114,19 @@ TEST_CASE("leader words: the numbers are those of the rules", "[ui][leaders]") {
     CHECK(at(46, 5).find('5') == std::string::npos);  // no known effect, no number
 }
 
+TEST_CASE("leader words: the skill for more damage names every weapon it counts for (#1381, #760)", "[ui][leaders]") {
+    constexpr std::uint8_t kMoreDamage = 34;
+    const auto words = [](const std::vector<std::string>& switches, Language language) {
+        sim::LeaderRules rules = leader_rules();
+        sim::apply_rule_fixes(rules, switches);
+        return ui::skill_words(rules, kMoreDamage, {.kind = 0, .level = 1, .at_post = true}, language);
+    };
+    CHECK(words({}, Language::english) == "Beams, missiles, torpedoes and bombs of the fleet do 10% more damage.");
+    CHECK(words({}, Language::german).starts_with("Strahlen, Raketen, Torpedos und Bomben der Flotte wirken 10% "));
+    const std::vector<std::string> on{"opt.combat.officers_help_fighters"};
+    CHECK(words(on, Language::english) == "The weapons of the fleet and its fighters do 10% more damage.");
+}
+
 TEST_CASE("leader words: what works at the post only says so", "[ui][leaders]") {
     const sim::LeaderRules rules = leader_rules();
     const ui::SkillHolder there{.kind = 1, .level = 0, .at_post = true, .star = "Here"};

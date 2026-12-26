@@ -124,8 +124,8 @@ std::string words(const sim::LeaderRules& rules, std::uint8_t skill, const Skill
                 return de ? std::format("Die Waffen der Flotte und ihrer Jäger wirken {}% stärker", value)
                           : std::format("The weapons of the fleet and its fighters do {}% more damage", value);
             }
-            return de ? std::format("Raketen, Torpedos und Bomben der Flotte wirken {}% stärker", value)
-                      : std::format("Missiles, torpedoes and bombs of the fleet do {}% more damage", value);
+            return de ? std::format("Strahlen, Raketen, Torpedos und Bomben der Flotte wirken {}% stärker", value)
+                      : std::format("Beams, missiles, torpedoes and bombs of the fleet do {}% more damage", value);
         case research_points:
             return de ? std::format("Bringt je Spielzug {} Forschungspunkte", value)
                       : std::format("Adds {} research points every turn", value);
