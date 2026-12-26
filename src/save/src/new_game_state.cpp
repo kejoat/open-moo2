@@ -159,6 +159,10 @@ public:
             layout_.planet_slots = static_cast<std::size_t>(d.planet_slots);
         }
         layout_.wide = in_.settings.players > kPlayerSlots;  // more than 8 empires: record layout 2
+        if (in_.room_for_ships && !layout_.original()) {
+            layout_.colony_slots = layout_.planet_slots;  // one for every planet
+            layout_.ship_slots = static_cast<std::size_t>(sim::kMostShipSlots);
+        }
         if (auto err = check()) {
             return Unexpected{*err};
         }
@@ -166,8 +170,10 @@ public:
         if (layout_.wide) {
             es_.players =
                 sim::RecordTable(static_cast<int>(layout_.player_size()), static_cast<int>(layout_.player_slots()));
-            es_.colonies = sim::RecordTable(static_cast<int>(layout_.colony_size()), static_cast<int>(kColonySlots));
         }
+        es_.colonies =
+            sim::RecordTable(static_cast<int>(layout_.colony_size()), static_cast<int>(layout_.colony_slots));
+        es_.ships = sim::RecordTable(sim::kShipRecord, static_cast<int>(layout_.ship_slots));
         es_.planets = sim::RecordTable(sim::kPlanetRecord, static_cast<int>(layout_.planet_slots));
         es_.num_players = in_.settings.players;
         es_.difficulty = in_.settings.difficulty;
@@ -190,9 +196,10 @@ public:
         }
         OPENMOO2_LOG_DEBUG("save",
                            "new game state: {} empires, {} stars, {} planets, {} colonies, {} ships, start level {}, "
-                           "star slots {}",
+                           "{} star, {} colony and {} ship slots",
                            players(), in_.galaxy.stars.size(), in_.galaxy.planets.size(), es_.num_colonies,
-                           es_.num_ships, in_.settings.tech_level, layout_.star_slots);
+                           es_.num_ships, in_.settings.tech_level, layout_.star_slots, layout_.colony_slots,
+                           layout_.ship_slots);
         return flatten();
     }
 
@@ -641,7 +648,7 @@ private:
     void colonies() {
         const sim::GeneratedGalaxy& g = in_.galaxy;
         auto& co = es_.colonies;
-        for (int c = 0; c < static_cast<int>(kColonySlots); ++c) {
+        for (int c = 0; c < co.count(); ++c) {
             co.w8(c, kCOwner, 0xFF);
             co.w8(c, kCReserved, 0xFF);
             co.w16(c, kCPlanet, 0xFFFF);
@@ -782,7 +789,7 @@ private:
     // ---- ships --------------------------------------------------------------------------------------------------
     void clear_ships() {
         auto& sh = es_.ships;
-        for (int i = 0; i < static_cast<int>(kShipSlots); ++i) {
+        for (int i = 0; i < sh.count(); ++i) {
             sh.w8(i, kShMode, kShipFreeMode);
             sh.w16(i, kShStar, 0xFFFF);  // free slots: no destination, no officer
             sh.w16(i, 0x74, 0xFFFF);
@@ -792,7 +799,7 @@ private:
 
     void monsters() {
         for (const auto& [star, owner] : in_.galaxy.monster_list) {
-            if (es_.num_ships < static_cast<int>(kShipSlots)) {
+            if (es_.num_ships < es_.ships.count()) {
                 write_monster(es_.num_ships++, star, owner);
             }
         }
