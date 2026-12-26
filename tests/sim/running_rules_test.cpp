@@ -45,6 +45,23 @@ TEST_CASE("running rules: every switch has a mark; without one it is locked and 
     CHECK(check_running_marks(more).find("belongs to no switch") != std::string::npos);
 }
 
+TEST_CASE("running rules: the ways of one rule are open or locked together (#1094, #756)", "[sim][rules][running]") {
+    const auto registry = rule_option_registry();
+    for (const RuleChoice& choice : rule_choices()) {
+        INFO(choice.name_en);
+        const std::string_view one = choice.ways[1].id;
+        const std::string_view other = choice.ways[2].id;
+        CHECK(running_mark(one) == running_mark(other));
+        // From one way to the other, by a click and by a preset: never both.
+        Ids rules{std::string{one}};
+        set_rule_choice(rules, choice, 2);
+        CHECK(rule_changes({std::string{one}}, rules).on == Ids{std::string{other}});
+        CHECK(rule_changes({std::string{one}}, rules).off == Ids{std::string{one}});
+        CHECK(with_open_ones(registry, {std::string{one}}, rules) == rules);
+        CHECK(validate_rule_options(registry, RuleMode::remake, rules).has_value());
+    }
+}
+
 TEST_CASE("running rules: what the making of a game has settled is locked (#1094)", "[sim][rules][running]") {
     for (const RuleOptionDef& d : rule_option_registry()) {
         INFO(d.id);
