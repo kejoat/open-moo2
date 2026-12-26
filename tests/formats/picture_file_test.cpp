@@ -133,7 +133,9 @@ TEST_CASE("picture files: too large, rare and unknown files are refused with the
                                             {"jpeg-cmyk", PictureFault::unsupported},
                                             {"jpeg-12-bit", PictureFault::unsupported},
                                             {"jpeg-arithmetic", PictureFault::unsupported},
-                                            {"jpeg-no-height", PictureFault::unsupported}}) {
+                                            {"jpeg-no-height", PictureFault::unsupported},
+                                            {"webp-animated", PictureFault::unsupported},
+                                            {"bmp-jpeg-inside", PictureFault::unsupported}}) {
         INFO(file.name);
         const Bytes bytes = test::picture_seed(file.name);
         REQUIRE_FALSE(bytes.empty());
@@ -146,6 +148,11 @@ TEST_CASE("picture files: too large, rare and unknown files are refused with the
         CHECK(picture.error().fault == file.fault);
         CHECK_FALSE(picture.error().detail.empty());
     }
+    // Whole from its first mark to its last, but with nothing between them that is a picture.
+    const auto empty = formats::decode_picture(test::picture_seed("jpeg-no-picture"));
+    REQUIRE_FALSE(empty);
+    CHECK(empty.error().fault == PictureFault::damaged);
+    CHECK(empty.error().detail == "JPEG without picture data");
     // The library has a limit of its own for the largest numbers of a BMP.
     CHECK_FALSE(formats::picture_size(test::picture_seed("bmp-huge")));
     for (const std::string text : {"", "x", "BM", "GIF89a", "\xFF\xD8\xFF", "a text that is no picture at all"}) {

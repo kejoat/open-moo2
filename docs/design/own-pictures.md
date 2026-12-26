@@ -35,14 +35,14 @@ The other scenes have folders beside it, need no text file, and are switched off
 | `.png` | 8 bits for each colour, not interlaced | 16 bits, interlaced |
 | `.jpg`, `.jpeg` | colour and grey, also progressive ones | colours for printing (CMYK), 12 bits, lossless, arithmetic coding |
 | `.webp` | with and without loss | animations |
-| `.bmp`, `.tga` | the usual ones, also packed | rare variants |
+| `.bmp`, `.tga` | the usual ones, also packed | rare variants, a BMP with a JPEG or PNG inside |
 | `.gif` | the first picture of an animation | the other pictures |
 
 - **Two files with the same name:** the first of this order wins: PNG, `.jpg`, `.jpeg`, WebP, BMP, TGA, GIF. With `16x9.png` and `16x9.jpg` in the folder only the PNG
   is used, even when it is damaged. Large and small letters count as the same. The log names the file that was left out.
 - The content decides how a file is read, not its ending: a JPEG named `.png` works.
-- The picture is shown as it is stored. A note "turn me" of a camera and colour profiles are not followed, and transparent places are not see-through.
-- **A picture that cannot be used** gives the usual painting. The first one in a run of the program is named in a box, in English or German, with the reason and what
+- The picture is shown as it is stored. A note "turn me" of a camera and colour profiles are not followed, and transparent places are not see-through (in a GIF they are black).
+- **A picture that cannot be used** is left out: another one of the folder is shown, or the usual painting. The first one in a run of the program is named in a box, in English or German, with the reason and what
   helps; the log names all of them. The same goes for a damaged PNG.
 
 ## Which picture, and where
@@ -164,7 +164,7 @@ Found by our own test on 2026-12-26, before the library was in any release: a pa
   pointer is not null, and drop checks. `-fno-delete-null-pointer-checks` for this one file forbids that in every Linux build (`src/formats/CMakeLists.txt`). Found by the fuzzer, 2026-12-26.
 - **How it stays so.** The test "what lies in memory behind the end of a file is never read" reads every cut file with different bytes behind it, in every format; it fails in an optimised build
   without the line above. The memory check on Linux cannot find such a fault, because it runs without optimisation and with another compiler. So these tests have to run in an optimised build of
-  every compiler we ship with, after each new version of the library or of a compiler ([`../release.md`](../release.md)).
+  every compiler we ship with (the server does it for Linux with every run, for Windows only while it builds the packages), after each new version of the library or of a compiler ([`../release.md`](../release.md)).
 
 ## Limits of the trial
 
