@@ -1053,51 +1053,6 @@ ContinueGame continue_slot(const Session& session, SaveSlot slot) {
     return {.slot = std::move(slot)};
 }
 
-std::optional<SaveSlot> newer_error_save(const Session& session, const ContinueGame& found) {
-    if (session.save_dir.empty() || session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
-        return std::nullopt;  // the original continues with slot 10 alone
-    }
-    const fs::path file =
-        find_file(files_of(session.save_dir), std::format("{}{}", kErrorSaveName, save::kRemakeSuffix));
-    if (file.empty()) {
-        return std::nullopt;
-    }
-    std::error_code ec;
-    const fs::file_time_type when = fs::last_write_time(file, ec);
-    const auto newer_than = [&](const SaveSlot& slot) {
-        return slot.state == SlotState::empty || when > fs::last_write_time(slot.file, ec);
-    };
-    if (!newer_than(found.slot) || (found.instead_of && !newer_than(*found.instead_of))) {
-        return std::nullopt;
-    }
-    SaveSlot slot = read_save_slot(file, kAutoSaveSlot);
-    if (slot.state != SlotState::ready) {
-        OPENMOO2_LOG_WARN("app", "continue: the game saved after an error is left out: {}", slot.problem);
-        return std::nullopt;
-    }
-    return slot;
-}
-
-std::string error_save_question(const Session& session, const SaveSlot& after_error, const ContinueGame& found) {
-    const bool de = session.language == Language::german;
-    const std::string date = stardate_text(session, after_error.stardate_x10);
-    std::string text =
-        de ? std::format(
-                 "Ein Fehler hat OpenMOO2 beendet. Die Partie wurde dabei gespeichert: Sternzeit {}. Der "
-                 "Fehler kann wiederkommen. Mit dieser Partie weiterspielen?",
-                 date)
-           : std::format(
-                 "An error ended OpenMOO2. The game was saved then: stardate {}. The error may come back. Go "
-                 "on with this game?",
-                 date);
-    if (found.slot.state == SlotState::ready) {
-        const std::string other = stardate_text(session, found.slot.stardate_x10);
-        text += de ? std::format(" NEIN lädt den letzten automatischen Spielstand: Sternzeit {}.", other)
-                   : std::format(" NO loads the last automatic save: stardate {}.", other);
-    }
-    return text;
-}
-
 std::string older_game_question(const Session& session, const ContinueGame& found) {
     const bool de = session.language == Language::german;
     const SaveSlot& newer = found.instead_of ? *found.instead_of : found.slot;
@@ -1121,36 +1076,101 @@ std::string older_game_question(const Session& session, const ContinueGame& foun
               : std::format("{} There is an older save: {}, stardate {}. Load it?", why, other, date);
 }
 
-std::string further_state_question(const Session& session, const FurtherState& further) {
+namespace {
+
+// How far a state is. In a campaign the map comes first, for a later map begins with the first date again; the attempt
+// at it when `beside`, a state on the same map, has another one.
+std::string state_words(const Session& session, const GameProgress& p, bool campaign, const GameProgress& beside) {
     const bool de = session.language == Language::german;
-    // In a campaign the map comes first, for a later map begins with the first date again.
-    const auto state = [&](const GameProgress& p) {
-        const std::string date = stardate_text(session, p.stardate);
-        if (!further.campaign) {
-            return de ? std::format("Sternzeit {}", date) : std::format("stardate {}", date);
-        }
-        const bool attempts =
-            further.progress.maps == further.chosen.maps && further.progress.attempt != further.chosen.attempt;
-        const std::string attempt =
-            attempts ? (de ? std::format(", Versuch {}", p.attempt) : std::format(", attempt {}", p.attempt)) : "";
-        return de ? std::format("Karte {}{}, Sternzeit {}", p.maps + 1, attempt, date)
-                  : std::format("map {}{}, stardate {}", p.maps + 1, attempt, date);
-    };
+    const std::string date = stardate_text(session, p.stardate);
+    if (!campaign) {
+        return de ? std::format("Sternzeit {}", date) : std::format("stardate {}", date);
+    }
+    std::string attempt;
+    if (p.maps == beside.maps && p.attempt != beside.attempt) {
+        attempt = de ? std::format(", Versuch {}", p.attempt) : std::format(", attempt {}", p.attempt);
+    }
+    return de ? std::format("Karte {}{}, Sternzeit {}", p.maps + 1, attempt, date)
+              : std::format("map {}{}, stardate {}", p.maps + 1, attempt, date);
+}
+
+// ", played on 24 Dec at 22:10"; empty when the time is not known.
+std::string played_words(const Session& session, const fs::path& file) {
     constexpr std::array<std::string_view, 12> kMonths{"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                                        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-    std::string played;
-    if (const auto t = file_time(further.file); t && t->month >= 1 && t->month <= 12) {
-        played = de ? std::format(", gespielt am {}.{}. um {}:{:02}", t->day, t->month, t->hour, t->minute)
-                    : std::format(", played on {} {} at {}:{:02}", t->day,
-                                  kMonths.at(static_cast<std::size_t>(t->month) - 1), t->hour, t->minute);
+    const auto t = file_time(file);
+    if (!t || t->month < 1 || t->month > 12) {
+        return {};
     }
+    return session.language == Language::german
+               ? std::format(", gespielt am {}.{}. um {}:{:02}", t->day, t->month, t->hour, t->minute)
+               : std::format(", played on {} {} at {}:{:02}", t->day,
+                             kMonths.at(static_cast<std::size_t>(t->month) - 1), t->hour, t->minute);
+}
+
+}  // namespace
+
+std::string newer_state_question(const Session& session, const NewerState& newer, const fs::path& chosen) {
+    using Kind = NewerState::Kind;
+    const bool de = session.language == Language::german;
+    const FurtherState& s = newer.state;
+    const std::string file = content::to_utf8(s.file.filename());
+    const std::string state = state_words(session, s.progress, s.campaign, newer.same ? s.chosen : s.progress);
+    const std::string played = played_words(session, s.file);
+    const std::string older = state_words(session, s.chosen, s.campaign && newer.same, s.progress);
+    // What NO opens; nothing when that is not known.
+    std::string no;
+    if (newer.same) {
+        no = de ? std::format(" NEIN lädt den älteren Spielstand: {}.", older)
+                : std::format(" NO loads the older save: {}.", older);
+    } else if (!newer.chosen_ruler.empty()) {
+        no = de ? std::format(" NEIN lädt eine andere Partie: {}, {}.", newer.chosen_ruler, older)
+                : std::format(" NO loads another game: {}, {}.", newer.chosen_ruler, older);
+    }
+    switch (newer.kind) {
+        case Kind::further:
+            return further_state_question(session, s);
+        case Kind::after_error:
+            return (de ? std::format("Ein Fehler hat OpenMOO2 beendet. Die Partie wurde dabei gespeichert: {}. Der "
+                                     "Fehler kann wiederkommen. Mit dieser Partie weiterspielen?",
+                                     state)
+                       : std::format(
+                             "An error ended OpenMOO2. The game was saved then: {}. The error may come back. Go "
+                             "on with this game?",
+                             state)) +
+                   no;
+        case Kind::same_game:
+            return de ? std::format(
+                            "{} ist ein neuerer Spielstand dieser Partie: {}{}. In {}: {}. Mit dem neueren "
+                            "weiterspielen?",
+                            file, state, played, content::to_utf8(chosen.filename()), older)
+                      : std::format("{} is a newer save of this game: {}{}. In {}: {}. Go on with the newer one?", file,
+                                    state, played, content::to_utf8(chosen.filename()), older);
+        case Kind::other_game:
+            return (de ? std::format("Zuletzt hast du diese Partie gespielt: {}, {}{}. Damit weiterspielen?",
+                                     newer.ruler, state, played)
+                       : std::format("This is the game you played last: {}, {}{}. Go on with it?", newer.ruler, state,
+                                     played)) +
+                   no;
+        case Kind::alone:
+            break;
+    }
+    return de ? std::format("Der letzte Spielstand ist {}: {}, {}{}. Damit weiterspielen?", file, newer.ruler, state,
+                            played)
+              : std::format("The last save is {}: {}, {}{}. Go on with it?", file, newer.ruler, state, played);
+}
+
+std::string further_state_question(const Session& session, const FurtherState& further) {
+    const bool de = session.language == Language::german;
+    const std::string there = state_words(session, further.progress, further.campaign, further.chosen);
+    const std::string chosen = state_words(session, further.chosen, further.campaign, further.progress);
+    const std::string played = played_words(session, further.file);
     return de ? std::format(
                     "Du warst in dieser {} schon weiter: {}{}. Dein letzter Spielstand: {}. Mit dem späteren "
                     "weiterspielen?",
-                    further.campaign ? "Kampagne" : "Partie", state(further.progress), played, state(further.chosen))
+                    further.campaign ? "Kampagne" : "Partie", there, played, chosen)
               : std::format("You were already further in this {}: {}{}. Your last save: {}. Go on with the later one?",
-                            further.campaign ? "campaign" : "game", state(further.progress), played,
-                            state(further.chosen));
+                            further.campaign ? "campaign" : "game", there, played, chosen);
 }
 
 void remember_own_file(const Session& session, const fs::path& file, save::SaveContent content, GameIdentity game,
