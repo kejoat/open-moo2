@@ -2,6 +2,21 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q116",
+			"when": "later",
+			"issue": 1430,
+			"title": "Galactic Council in galaxies with more stars: when does it meet?",
+			"asked": "2026-12-27",
+			"about": "In the original the council meets for the first time when half of all stars are settled. A huge galaxy has 71 stars, so it needs 36. The new wide galaxies have more: 217 stars at 32:9, so it would need 109. In our test with 8 empires only 96 colonies stood after 300 turns, so the council would come very late or never, and with it one of the ways to win. Choosing two or three times the stars has the same effect today.",
+			"options": [
+				{ "key": "a", "name": "As early as in the original", "means": "In the Remake it needs as many settled stars as the original's galaxy of the same size: 36 in a huge one, however wide it is and however many stars you chose. The council comes at about the time you know." },
+				{ "key": "b", "name": "Half of all stars, as now", "means": "The rule stays word for word. In very large galaxies the council comes very late or never; the window of the galaxy says so." },
+				{ "key": "c", "name": "A rule to choose", "means": "Both, as a switch in the rules window: as early as in the original in the recommended set, or half of all stars." }
+			],
+			"recommend": "a",
+			"why": "You wanted wide galaxies to feel the same and only be larger. Without a council one whole way to win is missing."
+		},
+		{
 			"id": "Q115",
 			"when": "now",
 			"issue": 1420,
