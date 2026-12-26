@@ -574,6 +574,12 @@ void Comforts::quick_save() {
                 "Nicht, solange du auswählst, was geladen wird");
         return;
     }
+    if (!session_.rules_window.expired()) {
+        // Saved now, the game would never ask for its rules again (#1216).
+        message("the rules are being chosen", "Choose the rules of this game first",
+                "Wähle zuerst die Regeln für dieses Spiel");
+        return;
+    }
     if (session_.turn && !session_.turn->kept && !session_.comforts.save_in_battle) {
         // The file would hold the game before the turn, which is not what the player sees.
         message("saving inside a turn is off", "Saving inside a turn is switched off",

@@ -959,9 +959,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_import_rules_screen(Sess
     // ship initiative when the player has it switched on (take_over_settings). The player may add fixes, and "None"
     // takes these away too.
     const std::span<const std::string> active = active_rule_options(session);
+    const auto standing = std::make_shared<int>(0);  // lives as long as the window
+    session.rules_window = standing;
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::RulesScreen>(
         std::move(*rules_art), registry, sim::RuleMode::remake, std::vector<std::string>{active.begin(), active.end()},
-        [&session](const std::vector<std::string>& chosen) -> ui::Transition {
+        [&session, standing](const std::vector<std::string>& chosen) -> ui::Transition {
             return store_import_rules(session, chosen) ? ui::Transition::pop() : ui::Transition::stay();
         },
         session.language)};

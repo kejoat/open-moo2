@@ -161,6 +161,7 @@ struct RunningGame {
           in_game(s.in_game),
           sidecar(s.sidecar),
           rules_choice(s.rules_choice_pending),
+          rules_window(s.rules_window),
           rules_notice(s.rules_notice),
           rules_told(s.rules_told),
           surplus_gone(s.surplus_gone),
@@ -210,6 +211,7 @@ struct RunningGame {
         s.in_game = in_game;
         s.sidecar = std::move(sidecar);
         s.rules_choice_pending = rules_choice;
+        s.rules_window = std::move(rules_window);
         s.rules_notice = std::move(rules_notice);
         s.rules_told = std::move(rules_told);  // the load failed, so its sentence was not shown
         s.surplus_gone = std::move(surplus_gone);
@@ -260,6 +262,7 @@ struct RunningGame {
     bool in_game;
     decltype(Session::sidecar) sidecar;
     decltype(Session::rules_choice_pending) rules_choice;
+    decltype(Session::rules_window) rules_window;
     decltype(Session::rules_notice) rules_notice;
     decltype(Session::rules_told) rules_told;
     decltype(Session::surplus_gone) surplus_gone;
@@ -1011,6 +1014,11 @@ void remember_loaded_state(Session& session, const fs::path& file) {
 
 bool nothing_played(const Session& session) {
     const OwnFiles& own = *session.own_files;
+    // The question for the rules stands over the game, so nothing could be played, also by several people at one
+    // computer. A save would hold the rules nobody has chosen, and never ask again (#1216).
+    if (!session.rules_window.expired() && still_holds(session, own.loaded_from)) {
+        return true;
+    }
     return session.game_mode != save::SidecarMode::classic && own.loaded_game && own.loaded_settings &&
            game_to_save(session) == own.loaded_game && still_holds(session, own.loaded_from) &&
            make_sidecar(session, own.loaded_game.get()) == *own.loaded_settings;

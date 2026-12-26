@@ -29,6 +29,7 @@
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/game_menu.hpp"
@@ -247,6 +248,63 @@ TEST_CASE("menus: a held save can be loaded from the same list later (#1111, nee
     first_row();
     CHECK(p.session.in_game);
     CHECK_FALSE(p.stack.has(page));
+}
+
+// A save of the original asks for its rules in the Remake. Who closes the program there has answered nothing: slot 10
+// is not written, and the save asks again (#1216).
+TEST_CASE("menus: closing the program at the question for the rules saves nothing (#1216, needs MOO2_LBX_DIR)",
+          "[app][menus][data][saves]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const bool several : {false, true}) {
+        INFO("several people at one computer: " << several);
+        const fs::path dir = test::unique_root("menus-rules-asked");
+        fs::remove_all(dir);
+        fs::create_directories(dir);
+        auto game = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
+        REQUIRE(game.has_value());
+        game->header.header_u32_0 = save::kFormatVersion;
+        game->header.colony_slot_high_water = 10;
+        game->header.raw[0x102] = 2;  // difficulty
+        save::set_game_mode(*game, several ? save::GameMode::hotseat : save::GameMode::single);
+        for (std::size_t p = 0; p < 2; ++p) {
+            game->players[p].raw[save::kSeatEliminatedOffset] = 0;
+            game->players[p].raw[save::kSeatControlOffset] = p == 0 || several ? save::kHumanControl : 0;
+        }
+        const fs::path file = dir / "SAVE1.GAM";
+        const fs::path ten = dir / "SAVE10.omsave";
+        REQUIRE(save::write_original_save_file(file, *game).has_value());
+        Program p(data, false);
+        p.session.save_dir = dir;
+        for (const bool by_menu : {false, true}) {
+            auto loaded = app::load_game(p.options, p.session, file);
+            INFO((loaded ? std::string{} : loaded.error()));
+            REQUIRE(loaded.has_value());
+            REQUIRE(loaded->rules_window != nullptr);  // also the second time
+            if (by_menu) {
+                CHECK(app::leave_program(p.options, p.session).kind == ui::Transition::Kind::quit);
+            } else {
+                CHECK(app::close_program(p.options, p.session, true) == nullptr);
+            }
+            CHECK_FALSE(fs::exists(ten));
+        }
+        // Answered, also with "back": from then on it is a game like any other.
+        auto loaded = app::load_game(p.options, p.session, file);
+        REQUIRE(loaded.has_value());
+        loaded->rules_window.reset();
+        p.session.journal.emplace_back("35001 something");
+        CHECK(app::close_program(p.options, p.session, true) == nullptr);
+        CHECK(fs::exists(ten));
+        // The file of the save is gone while the window stands: the game is nowhere else, so it is saved.
+        fs::remove(ten);
+        loaded = app::load_game(p.options, p.session, file);
+        REQUIRE(loaded.has_value());
+        fs::remove(file);
+        CHECK(app::close_program(p.options, p.session, true) == nullptr);
+        CHECK(fs::exists(ten));
+    }
 }
 
 // What the Remake says about files another program holds, and what Continue does then; Classic opens no box.

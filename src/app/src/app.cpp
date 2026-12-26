@@ -1158,6 +1158,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     }
     if (loaded_content) {
         remember_own_file(session, load_path, std::move(*loaded_content), std::move(loaded_game), loaded_progress);
+        session.own_files->loaded_from = load_path;
     }
     std::error_code time_ec;
     if (const auto written = std::filesystem::last_write_time(load_path, time_ec); !time_ec) {
