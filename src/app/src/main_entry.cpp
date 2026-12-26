@@ -214,6 +214,9 @@ void log_start(const Options& o, std::span<const std::string_view> args, const C
         return;
     }
     OPENMOO2_LOG_INFO("config", "configuration file '{}' ({})", log::path_str(at.file), at.why);
+    if (const std::string text = file_beside(at); !text.empty()) {
+        OPENMOO2_LOG_INFO("config", "{}", text);
+    }
     for (const std::string& text : creation.done) {
         OPENMOO2_LOG_INFO("config", "{}", text);
     }
