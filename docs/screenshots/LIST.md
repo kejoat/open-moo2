@@ -7,7 +7,10 @@ pictures, fonts, sounds, text dumps) are never committed.
 
 | File | What | Source |
 |---|---|---|
-| remake-galaxy-map.png | galaxy map of a game loaded from an original save, 640x480 | OpenMOO2 (English 1.31 data), headless capture, 2026-12-17 |
+| readme-galaxy-map.webp | README, top: galaxy map in the middle of a game, 1920x1080 | OpenMOO2 (trial program of batch 141, English 1.31 data), headless capture at half the size, every pixel doubled, 2026-12-25 |
+| readme-space-battle.webp | README: space battle of two fleets in a nebula, 1920x1080 | OpenMOO2 (batch 141, English 1.31 data), headless capture at half the size, every pixel doubled, 2026-12-26 |
+| readme-colony.webp | README: colony late in a game, 1708x960 | OpenMOO2 (batch 141, English 1.31 data), headless capture at half the size, every pixel doubled, 2026-12-26 |
+| readme-council.webp | README: the vote in the galactic council, 1708x960 | OpenMOO2 (batch 141, English 1.31 data), headless capture at half the size, every pixel doubled, 2026-12-26 |
 
 ## Pictures of the wiki (`wiki/`)
 
