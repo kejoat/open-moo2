@@ -1039,6 +1039,122 @@ TEST_CASE("replay: a turn with the message of 1 April is played on every day (#9
 
 namespace {
 
+// The game with another state of the turn, as if it had come to that by itself.
+void change_state(app::Session& s, const std::function<void(sim::TurnState&, save::SaveFile&)>& change) {
+    auto next = std::make_shared<save::SaveFile>(*s.save);
+    auto state = save::to_turn_state(*next, "same game");
+    REQUIRE(state.has_value());
+    change(*state, *next);
+    REQUIRE_FALSE(save::apply_turn_state(*next, *state, "same game").has_value());
+    s.save = std::move(next);
+}
+
+// A wave of the invaders set out in the last turn, with one ship of the first human's enemy, to his home.
+void send_wave(app::Session& s) {
+    constexpr int kOnTheWay = 1, kTurnsLeft = 0x6D, kFlyingTo = 500;
+    change_state(s, [](sim::TurnState& state, save::SaveFile& game) {
+        int home = -1;
+        for (const save::Colony& c : game.colonies) {
+            if (c.owner == 0) {
+                home = game.planets[c.planet].star;
+                break;
+            }
+        }
+        REQUIRE(home >= 0);
+        int slot = 0;
+        while (slot < state.num_ships &&
+               (state.ships.u8(slot, kShipOwner) == 0 || state.ships.u8(slot, kShipKind) != 0)) {
+            ++slot;
+        }
+        REQUIRE(slot < state.num_ships);
+        state.ships.w8(slot, kShipOwner, sim::layout_of(state.players).code(sim::SpecialOwner::invaders));
+        state.ships.w8(slot, kShipMode, kOnTheWay);
+        state.ships.w16(slot, kShipStar, kFlyingTo + home);
+        state.ships.w16(slot, kShipX, 0);
+        state.ships.w16(slot, kShipY, 0);
+        state.ships.w8(slot, kTurnsLeft, 9);
+        state.invaders.last_attack = static_cast<std::uint32_t>(state.stardate);
+    });
+}
+
+}  // namespace
+
+// The warning of a wave is drawn by lot for the player who sits at the computer. Whoever watches the game through the
+// eyes of another empire must not change that (#1120).
+TEST_CASE("replay: the empire that is looked at changes no turn (#1120)", "[app][replay][same-game]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-replay-view");
+    const auto p = recorded(data);
+    play(*p, 1);
+    send_wave(p->s);
+    p->end_turn();
+    play(*p, 2);
+    const app::ReplayRecord& record = *p->s.replay.record();
+    REQUIRE(std::ranges::count(record.entries, app::ReplayEntry::Kind::turn, &app::ReplayEntry::kind) == 4);
+    for (std::uint16_t empire = 0; empire < p->s.save->player_count; ++empire) {
+        CAPTURE(empire);
+        const auto player = watch(p->s, record);
+        while (player->turn() + 1 < player->turns()) {
+            // The screen shows the map of this empire before every entry, not only before a turn.
+            player->session().viewer = empire;
+            if (!player->step()) {
+                break;
+            }
+        }
+        INFO(player->problem());
+        CHECK(player->turn() == 4);
+    }
+}
+
+// Without fix.invaders.tables_in_save the invaders' tables are those the program has in its memory, also after a load,
+// and no save holds them. The first turn after a load is therefore recorded as it was (#1121).
+TEST_CASE("replay: the invaders' tables of a program that loads the game are in the recording (#1121)",
+          "[app][replay][same-game]") {
+    using Kind = app::ReplayEntry::Kind;
+    const fs::path data = test::make_galaxy_data("openmoo2-replay-tables");
+    for (const bool saved : {false, true}) {
+        CAPTURE(saved);
+        std::vector<std::string> rules = recommended_rules();
+        if (!saved) {
+            REQUIRE(std::erase(rules, "fix.invaders.tables_in_save") == 1);
+        }
+        Program p(data, warlike_game(1), rules, {});
+        p.humans_attack = false;
+        p.s.replay.load(p.s, {});
+        play(p, 3);
+        REQUIRE(p.s.invader_prices.has_value());
+        const sim::InvaderPrices own = *p.s.invader_prices;
+        if (!saved) {
+            // Another program loads it, in which the costs have been cut already.
+            for (int& cost : p.s.invader_prices->cost) {
+                cost /= 2;
+            }
+            p.s.invader_prices->cut = true;
+        }
+        save_and_load(p);
+        play(p, 2);
+        // The invaders have points for a ship at the lower price only.
+        change_state(p.s, [&own](sim::TurnState& state, save::SaveFile&) {
+            state.invaders.offense_points = static_cast<std::int16_t>(2 * *std::ranges::max_element(own.cost));
+        });
+        play(p, 3);
+        const app::ReplayRecord& record = *p.s.replay.record();
+        CHECK(std::ranges::count(record.entries, Kind::taken, &app::ReplayEntry::kind) == (saved ? 0 : 1));
+        const auto player = watch(p.s, record);
+        CHECK(all_turns(*player));
+        INFO(player->problem());
+        CHECK(player->turn() == 8);
+        // Also from its middle, and from a save that is loaded once more.
+        CHECK(player->go_to(4));
+        CHECK(player->go_to(8));
+        save_and_load(p);
+        save_and_load(p);
+        play(p, 1);
+        CHECK(all_turns(*watch(p.s, *p.s.replay.record())));
+    }
+}
+
+namespace {
+
 // ---- the guard of sim::kTurnCalculation (#1102) --------------------------------------------------------------------
 
 using Results = std::vector<std::pair<std::string, std::string>>;

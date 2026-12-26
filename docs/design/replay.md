@@ -19,6 +19,8 @@ could watch it again. It also gets the starting points of the next section, so i
 The recording starts with a new game or with the first load of a save that has none. A recording in another language of the data is
 refused with a sentence. When a turn gives another game than it did, the replay stops, and a box says at which turn.
 
+Whose view is shown changes nothing in the turns: each is calculated for the player who sat at the computer (#1120).
+
 ## Another version of the program (#943, #1102)
 
 A replay calculates the turns again. So the recording says which program made it: "0.1.0 build 3f2a91c04d turns 1". The version, the number of
@@ -70,6 +72,10 @@ of every 25 turns. With the switch on, as in "Recommended", there is no such ent
 recording with one for damaged and starts a new one. A turn that waits in a save ([`battle-save.md`](battle-save.md)) keeps the
 values it began with in the same way.
 
+**The invaders' tables (#1121).** Without `fix.invaders.tables_in_save` they last as long as the program runs, also over a load, and no save
+holds them. So the first turn after a load is kept as it was, with the tables after it (`taken`, about 3 KB). A program from before this change plays
+such a recording as any other. A recording that an older program made has no such turn, and may still stop at a later wave.
+
 The record goes into the Remake's own save, section `rply` ([`remake-save.md`](remake-save.md)); never into a save in
 the original's format. A save has a name and a slot of its own, which the running game does not have: the record in it
 ends with a change entry for them, so it always ends with the game the file holds. When a loaded save and its record do
@@ -95,5 +101,7 @@ costs 1.4 KB on average and 3 KB at most, so 150 such turns stay near 0.25 MB: n
 
 `tests/app/replay_test.cpp`: the patches and the file form, the limits, damaged and changed input; with `MOO2_SAVE_DIR` and `MOO2_LBX_DIR`
 games played for some turns and played again byte for byte, a difference reported, other versions and rules refused.
-The hidden case `[.replay-perf]` measures size and time. Fuzzing: `fuzz_replay` (`tests/fuzz/replay_fuzz.cpp`, seeds
+`same_game_test.cpp`: the same without data, with other views, other programs and other tables of the invaders. The hidden case `[.replay-games]`
+(`replay_games_test.cpp`, `MOO2_LBX_DIR`) plays whole games through the windows, by lot, with battles by hand, several people, campaigns, saves
+and loads, and watches them with every view and speed. The hidden case `[.replay-perf]` measures size and time. Fuzzing: `fuzz_replay` (`tests/fuzz/replay_fuzz.cpp`, seeds
 from `tests/fuzz/make_replay_seeds.py`).

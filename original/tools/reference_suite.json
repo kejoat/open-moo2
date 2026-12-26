@@ -1723,6 +1723,9 @@
  ],
  "excluded": {
   "OPENMOO2_DATA_DIR": "a variable of the program itself; the test that a test run has no data folder of its own is skipped when it is set (tests/app/options_test.cpp)",
+  "OPENMOO2_REPLAY_GAMES": "how many turns the hidden play of whole games lasts, whose recordings are watched (tests/app/replay_games_test.cpp)",
+  "OPENMOO2_REPLAY_GAMES_SEED": "the seed of those games",
+  "OPENMOO2_REPLAY_GAMES_KEEP": "a folder in which those games are kept, for looking at a recording that stops",
   "OPENMOO2_REPLAY_PERF_SAVE": "the game of the hidden measurement of a recording's size and time (tests/app/replay_test.cpp)",
   "OPENMOO2_LOOK_DIR": "writes the sheets of the coloured pictures in all 13 empire colours, for looking at them (tests/ui/empire_look_test.cpp)",
   "OPENMOO2_BOOK_DUMP": "a folder for pictures of chosen pages of the encyclopedia and of the technology tree, for looking at them (tests/app/encyclopedia_data_test.cpp)",
