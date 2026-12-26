@@ -19,7 +19,7 @@ constexpr auto O = RuleOptionKind::opt;
 
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
-constexpr std::array<RuleOptionDef, 171> kRegistry{{
+constexpr std::array<RuleOptionDef, 172> kRegistry{{
     {"fix.ai.character_picks", F, false, true, "Characters fit the race picks",
      "Charaktere passen zu den Volkseigenschaften",
      "1.31: the goals, ships and weapons a computer player prefers are drawn from its race picks, but better ship "
@@ -78,6 +78,15 @@ constexpr std::array<RuleOptionDef, 171> kRegistry{{
      "wieder auf, weil zwei verschiedene Grenzen gelten. Fix: Einheiten bleiben, solange die Bevölkerung sie erlaubt. "
      "Etwas mehr Truppen. Vorerst in keinem Modus empfohlen: In unseren Testspielen hatten die Computergegner am Ende "
      "weniger Kolonien, im Mittel etwa drei."},
+    {"fix.colony.lost_refit_officer", F, false, true, "Officer of a lost refit comes back",
+     "Offizier eines verlorenen Umbaus kommt zurück",
+     "1.31: when the yard goes, a large ship that is being refitted there is lost with it. Its officer stays on the "
+     "list as serving on that ship, is paid and helps nobody. Fix: the officer goes to the pool and can get a new "
+     "post.",
+     "1.31: Geht die Werft verloren, ist auch ein großes Schiff weg, das dort umgebaut wird. Sein Offizier steht "
+     "weiter "
+     "auf diesem Schiff in der Liste, bekommt Sold und hilft niemandem. Fix: Der Offizier kommt in den Vorrat und kann "
+     "einen neuen Posten bekommen."},
     {"fix.colony.refit_taken_back", F, false, true, "Cancelled refit keeps the ship",
      "Abgebrochener Umbau behält das Schiff",
      "1.31: a refit that was just ordered costs the ship when it is taken out of the queue again or the build screen "

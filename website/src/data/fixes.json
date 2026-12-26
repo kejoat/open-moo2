@@ -1203,6 +1203,62 @@
 			]
 		},
 		{
+			"id": "fix.colony.lost_refit_officer",
+			"state": "switch",
+			"group": "colonies",
+			"title": {
+				"en": "Officer of a lost refit comes back",
+				"de": "Offizier eines verlorenen Umbaus kommt zurück"
+			},
+			"sees": {
+				"en": "A ship with an officer is being refitted and its yard is sold or destroyed. The ship is gone, but the officer still stands in the list as serving on it, is paid and helps nobody.",
+				"de": "Ein Schiff mit Offizier wird umgebaut, und die Werft wird verkauft oder zerstört. Das Schiff ist weg, aber der Offizier steht weiter auf ihm in der Liste, kostet Sold und hilft niemandem."
+			},
+			"when": {
+				"en": "With ships from the third size on, which need a yard, when you left the officer aboard for the refit.",
+				"de": "Bei Schiffen ab der dritten Größe, die eine Werft brauchen, wenn du den Offizier beim Umbau an Bord gelassen hast."
+			},
+			"right": {
+				"en": "When you take the refit out of the list yourself, the officer goes back to the pool. The same should happen here.",
+				"de": "Nimmst du den Umbau selbst aus der Liste, kommt der Offizier zurück in den Vorrat. Das sollte hier auch so sein."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The officer goes to the pool and can get a new post.",
+				"de": "Der Offizier kommt in den Vorrat und kann einen neuen Posten bekommen."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-25",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R136"
+			},
+			"issue": 1259,
+			"commit": null,
+			"built": "2026-12-25",
+			"history": [
+				{
+					"date": "2026-12-25",
+					"event": "found",
+					"issue": 1259
+				},
+				{
+					"date": "2026-12-25",
+					"event": "built",
+					"issue": 1259,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.colony.bought_item_locked",
 			"state": "switch",
 			"group": "colonies",

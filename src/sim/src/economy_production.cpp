@@ -770,6 +770,24 @@ void Economy::add_building(int c, int id) {
     }
 }
 
+// See the header.
+void Economy::release_queued_ship(int ship) {
+    s_.ships.w8(ship, kShipMode, kShipModeFree);
+    s_.ships.w16(ship, kShipStar, 0xFFFF);
+    const int officer = s_.ships.i16(ship, kShipOfficer);
+    if (!r_.fix_lost_refit_officer || officer < 0 || officer >= kLeaderSlotCount) {
+        return;
+    }
+    constexpr int kLeaderPlace = 0x35, kLeaderOnTheWay = 0x37, kLeaderState = 0x39;
+    s_.ships.w16(ship, kShipOfficer, 0xFFFF);
+    if (s_.leaders.i16(officer, kLeaderPlace) == ship) {
+        s_.leaders.w8(officer, kLeaderState, 0);
+        s_.leaders.w8(officer, kLeaderOnTheWay, 0);
+        s_.leaders.w16(officer, kLeaderPlace, 0xFFFF);
+        OPENMOO2_LOG_DEBUG("sim", "ship {} is lost with its yard: officer {} goes to the pool", ship, officer);
+    }
+}
+
 // A building is gone (sold, bombed, replaced): the queue items that needed it go too. True: the caller calculates the
 // colony again.
 bool Economy::remove_building(int c, int id) {
@@ -784,8 +802,7 @@ bool Economy::remove_building(int c, int id) {
             if (q > -100 || !drop(-(q + 100))) {
                 continue;
             }
-            s_.ships.w8(-(q + 100), kShipMode, kShipModeFree);
-            s_.ships.w16(-(q + 100), kShipStar, 0xFFFF);
+            release_queued_ship(-(q + 100));
             for (;;) {
                 for (int j = k; j < 6; ++j) {
                     col.w16(c, cQueue0 + 2 * j, col.u16(c, cQueue0 + 2 * (j + 1)));

@@ -229,6 +229,7 @@ voice_volume = 100
 #  * fix.colony.bought_item_locked: Nothing goes before a bought item
 #  - fix.colony.foreign_outpost_safe: No settling on a foreign outpost
 #  - fix.colony.garrison_limit: Trained troops stay in a full colony
+#    fix.colony.lost_refit_officer: Officer of a lost refit comes back
 #    fix.colony.refit_taken_back: Cancelled refit keeps the ship
 #  * fix.colony.repeat_cancel_after_purchase: No money from cancelled repeat builds
 #  * fix.colony.settler_job_check: Farmers sent by the fields of their new home
