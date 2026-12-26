@@ -417,6 +417,13 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Forderst du von einem Computergegner eine sehr wertvolle Technologie, gibt er sie dir vielleicht, obwohl "
      "er dich hasst, denn die Zahl für ihren Wert ist zu groß und springt ans andere Ende. Bei einer billigeren ist "
      "Krieg. Behoben: Die Zahl bleibt an ihrer Grenze stehen, und er verweigert auch die wertvolle."},
+    {"fix.diplomacy.exchange_demanded_tech", F, false, true, "No exchange for what you already got",
+     "Kein Tausch für schon Erhaltenes",
+     "1.31: a computer player gives you a technology because you demanded it. In the same audience the list of the "
+     "exchange still offers it. If you agree, he takes your technology and you get nothing. Fix: the line is gone.",
+     "1.31: Ein Computergegner gibt dir eine Technologie, weil du sie gefordert hast. In derselben Audienz steht sie "
+     "noch in der Tauschliste. Stimmst du zu, bekommt er deine Technologie und du nichts. Behoben: Die Zeile ist weg.",
+     true},
     {"fix.diplomacy.human_exchange_list", F, false, true, "Humans may trade every technology",
      "Tausch unter Mitspielern vollständig",
      "1.31: the lists for gifts and exchanges between two humans leave out what a computer player would have no use "
