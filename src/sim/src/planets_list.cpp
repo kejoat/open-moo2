@@ -118,8 +118,10 @@ bool PlanetsListOrder::refilter(const PlanetsListView& view, const PlanetsFilter
             next.push_back(i);
         }
     }
-    if (next.size() == order.size()) {
-        return false;  // the original keeps the list (and its order) when the count is unchanged
+    // The original keeps the list (and its order) when the count is unchanged; there that means the same planets. After
+    // a founding from the list (Remake, #313) it need not.
+    if (next.size() == order.size() && std::ranges::is_permutation(next, order)) {
+        return false;
     }
     order = std::move(next);
     resort(view, sort);

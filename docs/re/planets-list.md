@@ -174,7 +174,8 @@ first row, `L` = 407 track length. Rules (*verified* for the thumb picture; the 
   (L / N + 1) * i`: for a place near the top the position lies above the track end and is clamped, which gives `F = 0`
   (the list does not move for the first few places, *verified*: 21 planets, a star whose first planet is the fourth);
   for a far place `P` jumps by more than half a thumb and `F` becomes the recomputed row (50 planets, place 12: `P = 299`,
-  `F = 9`, *verified* from the record in memory).
+  `F = 9`, *verified* from the record in memory). In a long list the planet ends above the visible rows (V202 in
+  [`original-bugs.md`](original-bugs.md)): Classic keeps that, the Remake sets the first row itself and lets the bar follow (#1315).
 - **Clicks and dragging** (#275, *verified* with captures of five screens): while the left button is held with the pointer over the bar's field
   (here 16 x 408 from (418, 37)), every pass sets `P` to the pointer's height above the track's end, and the bar pass above moves the
   list when `P` is more than half a thumb away from `C`. So the thumb's centre follows the pointer at once, the rows in jumps. Out of

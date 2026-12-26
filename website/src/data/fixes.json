@@ -12011,6 +12011,50 @@
 			]
 		},
 		{
+			"id": "none.ui.planet_star_click",
+			"state": "kept",
+			"group": "screens",
+			"title": {
+				"en": "A click on a star of the small map scrolls the planets list too far",
+				"de": "Ein Klick auf einen Stern der kleinen Karte blättert die Planetenliste zu weit"
+			},
+			"sees": {
+				"en": "The list moves, but the planets of the star stand above the visible rows.",
+				"de": "Die Liste bewegt sich, aber die Planeten des Sterns stehen über den sichtbaren Zeilen."
+			},
+			"when": {
+				"en": "In a long list (about 80 planets and more), when the star's planets stand in the middle or further down.",
+				"de": "Bei einer langen Liste (etwa ab 80 Planeten), wenn die Planeten des Sterns in der Mitte oder weiter unten stehen."
+			},
+			"right": {
+				"en": "The planets of the star are among the visible rows. The program rounds the place of the scroll bar, and the error grows with every row.",
+				"de": "Die Planeten des Sterns stehen in den sichtbaren Zeilen. Das Programm rundet die Stelle des Rollbalkens, und der Fehler wächst mit jeder Zeile."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "Classic scrolls as the original does; the Remake always shows the planets of the star, so no switch is needed.",
+				"de": "Classic blättert wie das Original; das Remake zeigt die Planeten des Sterns immer, deshalb braucht es keinen Schalter."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-26",
+				"doc": "docs/re/planets-list.md",
+				"ref": "V202"
+			},
+			"issue": 1315,
+			"history": [
+				{
+					"date": "2026-12-26",
+					"event": "found",
+					"issue": 1315
+				}
+			]
+		},
+		{
 			"id": "none.popup.first_box_belt",
 			"state": "kept",
 			"group": "screens",
