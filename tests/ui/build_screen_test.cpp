@@ -4,8 +4,11 @@
 // the data-gated build_screen_data_test.cpp.
 #include "openmoo2/ui/build_screen.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <optional>
+#include <vector>
 
 #include "held_walk.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -743,6 +746,111 @@ TEST_CASE("build screen: after a design was changed the click follows the new li
     CHECK_FALSE(screen.editor().in_queue(-51));
     choose(2, 3);
     CHECK(screen.editor().in_queue(-52));
+}
+
+// What waits in the list keeps the design it was chosen with, its price and its picture; an entry chosen afterwards
+// takes the new one (#1258). In 1.31 as with the rule that gives refits back.
+TEST_CASE("build screen: another design in a slot changes nothing that is in the list already (#1258)",
+          "[ui][build][refit_back]") {
+    for (const bool refit_kept : {false, true}) {
+        CAPTURE(refit_kept);
+        const auto design = [](char name, int hull, std::uint8_t picture) {
+            sim::RefitDesign d{.named = true, .name = std::string(1, name), .hull = static_cast<std::uint8_t>(hull)};
+            d.record[0] = static_cast<std::uint8_t>(name);
+            d.record[0x10] = d.hull;
+            d.record[0x5C] = picture;
+            return d;
+        };
+        const auto with = [](sim::BuildScreenView v, const sim::RefitDesign& d, std::int32_t cost) {
+            v.refit_designs[0] = d;
+            v.design_names[0] = d.name;
+            v.new_ships = {{.code = -50, .picture = d.record[0x5C], .design = d.record}};
+            v.facts = {{.code = -50, .cost = cost}};
+            return v;
+        };
+        sim::BuildScreenView base = view();
+        base.design_buttons = true;
+        base.refit_known = true;
+        base.refit_kept = refit_kept;
+        base.queue.fill(sim::kQueueEmpty);
+        base.free_ship_records = 10;
+        base.ships = {{-50, false}};
+        base.refit_ships = {{.ship = 7, .name = "Old", .hull = 1, .price = {25, -1, -1, -1, -1}}};
+        const sim::RefitDesign one = design('A', 1, 8);
+        const sim::RefitDesign two = design('B', 2, 16);
+        const sim::RefitDesign three = design('C', 1, 9);
+        const auto art = [&](std::size_t icon) {
+            auto a = std::make_shared<ui::BuildScreenArt>(*synthetic_art());
+            a->refit = block(62, 19);
+            a->refit_popups = std::make_shared<ui::RefitPopupArt>();
+            a->ship_icons.emplace(icon, block(4, 4));
+            return a;
+        };
+        std::vector<sim::SetBuildQueue> sent;
+        ui::BuildScreen screen(with(base, one, 100), art(8),
+                               [&](const sim::SetBuildQueue& order) -> std::optional<std::size_t> {
+                                   sent.push_back(order);
+                                   return std::nullopt;
+                               });
+        const auto choose = [&screen] {
+            const render::Point at = screen.layout().ships(1).at(0);
+            (void)screen.handle(click(at.x + 5, at.y + 5));
+        };
+        choose();
+        const ui::Transition ship = press(screen, 500, 385);
+        REQUIRE(ship.kind == ui::Transition::Kind::push);
+        const ui::Transition popup = ship.next->handle(click(ui::kRefitShipCentre.x, ui::kRefitShipCentre.y));
+        REQUIRE(popup.kind == ui::Transition::Kind::replace);
+        const render::Rect row = ui::refit_design_row_rect(0);
+        CHECK(popup.next->handle(click(row.x + 5, row.y + 5)).kind == ui::Transition::Kind::pop);
+        REQUIRE(screen.editor().in_queue(-107));
+
+        screen.designs_changed(with(base, one, 100), art(8));  // the same design: nothing to keep
+        CHECK(screen.editor().command().kept.empty());
+        CHECK(screen.editor().command().refits[0].kept == std::nullopt);
+
+        screen.designs_changed(with(base, two, 300), art(16));  // another hull class
+        choose();
+        screen.designs_changed(with(base, three, 500), art(9));  // and again: each ship keeps its own
+        choose();
+        const auto& items = screen.editor().queue();
+        const auto name = [&](std::size_t slot) { return screen.art().texts.queue_name(screen.view(), items, slot); };
+        CHECK(name(0) == "A");
+        CHECK(name(1).ends_with("A"));  // the refit
+        CHECK(name(2) == "B");
+        CHECK(name(3) == "C");
+        CHECK(screen.view().find_facts(items[0])->cost == 100);
+        CHECK(screen.view().find_facts(items[1])->cost == 25);
+        CHECK(screen.view().find_facts(items[2])->cost == 300);
+        CHECK(screen.view().find_facts(items[3])->cost == 500);
+        for (const std::size_t icon : {std::size_t{8}, std::size_t{16}, std::size_t{9}}) {
+            CHECK(screen.art().ship_icons.contains(icon));  // the picture is still there to be drawn
+        }
+        // A kept item is an item like any other: moved to the end of the list, its design goes with it.
+        screen.handle(click(300, 345));
+        screen.handle(click(300, 345 + 2 * 20));
+
+        CHECK(press(screen, 575, 455).kind == ui::Transition::Kind::stay);  // OK
+        REQUIRE(sent.size() == 1);
+        const sim::SetBuildQueue& order = sent[0];
+        CHECK(order.items == std::array<std::int16_t, sim::kQueueSlots>{-107, -50, -50, -50, -1, -1, -1});
+        REQUIRE(order.kept.size() == 2);
+        const auto kept_of = [&](std::uint8_t item) {
+            const auto at = std::ranges::find(order.kept, item, &sim::KeptDesign::item);
+            return at == order.kept.end() ? sim::DesignRecordBytes{} : at->design;
+        };
+        CHECK(kept_of(1) == two.record);
+        CHECK(kept_of(2) == one.record);
+        REQUIRE(order.refits.size() == 1);
+        CHECK(order.refits[0].kept == one.record);
+        // CANCEL in 1.31 loses the ship with the design it was chosen with; with the rule nothing is sent.
+        const auto cancelled = screen.editor().cancel_command();
+        CHECK(cancelled.has_value() == !refit_kept);
+        if (cancelled) {
+            CHECK(cancelled->refits[0].kept == one.record);
+            CHECK(cancelled->kept.empty());
+        }
+    }
 }
 
 // The order without the marker of the item bought this turn is refused with the bug fix on, so OK keeps it (#693).

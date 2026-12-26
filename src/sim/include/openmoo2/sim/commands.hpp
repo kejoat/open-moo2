@@ -55,7 +55,18 @@ struct RefitOrder {
     // A design made for this ship alone on the design screen (#246): it goes through the empire's sixth design record,
     // `design_slot` is ignored then.
     std::optional<DesignSpec> design{};
+    // The design the slot held when the player chose it; only when the slot has got another one since (#1258).
+    // `design_slot` is ignored then, too.
+    std::optional<DesignRecordBytes> kept{};
     friend bool operator==(const RefitOrder&, const RefitOrder&) = default;
+};
+
+// A new ship of the order whose design slot has got another design since the player put it into the list: the design it
+// was chosen with (the original makes the ship at the click, #1258). `item` is its place in SetBuildQueue::items.
+struct KeptDesign {
+    std::uint8_t item = 0;
+    DesignRecordBytes design{};
+    friend bool operator==(const KeptDesign&, const KeptDesign&) = default;
 };
 
 // The build screen's OK: the colony's whole queue (empty slots are closed up) and its automatic-build flag (+0x129).
@@ -67,6 +78,7 @@ struct SetBuildQueue {
                                                 kQueueEmpty, kQueueEmpty, kQueueEmpty};
     bool autobuild = false;
     std::vector<RefitOrder> refits{};
+    std::vector<KeptDesign> kept{};
     friend bool operator==(const SetBuildQueue&, const SetBuildQueue&) = default;
 };
 

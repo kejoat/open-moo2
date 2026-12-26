@@ -1170,9 +1170,17 @@ void BuildScreen::give_back_refits() {
     });
 }
 
-// Puts the refits that wait for OK into a view that was read anew: the game does not know them yet, so their names,
-// prices and pictures come from the view before.
+// Puts the refits that wait for OK, and the new ships whose design slot has got another design, into a view that was
+// read anew: the game does not know them yet, so their names, prices and pictures come from the view before.
 void BuildScreen::keep_refits(sim::BuildScreenView& view) {
+    for (const sim::QueueShip& s : view_.new_ships) {
+        if (s.code <= BuildQueueEditor::kKeptDesignCode && editor_.in_queue(s.code)) {
+            view.new_ships.push_back(s);
+            if (const sim::BuildItemFacts* f = view_.find_facts(s.code)) {
+                view.facts.push_back(*f);
+            }
+        }
+    }
     for (const sim::QueueShip& q : view_.queue_ships) {
         const auto same = [&](const auto& other) { return other.code == q.code; };
         if (std::ranges::any_of(view.queue_ships, same)) {
@@ -1198,9 +1206,40 @@ void BuildScreen::keep_refits(sim::BuildScreenView& view) {
     }
 }
 
+// The items that wait for a design slot with another design now keep the old one, with its price and picture.
+void BuildScreen::keep_designs(const sim::BuildScreenView& view) {
+    for (std::size_t slot = 0; slot < view_.refit_designs.size(); ++slot) {
+        const sim::RefitDesign& before = view_.refit_designs[slot];
+        if (!before.named || before.record == view.refit_designs[slot].record) {
+            continue;
+        }
+        const auto code = editor_.keep_design(static_cast<int>(slot), before.record);
+        if (!code) {
+            continue;
+        }
+        const auto item = static_cast<std::int16_t>(kDesignSlotFirst - static_cast<int>(slot));
+        view_.new_ships.push_back({.code = *code,
+                                   .picture = before.record[0x5C],
+                                   .colour = view_.viewer_colour,
+                                   .refit = false,
+                                   .design = before.record});
+        if (const sim::BuildItemFacts* f = view_.find_facts(item)) {
+            view_.facts.push_back({.code = *code, .cost = f->cost, .upkeep = f->upkeep});
+        }
+    }
+}
+
 // See the header.
 void BuildScreen::designs_changed(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art) {
+    keep_designs(view);
     keep_refits(view);
+    // The pictures of designs that are in no slot any more are only in the art before.
+    const auto missing = [&](const auto& icon) { return !art->ship_icons.contains(icon.first); };
+    if (art && art_ && std::ranges::any_of(art_->ship_icons, missing)) {
+        auto both = std::make_shared<BuildScreenArt>(*art);
+        both->ship_icons.insert(art_->ship_icons.begin(), art_->ship_icons.end());
+        art = std::move(both);
+    }
     view_ = std::move(view);
     editor_.set_ships(view_.ships);
     art_ = std::move(art);

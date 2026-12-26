@@ -62,6 +62,11 @@ public:
     void stop_repeat() noexcept { repeat_mode_ = false; }
     void toggle_autobuild() { autobuild_ = !autobuild_; }
     void drop_pick() noexcept { picked_ = -1; }
+    // Design slot `slot` has got another design, `before` is what it held. What waits for the slot keeps that one, as
+    // in the original, which makes the ship at the click (#1258): the refits, and the new ships, whose items get a code
+    // of their own (kKeptDesignCode and below, only within this screen). The code, or nothing without such an item.
+    static constexpr std::int16_t kKeptDesignCode = -1000;
+    std::optional<std::int16_t> keep_design(int slot, const sim::DesignRecordBytes& before);
     // The designs changed while the queue is edited: what the ship list offers now.
     void set_ships(const std::vector<sim::BuildListEntry>& ships) { ships_ = ships; }
     // NO at the question of a special pop: the item is not added, but what the click would have ended ends: the picked
@@ -106,6 +111,8 @@ private:
     [[nodiscard]] bool bought_slot(int slot) const noexcept {
         return (bought_first() && slot == 0) || (repeat_locked_ && slot == 1);
     }
+    // The order with the items' real codes, and the designs that come along with them.
+    [[nodiscard]] sim::SetBuildQueue with_kept_designs(sim::SetBuildQueue order) const;
     void forget_refits();   // gives back the ships whose refit is not in the queue any more, if the rule says so
     void squish(int slot);  // removes the slot, later ones move up
     void defragment();
@@ -131,6 +138,12 @@ private:
     int committed_ships_ = 0;  // queue items that already hold a ship record when the screen opens
     std::vector<std::int16_t> committed_codes_{};
     std::vector<sim::RefitOrder> refits_{};
+    struct KeptItem {
+        std::int16_t code = 0;  // in queue_
+        std::int16_t item = 0;  // the design slot's item it was
+        sim::DesignRecordBytes design{};
+    };
+    std::vector<KeptItem> kept_{};
     int picked_ = -1;
     bool repeat_mode_ = false;
 };

@@ -4,13 +4,16 @@
 // refusals, the text form. The parity with the original is the data-gated commands_parity_test.cpp.
 #include "openmoo2/sim/commands.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <string>
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/build_screen_view.hpp"
 #include "openmoo2/sim/command_summary.hpp"
 #include "openmoo2/sim/fleet_details.hpp"
+#include "openmoo2/sim/log_words.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -130,6 +133,160 @@ TEST_CASE("commands: the text form round-trips and names what does not fit", "[c
     CHECK(parse_command("build-queue 0 1 2 -1 -1 -1 -1 -1 -1 -1").error().find("automatic build flag") !=
           std::string::npos);
     CHECK(parse_command("build-queue 0 1 0 -1 -1 -1 x -1 -1 -1").error().find("queue slot 3") != std::string::npos);
+}
+
+// The original makes a ship at the click, so it keeps the design its slot held then (#1258; seen in the running
+// original, 2026-12-26). The order brings that design along when the slot has got another one since.
+TEST_CASE("commands: a new ship and a refit take the design they were chosen with (#1258)", "[commands][ship_design]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kBeam = 3, kSlot = 0x326, kOld = 4;
+    TurnState s = small_state();
+    s.options.tactical_combat_off = 0;
+    s.players.w16(kPlayer, 0x324, 1);
+    s.players.w8(kPlayer, 0x5A0, 1);
+    s.players.w8(kPlayer, 0xDA, 3);  // the technologies behind REFIT
+    s.players.w8(kPlayer, 0xDB, 3);
+    s.players.w8(kPlayer, 0x117 + rules.design.weapon[kBeam][0], 3);
+    s.ships.w8(kOld, 0x63, kPlayer);  // a ship in orbit at the colony's star, and two free records
+    s.ships.w8(kOld, 0x5D, kPlayer);
+    s.ships.w8(kOld, 0x64, 0);
+    s.ships.w16(kOld, 0x65, 0);
+    s.ships.w8(kOld, 0x10, 1);
+    s.ships.w8(kOld, 0x5C, 9);
+    s.num_ships = 5;
+    for (const int free : {5, 6}) {
+        s.ships.w8(free, 0x63, kPlayer);
+    }
+    const auto store = [&](const std::string& name, int hull, int beams) {
+        DesignSpec d;
+        d.name = name;
+        d.hull = static_cast<std::uint8_t>(hull);
+        d.picture = static_cast<std::uint8_t>(8 * hull);
+        d.weapons[0] = {.weapon = kBeam, .count = static_cast<std::uint8_t>(beams), .arc = 1, .mods = 0, .ammo = 0};
+        REQUIRE(apply_command(s, rules, {.player = kPlayer, .order = StoreDesign{.slot = 0, .design = d}}).ok());
+        DesignRecordBytes out{};
+        for (std::size_t k = 0; k < out.size(); ++k) {
+            out[k] = static_cast<std::uint8_t>(s.players.u8(kPlayer, kSlot + static_cast<int>(k)));
+        }
+        return out;
+    };
+    const auto ship_is = [](const TurnState& t, int ship, const DesignRecordBytes& design) {
+        for (int k = 0; k < 0x5D; ++k) {  // up to the owner byte; the price of a refit is another one
+            if (t.ships.u8(ship, k) != design[static_cast<std::size_t>(k)]) {
+                return false;
+            }
+        }
+        return true;
+    };
+    const DesignRecordBytes first = store("First", 1, 2);
+    const DesignRecordBytes second = store("Second", 2, 1);  // the colony has no yard for this hull class
+    REQUIRE(first != second);
+
+    SetBuildQueue order{.colony = kColony, .items = {-50, kQueueSpy, -1, -1, -1, -1, -1}};
+    order.kept = {{.item = 0, .design = first}};
+    const Command ships{.player = kPlayer, .order = order};
+    const std::string text = to_text(ships);
+    CHECK(text.starts_with("build-queue 0 0 0 -50 -7 -1 -1 -1 -1 -1 ship-kept 0 0 4669727374"));
+    const auto read = parse_command(text);
+    REQUIRE(read.has_value());
+    CHECK(*read == ships);
+    CHECK(command_log_text(ships).find("4669727374") == std::string::npos);  // the name is the player's own
+    SECTION("a new ship") {
+        // Without the design the slot counts, as in every order and recording from before.
+        CHECK(apply_command(s, rules, queue({-50, kQueueSpy, -1, -1, -1, -1, -1})).refusal ==
+              CommandRefusal::item_not_available);
+        REQUIRE(apply_command(s, rules, ships).ok());
+        CHECK(queue_of(s)[0] == -105);
+        CHECK(ship_is(s, 5, first));
+        CHECK(s.ships.u16(5, 0x5E) == (first[0x5E] | first[0x5F] << 8));
+        for (std::size_t k = 0; k < second.size(); ++k) {
+            REQUIRE(s.players.u8(kPlayer, kSlot + static_cast<int>(k)) == second[k]);  // the slot is not touched
+        }
+    }
+    SECTION("two ships of the same slot, before and after the change; an empty place in the list counts") {
+        (void)store("Third", 1, 1);
+        const TurnState before = s;
+        order.items = {kQueueSpy, -1, -50, -50, -1, -1, -1};
+        order.kept = {{.item = 2, .design = first}};
+        REQUIRE(apply_command(s, rules, {.player = kPlayer, .order = order}).ok());
+        CHECK(ship_is(s, 5, first));
+        CHECK(s.ships.u8(6, 0) == 'T');
+        CHECK(before.players.record(kPlayer).size() == s.players.record(kPlayer).size());
+    }
+    SECTION("a refit") {
+        order.items = {-(kOld + 100), -1, -1, -1, -1, -1, -1};
+        order.kept.clear();
+        order.refits = {{.ship = kOld, .design_slot = 0}};
+        CHECK(apply_command(s, rules, {.player = kPlayer, .order = order}).refusal == CommandRefusal::bad_refit);
+        // CANCEL or taken out again: the changed slot must not hold the player on the screen, with the rule as without.
+        for (const bool back : {false, true}) {
+            TurnRules some = rules;
+            some.small.fix_refit_taken_back = back;
+            SetBuildQueue out = order;
+            out.items = {kQueueSpy, -1, -1, -1, -1, -1, -1};
+            TurnState t = s;
+            REQUIRE(apply_command(t, some, {.player = kPlayer, .order = out}).ok());
+            CHECK(t.ships.u8(kOld, 0x64) == (back ? 0 : 5));
+        }
+        {  // a design nobody can have had goes nowhere, not even with a ship that is lost
+            SetBuildQueue odd = order;
+            odd.items = {kQueueSpy, -1, -1, -1, -1, -1, -1};
+            odd.refits[0].kept = first;
+            (*odd.refits[0].kept)[0x10] = 6;
+            TurnState t = s;
+            REQUIRE(apply_command(t, rules, {.player = kPlayer, .order = odd}).ok());
+            CHECK(t.ships.u8(kOld, 0x64) == 5);
+            CHECK(t.players.u8(kPlayer, 0x515 + 0x10) == 2);
+        }
+        order.refits[0].kept = first;
+        const Command refit{.player = kPlayer, .order = order};
+        CHECK(to_text(refit).starts_with("build-queue 0 0 0 -104 -1 -1 -1 -1 -1 -1 refit-kept 4 0 4669727374"));
+        const auto back = parse_command(to_text(refit));
+        REQUIRE(back.has_value());
+        CHECK(*back == refit);
+        REQUIRE(apply_command(s, rules, refit).ok());
+        CHECK(s.ships.u8(kOld, 0x64) == 4);
+        CHECK(ship_is(s, kOld, first));
+        CHECK(s.players.u8(kPlayer, 0x515) == 'F');  // left in the sixth slot, as the original does
+        CHECK(s.players.u8(kPlayer, kSlot) == 'S');
+    }
+    SECTION("a design the empire cannot have had is refused and changes nothing") {
+        const TurnState before = s;
+        const auto refused = [&](const std::string& words, auto change) {
+            Command c = ships;
+            auto& o = std::get<SetBuildQueue>(c.order);
+            change(o, o.kept[0].design);
+            const CommandResult r = apply_command(s, rules, c);
+            INFO(r.message);
+            CHECK(r.refusal == CommandRefusal::bad_design);
+            CHECK(r.message.find(words) != std::string::npos);
+            CHECK(same_tables(s, before));
+        };
+        refused("no name", [](SetBuildQueue&, DesignRecordBytes& d) { d[0] = 0; });
+        refused("no name", [](SetBuildQueue&, DesignRecordBytes& d) { std::fill_n(d.begin(), 16, std::uint8_t{'x'}); });
+        refused("no warship", [](SetBuildQueue&, DesignRecordBytes& d) { d[0x10] = 6; });
+        refused("no warship", [](SetBuildQueue&, DesignRecordBytes& d) { d[0x11] = 1; });
+        refused("not known", [](SetBuildQueue&, DesignRecordBytes& d) { d[0x12] = 5; });
+        refused("not known", [](SetBuildQueue&, DesignRecordBytes& d) { d[0x13] = 200; });
+        refused("parsecs", [](SetBuildQueue&, DesignRecordBytes& d) { d[0x14] = 99; });
+        refused("special system 7", [](SetBuildQueue&, DesignRecordBytes& d) { d[0x17] = 0x80; });
+        refused("weapon 38", [](SetBuildQueue&, DesignRecordBytes& d) { d[0x1C] = 38; });
+        refused("space", [](SetBuildQueue&, DesignRecordBytes& d) { d[0x1E] = d[0x1F] = 90; });
+        refused("costs 0", [](SetBuildQueue&, DesignRecordBytes& d) { d[0x5E] = d[0x5F] = 0; });
+        refused("no ship of a design slot", [](SetBuildQueue& o, DesignRecordBytes&) { o.kept[0].item = 1; });
+        refused("two designs", [](SetBuildQueue& o, DesignRecordBytes&) { o.kept.push_back(o.kept[0]); });
+        refused("no such item", [](SetBuildQueue& o, DesignRecordBytes&) { o.kept[0].item = 7; });
+    }
+    SECTION("broken texts") {
+        const std::string head = "build-queue 0 0 0 -50 -7 -1 -1 -1 -1 -1 ";
+        CHECK(parse_command(head + "ship-kept 0 0 46").error().find("198 hexadecimal digits") != std::string::npos);
+        CHECK(parse_command(head + "ship-kept 0 0 " + std::string(198, 'g')).error().find("198 hexadecimal digits") !=
+              std::string::npos);
+        CHECK(parse_command(head + "ship-kept 7 0 " + std::string(198, '0')).error().find("item of the kept design") !=
+              std::string::npos);
+        CHECK_FALSE(parse_command(head + "ship-kept 0 " + std::string(198, '0')).has_value());
+        CHECK_FALSE(parse_command(head + "refit-kept 500 0 " + std::string(198, '0')).has_value());
+    }
 }
 
 TEST_CASE("commands: buying pays the cost to buy and stores the missing production as carry", "[commands]") {

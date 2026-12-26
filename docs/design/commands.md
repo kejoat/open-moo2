@@ -49,6 +49,15 @@ Rules of the layer:
 | `SetBuildQueue{colony, items[7], autobuild}` | OK of the build screen (screen 0x19) | empire in the game, own colony, not an outpost; empty slots are closed up; buildings, trade goods and housing at most once; a building or special item must pass the build check (or already be queued); building 11 no more often than free planets at the star; a repeat marker only after a real item; ships under construction only from the colony's own queue; a bought first item stays first; new ship items (design slots -50..-54 with the build check, -12 / -11 / -17 with their technology, -16 with the largest-hull technology; -13 is `bad_item`) need a free ship record of the empire (`no_free_ship`) | dropped ships under construction are released (mode 5, destination none, an officer back to the pool), new ship items take ship records (mode 6) and are written as `-(slot + 100)`, the seven codes and the flag are written, the colony recalculated |
 | `BuyProduction{colony}` | BUY on the colony screen, the colonies list and the build screen | as above plus: not bought this turn (`already_bought`), no blockade of the buyer at the star, item not housing / trade goods and cost to buy above 0 (`not_buyable`), treasury enough (`cannot_afford`, the result's `bc` = missing BC) | treasury - cost to buy; +0x12C = cost - progress; the colony recalculated |
 
+**The design of the click (#1258).** The original makes a new ship or a refit at the click, we make it at OK. When its design slot has got
+another design in between, the order brings the 99 bytes of the old one along: `KeptDesign` (by the place of the item) and `RefitOrder::kept`; in the text
+`ship-kept ITEM 0 BYTES` and `refit-kept SHIP OFFICER BYTES` after the seven items, BYTES as 198 hexadecimal digits. Without a change the order is the
+same text as ever. An order without these words, from an older save or recording, takes the slot as it always did, so old games
+and recordings play the same; the form of the save does not change. A program from before 2026-12-26 cannot read the new words: it goes
+on with the save, but stops a recording there. The bytes are checked (`cmd::check_kept_design`; `bad_design`, for a refit
+`bad_refit`): a warship of hull 0..5 with a name, known parts, room for them, and a price that some government could have. This check is looser than BUILD's,
+because the computer players' routine makes the first designs of a game. A refit that is taken out again or cancelled is never refused because of its slot.
+
 **UI wiring (2026-12-17, issue #193):** CHANGE on the colony screen and the queue text of a colonies list row open the
 build screen (`ui::BuildScreen`, [`../re/build-screen.md`](../re/build-screen.md)); it edits a working copy and OK sends
 `SetBuildQueue` through `app::issue_command`. BUY on the colony screen (mouse field (590,123) 38 x 22), on every row of
