@@ -18,7 +18,7 @@ if [[ -z "${CI:-}" ]]; then
         if command -v ionice >/dev/null; then exec nice -n 10 ionice -c 3 "$0" "$@"; else exec nice -n 10 "$0" "$@"; fi
     fi
 elif [[ -z "${CTEST_PARALLEL_LEVEL:-}" ]]; then
-    CTEST_PARALLEL_LEVEL="$(nproc)"
+    CTEST_PARALLEL_LEVEL="$(nproc 2>/dev/null || sysctl -n hw.ncpu)"   # macOS has no nproc
     export CTEST_PARALLEL_LEVEL
 fi
 action="${1:-all}"
