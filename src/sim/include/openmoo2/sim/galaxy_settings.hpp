@@ -7,8 +7,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -18,31 +16,26 @@ namespace openmoo2::sim {
 
 inline constexpr std::size_t kGalaxySettingSteps = 5;  // the most steps a setting has
 
-// The shape of a galaxy (#432, #1083, docs/design/large-galaxies.md): the same stars and area, the map wider and lower.
+// The shape of a galaxy (#432, #1083, #1430, docs/design/large-galaxies.md): a wide one is as high as the original's of
+// its size and wider, with as many more stars.
 enum class GalaxyShape : std::uint8_t { original, wide_16_9, wide_21_9, wide_32_9 };
 
-// "Fits my window": stands for the shape of the player's map when a game starts and is never in the rules of a game.
-inline constexpr std::string_view kFitWindow = "opt.galaxy.fit_window";
-
-// The shape next to a map area of width x height pixels, for a galaxy of this size (0..3) with so many empires. The
-// longer the strip, the more homes have a single neighbour when there are few empires: 16:9 from 4 empires on, 21:9
-// from 5, 32:9 from 8 in a large or huge galaxy. No number = the game draws it and tells nobody (#705): it may be 2 or
-// 3, so it is the original's shape, whatever is drawn.
-[[nodiscard]] GalaxyShape shape_for_window(std::int32_t width, std::int32_t height, std::uint8_t size,
-                                           std::optional<std::uint8_t> empires) noexcept;
-// The same with the window as it is now, for the windows of a new game.
-using ShapeNow = std::function<GalaxyShape(std::optional<std::uint8_t> empires)>;
 // The option of a shape (empty = the original's), and its name in the windows ("16:9").
 [[nodiscard]] std::string_view shape_option(GalaxyShape shape) noexcept;
 [[nodiscard]] std::string_view shape_name(GalaxyShape shape) noexcept;
-// Puts `shape` in the place of "fits my window", when that is chosen; the list stays sorted. Whether it was chosen.
-bool settle_shape(std::vector<std::string>& enabled, GalaxyShape shape);
+// Until 2026-12-26 a wide galaxy had the original's number of stars on a wider and lower map (#1430). The options of
+// those shapes are offered no more, but a campaign or a game that names one keeps it, and it still makes the same map.
+[[nodiscard]] bool earlier_shape(std::string_view id) noexcept;
+// For a choice kept for the next game: the shapes of before become those of today, and "Window" (gone as well) becomes
+// 16:9, the narrowest of the wide ones. The other ids stay; whether there was such a one.
+bool renew_shapes(std::vector<std::string>& ids);
 
 // One step of a galaxy option: fix id and label.
 struct GalaxySettingStep {
     std::string_view id;  // the rule option of this step; empty = the original's (no option on)
     std::string_view name_en;
     std::string_view name_de;
+    std::string_view earlier{};  // an option that chose this step before and is offered no more
 };
 
 // A galaxy option with its steps.

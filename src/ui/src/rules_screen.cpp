@@ -409,7 +409,7 @@ void RulesScreen::show_page(RulesPage page) {
     rows_.clear();
     const sim::RuleOptionKind want = page == RulesPage::fixes ? sim::RuleOptionKind::fix : sim::RuleOptionKind::opt;
     for (const sim::RuleOptionDef& d : registry_) {
-        if (d.kind == want && sim::available_in(d, state_.mode) && sim::has_rule_line(d)) {
+        if (d.kind == want && sim::available_in(d, state_.mode) && listed(d)) {
             rows_.push_back(&d);
         }
     }
@@ -585,7 +585,7 @@ void RulesScreen::set_preset(sim::RulePreset preset) {
 void RulesScreen::set_open(std::function<bool(std::string_view id)> open) {
     open_ = std::move(open);
     const auto offered = [this](const sim::RuleOptionDef& d) {
-        return sim::selectable_in(d, state_.mode) && sim::has_rule_line(d);
+        return sim::selectable_in(d, state_.mode) && listed(d);
     };
     const auto all = std::ranges::count_if(registry_, offered);
     const auto free = std::ranges::count_if(registry_, [&](const auto& d) { return offered(d) && is_open(d.id); });
@@ -637,11 +637,9 @@ void RulesScreen::toggle(const sim::RuleOptionDef& def) {
     if (it != state_.enabled.end()) {
         state_.enabled.erase(it);
     } else if (const sim::GalaxySetting* setting = sim::galaxy_setting_of(def.id)) {
-        for (std::size_t i = 0; i < setting->steps.size(); ++i) {
-            if (setting->steps[i].id == def.id) {
-                sim::set_galaxy_setting(state_.enabled, *setting, i);  // the setting's other steps go off
-            }
-        }
+        std::erase_if(state_.enabled, [&](const std::string& id) { return sim::galaxy_setting_of(id) == setting; });
+        state_.enabled.emplace_back(def.id);  // the setting's other steps are off
+        std::sort(state_.enabled.begin(), state_.enabled.end());
     } else {
         state_.enabled.emplace_back(def.id);
         std::sort(state_.enabled.begin(), state_.enabled.end());
@@ -700,7 +698,7 @@ Transition RulesScreen::open_galaxy_settings() {
         window->offer_empires(*room_, size_, [this](const sim::EmpireRoom& chosen) { *room_ = chosen; });
     }
     window->follow_language(language_now_);
-    window->follow_window(shape_now_);
+    window->follow_dimensions(dimensions_);
     return Transition::push(std::move(window));
 }
 
@@ -1036,7 +1034,7 @@ void RulesScreen::draw_choices(NativePainter& painter) const {
         std::size_t on = 0;
         std::size_t offered = 0;
         for (const sim::RuleOptionDef& d : registry_) {
-            if (d.kind == kind && sim::selectable_in(d, state_.mode) && sim::has_rule_line(d)) {
+            if (d.kind == kind && sim::selectable_in(d, state_.mode) && listed(d)) {
                 ++offered;
                 on += switched_on(d) ? 1U : 0U;
             }
@@ -1045,6 +1043,11 @@ void RulesScreen::draw_choices(NativePainter& painter) const {
         draw_option(painter, art, {left, r.y + 2}, right, state_.page == page ? Look::taken : Look::free,
                     state_.at_page == page, i == 0 ? tx.fixes : tx.changes, std::format("{}/{}", on, offered));
     }
+}
+
+bool RulesScreen::listed(const sim::RuleOptionDef& d) const {
+    return sim::has_rule_line(d) ||
+           (sim::earlier_shape(d.id) && std::ranges::find(state_.enabled, d.id) != state_.enabled.end());
 }
 
 // On, or for a rule with several ways: another one than the original's.

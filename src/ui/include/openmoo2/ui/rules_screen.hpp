@@ -128,8 +128,8 @@ public:
     [[nodiscard]] Language language() const noexcept { return language_; }
     // The language of our windows as it is now: F10 leads to the page that changes it while this window is open.
     void follow_language(std::function<Language()> now) { language_now_ = std::move(now); }
-    // As GalaxySettingsScreen::follow_window, for the window opened from here.
-    void follow_window(sim::ShapeNow now) { shape_now_ = std::move(now); }
+    // As GalaxySettingsScreen::follow_dimensions, for the window opened from here.
+    void follow_dimensions(sim::DimensionsOf of) { dimensions_ = std::move(of); }
     // Before a campaign (#994): which rules the player may switch. The others stand as they are and say who has set
     // them; a preset changes the open ones only. The list begins at the first open one when there are few.
     void set_open(std::function<bool(std::string_view id)> open);
@@ -185,6 +185,8 @@ private:
     // that changes how the game plays.
     // For a rule with more than two ways: the way that is chosen.
     [[nodiscard]] std::string_view tag_of(const sim::RuleOptionDef& def) const;
+    // Has a line in the list: an ordinary option, or the wide galaxy of before in a game that has it (#1430).
+    [[nodiscard]] bool listed(const sim::RuleOptionDef& def) const;
     [[nodiscard]] bool switched_on(const sim::RuleOptionDef& def) const;
     [[nodiscard]] bool is_open(std::string_view id) const { return !open_ || open_(id); }
     void draw_choices(NativePainter& painter) const;
@@ -197,7 +199,7 @@ private:
     Accept accept_;
     LiveLanguage language_{};  // unless language_now_ says it
     std::function<Language()> language_now_{};
-    sim::ShapeNow shape_now_{};
+    sim::DimensionsOf dimensions_{};
     RulesState state_{};
     std::vector<std::string> newer_{};
     std::vector<const sim::RuleOptionDef*> rows_{};

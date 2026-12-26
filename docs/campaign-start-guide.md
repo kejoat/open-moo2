@@ -51,7 +51,7 @@ other choices" instead of "Set by the campaign".
 
 - Two rules that exclude each other (fewer and more planets) are a mistake as soon as `open` is there. Take one away with a minus: `"options": ["-opt..."]`.
 - The empires of every map must have room with every rule that may be open. If ten empires need `opt.galaxy.half_more_stars`, do not open the number of stars.
-- "Fits my window" cannot stand in `open` by itself. With `"ask"` it is open too, unless a map has stars of its own; it becomes a shape by its name, the same for all maps of the run.
+- `opt.galaxy.shape_16_9`, `opt.galaxy.shape_21_9` and `opt.galaxy.shape_32_9` belong together: one of them in `open` opens the shape of the galaxy. With `"ask"` it is open too, unless a map has stars of its own.
 
 **A map takes the answer** with `"as_chosen"`. What it does not take stays as you write it there:
 

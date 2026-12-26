@@ -173,13 +173,21 @@ TEST_CASE("galaxy shapes: 200 galaxies per size, distances and starting places",
     REQUIRE(rules.has_value());
     const std::vector<std::pair<std::string, std::vector<std::string>>> runs{
         {"normal", {}},
-        {"wide", {"opt.galaxy.wide"}},
+        {"16:9", {"opt.galaxy.shape_16_9"}},
+        {"21:9", {"opt.galaxy.shape_21_9"}},
+        {"32:9", {"opt.galaxy.shape_32_9"}},
         {"1.5x", {"opt.galaxy.half_more_stars"}},
-        {"1.5x wide", {"opt.galaxy.half_more_stars", "opt.galaxy.wide"}},
+        {"1.5x 16:9", {"opt.galaxy.half_more_stars", "opt.galaxy.shape_16_9"}},
+        {"1.5x 21:9", {"opt.galaxy.half_more_stars", "opt.galaxy.shape_21_9"}},
+        {"1.5x 32:9", {"opt.galaxy.half_more_stars", "opt.galaxy.shape_32_9"}},
         {"2x", {"opt.galaxy.double_stars"}},
-        {"2x wide", {"opt.galaxy.double_stars", "opt.galaxy.wide"}},
+        {"2x 16:9", {"opt.galaxy.double_stars", "opt.galaxy.shape_16_9"}},
+        {"2x 21:9", {"opt.galaxy.double_stars", "opt.galaxy.shape_21_9"}},
+        {"2x 32:9", {"opt.galaxy.double_stars", "opt.galaxy.shape_32_9"}},
         {"3x", {"opt.galaxy.triple_stars"}},
-        {"3x wide", {"opt.galaxy.triple_stars", "opt.galaxy.wide"}},
+        {"3x 16:9", {"opt.galaxy.triple_stars", "opt.galaxy.shape_16_9"}},
+        {"3x 21:9", {"opt.galaxy.triple_stars", "opt.galaxy.shape_21_9"}},
+        {"3x 32:9", {"opt.galaxy.triple_stars", "opt.galaxy.shape_32_9"}},
     };
     // "apart": for each home the nearest other home, its mean and the mean difference between the best and the worst
     // place of a galaxy; "near stars": stars within 6 parsecs of a home, mean and that difference.

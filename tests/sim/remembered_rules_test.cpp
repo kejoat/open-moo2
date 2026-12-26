@@ -222,7 +222,12 @@ TEST_CASE("remembered rules: the lists of older versions are read as what was ch
     CHECK(holds(classic.newer, "fix.ui.lone_repeat"));
     // A list without any fix does not tell when it was written: none of the old ones is called new.
     const RememberedRules galaxy = read_remembered(registry, RuleMode::remake, {"opt.galaxy.wide"});
-    CHECK(holds(galaxy.enabled, "opt.galaxy.wide"));
+    CHECK(holds(galaxy.enabled, "opt.galaxy.shape_16_9"));
+    CHECK(galaxy.dropped == 0);
+    // "Window" is gone and is no error (#1430).
+    const RememberedRules window = read_remembered(registry, RuleMode::remake, {"opt.galaxy.fit_window"});
+    CHECK(holds(window.enabled, "opt.galaxy.shape_16_9"));
+    CHECK(window.dropped == 0);
     CHECK_FALSE(holds(galaxy.newer, "fix.ui.lone_repeat"));
 }
 

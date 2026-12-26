@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/galaxy_settings.hpp"
 
 namespace openmoo2::sim {
 namespace {
@@ -294,6 +295,7 @@ RememberedRules read_remembered(std::span<const RuleOptionDef> registry, RuleMod
     }
     // An own choice. A list that knows none of the old ids does not tell when it was written: none of them is new then.
     Entries list = entries_of(remembered);
+    renew_shapes(list.on);  // the wide galaxies of before (#1430)
     const bool undated = list.known.empty();
     (void)add_split_off(registry, list);  // first: it looks at what the player ticked
     if (mode == RuleMode::remake) {
