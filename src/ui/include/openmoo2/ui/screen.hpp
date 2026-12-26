@@ -18,6 +18,7 @@
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/scaling.hpp"
 #include "openmoo2/ui/box_scale.hpp"
+#include "openmoo2/ui/field_mark.hpp"
 #include "openmoo2/ui/frame_rows.hpp"
 #include "openmoo2/ui/help_areas.hpp"
 #include "openmoo2/ui/input.hpp"
@@ -249,6 +250,13 @@ public:
     // handle() gets the press and the release then. The first one that has the point wins. Screens that follow the
     // mouse button themselves have none here.
     [[nodiscard]] virtual std::vector<HeldButton> held_buttons() const { return {}; }
+    // The places the keyboard can go to and press now (Remake, docs/design/play-without-mouse.md). The stack takes
+    // the arrows, Tab, Enter and Space for them; a screen without places gets every key itself.
+    [[nodiscard]] virtual MarkFields mark_fields() const { return {}; }
+    // By the screen stack: the place the mark stood on last; it is there again when a box over this screen has
+    // closed.
+    [[nodiscard]] std::optional<std::size_t> marked() const noexcept { return marked_; }
+    void set_marked(std::size_t place) noexcept { marked_ = place; }
     // A button that opens nothing but lets time pass lies here (the map's TURN, under the RETURN of the screens): in
     // the Remake a second click right after a screen closed does not reach it (ScreenStack).
     [[nodiscard]] virtual bool ends_turn_at(render::Point /*at*/) const { return false; }
@@ -438,6 +446,7 @@ protected:
     [[nodiscard]] bool held_by_box() const noexcept { return held_map_; }
 
 private:
+    std::optional<std::size_t> marked_{};
     bool system_pointer_ = false;
     std::optional<LiveBox> box_above_{};
     bool covered_ = false;

@@ -5429,6 +5429,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             store_settings();
         }
     };
+    // A key that presses a marked place sounds as the click it stands for.
+    stack.on_mark_press([&](render::Point at) {
+        click_sound({.type = ui::InputEvent::Type::mouse_down, .pos = at, .button = ui::MouseButton::left});
+    });
     Comforts comforts(options, session, stack, comfort);
     // A tip was told (#1053): it does not come again, nor in the next run.
     comforts.on_tip_told([&] {

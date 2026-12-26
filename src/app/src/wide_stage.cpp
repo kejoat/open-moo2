@@ -147,6 +147,7 @@ bool PointerNews::tell(ui::ScreenStack& stack, render::Point at) {
     ui::InputEvent moved;
     moved.type = ui::InputEvent::Type::mouse_move;
     moved.pos = at;
+    moved.rests = true;
     stack.handle(moved);
     return true;
 }

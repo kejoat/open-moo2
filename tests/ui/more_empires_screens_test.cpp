@@ -572,3 +572,52 @@ TEST_CASE("more empires: pictures of the small screens for the eye (OPENMOO2_LOO
         }
     }
 }
+
+TEST_CASE("next player: everybody sits down with keys alone in the Remake, Classic knows none (#1412)",
+          "[ui][hotseat][mark]") {
+    using ui::Key;
+    for (const std::size_t humans : {std::size_t{2}, std::size_t{10}, std::size_t{13}}) {
+        for (const bool classic : {false, true}) {
+            CAPTURE(humans, classic);
+            std::vector<ui::SeatRow> rows = seats(humans);
+            rows[0].done = true;
+            if (humans > 5) {
+                rows[4].done = true;
+            }
+            std::vector<std::uint16_t> chosen;
+            ui::ScreenStack stack;
+            stack.set_original_keys([classic] { return classic; });
+            stack.set_canvas({1280, 540});
+            stack.push(std::make_unique<ui::NextPlayerScreen>(seat_art(humans), rows, [&](std::uint16_t who) {
+                chosen.push_back(who);
+                return ui::Transition::stay();
+            }));
+            const auto press = [&](Key k) {
+                ui::InputEvent e;
+                e.key = k;
+                stack.handle(e);
+            };
+            ui::Surface before;
+            stack.draw(before);
+            press(Key::down);
+            std::vector<std::uint16_t> open;
+            for (std::size_t r = 0; r < humans; ++r) {
+                if (!rows[r].done) {
+                    open.push_back(static_cast<std::uint16_t>(r));
+                    press(Key::enter);
+                    press(Key::down);  // from the last one round to the first
+                }
+            }
+            if (classic) {
+                CHECK(chosen.empty());
+                ui::Surface after;
+                stack.draw(after);
+                CHECK(std::ranges::equal(before.pixels().pixels(), after.pixels().pixels()));
+                continue;
+            }
+            CHECK(chosen == open);
+            press(Key::enter);
+            CHECK(chosen.back() == open.front());
+        }
+    }
+}
