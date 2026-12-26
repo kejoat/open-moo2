@@ -161,7 +161,7 @@ for memory. The PNG reader learns to give numbers of the palette. `openmoo2-tool
 | 512 MiB, 10,000 entries | 64 MiB, 500 entries, 256 MiB unpacked | one limit for both; it can grow later |
 | a missing mod: "load anyway" with other rules | the rules stand in the save | nothing changes when a mod is gone |
 | a file of the original game inside: refused | the program does not look for that | decided (Q66); the project does not host mods of others |
-| three script faults, state per mod | one fault stops the script, every event starts from nothing | the closed room as built here ([`scripting.md`](scripting.md), on its branch) |
+| three script faults, state per mod | one fault stops the script, every event starts from nothing | the closed room as built here ([`scripting.md`](scripting.md)); nothing in the game calls it yet |
 
 The rest of B1 stays: order by dependencies, then hints, then the player's order, then the id; mods in a circle are left out with the reason; values only; any licence for a mod.
 
