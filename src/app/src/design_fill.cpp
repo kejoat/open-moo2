@@ -131,7 +131,7 @@ int best_production(const sim::ColoniesListView& colonies) noexcept {
     return best;
 }
 
-FillWords ship_fill_words(const sim::ShipFill& fill, int most_cost, bool room) {
+FillWords ship_fill_words(const sim::ShipFill& fill, int most_cost, int price, bool room) {
     if (fill.weapons == 0 && fill.systems == 0) {
         return fill.money
                    ? FillWords{std::format("Nothing added: this ship already costs what your best colony builds in {} "
@@ -147,12 +147,19 @@ FillWords ship_fill_words(const sim::ShipFill& fill, int most_cost, bool room) {
                               fill.systems, fill.systems == 1 ? "" : "s");
     out.german = std::format("Schiff gefüllt: {} Waffe{}, {} System{}", fill.weapons, fill.weapons == 1 ? "" : "n",
                              fill.systems, fill.systems == 1 ? "" : "e");
-    if (fill.money && room) {
+    if (fill.money && room && price <= most_cost) {
         out.english += std::format("\nSpace is left: it costs no more than your best colony builds in {} turns ({})",
                                    kFillTurns, most_cost);
         out.german += std::format(
             "\nPlatz ist frei: Es kostet nicht mehr, als deine beste Kolonie in {} Spielzügen "
             "baut ({})",
+            kFillTurns, most_cost);
+    } else if (fill.money && room) {
+        out.english += std::format("\nSpace is left: the ship is dear, your best colony builds only {} in {} turns",
+                                   most_cost, kFillTurns);
+        out.german += std::format(
+            "\nPlatz ist frei: Das Schiff ist teuer, deine beste Kolonie baut in {} Spielzügen "
+            "nur {}",
             kFillTurns, most_cost);
     }
     return out;
@@ -165,8 +172,9 @@ void Comforts::fill_ship(sim::DesignEditor& design) {
     const sim::ShipFill done = sim::fill_ship(design, most);
     OPENMOO2_LOG_INFO("app", "design slot {} filled: {} weapons and {} systems more, cost {} of {}", design.slot(),
                       done.weapons, done.systems, design.price(), most);
-    // A hull that costs most of that alone may take more (sim::fill_ship): the number is what it was held to.
-    const FillWords words = ship_fill_words(done, std::max(most, design.price()), design.any_weapon_fits());
+    const sim::ShipDesignView view = design.view();
+    const bool room = 10 * (view.hull_space - view.space_used) >= view.hull_space;  // less is not worth a word
+    const FillWords words = ship_fill_words(done, most, design.price(), room);
     message("the ship on the design screen filled", words.english, words.german);
 }
 
