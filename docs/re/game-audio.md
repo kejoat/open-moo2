@@ -105,6 +105,8 @@ source exists.
   (`STREAM`, `STREAMHD`, `SOUND` archives; a missing archive or entry only logs at debug level), feeds a
   `VolumeSink` per voice and keeps the music one second ahead; four effect voices, a free one is taken first.
 - A screen gives its sounds as `audio::EffectOrder`: play, fade the newest one of an entry (over half a second), stop all.
+- The choice among several tracks comes from the clock, as in the original; runs by a machine always take the same. A sound device that is plugged in later
+  starts the music that could not start before.
 - Volumes: the music sink follows `music_volume`, the four effect sinks follow `effects_volume`, both live from the
   settings screen. Music volume 0 = off (the original's 5 % cut-off is not copied; the request is remembered and
   applied when the volume rises).
