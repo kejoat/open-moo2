@@ -15,6 +15,7 @@
 
 #include "openmoo2/render/geometry.hpp"
 #include "openmoo2/ui/encyclopedia_book.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -76,6 +77,10 @@ public:
 
     // This window lies over the tree: Back leads there, Close also closes what is below (through `close_all`).
     void set_over_tree(std::shared_ptr<bool> close_all);
+    // Makes the book again in the language of now, with the same pages at the same numbers: the player can choose
+    // another one while the window is open (#1296).
+    using BookSource = std::function<std::shared_ptr<const Book>()>;
+    void set_book_source(BookSource source) { source_ = std::move(source); }
 
     [[nodiscard]] const Book& book() const noexcept { return *book_; }
     [[nodiscard]] std::optional<std::size_t> page() const noexcept { return page_; }
@@ -104,6 +109,7 @@ private:
     };
     void refilter();
     void mark_open_page();
+    void look_at_language();
     void show(std::size_t page);  // without history
     void choose_area(BookArea area);
     Transition back();
@@ -116,7 +122,9 @@ private:
 
     std::shared_ptr<const MetalArt> art_;
     std::shared_ptr<const Book> book_;
-    Language language_;
+    LiveLanguage language_;
+    Language shown_language_;  // the book's
+    BookSource source_{};
     std::function<Transition(std::shared_ptr<bool>)> tree_;
     std::shared_ptr<bool> closing_ = std::make_shared<bool>(false);
     bool over_tree_ = false;

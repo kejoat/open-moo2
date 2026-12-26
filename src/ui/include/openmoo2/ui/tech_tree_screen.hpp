@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
 
@@ -62,6 +63,10 @@ public:
                    std::function<Transition(std::size_t page)> open_page,
                    std::shared_ptr<bool> close_all = std::make_shared<bool>(false));
 
+    // Makes the lines again in the language of now (#1296).
+    using BranchSource = std::function<std::vector<TreeBranch>()>;
+    void set_branch_source(BranchSource source) { source_ = std::move(source); }
+
     [[nodiscard]] std::string_view name() const noexcept override { return "tech-tree"; }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kTreeLargest; }
@@ -82,13 +87,16 @@ protected:
     void canvas_changed() override;
 
 private:
+    void look_at_language();
     void turn(std::int32_t step);
     void measure();
     [[nodiscard]] const TreeLine* line_at(render::Point at) const noexcept;
 
     std::shared_ptr<const MetalArt> art_;
     std::vector<TreeBranch> branches_;
-    Language language_;
+    LiveLanguage language_;
+    Language shown_language_;  // the lines'
+    BranchSource source_{};
     std::function<Transition(std::size_t)> open_page_;
     std::shared_ptr<bool> closing_;
     TreeLayout layout_;
