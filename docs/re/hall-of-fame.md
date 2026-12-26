@@ -136,7 +136,7 @@ Remake file: `HOF.M2` in the user's folder, or beside a named configuration file
   without that file it is grey.
 - **The table looked at before the first game ends** (*verified* 2026-12-26): HALL OF FAME in the main menu without a `HOF.M2` writes the made-up table; a game won in the same run then loads that file, so the **lowest** made-up entry drops
   out (395 went, 1555 stayed), not the best one as in a run without a look.
-- **All humans of a hot seat game beaten:** the losing clip starts, then the page of the first human. Seen by loading such a save: the
-  turn goes on by itself because no human is left. The clip was cut short in the run, so its full length was not watched.
+- **All humans of a hot seat game beaten:** the losing clip starts, then the page of the human at the computer. Seen by loading such a save: the
+  turn goes on by itself because no human is left, and the page is the first human's. Played on 2026-12-26 with two turns ended by hand: the clip runs to its end (387 frames), then the page of the one who ended the turn last.
 - **The invaders' home with Tactical Combat off:** the battle's report over the map (no film was seen before it), then the invaders' clip and the winning clip, the page with
   250 points for the home, box and table. The same battle in the remake: same losses, same score; a lost one leaves a save that differs in two marks only.

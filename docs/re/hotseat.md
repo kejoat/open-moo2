@@ -229,7 +229,8 @@ nor after the turn.
 - **Two humans:** the mode becomes 0 and the map of the one who is left fades in at once, without the choice of the next player and whoever sits there;
   then his news open, with the story of the fallen empire.
 
-When no human lives the losing end plays (*verified*: the score page and the table for the empire at the computer; the clip *static*).
+When no human lives the losing end plays (*verified*: the score page and the table for the empire at the computer, who need not be the first; `LOSERFIN` ran through
+without a key on 2026-12-26, then the page of the second human came, who had ended the turn last).
 
 **A human wins** (*verified* 2026-12-26, two and three humans, Tactical Combat off): the end of a single game plays once, right after the turn, over whoever sits there.
 Nobody is called, the choice of the next player does not come back, and the others are told nothing. The page, the message and the line of the hall of fame are the winner's.

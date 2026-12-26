@@ -329,8 +329,8 @@ instance 13, 1.31 English): the remake's screens are pixel equal with 10 capture
   field**, 211,179 to 313,205, accepts, while the player types and after. **A click beside it ends the typing** (also a press on the button let go beside it): letters and Enter do nothing any
   more. The accept button accepts when the mouse button is let go on it. **Escape goes back at once, without a fade: to the race selection after a ready-made race, to the race sheet after a race of one's own, whose picks are all still there** (*verified* 2026-12-25; the box is called at 0x5C799 for a
   ready-made race and by the loop round 0x5D2BB inside 0x5A3BC for one's own, #1109). Escape on the banner page leads back to this box with a newly proposed name (*verified* 2026-12-25). A right click opens help record 675 and the
-  typing goes on afterwards; that record also names CTRL + Backspace for emptying the field at any time (*hypothesis*, not tried). All *verified* 2026-12-24 (0x91F14; the home star's prompt is the same routine, its field
-  is 165,200 to 246,226). Classic does all this; in the Remake a click beside or on the field changes nothing and Backspace always takes one letter (#955). Both take letters (shift = upper case), digits and the space; other characters were not examined.
+  typing goes on afterwards; CTRL + Backspace empties the field at any time (*verified* 2026-12-26 here, in the home star's prompt and in the name of a save). All *verified* 2026-12-24 (0x91F14; the home star's prompt is the same routine, its field
+  is 165,200 to 246,226). Classic does all this but CTRL + Backspace, which takes one letter there; in the Remake a click beside or on the field changes nothing and Backspace always takes one letter (#955). Both take letters (shift = upper case), digits and the space; other characters were not examined.
 - **Default ruler names:** `RACENAME.LBX` has 104 records of 20 bytes = 8 names per race (record = 8 * race + k). Four fresh starts
   gave k = 1, 7, 5 and 6 for different races, and the program draws `rnd(8)` with the game's generator when the box opens (0x5D2BB, *static*; the remake draws with the seed).
 - **Banner colour screen.** Draw order: the background; `RACESEL.LBX` 32 (534 x 341, with a colour part for 128..255) at **(55, 67)**;
@@ -360,7 +360,7 @@ Measured with X screen grabs of the headless run (a new picture every change, ti
   screen, the custom race screen and the ruler name dialog, the ruler name dialog and the banner screen, and when the home star name
   prompt opens over the map.
 - Main menu to the hall of fame and back: fade-out only, both ways; *continue* in the main menu to the galaxy map: fade-out and **fade-in**
-  (*verified* 2026-12-23). A game from the load list goes the same way (*hypothesis*; the remake does it so).
+  (*verified* 2026-12-23). A game from the load list goes the same way (*verified* 2026-12-26: 0.27 s out, 0.2 s black, 0.29 s in; the remake does it so).
 - **Race selection fades in without the portrait:** the picture shows the frame, buttons and the description lines of the highlighted
   race, the portrait window is empty (the palette part of the portrait is already loaded); the portrait is drawn right after the fade.
 - The remake: `Transition::fading(out, in)` and `ScreenStack::fade_level()` (10 = normal; 9 .. 0 out; 1 .. 10 in; one step 1.714 screen
