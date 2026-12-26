@@ -241,6 +241,7 @@ constexpr auto kOldComments = std::to_array<std::string_view>({
     // Until batch 145 (#1177): more kinds of pictures.
     "# Council, audience, news and invaders in your own PNG pictures, if any are in the folder 'pictures' beside\n"
     "# the saves.",
+    // Until #1094.
     "# The rules and bug fixes are chosen in the Rules window before a new game. A game keeps the rules it was\n"
     "# started with, in its save; the lines here only fill in the window for the next new game.",
 });
