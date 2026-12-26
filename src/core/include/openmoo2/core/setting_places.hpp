@@ -99,6 +99,8 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"gameplay", "Helpers", "scouts"},
     {"gameplay", "Helpers", "undo_orders"},
     {"gameplay", "Helpers", "game_drop_endless_items"},
+    {"gameplay", "Helpers", "show_tips"},
+    {"gameplay", "Helpers", "open:tips"},
 
     {"gameplay", "Recording", "replays"},
     {"gameplay", "Recording", "open:replay"},
@@ -208,6 +210,7 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"remembered", "", "new_game_random_events"},
     {"remembered", "", "new_game_invaders"},
     {"remembered", "", "moved_settings"},
+    {"remembered", "", "tip_wait_all_told"},
     {"remembered", "", "tutorial_offered"},
     {"remembered", "", "tutorial_step", "the first tour of older versions, only read"},
 });

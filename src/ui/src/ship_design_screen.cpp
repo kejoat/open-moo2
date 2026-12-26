@@ -6,6 +6,7 @@
 #include <format>
 
 #include "openmoo2/core/game_format.hpp"
+#include "openmoo2/ui/button_words.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/wide_columns.hpp"
 
@@ -237,6 +238,14 @@ Expected<std::shared_ptr<const ShipDesignArt>, std::string> load_ship_design_art
     art->build = load(kDesignArchive, kEntryBuild, 1);
     art->plus_down = load(kDesignArchive, kEntryPlus, 1);
     art->minus_down = load(kDesignArchive, kEntryMinus, 1);
+    if (art->background) {
+        ButtonWord word = button_word(ButtonWordKind::design_fill);
+        word.letters.x += kDesignFillButton.x;
+        word.letters.y += kDesignFillButton.y;
+        word.corner = {kDesignFillButton.x, kDesignFillButton.y};
+        art->fill = respelled_part(*art->background, kDesignFillPart, word);
+    }
+    art->fill_down = respelled(art->clear, nullptr, button_word(ButtonWordKind::design_fill_held));
     // The boxes that choose a part.
     if (auto boxes = load_design_box_art(assets)) {
         art->boxes = std::move(*boxes);
@@ -499,6 +508,10 @@ void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::Shi
     // BUILD exists only while the hull holds the design; otherwise the darkened button replaces it.
     if (!view.can_build) {
         draw_sprite(surface, art.dark_build, {kDesignDarkBuildAt.x + at.build_x(), kDesignDarkBuildAt.y + at.down()});
+    }
+
+    if (const auto fill = at.fill_at(); fill && look.fill) {
+        draw_sprite(surface, art.fill, *fill);
     }
 
     // Hull space, cost and free space.

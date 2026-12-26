@@ -12,6 +12,7 @@
 //   one
 //                                     tick later; U+0023 writes a character by its number (for a blank and '#')
 //   at <tick> numlock on|off          Num Lock for the pad keys from this line of the file on (at the start: on)
+//   at <tick> shift on|off            holds the Shift key down, or lets it go (buttons that show their second use)
 //   at <tick> click <x> <y> [button]  move, press and release; x 0..639, y 0..479 (pixels of a --snap picture,
 //                                     so more with --canvas-width/-height); button left (default), right or middle
 //   at <tick> press <x> <y> [button]  move and press / move and release: a held button, a drag
@@ -43,6 +44,7 @@ struct ScriptedEvent {
     ui::InputEvent event{};
     bool close_window = false;                 // the command 'close'; `event` is empty then
     render::Size window{};                     // the command 'window'; empty for all others
+    std::optional<bool> shift{};               // the command 'shift'; `event` is empty then
     std::uint32_t pad_key = 0;                 // a key of the number pad (platform::keys); `event` is empty then
     std::uint8_t pad_modifiers = 0;            // its platform::kMod* bits
     bool num_lock = true;                      // and Num Lock while it is pressed

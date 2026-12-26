@@ -27,6 +27,7 @@ constexpr std::string_view kRulesKey = "last_rules_remake";
 constexpr std::string_view kFixesKey = "open:fixes";
 constexpr std::string_view kChangesKey = "open:changes";
 constexpr std::string_view kReplayKey = "open:replay";
+constexpr std::string_view kTipsKey = "open:tips";
 constexpr std::string_view kBattleTopic = "battle-switch";  // ui/settings_rows.cpp
 
 // The rules the page shows: those of the running game, else what the next new game starts with.
@@ -233,6 +234,10 @@ ui::Transition open_window(Session& session, const SettingsHost& host, ui::Setti
             page.art(), page.values().keys, page.values().language,
             [&page](const KeyBindings& keys) { page.change([&keys](ComfortSettings& v) { v.keys = keys; }); }));
     }
+    if (what == "tips") {
+        page.change([](ComfortSettings& v) { v.tip_wait_all_told = false; });
+        return ui::Transition::stay();
+    }
     if (what == "battle_panel") {
         const ComfortFeatures& now = page.values().comforts;
         const auto width = [&host] {
@@ -331,6 +336,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_page(Session& s
         ui::SettingsList{.title = ui::settings_page_info(page).title,
                          .rows = ui::page_rows(page, all_setting_rows(session, host, display.get()))});
     screen->set_lock([&session, self = screen.get()](const ui::SettingRow& row) {
+        if (row.key == kTipsKey && !self->values().tip_wait_all_told) {
+            return std::optional{ui::Bilingual{"Every tip is still to come.", "Alle Tipps kommen noch."}};
+        }
         const auto why = picture_size_lock(self->values(), row);
         return why ? why : setting_lock(session, row);
     });

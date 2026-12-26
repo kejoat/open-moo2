@@ -148,3 +148,18 @@ TEST_CASE("battle: all ships wait only when an enemy still acts in the same turn
     CHECK(p.screen->let_all_wait() == WaitAll::not_now);
     CHECK(p.state->current == p.first);
 }
+
+TEST_CASE("battle: ships that wait one by one are counted, the key for all is not (#1053)", "[ui][tactical]") {
+    Played p;
+    CHECK(p.screen->single_waits() == 0);
+    CHECK(p.screen->wait_line().empty());  // nothing names the key unless the program says so
+    ui::InputEvent wait;
+    wait.type = ui::InputEvent::Type::key_down;
+    wait.key = ui::Key::character;
+    wait.character = 'w';
+    p.screen->handle(wait);
+    CHECK(p.screen->single_waits() == 1);
+    p.ticks();
+    CHECK(p.screen->let_all_wait() == WaitAll::started);
+    CHECK(p.screen->single_waits() == 1);
+}
