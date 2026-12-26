@@ -37,13 +37,16 @@ Backspace with nothing typed) goes back.
 
 The "Tech tree" button. The eight branches of the research box side by side, each with its fields in order, their cost
 and what they offer. A sign says the state beside the colour: `+` known, `>` in research, `x` passed over (the field
-is finished without it), `-` open. Three branches fit at 640 columns, more on the wide canvas; Left / Right turn,
+is finished without it), `-` open, `/` never offered to this empire (#1237). Three branches fit at 640 columns, more on the wide canvas; Left / Right turn,
 Up / Down and the wheel scroll. A click on a technology opens its page, whose Back
 leads to the tree again. Pages returns to the encyclopedia, Close closes the whole window.
 
 It shows **only the viewer's own research** and nothing the research screens do not tell. Without a game, and in a hot
-seat while nobody sits at the computer, every entry is open. An empire that cannot choose within a field sees the
-others as open until the field is finished.
+seat while nobody sits at the computer, every entry is open.
+
+`/` stands at what research never gives this empire: the other forms of government, what its race cannot use, and what the choices of the game leave out (battles by
+hand, attacks of the invaders). The original's own list of a field leaves these out. An empire that cannot choose within a field sees the others as open until the
+field is finished: which one the lot has taken is not told, so there `/` stands only at forms of government and at what the game leaves out.
 
 ## Code
 
