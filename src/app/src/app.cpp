@@ -2527,7 +2527,7 @@ std::unique_ptr<ui::Screen> star_choice(Session& session, ui::GalaxyMapScreen& m
             if (yes) {
                 return settle(-1);
             }
-            auto again = star_choice(session, map, q);
+            auto again = open_at_star(session, q.star, ui::kPopupSize, star_choice(session, map, q));
             return again ? ui::Transition::push(std::move(again)) : ui::Transition::stay();
         });
         return ui::Transition::replace(std::move(question));
@@ -2543,7 +2543,7 @@ std::unique_ptr<ui::Screen> star_choice(Session& session, ui::GalaxyMapScreen& m
 // The question of one ship that arrived with a colonise order; without a set planet the planet choice.
 ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, const sim::ColoniseQuestion& q) {
     if (q.planet == sim::kNoColonisePlanet) {
-        auto choice = star_choice(session, map, q);
+        auto choice = open_at_star(session, q.star, ui::kPopupSize, star_choice(session, map, q));
         return choice ? ui::Transition::push(std::move(choice)) : ui::Transition::stay();
     }
     const auto boxes = map_boxes(session);
@@ -2657,6 +2657,7 @@ ui::Transition unload_from_panel(Session& session, const std::string& name, ui::
         return ui::Transition::stay();
     }
     map.set_selected_fleet(std::nullopt);
+    show_star_of_window(session, star);
     return ui::Transition::replace(std::move(choice));
 }
 
@@ -2768,6 +2769,7 @@ ui::Transition settle_from_panel(Session& session, const std::string& name, ui::
         return ui::Transition::stay();
     }
     map.set_selected_fleet(std::nullopt);
+    show_star_of_window(session, star);
     return ui::Transition::replace(std::move(choice));
 }
 

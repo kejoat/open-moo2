@@ -2193,6 +2193,9 @@ void GalaxyMapScreen::draw_old_pictures(Surface& surface) {
 
 // Sets up the viewport for this frame and draws.
 void GalaxyMapScreen::draw(Surface& surface) {
+    if (zoom_ != nullptr && (viewport_.x != zoom_->corner.x || viewport_.y != zoom_->corner.y)) {
+        look();  // a window of a star has moved the view (app/settings_effects)
+    }
     if (values_source_) {
         view_.values = values_source_();
     }

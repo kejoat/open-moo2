@@ -4,6 +4,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -11,13 +12,17 @@
 
 #include "battle_questions.hpp"
 #include "job_memory.hpp"
+#include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colonies_list.hpp"
+#include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/player_marks.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/growing_box.hpp"
+#include "openmoo2/ui/map_zoom.hpp"
 #include "openmoo2/ui/message_box.hpp"
 
 namespace openmoo2::app {
@@ -107,6 +112,109 @@ ui::Transition grow_open(const Session& session, render::Point from, render::Rec
         std::make_unique<ui::GrowingBoxScreen>(from, box, session.save->header.rng_seed, std::move(opened.next));
     frame->set_frame_shift(frame_shift.x, frame_shift.y);
     return ui::Transition::push(std::move(frame));
+}
+
+namespace {
+
+// The classic map as it is seen now: its scale and its corner.
+ui::MapViewport classic_view(const Session& session, const save::GalaxyBlock& block) {
+    ui::MapViewport view = ui::MapViewport::whole_galaxy(block.whole_galaxy_scale, block.zoom_cap);
+    if (session.map_zoom.scale != 0) {
+        view.scale = session.map_zoom.scale;
+        view.x = static_cast<std::int16_t>(session.map_zoom.corner.x);
+        view.y = static_cast<std::int16_t>(session.map_zoom.corner.y);
+    }
+    return view;
+}
+
+// Whether a star stands inside the map's window there (0x8A188).
+bool in_sight(render::Point at) noexcept {
+    constexpr int kLeft = 21, kRight = 527, kTop = 21, kBottom = 421;
+    return at.x > kLeft && at.x < kRight && at.y > kTop && at.y < kBottom;
+}
+
+// Goes to the star when the original does, and returns its place in the window; none = no window of a star here.
+std::optional<render::Point> go_to_star(Session& session, int star, bool grows) {
+    if (session.game_mode != save::SidecarMode::classic || !session.save || star < 0 ||
+        static_cast<std::size_t>(star) >= session.save->stars.size()) {
+        return std::nullopt;
+    }
+    const auto block = save::read_galaxy_block(*session.save, session.save_name);
+    if (!block) {
+        OPENMOO2_LOG_WARN("app", "the window of star {}: {}", star, block.error().message);
+        return std::nullopt;
+    }
+    const save::Star& s = session.save->stars[static_cast<std::size_t>(star)];
+    render::Point at = classic_view(session, *block).to_screen(s.x, s.y);
+    if (session.map_zoom.scale != 0 && (in_sight(at) || grows) && !rule_option_on(session, "fix.ui.map_stays")) {
+        session.map_zoom = ui::centred_at(
+            session.map_zoom, {s.x, s.y},
+            {.width = block->galaxy_width, .height = block->galaxy_height, .whole_scale = block->whole_galaxy_scale});
+        at = classic_view(session, *block).to_screen(s.x, s.y);
+        OPENMOO2_LOG_DEBUG("app", "the map goes to star {}: corner {},{}", star, session.map_zoom.corner.x,
+                           session.map_zoom.corner.y);
+    }
+    return at;
+}
+
+}  // namespace
+
+void show_star_of_window(Session& session, int star) {
+    (void)go_to_star(session, star, false);
+}
+
+ui::Transition open_at_star(Session& session, int star, render::Size picture, ui::Transition opened) {
+    if (opened.kind != ui::Transition::Kind::push || !opened.next) {
+        return opened;
+    }
+    const auto from = go_to_star(session, star, session.options.expanding_help);
+    if (!from || !in_sight(*from)) {  // the map stayed where it was: there is no star the window could grow out of
+        return opened;
+    }
+    const render::Rect box{ui::kScreenSize.w / 2 - picture.w / 2, ui::kScreenSize.h / 2 - picture.h / 2, picture.w,
+                           picture.h};
+    return grow_open(session, *from, box, std::move(opened), {});
+}
+
+std::unique_ptr<ui::Screen> open_at_star(Session& session, int star, render::Size picture,
+                                         std::unique_ptr<ui::Screen> opened) {
+    return std::move(open_at_star(session, star, picture, ui::Transition::push(std::move(opened))).next);
+}
+
+int star_of_tax_box(const Session& session) {
+    if (!session.save || session.viewer >= session.save->players.size()) {
+        return -1;
+    }
+    constexpr std::size_t kHomePlanet = 0x29;
+    const auto& raw = session.save->players[session.viewer].raw;
+    const int planet = static_cast<std::int16_t>(raw[kHomePlanet] | (raw[kHomePlanet + 1] << 8));
+    // Without a home world the first star of the table.
+    return planet < 1 || static_cast<std::size_t>(planet) >= session.save->planets.size()
+               ? 0
+               : session.save->planets[static_cast<std::size_t>(planet)].star;
+}
+
+int star_of_leader_offer(const Session& session) {
+    constexpr std::size_t kCapital = 0x13F;
+    if (!session.save) {
+        return -1;
+    }
+    const save::SaveFile& game = *session.save;
+    int colony = -1;
+    // The capital, else one of the empire's colonies. The original draws that one (0xC5F5C); here the last one stands
+    // for it, for a window must not change the game's random numbers.
+    for (std::size_t c = 0; c < game.colonies.size(); ++c) {
+        if (game.colonies[c].owner != session.viewer) {
+            continue;
+        }
+        colony = static_cast<int>(c);
+        if (game.colonies[c].raw[kCapital] != 0) {
+            break;
+        }
+    }
+    return colony < 0 || static_cast<std::size_t>(colony) >= game.planets.size()
+               ? -1
+               : game.planets[static_cast<std::size_t>(colony)].star;
 }
 
 // Takes the growing frame off again.

@@ -131,6 +131,23 @@ back afterwards, so the game does not change. All eleven steps of a star box and
 while they ran, 234 pictures of 53 openings). The whole growth takes about 0.15 to 0.2 s: one step per screen refresh. A box that
 comes back after an order does not grow again in the remake (*hypothesis* for the original). While the frame grows the map shows only the frame's picture of the TURN button (three pixels at (544, 443); done in the remake, #235).
 
+### Windows that move the map (*verified* 2026-12-24 and 2026-12-26 for the tax box and the offer of a leader, the others read in the code)
+
+Some windows belong to a star, and one routine opens them all over the map (0xC702E): the **tax box** (the star of the home world), the **offer of a leader** after a turn,
+the notice of a **new level** of a leader (his post, else the home world), the **report of an arrival**, the **choice of a planet** for a colony or outpost ship, the
+**choice of the target** of an attack, the window of a **beaten colony** (not while bombs fall) and the **demand of the monster**. When the map is zoomed in, it jumps so that the star comes to the
+middle, as far as the galaxy reaches (0x8238B):
+
+- the star is in sight (0x8A188): always, also with the growing boxes off;
+- it is not: only with them on.
+
+The window then grows out of the star when switch 3 is on. **Nothing moves the map back.** The three starfields follow by one, two and four times the way. The leader's star has nothing to do with
+him: the routine takes the number of a colony (the capital, else a drawn one) for the number of a planet. A click on a star, a fleet or the freighters does not move the map
+(*verified*). The box of a star opens elsewhere and only grows.
+
+Classic does all this (`open_at_star` in `src/app/src/settings_effects.cpp`), without the draw of the leader's star; `fix.ui.map_stays` (on in "Recommended", #818) leaves the map where it is. The
+Remake has its own camera and never moves it.
+
 ### Animations (*verified* 2026-12-19 unless marked)
 
 With switch 5 off:

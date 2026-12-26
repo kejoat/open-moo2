@@ -37,6 +37,7 @@
 #include "openmoo2/ui/research_screen.hpp"
 #include "openmoo2/ui/science_screen.hpp"
 #include "planet_facts.hpp"
+#include "settings_effects.hpp"
 #include "shown_names.hpp"
 
 namespace openmoo2::app {
@@ -267,6 +268,20 @@ std::unique_ptr<ui::Screen> leader_notice(Session& session, std::uint8_t leader,
         *art, view->row, ui::leader_full_name((*art)->texts, view->row, view->kind), sentence(rank));
 }
 
+constexpr render::Size kLeaderNoticeSize{309, 223};  // its picture (MAINPUPS.LBX 0x33)
+
+// The star the original shows with the notice of a new level (0x949A7): the leader's post, for a ship under way or
+// without a post the home world's.
+int star_of_leader(const Session& session, const sim::TurnState& state, std::uint8_t leader) {
+    constexpr int kKind = 0x23, kPost = 0x35, kShipStar = 0x65, kUnderWay = 500, kOrdered = 1000;
+    int star = leader < state.leaders.count() ? state.leaders.i16(leader, kPost) : -1;
+    if (star >= 0 && state.leaders.u8(leader, kKind) == 0) {  // the post of an officer is his ship
+        const int word = star < state.ships.count() ? state.ships.i16(star, kShipStar) : kUnderWay;
+        star = word < kUnderWay ? word : (word >= kOrdered ? word - kOrdered : -1);
+    }
+    return star >= 0 ? star : star_of_tax_box(session);
+}
+
 }  // namespace
 
 std::string leader_level_sentence(Session& session, std::uint8_t leader) {
@@ -375,7 +390,7 @@ Window arrival_window(Session& session) {
             screen->set_first(std::move(notice));
         }
     }
-    return ui::Transition::push(std::move(screen));
+    return open_at_star(session, report->star, ui::kPopupSize, ui::Transition::push(std::move(screen)));
 }
 
 // Check 11. A request needs its scene; without it the program refuses it so that the other windows follow.
@@ -460,10 +475,12 @@ Window leader_window(Session& session) {
                                 std::array<FormatArg, 1>{std::string_view{name}});
     });
     OPENMOO2_LOG_INFO("app", "leader {} of empire {} has reached a new level", *leader, session.viewer);
+    const int star = star_of_leader(session, *state, *leader);
     if (!read(session, Read::leader, *leader)) {
         return skip(kWhat, std::format("leader {}", *leader));
     }
-    return screen ? Window{ui::Transition::push(std::move(screen))} : std::nullopt;
+    return screen ? Window{open_at_star(session, star, kLeaderNoticeSize, ui::Transition::push(std::move(screen)))}
+                  : std::nullopt;
 }
 
 Window spy_window(Session& session) {
