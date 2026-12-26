@@ -33,8 +33,12 @@
 #                         only when an equal text happens to have the same address
 #   lstate-ending         when a script is over, nothing of it runs any more and its memory is not collected again; closing
 #                         a variable is counted
-# A known fault of 5.5.1 (www.lua.org/bugs.html, number 9), repaired in our own words:
-#   lapi-message-memory   no memory for the text of an error is a memory error, not a message made of wrong values
+# Known faults of 5.5.1 (www.lua.org/bugs.html, read on 2026-12-26), repaired in our own words:
+#   lapi-message-memory   number 9: no memory for the text of an error is a memory error, not a message made of wrong values
+#   ltm-varargs-overflow  number 10: a function whose "..." did not fit onto the stack has none. Only the library debug
+#                         could read the wrong ones, and the room has none
+# The others are left: 4 to 6, 8 and 12 need coroutines, weak tables, finalizers or files, which are missing in the room;
+# 1 needs settings of the collector; 2, 3, 7 and 11 give the same result on every system or are replaced here.
 vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
 
 vcpkg_download_distfile(ARCHIVE
@@ -66,6 +70,7 @@ vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}" PATCHES
     lstate-ending.patch
     lgc-removed-texts.patch
     lstrlib-match-errors.patch
+    ltm-varargs-overflow.patch
 )
 
 file(COPY
