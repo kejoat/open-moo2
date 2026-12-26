@@ -37,6 +37,10 @@ inline constexpr std::int32_t kMaxWideWidth = 1280;
 // Most rows the automatic rule adds to the original's 480 (docs/design/tall-screens.md); 1920x1200 needs all of them.
 inline constexpr std::int32_t kMaxAddedRows = 120;
 
+// Longest side of the wide stage: any graphics card has room for such a picture. A window that would need more (about
+// seventeen times as wide as high) keeps black beside it.
+inline constexpr std::int32_t kLongestStage = 8192;
+
 enum class AspectMode : std::uint8_t { native, ratio, fixed, fit, wide };
 
 [[nodiscard]] std::string_view to_string(AspectMode mode) noexcept;

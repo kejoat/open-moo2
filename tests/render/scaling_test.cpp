@@ -3,8 +3,11 @@
 // How the canvas is placed and scaled in the window (render/scaling.hpp, ADR 0007).
 #include "openmoo2/render/scaling.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <cstdint>
+#include <cstdlib>
 
 namespace render = openmoo2::render;
 using openmoo2::render::AspectMode;
@@ -375,6 +378,29 @@ TEST_CASE("wide mode: every window size gives an even canvas and maps clicks bac
     CHECK(widescreen_canvas_width({100, 100}) == 640);
     CHECK(openmoo2::render::widescreen_canvas_height({100, 100}) == 480);
     CHECK(openmoo2::render::widescreen_canvas_height({960, 525}) == 525);
+}
+
+TEST_CASE("wide mode: a very flat or very high window keeps black beside a stage of the longest size (#1272)",
+          "[render][scaling]") {
+    for (const Size window :
+         {Size{9000, 240}, Size{11520, 200}, Size{30000, 480}, Size{100000, 500}, Size{320, 9000}, Size{640, 30000}}) {
+        for (const std::int32_t zoom : {0, 1}) {
+            CAPTURE(window.w, window.h, zoom);
+            const Presentation p = compute_presentation(window, {.mode = AspectMode::wide, .zoom = zoom});
+            CHECK(p.logical.w <= render::kLongestStage);
+            CHECK(p.logical.h <= render::kLongestStage);
+            CHECK(std::max(p.logical.w, p.logical.h) == render::kLongestStage);
+            // In the middle, and a click still hits what is seen.
+            CHECK(std::abs(2 * p.dest.x + p.dest.w - window.w) <= 1);
+            CHECK(std::abs(2 * p.dest.y + p.dest.h - window.h) <= 1);
+            const Point middle{p.logical.w / 2, p.logical.h / 2};
+            const Point there = render::window_to_logical(p, render::logical_to_window(p, middle));
+            CHECK(std::abs(there.x - middle.x) <= 2);
+            CHECK(std::abs(there.y - middle.y) <= 2);
+        }
+    }
+    // Three large monitors side by side are far from it.
+    CHECK(compute_presentation({11520, 2160}, {.mode = AspectMode::wide}).logical.w == 2880);
 }
 
 TEST_CASE("a chosen resolution is laid out at its size and enlarged once", "[render][display]") {
