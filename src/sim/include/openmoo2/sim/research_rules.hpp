@@ -50,14 +50,17 @@ struct ResearchRules {
     bool fix_turns_shown = false;
     // opt.research.keep_surplus: what lies beyond the cost waits for the next field (#706).
     bool keep_surplus = false;
-    // opt.research.repeat_each_tech: a race without the Free-research pick keeps a field as its goal until all of its
-    // technologies are gained; each breakthrough gives only the chosen one (#1692).
+    // opt.research.repeat_each_tech: a field stays open until a race without the Free-research pick has all of its
+    // technologies; every breakthrough gives one, then the empire chooses again (#1692).
     bool repeat_each_tech = false;
     // opt.research.dearer_late_fields: every level of a repeatable field costs `hyper_step` more (#1016).
     bool dearer_late_fields = false;
     std::int32_t hyper_step = 0;  // extra cost of a repeatable field per completion
     // Derived like the original's start-up code: the apps of every field in ascending app id order, 4 slots, 0 = empty.
     std::array<std::array<std::int32_t, 4>, kResearchFields> field_apps{};
+    // newgame.excluded_apps, the technologies an empire is never offered: rows government 6, pollution-proof, no food;
+    // 0 = unused. Only repeat_each_tech asks here; without the table (a set of research tables alone) all zero.
+    std::array<std::array<std::int32_t, 6>, 3> excluded_apps{};
 
     // The points a field takes with the rules of the game, a repeatable one after `completions` levels. The one place
     // for this number: the turn step, the estimates, the history and every window ask here.
