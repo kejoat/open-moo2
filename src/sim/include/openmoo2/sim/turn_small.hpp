@@ -24,6 +24,7 @@ struct TurnState;
 struct LeaderRules;
 class Movement;
 struct MovementState;
+enum class NativesJoin : std::uint8_t;  // ai.hpp
 
 // The rule values of the small turn steps.
 struct TurnSmallRules {
@@ -120,10 +121,11 @@ struct StarPresence {
 [[nodiscard]] StarPresence star_presence(const TurnState& state);
 
 // What specials 7 and 10 do beyond the marker (they need the colony and research ports, which live in the turn loop):
-// `join(star, empire)` founds the joining colony (false: no planet with the planet special 7, a note is made),
-// `artifacts(star, empire)` gives the artifact technologies. Empty functions leave the marker only.
+// `join(star, empire)` founds the joining colony (without a planet of the planet special 7 a note is made; without a
+// free colony slot the find stays where it is, and somebody may find it again in a later turn, #1474), `artifacts(star,
+// empire)` gives the artifact technologies. Empty functions leave the marker only.
 struct DiscoveryEffects {
-    std::function<bool(int star, int empire)> join{};
+    std::function<NativesJoin(int star, int empire)> join{};
     std::function<void(int star, int empire)> artifacts{};
 };
 

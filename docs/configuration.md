@@ -427,7 +427,9 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##  * fix.ui.spy_points: Spy bonuses in points
 ##  * fix.ui.star_and_planet_icons: Marks of brown stars and icons of tiny planets
 ##  * fix.ui.system_question_side: The right ambassador offers a system
+##  * fix.ui.trip_report: Report about colonists who left
 ##  * fix.ui.troop_numbers: Numbers of the ground troops
+##  * fix.ui.unexplored_star_name: Name of an unexplored star
 ##  * fix.ui.unseen_guard: Guards in the planets list
 ##    opt.combat.auto_may_retreat: Ships on AUTO may retreat
 ##    opt.combat.black_holes_all_lost: Black holes: both ships are lost

@@ -903,3 +903,69 @@ TEST_CASE("turn: with fix.turn.economy_step_first what is new pays no money back
         CHECK(treasury_after(fix, c.what, c.trade) == c.fixed);
     }
 }
+
+TEST_CASE("turn: natives who would join wait while every colony slot is taken (#1474)", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = empty_state();
+    t.num_players = 1;
+    t.num_stars = 2;
+    t.num_planets = kColonySlotCount + 1;
+    t.num_ships = 1;
+    t.num_colonies = kColonySlotCount;
+    t.players.w8(0, 0x28, 100);  // a human empire
+    t.players.w32(0, 0x32, 100000);
+    // Planet 0 at star 0 is the natives' world; an outpost stands on each other planet.
+    t.stars.w8(0, 0x28, 7);
+    for (int k = 0; k < 5; ++k) {
+        t.stars.w16(0, 0x4A + 2 * k, k == 0 ? 0 : 0xFFFF);
+        t.stars.w16(1, 0x4A + 2 * k, k + 1);
+    }
+    t.planets.w16(0, 0, 0xFFFF);
+    t.planets.w8(0, 2, 0);
+    t.planets.w8(0, 4, 3);
+    t.planets.w8(0, 5, 3);
+    t.planets.w8(0, 8, 8);
+    t.planets.w8(0, 0xB, 2);
+    t.planets.w8(0, 0xF, 7);
+    for (int c = 0; c < kColonySlotCount; ++c) {
+        t.planets.w16(c + 1, 0, c);
+        t.planets.w8(c + 1, 2, 1);
+        t.planets.w8(c + 1, 4, 3);
+        t.colonies.w16(c, 2, c + 1);
+        t.colonies.w8(c, 6, c == 0 ? 0 : 1);  // the first one is a colony: without any the empire would be out
+    }
+    t.colonies.w8(0, 0xA, 1);
+    t.colonies.w32(0, 0xC, 0x200);
+    t.ships.w8(0, 0x64, 0);  // a scout of the empire in orbit of star 0
+    t.ships.w16(0, 0x65, 0);
+    TurnHooks hooks;
+    hooks.replace[static_cast<std::size_t>(kStepSupplyRecallPass)] = [](TurnState&) {};
+    for (int turn = 0; turn < 2; ++turn) {
+        REQUIRE(run_turn(t, rules, hooks).ok);
+        CHECK(t.stars.u8(0, 0x28) == 7);  // still to be found: no report tells of people who join
+        CHECK(t.planets.u8(0, 0xF) == 7);
+        CHECK(t.planets.u16(0, 0) == 0xFFFF);
+    }
+    // One outpost is given up.
+    constexpr int kFreed = 249;
+    t.colonies.w8(kFreed, 0, 0xFF);
+    t.colonies.w16(kFreed, 2, 0xFFFF);
+    t.planets.w16(kFreed + 1, 0, 0xFFFF);
+    SECTION("a free slot: they join") {
+        REQUIRE(run_turn(t, rules, hooks).ok);
+        CHECK(t.stars.u8(0, 0x28) == 70);  // the mark of the report
+        REQUIRE(t.planets.u16(0, 0) == kFreed);
+        CHECK(t.colonies.i8(kFreed, 0) == 0);
+        CHECK(t.colonies.u8(kFreed, 0xA) > 0);
+    }
+    SECTION("somebody has settled there while they waited: nothing is told and nobody loses his colony") {
+        t.colonies.w8(kFreed, 0, 0);
+        t.colonies.w16(kFreed, 2, 0);
+        t.colonies.w8(kFreed, 6, 1);
+        t.planets.w16(0, 0, kFreed);
+        REQUIRE(run_turn(t, rules, hooks).ok);
+        CHECK(t.stars.u8(0, 0x28) == 0);
+        CHECK(t.planets.u16(0, 0) == kFreed);
+        CHECK(t.colonies.u8(kFreed, 6) == 1);
+    }
+}
