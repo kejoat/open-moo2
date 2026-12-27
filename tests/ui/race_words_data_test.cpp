@@ -1,0 +1,237 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Data-gated (MOO2_LBX_DIR): our words beside the painted ones of the race choice (#1439), and who gets them: only the
+// Remake with German data. With OPENMOO2_PICTURES_DIR the pictures are written, enlarged beside each other.
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <limits>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "../app/new_game_walk.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/formats/png.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/lettering.hpp"
+#include "openmoo2/ui/new_game_screens.hpp"
+#include "openmoo2/ui/race_words.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+// Writes a part of a surface, every pixel `zoom` times; nothing without OPENMOO2_PICTURES_DIR.
+void picture(const ui::Surface& surface, render::Rect part, std::int32_t zoom, const std::string& name) {
+    const std::string dir = content::environment_variable("OPENMOO2_PICTURES_DIR");
+    if (dir.empty()) {
+        return;
+    }
+    const formats::Palette pal = surface.rgb_palette();
+    std::vector<std::uint8_t> rgb;
+    for (std::int32_t y = 0; y < part.h * zoom; ++y) {
+        for (std::int32_t x = 0; x < part.w * zoom; ++x) {
+            const auto& c = pal.colors[surface.pixels().at({part.x + x / zoom, part.y + y / zoom})];
+            rgb.insert(rgb.end(), {c.r, c.g, c.b});
+        }
+    }
+    const auto png = formats::encode_png_rgb(static_cast<std::uint32_t>(part.w * zoom),
+                                             static_cast<std::uint32_t>(part.h * zoom), rgb);
+    std::filesystem::create_directories(content::from_utf8(dir));
+    std::ofstream(content::from_utf8(dir) / (name + ".png"), std::ios::binary)
+        .write(reinterpret_cast<const char*>(png.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+               static_cast<std::streamsize>(png.size()));
+}
+
+// The letters on a button: how many pixels are less than half as bright as the plate, in which rows.
+struct Ink {
+    std::int32_t pixels = 0;
+    std::int32_t top = 45;
+    std::int32_t bottom = 0;
+};
+Ink ink(const ui::PixelImage& button, const formats::Vga6Palette& palette) {
+    Ink out;
+    for (std::int32_t y = 12; y < 33; ++y) {
+        for (std::int32_t x = 13; x < 108; ++x) {
+            const auto& c = palette[static_cast<std::size_t>(std::max<std::int16_t>(button.at(x, y), 0))];
+            if (c.r + c.g + c.b < 36) {
+                ++out.pixels;
+                out.top = std::min(out.top, y);
+                out.bottom = std::max(out.bottom, y);
+            }
+        }
+    }
+    return out;
+}
+
+// The race choice of a session in this mode, opened with clicks and keys as a player does; `custom` = the pictures.
+ui::Surface shown(const std::string& dir, save::SidecarMode mode, bool custom, bool natural = true) {
+    new_game_walk::Menu game(dir, mode);
+    game.session.comforts.natural_names = natural && mode == save::SidecarMode::modern;
+    (void)game.session.assets->set_natural_names(game.session.comforts.natural_names);
+    new_game_walk::press(game.stack, ui::Key::character, 'n');
+    new_game_walk::click(game.stack, {480, 403});
+    new_game_walk::press(game.stack, ui::Key::enter);
+    if (custom) {
+        new_game_walk::click(game.stack, {537, 398});
+    }
+    REQUIRE(game.stack.top()->name() == "race-select");
+    ui::Surface out;
+    game.stack.draw(out);
+    return out;
+}
+
+constexpr render::Rect kOverButtons{356, 40, 240, 50};  // the title
+
+std::int32_t changed(const ui::Surface& a, const ui::Surface& b, render::Rect part) {
+    std::int32_t n = 0;
+    for (std::int32_t y = part.y; y < part.y + part.h; ++y) {
+        for (std::int32_t x = part.x; x < part.x + part.w; ++x) {
+            n += a.pixels().at({x, y}) != b.pixels().at({x, y}) ? 1 : 0;
+        }
+    }
+    return n;
+}
+render::Rect button_rect(std::size_t b) {
+    const render::Point o = ui::race_button_origin(b);
+    return {o.x, o.y, 123, 45};
+}
+
+}  // namespace
+
+TEST_CASE("race words: ours look like the painted ones with the same word (needs MOO2_LBX_DIR)",
+          "[ui][race_words][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files(content::from_utf8(dir));
+    ui::Assets assets(files);
+    auto rules = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    const auto art = ui::load_race_select_art(assets, rules->race);
+    REQUIRE(art);
+    const auto english = assets.english_e_strings();
+    REQUIRE(english);
+    // The painted words are the names of the English data or their plural: the nearer one is taken.
+    ui::RaceWords one, more;
+    for (std::size_t r = 0; r + 1 < ui::kRaceButtons; ++r) {
+        const auto name = (*english)->at(645 + r);
+        REQUIRE(name);
+        one.buttons[r] = std::string{*name};
+        more.buttons[r] = one.buttons[r] + "s";
+    }
+    one.buttons.back() = more.buttons.back() = "Custom";
+    one.title = more.title = "SELECT RACE";
+    const auto singular = ui::with_race_words(*art, one);
+    const auto plural = ui::with_race_words(*art, more);
+    const auto bare = ui::bare_race_buttons(**art);
+    ui::Surface sheet;
+    sheet.set_palette((*art)->base_palette);
+    sheet.apply(*(*art)->frame_palette);
+    const formats::Vga6Palette palette = sheet.palette();
+    std::array<ui::Surface, 2> page{sheet, sheet};
+    for (std::size_t b = 0; b < ui::kRaceButtons; ++b) {
+        const Ink painted = ink(ui::to_pixels(*(*art)->buttons[b][0]), palette);
+        const Ink with_one = ink(ui::to_pixels(*singular->buttons[b][0]), palette);
+        const Ink with_more = ink(ui::to_pixels(*plural->buttons[b][0]), palette);
+        const bool other = std::abs(with_more.pixels - painted.pixels) < std::abs(with_one.pixels - painted.pixels);
+        const Ink& now = other ? with_more : with_one;
+        const auto& ours = other ? plural->buttons[b] : singular->buttons[b];
+        INFO("button " << b << ": painted " << painted.pixels << " in " << painted.top << ".." << painted.bottom
+                       << ", ours " << now.pixels << " in " << now.top << ".." << now.bottom);
+        CHECK(ink(bare[b], palette).pixels == 0);  // nothing of the old word is left
+        CHECK(now.pixels * 4 > painted.pixels * 3);
+        CHECK(now.pixels * 4 < painted.pixels * 5);
+        CHECK(std::abs(now.top - painted.top) <= 1);
+        CHECK(std::abs(now.bottom - painted.bottom) <= 1);
+        const auto y = static_cast<std::int32_t>(b % 7) * 47 + 2;
+        for (std::int32_t lit = 0; lit < 2; ++lit) {
+            for (std::int32_t k = 0; k < 2; ++k) {
+                const auto& row = k == 0 ? (*art)->buttons[b] : ours;
+                const render::Point at{2 + (2 * lit + k) * 126, y};
+                page[b / 7].draw(*row[0], at);
+                if (lit == 1) {
+                    page[b / 7].draw(*row[1], at);
+                }
+            }
+        }
+    }
+    for (std::size_t k = 0; k < page.size(); ++k) {
+        picture(page[k], {0, 0, 506, 332}, 3, "beside-" + std::to_string(k));
+    }
+    ui::Surface titles = sheet;
+    titles.draw(*(*art)->title, {10, 10});
+    titles.draw(*singular->title, {9, 46});
+    picture(titles, {0, 0, 250, 90}, 4, "beside-title");
+}
+
+TEST_CASE("race words: German data and the Remake only (needs MOO2_LBX_DIR)", "[ui][race_words][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files(content::from_utf8(dir));
+    ui::Assets assets(files);
+    const bool german = assets.language() == static_cast<unsigned>(formats::Language::german);
+    CAPTURE(german);
+    for (const bool custom : {false, true}) {
+        CAPTURE(custom);
+        const std::size_t buttons = custom ? ui::kRaceButtons - 1 : ui::kRaceButtons;
+        const ui::Surface classic = shown(dir, save::SidecarMode::classic, custom);
+        const ui::Surface remake = shown(dir, save::SidecarMode::modern, custom);
+        // Classic is the painted picture, pixel by pixel.
+        auto rules = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+        REQUIRE(rules.has_value());
+        const auto art = ui::load_race_select_art(assets, rules->race);
+        REQUIRE(art);
+        ui::Surface painted;
+        ui::draw_race_select(painted, **art, {.highlight = ui::kRaceButtons - 1, .picture_mode = custom});
+        for (std::size_t b = 0; b + 1 < ui::kRaceButtons; ++b) {
+            CAPTURE(b);
+            // Which button is lit differs between the two ways here; the lit one is looked at by itself.
+            if (changed(classic, painted, button_rect(b)) != 0) {
+                CHECK(b == ui::kDefaultRaceHighlight);
+            }
+        }
+        CHECK(changed(classic, painted, kOverButtons) == 0);
+        for (std::size_t b = 0; b < buttons; ++b) {
+            CAPTURE(b);
+            const render::Rect r = button_rect(b);
+            CHECK((changed(classic, remake, r) > 0) == german);
+            // The rim of the button is the original's.
+            CHECK(changed(classic, remake, {r.x, r.y, r.w, 10}) == 0);
+            CHECK(changed(classic, remake, {r.x, r.y, 11, r.h}) == 0);
+        }
+        CHECK((changed(classic, remake, kOverButtons) > 0) == german);
+        CHECK(changed(classic, remake, {0, 0, 350, 480}) == 0);
+        const std::string name = std::string{german ? "de" : "en"} + (custom ? "-pictures" : "-races");
+        picture(classic, {0, 0, 640, 480}, 1, name + "-classic");
+        picture(remake, {0, 0, 640, 480}, 1, name + "-remake");
+        picture(remake, {350, 40, 256, 390}, 4, name + "-remake-4x");
+    }
+    if (german) {
+        // The switch for the natural names changes the three peoples it knows and no other button.
+        const ui::Surface natural = shown(dir, save::SidecarMode::modern, false, true);
+        const ui::Surface data = shown(dir, save::SidecarMode::modern, false, false);
+        std::int32_t other = 0;
+        for (std::size_t b = 0; b < ui::kRaceButtons; ++b) {
+            other += changed(natural, data, button_rect(b)) > 0 ? 1 : 0;
+        }
+        CHECK(other == 3);
+        const auto words = ui::german_race_words(assets);
+        REQUIRE(words);
+        for (const std::string& word : words->buttons) {
+            CAPTURE(word);
+            CHECK(ui::can_letter(word));
+            CHECK(ui::fitted_word(word, ui::kNameLetters, 86).size.w <= 86);
+        }
+    }
+}

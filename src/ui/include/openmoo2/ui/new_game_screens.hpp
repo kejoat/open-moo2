@@ -321,15 +321,20 @@ inline constexpr std::int32_t kRaceDescriptionWidth = 295;   // the width the or
 
 [[nodiscard]] render::Point race_button_origin(std::size_t button) noexcept;
 
+inline constexpr render::Point kRaceTitleAt{366, 52};
+inline constexpr render::Point kRacePictureTitleAt{367, 48};
+
 // Pictures and descriptions of the race selection.
 struct RaceSelectArt {
     formats::Vga6Palette base_palette{};  // FONTS.LBX palette 9
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};
     std::optional<formats::PalettePart> frame_palette{};  // RACEOPT.LBX 0
     std::shared_ptr<const render::Sprite> frame{};
-    std::shared_ptr<const render::Sprite> title{};           // RACESEL.LBX 33
-    std::shared_ptr<const render::Sprite> picture_title{};   // RACESEL.LBX 29 (custom race: pictures)
-    std::shared_ptr<const render::Sprite> portrait_frame{};  // RACESEL.LBX 0
+    std::shared_ptr<const render::Sprite> title{};          // RACESEL.LBX 33
+    std::shared_ptr<const render::Sprite> picture_title{};  // RACESEL.LBX 29 (custom race: pictures)
+    render::Point title_at = kRaceTitleAt;
+    render::Point picture_title_at = kRacePictureTitleAt;
+    std::shared_ptr<const render::Sprite> portrait_frame{};                       // RACESEL.LBX 0
     std::array<std::shared_ptr<const render::Sprite>, kRaceButtons> portraits{};  // RACESEL.LBX 15 + n
     std::array<std::optional<formats::PalettePart>, kRaceButtons> portrait_palettes{};
     std::array<std::array<std::shared_ptr<const render::Sprite>, 2>, kRaceButtons> buttons{};  // RACESEL.LBX 1 + n
@@ -351,7 +356,6 @@ struct RaceSelectArt {
 [[nodiscard]] Expected<std::shared_ptr<const RaceSelectArt>, std::string> load_race_select_art(
     Assets& assets, const sim::RaceRules& rules, const sim::LastRace& last, sim::Halves halves);
 
-inline constexpr render::Point kRacePictureTitleAt{367, 48};
 inline constexpr render::Point kLastRaceNameAt{197, 42};  // the middle of its first line
 
 // What the race selection shows.

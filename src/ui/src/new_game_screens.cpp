@@ -1135,9 +1135,9 @@ void draw_race_select(Surface& surface, const RaceSelectArt& art, const RaceSele
     }
     surface.draw(*art.portrait_frame, {48, 58});
     if (state.picture_mode) {
-        surface.draw(*art.picture_title, kRacePictureTitleAt);
+        surface.draw(*art.picture_title, art.picture_title_at);
     } else {
-        surface.draw(*art.title, {366, 52});
+        surface.draw(*art.title, art.title_at);
     }
     const bool last_race = state.picture_mode && art.last_race_button[0] != nullptr;
     for (std::size_t b = 0; b < kRaceButtons - (state.picture_mode && !last_race ? 1 : 0); ++b) {

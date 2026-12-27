@@ -18,6 +18,7 @@ openmoo2_add_module(ui
         src/colony_sorts.cpp
         src/colony_marks.cpp
         src/lettering.cpp
+        src/broad_letters.cpp
         src/menu_letters.cpp
         src/menu_pictures.cpp
         src/options_screen.cpp
@@ -94,6 +95,7 @@ openmoo2_add_module(ui
         src/tutorial_marks.cpp
         src/key_help_screen.cpp
         src/button_words.cpp
+        src/race_words.cpp
         src/quiet_line.cpp
         src/fleet_figures.cpp
         src/fleet_marks.cpp
