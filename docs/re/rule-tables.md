@@ -107,17 +107,17 @@ Toxic, rich: food 0, industry 5, maintenance penalty +50%, max population 4**. T
 Found with the Watcom debug names of the code (function level; own descriptions below) and checked live. **Not a data table:**
 the five monsters and the Orion guardian are built by six code routines (0x57a02 .. 0x57f2c) that fill a ship design header
 (ship record 0x81 bytes, owner byte at +0x63); five of them have two variants. Offsets used: +0x10 hull class (0 hull class 0 ..
-5 hull class 5), +0x13 drive index (0 = no drive), +0x14 shield, +0x15 computer, +0x16 armor, then eight weapon slots at
+5 hull class 5), +0x12 shield, +0x13 drive index (0 = no drive), +0x14 parsecs a turn, +0x15 computer, +0x16 armor, then eight weapon slots at
 +0x1c + 8 k: u16 weapon id, +2 count (copy at +3), +4 firing arc bits (0x0f = all), +5/+6 modification bits, +7 ammo.
 
 | Owner id (+0x63) | Monster | Guard variant (no drive, sits at its star) | Roaming variant (has a drive, arrives by event) |
 |---|---|---|---|
-| 9 | Orion guardian | hull 4 (hull class 4), armor 6, computer 5, no shield, weapons: id 11 x 2, id 4 x 10, id 20 x 1, id 20 x 1, id 13 x 2, plus 8 special systems | - (one variant) |
-| 10 | Amoeba | hull 2, computer 2, armor 0, weapon 45 x 1 | hull 3, drive = best known, shield 1, computer 2, weapons 45 x 2 and 23 x 5 |
-| 11 | Crystal | hull 2, computer 5, weapons 42 x 1 and 25 x 5 | hull 4, drive, shield 1, computer 5, weapons 42 x 1 and 26 x 5 |
-| 12 | Dragon | hull 2, computer 5, weapons 41 x 8 and 40 x 1 | hull 4, drive, shield 1, computer 5, weapons 41 x 20 and 40 x 1 |
-| 13 | Eel | hull 2, computer 4, weapon 44 x 1 | hull 3, drive, shield 1, computer 4, weapon 44 x 2 |
-| 14 | Hydra | hull 2, computer 2, armor = best known, weapon 43 x 3 | hull 4, drive, shield 1, computer 2, weapon 43 x 5 |
+| 9 | Orion guardian | hull 4 (hull class 4), armor 6, computer 5, shield 3, weapons: id 11 x 2, id 4 x 10, id 20 x 1, id 20 x 1, id 13 x 2, plus 8 special systems | - (one variant) |
+| 10 | Amoeba | hull 2, computer 2, armor 0, weapon 45 x 1 | hull 3, drive = best known, no shield, 1 parsec a turn, computer 2, weapons 45 x 2 and 23 x 5 |
+| 11 | Crystal | hull 2, computer 5, weapons 42 x 1 and 25 x 5 | hull 4, drive, no shield, 1 parsec a turn, computer 5, weapons 42 x 1 and 26 x 5 |
+| 12 | Dragon | hull 2, computer 5, weapons 41 x 8 and 40 x 1 | hull 4, drive, no shield, 1 parsec a turn, computer 5, weapons 41 x 20 and 40 x 1 |
+| 13 | Eel | hull 2, computer 4, weapon 44 x 1 | hull 3, drive, no shield, 1 parsec a turn, computer 4, weapon 44 x 2 |
+| 14 | Hydra | hull 2, computer 2, armor = best known, weapon 43 x 3 | hull 4, drive, no shield, 1 parsec a turn, computer 2, weapon 43 x 5 |
 
 The monster weapon ids 40..45 in `weapons` are the names of tech #437 (kind 2, 300 damage), #438 (beam 5-10), #439 (beam
 40-80), #440 (beam 60), #441 (special 10-40) and #442 (special 25-50); ids 11 / 4 / 20 / 13 are the names of tech #130 / #206 / #417 / #248; 23, 25, 26 are the names of tech #93, #422, #111.

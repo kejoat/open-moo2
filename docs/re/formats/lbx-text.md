@@ -115,8 +115,8 @@ screens use `KENTEXT` for numbers below 80 and `KENTEXT1` for the rest (number m
 ## Rule data versus texts
 
 The LBX files hold **few rule numbers**; the big rule tables (tech, buildings, weapons, ...) are in the EXE. Numeric tables
-in LBX: `HERODATA` family (67 records of 59 bytes: 15-byte name, 28-byte title, 16 bytes of numbers and two `0xFFFF`
-fields; one file per language), `RACESTUF` entry 7 and `PLAYSPEC` entry 0 (13 records of 31 bytes: signed picks per race;
+in LBX: `HERODATA` family (67 records of 59 bytes: 15-byte name, 20-byte title, 24 bytes of numbers, two `0xFFFF`
+fields among them; one file per language), `RACESTUF` entry 7 and `PLAYSPEC` entry 0 (13 records of 31 bytes: signed picks per race;
 `PLAYSPEC` is an older unused copy: its entries 2 and 3 hold half-stale text), `NDATA` (4 x 333, `u16` values and
 `0xFFFF` fillers), `FIREPTS` (9 x 784, `u16` pairs: fire positions of ship/hull images, hypothesis), `CUSTMSTR` entry 3
 (56 bytes) and `RACESTUF` entry 6 (57 bytes), and `FILEDATA`: a list of 85 game file names (15 bytes + two flag bytes

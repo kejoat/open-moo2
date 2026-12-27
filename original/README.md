@@ -897,6 +897,15 @@ For a player:
   cheap one brings war. After an accepted demand the exchange list still offers the same technology: agree and you give yours away for nothing.
 - **Wandering monsters** (#1233): how far the map is zoomed in at the end of the turn moves the place where one appears by a few units (one save: y 472 at scale 10, 469 at scale 15).
 - **Home stars** (#1281, *verified (oracle)*): a race used twice names only the home of its first empire. **Hall of fame** (#1313, *static*): a file without its marker is filled anew at a look, but used as it is at the end of a game.
+- **More boxes and keys** (2026-12-27): F1 to F10 also close the red box before a battle, the report after an automatic one, the garrison box and the name box of the home star (the old name stays). A letter with Ctrl or Alt does
+  nothing on any screen tried.
+- **Transports** (#1652): when not all can land, those that stand first in the fleet panel do.
+- **Ship record** (*verified (oracle)*): +0x12 is the shield, +0x14 the parsecs a turn. The map hides a monster by +0x14, so by whether it can move (*read*).
+- **Music and films** (*read*): a change of music is a short fade down and up; only the intro and the two films of a victory over the invaders fade. **A beam that is thrown back** sounds as 42 instead of 38 at the shield (*verified (oracle)*).
+- **Leaders** (#1421, #1428): a debt also releases dead leaders who once served; they come back a level higher. A beaten empire goes on getting offers; what a beaten person is offered is lost for good (*verified (oracle)*). An officer on
+  his way to a ship dies when the event takes that ship in flight (*verified (oracle)*). All 67 leaders start without an employer (0xFF) in every edition.
+- **Random events** (#1284, measured with our program): about one in 40 turns after turn 50; a lucky race gets about 1.4 gifts in 300 turns.
+- **After a landing** the colony screen and its notice use the star's new name at once (#1444). **A split fleet** (#1250): the panel comes back over COLONIES and PLANETS with the ships it showed last, none marked.
 - **Leader's offer** (#1399): every opening of the box draws random numbers for the colonies of an empire without a capitol.
 
 ### Reported faults of screens, crashes and freezes (#652 to #655, 2026-12-24, 1.31, *verified* unless marked; all rows: [`docs/re/original-bugs.md`](../docs/re/original-bugs.md) 2.7 to 2.9)

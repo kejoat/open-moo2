@@ -137,7 +137,8 @@ Rectangles as x, y, width x height.
   Alt and with both; S alone and with Shift works). The low byte of the word is then 1 to 26 or 0, no letter. Ctrl + `[` arrives as Escape (0x1A1B) and
   closed the options panel. The same (*verified* 2026-12-26, each with Ctrl and
   with Alt, #1394) on the map (C, P, F, L, R, I, G, T, D), in the GAME menu (S, L, N, Q, O) and in the colonies list (its seven
-  letters for sorting; Ctrl + `[` closes the list as Escape does). Other screens: *hypothesis*, they take the same word.
+  letters for sorting; Ctrl + `[` closes the list as Escape does). The same on six more
+  (*verified* 2026-12-27, one letter each): leaders (S), races (D), fleets (A), colony (L), build screen (E), ship design (L). Other screens: *hypothesis*, they take the same word.
 
 ## The number pad
 
@@ -193,9 +194,16 @@ them pressed in the help box, elsewhere F3 (score box F2 and F3). F11, F12, Home
 | offer of a leader, answered | - | - | nothing; N closes it | nothing |
 | race picks again (no field has a key) | - | nothing | nothing | nothing |
 | ship window | - | nothing | nothing | nothing |
+| red box before a battle | - | - | nothing | **closes** |
+| report after an automatic battle | - | - | nothing | **closes** |
+| garrison box of a colony | - | nothing | nothing | **closes** |
+| name of the home star | - | - | typed | **closes, the old name stays**, typed letters are lost |
+| demand of a monster | - | - | nothing | nothing |
+| turn summary | - | - | nothing (nor Page Down) | nothing |
+| entrance of an audience | - | - | - | nothing, it goes on running |
 
 So F1 to F10 have no single rule. *Hypothesis* that fits all of them: the key gives the screen a value that is no field; a loop that waits for anything goes on, one that waits for a field does nothing, a
-menu takes it as its way out.
+menu takes it as its way out. The result of a boarding runs through 0xA644D (*read*, not pressed): Enter, Escape, F1 to F10 and a click close it, letters do not.
 
 **Letters in other languages** (field tables of the running German, French, Spanish and Italian 1.31 against the English one, 2026-12-27): map, colonies, planets, fleets, leaders, races, information, GAME menu, save
 page, load page, colony, build screen, ship design with its weapon box, offer of a leader. All letters are the same but one: AUTO BUILD on the colony screen is A in English, German and French, **U in Spanish and

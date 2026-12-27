@@ -130,8 +130,8 @@ names are the tool's own). All offsets from the file start.
   (0..2), colour at +22 (0..5), five orbit `u16` slots from +0x4A (0xFFFF empty). Coordinates are plausible; not
   checked against the galaxy screen.
 - **Table bases corrected by one byte (2026-12-13, #44):** the in-memory tables (players_ptr / ships_ptr in `labels.csv`) were compared byte for byte with the save (#26): **player records start at 0x1AA0E** (u16 count at 0x1AA0C; the claim's 0x1AA0F was one too high) and **ship records at 0x21F58** (u16 count at 0x21F56 = 0x1AA0E + 8 x 0xEA9; 500 x 0x81 end at 0x31B4C). Absolute file offsets of all fields are unchanged; **player field offsets below are therefore +1 and ship field offsets -1 compared with the earlier text** (e.g. treasury +0x31 -> +0x32, which matches memory). Every table in a 1.31 save is preceded by a u16 count.
-- **Player element:** leader name at +1 and race name at +0x15, both NUL-terminated in 20-byte fields (leader
-  and race of the human player and of four AI empires). Hypothesis on the width: confirmed as 20 bytes.
+- **Player element:** leader name at +1 and race name at +0x15, both NUL-terminated (leader
+  and race of the human player and of four AI empires). The leader's field has 20 bytes, the race's 15: at +0x24 `eliminated` begins.
 - **Header:** `u32` at 0x29 = stardate x 10 (35000 = 3500.0, +1 per turn; all four bytes are written and read, *verified* 2026-12-27); the 30 bytes at +4 hold the save's
   description text ("<leader>, <race>, <n> colony"); **the RNG state (`rng_state`, [`rng.md`](../rng.md)) is stored
   as `u32` at 0x257** and the game restores it on load (verified: writing 0x44332211 to the state, saving, searching
@@ -732,7 +732,7 @@ creation routine writes them, so the layout is certain.
 |---|---|---|---|
 | +0x10 | u8 | `hull` | hull class |
 | +0x11 | u8 | `ship_kind` | 0 ordinary ship, 1 the start ship that founds the first colony (the colony ship; 427 records), 2 and 4 two more special-purpose kinds (175 and 1 records). Kinds 1 and 4 count as star guards for `controller` / `guard_present_mask`; the economy skips kinds other than 0 in the hull sum and the command points |
-| +0x12 .. +0x16 | u8 | `range_level`, `drive`, `shield`, `computer`, `armor` | as the design |
+| +0x12 .. +0x16 | u8 | `shield`, `drive`, `parsecs`, `computer`, `armor` | as the design (our save tools still call +0x12 `range_level` and +0x14 `shield`: #1679) |
 | +0x17 | 5 x u8 | `specials` | special bits |
 | +0x1C + 8j | 8 slots | `w{j}_id`, `count`, `count2`, `arc`, `mods`, `b6`, `ammo` | as the design weapon slots; `b6` = byte +6 of a slot, role unknown (varies in slots 2 and 3) |
 | +0x5C | u8 | `picture` | picture index = hull class x 8 + a random 0..7 at creation for hull classes 0..3 (checked on the corpus), class 4 the same way, class 5 always 0x2B ([`../ship-design.md`](../ship-design.md), the design routines *verified (oracle)*, #131); copied to the combat record's picture field |
