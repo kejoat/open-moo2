@@ -1130,7 +1130,7 @@ TEST_CASE("hotseat: the Remake's forecast on the fleet panel follows the languag
 }
 
 // With the forecast on the panel has its strip also when nobody may explore.
-TEST_CASE("fleet panel: with exploring switched off no ship is said to explore (#1585, needs MOO2_LBX_DIR)",
+TEST_CASE("hotseat: the Remake says of no ship that it explores when exploring is off (#1585, needs MOO2_LBX_DIR)",
           "[app][scouts][data]") {
     const Given given;
     const auto t = given.open(given.made([](save::SaveFile& g) { add_ships(g, kWarship, star_of(g, 0), 0, 2); }));
