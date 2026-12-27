@@ -85,8 +85,23 @@ int TacticalBattle::next_ship() {
     if (winner() != 0) {
         return 1;
     }
+    const auto end = std::ranges::find(s_.turn_list, kTurnListEnd);
+    const bool behind = end != s_.turn_list.end() && old_ptr > end - s_.turn_list.begin();
+    if (behind) {
+        // The current ship was chosen without a free entry (human_select). The original searches on from there, through
+        // whatever lies behind the list, and mostly crashes (original-bugs.md L15); here the ships of the list follow,
+        // and without one the current ship stays as long as it is not done.
+        for (int k = 0; s_.turn_list[static_cast<std::size_t>(k)] != kTurnListEnd && s_.turn_ptr == old_ptr; ++k) {
+            const int entry = turn_entry(k);
+            const int side = entry < 0 ? -1 : layout_of(s_.combat.players).side_index(S.u8(entry, sf::owner));
+            if (side >= 0 && s_.end_flags[static_cast<std::size_t>(side)] == 0 && c_.functional(entry) != 0 &&
+                (entry != 0 || colony_defences() != 0)) {
+                s_.turn_ptr = k;
+            }
+        }
+    }
     int planet_ok = 0;
-    for (int guard = 0;; ++guard) {
+    for (int guard = 0; !behind; ++guard) {
         if (guard > 4 * kTacticalTurnList) {
             unsupported("an endless turn order (no ship can act)");
             return 1;

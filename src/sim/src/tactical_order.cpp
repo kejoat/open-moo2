@@ -252,17 +252,17 @@ TacticalRefusal TacticalBattle::order_check(const TacticalOrder& order) const {
                 (options_.captured_ship_rests && S.u8(a, sf::departed) != 0)) {
                 return TacticalRefusal::bad_target;
             }
-            // A ship that is neither in the turn order nor can take a free entry of it (a ship in stasis while nobody
-            // is done): the original then reads the word before the list, or takes an entry behind the end mark and
-            // crashes; the remake refuses.
-            for (int k = 0; k < count() && k < kTacticalTurnList; ++k) {
+            // A ship that is neither in the turn order nor can take a free entry of it: the original then reads the
+            // word before the list; the remake refuses. The first free entry can lie behind the end mark (while nobody
+            // is done: in the extra turn a ship without special 34, or one that was frozen when the turn began). A ship
+            // that is still frozen loses such an entry at once, and the original looks for the next ship outside its
+            // memory (original-bugs.md L15): refused as well.
+            for (int k = 0, behind = 0; k < count() && k < kTacticalTurnList; ++k) {
                 const int entry = s_.turn_list[static_cast<std::size_t>(k)];
-                if (entry == kTurnListEnd) {
-                    break;
+                if (entry == a || entry == kTurnListDone) {
+                    return behind != 0 && c_.in_stasis(a) ? TacticalRefusal::bad_target : TacticalRefusal::none;
                 }
-                if (entry == a || entry == -1) {
-                    return TacticalRefusal::none;
-                }
+                behind += entry == kTurnListEnd ? 1 : 0;
             }
             return TacticalRefusal::bad_target;
         case Kind::weapon_state:
@@ -390,7 +390,8 @@ void TacticalBattle::human_move(int x, int y) {
     }
 }
 
-// Makes another own ship the current one.
+// Makes another own ship the current one. Without a free entry in the turn order it stands behind the end mark, as in
+// the original: next_ship() goes on at the front from there.
 void TacticalBattle::human_select(int ship) {
     int at = -1;
     for (int k = 0; k < count() && turn_entry(k) != kTurnListEnd; ++k) {
@@ -398,7 +399,7 @@ void TacticalBattle::human_select(int ship) {
             at = k;
         }
     }
-    for (int k = 0; k < count() && at == -1 && turn_entry(k) != kTurnListEnd; ++k) {
+    for (int k = 0; k < count() && at == -1; ++k) {
         if (turn_entry(k) == -1) {  // a ship that was done takes a free entry and acts again
             set_turn_entry(k, ship);
             at = k;
