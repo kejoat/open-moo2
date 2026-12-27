@@ -91,8 +91,8 @@ and, if the winner is the current (human) player, plays `WININFIN` (503, 39 s) t
 0xc66bd), then sets the "won by council" flag (player +0x1f1). So the council winner sees `WININFIN` + `GENWINFN` at the
 vote, the others see `LOSERFIN` at their next turn end.
 
-**Eliminated while others play** (*static*): a routine of the main loop at 0xfc470 plays `LOSERFIN` for the
-current human when his own eliminated byte is set; probably the network path (*hypothesis*; with several humans at one computer nothing plays, 2026-12-23); the usual single-player case is the turn-end check above.
+**Eliminated while others play** (*static*): the turn routine of network games (0xfc470, called at 0x10753; *read* 2026-12-27) plays `LOSERFIN` for the
+current human when his own eliminated byte is set (with several humans at one computer nothing plays, 2026-12-23); the usual single-player case is the turn-end check above.
 
 The clip does not depend on race or leader: no race table is read anywhere on these paths (*static*; the clip file
 is picked by the condition alone). The two clips of the race 13 homeworld also play for a flagged computer empire (*verified* 2026-12-23).
