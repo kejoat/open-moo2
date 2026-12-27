@@ -21,7 +21,7 @@ usage: openmoo2-tool [--json] text dump FILE [ENTRY] [--string N] [--out DIR] [-
   the n-th NUL terminated string is string number n, the number the game uses; records: the first string of each record;
   diplomacy: the non-empty alternative wordings). `--string N` prints one string. Control bytes and the placeholder
   codes 0x80-0x95 (replaced by the game before printing) show as `\xNN`, a backslash as `\\`. With `--out DIR` (and no
-  `ENTRY`: all text entries) the files `<NAME>_<entry>.txt` are written, one line `number<TAB>text` per string.
+  `ENTRY`: all text entries) the files `<NAME>_<entry:03>.txt` are written (the entry number with at least three digits, `ESTRINGS_005.txt`), one line `number<TAB>text` per string.
   Existing files are an error unless `--force`; `--dry-run` lists the files without writing.
 
 Examples:

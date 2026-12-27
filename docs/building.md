@@ -88,9 +88,10 @@ rule. A new layer goes into both tables.
 
 ## Programs
 
-- `openmoo2`: the game program. It starts in the main menu; `--load SAVEn.GAM` opens a save and plays on from it
-  (pictures from `--data DIR` or the importer's default folder). `--classic` = exactly 640x480 at a whole-number factor (ADR 0004);
-  default Modern = the canvas follows the window at a whole-number zoom, the 640x480 screen centred with filled bars.
+- `openmoo2`: the game program. It starts in the main menu; without game data a person first gets the import screen
+  ([`installation.md`](installation.md)), and a headless or scripted run shows a test picture. `--load SAVEn.GAM` opens
+  a save and plays on from it (pictures from `--data DIR` or the importer's default folder). `--classic` = exactly 640x480 at a whole-number factor (ADR 0004);
+  the default, Remake = the canvas follows the window at a whole-number zoom, the 640x480 screen centred with filled bars.
   `--headless` (dummy video and audio drivers, software renderer) with `--frames N` for tests; `--snap PATH` writes
   the 640x480 screen as PNG at the end (game data: never commit it); `--input-script FILE` and `--snap-at TICK PATH`
   (headless only) feed scripted keys/clicks at ticks and take screenshots at ticks for navigation tests, see
@@ -111,6 +112,8 @@ rule. A new layer goes into both tables.
   not read gives a warning (see [`design/ui-screens.md`](design/ui-screens.md), "Save sanity checks").
 - `openmoo2-tool`: the fan and modding tool (`<area> <action>`, `--json`, `--help` with examples on every command,
   documented exit codes, no prompts): see [`tools/README.md`](tools/README.md).
+- `openmoo2-viewer`: the window that shows archives and pictures of your own copy
+  ([`tools/viewer.md`](tools/viewer.md)). It is built with the others but is not part of the release packages.
 
 ## Tests
 
@@ -146,7 +149,7 @@ crash report, `openmoo2 --version` and recordings show it (`full_version()`); sa
 The Windows setup (Inno Setup 7, per user, portable option, unattended mode, start menu entries for Remake and Classic)
 and the Linux AppImage are built from a release build; one version number (`project(VERSION)` in `CMakeLists.txt`) feeds
 `--version`, the setup and the AppImage. `cmake --install <build> --prefix <stage>` produces the layout of
-`cmake/OpenMOO2Install.cmake` (programs, rule tables, licence, third-party notices, the licence of every vcpkg library,
+`cmake/OpenMOO2Install.cmake` (`openmoo2` and `openmoo2-tool`, rule tables, campaigns, licence, third-party notices, the licence of every vcpkg library,
 desktop entry and icons); the packaging scripts take it from there. No game data goes into a package. The package's
 readme is `packaging/README.txt` (English and German). On Windows the two programs carry an icon, a version resource
 and a manifest that makes paths and arguments UTF-8 (`cmake/OpenMOO2WindowsProgram.cmake`); builds other than Debug

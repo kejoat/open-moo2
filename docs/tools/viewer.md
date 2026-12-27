@@ -11,8 +11,9 @@ commit or publish them. It refuses to write into the data folder.
 
 `viewer` and `app` are both layer 6 ([ADR 0005](../decisions/0005-architecture-and-determinism.md)); the viewer may use `formats`,
 `content`, `render` and `platform` (the layer check in `scripts/ci/check_layers.py` passes) but not `app`. A separate program
-`openmoo2-viewer` (not `openmoo2 --viewer`) keeps the game free of browsing code and tool-only dependencies and lets the viewer be
-shipped with the fan tools; it uses the game's own window, canvas and scaling code (`platform`, `render`) and the audio layer
+`openmoo2-viewer` (not `openmoo2 --viewer`) keeps the game free of browsing code and tool-only dependencies and can be
+left out of the release packages: today they hold `openmoo2` and `openmoo2-tool` only, and the viewer is built from
+source ([`../building.md`](../building.md)). It uses the game's own window, canvas and scaling code (`platform`, `render`) and the audio layer
 (`audio`, device in `platform`). Texts and sounds (issues #54, #69) are built-in views; the hook for more kinds is below.
 
 ## Start
