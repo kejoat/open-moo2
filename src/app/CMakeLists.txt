@@ -18,6 +18,7 @@ openmoo2_add_module(app
         src/battle_log.cpp
         src/battle_questions.cpp
         src/colonist_orders.cpp
+        src/translated_sentences.cpp
         src/colony_actions.cpp
         src/fleet_handlers.cpp
         src/colony_boxes.cpp

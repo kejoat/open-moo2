@@ -171,6 +171,7 @@ ui::FleetsHooks fleets_hooks(Session& session) {
         return hooks;  // without the rule tables the screen only shows
     }
     hooks.fix_scrap_message = rule_option_on(session, "fix.ui.scrap_message");
+    hooks.fix_values_in_sentences = rule_option_on(session, "fix.ui.values_in_sentences");
     hooks.fix_scroll_bar = rule_option_on(session, "fix.ui.fleet_scroll_bar");
     hooks.original_fields = session.program_is_classic();
     hooks.names_unknown_star = hooks.original_fields;

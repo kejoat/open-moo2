@@ -234,6 +234,8 @@ inline constexpr render::Point kOptionsAcceptAt{433, 392};
 // What the options screen needs of the player's text: E string numbers of the value names.
 struct OptionTexts {
     std::shared_ptr<const formats::StringTable> e{};
+    // The Italian original builds the words for small and medium in one buffer: the smallest galaxy reads as medium.
+    bool small_reads_medium = false;
     [[nodiscard]] std::string value_text(const sim::NewGameSettings& settings, sim::OptionKind kind) const;
 };
 
@@ -258,7 +260,8 @@ struct NewGameOptionsArt {
     std::shared_ptr<const HelpBoxArt> help{};  // Remake: the box that explains the number of empires (#647)
 };
 
-[[nodiscard]] Expected<std::shared_ptr<const NewGameOptionsArt>, std::string> load_new_game_options_art(Assets& assets);
+[[nodiscard]] Expected<std::shared_ptr<const NewGameOptionsArt>, std::string> load_new_game_options_art(
+    Assets& assets, bool small_reads_medium = false);
 
 // What the options screen shows as chosen.
 struct NewGameOptionsState {
