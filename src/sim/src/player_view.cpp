@@ -146,10 +146,10 @@ int best_scan_value(const GameState& state, const Empire& viewer_empire, PlayerI
 }
 
 // Whether the viewer sees one foreign ship (the original's "hide undetected" pass). Ships of empires 0..8 and
-// monsters with a shield compare a stealth value with the best scan value; shieldless monsters are seen when the
+// monsters that can move compare a stealth value with the best scan value; those that stand guard are seen when the
 // viewer has explored the star they are at.
 bool ship_seen(const GameState& state, PlayerId viewer, const Ship& ship, int best, const ViewOptions& options) {
-    if (!state.layout.from_guardian(ship.owner) || ship.shield != 0) {
+    if (!state.layout.from_guardian(ship.owner) || ship.parsecs != 0) {
         int stealth = 0;
         if (state.layout.is(SpecialOwner::invaders, ship.owner)) {
             stealth = -5;

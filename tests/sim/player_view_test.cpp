@@ -258,7 +258,7 @@ TEST_CASE("fleets: racial stealth, damaged cloaking bits and monsters hide ships
     g.ships[0].specials = {};
     g.ships[0].specials[0] = 1U << 6;  // keep the earlier setup for the monster checks below
 
-    // monsters (owner 9 and up) without a shield are seen only at a star the viewer has explored
+    // monsters (owner 9 and up) that stand still are seen only at a star the viewer has explored
     g.ships = {sim::Ship{.owner = 14, .mode = 0, .star_or_trip = 2, .x = 200, .y = 50},
                sim::Ship{.owner = 14, .mode = 1, .star_or_trip = 503, .x = 30, .y = 50}};
     g.colonies[0].range_bonus = 6;
@@ -266,7 +266,7 @@ TEST_CASE("fleets: racial stealth, damaged cloaking bits and monsters hide ships
     g.galaxy.stars[2].explored_by = 1;
     REQUIRE(sim::galaxy_view(g, 0, {}).fleets.size() == 1);
     CHECK(sim::galaxy_view(g, 0, {}).fleets[0].star == 2);  // the moving monster stays hidden
-    g.ships[1].shield = 1;                                  // a shield puts it on the stealth path: in range, seen
+    g.ships[1].parsecs = 1;                                 // one that can move is on the stealth path: in range, seen
     CHECK(sim::galaxy_view(g, 0, {}).fleets.size() == 2);
 }
 

@@ -103,10 +103,10 @@ struct Ship {
     std::uint8_t trip_turns_left = 0;  // turns until arrival while in transit (ship +0x6D)
     // Between two stars, and its owner, one of several people at the computer, can still give it another goal.
     bool open_goal = false;
-    std::uint8_t hull = 0;    // hull class
-    std::uint8_t kind = 0;    // ship +0x11: 0 ordinary, 1 colony ship, 2 transport, 4 outpost
-    std::string name{};       // ship name (monster fleets are labelled with it)
-    std::uint8_t shield = 0;  // shield level of the design (decides how monsters are seen)
+    std::uint8_t hull = 0;     // hull class
+    std::uint8_t kind = 0;     // ship +0x11: 0 ordinary, 1 colony ship, 2 transport, 4 outpost
+    std::string name{};        // ship name (monster fleets are labelled with it)
+    std::uint8_t parsecs = 0;  // a turn, of the design: 0 = it stands still (decides how monsters are seen)
     std::array<std::uint8_t, kSpecialBytes> specials{};  // installed (ship +0x17)
     std::array<std::uint8_t, kSpecialBytes> damaged{};   // damaged (ship +0x76)
 };
