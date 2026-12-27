@@ -278,6 +278,10 @@ TEST_CASE("script functions: the pages for authors name every question, order an
         std::ifstream in(std::string(OPENMOO2_SOURCE_DIR) + name, std::ios::binary);
         const std::string page{std::istreambuf_iterator<char>(in), {}};
         REQUIRE_FALSE(page.empty());
+        // The yes is for a text and not for a campaign (app/campaign_script_test.cpp), and where others' campaigns go.
+        CHECK((page.find("The yes is for exactly this") != page.npos ||
+               page.find("Das Ja gilt für genau diesen") != page.npos));
+        CHECK(page.find("`campaigns`,**") != std::string::npos);
         for (const FunctionInfo& row : functions()) {
             std::string call = std::string(row.command ? "act." : "game.") + std::string(row.name) + "(";
             for (const Param& param : row.params) {

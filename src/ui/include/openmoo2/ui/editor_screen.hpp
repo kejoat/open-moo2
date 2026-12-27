@@ -91,6 +91,8 @@ struct EditorDesk {
     ~EditorDesk();
     std::unique_ptr<editor::Work> work{};
     EditorPlace place{};
+    // The player has said yes to the script of this campaign (#159): then no change of it asks again at this desk.
+    bool script_known = false;
 };
 
 inline constexpr MetalPanel kEditorPanel{{22, 22}, {316, 58}};

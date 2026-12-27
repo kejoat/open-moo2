@@ -510,6 +510,8 @@ std::string_view usage_text() noexcept {
            "                   does (default: the save folder, while the auto-save switch of the GAME menu is on)\n"
            "  --campaign PATH  Remake: start the campaign in this folder (campaign.json and text/, "
            "docs/design/campaign.md)\n"
+           "                   and allow its script to run, if it has one; put a campaign of somebody else into the\n"
+           "                   folder 'campaigns' instead, there the game asks first\n"
            "  --campaign-level L  with --campaign: easy, normal (the default) or hard\n"
            "  --campaign-choices T  with --campaign: what the windows at its start would ask, as race=9,size=1\n"
            "  --campaigns      Remake: open the list of the campaigns over the main menu\n"

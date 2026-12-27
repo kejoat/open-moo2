@@ -847,3 +847,24 @@ TEST_CASE("script host: a changed save gives no more than the limits", "[scripti
     host.restore({.stop = ScriptStop{.fault = static_cast<Fault>(77), .event = static_cast<Event>(99)}});
     CHECK(host.state().stop == ScriptStop{.fault = Fault::error, .event = Event::turn_start});
 }
+
+TEST_CASE("script host: no memory while an order is carried out is a fault of the PC", "[scripting]") {
+    struct Scarce final : CampaignAccess {
+        openmoo2::Expected<Value, std::string> ask(Function, std::span<const Value>) const override {
+            return Value{std::int64_t{1}};
+        }
+        std::string refusal(const Command&) const override { return {}; }
+        std::string apply(const Command&) override { throw std::bad_alloc(); }
+    };
+    FakeEngine engine;
+    engine.work = [](ApiSession& session, const Limits&) {
+        count_one(session);
+        return EngineResult{.instructions = 10};
+    };
+    Scarce campaign;
+    ScriptHost host;
+    REQUIRE(host.start(GameMode::remake, "x", engine).empty());
+    host.notify(kTurnEnd, campaign);
+    REQUIRE(host.state().stop);
+    CHECK(host.state().stop->fault == Fault::machine);
+}

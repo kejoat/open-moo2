@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <vector>
@@ -169,4 +171,65 @@ TEST_CASE("campaign editor: Classic is refused before anything is opened", "[app
     app::EditorTestBar bar(session, stack);
     CHECK_FALSE(bar.visible());
     CHECK_FALSE(app::reach_goal_of_test(session));
+}
+
+TEST_CASE("campaign editor: a script that came with the files is asked for once (#159, needs MOO2_LBX_DIR)",
+          "[app][editor][script][data]") {
+    const std::string dir = data_dir();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("campaign-editor-script");
+    fs::create_directories(root);
+    {
+        Program p(dir, root, save::SidecarMode::modern, Language::english);
+        p.open_list();
+        p.press(ui::Key::tab);
+        p.press(ui::Key::enter);
+        REQUIRE(p.stack.top()->name() == "campaign-editor");
+        for (int n = 0; n < 4; ++n) {
+            p.press(ui::Key::page_down);
+        }
+        p.press(ui::Key::character, 'x');
+        for (int n = 0; n < 5; ++n) {  // leaving writes its files
+            p.press(ui::Key::escape);
+        }
+        REQUIRE(p.stack.top()->name() == "campaign-list");
+    }
+    const std::vector<fs::path> made = app::campaigns_in(editor::work_folder(root));
+    REQUIRE(made.size() == 1);
+    std::string json;
+    {
+        std::ifstream in(made.front() / "campaign.json", std::ios::binary);
+        json.assign(std::istreambuf_iterator<char>(in), {});
+    }
+    REQUIRE(json.find("\"nodes\":") != std::string::npos);
+    json.insert(json.find("\"nodes\":"), "\"script\": \"script/main.lua\", ");
+    fs::create_directories(made.front() / "script");
+    std::ofstream(made.front() / "campaign.json", std::ios::binary | std::ios::trunc) << json;
+    std::ofstream(made.front() / "script" / "main.lua", std::ios::binary) << "on('turn_end', function() end)";
+
+    Program p(dir, root, save::SidecarMode::modern, Language::english);
+    p.open_list();
+    p.press(ui::Key::tab);
+    p.press(ui::Key::tab);  // START, CHANGE
+    p.press(ui::Key::enter);
+    REQUIRE(p.stack.top()->name() == "campaign-editor");
+    const auto to_play = [&p] {
+        for (int n = 0; n < 100 && p.editor().focus() != ui::editor_spot::kPlay; ++n) {
+            p.press(ui::Key::tab);
+        }
+        p.press(ui::Key::enter);
+    };
+    to_play();
+    REQUIRE(p.stack.top()->name() == "confirm-box");
+    p.press(ui::Key::escape);  // no: back at the desk, nothing has run
+    REQUIRE(p.stack.top()->name() == "campaign-editor");
+    CHECK_FALSE(p.session.campaign);
+    to_play();
+    REQUIRE(p.stack.top()->name() == "confirm-box");
+    p.press(ui::Key::enter);
+    REQUIRE(p.stack.top()->name() == "galaxy-map");
+    REQUIRE(p.session.campaign);
+    CHECK(p.session.campaign->script.runs());
 }

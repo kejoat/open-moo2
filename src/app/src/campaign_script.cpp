@@ -67,11 +67,25 @@ public:
         });
         return question ? std::move(*question) : stop_campaign_with(session_, question.error());
     }
-    void draw(ui::Surface& surface) override { surface.fill(0); }
+    // The question has the colours of the picture under it; as the first screen of the program there is none yet.
+    void draw(ui::Surface& surface) override {
+        if (!colours_ && session_.assets) {
+            const auto art = ui::load_confirm_box_art(*session_.assets);
+            colours_ = art ? (*art)->palette : std::nullopt;
+        }
+        if (colours_) {
+            surface.apply(*colours_);
+            formats::Vga6Palette black = surface.palette();
+            black[0] = {};  // the art has a mark there, not a colour
+            surface.set_palette(black);
+        }
+        surface.fill(0);
+    }
 
 private:
     Session& session_;
     std::unique_ptr<ui::Screen> first_;
+    std::optional<formats::PalettePart> colours_{};
     bool asked_ = false;
     bool yes_ = false;
 };
@@ -185,21 +199,38 @@ sim::MissionStep ScriptedTurn::end(sim::TurnState& state, sim::UsualEnd usual, c
     return script_ ? script_->end_turn(state, usual, &rules) : sim::MissionStep{};
 }
 
-std::string ScriptedTurn::fault(const Session& session) const {
+std::string ScriptedTurn::refusal(Session& session) const {
     if (!script_) {
         return campaign_words(session, "you have not allowed the script of this campaign yet. Load the game again.",
                               "Du hast das Skript dieser Kampagne noch nicht erlaubt. Lade das Spiel noch einmal.");
     }
     if (script_->machine_fault().empty()) {
+        session.script_misses = 0;
         return {};
     }
     OPENMOO2_LOG_ERROR("app", "the turn does not count, its script could not run here: {}", script_->machine_fault());
+    if (++session.script_misses > 1) {
+        session.script_misses = 0;
+        auto without = std::make_shared<CampaignGame>(*session.campaign);
+        without->script.end = campaign::ScriptEnd::fault;
+        without->script.state.stop = scripting::ScriptStop{
+            .fault = scripting::Fault::machine, .event = scripting::Event::turn_end, .turn = after_->script.state.turn};
+        session.campaign = std::move(without);
+        return campaign_words(session,
+                              "this PC cannot run the script of the campaign. From now on the game goes on without it; "
+                              "parts of the story may be missing, and the map can be won like a normal game, too. End "
+                              "the turn once more.",
+                              "Dieser PC kann das Skript der Kampagne nicht ausführen. Ab jetzt geht das Spiel ohne es "
+                              "weiter; Teile der Geschichte können fehlen, und die Karte lässt sich auch wie ein "
+                              "normales Spiel gewinnen. Beende den Spielzug noch einmal.");
+    }
     return campaign_words(session,
                           "this PC cannot run the script of the campaign just now. Close other programs and end the "
-                          "turn again. If that does not help, save the game and play on with another PC.",
+                          "turn again. If that does not help, the game goes on without the script; to keep it, save "
+                          "now and play on with another PC.",
                           "Dieser PC kann das Skript der Kampagne gerade nicht ausführen. Schließe andere Programme "
-                          "und beende den Spielzug noch einmal. Hilft das nicht, speichere das Spiel und spiele an "
-                          "einem anderen PC weiter.");
+                          "und beende den Spielzug noch einmal. Hilft das nicht, geht das Spiel ohne das Skript "
+                          "weiter; willst du es behalten, speichere jetzt und spiele an einem anderen PC weiter.");
 }
 
 // ---- what is told ----
@@ -232,29 +263,33 @@ std::string script_stopped_text(const Session& session, const campaign::ScriptRu
         case scripting::Fault::memory:
             why = de ? "Es hat zu viel Speicher gebraucht" : "it used too much memory";
             break;
+        case scripting::Fault::machine:
+            why = de ? "Dieser PC kann es nicht ausführen" : "this PC cannot run it";
+            break;
         default:
             why = de ? "Es enthält einen Fehler" : "there is a mistake in it";
             break;
     }
     return de ? std::format(
-                    "Das Skript dieser Kampagne wurde {} angehalten: {}. Das Spiel geht ohne es weiter; Teile der "
-                    "Geschichte können fehlen. Wer die Kampagne geschrieben hat, findet die Stelle im Protokoll "
-                    "des Programms.",
+                    "Das Skript dieser Kampagne wurde {} angehalten: {}. Das Spiel geht ohne es weiter. Teile der "
+                    "Geschichte können fehlen; die Karte lässt sich jetzt auch wie ein normales Spiel gewinnen. "
+                    "Der Autor findet die Stelle im Protokoll des Programms.",
                     when, why)
               : std::format(
-                    "The script of this campaign was stopped {}: {}. The game goes on without it; parts of the "
-                    "story may be missing. The author of the campaign finds the place in the log of the "
-                    "program.",
+                    "The script of this campaign was stopped {}: {}. The game goes on without it. Parts of the "
+                    "story may be missing; the map can now be won like a normal game, too. The author finds "
+                    "the place in the log of the program.",
                     when, why);
 }
 
 std::array<std::string, 2> script_left_out_text() {
     return {
-        "The script of this campaign cannot go on: the game was saved with another version of the program. The game "
-        "goes on without it; parts of the story may be missing. With the other version the script goes on.",
+        "The script of this campaign cannot go on: the game was saved with another version of the program, or the save "
+        "was changed. The game goes on without it. Parts of the story may be missing; the map can now be won like a "
+        "normal game, too.",
         "Das Skript dieser Kampagne kann nicht weiterlaufen: Das Spiel wurde mit einer anderen Version des Programms "
-        "gespeichert. Das Spiel geht ohne es weiter; Teile der Geschichte können fehlen. Mit der anderen Version "
-        "läuft das Skript weiter."};
+        "gespeichert, oder der Spielstand wurde geändert. Das Spiel geht ohne es weiter. Teile der Geschichte können "
+        "fehlen; die Karte lässt sich jetzt auch wie ein normales Spiel gewinnen."};
 }
 
 }  // namespace openmoo2::app

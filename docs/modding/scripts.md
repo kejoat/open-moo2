@@ -55,7 +55,8 @@ A finished example: [`the-ledger`](../design/campaign-format/the-ledger), a bank
 - **Nothing is remembered.** Every call starts anew, a `local` of your script does not last until the next one. What has to last is a flag or a counter
   of `campaign.json` (`variables`). They are in the save, so a loaded game goes on in the same way.
 - **One mistake ends the script** for this map. What the function had ordered up to then does not happen. The player is told in one sentence, and the game goes
-  on without the script. The next map begins with it again.
+  on without the script. So that nobody is stuck on a map whose goals only the script could reach, the map can then also be won like a normal game. The next map begins with
+  the script again.
 - **One file for the whole campaign.** `game.map()` says which map is played.
 
 ## The moments
@@ -162,7 +163,8 @@ They are far away from what a story needs. A script of 19 KB with 65 steps uses 
 
 ## What the player sees
 
-Before a script runs for the first time, the player is asked. The question comes again when the text of the script has changed. A yes for this campaign is no yes
-for another one. When you start your own folder with `--campaign`, there is no question.
+Before a script runs for the first time, the player is asked. The question comes again when the text of the script has changed. The yes is for exactly this
+text, in whatever campaign it stands. When you start your own folder with `--campaign`, there is no question: that is your yes. **A campaign of somebody else belongs into the
+folder `campaigns`,** where the game asks.
 
 What stands behind all this: [`docs/design/scripting.md`](../design/scripting.md).

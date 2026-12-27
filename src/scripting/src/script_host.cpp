@@ -205,12 +205,14 @@ void ScriptHost::dispatch(const EventInfo& event, CampaignAccess& campaign) {
             }
         }
     } catch (const std::exception& error) {
+        const bool no_memory = dynamic_cast<const std::bad_alloc*>(&error) != nullptr;
         if (gone) {
             OPENMOO2_LOG_ERROR("scripting", "a command of a script that went away with it could not be carried out: {}",
                                log::untrusted(error.what(), kMaxDetailBytes));
             return;
         }
-        stop(Fault::error, event, std::format("a command could not be carried out: {}", error.what()), "");
+        stop(no_memory ? Fault::machine : Fault::error, event,
+             std::format("a command could not be carried out: {}", error.what()), "");
         return;
     }
 }

@@ -127,7 +127,8 @@ public:
         for (const std::int64_t turn : kTurns) {
             for (const bool large : {false, true}) {
                 if (work_ > kMostWork || !room_for(out_.problems, false)) {
-                    return false;
+                    out_.cut_short = true;  // what was found until here is told all the same
+                    continue;
                 }
                 ++trials;
                 if (const std::string fault = once(event, station, turn, large); !fault.empty()) {
@@ -147,7 +148,7 @@ public:
             }
             tell(std::move(problem));
         }
-        return true;
+        return !out_.cut_short;
     }
 
 private:
@@ -158,8 +159,10 @@ private:
         const scripting::EngineResult result =
             engine_->run(text_, moment(event, turn, station.map), session, scripting::Limits{});
         ++out_.trials;
-        work_ += result.instructions;
-        out_.instructions = std::max(out_.instructions, result.instructions);
+        // The engine counts a large piece of work whole; the game counts the limit of a call, and so does this.
+        const std::uint64_t used = std::min(result.instructions, scripting::Limits{}.instructions);
+        work_ += used;
+        out_.instructions = std::max(out_.instructions, used);
         for (const WrongName& wrong : trial.wrong) {
             tell({.file = std::string{kScriptFile},
                   .line = line_of(text_, wrong.word),
@@ -233,7 +236,7 @@ ScriptReport try_script(const Package& package) {
             out.problems.push_back(script_problem(first.message));
             return out;
         }
-        out.instructions = first.instructions;
+        out.instructions = std::min(first.instructions, scripting::Limits{}.instructions);
         Trials trials(package, *text, out);
         for (std::size_t e = 0; e < scripting::kEventCount; ++e) {
             const auto event = static_cast<Event>(e);

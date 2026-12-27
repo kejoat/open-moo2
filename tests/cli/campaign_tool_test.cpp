@@ -188,6 +188,13 @@ TEST_CASE("campaign check: the script is tried, its mistakes are told with file 
     CHECK(has(run({"campaign", "check", name, "--language", "de"}).err,
               "Fehler: script/main.lua, Zeile 2, Station first: in text/en.json gibt es keinen Text helo"));
 
+    // A call that the game would stop is no playable campaign.
+    write("on('turn_end', function() table.create(2^31 - 1, 2^31 - 1) end)");
+    const Run heavy = run({"campaign", "check", name});
+    INFO(heavy.out);
+    CHECK(heavy.code == 1);
+    CHECK(has(heavy.err, "more than 2000000 instructions"));
+
     // It lies at a wrong place: said, and where it belongs.
     fs::rename(folder / "script" / "main.lua", folder / "main.lua");
     const Run lost = run({"campaign", "check", name});

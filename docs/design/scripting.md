@@ -7,8 +7,6 @@ are adapted from OpenA4 and its two security reviews.
 **What works:** the list of functions, the check of every call, the host that starts and stops a script, the closed
 room with Lua 5.5.1, and the campaign that calls it (sections 7 and 9). The build fetches Lua's source from www.lua.org with a fixed checksum (S84).
 
-**Before scripts of strangers are offered in a release,** somebody who did not write it has to look at the second stage as an attacker would (section 9).
-
 ## 1. Idea
 
 - A script is one text of a campaign, `script/main.lua`, which `campaign.json` names with `"script": "script/main.lua"`. It names functions for moments
@@ -313,8 +311,8 @@ with the other files of the campaign. A program that does not know these lines r
 |---|---|
 | 1. The state goes with the game | `ScriptRun` in the save; a turn from a save, a dropped turn and a failed one begin with the values from before the turn |
 | 2. The save knows script and rules | SHA-256 of the text and `kScriptRules`. **Whoever changes a price, a limit, a moment or what a function answers counts that number up.** With another number or text the game goes on without the script and says so once |
-| 3. An exception of the game | one that leaves the turn takes the script's state with it; a `std::exception` stops the script for the rest of the map; no half order (section 7) |
-| 4. A stop that the PC caused | `Fault::machine`: the turn does not count, the player is told and can end it again, here or on another PC. The script is not stopped for it |
+| 3. An exception of the game | one that leaves the turn takes the script's state with it; a `std::exception` stops the script for the rest of the map, also at an order of a battle that is carried out behind the turn; no half order (section 7) |
+| 4. A stop that the PC caused | `Fault::machine`, also want of memory while an order is carried out: the turn does not count, the player is told and can end it again, here or on another PC. The second time in a row the game goes on without the script and says so |
 | 5. The same answers everywhere | they read `TurnState` and `MissionState` only; numbers are cut to the limits of section 3 |
 | 6. Moments from the rules | the hooks stand in the battle search of the turn; a forecast fights elsewhere and never comes there |
 | 7. No moment twice | all moments of a turn run inside its end, `turn_start` of the next one, too. So no save lies between two of them |
@@ -325,8 +323,18 @@ with the other files of the campaign. A program that does not know these lines r
 | 12. The player decides | below |
 | 13. Classic | starts, lists and loads no campaign; the host refuses besides. Tests hold it |
 
+**Nobody is stuck because of a script.** Whatever a script or its lines in a save do, the player can end the turn, save, load and finish the map, and is told once:
+
+- A text that does not run in the middle of a map ends the script like any other fault. Only at the very start of a campaign it is a reason not to begin; a later map, or a second try, begins without it.
+- Lines of a save that cannot be read end the script and never refuse the save.
+- `Fault::machine` holds a turn back once, not for ever.
+- **When the script has ended, the map can also be won by the game's own victories** (`Mission::usual_victory_too`), for its goals may hang on what only the script did. Nobody loses it by
+  them. The goals window says so.
+- The next map begins with the script again. If the player has not said yes to it, the question comes there; a no writes the finished map into the slot of the automatic save.
+
 **The player's yes.** Nothing of a script runs before the player has said yes to it, not even its text: the list and the reader only look at its characters. The question comes when a
-campaign is started and when a save is loaded whose script is not known here. A yes is remembered by the first 32 digits of the SHA-256 of the text (`campaign_scripts_allowed`, 40 at
+campaign is started, when a save is loaded whose script is not known here, and before a next map with such a script (a save whose script has ended does not ask before that). At a desk of
+the campaign editor it comes at the first test. A yes is remembered by the first 32 digits of the SHA-256 of the text (`campaign_scripts_allowed`, 40 at
 most), so a changed script asks again. Whoever names the folder on the command line (`--campaign`) has decided; mostly that is its author. `prepare_campaign_map()` and
 `end_turn()` look once more, so a door that forgets to ask leads to a sentence and not to a script.
 
@@ -334,7 +342,8 @@ most), so a changed script asks again. Whoever names the folder on the command l
 
 **Several people.** A map of a campaign has exactly one human, and there is no campaign in a network game. When that changes, points 4 and the knowledge of section 8 have to be decided anew.
 
-**Still to be done: a security review of this step by somebody who did not write it,** before a release offers scripts of others.
+**Security review** of this step by somebody who did not write it: 2026-12-27. No way out of the room was found; what it found about the question, about games that could not go on and
+about the tool is repaired, and the two lists above say how it is now.
 
 ## 10. Known faults of Lua 5.5.1
 
@@ -360,9 +369,8 @@ offered, with every new version of Lua, and whenever the room gets a new functio
 
 ## 11. Open besides
 
-1. The review named in section 9.
-2. The campaign editor carries a script along, letter by letter, and tells its mistakes; it has no page for it yet.
-3. macOS: the reference script has not been compared there (no build for it yet).
+1. The campaign editor carries a script along, letter by letter, and tells its mistakes; it has no page for it yet.
+2. macOS: the reference script has not been compared there (no build for it yet).
 
 Reviews so far: two independent ones (#636, #934), a third look at their repairs (#1023), two readers of the whole room
 (2026-12-25), and on 2026-12-26 one reading while everything was put together and three of the result. What they
