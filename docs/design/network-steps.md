@@ -187,7 +187,7 @@ automatic save, Ben's program says "the game went back to turn 33"); Windows ask
 ## 8. The other steps
 
 **0. The turn knows no chair.** Done. `tests/app/same_game_test.cpp` plays 50 turns with three people, each giving his orders right after sitting down, in all six orders, in another order every turn and with other personal settings for each:
-the same bytes. Classic and games begun before keep the original's way, because every repair is a switch of the game. In two of the repairs there is something to know for later: the switches have to be on in every network game (rows 1 and 3), and
+the same bytes, with random events, news and invaders on the way. Classic and games begun before keep the original's way, because every repair is a switch of the game. For later: these switches have to be on in every network game (rows 1 and 3), and
 row 9 names what still depends on who is first.
 
 **1. The player's copy.** *Tests:* every view of `save/*.hpp` made from the copy equals the one made from the game, for every human, over long games without data and over all recorded hotseat saves; **twin worlds:** two games that differ only in what the other one did
