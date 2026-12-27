@@ -23,6 +23,9 @@ void rename_star(Session& session, std::size_t star, const std::string& name) {
     if (!session.save || star >= session.save->stars.size()) {
         return;
     }
+    if (session.save->stars[star].name == name.substr(0, kStarNameMax)) {
+        return;  // asked after every load on the first turn: the same name is no playing (#1684)
+    }
     auto next = std::make_shared<save::SaveFile>(*session.save);
     next->stars[star].name = name.substr(0, kStarNameMax);
     const auto before_mark = session.save;

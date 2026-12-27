@@ -161,7 +161,8 @@ public:
     // The player record keeps the graphs (told after every click on a graph button) and the page (told when the screen
     // closes), as in the original.
     struct Keep {
-        std::function<void(const std::array<bool, sim::kHistoryGraphs>& graphs)> graphs{};
+        // `clicked`: by the player; else the screen has switched them on, because the page never opens without one.
+        std::function<void(const std::array<bool, sim::kHistoryGraphs>& graphs, bool clicked)> graphs{};
         std::function<void(InfoPage page)> page{};
     };
     void set_keep(Keep keep);

@@ -14,15 +14,23 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/design_fill.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/content/importer.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/save/player_marks.hpp"
+#include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/save/research_state.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/info_screen.hpp"
 #include "seat_table.hpp"
 
 using namespace openmoo2;
@@ -32,6 +40,8 @@ namespace {
 
 using Type = ui::InputEvent::Type;
 constexpr int kTicks = 45;
+constexpr std::size_t kInfoByte =
+    save::kPlayerInfoScreenOffset;  // of a player: the graphs in its lower half, the page above them
 
 ui::InputEvent key_event(ui::Key k, char c = '\0', bool shift = false, std::uint8_t number = 0) {
     ui::InputEvent e;
@@ -187,8 +197,8 @@ std::vector<Row> table() {
          [](Player& p) {
              for (int page = 0; page < 5; ++page) {
                  p.open(app::open_info_screen(p.session(), page));
-                 for (int y = 60; y < 460; y += 40) {
-                     p.click({80, y});
+                 for (const ui::Key k : {ui::Key::down, ui::Key::page_down, ui::Key::right, ui::Key::tab}) {
+                     p.press(k);
                  }
                  p.to_map();
              }
@@ -239,6 +249,13 @@ std::vector<Row> table() {
              }
          }},
         // From here on he plays.
+        {"a graph of the history", true,
+         [](Player& p) {
+             p.open(app::open_info_screen(p.session(), static_cast<int>(ui::InfoPage::history)));
+             const auto before = p.session().save;
+             p.click({240, 432});
+             REQUIRE(p.session().save != before);
+         }},
         {"another tax rate", true,
          [](Player& p) {
              const std::uint8_t now = p.session().save->players[0].raw[0x31];
@@ -304,6 +321,125 @@ TEST_CASE("a look at a save: the table of what counts as playing (#1684, needs M
     }
 }
 
+// The name of the home star is asked after every load on the first turn.
+TEST_CASE(
+    "a look at a save: the home star's name on the first turn counts when it is another one (#1684, needs "
+    "MOO2_LBX_DIR)",
+    "[app][saves][kept][look][data]") {
+    const Given given;
+    const auto start = given.open(given.made([](save::SaveFile& g) {
+        g.header.stardate_x10 = 35000;
+        save::set_game_mode(g, save::GameMode::single);
+    }));
+    REQUIRE(app::save_to_slot(start->session, 3, "old").empty());
+    for (const bool other : {false, true}) {
+        INFO((other ? "another name" : "the same name"));
+        const auto t = given.just_loaded(start->session.save_dir / "SAVE3.omsave");
+        const auto pass = [&t] {
+            for (int n = 0; n < kTicks; ++n) {
+                t->stack.tick();
+            }
+        };
+        pass();
+        for (int n = 0; n < 5 && t->shown() == "hand-over"; ++n) {
+            t->click({320, 300});
+        }
+        REQUIRE(t->shown() == "home-star-prompt");
+        if (other) {
+            t->stack.handle(key_event(ui::Key::character, 'x'));
+        }
+        t->stack.handle(key_event(ui::Key::enter));
+        pass();
+        REQUIRE(t->shown() == "galaxy-map");
+        CHECK(app::nothing_played(t->session) == !other);
+    }
+}
+
+// Orders that change nothing in the game are the player's all the same.
+TEST_CASE("a look at a save: an order that changes nothing counts (#1684, needs MOO2_LBX_DIR)",
+          "[app][saves][kept][look][data]") {
+    const Given given;
+    const fs::path three = saved_game(given, 1);
+    constexpr std::size_t kTaxRate = 0x31;
+    const auto same = [](const app::Session& s) {
+        const save::SaveFile& g = *s.save;
+        const auto at = std::ranges::find_if(g.colonies, [&](const save::Colony& c) { return c.owner == s.viewer; });
+        REQUIRE(at != g.colonies.end());
+        sim::SetBuildQueue queue{.colony = static_cast<std::uint16_t>(at - g.colonies.begin())};
+        std::ranges::copy(std::span{at->queue}.first(queue.items.size()), queue.items.begin());
+        const auto star = g.planets.at(at->planet).star;
+        return std::vector<decltype(sim::Command::order)>{sim::SetTaxRate{.percent = g.players[s.viewer].raw[kTaxRate]},
+                                                          queue,
+                                                          sim::NameStar{.star = star, .name = g.stars[star].name}};
+    };
+    std::size_t kinds = 1;
+    int unchanged = 0;
+    for (std::size_t n = 0; n < kinds; ++n) {
+        // Given and saved once, so that the second time there is nothing left that it could change.
+        for (const bool again : {false, true}) {
+            const auto t = given.just_loaded(three);
+            const auto orders = same(t->session);
+            kinds = orders.size();
+            const sim::Command command{.player = t->session.viewer, .order = orders[n]};
+            INFO(sim::to_text(command) << (again ? ", again" : ""));
+            REQUIRE(app::nothing_played(t->session));
+            const auto before = save::serialize_save(*t->session.save, "before");
+            if (!app::issue_command(t->session, command).ok()) {
+                break;  // not possible in this game
+            }
+            const auto after = save::serialize_save(*t->session.save, "after");
+            REQUIRE((before && after));
+            unchanged += *before == *after ? 1 : 0;
+            CHECK_FALSE(app::nothing_played(t->session));
+            REQUIRE(app::save_to_slot(t->session, 3, "old").empty());
+        }
+    }
+    CHECK(unchanged > 0);  // else this says nothing about them
+}
+
+// BUILD on a design the program has filled makes it the player's. Nothing in the game changes; the journal alone tells.
+TEST_CASE("a look at a save: BUILD on an unchanged filled design counts and is kept (#1684, needs MOO2_LBX_DIR)",
+          "[app][saves][kept][look][data]") {
+    const Given given;
+    const auto start = given.open(given.made([](save::SaveFile& g) {
+        g.header.raw.at(save::kTacticalOffOffset) = 0;
+        save::set_game_mode(g, save::GameMode::single);
+        save::set_news_shown(g, 0);
+    }));
+    start->session.viewer = 0;
+    start->session.origin = save::kOriginNewGame;  // begun in this program, so its designs are the program's
+    REQUIRE(app::fill_free_designs(start->session).filled > 0);
+    REQUIRE(app::save_to_slot(start->session, 3, "old").empty());
+    const fs::path three = start->session.save_dir / "SAVE3.omsave";
+    const auto free_slots = [](const app::Session& s) {
+        const sim::DesignSlots slots = app::free_design_slots(s);
+        return std::ranges::count(slots, true);
+    };
+    const auto t = given.just_loaded(three);
+    const auto free = free_slots(t->session);
+    REQUIRE(free > 0);
+    int slot = 0;
+    while (!app::free_design_slots(t->session)[static_cast<std::size_t>(slot)]) {
+        ++slot;
+    }
+    REQUIRE(app::nothing_played(t->session));
+    auto screen = app::open_ship_design_screen(t->session, slot);
+    REQUIRE(screen);
+    const auto before = save::serialize_save(*t->session.save, "before");
+    REQUIRE((*screen)->handle(key_event(ui::Key::character, 'b')).kind == ui::Transition::Kind::pop);
+    const auto after = save::serialize_save(*t->session.save, "after");
+    REQUIRE((before && after));
+    CHECK(*before == *after);
+    CHECK_FALSE(app::nothing_played(t->session));
+    CHECK(free_slots(t->session) == free - 1);
+    // Left and loaded again it is still his.
+    const fs::path ten = t->session.save_dir / "SAVE10.omsave";
+    fs::remove(ten);
+    CHECK(app::leave_program(t->options, t->session).kind == ui::Transition::Kind::quit);
+    REQUIRE(fs::exists(ten));
+    CHECK(free_slots(given.just_loaded(ten)->session) == free - 1);
+}
+
 // What nobody put into the table: every key and a grid of clicks on every main screen. Who gave no order, wrote no note
 // and set no list has not played.
 TEST_CASE("a look at a save: no key and no click counts as playing without an order (#1684, needs MOO2_LBX_DIR)",
@@ -367,6 +503,7 @@ TEST_CASE("a look at a save: no key and no click counts as playing without an or
             const app::Session& s = p->session();
             const std::size_t journal = s.journal.size();
             const auto lists = app::make_sidecar(s, s.save.get());
+            const unsigned curves = s.save->players[s.viewer].raw[kInfoByte] & 0xFU;
             for (const ui::InputEvent& e : events) {
                 p->give(e);
             }
@@ -379,9 +516,17 @@ TEST_CASE("a look at a save: no key and no click counts as playing without an or
                                 const auto at = line.find("leaders ");  // a visit without a step
                                 return at == std::string::npos || line.find(' ', at + 8) != std::string::npos;
                             });
-            const bool plays = other_game || order || s.journal.size() < journal || now.map_notes != lists.map_notes ||
-                               now.scouts != lists.scouts || now.build_waits != lists.build_waits ||
-                               now.options != lists.options || now.message_log != lists.message_log;
+            // Only the player's own orders, and each of them.
+            if (order && !other_game && app::nothing_played(s)) {
+                faults += std::format("{}, {}: the order '{}' counts as a look\n", name, what, s.journal.back());
+            }
+            const auto graphs = [](const app::Session& of) {
+                return of.save->players[of.viewer].raw[kInfoByte] & 0xFU;
+            };
+            const bool plays = other_game || order || graphs(s) != curves || s.journal.size() < journal ||
+                               now.map_notes != lists.map_notes || now.scouts != lists.scouts ||
+                               now.build_waits != lists.build_waits || now.options != lists.options ||
+                               now.message_log != lists.message_log;
             if (plays) {
                 ++played;
                 p.reset();
@@ -423,7 +568,8 @@ TEST_CASE("a named data folder without a needed file says so instead of the main
         const fs::path data = root / ("data-" + without);
         fs::create_directories(data);
         for (const auto& entry : fs::directory_iterator(content::from_utf8(dir))) {
-            if (entry.is_regular_file() && entry.path().filename() != without) {
+            if (entry.is_regular_file() && entry.path().filename() != without &&
+                !fs::exists(data / entry.path().filename())) {
                 std::error_code ec;
                 fs::create_hard_link(entry.path(), data / entry.path().filename(), ec);
                 if (ec) {
@@ -446,6 +592,12 @@ TEST_CASE("a named data folder without a needed file says so instead of the main
         std::ifstream in(data / "seen.png", std::ios::binary);
         return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     };
+    // An import that was stopped, and a folder that has little more than the main menu.
+    const auto stopped = [&] {
+        const std::string name = "NEWGAME.LBX";
+        std::ofstream(root / ("data-" + name) / content::kUnfinishedName) << "stopped";
+        return picture(name);
+    };
     const std::string menu = picture("");
     const std::string no_new_game = picture("NEWGAME.LBX");
     const std::string no_game_menu = picture("GAME.LBX");
@@ -453,6 +605,7 @@ TEST_CASE("a named data folder without a needed file says so instead of the main
     CHECK(no_new_game != menu);
     CHECK(no_game_menu != menu);
     CHECK(no_new_game != no_game_menu);  // each names its file
+    CHECK(stopped() == no_new_game);
     std::error_code ec;
     fs::remove_all(root, ec);
 }

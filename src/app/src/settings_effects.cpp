@@ -43,11 +43,12 @@ UndoHistory::Again mark_again(Change change) {
 
 // Changes the running game outside a command: a mark of the screens, nothing a rule reads and no playing (note_look).
 // `change` is kept for later: it must own what it uses.
+// `by_player`: he has set something himself, so it is kept like an order.
 template <typename Change>
-auto mark(Session& session, Change change) {
+auto mark(Session& session, Change change, bool by_player = false) {
     session.undo.observe(session);
     const std::shared_ptr<const save::SaveFile> before = session.save;
-    const bool look = only_looked(session);
+    const bool look = !by_player && only_looked(session);
     auto next = std::make_shared<save::SaveFile>(*session.save);
     const auto store = [&] {
         session.save = std::move(next);
@@ -301,11 +302,14 @@ void clear_colony_notice(Session& session, std::uint16_t colony) {
 // The info screen's chosen graphs and page stay in the game.
 ui::InfoScreen::Keep keep_info_screen(Session& session) {
     return {.graphs =
-                [&session](const std::array<bool, sim::kHistoryGraphs>& graphs) {
-                    OPENMOO2_LOG_DEBUG("app", "info screen: graphs chosen");
-                    mark(session, [graphs, viewer = session.viewer](save::SaveFile& game) {
-                        save::set_info_graphs(game, viewer, graphs);
-                    });
+                [&session](const std::array<bool, sim::kHistoryGraphs>& graphs, bool clicked) {
+                    OPENMOO2_LOG_DEBUG("app", "info screen: graphs chosen by the player: {}", clicked);
+                    mark(
+                        session,
+                        [graphs, viewer = session.viewer](save::SaveFile& game) {
+                            save::set_info_graphs(game, viewer, graphs);
+                        },
+                        clicked);
                 },
             .page =
                 [&session](ui::InfoPage page) {
