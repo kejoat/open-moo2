@@ -234,7 +234,7 @@ TEST_CASE("fleet planner: with 254 stars no way stays no way, as with fewer star
         w.add_ship(0, from, 0);
         w.s.players.w8(0, 0x59E, to);  // the staging star, the only one that wants guards
         w.s.stars.w8(to, 0x41, 1);
-        w.fd.size_for(stars + 1, 5 * (stars + 1), 8);
+        w.fd.size_for(stars + 1, 5 * (stars + 1), 8, w.s.ships.count());
         std::ranges::fill(w.fd.turns, std::uint8_t{0xFF});
         std::ranges::fill(w.fd.stop_cache, std::uint8_t{0xFF});
         w.fd.turns[w.fd.turns_at(from, from, 0)] = 0;
