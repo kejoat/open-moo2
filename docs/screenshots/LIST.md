@@ -15,8 +15,8 @@ pictures, fonts, sounds, text dumps) are never committed.
 ## Pictures of the wiki (`wiki/`)
 
 At most one per page of the player wiki (issue #64). All are headless captures of OpenMOO2 (Remake, English 1.31 data), 960x480 canvas or a
-crop of it, WebP. From the build of batch 147 (2026-12-27): settings, galaxy-window,
-ship-design and space-battle; from the build of batch 148 (2026-12-27): rules-window; from batch 137 (2026-12-24): galaxy-map, quick-save, leaders and colonies-list (#923); the others are of
+crop of it, WebP. From the build of batch 149 (2026-12-27): galaxy-window and
+rules-window; from batch 147 (2026-12-27): settings, ship-design and space-battle; from batch 137 (2026-12-24): galaxy-map, quick-save, leaders and colonies-list (#923); the others are of
 2026-12-23. The website shows them with the credit line (`website/src/components/Screenshot.astro`).
 
 | File | What | Page |
