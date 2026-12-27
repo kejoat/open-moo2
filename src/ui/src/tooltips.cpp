@@ -146,12 +146,15 @@ std::string map_panel_tooltip(render::Point at, render::Size canvas, const sim::
         return {};
     }
     const bool de = language == Language::german;
+    // The numbers as the boxes beside them write them: with the thousands set apart (#1843).
+    const auto number = [data_language](std::int32_t n) { return grouped_number(n, data_language == 1 ? ' ' : ','); };
+    const auto with_sign = [&number](std::int32_t n) { return (n < 0 ? "" : "+") + number(n); };
     switch (static_cast<ValueBox>(box - kValueBoxes.begin())) {
         case ValueBox::money: {
-            std::string text = de ? std::format("Staatskasse: {0} {2}\n{1:+} {2} pro Spielzug", v.treasury, v.income,
-                                                money_unit(data_language))
-                                  : std::format("Treasury: {0} {2}\n{1:+} {2} a turn", v.treasury, v.income,
-                                                money_unit(data_language));
+            std::string text = de ? std::format("Staatskasse: {0} {2}\n{1} {2} pro Spielzug", number(v.treasury),
+                                                with_sign(v.income), money_unit(data_language))
+                                  : std::format("Treasury: {0} {2}\n{1} {2} a turn", number(v.treasury),
+                                                with_sign(v.income), money_unit(data_language));
             if (v.show_tax_rate) {
                 text += de ? std::format("\nSteuersatz: {} %\nKlick: Steuersatz ändern", v.tax_rate)
                            : std::format("\nTax rate: {}%\nClick: change the tax rate", v.tax_rate);
@@ -162,7 +165,8 @@ std::string map_panel_tooltip(render::Point at, render::Size canvas, const sim::
             return de ? std::format("Kommandopunkte: {} von {} belegt", v.command_used, v.command_points)
                       : std::format("Command points: {} of {} used", v.command_used, v.command_points);
         case ValueBox::food:
-            return de ? std::format("Nahrung: {:+} pro Spielzug", v.food) : std::format("Food: {:+} a turn", v.food);
+            return de ? std::format("Nahrung: {} pro Spielzug", with_sign(v.food))
+                      : std::format("Food: {} a turn", with_sign(v.food));
         case ValueBox::freighters:
             if (const int missing = -v.freighters_free; missing > 0) {  // below nothing: food that found no freighter
                 return de ? std::format("Frachter: {} {}", missing, missing == 1 ? "fehlt" : "fehlen")
@@ -171,8 +175,8 @@ std::string map_panel_tooltip(render::Point at, render::Size canvas, const sim::
             return de ? std::format("Frachter: {} von {} frei", v.freighters_free, v.freighters)
                       : std::format("Freighters: {} of {} free", v.freighters_free, v.freighters);
         case ValueBox::research:
-            return de ? std::format("Forschung: {} Punkte pro Spielzug\nKlick: Projekt wählen", v.research)
-                      : std::format("Research: {} points a turn\nClick: choose a project", v.research);
+            return de ? std::format("Forschung: {} Punkte pro Spielzug\nKlick: Projekt wählen", number(v.research))
+                      : std::format("Research: {} points a turn\nClick: choose a project", number(v.research));
     }
     return {};
 }

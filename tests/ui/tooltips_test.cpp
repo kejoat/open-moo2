@@ -62,6 +62,23 @@ TEST_CASE("tooltips: the pictures of the map's panel name their figure, at any c
     CHECK(ui::map_panel_tooltip({580, 80}, {640, 480}, e, Language::german, 1).ends_with("Klick: Steuersatz ändern"));
 }
 
+TEST_CASE("tooltips: large numbers of the map's boxes have their thousands set apart (#1843)", "[ui][comforts]") {
+    sim::MapValues e;
+    e.treasury = 1234567;
+    e.income = -1234;
+    e.food = 2500;
+    e.research = 12000;
+    const auto tip = [&e](std::int32_t y, unsigned data) {
+        return ui::map_panel_tooltip({580, y}, {640, 480}, e, Language::english, data);
+    };
+    CHECK(tip(80, 0) == "Treasury: 1,234,567 BC\n-1,234 BC a turn");
+    CHECK(tip(80, 1) == "Treasury: 1 234 567 MC\n-1 234 MC a turn");
+    CHECK(tip(230, 0) == "Food: +2,500 a turn");
+    CHECK(tip(380, 0).starts_with("Research: 12,000 points"));
+    e.income = 0;
+    CHECK(tip(80, 0).ends_with("\n+0 BC a turn"));
+}
+
 TEST_CASE("tooltips: money has the unit of the box, whatever the program's language (#885)", "[ui][comforts]") {
     sim::MapValues e;
     e.treasury = 200;

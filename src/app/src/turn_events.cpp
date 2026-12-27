@@ -750,11 +750,18 @@ bool take_known(std::vector<std::string>& known, const TurnEvent& event) {
         e.number = 0;
         return event_to_line(e);
     };
-    const auto at = std::ranges::find_if(known, [line = words(event)](const std::string& k) { return k == line; });
-    if (at == known.end()) {
-        return false;
+    // A long message stands in the log in parts: it is known when all of them are.
+    std::vector<std::string> left = known;
+    for (std::string& text : message_parts(event.text)) {
+        TurnEvent part = event;
+        part.text = std::move(text);
+        const auto at = std::ranges::find(left, words(part));
+        if (at == left.end()) {
+            return false;
+        }
+        left.erase(at);
     }
-    known.erase(at);
+    known = std::move(left);
     return true;
 }
 
