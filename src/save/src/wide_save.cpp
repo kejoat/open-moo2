@@ -10,6 +10,8 @@
 #include "codec.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_message.hpp"
 #include "tail_values.hpp"
 
 namespace openmoo2::save {
@@ -163,6 +165,63 @@ Expected<SaveFile, SaveError> narrow_save(const SaveFile& save, std::string_view
                                                            save.player_count, kPlayerSlots)}};
     }
     return converted(save, {kLayout13, kLayout8});  // not an empire
+}
+
+SaveLayout with_room_for_planets(SaveLayout layout, std::size_t planets) noexcept {
+    constexpr std::size_t kOrbits = 5;
+    if (planets > kPlanetsInAByte && layout.original_galaxy()) {
+        layout.star_slots = kStarSlots + 1;
+        layout.planet_slots = kPlanetSlots + kOrbits;
+    }
+    return layout;
+}
+
+bool give_planets_room(SaveFile& save) {
+    const SaveLayout before = SaveLayout::of(save);
+    const SaveLayout after = with_room_for_planets(before, save.planet_count);
+    if (after.planet_slots == before.planet_slots) {
+        return false;
+    }
+    // Records nobody uses, as a new game has them: a star without a find promised to anybody, planets without a colony.
+    constexpr std::size_t kStarMarks = 0x64;
+    Bytes star(after.star_size(), std::uint8_t{0});
+    star[kStarMarks] = star[kStarMarks + 1] = 0xFF;
+    Bytes planet(kPlanetSize, std::uint8_t{0});
+    planet[0] = planet[1] = 0xFF;
+    while (save.stars.size() < after.star_slots) {
+        detail::decode_record(star, save.stars.emplace_back());
+    }
+    while (save.planets.size() < after.planet_slots) {
+        detail::decode_record(planet, save.planets.emplace_back());
+    }
+    // The places of the high bits, which nobody read until now.
+    constexpr std::size_t kUnderWay = 0x40, kMostUnderWay = 25, kHighByte = 3;
+    constexpr std::uint8_t kHighBits = 0x1C;  // bits 26 to 28 of the word
+    for (Player& p : save.players) {
+        for (std::size_t k = 0; k < kMostUnderWay; ++k) {
+            std::uint8_t& high = p.raw[kUnderWay + 2 + 4 * k + kHighByte];
+            high = static_cast<std::uint8_t>(high & ~kHighBits);
+        }
+    }
+    const std::size_t more = save.wide_tail.empty() ? 0 : 1;
+    for (std::size_t m = 0; m < kMessageSlots + more * detail::kMoreMessages; ++m) {
+        if (detail::list_byte(save, detail::kMessageList, m, 0) == static_cast<int>(sim::MessageKind::colony)) {
+            const std::uint8_t extra = detail::list_byte(save, detail::kMessageList, m, sim::kColonyExtra);
+            detail::put_list_byte(save, detail::kMessageList, m, sim::kColonyExtra,
+                                  static_cast<std::uint8_t>(extra & sim::kRefitMark));
+        }
+    }
+    for (std::size_t r = 0; r < sim::kSpyReportSlots + more * detail::kMoreSpyReports; ++r) {
+        detail::put_list_byte(save, detail::kSpyReportList, r, sim::kSpyPlanetHigh, 0);
+    }
+    // And those of the stars from 72 on without a colonise question left.
+    for (std::size_t k = kColoniseDoneBytes; k < detail::colonise_done_bytes(save); ++k) {
+        detail::put_at(save.tail, detail::colonise_done_place(k) - kTailOffset, 0);
+    }
+    OPENMOO2_LOG_INFO("save",
+                      "{} planets: the game gets {} star and {} planet records, so that settlers reach them all",
+                      save.planet_count, after.star_slots, after.planet_slots);
+    return true;
 }
 
 }  // namespace openmoo2::save
