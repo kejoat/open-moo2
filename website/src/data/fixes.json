@@ -94,6 +94,9 @@
 	],
 	"no_repair": [
 		"opt.combat.auto_may_retreat",
+		"opt.combat.distance_counts_less",
+		"opt.combat.distance_counts_much_less",
+		"opt.combat.distance_counts_much_more",
 		"opt.combat.ship_initiative",
 		"opt.council.as_early_as_usual",
 		"opt.galaxy.*",
@@ -10579,6 +10582,15 @@
 					"date": "2026-12-26",
 					"event": "built",
 					"issue": 731
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1699,
+					"note": {
+						"en": "It is now the step \"strong\" of five on one line; its effect is the same. The others are very weak, weak, normal (the original) and very strong.",
+						"de": "Es ist jetzt die Stufe „stark“ von fünf auf einer Zeile; die Wirkung bleibt gleich. Die anderen sind sehr schwach, schwach, normal (das Original) und sehr stark."
+					}
 				}
 			]
 		},

@@ -45,7 +45,7 @@ notes. Without changed numbers everything is the same object as before.
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 204 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 207 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them. `fix.events.arrival_without_zoom` repairs something only
@@ -169,12 +169,63 @@ Off at first, so every game goes on as it was. The three `opt.*` rules are Remak
 "Recommended". Tests: `tests/sim/battle_rules_test.cpp`, `tests/sim/tactical_home_test.cpp`, each also without the switch. The automatic battle (Tactical Combat off, and the battle forecast made of
 it) has neither distances nor fighters nor black holes that close in: there none of the four does anything.
 
-**`opt.combat.distance_counts_more`** (S141). 1.31: chance = 61 + D - P percent, where D = attack - defence and P = the penalty of the range band, but the threshold ends at 95, so a D of 94 and more hits at
+**How much the distance counts: five steps on one line** (#1699, owner 2026-12-27; `RuleChoice`, `DistanceWeight`). No option on = normal = the original. The names stand in the window; a click goes normal, strong, very strong, very weak, weak.
+
+| Step | Option | Chance, D = attack - defence, P = penalty of the range band (0, 10, 20, 30, 40, 55, 70, 85) |
+|---|---|---|
+| very weak | `opt.combat.distance_counts_much_less` | 61 + D - min(P, 55) / 3 |
+| weak | `opt.combat.distance_counts_less` | 61 + D - min(P, 55) x 2 / 3 |
+| normal | none | 61 + D - min(P, 55) |
+| strong | `opt.combat.distance_counts_more`, the switch of #731 with its formula | min(100, 61 + D) + max(0, D - 39) / 2 - P |
+| very strong | `opt.combat.distance_counts_much_more` | min(100, 61 + D) + max(0, D - 39) / 2 - P x 5 / 4 |
+
+All between 5 and 100, and "strong" and "very strong" never above normal. The first proposal, factors of 0.5 to 2 on P, does not work with the original's formula: its threshold ends at 95, so P never costs more than 55, and
+from D = 94 on every shot hits at any distance whatever P is. So the weaker steps take a part of what the distance really costs, and the stronger ones are built on the formula of #731.
+
+| D | Step | to 3 cells (P 0) | 7 to 9 (P 20) | 10 to 12 (P 30) | 16 to 18 (P 55) | from 22 (P 85) |
+|---|---|---|---|---|---|---|
+| 0 | very weak, weak | 61, 61 | 55, 48 | 51, 41 | 43, 25 | 43, 25 |
+| | **normal** | 61 | 41 | 31 | 6 | 6 |
+| | strong, very strong | 61, 61 | 41, 36 | 31, 24 | 6, 5 | 5, 5 |
+| 60 | very weak, weak | 100, 100 | 100, 100 | 100, 100 | 100, 85 | 100, 85 |
+| | **normal** | 100 | 100 | 91 | 66 | 66 |
+| | strong, very strong | 100, 100 | 90, 85 | 80, 73 | 55, 42 | 25, 5 |
+| 100 | very weak, weak | 100, 100 | 100, 100 | 100, 100 | 100, 100 | 100, 100 |
+| | **normal** | 100 | 100 | 100 | 100 | 100 |
+| | strong, very strong | 100, 100 | 100, 100 | 100, 93 | 75, 62 | 45, 24 |
+
+- **Where:** `Combat::beam_threshold` (the weaker steps move the smallest roll that hits, so the hits are spread over the damage of the weapon as before) and `Combat::least_throw` (the stronger ones turn low throws into misses). One draw a shot in
+  every step. What a hit does at a distance (the percentages of `range_damage`) does not change.
+- **Who and what:** both sides, every beam, also of defence mounts, at ships, missiles, planets and bases. Not concerned: the weapon that always hits, missiles, fighters, bombs. The chance on the screen and the computer players' estimate of a shot at a ship or stack (`expected_beam_damage`: target, range, retreat, defensive fire) take the same two functions. **One estimate does not:** how many missiles and fighters the beams will stop (`TacticalBattle::avg_kills`) reckons with the original's penalty in every step. It helps to choose how close a side fights, always asks for 4 to 6 cells, and is off by 7 points at most. It stays, because the step "strong" has to play as before in recordings.
+- **Computed battles** (Tactical Combat off, the forecast) know no distance: the rule does nothing there, and its text says so.
+- **Old games, recordings and settings:** the id of #731 is the step "strong" and plays the same; the other three are new names. Classic refuses all four. All are open in a running game: they are read inside a battle only.
+- **Point defence** keeps its own fault (#765): the step changes the chance it has, not how it judges the distance.
+
+**Measured** (2026-12-27, hidden test `[.distance-battles]`, `tests/sim/distance_battles_test.cpp`; 100 battles in each row and step, 6 ships a side made by the computer players' design routine, both sides played by the
+computer, attacker and defender swapped, the same fleets for every step; the five numbers are very weak, weak, normal, strong, very strong):
+
+| Fleets | Technology | Won by the first | Rounds | All beams that hit, % | Beams that hit from 13 cells on, % |
+|---|---|---|---|---|---|
+| beams against beams | early | 54, 59, 56, 51, 56 | 13.1, 13.4, 14.0, 13.4, 13.6 | 91, 88, 84, 81, 79 | 78, 61, 42, 14, 9 |
+| beams against beams | middle | 47, 49, 44, 44, 48 | 12.4, 14.4, 14.9, 14.9, 14.7 | 52, 56, 55, 55, 54 | 50, 32, 23, 23, 21 |
+| beams against beams | late | 54, 49, 46, 51, 40 | 4.6, 5.3, 5.5, 5.5, 6.1 | 89, 87, 84, 81, 78 | 89, 85, 74, 55, 45 |
+| beams against missiles | early | 100, 100, 100, 100, 100 | 11.9, 12.4, 12.4, 12.8, 12.7 | 94, 92, 90, 87, 87 | 78, 61, 43, 14, 9 |
+| beams against missiles | middle | 60, 46, 24, 22, 16 | 12.9, 13.9, 12.4, 12.4, 11.8 | 52, 54, 50, 50, 49 | 49, 33, 24, 24, 21 |
+| beams against missiles | late | 100, 100, 100, 100, 100 | 3.8, 3.9, 3.9, 4.0, 4.1 | 91, 90, 87, 83, 81 | 89, 85, 74, 55, 45 |
+| beams with the best crew against beams | early | 100, 100, 100, 100, 100 | 2.1, 2.1, 2.0, 2.0, 2.0 | 78, 75, 75, 17, 14 | 78, 75, 75, 16, 13 |
+| beams with the best crew against beams | middle | 100, 100, 100, 100, 100 | 2.0, 2.0, 2.0, 2.0, 2.0 | 68, 60, 53, 46, 40 | 67, 58, 50, 44, 37 |
+| beams with the best crew against beams | late | 100, 100, 100, 100, 100 | 2.6, 2.6, 2.5, 2.5, 2.5 | 75, 72, 68, 64, 62 | 59, 53, 46, 36, 32 |
+
+- **Every step is felt at a distance,** most where one side shoots clearly better. In even battles with middle technology "strong" equals normal, because the formula of #731 only touches an attack more than 39 above the defence.
+- **No step makes battles endless:** all 4,500 ended, none of the rows needs clearly more rounds than normal.
+- **Who wins** stays open between equal beam fleets. Against missiles with middle technology it matters: beams win 60 of 100 with very weak, 24 with normal, 16 with very strong. So the weaker steps help beams, the stronger ones missiles.
+
+**The step "strong", `opt.combat.distance_counts_more`** (S141). 1.31: chance = 61 + D - P percent, where D = attack - defence and P = the penalty of the range band, but the threshold ends at 95, so a D of 94 and more hits at
 every distance. With the rule: chance = min(100, 61 + D) + max(0, D - 39) / 2 - P, between 5 and 100.
 
 | D | near by | 10 to 12 squares | from 22 squares |
 |---|---|---|---|
-| 60 | 100, with the rule 100 | 90, 80 | 66, 25 |
+| 60 | 100, with the rule 100 | 91, 80 | 66, 25 |
 | 100 | 100, 100 | 100, 100 | 100, 45 |
 | 150 | 100, 100 | 100, 100 | 100, 70 |
 
@@ -182,7 +233,7 @@ every distance. With the rule: chance = min(100, 61 + D) + max(0, D - 39) / 2 - 
   without it and keeps its roll, and the roll decides the damage. The hits that are left are the better ones, so their mean damage is a little higher. Without a distance to overcome (P not above 0) nothing changes.
 - **What counts:** every beam, also at missiles, at the planet and at bases. A heavy mount halves the band as before, a defence mount doubles it and has its +25 against the penalty, the special that divides the
   penalty by 3 and the weapons that double it keep that. **Not concerned:** the weapon that always hits, missiles, torpedoes, fighters, bombs, special weapons and the released energy, which know no such penalty.
-- **Computer players** reckon with it in the one estimate that all their decisions use (`expected_beam_damage`: target, range to keep, retreat, defensive fire), and the chance on the screen comes from the shot itself (`shot_forecast`).
+- **Computer players** reckon with it in the estimate that nearly all their decisions use (`expected_beam_damage`: target, range to keep, retreat, defensive fire; the exception stands above), and the chance on the screen comes from the shot itself (`shot_forecast`).
 - **Measured** (2026-12-26, 300 battles in each row and way, both sides played by the computer, fleets of 4 to 12 ships of equal price made by its design routine, sides swapped, the same random numbers):
 
   | Fleets | Technology | Won, without and with | Rounds | Beams that hit | From 22 squares |
@@ -386,7 +437,7 @@ game is offered first; in a running game it shows that game's rules (`RulesUse`,
 
 Remake only, status 2026-12-26. In Classic and in campaigns a game keeps the rules it was begun with: the file of a campaign names them, and each new map takes them from there.
 
-**The marks** (`sim::RunningMark`, `src/sim/src/running_rules.cpp`): each switch is `open` (it can be switched both ways, 147 today) or locked with one of three reasons:
+**The marks** (`sim::RunningMark`, `src/sim/src/running_rules.cpp`): each switch is `open` (it can be switched both ways, 150 today) or locked with one of three reasons:
 `game_made` (it counts only while a game is made, 42), `does_not_fit` (what the game has already would not fit the other rule, 4), `no_effect` (it changes nothing in the Remake, 11).
 A switch without a mark is locked, and `tests/sim/running_rules_test.cpp` fails for it. Before a switch is marked open, somebody has read every place that asks it: what does it store in the game or in the
 program's memory, does anything count from an earlier moment, is something written by one rule and read by the other, what do computer players in the middle of a plan do, what do a save and a recording say?

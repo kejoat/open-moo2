@@ -348,7 +348,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | `battle_panel_own`, `battle_panel_target` | on the page that the row of the battle panel opens |
 | `tutorial`, `tutorial_step`, `battle_specials`, `battle_crew`, `battle_ships_to_move`, `battle_target_systems`, `battle_target_weapons`, `battle_target_crew`, `battle_window_order` | of older versions, only read |
 
-The rule options themselves (154 fixes, 50 changes, two of them ways of one rule and three the wide galaxies of before, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
+The rule options themselves (154 fixes, 53 changes, among them two ways and four steps of one rule each and the three wide galaxies of before, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
 game, not in the file.
 
 ## Open

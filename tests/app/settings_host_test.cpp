@@ -126,7 +126,7 @@ TEST_CASE("settings pages: the rules of the next game, and those of a running on
     // are none (#1430).
     const auto lines = std::ranges::count_if(sim::rule_option_registry(), [](const sim::RuleOptionDef& def) {
         const sim::RuleChoice* const choice = sim::rule_choice_of(def.id);
-        return def.kind == sim::RuleOptionKind::opt && (choice == nullptr || choice->ways.at(1).id == def.id) &&
+        return def.kind == sim::RuleOptionKind::opt && (choice == nullptr || choice->ways[1].id == def.id) &&
                !def.id.starts_with("opt.galaxy.wide");
     });
     CHECK(pages.row("open:changes").value(Language::english) == std::format("0 of {}", lines));

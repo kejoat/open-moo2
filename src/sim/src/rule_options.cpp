@@ -1148,6 +1148,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Deine Waffe, die Planeten zerstört, lässt ein Asteroidenfeld übrig. Die eines Computergegners nimmt nur "
      "die Kolonie: Der Planet bleibt und lässt sich neu besiedeln. Option: Auch sie lässt ein Asteroidenfeld übrig, "
      "und du siehst es, wenn der Planet dir gehörte. Computergegner haben diese Waffe selten."},
+    {"opt.combat.distance_counts_less", O, false, true, "Distance has less impact", "Entfernung zählt weniger",
+     "1.31: a beam loses up to 55 points of its chance to hit with the distance. Option: only two thirds of that. For "
+     "both sides. Computed battles know no distance.",
+     "1.31: Ein Strahl verliert mit der Entfernung bis zu 55 Punkte seiner Trefferchance. Option: nur zwei Drittel "
+     "davon. Gilt für beide Seiten. Berechnete Kämpfe kennen keine Entfernung."},
     {"opt.combat.distance_counts_more", O, false, true, "Distance has more impact", "Entfernung zählt mehr",
      "1.31: a beam attack far above the defence hits at every distance. Option: what is above a sure hit counts only "
      "half against the distance, so from far away strong ships miss, too. Close by nothing changes. For everybody. "
@@ -1156,6 +1161,21 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Treffer "
      "liegt, zählt nur halb gegen die Entfernung; aus der Ferne schießen also auch starke Schiffe daneben. In der Nähe "
      "ändert sich nichts. Gilt für alle. Berechnete Kämpfe kennen keine Entfernung."},
+    {"opt.combat.distance_counts_much_less", O, false, true, "Distance has little impact", "Entfernung zählt wenig",
+     "1.31: a beam loses up to 55 points of its chance to hit with the distance. Option: only one third of that, so "
+     "ships hit well from far away. For both sides. Computed battles know no distance.",
+     "1.31: Ein Strahl verliert mit der Entfernung bis zu 55 Punkte seiner Trefferchance. Option: nur ein Drittel "
+     "davon, Schiffe treffen also auch aus der Ferne gut. Gilt für beide Seiten. Berechnete Kämpfe kennen keine "
+     "Entfernung."},
+    {"opt.combat.distance_counts_much_more", O, false, true, "Distance has much more impact",
+     "Entfernung zählt viel mehr",
+     "1.31: a beam attack far above the defence hits at every distance. Option: what is above a sure hit counts only "
+     "half against the distance, and the distance costs a quarter more. Far away only a very strong attack hits often. "
+     "For both sides. Computed battles know no distance.",
+     "1.31: Ein Strahlenangriff weit über der Abwehr trifft auf jede Entfernung. Option: Was über einem sicheren "
+     "Treffer "
+     "liegt, zählt nur halb gegen die Entfernung, und die Entfernung kostet ein Viertel mehr. Aus der Ferne trifft nur "
+     "ein sehr starker Angriff oft. Gilt für beide Seiten. Berechnete Kämpfe kennen keine Entfernung."},
     {"opt.combat.officers_help_fighters", O, false, true, "Officers strengthen fighters", "Offiziere stärken die Jäger",
      "1.31: an officer who raises the damage of the fleet's weapons does nothing for its fighters. Option: their beams "
      "and bombs get the same bonus, as long as his ship is in the battle. For everybody. Computed battles have no "
@@ -1393,9 +1413,19 @@ constexpr std::array<std::string_view, 1> kClassicOnly{
 };
 
 // The rules with more than two ways.
-constexpr std::array<RuleChoice, 1> kChoices{{
-    {"Two ships in each other's black hole",
-     "Zwei Schiffe im schwarzen Loch des anderen",
+constexpr std::array<RuleChoice::Way, 3> kBlackHoleWays{
+    {{"", "original", "Original"},
+     {"opt.combat.black_holes_all_lost", "both", "beide"},
+     {"opt.combat.black_holes_defender_lost", "defender", "Verteidiger"}}};
+// A click goes from the original to the stronger ones and through the weaker ones back.
+constexpr std::array<RuleChoice::Way, 5> kDistanceWays{
+    {{"", "normal", "normal"},
+     {"opt.combat.distance_counts_more", "strong", "stark"},
+     {"opt.combat.distance_counts_much_more", "very strong", "sehr stark"},
+     {"opt.combat.distance_counts_much_less", "very weak", "sehr schwach"},
+     {"opt.combat.distance_counts_less", "weak", "schwach"}}};
+constexpr std::array<RuleChoice, 2> kChoices{{
+    {"Two ships in each other's black hole", "Zwei Schiffe im schwarzen Loch des anderen",
      "Two ships hold each other in black holes, and both are due in the same round. Original: the attacker's ship is "
      "lost and the defender's is free (at the invaders' home the other way round). Both: both are lost. Defender: his "
      "ship is lost and the attacker's is free. Not in computed battles. Click for the next way.",
@@ -1403,9 +1433,20 @@ constexpr std::array<RuleChoice, 1> kChoices{{
      "Angreifer verliert sein Schiff, das des Verteidigers ist frei (in der Heimat der Invasoren umgekehrt). Beide: "
      "Beide gehen verloren. Verteidiger: Er verliert sein Schiff, das des Angreifers ist frei. Nicht in berechneten "
      "Kämpfen. Ein Klick wählt die nächste Möglichkeit.",
-     {{{"", "original", "Original"},
-       {"opt.combat.black_holes_all_lost", "both", "beide"},
-       {"opt.combat.black_holes_defender_lost", "defender", "Verteidiger"}}}},
+     kBlackHoleWays},
+    {"Effect of distance in battles", "Einfluss der Entfernung im Kampf",
+     "How much the distance lowers the chance of beams to hit in a battle on the battle screen, for both sides. "
+     "Normal: "
+     "as in the original. Weak and very weak: two thirds or one third of that. Strong: an attack far above the defence "
+     "can miss from far away, too. Very strong: every step away costs a quarter more on top. Close by nothing changes, "
+     "5 of 100 shots always hit. Computed battles know no distance: there it does nothing. Click for the next step.",
+     "Wie stark die Entfernung im Kampf auf dem Kampfbildschirm die Trefferchance von Strahlen senkt, für beide "
+     "Seiten. "
+     "Normal: wie im Original. Schwach und sehr schwach: zwei oder ein Drittel davon. Stark: Aus der Ferne kann auch "
+     "ein weit überlegener Angriff danebengehen. Sehr stark: Jeder Schritt weg kostet noch ein Viertel mehr. Aus der "
+     "Nähe bleibt alles gleich, 5 von 100 Schüssen treffen immer. Berechnete Kämpfe kennen keine Entfernung, dort "
+     "wirkt es nicht. Ein Klick wählt die nächste Stufe.",
+     kDistanceWays},
 }};
 
 // The ids a preset switches on, sorted.
@@ -1490,7 +1531,7 @@ bool has_rule_line(const RuleOptionDef& def) noexcept {
 
 std::size_t rule_choice_way(const RuleChoice& choice, const std::vector<std::string>& enabled) noexcept {
     for (std::size_t i = 1; i < choice.ways.size(); ++i) {
-        if (std::ranges::find(enabled, choice.ways.at(i).id) != enabled.end()) {
+        if (std::ranges::find(enabled, choice.ways[i].id) != enabled.end()) {
             return i;
         }
     }
@@ -1500,7 +1541,7 @@ std::size_t rule_choice_way(const RuleChoice& choice, const std::vector<std::str
 void set_rule_choice(std::vector<std::string>& enabled, const RuleChoice& choice, std::size_t way) {
     std::erase_if(enabled, [&](const std::string& id) { return rule_choice_of(id) == &choice; });
     if (way > 0 && way < choice.ways.size()) {
-        enabled.emplace_back(choice.ways.at(way).id);
+        enabled.emplace_back(choice.ways[way].id);
         std::ranges::sort(enabled);
     }
     OPENMOO2_LOG_DEBUG("sim", "rule options: way {} of a choice taken, {} ids enabled", way, enabled.size());

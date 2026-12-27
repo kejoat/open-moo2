@@ -28,7 +28,11 @@ void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) 
     rules.fix_monster_news = on("fix.events.monster_news");
     rules.fix_waste_for_all = on("fix.events.waste_for_all");
     rules.computer_destroys_planets = on("opt.combat.computer_destroys_planets");
-    rules.distance_counts_more = on("opt.combat.distance_counts_more");
+    rules.distance = on("opt.combat.distance_counts_much_less")   ? DistanceWeight::very_weak
+                     : on("opt.combat.distance_counts_less")      ? DistanceWeight::weak
+                     : on("opt.combat.distance_counts_more")      ? DistanceWeight::strong
+                     : on("opt.combat.distance_counts_much_more") ? DistanceWeight::very_strong
+                                                                  : DistanceWeight::as_original;
     rules.officers_help_fighters = on("opt.combat.officers_help_fighters");
     rules.black_hole_tie = on("opt.combat.black_holes_all_lost")        ? BlackHoleTie::all_lost
                            : on("opt.combat.black_holes_defender_lost") ? BlackHoleTie::defender_lost
