@@ -142,6 +142,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Ein Schiff in einem künstlichen Schwarzen Loch kann den Kampf noch verlassen, wenn es den Befehl vorher "
      "bekam und der Angreifer keine geladene gewöhnliche Strahlenwaffe mehr hat. Behoben: Ein Schiff, das sich zu "
      "Beginn seines Zuges nicht bewegen kann, bleibt. Ändert solche Kämpfe."},
+    {"fix.combat.board_once", F, false, true, "One boarding a turn", "Einmal entern je Runde",
+     "1.31: after a boarding, WAIT brings the next ship with BOARD still lit, and WAIT again the first one: it "
+     "boards once more, as often as you like. Fix: a ship boards once a turn, as the button says.",
+     "1.31: Lässt du ein Schiff nach dem Entern warten und das nächste mit gedrücktem Knopf zum Entern auch, dann "
+     "entert das erste noch einmal, so oft du willst. Behoben: Ein Schiff entert einmal je Runde, wie es der Knopf "
+     "sagt."},
     {"fix.combat.bombing_loads", F, false, true, "Bombing drops every bomb", "Die Bombardierung wirft jede Bombe ab",
      "1.31, tactical battles on: a bombardment has ten rounds, but each round takes two loads, so bombs fall in five "
      "of them and fighters never fly. The forecast shows just that. Fix: one load a round, and fighters bomb once. "
@@ -183,6 +189,13 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Kapern Entermannschaften aus Shuttles ein Schiff, während es sich zum Verlassen des Kampfes dreht, "
      "verlässt es ihn trotzdem, mit seinem neuen Besitzer. Behoben: Es bleibt, als wäre es einen Augenblick früher "
      "gekapert worden. Ändert solche Kämpfe."},
+    {"fix.combat.captured_ship_rests", F, false, true, "A captured ship takes no orders",
+     "Ein gekapertes Schiff nimmt keine Befehle an",
+     "1.31: without ship initiative you can click a ship you have just captured and fire what it still has loaded "
+     "at its former friends, although your people cannot use captured ships. Fix: it stays out of the battle.",
+     "1.31: Ohne Schiffsinitiative kannst du ein eben gekapertes Schiff anklicken und mit seinen geladenen Waffen "
+     "auf seine früheren Freunde schießen, obwohl dein Volk gekaperte Schiffe nicht einsetzen kann. Behoben: Es "
+     "bleibt aus dem Kampf."},
     {"fix.combat.damage_quirks", F, false, true, "Combat damage slips", "Schadensfehler im Kampf",
      "1.31: a ship's evasion device can save a missile, weapons that break structure do their extra damage twice, "
      "faster missiles are no harder to hit, and in quick battles a ship goes on firing at a wreck. Fix: all four are "
@@ -225,6 +238,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "maximum is the limit. Changes battles.",
      "1.31: Ein voller Treffer eines Jägerstrahls macht einen Punkt mehr als das Maximum seiner Waffe. Behoben: Das "
      "Maximum ist die Grenze. Ändert Kämpfe."},
+    {"fix.combat.fighters_own_target", F, false, true, "Fighters stay with their missiles",
+     "Jäger bleiben an ihren Raketen",
+     "1.31: fighters sent after missiles often follow a ship that has nothing to do with them and strike from far "
+     "away, and they start although the ship's beams have just shot the missiles down: then they are lost. Fix: "
+     "they follow only their own target and stay aboard when it is gone.",
+     "1.31: Jäger, die Raketen abfangen sollen, folgen oft einem Schiff, das nichts damit zu tun hat, und treffen "
+     "aus der Ferne, und sie starten, obwohl die Strahlen des Schiffs die Raketen gerade abgeschossen haben: Dann "
+     "sind sie verloren. Behoben: Sie folgen nur ihrem Ziel und bleiben an Bord, wenn es weg ist."},
     {"fix.combat.fighters_reload", F, false, true, "Every fighter that comes home counts",
      "Jeder heimkehrende Jäger zählt",
      "1.31: four fighters fill a bay and the rest is lost: when 11 of 12 come home, one of three bays is gone, "
@@ -283,6 +304,19 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Das Gerät, mit dem ein Schiff springt, reicht 20 Felder, bei schnelleren Schiffen aber so weit, wie das "
      "Schiff fliegen kann. Behoben: 20 Felder für jedes Schiff, wie es die Hilfe des Spiels sagt; ein schnelles Schiff "
      "kann weiterhin weiter fliegen. Ändert Kämpfe."},
+    {"fix.combat.last_ship_ends_turn", F, false, true, "T ends the last ship's turn, too",
+     "T beendet auch den Zug des letzten Schiffs",
+     "1.31: with ship initiative, the key T for the last ship that can still act changes nothing, the same ship "
+     "asks for orders again. Fix: the turn ends.",
+     "1.31: Mit Schiffsinitiative ändert die Taste T beim letzten Schiff, das noch handeln kann, nichts, dasselbe "
+     "Schiff wartet wieder auf Befehle. Behoben: Der Zug endet."},
+    {"fix.combat.lost_colony_retreat", F, false, true, "Ships leave a colony that is gone",
+     "Schiffe verlassen eine zerstörte Kolonie",
+     "1.31: when a battle destroys the last colony of a side at a star, its ships that got away stay there all the "
+     "same and may attack again in the same turn. Fix: they withdraw to another star.",
+     "1.31: Zerstört ein Kampf die letzte Kolonie einer Seite bei einem Stern, bleiben ihre entkommenen Schiffe "
+     "trotzdem dort und können im selben Spielzug noch einmal angreifen. Behoben: Sie ziehen sich zu einem anderen "
+     "Stern zurück."},
     {"fix.combat.minefield_winner", F, false, true, "Who is left after a minefield wins",
      "Wer nach dem Minenfeld übrig ist, siegt",
      "1.31, automatic battles: attackers who lose a ship to a minefield and then destroy every defender still lose "
@@ -295,6 +329,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "every missile once, half of them are destroyed. Changes battles.",
      "1.31: Das Feld, das die Hälfte aller Raketen zerstören soll, hält von einer großen Salve nur ein Drittel auf. "
      "Behoben: Es prüft jede Rakete einmal, die Hälfte wird zerstört. Ändert Kämpfe."},
+    {"fix.combat.modes_hold_fire", F, false, true, "No shot with SCAN or BOARD", "Kein Schuss beim Scannen oder Entern",
+     "1.31: with SCAN or BOARD lit, a click on a ship below missiles or fighters fires your weapons at those and "
+     "lifts your cloak. Fix: the click means the ship.",
+     "1.31: Ist der Knopf zum Scannen oder Entern gedrückt, feuert ein Klick auf ein Schiff unter Raketen oder "
+     "Jägern deine Waffen auf diese und hebt deine Tarnung auf. Behoben: Der Klick gilt dem Schiff."},
     {"fix.combat.out_of_range_reads", F, true, true, "Ground battery shots are not lost",
      "Schüsse der Bodenbatterie gehen nicht verloren",
      "1.31: in a quick battle the four shots of the big ground battery are lost when every attacker is already badly "

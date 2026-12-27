@@ -11,8 +11,9 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/tactical.hpp"
 
-namespace openmoo2::sim {  // fix.combat.sphere_reach: whether the blast of weapon w round ship i reaches the target,
-                           // measured as the blast itself
+namespace openmoo2::sim {
+
+// fix.combat.sphere_reach: whether the blast of weapon w round ship i reaches the target, measured as the blast itself
 // is; nothing for other weapons, without the option, or when the size of the blast is not known.
 std::optional<bool> TacticalBattle::blast_reaches(int w, int i, int t, bool is_stack) const {
     const int kind = w == 0x2C ? 0 : w == 0x24 ? 1 : w == 0x0D ? 2 : -1;
@@ -91,6 +92,33 @@ int TacticalBattle::payable_facing(int i, int facing) const {
     return ((now + turn_direction(now, facing) * ((left + per - 1) / per)) % 16 + 16) % 16;
 }
 
+bool TacticalBattle::stacks_chased() const {
+    for (int k = 0; k < kTacticalStacks; ++k) {
+        if (stacks().i16(k, mf::weapon) > 0 && stacks().u8(k, mf::target_is_stack) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// A trial turn or flight puts back the stacks that follow the ship, but not the fighters that follow those stacks, nor
+// what they shoot: with such fighters it runs on a copy, and nobody is told of it.
+std::pair<int, int> TacticalBattle::try_turn(int i, int f) {
+    if (!stacks_chased()) {
+        return rotate_until_impact(i, f);
+    }
+    TacticalState copy = s_;
+    return TacticalBattle(copy, r_, t_, pictures_, options_).rotate_until_impact(i, f);
+}
+
+TacticalBattle::Impact TacticalBattle::try_flight(int i, int ex, int ey) {
+    if (!stacks_chased()) {
+        return impact_test(i, ex, ey);
+    }
+    TacticalState copy = s_;
+    return TacticalBattle(copy, r_, t_, pictures_, options_).impact_test(i, ex, ey);
+}
+
 // The player turns ship i towards cell (x, y). fix.combat.turn_missile_warning: the turn stops before a missile hits,
 // as a flight does; once the player has waved the warning aside, the next turn goes all the way.
 void TacticalBattle::human_turn(int i, int x, int y) {
@@ -103,7 +131,7 @@ void TacticalBattle::human_turn(int i, int x, int y) {
     }
     const int wanted = payable_facing(i, facing16(S.u8(i, sf::grid_x), S.u8(i, sf::grid_y), x, y));
     if (s_.step_word != kWavedAside && wanted != before) {
-        if (const auto [hit, facing] = rotate_until_impact(i, wanted); hit != 0) {
+        if (const auto [hit, facing] = try_turn(i, wanted); hit != 0) {
             OPENMOO2_LOG_DEBUG("sim", "turn: ship {} stops at facing {} of {}, a missile would hit", i, facing, wanted);
             if (facing != before) {
                 if (s_.fast_forward == 0) {

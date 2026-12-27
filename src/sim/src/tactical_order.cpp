@@ -204,7 +204,12 @@ TacticalRefusal TacticalBattle::order_check(const TacticalOrder& order) const {
     const int cur = s_.current;
     const int a = order.a;
     if (order.kind == Kind::raid || order.kind == Kind::capture) {
-        return s_.boarding == 0 ? TacticalRefusal::wrong_mode : check_board(order);
+        if (s_.boarding == 0) {
+            return TacticalRefusal::wrong_mode;
+        }
+        // 1.31 asks only at the button, and the mode stays lit when WAIT brings the next ship.
+        return options_.board_once && flag48(cur, kFlagBoarded) != 0 ? TacticalRefusal::board_already
+                                                                     : check_board(order);
     }
     if (s_.boarding + s_.scan > 0 && (order.kind == Kind::move || order.kind == Kind::fire_ship ||
                                       order.kind == Kind::select || order.kind == Kind::release_stasis)) {
@@ -230,6 +235,9 @@ TacticalRefusal TacticalBattle::order_check(const TacticalOrder& order) const {
             }
             return S.u8(a, sf::cloak_state) == 4 ? TacticalRefusal::target_cloaked : TacticalRefusal::none;
         case Kind::fire_stack:
+            if (options_.modes_hold_fire && s_.boarding + s_.scan > 0) {
+                return TacticalRefusal::wrong_mode;
+            }
             if (a < 0 || a >= kTacticalStacks || stacks().i16(a, mf::weapon) <= 0) {
                 return TacticalRefusal::bad_target;
             }
@@ -240,13 +248,18 @@ TacticalRefusal TacticalBattle::order_check(const TacticalOrder& order) const {
                 return TacticalRefusal::fixed_order;
             }
             if (a < 0 || a >= count() || S.u8(a, sf::removed) != 0 || S.u8(a, sf::owner) != S.u8(cur, sf::owner) ||
-                (a == 0 && s16(colony_defences()) < 1)) {
+                (a == 0 && s16(colony_defences()) < 1) ||
+                (options_.captured_ship_rests && S.u8(a, sf::departed) != 0)) {
                 return TacticalRefusal::bad_target;
             }
             // A ship that is neither in the turn order nor can take a free entry of it (a ship in stasis while nobody
-            // is done): the original then reads the word before the list; the remake refuses.
+            // is done): the original then reads the word before the list, or takes an entry behind the end mark and
+            // crashes; the remake refuses.
             for (int k = 0; k < count() && k < kTacticalTurnList; ++k) {
                 const int entry = s_.turn_list[static_cast<std::size_t>(k)];
+                if (entry == kTurnListEnd) {
+                    break;
+                }
                 if (entry == a || entry == -1) {
                     return TacticalRefusal::none;
                 }
@@ -380,12 +393,12 @@ void TacticalBattle::human_move(int x, int y) {
 // Makes another own ship the current one.
 void TacticalBattle::human_select(int ship) {
     int at = -1;
-    for (int k = 0; k < count() && turn_entry(k) != -10; ++k) {
+    for (int k = 0; k < count() && turn_entry(k) != kTurnListEnd; ++k) {
         if (turn_entry(k) == ship) {
             at = k;
         }
     }
-    for (int k = 0; k < count() && at == -1; ++k) {
+    for (int k = 0; k < count() && at == -1 && turn_entry(k) != kTurnListEnd; ++k) {
         if (turn_entry(k) == -1) {  // a ship that was done takes a free entry and acts again
             set_turn_entry(k, ship);
             at = k;
@@ -498,7 +511,9 @@ TacticalRefusal TacticalBattle::order(const TacticalOrder& order) {
                 if (const int side = layout_of(s_.combat.players).side_index(S.u8(cur, sf::owner)); side >= 0) {
                     s_.end_flags[static_cast<std::size_t>(side)] = 1;
                 }
-                no_ship_ = next_ship();
+                // 1.31 looks round the list, comes back to this ship and takes it without asking whether its side is
+                // done.
+                no_ship_ = options_.last_ship_ends_turn && !others_to_act(S.u8(cur, sf::owner)) ? 1 : next_ship();
             } else {
                 no_ship_ = 1;
             }

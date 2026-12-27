@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <filesystem>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <tuple>
@@ -727,5 +729,400 @@ TEST_CASE("battle repairs: a ship without a drive does not blow itself up (#1175
             }
             CHECK((blown > 0) == (drive != 0));
         }
+    }
+}
+
+// ---- a battle by hand, order by order (#1518, #1609) ---------------------------------------------------------------
+namespace {
+
+// Everybody gives the orders by hand, the round begins and the first ship waits.
+void all_by_hand(Battle& t) {
+    RecordTable& P = t.file.state.combat.players;
+    for (int p = 0; p < P.count(); ++p) {
+        P.w8(p, pf::control, 0x64);
+    }
+    t.wait();
+}
+
+// The turn order without what stands behind its end mark; empty when the mark is lost.
+std::vector<int> turn_order(const TacticalState& s) {
+    std::vector<int> out;
+    for (const std::int16_t entry : s.turn_list) {
+        if (entry == kTurnListEnd) {
+            return out;
+        }
+        out.push_back(entry);
+    }
+    return {};
+}
+
+// Stack m: fighters of ship `from` in flight to another stack.
+void interceptors(Battle& t, int m, int from, int to_stack, int x, int y) {
+    RecordTable& K = t.stacks();
+    K.w16(m, mf::weapon, 31);
+    K.w16(m, mf::owner, t.ships().u8(from, sf::owner));
+    K.w16(m, mf::ship, from);
+    K.w16(m, mf::target, to_stack);
+    K.w8(m, mf::target_is_stack, 1);
+    K.w16(m, mf::x, x);
+    K.w16(m, mf::y, y);
+    K.w16(m, mf::count, 4);
+    K.w16(m, mf::flight, 400);
+    K.w8(m, mf::speed, 20);
+    K.w8(m, mf::shots, 4);
+    K.w8(m, mf::state, 1);
+}
+
+// The bytes of one stack.
+std::vector<std::uint8_t> stack_bytes(Battle& t, int m) {
+    const auto r = t.stacks().record(m);
+    return {r.begin(), r.end()};
+}
+
+}  // namespace
+
+TEST_CASE("battle by hand: a click on a frozen ship takes no place behind the end of the turn order (#1620)",
+          "[tactical]") {
+    Battle t("");
+    TacticalState& s = t.file.state;
+    t.arm(1, 0, 3, 1);
+    t.arm(3, 0, 3, 1);
+    t.wait();
+    REQUIRE(s.current == 1);
+    t.ships().w8(3, sf::stasis_by, 2);
+    s.turn_list.fill(kTurnListDone);  // as the start of a side's turn leaves it without the frozen ship
+    s.turn_list[0] = 1;
+    s.turn_list[1] = kTurnListEnd;
+    s.turn_ptr = 0;
+    CHECK(t.b->order_check({Kind::select, 3}) == TacticalRefusal::bad_target);
+    CHECK(t.b->order({Kind::select, 3}) == TacticalRefusal::bad_target);
+    CHECK(s.current == 1);
+    CHECK(turn_order(s) == std::vector<int>{1});
+    REQUIRE(t.b->order({Kind::done}) == TacticalRefusal::none);
+    for (int k = 0; k < 20 && t.b->unsupported().empty(); ++k) {
+        (void)t.b->step();
+    }
+    CHECK(t.b->unsupported().empty());  // else the program fights the battle once more by itself
+}
+
+TEST_CASE("battle by hand: a frozen ship takes a free place and gives it back (#1620)", "[tactical]") {
+    Battle t("");
+    TacticalState& s = t.file.state;
+    t.arm(1, 0, 3, 1);
+    t.arm(3, 0, 3, 1);
+    t.wait();
+    t.ships().w8(3, sf::stasis_by, 2);
+    s.turn_list.fill(kTurnListDone);
+    s.turn_list[1] = 1;
+    s.turn_list[2] = kTurnListEnd;
+    s.turn_ptr = 1;
+    CHECK(t.b->order({Kind::select, 3}) == TacticalRefusal::none);
+    (void)t.b->step();
+    CHECK(s.current == 1);
+    CHECK(turn_order(s) == std::vector<int>{-1, 1});
+    CHECK(t.b->unsupported().empty());
+}
+
+TEST_CASE("battle by hand: many captures in one turn keep the turn order and its end (#1622)", "[tactical]") {
+    Battle t("");
+    TacticalState& s = t.file.state;
+    t.wait();
+    // A full battle with ship initiative: 198 ships, the first five are done and the sixth has its turn. Ship 2 is
+    // taken again and again, which changes the list like any other capture.
+    s.initiative = 1;
+    s.turn_list.fill(kTurnListDone);
+    std::vector<int> to_move;
+    for (int k = 5; k < 198; ++k) {
+        s.turn_list[static_cast<std::size_t>(k)] = static_cast<std::int16_t>(1000 + k);
+        to_move.push_back(1000 + k);
+    }
+    s.turn_list[198] = kTurnListEnd;
+    s.turn_ptr = 5;
+    const std::uint32_t faults = t.b->faults();
+    for (int taken = 1; taken <= 40; ++taken) {
+        CAPTURE(taken);
+        Access::take(*t.b, 2);
+        const std::vector<int> order = turn_order(s);
+        REQUIRE(order.size() == static_cast<std::size_t>(std::min(198 + taken, kTacticalTurnList - 1)));
+        REQUIRE(s.turn_list.at(static_cast<std::size_t>(s.turn_ptr)) == 1005);  // still the same ship's turn
+        std::vector<int> left;
+        std::copy_if(order.begin(), order.end(), std::back_inserter(left), [](int e) { return e >= 0; });
+        REQUIRE(left == to_move);
+        REQUIRE(order.front() == kTurnListDone);
+    }
+    CHECK(t.b->faults() == faults);
+    // Nobody is done yet and there is no room at all: the list stays as it is.
+    for (int k = 0; k < kTacticalTurnList - 1; ++k) {
+        s.turn_list[static_cast<std::size_t>(k)] = static_cast<std::int16_t>(1000 + k);
+    }
+    s.turn_list.back() = kTurnListEnd;
+    const auto full = s.turn_list;
+    const int place = s.turn_ptr;
+    Access::take(*t.b, 2);
+    CHECK(s.turn_list == full);
+    CHECK(s.turn_ptr == place);
+}
+
+TEST_CASE("battle by hand: a captured ship is no choice for an empire that cannot use it (#1624)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.captured_ship_rests")) {
+        for (const bool keeps : {false, true}) {
+            CAPTURE(id, keeps);
+            Battle t(id);
+            TacticalState& s = t.file.state;
+            t.arm(1, 0, 3, 1);
+            t.arm(2, 0, 3, 1);
+            t.arm(3, 0, 3, 1);
+            t.wait();
+            s.combat.players.w8(t.ships().u8(1, sf::owner), 0x8B8, keeps ? 1 : 0);
+            Access::take(*t.b, 2);
+            REQUIRE(t.ships().u8(2, sf::owner) == t.ships().u8(1, sf::owner));
+            REQUIRE(t.ships().u8(2, sf::departed) == (keeps ? 0 : 1));
+            const bool allowed = keeps || id.empty();
+            CHECK(t.b->order({Kind::select, 2}) == (allowed ? TacticalRefusal::none : TacticalRefusal::bad_target));
+            CHECK((s.current == 2) == allowed);
+        }
+    }
+}
+
+TEST_CASE("battle by hand: WAIT does not let a ship board twice (#1625)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.board_once")) {
+        for (const Kind kind : {Kind::raid, Kind::capture}) {
+            CAPTURE(id, kind);
+            Battle t(id);
+            t.arm(1, 0, 3, 1);
+            t.arm(3, 0, 3, 1);
+            t.place(2, 33, 30);
+            t.speed(2, 0);
+            t.ships().w8(2, sf::marines, 200);
+            t.ships().w16(2, sf::drive_hp, 0);
+            t.wait();
+            REQUIRE(t.file.state.current == 1);
+            const auto board = [&] { return t.b->order({kind, 2, 1}); };
+            REQUIRE(t.b->order({Kind::board_mode}) == TacticalRefusal::none);
+            REQUIRE(board() == TacticalRefusal::none);
+            CHECK(t.b->order({Kind::board_mode}) == TacticalRefusal::board_already);  // the button knows it in 1.31
+            REQUIRE(t.b->order({Kind::wait}) == TacticalRefusal::none);
+            REQUIRE(t.file.state.current == 3);
+            REQUIRE(t.b->order({Kind::board_mode}) == TacticalRefusal::none);
+            REQUIRE(t.b->order({Kind::wait}) == TacticalRefusal::none);
+            REQUIRE(t.file.state.current == 1);
+            REQUIRE(t.file.state.boarding == 1);
+            const int marines = t.ships().u8(1, sf::marines);
+            const std::uint32_t seed = t.file.state.combat.rng.seed();
+            CHECK(board() == (id.empty() ? TacticalRefusal::none : TacticalRefusal::board_already));
+            CHECK((t.file.state.combat.rng.seed() == seed) == !id.empty());
+            CHECK((t.ships().u8(1, sf::marines) == marines || id.empty()));
+            CHECK(t.file.state.boarding == 0);
+        }
+    }
+}
+
+TEST_CASE("battle by hand: with ship initiative the end of the turn counts for the last ship (#1626)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.last_ship_ends_turn")) {
+        CAPTURE(id);
+        Battle t(id);
+        TacticalState& s = t.file.state;
+        s.initiative = 1;
+        for (const int i : {1, 2, 3}) {
+            t.arm(i, 0, 3, 1);
+        }
+        all_by_hand(t);
+        REQUIRE(t.b->order({Kind::done}) == TacticalRefusal::none);
+        REQUIRE(t.b->order({Kind::done}) == TacticalRefusal::none);
+        const int last = s.current;
+        const int round = s.round;
+        REQUIRE(t.b->waiting());
+        REQUIRE(t.b->order({Kind::wait}) == TacticalRefusal::none);
+        CHECK(t.b->waiting());  // WAIT still comes back to it
+        CHECK(s.current == last);
+        REQUIRE(t.b->order({Kind::end_turn}) == TacticalRefusal::none);
+        CHECK(t.b->waiting() == id.empty());
+        for (int k = 0; k < 20 && !t.b->waiting(); ++k) {
+            (void)t.b->step();
+        }
+        CHECK(s.round == round + (id.empty() ? 0 : 1));
+        CHECK(t.b->unsupported().empty());
+    }
+}
+
+TEST_CASE("battle by hand: with SCAN or BOARD lit nobody fires at missiles (#1628)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.modes_hold_fire")) {
+        for (const Kind mode : {Kind::scan_mode, Kind::board_mode}) {
+            CAPTURE(id, mode);
+            Battle t(id);
+            t.arm(1, 0, 3, 1);
+            t.arm(3, 0, 3, 1);
+            t.wait();
+            REQUIRE(t.file.state.current == 1);
+            t.missiles(2, 1, 60);
+            REQUIRE(t.b->order({mode}) == TacticalRefusal::none);
+            CHECK(t.b->order({Kind::fire_stack, 0}) ==
+                  (id.empty() ? TacticalRefusal::none : TacticalRefusal::wrong_mode));
+            CHECK(t.ships().u8(1, sf::weapon(0, sf::w_shots)) == (id.empty() ? 0 : 1));
+            if (!id.empty()) {
+                REQUIRE(t.b->order({mode}) == TacticalRefusal::none);  // off again
+                CHECK(t.b->order({Kind::fire_stack, 0}) == TacticalRefusal::none);
+                CHECK(t.ships().u8(1, sf::weapon(0, sf::w_shots)) == 0);
+            }
+        }
+    }
+}
+
+TEST_CASE("battle by hand: fighters after missiles follow no ship of the same number (#1630)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.fighters_own_target")) {
+        CAPTURE(id);
+        for (const int way : {0, 1, 2, 3}) {  // turning, flying, turning to leave, hiding again
+            CAPTURE(way);
+            Battle t(id);
+            t.arm(1, 0, 3, 1);
+            t.wait();
+            t.missiles(2, 3, 200);
+            for (int k = 0; k < kCombatStackRecord; ++k) {  // the missiles are stack 1, far from ship 1
+                t.stacks().w8(1, k, t.stacks().u8(0, k));
+            }
+            t.stacks().w16(0, mf::weapon, 0);
+            interceptors(t, 4, 3, 1, 900, 900);
+            const std::vector<std::uint8_t> before = stack_bytes(t, 4);
+            if (way == 0) {
+                Access::turn_to_face(*t.b, 1, 30, 60);
+            } else if (way == 1) {
+                t.b->fill_grid(1);
+                Access::move_ship(*t.b, 1, 34, 30);
+            } else if (way == 2) {
+                t.place(1, 30, 30, t.ships().u8(1, sf::owner) == t.file.state.combat.attacker_player ? 0 : 8);
+                t.ships().w8(1, sf::retreating, 1);
+                Access::turn_start(*t.b, 1);
+            } else {
+                t.ships().w8(1, sf::cloak_state, 7);
+                t.stacks().w16(1, mf::flight, 0);  // the missiles do not fly at the end of this turn
+                REQUIRE(t.b->order({Kind::end_turn}) == TacticalRefusal::none);
+                (void)t.b->step();
+                REQUIRE(t.ships().u8(1, sf::cloak_state) == 4);
+            }
+            REQUIRE(t.b->unsupported().empty());
+            CHECK((stack_bytes(t, 4) == before) == !id.empty());
+        }
+    }
+}
+
+TEST_CASE("battle by hand: no fighters start at missiles the volley has shot down (#1631)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.fighters_own_target")) {
+        CAPTURE(id);
+        int all_down = 0;
+        int one_left = 0;
+        for (std::uint32_t seed = 1; seed <= 60; ++seed) {
+            Battle t(id);
+            t.arm(1, 0, 3, 1);
+            t.arm(1, 1, 3, 1);
+            t.arm(1, 2, 31, 1, 2);
+            t.wait();
+            t.ships().w16(1, sf::beam_attack, seed % 2 == 0 ? 200 : 0);  // surely both, or one of them now and then
+            t.missiles(2, 1, 60, 2);
+            t.file.state.combat.rng.set_seed(seed * 7919U);
+            const int ammo = t.ships().i16(1, sf::weapon(2, sf::w_ammo));
+            REQUIRE(t.b->order({Kind::fire_stack, 0}) == TacticalRefusal::none);
+            const RecordTable& K = t.stacks();
+            const bool launched = t.ships().i16(1, sf::weapon(2, sf::w_ammo)) != ammo;
+            CHECK(t.ships().u8(1, sf::weapon(0, sf::w_shots)) == 0);
+            CHECK(t.ships().u8(1, sf::weapon(1, sf::w_shots)) == 0);
+            bool missiles = false;
+            for (int m = 0; m < kTacticalStacks; ++m) {
+                missiles = missiles || K.i16(m, mf::weapon) == 14;
+                const bool itself =
+                    K.i16(m, mf::weapon) > 0 && K.u8(m, mf::target_is_stack) != 0 && K.i16(m, mf::target) == m;
+                CHECK((!itself || id.empty()));
+                all_down += itself ? 1 : 0;
+            }
+            if (!id.empty()) {
+                // The fighters may shoot down the last missile themselves on their first steps.
+                CHECK((launched || t.ships().u8(1, sf::weapon(2, sf::w_shots)) == 1));
+                CHECK((launched || !missiles));
+                all_down += launched ? 0 : 1;
+            }
+            one_left += launched && missiles ? 1 : 0;
+        }
+        CHECK(all_down > 0);
+        CHECK(one_left > 0);
+    }
+}
+
+// Found by the random battles: fighters that have struck in this turn and are sent home stand at their point of aim,
+// which 1.31 puts right of the ship's middle. The original's loop never ends there (oracle, 2026-12-27); a guard in
+// both modes.
+TEST_CASE("battle by hand: fighters that wait beside their ship do not stop the battle (#1670)", "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.fighter_aim_point")) {
+        for (const int state : {0, 1}) {  // struck in this turn already, or not
+            CAPTURE(id, state);
+            Battle t(id);
+            t.wait();
+            t.missiles(1, 1, 14, 4);  // half the hit radius of a ship of class 3
+            RecordTable& K = t.stacks();
+            K.w16(0, mf::weapon, 31);
+            K.w8(0, mf::speed, 20);
+            K.w8(0, mf::shots, 3);
+            K.w8(0, mf::state, state);
+            Access::move_stacks(*t.b, t.ships().u8(1, sf::owner));
+            CHECK(t.b->unsupported().empty());
+            CHECK((K.i16(0, mf::weapon) == 31) == (state == 0));  // home, or still beside it until the next turn
+        }
+    }
+}
+
+TEST_CASE("battle by hand: the missile warning of a turn is only a trial (#1632)", "[tactical]") {
+    // Missiles follow ship 1, fighters of ship 3 follow the missiles.
+    const auto turned = [](const std::string& id, int dx, int steps) {
+        auto t = std::make_unique<Battle>(id);
+        t->arm(1, 0, 3, 1);
+        t->wait();
+        REQUIRE(t->file.state.current == 1);
+        t->file.state.impact_test = 1;
+        t->speed(1, 40);
+        t->missiles(2, 1, dx);
+        const int y = t->stacks().i16(0, mf::y);
+        interceptors(*t, 2, 3, 0, t->stacks().i16(0, mf::x) + 200, y);
+        REQUIRE(t->b->order({Kind::turn, 30 + steps, 60}) == TacticalRefusal::none);
+        return t;
+    };
+    // Nothing hits: the same as without the warning, every stack and the random state.
+    const auto with = turned("fix.combat.turn_missile_warning", 700, 0);
+    const auto without = turned("", 700, 0);
+    CHECK(with->file.state.step_word == 0);
+    CHECK(with->ships().u8(1, 0x23) == without->ships().u8(1, 0x23));
+    CHECK(with->stacks().bytes() == without->stacks().bytes());
+    CHECK(with->file.state.combat.rng.seed() == without->file.state.combat.rng.seed());
+    // The very first step would hit: the ship does not turn, and nobody has flown or fought.
+    Battle still("fix.combat.turn_missile_warning");
+    still.arm(1, 0, 3, 1);
+    still.wait();
+    still.file.state.impact_test = 1;
+    still.missiles(2, 1, 32);
+    interceptors(still, 2, 3, 0, still.stacks().i16(0, mf::x) + 30, still.stacks().i16(0, mf::y));
+    const auto stacks = still.stacks().bytes();
+    const std::uint32_t seed = still.file.state.combat.rng.seed();
+    REQUIRE(still.b->order({Kind::turn, 30, 60}) == TacticalRefusal::none);
+    REQUIRE(still.file.state.step_word == 1);
+    REQUIRE(still.ships().u8(1, 0x23) == 0);
+    CHECK(still.stacks().bytes() == stacks);
+    CHECK(still.file.state.combat.rng.seed() == seed);
+}
+
+TEST_CASE("battle by hand: the trial of a flight moves the fighters behind the missiles only with 1.31 (#1630)",
+          "[tactical]") {
+    for (const std::string& id : off_and("fix.combat.fighters_own_target")) {
+        CAPTURE(id);
+        const auto flown = [&](int warning) {
+            Battle t(id);
+            t.arm(1, 0, 3, 1);
+            t.wait();
+            t.file.state.impact_test = warning;
+            t.speed(1, 40);
+            t.missiles(2, 1, 700);
+            interceptors(t, 2, 3, 0, t.stacks().i16(0, mf::x) + 300, t.stacks().i16(0, mf::y));
+            t.b->fill_grid(1);
+            REQUIRE(t.b->order({Kind::move, 34, 30}) == TacticalRefusal::none);
+            REQUIRE(t.ships().u8(1, sf::grid_x) == 34);
+            return stack_bytes(t, 2);
+        };
+        CHECK((flown(1) == flown(0)) == !id.empty());
     }
 }

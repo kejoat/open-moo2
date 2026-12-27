@@ -14,7 +14,7 @@
 namespace openmoo2::sim {
 
 namespace {
-constexpr int kSlot = 11, kFacing = 0x23, kCloakTimer = 0x41, kEndMarker = -10, kSpTime = 0x22;
+constexpr int kSlot = 11, kFacing = 0x23, kCloakTimer = 0x41, kSpTime = 0x22;
 // Byte offset of a field of weapon slot k in a ship record.
 int slot_off(int k, int field) {
     return sf::weapon_base + kSlot * k + field;
@@ -93,7 +93,7 @@ int TacticalBattle::next_ship() {
         }
         int ptr = s16(s_.turn_ptr + 1);
         s_.turn_ptr = ptr;
-        if (turn_entry(ptr) == kEndMarker) {
+        if (turn_entry(ptr) == kTurnListEnd) {
             ptr = ptr == 0 || ptr == 1 ? old_ptr : 0;
             s_.turn_ptr = ptr;
         }
@@ -147,7 +147,7 @@ int TacticalBattle::next_ship() {
 
 // The entries next_ship() would still stop at, those of `side` left out.
 bool TacticalBattle::others_to_act(int side) const {
-    for (int k = 0; k < kTacticalTurnList && turn_entry(k) != kEndMarker; ++k) {
+    for (int k = 0; k < kTacticalTurnList && turn_entry(k) != kTurnListEnd; ++k) {
         const int entry = turn_entry(k);
         if (entry < 0 || entry >= count() || ships().u8(entry, sf::owner) == (side & 0xFFFF) ||
             (entry == 0 && colony_defences() == 0) || c_.functional(entry) == 0) {
@@ -222,7 +222,7 @@ bool TacticalBattle::side_begin(int side, int phase) {
         });
         std::copy(list.begin(), list.end(), s_.turn_list.begin());
     }
-    set_turn_entry(n, kEndMarker);
+    set_turn_entry(n, kTurnListEnd);
     for (int j = n + 1; j < kTacticalTurnList; ++j) {
         set_turn_entry(j, -1);
     }
@@ -350,8 +350,7 @@ void TacticalBattle::side_finish() {
             tell_cloak(i, 4);
             S.w8(i, sf::cloak_state, 4);
             for (int k = 0; k < kTacticalStacks; ++k) {
-                if (stacks().i16(k, mf::weapon) > 0 && stacks().i16(k, mf::target) == i &&
-                    stacks().i16(k, mf::ship) != i) {
+                if (stack_aims_at(k, i) && stacks().i16(k, mf::ship) != i) {
                     retarget_missile(k);
                 }
             }

@@ -32,6 +32,8 @@ public:
         tb.combat().resolve_capture(i, t, marines, tb.ships().u8(t, sf::grid_x) * 20,
                                     tb.ships().u8(t, sf::grid_y) * 20);
     }
+    // Ship t changes sides, as after a won fight on board.
+    static void take(TacticalBattle& tb, int t) { tb.take_ship(t, 0, 0); }
     // Parts of a battle the repairs of damage and special weapons change (damage_fixes_test.cpp).
     static void blast(TacticalBattle& tb, int i, int kind, int units) {
         tb.sphere_fx(i, tb.ships().u8(i, sf::grid_x) * 20, tb.ships().u8(i, sf::grid_y) * 20, kind, units);

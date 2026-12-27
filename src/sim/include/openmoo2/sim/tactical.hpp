@@ -40,6 +40,7 @@ namespace openmoo2::sim {
 // Size of the battle map and of the state's lists.
 inline constexpr int kTacticalGridW = 81, kTacticalGridH = 68;  // grid cells (20 x 20 pixels), x 0..80, y 0..67
 inline constexpr int kTacticalTurnList = 0xD2;                  // words of the turn order list
+inline constexpr int kTurnListDone = -1, kTurnListEnd = -10;    // entries: that ship is done; the end of the list
 inline constexpr int kTacticalStacks = 300, kTacticalPlayers = 8, kTacticalLeaders = 67;
 inline constexpr int kTacticalCampaignShips = 500, kTacticalColonies = 250, kTacticalPlanets = 360;
 inline constexpr int kCampaignShipRecord = 0x81;  // colony and planet records: economy.hpp
@@ -477,6 +478,7 @@ private:
                                                          int b_count, int b_bonus) const;
     void ai_board(int a, int t, int kind);
     void take_ship(int t, int x, int y);
+    void turn_list_up();  // a done entry in front of the turn order
     void monster_control(int t);
     // Repairs after the battle, self-destruct and the stacks' turn.
     [[nodiscard]] int engineer_bonus(int side) const;
@@ -501,10 +503,15 @@ private:
     int follow_saved(int i, int cx, int cy, int base, std::vector<SavedStack>& saved);
     void restore_saved(const std::vector<SavedStack>& saved);
     std::pair<int, int> rotate_until_impact(int i, int f);
+    [[nodiscard]] bool stacks_chased() const;                 // a stack flies at another stack
+    [[nodiscard]] bool stack_aims_at(int k, int ship) const;  // for who follows a ship that moves
     struct Impact {
         int stopped = 0, x = 0, y = 0, facing = 0;
     };
     Impact impact_test(int i, int ex, int ey);
+    // The same two on a copy of the battle, when a stack flies at another one (tactical_fixes.cpp).
+    std::pair<int, int> try_turn(int i, int f);
+    Impact try_flight(int i, int ex, int ey);
 
     TacticalState& s_;
     const CombatRules& r_;

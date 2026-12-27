@@ -54,6 +54,11 @@ TacticalOptions tactical_options_from(const std::vector<std::string>& enabled) {
     o.stay_without_shots = on("fix.combat.ship_without_shots");
     o.turn_warning = on("fix.combat.turn_missile_warning");
     o.home_fighters = on("fix.invaders.home_fighters");
+    o.captured_ship_rests = on("fix.combat.captured_ship_rests");
+    o.board_once = on("fix.combat.board_once");
+    o.last_ship_ends_turn = on("fix.combat.last_ship_ends_turn");
+    o.modes_hold_fire = on("fix.combat.modes_hold_fire");
+    o.fighters_own_target = on("fix.combat.fighters_own_target");
     return o;
 }
 

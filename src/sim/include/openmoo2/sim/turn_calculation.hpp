@@ -21,10 +21,13 @@
 //     sitting down and after a sale (#1432, #1433), a changed pilot counts before the ships move (#1434: under the
 //     switch fix.leaders.navigator_at_once, which older recordings may hold), the job values of whoever sits down
 //     (#1440)
+//  6  2026-12-27, battles worked out with more than 500 records (#1621), the news of a beaten monster with more than 8
+//     empires (#1634), where more than about 30 defenders of a colony with an orbital base stand (#1633), the turn
+//     order after many captures (#1622), fighters that wait beside their ship (#1670)
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 5;
+inline constexpr std::uint32_t kTurnCalculation = 6;
 
 }  // namespace openmoo2::sim
