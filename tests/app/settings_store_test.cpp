@@ -10,6 +10,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <thread>
 
 #include "../held_file.hpp"
@@ -263,6 +264,21 @@ TEST_CASE("configuration store: the place of the file", "[app][config]") {
     }
     CHECK_FALSE(fs::exists(root / "user"));  // looking writes nothing
 }
+
+#if defined(__linux__)
+// /dev/full can be opened and refuses every byte, as a full disk does (only there a test can have one).
+TEST_CASE("configuration store: a full disk does not hide the settings beside the program (#1528)", "[app][config]") {
+    const auto root = test::unique_root("config-full");
+    write(root / "program" / "openmoo2.ini", "mode = classic\nmusic_volume = 12\n");
+    fs::create_symlink("/dev/full", root / "program" / "openmoo2-write-test.tmp");
+    const app::ConfigLocation at =
+        app::locate_config(app::Options{}, {.program_dir = root / "program", .user_dir = root / "user"});
+    CHECK(at.place == app::ConfigPlace::program);
+    CHECK(app::load_config(at.file).config.comfort.music_volume == 12);
+    CHECK(app::create_config(at).done.empty());
+    CHECK_FALSE(fs::exists(root / "user"));
+}
+#endif
 
 TEST_CASE("configuration store: the first start takes over an older settings.ini once", "[app][config]") {
     const auto root = test::unique_root("config-older");
@@ -914,6 +930,44 @@ TEST_CASE("settings file: a full disk and an end in the middle leave the file of
         CHECK(app::load_config(file).config.comfort.music_volume == 33);
         CHECK(fs::exists(dir / "openmoo2-old.ini") == (before == old_ends));
     }
+}
+
+TEST_CASE("settings file: without room for the new file the settings of the older place count, and come later (#1528)",
+          "[app][config]") {
+    const fs::path dir = test::unique_root("settings-older-no-room");
+    app::ConfigLocation at;
+    at.file = dir / "program" / "openmoo2.ini";
+    at.older = {dir / "user" / "openmoo2.ini"};
+    fs::create_directories(at.file.parent_path());
+    write(at.older.front(), "music_volume = 7\nmode = classic\n");
+    ComfortSettings now;
+    std::optional<app::SettingsFile> run;
+    {
+        const DiskFullAfter disk(0);
+        const app::ConfigCreation creation = app::create_config(at);
+        CHECK(creation.waiting == at.older.front());
+        CHECK(creation.unread.empty());
+        CHECK_FALSE(fs::exists(at.file));
+        // The start of the program and the windows read the same.
+        const PlayerConfig start = app::load_config_in_use(at, creation).config;
+        CHECK(start.program.mode == GameMode::classic);
+        CHECK(start.comfort.music_volume == 7);
+        run.emplace(at.file, creation.waiting, true);
+        const app::LoadedConfig loaded = run->load();
+        CHECK(loaded.found);
+        CHECK(loaded.unread.empty());
+        CHECK(loaded.config == start);
+        now = loaded.config.comfort;
+        now.skip_intro = true;
+        CHECK_FALSE(run->save(now).empty());
+        CHECK_FALSE(fs::exists(at.file));  // a file of defaults would hide the older one for good
+    }
+    CHECK(run->save(now).empty());  // there is room again
+    const PlayerConfig after = app::load_config(at.file).config;
+    CHECK(after.comfort.music_volume == 7);
+    CHECK(after.comfort.skip_intro);
+    CHECK(after.program.mode == GameMode::classic);
+    CHECK(read(at.older.front()) == "music_volume = 7\nmode = classic\n");
 }
 
 TEST_CASE("settings file: an older place that cannot be read is taken over later, never forgotten (#1113)",

@@ -101,7 +101,8 @@ struct Options {
     // --settings FILE: the configuration file. main_entry() puts the file in use here when it was not given
     // (app::locate_config); empty = this run has none.
     std::string settings_file{};
-    std::string settings_older{};  // one of an older place that could not be read yet (ConfigCreation::unread)
+    std::string settings_older{};        // one of an older place that could not be read yet (ConfigCreation::unread)
+    bool settings_older_counts = false;  // or could not be taken over: this run uses it (ConfigCreation::waiting)
     bool settings_unread = false;  // settings_file is there, but could not be read: mode and folders are the defaults
     std::string keep_dir{};        // the folder of the hall of fame; empty = that of settings_file
     // SDL's video driver the environment asks for (SDL_VIDEO_DRIVER); main_entry() fills it, empty = SDL chooses.
