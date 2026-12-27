@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Data-gated (#1722, docs/design/one-door.md): a person at another computer goes through the same windows after a turn
+// as at one computer, one after the other, on his map, with a talk and a colony; and the game stays the same byte for
+// byte. Runs when MOO2_LBX_DIR and OPENMOO2_HOTSEAT_BATTLE_SAVE are set (seat_table.hpp).
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../../src/app/src/door_seat.hpp"
+#include "openmoo2/app/door.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/save/seats.hpp"
+#include "same_view.hpp"
+#include "seat_table.hpp"
+#include "secrets.hpp"
+
+using namespace openmoo2;
+using namespace seat_test;
+
+namespace {
+
+constexpr std::uint16_t kGuest = 1;
+
+std::vector<std::uint8_t> bytes_of(const app::Session& s) {
+    auto out = save::serialize_save(*s.save, "one door");
+    REQUIRE(out.has_value());
+    return std::move(*out);
+}
+
+// Without the bytes in the message of a failure.
+bool same_game(const Table& a, const Table& b) {
+    return bytes_of(a.session) == bytes_of(b.session);
+}
+
+// Reads the windows of the turn away; their names in the order in which they came.
+std::vector<std::string> windows_read(Table& t) {
+    std::vector<std::string> out;
+    for (int n = 0; n < 60 && t.shown() != "galaxy-map"; ++n) {
+        const std::string shown = t.shown();
+        out.push_back(shown);
+        if (shown == "leader-offer") {
+            same_view::press(t, ui::Key::character, 'r');  // he does not hire him
+            same_view::press(t, ui::Key::enter);
+            continue;
+        }
+        same_view::press(t, ui::Key::escape);
+        if (t.shown() == shown) {
+            t.click({320, 240});
+        }
+    }
+    CHECK(t.shown() == "galaxy-map");
+    return out;
+}
+
+void show(Table& t, Expected<std::unique_ptr<ui::Screen>, std::string> screen) {
+    INFO((screen ? std::string{} : screen.error()));
+    REQUIRE(screen.has_value());
+    t.stack.reset(std::move(*screen));
+    same_view::wait(t);
+}
+
+}  // namespace
+
+TEST_CASE("one door: the windows after a turn at another computer (#1722)", "[app][one-door][hotseat][data]") {
+    const Given given;
+    // Without fleets of the two humans, so that the turn asks nothing.
+    const fs::path file = given.made([](save::SaveFile& g) {
+        secrets::prepare(g);
+        take_ships(g, 0);
+        for (const std::size_t human : {0U, 1U}) {
+            constexpr std::size_t kPicksAgain = 0x117 + 62;  // its window cannot be left without a choice
+            g.players[human].raw[kPicksAgain] = 0;
+        }
+    });
+    const auto one = given.open(file), host = given.open(file);
+    for (Table* t : {one.get(), host.get()}) {
+        t->stack.set_fade_speed(0);
+        t->session.sidecar->options =
+            sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake, sim::RulePreset::recommended);
+    }
+    app::HostTable table(host->session);
+    table.give_away(static_cast<sim::PlayerId>(kGuest));
+
+    // The other computer: a program with the same data and no game.
+    Table guest;
+    guest.stack.set_fade_speed(0);
+    app::Session& s = guest.session;
+    s.rules = given.rules;
+    s.game_mode = save::SidecarMode::modern;
+    s.program_mode = s.game_mode;
+    s.language = Language::english;
+    s.language_chosen = true;
+    s.comforts = one->session.comforts;
+    s.options = one->session.options;
+    s.files = app::open_data_files(s, content::from_utf8(given.dir));
+    REQUIRE(s.files->error().empty());
+    app::open_assets(s);
+    s.door = std::make_shared<app::Door>(
+        [&table](const app::Request& r) { return std::optional{table.answer(static_cast<sim::PlayerId>(kGuest), r)}; },
+        static_cast<sim::PlayerId>(kGuest));
+
+    std::size_t seen = 0;
+    for (int turn = 0; turn < 4; ++turn) {
+        INFO("turn " << turn);
+        // The first human sits at the computer that decides.
+        for (Table* t : {one.get(), host.get()}) {
+            show(*t, app::take_seat(t->session, 0, "one door"));
+            (void)windows_read(*t);
+        }
+        CHECK(same_game(*one, *host));
+        for (Table* t : {one.get(), host.get()}) {
+            CHECK_FALSE(app::finish_seat(t->session));
+            app::leave_computer(t->session);
+        }
+
+        show(*one, app::take_seat(one->session, kGuest, "one door"));
+        show(guest, app::take_far_seat(s, "one door"));
+        const auto here = windows_read(*one), there = windows_read(guest);
+        CHECK(here == there);
+        seen += there.size();
+        CHECK(same_game(*one, *host));
+
+        // The talk with a computer player offers the same, and his first colony opens and closes.
+        const auto own = secrets::colonies_of(*one->session.save, kGuest);
+        const auto his = secrets::colonies_of(*s.save, kGuest);
+        REQUIRE(own.size() == his.size());
+        REQUIRE_FALSE(own.empty());
+        for (std::size_t other = 2; other < one->session.save->player_count; ++other) {
+            if (sim::empire_u8(one->session.save->players[kGuest].raw, secrets::kMet, other) == 0) {
+                continue;
+            }
+            INFO("talk with empire " << other);
+            const auto talk = app::open_audience_screen(one->session, other);
+            const auto far = app::open_audience_screen(s, other);
+            INFO((talk ? "" : talk.error()) << (far ? "" : far.error()));
+            CHECK(talk.has_value() == far.has_value());
+            CHECK(same_game(*one, *host));
+        }
+        const std::uint16_t colony =
+            save::colony_of_game(host->session.person_numbers.at(kGuest), *host->session.save, his.front())
+                .value_or(save::kNoRecord);
+        for (auto& [t, number] : {std::pair{one.get(), colony}, std::pair{&guest, his.front()}}) {
+            auto screen = app::open_colony_screen(t->session, number);
+            REQUIRE(screen.has_value());
+            t->stack.push(std::move(*screen));
+            same_view::wait(*t);
+            same_view::press(*t, ui::Key::escape);
+            CHECK(t->shown() == "galaxy-map");
+        }
+        CHECK(same_game(*one, *host));
+
+        CHECK(app::finish_seat(one->session));
+        CHECK(app::finish_seat(s));
+        const std::string error = app::end_turn(one->session);
+        INFO(error);
+        REQUIRE(error.empty());
+        REQUIRE(app::end_turn(host->session, table.hooks({})).empty());
+        CHECK(same_game(*one, *host));
+    }
+    CHECK(seen > 0);
+}

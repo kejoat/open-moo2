@@ -1577,6 +1577,17 @@
    }
   },
   {
+   "id": "one-door",
+   "why": "a person at another computer goes through the same windows after a turn as at one computer, and the game stays the same byte for byte (#1722)",
+   "tests": [
+    "one door: the windows after a turn at another computer*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_HOTSEAT_BATTLE_SAVE": "refs:ui-hotseat/files/late2.GAM"
+   }
+  },
+  {
    "id": "hotseat-turns",
    "why": "the turns of two humans recorded in the original, every byte of the saves (#291)",
    "tests": [

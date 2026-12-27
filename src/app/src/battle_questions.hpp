@@ -132,5 +132,9 @@ struct TreatyTexts {
     Session& session, const save::SaveFile& game, std::uint16_t star, std::uint16_t viewer, ui::PopupOptions options,
     sim::StarSystemView* view = nullptr);
 [[nodiscard]] std::string printed_planet_name(Session& session, std::uint16_t star, std::uint16_t planet);
+// The two parts of that name: the planet's place among those of the star (1 = the first), and the name made of the
+// star's and the place; "" without both.
+[[nodiscard]] int place_of_planet(const Session& session, std::uint16_t star, std::uint16_t planet);
+[[nodiscard]] std::string planet_label(Session& session, const std::string& star, int place);
 
 }  // namespace openmoo2::app
