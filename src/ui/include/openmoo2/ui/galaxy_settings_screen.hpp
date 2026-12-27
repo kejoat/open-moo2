@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // The Remake's window for the stepped settings of the map generator (issue #169,
-// docs/design/map-generator-options.md), opened from the Rules window of a new game. One row per setting with its
+// docs/design/map-generator-options.md). It and the Rules window are two views of one choice (#1690): the button Rules
+// leads there with everything that was changed, Accept and Cancel count for both. One row per setting with its
 // steps; the choice is a list of rule option ids. Drawn like the Rules window (the console look, ui/native_look.hpp).
 #include <cstddef>
 #include <functional>
@@ -48,6 +49,9 @@ public:
     void offer_empires(const sim::EmpireRoom& room, std::uint8_t size,
                        std::function<void(const sim::EmpireRoom&)> keep);
     [[nodiscard]] const std::optional<sim::EmpireRoom>& empires() const noexcept { return room_; }
+    // The button Rules (key R): `rules` gets the enabled ids and gives the Rules window, which takes the place of this
+    // one. `leave_word` = what the left button says there. Without it the button is dark.
+    void offer_rules(Accept rules, Bilingual leave_word);
     // As RulesScreen::follow_language.
     void follow_language(std::function<Language()> now) { language_now_ = std::move(now); }
     [[nodiscard]] Language language() const noexcept { return language_; }
@@ -71,6 +75,7 @@ private:
     Transition key(const InputEvent& event);
     Transition help_at(std::size_t setting) const;
     Transition done() const;
+    Transition to_rules() const;
     void step_empires(int by);
     void look_at_language() {
         if (language_now_) {
@@ -89,17 +94,19 @@ private:
     std::function<Language()> language_now_{};
     sim::DimensionsOf dimensions_{};
     std::size_t cursor_ = 0;  // the setting that is explained
-    ButtonRow buttons_;       // back, original, accept; with the number of empires its two arrows
+    ButtonRow buttons_;       // left, original, accept, rules; with the number of empires its two arrows
     FrameSides sides_;
     std::optional<sim::EmpireRoom> room_{};
     std::uint8_t size_ = 0;  // with room_
     std::function<void(const sim::EmpireRoom&)> keep_{};
+    Accept rules_{};
+    Bilingual leave_word_{};
 };
 
 // Layout (screen pixels), shared by the screen and the tests.
 [[nodiscard]] render::Rect galaxy_row_rect(std::size_t setting) noexcept;
 [[nodiscard]] render::Rect galaxy_step_rect(std::size_t setting, std::size_t step) noexcept;
-[[nodiscard]] render::Rect galaxy_button_rect(std::size_t index) noexcept;  // 0 back, 1 original, 2 accept
+[[nodiscard]] render::Rect galaxy_button_rect(std::size_t index) noexcept;  // 0 left, 1 original, 2 accept, 3 rules
 // The arrows of the number of empires: 0 fewer, 1 more. Its row is the one after the last setting.
 [[nodiscard]] render::Rect galaxy_arrow_rect(std::size_t index) noexcept;
 

@@ -413,6 +413,9 @@ TEST_CASE("settings cancel: what the program remembered before the page opened s
     const std::vector<std::string> rules{"opt.combat.ship_initiative"};
     app::note_rules(run.session, run.stored, run.comfort, false, rules);
     app::note_rules(run.session, run.stored, run.comfort, true, {"fix.a.b"});
+    OwnRuleSets own;
+    own.places[1] = std::vector<std::string>{"none"};
+    run.stored.own_rules = run.comfort.own_rules = run.session.own_rules = own;  // Session::remember_own_rules
     CHECK(run.settings.save(run.stored).empty());
     const std::string before = bytes(run.file);
     CHECK(before.find("game_last_slot = 7") != std::string::npos);
@@ -428,12 +431,32 @@ TEST_CASE("settings cancel: what the program remembered before the page opened s
         CHECK(run.session.options == options);
         CHECK(run.session.last_rules_remake == rules);
         CHECK(run.session.last_rules_classic == std::vector<std::string>{"fix.a.b"});
+        CHECK(run.session.own_rules == own);
         CHECK(run.session.moved_settings == kMovedSettings);
         CHECK(bytes(run.file) == before);
         // The next thing remembered is written from the session: nothing old comes into the file.
         app::note_options(run.stored, run.comfort, run.session.options);
         CHECK(run.settings.save(run.stored).empty());
         CHECK(bytes(run.file) == before);
+    }
+}
+
+// What the Rules window over the page hands back waits for the page's Accept, as every row does.
+TEST_CASE("settings cancel: the player's own sets of rules count with the page's Accept only (#1687)",
+          "[app][settings]") {
+    OwnRuleSets own;
+    own.places[0] = std::vector<std::string>{"none"};
+    for (const bool accept : {false, true}) {
+        CAPTURE(accept);
+        Running run("own-sets", kPlayersFile);
+        const std::string before = bytes(run.file);
+        const auto page = run.open(ui::SettingsPage::gameplay);
+        page->change([&own](ComfortSettings& v) { v.own_rules = own; });
+        CHECK(run.session.own_rules == own);
+        CHECK(bytes(run.file) == before);
+        page->handle(key(accept ? ui::Key::enter : ui::Key::escape));
+        CHECK(run.session.own_rules == (accept ? own : OwnRuleSets{}));
+        CHECK((bytes(run.file).find("own_rules_1 = none") != std::string::npos) == accept);
     }
 }
 

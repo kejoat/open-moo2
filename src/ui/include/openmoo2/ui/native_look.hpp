@@ -315,9 +315,9 @@ void draw_socket(NativePainter& painter, const MetalArt& art, render::Rect butto
 // A button of the given size with its label in capitals, in our lettering; a long word gets narrower letters.
 void draw_button(NativePainter& painter, const ButtonArt& art, render::Rect r, std::string_view label, bool pressed,
                  bool enabled);
-// A third button of the console windows: its place in the middle of the pipe frame's device, and the dark slot that
-// takes the place of the device's display; draw the slot before the button.
-[[nodiscard]] render::Rect console_middle_button() noexcept;
+// Two more buttons of the console windows (0 left, 1 right): their places in the middle of the pipe frame's device, and
+// the dark slot that takes the place of the device's display; draw the slot before the buttons.
+[[nodiscard]] render::Rect console_middle_button(std::size_t index) noexcept;
 void draw_console_slot(NativePainter& painter, render::Point moved = {});  // `moved` from its place at 640x480
 void draw_scroll_bar(Surface& surface, const ScrollBarArt& art, const ListScroller& scroller);
 

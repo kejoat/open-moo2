@@ -823,8 +823,8 @@ void draw_socket(NativePainter& painter, const MetalArt& art, render::Rect butto
                   {button.x - (kSocketButton.x - kSocketPart.x), button.y - (kSocketButton.y - kSocketPart.y)});
 }
 
-render::Rect console_middle_button() noexcept {
-    return {274, 444, 92, 21};
+render::Rect console_middle_button(std::size_t index) noexcept {
+    return {index == 0 ? 220 : 328, 444, 92, 21};
 }
 void draw_console_slot(NativePainter& painter, render::Point moved) {
     const render::Rect slot{206 + moved.x, 442 + moved.y, 228, 26};  // the opening of the device

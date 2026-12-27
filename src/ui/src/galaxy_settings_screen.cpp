@@ -3,6 +3,7 @@
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <string>
 #include <string_view>
@@ -10,6 +11,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/empire_room.hpp"
+#include "openmoo2/ui/page_buttons.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
 
 namespace openmoo2::ui {
@@ -34,9 +36,10 @@ constexpr render::Point kTitleAt{321, 15};
 
 // Texts of the Remake in both languages.
 constexpr Bilingual kTitle{"Galaxy", "Galaxie"};
-constexpr Bilingual kBack{"Back", "Zurück"};
 constexpr Bilingual kOriginal{"Original", "Original"};
-constexpr Bilingual kAccept{"Accept", "Übernehmen"};
+constexpr Bilingual kRules{"Rules", "Regeln"};
+constexpr std::size_t kRulesAt = 3;   // the button Rules
+constexpr std::size_t kArrowsAt = 4;  // behind it the arrows of the number of empires
 constexpr Bilingual kLongGalaxy{"32:9 is a long galaxy: with few empires many have only one neighbour.",
                                 "32:9 ist eine lange Galaxie: Bei wenigen Reichen haben viele nur einen Nachbarn."};
 
@@ -69,7 +72,9 @@ render::Rect galaxy_arrow_rect(std::size_t index) noexcept {
     return {kStepX + (index == 0 ? 0 : kArrow.w + kNumberWidth), row.y + 1, kArrow.w, kArrow.h};
 }
 render::Rect galaxy_button_rect(std::size_t index) noexcept {
-    return index == 1 ? console_middle_button() : rules_button_rect(index == 0 ? 0 : 1);
+    // Where the Rules window has the same ones; Rules stands in the place of its button Galaxy.
+    constexpr std::array<std::size_t, 4> kThere{kRulesLeave, kRulesOriginal, kRulesAccept, kRulesGalaxy};
+    return rules_button_rect(index < kThere.size() ? kThere[index] : kRulesLeave);
 }
 
 // The galaxy settings of a new game, starting from the enabled rule changes.
@@ -79,7 +84,7 @@ GalaxySettingsScreen::GalaxySettingsScreen(std::shared_ptr<const ConsoleArt> art
       enabled_(std::move(enabled)),
       accept_(std::move(accept)),
       language_(language),
-      buttons_({galaxy_button_rect(0), galaxy_button_rect(1), galaxy_button_rect(2)}),
+      buttons_({galaxy_button_rect(0), galaxy_button_rect(1), galaxy_button_rect(2), galaxy_button_rect(kRulesAt)}),
       sides_(
           [this](Surface& s) {
               if (art_) {
@@ -89,6 +94,14 @@ GalaxySettingsScreen::GalaxySettingsScreen(std::shared_ptr<const ConsoleArt> art
           },
           [](const render::Framebuffer8& bare, render::Size size) { return make_large_pipe_frame(bare, size); }) {
     std::sort(enabled_.begin(), enabled_.end());
+    leave_word_ = rules_leave_word(RulesUse::new_game);
+    buttons_.enable(kRulesAt, false);
+}
+
+void GalaxySettingsScreen::offer_rules(Accept rules, Bilingual leave_word) {
+    rules_ = std::move(rules);
+    leave_word_ = leave_word;
+    buttons_.enable(kRulesAt, rules_ != nullptr);
 }
 
 // Chooses a step of one setting.
@@ -108,8 +121,9 @@ void GalaxySettingsScreen::offer_empires(const sim::EmpireRoom& room, std::uint8
     room_ = room;
     size_ = size;
     keep_ = std::move(keep);
-    buttons_ = ButtonRow({galaxy_button_rect(0), galaxy_button_rect(1), galaxy_button_rect(2), galaxy_arrow_rect(0),
-                          galaxy_arrow_rect(1)});
+    buttons_ = ButtonRow({galaxy_button_rect(0), galaxy_button_rect(1), galaxy_button_rect(2),
+                          galaxy_button_rect(kRulesAt), galaxy_arrow_rect(0), galaxy_arrow_rect(1)});
+    buttons_.enable(kRulesAt, rules_ != nullptr);
     fit_empires();
 }
 
@@ -130,8 +144,8 @@ void GalaxySettingsScreen::step_empires(int by) {
         room_->step(by);
         OPENMOO2_LOG_DEBUG("ui", "galaxy settings: {} empires, random {}", room_->players(), room_->random);
     }
-    buttons_.enable(3, !room_->random);
-    buttons_.enable(4, room_->random || room_->players() < room_->most);
+    buttons_.enable(kArrowsAt, !room_->random);
+    buttons_.enable(kArrowsAt + 1, room_->random || room_->players() < room_->most);
 }
 
 // The galaxies the settings can give.
@@ -234,6 +248,18 @@ Transition GalaxySettingsScreen::done() const {
     return accept_ ? accept_(enabled_) : Transition::stay();
 }
 
+// The Rules window takes the place of this one, with the number of empires as it is now.
+Transition GalaxySettingsScreen::to_rules() const {
+    if (!rules_) {
+        return Transition::stay();
+    }
+    OPENMOO2_LOG_DEBUG("ui", "galaxy settings: goes over to the rules");
+    if (room_ && keep_) {
+        keep_(*room_);
+    }
+    return rules_(enabled_);
+}
+
 // Opens the help box of a setting.
 Transition GalaxySettingsScreen::help_at(std::size_t setting) const {
     if (!art_ || !art_->help) {
@@ -249,7 +275,7 @@ Transition GalaxySettingsScreen::help_at(std::size_t setting) const {
                                                             std::string{de ? s.help_de : s.help_en}));
 }
 
-// Arrows move and change, Home resets, Enter accepts, Escape goes back.
+// Arrows move and change, Home and O reset, R leads to the rules, Enter accepts, Escape leaves without a change.
 Transition GalaxySettingsScreen::key(const InputEvent& e) {
     const auto settings = sim::galaxy_settings();
     const bool empires = cursor_ >= settings.size();
@@ -282,6 +308,14 @@ Transition GalaxySettingsScreen::key(const InputEvent& e) {
         case Key::home:
             reset();
             break;
+        case Key::character:
+            if (e.character == 'r') {
+                return to_rules();
+            }
+            if (e.character == 'o') {
+                reset();
+            }
+            break;
         default:
             break;
     }
@@ -302,9 +336,12 @@ Transition GalaxySettingsScreen::handle(const InputEvent& e) {
             return Transition::stay();
         }
         OPENMOO2_LOG_DEBUG("ui", "galaxy settings: button {}", *clicked);
-        if (*clicked > 2) {
+        if (*clicked == kRulesAt) {
+            return to_rules();
+        }
+        if (*clicked >= kArrowsAt) {
             cursor_ = sim::galaxy_settings().size();
-            step_empires(*clicked == 3 ? -1 : 1);
+            step_empires(*clicked == kArrowsAt ? -1 : 1);
             return Transition::stay();
         }
         return *clicked == 0 ? Transition::pop() : done();
@@ -353,8 +390,8 @@ void GalaxySettingsScreen::draw_empires(NativePainter& painter) const {
     NativePainter arrows(painter.surface(), art.scroll.palette, art.fonts.get());
     for (std::size_t i = 0; i < 2; ++i) {
         const render::Rect at = galaxy_arrow_rect(i);
-        if (buttons_.enabled(3 + i)) {  // no arrow at the end
-            arrows.lamp(lying(art.scroll.arrows[i][buttons_.held() == 3 + i ? 1 : 0]), {at.x, at.y});
+        if (buttons_.enabled(kArrowsAt + i)) {  // no arrow at the end
+            arrows.lamp(lying(art.scroll.arrows[i][buttons_.held() == kArrowsAt + i ? 1 : 0]), {at.x, at.y});
         }
     }
     painter.text(rules_option_look(art.palette, true, false), {galaxy_arrow_rect(1).x - kNumberWidth / 2, y},
@@ -423,9 +460,10 @@ void GalaxySettingsScreen::draw(Surface& surface) {
     painter.text(rules_option_look(art.palette, true, false),
                  {kNameX, first + static_cast<std::int32_t>(room) * kHelpPitch}, note);
     draw_console_slot(painter);
-    const std::array<Bilingual, 3> labels{kBack, kOriginal, kAccept};
+    const std::array<Bilingual, 4> labels{leave_word_, kOriginal, page_button_word(PageButton::accept), kRules};
     for (std::size_t i = 0; i < labels.size(); ++i) {
-        draw_button(painter, art.button, buttons_.rect(i), labels[i].in(language_), buttons_.held() == i, true);
+        draw_button(painter, art.button, buttons_.rect(i), labels[i].in(language_), buttons_.held() == i,
+                    buttons_.enabled(i));
     }
 }
 

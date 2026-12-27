@@ -25,6 +25,10 @@ const std::set<std::string>& kept_in_classic() {
                                               "save_dir",
                                               "last_rules_classic",
                                               "last_rules_remake",
+                                              "custom_rules",  // kept, not used: of the Remake's window
+                                              "own_rules_1",
+                                              "own_rules_2",
+                                              "own_rules_3",
                                               "build_list",  // kept, not used: the switch is off
                                               "monitor_look",
                                               "monitor_scanlines",

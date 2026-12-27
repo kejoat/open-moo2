@@ -571,10 +571,21 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
     window->offer_galaxy_settings(empires, accepted.galaxy_size);  // Remake only (#169)
     window->follow_language([&session] { return session.language; });
     window->follow_dimensions(dimensions_of(session));
+    window->offer_own_sets(session.own_rules, true, keep_own_rules(session));
     return ui::Transition::push(std::move(window));
 }
 
 }  // namespace
+
+// What a Rules window outside of the settings does with the player's own sets when it is accepted (#1686, #1687).
+std::function<void(const OwnRuleSets&)> keep_own_rules(Session& session) {
+    return [&session](const OwnRuleSets& sets) {
+        session.own_rules = sets;
+        if (session.remember_own_rules) {
+            session.remember_own_rules(sets);
+        }
+    };
+}
 
 // How large a galaxy of a size (0..3) with these options is, by the tables of the session.
 sim::DimensionsOf dimensions_of(const Session& session) {
@@ -978,12 +989,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_import_rules_screen(Sess
     const std::span<const std::string> active = active_rule_options(session);
     const auto standing = std::make_shared<int>(0);  // lives as long as the window
     session.rules_window = standing;
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::RulesScreen>(
+    auto window = std::make_unique<ui::RulesScreen>(
         std::move(*rules_art), registry, sim::RuleMode::remake, std::vector<std::string>{active.begin(), active.end()},
         [&session, standing](const std::vector<std::string>& chosen) -> ui::Transition {
             return store_import_rules(session, chosen) ? ui::Transition::pop() : ui::Transition::stay();
         },
-        session.language)};
+        session.language);
+    window->offer_own_sets(session.own_rules, false, keep_own_rules(session));
+    return std::unique_ptr<ui::Screen>{std::move(window)};
 }
 
 }  // namespace openmoo2::app

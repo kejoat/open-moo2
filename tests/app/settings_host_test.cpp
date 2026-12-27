@@ -20,6 +20,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/config_file.hpp"
 #include "openmoo2/core/setting_places.hpp"
+#include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/assets.hpp"
 
@@ -137,6 +138,11 @@ TEST_CASE("settings pages: the rules of the next game, and those of a running on
         "fix.design.miniaturization_loop", "fix.popup.colony_ship_count", "fix.research.ai_pick_nothing_finishable",
         "fix.research.chain_self_loop", "fix.specials.claimed_system_keeps_planets"};
     CHECK(pages.row("last_rules_remake").value(Language::english) == "Recommended");
+    // The galaxy has a row of its own, with how many settings are others than the original's (#1691).
+    CHECK_FALSE(app::setting_lock(pages.session, pages.row("open:galaxy")));
+    CHECK(pages.row("open:galaxy").value(Language::english) == std::format("0 of {}", sim::galaxy_settings().size()));
+    pages.session.last_rules_remake = std::vector<std::string>{"none", "opt.galaxy.double_stars"};
+    CHECK(pages.row("open:galaxy").value(Language::german) == std::format("1 von {}", sim::galaxy_settings().size()));
     // In a game its own rules count, whatever is remembered for the next one.
     pages.session.in_game = true;
     pages.session.sidecar = save::Sidecar{};
@@ -145,7 +151,7 @@ TEST_CASE("settings pages: the rules of the next game, and those of a running on
         sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake, sim::RulePreset::recommended);
     CHECK(pages.row("last_rules_remake").value(Language::english) == "Recommended");
     CHECK(pages.row("last_rules_remake").label.en == "Rules of this game");
-    for (const std::string_view key : {"last_rules_remake", "open:fixes", "open:changes"}) {
+    for (const std::string_view key : {"last_rules_remake", "open:fixes", "open:changes", "open:galaxy"}) {
         CHECK(app::setting_lock(pages.session, pages.row(key)));
     }
     CHECK_FALSE(app::setting_lock(pages.session, pages.row("open:replay")));

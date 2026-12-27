@@ -210,8 +210,12 @@ TEST_CASE("rules screen: every change of the galaxy moves the number of empires 
     const auto reg = sim::rule_option_registry();
     const auto room = std::make_shared<sim::EmpireRoom>();
     room->wanted = 13;
+    std::vector<std::string> taken;
     ui::RulesScreen screen(nullptr, reg, sim::RuleMode::remake, {"opt.galaxy.half_more_stars"},
-                           [](const std::vector<std::string>&) { return ui::Transition::stay(); });
+                           [&taken](const std::vector<std::string>& ids) {
+                               taken = ids;
+                               return ui::Transition::pop();
+                           });
     screen.offer_galaxy_settings(room, 0);
     CHECK(room->players() == 13);
     screen.toggle(*sim::find_rule_option(reg, "opt.galaxy.half_more_stars"));
@@ -221,10 +225,10 @@ TEST_CASE("rules screen: every change of the galaxy moves the number of empires 
     screen.set_preset(sim::RulePreset::none);
     CHECK(room->players() == 8);
     CHECK(room->wanted == 13);
-    // Through the galaxy window: BACK keeps everything, ACCEPT takes the stars and the number.
+    // Through the galaxy window: BACK drops everything, ACCEPT takes the stars and the number (#1690).
     for (const bool accept : {false, true}) {
         auto opened = screen.handle(key(ui::Key::character, 'g'));
-        REQUIRE(opened.kind == ui::Transition::Kind::push);
+        REQUIRE(opened.kind == ui::Transition::Kind::replace);
         auto& window = dynamic_cast<ui::GalaxySettingsScreen&>(*opened.next);
         window.handle(click(ui::galaxy_step_rect(8, 1)));
         for (int i = 0; i < 3; ++i) {
@@ -234,7 +238,7 @@ TEST_CASE("rules screen: every change of the galaxy moves the number of empires 
         window.handle(key(accept ? ui::Key::enter : ui::Key::escape));
         CHECK(room->players() == (accept ? 10 : 8));
         CHECK(room->wanted == (accept ? 10 : 13));
-        CHECK(screen.state().enabled.size() == (accept ? 1U : 0U));
+        CHECK(taken.size() == (accept ? 1U : 0U));
     }
     // Classic never has it.
     const auto none = std::make_shared<sim::EmpireRoom>();

@@ -160,7 +160,11 @@ std::string short_rules(std::string_view list, sim::RuleMode mode) {
 // One changed setting for the small log: short, and without the folders.
 std::string short_setting(const std::string& setting) {
     for (const auto& [key, mode] : {std::pair{std::string_view{"last_rules_classic = "}, sim::RuleMode::classic},
-                                    std::pair{std::string_view{"last_rules_remake = "}, sim::RuleMode::remake}}) {
+                                    std::pair{std::string_view{"last_rules_remake = "}, sim::RuleMode::remake},
+                                    std::pair{std::string_view{"custom_rules = "}, sim::RuleMode::remake},
+                                    std::pair{std::string_view{"own_rules_1 = "}, sim::RuleMode::remake},
+                                    std::pair{std::string_view{"own_rules_2 = "}, sim::RuleMode::remake},
+                                    std::pair{std::string_view{"own_rules_3 = "}, sim::RuleMode::remake}}) {
         if (setting.starts_with(key)) {
             return std::string{key} + short_rules(std::string_view{setting}.substr(key.size()), mode);
         }

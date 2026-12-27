@@ -64,6 +64,11 @@ inline constexpr auto kSettingPlaces = std::to_array<SettingPlace>({
     {"gameplay", "Rules", "last_rules_classic", "Classic only, which has no pages"},
     {"gameplay", "Rules", "open:fixes"},
     {"gameplay", "Rules", "open:changes"},
+    {"gameplay", "Rules", "open:galaxy"},
+    {"gameplay", "Rules", "custom_rules", "picked in the rules window"},
+    {"gameplay", "Rules", "own_rules_1", "stored and picked in the rules window"},
+    {"gameplay", "Rules", "own_rules_2", "the same window"},
+    {"gameplay", "Rules", "own_rules_3", "the same window"},
 
     {"gameplay", "Battles", "ship_initiative", "a rule of each game in the Remake (#940): in the row 'open:changes'"},
     {"gameplay", "Battles", "battle_fast"},

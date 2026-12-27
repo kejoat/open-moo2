@@ -49,6 +49,8 @@ PlayerConfig changed_config() {
     c.comfort.language_chosen = true;
     c.comfort.music_volume = 3;
     c.comfort.last_rules_remake = std::vector<std::string>{};
+    c.comfort.own_rules.custom = std::vector<std::string>{"-fix.c.d", "fix.a.b"};
+    c.comfort.own_rules.places[1] = std::vector<std::string>{"none"};
     c.comfort.build_lists = {{.name = "One", .items = {1, 2}}, {.name = "Two", .items = {3}}};
     c.comfort.keys.keys[1] = {key_of('x'), KeyChord{}};
     return c;

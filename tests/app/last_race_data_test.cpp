@@ -188,14 +188,13 @@ TEST_CASE("race selection: Escape shows the options with the number of empires c
         REQUIRE(game.stack.top()->name() == "new-game-options");
         return dynamic_cast<const ui::NewGameOptionsScreen&>(*game.stack.top()).state().settings;
     };
-    // One empire fewer in the Galaxy window over the Rules window, taken there.
+    // One empire fewer in the Galaxy window, which the Rules window leads to.
     const auto one_fewer = [](Menu& game) {
         click(game.stack, kAcceptOptions);
         press(game.stack, ui::Key::character, 'g');
         REQUIRE(dynamic_cast<const ui::GalaxySettingsScreen*>(game.stack.top()) != nullptr);
         const render::Rect fewer = ui::galaxy_arrow_rect(0);
         click(game.stack, {fewer.x + fewer.w / 2, fewer.y + fewer.h / 2});
-        press(game.stack, ui::Key::enter);
     };
     Menu game(dir, save::SidecarMode::modern);
     press(game.stack, ui::Key::character, 'n');
