@@ -618,7 +618,6 @@ TEST_CASE("open windows: settlers without a free colony record are told so and t
             app::arm_research_prompt(g->session, **map);
             g->stack.request(ui::Transition::restart(std::move(*map)));
             // The windows before the question are closed, the question gets its YES.
-            const auto before = g->session.save;
             bool asked = false;
             for (int n = 0; n < 40 && !asked && next_window(*g); ++n) {
                 asked = g->shown() == (way == Way::chosen ? "planet-choice" : "confirm-box");
@@ -651,7 +650,7 @@ TEST_CASE("open windows: settlers without a free colony record are told so and t
                 REQUIRE(g->shown() == "confirm-box");
             }
             g->give("key y");
-            CHECK(next_window(*g) == (way != Way::classic));  // Classic: no word and no further window, as before
+            CHECK(next_window(*g));
             const int colony = [&] {
                 const auto now = save::to_turn_state(*g->session.save, "no room");
                 REQUIRE(now);
@@ -666,8 +665,15 @@ TEST_CASE("open windows: settlers without a free colony record are told so and t
             CHECK(colony == kFree);  // nothing founded, the ship still waits
             CHECK(g->session.save->ships[static_cast<std::size_t>(ship)].used());
             if (way == Way::classic) {
-                CHECK(g->session.save == before);
-                CHECK(g->shown() == "galaxy-map");
+                // The original's code goes on without a word (#1610): the summary comes, and the star asks no more.
+                CHECK(g->shown() == "turn-summary");
+                close_window(*g);
+                for (int n = 0; n < 40 && next_window(*g) && g->shown() != "turn-box"; ++n) {
+                    CHECK(g->shown() != "planet-choice");
+                    CHECK(g->shown() != "confirm-box");
+                    CHECK(g->shown() != "notice-box");
+                    close_window(*g);
+                }
                 fs::remove_all(folder);
                 continue;
             }
