@@ -1100,6 +1100,7 @@ private:
         run->right_button = session_.right_button || session_.program_is_remake() ||
                             rule_option_on(session_, "fix.ui.right_button_after_load");
         run->comforts = &session_.comforts;
+        run->shorten_names = session_.program_is_remake();
         run->box_lights_weapons = !rule_option_on(session_, "fix.ui.refused_boarding_list");
         run->language = session_.language;
         run->in_turn = true;

@@ -4202,6 +4202,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_tactical_battle(const Op
     run->sound = [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); };
     run->scan = battle_scan(session);
     run->comforts = &session.comforts;
+    run->shorten_names = session.program_is_remake();
     run->box_lights_weapons = !rule_option_on(session, "fix.ui.refused_boarding_list");
     run->language = session.language;
     run->super_fast_rules = options.presentation == Presentation::classic;

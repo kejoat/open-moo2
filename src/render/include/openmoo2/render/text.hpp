@@ -71,8 +71,13 @@ struct FontLetter {
 [[nodiscard]] FontSet with_own_signs(FontSet fonts, const FontSet& english);
 void use_own_signs(bool on) noexcept;
 
+// The language whose own letters (font_letters) the open data's fonts have; ui::Assets sets it for the data that are
+// open (#1839). utf8_to_font_text() then writes such a letter as the sign that shows it.
+void use_data_letters(DataLanguage language) noexcept;
+
 // UTF-8 to the codes of the fonts above: the six umlauts and the sharp s become their Latin-1 codes (0xC4 0xD6 0xDC
-// 0xE4 0xF6 0xFC 0xDF), dashes and quotes become ASCII, any other non-ASCII character becomes '?'.
+// 0xE4 0xF6 0xFC 0xDF), dashes and quotes become ASCII, a letter of the open data's fonts their sign, another accented
+// letter the plain one (e for an e with an accent), any other non-ASCII character '?'.
 [[nodiscard]] std::string utf8_to_font_text(std::string_view utf8);
 
 // The way back, for a name from the game's data or a save (#298): the codes of the fonts above as UTF-8, with the

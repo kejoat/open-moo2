@@ -261,3 +261,23 @@ TEST_CASE("text: our own signs keep their picture in fonts that show letters the
     CHECK(fonts.faces[2].advance['<'] == 9);  // the letter of the data stays
     CHECK(render::font_text_to_utf8(own, DataLanguage::french) == "#$&<=>[]`{|} ä");
 }
+
+TEST_CASE("text: every letter of a language's own goes there and back (#1839)", "[render][text]") {
+    const auto utf8 = [](std::uint8_t c) {
+        return std::string{static_cast<char>(0xC0U | (c >> 6U)), static_cast<char>(0x80U | (c & 0x3FU))};
+    };
+    for (const DataLanguage language :
+         {DataLanguage::german, DataLanguage::french, DataLanguage::spanish, DataLanguage::italian}) {
+        render::use_data_letters(language);
+        for (const render::FontLetter& letter : render::font_letters(language)) {
+            INFO("language " << static_cast<int>(language) << ", letter " << static_cast<int>(letter.latin1));
+            const std::string codes = render::utf8_to_font_text(utf8(letter.latin1));
+            CHECK(codes != "?");
+            CHECK(render::font_text_to_utf8(codes, language) == utf8(letter.latin1));
+        }
+    }
+    // Other data's fonts have no such letter: the plain one, never a question mark.
+    render::use_data_letters(DataLanguage::english);
+    CHECK(render::utf8_to_font_text("\xC3\xA9t\xC3\xA9 \xC3\x87\xC3\xA0 \xC3\xB1") == "ete Ca n");
+    CHECK(render::utf8_to_font_text("\xE2\x82\xAC") == "?");
+}

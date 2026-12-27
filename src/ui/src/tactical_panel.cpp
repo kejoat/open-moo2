@@ -204,6 +204,7 @@ TacticalPanelLine weapon_line(const sim::TacticalState& state, const sim::Tactic
         l.text = texts.name(kDesignNameMod + 2) + " ";
     }
     l.text += texts.name((shots == 1 ? kDesignNameWeapon : kDesignNameWeaponPlural) + static_cast<std::size_t>(weapon));
+    l.name_end = l.text.size();
     if (const sim::HangarLoad bays = sim::hangar_load(state.combat, cur, slot);
         kind == 4 && ammo > 0 && !bays.full()) {  // fix.combat.fighters_reload: the fighters that came home
         l.text += std::format(" {}/{}", bays.aboard, bays.room);
@@ -1088,10 +1089,22 @@ void draw_tactical_panel(Surface& surface, const TacticalPanelArt& art, const Ta
         if (!l.count.empty()) {
             print_right(surface, fonts, shown_style(surface, l.count_look), kCountRight, y, l.count);
         }
-        print(surface, fonts, s, panel.specials ? kSpecialX : kWeaponX, y, l.text);
+        const int left = panel.specials ? kSpecialX : kWeaponX;
+        std::string text = l.text;
+        if (panel.shorten_names && render::text_width(fonts, s, text) > kTacticalList.x2 - left) {
+            // The name gives way, so that the arc or the ammunition behind it stays.
+            const std::size_t end = l.name_end == 0 ? l.text.size() : std::min(l.name_end, l.text.size());
+            std::string name = l.text.substr(0, end);
+            const std::string rest = l.text.substr(end);
+            while (!name.empty() && render::text_width(fonts, s, name + "..." + rest) > kTacticalList.x2 - left) {
+                name.pop_back();
+            }
+            text = name + "..." + rest;
+        }
+        print(surface, fonts, s, left, y, text);
         if (l.shut) {
             strike(surface, s, kCountRight + 1 - render::text_width(fonts, s, l.count),
-                   std::min(kWeaponX + render::text_width(fonts, s, l.text), kTacticalList.x2), y);
+                   std::min(kWeaponX + render::text_width(fonts, s, text), kTacticalList.x2), y);
         }
         const Look told = l.count_look == Look::off ? Look::off : l.look;
         draw_battle_mark(surface, {kTacticalList.x1 + 1, y + 1}, tactical_line_mark(l),
