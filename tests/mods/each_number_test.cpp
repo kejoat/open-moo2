@@ -170,8 +170,8 @@ Case made(Case c) {
     return c;
 }
 
-// The late games (test::fill_with_everything): without a switch, with every one, at the invaders' star, one in peace
-// with a council in each turn, and one with an event in each turn (the last).
+// The late games (test::fill_with_everything): without a switch, with every one, at the invaders' star, one in peace,
+// and one with an event in each turn (the last). In none of them the council meets.
 const std::vector<Case>& late_games() {
     static const std::vector<Case> cases = [] {
         std::vector<Case> out;
