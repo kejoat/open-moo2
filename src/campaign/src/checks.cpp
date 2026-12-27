@@ -10,6 +10,7 @@
 #include <set>
 #include <utility>
 
+#include "openmoo2/campaign/package.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/sim/galaxy_generator.hpp"
 
@@ -536,7 +537,21 @@ private:
 
 }  // namespace
 
+namespace {
+thread_local int every_problem = 0;  // how many EveryProblem live
+}  // namespace
+
+EveryProblem::EveryProblem() noexcept {
+    ++every_problem;
+}
+EveryProblem::~EveryProblem() {
+    --every_problem;
+}
+
 bool room_for(const std::vector<Problem>& problems, bool warning) noexcept {
+    if (every_problem > 0) {
+        return problems.size() < EveryProblem::most;
+    }
     return static_cast<std::size_t>(std::ranges::count(problems, warning, &Problem::warning)) < kMaxProblems;
 }
 

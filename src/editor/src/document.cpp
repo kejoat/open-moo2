@@ -93,7 +93,24 @@ std::vector<Problem> judge(PackageFiles files) {
     return package ? (*package)->warnings : package.error();
 }
 
+// The files that the commands change.
+std::set<std::string> touched(const std::vector<Command>& commands) {
+    std::set<std::string> out;
+    for (const Command& c : commands) {
+        if (!c.at.empty()) {
+            if (const auto* name = std::get_if<std::string>(&c.at.front())) {
+                out.insert(*name);
+            }
+        }
+    }
+    return out;
+}
+
 }  // namespace
+
+Problem cannot_open(std::string en, std::string de) {
+    return {.file = std::string{kMain}, .text = std::move(en), .text_de = std::move(de), .fault = Fault::cannot_open};
+}
 
 std::string path_text(const Path& path) {
     std::string out;
@@ -145,7 +162,8 @@ JsonValue truth_value(bool truth) {
 Expected<Document, std::vector<Problem>> Document::open(const PackageFiles& files) {
     std::vector<Problem> problems;
     if (std::string fault = campaign::fault_of_files(files); !fault.empty()) {
-        problems.push_back({.file = std::string{kMain}, .text = std::move(fault)});
+        const std::string de = std::format("Das ist keine Kampagne, die sich öffnen lässt ({}).", fault);
+        problems.push_back(cannot_open(std::move(fault), de));
         return Unexpected{std::move(problems)};
     }
     Document out;
@@ -157,7 +175,7 @@ Expected<Document, std::vector<Problem>> Document::open(const PackageFiles& file
             continue;
         }
         if (text.find("\r\n") != std::string::npos) {
-            out.windows_ends_.insert(name);
+            out.hand_.windows_ends.insert(name);
         }
         std::string tidy = out.written(name, *read.value);
         // Our layout can be longer than the author's: such a file could be opened once and never again.
@@ -169,9 +187,18 @@ Expected<Document, std::vector<Problem>> Document::open(const PackageFiles& file
                                 .values = {std::to_string(tidy.size()), std::to_string(campaign::kMaxTextFile)}});
             continue;
         }
-        out.of_author_.push_back({.as_written = {name, text}, .tidy = tidy});
+        out.hand_.of_author.push_back({.as_written = {name, text}, .tidy = tidy});
         out.tidy_.push_back({name, std::move(tidy)});
         out.root_.members.push_back({name, std::move(*read.value)});
+    }
+    // The same for all files together.
+    PackageFiles tidy;
+    for (const FileText& f : out.tidy_) {
+        tidy.files.emplace_back(f.name, f.text);
+    }
+    if (const std::string fault = problems.empty() ? campaign::fault_of_files(tidy) : std::string{}; !fault.empty()) {
+        problems.push_back(cannot_open(std::format("written tidily, {}", fault),
+                                       std::format("Ordentlich geschrieben ist die Kampagne zu groß ({}).", fault)));
     }
     if (!problems.empty()) {
         return Unexpected{std::move(problems)};
@@ -189,7 +216,7 @@ Expected<Document, std::vector<Problem>> Document::open(const PackageFiles& file
             }
         }
         if (problems.empty()) {
-            problems.push_back({.file = std::string{kMain}, .line = line, .text = "this is no campaign"});
+            problems.push_back(cannot_open("this is no campaign", "Das ist keine Kampagne."));
         }
         return Unexpected{std::move(problems)};
     }
@@ -229,7 +256,7 @@ std::vector<std::string> Document::file_names() const {
 
 std::string Document::written(std::string_view name, const JsonValue& tree) const {
     const std::string text = write_json(tree);
-    if (!windows_ends_.contains(name)) {
+    if (!hand_.windows_ends.contains(name)) {
         return text;
     }
     std::string out;  // inside of a string a line end is written as \n, so every one here is the layout's
@@ -245,8 +272,9 @@ std::string Document::file_text(std::string_view name) const {
     if (now == nullptr) {
         return {};
     }
-    const auto author = std::ranges::find_if(of_author_, [&](const OfAuthor& a) { return a.as_written.name == name; });
-    return author != of_author_.end() && author->tidy == now->text ? author->as_written.text : now->text;
+    const auto author =
+        std::ranges::find_if(hand_.of_author, [&](const OfAuthor& a) { return a.as_written.name == name; });
+    return author != hand_.of_author.end() && author->tidy == now->text ? author->as_written.text : now->text;
 }
 
 PackageFiles Document::files() const {
@@ -377,17 +405,9 @@ Expected<Command, std::string> Document::apply(Command c) {
     return refuse("no such command");
 }
 
-std::string Document::renew(const std::vector<Command>& commands) {
-    std::set<std::string_view> touched;
-    for (const Command& c : commands) {
-        if (!c.at.empty()) {
-            if (const auto* name = std::get_if<std::string>(&c.at.front())) {
-                touched.insert(*name);
-            }
-        }
-    }
+std::string Document::renew(const std::set<std::string>& names) {
     std::string fault;
-    for (const std::string_view name : touched) {
+    for (const std::string& name : names) {
         const auto old = std::ranges::find(tidy_, name, &FileText::name);
         const JsonValue* tree = root_.find(name);
         if (tree == nullptr) {
@@ -406,7 +426,7 @@ std::string Document::renew(const std::vector<Command>& commands) {
         if (old != tidy_.end()) {
             old->text = std::move(text);
         } else {
-            tidy_.push_back({std::string{name}, std::move(text)});
+            tidy_.push_back({name, std::move(text)});
         }
     }
     if (const JsonValue* main = root_.find(kMain); fault.empty() && main != nullptr && !is_ours(*main)) {
@@ -446,11 +466,11 @@ ChangeResult Document::apply_all(std::vector<Command> commands, std::vector<Comm
         back.push_back(std::move(*done));
     }
     if (fault.empty()) {
-        fault = renew(back);
+        fault = renew(touched(back));
     }
     if (!fault.empty()) {
         take_back(back);
-        (void)renew(back);
+        (void)renew(touched(back));
         back.clear();
         OPENMOO2_LOG_DEBUG("editor", "refused: {}", log::untrusted(fault));
         return Unexpected{std::move(fault)};
@@ -467,13 +487,29 @@ ChangeResult Document::change(std::string name, std::vector<Command> commands) {
     if (back.empty()) {
         return std::monostate{};
     }
-    OPENMOO2_LOG_DEBUG("editor", "step {}: {} ({} changes)", done_.size() + 1, log::untrusted(name), back.size());
+    remember({.name = std::move(name), .back = std::move(back)});
+    return std::monostate{};
+}
+
+void Document::remember(Done step) {
+    OPENMOO2_LOG_DEBUG("editor", "step {}: {} ({} changes)", done_.size() + 1, log::untrusted(step.name),
+                       step.back.size());
     undone_.clear();
-    done_.push_back({.name = std::move(name), .back = std::move(back)});
+    done_.push_back(std::move(step));
     if (done_.size() > kMaxSteps) {
         done_.erase(done_.begin());
     }
-    return std::monostate{};
+}
+
+void Document::tidy() noexcept {
+    hand_.of_author.clear();
+    for (std::vector<Done>* steps : {&done_, &undone_}) {
+        for (Done& step : *steps) {
+            if (step.hand) {
+                step.hand->of_author.clear();
+            }
+        }
+    }
 }
 
 ChangeResult Document::type(std::string name, Path at, JsonValue value) {
@@ -509,17 +545,21 @@ ChangeResult Document::take(std::string name, const PackageFiles& files) {
             commands.push_back(set_value({m.key}, std::move(m.value)));
         }
     }
-    // The author's bytes are those of the other files now, so they are not written again for their layout only.
-    std::vector<OfAuthor> before = std::exchange(of_author_, std::move(other->of_author_));
-    std::swap(windows_ends_, other->windows_ends_);
-    auto done = change(std::move(name), std::move(commands));
-    if (done) {
-        tidy_ = std::move(other->tidy_);
-    } else {
-        of_author_ = std::move(before);
-        std::swap(windows_ends_, other->windows_ends_);
+    // The author's bytes and line ends are those of the other files now, so nothing is written again for its layout
+    // only.
+    const bool same_bytes = this->files().files == other->files().files;
+    std::swap(hand_, other->hand_);
+    std::vector<Command> back;
+    if (auto done = apply_all(std::move(commands), back); !done) {
+        std::swap(hand_, other->hand_);
+        return done;
     }
-    return done;
+    finish_typing();
+    tidy_ = std::move(other->tidy_);
+    if (!same_bytes) {
+        remember({.name = std::move(name), .back = std::move(back), .hand = std::move(other->hand_)});
+    }
+    return std::monostate{};
 }
 
 // ---- undo and redo ----
@@ -532,7 +572,14 @@ bool Document::step(std::vector<Done>& from, std::vector<Done>& to) {
     Done step = std::move(from.back());
     from.pop_back();
     take_back(step.back);
-    if (const std::string fault = renew(step.back); !fault.empty()) {
+    std::set<std::string> names = touched(step.back);
+    if (step.hand) {
+        std::swap(hand_, *step.hand);
+        for (const JsonMember& m : root_.members) {
+            names.insert(m.key);  // the ends of the lines can be others
+        }
+    }
+    if (const std::string fault = renew(names); !fault.empty()) {
         OPENMOO2_LOG_ERROR("editor", "a step leads to files that cannot be read: {}", fault);  // cannot happen
     }
     to.push_back(std::move(step));
