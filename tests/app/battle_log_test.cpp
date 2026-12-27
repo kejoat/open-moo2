@@ -8,14 +8,17 @@
 #include <memory>
 
 #include "../save/synthetic_save.hpp"
+#include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_events.hpp"
+#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/ui/assets.hpp"
 
 using namespace openmoo2;
 using Kind = app::BattleQuestion::Kind;
@@ -193,9 +196,49 @@ TEST_CASE("battle log: technologies captured with a colony are told to the conqu
     CHECK(b.session.seats->views[2].log.empty());
 }
 
+TEST_CASE("battle log: ships lost without a fight and the reward for the guardian are told (#1443)",
+          "[app][log][run]") {
+    // The way of a run of turns: the window is made and dropped, only its line stays.
+    content::DataFiles files(test::make_galaxy_data("openmoo2-battle-lines", true));
+    const auto line = [&files](const auto& change, Language language) {
+        Battle b;
+        b.session.assets = std::make_unique<ui::Assets>(files);
+        b.session.language = language;
+        app::BattleQuestion q;
+        q.turn = &b.turn;
+        q.tables = &b.tables;
+        change(q);
+        (void)app::battle_question_screen(b.session, q, b.save, std::make_shared<app::ConfirmedAttacks>(),
+                                          [](app::BattleAnswer) {});
+        return Battle::only(b.session.log);
+    };
+    const auto lost = [](app::BattleQuestion& q) {
+        q.kind = Kind::noncombat;
+        q.human = 0;
+    };
+    CHECK(line(lost, Language::english).text == "Your ships without weapons were lost to an attacker.");
+    CHECK(line(lost, Language::german).text == "Deine unbewaffneten Schiffe gingen an einen Angreifer verloren.");
+    CHECK(line(lost, Language::english).place == EventPlace::none);
+    const auto reward = [](app::BattleQuestion& q) {
+        q.kind = Kind::film;
+        q.film.empire = 0;
+        q.film.officer = true;
+        q.film.techs = {5000, 5001};  // the made-up data have no names for them: the line counts them
+    };
+    CHECK(line(reward, Language::english).text ==
+          "The guardian of the star is beaten. New technologies: 2. An officer joins you.");
+    CHECK(line(reward, Language::german).text ==
+          "Der Wächter des Sterns ist besiegt. Neue Technologien: 2. Ein Offizier schließt sich dir an.");
+    // The other films show what another line tells already.
+    app::BattleQuestion other;
+    other.kind = Kind::film;
+    other.film.kind = sim::BattleFilm::Kind::colony_devoured;
+    CHECK_FALSE(app::leaves_log_line(other));
+}
+
 TEST_CASE("battle log: questions leave no line, nor does a switched off log", "[app][log]") {
     Battle b;
-    for (const Kind kind : {Kind::target, Kind::choice, Kind::bombing, Kind::monster, Kind::film}) {
+    for (const Kind kind : {Kind::target, Kind::choice, Kind::bombing, Kind::monster}) {
         b.log(b.ask(kind));
     }
     CHECK(b.session.log.empty());
