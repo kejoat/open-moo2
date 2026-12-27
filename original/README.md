@@ -897,6 +897,13 @@ For a player:
   cheap one brings war. After an accepted demand the exchange list still offers the same technology: agree and you give yours away for nothing.
 - **Wandering monsters** (#1233): how far the map is zoomed in at the end of the turn moves the place where one appears by a few units (one save: y 472 at scale 10, 469 at scale 15).
 - **Home stars** (#1281, *verified (oracle)*): a race used twice names only the home of its first empire. **Hall of fame** (#1313, *static*): a file without its marker is filled anew at a look, but used as it is at the end of a game.
+- **Own race** (#1420): Enter ends the typing of the name, Escape gives the old one back; after that letters are commands again, and `C` clears all picks without a question.
+- **Quick presses** (#1497): they are kept while a turn is worked out: T four times within 160 ms ends four turns, unless a window comes up. Alt, Shift or Ctrl alone is no key. The statement of an empire after a turn needs a click longer than 45 ms.
+- **More of keys** (#1472): Enter clicks at the pointer on the leaders screen and in a leader's offer, too. No screen has a cursor key, a page key or Tab; lists scroll with `+` and `-`. The box that sends colonists knows no key, CANCEL is the only way out.
+- **Sending several colonists** (#1457, *static*): those who may go do go, but the report says "0 turns" when one of them was refused.
+- **All 250 colony places taken** (#1457, #1471, *static*): founding a colony, an outpost, or natives who join are written behind the end of the table. All empires share the 250.
+- **Relocation** (#1470, *static*): a guard the player does not see on the map is neither refused nor asked about.
+- **Music fade:** a step is one tick of the 18.2 Hz clock.
 - **More boxes and keys** (2026-12-27): F1 to F10 also close the red box before a battle, the report after an automatic one, the garrison box and the name box of the home star (the old name stays). A letter with Ctrl or Alt does
   nothing on any screen tried.
 - **Transports** (#1652): when not all can land, those that stand first in the fleet panel do.

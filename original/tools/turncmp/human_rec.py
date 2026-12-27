@@ -24,7 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import human_plan as U  # noqa: E402
 import longrun as L  # noqa: E402
 
-WAIT = {'s': .32, 'm': .45, 'l': 1.0}
+WAIT = {'s': .5, 'm': .6, 'l': 1.2}
+HOLD = .25              # the pointer rests after a click: the game may read its place late
 FIRST_TURN = 35000
 HIRE_YES, YES_BOX, BOMB, FULL_SCREEN_CLOSE, SUMMARY_CLOSE = (400, 346), (262, 310), (380, 318), (590, 468), (273, 384)
 AUTO, BATTLE_DONE = (300, 373), (320, 440)
@@ -93,10 +94,10 @@ class Human(L.Game):
             return st
         self.move(a, b)
         st = (kind, *L.H.game_pointer(self.inst), wait)
-        self.click((a, b), WAIT[wait] if wait == 's' else .05)
+        self.click((a, b), WAIT[wait] if wait == 's' else HOLD)
         if wait != 's':
             self.move(*L.PARK)
-            time.sleep(WAIT[wait] - .05)
+            time.sleep(WAIT[wait] - HOLD)
         return st
 
     def letter(self, c: str, wait: float) -> None:
