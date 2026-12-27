@@ -299,6 +299,18 @@ TEST_CASE("own pictures: no picture, a broken one or too few windows give the us
     same(other, kWide);
 }
 
+TEST_CASE("own pictures: a hall that cannot be read makes room for another one (#1489)", "[ui][own]") {
+    const std::vector<render::PictureWindow> windows = test::hall_windows(kWide);
+    auto two = halls(kWide, windows);
+    two->halls.insert(two->halls.begin(), {"damaged", kWide, windows, 45});  // of the same shape, and first
+    const auto good = two->open;
+    two->open = [good](std::size_t i) { return i == 0 ? std::shared_ptr<const formats::RgbImage>{} : good(i); };
+    auto screen = screen_of(5, 3);
+    screen->set_own_halls(two);
+    CHECK(screen->true_scene(frame_of(kWide)).picture != nullptr);
+    CHECK(screen->true_scene(frame_of({1280, 720})).picture != nullptr);  // also after the window changed
+}
+
 TEST_CASE("own pictures: a picture is read once and painted again only when something moves", "[ui][own]") {
     int opened = 0;
     auto screen = screen_of(5, 3);

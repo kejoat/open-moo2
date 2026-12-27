@@ -56,6 +56,10 @@ void lay_out(const fs::path& save_dir, bool with) {
             continue;
         }
         fs::create_directories(folder);
+        // A broken download of the same shape that comes first in the folder: the good picture is shown (#1489).
+        std::ofstream cut(folder / "00.png", std::ios::binary);
+        cut.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size() / 2));
+        REQUIRE(cut);
         std::ofstream out(folder / "16x9.png", std::ios::binary);
         out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
         REQUIRE(out);
