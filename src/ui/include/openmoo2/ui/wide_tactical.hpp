@@ -58,6 +58,9 @@ public:
     }
     // The set-up of `state` as this camera shows it.
     void place(TacticalSetup& setup, const sim::TacticalState& state) const;
+    // The set-up of a moment that a camera placed for another canvas: the frames of an animation that runs while the
+    // window changes its size (#1556). Nothing changes when it was placed for this one, or by none.
+    static void fit(TacticalSetup& setup, const sim::TacticalState& state, render::Size canvas);
     // A set-up without a battle: what it shows stands in the middle.
     void place(TacticalSetup& setup) const;
 

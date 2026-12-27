@@ -384,7 +384,7 @@ fills the grid of legal cells again; [`../re/tactical-ai.md`](../re/tactical-ai.
 - **It moves only when it must.** When the battle moves its view to show something (the ship whose turn it is, a target, a ship that
   breaks up), the screen looks whether that stands whole in its own columns. If so, nothing moves. If not, it goes there: the
   ship stands at least 8 cells from the edge, and of these places the one with the most ships in sight is taken. The original puts the ship in
-  the middle.
+  the middle. The pictures of a running animation are recorded for one size of the window; at another one they are fitted to it when they are drawn (`TacticalCamera::fit`, #1556).
 - **Rows:** with 480 rows the view still jumps up and down as in the original; with more they follow the same rules as the columns.
 - A ship that turns and a stack that flies only in the added columns are shown too. In the original they jump to their new place, because
   nobody sees them; the events say so (`visible`) and the camera corrects it for the wider view.

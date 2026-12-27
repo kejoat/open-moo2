@@ -82,6 +82,7 @@ void TacticalCamera::place(TacticalSetup& setup, const sim::TacticalState& state
     setup.view_x = left(state);
     setup.view_y = top(state);
     setup.shift = {(state.view_x - setup.view_x) * kTacticalCell, (state.view_y - setup.view_y) * kTacticalCell};
+    setup.canvas = size_;
     for (std::size_t axis = 0; axis < axes_.size(); ++axis) {
         for (std::size_t k = 0; own(axis) && k < kJump.size(); ++k) {
             setup.layers.at(2 * k + axis) = axes_.at(axis).layers.at(k);
@@ -99,6 +100,41 @@ void TacticalCamera::place(TacticalSetup& setup) const {
             layer = wrapped(layer + (to - at) * kJump.at(k), axis);
         }
         at = to;
+    }
+}
+
+// The middle of the view stays, as in set_size(); a direction the canvas has no more cells in than the battle's own
+// view shows that one.
+void TacticalCamera::fit(TacticalSetup& setup, const sim::TacticalState& state, render::Size canvas) {
+    TacticalCamera from;
+    from.set_size(setup.canvas);
+    TacticalCamera to;
+    to.set_size(canvas);
+    if (setup.canvas.w <= 0 || setup.canvas.h <= 0 || from.size_ == to.size_) {
+        return;
+    }
+    const std::array<std::int32_t, 2> old{setup.view_x, setup.view_y};
+    std::array<std::int32_t, 2> now{};
+    for (std::size_t axis = 0; axis < now.size(); ++axis) {
+        now.at(axis) = to.own(axis) ? to.kept(axis, old.at(axis) + (from.whole(axis) - to.whole(axis)) / 2)
+                                    : battle_view(state, axis);
+        for (std::size_t k = 0; k < kJump.size(); ++k) {
+            std::int32_t& layer = setup.layers.at(2 * k + axis);
+            layer = wrapped(layer + (now.at(axis) - old.at(axis)) * kJump.at(k), axis);
+        }
+    }
+    setup.view_x = now[0];
+    setup.view_y = now[1];
+    setup.shift = {(state.view_x - now[0]) * kTacticalCell, (state.view_y - now[1]) * kTacticalCell};
+    setup.canvas = to.size_;
+    // What the set-up has in cells and pixels of the canvas goes along; the pointer is somewhere else now.
+    const render::Point by{(old[0] - now[0]) * kTacticalCell, (old[1] - now[1]) * kTacticalCell};
+    setup.hover_x = setup.hover_y = -1;
+    if (setup.arcs_at) {
+        setup.arcs_at = render::Point{setup.arcs_at->x + by.x, setup.arcs_at->y + by.y};
+    }
+    if (!setup.legal_boxes.empty()) {
+        setup.legal_boxes = tactical_legal_boxes(state, {now[0], now[1]}, to.size_);
     }
 }
 

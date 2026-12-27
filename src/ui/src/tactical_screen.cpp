@@ -2173,6 +2173,7 @@ void TacticalScreen::draw(Surface& surface) {
         plan.tiles.empty() ? nullptr : &plan, &open_tabs_, battle_.get(), r.language, waiting_.at(r.state.current),
         listed_.at(r.state.current)};
     art.boxes = box_scale();
+    art.canvas = {canvas_width(), canvas_height()};
     if (animating()) {
         draw_tactical_frame(surface, art, player_->front());
     } else {
