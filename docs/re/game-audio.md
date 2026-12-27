@@ -130,6 +130,8 @@ source exists.
 - `audio::GameAudio` decides, `audio::AudioBackend` plays: `GameSound` (app) loads the entry from the player's data
   (`STREAM`, `STREAMHD`, `SOUND` archives; a missing archive or entry only logs at debug level), feeds a
   `VolumeSink` per voice and keeps the music a minute ahead (it goes on while the window is dragged; the volume is the device's own, so it changes at once); four effect voices, a free one is taken first.
+- A sound has ended when `AudioSink::queued_bytes()` is 0: the background music after a jingle, the next free voice and the clock of a film wait for that. The sound library keeps
+  the last seven frames of a sound back while it converts the rate, so `platform::AudioStream` asks whether it still has something to give (#1646, measured with its silent driver).
 - A screen gives its sounds as `audio::EffectOrder`: play, fade the newest one of an entry (over half a second), stop all.
 - The choice among several tracks comes from the clock, as in the original; runs by a machine always take the same. A sound device that is plugged in later
   starts the music that could not start before.

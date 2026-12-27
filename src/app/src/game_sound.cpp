@@ -206,6 +206,15 @@ void GameSound::fade_effect(std::uint8_t entry) {
     playing_[pick] = {};
 }
 
+bool GameSound::effect_playing(std::uint8_t entry) const {
+    for (std::size_t c = 0; c < kEffectChannels; ++c) {
+        if (playing_[c].entry == entry && effect_sinks_[c]->queued_bytes() != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Cuts all effects.
 void GameSound::stop_effects() {
     OPENMOO2_LOG_TRACE("audio", "effects stop");
