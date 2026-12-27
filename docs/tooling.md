@@ -1,9 +1,11 @@
 # Tooling for reverse engineering
 
 Same toolchain as the a4 project (`C:\Repository\game-a4networks\docs\tooling.md` has the full write-up, security
-review and measured numbers). Everything is installed **inside the repo** in the git-ignored `local/` by
-[`scripts/setup-re-tools.ps1`](../scripts/setup-re-tools.ps1) (idempotent, SHA-256 pinned, no admin rights, no
-PATH/JAVA_HOME changes, nothing in AppData):
+review and measured numbers). [`scripts/setup-re-tools.ps1`](../scripts/setup-re-tools.ps1) installs the JDK, Ghidra,
+GhidraMCP and Python **inside the repo** in the git-ignored `local/` (idempotent, SHA-256 pinned, no admin rights, no
+PATH/JAVA_HOME changes, nothing in AppData). The LX/LE loader and Gradle come from a second script,
+[`original/tools/ghidra/build-lx-loader.ps1`](../original/tools/ghidra/build-lx-loader.ps1) (also into `local/`).
+DOSBox Staging is the one tool installed outside the repo:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\setup-re-tools.ps1 -Verbose
@@ -21,21 +23,20 @@ Requires `uv` and Windows 10+ (`tar.exe`). Installed 2026-12-13 (issue #3).
 | Python | 3.13 | `local/tools/python` (headless GhidraMCP needs <= 3.13) |
 | DOSBox Staging | system-wide | `%LOCALAPPDATA%\Programs\DOSBox Staging` (REST API for memory access) |
 
-## Open points for this game
+## Working with the original
 
 - **Executable format** (*verified* 2026-12-13): `ORION2.EXE` is MZ + DOS/4G stub + bound LE (32-bit, Watcom). Ghidra
   12.1.4 has no LE/LX loader and opens the file as 16-bit MZ; the approved third-party LX loader (security-checked,
   built from a pinned source commit) loads it. Setup, loader bugs and workarounds, identification results:
   [`docs/re/ghidra.md`](re/ghidra.md). Own scripts: [`original/tools/ghidra/`](../original/tools/ghidra/).
-- **MCP server:** add a `.mcp.json` (git-ignored) with the `ghidra` server once the EXE path is known; model: a4's
-  `.mcp.json` (headless, `--binary original/install/<EXE>.orig`, `--project local/ghidra/projects/moo2`).
-- **Parallel agents:** a Ghidra project opens only once; give parallel agents a text export under `local/` (a4:
-  `original/tools/ghidra/export.py`), never the live MCP server.
+- **Ghidra without a window:** `original/tools/ghidra/run.ps1` runs one of these scripts on the local project. A GhidraMCP
+  server is installed, too; a `.mcp.json` for it is each developer's own file (git-ignored).
+- **Parallel work:** a Ghidra project opens only once; parallel runs use a project folder of their own
+  (`-ProjectDir`).
 - **Clean room:** decompiler output, exports and Ghidra projects contain game code: `local/` only, never committed.
   Public: addresses, own names (`docs/re/labels.csv`), layouts, formulas in own words.
-- **Headless DOSBox in WSL + Xvfb** and **Windows Sandbox** runners: to be written for this game, modelled on a4's
-  `original/tools/headless/` and `original/tools/sandbox/` (method: skill `dos-game-re`,
-  `references/dosbox-automation.md`). Muted and invisible by default.
+- **DOSBox without a window:** [`original/tools/headless/`](../original/tools/headless/README.md) runs DOSBox Staging
+  for Linux in WSL on an invisible screen, muted, several at once (method: skill `dos-game-re`).
 
 ## Tests against the original (before every merge)
 
@@ -65,10 +66,10 @@ local page with the open questions ([`design/decisions-page.md`](design/decision
 
 | Shortcut | Starts |
 |---|---|
-| OpenMOO2 (Remake) | the newest `openmoo2.exe` under `local/build/` (sanitizer builds skipped) |
+| OpenMOO2 (Remake) | the newer `openmoo2.exe` of the builds `local/build/windows-release` and `local/build/windows-debug`, with the data of the installed original (`original/install/1.31-en`) |
 | OpenMOO2 Classic | the same build with `--classic` |
 | Master of Orion II (Original 1.31) | the exact English 1.31 install in DOSBox Staging (`original/tools/dosbox/play.ps1`) |
 
-They never need updating: every click takes the newest build. Without a build a message box says so. All three show
+They never need updating: every click takes the newer of the two builds. Without a build a message box says so. All three show
 the original game's icon, read in place from `ORION95.EXE` of the owner's own copy (never copied into the repo). `launch.ps1 -Mode <remake|classic|original> -DryRun` prints what
 would start (no window).

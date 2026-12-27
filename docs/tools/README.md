@@ -1,7 +1,7 @@
 # openmoo2-tool
 
 The command-line tool for fans and modders, shipped with the releases (issue #31). Built from the `cli` layer; it needs
-no window; `version`, `about`, `sound track` and `campaign` need no game data. The `lbx`, `image`, `palette`, `font`, `text`, `sound` and `video` commands read LBX files of your own game copy (see [`lbx.md`](lbx.md)); what they export is game data and is never committed or published.
+no window; `version`, `about`, `sound track`, `campaign`, `mod` and `picture` need no game data. The `lbx`, `image`, `palette`, `font`, `text`, `sound` and `video` commands read LBX files of your own game copy (see [`lbx.md`](lbx.md)); what they export is game data and is never committed or published.
 
 Rule tables (the numeric rule values, plain text files for modders) are described in [`rule-tables.md`](rule-tables.md).
 
@@ -66,4 +66,4 @@ New commands are added with `Tool::add()` (`src/cli/include/openmoo2/cli/tool.hp
 examples text and a function returning a `CommandResult` (`data` for key/value results, `text` for a table in plain
 mode, `json_data` for a complete JSON object in `--json` mode). Each area gets its own page here, `docs/tools/<area>.md`.
 
-The window program `openmoo2-viewer` (browse archives, pictures, palettes, animations, fonts; screen compositions compared with DOSBox captures) is not a subcommand: see [`viewer.md`](viewer.md).
+The window program `openmoo2-viewer` (browse archives, pictures, palettes, animations, fonts; screen compositions compared with DOSBox captures) is not a subcommand and is built from source only: see [`viewer.md`](viewer.md).
