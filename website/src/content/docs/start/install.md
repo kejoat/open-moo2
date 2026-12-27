@@ -34,6 +34,13 @@ Developers who build OpenMOO2 from source (instructions in
 
 The project status on the [home page](/open-moo2/) shows how far each part is.
 
+## When your copy lacks a file
+
+- **A file the game cannot run without** (to start, or in every game): the copy is not imported, and the program names the
+  missing files. A second copy that has them, added as a further source, helps.
+- **A file that only some games need, or only later:** the copy is imported and the game starts. At each start a notice
+  names the files and what will not work.
+
 ## Where the imported data goes
 
 | System | Data folder |

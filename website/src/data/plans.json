@@ -15,7 +15,7 @@
 "plans": [
 {"theme": "campaign", "issues": [287, 620, 621], "en": "Campaigns: linked maps with goals and a final score", "de": "Kampagnen: verbundene Karten mit Zielen und einer Schlusswertung"},
 {"theme": "campaign", "issues": [289], "en": "A first campaign with a story of its own", "de": "Eine erste Kampagne mit eigener Geschichte"},
-{"theme": "campaign", "issues": [288], "en": "A campaign editor that everybody can use", "de": "Ein Kampagnen-Editor, den jeder bedienen kann"},
+{"theme": "campaign", "issues": [288, 1498],"en": "A campaign editor that everybody can use", "de": "Ein Kampagnen-Editor, den jeder bedienen kann"},
 {"theme": "campaign", "issues": [465, 464], "en": "A list of your campaigns, and adding one by a link", "de": "Eine Liste deiner Kampagnen, und neue über einen Link hinzufügen"},
 {"theme": "campaign", "issues": [290], "en": "Own videos in a campaign", "de": "Eigene Videos in einer Kampagne"},
 {"theme": "campaign", "issues": [532, 529, 531, 533], "en": "The tutorial as a prepared first game that explains every step, with a battle at the end", "de": "Das Tutorial als vorbereitete erste Partie, die jeden Schritt erklärt, mit einem Kampf am Ende"},
@@ -60,7 +60,7 @@
 {"theme": "comfort", "issues": [704], "en": "See which technology a leader brings before you hire them", "de": "Vor dem Anheuern sehen, welche Technologie ein Anführer mitbringt"},
 {"theme": "players", "issues": [291, 566, 579], "en": "Several people play at one computer", "de": "Mehrere Personen spielen an einem Computer"},
 {"theme": "players", "issues": [605], "en": "Continue a saved network game at one computer", "de": "Ein gespeichertes Netzwerkspiel an einem Computer fortsetzen"},
-{"theme": "players", "issues": [23], "en": "Playing over the network", "de": "Spielen über das Netzwerk"},
+{"theme": "players", "issues": [23, 1460, 1567],"en": "Playing over the network", "de": "Spielen über das Netzwerk"},
 {"theme": "players", "issues": [440], "en": "Battle settings agreed before a network game", "de": "Kampfeinstellungen, die vor einem Netzwerkspiel vereinbart werden"},
 {"theme": "rules", "issues": [604], "en": "Two more faults of the original in the bug-fix menu", "de": "Zwei weitere Fehler des Originals im Fehlermenü"},
 {"theme": "rules", "issues": [252, 334, 335, 336, 337, 338, 340], "en": "Space battles with all animations, options and sounds", "de": "Raumkämpfe mit allen Animationen, Optionen und Klängen"},
@@ -96,6 +96,12 @@
 {"theme": "rules", "issues": [1062], "en": "Settling on a foreign outpost has a rule of its own", "de": "Das Siedeln auf fremden Außenposten hat eine eigene Regel"},
 {"theme": "mods", "issues": [1051], "en": "More natural German names for three peoples", "de": "Natürlichere deutsche Namen für drei Völker"},
 {"theme": "mods", "issues": [1439], "en": "German game data: German words on the buttons of the race choice", "de": "Deutsche Spieldaten: deutsche Wörter auf den Knöpfen bei der Wahl des Volkes"},
-{"theme": "import", "issues": [1093], "en": "When the game cannot start, it tells you why", "de": "Wenn das Spiel nicht starten kann, sagt es dir, warum"}
+{"theme": "import", "issues": [1093], "en": "When the game cannot start, it tells you why", "de": "Wenn das Spiel nicht starten kann, sagt es dir, warum"},
+{"theme": "rules", "issues": [1284], "en": "Random events can come again, a rule you can switch off", "de": "Zufallsereignisse können wiederkommen, eine Regel, die du abschalten kannst"},
+{"theme": "empires", "issues": [1382], "en": "More colonies and ships in the largest games", "de": "Mehr Kolonien und Schiffe in den größten Partien"},
+{"theme": "comfort", "issues": [1524, 1525, 1526], "en": "Hints for your first game: help, research and the rules window", "de": "Hinweise für die erste Partie: Hilfe, Forschung und das Fenster der Regeln"},
+{"theme": "comfort", "issues": [1459], "en": "Typing as usual in every text field: move the cursor, mark, copy and paste", "de": "Tippen wie gewohnt in jedem Textfeld: Schreibmarke bewegen, markieren, kopieren und einfügen"},
+{"theme": "comfort", "issues": [1601], "en": "With one mouse button: turn a ship in battle and open explanations", "de": "Mit einer Maustaste: im Kampf ein Schiff drehen und Erklärungen öffnen"},
+{"theme": "comfort", "issues": [1605], "en": "Loading another save from the menu saves the running game first", "de": "Wer im Menü einen anderen Spielstand lädt, verliert nichts: Die laufende Partie wird vorher gespeichert"}
 ]
 }

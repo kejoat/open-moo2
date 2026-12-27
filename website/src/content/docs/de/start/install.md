@@ -36,6 +36,13 @@ Programme:
 
 Der Projektstand auf der [Startseite](/open-moo2/de/) zeigt, wie weit die einzelnen Teile sind.
 
+## Wenn deiner Kopie eine Datei fehlt
+
+- **Eine Datei, ohne die das Spiel nicht läuft** (schon beim Start oder in jedem Spiel): Die Kopie wird nicht importiert,
+  und das Programm nennt die fehlenden Dateien. Es hilft, eine zweite Kopie, die sie hat, als weitere Quelle dazuzunehmen.
+- **Eine Datei, die nur manche Spiele oder erst später brauchen:** Die Kopie wird importiert und das Spiel startet. Bei
+  jedem Start nennt dir ein Hinweis die Dateien und was nicht gehen wird.
+
 ## Wohin die importierten Daten kommen
 
 | System | Datenordner |
