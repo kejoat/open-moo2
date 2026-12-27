@@ -20,6 +20,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 using namespace openmoo2;
@@ -97,6 +98,10 @@ std::unique_ptr<Game> game_at(const Shown& screen, const fs::path& folder) {
         g->run(30);
     }
     g->run(60);
+    // The lines of the courses run on with calm pictures: held here, so that only what blinks is found.
+    auto* const map = dynamic_cast<ui::GalaxyMapScreen*>(g->stack.top());
+    REQUIRE(map != nullptr);
+    map->hold_counters({.lines = std::uint8_t{0}});
     for (const render::Point at : screen.way) {
         g->click(at);
         g->run(90);
