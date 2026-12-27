@@ -968,6 +968,62 @@ TEST_CASE("replay: buttons pressed on the way count from the goal (needs MOO2_LB
     CHECK(screen.player().problem().empty());
 }
 
+// Needs the player's pictures for the bar.
+TEST_CASE("replay: new ships count at once, on the way back too (#1450, needs MOO2_LBX_DIR)", "[app][replay][data]") {
+    constexpr int kNewShip = 0x80;
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    // The first turn of a quiet game, in which the warships of the human were completed; his colony waits for orders.
+    auto game = save::build_new_game_save(test::make_input(3, 0, 1, 1207), "new ships");
+    REQUIRE(game.has_value());
+    auto state = save::to_turn_state(*game, "new ships");
+    REQUIRE(state.has_value());
+    int fresh = 0;
+    for (int i = 0; i < state->num_ships; ++i) {
+        if (state->ships.u8(i, kShipOwner) != 0 || state->ships.u8(i, kShipMode) != 0) {
+            continue;
+        }
+        if (state->ships.u8(i, kShipKind) == 0) {
+            state->ships.w8(i, kNewShip, 1);
+            ++fresh;
+        } else {  // a colony ship would ask whether to settle before the new ships count
+            state->ships.w8(i, kShipMode, 5);
+            state->ships.w16(i, kShipStar, 0xFFFF);
+        }
+    }
+    REQUIRE(fresh > 0);
+    REQUIRE_FALSE(save::apply_turn_state(*game, *state, "new ships").has_value());
+    const auto p =
+        std::make_unique<Program>(content::from_utf8(data), std::move(*game), recommended_rules(), ComfortSettings{});
+    p->humans_attack = false;
+    p->s.replay.load(p->s, {});
+    p->end_turn();
+    REQUIRE(p->s.new_ships_unread.command_used > 0);  // in the game a window waits first
+    p->end_turn();
+    auto opened = app::ReplayScreen::open(p->s);
+    INFO((opened ? std::string{} : opened.error()));
+    REQUIRE(opened.has_value());
+    app::ReplayScreen& screen = **opened;
+    const auto go = [&screen](app::ReplayButton b, std::size_t turn) {
+        screen.press(b);
+        for (int tick = 0; tick < 1000 && screen.player().turn() != screen.player().target(); ++tick) {
+            (void)screen.tick();
+        }
+        (void)screen.tick();
+        INFO(screen.player().problem());
+        REQUIRE(screen.player().turn() == turn);
+        const app::Session::NewShipsCount& held = screen.player().session().new_ships_unread;
+        CHECK(held.command_points == 0);
+        CHECK(held.command_used == 0);
+        CHECK(held.income == 0);
+        CHECK(held.leaving.empty());
+    };
+    go(app::ReplayButton::forward, 1);
+    go(app::ReplayButton::back, 0);
+}
+
 TEST_CASE("replay: a recording is held to the game it belongs to (#1116)", "[app][replay][limits]") {
     using Kind = app::ReplayEntry::Kind;
     const fs::path data = test::make_galaxy_data("openmoo2-replay-limits");

@@ -11,7 +11,8 @@ is written into a save. A bar at the bottom has Play / Pause, -10, -1, +1, +10 t
 (keys: Space, Left / Right, Page Up / Page Down, + or -, V, Escape).
 
 While the game runs the map shows what the player who watches could see then. When the recording saw the end of the
-game, the view button goes through the empires and the whole map.
+game, the view button goes through the empires and the whole map. No windows of a turn open here, so the panel counts new
+ships at once, while the game itself waits until the windows are read (#1450).
 
 With the switch off, and always in Classic, no recording begins. One that a save brought goes on unseen and stays in the save (#989): with a gap nobody
 could watch it again. It also gets the starting points of the next section, so it can be watched when the switch is on again.
