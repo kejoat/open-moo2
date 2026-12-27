@@ -20,16 +20,20 @@
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/open_windows.hpp"
+#include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/message_log.hpp"
+#include "openmoo2/save/fleet_panel.hpp"
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
@@ -40,6 +44,7 @@ using namespace seat_test;
 
 namespace {
 
+constexpr std::size_t kTaxRate = 0x31;  // percent
 constexpr std::size_t kMoney = 0x32, kTreaty = 0x627, kMessageTo = 0x657;
 constexpr std::size_t kTacticalOff = 0x106;  // in the file: 1 = battles are computed
 constexpr std::uint8_t kWar = 5;
@@ -897,4 +902,59 @@ TEST_CASE(
     const auto again = given.open(t.session.save_dir / "SAVE10.omsave");
     to_battle(*again);
     CHECK(again->session.data_notice.empty());
+}
+
+// To load, to sit down and to be told the news is no move: the file still holds the game (#1451).
+TEST_CASE("hotseat: the Remake writes nothing when a game was only looked at (#1451, needs MOO2_LBX_DIR)",
+          "[app][hotseat][data]") {
+    const Given given;
+    for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        for (const int humans : {1, 2, 3}) {
+            for (const bool news_seen : {false, true}) {
+                INFO((classic ? "classic, " : "remake, ") << humans << " humans, news seen: " << news_seen);
+                const auto edit = [&](save::SaveFile& g) {
+                    if (humans == 3) {
+                        third_human(g);
+                    } else if (humans == 1) {
+                        take_all(g, 1);
+                        g.players[1].raw[save::kSeatEliminatedOffset] = 1;
+                    }
+                    save::clear_news_shown(g);
+                    for (std::uint16_t human = 0; human < 3 && news_seen; ++human) {
+                        save::set_news_shown(g, human);
+                    }
+                };
+                const auto start = given.open(given.made(edit), mode);
+                REQUIRE(app::save_to_slot(start->session, 3, "old").empty());
+                const fs::path dir = start->session.save_dir;
+                const fs::path three = dir / (classic ? "SAVE3.GAM" : "SAVE3.omsave");
+                const fs::path ten = dir / (classic ? "SAVE10.GAM" : "SAVE10.omsave");
+                const auto t = given.just_loaded(three, mode);
+                // Both ways out, at this place. Classic writes slot 10, as the original does.
+                const auto leaves = [&](bool writes) {
+                    INFO("at " << t->shown());
+                    fs::remove(ten);
+                    CHECK(app::close_program(t->options, t->session, true) == nullptr);
+                    CHECK(fs::exists(ten) == writes);
+                    fs::remove(ten);
+                    CHECK(app::leave_program(t->options, t->session).kind == ui::Transition::Kind::quit);
+                    CHECK(fs::exists(ten) == writes);
+                };
+                leaves(classic);
+                if (humans > 1) {
+                    t->sit(0);
+                } else if (!classic) {
+                    REQUIRE(t->shown() == "hand-over");
+                    t->click({320, 300});
+                }
+                leaves(classic);
+                // An order, and it is his game.
+                const auto tax = static_cast<std::uint8_t>(t->session.save->players[0].raw[kTaxRate] == 10 ? 20 : 10);
+                REQUIRE(app::issue_command(t->session, {.player = 0, .order = sim::SetTaxRate{.percent = tax}}).ok());
+                leaves(true);
+                fs::remove_all(dir);
+            }
+        }
+    }
 }
