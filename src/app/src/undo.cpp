@@ -94,7 +94,7 @@ UndoWhat undo_what_of(const sim::Command& command) noexcept {
 std::string_view undo_what_text(UndoWhat what, bool german) noexcept {
     switch (what) {
         case UndoWhat::build_list:
-            return german ? "Bauliste" : "build list";
+            return german ? "Bauliste" : "build queue";
         case UndoWhat::purchase:
             return german ? "Kauf" : "purchase";
         case UndoWhat::colonists:

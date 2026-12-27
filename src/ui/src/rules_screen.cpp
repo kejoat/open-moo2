@@ -1243,10 +1243,12 @@ void RulesScreen::draw(Surface& s) {
     for (std::size_t i = 0; i < buttons_.count(); ++i) {
         // Opened from a page of the settings it has the page's words.
         const bool page = use_ == RulesUse::settings || use_ == RulesUse::running;
-        const std::string_view label = i == 0 ? (page ? page_button_word(PageButton::cancel).in(language_) : tx.back)
-                                       : i == 1
-                                           ? (page ? page_button_word(PageButton::accept).in(language_) : tx.accept)
-                                           : tx.galaxy;
+        // The Remake's accept button says the pages' word over a new game too (#1519); Classic keeps its own.
+        const bool page_accept = page || state_.mode == sim::RuleMode::remake;
+        const std::string_view label =
+            i == 0   ? (page ? page_button_word(PageButton::cancel).in(language_) : tx.back)
+            : i == 1 ? (page_accept ? page_button_word(PageButton::accept).in(language_) : tx.accept)
+                     : tx.galaxy;
         draw_button(painter, art.button, buttons_.rect(i), label, buttons_.held() == i, buttons_.enabled(i));
     }
 }

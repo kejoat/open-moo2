@@ -165,6 +165,7 @@ Expected<MapValueTexts, std::string> load_map_value_texts(Assets& assets) {
     out.money_unit = money_unit(language);
     out.research_unit = std::string{research_unit(language)};
     out.tax = language == 1 ? "Steuer" : "Tax";  // our own word, in the language of the panel's others
+    out.percent = language == 1 ? " %" : "%";
     out.thousands = language == 1 ? ' ' : ',';
     struct Wanted {
         std::size_t number;
@@ -244,7 +245,8 @@ render::TextStyle draw_map_values(Surface& surface, const render::FontSet& fonts
 
     // The Remake's tax rate (#701): small, in the dark strip above the coins, where nothing else stands.
     if (v.show_tax_rate) {
-        w.centred(w.style({.font = 1, .spacing = 1}, false), kTaxTop, std::format("{} {}%", texts.tax, v.tax_rate));
+        w.centred(w.style({.font = 1, .spacing = 1}, false), kTaxTop,
+                  std::format("{} {}{}", texts.tax, v.tax_rate, texts.percent));
     }
 
     const std::int32_t left = static_cast<std::int16_t>(v.command_points - v.command_used);
