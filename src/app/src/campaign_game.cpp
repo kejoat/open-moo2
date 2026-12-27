@@ -33,6 +33,7 @@
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
 #include "openmoo2/ui/tutorial_layer.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -327,7 +328,7 @@ struct CampaignSeat {
         if (!pictures) {
             return stay(pictures.error());
         }
-        auto screen = std::make_unique<ui::RaceSelectScreen>(std::move(*pictures),
+        auto screen = std::make_unique<ui::RaceSelectScreen>(shown_race_buttons(session, std::move(*pictures)),
                                                              [seat = *this](std::uint8_t) { return seat.names(); });
         screen->set_highlight(race);
         screen->set_seat({}, [] { return ui::Transition::pop().fading(true, true); });

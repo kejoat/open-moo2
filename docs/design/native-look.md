@@ -89,6 +89,9 @@ they need no game data.
   buttons (7, 2.5), titles of metal dialogs (9, 4.25), tabs of the lists with small letters (7, 2; a one-pixel ring). A further place
   is a new set of numbers, not new letters. The three menus have letters of their own with thick and thin strokes: `ui/menu_letters.*`
   ([`menus.md`](menus.md) "Letters").
+- **Broad letters** (`LetterFace::broad` and `serif`, `src/broad_letters.cpp`, #1439): the names on the buttons of the race choice (15
+  high, small letters 11, stems 3.5, narrower in long names, bars 2) and the title above them (27 high, stems 7.5 to 8.5, little feet). Small letters
+  and the slanting capitals have drawings of their own there, the other capitals are the common ones in these measures.
 - **Colours** (`LetterLook`, one for each state): soft edges are mixed with what is on the screen and matched to its
   palette.
 - **Long words**: `fitted_word` takes the widest of five widths that fits; the letters and stems get narrower, the height stays.
@@ -97,6 +100,12 @@ they need no game data.
 - **Used by** `draw_button`, `draw_metal_panel`, the four added sort words of the colonies list and the added column
   headings of the wide colonies and planets lists. Use it for a word beside
   painted ones; texts, lists and values stay in the player's fonts, as in the original.
+- **German words on the race choice** (`ui/race_words.*`, #1439): German data and the Remake only. All 14 buttons, the one for the last
+  own race and both titles. Where a button's lit picture differs from the normal one, there is the word; the plate under it is taken
+  from the other buttons of the column, whose words leave that place free, else from the nearest bare pixel of the row. The names are
+  the data's as the lists show them (natural names, #1051); "Eigenes Volk", "Letztes Volk", "VOLK WÄHLEN" and "BILD WÄHLEN" are ours. Letters
+  only use palette entries of the painted pictures, because the portrait's part of the palette changes with every people.
+  `race_words_data_test.cpp` compares each painted button with ours and the same word, and checks Classic and the English data.
 - **Tests**: `tests/ui/lettering_test.cpp`; `lettering_data_test.cpp` compares our words with the painted ones
   (`MOO2_LBX_DIR`) and writes enlarged pictures of both and of all our buttons with `OPENMOO2_PICTURES_DIR`.
 

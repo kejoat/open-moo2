@@ -6,90 +6,17 @@
 #include <algorithm>
 #include <utility>
 
+#include "letter_pen.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 namespace openmoo2::ui {
+using namespace letters;
 namespace {
 
-constexpr std::int32_t kQ = 4;         // grid cells per pixel
-constexpr std::int32_t kDescent = 2;   // rows below the line for small letters
-constexpr std::int32_t kSmallTop = 2;  // rows a small letter is lower than a capital
+constexpr std::int32_t kSmallTop = LetterStyle{}.small_top;
 constexpr std::int32_t kMaxKern = kQ;  // how far two letters may move together
 constexpr std::string_view kSigns = " .,:;!?-+/()'&%";
-
-// A letter on the grid of quarter pixels, with the few strokes all letters are made of.
-class Pen {
-public:
-    Pen(std::int32_t w, std::int32_t h, std::int32_t radius)
-        : w_(w), h_(h), radius_(radius), cells_(static_cast<std::size_t>(w) * static_cast<std::size_t>(h), false) {}
-    [[nodiscard]] std::int32_t w() const noexcept { return w_; }
-    [[nodiscard]] std::int32_t h() const noexcept { return h_; }
-    [[nodiscard]] bool at(std::int32_t x, std::int32_t y) const { return cells_[index(x, y)]; }
-
-    // Fills (or with `on` = false clears) from x0, y0 up to but not including x1, y1.
-    void rect(std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1, bool on = true) {
-        for (std::int32_t y = std::max(y0, 0); y < std::min(y1, h_); ++y) {
-            for (std::int32_t x = std::max(x0, 0); x < std::min(x1, w_); ++x) {
-                cells_[index(x, y)] = on;
-            }
-        }
-    }
-    void clear(std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1) { rect(x0, y0, x1, y1, false); }
-    // A stroke `wide` cells wide whose left edge runs from `top` at row y0 to `bottom` at row y1.
-    void slant(std::int32_t top, std::int32_t bottom, std::int32_t wide, std::int32_t y0, std::int32_t y1) {
-        const std::int32_t n = std::max(y1 - y0 - 1, 1);
-        for (std::int32_t y = y0; y < y1; ++y) {
-            // Rounded to the nearest cell, also for strokes that lean to the left.
-            const std::int32_t twice = (bottom - top) * (y - y0) * 2 + n;
-            const std::int32_t step = twice >= 0 ? twice / (2 * n) : -((-twice + 2 * n - 1) / (2 * n));
-            rect(top + step, y, top + step + wide, y + 1);
-        }
-    }
-    // Rounds the corner whose own cell is (x, y); dx, dy point into the letter.
-    void corner(std::int32_t x, std::int32_t y, std::int32_t dx, std::int32_t dy) {
-        for (std::int32_t j = 0; j < radius_; ++j) {
-            for (std::int32_t i = 0; i < radius_; ++i) {
-                const std::int32_t a = 2 * (radius_ - i) - 1;
-                const std::int32_t b = 2 * (radius_ - j) - 1;
-                if (a * a + b * b > 4 * radius_ * radius_) {
-                    clear(x + dx * i, y + dy * j, x + dx * i + 1, y + dy * j + 1);
-                }
-            }
-        }
-    }
-
-private:
-    [[nodiscard]] std::size_t index(std::int32_t x, std::int32_t y) const noexcept {
-        return static_cast<std::size_t>(y) * static_cast<std::size_t>(w_) + static_cast<std::size_t>(x);
-    }
-    std::int32_t w_;
-    std::int32_t h_;
-    std::int32_t radius_;
-    std::vector<bool> cells_;
-};
-
-// Which corners `round` takes: upper left, upper right, lower left, lower right.
-struct Corners {
-    bool ul = true;
-    bool ur = true;
-    bool ll = true;
-    bool lr = true;
-};
-void round_box(Pen& p, Corners which, std::int32_t x1, std::int32_t y0, std::int32_t y1) {
-    if (which.ul) {
-        p.corner(0, y0, 1, 1);
-    }
-    if (which.ur) {
-        p.corner(x1 - 1, y0, -1, 1);
-    }
-    if (which.ll) {
-        p.corner(0, y1 - 1, 1, -1);
-    }
-    if (which.lr) {
-        p.corner(x1 - 1, y1 - 1, -1, -1);
-    }
-}
 
 // Pixels a letter is wider than an ordinary one.
 std::int32_t extra_width(char c) {
@@ -164,30 +91,12 @@ std::int32_t letter_width(char c, const LetterStyle& style, std::size_t tier) {
         default:
             break;
     }
-    const std::int32_t extra = extra_width(c) * style.special;
+    const std::int32_t extra =
+        (style.face == LetterFace::plain ? extra_width(c) : broad_extra_width(c)) * style.special;
     const std::int32_t rounded = (extra >= 0 ? extra + 50 : extra - 50) / 100;
     // Two stems and a pixel between them, or the inside of B, H, 8 ... would close.
     const std::int32_t least = (2 * style.stem[tier] + kQ - 1) / kQ + 1;
     return std::max(style.width + rounded - style.shrink[tier], least);
-}
-
-// The measures the strokes of a letter are placed by, in quarter pixels.
-struct Measures {
-    std::int32_t w = 0;    // width
-    std::int32_t h = 0;    // height of the capitals
-    std::int32_t s = 0;    // stem
-    std::int32_t b = 0;    // bar
-    std::int32_t t = 0;    // thin stroke
-    std::int32_t r = 0;    // corner radius
-    std::int32_t mid = 0;  // top of the middle bar, on a whole row
-    bool tall = false;     // more than seven rows: the bowls close a row lower
-};
-
-// A box with its inside empty and its corners round.
-void ring(Pen& p, const Measures& m, std::int32_t y0, std::int32_t y1, Corners round = {}) {
-    p.rect(0, y0, m.w, y1);
-    p.clear(m.s, y0 + m.b, m.w - m.s, y1 - m.b);
-    round_box(p, round, m.w, y0, y1);
 }
 
 // Capitals A to M.
@@ -645,9 +554,14 @@ Pen draw_letter(char c, bool dots, const LetterStyle& style, std::size_t tier) {
     m.r = style.round;
     m.mid = (m.h - m.b) / 2 / kQ * kQ;
     m.tall = style.height > 7;
-    Pen body(m.w, m.h + kDescent * kQ, m.r);
-    if (is_small(c)) {
+    const std::int32_t small_top = style.small_top * kQ;
+    Pen body(m.w, m.h + style.descent * kQ, m.r);
+    if (is_small(c) && style.face != LetterFace::plain) {
+        draw_broad_small(body, c, m, small_top);
+    } else if (is_small(c)) {
         draw_small(body, c, m);
+    } else if (style.face != LetterFace::plain && draw_broad_capital(body, c, m)) {
+        // one of the few with a drawing of its own
     } else if (c >= 'A' && c <= 'M') {
         draw_first_capitals(body, c, m);
     } else if (c >= 'N' && c <= 'Z') {
@@ -657,7 +571,10 @@ Pen draw_letter(char c, bool dots, const LetterStyle& style, std::size_t tier) {
     } else {
         draw_sign(body, c, m);
     }
-    const std::int32_t above = kLetterRowsAbove * kQ;
+    if (style.face == LetterFace::serif) {
+        add_serifs(body, c, m);
+    }
+    const std::int32_t above = style.above * kQ;
     Pen out(m.w, body.h() + above, m.r);
     for (std::int32_t y = 0; y < body.h(); ++y) {
         for (std::int32_t x = 0; x < m.w; ++x) {
@@ -666,7 +583,15 @@ Pen draw_letter(char c, bool dots, const LetterStyle& style, std::size_t tier) {
             }
         }
     }
-    if (dots) {
+    if (dots && style.face != LetterFace::plain) {
+        // As wide as they are high, a row clear of the letter below them.
+        const std::int32_t high = is_small(c) ? small_top - kQ : above - kQ;
+        const std::int32_t wide = std::min(std::max(high, m.s), (m.w - kQ) / 2);
+        const std::int32_t left = std::max((m.w / 2 - wide - kQ / 2) / kQ * kQ / 2 / kQ * kQ, 0);
+        const std::int32_t y = is_small(c) ? above : 0;
+        out.rect(left, y, left + wide, y + high);
+        out.rect(m.w - left - wide, y, m.w - left, y + high);
+    } else if (dots) {
         // Two dots, two pixels wide, over a capital in the topmost row; over a small letter just above its body.
         const std::int32_t y = is_small(c) ? above : 0;
         const std::int32_t left = (m.w / 2 - 2 * kQ - kQ / 2) / kQ * kQ;
@@ -787,7 +712,8 @@ LetterWord letter_word(std::string_view utf8, const LetterStyle& style, std::siz
         after_letter = true;
     }
     LetterWord out;
-    out.size = {end / kQ, style.height + kLetterRowsAbove + kDescent};
+    out.size = {end / kQ, style.height + style.above + style.descent};
+    out.above = style.above;
     out.cover.assign(static_cast<std::size_t>(out.size.w) * static_cast<std::size_t>(out.size.h), 0);
     for (const auto& [left, pen] : placed) {
         for (std::int32_t y = 0; y < pen.h(); ++y) {
@@ -819,7 +745,7 @@ void draw_word(NativePainter& painter, const LetterWord& word, const LetterLook&
     constexpr std::int32_t kSolid = kLetterFull / 2;
     render::Framebuffer8& canvas = painter.surface().pixels();
     const formats::Vga6Palette& palette = painter.surface().palette();
-    const std::int32_t top = at.y - kLetterRowsAbove;
+    const std::int32_t top = at.y - word.above;
     // One pixel more on every side for the ring, the shadow and the glow.
     for (std::int32_t y = -1; y <= word.size.h; ++y) {
         for (std::int32_t x = -1; x <= word.size.w; ++x) {
