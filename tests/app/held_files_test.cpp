@@ -36,6 +36,7 @@
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 #include "running_game.hpp"
 
 using namespace openmoo2;
@@ -353,16 +354,16 @@ void data_row(const fs::path& dir) {
         g.session.data_notice.clear();
         CHECK(app::cannot_open(g.session, "no field is left").kind == ui::Transition::Kind::stay);
         CHECK(g.session.data_notice.empty());
-        // The keys of the map's buttons: the made-up data have none of the pictures those screens need.
+        // The map's buttons: the made-up data have none of the pictures those screens need.
         auto map = app::open_galaxy_map(g.options, g.session);
         REQUIRE(map.has_value());
-        for (const char letter : {'c', 'p', 'f', 'l', 'r', 'i'}) {
-            INFO(letter);
+        for (const render::Rect button : {ui::kColoniesButton, ui::kPlanetsButton, ui::kFleetsButton,
+                                          ui::kLeadersButton, ui::kRacesButton, ui::kInfoButton}) {
+            INFO("button at " << button.x << ", " << button.y);
             g.session.data_notice.clear();
             ui::InputEvent press;
-            press.type = ui::InputEvent::Type::key_down;
-            press.key = ui::Key::character;
-            press.character = letter;
+            press.type = ui::InputEvent::Type::mouse_down;
+            press.pos = {button.x + button.w / 2, button.y + button.h / 2};
             CHECK((*map)->handle(press).kind == ui::Transition::Kind::stay);
             CHECK(says(g.session.data_notice, ".LBX") == (mode == save::SidecarMode::modern));
         }
