@@ -244,12 +244,10 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         out.files.files.emplace_back(campaign::kScriptFile, "");  // SHA-256 of nothing is in the seed
         return out;
     }();
-    if (auto script = campaign::parse_script(lines, scripted)) {
-        script->ended_now = false;  // not in a save
-        const auto again = campaign::parse_script(campaign::script_lines(*script), scripted);
-        if (!again || !(*again == *script)) {
-            __builtin_trap();
-        }
+    campaign::ScriptRun script = campaign::parse_script(lines, scripted);
+    script.ended_now = false;  // not in a save
+    if (!(campaign::parse_script(campaign::script_lines(script), scripted) == script)) {
+        __builtin_trap();
     }
     const campaign::ReadResult read = campaign::read_campaign(text);
     if (read.campaign.has_value() && size > 0) {

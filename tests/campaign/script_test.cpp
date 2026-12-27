@@ -8,6 +8,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <memory>
+#include <new>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -106,10 +108,10 @@ TEST_CASE("campaign script: the file is named in campaign.json and nowhere else"
     CHECK(script_mark(*opened(test::small_files())).empty());
 
     const auto mistake = [](const PackageFiles& files) {
-        const auto package = open_package(files);
-        REQUIRE_FALSE(package.has_value());
-        CHECK(package.error().front().sentence(true) != package.error().front().sentence(false));
-        return sentences_of(package.error());
+        const auto none = open_package(files);
+        REQUIRE_FALSE(none.has_value());
+        CHECK(none.error().front().sentence(true) != none.error().front().sentence(false));
+        return sentences_of(none.error());
     };
     CHECK(mistake(test::small_files(with_script())).find("script/main.lua: campaign.json names it") !=
           std::string::npos);
@@ -387,50 +389,113 @@ TEST_CASE("campaign script: its state is saved and comes back, another version e
     const std::vector<std::string> lines = script_lines(p.run);
     CHECK(lines.size() == 2);
     CHECK(parse_mission(lines).has_value());  // other readers pass over them
-    const auto back = parse_script(lines, *p.package);
-    REQUIRE(back.has_value());
-    CHECK(*back == p.run);
+    CHECK(parse_script(lines, *p.package) == p.run);
     (void)p.turn();
     REQUIRE(p.run.end == ScriptEnd::fault);
-    const auto stop = parse_script(script_lines(p.run), *p.package);
-    REQUIRE(stop.has_value());
-    CHECK(*stop == p.run);
+    CHECK(parse_script(script_lines(p.run), *p.package) == p.run);
 
     // Other prices, another text: the script ends, and the player is told once.
     std::vector<std::string> older = lines;
     older[0] = test::with(older[0], " " + std::to_string(kScriptRules) + " runs", " 999 runs");
-    const auto other = parse_script(older, *p.package);
-    REQUIRE(other.has_value());
-    CHECK(other->end == ScriptEnd::other_program);
-    CHECK(other->ended_now);
-    CHECK_FALSE(other->runs());
-    const auto later = parse_script(script_lines(*other), *p.package);
-    REQUIRE(later.has_value());
-    CHECK(later->end == ScriptEnd::other_program);
-    CHECK_FALSE(later->ended_now);
-    const auto text = parse_script(lines, *opened(scripted("-- another one")));
-    REQUIRE(text.has_value());
-    CHECK(text->end == ScriptEnd::other_program);
+    const ScriptRun other = parse_script(older, *p.package);
+    CHECK(other.end == ScriptEnd::other_program);
+    CHECK(other.ended_now);
+    CHECK_FALSE(other.runs());
+    const ScriptRun later = parse_script(script_lines(other), *p.package);
+    CHECK(later.end == ScriptEnd::other_program);
+    CHECK_FALSE(later.ended_now);
+    CHECK(parse_script(lines, *opened(scripted("-- another one"))).end == ScriptEnd::other_program);
     // A save whose campaign has a script but no line of it: the same.
-    const auto missing = parse_script({}, *p.package);
-    REQUIRE(missing.has_value());
-    CHECK(missing->end == ScriptEnd::other_program);
+    CHECK(parse_script({}, *p.package).end == ScriptEnd::other_program);
 
-    // None of a campaign without one, and damage is named.
+    // None of a campaign without one.
     CHECK(script_lines(ScriptRun{}).empty());
     const auto plain = opened(test::small_files());
-    CHECK(parse_script({}, *plain).has_value());
-    CHECK_FALSE(parse_script(lines, *plain).has_value());
-    for (const std::string& bad :
-         {std::string{"script"}, std::string{"script x 1 runs 0 0 0 0"}, "script " + p.run.mark + " 1 runs -1 0 0 0",
-          "script " + p.run.mark + " 1 sleeps 1 0 0 0", std::string{"script_stop error turn_end 1"},
-          std::string{"script_text hello"}, std::string{"scripted"}}) {
-        INFO(bad);
-        CHECK_FALSE(parse_script(std::vector<std::string>{bad}, *p.package).has_value());
+    CHECK(parse_script({}, *plain) == ScriptRun{});
+    CHECK(parse_script(lines, *plain).end == ScriptEnd::other_program);
+}
+
+TEST_CASE("campaign script: damaged lines of a script never keep a game from being loaded",
+          "[campaign][script][saves]") {
+    const auto package = opened(scripted("on('turn_end', function() act.set_flag('met', true) end)"));
+    const std::string good = "script " + script_mark(*package) + " " + std::to_string(kScriptRules) + " runs 1 0 0 0";
+    REQUIRE(parse_script(std::vector<std::string>{good}, *package).runs());
+    for (const std::vector<std::string>& bad :
+         std::vector<std::vector<std::string>>{{"script"},
+                                               {"script x 1 runs 0 0 0 0"},
+                                               {test::with(good, "runs 1", "runs -1")},
+                                               {test::with(good, "runs", "sleeps")},
+                                               {"script_stop error turn_end 1"},
+                                               {"script_text hello"},
+                                               {"scripted"},
+                                               {good, good},
+                                               {good, "script_stop none turn_end 1"},
+                                               {good, "script_text " + std::string(500, 'a')}}) {
+        INFO(bad.front());
+        const ScriptRun run = parse_script(bad, *package);
+        CHECK(run.gone());
+        CHECK(run.ended_now);
+        // Written again it is in order, and nothing is told a second time.
+        const ScriptRun again = parse_script(script_lines(run), *package);
+        CHECK(again.gone());
+        CHECK_FALSE(again.ended_now);
     }
-    CHECK_FALSE(parse_script(std::vector<std::string>{lines[0], lines[0]}, *p.package).has_value());
-    CHECK_FALSE(
-        parse_script(std::vector<std::string>{lines[0], "script_stop none turn_end 1"}, *p.package).has_value());
+    // A date before the start of a game, as only a changed save has it: what is written can be read.
+    Played p("on('turn_end', function() end)");
+    p.game.stardate = 34'000;
+    (void)p.turn();
+    CHECK(p.run.state.turn < 0);
+    CHECK_FALSE(parse_script(script_lines(p.run), *p.package).ended_now);
+}
+
+TEST_CASE("campaign script: a text that does not run in the middle of a map ends the script, not the game",
+          "[campaign][script][saves]") {
+    for (const char* text : {"error('x')", "on('turn_end', function(", "while true do end", "on('turn_end', 5)",
+                             "local t = {} for i = 1, 1e9 do t[i] = {i} end"}) {
+        INFO(text);
+        Played p(text);
+        p.run.state.turn = 1;  // a save says that it runs
+        const sim::MissionStep first = p.turn();
+        CHECK(stopped(first));
+        CHECK(p.run.end == ScriptEnd::fault);
+        REQUIRE(p.run.state.stop.has_value());
+        CHECK(p.run.state.stop->fault != scripting::Fault::machine);
+        p.run = parse_script(script_lines(p.run), *p.package);
+        CHECK(p.run.end == ScriptEnd::fault);
+        CHECK_FALSE(stopped(p.turn()));  // told once, and quiet from then on
+        (void)p.turn();
+        CHECK(p.state.triggers[0].times == 1);  // the campaign goes on
+    }
+}
+
+TEST_CASE("campaign script: an order that fails ends the script from every moment, want of memory only the turn",
+          "[campaign][script]") {
+    for (const char* moment : {"battle_start", "battle_round", "turn_end"}) {
+        for (const bool memory : {false, true}) {
+            INFO(moment << ", no memory: " << memory);
+            Played p("on('" + std::string{moment} + "', function() act.give_money('player', 5) end)");
+            (void)p.begin();
+            ScriptedMap map = p.map();
+            map.carry_out = [memory](sim::TurnState&, sim::MissionState&, const sim::CampaignOrder&,
+                                     sim::MissionStep&) -> std::string {
+                if (memory) {
+                    throw std::bad_alloc();
+                }
+                throw std::runtime_error("the game failed");
+            };
+            MapScript script(map, p.state, p.run);
+            const sim::BattleFight fight{.attacker = 1, .defender = 0, .star = 3};
+            script.battle_begins(p.game, fight);
+            script.battle_fought(p.game, fight, 2);
+            ++p.game.stardate;
+            sim::MissionStep step;
+            CHECK_NOTHROW(step = script.end_turn(p.game, sim::UsualEnd::none, nullptr));
+            CHECK(script.machine_fault().empty() == !memory);
+            CHECK(stopped(step) == !memory);
+            CHECK((p.run.end == ScriptEnd::fault) == !memory);
+            CHECK(p.money() == 100);
+        }
+    }
 }
 
 TEST_CASE("campaign script: every turn starts from the saved values alone", "[campaign][script][saves]") {
@@ -450,12 +515,11 @@ TEST_CASE("campaign script: every turn starts from the saved values alone", "[ca
         // Saved and loaded, and the turn is run once and dropped before it counts.
         const auto run = parse_script(script_lines(pieces.run), *pieces.package);
         const auto state = parse_mission(mission_lines(pieces.state));
-        REQUIRE(run.has_value());
         REQUIRE(state.has_value());
         const sim::TurnState game = pieces.game;
         (void)pieces.turn({2});
         pieces.game = game;
-        pieces.run = *run;
+        pieces.run = run;
         pieces.state = *state;
         const sim::MissionStep a = whole.turn({2}), b = pieces.turn({2});
         CHECK(a.news == b.news);
@@ -563,4 +627,37 @@ TEST_CASE("campaign script: the example can be played and has no mistake", "[cam
     CHECK(run.end == ScriptEnd::none);
     CHECK(state.variables[1] == 3);
     CHECK(state.result == "lost");
+}
+
+TEST_CASE("campaign script: the trial is as strict as the game about what a call may calculate", "[campaign][script]") {
+    // One piece of work with a price far above the limit of a call.
+    const auto package = opened(scripted("on('turn_end', function()\n  table.create(2^31 - 1, 2^31 - 1)\nend)"));
+    const ScriptReport report = try_script(*package);
+    INFO(sentences_of(report.problems));
+    CHECK(report.trials == 6);
+    REQUIRE(report.problems.size() == 1);
+    CHECK_FALSE(report.problems[0].warning);
+    CHECK(report.problems[0].text.find("more than 2000000 instructions") != std::string::npos);
+    CHECK(report.instructions <= scripting::Limits{}.instructions);
+    CHECK_FALSE(report.cut_short);
+
+    // A trial that ends early says so, with everything it has found until then.
+    std::string many;
+    for (int n = 0; n < 40; ++n) {
+        many += (n == 0 ? "" : ",\n");
+        many += test::with(
+            R"({ "id": "map0", "kind": "map", "title": "first.title", "galaxy": { "source": "generated", "seed": 7, "size": 0 },
+"empires": [{ "id": "rival", "control": "computer" }, { "id": "player", "control": "human" }],
+"goals": [{ "id": "wait", "need": "required", "points": 10, "when": { "is": "turn_reached", "turn": 9 } }], "links": [{ "on": "won", "to": "next" }] })",
+            "map0", "map" + std::to_string(n));
+        many = test::with(many, "\"next\"", n == 39 ? "\"good\"" : "\"map" + std::to_string(n + 1) + "\"");
+    }
+    std::string json = with_script();
+    const std::size_t from = json.find("{ \"id\": \"first\""), to = json.find("{ \"id\": \"good\"");
+    json = json.substr(0, from) + many + ",\n" + json.substr(to);
+    json = test::with(json, "\"start\": \"first\"", "\"start\": \"map0\"");
+    const ScriptReport cut = try_script(*opened(scripted("on('turn_end', function() while true do end end)", json)));
+    CHECK(cut.cut_short);
+    CHECK_FALSE(cut.problems.empty());
+    CHECK(cut.trials < 240);
 }

@@ -329,6 +329,14 @@ TEST_CASE("mission: the end of the human's empire loses the map, the game's own 
     (void)next_turn(*s, m, usual, UsualEnd::human_lost);
     CHECK(usual.result == kMissionLost);
     m.usual_victory_wins = false;
+    // A map whose script has ended (#159): they win it as well, and nobody loses it by them.
+    m.usual_victory_too = true;
+    usual = state;
+    (void)next_turn(*s, m, usual, UsualEnd::human_lost);
+    CHECK(usual.result.empty());
+    (void)next_turn(*s, m, usual, UsualEnd::human_won);
+    CHECK(usual.result == kMissionWon);
+    m.usual_victory_too = false;
     s->players.w8(0, kEliminated, 1);
     (void)next_turn(*s, m, state);
     CHECK(state.result == kMissionLost);

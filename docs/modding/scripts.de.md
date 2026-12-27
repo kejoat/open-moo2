@@ -55,7 +55,8 @@ Ein fertiges Beispiel: [`the-ledger`](../design/campaign-format/the-ledger), ein
 - **Nichts bleibt im Gedächtnis.** Jeder Aufruf beginnt neu, ein `local` deines Skripts lebt nicht bis zum nächsten. Was bleiben soll, ist ein Schalter (flag)
   oder ein Zähler (counter) in `campaign.json` (`variables`). Die stehen im Spielstand, darum geht ein geladenes Spiel genauso weiter.
 - **Ein Fehler beendet das Skript** für diese Karte. Was die Funktion bis dahin befohlen hat, geschieht nicht. Der Spieler erfährt es in einem Satz, und das
-  Spiel geht ohne das Skript weiter. Auf der nächsten Karte ist es wieder dabei.
+  Spiel geht ohne das Skript weiter. Damit niemand auf einer Karte festsitzt, deren Ziele nur das Skript erreichen konnte, lässt sie sich dann auch wie ein normales Spiel
+  gewinnen. Auf der nächsten Karte ist das Skript wieder dabei.
 - **Eine Datei für die ganze Kampagne.** `game.map()` sagt, welche Karte gespielt wird.
 
 ## Die Zeitpunkte
@@ -165,7 +166,8 @@ Sie liegen weit über dem, was eine Geschichte braucht. Ein Skript von 19 KB mit
 
 ## Was der Spieler sieht
 
-Bevor ein Skript zum ersten Mal läuft, wird der Spieler gefragt. Die Frage kommt wieder, wenn sich der Text des Skripts geändert hat. Ein Ja für diese Kampagne gilt
-für keine andere. Startest du deinen eigenen Ordner mit `--campaign`, gibt es keine Frage.
+Bevor ein Skript zum ersten Mal läuft, wird der Spieler gefragt. Die Frage kommt wieder, wenn sich der Text des Skripts geändert hat. Das Ja gilt für genau diesen
+Text, in welcher Kampagne er auch steht. Startest du deinen eigenen Ordner mit `--campaign`, gibt es keine Frage: Das ist dein Ja. **Die Kampagne von jemand anderem gehört in
+den Ordner `campaigns`,** dort fragt das Spiel.
 
 Was dahintersteckt: [`docs/design/scripting.md`](../design/scripting.md) (englisch).

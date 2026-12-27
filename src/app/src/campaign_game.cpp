@@ -21,6 +21,7 @@
 #include "openmoo2/app/campaign_editor.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/open_windows.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -56,11 +57,28 @@ std::uint32_t clock_seed() {
     return static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
 }
 
-// The next station of a run: a map begins, an ending is told. For the callbacks after a map.
+// The next station of a run: a map begins, an ending is told. For the callbacks after a map. Its script may be one the
+// player has not said yes to: it did not run on this map any more, so nobody has asked. A no keeps the finished map in
+// the slot of the automatic save, where CONTINUE finds it.
 ui::Transition enter(Session& session, const std::shared_ptr<const campaign::Package>& package,
                      const campaign::Run& run) {
     if (!session.enter_station) {
         return ui::Transition::stay();
+    }
+    const campaign::Station* const station = package->campaign.station(run.station);
+    if (station != nullptr && station->kind == campaign::StationKind::map && !script_allowed(session, *package)) {
+        auto question = ask_for_script(session, *package, [&session, package, run](bool yes) {
+            if (yes) {
+                return enter(session, package, run);
+            }
+            if (!campaign_forbids_saving(session)) {
+                if (const std::string error = write_auto_save(session); !error.empty()) {
+                    OPENMOO2_LOG_WARN("app", "campaign: the finished map is not saved: {}", error);
+                }
+            }
+            return leave_campaign(session);
+        });
+        return question ? std::move(*question) : stop_campaign_with(session, question.error());
     }
     auto next = session.enter_station(package, run);
     return next ? std::move(*next) : stop_campaign_with(session, next.error());
@@ -1058,13 +1076,17 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
                                                           "Das Skript dieser Kampagne ist noch nicht erlaubt.")};
         }
         out->script.mark = campaign::script_mark(*out->package);
+        // A campaign does not begin with a script that does not run. One that has begun is played to its end.
+        const bool begun = !out->run.results.empty() || out->run.attempts > 1;
+        const sim::TurnState new_game = *state;
+        const sim::MissionState new_map = out->state;
         campaign::MapScript script({.package = *out->package,
                                     .station = out->station(),
                                     .mission = out->mission,
                                     .level = out->run.level,
                                     .mode = is_classic(session) ? GameMode::classic : GameMode::remake},
                                    out->state, out->script);
-        if (!script.start_fault().empty()) {
+        if (!script.start_fault().empty() && !begun) {
             return Unexpected<std::string>{std::format(
                 "{} {}",
                 campaign_words(session, "The script of this campaign cannot be used, so the map does not begin.",
@@ -1072,7 +1094,17 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
                 script.start_fault())};
         }
         first = script.begin(*state, new_game_rules(session).get());
-        if (!script.machine_fault().empty()) {
+        if (!script.machine_fault().empty() && begun) {
+            OPENMOO2_LOG_ERROR("app", "campaign: map {} begins without its script: {}", out->run.station,
+                               script.machine_fault());
+            *state = new_game;
+            out->state = new_map;
+            out->script = {.mark = out->script.mark, .end = campaign::ScriptEnd::fault};
+            out->script.state.stop = scripting::ScriptStop{
+                .fault = scripting::Fault::machine, .event = scripting::Event::turn_start, .turn = 1};
+            first = sim::begin_mission(*state, out->mission, out->state, new_game_rules(session).get());
+            first.news.insert(first.news.begin(), {.kind = sim::MissionNews::Kind::script_stopped});
+        } else if (!script.machine_fault().empty()) {
             return Unexpected<std::string>{
                 std::format("{} {}",
                             campaign_words(session, "This PC cannot run the script of the campaign just now.",
@@ -1114,6 +1146,8 @@ std::optional<CampaignTurn> campaign_turn(const Session& session, sim::TurnState
     }
     CampaignTurn out;
     auto after = script != nullptr ? script->after() : std::make_shared<CampaignGame>(*session.campaign);
+    // Its goals may hang on what only the script did: without it the map must still come to an end.
+    after->mission.usual_victory_too = after->script.gone();
     out.step = script != nullptr ? script->end(state, usual, rules)
                                  : sim::evaluate_mission(state, after->mission, after->state, usual, &rules);
     out.step.game_changed = out.step.game_changed || found.over;
@@ -1287,11 +1321,7 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
         return damaged(step.error());
     }
     out->guide_step = *step;
-    auto script = campaign::parse_script(sidecar.campaign_map, **package);
-    if (!script) {
-        return damaged(script.error());
-    }
-    out->script = std::move(*script);
+    out->script = campaign::parse_script(sidecar.campaign_map, **package);
     out->package = std::move(*package);
     out->run = std::move(*run);
     return std::shared_ptr<const CampaignGame>{std::move(out)};

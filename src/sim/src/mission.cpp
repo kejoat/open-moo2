@@ -597,14 +597,14 @@ std::string carry_out_order(TurnState& game, const Mission& mission, MissionStat
                             MissionStep& step, const TurnRules* rules) {
     // What an order may change is kept until it is through: a refusal can come late, from one of the game's routines.
     const auto kept = changes_game(order.kind) ? std::make_unique<TurnState>(game) : nullptr;
-    const MissionState kept_state = state;
-    const MissionStep kept_step = step;
+    MissionState kept_state = state;
+    MissionStep kept_step = step;
     const auto take_back = [&] {
         if (kept != nullptr) {
             game = std::move(*kept);
         }
-        state = kept_state;
-        step = kept_step;
+        state = std::move(kept_state);  // without asking for memory, for want of it may be the reason
+        step = std::move(kept_step);
     };
     try {
         if (std::string why = apply_campaign_order(game, mission, state, order, &step, rules); !why.empty()) {
@@ -811,7 +811,7 @@ MissionStep begin_mission(TurnState& game, const Mission& mission, MissionState&
 }
 
 MissionStep evaluate_mission(TurnState& game, const Mission& mission, MissionState& state, UsualEnd usual,
-                             const TurnRules* rules, std::span<const CampaignOrder> first) {
+                             const TurnRules* rules, const std::function<void(MissionStep& step)>& first) {
     MissionStep step;
     if (!state.result.empty()) {
         return step;
@@ -821,19 +821,16 @@ MissionStep evaluate_mission(TurnState& game, const Mission& mission, MissionSta
         count_turn(game, state.counts);
     }
     tidy_ship_marks(game);
-    for (const CampaignOrder& order : first) {
-        if (const std::string why = carry_out_order(game, mission, state, order, step, rules); !why.empty()) {
-            ++step.refused;
-            OPENMOO2_LOG_WARN("sim", "campaign: order {} of a battle not carried out in turn {}: {}",
-                              static_cast<int>(order.kind), mission_turn(game), why);
-        }
+    if (first) {
+        first(step);
     }
     run_triggers(game, mission, state, step, done, rules);
     judge_goals(game, mission, state, step, done, rules);
     const bool lost = is_lost(game, mission, state, usual, step);
     // An event that ended the map said how; otherwise a victory counts before a defeat.
     if (state.result.empty()) {
-        if (all_reached(mission, state) || (mission.usual_victory_wins && usual == UsualEnd::human_won)) {
+        const bool usual_counts = mission.usual_victory_wins || mission.usual_victory_too;
+        if (all_reached(mission, state) || (usual_counts && usual == UsualEnd::human_won)) {
             state.result = kMissionWon;
         } else if (lost) {
             state.result = kMissionLost;
