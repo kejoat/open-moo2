@@ -30,6 +30,7 @@ namespace openmoo2::app {
 struct SettingsHost {
     platform::DisplayControl* display = nullptr;
     std::function<platform::MonitorState()> monitor_state{};
+    std::function<bool()> look_given{};         // --monitor-look still decides over the look of an old monitor
     std::function<ComfortSettings()> values{};  // as they are in the file
     ui::SettingsHandler changed{};
     // Remembers everything as a page opens; what it returns brings it back (SettingsKeeper::remember). Unset = Cancel
@@ -67,6 +68,9 @@ struct SettingsHost {
 [[nodiscard]] std::optional<ui::Bilingual> setting_lock(const Session& session, const ui::SettingRow& row,
                                                         bool over_map = true);
 
+// What the program has to say about a row in place of its explanation; empty = nothing.
+[[nodiscard]] std::optional<ui::Bilingual> note_on(const ui::SettingRow& row, const SettingsHost& host,
+                                                   const DisplayRows* display);
 // Why a row is dimmed by another setting of `values`: the picture size without Widescreen, the fades with "No fades".
 [[nodiscard]] std::optional<ui::Bilingual> lock_by_setting(const ComfortSettings& values, const ui::SettingRow& row);
 

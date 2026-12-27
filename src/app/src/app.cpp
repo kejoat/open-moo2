@@ -5366,6 +5366,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     const SettingsHost settings_host{
         .display = &window.display(),
         .monitor_state = [&window] { return window.monitor_state(); },
+        .look_given = [&options] { return options.monitor_look.has_value(); },
         .values = [&stored] { return stored; },
         .changed = [&kept_settings](const ComfortSettings& values,
                                     bool accepted) { kept_settings.take(values, accepted); },
@@ -5582,6 +5583,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     const bool whole_canvas = options.canvas_width > 0 || options.canvas_from_window;
     std::optional<render::Point> mouse;            // last mouse position in canvas pixels; none until the mouse moved
     std::optional<render::Point> mouse_in_window;  // the same in window pixels; none = it came from a script
+    bool pointer_outside = false;  // it has left the window since then, or the window has lost the focus
     // Again, for another window, setting or screen: the pointer stays where the hand has it. A screen that stands at
     // another scale than the one before hears where that is, after a fade when it has ended: during it the stack passes
     // nothing on.
@@ -5599,16 +5601,20 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             if (page != nullptr) {  // one of its lines did it: that line stays under the pointer
                 page->resized(window_before == laid_window ? on_page : std::nullopt, on_picture(*mouse));
             }
-            if (before.chosen || p.chosen) {
-                pointer_news.size_changed();
+            if (pointer_has_moved(before, p, window_before != laid_window,
+                                  uses_wide_stage(options, comfort.widescreen))) {
+                pointer_news.size_changed(window_before != laid_window);
             }
         }
+        if (window_before != laid_window) {
+            edge_scroll.left();  // the map scrolls again once the pointer moves at the new edge
+        }
         if (!(p == before)) {
-            const bool same_window = window_before == laid_window || !mouse_in_window;
-            comforts.picture_moved(same_window ? std::nullopt : std::optional{on_picture(*mouse)});
+            const bool rests = window_before != laid_window && mouse_in_window && !pointer_outside;
+            comforts.picture_moved(rests ? std::optional{on_picture(*mouse)} : std::nullopt);
         }
         if (mouse) {
-            pointer_news.tell(stack, on_picture(*mouse));
+            pointer_news.tell(stack, on_picture(*mouse), pointer_outside);
         }
     };
     // Before an input: with a chosen size the input before it may have opened a screen at another scale (#454).
@@ -5760,6 +5766,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                              : e.type == platform::EventType::mouse_down ? ui::InputEvent::Type::mouse_down
                                                                          : ui::InputEvent::Type::mouse_up;
                     mouse_in_window = e.pos;
+                    pointer_outside = false;
                     mouse = render::window_to_logical(p, e.pos);
                     edge_scroll.pointer(e.pos, window.output_size(), kEdgeWindowMargin);
                     m.pos = on_picture(*mouse);
@@ -5786,6 +5793,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     ui::InputEvent m;
                     m.type = ui::InputEvent::Type::mouse_wheel;
                     mouse_in_window = e.pos;
+                    pointer_outside = false;
                     mouse = render::window_to_logical(p, e.pos);
                     m.pos = on_picture(*mouse);
                     m.button = ui::MouseButton::middle;  // screens that only react to the left button ignore it
@@ -5798,6 +5806,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     break;
                 }
                 case platform::EventType::mouse_leave:
+                    pointer_outside = true;
                     edge_scroll.left();
                     stack.pointer_left();
                     break;

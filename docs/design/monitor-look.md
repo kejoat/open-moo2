@@ -40,7 +40,7 @@ switched on; with the look off the picture is drawn as before.
   colour stripes and curve, then off. It starts again in full with another value of the look, and once the window has
   kept a size with at most three quarters of the pixels for a second (`render::ReducedLook`, #1553).
 - `--monitor-look` counts until the player changes the look on the settings page, whatever it is changed to (#1555);
-  Cancel makes it count again.
+  Cancel makes it count again. As long as it counts, the row "Look" says so: it shows the value of the file.
 - Linux needs Vulkan (`sdl3[vulkan]` in `vcpkg.json`; SDL loads the driver at run time).
 
 ## The compiled shaders

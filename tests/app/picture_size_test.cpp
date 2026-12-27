@@ -684,6 +684,58 @@ TEST_CASE("picture size: after a fade the new screen hears once where the pointe
     CHECK_FALSE(pointed);
 }
 
+namespace {
+
+// Hears of the pointer, and that it is away.
+class Listener final : public ui::Screen {
+public:
+    explicit Listener(std::vector<std::string>& heard) : heard_(heard) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return "listener"; }
+    ui::Transition handle(const ui::InputEvent& event) override {
+        heard_.push_back(event.type == ui::InputEvent::Type::mouse_move ? "move" : "other");
+        return ui::Transition::stay();
+    }
+    void pointer_left() override { heard_.emplace_back("left"); }
+    void draw(ui::Surface& surface) override { surface.fill(0); }
+
+private:
+    std::vector<std::string>& heard_;
+};
+
+}  // namespace
+
+TEST_CASE("picture size: another window tells a wide screen where the pointer rests, and nothing scrolls (#1556)",
+          "[app][wide][picture-size]") {
+    using Heard = std::vector<std::string>;
+    const app::Options player;
+    const auto automatic = [&](Size window) { return layout(player, Widescreen::crisp, window, 0); };
+    const render::Presentation wide = automatic({2560, 1080});
+    const render::Presentation narrow = automatic({1024, 768});
+    CHECK(app::pointer_has_moved(wide, narrow, true, true));
+    CHECK_FALSE(app::pointer_has_moved(wide, wide, true, true));     // the same picture
+    CHECK_FALSE(app::pointer_has_moved(wide, narrow, true, false));  // Classic, Widescreen off
+    CHECK_FALSE(app::pointer_has_moved(wide, narrow, false, true));  // another screen or setting, as before
+    const render::Presentation chosen = layout(player, Widescreen::crisp, {2560, 1080}, 1);
+    REQUIRE(chosen.chosen);
+    CHECK(app::pointer_has_moved(wide, chosen, false, true));
+
+    Heard heard;
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<Listener>(heard));
+    app::PointerNews news;
+    const auto told = [&](bool outside) {
+        heard.clear();
+        CHECK(news.tell(stack, {500, 300}, outside));
+        return heard;
+    };
+    news.size_changed(true);  // the place is a guess until the pointer moves
+    CHECK(told(false) == Heard{"move", "left"});
+    news.size_changed();
+    CHECK(told(false) == Heard{"move"});  // the guess is forgotten
+    news.size_changed();
+    CHECK(told(true) == Heard{"move", "left"});  // the pointer is outside the window
+}
+
 // ---- the page over the map: its own line changes its size under the pointer ----------------------------------------
 
 namespace {

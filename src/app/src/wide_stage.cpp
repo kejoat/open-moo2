@@ -3,6 +3,7 @@
 #include "wide_stage.hpp"
 
 #include <algorithm>
+#include <utility>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/ui/pointer.hpp"
@@ -139,7 +140,12 @@ bool scene_changes_scale(render::Size area, const Options& options, Widescreen s
                render::compute_presentation(area, run_scaling(options, setting, false, picture_size));
 }
 
-bool PointerNews::tell(ui::ScreenStack& stack, render::Point at) {
+bool pointer_has_moved(const render::Presentation& before, const render::Presentation& now, bool other_window,
+                       bool wide) noexcept {
+    return now != before && (before.chosen || now.chosen || (other_window && wide));
+}
+
+bool PointerNews::tell(ui::ScreenStack& stack, render::Point at, bool outside) {
     if (!wanted_ || stack.fading()) {
         return false;
     }
@@ -148,6 +154,9 @@ bool PointerNews::tell(ui::ScreenStack& stack, render::Point at) {
     moved.type = ui::InputEvent::Type::mouse_move;
     moved.pos = at;
     stack.handle(moved);
+    if (std::exchange(guess_, false) || outside) {
+        stack.pointer_left();
+    }
     return true;
 }
 

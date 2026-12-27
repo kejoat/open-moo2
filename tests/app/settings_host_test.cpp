@@ -167,6 +167,26 @@ TEST_CASE("settings pages: the speed of the fades is dimmed while \"No fades\" i
     CHECK_FALSE(app::lock_by_setting(v, pages.row("access_no_fades")));
 }
 
+TEST_CASE("settings pages: the row of the look says when the command line sets it (#1555)", "[app][settings]") {
+    Pages pages;
+    const ui::SettingRow look = pages.row("monitor_look");
+    CHECK_FALSE(app::note_on(look, pages.host, nullptr));
+    bool given = true;
+    pages.host.look_given = [&given] { return given; };
+    auto state = platform::MonitorState::on;
+    pages.host.monitor_state = [&state] { return state; };
+    const auto note = app::note_on(look, pages.host, nullptr);
+    REQUIRE(note);
+    CHECK(note->en.find("command line") != std::string_view::npos);
+    CHECK(note->de.find("Befehlszeile") != std::string_view::npos);
+    CHECK_FALSE(app::note_on(pages.row("monitor_glow"), pages.host, nullptr));  // only the row of the look
+    state = platform::MonitorState::unavailable;                                // nothing is drawn: that comes first
+    CHECK(app::note_on(look, pages.host, nullptr)->en != note->en);
+    state = platform::MonitorState::off;
+    given = false;  // the player has chosen another one
+    CHECK_FALSE(app::note_on(look, pages.host, nullptr));
+}
+
 TEST_CASE("settings pages: waiting for the screen and the pointer belong to the program (#540)", "[app][settings]") {
     Pages pages;
     bool waits = false;
@@ -209,6 +229,7 @@ TEST_CASE("settings pages: every page opens by its name and closes back, texts f
     pages.session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
     pages.session.assets = std::make_unique<ui::Assets>(*pages.session.files);
     pages.host.display = &pages.control;
+    pages.host.look_given = [] { return true; };  // its note is measured with the others
     app::GameMenuHost menu;
     app::install_settings_pages(pages.session, pages.host, menu, false);
     for (const Language language : {Language::english, Language::german}) {
