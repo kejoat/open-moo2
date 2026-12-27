@@ -45,6 +45,14 @@ constexpr std::array<std::string_view, 11> kNotes{
     "titled-box",     "notice-box",      "report",        "turn-summary", "combat-report", "bombing-report",
     "arrival-report", "battle-attacked", "ground-combat", "landing",      "news"};
 
+// What stands on the way back of a screen (#1808): painted, the same English word in the data of every language.
+constexpr std::string_view back_label(std::string_view screen) {
+    if (screen == "star-system-popup" || screen == "fleet-panel") {
+        return "CLOSE";
+    }
+    return screen == "build" ? "CANCEL" : "RETURN";
+}
+
 template <class List>
 bool among(const List& list, std::string_view name) {
     return std::ranges::find(list, name) != list.end();
@@ -958,8 +966,9 @@ std::optional<ui::TutorialBox> CampaignGuide::box(const Now& now, render::Size p
     ui::TutorialBox out;
     out.title = std::format("{} {}/{}", words(package_->campaign.title), index_ + 1, guide_->steps.size());
     if (now.where == Now::Where::go_back) {
-        out.text = german ? "Hier ist alles getan. Geh mit dem leuchtenden Knopf zurück."
-                          : "All is done here. Go back with the glowing button.";
+        const std::string_view label = back_label(stack_.top()->name());
+        out.text = german ? std::format("Hier ist alles getan. Drücke {}, dann geht es weiter.", label)
+                          : std::format("All is done here. Press {} to go on.", label);
     } else {
         const bool own = last_page() && !now.place->text.empty();
         out.text = words(own ? now.place->text : step.pages[page_]);
