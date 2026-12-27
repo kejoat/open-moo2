@@ -687,8 +687,8 @@ must work (+0xb8 + slot). Only special 0x21 makes the far cells legal for the po
 movement points on each axis, and holding beams stay on after a jump (*verified* 2026-12-24, oracle; M56, M57 in [`original-bugs.md`](original-bugs.md)).
 
 **Differences kept out of the port:** selecting a ship that is not in the turn order while no entry is free makes the original
-read the word before the list, or take an entry behind the end mark and crash (*verified (oracle)* 2026-12-27, a frozen ship; L15 in
-[`original-bugs.md`](original-bugs.md)); the port refuses.
+read the word before the list; the port refuses. An entry behind the end mark is taken as in the original, but the search for the next ship goes on
+at the front from there instead of leaving the memory, and a ship that is still frozen is refused (L15 in [`original-bugs.md`](original-bugs.md)).
 
 **Fighters that wait beside their ship** can keep the flight of the stacks (0x44ea4) from ever ending (*verified (oracle)* 2026-12-27, L17 in
 [`original-bugs.md`](original-bugs.md)); the port goes on.

@@ -106,6 +106,8 @@ struct TacticalOptions {
     // fix.combat.fighters_own_target: fighters sent after a stack follow only that stack, and none start when the
     // volley has already shot it down.
     bool fighters_own_target = false;
+    // fix.combat.ships_on_the_map: when defenders would stand outside the map, they fill the room beside the planet.
+    bool ships_on_the_map = false;
 };
 [[nodiscard]] TacticalOptions tactical_options_from(const std::vector<std::string>& enabled);
 

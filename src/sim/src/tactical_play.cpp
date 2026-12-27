@@ -1858,14 +1858,15 @@ void TacticalBattle::turn_list_up() {
             return;  // every ship is still to move: the taken one is not functional and is passed over
         }
         --last;
+        if (s_.turn_ptr > last) {
+            --s_.turn_ptr;  // behind the closed entry nothing moves
+        }
     }
     for (int d = last; d >= 0; --d) {
         set_turn_entry(d + 1, turn_entry(d));
     }
     set_turn_entry(0, kTurnListDone);
-    if (s_.turn_ptr <= last) {
-        s_.turn_ptr = s16(s_.turn_ptr + 1);
-    }
+    s_.turn_ptr = s16(s_.turn_ptr + 1);
 }
 
 // ---- repairs (0x35e0c, 0x4cfe7, 0x35821) ---------------------------------------------------------------------------

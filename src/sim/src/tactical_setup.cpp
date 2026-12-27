@@ -136,6 +136,8 @@ private:
     void ordnance_values();
     [[nodiscard]] int apply_net();
     void deploy();
+    void sort_records();
+    void place_ships(bool own_row);
     [[nodiscard]] bool can_deploy(int x, int y, int fixed) const;
     [[nodiscard]] static int size_in_cells(int hull) { return hull == 0 ? 1 : hull < 3 ? 2 : hull < 6 ? 3 : 0; }
 
@@ -912,23 +914,10 @@ bool Setup::can_deploy(int x, int y, int fixed) const {
     return ok;
 }
 
-// 0x49043
-// Places the records: the attacker's and the defender's columns, largest hulls in the middle; bases by the planet.
-void Setup::deploy() {
+// The records by hull class, the largest first; bases before them and the planet at the head.
+void Setup::sort_records() {
     RecordTable& S = R();
-    const int att = cs_.attacker_player;
-    const bool near_side = att == c_.viewer || s_.network == 1;
-    int a_col = near_side ? 0x19 : 0x37;
-    int d_col = near_side ? 0x37 : 0x19;
-    const int a_facing = near_side ? 0 : 8;
-    const int d_facing = near_side ? 8 : 0;
-    S.w8(0, sf::grid_x, near_side ? d_col + 10 : d_col - 0xF);
-    int a_up = 0x22;  // the attacker's column fills downwards from row 0x22 and upwards
-    int a_down = 0x22;
-    int d_down = 0x22;
-    int d_up = 0x22;
     S.w8(0, sf::hull_class, 100);
-    S.w8(0, sf::grid_y, 0x22);
     int kept = 0;
     bool any_fixed = false;
     const Combat combat(cs_, *c_.combat);
@@ -963,6 +952,43 @@ void Setup::deploy() {
             }
         }
     }
+}
+
+// 0x49043
+// Places the records: the attacker's and the defender's columns, largest hulls in the middle; bases by the planet.
+void Setup::deploy() {
+    sort_records();
+    place_ships(false);
+    const RecordTable& S = R();
+    bool outside = false;
+    for (int i = 1; i < cs_.count; ++i) {
+        const int cells = size_in_cells(S.u8(i, sf::hull_class));
+        outside =
+            outside || S.u8(i, sf::grid_x) + cells > kTacticalGridW || S.u8(i, sf::grid_y) + cells > kTacticalGridH;
+    }
+    if (outside && c_.options.ships_on_the_map) {
+        OPENMOO2_LOG_DEBUG("sim", "deploy: {} records, some outside the map, placed again", cs_.count);
+        place_ships(true);
+    }
+}
+
+// The places. `own_row`: a ship above the middle asks for its own row, so it also stands above the base and the planet,
+// and the row below the middle is looked for again in a new column (fix.combat.ships_on_the_map).
+void Setup::place_ships(bool own_row) {
+    RecordTable& S = R();
+    const int att = cs_.attacker_player;
+    const bool near_side = att == c_.viewer || s_.network == 1;
+    int a_col = near_side ? 0x19 : 0x37;
+    int d_col = near_side ? 0x37 : 0x19;
+    const int a_facing = near_side ? 0 : 8;
+    const int d_facing = near_side ? 8 : 0;
+    S.w8(0, sf::grid_x, near_side ? d_col + 10 : d_col - 0xF);
+    int a_up = 0x22;  // the attacker's column fills downwards from row 0x22 and upwards
+    int a_down = 0x22;
+    int d_down = 0x22;
+    int d_up = 0x22;
+    S.w8(0, sf::grid_y, 0x22);
+    const Combat combat(cs_, *c_.combat);
     // Ships alternate below and above the middle row; a full column moves one step away from the enemy.
     int fixed = -1;
     unsigned a_n = 0;
@@ -1009,7 +1035,10 @@ void Setup::deploy() {
                     d_up = s16(d_up - (cells + 1));
                     // Asked with the row of the next ship below, as the original does: a new column that begins with
                     // a ship above the middle then leaves no place inside the base for the one below.
-                } while (!can_deploy(d_col, d_down, fixed));
+                } while (!can_deploy(d_col, own_row ? d_up : d_down, fixed));
+                while (own_row && !can_deploy(d_col, d_down, fixed)) {
+                    ++d_down;
+                }
                 S.w8(i, sf::grid_x, d_col);
                 S.w8(i, sf::grid_y, d_up);
             } else {

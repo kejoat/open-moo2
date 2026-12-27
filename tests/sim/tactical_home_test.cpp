@@ -372,13 +372,14 @@ TEST_CASE("screen texts outside the lists are empty", "[sim][tactical]") {
 namespace {
 
 // The defenders of a colony with an orbital base: hull class, column and row of each, sorted.
-std::vector<std::array<int, 3>> defenders_at_a_base(const std::vector<int>& hulls, bool attacker_looks, int size) {
+std::vector<std::array<int, 3>> defenders_at_a_base(const std::vector<int>& hulls, bool attacker_looks, int size,
+                                                    const std::vector<std::string>& switches = {}, bool base = true) {
     EconomyState s = world();
     s.ships.w16(0, 0x65, 3);
     s.ships.w8(0, 0x10, 0);
     s.colonies.w8(0, 0, 1);
     s.colonies.w16(0, 2, 7);
-    s.colonies.w8(0, 0x136 + 40, 1);
+    s.colonies.w8(0, 0x136 + (base ? 40 : 27), 1);
     s.planets.w8(7, 5, size);
     s.num_colonies = 1;
     BattleFight f;
@@ -404,6 +405,7 @@ std::vector<std::array<int, 3>> defenders_at_a_base(const std::vector<int>& hull
     tc.num_stars = kStars;
     tc.num_players = 2;
     tc.viewer = attacker_looks ? 0 : 1;
+    tc.options = tactical_options_from(switches);
     const TacticalSetup t = tactical_setup(s, f, tc, TacticalCampaignEnv{});
     const RecordTable& S = t.state.combat.ships;
     std::vector<std::array<int, 3>> out;
@@ -454,6 +456,61 @@ TEST_CASE("many defenders at an orbital base stand where the original puts them,
             CHECK(sum == kSums.at(view).at(static_cast<std::size_t>(k)));
         }
     }
+}
+
+TEST_CASE("very large fleets at a colony stand on the map with the switch, elsewhere as in the original (#1680)",
+          "[sim][tactical]") {
+    constexpr int kColumns = 81, kRows = 68, kMiddle = 0x22;
+    const auto cells = [](int hull) { return hull == 0 ? 1 : hull < 3 ? 2 : 3; };
+    const auto outside = [&](const std::vector<std::array<int, 3>>& fleet) {
+        return std::ranges::count_if(
+            fleet, [&](const auto& s) { return s[1] + cells(s[0]) > kColumns || s[2] + cells(s[0]) > kRows; });
+    };
+    std::vector<int> found(28, 3);  // the original's own code puts two of these ships into column 82
+    found.insert(found.end(), 49, 1);
+    CHECK(outside(defenders_at_a_base(found, true, 4)) == 2);
+    CHECK(outside(defenders_at_a_base(found, true, 4, {"fix.combat.ships_on_the_map"})) == 0);
+    std::uint32_t random = 12345;
+    const auto pick = [&random](std::uint32_t n) {
+        random = random * 1664525U + 1013904223U;
+        return static_cast<int>((random >> 16) % n);
+    };
+    int moved = 0;
+    for (int k = 0; k < 400; ++k) {
+        const int size = k % 5;
+        const bool looks = k % 3 != 0;
+        const bool base = k % 4 != 0;
+        std::vector<int> hulls;
+        for (int i = 0, n = 60 + pick(40), large = pick(80); i < n; ++i) {
+            hulls.push_back(i < large ? 3 + pick(3) : pick(3));
+        }
+        CAPTURE(k, hulls.size());
+        const auto before = defenders_at_a_base(hulls, looks, size, {}, base);
+        const auto fleet = defenders_at_a_base(hulls, looks, size, {"fix.combat.ships_on_the_map"}, base);
+        REQUIRE(outside(fleet) == 0);
+        REQUIRE((fleet == before) == (outside(before) == 0));  // every other fleet stands where it stood
+        moved += fleet == before ? 0 : 1;
+        // Nobody stands on another ship, on the base or on the planet.
+        constexpr std::array<int, 5> kPlanet{3, 4, 6, 7, 8};
+        const int px = looks ? 0x37 + 10 : 0x19 - 0xF;
+        std::vector<std::array<int, 3>> places{{px, kMiddle, kPlanet.at(static_cast<std::size_t>(size))}};
+        if (base) {
+            places.push_back({looks ? px - 4 : px + 11, kMiddle + 1, 2});
+        }
+        for (const auto& s : fleet) {
+            places.push_back({s[1], s[2], cells(s[0])});
+        }
+        bool overlap = false;
+        for (std::size_t a = 0; a < places.size(); ++a) {
+            for (std::size_t b = a + 1; b < places.size(); ++b) {
+                const auto &p = places[a], &q = places[b];
+                overlap =
+                    overlap || (p[0] < q[0] + q[2] && q[0] < p[0] + p[2] && p[1] < q[1] + q[2] && q[1] < p[1] + p[2]);
+            }
+        }
+        REQUIRE_FALSE(overlap);
+    }
+    CHECK(moved > 0);
 }
 
 TEST_CASE("a battle worked out at once has a record for everybody, whatever the fleet (#1621)", "[sim][battles]") {
