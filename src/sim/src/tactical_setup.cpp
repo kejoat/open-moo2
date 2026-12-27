@@ -1007,7 +1007,9 @@ void Setup::deploy() {
                         d_down = 0x22;
                     }
                     d_up = s16(d_up - (cells + 1));
-                } while (!can_deploy(d_col, d_up, fixed));
+                    // Asked with the row of the next ship below, as the original does: a new column that begins with
+                    // a ship above the middle then leaves no place inside the base for the one below.
+                } while (!can_deploy(d_col, d_down, fixed));
                 S.w8(i, sf::grid_x, d_col);
                 S.w8(i, sf::grid_y, d_up);
             } else {

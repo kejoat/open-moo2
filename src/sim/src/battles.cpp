@@ -724,7 +724,15 @@ int BattleSearch::one_battle(int star, int attacker, int side, int planet, int f
     collect_ships(star, attacker, defender, fa, fd);
     const int r = dispatch(attacker, fa, defender, fd, star, colony, flag);
     if (planet != -1) {
+        const int before = colony;
         colony = s_.planets.i16(planet, 0);  // read again, as the original: the battle may have destroyed the colony
+        // The original goes on counting it, so the side's ships stay as if it had a colony here.
+        if (fix_lost_colony_retreat && before != -1 && colony == -1 && !lay.special(defender) &&
+            presence.at(star, defender, 7) > 0) {
+            --presence.at(star, defender, 7);
+            OPENMOO2_LOG_DEBUG("sim", "battle at star {}: side {} has lost colony {}, {} left there", star, defender,
+                               before, presence.at(star, defender, 7));
+        }
     }
     auto& np = presence.nonplayer.at(static_cast<std::size_t>(star));
     const auto clear_side = [&np, &lay](int s) {
@@ -1174,7 +1182,7 @@ int with_campaign_combat(EconomyState& st, int num_stars, int tactical_off, cons
     h.relations = [&lend, &env](int amount, int a, int b, int kind, int star, int flag) {
         lend([&] { env.relations(amount, a, b, kind, star, flag); });
     };
-    h.monster = [&env](int side, int x, int other) { env.monster(side, x, other); };
+    h.monster = [&lend, &env](int side, int x, int other) { lend([&] { env.monster(side, x, other); }); };
     h.message = [&env](int a, int b, int star, int flags, int result) { env.message(a, b, star, flags, result); };
     h.summary = [&env](const CombatSummary& s) { env.summary(s); };
     h.destroy_colony = [&lend, &env](int colony) { lend([&] { env.destroy_colony(colony); }); };

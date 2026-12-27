@@ -11,6 +11,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/battles.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/events.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "tactical_cases.inc"
@@ -161,4 +162,54 @@ TEST_CASE("13 empires: the ships of empire 11 stay its own when one of them is d
     CHECK(owner_after_loss(11) == 11);
     CHECK(owner_after_loss(5) == 5);
     CHECK(owner_after_loss(kLayout13.code(SpecialOwner::monster_2)) == 3);  // what the monster has taken goes back
+}
+
+TEST_CASE("13 empires: a monster beaten in a battle worked out at once is told with the game's own tables (#1634)",
+          "[sim][battles]") {
+    for (const bool wide : {false, true}) {
+        for (const bool attacks : {false, true}) {
+            CAPTURE(wide, attacks);
+            EconomyState s = world(wide);
+            const EmpireLayout& lay = wide ? kLayout13 : kLayout8;
+            const int monster = lay.code(SpecialOwner::monster_1);
+            const int empire = wide ? 12 : 1;
+            for (int tech = 0; tech < 0xD4; ++tech) {
+                s.players.w8(empire, 0x117 + tech, 3);
+            }
+            for (int i = 1; i <= 40; ++i) {
+                for (int k = 0; k < s.ships.record_size(); ++k) {
+                    s.ships.w8(i, k, s.ships.u8(0, k));
+                }
+                s.ships.w8(i, 0x10, 5);
+                s.ships.w8(i, 0x63, empire);
+            }
+            s.num_ships = 41;
+            s.ships.w8(0, 0x10, 0);
+            s.ships.w8(0, 0x63, monster);
+            for (int i = 0; i <= 40; ++i) {
+                s.ships.w16(i, 0x65, 2);
+            }
+            BattleFight f;
+            f.star = 2;
+            f.attacker = attacks ? monster : empire;
+            f.defender = attacks ? empire : monster;
+            for (int i = 1; i <= 40; ++i) {
+                (attacks ? f.fd : f.fa).push_back(i);
+            }
+            (attacks ? f.fa : f.fd).push_back(0);
+            RecordTable events(10, 40);
+            int told = 0;
+            CampaignCombatEnv hooks;
+            hooks.monster = [&](int side, int planet, int winner) {
+                ++told;
+                CHECK(side == monster);
+                CHECK(winner == empire);
+                CHECK(s.players.count() == (wide ? wide::kSlots : 8));
+                monster_event(events, layout_of(s.players), side, planet, winner, -1);
+            };
+            (void)campaign_strategic_combat(s, f, kStars, 1, rules().combat, rules().design, hooks);
+            CHECK(told == 1);
+            CHECK(events.i16(19, 5) == empire);  // the slot of this kind of monster names who beat it
+        }
+    }
 }
