@@ -44,6 +44,9 @@ std::unique_ptr<Table> open(const Given& given, Rules rules, const Edit& base, c
         t->session.sidecar->options =
             sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake, sim::RulePreset::recommended);
         REQUIRE_FALSE(t->session.sidecar->options.empty());
+    } else {
+        // The original names an unknown star in the planets list; this fault has a switch of its own (#1483).
+        t->session.sidecar->options = {"fix.ui.unexplored_star_name"};
     }
     for (const Secret& secret : changes) {
         std::ranges::move(secrets::journal_of(secret, *t->session.save), std::back_inserter(t->session.journal));
