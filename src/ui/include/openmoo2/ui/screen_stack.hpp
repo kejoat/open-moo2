@@ -155,7 +155,7 @@ private:
     // Whether the canvas has a size the player has chosen and this screen shows more by it.
     [[nodiscard]] bool at_chosen(const Screen& base) const noexcept;
     void tick_under_box();  // the screen below a live box goes on
-    void tell_boxes();      // every screen hears which live box is right above it
+    void tell_boxes();      // every screen hears which live box is right above it, and of a fade-out
     // The screen that has the button under a canvas pixel, and the button in that screen's coordinates.
     struct Held {
         const Screen* screen = nullptr;

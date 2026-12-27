@@ -282,6 +282,9 @@ public:
     [[nodiscard]] virtual bool takes_menu_place() const noexcept { return false; }
     [[nodiscard]] virtual bool gives_place() const noexcept { return false; }
     [[nodiscard]] bool place_taken() const noexcept { return place_taken_; }
+    // By the screen stack: the picture fades out. As in the original it stands still then, whatever the click that
+    // ended the screen has changed (docs/re/new-game.md "Fades between screens").
+    void set_fading_out(bool on) noexcept { fading_out_ = on; }
     // By the screen stack: what is right above this screen.
     void set_box_above(const Screen* above) {
         covered_ = above != nullptr;
@@ -431,6 +434,8 @@ protected:
 
     [[nodiscard]] const std::optional<LiveBox>& box_above() const noexcept { return box_above_; }
 
+    [[nodiscard]] bool fading_out() const noexcept { return fading_out_; }
+
     // True while another screen lies on this one.
     [[nodiscard]] bool covered() const noexcept { return covered_; }
     [[nodiscard]] bool disabled_by_box() const noexcept { return disabled_; }
@@ -439,6 +444,7 @@ protected:
 
 private:
     bool system_pointer_ = false;
+    bool fading_out_ = false;
     std::optional<LiveBox> box_above_{};
     bool covered_ = false;
     bool place_taken_ = false;
