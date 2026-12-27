@@ -99,8 +99,10 @@ constexpr std::array<GalaxySetting, 11> kSettings{{
      7},
     {"Home systems",
      "Heimatsysteme",
-     "How many planets every home system is sure to have. In the original it can end with only two.",
-     "Wie viele Planeten jedes Heimatsystem sicher hat. Im Original können es nur zwei sein.",
+     "How many planets every home system is sure to have. In the original it can be only one. With the bug fix "
+     "\"Guaranteed planets in home systems\" there are at least two.",
+     "Wie viele Planeten jedes Heimatsystem sicher hat. Im Original kann es nur einer sein. Mit der Korrektur "
+     "\"Garantierte Planeten in Heimatsystemen\" sind es mindestens zwei.",
      "How many planets a home system has. A click takes the next step.",
      "Wie viele Planeten ein Heimatsystem hat. Ein Klick nimmt die nächste Stufe.",
      {{{"", "original", "Original"},
