@@ -50,6 +50,9 @@ struct ResearchRules {
     bool fix_turns_shown = false;
     // opt.research.keep_surplus: what lies beyond the cost waits for the next field (#706).
     bool keep_surplus = false;
+    // opt.research.repeat_each_tech: a race without the Free-research pick keeps a field as its target until all of its
+    // technologies are gained; each breakthrough gives only the chosen one (#1692).
+    bool repeat_each_tech = false;
     // opt.research.dearer_late_fields: every level of a repeatable field costs `hyper_step` more (#1016).
     bool dearer_late_fields = false;
     std::int32_t hyper_step = 0;  // extra cost of a repeatable field per completion

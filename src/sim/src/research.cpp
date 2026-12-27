@@ -380,7 +380,22 @@ std::optional<bool> Research::check_breakthrough(int player) {
     if (static_cast<int>(s_.rng.rnd(100)) <= chance) {
         set_u8(player, kOffPending, 1);
         s_.players.w32(player, kOffAcc, 0);
-        if (!complete_field(player, tgt, 0)) {
+        // opt.research.repeat_each_tech (#1692): while other technologies of the field stay open, a race without the
+        // Free-research pick gets only the chosen one and keeps the field as its goal.
+        const int chosen_app = u8(player, kOffTargetApp);
+        bool other_open = false;
+        for (int slot = 0; slot < 4; ++slot) {
+            const int a = r_.field_apps[static_cast<std::size_t>(tgt)][static_cast<std::size_t>(slot)];
+            other_open = other_open || (a > 0 && a != chosen_app && app_state(player, a) == 1);
+        }
+        const bool repeat = r_.repeat_each_tech && u8(player, kOffFreeResearch) == 0 && tgt < kFirstRepeatField &&
+                            !is_special_field(tgt) && other_open;
+        if (repeat) {
+            OPENMOO2_LOG_DEBUG("sim", "empire {}: field {} stays the goal, app {} is gained", player, tgt, chosen_app);
+            if (!gain_app(player, chosen_app)) {
+                return std::nullopt;
+            }
+        } else if (!complete_field(player, tgt, 0)) {
             return std::nullopt;
         }
         if (r_.keep_surplus) {  // opt.research.keep_surplus: waits for the next target (at most one breakthrough a

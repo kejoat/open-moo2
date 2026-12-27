@@ -109,7 +109,9 @@ public:
     [[nodiscard]] bool complete_field(int player, int f, int every);
     // One turn of research of one player: collects the points and draws once when a target is set. nullopt = the
     // original would not terminate; otherwise true on a breakthrough, which takes all points; with
-    // ResearchRules::keep_surplus only the cost of the field, the rest counts for the next one.
+    // ResearchRules::keep_surplus only the cost of the field, the rest counts for the next one. With
+    // ResearchRules::repeat_each_tech a race without the Free-research pick gets only the chosen app while other apps
+    // of the field stay open; the field stays the goal.
     [[nodiscard]] std::optional<bool> check_breakthrough(int player);
 
     // ---- choices (section 4) ----
