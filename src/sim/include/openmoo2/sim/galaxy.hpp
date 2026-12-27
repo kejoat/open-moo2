@@ -63,7 +63,8 @@ struct Galaxy {
 };
 
 // Has the galaxy the wide shape of a Remake game (`opt.galaxy.shape_*`, #432)? The original's maps are 1.27 times as
-// wide as high, the wide ones 1.82, 2.48 and 3.87 times (#1083).
+// wide as high, the wide ones 1.80, 2.54 and 2.87 times (#1683), those made until 2026-12-27 1.82, 2.48 and 3.87 times
+// (#1083).
 [[nodiscard]] constexpr bool wide_galaxy(std::int32_t width, std::int32_t height) noexcept {
     return width * 10 > height * 15;
 }

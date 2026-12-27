@@ -549,7 +549,8 @@ can.
   with `"seed": "random"` improves one that can be settled (#1485, [`rule-options.md`](rule-options.md) "The planet near each home").
 - **The shape of the galaxy** is named by the author (`opt.galaxy.shape_16_9`, `_21_9`, `_32_9`). The names of before (`opt.galaxy.wide`,
   `_21_9`, `_32_9`) stay valid and give the map of before, with the original's number of stars (#1430). In a map with a fixed seed the shapes of today
-  are as high as the original's and only wider, as they were first made; with `"seed": "random"` they have the form of the window (#1683, [`large-galaxies.md`](large-galaxies.md)).
+  are as high as the original's and only wider, as they were first made; with `"seed": "random"` they have the form of the window (#1683, [`large-galaxies.md`](large-galaxies.md)). Such a map is made anew when the
+  player tries it again, so in a run that began with a version from before that a second try of a wide map gives another galaxy than the first.
 - **Loss of money** stops at 0; an empire in debt loses nothing more. **An event's `end_map`** counts before goals and
   failures of the same turn.
 - **No hall of fame** for a campaign; the campaign's own best list is step 12. "Play on" after a victory and the change of the
