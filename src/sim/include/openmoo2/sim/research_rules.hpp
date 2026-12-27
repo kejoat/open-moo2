@@ -53,6 +53,8 @@ struct ResearchRules {
     // opt.research.repeat_each_tech: a field stays open until a race without the Free-research pick has all of its
     // technologies; every breakthrough gives one, then the empire chooses again (#1692).
     bool repeat_each_tech = false;
+    // opt.research.repeat_each_tech_half, with the one above: every further technology of a field costs half its price.
+    bool half_further = false;
     // opt.research.dearer_late_fields: every level of a repeatable field costs `hyper_step` more (#1016).
     bool dearer_late_fields = false;
     std::int32_t hyper_step = 0;  // extra cost of a repeatable field per completion
