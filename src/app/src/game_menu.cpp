@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/menus.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/game_format.hpp"
@@ -22,6 +23,7 @@
 #include "shown_names.hpp"
 
 namespace openmoo2::app {
+namespace fs = std::filesystem;
 namespace {
 
 // H strings of the game menu (docs/re/game-menu.md "Texts").
@@ -229,6 +231,39 @@ void remember_slot(Session& session, int number) {
     }
 }
 
+// The same before another save is loaded (#1605). When slot 10 itself is to be loaded, the second place failed.
+std::string load_words(const Session& session, const fs::path& next) {
+    const fs::path& dir = !session.auto_save_dir.empty() ? session.auto_save_dir : session.save_dir;
+    const bool ten = same_file(next, game_save_path(session, dir, std::format("SAVE{}", kAutoSaveSlot)));
+    const std::string why = ten ? file_not_saved_text(session, game_save_path(session, dir, kClosedSaveName))
+                                : auto_not_saved_text(session);
+    return std::format("{} {}", render::utf8_to_font_text(why), own_text(session, "Load anyway?", "Trotzdem laden?"));
+}
+
+// Writes the auto-save of a game that is left by a button of the menu. The error text; empty also when there was
+// nothing to save. `next`: the save that is loaded then; it stays as it is.
+std::string save_the_game_left(const Options& options, Session& session, const fs::path& next = {}) {
+    if (!session.in_game || campaign_forbids_saving(session) ||
+        (run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty())) {
+        return {};
+    }
+    if (nothing_played(session)) {
+        OPENMOO2_LOG_INFO("app", "leaving: nothing was played since {} was loaded, nothing is written",
+                          log::path_str(session.own_files->loaded_from));
+        return {};
+    }
+    session.own_files->waited_for.clear();  // here a moment of waiting is worth it again
+    std::string err = write_auto_save(session, next);
+    if (err.empty()) {
+        if (next.empty()) {  // else the slot that is loaded is the one used last
+            remember_slot(session, kAutoSaveSlot);
+        }
+    } else {
+        OPENMOO2_LOG_WARN("app", "leaving the game: {}", err);
+    }
+    return err;
+}
+
 // Loads a slot; a failure is a notice. `several`: from the list for several people.
 ui::Transition load_slot(const Options& options, Session& session, const SaveSlot& slot, bool own,
                          bool several = false) {
@@ -310,7 +345,15 @@ ui::GameMenuActions load_actions(const Options& options, Session& session,
                           own_text(session, "This is a game for one player. LOAD GAME in the main menu opens it.",
                                    "Das ist ein Spiel für eine Person. SPIEL LADEN im Hauptmenü öffnet es."));
         }
-        return load_slot(options, session, l.slots[row], l.kind == SaveListKind::own, several);
+        const auto load = [&options, &session, slot = l.slots[row], own = l.kind == SaveListKind::own, several] {
+            return load_slot(options, session, slot, own, several);
+        };
+        // From the menu of a running game: the Remake saves that one first, the original loses it (#1605).
+        if (session.in_game && !as_the_original(session) &&
+            !save_the_game_left(options, session, l.slots[row].file).empty()) {
+            return question(session, load_words(session, l.slots[row].file), load);
+        }
+        return load();
     };
     actions.not_loadable = [&session, shown, art, several, load = actions.load](std::size_t list, std::size_t row) {
         SaveSlot& slot = (*shown)[list].slots[row];
@@ -321,28 +364,6 @@ ui::GameMenuActions load_actions(const Options& options, Session& session,
         return not_loadable(session, art, slot);
     };
     return actions;
-}
-
-// Writes the auto-save of a game that is left by a button of the menu. The error text; empty also when there was
-// nothing to save.
-std::string save_the_game_left(const Options& options, Session& session) {
-    if (!session.in_game || campaign_forbids_saving(session) ||
-        (run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty())) {
-        return {};
-    }
-    if (nothing_played(session)) {
-        OPENMOO2_LOG_INFO("app", "leaving: nothing was played since {} was loaded, nothing is written",
-                          log::path_str(session.own_files->loaded_from));
-        return {};
-    }
-    session.own_files->waited_for.clear();  // here a moment of waiting is worth it again
-    std::string err = write_auto_save(session);
-    if (err.empty()) {
-        remember_slot(session, kAutoSaveSlot);
-    } else {
-        OPENMOO2_LOG_WARN("app", "leaving the game: {}", err);
-    }
-    return err;
 }
 
 // "New game": the options screen over a fresh main menu.

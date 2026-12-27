@@ -88,8 +88,10 @@ inline constexpr std::string_view kRulesOrder = "rules";
 [[nodiscard]] std::filesystem::path next_kept_file(const std::filesystem::path& dir);
 
 // A copy of a file with its companion beside it with kBackupSuffix, then `.backup-2` and so on up to ten; then the
-// oldest but the first makes room. False = it cannot be made.
-[[nodiscard]] bool keep_as_backup(const std::filesystem::path& file);
+// oldest but the first makes room, never `spared`. False = it cannot be made.
+[[nodiscard]] bool keep_as_backup(const std::filesystem::path& file, const std::filesystem::path& spared = {});
+// Whether both name the same file; an empty one names none.
+[[nodiscard]] bool same_file(const std::filesystem::path& a, const std::filesystem::path& b);
 
 // Whether a file holds, byte for byte, what the session has written there or loaded from there (#580).
 [[nodiscard]] bool still_holds(const Session& session, const std::filesystem::path& file);
