@@ -5,6 +5,8 @@
 #include "openmoo2/content/first_start.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
+#include <fstream>
 
 #include "../app/first_start_fixture.hpp"
 #include "openmoo2/content/importer.hpp"
@@ -122,4 +124,30 @@ TEST_CASE("check source: a disc image is read through a scratch folder that is r
     const c::SourceCheck broken = c::check_source({c::SourceKind::disc_image, root / "nothing.iso", "test"}, table, po);
     CHECK_FALSE(broken.readable);
     CHECK_FALSE(broken.error.empty());
+}
+
+TEST_CASE("first start: what a killed import has unpacked goes before the next image is unpacked (#1531)",
+          "[content][first-start]") {
+    const auto root = openmoo2::test::unique_root("moo2-first-start-scratch");
+    fs::remove_all(root);
+    fs::create_directories(root);
+    const auto table = fx::fake_table();
+    fx::make_disc_image(root / "game.iso");
+    c::PrepareOptions po;
+    po.scratch_dir = root / "scratch";
+    const auto leave = [&](const std::string& name, int hours) {
+        fs::create_directories(po.scratch_dir / name / "SUB");
+        std::ofstream(po.scratch_dir / name / "SUB" / "A.LBX") << "x";
+        fs::last_write_time(po.scratch_dir / name, fs::file_time_type::clock::now() - std::chrono::hours(hours));
+    };
+    leave("openmoo2-disc-1", 48);
+    leave("openmoo2-patch-1", 48);
+    leave("openmoo2-disc-2", 2);  // may belong to a program that runs now
+    leave("somebody-else", 48);
+    const c::SourceCheck r = c::check_source({c::SourceKind::disc_image, root / "game.iso", "test"}, table, po);
+    REQUIRE(r.readable);
+    CHECK_FALSE(fs::exists(po.scratch_dir / "openmoo2-disc-1"));
+    CHECK_FALSE(fs::exists(po.scratch_dir / "openmoo2-patch-1"));
+    CHECK(fs::exists(po.scratch_dir / "openmoo2-disc-2" / "SUB" / "A.LBX"));
+    CHECK(fs::exists(po.scratch_dir / "somebody-else" / "SUB" / "A.LBX"));
 }

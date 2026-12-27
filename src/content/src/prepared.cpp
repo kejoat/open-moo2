@@ -5,12 +5,14 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <format>
 #include <fstream>
 #include <numeric>
 #include <random>
 #include <set>
 #include <span>
+#include <vector>
 
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -60,6 +62,38 @@ std::string unique_suffix() {
     static std::atomic<unsigned> counter{0};
     std::random_device rd;
     return std::format("{:08x}{:x}", rd(), counter.fetch_add(1));
+}
+
+constexpr std::string_view kDiscFolder = "openmoo2-disc-";
+constexpr std::string_view kPatchFolder = "openmoo2-patch-";
+
+// Removes our scratch folders that a killed program has left (#1531). One of the last day may belong to another
+// program that runs now, and one made since this program first unpacked something is its own.
+void remove_old_scratch(const fs::path& base) {
+    using Clock = fs::file_time_type::clock;
+    static const fs::file_time_type first_use = Clock::now();
+    const fs::file_time_type limit = std::min<fs::file_time_type>(first_use, Clock::now() - std::chrono::hours(24));
+    std::vector<fs::path> old;
+    std::error_code ec;
+    for (fs::directory_iterator it(base, ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string name = to_utf8(it->path().filename());
+        std::error_code e;
+        if ((name.starts_with(kDiscFolder) || name.starts_with(kPatchFolder)) &&
+            it->symlink_status(e).type() == fs::file_type::directory && fs::last_write_time(it->path(), e) < limit &&
+            !e) {
+            old.push_back(it->path());
+        }
+    }
+    for (const fs::path& folder : old) {
+        std::error_code e;
+        fs::remove_all(folder, e);
+        if (e) {
+            OPENMOO2_LOG_WARN("content", "cannot remove the old scratch folder '{}': {}", log::path_str(folder),
+                              e.message());
+        } else {
+            OPENMOO2_LOG_INFO("content", "'{}' of an import that was broken off is removed", log::path_str(folder));
+        }
+    }
 }
 
 // Refuses what no copy of the game unpacks to, or what the disk has no room for, before a file is written (#1050).
@@ -136,11 +170,12 @@ fs::path extract_archive(const fs::path& given, const PrepareOptions& options) {
                           "archive-no-lbx", {to_utf8(given), std::to_string(zip->entries().size())});
     }
     const fs::path base = options.scratch_dir.empty() ? default_scratch_dir() : options.scratch_dir;
+    remove_old_scratch(base);
     check_room(given, base, wanted.size(),
                std::accumulate(wanted.begin(), wanted.end(), std::uint64_t{0},
                                [](std::uint64_t n, const f::ZipEntry* e) { return n + e->size; }),
                options, "archive-invalid");
-    const fs::path staging = base / ("openmoo2-patch-" + unique_suffix());
+    const fs::path staging = base / (std::string(kPatchFolder) + unique_suffix());
     std::error_code ec;
     fs::create_directories(staging, ec);
     if (ec) {
@@ -289,11 +324,12 @@ PreparedSource prepare_source(const fs::path& given, const PrepareOptions& optio
     }
 
     const fs::path base = options.scratch_dir.empty() ? default_scratch_dir() : options.scratch_dir;
+    remove_old_scratch(base);
     check_room(given, base, wanted.size(),
                std::accumulate(wanted.begin(), wanted.end(), std::uint64_t{0},
                                [](std::uint64_t n, const f::IsoFile* e) { return n + e->size; }),
                options, "disc-image-invalid");
-    const fs::path staging = base / ("openmoo2-disc-" + unique_suffix());
+    const fs::path staging = base / (std::string(kDiscFolder) + unique_suffix());
     fs::create_directories(staging, ec);
     if (ec) {
         throw ImportError("io-error",
