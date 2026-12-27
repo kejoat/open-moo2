@@ -100,7 +100,7 @@ While TURN is marked (steps 12, 14, 17, 22) the box also leaves the player's fly
 the flight is the one thing that happens then.
 
 **When something comes in between:** a window the step says nothing about reacts as always and has no box, then the step goes on. A screen that is not on
-the way marks its own way back. NO at the colony question, or the closed choice of the target: TURN is marked, and the game asks again next turn. Every shot missed:
+the way marks its own way back, and the box names the button by its word (#1808). NO at the colony question, or the closed choice of the target: TURN is marked, and the game asks again next turn. Every shot missed:
 DONE is marked and the next ship goes on.
 
 ## Measured
