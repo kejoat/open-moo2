@@ -2183,6 +2183,9 @@ ui::Transition star_popup(Session& session, std::size_t star, render::Point orig
     session.shown_star = static_cast<std::int16_t>(star);
     auto popup = std::make_unique<ui::StarSystemPopup>(std::move(*popup_art), origin,
                                                        [&session](std::uint16_t colony) -> ui::Transition {
+                                                           if (auto notice = outpost_notice(session, colony)) {
+                                                               return std::move(*notice);
+                                                           }
                                                            auto screen = open_colony_screen(session, colony);
                                                            if (!screen) {
                                                                OPENMOO2_LOG_WARN("app", "{}", screen.error());
@@ -2204,6 +2207,7 @@ ui::Transition star_popup(Session& session, std::size_t star, render::Point orig
 ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, const sim::ColoniseQuestion& q);
 ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_to_map = false);
 bool landed_from_map(const Session& session, std::uint16_t planet);
+bool outpost_names_star(const Session& session);
 ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map);
 
 // Numbers in the player's string files (E, H, R).
@@ -2668,9 +2672,11 @@ std::unique_ptr<ui::Screen> star_choice(Session& session, ui::GalaxyMapScreen& m
                 // The other finished bases found no planet any more: 1.31 pays them back without a word.
                 session.pending_reports.push_back(bases_scrapped_text(session, q.star, r.bc));
             }
-            if (planet >= 0 && !q.outpost) {
+            if (planet >= 0 && (!q.outpost || outpost_names_star(session))) {
                 session.pending_landing = static_cast<std::uint16_t>(planet);
-                start_new_colony(session, *session.pending_landing);
+            }
+            if (planet >= 0 && !q.outpost) {
+                start_new_colony(session, static_cast<std::uint16_t>(planet));
             }
             map.set_start_prompt([&session](ui::GalaxyMapScreen& self) { return turn_prompt(session, self); });
         } else if (no_room_to_settle(session, r)) {
@@ -2739,8 +2745,10 @@ ui::Transition colonise_question(Session& session, ui::GalaxyMapScreen& map, con
         }
         // A colony YES shows the landing scene, the star name prompt and the colony screen first (a report of the
         // arrival follows when the colony screen is left, verified 2026-12-17).
-        if (yes && !q.outpost) {
+        if (yes && (!q.outpost || outpost_names_star(session))) {
             session.pending_landing = q.planet;
+        }
+        if (yes && !q.outpost) {
             start_new_colony(session, q.planet);
         }
         // The question after this one (or the research box) follows on the next tick of the map.
@@ -2793,6 +2801,7 @@ ui::Transition engage_from_panel(Session& session, const std::string& name, ui::
 ui::Transition unload_from_panel(Session& session, const std::string& name, ui::GalaxyMapScreen& map,
                                  render::Point anchor, const ui::FleetPanel& panel) {
     constexpr std::uint8_t kTransportKind = 2;
+    // In the order of the panel's cells: so they land (docs/re/fleet-panel.md, #1652).
     std::vector<std::uint16_t> ships;
     for (const std::uint16_t slot : panel.marked_slots()) {
         if (std::ranges::any_of(panel.view().ships,
@@ -2807,7 +2816,6 @@ ui::Transition unload_from_panel(Session& session, const std::string& name, ui::
         return note_box(session, h_text_of(session, fixed ? kHNoTransport : kHMultiPlayer), ui::kNoticeMapShift);
     }
     OPENMOO2_LOG_DEBUG("app", "unload_from_panel: {} marked transports at star {}", ships.size(), panel.view().star);
-    std::ranges::sort(ships);  // the original unloads in table order
     const std::uint16_t star = panel.view().star;
     const std::vector<std::uint16_t> fleet = panel.slots();
     auto reopen = [&session, name, &map, anchor, place = panel.place(), fleet] {
@@ -2945,7 +2953,7 @@ ui::Transition settle_from_panel(Session& session, const std::string& name, ui::
                     boxes->notice, boxes->fonts, no_room_text(session, false), ui::kNoticeTextBaseMap));
             }
         }
-        if (r.ok() && !outpost) {
+        if (r.ok() && (!outpost || outpost_names_star(session))) {
             ui::Transition landing = landing_scene(session, planet, true);
             if (landing.next) {
                 return ui::Transition::replace(std::move(landing.next));
@@ -3009,6 +3017,12 @@ bool landed_from_map(const Session& session, std::uint16_t planet) {
            save::colony_notice(*session.save, session.save->planets[planet].colony) == save::kNoticeFounded;
 }
 
+// Whether the star's name is asked for after an outpost was founded, too: in the original only with the animations off
+// (docs/re/colonise-question.md, #1640). Classic does the same; the Remake asks after a colony alone.
+bool outpost_names_star(const Session& session) {
+    return session.program_is_classic() && !session.options.animations;
+}
+
 // The landing scene of the colony on `planet` (docs/re/colonise-question.md "The landing scene"): the scene, then,
 // when this colony is the only colonised body of the star, the star name prompt (ACCEPT sends NameStar), then the
 // colony screen with the notice of the new colony. With the "animations" switch of the GAME menu off there is no scene:
@@ -3026,6 +3040,12 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
     const std::uint16_t colony = p.colony;
     const std::uint8_t star = p.star;
     const save::Colony& c = session.save->colonies[colony];
+    if (c.raw[save::kColonyOutpostOffset] != 0) {  // an outpost has no scene and no screen: only the question
+        if (!outpost_names_star(session)) {        // switched over since, by a save that was loaded
+            return ui::Transition::stay();
+        }
+        back_to_map = true;
+    }
     const std::uint8_t climate = c.raw[kColonyClimateOffset];
     const std::string planet_name = planet_display_name(session, star, planet);
     ui::LandingFacts facts{.planet_name = planet_name,
