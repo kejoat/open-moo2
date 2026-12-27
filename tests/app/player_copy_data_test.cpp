@@ -64,9 +64,6 @@ void compare(const Given& given, std::uint16_t person, const Edit& edit, bool cl
     REQUIRE_FALSE(own.empty());
     for (same_view::Place& place :
          same_view::places(own.front(), static_cast<std::int16_t>(secrets::unknown_star(*game, 0)))) {
-        if (place.name == "colonies") {
-            continue;  // its map names every star (#1475); to be taken out with that repair
-        }
         if (!clicks) {
             place.clicked = {0, 0, 0, 0};
             place.hover = 2 * place.hover;
