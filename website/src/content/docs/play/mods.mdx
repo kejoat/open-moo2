@@ -20,7 +20,8 @@ council meets. Mods belong to the Remake. Classic is the original game and has n
 | Linux | `~/.local/share/OpenMOO2/mods` |
 | Portable version | the folder `mods` in `userdata` beside the program |
 
-2. Open the window **Mods**: in the main menu (key D) or in the menu of a running game (key M). When it is empty, it names the folder.
+2. Open the window **Mods**: in the main menu (key D) or in the menu of a running game (key M). When it is empty, it names the folder; if
+   there is no such folder yet, it makes it.
 3. Click the switch in front of the mod.
 4. Begin a **new game**. The Rules window names the mods that count.
 
@@ -31,7 +32,8 @@ A mod counts from the next new game on. The game you are playing keeps its own r
 - The signs at the right say what is in a mod: rules, names, sounds, pictures. For now only the rules count; a mod with the others works, but
   without them.
 - Below the list stands what the chosen mod does. DETAILS shows who made it, its licence, every note, and its check number.
-- **A dimmed mod does not work.** The text says why: a mistake in the file, it needs a newer version of the game, or scripts, which come later.
+- **A dimmed mod does not work.** The text says why: a mistake in the file, a wrong name (some programs save it as `.ommod.zip`), it needs a
+  newer version of the game, or scripts, which come later. While it is switched on, every new game names it.
 - UP and DOWN change the order. When two mods want the same number, the **lower one wins**; the text says so.
 - Keys: arrows choose, Enter switches, Shift with an arrow moves the mod, Escape goes back.
 
@@ -42,8 +44,8 @@ A mod may need another one, or not go together with it. Then it does not count, 
 The save holds the changed numbers itself. You can delete a mod, change it or take a newer version: a game that has begun goes on as before,
 also on the computer of a friend who does not have the mod. Only Classic refuses such a game, because it has no mods. In the load list the word "Mods" stands behind the date of such a game.
 
-A new version of a mod counts for the next new game, once you have switched it on again. When a mod that is switched on is gone or has changed,
-the next new game says so once.
+A new version of a mod counts for the next new game, once you have switched it on again. It keeps its place in the list. When a mod that is
+switched on is gone or has changed, the next new game says so once.
 
 ## Is it safe?
 
@@ -57,4 +59,4 @@ the next new game says so once.
 It takes ten minutes and a text editor: [the guide for authors](https://github.com/kejoat/open-moo2/blob/main/docs/modding/README.md). An example is part of the
 sources.
 
-<PageNotes checked="in OpenMOO2 (2026-12-26)." words="mod, mods, ommod, modding, change the rules, install a mod, load order, conflict, folder, check number, hash, SHA-256" />
+<PageNotes checked="in OpenMOO2 (2026-12-27)." words="mod, mods, ommod, modding, change the rules, install a mod, load order, conflict, folder, check number, hash, SHA-256" />
