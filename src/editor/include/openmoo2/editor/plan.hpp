@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// A campaign as the guide of the editor shows it (docs/design/campaign-editor-steps.md sections 1 and 4, #1638): one
+// map and one ending. It is only another way to look at the document: read_plan() takes it out of the files,
+// change_plan() writes what differs back as one step to undo, and whatever else stands in the files stays as it is.
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/core/expected.hpp"
+#include "openmoo2/editor/document.hpp"
+#include "openmoo2/editor/storage.hpp"
+#include "openmoo2/sim/mission.hpp"
+
+namespace openmoo2::editor {
+
+// What an opponent begins with: without its first ships, as in every game, or with a second colony ship and money.
+enum class Strength : std::uint8_t { weak, equal, strong };
+inline constexpr std::size_t kStrengths = 3;
+
+struct Rival {
+    std::string id{};
+    int race = -1;  // -1 = drawn by lot
+    Strength strength = Strength::equal;
+    int home = -1;  // its star; only a strong one needs it, for its ships
+    friend bool operator==(const Rival&, const Rival&) = default;
+};
+inline constexpr std::size_t kMostRivals = 3;
+
+// The six cards of the page "What is there to do?".
+enum class Card : std::uint8_t {
+    hold,     // `count` systems, `hold` turns in a row
+    settle,   // a colony at `star`
+    destroy,  // the empire `rival`
+    ally,     // `treaty` with `rival`
+    survive,  // until turn `count`
+    money,    // `count` BC
+    by_hand,  // a goal somebody wrote into the file: it is shown and can be taken out, nothing else
+};
+inline constexpr std::size_t kCards = 6;
+
+struct Task {
+    std::string id{};
+    Card card = Card::hold;
+    bool must = true;
+    int count = 1;
+    int hold = 1;
+    int until = 0;        // the last turn, 0 = no limit
+    int star = -1;        // settle: where
+    std::string place{};  // the id of that place
+    std::string name{};   // and what the author calls it
+    std::string rival{};  // the id of an opponent
+    sim::TreatyKind treaty = sim::TreatyKind::alliance;
+    friend bool operator==(const Task&, const Task&) = default;
+};
+inline constexpr std::size_t kMostTasks = 5;  // as many as the page has room for
+inline constexpr int kMostTurns = 999, kMostMoney = 99999, kMostSystems = 72;
+
+struct Plan {
+    std::string language = "en";  // of the author's words
+    std::string title{};
+    int race = 0;  // the player's
+    int size = 0;  // of the galaxy, 0 small .. 3 huge
+    std::uint32_t seed = 0;
+    std::string fingerprint{};
+    std::vector<Rival> rivals{};
+    std::vector<Task> tasks{};
+    std::string begin{}, end{};  // what stands in the box before the map and after the victory
+    friend bool operator==(const Plan&, const Plan&) = default;
+};
+
+// A document with this plan and nothing else, without a step to undo. `id` = "own.something", which nobody sees and
+// which never changes. The error: why the plan makes no campaign.
+[[nodiscard]] Expected<Document, std::string> new_document(const Plan& plan, std::string_view id = "own.campaign");
+
+// The plan of a document. The error says, for its author, why the guide cannot show it: it has more than one map, or
+// something the guide would lose.
+[[nodiscard]] Expected<Plan, Words> read_plan(const Document& document);
+// Makes the document say what `to` says, as one step with this name; nothing happens when it does already.
+[[nodiscard]] ChangeResult change_plan(Document& document, std::string step, const Plan& to);
+
+// Where the words stand, for Document::type.
+[[nodiscard]] Path title_path(const Document& document);
+[[nodiscard]] Path begin_path(const Document& document);
+[[nodiscard]] Path end_path(const Document& document);
+[[nodiscard]] Path name_path(const Document& document, std::string_view place);
+
+// The id for the next thing of a kind: "rival", "rival_2" ...
+[[nodiscard]] std::string free_id(std::string_view base, const std::vector<std::string>& taken);
+
+}  // namespace openmoo2::editor
