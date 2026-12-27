@@ -46,6 +46,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
 
@@ -95,6 +96,7 @@ struct Way {
     Start start = Start::menu;
     std::size_t number = 0;  // the case of the list
     std::vector<Step> steps{};
+    render::Size canvas{};  // {} = the original's size
 };
 
 struct Files {
@@ -157,6 +159,9 @@ struct World {
             };
         }
         stack.set_fade_speed(0);
+        if (way.canvas.w > 0) {
+            stack.set_canvas(way.canvas);
+        }
         comforts = std::make_unique<app::Comforts>(options, session, stack, settings);
         begin(files, way);
         run(kSettle);
@@ -716,9 +721,11 @@ namespace {
 struct Listed {
     std::string_view name;     // of the window
     Start start = Start::map;  // where the way begins
-    std::string_view way{};    // the letters that lead there; `=` is Enter, `<` Escape
+    // The letters that lead there; `=` is Enter, `<` Escape, `>` an arrow down, `_` Space, `|` Tab, `#` the last race.
+    std::string_view way{};
     std::vector<Key> keys{Key::down, Key::down};
     bool after_turn = false;   // it has lines only when a turn was played; the way begins behind it
+    bool deep = false;         // behind a line of that window, looked for from the first one on
     bool open_ground = false;  // a list without rails round it: what lies beside it looks as its ground does
 };
 
@@ -728,6 +735,14 @@ std::vector<Step> steps_of(std::string_view way) {
         Step step;
         if (c == '<') {
             step.key = Key::escape;
+        } else if (c == '>') {
+            step.key = Key::down;
+        } else if (c == '_') {
+            step.key = Key::space;
+        } else if (c == '|') {
+            step.key = Key::tab;
+        } else if (c == '#') {
+            step.place = ui::kRaceButtons - 1;  // CUSTOM
         } else if (c != '=') {
             step.letter = c;
         }
@@ -750,6 +765,7 @@ std::vector<Listed> windows_with_lists() {
         {.name = "turn-summary", .after_turn = true},
         {.name = "find", .way = "j"},
         {.name = "encyclopedia", .way = "h"},
+        {.name = "build-list-edit", .way = "cqn", .keys = {Key::tab}},
         {.name = "build-list-edit", .way = "cqn", .keys = {Key::tab, Key::down, Key::down}},
         {.name = "build-list-edit",
          .way = "cqn",
@@ -765,6 +781,13 @@ std::vector<Listed> windows_with_lists() {
         {.name = "settings", .start = Start::menu, .way = "oa"},
         {.name = "rules", .start = Start::menu, .way = "n==", .open_ground = true},
         {.name = "galaxy-settings", .start = Start::menu, .way = "n==g", .open_ground = true},
+        {.name = "notes", .way = "bn=x=b"},
+        {.name = "build-targets", .way = "cqn|_=="},
+        {.name = "key-page", .start = Start::menu, .way = "oc>_"},
+        {.name = "battle-panel-page", .start = Start::menu, .way = "oi", .deep = true},
+        {.name = "next-player"},
+        {.name = "custom-race", .start = Start::menu, .way = "n===#=", .open_ground = true},
+        {.name = "picks-again", .start = Start::report, .keys = {Key::escape, Key::down}, .open_ground = true},
     };
 }
 
@@ -772,6 +795,7 @@ std::vector<Listed> windows_with_lists() {
 render::Framebuffer8 picture_of(World& w, bool marked) {
     w.stack.allow_mark(marked);
     ui::Surface surface;
+    surface.set_size(w.stack.picture_size());
     w.stack.draw(surface);
     w.stack.allow_mark(true);
     return surface.pixels();
@@ -805,7 +829,7 @@ void check_line(World& w, bool open_ground) {
     const ui::MarkFields fields = w.stack.top()->mark_fields();
     const auto place = fields.places.empty() ? fields.chosen : w.stack.marked_place();
     REQUIRE(place.has_value());
-    const render::Rect row = fields.row_of(*place);
+    const render::Rect row = w.stack.top()->in_picture(fields.row_of(*place));
     INFO("line " << row.x << "," << row.y << " " << row.w << " x " << row.h);
     for (std::size_t i = 0; i < fields.lit_rows.size(); ++i) {
         for (std::size_t k = 0; k < i; ++k) {
@@ -862,46 +886,61 @@ TEST_CASE("mark light: in every window with a list the whole line lights up, and
     fs::create_directories(files.folder);
     // The saves with every kind of window after the battles': a list needs a game that has something in it.
     std::vector<test::Case> more = read_reports(content::from_utf8(reports));
+    files.reports = more;
     files.battles.insert(files.battles.end(), more.begin(), more.end());
     // Beside that list: a game with hungry colonies, whose summary has more than one page.
     files.battles.push_back(
         {.save = content::from_utf8(reports).parent_path() / "scr" / "en-summary-list.GAM", .start = {}, .clicks = {}});
-    for (const Listed& listed : windows_with_lists()) {
-        INFO("window " << listed.name << ", way '" << listed.way << "'");
-        bool found = false;
-        const std::size_t tries = listed.start == Start::menu ? 1 : files.battles.size();
-        for (std::size_t n = 0; n < tries && !found; ++n) {
-            World w(files,
-                    Way{.start = listed.start, .number = n, .steps = steps_of(listed.after_turn ? "" : listed.way)});
-            if (listed.after_turn) {
-                play_turn(w, listed);
+    constexpr std::size_t kMostLines = 80;  // of a page of the settings
+    // Once at the original's size, once in a wide and higher window, where the lists are longer and broader.
+    for (const render::Size canvas : {render::Size{}, render::Size{1280, 720}}) {
+        for (const Listed& listed : windows_with_lists()) {
+            if (canvas.w > 0 && listed.start == Start::report) {
+                continue;  // its clicks are places of the original's size
             }
-            if (w.stack.finished() || w.stack.top()->name() != listed.name) {
-                continue;
-            }
-            for (const Key key : listed.keys) {
-                w.press(key);
-                w.run(ui::kMarkRestTicks);
-            }
-            ui::MarkFields fields = w.stack.top()->mark_fields();
-            if (fields.places.empty()) {
-                if (fields.chosen) {
-                    found = true;
-                    check_line(w, listed.open_ground);
+            INFO("window " << listed.name << ", way '" << listed.way << "', canvas " << canvas.w);
+            bool found = false;
+            const std::size_t tries = listed.deep                     ? kMostLines
+                                      : listed.start == Start::menu   ? 1
+                                      : listed.start == Start::report ? files.reports.size()
+                                                                      : files.battles.size();
+            for (std::size_t n = 0; n < tries && !found; ++n) {
+                std::string way{listed.after_turn ? std::string_view{} : listed.way};
+                way += listed.deep ? std::string(n + 1, '>') + "_" : std::string{};
+                World w(files, Way{.start = listed.start,
+                                   .number = listed.deep ? 0 : n,
+                                   .steps = steps_of(way),
+                                   .canvas = canvas});
+                if (listed.after_turn) {
+                    play_turn(w, listed);
                 }
-                continue;
-            }
-            // Each place of the first two lines: a name, a building, a button.
-            for (std::size_t i = 0; i < fields.places.size(); ++i) {
-                const render::Rect row = fields.row_of(fields.places[i]);
-                const auto at = std::ranges::find(fields.lit_rows, row);
-                if (at != fields.lit_rows.end() && at - fields.lit_rows.begin() < 2) {
-                    found = true;
-                    w.go_to(i);
-                    check_line(w, listed.open_ground);
+                if (w.stack.finished() || w.stack.top()->name() != listed.name) {
+                    continue;
+                }
+                for (const Key key : listed.keys) {
+                    w.press(key);
+                    w.run(ui::kMarkRestTicks);
+                }
+                ui::MarkFields fields = w.stack.top()->mark_fields();
+                if (fields.places.empty()) {
+                    if (fields.chosen) {
+                        found = true;
+                        check_line(w, listed.open_ground);
+                    }
+                    continue;
+                }
+                // Each place of the first two lines: a name, a building, a button.
+                for (std::size_t i = 0; i < fields.places.size(); ++i) {
+                    const render::Rect row = fields.row_of(fields.places[i]);
+                    const auto at = std::ranges::find(fields.lit_rows, row);
+                    if (at != fields.lit_rows.end() && at - fields.lit_rows.begin() < 2) {
+                        found = true;
+                        w.go_to(i);
+                        check_line(w, listed.open_ground);
+                    }
                 }
             }
+            CHECK(found);
         }
-        CHECK(found);
     }
 }

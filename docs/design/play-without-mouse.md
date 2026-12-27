@@ -19,7 +19,8 @@ A window has **places**: what a click may choose or press now. A **mark** stands
 | the menu of the game | Escape on the map, F10 | Menu |
 | explain the marked place (a right click today) | Shift + Enter | Y |
 
-- **Nothing looks different until the first of these keys.** In a window with places that key only shows the mark, so nobody presses
+- **Nothing looks different until the first of these keys.** In a window with places that key only shows the mark (not at the choice of the race,
+  where it is seen already), so nobody presses
   something he has not seen. From then on the mark is there in every window that comes up, on the most likely place.
 - **The mouse takes it away.** A real movement or click, not a hand that rests while the picture changes its size. There are
   never two marks; the next key brings it back where it was.
@@ -56,10 +57,13 @@ the colour of the window's lettering (`MarkFields::light`: green, orange, or pal
   own brightness, a place as small as a star twice as much. When the palette has
   no such colour near by, a brighter one further off is taken. So it is found by its brightness, without telling colours apart. Letters
   that are bright already may stay as they are, so that they keep their hue; the ground round them changes.
+- **A colour that is chosen by its look stays:** round a banner its recess lights up, the banner keeps its colours (`MarkFields::parts`). Of an
+  option of a new game the picture and the plate light up, not the ground between them. A strong colour that cannot get
+  brighter (full red, full blue) gets paler.
 - **Windows that take the arrows themselves** (settings, rules, galaxy settings, build lists, encyclopedia, search, notes, list of keys, tiles
   of the battle panel, campaigns, mods) have no places, but their line is lit in the same way while the player goes by keys.
 - **The choice of the race** has a light of its own, which stays alone (`own_light`): the dark word of the button becomes a bright
-  one, and more light would swallow it.
+  one, and more light would swallow it. It is seen from the start, so the first arrow moves at once.
 - It does not blink, so "calm pictures" changes nothing. A window's own light for the pointer shows as well, as if the pointer were there. It
   has the dots of its window: twice as large in an enlarged box and on a large screen.
 

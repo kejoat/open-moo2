@@ -717,11 +717,18 @@ render::Rect MetalPanel::list() const noexcept {
     return {at.x + kListLeft, at.y + kListTop, kListRight - kListLeft + extra.w, kListBottom - kListTop + extra.h};
 }
 
+std::int32_t bar_edge(const ListScroller& bar, const render::Rect& line) noexcept {
+    const auto beside = [&line](const render::Rect& arrow) {
+        return line.y >= arrow.y && line.y + line.h <= arrow.y + arrow.h;
+    };
+    return bar.bar().x + (beside(bar.arrow(0)) || beside(bar.arrow(1)) ? 1 : 0);
+}
+
 render::Rect metal_line(const MetalPanel& panel, const render::Rect& line, const ListScroller* bar,
                         std::int32_t column) noexcept {
     const render::Rect field = panel.list();
     const std::int32_t left = field.x + column;
-    const std::int32_t right = bar != nullptr && bar->scrolls() ? bar->bar().x : field.x + field.w;
+    const std::int32_t right = bar != nullptr && bar->scrolls() ? bar_edge(*bar, line) : field.x + field.w;
     return {left, line.y, right - left, line.h};
 }
 

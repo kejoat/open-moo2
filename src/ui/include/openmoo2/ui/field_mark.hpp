@@ -6,11 +6,13 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <vector>
 
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/sprite.hpp"
 #include "openmoo2/ui/input.hpp"
 
 namespace openmoo2::ui {
@@ -22,6 +24,16 @@ enum class MarkLight : std::uint8_t { metal, green, orange };
 
 // The ways the mark can go.
 enum class MarkStep : std::uint8_t { left, right, up, down, next, previous };
+
+// A part of a place that lights up where not all of it shall.
+struct LitPart {
+    std::size_t place = 0;  // its number in MarkFields::places
+    render::Rect area{};
+    // A picture in the area that keeps its colours, for its colour is what the player chooses: the ground round it
+    // lights up instead, twice as strong.
+    std::shared_ptr<const render::Sprite> keeps{};
+    render::Point keeps_at{};
+};
 
 // Where the mark can stand on a screen now, in the coordinates of Screen::handle(). A press clicks the middle of the
 // place, so only what a click may do belongs here.
@@ -44,6 +56,7 @@ struct MarkFields {
 
     // The lines of the window's lists, each from edge to edge of its list: a marked place in one lights all of it.
     std::vector<render::Rect> lit_rows{};
+    std::vector<LitPart> parts{};  // of the places that do not light up as a whole
     // A window that takes the arrows itself has no places: what its keys stand on now, which lights up in the same way.
     std::optional<render::Rect> chosen{};
 

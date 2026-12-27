@@ -1543,7 +1543,9 @@ TEST_CASE("race selection: a free race with keys alone, taken ones are passed ov
             CHECK(chosen.empty());
             continue;
         }
-        CHECK(state.highlight == ui::kDefaultRaceHighlight);  // where the light is anyway
+        CHECK(state.highlight != ui::kDefaultRaceHighlight);  // that one is lit from the start: the first arrow moves
+        walk.press({Key::up});
+        CHECK(state.highlight == ui::kDefaultRaceHighlight);
         walk.press({Key::enter});
         CHECK(chosen == std::vector<int>{static_cast<int>(ui::kDefaultRaceHighlight)});
         const std::size_t places = walk.stack.top()->mark_fields().places.size();
