@@ -68,6 +68,12 @@ private:
     std::shared_ptr<SeatMemory> seats_;
 };
 
+// The spies of `empire` at the viewer that a report may name; `now` = the number in the game. The Remake with several
+// humans leaves out those another human has sent or called back in this turn (#1521): it takes his orders of this turn,
+// which stand in the journal of the game, off again. So nothing more has to be saved, and an order that is taken back
+// is gone here as well. Without a journal (an original save) the number stays `now`.
+[[nodiscard]] std::uint8_t spies_before_orders(const Session& session, std::size_t empire, std::uint8_t now);
+
 // The session's game is one of several humans at one computer.
 [[nodiscard]] bool hotseat_game(const Session& session);
 
