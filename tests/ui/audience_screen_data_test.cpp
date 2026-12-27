@@ -101,8 +101,6 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
     REQUIRE(cases);
     content::DataFiles files{content::from_utf8(dir)};
     ui::Assets assets(files);
-    const auto game = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
-    REQUIRE(game.has_value());
     std::string line;
     int checked = 0;
     while (std::getline(cases, line)) {
@@ -182,17 +180,15 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         }
         auto block = save::read_galaxy_block(*save, save_path);
         REQUIRE(block);
-        auto view = save::to_audience_view(*save, block->current_player, empire, game->diplomacy, game->research,
-                                           save_path, sim::ViewOptions{});
+        const auto rule_file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
+                                                      content::kClassicRuleSet);
+        REQUIRE(rule_file);
+        const auto turn_rules = sim::TurnRules::from_rule_file(*rule_file);
+        REQUIRE(turn_rules);
+        auto view =
+            save::to_audience_view(*save, block->current_player, empire, *turn_rules, save_path, sim::ViewOptions{});
         REQUIRE(view);
-        {
-            const auto rule_file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
-                                                          content::kClassicRuleSet);
-            REQUIRE(rule_file);
-            const auto turn_rules = sim::TurnRules::from_rule_file(*rule_file);
-            REQUIRE(turn_rules);
-            REQUIRE_FALSE(save::add_system_offers(*view, *save, *turn_rules, save_path, {}));
-        }
+        REQUIRE_FALSE(save::add_system_offers(*view, *save, *turn_rules, save_path, {}));
         if (!exchange.empty()) {
             view->offers.exchange = exchange;
             view->enabled[4] = true;

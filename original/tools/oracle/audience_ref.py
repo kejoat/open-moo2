@@ -4,7 +4,7 @@ r"""What a person does in an audience, by the original's own routines in the rou
 tests/sim/commands_diplomacy_parity_test.cpp (issue #1038, docs/re/diplomacy-actions.md).
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\audience_ref.py OUTDIR SAVE.GAM [...]
-        [--count N] [--seed K] [--only KIND[,KIND...]] [--people] [--no-war] [--demanded] [--outgrown] [--exe FILE]
+        [--count N] [--seed K] [--only KIND[,KIND...]] [--people] [--no-war] [--demanded] [--outgrown] [--outdated] [--exe FILE]
 
 Kinds: propose, break, war, demand, gift, exchange, surrender (the entries of the audience), answer (yes or no to an empire
 that asks something after a turn) and hear (a statement without a question). Every case takes one of the saves, changes the
@@ -14,6 +14,8 @@ the original itself offers as usable. --people: the partner is a second person a
 --no-war: nobody is at war and the two have a pact and treaties (the end of a treaty, #1067).
 --demanded: the person knows the technology of the exchange line already, as after a demand in the same audience (#1227).
 --outgrown: he knows a better one of its kind, so that the line is worth nothing to him by now (#1227).
+--outdated: something came between the empire's request and the answer: a war, a peace, or whoever is to hand something
+over does not have it (#1709).
 
 OUTDIR/cNNN.txt are the case files (25 cases each, for OPENMOO2_DIPLOMACY_ORDER_CASES), beside them the saves and tables. The
 names in the ship designs are left out of the comparison: the emulator has neutral texts. Local data only, never commit the
@@ -330,8 +332,9 @@ def outgrow(r: Audience, rng: random.Random, h: int, a: int) -> int:
     raise Skip
 
 
-def ask(b: bytes, rng: random.Random, h: int, a: int, m: int, r: Audience) -> bytes:
-    """The state in which the empire has queued message m: the third empire, the goods and the treaties that go with it."""
+def ask(b: bytes, rng: random.Random, h: int, a: int, m: int, r: Audience, outdated: bool = False) -> bytes:
+    """The state in which the empire has queued message m: the third empire, the goods and the treaties that go with it.
+    `outdated`: the two are at war by now (for a wish for peace: no longer), and half of the goods are not the giver's."""
     b = bytearray(b)
     emp = records(b, "player")
     ea, eh = emp[a], emp[h]
@@ -348,6 +351,8 @@ def ask(b: bytes, rng: random.Random, h: int, a: int, m: int, r: Audience) -> by
     treaty = b[eh + 0x627 + a]
     treaty = 5 if m in (0x53, 0x54, 0x55) else 2 if m == 0x56 else 0 if m == 0x61 else rng.choice((0, 1)) if m == 0x62 else (
         treaty if treaty < 4 else rng.choice((0, 0, 1, 2)))
+    if outdated:
+        treaty = rng.choice((0, 1, 2, 3)) if m in (0x53, 0x54, 0x55) else rng.choice((5, 6))
     b[eh + 0x627 + a] = b[ea + 0x627 + h] = treaty
     if m in (0x63, 0x64):
         o = 0x62F if m == 0x63 else 0x637
@@ -355,7 +360,8 @@ def ask(b: bytes, rng: random.Random, h: int, a: int, m: int, r: Audience) -> by
     if m in (0x1C, 0x20, 0x24, 0x54, 0x55, 0x60, 0x67, 0x69, 0x6A, 0x6B):          # the goods: exactly one kind
         g, t = (a, h) if m in (0x55, 0x60, 0x67, 0x6B) else (h, a)
         eg, et, what = emp[g], emp[t], rng.randrange(4)
-        techs = [k for k in range(1, 204) if b[eg + 0x117 + k] == KNOWN != b[et + 0x117 + k]]
+        lost = outdated and rng.random() < 0.5
+        techs = [k for k in range(1, 204) if b[et + 0x117 + k] != KNOWN and (b[eg + 0x117 + k] != KNOWN) == lost]
         stars = r.stars(g, t) if what == 3 else []
         if what == 0 and get(b, eg + 0x63F + 2 * t, "h") == 0 == get(b, et + 0x63F + 2 * g, "h"):
             b[eg + 0x75F + t] = rng.choice((1, 2))
@@ -365,6 +371,8 @@ def ask(b: bytes, rng: random.Random, h: int, a: int, m: int, r: Audience) -> by
             put(b, eg + 0x7B7 + 2 * t, "h", rng.choice(stars))
         else:
             put(b, eg + 0x777 + 2 * t, "h", max(10, min(32000, get(b, eg + 0x32, "i")) * rng.randrange(1, 11) // 10))
+            if lost:
+                put(b, eg + 0x777 + 2 * t, "h", min(32000, get(b, eg + 0x32, "i") + 500))
     if m == 0x65:
         wanted = [k for k in range(1, 204) if b[eh + 0x117 + k] == KNOWN != b[ea + 0x117 + k]]
         if not wanted:
@@ -402,6 +410,7 @@ def main() -> int:
     ap.add_argument("--people", action="store_true", help="the partner is a second person at the same computer")
     ap.add_argument("--no-war", action="store_true", help="no wars, the two have a pact and treaties")
     ap.add_argument("--outgrown", action="store_true", help="the person knows a better technology of the kind of the line")
+    ap.add_argument("--outdated", action="store_true", help="a war, a peace or empty pockets came before the answer")
     ap.add_argument("--demanded", action="store_true", help="the person has the technology of the exchange line already")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -423,7 +432,7 @@ def main() -> int:
             m = rng.choice(REQUESTS if kind == "answer" else STATEMENTS) if kind in ("answer", "hear") else 0
             if m:
                 runner.load(before)
-                before = ask(before, rng, h, who, m, runner)
+                before = ask(before, rng, h, who, m, runner, a.outdated)
             runner.load(before)
             o = runner.o
             o.w32(RNG_STATE, rng.randrange(1, 1 << 32))
