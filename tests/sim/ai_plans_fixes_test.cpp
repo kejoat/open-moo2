@@ -18,6 +18,7 @@
 #include "openmoo2/sim/ai_fleets.hpp"
 #include "openmoo2/sim/combat_rules.hpp"
 #include "openmoo2/sim/espionage.hpp"
+#include "openmoo2/sim/invaders.hpp"
 #include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/sim/ship_design.hpp"
 #include "openmoo2/sim/turn.hpp"
@@ -244,6 +245,142 @@ TEST_CASE("computer plans: a very strong ship does not guard a star for all time
             f.set_planner_state(1, {}, {});
             f.idle_fleets();
             CHECK(s.ships.u16(0, 0x65) % 500 == (fix || strength < 32768 ? 1 : 2));
+        }
+    }
+}
+
+// One ship of empire 1 waits beside a star of its own that a fleet of 50,000 comes to.
+TEST_CASE("computer plans: a ship of 64,000 defends against 50,000 (#1735)", "[ai][fleets][fixes]") {
+    constexpr int kDefend = 5;
+    for (const bool fix : {false, true}) {
+        for (const int strength : {30000, 32767, 40000, 64000}) {
+            for (const int threat : {20000, 32767, 50000}) {
+                INFO("repaired " << fix << ", strength " << strength << " against " << threat);
+                World w(fix, "fix.ai.strong_ships");
+                auto& s = w.s;
+                auto& d = w.ai.data();
+                AiFleetData fd{};
+                MovementState ms{};
+                for (int p = 0; p < 2; ++p) {
+                    s.players.w8(p, 0x5A0, 2);
+                    s.players.w16(p, 0x324, 6);
+                }
+                w.put_info(1, 6, 4);  // more than three stars: it leaves a star it cannot hold
+                for (int k = 0; k < 2; ++k) {
+                    s.stars.w16(k, 0xF, 300 + 30 * k);
+                    s.stars.w16(k, 0x11, 300);
+                    s.stars.w8(k, 0x29, 0xFF);
+                    s.stars.w8(k, 0x38, 1 << 1);
+                }
+                const int i = w.ship(1, 0);
+                s.ships.w16(i, 0x65, 1);
+                s.ships.w16(i, 0x67, 330);
+                s.ships.w16(i, 0x69, 300);
+                fd.ship_list_count = 1;
+                fd.ship_list[0] = fd.ship_list[1] = 0;
+                const std::size_t way = fd.stop_at(1, 0, 1);  // one turn, straight on
+                fd.stop_cache[way] = fd.stop_cache[way + 2] = 1;
+                fd.stop_cache[way + 1] = fd.stop_cache[way + 3] = 0;
+                fd.visible[fd.rows.at(0, 0)] = 1;
+                const auto put = [](ByteTable& t, std::size_t at, std::uint32_t v) {
+                    for (std::size_t k = 0; k < 4; ++k) {
+                        t[at + k] = static_cast<std::uint8_t>(v >> (8 * k));
+                    }
+                };
+                for (int t = 0; t < 10; ++t) {
+                    if (t > 0) {
+                        d.enroute[d.rows.turn(0, 0, t)] = 1;
+                        put(fd.at_star, 4 * fd.rows.foe_turn(0, 0, 1, t), static_cast<std::uint32_t>(threat));
+                    }
+                    put(fd.reach, 4 * fd.rows.foe_turn(0, 1, 0, t), 0xFFFFFFFFU);
+                }
+                w.ai.strengths().assign(d.rows.at(1, 0), 0);
+                w.ai.strengths()[d.rows.at(i, 0)] = static_cast<std::uint16_t>(strength);
+                AiFleetEnv globals{};
+                globals.num_stars = 2;
+                AiFleets f(w.ai, ms, w.rules->movement, w.rules->leaders, fd, globals);
+                f.set_empire(1);
+                f.defence();
+                const int counted = fix ? strength : std::min(strength, 32767);
+                CHECK((s.ships.u8(i, 0x7F) == kDefend) == (counted >= threat));
+            }
+        }
+    }
+}
+
+// Two colonies in reach of three strong ships: the rich one's worth times the fleet runs over 32 bits in 1.31, so the
+// poor one looks better.
+TEST_CASE("computer plans: the richest target does not run over (#1735)", "[ai][fleets][fixes]") {
+    constexpr int kRich = 0, kPoor = 1, kShips = 3;
+    for (const bool fix : {false, true}) {
+        for (const int worth : {20000, 60000}) {
+            INFO("repaired " << fix << ", worth " << worth);
+            World w(fix, "fix.ai.strong_ships");
+            auto& s = w.s;
+            auto& d = w.ai.data();
+            AiFleetData fd{};
+            MovementState ms{};
+            s.players.w8(1, 0x5A0, 3);
+            s.players.w16(1, 0x324, 20);
+            s.players.w8_of(1, kTreaty, 0, 6);
+            s.num_colonies = 2;
+            const auto put16 = [](ByteTable& t, std::size_t at, int v) {
+                t[at] = static_cast<std::uint8_t>(v & 0xFF);
+                t[at + 1] = static_cast<std::uint8_t>(v >> 8);
+            };
+            for (int k = 0; k < 3; ++k) {
+                s.stars.w8(k, 0x29, 0xFF);
+                s.stars.w16(k, 0xF, 100 + 60 * k);
+                s.stars.w16(k, 0x11, 100);
+                d.range_ext[static_cast<std::size_t>(k)] = d.range[static_cast<std::size_t>(k)] = 0b11;
+                put16(fd.fleet, static_cast<std::size_t>(1 * fd.fleet_row() + 2 * k), k == 0 ? 0 : -1);
+            }
+            for (int c = 0; c < 2; ++c) {  // colony c on planet c of star c + 1
+                s.colonies.w8(c, 0, 0);
+                s.colonies.w16(c, 2, c);
+                s.colonies.w8(c, kPops, 5);
+                for (int q = 0; q < 7; ++q) {
+                    s.colonies.w16(c, kQueue + 2 * q, -1);
+                }
+                s.planets.w16(c, 0, c);
+                s.planets.w8(c, 2, c + 1);
+                s.stars.w8(c + 1, 0x38, 1 << 0);
+                for (int p = 0; p < 2; ++p) {
+                    put16(fd.base_worth, static_cast<std::size_t>(p * fd.worth_row() + 2 * c),
+                          c == kRich ? worth : 5000);
+                }
+                for (int t = 0; t < 10; ++t) {  // 60,000 can be there
+                    const std::size_t at = 4 * fd.rows.foe_turn(c + 1, 0, 1, t);
+                    put16(fd.reach, at, 60000);
+                }
+            }
+            s.stars.w8(0, 0x38, 1 << 1);  // the attacker's own colony, from where its ships reach the others
+            s.num_colonies = 3;
+            s.colonies.w8(2, 0, 1);
+            s.colonies.w16(2, 2, 2);
+            s.planets.w16(2, 0, 2);
+            s.planets.w8(2, 2, 0);
+            fd.ship_list_count = kShips;
+            for (int i = 0; i < kShips; ++i) {
+                const int ship = w.ship(1, 0);
+                s.ships.w16(ship, 0x67, 100);
+                s.ships.w16(ship, 0x69, 100);
+                put16(fd.ship_list, static_cast<std::size_t>(2 * i), ship);
+                put16(fd.bomb, static_cast<std::size_t>(8 * ship), 30000);
+            }
+            w.ai.strengths().assign(d.rows.at(kShips, 0), 0);
+            for (int i = 0; i < kShips; ++i) {
+                w.ai.strengths()[d.rows.at(i, 0)] = 50000;
+            }
+            AiFleetEnv globals{};
+            globals.num_stars = 3;
+            globals.difficulty = 2;
+            globals.design = &w.rules->turn.design;
+            AiFleets f(w.ai, ms, w.rules->movement, w.rules->leaders, fd, globals);
+            f.set_planner_state(1, {}, {});
+            f.attack_from(0, nullptr, 1, 0);
+            const int chosen = s.ships.u16(0, 0x65) % 500 - 1;
+            CHECK(chosen == (fix || worth == 20000 ? kRich : kPoor));
         }
     }
 }
@@ -555,6 +692,47 @@ TEST_CASE("computer plans: too little industry does not call for crew training (
     }
 }
 
+// A monster looks at the seven best of eight stars; a debt of 100 makes the eighth the best of all in 1.31.
+TEST_CASE("computer plans: a debt does not draw a monster like a treasury (#1741)", "[ai][fleets][fixes]") {
+    for (const bool fix : {false, true}) {
+        for (const int treasury : {-100, 0, 100000000}) {
+            int visits = 0;
+            for (std::uint32_t seed = 1; seed <= 60; ++seed) {
+                World w(fix, "fix.ai.shortage_as_wealth");
+                auto& s = w.s;
+                s.rng.set_seed(seed * 7919);
+                s.players.w32(0, 0x32, 10000);
+                s.players.w32(1, 0x32, treasury);
+                s.num_colonies = 8;
+                for (int k = 0; k < 9; ++k) {  // eight stars at the same distance class around star 0
+                    s.stars.w8(k, 0x29, 0xFF);
+                    s.stars.w16(k, 0xF, 300 + (k == 0 ? 0 : 60 + 10 * k));
+                    s.stars.w16(k, 0x11, 300);
+                }
+                for (int c = 0; c < 8; ++c) {
+                    s.colonies.w8(c, 0, c == 7 ? 1 : 0);
+                    s.colonies.w16(c, 2, c);
+                    s.planets.w8(c, 2, c + 1);
+                }
+                const int i = w.ship(layout_of(s.players).code(SpecialOwner::monster_1), 0);
+                s.ships.w8(i, 0x14, 1);
+                s.ships.w16(i, 0x67, 300);
+                s.ships.w16(i, 0x69, 300);
+                MovementState ms{};
+                AiFleetData fd{};
+                AiFleetEnv globals{};
+                globals.num_stars = 9;
+                globals.design = &w.rules->turn.design;
+                AiFleets f(w.ai, ms, w.rules->movement, w.rules->leaders, fd, globals);
+                f.monster_moves();
+                visits += s.ships.u16(i, 0x65) % 500 == 8 ? 1 : 0;
+            }
+            INFO("repaired " << fix << ", treasury " << treasury << ": " << visits << " of 60 fly there");
+            CHECK((visits > 0) == (treasury > 0 || (treasury < 0 && !fix)));
+        }
+    }
+}
+
 // ---- #1742 ---------------------------------------------------------------------------------------------------------
 
 TEST_CASE("computer designs: the rival is an empire one knows, an enemy first (#1742)", "[ship_design][fixes]") {
@@ -639,5 +817,38 @@ TEST_CASE("computer plans: an old shield counts less, not a better one (#1743)",
         const auto per_cent = [same](int v) { return (v * 100 + same / 2) / same; };
         CHECK(per_cent(strength(fix, kKnown - 2)) == (fix ? 80 : 100));
         CHECK(per_cent(strength(fix, kKnown + 2)) == (fix ? 100 : 80));
+    }
+}
+
+// Their record names no shield, while 7 stands for the best their side knows: no outdated shield.
+TEST_CASE("computer plans: ships of the invaders and of monsters count in full (#1743)", "[ai][fixes]") {
+    for (const int off_or_on : {0, 1}) {  // tactical or simple battles
+        for (const int empires : {2, 13}) {
+            std::array<std::vector<int>, 2> strengths{};
+            for (const bool fix : {false, true}) {
+                World w(fix, "fix.ai.better_shield", empires);
+                w.designs.tactical_off = off_or_on;
+                const EmpireLayout& lay = layout_of(w.s.players);
+                for (int size = 0; size < 5; ++size) {
+                    const auto design = invader_design(lay, size, 4, "SHIP", &w.rules->turn.design, false);
+                    const int i = w.ship(lay.code(SpecialOwner::invaders), 0);
+                    for (int k = 0; k < 0x63; ++k) {
+                        w.s.ships.w8(i, k, design[static_cast<std::size_t>(k)]);
+                    }
+                }
+                for (const SpecialOwner who :
+                     {SpecialOwner::guardian, SpecialOwner::monster_1, SpecialOwner::monster_2, SpecialOwner::monster_3,
+                      SpecialOwner::monster_4, SpecialOwner::monster_5}) {
+                    const int i = w.ship(lay.code(who), 0);
+                    arm(w.s.ships, i, 0);
+                    w.s.ships.w8(i, 0x12, who == SpecialOwner::guardian ? 3 : 0);
+                }
+                for (int i = 0; i < w.s.num_ships; ++i) {
+                    strengths[fix ? 1 : 0].push_back(w.ai.live_strength(i, 1, false));
+                    CHECK(strengths[fix ? 1 : 0].back() > 0);
+                }
+            }
+            CHECK(strengths[0] == strengths[1]);
+        }
     }
 }
