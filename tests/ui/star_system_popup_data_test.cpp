@@ -154,8 +154,8 @@ TEST_CASE("star system popup: the box equals DOSBox captures of the original (ne
         REQUIRE(save);
         auto block = save::read_galaxy_block(*save, save_path);
         REQUIRE(block);
-        auto view =
-            save::to_star_system_view(*save, static_cast<std::uint16_t>(star), block->current_player, save_path);
+        auto view = save::to_star_system_view(*save, static_cast<std::uint16_t>(star), block->current_player, save_path,
+                                              sim::ViewOptions{});
         REQUIRE(view);
         {
             auto state = save::to_game_state(*save, save_path);

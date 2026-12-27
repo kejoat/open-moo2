@@ -157,7 +157,7 @@ TEST_CASE("colony view: damaged records are errors with the offset and value", "
 TEST_CASE("star system view: the orbit slots with their colonies", "[save][colony]") {
     save::SaveFile s = parsed(colony_save());
     save::set_full_stardate(s, 65536);  // the planets go on round their sun after turn 30,535 (#1639)
-    auto v = save::to_star_system_view(s, kStar, 0, "test");
+    auto v = save::to_star_system_view(s, kStar, 0, "test", sim::ViewOptions{});
     REQUIRE(v);
     CHECK(v->stardate_x10 == 65536);
     CHECK(v->star == kStar);
@@ -168,10 +168,10 @@ TEST_CASE("star system view: the orbit slots with their colonies", "[save][colon
     CHECK(v->name.size() <= 15);
     CHECK(v->slots[1].colony == kColony);
     CHECK(v->slots[1].own);
-    auto foreign = save::to_star_system_view(s, kStar, 1, "test");
+    auto foreign = save::to_star_system_view(s, kStar, 1, "test", sim::ViewOptions{});
     REQUIRE(foreign);
     CHECK_FALSE(foreign->slots[1].own);
-    CHECK_FALSE(save::to_star_system_view(s, 99, 0, "test"));
+    CHECK_FALSE(save::to_star_system_view(s, 99, 0, "test", sim::ViewOptions{}));
 }
 
 // The planets move by the whole date; the original's routine takes all 32 bits as well (#1604).
@@ -180,7 +180,7 @@ TEST_CASE("star system view: after turn 30,535 the date of the orbits does not b
     s.header.stardate_x10 = 1;
     s.header.raw[save::kStardateHighOffset] = 1;
     s.header.raw[save::kStardateHighOffset + 1] = 0;
-    const auto v = save::to_star_system_view(s, kStar, 0, "test");
+    const auto v = save::to_star_system_view(s, kStar, 0, "test", sim::ViewOptions{});
     REQUIRE(v);
     CHECK(v->stardate_x10 == 65537);
 }
@@ -191,25 +191,25 @@ TEST_CASE("star system view: the wormhole's other end, and whether the viewer ex
     const std::size_t s1 = save::kStarOffset + 1 * save::kStarSize;
     b[s2 + 0x29] = 0xFF;  // none
     {
-        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test");
+        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test", sim::ViewOptions{});
         REQUIRE(v);
         CHECK_FALSE(v->wormhole);
     }
     b[s2 + 0x29] = 1;
     b[s1 + 0x33] = 0;
     {
-        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test");
+        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test", sim::ViewOptions{});
         REQUIRE(v);
         CHECK(v->wormhole);
         CHECK_FALSE(v->wormhole_end_explored);
     }
     b[s1 + 0x33] = 0x01;  // viewer 0 explored star 1
     {
-        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test");
+        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test", sim::ViewOptions{});
         REQUIRE(v);
         CHECK(v->wormhole_end_explored);
         CHECK(v->wormhole_end_name == parsed(b).stars[1].name);
-        auto other = save::to_star_system_view(parsed(b), kStar, 1, "test");
+        auto other = save::to_star_system_view(parsed(b), kStar, 1, "test", sim::ViewOptions{});
         REQUIRE(other);
         CHECK_FALSE(other->wormhole_end_explored);
     }
@@ -304,7 +304,7 @@ TEST_CASE("star system view: a visited black hole shows its description or its g
     const std::size_t star = save::kStarOffset + kStar * save::kStarSize;
     constexpr std::size_t kStarColour = 0x16;
     const auto view = [&] {
-        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test");
+        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test", sim::ViewOptions{});
         REQUIRE(v);
         return *v;
     };
@@ -330,20 +330,20 @@ TEST_CASE("star system view: an all-seeing viewer may view an unexplored star (n
     b[player + save::kPlayerAllSeeingOffset] = 0;
     b[player + 0xE75] = 0;
     {
-        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test");
+        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test", sim::ViewOptions{});
         REQUIRE(v);
         CHECK_FALSE(v->explored);
     }
     b[player + save::kPlayerAllSeeingOffset] = 1;
     {
-        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test");
+        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test", sim::ViewOptions{});
         REQUIRE(v);
         CHECK(v->explored);
     }
     b[player + save::kPlayerAllSeeingOffset] = 0;
     b[player + 0xE75] = 1;  // a hired officer with the lore skill
     {
-        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test");
+        auto v = save::to_star_system_view(parsed(b), kStar, 0, "test", sim::ViewOptions{});
         REQUIRE(v);
         CHECK(v->explored);
     }
@@ -352,18 +352,18 @@ TEST_CASE("star system view: an all-seeing viewer may view an unexplored star (n
 TEST_CASE("star system view: a wormhole to a star above 127 shows in a larger galaxy", "[save][colony][large]") {
     save::SaveFile s = parsed(colony_save());
     s.stars[kStar].raw[0x29] = 200;
-    auto damaged = save::to_star_system_view(s, kStar, 0, "test");
+    auto damaged = save::to_star_system_view(s, kStar, 0, "test", sim::ViewOptions{});
     REQUIRE(damaged);
     CHECK_FALSE(damaged->wormhole);  // no star of this galaxy
     s.stars.resize(214);
     s.star_count = 213;
     s.stars[200].name = "Far";
-    auto v = save::to_star_system_view(s, kStar, 0, "test");
+    auto v = save::to_star_system_view(s, kStar, 0, "test", sim::ViewOptions{});
     REQUIRE(v);
     CHECK(v->wormhole);
     CHECK(v->wormhole_end_name == "Far");
     s.stars[kStar].raw[0x29] = 0xFF;
-    auto none = save::to_star_system_view(s, kStar, 0, "test");
+    auto none = save::to_star_system_view(s, kStar, 0, "test", sim::ViewOptions{});
     REQUIRE(none);
     CHECK_FALSE(none->wormhole);
 }
