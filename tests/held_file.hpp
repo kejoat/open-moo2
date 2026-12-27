@@ -4,11 +4,15 @@
 // A file that another program keeps for itself (a backup, a virus scanner, a synchronised folder), for the tests of
 // everything that reads or writes a player's file.
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <system_error>
+#include <thread>
 #include <utility>
+
+#include "openmoo2/core/safe_file.hpp"
 
 #if defined(_WIN32)
 #include <share.h>
@@ -55,6 +59,26 @@ private:
 #if defined(_WIN32)
     std::FILE* held_ = nullptr;
 #endif
+};
+
+// The other program lets go when somebody waits for its file: at the first wait, whenever that comes (#1549,
+// InsteadOfWaiting). So no second thread and no clock decide whether a test is red, or green without any waiting.
+class LetGoAtFirstWait {
+public:
+    explicit LetGoAtFirstWait(HeldFile& held)
+        : instead_([this, &held] {
+              held.release();
+              if (++waits_ > 1) {  // still in somebody's way: a virus scanner, for a moment
+                  std::this_thread::sleep_for(std::chrono::milliseconds(10));
+              }
+              return waits_ < 1000;
+          }) {}
+    // How often the program has waited.
+    [[nodiscard]] int waits() const { return waits_; }
+
+private:
+    int waits_ = 0;
+    InsteadOfWaiting instead_;
 };
 
 }  // namespace openmoo2::test

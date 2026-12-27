@@ -24,8 +24,16 @@ endif()
 if(NOT "${out}${err}" MATCHES "a test run \\(by its options\\)")
     message(FATAL_ERROR "the log does not say that this is a test run\n${out}${err}")
 endif()
-execute_process(COMMAND "${GAME}" --rules "${RULES}" --mute --skip-intro --window 640x480 --log info
-                RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 5)
+# This run never ends by itself, so the time limit always stops it: the longer ones are for a computer on which the
+# program has not said its first lines after 5 s (#1549).
+foreach(seconds IN ITEMS 5 30 120)
+    execute_process(COMMAND "${GAME}" --rules "${RULES}" --mute --skip-intro --window 640x480 --log info
+                    RESULT_VARIABLE code OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT ${seconds})
+    if("${out}${err}" MATCHES "a test run \\(video driver 'dummy'\\)")
+        break()
+    endif()
+    message(STATUS "not said after ${seconds} s")
+endforeach()
 if(NOT "${out}${err}" MATCHES "a test run \\(video driver 'dummy'\\)")
     message(FATAL_ERROR "the invisible driver was not noticed (${code})\n${out}${err}")
 endif()

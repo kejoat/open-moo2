@@ -1722,6 +1722,7 @@
   }
  ],
  "excluded": {
+  "OPENMOO2_CARD_TESTS": "the tests that need a graphics card must reach it instead of being skipped, before a release on a PC with a card (tests/platform/card.hpp)",
   "OPENMOO2_DATA_DIR": "a variable of the program itself; the test that a test run has no data folder of its own is skipped when it is set (tests/app/options_test.cpp)",
   "OPENMOO2_REPLAY_PERF_SAVE": "the game of the hidden measurement of a recording's size and time (tests/app/replay_test.cpp)",
   "OPENMOO2_LOOK_DIR": "writes the sheets of the coloured pictures in all 13 empire colours, for looking at them (tests/ui/empire_look_test.cpp)",

@@ -48,6 +48,7 @@ tools**, which this repository does not have: that is an owner decision.
 ## Tests
 
 `tests/render/monitor_look_test.cpp` (mouse mapping at several window sizes, limits, watchdog),
-`tests/platform/monitor_look_test.cpp` (real graphics card, window never shown; skipped where there is none), the
-settings tests. Pictures of the running program: `openmoo2 --headless --data DIR --load SAVE --monitor-look strong
+`tests/platform/monitor_look_test.cpp` and one case of `film_window_test.cpp` (tag `[card]`: real graphics card, window
+never shown; skipped in every silent run, also on a PC with a card, so run by hand before a release,
+[`release.md`](../release.md#2-everything-else)), the settings tests. Pictures of the running program: `openmoo2 --headless --data DIR --load SAVE --monitor-look strong
 --window 1920x1440 --window-shot 5 out.png`. Cost per picture: `openmoo2_tests "[monitor-bench]"`.

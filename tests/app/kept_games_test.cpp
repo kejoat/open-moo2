@@ -5,6 +5,7 @@
 #include "openmoo2/app/kept_games.hpp"
 
 #include <algorithm>
+#include <barrier>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <filesystem>
@@ -521,9 +522,13 @@ TEST_CASE("kept games: two programs that save into one folder at the same moment
     b.session.save_dir = a.root;
     fs::create_directories(a.root);
     constexpr int kTurns = 25;
+    // Each turn of both begins at the same moment, so they meet at the folder every time, and neither saves again while
+    // the other still waits: back to back, the waiting one could miss every gap until its patience was over (#1549).
+    std::barrier turn_begins(2);
     // Each thread is a program with its own game; what one has written is another content for the other.
-    const auto play = [](app::Session& session, int& faults) {
+    const auto play = [&turn_begins](app::Session& session, int& faults) {
         for (int turn = 1; turn <= kTurns; ++turn) {
+            turn_begins.arrive_and_wait();
             auto game = std::make_shared<save::SaveFile>(*session.save);
             game->header.stardate_x10 = static_cast<std::uint16_t>(35001 + turn);
             session.save = game;
@@ -886,12 +891,9 @@ TEST_CASE("kept games: a slot that another program holds is waited for by the au
         if (!held.holds()) {
             SKIP("this user may read everything");
         }
-        std::thread other([&held] {
-            std::this_thread::sleep_for(std::chrono::milliseconds(200));
-            held.release();
-        });
+        const test::LetGoAtFirstWait let_go(held);
         CHECK(app::write_auto_save(g.session).empty());
-        other.join();
+        CHECK(let_go.waits() >= 1);
         CHECK(date_of(ten) == 35110);
         CHECK(kept_dates(g.root) == Dates{35100});
     }

@@ -448,7 +448,7 @@ TEST_CASE("stop: the check of a copy can be stopped, and what is queued behind i
     app::FlowConfig cfg = config_for(root, table);
     cfg.on_file_hook = [&](std::string_view) {
         entered = true;
-        for (int i = 0; i < 5000 && !release; ++i) {
+        for (int i = 0; i < 30000 && !release; ++i) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
     };
@@ -456,7 +456,7 @@ TEST_CASE("stop: the check of a copy can be stopped, and what is queued behind i
     app::ImportScreen screen(flow, Language::english, {});
     flow.add_source(root / "one");
     flow.add_source(root / "two");
-    for (int i = 0; i < 5000 && !entered; ++i) {
+    for (int i = 0; i < 30000 && !entered; ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     REQUIRE(entered);
@@ -495,7 +495,7 @@ TEST_CASE("stop: the second check of a listed copy leaves the list as it was, an
     app::FlowConfig cfg = config_for(root, table);
     cfg.on_file_hook = [&](std::string_view) {
         entered = true;
-        for (int i = 0; i < 5000 && hold; ++i) {
+        for (int i = 0; i < 30000 && hold; ++i) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
     };
@@ -506,7 +506,7 @@ TEST_CASE("stop: the second check of a listed copy leaves the list as it was, an
     entered = false;
     hold = true;
     flow.add_source(root / "one");
-    for (int i = 0; i < 5000 && !entered; ++i) {
+    for (int i = 0; i < 30000 && !entered; ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     REQUIRE(entered);
@@ -607,7 +607,7 @@ TEST_CASE("pictures: the states of the second round", "[app][first-start][pictur
             app::FlowConfig cfg = config_for(root, table, language);
             cfg.on_file_hook = [&](std::string_view) {
                 if (++files == 11) {
-                    for (int i = 0; i < 5000 && !release; ++i) {
+                    for (int i = 0; i < 30000 && !release; ++i) {
                         std::this_thread::sleep_for(std::chrono::milliseconds(1));
                     }
                 }
@@ -615,9 +615,10 @@ TEST_CASE("pictures: the states of the second round", "[app][first-start][pictur
             app::ImportFlow flow(cfg);
             app::ImportScreen screen(flow, language, {});
             flow.add_source(root / "good");
-            for (int i = 0; i < 5000 && files < 11; ++i) {
+            for (int i = 0; i < 30000 && files < 11; ++i) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(1));
             }
+            REQUIRE(files >= 11);  // else the picture would be drawn although the check never came that far
             (void)screen.tick();
             t::import_picture(screen, "9-checking", language);
             release = true;

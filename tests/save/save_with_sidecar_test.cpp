@@ -6,13 +6,11 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <sstream>
 #include <string>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -433,13 +431,10 @@ TEST_CASE("save+sidecar: a sidecar that another program holds is not called dama
         CHECK(refused.error().code == SaveErrorCode::held);
         CHECK(names_in(file.parent_path()) == names);
         // The other program lets go while the player's load waits.
-        std::thread other([&lock] {
-            std::this_thread::sleep_for(std::chrono::milliseconds(200));
-            lock.release();
-        });
+        const test::LetGoAtFirstWait let_go(lock);
         const auto patient = load_save_patiently(file);
-        other.join();
         CHECK(patient.has_value());
+        CHECK(let_go.waits() >= 1);
         games.check_whole(file, false);
     }
     // One that is there and is no sidecar is damaged, as before.
