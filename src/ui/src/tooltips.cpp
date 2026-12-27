@@ -112,8 +112,15 @@ std::string production_line(const sim::ColonyView& view, std::size_t kind, Langu
     std::string text;
     switch (kind) {
         case 0:
-            text = de ? std::format("Nahrung: {} erzeugt, {} verbraucht", made, used)
-                      : std::format("Food: {} made, {} eaten", made, used);
+            // What is neither made nor shipped in is not eaten: say that it is missing (#1764).
+            if (const int missing = used - made - row.net; missing > 0) {
+                text = de ? std::format("Nahrung: {} erzeugt, {} benötigt, {} {}", made, used, missing,
+                                        missing == 1 ? "fehlt" : "fehlen")
+                          : std::format("Food: {} made, {} needed, {} missing", made, used, missing);
+            } else {
+                text = de ? std::format("Nahrung: {} erzeugt, {} verbraucht", made, used)
+                          : std::format("Food: {} made, {} eaten", made, used);
+            }
             if (row.net > 0) {
                 text += de ? std::format(", {} geliefert", row.net) : std::format(", {} shipped in", row.net);
             }
@@ -156,6 +163,10 @@ std::string map_panel_tooltip(render::Point at, render::Size canvas, const sim::
         case ValueBox::food:
             return de ? std::format("Nahrung: {:+} pro Spielzug", v.food) : std::format("Food: {:+} a turn", v.food);
         case ValueBox::freighters:
+            if (const int missing = -v.freighters_free; missing > 0) {  // below nothing: food that found no freighter
+                return de ? std::format("Frachter: {} {}", missing, missing == 1 ? "fehlt" : "fehlen")
+                          : std::format("Freighters: {} missing", missing);
+            }
             return de ? std::format("Frachter: {} von {} frei", v.freighters_free, v.freighters)
                       : std::format("Freighters: {} of {} free", v.freighters_free, v.freighters);
         case ValueBox::research:

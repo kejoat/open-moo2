@@ -71,7 +71,8 @@ int Economy::colony_race_max_pop(int c, int race) const {
 // Surplus food of unblockaded colonies goes to unblockaded colonies short of food, one unit per freighter capacity
 // point, in four rounds (owner race first, then other races, flagged pops, whole upkeep). Writes colony +0xF3 (food
 // received; minus the surplus for exporters) and player +0xB0 food balance, +0x3E shipped, +0x38 capacity left (or the
-// shortfall). Sums are kept unwrapped and compared as 16-bit values at the same places as the original.
+// shortfall). Sums are kept unwrapped and, with the original's tables, compared as 16-bit values at the same places as
+// the original.
 void Economy::food_shipping(int player) {
     auto& col = s_.colonies;
     auto& pl = s_.players;
@@ -98,11 +99,15 @@ void Economy::food_shipping(int player) {
             }
         }
     }
-    pl.w16(player, 0xB0, surplus - need);
+    // With the longer tables the sums leave 16 bits: compare them whole and stop at the end of a field (#1764).
+    const auto amount = [this](std::int64_t value) {
+        return longer_table(s_.ships) ? value : std::int64_t{s16(value)};
+    };
+    pl.w16(player, 0xB0, sum_held(s_.ships, surplus - need));
     OPENMOO2_LOG_TRACE("sim", "empire {}: food shipping, surplus {}, need {}, freighter capacity {}", player, surplus,
                        need, cap);
     // Enough food and freighters: every short colony is filled up.
-    if (s16(surplus) >= s16(need) && cap >= s16(need)) {
+    if (amount(surplus) >= amount(need) && cap >= amount(need)) {
         for (const int c : needy) {
             col.w16(c, cFoodReceived, col.u8(c, cFoodUpkeep) - col.u16(c, cFood));
         }
@@ -133,7 +138,7 @@ void Economy::food_shipping(int player) {
                     short_of = f < col.u8(c, cFoodUpkeep);
                     break;
             }
-            if (s16(surplus) > 0 && short_of) {
+            if (amount(surplus) > 0 && short_of) {
                 misses = 0;
                 --surplus;
                 --cap;
@@ -147,7 +152,7 @@ void Economy::food_shipping(int player) {
     const int shipped = s16(surplus0 - surplus);
     pl.w16(player, 0x3E, shipped);
     if (s16(cap) == 0) {
-        pl.w16(player, 0x38, -(std::min(s16(need), s16(surplus0)) - shipped));
+        pl.w16(player, 0x38, sum_held(s_.ships, shipped - std::min(amount(need), amount(surplus0))));
     } else {
         pl.w16(player, 0x38, cap0 - shipped);
     }
@@ -240,7 +245,7 @@ void Economy::population_growth(int c) {
         const int n = count[static_cast<std::size_t>(r)];
         const int limit = colony_race_max_pop(c, r);
         int grow = 0;
-        if (limit > pop) {
+        if (limit > pop && pop < kPopPlaces) {  // no growth towards a place that is not there (#1764)
             int pct = s_.players.i8(r, pGrowthPick) + 100;
             if (knows(own, techGrowth50)) {
                 pct += 50;

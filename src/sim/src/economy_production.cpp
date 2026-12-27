@@ -273,23 +273,25 @@ int Economy::product_cost(int c, int q) const {
     const int own = owner(c);
     if (q >= 1 && q <= 0x30) {
         const int cost = r_.building_cost[static_cast<std::size_t>(q)];
+        // A mod's price below what is counted against it must not turn into free production (#1764).
+        const auto less = [cost](int off) { return std::max(0, cost - off); };
         if (q == 8) {
-            return has_building(c, 40) ? cost - 400 : cost;  // what it replaces counts
+            return has_building(c, 40) ? less(400) : cost;  // what it replaces counts
         }
         if (q == 0x17) {
             if (has_building(c, 24)) {
-                return cost - 200;
+                return less(200);
             }
         } else if (q != 0x18) {
             if (q == 0x29) {
                 if (has_building(c, 8)) {
-                    return cost - 1000;
+                    return less(1000);
                 }
-                return has_building(c, 40) ? cost - 400 : cost;
+                return has_building(c, 40) ? less(400) : cost;
             }
             return q == 0x2C ? cost + s_.planets.u8(planet_of(c), 0x0C) * 250 : cost;
         }
-        return has_building(c, 28) ? cost - 80 : cost;
+        return has_building(c, 28) ? less(80) : cost;
     }
     if (q < -99) {
         return s_.ships.i16(-(q + 100), 0x5E);
@@ -325,10 +327,10 @@ int Economy::max_pop_for_player(int planet, int player) const {
     const int idx = s_.planets.i16(planet, 0);
     if (idx == -1 || s_.colonies.u8(idx, cInactive) != 0) {
         const int v = s16(race_max_pop(s_.planets.u8(planet, 5), s_.planets.u8(planet, 8), player));
-        return knows(player, techPopPlus5) ? v + 5 : v;
+        return std::min(knows(player, techPopPlus5) ? v + 5 : v, kPopPlaces);
     }
     if (s_.colonies.u8(idx, cPops) == 0) {
-        return colony_race_max_pop(idx, player);
+        return std::min(colony_race_max_pop(idx, player), kPopPlaces);
     }
     std::array<bool, 16> present{};
     for (int k = 0; k < s_.colonies.u8(idx, cPops); ++k) {
@@ -340,7 +342,7 @@ int Economy::max_pop_for_player(int planet, int player) const {
             best = std::max(best, colony_race_max_pop(idx, r));
         }
     }
-    return best;
+    return std::min(best, kPopPlaces);  // a mod's larger limit has no places (#1764)
 }
 
 // Whether one more pop of `race` fits: for every population level from the race's limit up, the pops whose race
@@ -985,7 +987,7 @@ void Economy::apply_production(int c, bool spy_added) {
             bool replaced = false;
             bool next_moved_up = false;  // the queue's first place holds the next item already
             if (q == 0xFFF1) {
-                pl.w16(own, 0x36, pl.u16(own, 0x36) + 5);
+                pl.w16(own, 0x36, sum_held(s_.ships, pl.u16(own, 0x36) + 5));  // #1764
                 completion_money(own, 5);
             } else if (q == 0xFFF9) {
                 const bool room = spy_added || (spy_routine_ && add_spy(own));

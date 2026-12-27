@@ -1504,6 +1504,20 @@ void deficit_sale(Ctx& c, int p) {
     });
 }
 
+// The "new this turn" flag (+0x80) of every ship of a computer empire is cleared, so the next colony pass counts the
+// ships completed in this turn as users of command points (+0x3C). A human's flags stay until the human's report of
+// the new ships. Ship slots descending, owners 0..7 (verified: the original's step 31 ends with this loop; turn
+// oL-t07 -> t08 of #192).
+void clear_new_ai_ships(TurnState& ts) {
+    constexpr int kShipNewFlag = 0x80, kShipOwnerByte = 0x63;
+    for (int s = ts.num_ships - 1; s >= 0; --s) {
+        const int owner = ts.ships.i8(s, kShipOwnerByte);
+        if (layout_of(ts.players).empire(owner) && owner < ts.players.count() && is_ai(ts, owner)) {
+            ts.ships.w8(s, kShipNewFlag, 0);
+        }
+    }
+}
+
 // Step 31, the empires from the last to the first: sale at a deficit, income, empire sums, the research check with its
 // gains, the warning of an empty treasury.
 void player_economy_step(Ctx& c) {
@@ -1549,17 +1563,7 @@ void player_economy_step(Ctx& c) {
             ts.interesting[static_cast<std::size_t>(p)] = 1;
         }
     }
-    // After the empires, the "new this turn" flag (+0x80) of every ship of a computer empire is cleared, so the second
-    // colony pass (step 34) counts the ships completed in this turn as users of command points (+0x3C). A human's
-    // flags stay until the human's report of the new ships. Ship slots descending, owners 0..7 (verified: the
-    // original's step 31 ends with this loop; turn oL-t07 -> t08 of #192).
-    constexpr int kShipNewFlag = 0x80, kShipOwnerByte = 0x63;
-    for (int s = ts.num_ships - 1; s >= 0; --s) {
-        const int owner = ts.ships.i8(s, kShipOwnerByte);
-        if (layout_of(ts.players).empire(owner) && owner < ts.players.count() && is_ai(ts, owner)) {
-            ts.ships.w8(s, kShipNewFlag, 0);
-        }
-    }
+    clear_new_ai_ships(ts);
 }
 
 // What the running events put into the turn summary (0xEF827, step 48): the flux and an anomaly to every empire, a
@@ -2810,6 +2814,11 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                 case kStepTurnColonyStep: {
                     const std::size_t first = ts.effects.size();
                     colony_step(c);
+                    // fix.turn.economy_step_first: step 31 ran before the ships were built, so their flags are cleared
+                    // here, or a new ship of a computer empire would be free for one turn more (#1764).
+                    if (rules.small.fix_economy_step_first) {
+                        clear_new_ai_ships(ts);
+                    }
                     // A completed building id 45 makes the original recount the travel turns of every other empire's
                     // fleets in flight (0x10041C, inside the building routine; no colony step reads them).
                     for (std::size_t i = first; i < ts.effects.size(); ++i) {

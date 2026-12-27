@@ -116,7 +116,7 @@ void Economy::player_upkeep(int player) {
         if (col.i8(c, cOwner) != player || col.u8(c, cInactive) != 0) {
             continue;
         }
-        pl.w16(player, 0xB8, pl.u16(player, 0xB8) + col.u8(c, cBcUpkeep));
+        pl.w16(player, 0xB8, sum_held(s_.ships, pl.u16(player, 0xB8) + col.u8(c, cBcUpkeep)));
         if (pl.u8(player, pFamous) != 0) {
             per_colony += 2;
         }
@@ -156,7 +156,7 @@ void Economy::player_upkeep(int player) {
     pl.w16(player, 0xC0, 0);
     for (int r = s_.num_players - 1; r >= 0; --r) {
         if (pl.i16_of(player, 0x63F, r) != 0) {
-            pl.w16(player, 0xC0, pl.u16(player, 0xC0) + tribute(r, player));
+            pl.w16(player, 0xC0, sum_held(s_.ships, pl.u16(player, 0xC0) + tribute(r, player)));
         }
     }
     std::int64_t total = 0;
@@ -304,7 +304,7 @@ void Economy::all_colony_calculations() {
                                    " counted for a player before the table");
                 continue;
             }
-            pl.w16(o, 0x5EA, pl.u16(o, 0x5EA) + (std::int64_t{1} << (sh.u8(s, 0x10) & 0x1F)));
+            pl.w16(o, 0x5EA, sum_held(s_.ships, pl.u16(o, 0x5EA) + (std::int64_t{1} << (sh.u8(s, 0x10) & 0x1F))));
         }
     }
 }
