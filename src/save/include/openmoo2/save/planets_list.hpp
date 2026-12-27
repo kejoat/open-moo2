@@ -19,9 +19,10 @@
 namespace openmoo2::save {
 
 // Offsets inside the player record that the list reads.
-inline constexpr std::size_t kPlayerShipRangeOffset = 0x324;     // s16 parsecs; the "extended range" is 3/2 of it
-inline constexpr std::size_t kPlayerLightGravityOffset = 0x8A9;  // race pick: light gravity world
-inline constexpr std::size_t kPlayerHeavyGravityOffset = 0x8AA;  // race pick: heavy gravity world
+inline constexpr std::size_t kPlayerShipRangeOffset = 0x324;  // s16 parsecs; the "extended range" is 3/2 of it
+inline constexpr std::size_t kPlayerFoodPickOffset = 0x8A1;   // the race's bonus per colonist: then industry, research
+inline constexpr std::size_t kPlayerLightGravityOffset = 0x8A9;                  // race pick: light gravity world
+inline constexpr std::size_t kPlayerHeavyGravityOffset = 0x8AA;                  // race pick: heavy gravity world
 inline constexpr std::size_t kPlayerGalacticLoreOffset = sim::kSeesAllLoreByte;  // a hired officer has the lore skill
 inline constexpr std::size_t kPlayerTreatyOffset = 0x627;                        // + other empire: 2 = alliance
 

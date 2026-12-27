@@ -227,10 +227,16 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
         row.grows_food = colony.raw[kColonyFarmOffset] != 0;
         row.event = colony_event(*state, static_cast<int>(slot), planet.star);
         row.distance = home != nullptr ? sim::Movement::parsecs_between(home->x, home->y, star.x, star.y) : 0;
-        row.summary = {.food_x2 = colony.raw[kColonyFoodPerFarmerOffset],
-                       .industry = colony.raw[kColonyFoodPerFarmerOffset + 1],
-                       .research = colony.raw[kColonyFoodPerFarmerOffset + 2],
-                       .special = planet.raw[kPlanetSpecialOffset]};
+        // What one colonist of the viewer's race brings (#1705); without the switch the bytes that know no race.
+        const auto each = [&](int job) {
+            const std::uint8_t plain = colony.raw[kColonyFoodPerFarmerOffset + static_cast<std::size_t>(job)];
+            if (!options.planet_numbers || (job == 0 && plain == 0)) {  // nothing grows there for any race
+                return plain;
+            }
+            return static_cast<std::uint8_t>(std::max(economy.race_base(static_cast<int>(slot), job, viewer), 1));
+        };
+        row.summary = {
+            .food_x2 = each(0), .industry = each(1), .research = each(2), .special = planet.raw[kPlanetSpecialOffset]};
         row.item_sort_type = item_sort_type(row.item, save, rules);
 
         const sim::QueueHead head =

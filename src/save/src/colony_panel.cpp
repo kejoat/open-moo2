@@ -12,6 +12,7 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/sim/build_time.hpp"
 #include "openmoo2/sim/colonies_list_view.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
@@ -122,11 +123,7 @@ sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std
         out.progress += economy.left_over_production(colony);
     }
     const int net = static_cast<std::int16_t>(s16_at(c.raw, kIndustry) - c.raw[kIndustryUpkeep]);
-    int turns = 1;
-    if (!out.bought && out.progress < out.cost) {
-        turns = net < 1 ? sim::kNoTurns : std::max(1, (out.cost - out.progress + net - 1) / net);
-    }
-    out.turns = static_cast<std::int16_t>(turns);
+    out.turns = static_cast<std::int16_t>(out.bought ? 1 : sim::turns_to_build(out.cost, out.progress, net));
     return out;
 }
 

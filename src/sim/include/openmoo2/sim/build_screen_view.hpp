@@ -140,6 +140,10 @@ struct BuildScreenView {
     // `fix.colony.repeat_cancel_after_purchase`: the repeat marker of the item bought this turn must stay (#693).
     bool repeat_locked = false;
 
+    // `fix.ui.build_time`: the build time of an item is the turns it really takes from nothing (#1706); false = as the
+    // original, which adds one turn when the cost divides evenly and forgets the industry upkeep.
+    bool real_build_time = false;
+
     // `fix.colony.refit_taken_back`: a refit ordered on this visit and taken out again gives the ship back (#996).
     bool refit_kept = false;
 

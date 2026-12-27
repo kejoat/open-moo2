@@ -21,9 +21,9 @@
 namespace openmoo2::save {
 namespace {
 
-constexpr std::size_t kStarSpecialOffset = 0x28;      // star special code
-constexpr std::size_t kStarWormholeOffset = 0x29;     // partner star, 0xFF none
-constexpr std::size_t kPlayerFoodPickOffset = 0x8A1;  // then industry and research
+constexpr std::size_t kStarSpecialOffset = 0x28;   // star special code
+constexpr std::size_t kStarWormholeOffset = 0x29;  // partner star, 0xFF none
+
 constexpr std::size_t kPlayerWaterDwellerOffset = 0x8AB;
 constexpr std::size_t kPlayerTolerantOffset = 0x8B6;
 constexpr std::size_t kPlayerTechOffset = 0x117;
