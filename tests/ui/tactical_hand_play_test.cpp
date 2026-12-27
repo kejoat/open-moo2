@@ -1053,6 +1053,45 @@ TEST_CASE("tactical screen: the key Z starts the super-fast rules in Classic onl
     }
 }
 
+// Classic with a game of the Remake: the key is taken when the original takes it, the battle keeps its rules (#1545).
+TEST_CASE("tactical screen: in Classic Z waits for a ship, also in a game of the Remake (#1545)", "[ui][tactical]") {
+    // The ship that waits is given to the computer by one key, then perhaps Z. How long the battle lasts then.
+    const auto ticks_to_the_end = [](bool classic_program, char first, char second) {
+        auto run = human_run();
+        run->fast_key_waits = classic_program;
+        run->moves = std::make_shared<sim::TacticalMoves>();
+        auto screen = open_screen(std::move(run));
+        key(*screen, 'a');
+        ticks_to_wait(*screen);
+        if (!screen->waiting()) {
+            key(*screen, 'a');
+            ticks_to_wait(*screen);
+        }
+        REQUIRE(screen->waiting());
+        key(*screen, first);
+        CHECK(screen->auto_on());
+        REQUIRE_FALSE(screen->waiting());
+        if (second != 0) {
+            key(*screen, second);
+        }
+        CHECK(screen->auto_on());
+        CHECK(screen->run()->state.fast_forward == 0);
+        const auto lines = screen->run()->moves->lines();
+        CHECK(std::ranges::find(lines, "super-fast 1") == lines.end());
+        int ticks = 0;
+        for (; ticks < 100000 && !screen->ended(); ++ticks) {
+            screen->tick();
+        }
+        REQUIRE(screen->ended());
+        return ticks;
+    };
+    const int slow = ticks_to_the_end(true, 'a', 0);
+    CHECK(ticks_to_the_end(false, 'a', 0) == slow);
+    CHECK(ticks_to_the_end(true, 'z', 0) < slow);     // a ship waits: taken
+    CHECK(ticks_to_the_end(true, 'a', 'z') == slow);  // none waits: Classic does not take it
+    CHECK(ticks_to_the_end(false, 'a', 'z') < slow);
+}
+
 // Off has two meanings: the original's point defence fires all the same, the Remake's is silent, and the line says so.
 TEST_CASE("tactical screen: clicks on a weapon line switch it off completely and show it (#737)", "[ui][tactical]") {
     const bool remake = GENERATE(false, true);

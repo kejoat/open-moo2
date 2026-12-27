@@ -3,14 +3,16 @@
 // Data-gated proof that nothing of the Remake reaches Classic with a save (#1515, docs/design/modes.md; owner's PC
 // only). One game is written once as Classic and once as the Remake does. Two Classic programs load one file each. In
 // every window both get the same keys, clicks, wheel turns and drags, and after each the same screen has to be open
-// with the same picture, pointer, fades and sounds. MOO2_LBX_DIR names the data folder, OPENMOO2_SPEECH_SAVE a save of
-// one human, OPENMOO2_HOTSEAT_BATTLE_SAVE one of several at one computer.
+// with the same picture, pointer, fades, sounds and music. A second test types and presses keys through the whole
+// program, a third one follows the word to a player whose empire has fallen. MOO2_LBX_DIR names the data folder,
+// OPENMOO2_SPEECH_SAVE a save of one human, OPENMOO2_HOTSEAT_BATTLE_SAVE one of several at one computer.
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <functional>
 #include <iostream>
 #include <iterator>
@@ -23,10 +25,14 @@
 #include "../ui/diff_dump.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/app/screen_music.hpp"
+#include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
@@ -59,8 +65,33 @@ ui::InputEvent mouse_event(Type type, render::Point at, ui::MouseButton button =
     return e;
 }
 
+// Writes down what is played.
+class Heard final : public audio::AudioBackend {
+public:
+    std::vector<int> played;  // tracks as they are, 0 = the music stops, effects from 1000 on
+    bool start_music(audio::TrackId track, bool /*loop*/) override {
+        played.push_back(static_cast<int>(track));
+        music_ = true;
+        return true;
+    }
+    void stop_music() override {
+        played.push_back(0);
+        music_ = false;
+    }
+    [[nodiscard]] bool music_playing() const override { return music_; }
+    bool play_effect(std::uint8_t entry, int /*pitch*/) override {
+        played.push_back(1000 + entry);
+        return true;
+    }
+
+private:
+    bool music_ = false;
+};
+
 // A Classic program with one save, without its window.
 struct Program {
+    Heard heard{};
+    std::unique_ptr<audio::GameAudio> audio{};
     app::Options options{};
     app::Session session{};
     app::GameMenuHost host{};
@@ -96,10 +127,18 @@ struct Program {
         });
         stack->push(std::move(*map));
         session.pending_effects.clear();
+        heard.played.clear();
+        audio = std::make_unique<audio::GameAudio>(heard, [](unsigned) { return 0U; });
     }
+    // Passes of the main loop: the screens' clock, then the music and the sounds.
     void run(int ticks) {
         for (int n = 0; n < ticks && !stack->finished(); ++n) {
-            stack->tick();
+            app::tick_screens(*stack, *audio);
+            app::music_of_screens(*stack, *audio);
+            for (const audio::EffectOrder& order : std::exchange(session.pending_effects, {})) {
+                audio->order(order);
+            }
+            audio->tick();
         }
     }
     void press(char c) {
@@ -266,10 +305,10 @@ std::string compare(Program& a, Program& b, render::Point pointer) {
         if (a.stack->finished() != b.stack->finished()) {
             return "only one program goes on";
         }
-        const auto one = std::exchange(a.session.pending_effects, {});
-        const auto two = std::exchange(b.session.pending_effects, {});
+        const auto one = std::exchange(a.heard.played, {});
+        const auto two = std::exchange(b.heard.played, {});
         if (one != two) {
-            return std::format("other sounds, {} against {} (tick {})", one.size(), two.size(), n);
+            return std::format("other sounds or music, {} against {} (tick {})", one.size(), two.size(), n);
         }
         if (!a.stack->finished() && a.stack->fade_level() != b.stack->fade_level()) {
             return std::format("another fade (tick {})", n);
@@ -309,7 +348,6 @@ struct Walk {
             w.open(*p);
             INFO(w.name);
             REQUIRE((w.shows.empty() || p->stack->top()->name() == w.shows));
-            p->session.pending_effects.clear();
         }
     }
     void window(const Window& w, const std::vector<Probe>& probes) {
@@ -318,19 +356,31 @@ struct Walk {
             faults.push_back(std::format("{}, opened: {}", w.name, bad));
         }
         const std::string open = look_at(classic).screens;
-        // The way to a window of the turn is a whole turn: there every seventh step has to do.
-        const std::size_t stride = w.shows.empty() ? 7 : 1;
-        for (std::size_t n = 0; n < probes.size(); n += stride) {
+        for (std::size_t n = 0; n < probes.size(); ++n) {
             const Probe& probe = probes[n];
+            // The way to a window of the turn is a whole turn: there every seventh step has to do, and the keys A and
+            // Z.
+            const bool automatic = probe.name == "a" || probe.name == "z";
+            if (w.shows.empty() && n % 7 != 0 && !automatic) {
+                continue;
+            }
             ++steps;
             const auto game = classic.session.save;
             render::Point at{320, 240};
+            std::string clicks;
             for (const ui::InputEvent& e : probe.events) {
+                if (e.type == Type::mouse_down && !classic.stack->finished() && !remake.stack->finished() &&
+                    classic.stack->click_sound(e.pos) != remake.stack->click_sound(e.pos)) {
+                    clicks = "another sound of the click";
+                }
                 classic.stack->handle(e);
                 remake.stack->handle(e);
                 at = e.type == Type::key_down ? at : e.pos;
             }
-            const std::string bad = compare(classic, remake, at);
+            std::string bad = compare(classic, remake, at);
+            if (bad.empty()) {
+                bad = clicks;
+            }
             if (!bad.empty()) {
                 faults.push_back(std::format("{}, {}: {}", w.name, probe.name, bad));
                 dump(std::format("{}-{}", w.name, steps), classic, look_at(remake));
@@ -343,16 +393,21 @@ struct Walk {
     }
 };
 
-// Everything that belongs to one game: both files, both programs, all windows.
-void walk_through(const std::string& data, const fs::path& original, const std::vector<Window>& windows,
-                  const std::string& name) {
+Rules game_rules() {
     auto tables = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(tables);
-    const Rules rules = std::make_shared<content::GameRules>(std::move(*tables));
-    const fs::path root = test::unique_root(name);
-    fs::remove_all(root);
-    // The same game as each mode writes it. The Remake takes a save of the original over with the bug fixes it has
-    // always had; these are rules of the game, so the one of Classic gets the same.
+    return std::make_shared<content::GameRules>(std::move(*tables));
+}
+
+// The same game as each mode writes it. The Remake takes a save of the original over with the bug fixes it has always
+// had; these are rules of the game, so the one of Classic gets the same.
+struct Files {
+    fs::path classic;
+    fs::path remake;
+    std::vector<std::string> fixes;
+};
+
+Files write_both(const std::string& data, const fs::path& original, const Rules& rules, const fs::path& root) {
     std::vector<std::string> fixes;
     const auto written = [&](save::SidecarMode mode, const char* folder) {
         app::Options options;
@@ -375,12 +430,22 @@ void walk_through(const std::string& data, const fs::path& original, const std::
         return file;
     };
     const fs::path of_remake = written(save::SidecarMode::modern, "r");
-    Program classic(data, written(save::SidecarMode::classic, "c"), rules, root / "c-saves");
-    Program remake(data, of_remake, rules, root / "r-saves");
+    return {written(save::SidecarMode::classic, "c"), of_remake, fixes};
+}
+
+// Everything that belongs to one game: both files, both programs, all windows.
+void walk_through(const std::string& data, const fs::path& original, const std::vector<Window>& windows,
+                  const std::string& name) {
+    const Rules rules = game_rules();
+    const fs::path root = test::unique_root(name);
+    fs::remove_all(root);
+    const Files files = write_both(data, original, rules, root);
+    Program classic(data, files.classic, rules, root / "c-saves");
+    Program remake(data, files.remake, rules, root / "r-saves");
     classic.start();
     REQUIRE(classic.session.game_mode == save::SidecarMode::classic);
     REQUIRE(classic.session.sidecar.has_value());
-    CHECK(classic.session.sidecar->options == fixes);
+    CHECK(classic.session.sidecar->options == files.fixes);
     remake.start();
     REQUIRE(remake.session.game_mode == save::SidecarMode::modern);  // else nothing is compared
     Walk walk{.classic = classic, .remake = remake};
@@ -481,7 +546,132 @@ TEST_CASE("classic screens: a save of the Remake looks and sounds like one of Cl
                            },
                            {}});
     }
+    // Past the windows of the turn. The computer fights the battles here (A at the question).
+    windows.push_back({"turn, all windows read",
+                       [](Program& p) {
+                           to_map(p);
+                           p.press('t');
+                           for (int n = 0; n < 12; ++n) {
+                               p.stack->handle(key_event(ui::Key::enter));
+                               p.stack->handle(key_event(ui::Key::character, 'a'));
+                               p.run(3 * kLongest);
+                           }
+                       },
+                       {}});
     walk_through(data, content::from_utf8(file), windows, "openmoo2-classic-screens");
+}
+
+// What the main loop does with a key before a screen gets it: the number pad, the keys with a sign, typed text.
+TEST_CASE("classic screens: typed text and the number pad through the whole program (needs MOO2_LBX_DIR)",
+          "[app][mode][classic][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    const std::string file = content::environment_variable("OPENMOO2_SPEECH_SAVE");
+    if (data.empty() || file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_SPEECH_SAVE is not set");
+    }
+    const fs::path root = test::unique_root("openmoo2-classic-typed");
+    fs::remove_all(root);
+    const Files files = write_both(data, content::from_utf8(file), game_rules(), root);
+    // Closes the window that is open, looks, then: the map with the number pad, the colonies with < and >, a save's
+    // name.
+    const std::vector<std::string> steps{"key escape",
+                                         "key escape",
+                                         "key pad_plus",
+                                         "click 250 200",
+                                         "key pad_minus",
+                                         "numlock off",
+                                         "key pad_plus",
+                                         "numlock on",
+                                         "key pad_divide",
+                                         "key pad_4",
+                                         "text U+00E4",
+                                         "text x",
+                                         "key c",
+                                         "key escape",
+                                         "click 560 60",
+                                         "key escape",
+                                         "key c",
+                                         "click 60 50",
+                                         "key >",
+                                         "key <",
+                                         "key .",
+                                         "key ,",
+                                         "key escape",
+                                         "key escape",
+                                         "key g",
+                                         "click 236 82",
+                                         "click 280 130",
+                                         "text A",
+                                         "text z",
+                                         "text ä",
+                                         "text U+0023",
+                                         "text U+20AC",
+                                         "text U+0020",
+                                         "key pad_7",
+                                         "key pad_divide",
+                                         "numlock off",
+                                         "key pad_7",
+                                         "numlock on",
+                                         "key pad_multiply",
+                                         "key backspace",
+                                         "key ctrl+a",
+                                         "key alt+b",
+                                         "key shift+c",
+                                         "key ö",
+                                         "key left",
+                                         "key delete",
+                                         "key ctrl+backspace",
+                                         "text Q",
+                                         "key enter",
+                                         "key escape",
+                                         "key escape",
+                                         "key d",
+                                         "key f1",
+                                         "key t"};
+    constexpr int kApart = 50;
+    const auto pictures = [&](const fs::path& save, const std::string& name) {
+        const fs::path folder = root / name;
+        fs::create_directories(folder / "saves");
+        app::Options o;
+        o.presentation = app::Presentation::classic;
+        o.headless = true;
+        o.mute = true;
+        o.skip_intro = true;
+        o.window_size = {640, 480};
+        o.load = content::to_utf8(save);
+        o.data_dir = data;
+        o.rules_dir = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+        o.save_dir = content::to_utf8(folder / "saves");
+        o.input_script = content::to_utf8(folder / "script.txt");
+        std::ofstream script(folder / "script.txt", std::ios::binary);
+        std::vector<fs::path> out;
+        for (std::size_t n = 0; n < steps.size(); ++n) {
+            const auto at = static_cast<std::int64_t>(n + 1) * kApart;
+            script << "at " << at << " " << steps[n] << "\n";
+            out.push_back(folder / (std::to_string(n) + ".png"));
+            o.snap_at.emplace_back(at + kApart - 5, content::to_utf8(out.back()));
+        }
+        script.close();
+        REQUIRE(app::run(o) == 0);
+        return out;
+    };
+    const auto one = pictures(files.classic, "c-run");
+    const auto two = pictures(files.remake, "r-run");
+    const auto content_of = [](const fs::path& picture) {
+        std::ifstream in(picture, std::ios::binary);
+        REQUIRE(in);
+        return std::string{std::istreambuf_iterator<char>(in), {}};
+    };
+    std::string before;
+    for (std::size_t n = 0; n < steps.size(); ++n) {
+        INFO("step " << n << ": " << steps[n] << ", " << one[n].string());
+        const std::string picture = content_of(one[n]);
+        CHECK(picture == content_of(two[n]));
+        if (steps[n] == "text A" || steps[n] == "text z") {
+            CHECK(picture != before);  // the script has come to the name of the save
+        }
+        before = picture;
+    }
 }
 
 TEST_CASE("classic screens: the same with several people at one computer (needs MOO2_LBX_DIR)",
@@ -506,4 +696,57 @@ TEST_CASE("classic screens: the same with several people at one computer (needs 
     std::vector<Window> windows{{"next player", [](Program& p) { p.run(kLongest); }, "next-player"}};
     std::ranges::move(windows_of_map(sit), std::back_inserter(windows));
     walk_through(data, content::from_utf8(file), windows, "openmoo2-classic-screens-seats");
+}
+
+TEST_CASE("classic screens: the word to a fallen player waits for the Remake (needs MOO2_LBX_DIR)",
+          "[app][mode][classic][hotseat][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    const std::string file = content::environment_variable("OPENMOO2_HOTSEAT_BATTLE_SAVE");
+    if (data.empty() || file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_HOTSEAT_BATTLE_SAVE is not set");
+    }
+    const Rules rules = game_rules();
+    const fs::path root = test::unique_root("openmoo2-classic-fallen");
+    fs::remove_all(root);
+    const Files files = write_both(data, content::from_utf8(file), rules, root);
+    for (const bool one_left : {false, true}) {
+        INFO((one_left ? "one person is left" : "several people"));
+        // The Remake saved while the word was still waiting.
+        Program first(data, files.remake, rules, root / "saves");
+        first.start();
+        app::Session& writer = first.session;
+        const std::vector<save::Seat> seats = save::living_seats(*writer.save);
+        REQUIRE(seats.size() > 1);
+        const std::uint16_t lost = seats.back().empire;
+        writer.seats = std::make_shared<app::SeatMemory>();
+        writer.seats->fallen = {lost};
+        writer.viewer = seats.front().empire;
+        auto game = std::make_shared<save::SaveFile>(*writer.save);
+        if (one_left) {
+            save::set_game_mode(*game, save::GameMode::single);
+        }
+        writer.save = game;
+        const fs::path waiting = root / "waiting.omsave";
+        REQUIRE(app::write_game_save(writer, *writer.save, waiting).empty());
+        // Classic says nothing, and its save still has the name.
+        Program classic(data, waiting, rules, root / "saves");
+        classic.start();
+        classic.run(kLongest);
+        CHECK(classic.stack->top()->name() != "hand-over");
+        if (!one_left) {
+            REQUIRE(classic.stack->top()->name() == "next-player");
+            REQUIRE(app::take_seat(classic.session, writer.viewer, "test"));
+        }
+        const fs::path again = root / "again.omsave";
+        REQUIRE(app::write_game_save(classic.session, *classic.session.save, again).empty());
+        // The Remake tells it, once.
+        Program remake(data, again, rules, root / "saves");
+        remake.session.program_mode = save::SidecarMode::modern;
+        remake.start();
+        CHECK(remake.stack->top()->name() == "hand-over");
+        remake.run(2 * kLongest);
+        remake.click({320, 240});
+        REQUIRE(remake.session.seats);
+        CHECK(remake.session.seats->fallen.empty());
+    }
 }
