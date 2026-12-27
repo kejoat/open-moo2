@@ -763,6 +763,19 @@ TEST_CASE("events come again: a kind comes back 20 turns after its end, never ea
     CHECK(shortest <= kComeAgainAfter + 3);
 }
 
+TEST_CASE("events come again: a monster paid to go is still about (#1761)", "[sim][fixes]") {
+    const auto on = with({"opt.events.come_again"});
+    const auto world = galaxy(1, 300);
+    EventWorld& w = *world;
+    w.num_ships = 1;
+    w.ships.w8(0, 0x63, kLayout8.code(SpecialOwner::monster_1));
+    w.ships.w8(0, 0x64, 2);  // ordered to another star
+    w.ships.w8(0, 0x14, 1);  // wanders
+    w.events.w8(19, kState, ev_running);
+    Events(w, on->events).turn_effects();
+    CHECK(w.events.u8(19, kState) == ev_running);
+}
+
 TEST_CASE("events come again: which slots are freed, and when (#1284)", "[sim][fixes]") {
     const auto on = with({"opt.events.come_again"});
     const auto off = with({});
@@ -1046,10 +1059,10 @@ TEST_CASE("event fixes: every deed of a monster is told once (#825)", "[sim][fix
     const std::array<int, 3> bombs{1, -1, 1}, beaten{-1, 2, -1}, gone{-1, -1, -1};  // empire 1 owns planet 1
     for (int type = 10; type <= 14; ++type) {
         INFO("owner " << type);
-        CHECK(play(*on, type, {bombs, gone}, {}) == Told{{kAttack, 1}, {kGone, 1}});
+        CHECK(play(*on, type, {bombs, gone}, {}) == Told{{kAttack, 1}, {kGone, -1}});
         CHECK(play(*on, type, {bombs}, {gone}) ==
-              Told{{kAttack, 1}, {kGone, 1}});  // it leaves between step 28 and the news
-        CHECK(play(*on, type, {bombs}, {gone, gone}) == Told{{kAttack, 1}, {kGone, 1}});
+              Told{{kAttack, 1}, {kGone, -1}});  // it leaves between step 28 and the news
+        CHECK(play(*on, type, {bombs}, {gone, gone}) == Told{{kAttack, 1}, {kGone, -1}});
         CHECK(play(*on, type, {beaten}, {}) == Told{{kBeaten, 2}});
         CHECK(play(*on, type, {gone}, {}) == Told{{kGone, -1}});
         CHECK(play(*on, type, {}, {gone}) == Told{{kGone, -1}});
@@ -1057,9 +1070,22 @@ TEST_CASE("event fixes: every deed of a monster is told once (#825)", "[sim][fix
     // The end of the last kind has no story in the original; only fix.events.monster_end_told tells it (#998).
     CHECK(play(*on, 14, {bombs}, {gone}, false) == Told{{kAttack, 1}});
     CHECK(play(*on, 14, {beaten}, {}, false).empty());
-    CHECK(play(*on, 13, {bombs}, {gone}, false) == Told{{kAttack, 1}, {kGone, 1}});
+    CHECK(play(*on, 13, {bombs}, {gone}, false) == Told{{kAttack, 1}, {kGone, -1}});
     CHECK(play(*off, 11, {bombs, gone}, {}).size() == 1);  // only that it is gone
     CHECK(play(*off, 10, {beaten}, {}).empty());
+
+    // The name is for the story only: the bombed empire can still get a bad event (#1761).
+    auto w = galaxy(5, 300);
+    w->events.w8(19, kState, ev_running);
+    w->events.w8(19, kTimer, 0xFF);
+    monster_event(w->events, kLayout8, 10, bombs[0], bombs[1], bombs[2]);
+    CHECK_FALSE(Events(*w, on->events).player_has_bad_event(1));
+    Events(*w, on->events).turn_effects();
+    CHECK_FALSE(Events(*w, on->events).player_has_bad_event(1));
+    const auto news = collect_news(w->events, w->planets, w->rng, false, true);
+    REQUIRE(news.size() == 1);
+    CHECK(news.front().args.subject == 1);
+    CHECK_FALSE(Events(*w, on->events).player_has_bad_event(1));
 }
 
 TEST_CASE("diplomacy fixes: a big change of a relation stops at the limit (#820)", "[sim][fixes]") {

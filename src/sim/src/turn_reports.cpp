@@ -158,13 +158,19 @@ std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& plane
         if (it.variant < 0) {
             continue;
         }
+        // fix.events.monster_news: the empire an attack names stands beside the last value, not in the subject.
+        const bool named =
+            k >= 19 && k <= 23 && it.variant == 3 && it.b > 0 && (it.b & (kAttackByBattle | kAttackNamedToTell)) != 0;
+        if (named) {
+            it.subject = static_cast<std::int8_t>(it.b & 0xFF);
+        }
         it.args = story_args(k, state, it.subject, it.timer, it.target, it.a, it.b, planets);
         // The builder clears the monster's star target when it tells the story (kind 19 only when it appears, the
         // others also when it attacks a star).
         if (k >= 19 && k <= 23 && (it.variant == 0 || (it.variant == 3 && k != 19))) {
             events.w16(k, kSlotTarget, 0xFFFF);
         }
-        if (k >= 19 && k <= 23 && it.variant == 3 && it.b == kAttackToTell) {
+        if (k >= 19 && k <= 23 && it.variant == 3 && (it.b == kAttackToTell || named)) {
             events.w16(k, kSlotB, 0);  // fix.events.monster_news: told
         }
         it.story_entry = news_story_entry(k, it.variant);

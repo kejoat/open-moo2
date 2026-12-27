@@ -29,6 +29,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/picks_again.hpp"
 #include "openmoo2/sim/sees_all.hpp"
 #include "openmoo2/sim/summary_messages.hpp"
@@ -73,7 +74,10 @@ std::string race_name(const Session& s, int empire) {
     if (empire >= 0 && static_cast<std::size_t>(empire) < s.save->players.size()) {
         return data_name(s, s.save->players[static_cast<std::size_t>(empire)].race);
     }
-    return std::string{tr(s, "monster", "Monster")};
+    // Beside the empires: the invaders, or a monster (#1761).
+    const sim::EmpireLayout& layout = sim::layout_for_slots(s.save->players.size());
+    return layout.is(sim::SpecialOwner::invaders, empire) ? tr(s, "Invaders", "Invasoren")
+                                                          : tr(s, "Monster", "Monster");
 }
 
 // A format of the player's own E or R strings with its names; empty when the data has none.

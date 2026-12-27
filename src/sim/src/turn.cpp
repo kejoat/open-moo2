@@ -307,6 +307,10 @@ void movement_message(Ctx& c, const MovementEffect& e) {
         c.ts.events.w8(kNewsSlot, 0, static_cast<int>(e.v[0]));
         c.ts.events.w8(kNewsSlot, 1, 1);
     }
+    // 0xE71BF: an invader ship that leaves a star after the battles is home again and can be sent once more.
+    if (e.kind == MovementEffectKind::monster_left && !e.v.empty()) {
+        invader_ship_home(c.ts.invaders, static_cast<int>(e.v[0]));
+    }
     if (e.kind == MovementEffectKind::owner_left && !e.v.empty() &&
         !c.hooks.battles_alone) {  // a roaming monster went away by itself
         monster_event(c.ts.events, layout_of(c.ts.players), static_cast<int>(e.v[0]), -1, -1,

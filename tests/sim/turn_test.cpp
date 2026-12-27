@@ -860,6 +860,21 @@ TEST_CASE("turn: an event brings a monster that flies to its star (#210)", "[sim
     }
 }
 
+TEST_CASE("turn: an invader ship that leaves a star after the battles can be sent again (#1761)", "[sim][turn]") {
+    const TurnRules rules = classic_rules();
+    TurnState t = event_state(5U);
+    t.num_ships = 1;
+    t.ships.w8(0, 0x10, 2);  // size of the hull
+    t.ships.w8(0, 0x64, 0);  // in orbit of star 0, where nobody lives
+    t.ships.w16(0, 0x65, 0);
+    t.invaders.built[2] = 1;
+    t.invaders.deployed[2] = 1;
+    REQUIRE(run_turn(t, rules).ok);
+    CHECK(t.ships.u8(0, 0x64) == 5);  // gone from the map
+    CHECK(t.invaders.deployed[2] == 0);
+    CHECK(t.invaders.built[2] == 1);
+}
+
 TEST_CASE("turn: a running ship loss event takes one ship in flight, its leader changes ships (#210)", "[sim][turn]") {
     const TurnRules rules = classic_rules();
     std::set<int> lost;
