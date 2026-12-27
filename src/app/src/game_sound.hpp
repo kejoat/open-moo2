@@ -69,7 +69,7 @@ public:
     // Whether an effect of this entry still sounds on a channel; never with silent sinks.
     [[nodiscard]] bool effect_playing(std::uint8_t entry) const;
     // How loud the music is now, in percent: below the player's volume while it fades. 0 = none.
-    [[nodiscard]] int music_level() const noexcept { return active_ ? level_ : 0; }
+    [[nodiscard]] int music_level() const noexcept;
 
 private:
     // A sink for one channel.
@@ -116,8 +116,8 @@ private:
     void fade_music(std::chrono::microseconds passed);
 
     int music_percent_ = 100;                  // the player's volume
-    int level_ = 0;                            // that of the track now
-    int fade_step_ = 0;                        // percent at every pass: below 0 on the way down, 0 = no fade
+    int level_ = 0;                            // that of the track now, on the original's scale of 0 to 127
+    int fade_step_ = 0;                        // at every pass: percent up, or levels down (below 0); 0 = no fade
     std::chrono::microseconds fade_clock_{0};  // towards the next step
     std::optional<std::chrono::steady_clock::time_point> last_tick_{};
     std::optional<Track> next_{};  // begins when the running one is silent

@@ -46,7 +46,7 @@ content::DataFiles data() {
 
 // A device that can be taken away; it plays nothing.
 struct FakeDevice final : audio::AudioSink {
-    explicit FakeDevice(const bool& there) : there_(there) {}
+    explicit FakeDevice(const bool& there, std::vector<int>* heard = nullptr) : there_(there), heard_(heard) {}
     [[nodiscard]] bool open(const audio::PcmFormat&) override {
         opened_ = there_;
         return opened_;
@@ -58,10 +58,16 @@ struct FakeDevice final : audio::AudioSink {
         opened_ = false;
         queued_ = 0;
     }
-    bool set_gain(int /*percent*/) noexcept override { return true; }
+    bool set_gain(int percent) noexcept override {
+        if (heard_ != nullptr && (heard_->empty() || heard_->back() != percent)) {
+            heard_->push_back(percent);
+        }
+        return true;
+    }
 
 private:
     const bool& there_;
+    std::vector<int>* heard_;  // every volume it was given, in percent
     bool opened_ = false;
     std::size_t queued_ = 0;
 };
@@ -95,7 +101,7 @@ TEST_CASE("game sound: a fade lasts as long at every rate of the pictures (#1674
             out.pass(picture);
         }
         REQUIRE(out.start_music(8, true));
-        CHECK(near(wait_for(10), 3));
+        CHECK(near(wait_for(6), 4));    // 127, 97, 67, 37, 7 of 127
         CHECK(near(wait_for(100), 5));  // one step to silence, four up
     }
     // A picture that lasts two seconds (a window held at its title bar) ends the way at once.
@@ -103,6 +109,26 @@ TEST_CASE("game sound: a fade lasts as long at every rate of the pictures (#1674
     REQUIRE(out.start_music(1, true));
     out.pass(2s);
     CHECK(out.music_level() == 100);
+}
+
+TEST_CASE("game sound: a change at half volume gives the device 63, 33 and 3 of 127, then 30 and 50 percent (#1674)",
+          "[app][audio]") {
+    content::DataFiles files = data();
+    REQUIRE(files.error().empty());
+    const bool there = true;
+    std::vector<int> heard;
+    app::GameSound out(&files, {.stream = [&] { return std::make_unique<FakeDevice>(there, &heard); }}, 50, 0);
+    const auto pass = [&out] {
+        for (int n = 0; n < 60; ++n) {
+            out.pass(std::chrono::microseconds{16'667});
+        }
+    };
+    REQUIRE(out.start_music(1, true));
+    pass();
+    heard.clear();
+    REQUIRE(out.start_music(8, true));
+    pass();
+    CHECK(heard == std::vector<int>{26, 3, 0, 30, 50});  // 33 and 3 of 127 in percent
 }
 
 TEST_CASE("game sound: the music is back when a device comes that was gone during a change (#1674)", "[app][audio]") {
@@ -168,23 +194,25 @@ TEST_CASE("game sound: a change of the music goes down first, then the next trac
             return seen;
         };
         REQUIRE(out.start_music(1, true));
-        const std::vector<int> up = volume == 50 ? std::vector<int>{0, 30, 50} : std::vector<int>{0, 30, 60, 90, 100};
+        const std::vector<int> up = volume == 50 ? std::vector<int>{0, 30, 50} : std::vector<int>{0, 30, 59, 88, 100};
         CHECK(levels(60) == up);
-        // Another track: the old one in steps of 30 to silence, then the new one up again.
+        // Another track: the old one in steps of 30 of 127 to silence (63, 33, 3 at half volume, as measured in the
+        // original), then the new one up again in percent.
         REQUIRE(out.start_music(8, true));
         CHECK(out.music_playing());
         CHECK(out.music_level() == volume);
-        std::vector<int> change = volume == 50 ? std::vector<int>{50, 20} : std::vector<int>{100, 70, 40, 10};
+        std::vector<int> change = volume == 50 ? std::vector<int>{50, 26, 3} : std::vector<int>{100, 77, 53, 30, 6};
         change.insert(change.end(), up.begin(), up.end());
         CHECK(levels(60) == change);
         // The volume is changed while it stands, and while it goes down.
         out.set_volumes(20, 20);
         CHECK(out.music_level() == 20);
         out.set_volumes(volume, volume);
-        // Before a film: down in steps of 25, and nothing after it.
+        // Before a film: down in steps of 25 of 127, and nothing after it.
         out.stop_music();
         CHECK_FALSE(out.music_playing());
-        const std::vector<int> stop = volume == 50 ? std::vector<int>{50, 25, 0} : std::vector<int>{100, 75, 50, 25, 0};
+        const std::vector<int> stop =
+            volume == 50 ? std::vector<int>{50, 30, 11, 0} : std::vector<int>{100, 81, 61, 41, 22, 2, 0};
         CHECK(levels(60) == stop);
         // A track asked for on that way still comes; without a track there is silence.
         REQUIRE(out.start_music(1, true));

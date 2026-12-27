@@ -31,7 +31,7 @@ One music routine takes a track number and a follow-up code. Tracks 1-100 are en
 
 ### How the music fades
 
-*Read* 2026-12-27 (0x24677, 0x2484F, 0x2490D, 0x2496C; the step itself 0x1131F0). The sound routine runs about once for each picture shown and changes the volume (0..100) by the step of the running fade.
+*Read* 2026-12-27 (0x24677, 0x2484F, 0x2490D, 0x2496C; the step itself 0x1131F0). *Measured* the same day at volume 50 while the ship design screen opened: the sound routine changes the volume by the step of the running fade at each tick of the 18.2 Hz clock (55 ms). **The way down counts on the sound driver's scale of 0 to 127**, the way up in percent (percent x 127 / 100, read back x 100 / 127, both rounded down).
 
 | Change | Old track, each pass | New track, each pass |
 |---|---|---|
@@ -40,7 +40,8 @@ One music routine takes a track number and a follow-up code. Tracks 1-100 are en
 | music off | 1 down, the game waits | - |
 | a film starts (0x14DF7) | 25 down, not waited for | - |
 
-At volume 50 the first row is two passes down and two up: a short dip. How long a pass lasts was not measured. Classic cuts: #1674.
+At volume 50 the first row is 63, 33, 3, 0 of 127 on the way down (three passes) and 30, 50 percent on the way up: a short dip. In between about five ticks are silent while the original
+loads the file. The remake has the same steps in both modes (#1674), without that silence: it is the time of the drive, no step of the game.
 
 ## Which music plays where
 

@@ -21,14 +21,28 @@ namespace {
 constexpr std::size_t kLeadSeconds = 60;
 constexpr std::size_t kShortLeadSeconds = 1;
 constexpr std::uint64_t kFadesPerSecond = 2;  // a fading effect takes ten ticks of the 18.2 Hz timer in the original
-// The steps of the original's music in percent at each pass of its sound routine, about one for every picture. How long
-// a pass lasts is not measured; here it is a tick of the 18.2 Hz timer. Its background and battle music goes down in
-// steps of 1 while the game stands still and does nothing else, so those passes are short: the same step here.
+// The steps of the original's music at each pass of its sound routine, a tick of the 18.2 Hz timer (measured, #1674).
+// Down they count on the sound card's scale of 0 to 127, up in percent (docs/re/game-audio.md "How the music fades").
+// Its background and battle music goes down in steps of 1 while the game stands still and does nothing else, so those
+// passes are short: the same step here.
 constexpr int kMusicStep = 30;
 constexpr int kStopStep = 25;                 // before a film
 constexpr audio::PcmFormat kTrial{22050, 1};  // to see whether a server answers
 constexpr std::chrono::microseconds kPass{54'925};
+constexpr int kFullLevel = 127;  // the loudest on the card's scale
 constexpr std::chrono::microseconds kScreenTick{1'000'000 / ui::ScreenStack::kTicksPerSecond};
+
+// A volume in percent on the card's scale, and back as the original reads it, rounded down both times.
+constexpr int level_of(int percent) {
+    return std::clamp(percent, 0, 100) * kFullLevel / 100;
+}
+constexpr int percent_read(int level) {
+    return level * 100 / kFullLevel;
+}
+// The percent that gives this level: what a sink is told.
+constexpr int percent_for(int level) {
+    return (level * 100 + kFullLevel - 1) / kFullLevel;
+}
 
 // The devices of the player's computer. Only the servers of Linux come and go under a running program.
 SoundSystem system_of_player(bool silent) {
@@ -64,8 +78,9 @@ std::unique_ptr<audio::VolumeSink> GameSound::make_sink(int percent) const {
 void GameSound::set_volumes(int music_percent, int effects_percent) {
     music_percent_ = music_percent;
     if (fade_step_ >= 0) {  // on the way down the old track goes on to silence
-        level_ = fade_step_ > 0 ? std::min(level_, music_percent) : music_percent;
-        music_sink_->set_volume(level_);
+        const int wanted = level_of(music_percent);
+        level_ = fade_step_ > 0 ? std::min(level_, wanted) : wanted;
+        music_sink_->set_volume(percent_for(level_));
     }
     for (auto& sink : effect_sinks_) {
         sink->set_volume(effects_percent);
@@ -122,7 +137,7 @@ bool GameSound::open_track(const Track& track) {
         return false;
     }
     level_ = 0;
-    music_sink_->set_volume(level_);
+    music_sink_->set_volume(0);
     if (!music_sink_->open(track.format)) {
         return false;  // no sound device: the game goes on silently
     }
@@ -171,8 +186,10 @@ void GameSound::fade_music(std::chrono::microseconds passed) {
     fade_clock_ += passed;
     while (fade_step_ != 0 && fade_clock_ >= kPass) {
         fade_clock_ -= kPass;
-        level_ = std::clamp(level_ + fade_step_, 0, std::max(music_percent_, 0));
-        if (fade_step_ > 0 && level_ == music_percent_) {
+        const int wanted = level_of(music_percent_);
+        level_ = fade_step_ > 0 ? std::min(level_of(percent_read(level_) + fade_step_), wanted)
+                                : std::max(level_ + fade_step_, 0);
+        if (fade_step_ > 0 && level_ == wanted) {
             fade_step_ = 0;
         } else if (fade_step_ < 0 && level_ == 0) {
             const std::optional<Track> next = std::exchange(next_, std::nullopt);
@@ -182,8 +199,12 @@ void GameSound::fade_music(std::chrono::microseconds passed) {
             }
             return;
         }
-        music_sink_->set_volume(level_);
+        music_sink_->set_volume(percent_for(level_));
     }
+}
+
+int GameSound::music_level() const noexcept {
+    return active_ ? percent_for(level_) : 0;
 }
 
 void GameSound::tick() {
