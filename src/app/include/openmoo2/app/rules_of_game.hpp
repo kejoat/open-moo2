@@ -85,7 +85,7 @@ private:
     friend std::shared_ptr<const PlayRules> play_rules(const Session& session);
     friend std::shared_ptr<const NewGameSet> new_game_rules(const Session& session);
     friend std::shared_ptr<const PlayRules> rules_of_file(const Session& session, std::span<const std::string> switches,
-                                                          const RuleChangeLines& changes);
+                                                          const RuleChangeLines& changes, bool remake);
     friend const sim::RaceRules& race_rules(const Session& session);
     friend const sim::RaceRules& new_game_race_rules(const Session& session);
 
@@ -104,10 +104,11 @@ private:
 [[nodiscard]] std::shared_ptr<const NewGameSet> new_game_rules(const Session& session);
 // Those of a file that is not the running game and names its switches itself: a save that is just being opened, a
 // battle
-// (--tactical). `changes`: the numbers that save has changed.
+// (--tactical). `changes`: the numbers that save has changed. `remake`: whether that game is one of the Remake; its
+// mode counts, not that of the program (docs/design/modes.md).
 [[nodiscard]] std::shared_ptr<const PlayRules> rules_of_file(const Session& session,
                                                              std::span<const std::string> switches,
-                                                             const RuleChangeLines& changes);
+                                                             const RuleChangeLines& changes, bool remake);
 // The costs of the race picks, which no switch reaches: those of the running game, and of the one being set up. Both
 // stay as long as the tables.
 [[nodiscard]] const sim::RaceRules& race_rules(const Session& session);

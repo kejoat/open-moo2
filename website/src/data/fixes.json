@@ -11211,16 +11211,16 @@
 			"state": "switch",
 			"group": "combat",
 			"title": {
-				"en": "Easy levels: the invaders go for others first",
-				"de": "Leichte Stufen: Die Invasoren greifen erst andere an"
+				"en": "Invaders choose who counts less more seldom",
+				"de": "Invasoren: Wer weniger zählt, kommt seltener dran"
 			},
 			"sees": {
-				"en": "On the two easiest levels the invaders come to you again and again, although others are larger.",
-				"de": "Auf den zwei leichtesten Stufen kommen die Invasoren immer wieder zu dir, obwohl andere größer sind."
+				"en": "On the two easiest levels the invaders come to you again and again, although others are larger; on every level they come so to small empires with the gift of luck.",
+				"de": "Auf den zwei leichtesten Stufen kommen die Invasoren immer wieder zu dir, obwohl andere größer sind; auf jeder Stufe kommen sie so zu kleinen Reichen mit der Gabe des Glücks."
 			},
 			"when": {
-				"en": "When a tenth of your people (the easiest level) or a fifth (the next one) is less than the smallest empire has. The same for a race with the gift of luck, whose people count a third.",
-				"de": "Wenn ein Zehntel deiner Einwohner (die leichteste Stufe) oder ein Fünftel (die nächste) weniger ist, als das kleinste Reich hat. Ebenso bei einem Volk mit der Gabe des Glücks, dessen Einwohner ein Drittel zählen."
+				"en": "When a tenth of your people (the easiest level) or a fifth (the next one) is less than the smallest empire has. An empire with the gift of luck, yours or a computer player's, counts a third on every level; the same holds for it.",
+				"de": "Wenn ein Zehntel deiner Einwohner (die leichteste Stufe) oder ein Fünftel (die nächste) weniger ist, als das kleinste Reich hat. Ein Reich mit der Gabe des Glücks, deines oder das eines Computergegners, zählt auf jeder Stufe ein Drittel; für es gilt dasselbe."
 			},
 			"right": {
 				"en": "Who counts less is chosen more seldom: that is what the smaller numbers are for.",
@@ -11228,8 +11228,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Who counts less than the smallest empire is spared like that one, as long as somebody else counts more.",
-				"de": "Wer weniger zählt als das kleinste Reich, wird wie dieses verschont, solange ein anderer mehr zählt."
+				"en": "Who counts less than the smallest empire is spared like that one, as long as somebody else counts more. The others are then hit more often.",
+				"de": "Wer weniger zählt als das kleinste Reich, wird wie dieses verschont, solange ein anderer mehr zählt. Die anderen trifft es dann öfter."
 			},
 			"play": "only_then",
 			"default": {

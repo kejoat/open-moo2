@@ -40,6 +40,8 @@ GAME_ASKED = {
     ("src/open_windows.cpp", "unread_window"): (1, "which state of the game is saved"),
     ("src/open_windows.cpp", "waiting_window_lines"): (1, "what the save holds"),
     ("src/replay_record.cpp", "can_record"): (1, "the recording in the save"),
+    ("src/rules_of_game.cpp", "play_rules"): (1, "whether large numbers are kept whole: the game's calculation"),
+    ("src/running_rules.cpp", "change_running_rules"): (1, "the same for the game after the change"),
     ("src/save_slots.cpp", "write_over_file"): (1, "a game of the Remake never replaces an original save"),
     ("src/save_slots.cpp", "kept_question"): (1, "asked before a state of a Remake game is lost"),
     ("src/save_slots.cpp", "remember_loaded_state"): (1, "a look at a Remake game takes the place of no state"),
@@ -47,7 +49,7 @@ GAME_ASKED = {
     ("src/save_slots.cpp", "not_saved_text"): (1, "the reason write_over_file refuses"),
     ("src/settings_host.cpp", "shown_rules"): (1, "the rules of the running game"),
     ("src/turn_record.cpp", "turn_record_lines"): (1, "what the save holds"),
-    ("src/turn_reports.cpp", "collect_turn_reports"): (1, "how many random numbers the news draw"),
+    ("src/turn_reports.cpp", "collect_turn_reports"): (2, "how many random numbers the news draw, how a number is kept"),
     ("src/turn_reports.cpp", "keep_empire_ends"): (1, "what the save holds"),
     ("src/turn_run.cpp", "TurnBattlesScreen"): (1, "the rules of a battle played fast"),
 }
@@ -56,7 +58,8 @@ FIELD_READ = {
     ("include/openmoo2/app/app.hpp", "Session"): (7, "the fields and the questions"),
     ("src/app.cpp", "make_sidecar"): (2, "writes the mode into the save"),
     ("src/app.cpp", "run_once"): (2, "takes over the mode of the start parameter"),
-    ("src/app.cpp", "open_galaxy_map"): (4, "takes a save of the original over into the Remake"),
+    ("src/app.cpp", "calculate_mended"): (1, "a loaded game is put right by its own rules"),
+    ("src/app.cpp", "open_galaxy_map"): (5, "takes a save of the original over into the Remake, makes its tables longer"),
     ("src/new_game.cpp", "start_new_game"): (1, "writes the mode into the save"),
     ("src/save_slots.cpp", "RunningGame"): (4, "puts the game back when a load has failed"),
 }

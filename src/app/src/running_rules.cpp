@@ -161,7 +161,7 @@ std::string change_running_rules(Session& session, const std::vector<std::string
     if (!state) {
         return not_changed(state.error().message);
     }
-    const auto rules = rules_of_file(session, *valid, active_rule_changes(session));
+    const auto rules = rules_of_file(session, *valid, active_rule_changes(session), session.game_is_remake());
     sim::settle_changed_rules(*state, *rules, changes);
     auto next = std::make_shared<save::SaveFile>(*session.save);
     if (const auto error = save::apply_turn_state(*next, *state, session.save_name)) {

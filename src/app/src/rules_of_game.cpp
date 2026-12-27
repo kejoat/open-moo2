@@ -182,12 +182,12 @@ std::shared_ptr<const PlayRules> RulesOfGame::with(const RuleChangeLines& change
 }
 
 std::shared_ptr<const PlayRules> play_rules(const Session& session) {
-    return session.rules.with(active_rule_changes(session), active_rule_options(session), session.program_is_remake());
+    return session.rules.with(active_rule_changes(session), active_rule_options(session), session.game_is_remake());
 }
 
 std::shared_ptr<const PlayRules> rules_of_file(const Session& session, std::span<const std::string> switches,
-                                               const RuleChangeLines& changes) {
-    return session.rules.with(changes, switches, session.program_is_remake());
+                                               const RuleChangeLines& changes, bool remake) {
+    return session.rules.with(changes, switches, remake);
 }
 
 const sim::RaceRules& race_rules(const Session& session) {

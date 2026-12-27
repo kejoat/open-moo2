@@ -26,16 +26,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         __builtin_trap();
     }
     const app::ReplayRecord& record = read->record;
-    app::ReplayBytes image(record.image_size, 0);
+    app::ReplayBytes image(record.tables.image_size, 0);
     if (!app::apply_replay_patch(image, record.start)) {
         return 0;
     }
-    (void)save::parse_save(image, "fuzz",
-                           save::SaveLayout{.planet_slots = record.planet_slots,
-                                            .star_slots = record.star_slots,
-                                            .wide = record.wide,
-                                            .colony_slots = record.colony_slots,
-                                            .ship_slots = record.ship_slots});
+    (void)save::parse_save(image, "fuzz", record.tables.layout());
+    (void)app::last_tables(record);
     for (const app::ReplayEntry& entry : record.entries) {
         if (entry.kind == app::ReplayEntry::Kind::order) {
             const auto order = sim::parse_command(std::string(entry.data.begin(), entry.data.end()));
