@@ -742,7 +742,7 @@ Expected<std::shared_ptr<const save::SaveFile>, std::string> battle_snapshot(con
     if (auto err = save::apply_economy_state(*game, *q.tables, session.save_name)) {
         return Unexpected<std::string>{err->message};
     }
-    game->header.stardate_x10 = static_cast<std::uint16_t>(q.turn->stardate & 0xFFFF);
+    save::set_full_stardate(*game, static_cast<std::uint32_t>(q.turn->stardate));
     save::set_current_player(*game, static_cast<std::uint16_t>(reader >= 0 ? reader : q.turn->current_player));
     return std::shared_ptr<const save::SaveFile>{std::move(game)};
 }

@@ -416,7 +416,7 @@ std::optional<SaveError> apply_game_state(SaveFile& save, const sim::GameState& 
         sim::set_empire_mask(rec.raw, kStarExploredOffset, s.explored_by);
     }
     out.star_count = static_cast<std::uint16_t>(g.stars.size());
-    out.header.stardate_x10 = static_cast<std::uint16_t>(state.stardate_x10 & 0xFFFFU);  // raw keeps the rest
+    set_full_stardate(out, state.stardate_x10);
     const auto slots = static_cast<std::size_t>(sim::layout_for_slots(save.players.size()).slots);
     for (std::size_t i = 0; i < state.empires.size(); ++i) {
         auto& raw = out.players[i].raw;
