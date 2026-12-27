@@ -209,7 +209,9 @@ TEST_CASE("game menu: the sound of a click tells buttons, fields and plain metal
     ui::GameMenuScreen screen(blank_art(false), still(), actions(log));
     const render::Point panel{144, 25};
     CHECK(screen.click_sound({panel.x + 45, panel.y + 50}) == ui::ClickSound::button);
-    CHECK(screen.click_sound({panel.x + 70, panel.y + 198}) == ui::ClickSound::field);
+    for (const std::int32_t bar : {198, 220}) {  // the volume bars: silent (#1656)
+        CHECK(screen.click_sound({panel.x + 70, panel.y + bar}) == ui::ClickSound::none);
+    }
     CHECK(screen.click_sound({panel.x + 5, panel.y + 5}) == ui::ClickSound::none);
     CHECK(screen.click_sound({10, 300}) == ui::ClickSound::field);  // leaves the menu
     screen.handle(letter('l'));
