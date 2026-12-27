@@ -391,6 +391,7 @@ RulesScreen::RulesScreen(std::shared_ptr<const ConsoleArt> art, std::span<const 
                                    .language_ = language,
                                    .state_ = {.mode = mode, .enabled = std::move(initial)}}) {
     own_choice_changed();
+    custom_made_ = false;  // not by the player in this window
     OPENMOO2_LOG_DEBUG("ui", "rules screen: opened, mode {}, {} options on", static_cast<int>(state_.mode),
                        state_.enabled.size());
 }
@@ -599,7 +600,11 @@ void RulesScreen::set_newer(std::vector<std::string> ids) {
 }
 
 Transition RulesScreen::tick() {
-    return done_ && done_() ? Transition::pop() : Transition::stay();
+    if (!done_ || !done_()) {
+        return Transition::stay();
+    }
+    keep_own_sets();  // the question was answered with yes
+    return Transition::pop();
 }
 
 // Grey in a running game: it cannot change there.
@@ -622,14 +627,18 @@ std::string RulesScreen::reading_note() const {
 
 // ---- the player's own sets (#1686, #1687) ----
 
+bool RulesWindowParts::is_own_choice(const std::vector<std::string>& enabled) const {
+    return sim::detect_preset(registry_, state_.mode, enabled) == sim::RulePreset::custom;
+}
+
 void RulesWindowParts::own_choice_changed() {
     std::ranges::sort(state_.enabled);
-    if (state_.mode != sim::RuleMode::remake ||
-        sim::detect_preset(registry_, state_.mode, state_.enabled) != sim::RulePreset::custom) {
+    if (state_.mode != sim::RuleMode::remake || !is_own_choice(state_.enabled)) {
         return;  // a preset again: the choice from before stays
     }
     custom_ = OwnSet{.rules = {.enabled = state_.enabled, .newer = newer_},
                      .words = sim::remembered_form(registry_, state_.mode, state_.enabled)};
+    custom_made_ = true;
 }
 
 void RulesWindowParts::galaxy_chosen(const std::vector<std::string>& enabled) {
@@ -640,52 +649,93 @@ void RulesWindowParts::galaxy_chosen(const std::vector<std::string>& enabled) {
     OPENMOO2_LOG_DEBUG("ui", "rules screen: galaxy settings taken over, {} options on", state_.enabled.size());
 }
 
-// The rules first; the player's own sets only when they are others than those of the settings.
 Transition RulesWindowParts::accepted() {
     OPENMOO2_LOG_DEBUG("ui", "rules screen: accepted with {} options", state_.enabled.size());
     Transition next = accept_ ? accept_(state_.enabled) : Transition::stay();
-    if (next.kind == Transition::Kind::stay || !keep_own_) {
-        return next;
-    }
-    OwnRuleSets now = own_before_;
-    if (keeps_custom_ && custom_) {
-        now.custom = custom_->words;
-    }
-    for (std::size_t i = 0; i < places_.size(); ++i) {
-        now.places[i] = places_[i] ? std::optional{places_[i]->words} : std::nullopt;
-    }
-    if (now != own_before_) {
-        keep_own_(now);
-        own_before_ = std::move(now);
+    if (next.kind != Transition::Kind::stay && next.kind != Transition::Kind::push) {
+        keep_own_sets();
     }
     return next;
 }
 
-void RulesScreen::offer_own_sets(const OwnRuleSets& sets, bool keeps_custom,
+std::optional<RulesWindowParts::OwnSet> RulesWindowParts::read_own(
+    const std::optional<std::vector<std::string>>& words) const {
+    std::optional<OwnSet> out;
+    if (words) {
+        out = OwnSet{.rules = sim::read_remembered(registry_, state_.mode, *words), .words = *words};
+    }
+    return out;
+}
+
+// The settings may have changed under the window: what the player has not touched here is as they say.
+void RulesWindowParts::look_at_own_sets() {
+    const OwnRuleSets* const now = own_now_ ? own_now_() : nullptr;
+    if (now == nullptr || *now == own_known_) {
+        return;
+    }
+    own_known_ = *now;
+    for (std::size_t i = 0; i < places_.size(); ++i) {
+        if (!place_changed_[i]) {
+            places_[i] = read_own(own_known_.places[i]);
+        }
+    }
+    if (!custom_made_) {
+        custom_ = own_known_.custom ? read_own(own_known_.custom) : custom_opened_;
+        if (custom_ && !is_own_choice(custom_->rules.enabled)) {
+            custom_.reset();  // the word of a preset: there is none
+        }
+    }
+}
+
+// Only what this window has changed goes into the settings.
+void RulesWindowParts::keep_own_sets() {
+    if (!keep_own_) {
+        return;
+    }
+    look_at_own_sets();
+    OwnRuleSets now = own_known_;
+    if (keeps_custom_ && (custom_made_ || !now.custom)) {
+        if (custom_) {
+            now.custom = custom_->words;
+        } else if (is_own_choice(state_.enabled)) {
+            // From a place, and no choice was ever made: said once, else the next window would take it for one.
+            now.custom = std::vector<std::string>{std::string{sim::to_string(sim::RulePreset::none)}};
+        }
+    }
+    for (std::size_t i = 0; i < places_.size(); ++i) {
+        if (place_changed_[i]) {
+            now.places[i] = places_[i] ? std::optional{places_[i]->words} : std::nullopt;
+        }
+    }
+    custom_made_ = custom_made_ && !keeps_custom_;
+    place_changed_.fill(false);
+    if (now != own_known_) {
+        own_known_ = now;
+        keep_own_(now);
+    }
+}
+
+void RulesScreen::offer_own_sets(std::function<const OwnRuleSets*()> now, bool keeps_custom,
                                  std::function<void(const OwnRuleSets&)> keep) {
     if (!whole_height()) {
         return;
     }
-    own_before_ = sets;
+    own_now_ = std::move(now);
     keeps_custom_ = keeps_custom;
     keep_own_ = std::move(keep);
-    const auto read = [this](const std::optional<std::vector<std::string>>& words) {
-        std::optional<OwnSet> out;
-        if (words) {
-            out = OwnSet{.rules = sim::read_remembered(registry_, state_.mode, *words), .words = *words};
-        }
-        return out;
-    };
-    for (std::size_t i = 0; i < places_.size(); ++i) {
-        places_[i] = read(sets.places[i]);
+    // What a running game or a campaign has is "Custom" there. For the next new game the settings say what it is; only
+    // a file of an older version does not, and then it is the choice the window opens with, unless a place holds that.
+    custom_made_ = !keeps_custom && custom_.has_value();
+    const OwnRuleSets* const settings = own_now_ ? own_now_() : nullptr;
+    const bool from_place = settings != nullptr && std::ranges::any_of(settings->places, [this](const auto& words) {
+                                const auto own = read_own(words);
+                                return own && own->rules.enabled == state_.enabled;
+                            });
+    if (from_place && !custom_made_) {
+        custom_.reset();
     }
-    // What the window opened with counts when it is a choice of its own, and not one of the places.
-    auto custom = read(sets.custom);
-    const bool from_place =
-        std::ranges::any_of(places_, [this](const auto& own) { return own && own->rules.enabled == state_.enabled; });
-    if (custom && (!custom_ || from_place || custom->rules.enabled == state_.enabled)) {
-        custom_ = std::move(custom);
-    }
+    custom_opened_ = custom_;
+    look_at_own_sets();
 }
 
 // What a click on a set really switches: a campaign has set some rules, a running game keeps the locked ones.
@@ -704,21 +754,12 @@ bool RulesScreen::place_lit(std::size_t place) const {
     return own && with_fixed_ones(own->rules.enabled) == state_.enabled;
 }
 
-// "Custom" makes room for a place that was loaded, unless both are the same.
+// A preset is lit when its rules are set. "Custom" of the Remake is the last own choice, so it is not lit for others.
 bool RulesScreen::preset_lit(sim::RulePreset preset) const {
-    if (sim::detect_preset(registry_, state_.mode, state_.enabled) != preset) {
-        return false;
+    if (preset == sim::RulePreset::custom && whole_height()) {
+        return custom_ && is_own_choice(state_.enabled) && with_fixed_ones(custom_->rules.enabled) == state_.enabled;
     }
-    if (preset != sim::RulePreset::custom || !whole_height() ||
-        (custom_ && with_fixed_ones(custom_->rules.enabled) == state_.enabled)) {
-        return true;
-    }
-    for (std::size_t i = 0; i < places_.size(); ++i) {
-        if (place_lit(i)) {
-            return false;
-        }
-    }
-    return true;
+    return sim::detect_preset(registry_, state_.mode, state_.enabled) == preset;
 }
 
 // Takes a preset or a set of the player's own; the window says how many locked ones are not as in it.
@@ -759,6 +800,7 @@ void RulesScreen::use_place(std::size_t place) {
     }
     own = OwnSet{.rules = {.enabled = state_.enabled},
                  .words = sim::remembered_form(registry_, state_.mode, state_.enabled)};
+    place_changed_.at(place) = true;
     const std::string_view name = kPlaceNames.at(place).in(language_);
     state_.note = language_ == Language::german
                       ? std::format("Als {} gemerkt. Das bleibt, wenn du mit Übernehmen gehst.", name)
@@ -775,6 +817,7 @@ void RulesScreen::empty_place(std::size_t place) {
         return;
     }
     places_[place].reset();
+    place_changed_.at(place) = true;
     const std::string_view name = kPlaceNames.at(place).in(language_);
     state_.note = language_ == Language::german
                       ? std::format("{} ist wieder leer. Das bleibt, wenn du mit Übernehmen gehst.", name)
@@ -922,7 +965,7 @@ std::unique_ptr<Screen> RulesScreen::as_galaxy() const {
             parts->galaxy_chosen(chosen);
             return Transition::replace(std::unique_ptr<RulesScreen>(new RulesScreen(*parts)));
         },
-        rules_leave_word(use_));
+        rules_leave_word(use_), [parts](const std::vector<std::string>& chosen) { parts->galaxy_chosen(chosen); });
     window->follow_language(language_now_);
     window->follow_dimensions(dimensions_);
     if (!council_) {
@@ -1350,6 +1393,7 @@ std::vector<std::string> RulesScreen::side_notes() const {
 // Keys, buttons, scroll bar, then hover, left and right click.
 Transition RulesScreen::handle(const InputEvent& e) {
     look_at_language();
+    look_at_own_sets();
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
     }
@@ -1583,7 +1627,7 @@ void RulesScreen::draw_bottom_line(NativePainter& painter) const {
     for (const std::string& note : side_notes()) {
         for (const std::string& part : painter.wrap(bright, note, kLeftRight - kLeftBoxX - kHeadingOffset)) {
             if (y + kHelpPitch > rules_bottom_line_y(canvas_height())) {
-                return;  // many mods: the window Mods names them all
+                return;  // no room for more
             }
             painter.line(bright, {left, y}, part);
             y += kHelpPitch;
@@ -1612,6 +1656,7 @@ MarkFields RulesScreen::mark_fields() const {
 // The whole screen in the look of the custom race screen.
 void RulesScreen::draw(Surface& s) {
     look_at_language();
+    look_at_own_sets();
     if (!art_) {
         return;
     }
