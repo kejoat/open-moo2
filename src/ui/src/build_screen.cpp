@@ -12,6 +12,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/sim/build_time.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/button_words.hpp"
@@ -118,7 +119,7 @@ constexpr render::Point moved(render::Point at, render::Point by) {
 // Line pitch of the selection panel's cost lines.
 constexpr std::int32_t kPanelLinePitch = 13;
 // Turns shown when the colony has no industry.
-constexpr std::int32_t kBuildTimeNever = 10000;
+constexpr std::int32_t kBuildTimeNever = sim::kNoTurns;
 
 // A style in the screen's colours with the one-pixel black outline.
 render::TextStyle make_style(const render::FontSet& fonts, std::size_t font, const Colours& colours) {
@@ -269,6 +270,19 @@ std::int32_t build_time_turns(std::int32_t cost, std::int32_t industry) noexcept
         return kBuildTimeNever;
     }
     return cost / industry + 1;
+}
+
+std::int32_t shown_build_time(const sim::BuildScreenView& view, std::int32_t cost) noexcept {
+    return view.real_build_time ? sim::turns_to_build(cost, 0, view.industry - view.industry_upkeep)
+                                : build_time_turns(cost, view.industry);
+}
+
+std::int32_t shown_turns_left(const sim::BuildScreenView& view, std::int32_t cost) noexcept {
+    if (view.bought != 0 && !view.bought_gone) {
+        return 1;
+    }
+    return sim::turns_to_build(cost, view.progress + (view.bought_gone ? view.bought : 0),
+                               view.industry - view.industry_upkeep);
 }
 
 std::string BuildScreenTexts::e_string(std::size_t number) const {
@@ -731,16 +745,10 @@ void draw_selection(Surface& surface, const BuildScreenArt& art, const sim::Buil
     if (code >= 1 && code <= 0x30 && facts != nullptr) {
         put(kUpkeepFormat, facts->upkeep);
     }
-    put(kBuildTimeFormat, build_time_turns(cost, view.industry));
+    put(kBuildTimeFormat, shown_build_time(view, cost));
     // "Turns left" only for the item the colony itself builds now.
     if (code == view.queue[0]) {
-        const std::int32_t net = view.industry - view.industry_upkeep;
-        const std::int32_t done = view.progress + (view.bought_gone ? view.bought : 0);
-        std::int32_t turns = 1;
-        if ((view.bought == 0 || view.bought_gone) && done < cost) {
-            turns = net < 1 ? kBuildTimeNever : std::max<std::int32_t>(1, (cost - done + net - 1) / net);
-        }
-        put(kTurnsLeftFormat, turns);
+        put(kTurnsLeftFormat, shown_turns_left(view, cost));
     }
     if (code == kGravityGenerator) {
         const std::string word = art.texts.e_string(

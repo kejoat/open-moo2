@@ -14,6 +14,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/player_marks.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/movement.hpp"
@@ -318,6 +319,40 @@ TEST_CASE("colonies list: half units of food in the planet's note come with thei
         const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted", options);
         REQUIRE(view);
         CHECK(view->half_food == on);
+    }
+}
+
+TEST_CASE("colonies list: a planet's note counts the viewer's race as the facts box does, with its switch (#1705)",
+          "[save][colonies]") {
+    constexpr std::uint16_t kPlanet = 2;  // of colony 0, which has no building
+    for (const int pick : {-1, 0, 1, 2}) {
+        save::Bytes bytes = crafted_save();
+        bytes[planet_at(kPlanet) + 0x0B] = 2;  // food of the planet
+        bytes[colony_at(0) + 0xDD] = 4;        // the same in halves; industry and research as the economy writes them
+        bytes[colony_at(0) + 0xDE] = 3;
+        bytes[colony_at(0) + 0xDF] = 3;
+        bytes[player_at(0) + 0x8AB] = 0;  // no water race: this world would count as a better one
+        for (std::size_t kind = 0; kind < 3; ++kind) {
+            bytes[player_at(0) + save::kPlayerFoodPickOffset + kind] = static_cast<std::uint8_t>(pick);
+        }
+        const auto file = save::parse_save(bytes, "crafted");
+        REQUIRE(file);
+        const auto note = [&](const sim::ViewOptions& options) {
+            const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted", options);
+            REQUIRE(view);
+            return view->rows[0].summary;
+        };
+        INFO("pick " << pick);
+        CHECK(note({}).food_x2 == 4);  // the colony's byte, which knows no race
+        sim::ViewOptions options;
+        options.planet_numbers = true;
+        const sim::PlanetNote fixed = note(options);
+        const auto facts = save::to_planet_facts(*file, 0, kPlanet, classic_rules(), "crafted", options);
+        REQUIRE(facts);
+        CHECK(fixed.food_x2 == 4 + pick);  // odd with half a unit
+        CHECK(fixed.food_x2 == facts->prospects.food_x2);
+        CHECK(fixed.industry == facts->prospects.industry);
+        CHECK(fixed.research == facts->prospects.research);
     }
 }
 

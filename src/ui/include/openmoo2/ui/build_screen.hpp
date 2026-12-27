@@ -97,6 +97,10 @@ struct BuildScreenTexts {
 // Turns the original shows for a new item: cost / industry + 1, 1 when the industry covers the cost, "never" (10000)
 // without industry (docs/re/build-screen.md "Selection panel").
 [[nodiscard]] std::int32_t build_time_turns(std::int32_t cost, std::int32_t industry) noexcept;
+// The two times of the panel: a new item from nothing (that number, or with fix.ui.build_time the real one), and what
+// is left of the item the colony builds now.
+[[nodiscard]] std::int32_t shown_build_time(const sim::BuildScreenView& view, std::int32_t cost) noexcept;
+[[nodiscard]] std::int32_t shown_turns_left(const sim::BuildScreenView& view, std::int32_t cost) noexcept;
 
 // The art of the REFIT popups (ui/refit_popup.hpp).
 struct RefitPopupArt;
