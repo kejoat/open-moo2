@@ -16,7 +16,7 @@
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
-#include "openmoo2/save/gone_ships.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -54,7 +54,8 @@ inline void put_ship(save::SaveFile& g, std::size_t slot, std::size_t star, std:
     s.trip_turns_left = s.raw[0x6D] = 0;
     word(0x74, 0xFFFF);  // no officer
 }
-// A copy of ship `like` in a free slot at a star; not in that of a ship scrapped in this turn, which no order can take.
+// A copy of ship `like` in a free slot at a star; not in that of a ship scrapped in this turn: a new ship on the map
+// there would be no order's doing.
 inline std::size_t add_ship(save::SaveFile& g, std::size_t like, std::size_t star, std::uint8_t owner) {
     std::size_t slot = 0;
     while (slot < g.ship_count && (g.ships[slot].used() || save::gone_ship(g, slot) != nullptr)) {
@@ -164,7 +165,7 @@ inline std::size_t give(const app::RulesOfGame& of_game, save::SaveFile& g, cons
     }
     REQUIRE_FALSE(save::apply_turn_state(g, *state, "test").has_value());
     for (const sim::Command& order : orders) {
-        save::note_gone_ships(g, before, order);  // as app::issue_command does
+        save::note_before_orders(g, before, order);  // as app::issue_command does
     }
     return taken;
 }

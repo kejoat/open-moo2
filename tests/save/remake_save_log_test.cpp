@@ -173,6 +173,18 @@ TEST_CASE("remake save: the exploring ships come back (#301)", "[save][remake][s
     CHECK_FALSE(serialize_remake_save(r, "r.omsave").has_value());
 }
 
+TEST_CASE("remake save: what the orders of the turn changed at once comes back (#1617)", "[save][remake][hotseat]") {
+    RemakeSave r = game({});
+    const std::size_t without = written(r).size();
+    r.before_orders = {"35000 ship 3 00ff", "35000 colony 1 8 3"};
+    const auto back = parse_remake_save(written(r), "r.omsave");
+    REQUIRE(back.has_value());
+    CHECK(back->before_orders == r.before_orders);
+    CHECK(written(r).size() > without);  // no section without lines
+    CHECK(remake_settings_sidecar(*back).before_orders == r.before_orders);
+    CHECK(to_original_save(*back, "r.omsave").has_value());  // the original gets the game without them
+}
+
 TEST_CASE("remake save: the windows that wait after a turn come back (#554)", "[save][remake][open-windows]") {
     RemakeSave r = game({});
     const Bytes without = written(r);

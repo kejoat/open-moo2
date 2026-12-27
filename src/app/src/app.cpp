@@ -106,6 +106,7 @@
 #include "openmoo2/render/plain_font.hpp"
 #include "openmoo2/render/test_pattern.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/build_screen.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_panel.hpp"
@@ -114,7 +115,6 @@
 #include "openmoo2/save/fleet_panel.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
-#include "openmoo2/save/gone_ships.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/links.hpp"
 #include "openmoo2/save/map_values.hpp"
@@ -866,6 +866,7 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
     }
     write_campaign(session, written, sc);
     if (written != nullptr) {
+        sc.before_orders = save::before_orders_lines(*written);
         if (unread != nullptr) {
             ReplayRecorder until_then = session.replay;
             until_then.back_to(unread->replay);
@@ -1290,8 +1291,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         OPENMOO2_LOG_INFO("app", "{}: {} leader titles taken from the data's language {}", options.load, n,
                           session.assets->language());
     }
-    if (save::game_mode(*save) == save::GameMode::hotseat) {
-        save::restore_gone_ships(*save, session.journal);
+    if (session.sidecar && save::game_mode(*save) == save::GameMode::hotseat) {
+        save::read_before_orders(*save, session.sidecar->before_orders);
     }
     // as_read is in place only while the replay loads its recording; then the adjusted copy stays.
     session.in_game = true;
@@ -1887,7 +1888,7 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
         return failed(err->message);
     }
     if (hotseat_game(session)) {
-        save::note_gone_ships(*next, *session.save, command);  // the others do not see them go before the turn runs
+        save::note_before_orders(*next, *session.save, command);  // the others see nothing of it before the turn runs
     }
     session.replay.catch_up(session);
     const bool look = only_looked(session) && changes_nothing(*session.save, *next, command);
@@ -2147,7 +2148,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
 Expected<std::shared_ptr<const ui::StarSystemPopupArt>, std::string> system_box_art(
     Session& session, const save::SaveFile& game, std::uint16_t star, std::uint16_t viewer, ui::PopupOptions options,
     sim::StarSystemView* view) {
-    auto system = save::to_star_system_view(game, star, viewer, session.save_name);
+    auto system = save::to_star_system_view(game, star, viewer, session.save_name, session_view_options(session));
     if (!system) {
         return Unexpected<std::string>{system.error().message};
     }
@@ -3525,7 +3526,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         session.pending_invaders.reset();
         return err->message;
     }
-    next->gone_ships.clear();
+    next->before_orders = {};
     decided = store_turn_messages(session, *next, *state) || decided;
     if (seats) {
         // Hot seat: the next round of seats begins.

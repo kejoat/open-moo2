@@ -535,6 +535,12 @@ private:
             }
             return windows(s);
         }
+        if (tag == "gone") {
+            if (auto e = once(s, seen_gone_)) {
+                return e;
+            }
+            return campaign_lines(s, "orders of this turn", out_.before_orders);
+        }
         if (tag == "EMPS") {
             if (auto e = once(s, seen_emps_)) {
                 return e;
@@ -1133,8 +1139,8 @@ private:
     RemakeSave out_{};
     bool seen_meta_ = false, seen_game_ = false, seen_rand_ = false, seen_jrnl_ = false, seen_mlog_ = false,
          seen_bwai_ = false, seen_note_ = false, seen_xplr_ = false, seen_rply_ = false, seen_turn_ = false,
-         seen_rule_ = false, seen_wind_ = false, seen_emps_ = false, seen_room_ = false, seen_camp_ = false,
-         seen_misn_ = false, seen_cdef_ = false;
+         seen_rule_ = false, seen_wind_ = false, seen_gone_ = false, seen_emps_ = false, seen_room_ = false,
+         seen_camp_ = false, seen_misn_ = false, seen_cdef_ = false;
 };
 
 // ---- writing ----
@@ -1387,6 +1393,9 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     for (const std::string& line : save.windows) {
         e = e ? e : check(is_wait_line(line), name, "a line of the waiting windows is not printable ASCII");
     }
+    for (const std::string& line : save.before_orders) {
+        e = e ? e : check(is_wait_line(line), name, "a line of the orders of this turn is not printable ASCII");
+    }
     for (const std::string& line : save.turn) {
         e = e ? e : check(is_wait_line(line), name, "a line of the waiting turn is not printable ASCII");
     }
@@ -1581,7 +1590,7 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
          {Lines{"TURN", "a waiting turn", save.turn}, Lines{"jrnl", "a journal", save.journal},
           Lines{"mlog", "a message log", message_log, kRemakeMaxLogSection}, Lines{"note", "map notes", map_notes},
           Lines{"bwai", "waiting build items", save.build_waits}, Lines{"xplr", "exploring ships", save.scouts},
-          Lines{"wind", "waiting windows", save.windows}}) {
+          Lines{"wind", "waiting windows", save.windows}, Lines{"gone", "orders of this turn", save.before_orders}}) {
         std::string text;
         for (const std::string& line : s.lines) {
             text += line;
@@ -1606,7 +1615,7 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     for (const RemakeSection& s : save.unknown_sections) {
         const std::string tag = tag_text(s.tag);
         if (!std::ranges::all_of(s.tag, is_tag_char) || is_critical(s.tag) || tag == "jrnl" || tag == "mlog" ||
-            tag == "bwai" || tag == "note" || tag == "xplr" || tag == "wind" || tag == "rply") {
+            tag == "bwai" || tag == "note" || tag == "xplr" || tag == "wind" || tag == "gone" || tag == "rply") {
             return Unexpected{make_error(RemakeErrorCode::bad_value, name, 0,
                                          std::format("kept section \"{}\" is not an ancillary section", tag))};
         }
@@ -1690,6 +1699,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.build_waits = settings->build_waits;
         out.scouts = settings->scouts;
         out.windows = settings->windows;
+        out.before_orders = settings->before_orders;
         out.turn = settings->turn;
         out.campaign_run = settings->campaign_run;
         out.campaign_map = settings->campaign_map;
@@ -1930,6 +1940,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.build_waits = save.build_waits;
     sc.scouts = save.scouts;
     sc.windows = save.windows;
+    sc.before_orders = save.before_orders;
     sc.turn = save.turn;
     sc.campaign_run = save.campaign_run;
     sc.campaign_map = save.campaign_map;

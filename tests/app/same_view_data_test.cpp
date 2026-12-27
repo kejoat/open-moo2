@@ -18,7 +18,7 @@
 #include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
-#include "openmoo2/save/gone_ships.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "same_view_places.hpp"
 #include "secrets.hpp"
@@ -34,11 +34,13 @@ enum class Rules : std::uint8_t { original, remake };  // those of 1.31, or what
 
 // Human 0 sits at the computer in the game after `change`.
 std::unique_ptr<Table> open(const Given& given, Rules rules, const Edit& base, const std::vector<Secret>& changes) {
+    std::vector<std::string> notes;
     auto t = given.open(given.made([&](save::SaveFile& g) {
         base(g);
         for (const Secret& secret : changes) {
             secret.change(g);
         }
+        notes = save::before_orders_lines(g);
     }));
     REQUIRE(t->session.sidecar.has_value());
     if (rules == Rules::remake) {
@@ -52,9 +54,9 @@ std::unique_ptr<Table> open(const Given& given, Rules rules, const Edit& base, c
     for (const Secret& secret : changes) {
         std::ranges::move(secrets::journal_of(secret, *t->session.save), std::back_inserter(t->session.journal));
     }
-    // The file had no journal: what a load reads out of it comes now.
+    // The file was one of the original: what a load of the Remake's own reads out of it comes now.
     auto loaded = std::make_shared<save::SaveFile>(*t->session.save);
-    save::restore_gone_ships(*loaded, t->session.journal);
+    save::read_before_orders(*loaded, notes);
     t->session.save = std::move(loaded);
     t->sit(0);
     for (int n = 0; n < 20 && t->shown() != "galaxy-map"; ++n) {

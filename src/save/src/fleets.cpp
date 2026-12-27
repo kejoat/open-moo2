@@ -8,9 +8,9 @@
 #include <format>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
-#include "openmoo2/save/gone_ships.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
@@ -169,7 +169,7 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
     std::vector<std::uint16_t> slots;
     for (std::size_t k = 0; k < save.ships.size(); ++k) {
         if (counts_on_map(save, k)) {
-            on_map.push_back(&save.ships[k]);
+            on_map.push_back(&shown_ship(save, k));
             slots.push_back(static_cast<std::uint16_t>(k));
         }
     }
@@ -197,8 +197,8 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
         sim::sort_fleet_ships(ships);
         out.ships.push_back(std::move(ships));
     }
-    out.own_ships = static_cast<std::uint16_t>(std::count_if(
-        on_map.begin(), on_map.end(), [&](const Ship* s) { return s->owner == viewer && s->mode <= kLastOrbitMode; }));
+    out.own_ships = static_cast<std::uint16_t>(std::ranges::count_if(
+        save.ships, [&](const Ship& s) { return s.owner == viewer && s.mode <= kLastOrbitMode; }));
     // The officers button: any ship officer of the viewer who has not left.
     for (std::size_t i = 0; i < kLeaderCount; ++i) {
         const std::size_t at = kLeaderOffset - kStarGapOffset + i * kLeaderRecordSize;
