@@ -131,8 +131,7 @@ struct Sidecar {
     // The windows after the turn that still wait for the player (#554, app/open_windows.hpp); section `wind`, as above.
     std::vector<std::string> windows{};
     // Several people at one computer: what the orders of this turn have changed at once, as it was before, for the
-    // others
-    // (#1617, save/before_orders.hpp); section `gone`, as above.
+    // others (#1617, save/before_orders.hpp); section `gone`, as above.
     std::vector<std::string> before_orders{};
     // What the game keeps to be watched again (#300, app/replay_record.hpp); section `rply`, as above.
     std::vector<std::uint8_t> replay{};
