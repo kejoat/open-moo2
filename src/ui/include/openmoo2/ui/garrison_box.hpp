@@ -50,9 +50,9 @@ public:
     Transition handle(const InputEvent& event) override;
     // A click counts where and when the button is let go, as in the original.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
-    // The original's field has no key at all, not even Escape.
+    // The original's field has no key at all, not even Escape; F1 to F10 close the box all the same (#1672).
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return key.key == Key::enter ? KeyUse::click : KeyUse::nothing;
+        return key.key == Key::escape ? KeyUse::nothing : one_field_key(key, true);
     }
     void draw(Surface& surface) override;
 
