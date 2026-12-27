@@ -281,9 +281,9 @@ std::uint32_t Texts::line(std::string_view key, std::string_view language) const
     return at == list->second.end() ? 0 : at->second;
 }
 
-std::string star_name_fault(std::string_view name) {
+std::string star_name_fault(std::string_view name, bool strict) {
     // Letters of a language stand on these in its fonts (render::font_letters).
-    constexpr std::string_view kLetterSigns = "][{}$#|&<=>`";
+    constexpr std::string_view kGermanSigns = "][{}$#|", kOtherSigns = "&<=>`";
     constexpr std::array<std::string_view, 7> kUmlauts{"\u00C4", "\u00D6", "\u00DC", "\u00E4",
                                                        "\u00F6", "\u00FC", "\u00DF"};
     if (name.empty() || name.front() == ' ' || name.back() == ' ') {
@@ -293,7 +293,8 @@ std::string star_name_fault(std::string_view name) {
     for (std::size_t i = 0; i < name.size(); ++letters) {
         const char c = name[i];
         if (c >= 0x20 && c < 0x7F) {
-            if (kLetterSigns.find(c) != std::string_view::npos) {
+            if (kGermanSigns.find(c) != std::string_view::npos ||
+                (strict && kOtherSigns.find(c) != std::string_view::npos)) {
                 return std::format("has the character {}, which the game's fonts do not have in every language", c);
             }
             ++i;
@@ -340,7 +341,9 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
                 }
                 const std::string name = texts.find(p.name, language);
                 if (const std::string fault = star_name_fault(name); !fault.empty()) {
-                    problem({.warning = from == FilesFrom::save,  // cut to the field; other signs only look wrong
+                    // From a save: cut to the field, other signs only look wrong. The signs of the languages beside
+                    // English and German were allowed before #1592, and older campaigns still open.
+                    problem({.warning = from == FilesFrom::save || star_name_fault(name, false).empty(),
                              .file = std::format("text/{}.json", language),
                              .line = texts.line(p.name, language),
                              .station = s.id,
