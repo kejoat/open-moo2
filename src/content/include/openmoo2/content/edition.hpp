@@ -96,15 +96,30 @@ struct DamagedFile {
 
 inline constexpr std::string_view kFileMissing = "missing";
 
-// The files without which nobody can play: no main menu, no new game, no map, no turn, or a screen of the map does not
-// open (colonies, colony, build, design, planets, fleets, leaders, races, audience, research, GAME menu, battle). Found
-// by leaving out one file after the other (docs/design/first-start.md "Needed files", #1442). Without another one the
-// game goes on and lacks a picture, a sound, a film or the information screen. Names in upper case; not every edition
-// has all of them.
+// The files that the start or every game needs: no main menu, no new game, no map, no turn, or a screen of the map does
+// not open (colonies, colony, build, planets, fleets, leaders, races, research, GAME menu). Found by leaving out one
+// file after the other (docs/design/first-start.md "Needed files", #1442). Names in upper case; not every edition has
+// all of them.
 [[nodiscard]] std::span<const std::string_view> needed_files() noexcept;
 // Those that a set of files lacks (`there`: is this one in it?), and the files of the language its texts are shown in.
 // The files that came with version 1.3 count only when one of them is there.
 [[nodiscard]] std::vector<std::string> needed_files_missing(const std::function<bool(std::string_view)>& there);
+
+// Files that only some games need, or needed late: the game starts without them and the player is told what will fail.
+enum class LateUse : std::uint8_t {
+    research,  // the choice of a research field, for one race each
+    audience,  // the talks with other empires
+    battle,    // battles fought by hand
+    design,    // the ship design
+    council    // the council; the turn in which it meets does not go on
+};
+struct LateFile {
+    std::string_view name{};
+    LateUse use = LateUse::research;
+};
+inline constexpr std::size_t kLateFileCount = 25;  // made-up data of a test have none of them
+// Those that a set of files lacks, with the texts of its language.
+[[nodiscard]] std::vector<LateFile> late_files_missing(const std::function<bool(std::string_view)>& there);
 
 // How far the source is from one edition.
 struct ProfileScore {

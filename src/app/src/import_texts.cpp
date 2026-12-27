@@ -160,6 +160,48 @@ std::string needed_files_text(const std::vector<std::string>& missing, Language 
                        names);
 }
 
+std::string late_files_text(const std::vector<content::LateFile>& missing, Language l) {
+    if (missing.empty()) {
+        return {};
+    }
+    std::vector<std::string> names;
+    for (const content::LateFile& f : missing) {
+        names.emplace_back(f.name);
+    }
+    std::string fails;
+    for (const content::LateUse use : {content::LateUse::research, content::LateUse::audience, content::LateUse::battle,
+                                       content::LateUse::design, content::LateUse::council}) {
+        if (std::ranges::find(missing, use, &content::LateFile::use) == missing.end()) {
+            continue;
+        }
+        fails += fails.empty() ? "" : "; ";
+        switch (use) {
+            case content::LateUse::research:
+                fails += de(l) ? "bei manchen Völkern die Wahl eines Forschungsfelds"
+                               : "the choice of a research field for some races";
+                break;
+            case content::LateUse::audience:
+                fails += de(l) ? "Gespräche mit anderen Reichen" : "talks with other empires";
+                break;
+            case content::LateUse::battle:
+                fails += de(l) ? "selbst geführte Kämpfe (der Spielzug geht dann nicht weiter)"
+                               : "battles fought by hand (the turn then does not go on)";
+                break;
+            case content::LateUse::design:
+                fails += de(l) ? "der Entwurf von Schiffen" : "the design of ships";
+                break;
+            case content::LateUse::council:
+                fails += de(l) ? "der Rat (der Spielzug, in dem er tagt, geht nicht weiter)"
+                               : "the council (the turn in which it meets does not go on)";
+                break;
+        }
+    }
+    return de(l) ? std::format("Das Spiel geht, aber es fehlen Dateien: {}. Das wird nicht gehen: {}.",
+                               file_list(names, 3, l), fails)
+                 : std::format("The game works, but files are missing: {}. This will not work: {}.",
+                               file_list(names, 3, l), fails);
+}
+
 // The fixed labels of the screen.
 const ImportLabels& import_labels(Language language) noexcept {
     return de(language) ? kGerman : kEnglish;
@@ -495,6 +537,14 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
     }
     if (d.match != content::Match::unknown) {
         out += describe_upgrade(d, upgrade, check.source.kind == content::SourceKind::imported, l);
+    }
+    if (d.match == content::Match::close) {
+        const auto late = content::late_files_missing([&d](std::string_view name) {
+            return std::ranges::find(d.files, name, &content::SourceFile::name) != d.files.end();
+        });
+        if (const std::string text = late_files_text(late, l); !text.empty() && late.size() < content::kLateFileCount) {
+            out += " " + text;
+        }
     }
     if (!d.community_patch.empty()) {
         out += de(l) ? std::format(" Daneben liegt der Community-Patch {}; er wird für den Import nicht gebraucht.",
