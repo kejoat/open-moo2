@@ -573,8 +573,8 @@ void Diplomacy::react_to_event(int a, int b) {
             }
         }
         break_treaty(b, a, EndedBy::second);
-        end_research(b, a);
-        end_trade(b, a);
+        end_research(b, a, EndedBy::second);
+        end_trade(b, a, EndedBy::second);
         set8(a, kEvPool, b, kind + 0x2F);
     }
 }
