@@ -54,6 +54,8 @@ struct SettingsHost {
     // Nothing but the galaxy map lies under the settings: only there the rules of a running game can be changed
     // (running_rules.hpp).
     std::function<bool()> over_map{};
+    // The windows of a new game lie under the settings: only then the mods read for it count (#158).
+    std::function<bool()> setting_up{};
 };
 
 // Every row a page can have: ui::settings_rows(), the window's, the program's and the rules'.
