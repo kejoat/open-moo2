@@ -13120,6 +13120,15 @@
 					"event": "built",
 					"issue": 825,
 					"commit": null
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1761,
+					"note": {
+						"en": "The empire a monster bombed no longer counts as having a bad event of its own, so it can draw others again.",
+						"de": "Das von einem Monster bombardierte Reich gilt nicht mehr als von einem schlechten Ereignis betroffen und kann wieder andere bekommen."
+					}
 				}
 			]
 		},

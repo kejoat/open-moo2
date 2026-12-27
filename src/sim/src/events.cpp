@@ -547,11 +547,11 @@ constexpr int kMonsterGone = 0x14;  // the timer the original writes when a mons
 void monster_deed(RecordTable& events, int k, int planet, int player, int owner) {
     const bool untold_attack =
         events.u8(k, 1) == ev_run_news && events.i16(k, 3) != -1 && events.i16(k, 7) != 0 && events.i16(k, 5) == -1;
-    if (s16(planet) != -1) {  // it bombs a colony
-        events.w8(k, 0, owner & 0xFF);
+    if (s16(planet) != -1) {  // it bombs a colony: the subject stays empty as without the fix (#1761)
+        events.w8(k, 0, player & 0xFF);
         events.w16(k, 3, planet);
         events.w16(k, 5, kEventNone16);
-        events.w16(k, 7, kEventNone16);
+        events.w16(k, 7, kAttackByBattle | (owner & 0xFF));
     } else if (s16(player) != -1) {  // beaten
         events.w8(k, 0, player & 0xFF);
         events.w16(k, 5, player);
@@ -577,8 +577,9 @@ void Events::monster_slot(int k) {
     }
     if (a(k) != -1) {
         set_st(k, ev_done_news);  // beaten
-    } else if (tgt(k) != -1 && b(k) == -1) {
-        ev.w16(k, 7, kAttackToTell);  // the news at the end of this turn; it may leave before them (step 29)
+    } else if (tgt(k) != -1 && (b(k) == -1 || (b(k) > 0 && (b(k) & kAttackByBattle) != 0))) {
+        // The news at the end of this turn; it may leave before them (step 29).
+        ev.w16(k, 7, b(k) == -1 ? kAttackToTell : kAttackNamedToTell | (b(k) & 0xFF));
     } else {
         set_st(k, timer(k) > r_.end_after ? ev_done_news : ev_running);
     }
@@ -1061,12 +1062,12 @@ void Events::quake_step(int k) {
 
 // Whether a wandering monster of the slot's kind is anywhere in the galaxy (guards of a planet do not count).
 bool Events::monster_about(int k) const {
-    constexpr int shWanders = 0x14, kInOrbit = 0, kInFlight = 1;
+    constexpr int shWanders = 0x14, kInOrbit = 0, kInFlight = 1, kOrdered = 2;  // ordered: paid to go (#1761)
     const int owner = layout_of(w_.players).code(SpecialOwner::monster_1) + k - 19;
     for (int i = 0; i < w_.num_ships; ++i) {
         const int mode = w_.ships.u8(i, shMode);
         if (w_.ships.u8(i, shOwner) == owner && w_.ships.u8(i, shWanders) == 1 &&
-            (mode == kInOrbit || mode == kInFlight)) {
+            (mode == kInOrbit || mode == kInFlight || mode == kOrdered)) {
             return true;
         }
     }
