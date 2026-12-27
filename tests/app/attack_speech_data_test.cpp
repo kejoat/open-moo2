@@ -194,6 +194,58 @@ TEST_CASE("attack speech: a turn saved by a program without the scene goes on as
     CHECK(std::ranges::any_of(lines, [&scene](const std::string& l) { return l.starts_with(scene); }));
 }
 
+TEST_CASE("attack speech: a run of turns reads it and the reports away when battles do not stop it (#1443)",
+          "[app][turn][run][data]") {
+    constexpr std::size_t kTacticalOff = 0x106;  // header byte: battles are calculated
+    const Given given;
+    const auto run_with = [&given](bool battles, bool diplomacy, bool by_hand) {
+        auto g = open(given.turn.save, given.data, save::SidecarMode::modern, given.rules, given.folder);
+        auto game = std::make_shared<save::SaveFile>(*g->session.save);
+        game->header.raw[kTacticalOff] = by_hand ? 0 : 1;
+        g->session.save = std::move(game);
+        g->session.comforts.run_turns = true;
+        g->session.comforts.stop_battles = battles;
+        g->session.comforts.stop_diplomacy = diplomacy;
+        g->session.run.active = true;
+        g->session.run.limit = 5;
+        g->until = g->session.save->header.stardate_x10 + 1;
+        g->end_turn(given.turn);
+        run_to_window(*g);
+        return g;
+    };
+    const auto noted = [](const Game& g) { return g.session.run.note_english; };
+    // On: the first window ends the run, as before.
+    auto g = run_with(true, false, false);
+    CHECK(g->shown() == kScene);
+    CHECK(noted(*g) == "Run stopped at a battle.");
+    // Off: neither the speech, nor the popup, nor the report opens. What stops the run is something else.
+    g = run_with(false, false, false);
+    INFO("shown " << g->shown() << ", " << noted(*g));
+    CHECK(noted(*g) != "Run stopped at a battle.");
+    CHECK(g->shown() != kScene);
+    CHECK(g->shown() != kPopup);
+    CHECK(g->shown() != "combat-report");
+    const std::vector<std::string> rest = walk(*g);
+    // The message log tells of the attack, and the game is that of a single turn with every window clicked away.
+    auto single = open(given.turn.save, given.data, save::SidecarMode::modern, given.rules, given.folder);
+    {
+        auto game = std::make_shared<save::SaveFile>(*single->session.save);
+        game->header.raw[kTacticalOff] = 1;
+        single->session.save = std::move(game);
+    }
+    single->until = g->until;
+    single->end_turn(given.turn);
+    const std::vector<std::string> windows = walk(*single);
+    REQUIRE(windows.size() > rest.size());
+    CHECK(save_test::differences(app::replay_image(*g->session.save), app::replay_image(*single->session.save), {}) ==
+          "");
+    CHECK(app::make_sidecar(g->session).message_log == app::make_sidecar(single->session).message_log);
+    // The speech is diplomacy, too.
+    CHECK(run_with(false, true, false)->shown() == kScene);
+    // Before a battle by hand the player sees who attacks.
+    CHECK(run_with(false, false, true)->shown() == kScene);
+}
+
 TEST_CASE("attack speech: without the file of its texts the turn is given up, and goes on with it (#870)",
           "[app][turn][data]") {
     const Given given;
