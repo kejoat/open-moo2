@@ -226,11 +226,31 @@ int Events::pick_contact(int player) {
     return res;
 }
 
+// Whether a human in the game knows the empire, or it is his own.
+bool Events::known_to_people(int player) const {
+    constexpr int kControl = 0x28, kHuman = 100, kSeesAll = 0xE75, kSeesAll2 = 0x8BA;
+    const RecordTable& pl = w_.players;
+    for (int h = 0; h < w_.num_players; ++h) {
+        if (pl.u8(h, kControl) == kHuman && pl.u8(h, pElim) == 0 &&
+            (h == player || pl.u8_of(h, pContact, player) != 0 || pl.u8(h, kSeesAll) != 0 ||
+             pl.u8(h, kSeesAll2) != 0)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// A star of the empire for an event. The original takes those the map shows as his, and with several people the map is
+// that of whoever ended the turn or was asked last. With the repair it counts whether anybody knows the empire.
 int Events::pick_star_owned(int player) {
+    const bool everybody = r_.fix_order_of_people && w_.several_people;
+    if (everybody && !known_to_people(player)) {
+        return -1;
+    }
     int res = -1;
     int cnt = 0;
     for (int s = 0; s < w_.num_stars; ++s) {
-        if (w_.stars.i8(s, starOwner) == player) {
+        if (everybody || w_.stars.i8(s, starOwner) == player) {
             for (int k = 0; k < 5; ++k) {
                 const int pn = star_orbit(s, k);
                 if (pn == -1) {

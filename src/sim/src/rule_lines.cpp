@@ -240,6 +240,8 @@ constexpr auto kLines = std::to_array<RuleLine>({
      "Planeten behalten ihre Funde, wenn ein Schiff den Fund ihres Sterns nimmt."},
     {"fix.turn.economy_step_first", "Money is booked first in a turn, so an item just finished earns nothing extra.",
      "Geld wird zuerst gebucht, ein gerade fertiger Auftrag bringt nichts extra."},
+    {"fix.turn.order_of_people", "With several players it does not matter who sits down first or ends the turn last.",
+     "Bei mehreren Spielern ist es egal, wer zuerst kommt und wer zuletzt fertig ist."},
     {"fix.ui.battle_report_names", "The report of a battle names monsters in the language of the game.",
      "Der Bericht eines Kampfs nennt Monster in der Sprache des Spiels."},
     {"fix.ui.captured_label", "Only ships that were captured are called captured.",
