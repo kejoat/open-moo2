@@ -114,7 +114,12 @@ struct EventWorld {
 // The event code over one world.
 // `owner`: with fix.events.monster_news the empire whose colony is bombed (-1 for the other deeds), else kNoMonsterFix.
 inline constexpr int kNoMonsterFix = -2;
-inline constexpr int kAttackToTell = 1;  // last value of a monster's slot: the next news tell its attack
+// The last value of a monster's slot with fix.events.monster_news. kAttackToTell: the next news tell its attack.
+// kAttackByBattle / kAttackNamedToTell: the same, written by the battles / seen by the event step, with the empire the
+// story names in the low byte, so that the slot itself does not count as that empire's bad event.
+inline constexpr int kAttackToTell = 1;
+inline constexpr int kAttackByBattle = 0x100;
+inline constexpr int kAttackNamedToTell = 0x200;
 void monster_event(RecordTable& events, const EmpireLayout& lay, int type, int star, int player,
                    int owner = kNoMonsterFix);
 

@@ -109,6 +109,21 @@ TEST_CASE("turn events: a fleet stands at a star only when it is there", "[app][
     }
 }
 
+TEST_CASE("turn events: the invaders are not called a monster (#1761)", "[app][log]") {
+    app::Session s = game();
+    place(s, 0, kHome);
+    const auto told = [&s](std::uint8_t owner, app::Language language) {
+        auto next = std::make_shared<save::SaveFile>(*s.save);
+        next->ships[kShip].owner = owner;
+        s.save = std::move(next);
+        s.language = language;
+        return fleet_lines(s);
+    };
+    CHECK(told(8, app::Language::english) == std::vector<std::string>{"Invaders: a fleet is at Home."});
+    CHECK(told(8, app::Language::german) == std::vector<std::string>{"Invasoren: Eine Flotte steht bei Home."});
+    CHECK(told(10, app::Language::english) == std::vector<std::string>{"Monster: a fleet is at Home."});
+}
+
 TEST_CASE("turn events: a fleet that was seen on its way is told again when it is there", "[app][log]") {
     app::Session s = game();
     place(s, 1, 500 + kHome);
