@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/utf8.hpp"
 #include "openmoo2/sim/rule_lines.hpp"
 #include "openmoo2/ui/campaign_note.hpp"
 #include "openmoo2/ui/empire_room.hpp"
@@ -947,6 +948,10 @@ std::vector<std::string> RulesScreen::side_notes() const {
     if (use_ == RulesUse::reading) {
         out.push_back(reading_note());
     }
+    if (!mods_.empty()) {
+        constexpr std::size_t kMostLetters = 60;  // so that the other notes have room below it
+        out.push_back(openmoo2::shortened("Mods: " + mods_, kMostLetters));
+    }
     if (std::string newer = newer_note(); !newer.empty()) {
         out.push_back(std::move(newer));
     }
@@ -1185,9 +1190,6 @@ void RulesScreen::draw_explanation(NativePainter& painter) const {
     if (!state_.cursor || state_.at_preset || state_.at_page) {
         const TextLook note = option_look(art.palette, Look::taken, false);
         painter.text(note, {x, lowest(1)}, newer_note());
-        if (!mods_.empty()) {
-            painter.text(note, {x, lowest(2)}, shortened(painter, note, "Mods: " + mods_, kHelpWidth));
-        }
     }
 }
 
