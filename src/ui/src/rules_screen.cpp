@@ -30,12 +30,15 @@ constexpr std::int32_t kHeadingOffset = -2;
 constexpr std::int32_t kTop = 49;
 constexpr std::int32_t kChoicePitch = 17;
 constexpr std::int32_t kPageTop = 160;
+constexpr std::int32_t kPlacesGap = 6;        // between "Custom" and the player's own places
+constexpr std::int32_t kPageTopRemake = 183;  // below them
+constexpr std::size_t kPresetsRemake = 3;     // the lines above the places
 constexpr std::int32_t kScrollX = 577;
 constexpr std::int32_t kHelpTop = 343;
 constexpr std::int32_t kHelpPitch = 13;
 constexpr std::int32_t kHelpWidth = 528;
 constexpr std::int32_t kLineBelowY = 418;  // the Remake's one line, right above the lower pipes
-constexpr std::int32_t kNotesTop = 232;    // its notes below the pages
+constexpr std::int32_t kNotesTop = 243;    // its notes below the pages
 constexpr std::int32_t kNotesGap = 7;
 constexpr std::size_t kHelpLines = 6;
 // On a wider canvas the window stands as far from the left edge of the frame as its scroll bar from the right one.
@@ -49,6 +52,34 @@ constexpr render::Point kTitleAt{321, 15};
 constexpr std::int32_t kButtonWidth = 92;
 constexpr std::int32_t kButtonHeight = 21;
 constexpr std::int32_t kButtonY = 448;
+
+// The words of the player's own sets and of the buttons in the middle (Remake).
+constexpr Bilingual kOriginal{"Original", "Original"};
+constexpr Bilingual kOriginalHelp{"The same as \"None\": the rules of the original, its mistakes included.",
+                                  "Wie \"Keine\": die Regeln des Originals mit allen Fehlern."};
+constexpr Bilingual kGalaxyHelp{"The settings of the galaxy: stars, planets, monsters and its shape.",
+                                "Die Einstellungen der Galaxie: Sterne, Planeten, Monster und ihre Form."};
+constexpr Bilingual kGalaxyNotHere{"The galaxy cannot be changed here.", "Die Galaxie lässt sich hier nicht ändern."};
+constexpr Bilingual kCustomKept{"Your own choice as you last had it. Switching a rule makes a new one.",
+                                "Deine eigene Auswahl, wie sie zuletzt war. Schaltest du etwas um, wird sie neu."};
+constexpr Bilingual kNoCustom{"You have no own choice yet: switch a rule or a bug fix in the list.",
+                              "Du hast noch keine eigene Auswahl: Schalte in der Liste etwas um."};
+constexpr std::array<Bilingual, kOwnRulePlaces> kPlaceNames{
+    {{"Preset 1", "Vorlage 1"}, {"Preset 2", "Vorlage 2"}, {"Preset 3", "Vorlage 3"}}};
+constexpr Bilingual kEmpty{"empty", "leer"};
+constexpr Bilingual kPlaceEmpty{"Empty. A click stores the rules and bug fixes that are set now.",
+                                "Leer. Ein Klick merkt sich die Regeln und Korrekturen, wie sie jetzt sind."};
+constexpr Bilingual kPlaceFilled{"A click sets these rules and bug fixes, a right click empties the preset.",
+                                 "Ein Klick stellt diese Regeln ein, ein Rechtsklick leert die Vorlage."};
+constexpr Bilingual kPlaceEmptyKeys{"Empty. Space stores the rules and bug fixes that are set now.",
+                                    "Leer. Die Leertaste merkt sich die Regeln und Korrekturen, wie sie jetzt sind."};
+constexpr Bilingual kPlaceFilledKeys{"Space sets these rules and bug fixes, Delete empties the preset.",
+                                     "Die Leertaste stellt diese Regeln ein, Entf leert die Vorlage."};
+
+// What the keys go through at the left: the presets of the Remake, the places, the two pages.
+constexpr std::array<sim::RulePreset, kPresetsRemake> kChoicePresets{
+    sim::RulePreset::none, sim::RulePreset::recommended, sim::RulePreset::custom};
+constexpr std::size_t kChoices = kPresetsRemake + kOwnRulePlaces + 2;
 
 // The screen's fixed words in one language.
 struct Texts {
@@ -179,10 +210,13 @@ bool has(const std::vector<std::string>& v, std::string_view id) {
 
 // Label, dotted leader and right-aligned value, as the costs on the custom race screen.
 void draw_option(NativePainter& painter, const ConsoleArt& art, render::Point box, std::int32_t right, Look look,
-                 bool pointed, std::string_view label, std::string_view value, bool grey = false) {
+                 bool pointed, std::string_view label, std::string_view value, bool grey = false,
+                 bool clickable = false) {
     painter.image(art.boxes[static_cast<std::size_t>(look)], box);
-    // `grey`: the box tells whether it is on, the words that it cannot change.
-    const TextLook text = option_look(art.palette, grey ? Look::unavailable : look, pointed);
+    // `grey`: the box tells whether it is on, the words that it cannot change. `clickable`: dark, but a click counts,
+    // so the words light up as those of every other choice.
+    const TextLook text =
+        option_look(art.palette, grey ? Look::unavailable : (clickable && pointed ? Look::free : look), pointed);
     const std::int32_t x = box.x + kLabelOffset;
     const std::int32_t end = x + painter.text(text, {x, box.y}, label);
     const std::int32_t value_x = right - painter.width(text, value);
@@ -289,8 +323,19 @@ render::Rect rules_preset_rect(std::size_t index, sim::RuleMode mode, std::int32
     }
     return choice_rect(kTop, index, columns);
 }
-render::Rect rules_page_rect(std::size_t index, std::int32_t columns) noexcept {
-    return choice_rect(kPageTop, index, columns);
+render::Rect rules_place_rect(std::size_t place, std::int32_t columns) noexcept {
+    return choice_rect(kTop + kPlacesGap, kPresetsRemake + place, columns);
+}
+render::Rect rules_page_rect(std::size_t index, sim::RuleMode mode, std::int32_t columns) noexcept {
+    return choice_rect(mode == sim::RuleMode::remake ? kPageTopRemake : kPageTop, index, columns);
+}
+std::int32_t rules_notes_top() noexcept {
+    return kNotesTop;
+}
+Bilingual rules_leave_word(RulesUse use) noexcept {
+    // Opened from a page of the settings it has the page's word.
+    return use == RulesUse::settings || use == RulesUse::running ? page_button_word(PageButton::cancel)
+                                                                 : Bilingual{kEnglish.back, kGerman.back};
 }
 std::size_t rules_list_columns(std::int32_t columns) noexcept {
     return columns >= kRulesTwoColumns ? 2 : 1;
@@ -315,13 +360,11 @@ render::Rect rules_line_rect(std::size_t visible_line, render::Size canvas) noex
     }
     return {x - 2, kTop + static_cast<std::int32_t>(visible_line) * kRulesLinePitch, width + 6, kRulesLinePitch};
 }
-// Under the presets and under the end of the list, on the lower rail.
+// On the lower rail, in the middle 640 columns of the canvas.
 render::Rect rules_button_rect(std::size_t index, render::Size canvas) noexcept {
-    return {index == 0 ? 64 : 484 + canvas.w - kScreenSize.w, kButtonY + canvas.h - kScreenSize.h, kButtonWidth,
-            kButtonHeight};
-}
-render::Rect rules_galaxy_rect(render::Size canvas) noexcept {
-    render::Rect r = console_middle_button();
+    render::Rect r = index == kRulesOriginal || index == kRulesGalaxy
+                         ? console_middle_button(index == kRulesOriginal ? 0 : 1)
+                         : render::Rect{index == kRulesLeave ? 64 : 484, kButtonY, kButtonWidth, kButtonHeight};
     r.x += (canvas.w - kScreenSize.w) / 2;
     r.y += canvas.h - kScreenSize.h;
     return r;
@@ -339,15 +382,23 @@ render::Rect rules_scroll_rect(render::Size canvas, sim::RuleMode mode) noexcept
 
 // ---- the screen -------------------------------------------------------------------------------------------------
 
-// Opens on the bug fixes with the caller's options.
+// Opens on the bug fixes with the caller's options. An own choice among them is what "Custom" brings back.
 RulesScreen::RulesScreen(std::shared_ptr<const ConsoleArt> art, std::span<const sim::RuleOptionDef> registry,
                          sim::RuleMode mode, std::vector<std::string> initial, Accept accept, Language language)
-    : art_(std::move(art)),
-      registry_(registry),
-      accept_(std::move(accept)),
-      language_(language),
-      scroller_(rules_scroll_rect(kScreenSize, mode), rules_lines_visible(kScreenSize.h, mode)),
-      buttons_({rules_button_rect(0), rules_button_rect(1)}),
+    : RulesScreen(RulesWindowParts{.art_ = std::move(art),
+                                   .registry_ = registry,
+                                   .accept_ = std::move(accept),
+                                   .language_ = language,
+                                   .state_ = {.mode = mode, .enabled = std::move(initial)}}) {
+    own_choice_changed();
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: opened, mode {}, {} options on", static_cast<int>(state_.mode),
+                       state_.enabled.size());
+}
+
+RulesScreen::RulesScreen(RulesWindowParts parts)
+    : RulesWindowParts(std::move(parts)),
+      scroller_(rules_scroll_rect(kScreenSize, state_.mode), rules_lines_visible(kScreenSize.h, state_.mode)),
+      buttons_({rules_button_rect(kRulesLeave), rules_button_rect(kRulesAccept)}),
       // On a wide canvas the backdrop becomes a wider frame.
       sides_(
           [this](Surface& s) {
@@ -357,16 +408,23 @@ RulesScreen::RulesScreen(std::shared_ptr<const ConsoleArt> art, std::span<const 
               }
           },
           [](const render::Framebuffer8& bare, render::Size size) { return make_large_pipe_frame(bare, size); }) {
-    state_.mode = mode;
-    if (whole_height()) {  // the same three buttons wherever the window is opened; what does nothing there is dark
-        buttons_ = ButtonRow({rules_button_rect(0), rules_button_rect(1), rules_galaxy_rect()});
-        buttons_.enable(2, false);
+    if (whole_height()) {  // the same four buttons wherever the window is opened; what does nothing there is dark
+        buttons_ = ButtonRow({rules_button_rect(kRulesLeave), rules_button_rect(kRulesAccept),
+                              rules_button_rect(kRulesGalaxy), rules_button_rect(kRulesOriginal)});
     }
-    std::sort(initial.begin(), initial.end());
-    state_.enabled = std::move(initial);
-    show_page(RulesPage::fixes);
-    OPENMOO2_LOG_DEBUG("ui", "rules screen: opened, mode {}, {} options on", static_cast<int>(state_.mode),
-                       state_.enabled.size());
+    std::sort(state_.enabled.begin(), state_.enabled.end());
+    enable_buttons();
+    list_page();
+    scroller_.scroll_to(first_line_);
+}
+
+// Dark is what does nothing: Galaxy where it is not offered, and everything but the way back in a window to read.
+void RulesScreen::enable_buttons() {
+    if (whole_height()) {
+        buttons_.enable(kRulesAccept, use_ != RulesUse::reading);
+        buttons_.enable(kRulesOriginal, use_ != RulesUse::reading);
+        buttons_.enable(kRulesGalaxy, galaxy_offered_);
+    }
 }
 
 // More rows: a longer list and bar, the buttons on the lower rail. More columns: a wider list, or two beside each
@@ -376,12 +434,8 @@ void RulesScreen::canvas_changed() {
     if (whole_height()) {
         show_cursor();  // else Space would switch a rule nobody sees
     }
-    buttons_.move(0, rules_button_rect(0, place()));
-    if (buttons_.count() > 1) {
-        buttons_.move(1, rules_button_rect(1, place()));
-    }
-    if (buttons_.count() > 2) {
-        buttons_.move(2, rules_galaxy_rect(place()));
+    for (std::size_t i = 0; i < buttons_.count(); ++i) {
+        buttons_.move(i, rules_button_rect(i, place()));
     }
     OPENMOO2_LOG_DEBUG("ui", "rules screen: {} x {}, {} lines of the list", place().w, place().h, scroller_.visible());
 }
@@ -407,8 +461,15 @@ void RulesScreen::show_page(RulesPage page) {
     state_.page = page;
     state_.cursor.reset();
     state_.note.clear();
+    list_page();
+    scroller_.scroll_to(0);
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: page {} with {} options", static_cast<int>(page), rows_.size());
+}
+
+void RulesScreen::list_page() {
     rows_.clear();
-    const sim::RuleOptionKind want = page == RulesPage::fixes ? sim::RuleOptionKind::fix : sim::RuleOptionKind::opt;
+    const sim::RuleOptionKind want =
+        state_.page == RulesPage::fixes ? sim::RuleOptionKind::fix : sim::RuleOptionKind::opt;
     for (const sim::RuleOptionDef& d : registry_) {
         if (d.kind == want && sim::available_in(d, state_.mode) && listed(d)) {
             rows_.push_back(&d);
@@ -426,8 +487,6 @@ void RulesScreen::show_page(RulesPage page) {
         lines_.push_back({std::nullopt, i});
     }
     lay_out();
-    scroller_.scroll_to(0);
-    OPENMOO2_LOG_DEBUG("ui", "rules screen: page {} with {} options", static_cast<int>(page), rows_.size());
 }
 
 // The list line at a visible place.
@@ -488,10 +547,25 @@ std::optional<sim::RulePreset> RulesScreen::preset_at(render::Point p) const noe
     return std::nullopt;
 }
 
+std::optional<std::size_t> RulesScreen::place_at(render::Point p) const noexcept {
+    for (std::size_t i = 0; whole_height() && i < kOwnRulePlaces; ++i) {
+        if (rules_place_rect(i, place().w).contains(p)) {
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
+// A button of the middle, also a dark one: the line at the bottom says why it is.
+std::optional<std::size_t> RulesScreen::middle_button_at(render::Point p) const noexcept {
+    const auto at = buttons_.at(p);
+    return at && *at >= kRulesGalaxy ? at : std::nullopt;
+}
+
 std::optional<RulesPage> RulesScreen::page_at(render::Point p) const noexcept {
     const std::size_t pages = state_.mode == sim::RuleMode::remake ? 2 : 1;
     for (std::size_t i = 0; i < pages; ++i) {
-        if (rules_page_rect(i, place().w).contains(p)) {
+        if (rules_page_rect(i, state_.mode, place().w).contains(p)) {
             return i == 0 ? RulesPage::fixes : RulesPage::changes;
         }
     }
@@ -500,23 +574,28 @@ std::optional<RulesPage> RulesScreen::page_at(render::Point p) const noexcept {
 
 void RulesScreen::set_use(RulesUse use) {
     use_ = use;
-    if (use == RulesUse::reading) {
-        galaxy_offered_ = false;
-        if (whole_height()) {
-            buttons_.enable(1, false);
-            buttons_.enable(2, false);
-        } else {
-            buttons_ = ButtonRow({rules_button_rect(0, place())});
-        }
+    galaxy_offered_ = galaxy_offered_ && use != RulesUse::reading && use != RulesUse::running;
+    if (use == RulesUse::reading && !whole_height()) {
+        buttons_ = ButtonRow({rules_button_rect(kRulesLeave, place())});
     }
+    enable_buttons();
 }
 
 void RulesScreen::set_running(std::function<bool()> done, sim::MarkOf mark) {
     set_use(RulesUse::running);
-    galaxy_offered_ = false;
-    buttons_.enable(2, false);
     done_ = std::move(done);
     mark_ = mark;
+}
+
+// The own choice the window opened with does not know them either.
+void RulesScreen::set_newer(std::vector<std::string> ids) {
+    newer_ = std::move(ids);
+    if (custom_ && custom_->rules.enabled == state_.enabled) {
+        custom_->rules.newer = newer_;
+        std::erase_if(custom_->words, [this](const std::string& word) {
+            return word.starts_with('-') && has(newer_, std::string_view{word}.substr(1));
+        });
+    }
 }
 
 Transition RulesScreen::tick() {
@@ -541,31 +620,112 @@ std::string RulesScreen::reading_note() const {
     return std::string{why.empty() ? texts_of(language_).reading : why};
 }
 
-// Applies a preset; Custom is only a state.
-void RulesScreen::set_preset(sim::RulePreset preset) {
-    if (use_ == RulesUse::reading) {
-        state_.note = reading_note();
+// ---- the player's own sets (#1686, #1687) ----
+
+void RulesWindowParts::own_choice_changed() {
+    std::ranges::sort(state_.enabled);
+    if (state_.mode != sim::RuleMode::remake ||
+        sim::detect_preset(registry_, state_.mode, state_.enabled) != sim::RulePreset::custom) {
+        return;  // a preset again: the choice from before stays
+    }
+    custom_ = OwnSet{.rules = {.enabled = state_.enabled, .newer = newer_},
+                     .words = sim::remembered_form(registry_, state_.mode, state_.enabled)};
+}
+
+void RulesWindowParts::galaxy_chosen(const std::vector<std::string>& enabled) {
+    if (enabled != state_.enabled) {
+        state_.enabled = enabled;
+        own_choice_changed();
+    }
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: galaxy settings taken over, {} options on", state_.enabled.size());
+}
+
+// The rules first; the player's own sets only when they are others than those of the settings.
+Transition RulesWindowParts::accepted() {
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: accepted with {} options", state_.enabled.size());
+    Transition next = accept_ ? accept_(state_.enabled) : Transition::stay();
+    if (next.kind == Transition::Kind::stay || !keep_own_) {
+        return next;
+    }
+    OwnRuleSets now = own_before_;
+    if (keeps_custom_ && custom_) {
+        now.custom = custom_->words;
+    }
+    for (std::size_t i = 0; i < places_.size(); ++i) {
+        now.places[i] = places_[i] ? std::optional{places_[i]->words} : std::nullopt;
+    }
+    if (now != own_before_) {
+        keep_own_(now);
+        own_before_ = std::move(now);
+    }
+    return next;
+}
+
+void RulesScreen::offer_own_sets(const OwnRuleSets& sets, bool keeps_custom,
+                                 std::function<void(const OwnRuleSets&)> keep) {
+    if (!whole_height()) {
         return;
     }
-    if (preset == sim::RulePreset::custom) {
-        OPENMOO2_LOG_DEBUG("ui", "rules screen: the preset Custom cannot be picked");
-        return;
+    own_before_ = sets;
+    keeps_custom_ = keeps_custom;
+    keep_own_ = std::move(keep);
+    const auto read = [this](const std::optional<std::vector<std::string>>& words) {
+        std::optional<OwnSet> out;
+        if (words) {
+            out = OwnSet{.rules = sim::read_remembered(registry_, state_.mode, *words), .words = *words};
+        }
+        return out;
+    };
+    for (std::size_t i = 0; i < places_.size(); ++i) {
+        places_[i] = read(sets.places[i]);
     }
-    if (preset == sim::RulePreset::all && state_.mode != sim::RuleMode::classic) {
-        OPENMOO2_LOG_DEBUG("ui", "rules screen: the preset All exists in Classic only");
-        return;
+    // What the window opened with counts when it is a choice of its own, and not one of the places.
+    auto custom = read(sets.custom);
+    const bool from_place =
+        std::ranges::any_of(places_, [this](const auto& own) { return own && own->rules.enabled == state_.enabled; });
+    if (custom && (!custom_ || from_place || custom->rules.enabled == state_.enabled)) {
+        custom_ = std::move(custom);
     }
-    std::vector<std::string> wanted = sim::preset_options(registry_, state_.mode, preset);
-    if (open_) {  // a campaign has set the others
+}
+
+// What a click on a set really switches: a campaign has set some rules, a running game keeps the locked ones.
+std::vector<std::string> RulesScreen::with_fixed_ones(std::vector<std::string> wanted) const {
+    if (open_) {
         std::erase_if(wanted, [this](const std::string& id) { return !is_open(id); });
         std::ranges::copy_if(state_.enabled, std::back_inserter(wanted),
                              [this](const std::string& id) { return !is_open(id); });
         std::ranges::sort(wanted);
     }
+    return use_ == RulesUse::running ? sim::with_open_ones(registry_, state_.enabled, wanted, mark_) : wanted;
+}
+
+bool RulesScreen::place_lit(std::size_t place) const {
+    const auto& own = places_.at(place);
+    return own && with_fixed_ones(own->rules.enabled) == state_.enabled;
+}
+
+// "Custom" makes room for a place that was loaded, unless both are the same.
+bool RulesScreen::preset_lit(sim::RulePreset preset) const {
+    if (sim::detect_preset(registry_, state_.mode, state_.enabled) != preset) {
+        return false;
+    }
+    if (preset != sim::RulePreset::custom || !whole_height() ||
+        (custom_ && with_fixed_ones(custom_->rules.enabled) == state_.enabled)) {
+        return true;
+    }
+    for (std::size_t i = 0; i < places_.size(); ++i) {
+        if (place_lit(i)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Takes a preset or a set of the player's own; the window says how many locked ones are not as in it.
+void RulesScreen::take(std::vector<std::string> wanted) {
     state_.note.clear();
+    state_.enabled = with_fixed_ones(wanted);
     if (use_ == RulesUse::running) {
-        // Only the open ones; the window says how many of the others are not as in the preset.
-        state_.enabled = sim::with_open_ones(registry_, state_.enabled, wanted, mark_);
         if (const std::size_t stay = sim::rule_changes(state_.enabled, wanted).size(); stay > 0) {
             state_.note =
                 language_ == Language::german
@@ -575,10 +735,73 @@ void RulesScreen::set_preset(sim::RulePreset preset) {
                     : std::format("{} {}", stay,
                                   stay == 1 ? "locked entry stays as it is." : "locked entries stay as they are.");
         }
-    } else {
-        state_.enabled = std::move(wanted);
     }
     fit_empires();
+}
+
+void RulesScreen::take_own(const OwnSet& own) {
+    take(own.rules.enabled);
+    if (use_ != RulesUse::running) {  // there it is what came after the game was begun
+        newer_ = own.rules.newer;
+    }
+}
+
+void RulesScreen::use_place(std::size_t place) {
+    auto& own = places_.at(place);
+    if (use_ == RulesUse::reading) {
+        state_.note = reading_note();
+        return;
+    }
+    if (own) {
+        take_own(*own);
+        OPENMOO2_LOG_DEBUG("ui", "rules screen: place {} taken, {} options on", place + 1, state_.enabled.size());
+        return;
+    }
+    own = OwnSet{.rules = {.enabled = state_.enabled},
+                 .words = sim::remembered_form(registry_, state_.mode, state_.enabled)};
+    const std::string_view name = kPlaceNames.at(place).in(language_);
+    state_.note = language_ == Language::german
+                      ? std::format("Als {} gemerkt. Das bleibt, wenn du mit Übernehmen gehst.", name)
+                      : std::format("Stored as {}. It stays when you leave with Accept.", name);
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: {} options stored at place {}", state_.enabled.size(), place + 1);
+}
+
+void RulesScreen::empty_place(std::size_t place) {
+    if (use_ == RulesUse::reading) {
+        state_.note = reading_note();
+        return;
+    }
+    if (!places_.at(place)) {
+        return;
+    }
+    places_[place].reset();
+    const std::string_view name = kPlaceNames.at(place).in(language_);
+    state_.note = language_ == Language::german
+                      ? std::format("{} ist wieder leer. Das bleibt, wenn du mit Übernehmen gehst.", name)
+                      : std::format("{} is empty again. It stays so when you leave with Accept.", name);
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: place {} emptied", place + 1);
+}
+
+// Applies a preset. In the Remake "Custom" is the last own choice; in Classic it is only a state.
+void RulesScreen::set_preset(sim::RulePreset preset) {
+    if (use_ == RulesUse::reading) {
+        state_.note = reading_note();
+        return;
+    }
+    if (preset == sim::RulePreset::custom) {
+        OPENMOO2_LOG_DEBUG("ui", "rules screen: the preset Custom clicked, there is {}", custom_ ? "one" : "none");
+        if (custom_) {
+            take_own(*custom_);
+        } else if (whole_height()) {
+            state_.note = std::string{kNoCustom.in(language_)};
+        }
+        return;
+    }
+    if (preset == sim::RulePreset::all && state_.mode != sim::RuleMode::classic) {
+        OPENMOO2_LOG_DEBUG("ui", "rules screen: the preset All exists in Classic only");
+        return;
+    }
+    take(sim::preset_options(registry_, state_.mode, preset));
     OPENMOO2_LOG_DEBUG("ui", "rules screen: preset {} applied, {} options on", static_cast<int>(preset),
                        state_.enabled.size());
 }
@@ -631,6 +854,7 @@ void RulesScreen::toggle(const sim::RuleOptionDef& def) {
     if (const sim::RuleChoice* choice = sim::rule_choice_of(def.id)) {
         const std::size_t next = (sim::rule_choice_way(*choice, state_.enabled) + 1) % choice->ways.size();
         sim::set_rule_choice(state_.enabled, *choice, next);
+        own_choice_changed();
         OPENMOO2_LOG_DEBUG("ui", "rules screen: way {} of {} chosen", next, def.id);
         return;
     }
@@ -645,23 +869,18 @@ void RulesScreen::toggle(const sim::RuleOptionDef& def) {
         state_.enabled.emplace_back(def.id);
         std::sort(state_.enabled.begin(), state_.enabled.end());
     }
+    own_choice_changed();
     fit_empires();
     OPENMOO2_LOG_DEBUG("ui", "rules screen: option {} clicked, {} options on", def.id, state_.enabled.size());
 }
 
-Transition RulesScreen::accept() const {
-    if (use_ == RulesUse::reading) {
-        return Transition::pop();
-    }
-    OPENMOO2_LOG_DEBUG("ui", "rules screen: accepted with {} options", state_.enabled.size());
-    return accept_ ? accept_(state_.enabled) : Transition::stay();
+Transition RulesScreen::accept() {
+    return use_ == RulesUse::reading ? Transition::pop() : accepted();
 }
 
 void RulesScreen::offer_galaxy_settings() {
-    if (state_.mode == sim::RuleMode::remake) {
-        galaxy_offered_ = true;
-        buttons_.enable(2, true);
-    }
+    galaxy_offered_ = whole_height();
+    enable_buttons();
 }
 
 void RulesScreen::offer_galaxy_settings(std::shared_ptr<sim::EmpireRoom> room, std::uint8_t size) {
@@ -680,36 +899,78 @@ void RulesScreen::fit_empires() {
     }
 }
 
-Transition RulesScreen::open_galaxy_settings() {
+std::unique_ptr<Screen> RulesScreen::as_galaxy() const {
     if (!galaxy_offered_) {
-        OPENMOO2_LOG_DEBUG("ui", "rules screen: no galaxy settings offered");
-        return Transition::stay();
+        return nullptr;
     }
-    OPENMOO2_LOG_DEBUG("ui", "rules screen: galaxy settings opened");
+    const auto parts = std::make_shared<RulesWindowParts>(static_cast<const RulesWindowParts&>(*this));
+    parts->first_line_ = scroller_.first();
+    parts->state_.leave_choices();  // nothing is pointed at when the player comes back
+    parts->state_.note.clear();
     auto window = std::make_unique<GalaxySettingsScreen>(
         art_, state_.enabled,
-        [this](const std::vector<std::string>& chosen) {
-            OPENMOO2_LOG_DEBUG("ui", "rules screen: galaxy settings taken over, {} options on", chosen.size());
-            state_.enabled = chosen;
-            fit_empires();
-            return Transition::pop();
+        [parts](const std::vector<std::string>& chosen) {
+            parts->galaxy_chosen(chosen);
+            return parts->accepted();
         },
         language_);
     if (room_) {
-        window->offer_empires(*room_, size_, [this](const sim::EmpireRoom& chosen) { *room_ = chosen; });
+        window->offer_empires(*room_, size_, [parts](const sim::EmpireRoom& chosen) { *parts->room_ = chosen; });
     }
+    window->offer_rules(
+        [parts](const std::vector<std::string>& chosen) {
+            parts->galaxy_chosen(chosen);
+            return Transition::replace(std::unique_ptr<RulesScreen>(new RulesScreen(*parts)));
+        },
+        rules_leave_word(use_));
     window->follow_language(language_now_);
     window->follow_dimensions(dimensions_);
     if (!council_) {
         window->no_council();
     }
-    return Transition::push(std::move(window));
+    return window;
+}
+
+// The Galaxy window takes the place of this one.
+Transition RulesScreen::open_galaxy_settings() {
+    auto window = as_galaxy();
+    if (!window) {
+        OPENMOO2_LOG_DEBUG("ui", "rules screen: no galaxy settings offered");
+        if (whole_height()) {
+            state_.leave_choices();
+            state_.note = std::string{galaxy_note().in(language_)};
+        }
+        return Transition::stay();
+    }
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: goes over to the galaxy settings");
+    return Transition::replace(std::move(window));
+}
+
+// Why Galaxy is dark here.
+Bilingual RulesScreen::galaxy_note() const noexcept {
+    if (use_ == RulesUse::running || use_ == RulesUse::reading) {
+        return kGalaxyMade;
+    }
+    return open_ ? kSetByCampaignHelp : kGalaxyNotHere;
+}
+
+// Original (key O) and Galaxy (key G).
+Transition RulesScreen::middle_button(std::size_t button) {
+    if (button == kRulesGalaxy) {
+        return open_galaxy_settings();
+    }
+    if (whole_height()) {
+        set_preset(sim::RulePreset::none);
+    }
+    return Transition::stay();
 }
 
 // A click on a preset, page or option.
 Transition RulesScreen::click(render::Point p) {
     if (const auto preset = preset_at(p)) {
         set_preset(*preset);
+    } else if (const auto own = place_at(p)) {
+        use_place(*own);
     } else if (const auto page = page_at(p)) {
         show_page(*page);
     } else if (const auto row = row_at(p)) {
@@ -719,10 +980,28 @@ Transition RulesScreen::click(render::Point p) {
     return Transition::stay();
 }
 
+// On a filled place: empties it (#1687). On everything else that has an explanation: its help box. Beside all: back, as
+// in the original's screens.
+Transition RulesScreen::right_click(render::Point p) {
+    if (left_by_right_click(p)) {
+        OPENMOO2_LOG_DEBUG("ui", "rules screen: left by right click");
+        return Transition::pop();
+    }
+    point_at(p);
+    if (const auto own = place_at(p); own && places_[*own]) {
+        empty_place(*own);
+        return Transition::stay();
+    }
+    return open_help();
+}
+
 // The pointer decides what is explained below.
 void RulesScreen::point_at(render::Point p) {
+    state_.leave_choices();
     state_.at_preset = preset_at(p);
+    state_.at_place = place_at(p);
     state_.at_page = page_at(p);
+    state_.at_button = middle_button_at(p);
     const auto row = row_at(p);
     if (row && row != state_.cursor) {
         state_.cursor = row;
@@ -730,7 +1009,7 @@ void RulesScreen::point_at(render::Point p) {
     }
     // The Remake's one line: the answer to a click makes room as soon as something else is pointed at. Beside
     // everything it stays, there is nothing else to say.
-    const Pointed now{state_.at_preset, state_.at_page, row};
+    const Pointed now{state_.at_preset, state_.at_place, state_.at_page, state_.at_button, row};
     if (whole_height() && now != Pointed{} && now != pointed_) {
         state_.note.clear();
     }
@@ -751,8 +1030,7 @@ void RulesScreen::move_cursor(std::int32_t step) {
     const std::int32_t next = state_.cursor ? std::clamp(static_cast<std::int32_t>(*state_.cursor) + step, 0, last)
                                             : (step > 0 ? seen : last);
     state_.cursor = static_cast<std::size_t>(next);
-    state_.at_preset.reset();
-    state_.at_page.reset();
+    state_.leave_choices();
     state_.note.clear();
     show_cursor();
 }
@@ -769,16 +1047,26 @@ void RulesScreen::show_cursor() {
     }
 }
 
-// Left and Right: to the entry beside the marked one, in the other of two columns.
+// Left and Right: to the entry beside the marked one, in the other of two columns. In the Remake Left goes on from the
+// first column to the presets.
 void RulesScreen::to_other_column(bool right) {
-    if (rules_list_columns(place().w) == 1 || !state_.cursor) {
-        return;
-    }
     const std::size_t half = scroller_.visible() / 2;
     const auto option = [this](std::size_t v) {
         const RulesLine* const line = line_at(v);
         return line != nullptr && !line->heading ? std::optional{line->row} : std::nullopt;
     };
+    const bool two = rules_list_columns(place().w) == 2;
+    bool in_second = false;
+    for (std::size_t v = half; two && state_.cursor && v < scroller_.visible(); ++v) {
+        in_second = in_second || option(v) == state_.cursor;
+    }
+    if (!right && !in_second && whole_height()) {
+        enter_choices();
+        return;
+    }
+    if (!two || !state_.cursor) {
+        return;
+    }
     for (std::size_t v = 0; v < scroller_.visible(); ++v) {
         if (option(v) != state_.cursor || (v < half) != right) {
             continue;
@@ -792,11 +1080,86 @@ void RulesScreen::to_other_column(bool right) {
         beside = option(beside) ? beside : beside + 1;
         if (const auto row = option(beside)) {
             state_.cursor = row;
-            state_.at_preset.reset();
-            state_.at_page.reset();
+            state_.leave_choices();
             state_.note.clear();
         }
         return;
+    }
+}
+
+// ---- the keys at the left (Remake) ----
+
+// Begins at what is lit.
+void RulesScreen::enter_choices() {
+    std::size_t begin = 0;
+    for (std::size_t i = kPresetsRemake + kOwnRulePlaces; i-- > 0;) {
+        const bool lit = i < kPresetsRemake ? preset_lit(kChoicePresets[i]) : place_lit(i - kPresetsRemake);
+        begin = lit ? i : begin;
+    }
+    mark_choice(begin);
+}
+
+void RulesScreen::mark_choice(std::size_t choice) {
+    state_.leave_choices();
+    state_.in_choices = true;
+    state_.note.clear();
+    if (choice < kPresetsRemake) {
+        state_.at_preset = kChoicePresets[choice];
+    } else if (choice < kPresetsRemake + kOwnRulePlaces) {
+        state_.at_place = choice - kPresetsRemake;
+    } else {
+        state_.at_page = choice + 2 == kChoices ? RulesPage::fixes : RulesPage::changes;
+    }
+}
+
+std::size_t RulesScreen::marked_choice() const noexcept {
+    if (state_.at_preset) {
+        return static_cast<std::size_t>(std::ranges::find(kChoicePresets, *state_.at_preset) - kChoicePresets.begin());
+    }
+    if (state_.at_place) {
+        return kPresetsRemake + *state_.at_place;
+    }
+    return state_.at_page == RulesPage::fixes ? kChoices - 2 : kChoices - 1;
+}
+
+// Up and Down go through the presets, the places and the pages, Space is the click, Delete empties a place, Right goes
+// back to the list. False = the key means what it means everywhere in the window.
+bool RulesScreen::choice_key(const InputEvent& e) {
+    const std::size_t at = marked_choice();
+    switch (e.key) {
+        case Key::up:
+            mark_choice(at == 0 ? 0 : at - 1);
+            return true;
+        case Key::down:
+            mark_choice(std::min(at + 1, kChoices - 1));
+            return true;
+        case Key::left:
+            return true;
+        case Key::right:
+            state_.leave_choices();
+            state_.note.clear();
+            if (!state_.cursor) {
+                move_cursor(1);
+            }
+            show_cursor();
+            return true;
+        case Key::space:
+            if (state_.at_preset) {
+                set_preset(*state_.at_preset);
+            } else if (state_.at_place) {
+                use_place(*state_.at_place);
+            } else if (state_.at_page) {
+                show_page(*state_.at_page);
+            }
+            return true;
+        case Key::del:
+        case Key::backspace:
+            if (state_.at_place) {
+                empty_place(*state_.at_place);
+            }
+            return true;
+        default:
+            return false;
     }
 }
 
@@ -815,9 +1178,12 @@ void RulesScreen::cursor_in_sight() {
     }
 }
 
-// Keys: Esc back, Enter accept, g galaxy, e the whole explanation (Remake), arrows, Space, Tab, paging. A page goes on
-// with the last line that was seen.
+// Keys: Esc back, Enter accept, arrows, Space, Tab, paging; Remake: g galaxy, o original, e the whole explanation. A
+// page goes on with the last line that was seen.
 Transition RulesScreen::key(const InputEvent& e) {
+    if (state_.in_choices && choice_key(e)) {
+        return Transition::stay();
+    }
     const auto page = static_cast<std::int32_t>(scroller_.visible() - rules_list_columns(place().w));
     switch (e.key) {
         case Key::escape:
@@ -826,8 +1192,8 @@ Transition RulesScreen::key(const InputEvent& e) {
         case Key::enter:
             return accept();
         case Key::character:
-            if (e.character == 'g') {
-                return open_galaxy_settings();
+            if (e.character == 'g' || e.character == 'o') {
+                return middle_button(e.character == 'g' ? kRulesGalaxy : kRulesOriginal);
             }
             if (e.character == 'e' && whole_height()) {
                 return open_help();
@@ -880,9 +1246,23 @@ RulesScreen::Explained RulesScreen::explained() const {
         const auto it = std::find_if(kPresets.begin(), kPresets.end(),
                                      [&](const PresetTexts& t) { return t.preset == *state_.at_preset; });
         if (it != kPresets.end()) {
+            if (it->preset == sim::RulePreset::custom && custom_) {  // the Remake only
+                return {it->label.in(language_), kCustomKept.in(language_)};
+            }
             return {it->label.in(language_),
                     (state_.mode == sim::RuleMode::classic ? it->classic_help : it->remake_help).in(language_)};
         }
+    }
+    if (state_.at_place) {
+        const bool filled = places_[*state_.at_place].has_value();
+        const Bilingual& words =
+            state_.in_choices ? (filled ? kPlaceFilledKeys : kPlaceEmptyKeys) : (filled ? kPlaceFilled : kPlaceEmpty);
+        return {kPlaceNames.at(*state_.at_place).in(language_), words.in(language_)};
+    }
+    if (state_.at_button) {
+        const bool original = *state_.at_button == kRulesOriginal;
+        const Bilingual words = original ? kOriginalHelp : galaxy_offered_ ? kGalaxyHelp : galaxy_note();
+        return {original ? kOriginal.in(language_) : tx.galaxy, words.in(language_)};
     }
     if (state_.at_page) {
         return *state_.at_page == RulesPage::fixes ? Explained{tx.fixes, tx.fixes_help}
@@ -901,7 +1281,7 @@ RulesScreen::Explained RulesScreen::explained() const {
 
 std::string RulesScreen::explained_text() const {
     const Explained e = explained();
-    if (!state_.at_preset && !state_.at_page && state_.cursor && *state_.cursor < rows_.size()) {
+    if (!at_choice() && state_.cursor && *state_.cursor < rows_.size()) {
         const sim::RuleOptionDef& d = *rows_[*state_.cursor];
         if (locked(d)) {
             return std::format("{} {}", running_mark_text(mark_(d.id)).in(language_), e.text);
@@ -913,11 +1293,7 @@ std::string RulesScreen::explained_text() const {
     return std::string{e.text};
 }
 
-// The explanation in a help box: on what is under a point, or on what is marked.
-Transition RulesScreen::help_at(render::Point p) const {
-    return preset_at(p) || page_at(p) || row_at(p) ? open_help() : Transition::stay();
-}
-
+// The explanation of what is pointed at or marked, in a help box.
 Transition RulesScreen::open_help() const {
     const Explained e = explained();
     if (!art_ || !art_->help || e.title.empty()) {
@@ -931,7 +1307,7 @@ std::string RulesScreen::bottom_line() const {
     if (!state_.note.empty()) {
         return state_.note;
     }
-    if (!state_.at_preset && !state_.at_page && state_.cursor && *state_.cursor < rows_.size()) {
+    if (!at_choice() && state_.cursor && *state_.cursor < rows_.size()) {
         const sim::RuleOptionDef& d = *rows_[*state_.cursor];
         if (locked(d)) {
             return std::string{running_mark_text(mark_(d.id)).in(language_)};
@@ -980,10 +1356,10 @@ Transition RulesScreen::handle(const InputEvent& e) {
     const bool button_held = buttons_.active();
     if (const auto clicked = buttons_.handle(e)) {
         OPENMOO2_LOG_DEBUG("ui", "rules screen: button {} clicked", *clicked);
-        if (*clicked == 2) {
-            return open_galaxy_settings();
+        if (*clicked >= kRulesGalaxy) {
+            return middle_button(*clicked);
         }
-        return *clicked == 0 ? Transition::pop() : accept();
+        return *clicked == kRulesLeave ? Transition::pop() : accept();
     }
     if (button_held || buttons_.active()) {
         return Transition::stay();
@@ -1001,13 +1377,7 @@ Transition RulesScreen::handle(const InputEvent& e) {
         point_at(e.pos);
         return click(e.pos);
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::right) {
-        // On an option: its help box. Anywhere else: back, as in the original's screens.
-        if (!left_by_right_click(e.pos)) {
-            point_at(e.pos);
-            return help_at(e.pos);
-        }
-        OPENMOO2_LOG_DEBUG("ui", "rules screen: left by right click");
-        return Transition::pop();
+        return right_click(e.pos);
     }
     return Transition::stay();
 }
@@ -1017,7 +1387,7 @@ ClickSound RulesScreen::click_sound(render::Point at) const {
         return ClickSound::button;
     }
     const bool scrolls = scroller_.scrolls() && scroller_.bar().contains(at);
-    return scrolls || preset_at(at) || page_at(at) || row_at(at) ? ClickSound::field : ClickSound::none;
+    return scrolls || preset_at(at) || place_at(at) || page_at(at) || row_at(at) ? ClickSound::field : ClickSound::none;
 }
 
 // The preset column, and the pages with switched on / available counts.
@@ -1028,20 +1398,25 @@ void RulesScreen::draw_choices(NativePainter& painter) const {
     const std::int32_t left = kLeftBoxX - closer(place().w);
     const std::int32_t right = kLeftRight - closer(place().w);
     painter.text(heading, {left + kHeadingOffset, kTop}, tx.preset);
-    const sim::RulePreset current = sim::detect_preset(registry_, state_.mode, state_.enabled);
     for (std::size_t i = 0; i < kPresets.size(); ++i) {
         const sim::RulePreset preset = kPresets[i].preset;
         if (preset == sim::RulePreset::all && state_.mode != sim::RuleMode::classic) {
             continue;
         }
-        // "Custom" cannot be picked: it lights up when single options are switched.
-        const Look look =
-            preset == current ? Look::taken : (preset == sim::RulePreset::custom ? Look::unavailable : Look::free);
+        // "Custom" lights up when single options are switched. In the Remake it can be picked again afterwards.
+        const bool none = preset == sim::RulePreset::custom && !custom_;
+        const Look look = preset_lit(preset) ? Look::taken : (none ? Look::unavailable : Look::free);
         const render::Rect r = rules_preset_rect(i, state_.mode, place().w);
         draw_option(painter, art, {left, r.y + 2}, right, look, state_.at_preset == preset,
-                    kPresets[i].label.in(language_), {});
+                    kPresets[i].label.in(language_), {}, false, whole_height());
     }
-    painter.text(heading, {left + kHeadingOffset, kPageTop}, tx.rules);
+    for (std::size_t i = 0; whole_height() && i < kOwnRulePlaces; ++i) {
+        const Look look = place_lit(i) ? Look::taken : (places_[i] ? Look::free : Look::unavailable);
+        const render::Rect r = rules_place_rect(i, place().w);
+        draw_option(painter, art, {left, r.y + 2}, right, look, state_.at_place == i, kPlaceNames[i].in(language_),
+                    places_[i] ? std::string_view{} : kEmpty.in(language_), false, true);
+    }
+    painter.text(heading, {left + kHeadingOffset, whole_height() ? kPageTopRemake : kPageTop}, tx.rules);
     const std::size_t pages = state_.mode == sim::RuleMode::remake ? 2 : 1;
     for (std::size_t i = 0; i < pages; ++i) {
         const RulesPage page = i == 0 ? RulesPage::fixes : RulesPage::changes;
@@ -1054,7 +1429,7 @@ void RulesScreen::draw_choices(NativePainter& painter) const {
                 on += switched_on(d) ? 1U : 0U;
             }
         }
-        const render::Rect r = rules_page_rect(i, place().w);
+        const render::Rect r = rules_page_rect(i, state_.mode, place().w);
         draw_option(painter, art, {left, r.y + 2}, right, state_.page == page ? Look::taken : Look::free,
                     state_.at_page == page, i == 0 ? tx.fixes : tx.changes, std::format("{}/{}", on, offered));
     }
@@ -1145,7 +1520,7 @@ void RulesScreen::draw_list(NativePainter& painter) const {
         const sim::RuleChoice* const choice = sim::rule_choice_of(d.id);
         const std::string_view name = language_ == Language::german ? (choice != nullptr ? choice->name_de : d.name_de)
                                                                     : (choice != nullptr ? choice->name_en : d.name_en);
-        const bool pointed = state_.cursor == line->row && !state_.at_preset && !state_.at_page;
+        const bool pointed = state_.cursor == line->row && !at_choice();
         const std::string_view tag = tag_of(d);
         std::string shown{name};
         if (whole_height()) {  // the remark is always there, no text below tells it
@@ -1207,6 +1582,9 @@ void RulesScreen::draw_bottom_line(NativePainter& painter) const {
     std::int32_t y = kNotesTop;
     for (const std::string& note : side_notes()) {
         for (const std::string& part : painter.wrap(bright, note, kLeftRight - kLeftBoxX - kHeadingOffset)) {
+            if (y + kHelpPitch > rules_bottom_line_y(canvas_height())) {
+                return;  // many mods: the window Mods names them all
+            }
             painter.line(bright, {left, y}, part);
             y += kHelpPitch;
         }
@@ -1218,7 +1596,8 @@ void RulesScreen::draw_bottom_line(NativePainter& painter) const {
 MarkFields RulesScreen::mark_fields() const {
     MarkFields out;
     out.light = MarkLight::green;
-    for (std::size_t v = 0; state_.cursor && !state_.at_preset && !state_.at_page && v < scroller_.visible(); ++v) {
+    for (std::size_t v = 0;
+         state_.cursor && !state_.at_preset && !state_.at_place && !state_.at_page && v < scroller_.visible(); ++v) {
         if (const RulesLine* line = line_at(v); line != nullptr && !line->heading && line->row == *state_.cursor) {
             render::Rect r = rules_line_rect(v, place());
             if (rules_line_rect(scroller_.visible() - 1, place()).x == r.x) {  // the last column: up to the scroll bar
@@ -1268,16 +1647,22 @@ void RulesScreen::draw(Surface& s) {
     if (buttons_.count() > 2) {
         draw_console_slot(painter, {middle, canvas_height() - kScreenSize.h});
     }
+    const auto word = [&](std::size_t button) {
+        switch (button) {
+            case kRulesLeave:
+                return rules_leave_word(use_).in(language_);
+            case kRulesOriginal:
+                return kOriginal.in(language_);
+            case kRulesGalaxy:
+                return tx.galaxy;
+            default:  // the Remake's says the pages' word over a new game too (#1519); Classic keeps its own
+                return whole_height() || use_ == RulesUse::settings || use_ == RulesUse::running
+                           ? page_button_word(PageButton::accept).in(language_)
+                           : tx.accept;
+        }
+    };
     for (std::size_t i = 0; i < buttons_.count(); ++i) {
-        // Opened from a page of the settings it has the page's words.
-        const bool page = use_ == RulesUse::settings || use_ == RulesUse::running;
-        // The Remake's accept button says the pages' word over a new game too (#1519); Classic keeps its own.
-        const bool page_accept = page || state_.mode == sim::RuleMode::remake;
-        const std::string_view label =
-            i == 0   ? (page ? page_button_word(PageButton::cancel).in(language_) : tx.back)
-            : i == 1 ? (page_accept ? page_button_word(PageButton::accept).in(language_) : tx.accept)
-                     : tx.galaxy;
-        draw_button(painter, art.button, buttons_.rect(i), label, buttons_.held() == i, buttons_.enabled(i));
+        draw_button(painter, art.button, buttons_.rect(i), word(i), buttons_.held() == i, buttons_.enabled(i));
     }
 }
 

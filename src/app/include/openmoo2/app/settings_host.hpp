@@ -88,9 +88,10 @@ void install_settings_pages(Session& session, const SettingsHost& host, GameMenu
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_menu(Session& session);
 
 // The rules window of the page Gameplay: the rules of the next new game, or those of the running game, where the open
-// ones can be changed (#1094) or all can only be read. `kept` is told of accepted ones for the next game.
+// ones can be changed (#1094) or all can only be read. `kept` is told of accepted ones for the next game, `kept_own` of
+// the player's own sets when they were changed. `galaxy` opens the Galaxy window of the same choice first (#1691).
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
     Session& session, ui::RulesPage page, std::function<void(const std::vector<std::string>&)> kept,
-    bool over_map = true);
+    bool over_map = true, std::function<void(const OwnRuleSets&)> kept_own = {}, bool galaxy = false);
 
 }  // namespace openmoo2::app
