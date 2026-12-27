@@ -300,6 +300,9 @@ public:
     [[nodiscard]] std::optional<LiveBox> live_box() const override {
         return map_.pass && !drag_.held() ? std::optional{LiveBox{.box = shown(), .star = map_.star}} : std::nullopt;
     }
+    [[nodiscard]] bool takes_beside(render::Point at) const override {
+        return footer_.open && footer_.rect.contains(at);
+    }
     [[nodiscard]] bool holds_map() const noexcept override { return drag_.held(); }
     Transition tick() override;
     void draw(Surface& surface) override;

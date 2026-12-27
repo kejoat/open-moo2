@@ -754,7 +754,8 @@ std::optional<ScreenStack::Held> ScreenStack::button_at(render::Point at) const 
         return found;
     }
     // Beside a live box the buttons of the screen below still work (the box passes the click on).
-    if (const auto live = top.live_box(); live && screens_.size() > 1 && !live->box.contains(top.in_frame(at))) {
+    if (const auto live = top.live_box();
+        live && screens_.size() > 1 && !live->box.contains(top.in_frame(at)) && !top.takes_beside(top.in_frame(at))) {
         return search(*screens_[screens_.size() - 2]);
     }
     return std::nullopt;
@@ -1066,7 +1067,8 @@ ClickSound ScreenStack::click_sound(render::Point at) const {
     const Screen& top = *screens_.back();
     const render::Point p = unzoomed(at);
     // Beside a live box the screen below gets the click (button_at).
-    if (const auto live = top.live_box(); live && screens_.size() > 1 && !live->box.contains(top.in_frame(p))) {
+    if (const auto live = top.live_box();
+        live && screens_.size() > 1 && !live->box.contains(top.in_frame(p)) && !top.takes_beside(top.in_frame(p))) {
         const Screen& below = *screens_[screens_.size() - 2];
         return below.click_sound(below.in_frame(p));
     }

@@ -332,6 +332,9 @@ public:
         std::optional<std::size_t> star{};  // the star it belongs to
     };
     [[nodiscard]] virtual std::optional<LiveBox> live_box() const { return std::nullopt; }
+    // A place beside the live box that still belongs to it: a strip of the Remake that hangs on it takes the clicks
+    // there, not the screen below (#1559). Coordinates as in handle().
+    [[nodiscard]] virtual bool takes_beside(render::Point /*at*/) const { return false; }
     // A step of the clock while a live box is open above; `pointer` in canvas pixels, none when it is on the box.
     virtual void tick_below(std::optional<render::Point> /*pointer*/) {}
     // A box that puts its own fields in the place of the map's: the map below then shows no picture of its TURN button,

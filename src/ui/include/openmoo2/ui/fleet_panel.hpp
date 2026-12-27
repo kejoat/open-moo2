@@ -222,6 +222,10 @@ public:
     [[nodiscard]] std::optional<LiveBox> live_box() const override {
         return drag_.held() ? std::nullopt : std::optional{LiveBox{.box = layout_.box}};
     }
+    [[nodiscard]] bool takes_beside(render::Point at) const override {
+        const auto strip = footer_for(std::nullopt);
+        return strip && strip->second.contains(at);
+    }
     [[nodiscard]] bool holds_map() const noexcept override { return drag_.held(); }
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return bar_hold_.held(); }
     void draw(Surface& surface) override;
