@@ -220,7 +220,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | Heading | Order | Setting | Key | Before |
 |---|---|---|---|---|
 | Rules | 1 | rules: none, recommended, own | `last_rules_remake` | R |
-|  | 2 | bug fixes: opens the list, 147 today, 146 in the Remake | (opens a window) | R |
+|  | 2 | bug fixes: opens the list, 148 today, 147 in the Remake | (opens a window) | R |
 |  | 3 | rule changes: opens the list, 43 lines today (ship initiative since #940), with the galaxy window | (opens a window) | R |
 | Battles | 4 | fast animations | `battle_fast` | B |
 |  | 5 | ships stop before a missile hits | `battle_missile_warning` | B |
@@ -346,7 +346,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | `game_last_slot`, `game_declined_states`, `new_game_*`, `last_rules_classic`, `moved_settings`, `tip_wait_all_told`, `tutorial_offered`, `tutorial_step` | the program's memory |
 | `ship_initiative` | a rule of each game in the Remake (#940), in the row "rule changes" |
 
-The rule options themselves (147 fixes, 44 changes, two of them ways of one rule, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
+The rule options themselves (148 fixes, 44 changes, two of them ways of one rule, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
 game, not in the file.
 
 ## Open
