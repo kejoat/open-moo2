@@ -587,8 +587,12 @@ Transition GroundScreen::leave() {
     return done_ ? done_() : Transition::pop();
 }
 
-// Runs the model's passes that are due and plays their sounds.
+// Runs the model's passes that are due and plays their sounds; the first step ends what sounded before.
 Transition GroundScreen::tick() {
+    // What still sounds from before (the bombs) ends when the screen opens (docs/re/game-audio.md, #1655).
+    if (ticks_ == 0 && sound_) {
+        sound_({.kind = audio::EffectOrder::Kind::stop_all});
+    }
     ++ticks_;
     // 18.2 passes a second of the original's timer against the 60 ticks of the screen clock
     const std::int64_t due = ticks_ * kTimerTicksPer100Seconds / (kScreenTicksPerSecond * 100) - kGroundOpeningPasses;
