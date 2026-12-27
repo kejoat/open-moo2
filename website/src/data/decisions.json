@@ -1,22 +1,9 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
-		{
-			"id": "Q122",
-			"when": "now",
-			"issue": 1760,
-			"title": "How many space monsters shall a normal game of the Remake have?",
-			"asked": "2026-12-27",
-			"about": "You asked what the repair was. When the original makes a new galaxy, three things go wrong, and our switch \"Faults of the galaxy generator\" (on in the recommended rules) puts all three right: 1. the world that shall feed your home can lie near somebody else's home; 2. in a very full galaxy the wrong planet is taken away; 3. the space monsters. They shall stand far apart, but the original compares two different measures (screen dots with map units), so they may stand closer than its own formula says. We made the measures equal, and since then hardly more than two monsters find room: one or two in a galaxy besides the guardian of Orion, on every difficulty. The original has three in a huge galaxy on an easy level and seven on the highest. So the third part is right by the formula, but it empties the galaxy, and the makers surely tuned their game with the number they saw. The question is only about this third part; the other two stay repaired.",
-			"options": [
-				{ "key": "a", "name": "As in the original", "means": "Only the third part of the repair goes away. Normal games get the original's number again, and a higher difficulty brings more monsters again." },
-				{ "key": "b", "name": "As it is today", "means": "Few monsters at \"normal\". Whoever wants more takes \"more\"." }
-			],
-			"recommend": "a",
-			"why": "The repair made the galaxy emptier than it was meant to be, and difficulty should count."
-		}
 	],
 	"solved": [
+		{ "id": "S166", "issue": 1760, "date": "2026-12-27", "title": "Space monsters: the original's numbers again, more in larger galaxies", "decision": "A normal game of the Remake has about as many space monsters as the original again, and a higher difficulty brings more. The steps from very rare to abundant change that number clearly. Wide galaxies and galaxies with more stars have more monsters in proportion.", "effect": "No repair of the galaxy generator is removed. The third one changes its way: the number is set first, as in the original, and then the monsters are placed as far apart as the map allows, instead of leaving out those that do not keep a fixed distance. Running games stay as they are." },
 		{ "id": "S165", "issue": 1759, "date": "2026-12-27", "title": "Ending trade, research or tribute: who is disliked for it", "decision": "Repaired, too, with the same switch as broken alliances: whoever really ends an agreement is disliked for it, by the partner and by the others.", "effect": "On in the Remake, off in Classic. It holds for trade, research and tribute as for alliances, pacts and peace." },
 		{ "id": "S164", "issue": 1692, "date": "2026-12-27", "title": "Every technology of a field: two settings for the price", "decision": "Two settings: the full price for every further technology of a field, or half the price for every further one.", "effect": "One row in the rules window: off, full price, half price. Off at first, Remake only. With half the price the first technology of a field costs the whole price and every further one half of it." },
 		{ "id": "S163", "issue": 1578, "date": "2026-12-27", "title": "Linux: a title bar for the window through libdecor", "decision": "Use it: the build fetches the header of libdecor (MIT licence, fixed version and check number), so that the window gets a title bar on GNOME.", "effect": "Nothing of it goes into our package; the player's own system brings the helper. Without it everything works as before. One more line in the list of third parties." },
