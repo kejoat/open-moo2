@@ -190,6 +190,11 @@ inline constexpr render::Point kArrivalReportOrigin{147, 104};
 // of its callers).
 [[nodiscard]] render::Rect popup_planet_field(const StarSystemPopupArt& art, const PopupPlanet& planet) noexcept;
 
+// Where the corner brackets of a planet stand when the box is at `origin`: round the picture's middle, whatever the
+// field is. 35 x 35, the size of their picture.
+[[nodiscard]] render::Rect popup_planet_brackets(const PopupPlanet& planet, render::Point origin,
+                                                 render::Size picture = {35, 35}) noexcept;
+
 // The orbit whose ellipse is the nearest to a point, relative to the point the original measures from (171, 134 of the
 // box); none near the sun and far outside. An asteroid belt is under the pointer along its whole orbit (0xEBFCB).
 [[nodiscard]] std::optional<std::uint8_t> popup_orbit_at(render::Point from_centre) noexcept;
