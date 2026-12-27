@@ -145,6 +145,8 @@ Platform::Platform(const InitOptions& options) : headless_(options.headless) {
                                     options.headless, drivers, text_or(SDL_getenv("SDL_VIDEO_DRIVER"), "(unset)")));
     }
 
+    // Said once more: where SDL's video part was up already, the hint above is not read.
+    static_cast<void>(SDL_EnableScreenSaver());
     end_with_the_terminal();
 
     info_.sdl_compiled = version_text(SDL_VERSION);
