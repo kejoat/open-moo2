@@ -182,7 +182,10 @@ TEST_CASE("galaxy generator: a small planet limit leaves every empire on its hom
         const auto g = sim::generate_galaxy(*rules, inputs, s);
         INFO("seed " << s.seed << (g ? std::string{} : g.error()));
         if (!g) {
-            continue;  // the original's way of choosing the bodies does not always come to an end
+            // The original's way of choosing the bodies does not always come to an end; there is no other reason
+            // (#1563).
+            CHECK(g.error().find("no end after") != std::string::npos);
+            continue;
         }
         ++made;
         smaller += g->planets.size() < 130 ? 1 : 0;  // 71 stars have far more bodies without the limit
@@ -200,6 +203,24 @@ TEST_CASE("galaxy generator: a small planet limit leaves every empire on its hom
     }
     CHECK(made >= 6);
     CHECK(smaller > 0);
+}
+
+TEST_CASE("galaxy generator: a map too large for the places of its stars is refused with the table (#1563)",
+          "[galaxy][rules]") {
+    RuleFile file = shipped();
+    numbers(file, "galaxy.size").at(3) = 100'000;  // width of the smallest map
+    const auto rules = sim::GalaxyRules::from_rule_file(file);
+    REQUIRE(rules.has_value());
+    sim::GalaxySettings s;
+    s.seed = 1;
+    s.size = 0;
+    s.races = picky(2);
+    s.players = 2;
+    const auto g = sim::generate_galaxy(*rules, made_up_inputs(), s);
+    REQUIRE_FALSE(g.has_value());
+    INFO(g.error());
+    CHECK(g.error().find("galaxy.size") != std::string::npos);
+    CHECK(g.error().find("32767") != std::string::npos);
 }
 
 TEST_CASE("new game rules: changed picks that no race has are refused (#1261)", "[newgame][rules]") {
