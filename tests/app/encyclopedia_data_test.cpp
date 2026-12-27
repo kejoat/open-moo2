@@ -101,6 +101,27 @@ TEST_CASE("encyclopedia: the page about the breakthrough follows the rule for su
     CHECK(page(Language::german).find("sind nur die Kosten verbraucht") != std::string::npos);
     CHECK(page(Language::german).find("verbraucht, auch die") == std::string::npos);
 
+    // The page beside it does not call the other technologies lost when they are not (#1692).
+    const auto pages = [&session](Language language) {
+        session.language = language;
+        const auto book = app::make_book(session);
+        REQUIRE(book.has_value());
+        std::string text;
+        for (const ui::BookPage& p : (*book)->pages) {
+            text += p.area == ui::BookArea::rules ? p.name + ": " + p.text + "\n" : std::string{};
+        }
+        return text;
+    };
+    session.sidecar->options.clear();
+    CHECK(pages(Language::english).find("can then no longer be researched") != std::string::npos);
+    CHECK(pages(Language::german).find("nicht mehr erforschen") != std::string::npos);
+    CHECK(pages(Language::english).find("a field stays open") == std::string::npos);
+    session.sidecar->options = {"opt.research.repeat_each_tech"};
+    CHECK(pages(Language::english).find("can then no longer be researched") == std::string::npos);
+    CHECK(pages(Language::german).find("nicht mehr erforschen") == std::string::npos);
+    CHECK(pages(Language::english).find("a field stays open until you have all its technologies") != std::string::npos);
+    CHECK(pages(Language::german).find("bleibt ein Gebiet offen, bis du alle") != std::string::npos);
+
     // The price of the first level of a repeatable technology is the one the game asks for (#1016).
     const auto prices = [&session](const std::string& start) {
         const auto book = app::make_book(session);

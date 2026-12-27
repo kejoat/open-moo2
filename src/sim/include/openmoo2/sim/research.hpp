@@ -91,7 +91,7 @@ public:
     // current field has no selectable app and is below 0x4B.
     [[nodiscard]] bool advance_chain(int player, int f, int keep);
     // Random_research race: when field `f` has no selectable app left, one hidden app of it becomes selectable (one
-    // draw per hidden candidate).
+    // draw per hidden candidate). With ResearchRules::repeat_each_tech never one that is of no use to the race.
     void reveal_app(int player, int f);
     // An app becomes known (research, trade, theft, gifts, events); keeps the research target consistent.
     [[nodiscard]] bool gain_app(int player, int app);
@@ -105,13 +105,14 @@ public:
     [[nodiscard]] int artifact_count();
     bool artifact_gain_one(int player, int* gained = nullptr);
     // A field is researched: repeatable fields only count up, others complete and give the target app (or every
-    // selectable app for Free_research players and the special fields).
+    // selectable app for Free_research players and the special fields). With ResearchRules::repeat_each_tech an
+    // ordinary field gives the target app, stays open while another app of it is left, and the player has no target
+    // then.
     [[nodiscard]] bool complete_field(int player, int f, int every);
     // One turn of research of one player: collects the points and draws once when a target is set. nullopt = the
     // original would not terminate; otherwise true on a breakthrough, which takes all points; with
     // ResearchRules::keep_surplus only the cost of the field, the rest counts for the next one. With
-    // ResearchRules::repeat_each_tech a race without the Free-research pick gets only the chosen app while other apps
-    // of the field stay open; the field stays the goal.
+    // ResearchRules::repeat_each_tech every breakthrough of an ordinary field leaves no target.
     [[nodiscard]] std::optional<bool> check_breakthrough(int player);
 
     // ---- choices (section 4) ----
@@ -150,6 +151,10 @@ private:
     [[nodiscard]] int kind_bonus(int player, int kind, int app, int w) const;
     void set_u8(int p, int off, int v) { s_.players.w8(p, off, v); }
     [[nodiscard]] bool is_special_field(int f) const;
+    // Field `f` gives this player its apps one after the other (ResearchRules::repeat_each_tech).
+    [[nodiscard]] bool gives_one_by_one(int player, int f) const;
+    // An app the player's race never gets at the start of a game (its government, no pollution, no food).
+    [[nodiscard]] bool race_excludes(int player, int a) const;
     void effect(ResearchEffectKind kind, int player, int value) {
         s_.effects.push_back({kind, player, value});
         if (kind == ResearchEffectKind::recalc_design_lists && s_.on_design_lists) {
