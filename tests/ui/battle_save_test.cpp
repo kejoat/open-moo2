@@ -348,6 +348,23 @@ TEST_CASE("battle save: a result box that waits shows again after loading (#548)
                     CHECK(told == 1);
                     again->handle(close);
                 }
+                // While the pictures before it ran the player took AUTO back or touched a switch: the box still comes
+                // (#1627).
+                for (const sim::TacticalMove& later :
+                     {sim::TacticalMove{.kind = sim::TacticalMove::Kind::stop_auto,
+                                        .value = screen->run()->state.combat.attacker_player},
+                      sim::TacticalMove{.kind = sim::TacticalMove::Kind::grid, .value = 1}}) {
+                    if (screen->ended()) {
+                        break;
+                    }
+                    const auto touched = through_text(*saved);
+                    touched->add(later);
+                    touched->add({.kind = sim::TacticalMove::Kind::grid, .value = 0});
+                    auto again = open_screen(loaded(number, *touched), 640);
+                    to_box(*again);
+                    REQUIRE(again->box_waiting());
+                    CHECK(again->run()->moves->open_boxes == saved->open_boxes);
+                }
                 ++boxes;
                 screen->handle(close);
                 // Once closed it is not shown after loading any more.

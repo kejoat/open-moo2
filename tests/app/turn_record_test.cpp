@@ -123,6 +123,17 @@ TEST_CASE("turn record: result boxes that still wait in the last battle (#548)",
     REQUIRE(back.has_value());
     CHECK(back->steps.back().moves->open_boxes == 2);
     CHECK_FALSE(app::parse_turn_record(std::vector<std::string>{"battle", "boxes 0"}).has_value());
+    for (const int many : {1, 64, 65, 300}) {  // as many as shuttles can arrive in one step (#1623)
+        CAPTURE(many);
+        r.steps.back().moves->open_boxes = many;
+        const auto again = app::parse_turn_record(app::format_turn_record(r));
+        REQUIRE(again.has_value());
+        CHECK(again->steps.back().moves->open_boxes == many);
+    }
+    for (const char* wrong : {"boxes -1", "boxes", "boxes x", "boxes 1 2", "boxes 99999999999"}) {
+        CAPTURE(wrong);
+        CHECK_FALSE(app::parse_turn_record(std::vector<std::string>{"battle", wrong}).has_value());
+    }
     CHECK_FALSE(app::parse_turn_record(std::vector<std::string>{"boxes 1"}).has_value());
 }
 
@@ -213,4 +224,35 @@ TEST_CASE("turn record: one that was read and not played on yet is saved as it w
     s.comforts = ComfortFeatures{};
     s.turn->check = [] { return std::string(64, 'b'); };
     CHECK(app::turn_record_lines(s).back() == "check " + std::string(64, 'b'));
+}
+
+// The checksum of a battle that waits (#1636): what a later launch depends on counts, a name does not.
+TEST_CASE("turn record: the checksum of a battle counts all sides and half-filled hangars", "[app][battle-save]") {
+    for (const bool wide : {false, true}) {
+        CAPTURE(wide);
+        sim::TacticalState s;
+        s.combat.players = sim::RecordTable(sim::kCombatPlayerRecord, wide ? 13 : 8);
+        s.combat.ships = sim::RecordTable(sim::kCombatShipRecord, 3);
+        const std::string plain = app::battle_check(s);
+        const std::string older = app::battle_check(s, true);
+        CHECK((plain == older) == !wide);  // up to 8 empires a save reads in older programs as before
+        sim::TacticalState named = s;
+        named.combat.ships.w8(1, 0, 'A');
+        named.combat.players.w8(0, 0, 'B');
+        CHECK(app::battle_check(named) == plain);
+        for (const bool bomb : {false, true}) {
+            sim::TacticalState other = s;
+            auto& weapon = bomb ? other.combat.fighter_bomb_weapon : other.combat.fighter_beam_weapon;
+            weapon.at(wide ? 12 : 7) = 5;
+            CHECK(app::battle_check(other) != plain);
+            CHECK((app::battle_check(other, true) == older) == wide);
+        }
+        sim::TacticalState hangar = s;
+        hangar.combat.fighters_aboard[{1, 2}] = 3;
+        const std::string three = app::battle_check(hangar);
+        CHECK(three != plain);
+        CHECK(app::battle_check(hangar, true) == older);
+        hangar.combat.fighters_aboard[{1, 2}] = 2;
+        CHECK(app::battle_check(hangar) != three);
+    }
 }
