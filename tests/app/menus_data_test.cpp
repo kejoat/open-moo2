@@ -511,6 +511,7 @@ TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_
             p.stack.handle(click);
             {
                 const DiskFullAfter disk(1000);
+                p.stack.next_key_counts();  // no player: the test does not wait
                 p.stack.handle(press(ui::Key::enter));
             }
             const auto date_there = [&] { return app::read_save_slot(dir / ("SAVE3" + suffix), 3).stardate_x10; };
@@ -523,6 +524,7 @@ TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_
             ui::Surface question;
             p.stack.draw(question);
             dump(question, "kept-slot" + end);
+            p.stack.next_key_counts();              // no player: the test does not wait
             p.stack.handle(press(ui::Key::enter));  // he has just pressed it for the name
             REQUIRE(p.top() == "confirm-box");
             CHECK(date_there() == 35120);
@@ -535,6 +537,7 @@ TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_
             p.stack.handle(click);
             {
                 const DiskFullAfter disk(1000);
+                p.stack.next_key_counts();  // no player: the test does not wait
                 p.stack.handle(press(ui::Key::enter));
             }
             REQUIRE(p.top() == "confirm-box");
@@ -608,6 +611,7 @@ TEST_CASE("menus: Continue hides no newer state (#1179, needs MOO2_LBX_DIR)", "[
                     p.stack.draw(question);
                     dump(question, "newest-" + row.name + (language == Language::german ? "-de" : "-en"));
                     if (yes) {
+                        p.stack.next_key_counts();  // no player: the test does not wait
                         p.stack.handle(press(ui::Key::enter));
                     } else {
                         p.escape();
@@ -630,6 +634,7 @@ TEST_CASE("menus: F10 in a game (needs MOO2_LBX_DIR)", "[app][menus][data]") {
     }
     Program p(dir, false);
     p.key('a');
+    p.stack.next_key_counts();  // no player: the test does not wait
     p.stack.handle(press(ui::Key::enter));
     REQUIRE(p.top() == "galaxy-map");
     REQUIRE(p.session.in_game);
@@ -793,6 +798,7 @@ TEST_CASE("menus: a banner whose game cannot start counts once (needs MOO2_LBX_D
     };
     const render::Point race = ui::race_button_origin(3);
     click({race.x + 20, race.y + 20});
+    p.stack.next_key_counts();  // no player: the test does not wait
     p.stack.handle(press(ui::Key::enter));
     REQUIRE(p.top() == "banner-select");
     p.session.rules.reset();  // whatever keeps the game from starting
@@ -883,6 +889,7 @@ TEST_CASE("menus: after an update the next new game still starts with what was c
             REQUIRE(window != nullptr);
             CHECK(window->state().enabled == now);
             CHECK(window->newer_note().empty() == !own);
+            p.stack.next_key_counts();  // no player: the test does not wait
             p.stack.handle(press(ui::Key::enter));
             CHECK(p.session.new_game_rule_options == now);
             REQUIRE(kept);

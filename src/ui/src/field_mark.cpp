@@ -78,7 +78,12 @@ void MarkFields::add_button(const render::Rect& place) {
     if (place.w <= 0 || place.h <= 0) {
         return;  // a button without a picture
     }
-    add(place, -1 - (std::int64_t{place.y} * 65536 + place.x));
+    add(place, button_name(place));
+}
+
+void MarkFields::add_step(const render::Rect& place) {
+    add_button(place);
+    steps.push_back(place);
 }
 
 bool MarkFields::in_list(std::size_t place) const noexcept {

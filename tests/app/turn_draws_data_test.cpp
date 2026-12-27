@@ -72,6 +72,7 @@ void play_zoomed_turn(app::Session& session, std::unique_ptr<ui::Screen> map, re
     ticks();
     // A game just begun first asks for the name of the home star.
     if (stack.top()->name() != "galaxy-map") {
+        stack.next_key_counts();  // no player: the test does not wait
         stack.handle({.type = ui::InputEvent::Type::key_down, .key = ui::Key::enter});
         ticks();
     }

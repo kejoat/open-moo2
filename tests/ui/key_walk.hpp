@@ -38,12 +38,19 @@ struct KeyWalk {
         stack.set_original_keys([classic] { return classic; });
         stack.push(std::move(screen));
     }
+    // Enter and Space as somebody presses them who has looked; press_quickly() does not wait.
     void press(std::initializer_list<ui::Key> keys) {
         for (const ui::Key k : keys) {
-            ui::InputEvent e;
-            e.key = k;
-            stack.handle(e);
+            if (k == ui::Key::enter || k == ui::Key::space) {
+                wait(ui::kMarkRestTicks);
+            }
+            press_quickly(k);
         }
+    }
+    void press_quickly(ui::Key k) {
+        ui::InputEvent e;
+        e.key = k;
+        stack.handle(e);
     }
     void letter(char c) {
         ui::InputEvent e;

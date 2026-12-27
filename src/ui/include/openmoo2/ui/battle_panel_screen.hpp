@@ -33,6 +33,8 @@ public:
     BattlePanelScreen(std::shared_ptr<const MetalArt> art, const BattlePanelTiles& tiles, std::int32_t width,
                       bool numbers, Language language, Handler handler);
     [[nodiscard]] std::string_view name() const noexcept override { return "battle-panel-page"; }
+    // The line Space and Enter change.
+    [[nodiscard]] std::optional<std::size_t> stepped_line() const override { return focus_; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_); }

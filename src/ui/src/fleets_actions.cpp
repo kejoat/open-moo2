@@ -539,7 +539,9 @@ MarkFields FleetsScreen::mark_fields() const {
     }
     const Buttons b(layout_);
     for (const HeldButton& held : held_buttons()) {  // those that can be pressed now
-        if (const render::Rect& r = held.field; r != b.up && r != b.down) {
+        if (const render::Rect& r = held.field; r == kPrevButton || r == kNextButton) {
+            out.add_step(r);  // from fleet to fleet
+        } else if (r != b.up && r != b.down) {
             out.add_button(r);
         }
     }

@@ -328,6 +328,8 @@ public:
     TacticalScreen& operator=(TacticalScreen&&) = delete;
 
     [[nodiscard]] std::string_view name() const noexcept override { return "tactical"; }
+    // Boxes of the battle come up by themselves.
+    [[nodiscard]] std::int64_t shown_page() const override { return box_waiting() ? 1 : ended_ ? 2 : 0; }
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
     // Every field of the original's battle acts when the mouse button is let go, where the pointer is then.

@@ -452,7 +452,7 @@ TEST_CASE("widescreen: where the scale changes, the way in and out of a scene is
     };
     const auto room = [] { return std::make_unique<ui::InvaderRoomScreen>(std::make_shared<ui::InvaderRoomArt>()); };
     ui::InputEvent key;
-    key.key = ui::Key::space;
+    key.key = ui::Key::escape;
 
     ui::ScreenStack stack;
     stack.set_scene_fades(true);
