@@ -20,12 +20,19 @@
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/wide_save.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/turn_calculation.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
 
 namespace {
+
+// The switches as a game taken over into the Remake has them, with the line of the original's way (#1818).
+std::vector<std::string> taken_over(std::vector<std::string> options) {
+    options.emplace_back(sim::kOriginalWays);
+    return options;
+}
 
 // A save file on disk and the options that load it.
 struct Fixture {
@@ -388,7 +395,7 @@ TEST_CASE("app: Remake mode imports an original save without a sidecar and offer
     // The rules of the original, and what the Remake did before there was a switch for it (#1030).
     const auto registry = sim::rule_option_registry();
     const std::vector<std::string> always = sim::read_saved_options(registry, {});
-    CHECK(session.sidecar->options == always);
+    CHECK(session.sidecar->options == taken_over(always));
     CHECK(app::rule_option_on(session, "fix.ui.fleet_scroll_bar"));
     CHECK(session.origin == save::kOriginOriginal131);
     CHECK(session.origin_sha256.size() == 64);
@@ -402,7 +409,7 @@ TEST_CASE("app: Remake mode imports an original save without a sidecar and offer
     REQUIRE(written.has_value());
     CHECK(written->meta.origin == save::kOriginOriginal131);
     CHECK(written->meta.origin_sha256 == session.origin_sha256);
-    CHECK(written->meta.options == sim::saved_options(registry, always));
+    CHECK(written->meta.options == sim::saved_options(registry, taken_over(always)));
     CHECK(save::read_save_file(f.save_path).has_value());
 
     // A Remake save over the original's file is refused.
@@ -441,10 +448,13 @@ TEST_CASE("app: Remake mode keeps the sidecar of an original save and does not a
     app::Session session;  // Remake run
     REQUIRE(app::open_galaxy_map(f.options, session));
     CHECK(session.game_mode == save::SidecarMode::modern);
-    CHECK_FALSE(session.rules_choice_pending);
+    CHECK(session.rules_choice_pending);  // switches were added to what the Classic game had (#1819)
+    CHECK(session.rules_notice[0].find("comes from Classic") != std::string::npos);
+    CHECK(session.rules_notice[1].find("aus Classic") != std::string::npos);
     REQUIRE(session.sidecar.has_value());
     // The fix that was chosen in Classic, and what the Remake always did (#1030).
-    CHECK(session.sidecar->options == sim::read_saved_options(sim::rule_option_registry(), options.options));
+    CHECK(session.sidecar->options ==
+          taken_over(sim::read_saved_options(sim::rule_option_registry(), options.options)));
     CHECK(app::rule_option_on(session, "fix.popup.colony_ship_count"));
     CHECK(app::rule_option_on(session, "fix.ui.fleet_scroll_bar"));
 }
@@ -473,6 +483,29 @@ TEST_CASE("app: a Classic game goes on in the Remake with exactly its ticks and 
     }
 }
 
+TEST_CASE("app: None in the Rules window of a Classic game stays none, also after saving and loading (#1819)",
+          "[app][sidecar][import]") {
+    const Fixture f = make_fixture("openmoo2-app-import-none");
+    app::Session writer = session_with_rules(save::SidecarMode::classic);
+    writer.sidecar = save::Sidecar{};
+    writer.sidecar->mode = save::SidecarMode::classic;
+    REQUIRE(app::write_game_save(writer, f.save, f.save_path).empty());
+
+    app::Session session = session_with_rules(save::SidecarMode::modern);
+    REQUIRE(app::open_galaxy_map(f.options, session));
+    CHECK(session.rules_choice_pending);
+    REQUIRE(app::store_import_rules(session, {}));
+    CHECK(session.sidecar->options == taken_over({}));
+    const fs::path target = app::game_save_path(session, f.save_path.parent_path(), "SAVE1");
+    REQUIRE(app::write_game_save(session, *session.save, target).empty());
+    app::Options again = f.options;
+    again.load = target.string();
+    app::Session next = session_with_rules(save::SidecarMode::modern);
+    REQUIRE(app::open_galaxy_map(again, next));
+    CHECK_FALSE(next.rules_choice_pending);
+    CHECK_FALSE(app::rule_option_on(next, "fix.ui.fleet_scroll_bar"));
+}
+
 TEST_CASE("app: the recording of an imported game has the rules chosen for it (#1030)",
           "[app][sidecar][import][replay]") {
     Fixture f = make_fixture("openmoo2-app-import-replay");
@@ -486,8 +519,33 @@ TEST_CASE("app: the recording of an imported game has the rules chosen for it (#
         REQUIRE(session.replay.record() != nullptr);
         REQUIRE(app::store_import_rules(session, chosen));
         REQUIRE(session.replay.record() != nullptr);
-        CHECK(session.replay.record()->options == sim::saved_options(registry, chosen));
+        CHECK(session.replay.record()->options == sim::saved_options(registry, taken_over(chosen)));
     }
+}
+
+TEST_CASE("app: Classic refuses a save whose map is none of the original's four (#1822)", "[app][sidecar][classic]") {
+    const Fixture f = make_fixture("openmoo2-app-classic-map");
+    save::Bytes bytes = test::loadable_galaxy_save_bytes();
+    const auto put16 = [&bytes](std::size_t at, int v) {
+        bytes[at] = static_cast<std::uint8_t>(v & 0xFF);
+        bytes[at + 1] = static_cast<std::uint8_t>(v >> 8);
+    };
+    put16(0x31BE4, 18);  // a medium galaxy with more stars of before: 910 x 720 at scale 18
+    put16(0x31BE9, 910);
+    put16(0x31BEB, 720);
+    {
+        std::ofstream out(f.save_path, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    }
+    app::Session classic = session_with_rules(save::SidecarMode::classic);
+    classic.program_mode = save::SidecarMode::classic;
+    const auto refused = app::open_galaxy_map(f.options, classic);
+    REQUIRE_FALSE(refused);
+    CHECK(refused.error().find("four maps") != std::string::npos);
+    app::Session remake = session_with_rules(save::SidecarMode::modern);
+    const auto map = app::open_galaxy_map(f.options, remake);
+    INFO((map ? std::string{} : map.error()));
+    CHECK(map);
 }
 
 TEST_CASE("app: an original save of another size is refused with a clear message, in Classic too (#203, #993)",

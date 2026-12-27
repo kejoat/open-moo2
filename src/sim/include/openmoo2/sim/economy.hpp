@@ -76,7 +76,7 @@ struct JobMemory {
     bool on = false;
     std::array<Set, 3> sets{};
     // The rating of all colonies in step 5 uses the memory too, as in the original (#975). The program switches this
-    // off in a game of the Remake: there the rating was right without a switch, and a running game goes on so (#1030).
+    // off in a Remake game begun before #1813: there the rating was right without a switch, and it goes on so (#1030).
     bool in_rating = true;
     friend bool operator==(const JobMemory&, const JobMemory&) = default;
 };

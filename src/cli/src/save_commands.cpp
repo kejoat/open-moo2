@@ -526,6 +526,7 @@ std::string left_behind(const save::RemakeSave& s) {
     name(!s.build_waits.empty(), "the build items that wait for a place");
     name(!s.scouts.empty(), "the orders to explore");
     name(!s.windows.empty(), "the news nobody has read yet");
+    name(!s.before_orders.empty(), "what the other people at this computer shall not see yet of this turn's orders");
     name(!s.replay.empty(), "the recording");
     name(!s.unknown_sections.empty() || !s.meta.unknown.empty() || !s.game_unknown.empty() || !s.rand_unknown.empty(),
          "the parts of a newer OpenMOO2");

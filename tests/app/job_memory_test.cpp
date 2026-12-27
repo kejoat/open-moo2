@@ -18,6 +18,7 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -161,9 +162,18 @@ TEST_CASE("job memory: a loaded game remembers the colony the load calculated la
     CHECK(food(s, 0) == with_building);
 }
 
-// The rating of all colonies in step 5 of a turn uses the memory too, but only in Classic (#975): the Remake's never
-// did, and a running game without the switch goes on so (#1030).
-TEST_CASE("job memory: only Classic rates the colonies with it", "[app][economy]") {
+// The rating of all colonies in step 5 of a turn uses the memory too (#975), in Classic and in a new Remake game
+// (#1820). A Remake game begun before never did, and goes on so (#1030).
+TEST_CASE("job memory: a new Remake game rates the colonies with it, one begun before does not (#1820)",
+          "[app][economy]") {
+    app::Session fresh = session_with({std::string{sim::kOriginalWays}});
+    fresh.game_mode = save::SidecarMode::modern;
+    fresh.sidecar->mode = save::SidecarMode::modern;
+    calculate(fresh, 0);
+    CHECK(fresh.remembered_jobs.memory.in_rating);
+}
+
+TEST_CASE("job memory: without the mark only Classic rates the colonies with it", "[app][economy]") {
     for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
         app::Session s = session_with({});
         s.game_mode = mode;

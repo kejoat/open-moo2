@@ -7,6 +7,7 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/core/log.hpp"
 
 namespace openmoo2::app {
@@ -82,7 +83,8 @@ std::optional<sim::JobMemory> jobs_from_text(std::string_view text) {
 }
 
 sim::JobMemory jobs_of_game(const Session& session, sim::JobMemory memory) {
-    memory.in_rating = session.game_is_classic();  // the Remake's rating never used it (#975)
+    // The rating of a Remake game begun before never used it (#975); a new one goes the original's way (#1813).
+    memory.in_rating = original_ways(session);
     return memory;
 }
 

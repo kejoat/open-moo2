@@ -606,6 +606,13 @@ void Ai::load_largest_design(int p) {
         !env_->design->fix_largest_class_simple) {
         return;
     }
+    store_simple_class_design(p);
+}
+
+void Ai::store_simple_class_design(int p) {
+    if (env_ == nullptr || env_->design == nullptr) {
+        return;
+    }
     sync_design(false, p);
     RecordTable rec(kDesignRecord, 1);
     design_routines().strategic_design(rec, p, 5, env_->hull_names);

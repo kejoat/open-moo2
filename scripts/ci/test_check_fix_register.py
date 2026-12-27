@@ -120,6 +120,19 @@ class Code(unittest.TestCase):
         self.assertIn("must not be recommended", self.faults([entry(play="yes")]))
 
 
+class Running(unittest.TestCase):
+    """A switch that may change in a running game says so where it names the new game (#1825)."""
+
+    def test_only_before_a_new_game(self):
+        marks = '    {"fix.a.b", M::open},\n    {"fix.a.c", M::game_made},\n'
+        early = {"en": "It can be switched on before a new game.", "de": "Es geht vor einem neuen Spiel."}
+        both = {"en": "Before a new game: before a new game, in the Remake also in a running one.",
+                "de": "Es geht vor einem neuen Spiel, im Remake auch in einem laufenden."}
+        register = {"fixes": [{"id": "fix.a.b", "repair": early}, {"id": "fix.a.c", "repair": early}]}
+        self.assertEqual(len(reg.check_running(register, marks)), 2)
+        self.assertEqual(reg.check_running({"fixes": [{"id": "fix.a.b", "repair": both}]}, marks), [])
+
+
 class Kept(unittest.TestCase):
     """Against an older register."""
 

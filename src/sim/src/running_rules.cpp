@@ -168,7 +168,7 @@ constexpr auto kMarks = std::to_array<Marked>({
     {"fix.ui.load_list_month", M::no_effect},
     {"fix.ui.load_slot_number", M::no_effect},
     {"fix.ui.lone_repeat", M::open},
-    {"fix.ui.map_stays", M::open},
+    {"fix.ui.map_stays", M::no_effect},
     {"fix.ui.message_to_colony", M::open},
     {"fix.ui.modem_info_button_disabled", M::no_effect},
     {"fix.ui.no_false_vesa_message", M::no_effect},
