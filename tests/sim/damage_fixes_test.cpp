@@ -628,6 +628,8 @@ TEST_CASE("damage repairs: missiles that reach a flying ship meet it where it is
         for (int side = 0; side < 4; ++side) {
             S.w16(kMe, sf::shield_facing + 2 * side, 5000);
         }
+        S.w16(kMe, sf::missile_defence, 0);
+        S.w16(kMe, sf::structure_max, 30000);
         a.put(kFoe, 70, 60);
         a.stack(14, kFoe, kMe, 9);  // missiles close behind, twice as fast as the ship
         a.stacks().w16(0, mf::x, 30 * 20 - 100);
@@ -637,6 +639,11 @@ TEST_CASE("damage repairs: missiles that reach a flying ship meet it where it is
         Access::move_ship(a.battle(), kMe, 55, 30);
         REQUIRE(S.u8(kMe, sf::grid_x) == 55);
         REQUIRE(a.stacks().u8(0, mf::state) != 1);  // they arrived in flight
+        CAPTURE(int{S.i16(kMe, sf::armour)}, int{S.i16(kMe, sf::structure_damage)}, int{S.i16(kMe, sf::shield_hp)},
+                int{a.stacks().u8(0, mf::state)}, int{a.stacks().i16(0, mf::x)}, int{a.stacks().i16(0, mf::count)},
+                int{S.i16(kMe, sf::shield_facing)}, int{S.i16(kMe, sf::shield_facing + 2)},
+                int{S.i16(kMe, sf::shield_facing + 4)}, int{S.i16(kMe, sf::shield_facing + 6)},
+                a.battle().unsupported());
         for (int side = 0; side < 4; ++side) {
             if (S.i16(kMe, sf::shield_facing + 2 * side) < 5000) {
                 hit[repaired ? 1 : 0].push_back(side);

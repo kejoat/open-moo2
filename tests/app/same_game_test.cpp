@@ -625,6 +625,9 @@ TEST_CASE("same game: without the repair the order of three people counts, as in
     const fs::path data = test::make_galaxy_data("openmoo2-same-game-three-before");
     std::vector<std::string> rules = recommended_rules();
     REQUIRE(std::erase(rules, "fix.turn.order_of_people") == 1);
+    // This evening's difference comes with the diplomatic events between people, which the repaired one never draws
+    // (#1836).
+    REQUIRE(std::erase(rules, "fix.events.diplomatic_events") == 1);
     const auto forward = [](int) { return std::array<std::uint16_t, 3>{0, 1, 2}; };
     const auto back = [](int) { return std::array<std::uint16_t, 3>{2, 1, 0}; };
     CHECK(parts_after(play_evening(data, rules, {.order = forward}), play_evening(data, rules, {.order = back})) >= 0);
