@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "openmoo2/sim/turn.hpp"
 
@@ -374,7 +375,7 @@ TEST_CASE("turn small: the artifact special pays its technologies through the ca
     fx.artifacts = [&artifacts_for](int, int e) { artifacts_for = e; };
     fx.join = [&joined](int star, int e) {
         joined = {star, e};
-        return true;
+        return NativesJoin::yes;
     };
     star_discoveries(t, r.small, presence, fx);
     CHECK(artifacts_for == 1);
