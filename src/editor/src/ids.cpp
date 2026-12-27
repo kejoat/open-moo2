@@ -6,12 +6,15 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <map>
 #include <optional>
 #include <span>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "openmoo2/campaign/campaign.hpp"
+#include "openmoo2/campaign/package.hpp"
 
 namespace openmoo2::editor {
 namespace {
@@ -331,21 +334,38 @@ ChangeResult rename_id(Document& document, IdKind kind, std::string_view station
         !done) {
         return done;
     }
-    const std::vector<Finding> before = document.check(), after = trial.check();
-    const auto count = [](const std::vector<Finding>& list, bool warning) {
-        return std::ranges::count_if(list, [&](const Finding& f) { return f.problem.warning == warning; });
+    // Everything the game says about both, not only what it shows, sorted into kinds: none may have become larger.
+    const auto told = [](const Document& d) {
+        const campaign::EveryProblem every;
+        auto package = campaign::open_package(d.files());
+        return package ? (*package)->warnings : package.error();
     };
-    for (const bool warning : {false, true}) {
-        if (count(after, warning) <= count(before, warning)) {
+    const std::vector<campaign::Problem> before = told(document), after = told(trial);
+    if (after.size() >= campaign::EveryProblem::most) {
+        return Unexpected<std::string>{"the campaign has too many mistakes to see what the new name would break"};
+    }
+    using KindOfProblem = std::tuple<bool, campaign::Fault, std::string, std::string>;
+    std::map<KindOfProblem, std::size_t> had;
+    for (const campaign::Problem& p : before) {
+        const bool renamed = kind == IdKind::station && p.station == from;
+        ++had[{p.warning, p.fault, p.file, renamed ? std::string{to} : p.station}];
+    }
+    for (const campaign::Problem& p : after) {
+        if (std::size_t& left = had[{p.warning, p.fault, p.file, p.station}]; left > 0) {
+            --left;
             continue;
         }
-        const auto fresh = std::ranges::find_if(after, [&](const Finding& f) {
-            return f.problem.warning == warning && std::ranges::none_of(before, [&](const Finding& old) {
-                       return old.problem.file == f.problem.file && old.problem.text == f.problem.text;
-                   });
-        });
-        return Unexpected{fresh == after.end() ? std::string{"the campaign would have one mistake more"}
-                                               : fresh->problem.sentence()};
+        // One more of its kind: the one to name is the first that was not told before.
+        const auto same = [&](const campaign::Problem& q) {
+            return q.warning == p.warning && q.fault == p.fault && q.file == p.file && q.station == p.station;
+        };
+        std::set<std::string_view> old;
+        for (const campaign::Problem& q : before) {
+            old.insert(q.text);
+        }
+        const auto fresh =
+            std::ranges::find_if(after, [&](const campaign::Problem& q) { return same(q) && !old.contains(q.text); });
+        return Unexpected{(fresh == after.end() ? p : *fresh).sentence()};
     }
     document = std::move(trial);
     return std::monostate{};

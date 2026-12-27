@@ -59,6 +59,9 @@ struct Finding {
     Path at{};                    // empty = the whole campaign, or a file that is not there
 };
 
+// Why a campaign is not opened, as the one problem that is told.
+[[nodiscard]] campaign::Problem cannot_open(std::string en, std::string de);
+
 using ChangeResult = Expected<std::monostate, std::string>;  // the error: why nothing was changed
 
 class Document {
@@ -89,7 +92,7 @@ public:
     // Other files in place of all of these (an older copy, a change from outside), as one step to undo.
     [[nodiscard]] ChangeResult take(std::string name, const campaign::PackageFiles& files);
     // Every file is written in the layout of write_json() from now on, also where nothing was changed.
-    void tidy() noexcept { of_author_.clear(); }
+    void tidy() noexcept;
 
     // ---- undo and redo ----
     // The names of the steps, empty = there is none.
@@ -100,14 +103,24 @@ public:
     bool redo();
 
 private:
+    struct FileText {
+        std::string name{};
+        std::string text{};
+    };
+    struct OfAuthor {
+        FileText as_written{};
+        std::string tidy{};  // the same in our layout: as long as this is so, the author's bytes stay
+    };
+    // How the files were written before us.
+    struct Handwriting {
+        std::vector<OfAuthor> of_author{};
+        std::set<std::string, std::less<>> windows_ends{};  // the files whose lines end as on Windows; they go on so
+    };
     // What leads back, in the order of the changes.
     struct Done {
         std::string name{};
         std::vector<Command> back{};
-    };
-    struct FileText {
-        std::string name{};
-        std::string text{};
+        std::optional<Handwriting> hand{};  // of a take(): that of the other side
     };
     Document() = default;
     // Carries one command out; the command that takes it back, or why it cannot be.
@@ -116,20 +129,17 @@ private:
     void take_back(std::vector<Command>& back);
     bool step(std::vector<Done>& from, std::vector<Done>& to);
     [[nodiscard]] JsonValue* place(const Path& path, std::size_t steps) noexcept;
-    // Writes the files anew that the commands touched; the reason when one could not be read again.
-    [[nodiscard]] std::string renew(const std::vector<Command>& commands);
+    // Notes a step that was carried out.
+    void remember(Done step);
+    // Writes these files anew; the reason when one could not be read again.
+    [[nodiscard]] std::string renew(const std::set<std::string>& names);
     // A tree in our layout, with the line ends its file has.
     [[nodiscard]] std::string written(std::string_view name, const JsonValue& tree) const;
     [[nodiscard]] const FileText* text_of(const std::vector<FileText>& list, std::string_view name) const noexcept;
 
     JsonValue root_{};              // an object with the files as members
     std::vector<FileText> tidy_{};  // each file in our layout, kept up to date
-    struct OfAuthor {
-        FileText as_written{};
-        std::string tidy{};  // the same in our layout: as long as this is so, the author's bytes stay
-    };
-    std::vector<OfAuthor> of_author_{};
-    std::set<std::string, std::less<>> windows_ends_{};  // the files whose lines end as on Windows; they go on so
+    Handwriting hand_{};
     std::vector<Done> done_{}, undone_{};
     std::optional<Path> typing_{};  // the value the last step typed into
 };

@@ -70,7 +70,13 @@ std::optional<Words> as_known(const fs::path& folder, const std::string& name, c
               : known == nullptr && there.error().why == ReadError::Why::missing) {
         return std::nullopt;
     }
-    return why(name, FileProblem::held, 0);
+    return there ? Words{.en = std::format("{} was changed by another program just now; nothing is written over it",
+                                           name),
+                         .de = std::format(
+                             "{} wurde gerade von einem anderen Programm geändert; nichts wird überschrieben", name)}
+                 : Words{.en = std::format("{} is missing or cannot be read just now; nothing was written", name),
+                         .de = std::format("{} fehlt oder lässt sich gerade nicht lesen; es wurde nichts geschrieben",
+                                           name)};
 }
 
 // Writes the new content beside the file.
@@ -113,22 +119,25 @@ void note(PackageFiles& files, const std::string& name, const std::string* text)
 
 Expected<Storage::Opened, std::vector<Problem>> Storage::open(const fs::path& folder,
                                                               const std::optional<fs::path>& copies) {
-    const auto refuse = [](std::string text) {
+    const auto refuse = [](std::string en, std::string de) {
         std::vector<Problem> one;
-        one.push_back({.file = std::string{kMain}, .text = std::move(text)});
+        one.push_back(cannot_open(std::move(en), std::move(de)));
         return Unexpected{std::move(one)};
     };
     if (copies && is_inside(*copies, folder)) {
-        return refuse(std::format("the folder of the copies, {}, lies inside the campaign", log::path_str(*copies)));
+        return refuse(std::format("the folder of the copies, {}, lies inside the campaign", log::path_str(*copies)),
+                      std::format("Der Ordner der Kopien, {}, liegt in der Kampagne.", log::path_str(*copies)));
     }
     Storage storage{folder, copies ? std::optional{Copies{*copies}} : std::nullopt};
     const FolderLock alone{folder};
     if (const Words fault = storage.finish_writing(); !fault.en.empty()) {
-        return refuse(std::format("the last writing was interrupted and could not be finished: {}", fault.en));
+        return refuse(std::format("the last writing was interrupted and could not be finished: {}", fault.en),
+                      std::format("Das letzte Speichern wurde unterbrochen und ließ sich nicht beenden: {}", fault.de));
     }
-    auto files = campaign::read_folder(folder);
+    // This very folder: read_folder() would look beside a name that is none.
+    auto files = campaign::read_parts(folder);
     if (!files) {
-        return refuse(files.error());
+        return refuse(files.error(), std::format("Die Kampagne lässt sich nicht lesen ({}).", files.error()));
     }
     auto document = Document::open(*files);
     if (!document) {
@@ -144,8 +153,9 @@ Words Storage::finish_writing() {
     if (!writing) {
         return {};
     }
-    // Each file must be what it was or what it was to become; else somebody has worked on it since.
-    const auto there = campaign::read_folder(folder_);
+    // Each file must be what it was or what it was to become; else somebody has worked on it since, also
+    // by taking away one that was there.
+    const auto there = campaign::read_parts(folder_);
     if (!there) {
         return {.en = there.error(), .de = there.error()};
     }
@@ -224,12 +234,11 @@ Storage::Replaced Storage::replace_files(const PackageFiles& after, const std::v
 SaveResult Storage::save(const Document& document, const Moment& when) {
     const PackageFiles after = document.files();
     const FolderLock alone{folder_};
-    std::error_code ec;
-    if (const auto there = campaign::read_folder(folder_); !there && fs::exists(folder_ / kMain, ec)) {
+    if (const auto there = campaign::read_parts(folder_); !there) {
         return {.state = SaveResult::State::failed,
                 .why = {.en = there.error(),
                         .de = std::format("Die Dateien lassen sich gerade nicht lesen ({}).", there.error())}};
-    } else if (!there ? !known_.files.empty() : !differing(known_, *there).empty()) {
+    } else if (!differing(known_, *there).empty()) {
         return {.state = SaveResult::State::changed,
                 .why = {.en = "The files were changed by another program.",
                         .de = "Die Dateien wurden von einem anderen Programm geändert."}};
@@ -248,12 +257,14 @@ SaveResult Storage::save(const Document& document, const Moment& when) {
             .de = std::format("Es ließ sich keine Kopie anlegen ({}), darum wurde nichts geschrieben.", reason)};
     };
     if (copies_ && copied_day_ != when.date() && !known_.files.empty()) {
-        if (const auto kept = copies_->keep(known_, CopyKind::day, when); !kept) {
+        if (const auto kept = copies_->keep(complete(known_), CopyKind::day, when); !kept) {
             return failed(no_copy(kept.error()));
         }
         copied_day_ = when.date();
     }
-    const bool several = copies_ && names.size() > 1;
+    // A note that could not be taken away would lead back to its own state, so each writing has a new one until it is
+    // gone.
+    const bool several = copies_ && (names.size() > 1 || copies_->unfinished());
     if (several) {
         Copies::Unfinished writing{.after = after};
         for (const auto& [name, text] : known_.files) {
@@ -267,6 +278,10 @@ SaveResult Storage::save(const Document& document, const Moment& when) {
     if (several && !done.half) {
         copies_->finished();
     }
+    if (done.half) {
+        done.fault->en += ". Some files are new already, some are old; saving again brings them together";
+        done.fault->de += " Einige Dateien sind schon neu, andere noch alt; erneutes Speichern bringt sie zusammen.";
+    }
     if (done.fault) {
         return failed(std::move(*done.fault));
     }
@@ -275,17 +290,19 @@ SaveResult Storage::save(const Document& document, const Moment& when) {
 }
 
 bool Storage::changed_outside() const {
-    const auto there = campaign::read_folder(folder_);
-    if (!there) {
-        // Gone altogether: it is written anew, as after keep_mine().
-        std::error_code ec;
-        return !known_.files.empty() || fs::exists(folder_ / kMain, ec);
+    const auto there = campaign::read_parts(folder_);
+    return !there || !differing(known_, *there).empty();
+}
+
+PackageFiles Storage::complete(PackageFiles files) const {
+    if (files.find(kMain) == nullptr) {
+        note(files, std::string{kMain}, &main_);
     }
-    return !differing(known_, *there).empty();
+    return files;
 }
 
 ChangeResult Storage::take_outside(Document& document, const Moment& when) {
-    auto there = campaign::read_folder(folder_);
+    auto there = campaign::read_parts(folder_);
     if (!there) {
         return Unexpected{there.error()};
     }
@@ -306,20 +323,25 @@ ChangeResult Storage::take_outside(Document& document, const Moment& when) {
 }
 
 ChangeResult Storage::keep_mine(const Moment& when) {
-    auto there = campaign::read_folder(folder_);
-    std::error_code ec;
+    auto there = campaign::read_parts(folder_);
     if (!there) {
-        if (fs::exists(fs::symlink_status(folder_ / kMain, ec))) {
-            return Unexpected{there.error()};  // it is there and cannot be kept, so it is not written over
-        }
-        known_ = {};
-        return std::monostate{};
+        return Unexpected{there.error()};  // it is there and cannot be kept, so it is not written over
     }
-    if (!copies_) {
+    if (const std::string* main = known_.find(kMain)) {
+        main_ = *main;
+    }
+    // What another program has written needs a copy; what it has only taken away does not.
+    const bool theirs = std::ranges::any_of(there->files, [&](const auto& f) {
+        const std::string* mine = known_.find(f.first);
+        return mine == nullptr || *mine != f.second;
+    });
+    if (theirs && !copies_) {
         return Unexpected<std::string>{"there is no folder for a copy of the other files"};
     }
-    if (const auto kept = copies_->keep(*there, CopyKind::outside, when); !kept) {
-        return Unexpected{kept.error()};
+    if (theirs) {
+        if (const auto kept = copies_->keep(complete(*there), CopyKind::outside, when); !kept) {
+            return Unexpected{kept.error()};
+        }
     }
     known_ = std::move(*there);
     return std::monostate{};

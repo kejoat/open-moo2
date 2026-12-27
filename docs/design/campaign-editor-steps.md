@@ -168,7 +168,7 @@ cannot be pressed now is dimmer than the others, but its word can still be read 
 
 - **What is refused at once** (not as a mistake to be shown): a change after which the files could not be opened again, that is a name twice, more than 64 levels, a file of more than 1 MiB, bytes that are no UTF-8, another
   `format`. Everything else goes in, and the reader says what it thinks of it.
-- **As long as a file says the same as its author wrote, it keeps the author's bytes**, also after undoing everything. `campaign format` is the way to our layout without a change.
+- **As long as a file says the same as its author wrote, it keeps the author's bytes**, also after undoing everything, TAKE IT and GO BACK TO among it. `campaign format` is the way to our layout without a change.
 - **Left for the pages:** repairs with a button, the checks that need the galaxy (both 3.3), when to save, the lock on unknown parts (3.5), which only a page can show; the tree keeps them.
 
 ## 4. Windows that were not drawn yet

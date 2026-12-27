@@ -317,6 +317,63 @@ TEST_CASE("editor document: other files take the place of all, and it can be und
     CHECK(d.find(in_main({s("player"), s("banner")}))->integer == 2);
 }
 
+TEST_CASE("editor document: undo after other files were taken gives the author's bytes back", "[editor]") {
+    const PackageFiles files = test::small_files();
+    // Theirs: another value, another layout, other ends of the lines, and a file more.
+    PackageFiles other = files;
+    other.files[0].second = "\r\n" + with(test::small_campaign(), "\"banner\": 2", "\"banner\": 5");
+    other.files[1].second = "\r\n" + test::small_texts();  // only the layout
+    other.files.insert(other.files.begin() + 1, {"text/de.json", "{\r\n\"title\":\"Klein\"}"});
+    PackageFiles layout = files;
+    layout.files[1].second += "\r\n";
+    for (const PackageFiles& taken : {other, layout}) {
+        Document d = opened(files);
+        REQUIRE(one(d, set_value({s("text/en.json"), s("title")}, text_value("Mine"))));
+        const PackageFiles mine = d.files();
+        REQUIRE(d.take("theirs", taken));
+        CHECK(d.files().files == taken.files);
+        for (int i = 0; i < 2; ++i) {
+            REQUIRE(d.undo());
+            CHECK(d.files().files == mine.files);
+            REQUIRE(d.undo());
+            CHECK(d.files().files == files.files);
+            REQUIRE(d.redo());
+            CHECK(d.files().files == mine.files);
+            REQUIRE(d.redo());
+            CHECK(d.files().files == taken.files);
+        }
+        // The same files once more are no step; tidied, no old layout comes back.
+        const std::size_t steps = d.steps();
+        REQUIRE(d.take("the same", taken));
+        CHECK(d.steps() == steps);
+        d.tidy();
+        while (d.undo()) {
+        }
+        Document plain = opened(files);
+        plain.tidy();
+        CHECK(d.files().files == plain.files().files);
+    }
+}
+
+TEST_CASE("editor document: files that together become too large in our layout are not opened", "[editor]") {
+    PackageFiles files = test::small_files();
+    files.files.pop_back();
+    std::string text = "{";
+    constexpr int kTexts = 2500;
+    for (int i = 0; i < kTexts; ++i) {
+        text += (i == 0 ? "\"k" : ",\"k") + std::to_string(i) + "\":\"" + std::string(322, 'x') + "\"";
+    }
+    text += "}";
+    for (const char* language : {"da", "de", "en", "es", "fr"}) {
+        files.files.emplace_back(campaign::text_file_name(language), text);
+    }
+    REQUIRE(campaign::fault_of_files(files).empty());
+    const auto d = Document::open(files);
+    REQUIRE_FALSE(d);
+    CHECK(d.error()[0].text.find("written tidily") != std::string::npos);
+    CHECK_FALSE(d.error()[0].text_de.empty());
+}
+
 TEST_CASE("editor document: a file keeps the ends of its lines", "[editor]") {
     PackageFiles files = test::small_files();
     files.files[1].second = "{\r\n\"title\":\"Small\\nline\"}";
@@ -415,6 +472,30 @@ TEST_CASE("editor ids: a renaming reaches the texts, and one that breaks somethi
     CHECK(d.steps() == 2);
 }
 
+TEST_CASE("editor ids: what a new name breaks is seen behind any number of other warnings", "[editor]") {
+    PackageFiles files = test::small_files();
+    // 60 texts without a German version, and all of them in use.
+    std::string words, messages;
+    for (int i = 0; i < 60; ++i) {
+        const std::string key = "page." + std::to_string(i);
+        words += "\"" + key + "\": \"x\", ";
+        messages += ", { \"do\": \"message\", \"text\": \"" + key + "\" }";
+    }
+    files.files[0].second = with(files.files[0].second, "\"text\": \"hello\" }", "\"text\": \"hello\" }" + messages);
+    files.files[1].second = with(files.files[1].second, "{ ", "{ " + words);
+    Document d = opened(files);
+    REQUIRE(d.check().size() == campaign::kMaxProblems);
+    const JsonValue map = *d.find(in_main({s("nodes"), k0}));
+    REQUIRE(
+        d.change("second map", {insert_value(in_main({s("nodes"), k1}), map),
+                                set_value(in_main({s("nodes"), k1, s("id")}), text_value("second")),
+                                set_value(in_main({s("nodes"), k0, s("links"), k0, s("to")}), text_value("second"))}));
+    const auto shared = rename_id(d, IdKind::place, "first", "gate", "door");
+    REQUIRE_FALSE(shared);
+    CHECK(shared.error().find("placeholder") != std::string::npos);
+    CHECK(rename_id(d, IdKind::goal, "first", "hold", "keep"));  // this one breaks nothing
+}
+
 // ---- plain words ----
 
 TEST_CASE("editor words: every mistake an author can make has a sentence in both languages", "[editor]") {
@@ -432,6 +513,12 @@ TEST_CASE("editor words: every mistake an author can make has a sentence in both
             CHECK(words.find("the_gate") == std::string::npos);
         }
     }
+    // A place, not a goal; and every reason why a star cannot have a name.
+    CHECK(plain_words({.fault = Fault::place_without_galaxy}, false).starts_with("A place"));
+    CHECK(plain_words({.fault = Fault::star_name}, false).find("blank at an end and none of ][{}$#|") !=
+          std::string::npos);
+    CHECK(plain_words({.fault = Fault::star_name}, true).find("Leerzeichen am Rand und keines von ][{}$#|") !=
+          std::string::npos);
     const campaign::Problem by_hand{.text = "expected ':'"};
     CHECK(plain_words(by_hand, false).find("expected ':'") == 0);
     CHECK(plain_words(by_hand, true).find("nicht mit dem Editor") != std::string::npos);

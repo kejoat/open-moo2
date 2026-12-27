@@ -52,6 +52,8 @@ enum class Fault : std::uint8_t {
     newer_format,      // format of the file; what is unknown is left out
     other_format,      // format of the file; it cannot be read
     not_playable_yet,  // what
+    // the editor's own
+    cannot_open,  // -; the sentence of the problem says why, in both languages
 };
 
 }  // namespace openmoo2::campaign
