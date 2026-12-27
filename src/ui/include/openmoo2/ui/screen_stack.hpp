@@ -280,6 +280,16 @@ private:
     bool message_at_press_ = false;  // a field over the whole screen lay there when the button went down
     const Screen* slide_screen_ = nullptr;
     bool swallow_release_ = false;  // the release of a press that was not passed on
+    // What the top screen asked at the first click of the last series: window, page, question (binding_question).
+    struct Asked {
+        std::uint64_t window = 0;
+        std::int64_t page = 0;
+        std::int64_t question = 0;
+        friend bool operator==(const Asked&, const Asked&) = default;
+    };
+    std::optional<Asked> asked_at_first_{};
+    // Whether the left press is a further click of a series that began before the question it would answer was there.
+    [[nodiscard]] bool answers_unread(const InputEvent& press);
     // Held now by a press that came here: a release without one is dropped (its press was, or the focus was lost).
     std::array<bool, 3> down_{};
     std::int64_t rests_until_ = 0;       // rest_window()

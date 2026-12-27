@@ -118,6 +118,8 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     // Its four buttons; Page Up and Page Down click the bar ten further up or down.
     [[nodiscard]] MarkFields mark_fields() const override;
+    // Remake: letting go of the slider clicks no button (docs/re/input-fields.md).
+    [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return sliding_; }
     void draw(Surface& surface) override;
     [[nodiscard]] int value() const noexcept { return value_; }
     void set_value(int value) noexcept;

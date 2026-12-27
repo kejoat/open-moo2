@@ -391,7 +391,7 @@ TutorialLayer::Answer TutorialLayer::handle(const InputEvent& event) {
         marked_.reset();
     }
     hand_ = event.pos;
-    if (event.type == InputEvent::Type::mouse_up && holds_) {
+    if (event.type == InputEvent::Type::mouse_up && holds_ && event.button == held_button_) {
         // The release of our press is ours, also when the box has gone meanwhile.
         holds_ = false;
         answer.taken = true;
@@ -415,7 +415,11 @@ TutorialLayer::Answer TutorialLayer::handle(const InputEvent& event) {
     if (event.type != InputEvent::Type::mouse_down || !answer.taken) {
         return answer;
     }
+    if (holds_ && event.button != held_button_) {
+        return answer;  // the first button keeps the box, and the click that began with it
+    }
     holds_ = true;
+    held_button_ = event.button;
     pressed_.reset();
     if (event.button != MouseButton::left) {
         return answer;

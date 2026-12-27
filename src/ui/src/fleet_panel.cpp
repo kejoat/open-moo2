@@ -907,6 +907,9 @@ Transition FleetPanel::handle(const InputEvent& event) {
         hover(std::nullopt);
         return close();
     }
+    if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left) {
+        map_press_ = false;
+    }
     if (pull_aside(event)) {
         return Transition::stay();
     }
@@ -1056,6 +1059,7 @@ Transition FleetPanel::handle(const InputEvent& event) {
                 return Transition::below(event, pass);
             }
             if (move_map(event)) {
+                map_press_ = true;
                 return Transition::stay();
             }
         }
