@@ -155,6 +155,9 @@ struct LeadersState {
     std::int32_t flash_dir = 1;      // +1 or -1
     std::uint32_t system_frame = 0;  // the system display's planet rotation counter (the original's global counter)
     PopupHover system_hover{};       // the planet under the pointer and the bracket frame
+    // The star line of the colony page names the star shown last also when the player does not know it, as the original
+    // does; off in the Remake.
+    bool names_unknown_star = true;
     // Classic: the original's first pass after another system was loaded has no planets yet; under a notice that pass
     // stays, with the fleet icons, or on the ship page the grid, of what was shown before.
     bool first_pass = false;
@@ -303,6 +306,7 @@ public:
     // looks for it, beside its picture (kLeadersBeltShift).
     void set_original(bool on) noexcept {
         original_ = on;
+        state_.names_unknown_star = on;
         state_.first_pass = on;  // the first picture after opening
     }
     // fix.ui.fleet_scroll_bar: another fleet is shown from its first row, the bar answers and can be seen.
