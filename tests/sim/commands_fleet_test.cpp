@@ -214,6 +214,22 @@ TEST_CASE("fleet orders: scrapping pays a quarter of the cost at an own colony a
         CHECK(rich.players.u32(0, kTreasury) == (whole ? 41000U : 1000U));
     }
 
+    // 2000 of the largest ships cost more than the 16 bits of the empire's record hold: never money for the empire.
+    TurnState poor = fleet_state();
+    const RecordTable ship = poor.ships;
+    poor.ships = RecordTable(kShipRecord, kMostShipSlots);
+    for (int i = 0; i < kMostShipSlots; ++i) {
+        for (int at = 0; at < kShipRecord; ++at) {
+            poor.ships.w8(i, at, ship.u8(1, at));
+        }
+        poor.ships.w8(i, 0x10, 5);
+    }
+    poor.num_ships = kMostShipSlots;
+    REQUIRE(apply_command(poor, rules, order(ScrapShips{{0}})).ok());
+    CHECK(poor.players.i16(0, 0x3C) == 1999 * 6);
+    CHECK(poor.players.i16(0, 0xBC) == 0x7FFF);
+    CHECK(poor.players.i16(0, 0xB2) < -30000);
+
     // Away from the colonies the ships are worth nothing.
     TurnState away = fleet_state();
     away.ships.w16(1, 0x65, 1);
