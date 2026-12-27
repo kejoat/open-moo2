@@ -1137,8 +1137,8 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: about one system in three holds something special. Option: about one in six.",
      "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa jedes sechste."},
     {"opt.galaxy.five_planet_homes", O, false, true, "Five planets at home", "Fünf Planeten daheim",
-     "1.31: a home system can end with only 2 planets. Option: every home system has 5.",
-     "1.31: Ein Heimatsystem kann am Ende nur 2 Planeten haben. Option: Jedes Heimatsystem hat 5."},
+     "1.31: a home system can end with only 1 planet. Option: every home system has 5.",
+     "1.31: Ein Heimatsystem kann am Ende nur 1 Planeten haben. Option: Jedes Heimatsystem hat 5."},
     {"opt.galaxy.friendlier_climates", O, false, true, "Friendlier climates", "Mildere Klimazonen",
      "1.31: chance decides the climate of a planet. Option: climates with food are more common.",
      "1.31: Das Klima eines Planeten bestimmt der Zufall. Option: Klimazonen mit Nahrung sind häufiger."},
@@ -1194,8 +1194,8 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Nahe jedem Heimatsystem liegt ein Stern mit einem Planeten, der klein und arm sein kann. Option: Der erste "
      "Planet dort ist mindestens groß und mineralreich."},
     {"opt.galaxy.richer_home_systems", O, false, true, "Richer home systems", "Reichere Heimatsysteme",
-     "1.31: a home system can end with only 2 planets. Option: every home system has at least 4.",
-     "1.31: Ein Heimatsystem kann am Ende nur 2 Planeten haben. Option: Jedes Heimatsystem hat mindestens 4."},
+     "1.31: a home system can end with only 1 planet. Option: every home system has at least 4.",
+     "1.31: Ein Heimatsystem kann am Ende nur 1 Planeten haben. Option: Jedes Heimatsystem hat mindestens 4."},
     {"opt.galaxy.richer_minerals", O, false, true, "Richer minerals", "Reichere Mineralien",
      "1.31: chance decides how rich in minerals a planet is. Option: richer on average; gravity follows the minerals.",
      "1.31: Wie mineralreich ein Planet ist, bestimmt der Zufall. Option: im Mittel reicher; die Schwerkraft folgt den "
