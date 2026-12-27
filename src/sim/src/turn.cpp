@@ -1006,6 +1006,11 @@ void council_session(Ctx& c) {
         council.finish(plan.vote, plan.answer);
     }
     ts.diplomacy.mode = st.session;
+    // A refused ruling is the last war: what somebody asked before the meeting would end it or trade in it (#1715).
+    const bool elected = st.session == council_human_elected || st.session == council_other_elected;
+    if (elected && st.winner == -1 && c.r.diplomacy.fix_outdated_requests) {
+        drop_requests(ts);
+    }
 }
 
 // Step 46: does a council convene this turn? Then the session runs, when somebody answers for the human.
@@ -3009,6 +3014,7 @@ void update_reports_done(TurnState& ts, bool settlers_together) {
 }
 
 void finish_turn_reports(TurnState& ts, const TurnRules& rules) {
+    settle_requests(ts, rules);
     update_reports_done(ts, rules.small.fix_settlers_together);
     if (ts.stardate == 35000) {
         return;

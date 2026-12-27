@@ -103,6 +103,10 @@ void apply_rule_fixes(LeaderRules& rules, std::span<const std::string> enabled) 
 
 void apply_rule_fixes(DiplomacyRules& rules, std::span<const std::string> enabled) noexcept {
     const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
+    rules.fix_outdated_requests = on("fix.diplomacy.outdated_requests");
+    rules.fix_only_own_goods = on("fix.diplomacy.only_own_goods");
+    rules.fix_growth_after_350 = on("fix.diplomacy.growth_after_350");
+    rules.fix_counter_overflow = on("fix.diplomacy.counter_overflow");
     rules.fix_relation_overflow = on("fix.diplomacy.relation_overflow");
     rules.fix_spy_truce_pair = on("fix.diplomacy.spy_truce_pair");
     rules.fix_human_exchange_list = on("fix.diplomacy.human_exchange_list");

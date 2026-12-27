@@ -669,10 +669,8 @@ void sees_the_same(const save::SaveFile& game, std::uint16_t me) {
     for (const sim::RaceRow& row : races.rows) {
         INFO("talk with empire " << static_cast<int>(row.empire));
         if (row.contact && !row.eliminated) {
-            const auto a =
-                must(save::to_audience_view(whole, me, row.empire, r.diplomacy, r.research, "copy", options()));
-            const auto b =
-                must(save::to_audience_view(lucky, me, row.empire, r.diplomacy, r.research, "copy", options()));
+            const auto a = must(save::to_audience_view(whole, me, row.empire, r, "copy", options()));
+            const auto b = must(save::to_audience_view(lucky, me, row.empire, r, "copy", options()));
             CHECK(first_differences(talk_text(whole, me, a), talk_text(whole, me, b)) == "");
         }
     }

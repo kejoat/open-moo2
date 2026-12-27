@@ -299,6 +299,15 @@ private:
     [[nodiscard]] I u8(int p, int off, int o = 0) const { return s_.core.players.u8_of(p, off, o); }
     [[nodiscard]] I i8(int p, int off, int o = 0) const { return s_.core.players.i8_of(p, off, o); }
     void set8(int p, int off, int o, I v) { s_.core.players.w8_of(p, off, o, v); }
+    // Adds to a counter of one byte with a sign. The original lets it run over: 130 turns of protection read as -126.
+    // With fix.diplomacy.counter_overflow it stops at its limit.
+    void count8(int p, int off, int o, I by);
+    // The four offer words, to keep the offer for one person while the next one's is built.
+    struct Offer {
+        std::int64_t bc = 0, tech = 0, star = 0xFFFF, treaty = 0;
+    };
+    [[nodiscard]] Offer offer() const { return {s_.offer_bc, s_.offer_tech, s_.offer_star, s_.offer_treaty}; }
+    void set_offer(const Offer& offer);
     [[nodiscard]] I i16(int p, int off, int o = 0) const { return s_.core.players.i16_of(p, off, o); }
     void set16(int p, int off, int o, I v) { s_.core.players.w16_of(p, off, o, v); }
     [[nodiscard]] I i32(int p, int off, int o = 0) const {

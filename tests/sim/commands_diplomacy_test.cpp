@@ -665,7 +665,7 @@ TEST_CASE("diplomacy commands: nobody can be asked for a war or a peace that the
             if (kept) {
                 lock_treaty(s.players, kAi, kThird, 0x7FFFFFFFU);
             }
-            const auto offers = audience_offers(s, rules.diplomacy, rules.research, kHuman, kAi);
+            const auto offers = audience_offers(s, rules, kHuman, kAi);
             CHECK(offers.demand_empires[static_cast<std::size_t>(kind)].empty() == kept);
             const CommandResult r = apply_command(
                 s, rules, cmd(Demand{.other = kAi, .kind = static_cast<std::uint8_t>(kind), .target = kThird}));

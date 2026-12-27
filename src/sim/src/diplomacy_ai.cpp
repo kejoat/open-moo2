@@ -47,9 +47,8 @@ void Diplomacy::ai_react_events() {
                 }
                 const I thr = s16(table(r_.threat_bias, pers) + 2 * -amt);
                 if (rnd(100) < thr || step == 2) {
-                    const I v = (u8(a, kRefusals, b) + step) & 0xFF;
-                    set8(a, kRefusals, b, v);
-                    set8(b, kRefusals, a, v);
+                    count8(a, kRefusals, b, step);
+                    set8(b, kRefusals, a, u8(a, kRefusals, b));
                 } else {
                     set8(a, kEvKind, b, 0);
                 }
@@ -537,7 +536,7 @@ void Diplomacy::react_to_event(int a, int b) {
     const I thresholds[3] = {x, cdiv(x, 2), cdiv(x, 4)};
     for (const I thr : thresholds) {
         if (rnd(100) <= thr) {
-            set8(a, kRefusals, b, u8(a, kRefusals, b) + 1);
+            count8(a, kRefusals, b, 1);
         }
     }
     const I treaty = u8(a, kTreaty, b);
