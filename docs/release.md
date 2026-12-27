@@ -23,7 +23,7 @@ Its test (`scripts/ci/test_check_libraries.py`) works without the net.
 | Where our version stands | What it holds |
 |---|---|
 | `vcpkg.json`, `builtin-baseline` | the libraries of the program and everything they bring along on Windows and Linux |
-| `cmake/vcpkg-ports/*/vcpkg.json` | libraries with a recipe of our own (Wuffs, #1177); one that is a preview is compared with previews |
+| `cmake/vcpkg-ports/*/vcpkg.json` | libraries with a recipe of our own (Lua, Wuffs #1177, and `wayland`: the header of libdecor, #1578); one that is a preview is compared with previews |
 | `PINS` in the script, group `KEPT` | files of others kept in the repository (none today) |
 | `website/package-lock.json` | the website's own packages; what those bring along is not listed |
 | `.github/workflows/`, `packaging/`, `scripts/*.ps1` | actions, download addresses, Python, Node.js, clang-format |

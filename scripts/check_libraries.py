@@ -51,6 +51,9 @@ UPSTREAM = {
     "lua": "lua/lua",
     "wuffs": "google/wuffs",
 }
+# Own ports whose project publishes on gitlab.freedesktop.org. `wayland` stands for the header of libdecor (#1578).
+GITLAB = "https://gitlab.freedesktop.org"
+GITLAB_PROJECTS = {"wayland": "libdecor/libdecor"}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -243,8 +246,9 @@ def vcpkg_rows(root: pathlib.Path, fetch: Fetch | None) -> list[Row]:
     for name, port in own.items():
         version = next((port[k] for k in ("version", "version-semver", "version-date", "version-string") if k in port), "")
         plain = re.sub(r"^openmoo2-", "", name)
-        kind = "preview" if PREVIEW.search(version) else "github"
-        rows.append(Row("own port of vcpkg", name, version, f"{kind}:{UPSTREAM.get(plain, '')}"))
+        kind = "gitlab" if plain in GITLAB_PROJECTS else "preview" if PREVIEW.search(version) else "github"
+        origin = GITLAB_PROJECTS.get(plain) or UPSTREAM.get(plain, "")
+        rows.append(Row("own port of vcpkg", name, version, f"{kind}:{origin}"))
     group, more = "vcpkg", "vcpkg, brought along"
     if fetch is None:
         return rows + [Row(group, n, f"baseline {baseline[:10]}", "") for n in dict.fromkeys(names) if n not in own]
@@ -354,6 +358,12 @@ def newest_of(source: str, fetch: Fetch) -> str:
         return github_newest(name, fetch)
     if kind == "preview" and name:
         return preview_newest(name, fetch)
+    if kind == "gitlab":
+        listed = read_json(fetch, f"{GITLAB}/api/v4/projects/{urllib.parse.quote(name, safe='')}/repository/tags")
+        tags = [t["name"] for t in listed if re.fullmatch(r"v?\d+(\.\d+)*", t["name"])]
+        if not tags:
+            raise CheckError(f"{GITLAB}/{name}: no tag with a version")
+        return max(tags, key=rank)
     if kind == "commit":
         feed = fetch(f"{GITHUB}/{name}/commits.atom").body.decode("utf-8")
         match = re.search(r"Commit/([0-9a-f]{40})</id>", feed)
