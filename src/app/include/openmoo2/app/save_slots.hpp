@@ -18,6 +18,7 @@
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/save/links.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::app {
@@ -136,10 +137,25 @@ struct SaveList {
 [[nodiscard]] std::string script_close_problem(const Options& options);
 
 // What the file holds; never an error, `state` and `problem` tell what is wrong.
-[[nodiscard]] SaveSlot read_save_slot(const std::filesystem::path& file, int number);
+// `whole` (when given) gets the save itself, nothing when it cannot be read.
+[[nodiscard]] SaveSlot read_save_slot(const std::filesystem::path& file, int number,
+                                      std::optional<save::LoadedSave>* whole = nullptr);
 // The same slot read once more when it was held (SaveTrouble::held) as the list was made; any other stays as it is.
 // "Try again in a moment" (held_save_text) is a click on the same row.
 [[nodiscard]] SaveSlot look_again(SaveSlot slot);
+// The files of the ten slots of a folder. Each may hold a save of both formats: `first` is the newer one, at the same
+// time that of the mode. `original_only`: the original's own folder.
+struct SlotFiles {
+    int number = 0;
+    std::filesystem::path first{};
+    std::filesystem::path second{};
+};
+[[nodiscard]] std::array<SlotFiles, kSaveSlots> slot_files(const std::filesystem::path& dir, bool original_only,
+                                                           bool classic = false);
+// Whether a name is that of one of the ten slots, in either format.
+[[nodiscard]] bool is_slot_file(const std::filesystem::path& file);
+// The ten slots of the player's own folder, the first of list_saves().
+[[nodiscard]] SaveList own_slots(const Session& session);
 // The lists of the session, the own one first (always there); the others only when they hold a file.
 [[nodiscard]] std::vector<SaveList> list_saves(const Session& session);
 

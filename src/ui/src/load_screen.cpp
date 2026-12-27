@@ -1,0 +1,483 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The Remake's page LOAD (load_screen.hpp).
+#include "openmoo2/ui/load_screen.hpp"
+
+#include <algorithm>
+#include <utility>
+
+#include "metal_list.hpp"
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+using metal_list::kDim;
+using metal_list::kHint;
+using metal_list::kLabel;
+
+// The original's menu pictures of the three kinds of games.
+constexpr std::string_view kArchive = "GAME.LBX";
+constexpr std::array<std::size_t, 3> kIconEntry{16, 17, 18};
+constexpr std::size_t kEmptySlotString = 0x184;
+
+// Places, from the left edge of the dark field and from its top.
+constexpr std::int32_t kListHeight = 310;  // ten saves of 31 rows, as in the original's list
+constexpr std::int32_t kRuleHeight = 3;
+constexpr std::int32_t kNoteDown = kListHeight + 9, kNotePitch = 16;
+constexpr std::int32_t kTextLeft = 10;
+constexpr std::int32_t kTextRight = 24;  // from the right edge: the scroll bar has its room there also when it is away
+constexpr std::int32_t kScrollRight = 17;
+constexpr std::int32_t kNameDown = 3, kLineDown = 17;  // the two lines of a save
+constexpr std::int32_t kDateRight = 104;
+constexpr std::int32_t kFolderTextLeft = 26;
+constexpr std::int32_t kButtonWidth = 96;
+constexpr std::array<std::int32_t, 3> kButtonCentre{69, 179, 289};
+
+// The second line of a save and the tags: the small letters of the original's list.
+constexpr TextLook kSmall{.font = 1, .shade = {15, 5, 0}, .body = {52, 28, 0}, .hspace = 1};
+constexpr TextLook kSmallLit{.font = 1, .shade = {18, 9, 2}, .body = {63, 46, 18}, .hspace = 1};
+constexpr TextLook kLit{.font = 2,
+                        .shade = {18, 9, 2},
+                        .body = {63, 50, 24},
+                        .outline = 4,
+                        .shade_outline = formats::Vga6{18, 9, 2},
+                        .hspace = 1};
+
+render::Rect scroll_rect() noexcept {
+    const render::Rect list = kLoadPanel.list();
+    return {list.x + list.w - kScrollRight, list.y + 2, kScrollBarWidth, kListHeight - 4};
+}
+
+// A small folder, drawn with the colours of the letters.
+void draw_folder_sign(NativePainter& painter, render::Point at) {
+    render::Framebuffer8& s = painter.surface().pixels();
+    const std::uint8_t body = painter.colour(kLabel.body);
+    s.fill_rect({at.x + 1, at.y, 4, 1}, body);
+    s.fill_rect({at.x, at.y + 1, 6, 1}, body);
+    s.fill_rect({at.x, at.y + 2, 11, 7}, body);
+    s.fill_rect({at.x + 1, at.y + 3, 9, 1}, painter.colour(kLabel.shade));
+}
+
+// Two lines below the list. Of a path that is too long the end is shown.
+void draw_note(NativePainter& painter, std::string_view path, std::string_view note) {
+    const render::Rect list = kLoadPanel.list();
+    const std::int32_t room = list.w - 2 * kTextLeft;
+    render::Point at{list.x + kTextLeft, list.y + kNoteDown};
+    std::size_t most = 2;
+    if (!path.empty()) {
+        painter.text(kLabel, at, tail_fitting(painter, kLabel, std::string{path}, room));
+        at.y += kNotePitch;
+        most = 1;
+    }
+    for (const std::string& line : painter.wrap(kHint, note, room)) {
+        if (most-- == 0) {
+            break;
+        }
+        painter.line(kHint, at, line);
+        at.y += kNotePitch;
+    }
+}
+
+}  // namespace
+
+Expected<std::shared_ptr<const LoadArt>, std::string> load_load_art(Assets& assets) {
+    auto metal = load_metal_art(assets);
+    if (!metal) {
+        return Unexpected<std::string>{metal.error()};
+    }
+    auto art = std::make_shared<LoadArt>();
+    art->metal = std::move(*metal);
+    for (std::size_t i = 0; i < kIconEntry.size(); ++i) {
+        const auto icon = assets.sprite(kArchive, kIconEntry.at(i), 0);
+        if (!icon) {
+            return Unexpected<std::string>{icon.error()};
+        }
+        art->icons.at(i) = to_pixels(**icon);
+    }
+    if (const auto strings = assets.h_strings()) {
+        if (const auto text = (*strings)->at(kEmptySlotString)) {
+            art->empty_line = std::string{*text};
+        }
+    }
+    return std::shared_ptr<const LoadArt>{std::move(art)};
+}
+
+LoadRows load_rows(LoadPage page) noexcept {
+    switch (page) {
+        case LoadPage::saves:
+            return {.pitch = 31, .visible = 10};
+        case LoadPage::places:
+            return {.pitch = 62, .visible = 5};
+        case LoadPage::folders:
+            return {.pitch = 17, .visible = 18};
+    }
+    return {};
+}
+
+render::Rect load_row_rect(LoadPage page, std::size_t visible_row) noexcept {
+    const render::Rect list = kLoadPanel.list();
+    const std::int32_t pitch = load_rows(page).pitch;
+    const std::int32_t rule = page == LoadPage::folders ? 0 : kRuleHeight;  // the bar between two entries
+    return {list.x, list.y + 1 + static_cast<std::int32_t>(visible_row) * pitch, list.w - kScrollRight - 2,
+            pitch - rule};
+}
+
+render::Rect load_button_rect(std::size_t index) noexcept {
+    return kLoadPanel.button(kButtonCentre.at(std::min(index, kButtonCentre.size() - 1)), kButtonWidth);
+}
+
+LoadScreen::LoadScreen(std::shared_ptr<const LoadArt> art, std::unique_ptr<LoadHost> host, Language language)
+    : art_(std::move(art)),
+      host_(std::move(host)),
+      language_(language),
+      scroller_(scroll_rect(), load_rows(LoadPage::saves).visible),
+      buttons_({load_button_rect(0), load_button_rect(1), load_button_rect(2)}) {
+    open(LoadPage::saves);
+}
+
+// ---- pages --------------------------------------------------------------------------------------------------------
+
+void LoadScreen::open(LoadPage page) {
+    OPENMOO2_LOG_DEBUG("ui", "load page: page {}", static_cast<int>(page));
+    page_ = page;
+    forget_mark();
+    scroller_.let_go();
+    buttons_.let_go();
+    clicked_here_ = false;
+    scroller_.set_place(scroll_rect(), load_rows(page).visible);
+    scroller_.scroll_to(0);
+    refresh();
+    if (const auto bright = bright_line(); bright && page == LoadPage::saves) {
+        scroller_.show(*bright);
+    }
+}
+
+// What the host knows now; the lines in sight stay.
+void LoadScreen::refresh() {
+    switch (page_) {
+        case LoadPage::saves:
+            saves_ = host_->saves();
+            break;
+        case LoadPage::places:
+            places_ = host_->places();
+            break;
+        case LoadPage::folders:
+            folder_ = host_->folder();
+            break;
+    }
+    scroller_.set_total(line_count());
+    const bool folders = page_ == LoadPage::folders;
+    buttons_.enable(0, folders ? folder_.can_take : page_ == LoadPage::saves && bright_line().has_value());
+    buttons_.enable(1, folders ? folder_.has_parent : page_ == LoadPage::saves);
+}
+
+std::size_t LoadScreen::line_count() const noexcept {
+    switch (page_) {
+        case LoadPage::saves:
+            return saves_.lines.size();
+        case LoadPage::places:
+            return places_.size();
+        case LoadPage::folders:
+            return folder_.lines.size();
+    }
+    return 0;
+}
+
+std::optional<std::size_t> LoadScreen::bright_line() const noexcept {
+    const auto found = std::ranges::find(saves_.lines, true, &LoadLine::bright);
+    return found == saves_.lines.end() ? std::nullopt
+                                       : std::optional{static_cast<std::size_t>(found - saves_.lines.begin())};
+}
+
+Transition LoadScreen::tick() {
+    if (host_->changed()) {
+        refresh();
+    }
+    return Transition::stay();
+}
+
+// ---- input --------------------------------------------------------------------------------------------------------
+
+// CANCEL, Escape and the right button: one page back.
+Transition LoadScreen::back() {
+    if (page_ == LoadPage::saves) {
+        return Transition::pop();
+    }
+    open(page_ == LoadPage::folders ? LoadPage::places : LoadPage::saves);
+    return Transition::stay();
+}
+
+Transition LoadScreen::load(std::size_t line) {
+    Transition next = host_->load(line);
+    if (next.kind == Transition::Kind::push) {  // a box over the list: the running game may be saved already (#1605)
+        refresh();
+    }
+    return next;
+}
+
+Transition LoadScreen::press(std::size_t button) {
+    if (button >= buttons_.count() || !buttons_.enabled(button)) {
+        return Transition::stay();
+    }
+    if (button == 2) {
+        return back();
+    }
+    if (page_ == LoadPage::folders) {
+        if (button == 0) {
+            host_->take_folder();
+            open(LoadPage::saves);
+        } else {
+            host_->leave_folder();
+            open(LoadPage::folders);
+        }
+        return Transition::stay();
+    }
+    if (button == 1) {
+        open(LoadPage::places);
+        return Transition::stay();
+    }
+    const auto bright = bright_line();
+    return bright ? load(*bright) : Transition::stay();
+}
+
+Transition LoadScreen::click_row(std::size_t line) {
+    switch (page_) {
+        case LoadPage::saves:
+            return load(line);
+        case LoadPage::places:
+            open(host_->take_place(line));
+            break;
+        case LoadPage::folders:
+            if (folder_.lines[line].kind == FolderLine::Kind::save) {
+                return press(0);  // the player has found what he was looking for
+            }
+            host_->enter_folder(line);
+            open(LoadPage::folders);
+            break;
+    }
+    return Transition::stay();
+}
+
+std::optional<std::size_t> LoadScreen::row_at(render::Point at) const noexcept {
+    for (std::size_t v = 0; v < scroller_.visible(); ++v) {
+        const std::size_t line = scroller_.first() + v;
+        if (line < line_count() && load_row_rect(page_, v).contains(at)) {
+            return line;
+        }
+    }
+    return std::nullopt;
+}
+
+std::array<Bilingual, 3> LoadScreen::button_words() const noexcept {
+    constexpr Bilingual kCancel{"Cancel", "Abbrechen"};
+    if (page_ == LoadPage::folders) {
+        return {{{"Choose", "Wählen"}, {"Up", "Höher"}, kCancel}};
+    }
+    return {{{"Load", "Laden"}, {"Folder", "Ordner"}, kCancel}};
+}
+
+// The mark has the arrows, Enter and the page keys; here are the letters of the buttons, Escape and Backspace.
+Transition LoadScreen::key(const InputEvent& e) {
+    if (e.key == Key::escape) {
+        return back();
+    }
+    if (e.key == Key::backspace && page_ == LoadPage::folders) {
+        return press(1);
+    }
+    if (e.key == Key::character && !e.ctrl && !e.alt) {
+        const auto words = button_words();
+        for (std::size_t b = 0; b < words.size(); ++b) {
+            if (e.character == static_cast<char>(words.at(b).in(language_).front() - 'A' + 'a')) {
+                return press(b);
+            }
+        }
+    }
+    return Transition::stay();
+}
+
+Transition LoadScreen::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::key_down) {
+        return key(e);
+    }
+    const bool down = e.type == InputEvent::Type::mouse_down;
+    const bool second = down && e.button == MouseButton::left && e.clicks > 1 && !clicked_here_;
+    clicked_here_ = clicked_here_ || down;
+    if (second) {
+        OPENMOO2_LOG_DEBUG("ui", "load page: the second half of a double click on the page before");
+        return Transition::stay();
+    }
+    const bool button_held = buttons_.active();
+    if (const auto clicked = buttons_.handle(e)) {
+        return press(*clicked);
+    }
+    if (button_held || buttons_.active() || scroller_.handle(e) || !down) {
+        return Transition::stay();
+    }
+    if (e.button == MouseButton::right) {
+        return back();
+    }
+    const auto row = e.button == MouseButton::left ? row_at(e.pos) : std::nullopt;
+    return row ? click_row(*row) : Transition::stay();
+}
+
+void LoadScreen::press_lost() {
+    scroller_.let_go();
+    buttons_.let_go();
+}
+
+ClickSound LoadScreen::click_sound(render::Point at) const {
+    if (const auto b = buttons_.at(at)) {
+        return buttons_.enabled(*b) ? ClickSound::button : ClickSound::none;
+    }
+    return row_at(at) || (scroller_.scrolls() && scroller_.bar().contains(at)) ? ClickSound::field : ClickSound::none;
+}
+
+MarkFields LoadScreen::mark_fields() const {
+    MarkFields out;
+    out.light = MarkLight::orange;
+    for (std::size_t v = 0; v < scroller_.visible() && scroller_.first() + v < line_count(); ++v) {
+        const std::size_t line = scroller_.first() + v;
+        const render::Rect row = load_row_rect(page_, v);
+        if (page_ == LoadPage::saves && saves_.lines[line].bright) {
+            out.first = out.places.size();
+        }
+        out.add(row, static_cast<std::int64_t>(line));
+        out.lit_rows.push_back(metal_line(kLoadPanel, row, &scroller_));
+    }
+    if (!out.places.empty()) {
+        const render::Rect top = load_row_rect(page_, 0);
+        const LoadRows rows = load_rows(page_);
+        out.lines = static_cast<std::int32_t>(rows.visible);
+        out.list = render::Rect{top.x, top.y, top.w, out.lines * rows.pitch};
+    }
+    for (std::size_t b = 0; b < buttons_.count(); ++b) {
+        if (buttons_.enabled(b)) {
+            out.add_button(buttons_.rect(b));
+        }
+    }
+    return out;
+}
+
+std::int32_t LoadScreen::scroll_list(std::int32_t lines) {
+    const auto before = static_cast<std::int32_t>(scroller_.first());
+    scroller_.scroll_by(lines);
+    return static_cast<std::int32_t>(scroller_.first()) - before;
+}
+
+bool LoadScreen::show_entry(std::int64_t name) {
+    if (name < 0 || static_cast<std::size_t>(name) >= line_count()) {
+        return false;
+    }
+    scroller_.show(static_cast<std::size_t>(name));
+    return true;
+}
+
+// ---- drawing ------------------------------------------------------------------------------------------------------
+
+void LoadScreen::draw_saves(NativePainter& painter) const {
+    const render::Rect list = kLoadPanel.list();
+    const std::int32_t left = list.x + kTextLeft, right = list.x + list.w - kTextRight;
+    for (std::size_t v = 0; v < scroller_.visible(); ++v) {
+        const std::int32_t y = load_row_rect(page_, v).y;
+        const std::size_t i = scroller_.first() + v;
+        if (i >= saves_.lines.size()) {
+            painter.line(kDim, {left, y + kNameDown}, art_->empty_line);
+            continue;
+        }
+        const LoadLine& line = saves_.lines[i];
+        const TextLook& name = line.bright ? kLit : kLabel;
+        const TextLook& small = line.bright ? kSmallLit : kSmall;
+        constexpr std::int32_t kGap = 8;
+        const std::int32_t room = right - left - painter.line_width(name, line.row.name) - kGap;
+        painter.line(name, {left, y + kNameDown}, line.row.name);
+        if (room > 0) {
+            painter.text(small, {right, y + kNameDown + 2}, shortened(painter, small, line.tag, room),
+                         TextPlace::right);
+        }
+        painter.line(small, {left, y + kLineDown}, line.row.stardate);
+        painter.line(small, {left + kDateRight, y + kLineDown}, line.row.date);
+        const PixelImage& icon = art_->icons.at(std::min<std::size_t>(line.row.icon, art_->icons.size() - 1));
+        painter.image(icon, {right - icon.size.w, y + kLineDown - 2});
+    }
+    draw_note(painter, {}, saves_.note);
+}
+
+void LoadScreen::draw_places(NativePainter& painter) const {
+    const render::Rect list = kLoadPanel.list();
+    constexpr std::int32_t kTitleDown = 7, kAboutDown = 25, kAboutPitch = 13;
+    const std::int32_t left = list.x + kTextLeft, room = list.w - kTextLeft - kTextRight;
+    for (std::size_t v = 0; v < scroller_.visible() && scroller_.first() + v < places_.size(); ++v) {
+        const LoadPlace& place = places_[scroller_.first() + v];
+        const std::int32_t y = load_row_rect(page_, v).y;
+        painter.text(kLabel, {left, y + kTitleDown}, shortened(painter, kLabel, place.title, room));
+        const auto lines = painter.wrap(kSmall, place.about, room);
+        for (std::size_t i = 0; i < lines.size() && i < 2; ++i) {
+            painter.line(kSmall, {left, y + kAboutDown + static_cast<std::int32_t>(i) * kAboutPitch}, lines[i]);
+        }
+    }
+    constexpr Bilingual kNote{"Where shall the saved games come from? Nothing is changed there.",
+                              "Woher sollen die Spielstände kommen? Dort wird nichts verändert."};
+    draw_note(painter, {}, kNote.in(language_));
+}
+
+void LoadScreen::draw_folder(NativePainter& painter) const {
+    const render::Rect list = kLoadPanel.list();
+    constexpr std::int32_t kTextDown = 4;
+    const std::int32_t left = list.x + kFolderTextLeft, room = list.w - kFolderTextLeft - kTextRight;
+    for (std::size_t v = 0; v < scroller_.visible() && scroller_.first() + v < folder_.lines.size(); ++v) {
+        const FolderLine& line = folder_.lines[scroller_.first() + v];
+        const std::int32_t y = load_row_rect(page_, v).y;
+        const bool folder = line.kind == FolderLine::Kind::folder;
+        if (folder) {
+            draw_folder_sign(painter, {list.x + kTextLeft, y + kTextDown + 1});
+        }
+        const TextLook& look = folder ? kLabel : kDim;
+        painter.text(look, {left, y + kTextDown}, shortened(painter, look, line.name, room));
+    }
+    constexpr Bilingual kComputer{"This computer", "Dieser Computer"};
+    draw_note(painter, folder_.path.empty() ? kComputer.in(language_) : std::string_view{folder_.path}, folder_.note);
+}
+
+void LoadScreen::draw(Surface& surface) {
+    if (!art_ || !art_->metal) {
+        return;
+    }
+    surface.clear_clip();
+    const MetalArt& art = *art_->metal;
+    NativePainter painter(surface, art.palette, art.fonts.get());
+    constexpr Bilingual kPlaces{"Folder", "Ordner"}, kFolders{"Choose folder", "Ordner wählen"};
+    draw_metal_panel(painter, art, kLoadPanel,
+                     page_ == LoadPage::saves    ? std::string_view{saves_.title}
+                     : page_ == LoadPage::places ? kPlaces.in(language_)
+                                                 : kFolders.in(language_),
+                     0);
+    const LoadRows rows = load_rows(page_);
+    const std::int32_t top = kLoadPanel.list().y;
+    if (page_ != LoadPage::folders) {
+        for (std::int32_t n = 1; n < static_cast<std::int32_t>(rows.visible); ++n) {
+            draw_metal_rule(painter, art, kLoadPanel, top + n * rows.pitch - 2);
+        }
+    }
+    draw_metal_rule(painter, art, kLoadPanel, top + kListHeight - 1);
+    switch (page_) {
+        case LoadPage::saves:
+            draw_saves(painter);
+            break;
+        case LoadPage::places:
+            draw_places(painter);
+            break;
+        case LoadPage::folders:
+            draw_folder(painter);
+            break;
+    }
+    draw_scroll_bar(surface, art.scroll, scroller_);
+    const auto words = button_words();
+    for (std::size_t b = page_ == LoadPage::places ? 2 : 0; b < words.size(); ++b) {
+        draw_socket(painter, art, buttons_.rect(b));
+        draw_button(painter, art.button, buttons_.rect(b), words.at(b).in(language_), buttons_.held() == b,
+                    buttons_.enabled(b));
+    }
+}
+
+}  // namespace openmoo2::ui

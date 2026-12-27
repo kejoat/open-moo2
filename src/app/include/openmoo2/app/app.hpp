@@ -158,6 +158,8 @@ struct SeatMemory;     // what every human of a game at one computer gets back w
 
 // The game's data while a save is open: the data folder, the decoded pictures and everything the screens keep, for the
 // whole session.
+class SaveHeads;  // save_shelf.hpp
+
 struct Session {
     std::unique_ptr<content::DataFiles> files;
     std::unique_ptr<ui::Assets> assets;
@@ -366,6 +368,8 @@ struct Session {
     int council_winner = -1;
     // The saves written or loaded for the running game that need no look before they are written over (#580).
     std::shared_ptr<OwnFiles> own_files = std::make_shared<OwnFiles>();
+    // What the page LOAD has read of the saves since the program started (save_shelf.hpp).
+    std::shared_ptr<SaveHeads> save_heads{};
     // Another game starts (loaded or new): nothing of the last one goes on. Its notices still to show, its orders for
     // the council, its end, its journal and settings are gone; only the invaders' tables stay, as in the original
     // (`invader_prices`).

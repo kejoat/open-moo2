@@ -151,6 +151,11 @@ struct World {
             REQUIRE(menu.has_value());
             return ui::Transition::push(std::move(*menu));
         };
+        if (files.filled_lists && !files.battles.empty()) {
+            // Saves of two games for the page LOAD (#1800, #1802).
+            fs::copy_file(files.battles.front().save, folder / "SAVE1.GAM");
+            fs::copy_file(files.battles.back().save, folder / "SAVE2.GAM");
+        }
         if (files.filled_lists) {
             session.open_mods = [this] {
                 auto mods = app::open_mods(options, session);
@@ -755,7 +760,9 @@ std::vector<Step> steps_of(std::string_view way) {
 std::vector<Listed> windows_with_lists() {
     return {
         {.name = "game-menu", .way = "<s"},
-        {.name = "game-menu", .way = "<l"},
+        {.name = "load-list", .way = "<l"},
+        {.name = "load-list", .way = "<lf"},
+        {.name = "load-list", .start = Start::menu, .way = "l"},
         {.name = "colonies-list", .way = "c"},
         {.name = "planets-list", .way = "p"},
         {.name = "research-box", .way = "s"},

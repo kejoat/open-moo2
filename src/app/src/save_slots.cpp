@@ -109,17 +109,6 @@ std::string slot_file_name(int number, std::string_view suffix) {
     return std::format("SAVE{}{}", number, suffix);
 }
 
-// Whether the file belongs to one of the ten slots.
-bool is_slot_file(const fs::path& file) {
-    for (int n = 1; n <= kSaveSlots; ++n) {
-        const std::string stem = content::to_upper_ascii(content::to_utf8(file.stem()));
-        if (stem == std::format("SAVE{}", n)) {
-            return true;
-        }
-    }
-    return false;
-}
-
 // The message without the folder in front of the file name: the boxes are narrow.
 std::string short_message(std::string text, const fs::path& file) {
     const std::string name = content::to_utf8(file.filename());
@@ -593,7 +582,7 @@ std::string unreadable_save_text(const Session& session, const SaveSlot& slot) {
               : "The file is damaged or incomplete. Use another save.";
 }
 
-SaveSlot read_save_slot(const fs::path& file, int number) {
+SaveSlot read_save_slot(const fs::path& file, int number, std::optional<save::LoadedSave>* whole) {
     SaveSlot slot;
     slot.number = number;
     std::error_code ec;
@@ -645,6 +634,9 @@ SaveSlot read_save_slot(const fs::path& file, int number) {
     }
     OPENMOO2_LOG_TRACE("app", "place {}: {} stardate {} game mode {} remake={}", number, log::path_str(file),
                        slot.stardate_x10, slot.game_mode, slot.remake);
+    if (whole != nullptr) {
+        *whole = std::move(*loaded);
+    }
     return slot;
 }
 
@@ -656,14 +648,57 @@ SaveSlot look_again(SaveSlot slot) {
     return read_save_slot(slot.file, slot.number);
 }
 
+bool is_slot_file(const fs::path& file) {
+    const std::string stem = content::to_upper_ascii(content::to_utf8(file.stem()));
+    for (int n = 1; n <= kSaveSlots; ++n) {
+        if (stem == std::format("SAVE{}", n)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::array<SlotFiles, kSaveSlots> slot_files(const fs::path& dir, bool original_only, bool classic) {
+    std::array<SlotFiles, kSaveSlots> out;
+    const std::vector<fs::path> files = files_of(dir);
+    for (int n = 1; n <= kSaveSlots; ++n) {
+        SlotFiles& slot = out[static_cast<std::size_t>(n - 1)];
+        slot.number = n;
+        slot.first = find_file(files, slot_file_name(n, kOriginalSuffix));
+        if (original_only) {
+            continue;
+        }
+        slot.second = find_file(files, slot_file_name(n, save::kRemakeSuffix));
+        if (!classic) {
+            std::swap(slot.first, slot.second);
+        }
+        std::error_code ec;
+        std::error_code other_ec;
+        if (slot.first.empty() || (!slot.second.empty() &&
+                                   fs::last_write_time(slot.second, other_ec) > fs::last_write_time(slot.first, ec))) {
+            std::swap(slot.first, slot.second);  // the newer game stands in the slot
+        }
+    }
+    return out;
+}
+
+SaveList own_slots(const Session& session) {
+    SaveList own{SaveListKind::own, session.save_dir, {}};
+    const auto files = session.save_dir.empty() ? std::array<SlotFiles, kSaveSlots>{}
+                                                : slot_files(session.save_dir, false, session.program_is_classic());
+    for (std::size_t i = 0; i < files.size(); ++i) {
+        own.slots[i] = read_save_slot(files[i].first, static_cast<int>(i) + 1);
+    }
+    return own;
+}
+
 std::vector<SaveList> list_saves(const Session& session) {
     std::vector<SaveList> lists;
     const bool classic = session.program_is_classic();
     SaveList own{SaveListKind::own, session.save_dir, {}};
     SaveList second{SaveListKind::own_second, session.save_dir, {}};
-    for (int n = 1; n <= kSaveSlots; ++n) {
-        const auto i = static_cast<std::size_t>(n - 1);
-        own.slots[i].number = second.slots[i].number = n;
+    for (std::size_t i = 0; i < own.slots.size(); ++i) {
+        own.slots[i].number = second.slots[i].number = static_cast<int>(i) + 1;
     }
     std::vector<std::pair<fs::file_time_type, fs::path>> rest;  // quick saves, auto-saves of every turn
     const auto add_rest = [&rest](const std::vector<fs::path>& files, bool slots_too) {
@@ -675,23 +710,13 @@ std::vector<SaveList> list_saves(const Session& session) {
             }
         }
     };
-    // The ten slots: each may hold a file of both formats.
     if (!session.save_dir.empty()) {
-        const std::vector<fs::path> files = files_of(session.save_dir);
-        for (int n = 1; n <= kSaveSlots; ++n) {
-            const auto i = static_cast<std::size_t>(n - 1);
-            fs::path first = find_file(files, slot_file_name(n, classic ? kOriginalSuffix : save::kRemakeSuffix));
-            fs::path other = find_file(files, slot_file_name(n, classic ? save::kRemakeSuffix : kOriginalSuffix));
-            std::error_code ec;
-            std::error_code other_ec;
-            if (first.empty() ||
-                (!other.empty() && fs::last_write_time(other, other_ec) > fs::last_write_time(first, ec))) {
-                std::swap(first, other);  // the newer game stands in the slot
-            }
-            own.slots[i] = read_save_slot(first, n);
-            second.slots[i] = read_save_slot(other, n);
+        const auto files = slot_files(session.save_dir, false, classic);
+        for (std::size_t i = 0; i < files.size(); ++i) {
+            own.slots[i] = read_save_slot(files[i].first, files[i].number);
+            second.slots[i] = read_save_slot(files[i].second, files[i].number);
         }
-        add_rest(files, false);
+        add_rest(files_of(session.save_dir), false);
     }
     std::error_code same_ec;
     if (!session.auto_save_dir.empty() &&

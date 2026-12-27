@@ -29,11 +29,27 @@ to 10. With five files you can go back five turns.
 - Saving over a used slot does **not** ask. Only the Remake does, when it
   [cannot keep](#kept-games) what is there.
 - **Loading from the menu:** the Remake first saves the game you leave, to slot 10, or to `CLOSED` when you load slot 10 itself
-  (page "quick, auto" of the load list). It asks only when that is not possible. In Classic, and with F9 in the Remake, turns you have not saved are lost.
+  ("Closed" in the load list). It asks only when that is not possible. In Classic, and with F9 in the Remake, turns you have not saved are lost.
 - Do not keep a game in slot 10: the program overwrites it.
 :::
 
 **Naming a save:** click a slot and type. Backspace as the first key clears the old name. Enter saves, Escape gives up.
+
+## Load from another folder
+
+In the Remake the page LOAD has a button **FOLDER**. It leads to
+
+- **Current Saves:** your slots, quick saves and automatic saves,
+- **Backups:** what the program has [kept](#kept-games) for you,
+- **Original Game:** the saves of the original, when your data came from an installed game,
+- **Choose Folder:** any folder of your computer, a stick or a network drive. You see folders and saved games, nothing else. UP goes one
+  folder up, CHOOSE shows the saves of the folder. The page remembers the last one.
+
+Nothing in a chosen folder is changed. When you go on with a game from there, it is saved in
+[your own folder](#where-the-files-are), and a game that stands in its way is kept.
+
+LOAD opens the bright line: the slot used last, or else the newest save. A click on another line loads that one. In Classic the load
+page is that of the original.
 
 ## In a battle
 
@@ -98,7 +114,7 @@ the same when you have gone another way in your own game.
 > **Example.** You lost a war in turn 200, went back to turn 150 and are in turn 190 now. These are two ways, and the end of each
 > stays. A save from turn 100 is not kept: it lies on the way.
 
-- **In the Remake** the load list has a page "kept" as soon as there is one. Each line names the file, the ruler and the race; in a campaign it names the map instead. You load it
+- **In the Remake** you find them with FOLDER and "Backups" on the page LOAD. Each line names the file, the ruler and the race; in a campaign it names the map instead. You load it
   like any other save. The backups, also those of older versions, stand at the end of the list.
 - **In Classic** they lie in the [folder of the saves](#where-the-files-are) as `KEPT1.GAM`, `KEPT2.GAM` and so on. Close the game
   and copy, for example, `KEPT2.GAM` and `KEPT2.GAM.openmoo2` to the names of a free slot, `SAVE9.GAM` and `SAVE9.GAM.openmoo2`.
@@ -111,7 +127,7 @@ the same when you have gone another way in your own game.
 
 ## Saves of the original
 
-The load pages also list the saves of your original game. Both modes can load them.
+The load pages also list the saves of your original game (in the Remake: FOLDER, "Original Game"). Both modes can load them.
 
 | | Classic | Remake |
 | --- | --- | --- |

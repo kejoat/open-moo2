@@ -34,6 +34,8 @@ openmoo2_add_module(app
         src/display_store.cpp
         src/game_inputs.cpp
         src/game_menu.cpp
+        src/load_page.cpp
+        src/save_shelf.cpp
         src/game_sound.cpp
         src/first_start.cpp
         src/home_star.cpp

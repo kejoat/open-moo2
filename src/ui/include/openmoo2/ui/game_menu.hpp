@@ -96,11 +96,10 @@ struct GameMenuArt {
     std::string empty_slot{};                        // the text of a slot without a save
     std::shared_ptr<const RemakeGameMenu> remake{};  // null = Classic: the original's first page
 };
-// `main_menu` = the load list of the main menu, else the menu of a running game. `remake`: the language of the Remake's
-// first page and of the main menu behind the load list; unset = the original's. `can_continue`: how the first button of
-// that main menu stands. Errors name the missing data.
+// `main_menu` = the original's load list of the main menu, else the menu of a running game. `remake`: the language of
+// the Remake's first page; unset = the original's. Errors name the missing data.
 [[nodiscard]] Expected<std::shared_ptr<const GameMenuArt>, std::string> load_game_menu_art(
-    Assets& assets, bool main_menu, std::optional<Language> remake = std::nullopt, bool can_continue = true);
+    Assets& assets, bool main_menu, std::optional<Language> remake = std::nullopt);
 
 // Every button of the four pages.
 enum class GameMenuButton : std::uint8_t {
@@ -168,6 +167,7 @@ struct GameMenuActions {
     std::function<Transition()> no_save{};  // why SAVE is dimmed (GameMenuState::save_shut)
     std::function<void(bool effects, int percent, bool released)> volume{};
     std::function<void(const GameOptions&)> options{};
+    std::function<Transition()> load_page{};             // Remake: LOAD opens a page of its own (load_screen.hpp)
     std::function<Transition()> more_settings{};         // the remake's own settings (GameMenuState::more_settings)
     std::function<Transition(MenuWord page)> page{};     // Remake: a page of the settings, which comes back here
     std::function<Transition(MenuWord word)> explain{};  // Remake: the help box of a button (right click)

@@ -29,12 +29,28 @@ dieser Dateien bleiben, 1 bis 10. Mit fünf Dateien kannst du fünf Spielzüge z
 - Beim Überschreiben eines belegten Platzes fragt das Spiel **nicht** nach. Nur das Remake fragt, wenn es nicht
   [aufheben](#aufgehobene-partien) kann, was dort liegt.
 - **Laden aus dem Menü:** Das Remake speichert vorher die Partie, die du verlässt, auf Platz 10, oder in `CLOSED`, wenn du
-  Platz 10 selbst lädst (Seite "weitere" der Ladeliste). Es fragt nur, wenn das nicht geht. In Classic und mit F9 im Remake sind nicht gespeicherte Spielzüge weg.
+  Platz 10 selbst lädst ("Geschlossen" in der Ladeliste). Es fragt nur, wenn das nicht geht. In Classic und mit F9 im Remake sind nicht gespeicherte Spielzüge weg.
 - Lass nichts Wichtiges auf Platz 10: Das Programm überschreibt ihn.
 :::
 
 **Namen geben:** Platz anklicken und tippen. Die Rücktaste als erste Taste löscht den alten Namen. Enter speichert, Escape
 bricht ab.
+
+## Aus einem anderen Ordner laden
+
+Im Remake hat die Ladeseite einen Knopf **ORDNER**. Er führt zu
+
+- **Aktuelle Spielstände:** deine Plätze, schnelle und automatische Spielstände,
+- **Sicherungen:** was das Programm für dich [aufgehoben](#aufgehobene-partien) hat,
+- **Originalspiel:** die Spielstände des Originals, wenn deine Daten aus einem installierten Spiel stammen,
+- **Ordner wählen:** jeder Ordner auf deinem Computer, ein Stick oder ein Netzlaufwerk. Du siehst Ordner und Spielstände, sonst nichts. HÖHER
+  geht einen Ordner nach oben, WÄHLEN zeigt die Spielstände des Ordners. Die Seite merkt sich den letzten.
+
+In einem gewählten Ordner wird nichts verändert. Spielst du eine Partie von dort weiter, wird sie in
+[deinem eigenen Ordner](#wo-die-dateien-liegen) gespeichert, und eine Partie, die dort im Weg steht, wird aufgehoben.
+
+LADEN öffnet die helle Zeile: den zuletzt benutzten Platz, sonst den neuesten Spielstand. Ein Klick auf eine andere Zeile lädt diese. In
+Classic ist die Ladeseite die des Originals.
 
 ## Im Kampf
 
@@ -104,7 +120,7 @@ Remake macht das auch, wenn du in deiner eigenen Partie einen anderen Weg gegang
 > **Beispiel.** Du hast in Spielzug 200 einen Krieg verloren, bist zu Spielzug 150 zurückgegangen und jetzt in Spielzug 190. Das sind
 > zwei Wege, und das Ende von beiden bleibt. Ein Spielstand aus Spielzug 100 wird nicht aufgehoben: Er liegt auf dem Weg.
 
-- **Im Remake** hat die Ladeliste eine Seite "aufgehoben", sobald es eine gibt. Jede Zeile nennt die Datei, den Herrscher und das Volk, in einer Kampagne stattdessen die Karte. Du lädst
+- **Im Remake** findest du sie auf der Ladeseite unter ORDNER, "Sicherungen". Jede Zeile nennt die Datei, den Herrscher und das Volk, in einer Kampagne stattdessen die Karte. Du lädst
   sie wie jeden anderen Spielstand. Die Sicherungen, auch die von älteren Versionen, stehen am Ende der Liste.
 - **In Classic** liegen sie als `KEPT1.GAM`, `KEPT2.GAM` und so weiter im [Ordner der Spielstände](#wo-die-dateien-liegen). Beende
   das Spiel und kopiere zum Beispiel `KEPT2.GAM` und `KEPT2.GAM.openmoo2` auf die Namen eines freien Platzes, `SAVE9.GAM` und
@@ -117,7 +133,7 @@ Remake macht das auch, wenn du in deiner eigenen Partie einen anderen Weg gegang
 
 ## Spielstände des Originals
 
-Die Seiten zum Laden zeigen auch die Spielstände deines Originalspiels. Beide Modi können sie laden.
+Die Seiten zum Laden zeigen auch die Spielstände deines Originalspiels (im Remake: ORDNER, "Originalspiel"). Beide Modi können sie laden.
 
 | | Classic | Remake |
 | --- | --- | --- |
