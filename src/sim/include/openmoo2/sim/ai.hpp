@@ -85,6 +85,8 @@ struct AiNeeds {
     [[nodiscard]] static constexpr int wanted_freight(int p) noexcept { return place(0x19F24C, 1, p, 0x4B); }
     [[nodiscard]] int u8(int a) const;
     void w8(int a, std::int64_t v);
+    // A number of ships, spies or freighters: `whole` = it stops at 255 instead of beginning again at 0 (#1792).
+    void count8(int a, std::int64_t v, bool whole);
     [[nodiscard]] int i32(int a) const;
     void w32(int a, std::int64_t v);
     void add32(int a, std::int64_t v) { w32(a, static_cast<std::int64_t>(i32(a)) + v); }

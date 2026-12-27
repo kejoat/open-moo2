@@ -27,6 +27,10 @@ void AiNeeds::w8(int a, std::int64_t v) {
     }
 }
 
+void AiNeeds::count8(int a, std::int64_t v, bool whole) {
+    w8(a, whole ? std::min<std::int64_t>(v, 0xFF) : v);
+}
+
 int AiNeeds::i32(int a) const {
     std::uint32_t v = 0;
     for (int k = 3; k >= 0; --k) {
@@ -263,11 +267,11 @@ void Ai::compute_needs(AiNeeds& nm, int p) {
             }
             if (mine < max_sp + 2) {
                 if (static_cast<int>(s_.rng.rnd(100)) <= pl.i8(p, 0x8A8)) {
-                    nm.w8(sneed, nm.u8(sneed) + 1);
+                    nm.count8(sneed, nm.u8(sneed) + 1, r_.whole_numbers);
                 }
             }
             if (pl.u8(p, econ::pKind) == 0 && s_.rng.rnd(2) == 1) {
-                nm.w8(sneed, nm.u8(sneed) + 1);
+                nm.count8(sneed, nm.u8(sneed) + 1, r_.whole_numbers);
             }
             if (nm.u8(sneed) != 0) {
                 const int spy_bonus = pl.i8(p, 0x8A8) > 0 ? 1 : 0;
@@ -294,8 +298,7 @@ void Ai::compute_needs(AiNeeds& nm, int p) {
     const int v = longer ? spare : s16(spare);
     nm.w8(AiNeeds::wanted_freight(p), 0);
     if (v < 0) {
-        const std::int64_t groups = tdiv(4 - v, 5);
-        nm.w8(AiNeeds::wanted_freight(p), longer ? std::min<std::int64_t>(groups, 0xFF) : groups);
+        nm.count8(AiNeeds::wanted_freight(p), tdiv(4 - v, 5), longer || r_.whole_numbers);
     }
     OPENMOO2_LOG_TRACE("sim", "ai needs: empire {}: transports {}, warship strength {}, spies {}, freighters {}", p,
                        nm.u8(tneed), nm.i32(need), nm.u8(sneed), nm.u8(AiNeeds::wanted_freight(p)));
@@ -334,12 +337,13 @@ AiNeeds Ai::compute_empire_needs(const WordTable& strengths) {
                 nm.add32(AiNeeds::ships(owner) + 0x30, hull + 1);
             }
         } else if (kind < 2) {
-            nm.w8(AiNeeds::colony_ships(owner), nm.u8(AiNeeds::colony_ships(owner)) + 1);
+            nm.count8(AiNeeds::colony_ships(owner), nm.u8(AiNeeds::colony_ships(owner)) + 1, r_.whole_numbers);
             if (mode == 1 || mode == 2) {
-                nm.w8(AiNeeds::colony_ships(owner) + 2, nm.u8(AiNeeds::colony_ships(owner) + 2) + 1);
+                nm.count8(AiNeeds::colony_ships(owner) + 2, nm.u8(AiNeeds::colony_ships(owner) + 2) + 1,
+                          r_.whole_numbers);
             }
         } else if (kind < 3) {
-            nm.w8(AiNeeds::transports(owner), nm.u8(AiNeeds::transports(owner)) + 1);
+            nm.count8(AiNeeds::transports(owner), nm.u8(AiNeeds::transports(owner)) + 1, r_.whole_numbers);
         }
     }
     for (int p = s_.num_players - 1; p >= 0; --p) {
