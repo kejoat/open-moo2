@@ -99,7 +99,9 @@ GalaxySettingsScreen::GalaxySettingsScreen(std::shared_ptr<const ConsoleArt> art
     buttons_.enable(kRulesAt, false);
 }
 
-void GalaxySettingsScreen::offer_rules(Accept rules, Bilingual leave_word) {
+void GalaxySettingsScreen::offer_rules(Accept rules, Bilingual leave_word,
+                                       std::function<void(const std::vector<std::string>&)> changed) {
+    changed_ = std::move(changed);
     rules_ = std::move(rules);
     leave_word_ = leave_word;
     buttons_.enable(kRulesAt, rules_ != nullptr);
@@ -347,8 +349,19 @@ Transition GalaxySettingsScreen::key(const InputEvent& e) {
     return Transition::stay();
 }
 
-// Buttons and clicks; a right click shows help or goes back.
+// Whatever changes a setting, the other window hears of it at once: a change here is a choice of the player's as one
+// there.
 Transition GalaxySettingsScreen::handle(const InputEvent& e) {
+    const std::vector<std::string> before = enabled_;
+    Transition out = answer(e);
+    if (changed_ && enabled_ != before) {
+        changed_(enabled_);
+    }
+    return out;
+}
+
+// Buttons and clicks; a right click shows help or goes back.
+Transition GalaxySettingsScreen::answer(const InputEvent& e) {
     look_at_language();
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
