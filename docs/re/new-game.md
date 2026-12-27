@@ -39,7 +39,9 @@ buttons, the version text. The reference composition is `docs/tools/viewer-compo
 - **Idle credits** (issue #144, made; pixel equal at four steps, 2026-12-15; measured with 2 ms screen grabs): a credit roll starts
   **1.8 s after the menu appears** and scrolls up **2 pixels per step, one step every 0.165 s** (three BIOS timer ticks, about 6.07
   steps a second) in the window x 66..354, **y 179..422** (0xB3 to 0x1A6) over the picture (*verified* 2026-12-24; the 298 that stood here was wrong: the pictures of that day had been
-  taken before a row came so far). The text is `CREDITS.LBX` entry 0 (a table of 115 records
+  taken before a row came so far). **Each language has its own credits** (0x81B7C, #1594; *verified* in the running German and French 1.31,
+  2026-12-27): archive `CREDITS`, `GERCRDTS`, `FRECRDTS`, `SPACRDTS`, `ITACRDTS`; font 3 in English, 2 in the others; letter spacing 1, German 2; names at x 194, German 224, French 234,
+  Spanish and Italian 216; German has 59 rows for 57, a round lasts (243 + 14 x rows) / 2 + 12 steps. In English: the text is `CREDITS.LBX` entry 0 (a table of 115 records
   of 127 bytes; record 0 only holds the number of rows, 57): records 1..114 are **57 rows of two records** (record 2 r + 1 = left
   column, 2 r + 2 = right column; empty records are blank). Row j has its top at **y = 422 + 14 j - 2 * step** (step 0 = the roll
   just started; the first grab showed step 1). Texts: font 3 with the letter spacing set to 1, outline style 4 (all sides) in

@@ -35,7 +35,9 @@ enum class DataState : std::uint8_t {
 };
 // Whether `dir` holds an imported game. A folder without manifest but with the archives of a finished game (the
 // player named an installed game folder) is `usable` only when `require_manifest` is false.
-[[nodiscard]] DataState data_state(const std::filesystem::path& dir, bool require_manifest = true);
+// `chosen` = the language the player has chosen for the data: its files count.
+[[nodiscard]] DataState data_state(const std::filesystem::path& dir, bool require_manifest = true,
+                                   DataLanguage chosen = DataLanguage::automatic);
 
 // The same for a data folder; empty for one without archives.
 [[nodiscard]] std::vector<std::string> needed_files_missing(const DataFiles& files);

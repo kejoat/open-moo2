@@ -3,53 +3,20 @@
 // The one-time Classic warning about older English texts, and the interface language of the system.
 #include "openmoo2/content/warnings.hpp"
 
-#include <algorithm>
-#include <cctype>
 #include <format>
 #include <fstream>
 
+#include "openmoo2/content/data_language.hpp"
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/importer.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
 
-#ifdef _WIN32
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#endif
-
 namespace openmoo2::content {
 namespace fs = std::filesystem;
-namespace {
-
-// A locale value that starts with "de", in any case.
-bool starts_with_de(std::string value) {
-    std::ranges::transform(value, value.begin(),
-                           [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
-    return value.starts_with("de");
-}
-
-}  // namespace
 
 UiLanguage ui_language_from_environment() {
-    for (const char* name : {"OPENMOO2_LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"}) {
-        if (const std::string v = environment_variable(name); !v.empty() && v != "C" && v != "POSIX") {
-            return starts_with_de(v) ? UiLanguage::de : UiLanguage::en;
-        }
-    }
-#ifdef _WIN32
-    wchar_t locale[LOCALE_NAME_MAX_LENGTH] = {};
-    if (GetUserDefaultLocaleName(locale, LOCALE_NAME_MAX_LENGTH) > 0) {
-        return (locale[0] == L'd' || locale[0] == L'D') && (locale[1] == L'e' || locale[1] == L'E') ? UiLanguage::de
-                                                                                                    : UiLanguage::en;
-    }
-#endif
-    return UiLanguage::en;
+    return computer_language() == "de" ? UiLanguage::de : UiLanguage::en;
 }
 
 std::string classic_texts_warning_text(UiLanguage language, std::string_view english_texts) {
@@ -94,7 +61,8 @@ bool classic_texts_warning_pending(const fs::path& data_dir) {
     }
 }
 
-std::optional<std::string> peek_classic_texts_warning(const fs::path& data_dir, UiLanguage language) {
+std::optional<std::string> peek_classic_texts_warning(const fs::path& data_dir, UiLanguage language,
+                                                      std::optional<DataLanguage> played) {
     Manifest m;
     try {
         m = read_manifest(data_dir);
@@ -111,18 +79,20 @@ std::optional<std::string> peek_classic_texts_warning(const fs::path& data_dir, 
     if (fs::exists(marker, ec)) {
         return std::nullopt;
     }
-    // A German game on data with German texts shows no English one (#628): nothing to say, and nothing to remember,
-    // so that the notice still comes when English is played.
-    if (language == UiLanguage::de && fs::exists(data_dir / "HGSTRNGS.LBX", ec)) {
-        OPENMOO2_LOG_DEBUG("content", "no Classic text warning: the German texts are played");
+    // A game in another language shows no English text (#628, #1565): nothing to say, and nothing to remember, so that
+    // the notice still comes when English is played. Without `played` the German program stands for a German game.
+    if (played ? *played != DataLanguage::english
+               : language == UiLanguage::de && fs::exists(data_dir / "HGSTRNGS.LBX", ec)) {
+        OPENMOO2_LOG_DEBUG("content", "no Classic text warning: other texts than the English ones are played");
         return std::nullopt;
     }
     OPENMOO2_LOG_DEBUG("content", "Classic text warning due: English texts '{}'", log::untrusted(m.english_texts));
     return classic_texts_warning_text(language, m.english_texts);
 }
 
-std::optional<std::string> take_classic_texts_warning(const fs::path& data_dir, UiLanguage language) {
-    std::optional<std::string> message = peek_classic_texts_warning(data_dir, language);
+std::optional<std::string> take_classic_texts_warning(const fs::path& data_dir, UiLanguage language,
+                                                      std::optional<DataLanguage> played) {
+    std::optional<std::string> message = peek_classic_texts_warning(data_dir, language, played);
     if (message) {
         const fs::path marker = data_dir / std::string(kTextsWarningName);
         std::ofstream out(marker, std::ios::binary | std::ios::trunc);

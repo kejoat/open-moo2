@@ -15,6 +15,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/core/data_language.hpp"
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/font.hpp"
 #include "openmoo2/formats/gfx_error.hpp"
@@ -56,14 +57,28 @@ struct FontSet {
 // codes show those instead. ui::Assets::fonts() gives every screen fonts that went through this.
 [[nodiscard]] FontSet with_composed_umlauts(FontSet fonts, bool german = false);
 
+// The fonts of a language show letters of its own in the place of ASCII signs (docs/re/formats/lbx-text.md "Letters
+// beyond ASCII"): which sign shows which letter, as a Latin-1 code. English: none.
+struct FontLetter {
+    char sign;
+    std::uint8_t latin1;
+};
+[[nodiscard]] std::span<const FontLetter> font_letters(DataLanguage language) noexcept;
+
+// French, Spanish and Italian fonts lack `& < = >` and others, which the remake's own windows write (#1565): this fills
+// free codes of `fonts` with those signs out of the English fonts. use_own_signs(true) makes utf8_to_font_text() take
+// them; ui::Assets switches it for the data that are open.
+[[nodiscard]] FontSet with_own_signs(FontSet fonts, const FontSet& english);
+void use_own_signs(bool on) noexcept;
+
 // UTF-8 to the codes of the fonts above: the six umlauts and the sharp s become their Latin-1 codes (0xC4 0xD6 0xDC
 // 0xE4 0xF6 0xFC 0xDF), dashes and quotes become ASCII, any other non-ASCII character becomes '?'.
 [[nodiscard]] std::string utf8_to_font_text(std::string_view utf8);
 
-// The way back, for a name from the game's data or a save (#298): the codes of the fonts above as UTF-8, with `german`
-// also the ASCII symbols under which the German fonts keep their umlauts. A code the fonts cannot show becomes '?', a
+// The way back, for a name from the game's data or a save (#298): the codes of the fonts above as UTF-8, with the
+// letters that the fonts of this language of the data keep on ASCII signs. A code the fonts cannot show becomes '?', a
 // control code a blank; text that is UTF-8 already (C3 and a second byte) stays, so converting twice is harmless.
-[[nodiscard]] std::string font_text_to_utf8(std::string_view codes, bool german);
+[[nodiscard]] std::string font_text_to_utf8(std::string_view codes, DataLanguage language);
 
 struct TextStyle {
     std::size_t font = 0;                                           // 0..5

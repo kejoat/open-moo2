@@ -46,8 +46,8 @@ TEST_CASE("leader gifts: known technologies are marked, what has no name is left
     const ui::GiftWords mixed =
         ui::gift_words(texts, {.techs = {{.tech = 7, .known = true}, {.tech = 6}}}, Language::english);
     CHECK(mixed.words == english.words);
-    CHECK(ui::gift_tooltip(mixed, false) == "Brings Alpha, Beta (known)");
-    CHECK(ui::gift_tooltip({}, false).empty());
+    CHECK(ui::gift_tooltip(mixed, DataLanguage::english) == "Brings Alpha, Beta (known)");
+    CHECK(ui::gift_tooltip({}, DataLanguage::english).empty());
     for (const ui::GiftWords& nothing :
          {ui::gift_words(texts, {}, Language::english), ui::gift_words({}, gifts, Language::english),
           ui::gift_words(texts, {.government = std::uint8_t{3}}, Language::english)}) {

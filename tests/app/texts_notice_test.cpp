@@ -15,6 +15,7 @@ namespace fs = std::filesystem;
 namespace app = openmoo2::app;
 namespace c = openmoo2::content;
 namespace o = openmoo2::test::older;
+using openmoo2::DataLanguage;
 using openmoo2::Language;
 
 namespace {
@@ -32,8 +33,8 @@ fs::path imported(const std::string& name) {
 }
 
 // What the program does at its start: ask, show, then remember.
-bool start_shows(const fs::path& data, bool classic, Language played) {
-    if (!app::game_start_texts_notice(data, classic, played)) {
+bool start_shows(const fs::path& data, bool classic, DataLanguage played) {
+    if (!app::game_start_texts_notice(data, classic, played, Language::english)) {
         return false;
     }
     CHECK(c::take_classic_texts_warning(data, c::UiLanguage::en).has_value());
@@ -45,24 +46,24 @@ bool start_shows(const fs::path& data, bool classic, Language played) {
 TEST_CASE("texts notice: imported in German, it comes at the first start in English", "[app][import][classic]") {
     const fs::path data = imported("notice-german-first");
     CHECK_FALSE(c::take_classic_texts_warning(data, c::UiLanguage::de).has_value());  // the import screen
-    CHECK_FALSE(start_shows(data, true, Language::german));
-    CHECK_FALSE(start_shows(data, false, Language::english));  // the Remake says nothing
-    CHECK(start_shows(data, true, Language::english));
-    CHECK_FALSE(start_shows(data, true, Language::english));
+    CHECK_FALSE(start_shows(data, true, DataLanguage::german));
+    CHECK_FALSE(start_shows(data, false, DataLanguage::english));  // the Remake says nothing
+    CHECK(start_shows(data, true, DataLanguage::english));
+    CHECK_FALSE(start_shows(data, true, DataLanguage::english));
 }
 
 TEST_CASE("texts notice: said by the import screen in English, never again at a start", "[app][import][classic]") {
     const fs::path data = imported("notice-screen-first");
     CHECK(c::take_classic_texts_warning(data, c::UiLanguage::en).has_value());
-    CHECK_FALSE(start_shows(data, true, Language::english));
+    CHECK_FALSE(start_shows(data, true, DataLanguage::english));
 }
 
 TEST_CASE("texts notice: the tool only reports it, the game still says it once", "[app][import][classic]") {
     const fs::path data = imported("notice-tool");
     CHECK(c::peek_classic_texts_warning(data, c::UiLanguage::en).has_value());
     CHECK(c::peek_classic_texts_warning(data, c::UiLanguage::en).has_value());
-    CHECK(start_shows(data, true, Language::english));
-    CHECK_FALSE(start_shows(data, true, Language::english));
+    CHECK(start_shows(data, true, DataLanguage::english));
+    CHECK_FALSE(start_shows(data, true, DataLanguage::english));
     CHECK_FALSE(c::peek_classic_texts_warning(data, c::UiLanguage::en).has_value());
 }
 
@@ -71,7 +72,17 @@ TEST_CASE("texts notice: a player who only plays in German never sees it", "[app
     CHECK_FALSE(c::peek_classic_texts_warning(data, c::UiLanguage::de).has_value());
     CHECK_FALSE(c::take_classic_texts_warning(data, c::UiLanguage::de).has_value());
     for (int start = 0; start < 3; ++start) {
-        CHECK_FALSE(start_shows(data, true, Language::german));
+        CHECK_FALSE(start_shows(data, true, DataLanguage::german));
     }
-    CHECK(app::game_start_texts_notice(data, true, Language::english).has_value());  // still pending
+    CHECK(app::game_start_texts_notice(data, true, DataLanguage::english, Language::english).has_value());  // pending
+}
+
+TEST_CASE("texts notice: a game in another language than English never needs it (#1565)", "[app][import][classic]") {
+    const fs::path data = imported("notice-french");
+    for (const DataLanguage played :
+         {DataLanguage::german, DataLanguage::french, DataLanguage::spanish, DataLanguage::italian}) {
+        CHECK_FALSE(start_shows(data, true, played));
+        CHECK_FALSE(c::take_classic_texts_warning(data, c::UiLanguage::en, played).has_value());
+    }
+    CHECK(start_shows(data, true, DataLanguage::english));  // nothing was marked as shown
 }

@@ -71,6 +71,13 @@ struct RemakeMainMenu {
     Language language{};  // of their words
 };
 
+// How the credit roll is written: the original has other values for each language (docs/re/new-game.md "Main menu").
+struct CreditStyle {
+    std::size_t font = 3;
+    std::int32_t spacing = 1;
+    std::int32_t names_x = 194;  // left edge of the second column
+};
+
 // Pictures, font and credit rows of the main menu.
 struct MainMenuArt {
     formats::Vga6Palette base_palette{};  // FONTS.LBX palette 5
@@ -81,8 +88,9 @@ struct MainMenuArt {
     // Per button: normal (entry 3 + 3 b), highlighted (+1), disabled (+2).
     std::array<std::array<std::shared_ptr<const render::Sprite>, 3>, kMenuButtons> buttons{};
     std::shared_ptr<const render::FontSet> fonts{};
-    // The credit roll's rows (CREDITS.LBX): the left and the right text of each (the data's own words).
+    // The credit roll's rows: the left and the right text of each (the data's own words), and how they are written.
     std::vector<std::pair<std::string, std::string>> credit_rows{};
+    CreditStyle credit_style{};
     std::shared_ptr<const RemakeMainMenu> remake{};  // null = Classic: the original's six buttons
 };
 
@@ -96,8 +104,8 @@ struct MainMenuArt {
 inline constexpr std::int32_t kCreditStartTicks = 107;           // screen ticks (60 a second) until the first step
 inline constexpr std::int32_t kCreditStepsPer60000Ticks = 6069;  // steps per 60,000 ticks: 6.069 a second
 // The roll runs on in a loop: two cycles measured 87.59 s apart (6.069 steps a second = 531.6 steps; the last row
-// leaves the window with step 521, then the original waits); the remake restarts every 532 steps.
-inline constexpr std::int32_t kCreditCycleSteps = 532;
+// leaves the window with step 521, then the original waits); the remake restarts every 532 steps. A language with more
+// rows (German: 59 for 57) has a longer cycle.
 inline constexpr std::int32_t kCreditRowPitch = 14;
 inline constexpr std::int32_t kCreditFirstRowTop = 422;
 inline constexpr render::ClipRect kCreditClip{66, 179, 354, 422};  // right under the title (#950)
@@ -105,11 +113,12 @@ inline constexpr render::ClipRect kCreditClip{66, 179, 354, 422};  // right unde
 inline constexpr std::int32_t kCreditHiddenTop = 450;
 inline constexpr std::int32_t kCreditFadeRows = 28;
 // Its way is longer by the hidden part and so is its cycle: otherwise the last row would vanish on its way out.
-[[nodiscard]] constexpr std::int32_t credit_cycle_steps(bool behind) noexcept {
-    return kCreditCycleSteps + (behind ? (kCreditHiddenTop - kCreditFirstRowTop) / 2 : 0);
+[[nodiscard]] constexpr std::int32_t credit_cycle_steps(std::size_t rows, bool behind) noexcept {
+    constexpr std::int32_t kGoneBelow = 243, kWait = 11;  // the way of the first row up to the upper edge, in pixels
+    const std::int32_t last = (kGoneBelow + kCreditRowPitch * static_cast<std::int32_t>(rows)) / 2 + 1;
+    return last + kWait + (behind ? (kCreditHiddenTop - kCreditFirstRowTop) / 2 : 0);
 }
 inline constexpr std::int32_t kCreditLeftX = 66;
-inline constexpr std::int32_t kCreditRightX = 194;
 
 // The opening (docs/re/new-game.md "The opening"): the monitor with the buttons moves in from the right edge, one
 // picture per tick of the original's timer. The last picture is the finished menu.

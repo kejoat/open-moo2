@@ -73,7 +73,8 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
     }
     std::unique_ptr<ReplayPlayer> p(new ReplayPlayer());
     Session& s = p->shadow_;
-    s.files = std::make_unique<content::DataFiles>(running.files->dir());
+    s.data_language = running.files->language();
+    s.files = open_data_files(s, running.files->dir());
     if (!s.files->error().empty()) {
         return Unexpected<std::string>{s.files->error()};
     }

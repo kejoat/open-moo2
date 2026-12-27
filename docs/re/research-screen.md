@@ -81,7 +81,7 @@ follows the **position** (15 + p), not the column.
   against a field of cost 80 shows 0, against 250 shows 150.
 - **Unit text** (after the number and a space): chosen by the language byte of the program: 0 (English), 2, 3: the research
   point abbreviation; 1: the German abbreviation; 4: the Italian one. It lives in the EXE (not in any data archive), so the
-  remake keeps a small own table per language (English default); the German and Italian values are *static*, English verified.
+  remake keeps a small own table per language (English default); the German value is FP, the Italian PR (*static*; the PP of before was a misreading, #1590), English verified.
 - **Placeholder**: a field without any selectable app shows one line with the message `BILLTEXT.LBX` number 62 (message
   archives interleave the six languages: entry = 6 x number + language, verified: entry 372 for English). Verified.
 - **Bright app lines.** With the slot's field being the current target (+0x321): the title and the cost use the **target

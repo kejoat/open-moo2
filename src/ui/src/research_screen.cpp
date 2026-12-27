@@ -49,7 +49,7 @@ render::TextStyle text_style(std::size_t font, const ResearchColours& colours) {
 
 std::string_view research_unit_text(unsigned language) noexcept {
     constexpr unsigned kGerman = 1, kItalian = 4;  // only these two differ from the English words in this box
-    return language == kItalian ? "PP" : research_unit(language == kGerman ? kGerman : 0);
+    return research_unit(language == kGerman || language == kItalian ? language : 0);
 }
 
 std::string_view research_roman_numeral(std::uint32_t counter) noexcept {

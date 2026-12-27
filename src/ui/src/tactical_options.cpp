@@ -108,7 +108,7 @@ void draw_tactical_options(Surface& surface, const TacticalOptionsArt& art, cons
 
 // The four shield arc lines from the ship and their letters.
 void draw_tactical_arcs(Surface& surface, const render::FontSet* fonts, render::Point middle, int facing,
-                        int hull_class) {
+                        int hull_class, unsigned language) {
     if (facing < 0 || facing > 15 || hull_class < 0 || hull_class > 5) {
         return;
     }
@@ -132,7 +132,8 @@ void draw_tactical_arcs(Surface& surface, const render::FontSet* fonts, render::
     }
     // The letters: distance from the ship's middle by hull class; with the facing the next one comes to the same place.
     constexpr std::array<std::int32_t, 6> kDistance{15, 22, 25, 30, 33, 33};
-    constexpr std::array<std::string_view, 4> kLetters{"F", "R", "B", "L"};
+    constexpr std::array<std::string_view, 4> kUsual{"F", "R", "B", "L"}, kItalian{"A", "D", "I", "S"};
+    const std::array<std::string_view, 4>& letters = language == 4 ? kItalian : kUsual;
     const std::int32_t r = kDistance[static_cast<std::size_t>(hull_class)];
     const std::int32_t far = r * 23 / 25, near = r * 19 / 50;
     const std::array<render::Point, 4> first{{{r, 0}, {far, -near}, {r, -r}, {near, -far}}};
@@ -142,7 +143,7 @@ void draw_tactical_arcs(Surface& surface, const render::FontSet* fonts, render::
     render::Point at = first[rest];
     for (int k = 0; k < 4; ++k) {
         const auto letter = static_cast<std::size_t>((facing / 4 + k) % 4);
-        render::draw_text(surface.pixels(), *fonts, style, {middle.x + at.x - 2, middle.y + at.y - 3}, kLetters[letter],
+        render::draw_text(surface.pixels(), *fonts, style, {middle.x + at.x - 2, middle.y + at.y - 3}, letters[letter],
                           &map);
         at = {-at.y, at.x};  // a quarter turn clockwise
     }

@@ -31,7 +31,7 @@ struct LeadersExtras {
     bool keys = false;   // N and K switch the two
     bool gifts = false;  // what a leader on offer brings along (#704), at every width
     LiveLanguage language{};
-    bool german_data = false;  // whose letters the names have
+    DataLanguage data_language = DataLanguage::english;  // whose letters the names have
     friend bool operator==(const LeadersExtras&, const LeadersExtras&) = default;
 };
 

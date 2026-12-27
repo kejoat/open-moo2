@@ -10,6 +10,7 @@
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/leader_titles.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 
@@ -38,7 +39,6 @@ constexpr std::size_t kHCrew = 0x8A, kHExtraStar = 0x68, kHAttack = 0x99, kHDefe
                       kHUnknownDestination = 0x9C, kHWeapons = 0x9D, kHSpecials = 0x9E, kHNone = 0x9F;
 constexpr std::size_t kHOfficerEta = 0x12F, kHFleetOf = 0x131;
 constexpr std::size_t kHOutpostShips = 0x102, kHTransports = 0x104, kHColonyShips = 0x106;  // + 1 for more than one
-constexpr std::size_t kHOfficerTitle = 0x110, kHOfficerTitleFemale = 0x182;
 constexpr std::size_t kEShipRank = 776;
 constexpr std::size_t kNameHull = 542, kNameHullPlural = 551;
 constexpr std::int32_t kMaxRank = 5;
@@ -297,6 +297,7 @@ Expected<FleetsTexts, std::string> load_fleets_texts(Assets& assets) {
             error = from.error();
         }
     };
+    t.language = assets.language();
     take(t.fonts, assets.fonts());
     take(t.h, assets.h_strings());
     take(t.e, assets.e_strings());
@@ -319,10 +320,9 @@ Expected<FleetsTexts, std::string> load_fleets_texts(Assets& assets) {
 std::string fleets_officer_name(const FleetsTexts& t, const sim::ShipDetails& d) {
     std::string out = t.e_string(kEShipRank + std::min<std::size_t>(d.officer_level, kMaxRank)) + " " + d.officer_name;
     if (!d.officer_title.empty()) {
-        // Six leaders take the feminine form in the languages that have one.
-        constexpr std::array<std::int16_t, 6> kFemale{10, 22, 34, 37, 39, 60};
-        const bool female = std::ranges::find(kFemale, d.officer) != kFemale.end();
-        out += t.h_string(female ? kHOfficerTitleFemale : kHOfficerTitle) + d.officer_title;
+        out += leader_title_joiner([&t](std::size_t number) { return t.h_string(number); }, d.officer, d.officer_title,
+                                   t.language) +
+               d.officer_title;
     }
     return out;
 }

@@ -329,6 +329,7 @@ Expected<std::shared_ptr<const TacticalArt>, std::string> load_tactical_art(Asse
     }
     if (auto fonts = assets.fonts()) {
         art->fonts = *fonts;
+        art->language = assets.language();
     } else {
         fail(fonts.error());
     }
@@ -587,7 +588,7 @@ void draw_tactical(Surface& surface, const TacticalArt& art, const TacticalSetup
     draw_tactical_effects(surface, art, setup, setup.tick, setup.below);
     draw_tactical_tractors(surface, art, setup);
     if (setup.arcs_at) {
-        draw_tactical_arcs(surface, art.fonts.get(), *setup.arcs_at, setup.arcs_facing, setup.arcs_class);
+        draw_tactical_arcs(surface, art.fonts.get(), *setup.arcs_at, setup.arcs_facing, setup.arcs_class, art.language);
     }
 
     const auto cell_x = [&](std::int32_t x) { return (x - setup.view_x) * kTacticalCell; };
