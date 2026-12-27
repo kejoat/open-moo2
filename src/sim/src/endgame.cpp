@@ -164,7 +164,7 @@ FinalScore Endgame::final_score(int e) const {
     f.percent = race_modifier(e);
     int score = td(static_cast<std::int64_t>(s16(total)) * s16(f.percent) + r_.score_round, 100);
     // With the longer tables the people alone can leave 16 bits: the sum and the score stop at the end (#1764).
-    if (longer_table(s_.ships)) {
+    if (econ::longer_table(s_.ships)) {
         const int sum = s16(f.time) + f.orion + f.conquest + f.tech + f.antares + f.council + f.captured + f.people;
         total = u16(std::clamp(sum, -0x8000, 0x7FFF));
         score = std::clamp(td(static_cast<std::int64_t>(s16(total)) * s16(f.percent) + r_.score_round, 100), -0x8000,

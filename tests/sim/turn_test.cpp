@@ -923,7 +923,8 @@ enum class Bought { building, spy, freighters, ship };
 
 // One colony finishes a bought item in the turn; only the colony step (22), the colony calculation before the income
 // (30) and the economy step (31) run. `trade`: nothing is queued behind, so the colony falls back to trade goods.
-std::int32_t treasury_after(const TurnRules& rules, Bought what, bool trade, TurnState* after = nullptr) {
+std::int32_t treasury_after(const TurnRules& rules, Bought what, bool trade, TurnState* after = nullptr,
+                            bool computer = false) {
     const EconomyRules economy = test::classic_economy_rules();
     EconomyState s = test::make_state(economy_cases::all().front());
     const int owner = s.colonies.i8(0, 0);
@@ -949,6 +950,9 @@ std::int32_t treasury_after(const TurnRules& rules, Bought what, bool trade, Tur
         s.players.w16(owner, 0x326 + 0x5E, 50);
     }
     s.players.w32(owner, kTreasuryAt, 1000);
+    if (computer) {
+        s.players.w8(owner, 0x28, 0);  // not at the computer
+    }
     Economy econ(s, economy);
     econ.all_colony_calculations();
     s.colonies.w16(0, kItem, item);
@@ -1022,7 +1026,7 @@ TEST_CASE("turn: a computer empire's new ship is not free for a second turn with
         TurnRules rules = classic_rules();
         rules.small.fix_economy_step_first = fix;
         TurnState t;
-        treasury_after(rules, Bought::ship, false, &t);
+        treasury_after(rules, Bought::ship, false, &t, true);
         const int owner = t.colonies.i8(0, 0);
         REQUIRE(t.players.u8(owner, 0x28) != 100);
         CHECK(t.ships.u8(1, 0x80) == 0);
