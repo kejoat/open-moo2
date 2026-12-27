@@ -11,6 +11,7 @@
 #include <set>
 #include <variant>
 
+#include "../save/synthetic_save.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/save.hpp"
@@ -147,4 +148,32 @@ TEST_CASE("scouts: ships of real games explore (needs MOO2_LBX_DIR)", "[app][sco
     WARN("games " << games << ", ships sent " << sent << ", orders ended " << done << ", boxes " << told);
     CHECK(games > 0);
     CHECK(sent > 0);
+}
+
+// All ships of a design have one name, and the slot of a lost ship is used again.
+TEST_CASE("scouts: a lost ship is forgotten with the switch off, too (#1469)", "[app][scouts]") {
+    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
+    REQUIRE(parsed.has_value());
+    app::Session session;
+    session.game_mode = save::SidecarMode::modern;
+    session.comforts = ComfortFeatures{};
+    session.viewer = 0;
+    save::Ship& ship = parsed->ships[3];
+    ship.name = "Scout";
+    ship.owner = ship.raw[0x63] = 0;
+    ship.raw[0x11] = 0;
+    // The turn begins with the ship between two stars, lost, or with another one in its place.
+    const auto turn = [&](std::uint8_t mode, bool on) {
+        ship.mode = ship.raw[0x64] = mode;
+        session.save = std::make_shared<const save::SaveFile>(*parsed);
+        session.comforts.scouts = on;
+        (void)app::run_scouts(session);
+        return app::is_scout(session, 3);
+    };
+    session.scouts = {{.empire = 0, .ship = 3, .name = scout_name("Scout")}};
+    CHECK(turn(1, true));
+    CHECK(turn(1, false));  // switched off it waits for the switch
+    CHECK(turn(1, true));
+    CHECK_FALSE(turn(5, false));  // lost
+    CHECK_FALSE(turn(1, true));   // a new ship of the same design
 }
