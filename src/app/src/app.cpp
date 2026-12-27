@@ -6246,6 +6246,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     stack.forget_press();
                     guide.press_lost();
                     tutorial.press_lost();
+                    test_bar.press_lost();
                     break;
                 case platform::EventType::resized:
                     break;

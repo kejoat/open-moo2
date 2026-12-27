@@ -180,6 +180,7 @@ private:
     bool map_key(const InputEvent& event);
     bool text_key(const InputEvent& event);
     Transition back();
+    Transition leave();
     Transition play();
     void take_star(int star);
     void set_field(const editor::Task& value, editor::FieldKind field);
