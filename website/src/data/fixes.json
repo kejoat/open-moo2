@@ -8347,7 +8347,7 @@
 				"doc": "docs/re/hotseat.md"
 			},
 			"issue": 1384,
-			"commit": null,
+			"commit": "142dbacad",
 			"built": "2026-12-26",
 			"history": [
 				{
@@ -11517,7 +11517,7 @@
 				"ref": "R140"
 			},
 			"issue": 1285,
-			"commit": null,
+			"commit": "753e26256",
 			"built": "2026-12-26",
 			"history": [
 				{
@@ -11916,7 +11916,7 @@
 				"ref": "160"
 			},
 			"issue": 1233,
-			"commit": null,
+			"commit": "61ef69f3c",
 			"built": "2026-12-26",
 			"history": [
 				{
@@ -12218,7 +12218,7 @@
 				"ref": "Q24"
 			},
 			"issue": 1226,
-			"commit": null,
+			"commit": "5334c24c6",
 			"built": "2026-12-26",
 			"history": [
 				{
@@ -12283,7 +12283,7 @@
 				"ref": "Q25"
 			},
 			"issue": 1227,
-			"commit": null,
+			"commit": "71577ecaf",
 			"built": "2026-12-26",
 			"history": [
 				{
