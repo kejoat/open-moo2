@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <memory>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -26,6 +27,7 @@
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/titled_box.hpp"
 
 using namespace openmoo2;
@@ -318,4 +320,151 @@ TEST_CASE(
         CHECK(stopped.find('?') == std::string::npos);
         CHECK(ui::titled_box_pages(**fonts, stopped).size() == 1);
     }
+}
+
+namespace {
+// Two maps; the script fails on the first one, which is won after two turns, and greets on the second.
+std::shared_ptr<const campaign::Package> two_maps() {
+    auto files = campaign::read_folder(kSamples / "one-map");
+    REQUIRE(files.has_value());
+    for (auto& [name, text] : files->files) {
+        if (name != "campaign.json") {
+            continue;
+        }
+        const auto station = [&text](const char* id) {
+            return text.rfind('{', text.find("\"id\": \"" + std::string{id}));
+        };
+        const std::size_t from = station("colony"), to = station("home");
+        REQUIRE((from != std::string::npos && to != std::string::npos && from < to));
+        const auto map = [](const std::string& id, const std::string& next) {
+            return R"({ "id": ")" + id + R"(", "kind": "map", "title": "colony.title",
+"galaxy": { "source": "generated", "seed": 1207, "size": 0, "age": 1, "tech_level": 1 },
+"empires": [{ "id": "player", "control": "human" }, { "id": "rival", "control": "computer" }],
+"goals": [{ "id": "wait", "need": "required", "points": 10, "when": { "is": "turn_reached", "turn": 2 } }], "links": [{ "on": "won", "to": ")" +
+                   next + R"(" }] },
+)";
+        };
+        text = text.substr(0, from) + map("one", "two") + map("two", "home") + text.substr(to);
+        text = test::with(text, "\"start\": \"colony\"", "\"start\": \"one\"");
+        text = test::with(text, "\"nodes\": [", "\"script\": \"script/main.lua\",\n\"nodes\": [");
+    }
+    files->files.emplace_back("script/main.lua", R"lua(
+        on("turn_end", function() if game.map() == "one" then error("x") end end)
+        on("turn_start", function() if game.map() == "two" then act.set_flag("warned", true) end end))lua");
+    std::ranges::sort(files->files);
+    const auto package = campaign::open_package(*files);
+    INFO((package ? std::string{} : campaign::sentences_of(package.error())));
+    REQUIRE(package.has_value());
+    return *package;
+}
+
+// Reads every box until another screen is on top; its name.
+std::string read_on(Program& p) {
+    for (int n = 0; n < 200; ++n) {
+        if (dynamic_cast<const ui::TitledBoxScreen*>(p.stack.top()) != nullptr) {
+            p.press(ui::Key::enter);
+        } else if (p.shown() == "galaxy-map" && app::campaign_map_ended(p.session)) {
+            p.stack.tick();
+        } else if (p.shown() != "campaign-script") {
+            break;
+        } else {
+            p.stack.tick();
+        }
+    }
+    return p.shown();
+}
+}  // namespace
+
+TEST_CASE("campaign script: after a script that stopped the next map asks and begins with it (needs MOO2_LBX_DIR)",
+          "[app][campaign][script][saves][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("campaign-script-maps");
+    fs::create_directories(root);
+    const auto package = two_maps();
+    {
+        Program p(dir, root);
+        app::allow_script(p.session, *package, false);
+        REQUIRE(app::start_campaign(p.options, p.session, package, campaign::Level::normal).has_value());
+        p.end_turn();
+        CHECK(p.session.campaign->script.gone());
+        REQUIRE(app::save_to_slot(p.session, 3, "one").empty());
+    }
+    // Loads a slot with a player who has not said yes, and ends the map when it is not over yet.
+    const auto finish = [](Program& q, const std::string& slot) {
+        auto game = app::load_game(q.options, q.session, app::game_save_path(q.session, q.session.save_dir, slot));
+        INFO((game ? std::string{} : game.error()));
+        REQUIRE(game.has_value());
+        q.stack.request(std::move(*game).transition());
+        CHECK(q.shown() == "galaxy-map");  // the script does not run on this map: nothing to ask
+        if (!app::campaign_map_ended(q.session)) {
+            q.end_turn();
+            q.session.pending_reports.clear();
+            auto map = app::build_galaxy_map(q.session, "test");
+            REQUIRE(map.has_value());
+            app::arm_campaign_end(q.session, **map);
+            q.stack.reset(std::move(*map));
+        }
+        REQUIRE(app::campaign_map_ended(q.session));
+        CHECK(read_on(q) == "confirm-box");
+    };
+    {
+        Program no(dir, root);
+        finish(no, "SAVE3");
+        no.press(ui::Key::escape);
+        CHECK(no.shown() == "main-menu");
+        CHECK_FALSE(no.session.campaign);
+    }
+    // The finished map is still there; now with a yes.
+    Program yes(dir, root);
+    finish(yes, "SAVE10");
+    yes.press(ui::Key::enter);
+    REQUIRE(yes.shown() == "galaxy-map");
+    REQUIRE(yes.session.campaign);
+    CHECK(yes.session.campaign->run.station == "two");
+    CHECK(yes.session.campaign->script.runs());
+    CHECK(yes.session.campaign->state.variables[0] == 1);  // it heard of the first turn
+}
+
+TEST_CASE("campaign script: the question can be seen as the first screen of the program (needs MOO2_LBX_DIR)",
+          "[app][campaign][script][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("campaign-script-seen");
+    fs::create_directories(root);
+    const auto package = sample("the-ledger");
+    Program p(dir, root);
+    app::allow_script(p.session, *package, false);
+    REQUIRE(app::start_campaign(p.options, p.session, package, campaign::Level::normal).has_value());
+    REQUIRE(app::save_to_slot(p.session, 3, "loan").empty());
+    Program q(dir, root);
+    q.options.load = content::to_utf8(app::game_save_path(q.session, root, "SAVE3"));
+    auto first = app::open_galaxy_map(q.options, q.session);
+    REQUIRE(first.has_value());
+    ui::ScreenStack stack;
+    stack.set_fade_speed(0);
+    stack.push(std::move(*first));
+    for (int n = 0; n < 5 && stack.top()->name() != "confirm-box"; ++n) {
+        stack.tick();
+    }
+    REQUIRE(stack.top()->name() == "confirm-box");
+    ui::Surface surface;  // as new as at the start of the program: its palette is black
+    stack.draw(surface);
+    const formats::Palette colours = surface.rgb_palette();
+    std::set<std::uint8_t> bright;
+    for (std::int32_t y = 0; y < surface.height(); ++y) {
+        for (std::int32_t x = 0; x < surface.width(); ++x) {
+            const std::uint8_t index = surface.pixels().at({x, y});
+            const auto& c = colours.colors[index];
+            if (c.r > 100 || c.g > 100 || c.b > 100) {
+                bright.insert(index);
+            }
+        }
+    }
+    CHECK(bright.size() > 10);                                             // the box, its buttons and the letters
+    CHECK(colours.colors[surface.pixels().at({0, 0})] == formats::Rgb{});  // on black
 }

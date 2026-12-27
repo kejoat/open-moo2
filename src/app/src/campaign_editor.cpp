@@ -169,6 +169,8 @@ ui::Transition back_to_desk(const Options& options, Session& session, const std:
 }
 
 // Plays the campaign as it is now. It leaves no trace, so nothing of it can be taken for a real run.
+// A script cannot be written here, so one that is there came with somebody's files: it is asked for once at a desk, and
+// whoever then works on it is not asked after every change (#159).
 ui::Transition start_test(const Options& options, Session& session, const std::shared_ptr<ui::EditorDesk>& desk) {
     const auto tell = [&](const std::string& text) {
         return show_campaign_boxes(session, {{campaign_words(session, "Campaign", "Kampagne"), text}}, {});
@@ -183,7 +185,15 @@ ui::Transition start_test(const Options& options, Session& session, const std::s
     auto test = std::make_shared<campaign::Package>(**package);
     test->campaign.saving = campaign::Saving::never;
     const std::string id = test->campaign.id;
-    allow_script(session, *test, false);  // it is the player's own: no question after every change (#159)
+    if (!desk->script_known && !script_allowed(session, *test)) {
+        auto question = ask_for_script(session, *test, [&options, &session, desk](bool yes) {
+            desk->script_known = yes;
+            return yes ? start_test(options, session, desk) : ui::Transition::stay();
+        });
+        return question ? std::move(*question) : tell(question.error());
+    }
+    desk->script_known = true;
+    allow_script(session, *test, false);
     auto started = start_campaign(options, session, std::move(test), campaign::Level::normal);
     if (!started) {
         return tell(started.error());

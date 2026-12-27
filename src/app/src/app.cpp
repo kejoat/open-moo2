@@ -3499,7 +3499,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     GameEnd end = check_game_end(*state, rules);
     // In a campaign its goals decide instead (#620).
     std::optional<CampaignTurn> campaign = campaign_turn(session, *state, end, rules, script.get());
-    if (const std::string fault = script ? script->fault(session) : std::string{}; !fault.empty()) {
+    if (const std::string fault = script ? script->refusal(session) : std::string{}; !fault.empty()) {
         return fault;  // before anything of this turn reaches the session: it did not happen
     }
     if (campaign && (campaign->step.game_changed || !before->campaign_marks.empty())) {

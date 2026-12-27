@@ -205,7 +205,7 @@ std::string goals_text(const Session& session, const CampaignGame& game, const W
                    (progress.empty() ? "" : std::format(" ({})", progress));
         }
     }
-    if (usual) {  // the game's own victories, beside the goals of the author
+    if (usual || game.script.gone()) {  // the game's own victories, beside the goals of the author
         const bool alone = std::ranges::none_of(map.goals, &campaign::Goal::required);
         alone ? head("The map is won when:", "Die Karte ist gewonnen, wenn:")
               : head("The map is also won when:", "Die Karte ist auch gewonnen, wenn:");

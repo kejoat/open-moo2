@@ -363,6 +363,8 @@ struct Session {
     std::function<Expected<ui::Transition, std::string>(const std::shared_ptr<const campaign::Package>&,
                                                         const campaign::Run&)>
         enter_station{};
+    int script_misses =
+        0;  // turns behind each other that did not count because this PC could not run the script (#159)
     // The empire whose election the human accepted, -1 = none: in the original's memory only, not in a save.
     int council_winner = -1;
     // The saves written or loaded for the running game that need no look before they are written over (#580).
@@ -383,6 +385,7 @@ struct Session {
         scouts.clear();
         seats.reset();
         campaign.reset();
+        script_misses = 0;
         pending_landing.reset();
         pending_reports.clear();
         pending_news.clear();

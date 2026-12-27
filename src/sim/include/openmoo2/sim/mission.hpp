@@ -8,7 +8,7 @@
 // Numbers only: the campaign's ids, texts and values per difficulty are resolved by the layer above
 // (campaign/campaign.hpp). Nothing here draws random numbers; a game without a campaign never comes here.
 #include <cstdint>
-#include <span>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -141,7 +141,9 @@ struct Mission {
     int human = 0;
     int difficulty = 1;               // 0 easy, 1 normal, 2 hard
     bool usual_victory_wins = false;  // the game's own victories win the map; else they do not end it
-    int groups = 0;                   // ship groups the orders name
+    // They win it as well, but nobody loses it by them: a map whose script has ended (#159) can always be finished.
+    bool usual_victory_too = false;
+    int groups = 0;  // ship groups the orders name
     std::vector<CampaignDesign> designs{};
     std::vector<MissionVariable> variables{};
     std::vector<CampaignOrder> at_start{};
@@ -264,10 +266,10 @@ void settle_mission(const Mission& mission, MissionState& state);
 MissionStep begin_mission(TurnState& game, const Mission& mission, MissionState& state,
                           const TurnRules* rules = nullptr);
 // After a whole turn: events in their order, goals, failures, the end of the human's empire. When a victory and a
-// defeat fall together the victory counts. Does nothing once the map has a result. `first` = orders that a script gave
-// during the battles of the turn: they come before everything else.
+// defeat fall together the victory counts. Does nothing once the map has a result. `first` comes before everything
+// else: what a script ordered during the battles of the turn.
 MissionStep evaluate_mission(TurnState& game, const Mission& mission, MissionState& state,
                              UsualEnd usual = UsualEnd::none, const TurnRules* rules = nullptr,
-                             std::span<const CampaignOrder> first = {});
+                             const std::function<void(MissionStep& step)>& first = {});
 
 }  // namespace openmoo2::sim

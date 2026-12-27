@@ -56,7 +56,7 @@ FIELD_READ = {
     ("include/openmoo2/app/app.hpp", "Session"): (7, "the fields and the questions"),
     ("src/app.cpp", "make_sidecar"): (2, "writes the mode into the save"),
     ("src/app.cpp", "run_once"): (2, "takes over the mode of the start parameter"),
-    ("src/app.cpp", "open_galaxy_map"): (4, "takes a save of the original over into the Remake"),
+    ("src/app.cpp", "open_saved_game"): (4, "takes a save of the original over into the Remake"),
     ("src/new_game.cpp", "start_new_game"): (1, "writes the mode into the save"),
     ("src/save_slots.cpp", "RunningGame"): (4, "puts the game back when a load has failed"),
 }

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The same script gives the same lines and the same number of instructions on every system: compared with a recorded
-// file. When it is another one, what came out is in determinism.actual in the build folder of the tests, for a comparison
-// line by line.
+// file. When it is another one, what came out is in determinism.actual in the build folder of the tests, for a
+// comparison line by line.
 #include <catch2/catch_test_macros.hpp>
 #include <cfenv>
 #include <clocale>

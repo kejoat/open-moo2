@@ -230,7 +230,7 @@ Campaigns that somebody writes by hand; only `numbers` needs game data. Page: [`
 ### campaign check
 
 `openmoo2-tool --json campaign check FOLDER [--language en|de]`. Reads only. `data` when the campaign can be played: `id`, `version`, `title`, `stations` (number), `sha256`,
-`script` (`null`, or an object: `bytes`, `events` (list), `trials`, `most_instructions`; the script is run for it, in its closed room),
+`script` (`null`, or an object: `bytes`, `events` (list), `trials`, `cut_short` (not every function was tried on every map), `most_instructions`; the script is run for it, in its closed room),
 `warnings` (list of objects: `file`, `line`, `station`, `text`). A mistake is the error `bad-campaign` (exit 1) with every sentence in `message`, one to a line.
 
 ### campaign stars

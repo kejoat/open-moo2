@@ -86,7 +86,8 @@ void check_script(const Campaign& campaign, const PackageFiles& files, std::vect
         return;
     }
     if (text == nullptr) {
-        problems.push_back({.file = std::string{kScriptFile},
+        problems.push_back({.warning = from == FilesFrom::save,  // the saved game goes on without it
+                            .file = std::string{kScriptFile},
                             .text = "campaign.json names it, but the file is missing",
                             .text_de = "campaign.json nennt es, aber die Datei fehlt"});
     } else if (const std::string why = scripting::check_script_text(*text); !why.empty()) {

@@ -1246,7 +1246,8 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## 0123456789abcdef:133795812000000000
 #game_declined_states =
 
-## The scripts of campaigns that you have allowed to run, by the check number of their text; every other one asks first.
+## The scripts of campaigns that you have allowed to run, by the check number of their text; every other one
+## asks first.
 ## Values: written by the program, or empty. Default: empty. Example: campaign_scripts_allowed =
 ## 0123456789abcdef0123456789abcdef
 #campaign_scripts_allowed =
