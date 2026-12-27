@@ -4876,8 +4876,8 @@ void set_console_shows_errors(bool shown) noexcept {
 static int run_once(const Options& cli_options, bool& restart_after_import, Options& restart_options) {
     // The comfort settings (#161) of the configuration file, then the command line on top. main_entry() names the file;
     // none = the defaults, so tests never depend on or change the user's settings.
-    SettingsFile settings(content::from_utf8(cli_options.settings_file),
-                          content::from_utf8(cli_options.settings_older));
+    SettingsFile settings(content::from_utf8(cli_options.settings_file), content::from_utf8(cli_options.settings_older),
+                          cli_options.settings_older_counts);
     const std::filesystem::path& settings_file = settings.path();
     ComfortSettings stored = default_comfort_settings();
     std::vector<ConfigMistake> settings_mistakes;
