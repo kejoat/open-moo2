@@ -9,6 +9,7 @@
 #include "openmoo2/ui/button_words.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/wide_columns.hpp"
+#include "text_edit_draw.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -388,8 +389,12 @@ void draw_ship_design(Surface& surface, const ShipDesignArt& art, const sim::Shi
 
     // The name field.
     if (!look.behind_box) {
-        print(surface, fonts, make_style(4, kBottom, 2), 28, 24,
-              look.typing ? *look.typing + (look.cursor ? "_" : "") : view.name);
+        const render::TextStyle name = make_style(4, kBottom, 2);
+        if (look.typing) {
+            draw_edited_name(surface, fonts, name, {28, 24}, *look.typing, look.edit, look.cursor);
+        } else {
+            print(surface, fonts, name, 28, 24, view.name);
+        }
     }
 
     // Panel 1: drive and armour.

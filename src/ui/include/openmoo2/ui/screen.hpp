@@ -29,6 +29,7 @@ namespace openmoo2::ui {
 class FrameSides;
 struct GuideAsk;
 struct GuideAnswer;
+struct TextTools;
 
 class Screen;
 
@@ -204,6 +205,9 @@ public:
     // Its text is the Remake's own (UTF-8, type_into), so umlauts go in as they are; else it is a name of the game in
     // the codes of its fonts.
     [[nodiscard]] virtual bool takes_umlauts() const noexcept { return false; }
+    // By the screen stack before each input: what the fields of the Remake work with (text_edit.hpp); null in Classic,
+    // where names are typed as in the original.
+    void set_text_tools(const TextTools* tools) noexcept { text_tools_ = tools; }
     // It wants every small step of a touch pad (InputEvent::wheel_part), also those that make no whole row (`wheel` 0).
     [[nodiscard]] virtual bool takes_wheel_parts() const noexcept { return false; }
     // An opaque screen paints every pixel of the surface, so the screens below it are not drawn. Popups return false.
@@ -430,6 +434,7 @@ protected:
     // The other kind of pointer is shown from now on: another point of it may count.
     virtual void pointer_changed() {}
     [[nodiscard]] bool system_pointer() const noexcept { return system_pointer_; }
+    [[nodiscard]] const TextTools* text_tools() const noexcept { return text_tools_; }
     // A screen inside this one gets the same canvas.
     void share_canvas(Screen& inner) const { inner.set_canvas(wide() ? canvas_ : whole_, boxes_, chosen_); }
 
@@ -442,6 +447,7 @@ protected:
     [[nodiscard]] bool held_by_box() const noexcept { return held_map_; }
 
 private:
+    const TextTools* text_tools_ = nullptr;
     bool system_pointer_ = false;
     bool fading_out_ = false;
     std::optional<LiveBox> box_above_{};

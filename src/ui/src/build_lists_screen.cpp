@@ -10,6 +10,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/text_input.hpp"
+#include "text_edit_draw.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -599,6 +600,13 @@ void BuildListEditScreen::step(const InputEvent& e) {
     (left ? all_scroller_ : item_scroller_).show(focus);
 }
 
+// The line the name is typed into, behind its word.
+static constexpr std::string_view kNameWord = "Name: ";
+static FieldPlace name_place(const TextWidth& width) {
+    const std::int32_t word = width(kNameWord);
+    return {{kPanel.at.x + kTextLeft + word, line_top(0) + kTextDown}, kPanel.rect().w - 2 * kTextLeft - word};
+}
+
 // Typing the name; Tab goes on to the two lists and back; Escape cancels, Enter accepts.
 Transition BuildListEditScreen::type(const InputEvent& e) {
     if (part_ != Part::name && (moves_row(e.key) || e.key == Key::space)) {
@@ -616,7 +624,7 @@ Transition BuildListEditScreen::type(const InputEvent& e) {
         case Key::enter:
             return press(2);
         default:
-            type_into(list_.name, e, kBuildListNameMax);  // umlauts too; whole characters only
+            edit_.key(list_.name, e, own_text_rule(text_tools(), kBuildListNameMax), text_tools());
             break;
     }
     buttons_.enable(2, !tidy_build_list_name(list_.name).empty());
@@ -627,6 +635,14 @@ Transition BuildListEditScreen::type(const InputEvent& e) {
 Transition BuildListEditScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return type(e);
+    }
+    const render::FontSet* fonts = art_.metal ? art_.metal->fonts.get() : nullptr;
+    const FieldPlace line = name_place(look_width(fonts, kLit));
+    if (edit_.mouse(e, line.field(), list_.name, [&](render::Point at) {
+            return typed_line_at(line, list_.name, edit_, look_width(fonts, kLit), at);
+        })) {
+        part_ = Part::name;
+        return Transition::stay();
     }
     const bool held = buttons_.active();
     if (const auto clicked = buttons_.handle(e)) {
@@ -689,9 +705,8 @@ void BuildListEditScreen::draw(Surface& surface) {
     draw_frame(painter, art, german ? "Bauvorlage" : "Build list", 0);
     const std::int32_t left = kPanel.at.x + kTextLeft;
     const std::int32_t right = kPanel.at.x + kItemLeft;
-    painter.text(kLit, {left, line_top(0) + kTextDown},
-                 "Name: " + tail_fitting(painter, kLit, list_.name + "_",
-                                         kPanel.rect().w - 2 * kTextLeft - painter.width(kLit, "Name: ")));
+    painter.text(kLit, {left, line_top(0) + kTextDown}, kNameWord);
+    draw_typed_line(painter, kLit, name_place(look_width(art.fonts.get(), kLit)), list_.name, edit_);
     painter.text(kHeading, {left, line_top(1) + kTextDown}, german ? "Alles, was es gibt" : "All there is");
     painter.text(kHeading, {right, line_top(1) + kTextDown},
                  german ? "Diese Vorlage, der Reihe nach" : "This list, in order");

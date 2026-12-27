@@ -16,7 +16,8 @@ namespace openmoo2 {
 // The order is the order of the editor's choice and of the file.
 enum class NoteSign : std::uint8_t { attack, defend, settle, avoid, own };
 inline constexpr std::size_t kNoteSignCount = 5;
-inline constexpr std::size_t kNoteTextMax = 60;     // bytes of UTF-8
+inline constexpr std::size_t kNoteTextMax =
+    240;  // bytes of UTF-8 (60 up to batch 148, whose programs cut a longer one)
 inline constexpr std::uint16_t kNoteStarMax = 999;  // more than any galaxy of the Remake has
 
 struct MapNote {
@@ -35,7 +36,8 @@ struct MapNote {
 // The notes of one empire, sorted by star.
 class MapNotes {
 public:
-    // Replaces the note of the star; control characters become blanks, a long text is cut on a character border.
+    // Replaces the note of the star; control characters but the line break become blanks, a long text is cut on a
+    // character border.
     void set(MapNote note);
     void erase(std::uint16_t star);
     [[nodiscard]] const MapNote* at(std::uint16_t star) const noexcept;

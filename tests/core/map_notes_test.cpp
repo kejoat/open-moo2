@@ -23,14 +23,14 @@ TEST_CASE("map notes: one note per star, sorted, replaced and removed", "[core][
     CHECK(notes.at(7) == nullptr);
 }
 
-TEST_CASE("map notes: a text is one line of at most the limit, cut on a character border", "[core][notes]") {
+TEST_CASE("map notes: a text has at most the limit, cut on a character border", "[core][notes]") {
     MapNotes notes;
     std::string text(kNoteTextMax - 1, 'a');
     text += "ü";  // two bytes: the second would be over the limit
     notes.set({.star = 1, .text = text});
     CHECK(notes.at(1)->text == std::string(kNoteTextMax - 1, 'a'));
-    notes.set({.star = 1, .text = "a\nb"});
-    CHECK(notes.at(1)->text == "a b");
+    notes.set({.star = 1, .text = " \na\tb\nc\n "});
+    CHECK(notes.at(1)->text == "a b\nc");
 }
 
 TEST_CASE("map notes: the lines of the save give the same notes back, bad lines are left out", "[core][notes]") {
@@ -46,4 +46,21 @@ TEST_CASE("map notes: the lines of the save give the same notes back, bad lines 
         CHECK_FALSE(read.add_line(bad));
     }
     CHECK(read == notes);
+}
+
+TEST_CASE("map notes: line breaks and backslashes come back from the lines of the save (#1459)", "[core][notes]") {
+    for (const char* text : {"a\nb", "a\n\nb", "a\\nb", "a\\\\b", "\\", "a\\\nb", "c:\\new\\x", "\\\\n"}) {
+        CAPTURE(text);
+        MapNotes notes;
+        notes.set({.star = 5, .text = text});
+        const auto lines = notes.to_lines();
+        REQUIRE(lines.size() == 1);
+        CHECK(lines[0].find('\n') == std::string::npos);
+        MapNotes read;
+        CHECK(read.add_line(lines[0]));
+        CHECK(read == notes);
+    }
+    MapNotes old;  // a note of an earlier version with a backslash of its own
+    CHECK(old.add_line("5 own a\\b"));
+    CHECK(old.at(5)->text == "a\\b");
 }

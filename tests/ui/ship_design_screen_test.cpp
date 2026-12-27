@@ -10,6 +10,7 @@
 #include <optional>
 #include <utility>
 
+#include "field_stack.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "speed_fixture.hpp"
 #include "width_change.hpp"
@@ -796,4 +797,35 @@ TEST_CASE("height change: the ship design screen", "[ui][tall]") {
     painted->background = test::patterned_painting();
     test::check_height_change([&] { return std::make_unique<ui::ShipDesignScreen>(editor(), painted); },
                               ui::kDesignLargest);
+}
+
+TEST_CASE("ship design screen: the name is a text field in the Remake, in Classic as before (#1459)",
+          "[ui][ship_design][text-edit]") {
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        auto art = std::make_shared<ui::ShipDesignArt>();
+        auto fonts = std::make_shared<render::FontSet>();
+        fonts->faces[4].advance.fill(6);  // and 2 between the letters
+        art->fonts = fonts;
+        test::FieldStack f(classic);
+        auto& s = f.open<ui::ShipDesignScreen>(editor(), art);
+        f.click({60, 25});
+        REQUIRE(s.typing());
+        f.type("bcl");
+        f.key(ui::Key::left);
+        f.key(ui::Key::left);
+        f.type("1");  // the number of a design slot, L clears the parts: letters here
+        CHECK(*s.typing() == (classic ? "Abcl1" : "Ab1cl"));
+        f.clipboard = std::string(100, 'w');
+        f.ctrl('v');
+        CHECK(s.typing()->size() <= 14);
+        CHECK((s.typing()->find('w') != std::string::npos) == !classic);
+        f.key(ui::Key::backspace);  // it is full
+        f.click({28 + 8, 25});
+        f.type("z");
+        CHECK((s.typing()->substr(0, 2) == "Az") == !classic);
+        f.key(ui::Key::escape);
+        CHECK_FALSE(s.typing());
+        CHECK(s.design().name() == "A");
+    }
 }

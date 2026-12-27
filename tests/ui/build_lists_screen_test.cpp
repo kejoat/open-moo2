@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "field_stack.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 
 using namespace openmoo2;
@@ -259,4 +260,22 @@ TEST_CASE("build targets: the arrows and Space mark single colonies (#1352)", "[
     CHECK(screen.chosen() == std::vector<std::uint16_t>{0, 2, 39});
     screen.handle(key(ui::Key::space));
     CHECK(screen.chosen() == std::vector<std::uint16_t>{0, 2});
+}
+
+TEST_CASE("build list editor: the name is a text field, Tab still leads to the lists (#1459)",
+          "[ui][build-lists][text-edit]") {
+    test::FieldStack f(false);
+    auto& edit = f.open<ui::BuildListEditScreen>(art(), BuildList{"ore", {}, {1}}, Items{}, [](BuildList) {});
+    f.key(ui::Key::home);
+    f.type("C");
+    CHECK(edit.list().name == "Core");
+    f.ctrl('a');
+    f.clipboard = "Who?\n";
+    f.ctrl('v');
+    CHECK(edit.list().name == "Who?");
+    f.key(ui::Key::tab);
+    f.key(ui::Key::home);  // the list's now
+    f.key(ui::Key::space);
+    CHECK(edit.list().name == "Who?");
+    CHECK(edit.list().items.size() == 2);
 }

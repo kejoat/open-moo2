@@ -11,6 +11,7 @@
 #include "metal_list.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/text_input.hpp"
+#include "text_edit_draw.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -24,7 +25,16 @@ constexpr std::int32_t kRuleDown =
 constexpr std::int32_t kKindX = 34, kNameX = 100, kDetailRight = kScrollLeft - 8;
 constexpr std::int32_t kNameWidth = 200;
 
+// The line the name is typed into.
+FieldPlace query_place() noexcept {
+    return {{kFindPanel.at.x + kNameX, kFindPanel.at.y + kMetalFirstRow + 4}, kDetailRight - kNameX};
+}
+
 }  // namespace
+
+render::Rect FindScreen::search_field() noexcept {
+    return query_place().field();
+}
 
 // The word for a kind of entry.
 std::string_view find_kind_word(FindKind kind, Language language) noexcept {
@@ -125,7 +135,8 @@ std::optional<std::size_t> FindScreen::row_at(render::Point at) const noexcept {
 Transition FindScreen::key(const InputEvent& e) {
     constexpr auto kPage = static_cast<std::size_t>(kFindRowsVisible) - 1;
     const std::size_t last = shown_.empty() ? 0 : shown_.size() - 1;
-    switch (e.key) {
+    const bool marks = e.shift && (e.key == Key::home || e.key == Key::end);  // the letters, not the list
+    switch (marks ? Key::other : e.key) {
         case Key::escape:
             OPENMOO2_LOG_DEBUG("ui", "find: closed by escape");
             return Transition::pop();
@@ -150,7 +161,8 @@ Transition FindScreen::key(const InputEvent& e) {
             focus_ = last;
             break;
         default:
-            if (type_into(query_, e, kFindNameMax)) {
+            if (edit_.key(query_, e, own_text_rule(text_tools(), kFindNameMax), text_tools()) ==
+                TextEdit::Did::changed) {
                 refilter();
             }
             return Transition::stay();
@@ -163,6 +175,12 @@ Transition FindScreen::key(const InputEvent& e) {
 Transition FindScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
+    }
+    if (edit_.mouse(e, query_place().field(), query_, [this](render::Point at) {
+            return typed_line_at(query_place(), query_, edit_,
+                                 look_width(art_ ? art_->fonts.get() : nullptr, metal_list::kLit), at);
+        })) {
+        return Transition::stay();
     }
     const bool held = buttons_.active();
     if (buttons_.handle(e)) {
@@ -219,8 +237,7 @@ void FindScreen::draw(Surface& surface) {
     const std::int32_t line = panel.at.y + kMetalFirstRow + 4;
     constexpr Bilingual kName{"Name:", "Name:"};
     painter.text(metal_list::kLabel, {panel.at.x + kKindX, line}, kName.in(language_));
-    painter.text(metal_list::kLit, {panel.at.x + kNameX, line},
-                 tail_fitting(painter, metal_list::kLit, query_ + "_", kDetailRight - kNameX));
+    draw_typed_line(painter, metal_list::kLit, query_place(), query_, edit_);
     draw_metal_rule(painter, art, panel, panel.at.y + kMetalFirstRow + kMetalRowPitch + 6);
 
     for (std::size_t v = 0; v < kFindRowsVisible; ++v) {

@@ -17,6 +17,7 @@
 #include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/text_edit.hpp"
 
 namespace openmoo2::ui {
 
@@ -62,8 +63,15 @@ public:
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     // A row or line counts where the button is let go (docs/re/input-fields.md): the whole screen is one field.
-    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_, scroller_); }
-    [[nodiscard]] bool drag_from(render::Point press) const override { return scroller_.track().contains(press); }
+    // In the line of the name the mouse sets the cursor and marks letters.
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
+        std::vector<HeldButton> out = held_list(buttons_, scroller_);
+        out.insert(out.begin(), HeldButton{.field = search_field(), .own = true});
+        return out;
+    }
+    [[nodiscard]] bool drag_from(render::Point press) const override {
+        return scroller_.track().contains(press) || search_field().contains(press);
+    }
     void draw(Surface& surface) override;
 
     [[nodiscard]] const std::string& query() const noexcept { return query_; }
@@ -72,6 +80,7 @@ public:
     [[nodiscard]] std::size_t focus() const noexcept { return focus_; }
 
 private:
+    [[nodiscard]] static render::Rect search_field() noexcept;
     void refilter();
     Transition choose(std::size_t row);
     Transition key(const InputEvent& event);
@@ -83,6 +92,7 @@ private:
     std::string title_;
     Pick pick_;
     std::string query_{};
+    TextEdit edit_{};
     std::vector<std::size_t> shown_{};
     std::size_t focus_ = 0;
     ListScroller scroller_;
