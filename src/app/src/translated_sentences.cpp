@@ -43,7 +43,7 @@ bool smallest_galaxy_reads_medium(const Session& session) {
     if (!session.assets || session.assets->language() != static_cast<unsigned>(DataLanguage::italian)) {
         return false;
     }
-    const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+    const bool classic = session.program_is_classic();
     const auto chosen = remembered_rules(session, classic ? sim::RuleMode::classic : sim::RuleMode::remake);
     return std::ranges::find(chosen, kRepair) == chosen.end();
 }
