@@ -10,7 +10,7 @@ a save holds. The first start offers the same lines on the page after the import
 | `access_signs` | Signs beside the colours | a shape per empire colour, a letter per star class, dashed lines for foreign or refused |
 | `access_line_colours` | Blue and orange lines | blue for own / possible, orange for foreign / refused (lines and map marks) |
 | `access_large_boxes` | Larger boxes | small boxes, messages and tooltips at two or three times their size, clicks included |
-| `access_messages_stay` | Messages wait for you | the program's own messages and the result of a boarding or raid stay until a key or a click |
+| `access_messages_stay` | Messages wait for you | the program's own messages and the result of a boarding or raid stay until a key or a click; a battle on AUTO waits for it |
 | `access_calm` | Calm pictures | no blinking and pulsing highlights |
 | `access_no_fades` | No fades | screens change at once (wins over the fade speed, whose row is dimmed then, #1552) |
 
@@ -185,7 +185,9 @@ stay as large as before. Code: `ui/box_zoom.*`, `ui/screen_stack.cpp`.
 
 **A message inside a screen** (#1603): the planets list, the ship design, the two race sheets and the score screen draw their
 warnings themselves. `Screen::inner_box` hands the open one to the stack, which lays it enlarged over the small one. Any click
-closes these, so no place has to be mapped.
+closes these and does nothing else: the stack takes the whole screen for one field while such a box is open, so what lies
+under it is not clicked. The same holds for the box after a boarding, with this switch or with waiting messages. Without the
+switches, and in Classic, the click on the planets list's warning goes on to the list, as in the original.
 
 **Messages and tooltips** (#893) are as many times larger as the question boxes: twice at 640 columns, three times from about 940 columns
 and 680 rows on. A tooltip stands below, above or beside the thing it explains, never on it (the thing = the points with the same
@@ -195,7 +197,7 @@ Without such a place both keep their small size. Code: `tooltip_place`, `message
 ## Calm pictures
 
 Held still: the pulse of red figures, of the chosen entry in lists, of research and refit, the glow of marked star
-names, the brackets and boxes that flash, the blinking fleets of the galaxy map and the small maps, the star of the chosen
+names, the brackets and boxes that flash, the blinking fleets of the galaxy map, the small maps and the star box, the star of the chosen
 row on a small map, the letter of the ship to send, the blinking of colonists and buildings under the pointer, the red colony
 title, the arrow at the own planet, the row just entered in the hall of fame, the lights of every red warning box, the cursor
 of a name (#1596, #1597). Animations that are pictures (planets, portraits, videos, scenes, battles) go on, also the lines of
@@ -204,8 +206,12 @@ movement (their direction is the course), the roll of names in the main menu and
 **Held still must not mean lost.** Something held is held at a step that stands out. Where a blink alone says which one is
 meant (fleets, the star of a row), four white corners stand round it: `draw_held_mark`.
 
-`tests/app/calm_data_test.cpp` opens the screens of a running game with the player's data, goes over each with the pointer and
-compares the pictures of a second. Only the places its table names may change.
+`tests/app/calm_data_test.cpp` opens screens with the player's data, goes over each with the pointer and compares the pictures
+of a second. Only the places its table names may change: turning planets, a black hole. It covers the map, star box, fleet
+panel, research box, game menu, the lists, colony, building, leaders, races, information, report, ship design with and without
+a warning, the window of a ship, the hall of fame and the pages of a new game. **Not covered, so a new blink there is not
+found:** the main menu, battles and what belongs to them, council, audience, news, films, score, several players, settings and
+the program's own lists. Someone who adds a screen adds it to that table.
 
 ## One mouse button
 

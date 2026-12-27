@@ -81,12 +81,13 @@ struct Event {
     // key_down: SDL keycode (keys:: constants; letters and digits are their ASCII code). A key of the number pad comes
     // with the code of the key it stands for (pad_key). text: the character, a Unicode code point.
     std::uint32_t key = 0;
-    std::uint8_t modifiers = 0;  // key_down: kMod* bits
-    std::uint32_t sign = 0;      // key_down: '<' or '>' when the press writes one of them, else 0
-    bool pad_extra = false;      // key_down: a key of the number pad the original gets nothing from (PadKey::extra)
-    render::Point pos{};         // mouse events: position in window pixels (the same units as output_size())
-    std::uint8_t button = 0;     // mouse_down / mouse_up: 1 left, 2 middle, 3 right
-    int clicks = 1;              // mouse_down / mouse_up: which click of a row, by the system's double click time
+    // key_down: kMod* bits. mouse_down: kModCtrl when Ctrl was down at the press, not when the event is read.
+    std::uint8_t modifiers = 0;
+    std::uint32_t sign = 0;   // key_down: '<' or '>' when the press writes one of them, else 0
+    bool pad_extra = false;   // key_down: a key of the number pad the original gets nothing from (PadKey::extra)
+    render::Point pos{};      // mouse events: position in window pixels (the same units as output_size())
+    std::uint8_t button = 0;  // mouse_down / mouse_up: 1 left, 2 middle, 3 right
+    int clicks = 1;           // mouse_down / mouse_up: which click of a row, by the system's double click time
     // mouse_wheel: whole rows scrolled, positive = up (away from the user). 0 while the small steps of a touch pad have
     // not made up a row yet.
     std::int32_t wheel = 0;
@@ -164,8 +165,6 @@ public:
 
     // Whether a Shift key is held down now, while this window gets the keys.
     [[nodiscard]] bool shift_held() const noexcept;
-    // The same for Ctrl.
-    [[nodiscard]] bool ctrl_held() const noexcept;
 
     // Another size for a window nobody sees (WindowOptions::unseen), as if the player had dragged its edge.
     void resize_unseen(render::Size size);
