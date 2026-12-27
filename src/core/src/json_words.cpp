@@ -59,6 +59,15 @@ JsonWords json_words(const JsonParseResult& refused) {
                     std::format("hier steht {}, aber die Klammer {} aus Zeile {} ist noch offen: Zuerst muss {} kommen",
                                 found, open, other, closing(open))};
         }
+        case JsonFault::bracket_open:
+            return {
+                here,
+                std::format("something new begins here, but the {} of line {} is still open: a {} is missing before "
+                            "it",
+                            found, other, closing(found)),
+                std::format("hier beginnt etwas Neues, aber die Klammer {} aus Zeile {} ist noch offen: Davor fehlt "
+                            "{}",
+                            found, other, closing(found))};
         case JsonFault::never_closed:
             if (other == 0) {
                 return {here, "the file ends in the middle: something is missing behind the last sign",
@@ -123,7 +132,7 @@ JsonWords json_words(const JsonParseResult& refused) {
         words.erase(0, line.size());
     }
     return {here, std::format("this is no valid JSON ({})", words),
-            std::format("das ist kein g\u00FCltiges JSON ({})", words)};
+            std::format("das ist kein g\u00FCltiges JSON (Zeichen {})", refused.column)};
 }
 
 }  // namespace openmoo2

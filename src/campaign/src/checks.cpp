@@ -553,6 +553,14 @@ bool room_for(const std::vector<Problem>& problems, bool warning) noexcept {
     return static_cast<std::size_t>(std::ranges::count(problems, warning, &Problem::warning)) < kMaxProblems;
 }
 
+namespace {
+thread_local std::size_t compared = 0;  // names_compared()
+}  // namespace
+
+std::size_t names_compared() noexcept {
+    return compared;
+}
+
 std::string_view nearest(std::string_view wrong, std::span<const std::string_view> names) {
     constexpr std::size_t kLongest = 40, kShort = 6;
     if (wrong.empty() || wrong.size() > kLongest) {
@@ -561,6 +569,10 @@ std::string_view nearest(std::string_view wrong, std::span<const std::string_vie
     std::size_t least = wrong.size() < kShort ? 2 : 3;  // fewer letters than this must be wrong
     std::string_view out;
     for (const std::string_view name : names) {
+        if (name.size() + least <= wrong.size() || wrong.size() + least <= name.size()) {
+            continue;  // more letters too many or too few than may be wrong
+        }
+        ++compared;
         // How many letters are to be changed, put in, taken away or changed with their neighbour: one row of the usual
         // table at a time, and the one before it.
         std::vector<std::size_t> row(name.size() + 1), before;

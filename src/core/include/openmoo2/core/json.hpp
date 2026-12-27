@@ -54,6 +54,7 @@ enum class JsonFault : std::uint8_t {
     value_missing,     // `found` stands where a value belongs
     text_after_value,  // `found` stands behind a value, in its line
     wrong_bracket,     // `found` closes something else than the bracket of line `other_line`
+    bracket_open,      // something new begins, and the bracket `found` of line `other_line` is still open
     never_closed,      // the file ends, and the bracket `found` of line `other_line` is open
     behind_the_end,    // something stands behind the last bracket
     colon_missing,     // behind a name
