@@ -68,6 +68,8 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition handle(const InputEvent& event) override;
+    // The keys of its two buttons.
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return original_letters(key, "y"); }
     // The two buttons with their pressed pictures; a star counts where the button is let go.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     void draw(Surface& surface) override;

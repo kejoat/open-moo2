@@ -55,6 +55,10 @@ public:
     [[nodiscard]] bool takes_text() const noexcept override { return typing_.has_value(); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    // The original's window has no key, not even Escape; only its name field takes some.
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return typing_ ? KeyUse::own : original_letters(key, "", false);
+    }
     // A click counts where and when the button is let go, as in the original.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     Transition tick() override;

@@ -25,7 +25,8 @@ hires an offered leader, assigns a leader to a ship or a star, sends one back to
 
 - From the galaxy map a left click on the LEADERS button of the bottom bar (the original's field: x 312..379, y 435..471, key L, *verified* 2026-12-24 by the field table; the remake uses x 313..386,
   y 428..473) *verified* (opening). A click on RETURN and the Escape key
-  leave to the map; the Enter key does nothing *verified* (headless, screen id read from memory).
+  leave to the map. Enter is a click at the pointer as everywhere: on RETURN it leaves, on POOL it asks for the leader (*verified* 2026-12-27, #1472; an
+  earlier note that it does nothing came from a try with the pointer beside the buttons).
 - The page is a program global that survives leaving the screen. **A new game's first opening shows the colony page**
   (*verified* on a freshly loaded save). Coming from the colony screen it opens on the colony page, which then stays, and shows the
   star of that colony (*verified* 2026-12-24); from the map, also with a star's box open, and from the fleets screen it opens on the page shown last, also
@@ -341,9 +342,9 @@ with E 5 and E 6: it is not drawn, the box picture holds the dull button. Reject
 30 turns. +0x5A1 becomes 0xFF (*verified*: hired for both kinds, rejected, too expensive; the gift sentence with one
 and three technologies and with the government, 2026-12-24).
 
-**Keys of the offer after a turn** (*verified* 2026-12-20, 1.31 English, #227/#269): while the question stands Escape, Enter and the space bar do nothing; **R**
+**Keys of the offer after a turn** (*verified* 2026-12-20, 1.31 English, #227/#269): while the question stands Escape and the space bar do nothing, Enter clicks at the pointer (on HIRE it hires, *verified* 2026-12-27, #1560); **R**
 rejects (the answer text shows, the popup stays); **H** hires (*verified* 2026-12-24: the answer text, and 30 BC less when the popup closes). After the answer
-**Enter** or a click closes the popup, **Escape, the space bar and a letter do not** (*verified* 2026-12-24). The remake used to reject on Escape and to close on any key in this popup: both are changed for the offer after a turn; the popup of the
+**Enter** or a click closes the popup, **Escape, the space bar and other letters do not** (*verified* 2026-12-24), but **N** and **Y** do: the fields of the two buttons have these keys then (*verified* 2026-12-27: Y pressed, N by the field table). The remake used to reject on Escape and to close on any key in this popup: both are changed for the offer after a turn; the popup of the
 leaders screen ignores Escape, too, while the question stands (*verified* 2026-12-23, #235); its other keys were not compared. With German data the sentence names the currency with the language's own letters ("MC" where the English text
 says "BC"), while the value of a money skill carries the fixed "BC" of its table row (see "Skill lines"): both occur in the original (*verified*: the German
 sentence; the fixed text from the earlier table check, no German leader with a money skill was at hand).

@@ -484,3 +484,30 @@ TEST_CASE("leaders screen: pages and stars with keys alone in the Remake (#1441)
         CHECK(walk.stack.marked_place());
     }
 }
+
+// Seen in the original (2026-12-27, #1560): Enter clicks the button under the pointer; the answered offer closes with a
+// click, Enter, N and Y.
+TEST_CASE("leader offer: Classic's keys", "[ui][leaders][classic]") {
+    using ui::Key;
+    for (const char close : {'n', 'y'}) {
+        int answers = 0;
+        auto made = std::make_unique<ui::LeaderOfferScreen>(
+            nullptr, sim::LeaderRow{}, 1, ui::LeaderOfferMode::after_turn, 100, "", [&](bool) { ++answers; });
+        const auto& screen = *made;
+        openmoo2::test::KeyWalk walk(std::move(made), true);
+        walk.point({300, 100});
+        walk.press_quickly(Key::enter);  // beside the buttons
+        walk.press_quickly(Key::escape);
+        CHECK(screen.state() == ui::LeaderOfferState::question);
+        walk.point({420, 346});  // HIRE
+        walk.press_quickly(Key::enter);
+        CHECK(screen.state() == ui::LeaderOfferState::hired);
+        walk.letter('x');
+        walk.press_quickly(Key::escape);
+        walk.press_quickly(Key::space);
+        CHECK(answers == 0);
+        walk.letter(close);
+        CHECK(answers == 1);
+        CHECK(walk.stack.finished());
+    }
+}

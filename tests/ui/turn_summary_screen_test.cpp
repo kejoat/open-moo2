@@ -119,6 +119,7 @@ TEST_CASE("turn summary: rows, pages and CLOSE with keys alone in the Remake (#1
         openmoo2::test::KeyWalk walk(std::move(made), classic);
         if (classic) {
             walk.press({Key::tab, Key::space, Key::enter, Key::home});
+            walk.press({Key::page_down, Key::down});  // the original's arrows have no key (#1560)
             walk.explain();
             CHECK_FALSE(walk.stack.marked_place());
             CHECK(opened.empty());

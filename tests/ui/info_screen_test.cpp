@@ -13,6 +13,7 @@
 #include <string_view>
 
 #include "held_walk.hpp"
+#include "key_walk.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/sim/summary_messages.hpp"
@@ -319,4 +320,23 @@ TEST_CASE("turn summary: lost settlers have a sentence of the program", "[ui][in
           "1 Siedler ist auf dem Weg nach Test II verloren gegangen: Eine Raumanomalie verschließt das System.");
     CHECK(told(sim::kOwnSettlersColonyGone, 3, true) ==
           "3 Siedler sind auf dem Weg nach Test II verloren gegangen: Die Kolonie dort gehört dir nicht mehr.");
+}
+
+TEST_CASE("information screen: the keys of the curves are the Remake's (#1560)", "[ui][info][classic]") {
+    using ui::Key;
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        sim::InfoView view = view_on(ui::InfoPage::history);
+        view.graph_empires.resize(9);
+        auto made = std::make_unique<ui::InfoScreen>(view, hand_made_art());
+        const auto& state = made->state();
+        openmoo2::test::KeyWalk walk(std::move(made), classic);
+        const int before = state.lit;
+        for (const Key k : {Key::right, Key::down, Key::page_down}) {
+            walk.press({k});
+            CHECK((state.lit == before) == classic);
+        }
+        walk.press({Key::escape});
+        CHECK(walk.stack.finished());
+    }
 }

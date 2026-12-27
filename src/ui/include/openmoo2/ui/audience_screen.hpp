@@ -278,7 +278,7 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+        return original_letters(key, "", false);
     }
     // Pictures of the room of the player's own (Remake, #1021); null = none.
     void set_own_pictures(std::shared_ptr<const OwnHalls> pictures) {

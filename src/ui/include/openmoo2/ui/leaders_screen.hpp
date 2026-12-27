@@ -284,7 +284,7 @@ public:
     [[nodiscard]] const LeadersLayout& layout() const noexcept { return layout_; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+        return original_letters(key, "scphdx,.+-");
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     // The leaders, the buttons, the ships or posts in sight; the map's stars where no list of posts stands.

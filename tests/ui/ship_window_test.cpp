@@ -9,6 +9,7 @@
 #include <string>
 
 #include "held_walk.hpp"
+#include "key_walk.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -221,4 +222,27 @@ TEST_CASE("battle portrait: a side of the shield loses its outer outlines with i
 TEST_CASE("ship window: a draw never moves anything, the picture follows the screen clock (#277)",
           "[ui][ship-window][speed]") {
     speed_test::check_screen_speed([] { return std::make_unique<ui::ShipWindowScreen>(ship("Old"), art_with(5)); });
+}
+
+// The original's window has no key at all (docs/re/ship-window.md); its name field has.
+TEST_CASE("ship window: in Classic Escape does not close it (#1560)", "[ui][ship-window][classic]") {
+    using ui::Key;
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        openmoo2::test::KeyWalk walk(
+            std::make_unique<ui::ShipWindowScreen>(ship("Old"), art_with(5), [](const std::string&) {}), classic);
+        walk.point(kOnName);
+        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            ui::InputEvent e;
+            e.type = type;
+            e.pos = kOnName;
+            walk.stack.handle(e);
+        }
+        REQUIRE(walk.stack.top()->takes_text());
+        walk.press({Key::escape});  // ends the typing
+        REQUIRE_FALSE(walk.stack.finished());
+        CHECK_FALSE(walk.stack.top()->takes_text());
+        walk.press({Key::escape});
+        CHECK(walk.stack.finished() == !classic);
+    }
 }

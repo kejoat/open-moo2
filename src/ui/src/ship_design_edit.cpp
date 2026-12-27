@@ -299,9 +299,9 @@ Transition ShipDesignScreen::key(const InputEvent& e) {
     if (box_open()) {
         if (e.key == Key::escape) {
             close_box();
-        } else if (e.key == Key::up) {
+        } else if (e.key == Key::up || (e.key == Key::character && e.character == '-')) {  // - and + as in the original
             box_release({.kind = BoxKind::up});
-        } else if (e.key == Key::down) {
+        } else if (e.key == Key::down || (e.key == Key::character && e.character == '+')) {
             box_release({.kind = BoxKind::down});
         } else if (weapon_ && e.key == Key::character) {
             constexpr std::string_view kFilterKeys = "bmos";

@@ -150,7 +150,7 @@ public:
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kRacesLargest; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+        return original_letters(key, "ardi");
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     // Spies and spy buttons of the empires, or their panels while a button is lit; the buttons at the bottom.

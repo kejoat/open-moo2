@@ -10,6 +10,7 @@
 #include <optional>
 #include <utility>
 
+#include "key_walk.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "speed_fixture.hpp"
 #include "width_change.hpp"
@@ -796,4 +797,44 @@ TEST_CASE("height change: the ship design screen", "[ui][tall]") {
     painted->background = test::patterned_painting();
     test::check_height_change([&] { return std::make_unique<ui::ShipDesignScreen>(editor(), painted); },
                               ui::kDesignLargest);
+}
+
+// The keys of the original's fields (read from the running game 2026-12-27, #1560).
+TEST_CASE("ship design screen: Classic's keys", "[ui][ship_design][classic]") {
+    using ui::Key;
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        auto made = std::make_unique<ui::ShipDesignScreen>(editor(), std::make_shared<ui::ShipDesignArt>());
+        const auto& s = *made;
+        openmoo2::test::KeyWalk walk(std::move(made), classic);
+        const auto press = [&walk](render::Point at) {
+            walk.point(at);
+            for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+                ui::InputEvent e;
+                e.type = type;
+                e.pos = at;
+                walk.stack.handle(e);
+            }
+        };
+        press({300, 175});
+        REQUIRE(s.weapon_box() != nullptr);
+        const auto all = s.weapon_box()->rows.size();
+        walk.letter('m');  // a filter
+        CHECK(s.weapon_box()->rows.size() != all);
+        walk.letter('m');
+        for (int n = 0; n < 40; ++n) {
+            walk.letter('-');  // to the first line
+        }
+        CHECK(s.weapon_box()->scroll.first() == 0);
+        walk.press({Key::down});
+        CHECK(s.weapon_box()->scroll.first() == (classic ? 0 : 1));
+        walk.letter('+');
+        CHECK(s.weapon_box()->scroll.first() == (classic ? 1 : 2));
+        walk.letter('a');  // ACCEPT
+        CHECK(s.weapon_box() == nullptr);
+        walk.letter('l');  // CLEAR
+        CHECK(s.design().spec().weapons[0].weapon == 0);
+        walk.press({Key::escape});
+        CHECK(walk.stack.finished());
+    }
 }

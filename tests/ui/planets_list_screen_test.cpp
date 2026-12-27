@@ -11,7 +11,6 @@
 
 #include "held_walk.hpp"
 #include "key_walk.hpp"
-
 #include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
 
@@ -887,7 +886,11 @@ TEST_CASE("planets list: every planet and button with keys alone in the Remake (
                        : static_cast<int>(screen.state().list.order[screen.state().first + row]);
         };
         if (classic) {
-            walk.press({Key::tab, Key::home, Key::end, Key::space});
+            walk.press({Key::tab, Key::home, Key::end, Key::space, Key::down, Key::page_down});
+            CHECK(screen.state().first == 0);
+            walk.letter('+');  // the key of the arrow
+            CHECK(screen.state().first == 1);
+            walk.letter('-');
             walk.explain();
             CHECK_FALSE(walk.stack.marked_place());
             CHECK(screen.state().first == 0);
