@@ -72,7 +72,7 @@ std::optional<std::array<int, N>> numbers(std::string_view text) {
 }  // namespace
 
 std::vector<std::string> turn_record_lines(const Session& session) {
-    if (!session.turn || session.game_mode != save::SidecarMode::modern) {
+    if (!session.turn || session.game_is_classic()) {
         return {};
     }
     // What came out of a save goes into the next one, whatever the switch says now: a turn that waits for a file, and

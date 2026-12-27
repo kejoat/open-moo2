@@ -99,7 +99,7 @@ std::vector<std::string> known_ones(std::span<const std::string> options) {
 }
 
 std::optional<ui::Bilingual> rules_fixed_now(const Session& session, bool from_map) {
-    if (session.game_mode == save::SidecarMode::classic || !session.save || !session.rules || !session.sidecar) {
+    if (session.program_is_classic() || !session.save || !session.rules || !session.sidecar) {
         return ui::Bilingual{"A running game keeps its rules.", "Ein laufendes Spiel behält seine Regeln."};
     }
     if (session.campaign) {

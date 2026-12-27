@@ -42,7 +42,7 @@ constexpr std::size_t kMostListed = 200;  // folders the list looks at
 constexpr std::int64_t kStartStardate = 35000;
 
 bool is_classic(const Session& session) {
-    return session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+    return session.program_is_classic();
 }
 
 // The seed of a run without --seed.

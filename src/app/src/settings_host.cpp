@@ -44,7 +44,7 @@ ShownRules shown_rules(const Session& session) {
     ShownRules out;
     if (session.in_game) {
         out.on = known_ones(active_rule_options(session));
-        if (session.game_mode == save::SidecarMode::classic) {
+        if (session.game_is_classic()) {
             out.mode = sim::RuleMode::classic;
         }
     } else {

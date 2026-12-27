@@ -54,7 +54,7 @@ ui::Transition open_replay(Session& session) {
     std::string problem;
     if (!session.save || (!session.in_game && !session.replay.finished())) {
         problem = de ? "Es läuft kein Spiel, das man ansehen könnte." : "There is no game to watch.";
-    } else if (!session.comforts.replays || session.game_mode != save::SidecarMode::modern) {
+    } else if (!session.comforts.replays || session.program_is_classic()) {
         problem = de ? "Die Wiederholung gibt es nur im Remake-Modus und wenn ihr Schalter an ist."
                      : "Watching works in Remake mode with its switch on only.";
     } else if (!session.replay.finished() && !human_at_computer(session)) {

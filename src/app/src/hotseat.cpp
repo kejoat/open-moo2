@@ -89,7 +89,7 @@ void show_view(Session& session, const SeatView& view) {
     session.map_camera = view.map_camera;
     session.map_zoom = view.map_zoom;
     session.turn_box = view.turn_box;
-    if (session.game_mode == save::SidecarMode::modern) {
+    if (session.program_is_remake()) {
         session.report_tab = view.report_tab;
         session.colony_scroll = view.colony_scroll;
         session.fleet_filters = view.fleet_filters;
@@ -133,7 +133,7 @@ Expected<std::vector<ui::SeatRow>, std::string> seat_rows(Session& session, cons
         }
     }
     // The score tells something about the others, so the Remake leaves it out.
-    const bool scores = session.game_mode == save::SidecarMode::classic;
+    const bool scores = session.program_is_classic();
     std::vector<ui::SeatRow> rows;
     for (const save::Seat& seat : seats) {
         const save::Player& player = session.save->players[seat.empire];
@@ -169,7 +169,7 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
     const bool waiting = !first_turn && !save::reports_done(next, session.viewer);
     const bool news = waiting && !save::news_shown(next, session.viewer);
     const auto events = state->events;
-    const bool remake = session.game_mode == save::SidecarMode::modern;
+    const bool remake = session.game_is_remake();
     if (news) {
         // How often the news draw depends on who looks and on the luck he finds. With the repair the game keeps its
         // luck, so it does not matter who sits down first (#1460).
@@ -472,7 +472,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
         return Unexpected<std::string>{"next player: no save, data or rule tables are loaded"};
     }
     const std::vector<save::Seat> seats = save::living_seats(*session.save);
-    const bool remake = session.game_mode == save::SidecarMode::modern;
+    const bool remake = session.program_is_remake();
     SeatMemory& memory = seats_of(session);
     if (remake && !session.loaded_windows.empty()) {
         const MereLook look(session);
@@ -604,7 +604,7 @@ ui::Transition end_seat(Session& session, const std::string& name) {
         store_view(session);
         ui::Transition turn = turn_button(session, name);
         // Classic: the map of the one who ended the turn fades out before anything of the turn is shown.
-        if (session.game_mode == save::SidecarMode::classic && turn.kind == ui::Transition::Kind::replace) {
+        if (session.program_is_classic() && turn.kind == ui::Transition::Kind::replace) {
             turn.fade_out = true;
         }
         return turn;

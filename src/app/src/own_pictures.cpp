@@ -365,7 +365,7 @@ std::optional<RefusedPicture> take_refused_picture() {
 }
 
 std::shared_ptr<const ui::OwnHalls> own_pictures(const Session& session, OwnPicture what) {
-    const bool remake = session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern;
+    const bool remake = session.program_is_remake();
     return remake && session.comforts.own_pictures
                ? find_own_pictures(own_pictures_folder(session.save_dir, what), what)
                : nullptr;

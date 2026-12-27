@@ -165,7 +165,7 @@ std::string unreadable_game(const Session& session, const save::SaveFile& game) 
     if (const auto read = save::to_game_state(game, "new game"); !read) {
         return read.error().message;
     }
-    if (session.game_mode == save::SidecarMode::classic) {
+    if (session.game_is_classic()) {
         if (const auto other = save::check_original_layout(game, "new game")) {
             return other->message;
         }
@@ -290,9 +290,7 @@ ui::Transition choose_picks(const Options& options, Session& session, const sim:
         },
         shown);
     // The slip of the custom button's label after a sheet that was opened with a picture is Classic's alone.
-    const RaceWay way = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic && !again
-                            ? RaceWay::sheet
-                            : RaceWay::back;
+    const RaceWay way = session.program_is_classic() && !again ? RaceWay::sheet : RaceWay::back;
     sheet->set_cancel(
         [&options, &session, settings, humans, way] { return choose_race(options, session, settings, humans, way); });
     return ui::Transition::replace(std::move(sheet));
@@ -403,7 +401,7 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
             });
             return ui::Transition::replace(std::move(screen));
         });
-    box->set_original_field(session.game_mode == save::SidecarMode::classic);
+    box->set_original_field(session.program_is_classic());
     box->set_cancel([&options, &session, settings, humans, race, custom] {
         if (custom) {
             const sim::LastRace mine =
@@ -484,7 +482,7 @@ std::uint8_t classic_wish(const Session& session, std::uint8_t accepted) {
 // the chosen galaxy holds.
 void remember_new_game(Session& session, const sim::NewGameSettings& accepted, std::uint8_t players) {
     // Classic does not offer the random number: what was chosen in the Remake stays.
-    const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+    const bool classic = session.program_is_classic();
     const LastNewGame now{.difficulty = accepted.difficulty,
                           .galaxy_size = accepted.galaxy_size,
                           .galaxy_age = accepted.galaxy_age,
@@ -516,8 +514,7 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
         OPENMOO2_LOG_WARN("app", "{}", rules_art.error());
         return ui::Transition::stay();
     }
-    const sim::RuleMode mode =
-        session.game_mode == save::SidecarMode::classic ? sim::RuleMode::classic : sim::RuleMode::remake;
+    const sim::RuleMode mode = session.program_is_classic() ? sim::RuleMode::classic : sim::RuleMode::remake;
     const auto registry = sim::rule_option_registry();
     // A copy: BACK returns to the options screen with the number chosen there; ACCEPT takes the one of this window
     // along, for whoever comes back to that page with Escape.
@@ -611,7 +608,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     }
     const std::uint32_t seed = options.seed.value_or(clock_seed());
     // A random number of empires (Remake, #705): drawn here and told nowhere. From here on the game is like any other.
-    const bool secret = settings.random_players && session.game_mode != save::SidecarMode::classic;
+    const bool secret = settings.random_players && session.program_is_remake();
     if (secret) {
         const auto least = static_cast<std::uint8_t>(std::max<std::size_t>(sim::kMinPlayers, humans.size()));
         settings.players = sim::draw_players(seed, least, settings.players);
@@ -623,7 +620,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     // The number as the log's usual level tells it (#1263).
     const std::string players_told = secret ? "a secret number of" : std::to_string(settings.players);
     // Classic stays at the original's eight empires (docs/design/more-empires.md).
-    if (session.game_mode == save::SidecarMode::classic && settings.players > sim::kMaxPlayersChoice) {
+    if (session.program_is_classic() && settings.players > sim::kMaxPlayersChoice) {
         OPENMOO2_LOG_WARN("app", "new game: refused, Classic plays no game with {} empires", settings.players);
         return Unexpected<std::string>{
             refuse_new_game(session, "Classic has 8 empires at most: a game with more is only possible in the Remake.",
@@ -737,7 +734,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     session.origin_sha256.clear();
     // The chosen rule options go into the sidecar ("modified rules"). The Remake has one without any, too: its rules
     // can be changed while the game runs (#1508).
-    if (session.game_mode == save::SidecarMode::modern || !session.new_game_rule_options.empty()) {
+    if (session.game_is_remake() || !session.new_game_rule_options.empty()) {
         save::Sidecar sc;
         sc.mode = session.game_mode;
         sc.options = session.new_game_rule_options;
@@ -761,8 +758,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     }
     // The original writes its automatic save at once, also with automatic saves switched off (docs/re/new-game-state.md
     // "Autosave of a new game"). In the Remake slot 10 stays the game of before until the first turn.
-    if (session.game_mode == save::SidecarMode::classic &&
-        !(session.auto_save_dir.empty() && session.save_dir.empty())) {
+    if (session.program_is_classic() && !(session.auto_save_dir.empty() && session.save_dir.empty())) {
         if (const std::string err = write_new_game_save(session, setup_end); !err.empty()) {
             OPENMOO2_LOG_WARN("app", "the automatic save of the new game was not written: {}", err);
         }
@@ -820,9 +816,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
     if (!session.assets) {
         open_assets(session);
     }
-    session.game_mode = session.program_mode.value_or(session.game_mode);  // a new game starts in the program's mode
-    const auto language =
-        session.game_mode == save::SidecarMode::modern ? std::optional{session.language} : std::nullopt;
+    session.game_takes_program_mode();
+    const auto language = session.program_is_remake() ? std::optional{session.language} : std::nullopt;
     auto art = ui::load_main_menu_art(*session.assets, language);
     if (!art) {
         return Unexpected<std::string>{art.error()};
@@ -886,10 +881,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
             return again ? std::move(*again) : nullptr;
         });
     }
-    menu->set_credits_behind(session.game_mode == save::SidecarMode::modern);
+    menu->set_credits_behind(session.program_is_remake());
     if (std::exchange(session.menu_opening, false)) {
         menu->start_opening([&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); },
-                            session.game_mode == save::SidecarMode::modern);
+                            session.program_is_remake());
     }
     return std::unique_ptr<ui::Screen>{std::move(menu)};
 }
@@ -928,7 +923,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_new_game_options(const O
     }
     // Remake: the number of empires follows the room of the galaxy (#647). Classic has none and keeps 2 to 8, also
     // when the game that runs until now is one of the Remake.
-    const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+    const bool classic = session.program_is_classic();
     const auto room = classic ? nullptr : std::make_shared<sim::EmpireRoom>();
     auto screen = std::make_unique<ui::NewGameOptionsScreen>(
         std::move(*options_art), [&options, &session, humans, room](const sim::NewGameSettings& accepted) {

@@ -30,7 +30,7 @@ constexpr std::string_view kFolderDigits = "folder";
 std::atomic<int> looks{0};
 
 bool is_classic(const Session& session) {
-    return session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+    return session.program_is_classic();
 }
 bool is_german(const Session& session) {
     return session.language == Language::german;

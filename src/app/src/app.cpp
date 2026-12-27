@@ -837,7 +837,7 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
         sc.unknown = session.sidecar->unknown;
         sc.format_version = session.sidecar->format_version;
     }
-    sc.moved_settings = session.game_mode == save::SidecarMode::modern ? kMovedSettings : 0;
+    sc.moved_settings = session.game_is_remake() ? kMovedSettings : 0;
     const OpenWindow* unread = unread_window(session);  // `written` is then the game before it
     sc.journal = session.journal;
     if (unread != nullptr && unread->journal < sc.journal.size()) {
@@ -893,7 +893,7 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
         return std::format("{}: cannot write the save sidecar, no rule tables are loaded", content::to_utf8(path));
     }
     // Classic: an original save file with its sidecar. Remake: its own format.
-    if (session.game_mode == save::SidecarMode::classic) {
+    if (session.game_is_classic()) {
         save::SaveContent content;
         std::string error = save::write_save_with_sidecar(path, save, make_sidecar(session, &save), &content);
         return written(session, save, path, std::move(content), std::move(error));
@@ -928,8 +928,8 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
             }
         }
     }
-    OPENMOO2_LOG_DEBUG("app", "writing {} save to {}",
-                       session.game_mode == save::SidecarMode::classic ? "Classic" : "Remake", log::path_str(path));
+    OPENMOO2_LOG_DEBUG("app", "writing {} save to {}", session.game_is_classic() ? "Classic" : "Remake",
+                       log::path_str(path));
     const std::string origin = session.origin.empty() ? std::string{save::kOriginNewGame} : session.origin;
     save::SaveContent content;
     std::string error =
@@ -940,7 +940,7 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
 // dir/stem with the suffix of the game's mode: .GAM in Classic, the Remake suffix else.
 std::filesystem::path game_save_path(const Session& session, const std::filesystem::path& dir, std::string_view stem) {
     std::string file{stem};
-    file += session.game_mode == save::SidecarMode::classic ? std::string_view{".GAM"} : save::kRemakeSuffix;
+    file += session.game_is_classic() ? std::string_view{".GAM"} : save::kRemakeSuffix;
     return dir / file;
 }
 
@@ -1020,8 +1020,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     const std::vector<std::uint8_t> kinds = save::mend_kinds(save_read->save);
     mended.insert(mended.end(), kinds.begin(), kinds.end());
     // Classic stays at the original's eight empires (docs/design/more-empires.md).
-    if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic &&
-        save::is_wide(save_read->save)) {
+    if (session.program_is_classic() && save::is_wide(save_read->save)) {
         OPENMOO2_LOG_WARN("app", "{}: refused, Classic plays no game for more than 8 empires", options.load);
         return Unexpected<std::string>{
             session.language == Language::german
@@ -1031,8 +1030,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
                   "Remake."};
     }
     // Neither does it have room for more ships and colonies than the original (opt.newgame.room_for_ships, #1382).
-    if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic &&
-        save::SaveLayout::of(save_read->save).more_room()) {
+    if (session.program_is_classic() && save::SaveLayout::of(save_read->save).more_room()) {
         OPENMOO2_LOG_WARN("app", "{}: refused, Classic plays no game with room for more ships", options.load);
         return Unexpected<std::string>{
             session.language == Language::german
@@ -1042,8 +1040,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
                   "Remake."};
     }
     // Nor with the numbers of mods, which only the Remake knows (#158): an exported game brings them along.
-    if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic && save_read->sidecar &&
-        !save_read->sidecar->rule_changes.empty()) {
+    if (session.program_is_classic() && save_read->sidecar && !save_read->sidecar->rule_changes.empty()) {
         OPENMOO2_LOG_WARN("app", "{}: refused, Classic plays no game with the numbers of mods", options.load);
         return Unexpected<std::string>{
             session.language == Language::german
@@ -1053,8 +1050,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     }
     // The rules of the save (#936): what this program cannot give refuses it, before the running game is given up.
     const auto rules_of_save = [&](Language language) {
-        return check_saved_rules(*save_read, session.rules, language,
-                                 session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic);
+        return check_saved_rules(*save_read, session.rules, language, session.program_is_classic());
     };
     const SavedRules saved_rules = rules_of_save(session.language);
     if (!saved_rules.log.empty()) {
@@ -1071,7 +1067,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     // The rules chosen for a game stand beside a save of the original; without them it is another game (#992). The
     // Remake says so over the window that asks for them once more, Classic over the map (#1181): its game goes on
     // without the bug fixes.
-    const bool remake_run = session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern;
+    const bool remake_run = session.program_is_remake();
     const bool choice_lost = save_read->settings_lost && remake_run;
     if (save_read->settings_lost && !remake_run) {
         if (save_read->match == save::SidecarMatch::stale) {
@@ -1113,7 +1109,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
                                                  : damaged_save_text(session, load_path)};
         }
         campaign = std::move(*read);
-        if (campaign && session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
+        if (campaign && session.program_is_classic()) {
             OPENMOO2_LOG_WARN("app", "{}: refused, Classic plays no campaign", options.load);
             return Unexpected<std::string>{
                 session.language == Language::german
@@ -1134,8 +1130,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     }
     // The mode the program runs in (set by the caller from the command line). An original save plays on in Classic;
     // Remake mode imports it into the Remake format (#203, open-decisions A6).
-    const bool import_run =
-        session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern && !save_read->remake;
+    const bool import_run = session.program_is_remake() && !save_read->remake;
     // The community 1.50 line changed the file layout from 1.50.25 on (a different size is the one sign the bytes give,
     // docs/re/community-patches.md); reading such a file as the 1.31 layout would misread the whole game. Neither
     // format could keep its game, so Classic refuses it too (#993).
@@ -1192,8 +1187,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     auto save = std::make_shared<save::SaveFile>(std::move(save_read->save));
     // The original's list does this to every game it opens; in the Remake only a network game needs it.
     if (const save::GameMode played = save::game_mode(*save);
-        options.at_one_computer && (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic ||
-                                    played == save::GameMode::network || played == save::GameMode::modem)) {
+        options.at_one_computer &&
+        (session.program_is_classic() || played == save::GameMode::network || played == save::GameMode::modem)) {
         save::to_one_computer(*save);
         OPENMOO2_LOG_INFO("app", "{}: game of kind {} goes on with all its people at one computer",
                           log::path_str(load_path), static_cast<int>(played));
@@ -1401,7 +1396,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     // Overlays, lines, zoom (Remake: camera; Classic: the original's zoom and keys).
     map->set_overlays(&session.overlays, std::move(overlay_data));
     map->set_relocation_lines(&session.options.relocation_lines);
-    if (session.game_mode == save::SidecarMode::modern) {
+    if (session.program_is_remake()) {
         map->set_seamless(&session.comforts.seamless_zoom);  // #600, off at first
         map->set_depth(&session.comforts.map_depth);         // #1005
         map->set_camera(&session.map_camera);                // zoom and scroll (docs/design/widescreen.md)
@@ -1423,7 +1418,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             t.next->set_frame_shift(place.shift.x, place.shift.y);
         }
         if (auto* box = dynamic_cast<ui::StarSystemPopup*>(t.next.get())) {
-            if (session.game_mode == save::SidecarMode::classic) {
+            if (session.program_is_classic()) {
                 box->open_like_original(session.star_box_corner, galaxy->pointer());
                 galaxy->leave_colours([box](formats::Vga6Palette& p) { ui::popup_planet_colours(box->art(), p); });
             }
@@ -1444,7 +1439,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
                          return again.next ? ui::Transition::replace(std::move(again.next)) : ui::Transition::pop();
                      },
                  .star = star,
-                 .movable = session.game_mode == save::SidecarMode::classic});
+                 .movable = session.program_is_classic()});
         }
         const render::Point box = ui::popup_origin(place.anchor);
         return grow_open(session, place.anchor, {box.x, box.y, ui::kPopupSize.w, ui::kPopupSize.h}, std::move(t),
@@ -1468,8 +1463,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         return grow_open(session, from, box, std::move(panel), shift);
     });
     if (session.game_menu) {
-        map->set_game_handler([&session] { return session.game_menu(); },
-                              session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern);
+        map->set_game_handler([&session] { return session.game_menu(); }, session.program_is_remake());
     }
     map->set_colonies_handler([&session]() -> ui::Transition {
         auto list = open_colonies_list(session);
@@ -1550,7 +1544,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     });
     // Remake: the D key opens the ship design screen; the original has only the DESIGN button of the build screen
     // (docs/re/ship-design-screen.md "Opening").
-    if (session.game_mode == save::SidecarMode::modern) {
+    if (session.program_is_remake()) {
         map->set_design_handler([&session]() -> ui::Transition {
             auto screen = open_ship_design_screen(session);
             if (!screen) {
@@ -2004,8 +1998,8 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     if (!rule_option_on(session, "fix.ui.panel_place")) {
         hooks.last_width = session.panel_width;  // the original's place on the right side
     }
-    hooks.whole_status = session.game_mode == save::SidecarMode::modern;  // no text over the box's frame
-    hooks.movable = session.game_mode == save::SidecarMode::classic;
+    hooks.whole_status = session.program_is_remake();  // no text over the box's frame
+    hooks.movable = session.program_is_classic();
     for (const sim::StarSight& s : map.view().stars) {
         hooks.stars.push_back({s.name, s.explored, s.spectral == sim::StarClass::black_hole});
     }
@@ -2078,7 +2072,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
         return panel_view_of_ship(session, name, next);
     };
     const MapPopupPlace place = map_popup_place(map, anchor);
-    if (session.game_mode == save::SidecarMode::classic && (*art)->ship_palette) {
+    if (session.program_is_classic() && (*art)->ship_palette) {
         map.leave_colours([&part = *(*art)->ship_palette](formats::Vga6Palette& palette) {
             for (std::size_t i = 0; i < part.colours.size() && part.start + i < palette.size(); ++i) {
                 palette[part.start + i] = part.colours[i];
@@ -2241,7 +2235,7 @@ bool windows_stop(Session& session) {
 // A refused order to settle: whether it was refused because the game holds no more colonies and the player is told so
 // (#1382). Only the Remake has galaxies with more places than that, so Classic says nothing.
 bool no_room_to_settle(const Session& session, const sim::CommandResult& r) {
-    return r.refusal == sim::CommandRefusal::no_free_colony && session.game_mode == save::SidecarMode::modern;
+    return r.refusal == sim::CommandRefusal::no_free_colony && session.program_is_remake();
 }
 
 // The sentence about it, in the letters of the game's fonts.
@@ -3006,7 +3000,7 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
         };
         auto box = std::make_unique<ui::HomeStarPromptScreen>(*prompt_art, session.save->stars[star].name,
                                                               std::move(accept), ui::kLandingPromptPlace);
-        box->set_original_field(session.game_mode == save::SidecarMode::classic);
+        box->set_original_field(session.program_is_classic());
         return ui::Transition::push(std::move(box));
     };
     if (!session.options.animations) {
@@ -3046,7 +3040,7 @@ namespace {
 // language of the data, like the box around it: German, or English for every other data, because the Remake speaks no
 // third language. Classic keeps the original's text.
 void set_own_help(Session& session) {
-    if (session.program_mode.value_or(session.game_mode) != save::SidecarMode::modern || !session.rules) {
+    if (session.program_is_classic() || !session.rules) {
         session.assets->set_own_help({});
         return;
     }
@@ -3115,8 +3109,8 @@ namespace {
 // keeps the table in memory only has none to miss.
 bool needs_default_hall(const Session& session) {
     std::error_code ec;
-    return session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic &&
-           !session.hall_file.empty() && !session.default_hall && !std::filesystem::exists(session.hall_file, ec);
+    return session.program_is_classic() && !session.hall_file.empty() && !session.default_hall &&
+           !std::filesystem::exists(session.hall_file, ec);
 }
 
 // That table with the races and rulers of the player's data.
@@ -3170,7 +3164,7 @@ void prepare_end_of_game(Session& session, const sim::TurnState& state, const Ga
 // The scale the player left the map at, when the turn reads it (#1233): only in Classic, as the original, and not with
 // the repair. 0 = the whole galaxy.
 int zoom_of_turn(const Session& session) {
-    if (session.game_mode != save::SidecarMode::classic || session.map_zoom.scale == 0 ||
+    if (session.game_is_remake() || session.map_zoom.scale == 0 ||
         rule_option_on(session, "fix.events.arrival_without_zoom")) {
         return 0;
     }
@@ -3280,7 +3274,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
                        stardate_before % 10, session.viewer, state->game_mode);
     std::string auto_save_error;
     const bool no_saves = campaign_forbids_saving(session);
-    const bool classic_game = session.game_mode == save::SidecarMode::classic;
+    const bool classic_game = session.program_is_classic();
     if (!again && !no_saves && state->game_mode <= 1 &&
         (stardate_before % 4 == 0 || (session.auto_save_told != 0 && !classic_game))) {
         const bool known = session.own_files->second_place;
@@ -3321,7 +3315,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
                                     .initiative = switches.ship_initiative ? 1 : 0};
         state->tactical_options = prepared->rules->battle;
     }
-    state->people_equal = session.game_mode == save::SidecarMode::modern && hotseat_game(session);
+    state->people_equal = session.game_is_remake() && hotseat_game(session);
     // The turn itself; afterwards the battle switches the player left are remembered.
     // A turn that goes on after loading begins with the job values it was started with (#1028).
     const bool given_jobs = again && session.turn->jobs;
@@ -3440,7 +3434,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     }
     session.replay.turned(session, std::move(recorded), *before);
     // The original plays only the button's click here (recorded, docs/re/game-audio.md); the sound is the Remake's own.
-    if (session.game_mode == save::SidecarMode::modern) {
+    if (session.program_is_remake()) {
         session.pending_effects.push_back({.effect = audio::Effect::new_turn});
     }
     if (end.over) {
@@ -3471,7 +3465,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
 
 // The leaders screen; star: the star whose leader assignment it shows first.
 save::WaitingHeroes waiting_heroes(const Session& session) {
-    return session.game_mode == save::SidecarMode::classic ? save::WaitingHeroes::listed : save::WaitingHeroes::hidden;
+    return session.program_is_classic() ? save::WaitingHeroes::listed : save::WaitingHeroes::hidden;
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& session,
@@ -3495,12 +3489,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
         return Unexpected<std::string>{art.error()};
     }
     auto screen = std::make_unique<ui::LeadersScreen>(std::move(*view), std::move(*art));
-    screen->set_original(session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic);
+    screen->set_original(session.program_is_classic());
     screen->fix_scroll_bar(rule_option_on(session, "fix.ui.fleet_scroll_bar"));
     if (star) {
         screen->open_at_star(*star);
     }
-    if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
+    if (session.program_is_classic()) {
         screen->keep_page(session.leaders_page);
     }
     // One visit is one order (docs/design/commands.md "Leaders"): every step is shown on a copy of the game, RETURN
@@ -3508,7 +3502,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_leaders_screen(Session& 
     ui::LeadersHost host;
     // What the screen asks the program to do: ship window, preview of the steps, commit.
     host.assets = session.assets.get();
-    host.note_box = session.game_mode == save::SidecarMode::classic;
+    host.note_box = session.program_is_classic();
     auto opened = std::make_shared<std::shared_ptr<const save::SaveFile>>(session.save);
     // The ship's window lies over this screen, so the screen outlives it.
     host.ship_window = [&session, opened, shown = screen.get()](std::uint16_t ship,
@@ -3756,8 +3750,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
     }
     auto screen = std::make_unique<ui::AudienceScreen>(std::move(*view), std::move(*art));
     screen->set_own_pictures(own_pictures(session, OwnPicture::audience));
-    screen->set_escape_leaves(session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern);
-    screen->set_original_map(session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic);
+    screen->set_escape_leaves(session.program_is_remake());
+    screen->set_original_map(session.program_is_classic());
     if (!session.options.animations) {
         screen->stand_still();
     }
@@ -4056,8 +4050,7 @@ ui::Transition settle_here_question(Session& session, std::uint16_t ship, std::u
 
 // The order of the SEND flow (ship to a planet of a star) and the message after it.
 ui::Transition send_order(Session& session, std::uint16_t ship, std::uint16_t star, std::uint16_t planet) {
-    if (send_settles_here(*session.save, ship, star,
-                          session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic)) {
+    if (send_settles_here(*session.save, ship, star, session.program_is_classic())) {
         return settle_here_question(session, ship, planet);
     }
     const std::string ship_name = session.save->ships[ship].name;
@@ -4108,8 +4101,7 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
                                                                 std::string_view{star_name_of(session, star)}}));
     }
     // Remake: a ship between two stars that takes no orders says so before any question, as on the fleets screen.
-    if (send_out_of_reach(*session.save, ship,
-                          session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic,
+    if (send_out_of_reach(*session.save, ship, session.program_is_classic(),
                           [&] { return plan_ships(session, {ship}, star).has_value(); })) {
         return notice(session, format_game_text(h_text_of(session, kHNoOrders),
                                                 std::array<FormatArg, 1>{std::string_view{ship_name}}));
@@ -4185,7 +4177,7 @@ Expected<sim::PlanetsListView, save::SaveError> planets_view(Session& session) {
                                            session.save_name, session_view_options(session));
     if (view) {
         ui::name_planet_guards(*view, *session.assets);
-        if (session.program_mode.value_or(session.game_mode) != save::SidecarMode::classic) {
+        if (session.program_is_remake()) {
             sim::offer_fast_ships(*view);
         }
         show_names(session, *view);
@@ -4224,7 +4216,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
         return Unexpected<std::string>{art.error()};
     }
     auto screen = std::make_unique<ui::PlanetsListScreen>(std::move(*view), std::move(*art));
-    if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
+    if (session.program_is_classic()) {
         screen->keep_choices(session.planets_choices);
     }
     screen->set_overlays(&session.overlays, own_colony_distances(session));
@@ -4232,7 +4224,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
     screen->set_send_handler([&session](std::uint16_t ship, std::uint16_t star, std::uint16_t planet) {
         return send_flow(session, ship, star, planet);
     });
-    const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+    const bool classic = session.program_is_classic();
     screen->set_undo_handler([&session, classic, list = screen.get()](const sim::PlanetsListShip& ship,
                                                                       const sim::PlanetsListPlanet& planet) {
         if (const auto back = undo_star(session, ship); classic && back && *back < ship.eta.size()) {
@@ -4324,7 +4316,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
     screen->share_scroll(session.colony_scroll);
     screen->set_overlays(&session.overlays);
     screen->set_colonist_handlers(colonist_handlers(session));
-    const bool remake = session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern;
+    const bool remake = session.program_is_remake();
     screen->set_hidden_features(remake);
     screen->set_extra_sorts(remake);
     return std::unique_ptr<ui::Screen>{std::move(screen)};
@@ -4533,7 +4525,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
     }
     // With simple battles the original makes the design of the largest class now (sim::OpenBuildScreen, #1031).
     // The Remake never did: a human gets the simple design there, also in a game without the switch (#1030).
-    if (session.save && session.rules && session.game_mode == save::SidecarMode::classic &&
+    if (session.save && session.rules && session.game_is_classic() &&
         session.save->header.raw.at(save::kTacticalOffOffset) != 0 &&
         !rule_option_on(session, "fix.design.largest_class_simple")) {
         (void)issue_command(session, sim::Command{.player = session.viewer, .order = sim::OpenBuildScreen{}});
@@ -4631,7 +4623,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_council_screen(Session& 
             return ui::Transition::pop();
         });
     screen->set_animations(session.options.animations);
-    screen->set_remake(session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern);
+    screen->set_remake(session.program_is_remake());
     screen->set_own_halls(std::move(halls));
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
@@ -4647,7 +4639,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& se
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+    const bool classic = session.program_is_classic();
     // The original fills a missing or damaged table at the look and writes it at once, highest score first; it is shown
     // sorted, as after a load (#1313). It stays as it was made for a write that failed: the next look tries again.
     if (classic && !session.default_hall && wants_first_hall(session.hall_file)) {
@@ -4696,7 +4688,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& ses
     session.game_end.reset();
     session.end_scores.clear();
     std::vector<ui::ScreenChain::Stage> stages;
-    const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+    const bool classic = session.program_is_classic();
     const ui::EndPageKeys keys = classic ? ui::EndPageKeys::original : ui::EndPageKeys::any_key;
     // One round per empire of the score list: the ending clips (docs/re/videos.md "Endings"), its score screen, the
     // table. Only the invaders' home star can have several, also computer empires (docs/re/hall-of-fame.md section 1).
@@ -5324,7 +5316,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     stack.set_animation_speed(comfort.animation_speed);
     stack.set_help_opener([&session](std::size_t record, ui::HelpLook look) {
         // The Remake wraps the lines of a table text that use no column; Classic keeps the original's single line.
-        const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+        const bool classic = session.program_is_classic();
         std::unique_ptr<ui::Screen> out;
         if (session.assets) {
             out = ui::open_help_window(*session.assets, record, look, !classic);
@@ -5332,8 +5324,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
         return out;
     });
-    stack.set_original_keys(
-        [&session] { return session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic; });
+    stack.set_original_keys([&session] { return session.program_is_classic(); });
     // What the text fields of the Remake work with (#1459): the signs the data's fonts have, and the clipboard.
     ui::TextTools text_tools{.paste = [&window] { return window.copied_text(ui::kPasteMax); },
                              .copy = [&window](const std::string& text) { window.copy_text(text); }};
@@ -5622,8 +5613,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             open_settings()) {
             return;
         }
-        const bool typing = !stack.empty() && stack.top()->takes_text() &&
-                            session.program_mode.value_or(session.game_mode) != save::SidecarMode::classic;
+        const bool typing = !stack.empty() && stack.top()->takes_text() && session.program_is_remake();
         if (const auto whose = typing ? key_while_typing(stack.top()->name(), ev, comfort) : TypingKey::program;
             whose != TypingKey::program) {
             if (whose == TypingKey::field) {
@@ -5640,7 +5630,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             if (!bound) {
                 return;  // the key was moved away from its action
             }
-            const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+            const bool classic = session.program_is_classic();
             meant = ui::with_sign(stack.top()->name(), *bound, classic);
         }
         if (comforts.key(meant)) {
@@ -5651,7 +5641,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     };
     // A character for the text field on top; a field that has closed since then gets the key instead (#874).
     const auto deliver_text = [&](std::uint32_t character) {
-        const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+        const bool classic = session.program_is_classic();
         const bool field = !stack.empty() && stack.top()->takes_text();
         const bool german = session.assets && session.assets->language() == 1;
         const bool own = field && stack.top()->takes_umlauts();
@@ -5847,7 +5837,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     if (!run_by_machine(options) && session.assets) {
         try {
             const std::filesystem::path dir = data_folder(options);
-            if (game_start_texts_notice(dir, session.program_mode == save::SidecarMode::classic, session.language)) {
+            if (game_start_texts_notice(dir, session.program_is_classic(), session.language)) {
                 texts_notice_dir = dir;
             }
         } catch (const content::ImportError& e) {
@@ -5896,7 +5886,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 case platform::EventType::text:
                     // Without Num Lock the original does nothing with the number pad, not even in a text field, and
                     // never with its / (#810).
-                    if (e.pad_extra && session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
+                    if (e.pad_extra && session.program_is_classic()) {
                         break;
                     }
                     if (e.type == platform::EventType::text) {
@@ -5905,8 +5895,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     }
                     if (const ui::InputEvent pressed = key_event(e.key, e.modifiers, e.sign);
                         !(pressed.key == ui::Key::character && (pressed.ctrl || pressed.alt) && !stack.empty() &&
-                          stack.top()->takes_text() &&
-                          session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic)) {
+                          stack.top()->takes_text() && session.program_is_classic())) {
                         deliver_key(pressed);  // the original's fields take no letter pressed with Ctrl or Alt (#874)
                     }
                     break;

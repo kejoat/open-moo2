@@ -138,7 +138,7 @@ bool turn_waits(const Session& session) {
 
 // Only a Remake game can be recorded.
 bool can_record(const Session& session) {
-    return session.game_mode == save::SidecarMode::modern && session.save && session.rules;
+    return session.game_is_remake() && session.save && session.rules;
 }
 
 }  // namespace

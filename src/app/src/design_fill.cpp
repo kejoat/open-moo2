@@ -70,7 +70,7 @@ sim::DesignSlots free_design_slots(const Session& session) {
 DesignFillReport fill_free_designs(Session& session) {
     OPENMOO2_LOG_SCOPE("app::fill_free_designs", "viewer={}", session.viewer);
     using Stop = DesignFillReport::Stop;
-    if (!session.comforts.design_fill || session.game_mode != save::SidecarMode::modern) {
+    if (!session.comforts.design_fill || session.program_is_classic()) {
         return {.stop = Stop::off};
     }
     if (!session.save || !session.rules) {

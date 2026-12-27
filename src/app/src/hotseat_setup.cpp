@@ -141,7 +141,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_setup(const 
             if (mode != ui::MultiplayerMode::hotseat || (!start && button != ui::MultiplayerButton::load)) {
                 return no_network(session);
             }
-            const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+            const bool classic = session.program_is_classic();
             if (!start && classic) {
                 if (std::string none = no_multiplayer_save(session); !none.empty()) {
                     return red_notice(session, std::move(none));
