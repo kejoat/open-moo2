@@ -222,11 +222,17 @@ std::optional<sim::LastRace> last_custom_race(Session& session) {
     if (!text) {
         OPENMOO2_LOG_DEBUG("app", "no last custom race yet: {}: {}", log::path_str(session.last_race_file),
                            text.error().text());
+        if (const auto why = text.error().why; why != ReadError::Why::missing) {
+            session.file_notices.add(
+                why == ReadError::Why::unreadable ? FileNotice::Kind::race_unread : FileNotice::Kind::race_damaged,
+                session.last_race_file);
+        }
         return std::nullopt;
     }
     auto race = sim::parse_last_race(*text);
     if (!race) {
         OPENMOO2_LOG_WARN("app", "'{}' is ignored: {}", log::path_str(session.last_race_file), race.error());
+        session.file_notices.add(FileNotice::Kind::race_damaged, session.last_race_file);
         return std::nullopt;
     }
     session.last_race = std::move(*race);
@@ -279,8 +285,7 @@ ui::Transition choose_picks(const Options& options, Session& session, const sim:
                             const std::optional<std::string>& shown, bool again) {
     auto art = ui::load_custom_race_art(*session.assets, new_game_race_rules(session), picture, true, again);
     if (!art) {
-        OPENMOO2_LOG_WARN("app", "{}", art.error());
-        return ui::Transition::stay();
+        return cannot_open(session, art.error());
     }
     auto sheet = std::make_unique<ui::CustomRaceScreen>(
         std::move(*art), sim::CustomRace::from_picks(start),
@@ -307,8 +312,7 @@ ui::Transition choose_custom_picture(const Options& options, Session& session, c
                                                     shown_last_race(session, *last), halves)
                          : ui::load_race_select_art(*session.assets, new_game_race_rules(session));
     if (!race_art) {
-        OPENMOO2_LOG_WARN("app", "{}", race_art.error());
-        return ui::Transition::stay();
+        return cannot_open(session, race_art.error());
     }
     auto screen = std::make_unique<ui::RaceSelectScreen>(
         shown_race_buttons(session, std::move(*race_art)),
@@ -323,8 +327,7 @@ ui::Transition choose_custom_picture(const Options& options, Session& session, c
             }
             auto data = content::load_new_game_data(*session.files);
             if (!data) {
-                OPENMOO2_LOG_WARN("app", "{}", data.error());
-                return ui::Transition::stay();
+                return cannot_open(session, data.error());
             }
             return choose_picks(options, session, settings, humans, picture, data->picks[picture % sim::kRaceCount],
                                 std::nullopt, false);
@@ -348,8 +351,7 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
     auto art = ui::load_ruler_name_art(*session.assets, race, custom.has_value());
     auto data = content::load_new_game_data(*session.files);
     if (!art || !data) {
-        OPENMOO2_LOG_WARN("app", "{}", !art ? art.error() : data.error());
-        return ui::Transition::stay();
+        return cannot_open(session, !art ? art.error() : data.error());
     }
     const std::uint32_t pick = (options.seed.value_or(clock_seed()) >> 7) % content::kRulerNamesPerRace;
     const std::size_t index = static_cast<std::size_t>(race % sim::kRaceCount) * content::kRulerNamesPerRace + pick;
@@ -363,8 +365,7 @@ ui::Transition choose_ruler(const Options& options, Session& session, const sim:
                 settings.random_players ? sim::kBannerCount : sim::banner_count(settings.players);
             auto banners = ui::load_banner_art(*session.assets, race, custom.has_value(), banner_count);
             if (!banners) {
-                OPENMOO2_LOG_WARN("app", "{}", banners.error());
-                return ui::Transition::stay();
+                return cannot_open(session, banners.error());
             }
             auto screen = std::make_unique<ui::BannerScreen>(
                 std::move(*banners),
@@ -420,8 +421,7 @@ ui::Transition choose_race(const Options& options, Session& session, const sim::
                            const Humans& humans, RaceWay way) {
     auto race_art = ui::load_race_select_art(*session.assets, new_game_race_rules(session));
     if (!race_art) {
-        OPENMOO2_LOG_WARN("app", "{}", race_art.error());
-        return ui::Transition::stay();
+        return cannot_open(session, race_art.error());
     }
     session.right_button = true;
     if (way == RaceWay::sheet && !chosen_for_new_game(session, "fix.ui.race_selection_custom_button")) {
@@ -512,8 +512,7 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
     }
     auto rules_art = ui::load_console_art(*session.assets);
     if (!rules_art) {
-        OPENMOO2_LOG_WARN("app", "{}", rules_art.error());
-        return ui::Transition::stay();
+        return cannot_open(session, rules_art.error());
     }
     const sim::RuleMode mode = session.program_is_classic() ? sim::RuleMode::classic : sim::RuleMode::remake;
     const auto registry = sim::rule_option_registry();
@@ -850,16 +849,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
             if (button == ui::MenuButton::hall_of_fame) {
                 auto hall = open_hall_of_fame(session);
                 if (!hall) {
-                    OPENMOO2_LOG_WARN("app", "{}", hall.error());
-                    return ui::Transition::stay();
+                    return cannot_open(session, hall.error());
                 }
                 return ui::Transition::push(std::move(*hall)).fading(true, false);
             }
             if (button == ui::MenuButton::multi_player) {
                 auto setup = open_multiplayer_setup(options, session);
                 if (!setup) {
-                    OPENMOO2_LOG_WARN("app", "{}", setup.error());
-                    return ui::Transition::stay();
+                    return cannot_open(session, setup.error());
                 }
                 return ui::Transition::push(std::move(*setup)).fading(true, true);
             }
@@ -870,8 +867,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
                 const bool campaign = button == ui::MenuButton::campaign;
                 auto screen = campaign ? open_campaign_list(options, session) : open_options_screen(session);
                 if (!screen) {
-                    OPENMOO2_LOG_WARN("app", "{}", screen.error());
-                    return ui::Transition::stay();
+                    return cannot_open(session, screen.error());
                 }
                 return ui::Transition::push(std::move(*screen)).fading(!campaign, !campaign);
             }
@@ -881,8 +877,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
             auto next = button == ui::MenuButton::load_game ? open_load_list(options, session)
                                                             : open_new_game_options(options, session);
             if (!next) {
-                OPENMOO2_LOG_WARN("app", "{}", next.error());
-                return ui::Transition::stay();
+                return cannot_open(session, next.error());
             }
             return ui::Transition::push(std::move(*next)).fading(button == ui::MenuButton::new_game, false);
         });

@@ -369,7 +369,7 @@ private:
             OPENMOO2_LOG_WARN("app", "campaign: the rules are not taken over: {}", valid.error());
             return ui::Transition::push(std::make_unique<ui::HelpBoxScreen>(
                 help, german ? "Diese Regeln passen nicht zusammen" : "These rules do not fit together",
-                valid.error()));
+                german ? std::format("Technischer Grund: {}", valid.error()) : valid.error()));
         }
         const int number = campaign::value_of(c(), choices_, StartOption::players);
         // How many empires there are to be, against the room these rules leave.

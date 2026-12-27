@@ -31,11 +31,16 @@ std::optional<std::string_view> text_language(std::string_view name) {
     return is_language(name) ? std::optional{name} : std::nullopt;
 }
 
+// "campaign.json: the file cannot be read" in a language.
+std::string not_read(std::string_view name, const ReadError& error, bool german) {
+    return std::format("{}: {}", name, german ? error.text_de() : error.text());
+}
+
 // A whole file, at most kMaxTextFile bytes; `name` is what the message calls it.
-Expected<std::string, std::string> read_file(const std::filesystem::path& path, std::string_view name) {
-    auto text = openmoo2::read_file_text(path, kMaxTextFile);
+Expected<std::string, std::string> read_file(const std::filesystem::path& path, std::string_view name, bool german) {
+    auto text = openmoo2::read_file_text(path, kMaxTextFile, kPatience);
     if (!text) {
-        return Unexpected{std::format("{}: {}", name, text.error().text())};
+        return Unexpected{not_read(name, text.error(), german)};
     }
     return std::move(*text);
 }
@@ -89,48 +94,58 @@ std::string text_file_name(std::string_view language) {
 }
 
 namespace {
+std::string too_many_texts(bool german) {
+    return german ? std::format("mehr als {} Dateien mit Texten", kMostTextFiles)
+                  : std::format("more than {} files of texts", kMostTextFiles);
+}
 // Why the files are none of a campaign, or too large; one that is missing is no fault here.
-std::string fault_of_parts(const PackageFiles& files) {
+std::string fault_of_parts(const PackageFiles& files, bool german) {
     std::size_t total = 0;
     for (const auto& [name, text] : files.files) {
         if (name != kMain && !text_language(name)) {
-            return std::format("{} is no file of a campaign", log::untrusted(name, 60));
+            return german ? std::format("{} ist keine Datei einer Kampagne", log::untrusted(name, 60))
+                          : std::format("{} is no file of a campaign", log::untrusted(name, 60));
         }
         if (text.size() > kMaxTextFile) {
-            return std::format("{} has {} bytes, at most {} are allowed", name, text.size(), kMaxTextFile);
+            return german ? std::format("{} hat {} Bytes, erlaubt sind höchstens {}", name, text.size(), kMaxTextFile)
+                          : std::format("{} has {} bytes, at most {} are allowed", name, text.size(), kMaxTextFile);
         }
         total += text.size();
     }
     if (files.files.size() > kMostTextFiles + 1) {
-        return std::format("more than {} files of texts", kMostTextFiles);
+        return too_many_texts(german);
     }
-    return total > kMaxPackedSize
-               ? std::format("the campaign has {} bytes of text files, at most {} are allowed", total, kMaxPackedSize)
-               : std::string{};
+    if (total <= kMaxPackedSize) {
+        return {};
+    }
+    return german
+               ? std::format("die Kampagne hat {} Bytes Textdateien, erlaubt sind höchstens {}", total, kMaxPackedSize)
+               : std::format("the campaign has {} bytes of text files, at most {} are allowed", total, kMaxPackedSize);
 }
 }  // namespace
 
-std::string fault_of_files(const PackageFiles& files) {
-    return files.find(kMain) == nullptr ? std::format("{} is missing", kMain) : fault_of_parts(files);
+std::string fault_of_files(const PackageFiles& files, bool german) {
+    return files.find(kMain) == nullptr ? std::format("{} {}", kMain, german ? "fehlt" : "is missing")
+                                        : fault_of_parts(files, german);
 }
 
-Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& path) {
+Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& path, bool german) {
     std::error_code ec;
     const std::filesystem::path folder = std::filesystem::is_directory(path, ec) ? path : path.parent_path();
-    auto out = read_parts(folder);
+    auto out = read_parts(folder, german);
     if (out && out->find(kMain) == nullptr) {
-        return Unexpected{std::format("{}: {}", kMain, ReadError{.why = ReadError::Why::missing}.text())};
+        return Unexpected{not_read(kMain, ReadError{.why = ReadError::Why::missing}, german)};
     }
     return out;
 }
 
-Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& folder) {
+Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& folder, bool german) {
     std::error_code ec;
     PackageFiles out;
-    if (auto main = openmoo2::read_file_text(folder / "campaign.json", kMaxTextFile)) {
+    if (auto main = openmoo2::read_file_text(folder / "campaign.json", kMaxTextFile, kPatience)) {
         out.files.emplace_back(kMain, std::move(*main));
     } else if (main.error().why != ReadError::Why::missing) {
-        return Unexpected{std::format("{}: {}", kMain, main.error().text())};
+        return Unexpected{not_read(kMain, main.error(), german)};
     }
     const std::filesystem::path texts = folder / "text";
     for (auto it = std::filesystem::directory_iterator(texts, ec); !ec && it != std::filesystem::directory_iterator();
@@ -141,15 +156,20 @@ Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& fold
             continue;
         }
         if (out.files.size() > kMostTextFiles) {
-            return Unexpected{std::format("more than {} files of texts", kMostTextFiles)};
+            return Unexpected{too_many_texts(german)};
         }
-        auto text = read_file(it->path(), name);
+        auto text = read_file(it->path(), name, german);
         if (!text) {
             return Unexpected{text.error()};
         }
         out.files.emplace_back(name, std::move(*text));
     }
-    if (std::string fault = fault_of_parts(out); !fault.empty()) {
+    if (ec && ec != std::errc::no_such_file_or_directory) {  // else its texts would count as not written
+        return Unexpected{
+            std::format("{}: {}", kTextFolder,
+                        german ? "der Ordner lässt sich gerade nicht lesen" : "the folder cannot be read now")};
+    }
+    if (std::string fault = fault_of_parts(out, german); !fault.empty()) {
         return Unexpected{std::move(fault)};
     }
     std::ranges::sort(out.files);

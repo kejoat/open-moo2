@@ -98,6 +98,50 @@ std::string file_notice_text(const FileNotice& notice, Language language) {
                       : std::format("Your picture {} cannot be shown. {} Until then you see another picture.", picture,
                                     picture_fault_text(notice.fault, false));
         }
+        case FileNotice::Kind::places_refused: {
+            constexpr std::size_t kMostLetters = 40;
+            const std::string picture = shortened(name, kMostLetters);
+            const std::string beside = shortened(path_to_text(notice.file.stem()) + ".txt", kMostLetters);
+            return de ? std::format(
+                            "Dein Bild {} lässt sich nicht zeigen: Die Textdatei {} daneben fehlt oder sagt nicht, wo "
+                            "die Fenster des Saals sind. Bis dahin siehst du ein anderes Bild.",
+                            picture, beside)
+                      : std::format(
+                            "Your picture {} cannot be shown: the text file {} beside it is missing or does not say "
+                            "where the windows of the hall are. Until then you see another picture.",
+                            picture, beside);
+        }
+        case FileNotice::Kind::settings_refused:
+            return de ? std::format(
+                            "{} ist leer, beschädigt oder keine Textdatei. Deshalb gelten die Standardwerte und der "
+                            "übliche Ordner für Spielstände. Eine beschädigte Datei überschreibt OpenMOO2 nie, ohne "
+                            "sie mit dem Zusatz -old aufzuheben.",
+                            name)
+                      : std::format(
+                            "{} is empty, damaged or no text file. So the default settings and the usual folder of "
+                            "the saves count. OpenMOO2 never writes over a damaged file without keeping it, with -old "
+                            "in its name.",
+                            name);
+        case FileNotice::Kind::hall_damaged:
+            return de ? std::format(
+                            "{} ist beschädigt. Deshalb fehlen in der Ruhmeshalle die Einträge von früher. OpenMOO2 "
+                            "hebt die beschädigte Datei auf.",
+                            name)
+                      : std::format(
+                            "{} is damaged. So the entries of before are missing in the hall of fame. OpenMOO2 keeps "
+                            "the damaged file.",
+                            name);
+        case FileNotice::Kind::race_unread:
+        case FileNotice::Kind::race_damaged: {
+            const bool held = notice.kind == FileNotice::Kind::race_unread;
+            return de ? std::format("Deine zuletzt gespielte eigene Rasse steht nicht zur Wahl: {} {}", name,
+                                    held ? "lässt sich gerade nicht lesen. Vielleicht hat ein anderes Programm die "
+                                           "Datei geöffnet."
+                                         : "ist beschädigt.")
+                      : std::format(
+                            "The custom race you played last cannot be chosen: {} {}", name,
+                            held ? "cannot be read now. Perhaps another program has the file open." : "is damaged.");
+        }
         case FileNotice::Kind::hall_not_saved:
             break;
     }
@@ -118,6 +162,49 @@ std::string settings_unread_import_text(const std::filesystem::path& file, Langu
                      "stands "
                      "in it, quit and start again: you need no import.",
                      name);
+}
+
+std::string settings_refused_import_text(const std::filesystem::path& file, Language language) {
+    const std::string name = path_to_text(file.filename());
+    return language == Language::german
+               ? std::format(
+                     "{} ist leer, beschädigt oder keine Textdatei. Stand darin der Ordner deiner Spieldaten, dann "
+                     "trage ihn wieder ein und starte neu, oder importiere das Spiel hier noch einmal.",
+                     name)
+               : std::format(
+                     "{} is empty, damaged or no text file. If the folder of your game data stood in it, write it in "
+                     "again and start anew, or import the game here once more.",
+                     name);
+}
+
+std::string data_folder_import_text(const std::filesystem::path& folder, bool named, Language language) {
+    const bool de = language == Language::german;
+    std::error_code ec;
+    const bool there = std::filesystem::status(folder, ec).type() != std::filesystem::file_type::not_found;
+    if (!there) {
+        return !named ? std::string{}
+               : de   ? std::format(
+                          "Der Ordner deiner Spieldaten ist nicht da: {}. Liegt er auf einem Stick oder "
+                            "Netzlaufwerk, verbinde es und starte neu: Dann brauchst du keinen Import.",
+                          path_to_text(folder))
+                    : std::format(
+                          "The folder of your game data is not there: {}. If it is on a stick or a network drive, "
+                          "connect it and start again: then you need no import.",
+                          path_to_text(folder));
+    }
+    ec.clear();
+    const std::filesystem::directory_iterator look(folder, ec);
+    if (!ec) {
+        return {};
+    }
+    return de ? std::format(
+                    "Der Ordner deiner Spieldaten lässt sich nicht lesen: {}. Prüfe, ob du ihn öffnen darfst, und "
+                    "starte neu: Dann brauchst du keinen Import.",
+                    path_to_text(folder))
+              : std::format(
+                    "The folder of your game data cannot be read: {}. Check that you may open it, and start again: "
+                    "then you need no import.",
+                    path_to_text(folder));
 }
 
 void show_file_notice(Session& session, ui::ScreenStack& stack, bool tells) {

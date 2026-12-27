@@ -440,11 +440,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> go_on_alone(Session& session,
     return map;
 }
 
-// A screen that follows a click; a failure stays where it is and is logged.
-ui::Transition follow_to(Expected<std::unique_ptr<ui::Screen>, std::string> screen, bool fade_in) {
+// A screen that follows a click; a failure stays where it is, the log and the player are told.
+ui::Transition follow_to(Session& session, Expected<std::unique_ptr<ui::Screen>, std::string> screen, bool fade_in) {
     if (!screen) {
-        OPENMOO2_LOG_ERROR("app", "{}", screen.error());
-        return ui::Transition::stay();
+        return cannot_open(session, screen.error());
     }
     return ui::Transition::replace(std::move(*screen)).fading(true, fade_in);
 }
@@ -463,7 +462,7 @@ std::unique_ptr<ui::Screen> tell_fallen(Session& session, const std::string& nam
     return hand_over_screen(session, empire, "Your empire has fallen.", "Dein Reich ist untergegangen.",
                             [&session, name, told] {
                                 told();
-                                return follow_to(open_next_player(session, name), false);
+                                return follow_to(session, open_next_player(session, name), false);
                             });
 }
 
@@ -511,7 +510,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
         const auto call = [&session, last, name] {
             leave_seat(session);
             return hand_over_screen(session, last, "It is your turn.", "Du bist am Zug.", [&session, last, name] {
-                return follow_to(go_on_alone(session, last, name), true);
+                return follow_to(session, go_on_alone(session, last, name), true);
             });
         };
         if (remake && !seats.empty() && human_at_computer(session) != last) {
@@ -540,15 +539,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
         const std::uint16_t next = std::ranges::find(seats, false, &save::Seat::done)->empire;
         OPENMOO2_LOG_WARN("app", "{}; player {} is called instead", why, next);
         session.data_missing = data_file_of(why);  // looked for again when he sits down
-        return hand_over_screen(session, next, "It is your turn.", "Du bist am Zug.",
-                                [&session, next, name] { return follow_to(take_seat(session, next, name), true); });
+        return hand_over_screen(session, next, "It is your turn.", "Du bist am Zug.", [&session, next, name] {
+            return follow_to(session, take_seat(session, next, name), true);
+        });
     }
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::NextPlayerScreen>(
         std::move(*art), std::move(*rows), [&session, name](std::uint16_t empire) -> ui::Transition {
             auto map = take_seat(session, empire, name);
             if (!map) {
-                OPENMOO2_LOG_ERROR("app", "{}", map.error());
-                return ui::Transition::stay();
+                return cannot_open(session, map.error());
             }
             return ui::Transition::replace(std::move(*map)).fading(true, true);
         })};
@@ -627,8 +626,7 @@ ui::Transition end_seat(Session& session, const std::string& name) {
     }
     auto screen = open_next_player(session, name);
     if (!screen) {
-        OPENMOO2_LOG_ERROR("app", "{}", screen.error());
-        return ui::Transition::stay();
+        return cannot_open(session, screen.error());
     }
     return ui::Transition::replace(std::move(*screen)).fading(true, false);
 }

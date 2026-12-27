@@ -337,8 +337,7 @@ ui::Transition open_window(Session& session, const SettingsHost& host, ui::Setti
             [&page](const OwnRuleSets& sets) { page.change([&sets](ComfortSettings& v) { v.own_rules = sets; }); },
             what == "galaxy");
         if (!window) {
-            OPENMOO2_LOG_WARN("app", "settings: the rules were not opened: {}", window.error());
-            return ui::Transition::stay();
+            return cannot_open(session, window.error());
         }
         return ui::Transition::push(std::move(*window));
     }
@@ -369,10 +368,9 @@ ui::Transition open_window(Session& session, const SettingsHost& host, ui::Setti
 }
 
 // A dialog as a transition; without game data nothing opens.
-ui::Transition opened(Expected<std::unique_ptr<ui::Screen>, std::string> screen) {
+ui::Transition opened(Session& session, Expected<std::unique_ptr<ui::Screen>, std::string> screen) {
     if (!screen) {
-        OPENMOO2_LOG_WARN("app", "settings not opened: {}", screen.error());
-        return ui::Transition::stay();
+        return cannot_open(session, screen.error());
     }
     return ui::Transition::push(std::move(*screen));
 }
@@ -384,9 +382,9 @@ void install_settings_pages(Session& session, const SettingsHost& host, GameMenu
         return;
     }
     session.settings_page = [&session, &host](ui::SettingsPage page) {
-        return opened(open_settings_page(session, host, page));
+        return opened(session, open_settings_page(session, host, page));
     };
-    menu.remake_settings = [&session] { return opened(open_settings_menu(session)); };
+    menu.remake_settings = [&session] { return opened(session, open_settings_menu(session)); };
 }
 
 std::vector<ui::SettingRow> all_setting_rows(const Session& session, const SettingsHost& host,
