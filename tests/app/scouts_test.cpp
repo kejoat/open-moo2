@@ -97,6 +97,7 @@ TEST_CASE("scouts: ships of real games explore (needs MOO2_LBX_DIR)", "[app][sco
         CHECK(static_cast<std::size_t>(report.sent + report.done) == ships.size());
         CHECK(session.journal.size() == journal + static_cast<std::size_t>(report.sent));
         CHECK(session.scouts.size() == static_cast<std::size_t>(report.sent));
+        CHECK(report.going == report.sent);
         CHECK(stars_of(session).size() == ordered(session));  // no star twice
         CHECK_FALSE(session.last_destination);                // the player's own key is left alone
         sent += report.sent;
@@ -151,6 +152,24 @@ TEST_CASE("scouts: ships of real games explore (needs MOO2_LBX_DIR)", "[app][sco
 }
 
 // All ships of a design have one name, and the slot of a lost ship is used again.
+TEST_CASE("scouts: the words name the ships that go and those that do not (#1702)", "[app][scouts]") {
+    app::Session session;
+    session.language = Language::english;
+    const app::ScoutReport mixed{.started = 3, .sent = 2, .done = 1, .going = 2};
+    CHECK(app::scout_words(session, mixed) ==
+          "Exploring: no star is left that 1 ship can reach safely. 2 ships are exploring by themselves.");
+    // At a turn's start nobody pressed the key: only what is over.
+    const app::ScoutReport turn{.sent = 2, .done = 1, .guarded = 1};
+    CHECK(app::scout_words(session, turn) ==
+          "Exploring: no star is left that 1 ship can reach safely. Guarded stars were left out.");
+    CHECK(app::scout_words(session, {.started = 1, .sent = 1, .going = 1}) == "1 ship is exploring by itself");
+    CHECK(app::scout_words(session, {.started = 2, .sent = 2, .going = 2}) == "2 ships are exploring by themselves");
+    session.language = Language::german;
+    CHECK(app::scout_words(session, {.started = 2, .sent = 1, .done = 1, .going = 1}) ==
+          "Erkundung: Für 1 Schiff ist kein Stern mehr übrig, der sicher erreichbar ist. 1 Schiff erkundet "
+          "selbstständig.");
+}
+
 TEST_CASE("scouts: a lost ship is forgotten with the switch off, too (#1469)", "[app][scouts]") {
     auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
     REQUIRE(parsed.has_value());
