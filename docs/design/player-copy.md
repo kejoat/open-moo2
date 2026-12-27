@@ -11,6 +11,8 @@ has the place, the size, who may know it, what stands there instead, a name and 
 
 **A field cannot be forgotten.** A gap or an overlap in a list does not compile. Neither does a field by empire that a record for 13 empires has and the list has not. The parts of a game and of its sidecar are taken apart by
 name in `player_copy.cpp`, so a new member does not compile either. Whoever adds one has to say who may know it.
+A rule can cover a range with many fields; when one more of them gets a name in the field tables (`save/fields.hpp`), a test turns red until somebody has decided. The part of a save for 13 empires has a check of its size.
+**What no check sees:** code that begins to use a byte of such a range without naming it there.
 
 | Who | Knows |
 |---|---|
@@ -38,7 +40,8 @@ Some values decide by themselves (`special`):
   are in the copy, too. A changed program can read them apart; the screen shows only what they give together.
 - **How an empire feels** about him: only whether it still talks to him.
 - **Income** of an empire that pays him tribute: the smallest one that gives the sum he gets, else his own income would be counted wrongly after an order.
-- **A message** of another empire to him brings the values its text names; without a message they are blank. The messages of the turn summary name records by number: he gets the names of exactly those (`sim::summary_records`).
+- **A message** of another empire to him brings the values its text names; without a message they are blank. The messages of the turn summary hold more than their sentences say: who killed a spy "nobody knows by whom", which ship of a stranger was lost and where. He gets what the sentence says and the names of exactly the records it
+  names (`sim::summary_records`; every kind stands in a table of the test).
 - **A wormhole** is known to who has been at one of its ends, also to an ally, because his range goes through it.
 
 **Beside the game** (`copy_sidecar_for`) he gets the rules and options, his own log, notes, waiting items and exploring ships. Not: the journal (the orders of all), the recording, a turn in the middle, waiting windows, the check
@@ -46,8 +49,14 @@ number of the save (a guess could be tested with it), a campaign's files, and li
 
 ## What still can be read from it
 
-Orders name ships, colonies, planets and leaders by number, so the numbers stay. A gap says that there is a record he does not know, never what; the counts end behind the last one he knows. The largest value of the history
-graph's scale comes from all empires.
+Orders name ships, colonies, planets and leaders by number, so the numbers stay, and they tell something:
+
+- **Planets** are numbered star by star. The gap between the known planets of two stars gives the number of bodies at the unexplored stars between them, exactly when there is only one such star.
+- **Colonies and ships** get the next free number. The number of his newest one hints at how many all empires have together, and a gap says that there is one he does not know.
+- A message about the lost ship of a stranger holds the number of that ship.
+- The counts end behind the last record he knows. The scale of the history graph is made of the largest values of all empires.
+
+**The cure is numbers of his own for each person.** It belongs to step 2, because every order and answer has to be translated ([`network-steps.md`](network-steps.md), section 8). Until it is there no copy may go to another computer.
 
 ## What the copy cannot do
 
@@ -55,6 +64,8 @@ graph's scale comes from all empires.
 |---|---|---|
 | talks with a computer player: the systems to demand and to give, the pairs of an exchange, every answer | they weigh the other side's supply range, research and feelings, and draw luck | the computer that decides; the lists come with its answer (step 2). The rest of the menu is right in the copy, and all of it between two people |
 | founding, reading a message, a leader's offer, scrapping a captured ship | draws luck, or tells something new | the computer that decides |
+| the news about others (events, monsters, the ranking) | the events of others are blank in the copy | the computer that decides sends each story as numbers (`sim::NewsItem`, step 2) |
+| the warning of a wave of the invaders | their ships and dates are blank | the computer that decides sends the notice (`sim::InvaderNotice`, step 2) |
 | turns to a star with a foreign field that stops ships | no screen tells of the field; the planner of the whole game does, by its number of turns | the computer that decides; its number counts |
 
 **The answer of a refused order can tell a secret:** "that colony belongs to somebody else" says that there is one. So the computer that decides tries every order on the copy first; what the copy refuses is refused with the
