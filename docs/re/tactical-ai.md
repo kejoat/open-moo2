@@ -842,6 +842,10 @@ below met it):
 - *Running original* (headless DOSBox, real clicks; state and random state before every order): two battles against the
   guardian, one of one order to its end and one of 41 orders. All equal. The second one showed the beam rule.
 
+**Weapons, systems and officers** (*verified (oracle)* 2026-12-27, #1827): 160 whole battles with every beam (1 to 12), the five arcs, every modifier a weapon may have, missiles and torpedoes with theirs, all 38 ship systems of the design screen and
+officers of every level, 30 of them against monsters: every set-up and every end equal (`tactical_setup_ref.py --mods --specials --officers`, with `--colony-real`: without it the removal of a colony's building is a stand-in that
+leaves a queued ship in the queue which the game takes out).
+
 ## 19. The ship initiative option (2026-12-18, #228)
 
 A game setting of version 1.3 and later (option byte 0x191be9 = settings block +0x0D, copied into the word 0x175853 at
