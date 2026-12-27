@@ -117,6 +117,7 @@ ImportFlow::ImportFlow(FlowConfig config) : config_(std::move(config)) {
 
 ImportFlow::~ImportFlow() {
     cancel_ = true;
+    ++stops_;  // a task that begins just now takes cancel_ back
     {
         const std::scoped_lock lock(mutex_);
         stop_ = true;
@@ -158,6 +159,9 @@ void ImportFlow::worker_loop() {
         {
             const std::scoped_lock lock(mutex_);
             running_ = false;
+            if (tasks_.empty()) {
+                state_.searching = false;  // also when the task has failed
+            }
             state_.busy.clear();
             if (state_.phase == FlowPhase::choose) {
                 state_.stage.clear();
@@ -176,12 +180,33 @@ void ImportFlow::wait_idle() const {
     idle_.wait(lock, [this] { return (tasks_.empty() && !running_) || stop_; });
 }
 
+// Whether somebody has stopped the check that began when stops_ was `stops`. An import that was ordered since takes
+// cancel_ back, but not this.
+bool ImportFlow::stopped(unsigned stops) const {
+    return cancel_ || stops != stops_;
+}
+
+// Checks the places one after the other and lists what they hold, until somebody stops it.
+void ImportFlow::check_all(const std::vector<content::Candidate>& places, unsigned stops) {
+    for (const content::Candidate& c : places) {
+        if (stopped(stops)) {
+            OPENMOO2_LOG_DEBUG("app", "import: the check of {} places was stopped", places.size());
+            return;
+        }
+        {
+            const std::scoped_lock lock(mutex_);
+            state_.busy = content::to_utf8(c.root);
+        }
+        add_checked(content::check_source(c, *config_.table, check_options(stops)));
+    }
+}
+
 // Progress and cancel callbacks of a check or an import; cancel works by an exception.
-content::PrepareOptions ImportFlow::check_options() {
+content::PrepareOptions ImportFlow::check_options(unsigned stops) {
     content::PrepareOptions po;
     po.scratch_dir = config_.scratch_dir;
-    po.progress = [this](std::string_view stage, std::size_t done, std::size_t total) {
-        if (cancel_) {
+    po.progress = [this, stops](std::string_view stage, std::size_t done, std::size_t total) {
+        if (stopped(stops)) {
             throw content::ImportError("cancelled", "the check was stopped", "cancelled");
         }
         const std::scoped_lock lock(mutex_);
@@ -189,11 +214,11 @@ content::PrepareOptions ImportFlow::check_options() {
         state_.done = done;
         state_.total = total;
     };
-    po.on_file = [this](std::string_view name) {
+    po.on_file = [this, stops](std::string_view name) {
         if (config_.on_file_hook) {
             config_.on_file_hook(name);
         }
-        if (cancel_) {
+        if (stopped(stops)) {
             throw content::ImportError("cancelled", "the check was stopped", "cancelled");
         }
         const std::scoped_lock lock(mutex_);
@@ -287,25 +312,14 @@ void ImportFlow::search() {
         const std::scoped_lock lock(mutex_);
         state_.searching = true;
     }
-    post([this] {
+    post([this, stops = stops_.load()] {
         cancel_ = false;
         std::vector<content::Candidate> found = config_.finder();
         if (std::optional<content::Candidate> earlier = content::earlier_import(config_.data_dir, *config_.table)) {
             found.insert(found.begin(), std::move(*earlier));
         }
         OPENMOO2_LOG_DEBUG("app", "import: the search found {} places", found.size());
-        for (const content::Candidate& c : found) {
-            if (cancel_) {
-                break;
-            }
-            {
-                const std::scoped_lock lock(mutex_);
-                state_.busy = content::to_utf8(c.root);
-            }
-            add_checked(content::check_source(c, *config_.table, check_options()));
-        }
-        const std::scoped_lock lock(mutex_);
-        state_.searching = false;
+        check_all(found, stops);
     });
 }
 
@@ -315,13 +329,9 @@ void ImportFlow::add_source(const fs::path& path) {
         const std::scoped_lock lock(mutex_);
         state_.notice = FlowNotice::none;
     }
-    post([this, path] {
+    post([this, path, stops = stops_.load()] {
         cancel_ = false;
-        {
-            const std::scoped_lock lock(mutex_);
-            state_.busy = content::to_utf8(path);
-        }
-        add_checked(content::check_source(given_candidate(path), *config_.table, check_options()));
+        check_all({given_candidate(path)}, stops);
     });
 }
 
@@ -330,26 +340,18 @@ void ImportFlow::add_drives() {
     {
         const std::scoped_lock lock(mutex_);
         state_.notice = FlowNotice::none;
+        state_.searching = true;  // a drive may need seconds until its disc turns
     }
-    post([this] {
+    post([this, stops = stops_.load()] {
         cancel_ = false;
         const std::vector<content::Candidate> drives = config_.drives();
-        if (drives.empty()) {
+        if (drives.empty() && !stopped(stops)) {
             OPENMOO2_LOG_DEBUG("app", "import: no disc in a drive");
             const std::scoped_lock lock(mutex_);
             state_.notice = FlowNotice::no_drive;
             return;
         }
-        for (const content::Candidate& c : drives) {
-            if (cancel_) {
-                break;
-            }
-            {
-                const std::scoped_lock lock(mutex_);
-                state_.busy = content::to_utf8(c.root);
-            }
-            add_checked(content::check_source(c, *config_.table, check_options()));
-        }
+        check_all(drives, stops);
     });
 }
 
@@ -433,7 +435,7 @@ void ImportFlow::run_import() {
     if (config_.simulated_free_bytes) {
         io.simulated_free_bytes = &free_left;
     }
-    const content::PrepareOptions hooks = check_options();
+    const content::PrepareOptions hooks = check_options(stops_);
     io.progress = hooks.progress;
     io.on_file = hooks.on_file;
     try {
@@ -478,6 +480,7 @@ void ImportFlow::run_import() {
 // Stops the running check or import.
 void ImportFlow::cancel() {
     cancel_ = true;
+    ++stops_;
     OPENMOO2_LOG_DEBUG("app", "import: cancel");
     const std::scoped_lock lock(mutex_);
     if (state_.phase != FlowPhase::importing) {
