@@ -44,7 +44,7 @@ inline constexpr render::Rect kShipNameField{0x106, 0x32, 0x67, 0x0C};
 // `typing` = the text of the name field while a name is typed, with the blinking line when `cursor`.
 void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::ShipWindowView& view,
                       const std::optional<std::string>& typing = std::nullopt, bool cursor = false,
-                      const TextEdit& edit = {});
+                      const TextEdit& edit = {}, bool centred_name = false);
 
 // The box with a ship's values; over the map its ship can be renamed.
 class ShipWindowScreen final : public Screen {
@@ -58,6 +58,10 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     void press_lost() override { edit_.end_drag(); }
+    // Remake: the name stands in the middle of its window, as in a battle; Classic keeps the original's place (#1888).
+    void centre_name() noexcept { centred_name_ = true; }
+    // The part of the box that takes a click on the name, where this window draws it.
+    [[nodiscard]] render::Rect name_field() const noexcept;
     // The original's window has no key, not even Escape; only its name field takes some.
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return typing_ ? KeyUse::own : original_letters(key, "", false);
@@ -66,11 +70,11 @@ public:
     // Remake: in the open field the mouse sets the cursor and marks letters.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
         return typing_ && text_tools() != nullptr
-                   ? std::vector{HeldButton{.field = kShipNameField, .own = true}, held_everywhere()}
+                   ? std::vector{HeldButton{.field = name_field(), .own = true}, held_everywhere()}
                    : std::vector{held_everywhere()};
     }
     [[nodiscard]] bool drag_from(render::Point press) const override {
-        return typing_ && text_tools() != nullptr && kShipNameField.contains(press);
+        return typing_ && text_tools() != nullptr && name_field().contains(press);
     }
     Transition tick() override;
     void draw(Surface& surface) override;
@@ -91,7 +95,8 @@ private:
     Rename rename_;
     std::string name_;
     std::optional<std::string> typing_{};
-    bool fresh_ = false;  // nothing was typed yet: the first Backspace empties the field
+    bool centred_name_ = false;  // Remake (#1888)
+    bool fresh_ = false;         // nothing was typed yet: the first Backspace empties the field
     int ticks_ = 0;
 };
 

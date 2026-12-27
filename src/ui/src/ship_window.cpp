@@ -32,7 +32,12 @@ constexpr std::size_t kOfficerOnMap = 0x15, kOfficerInBattle = 0x115;
 constexpr std::int32_t kX = 159, kY = 46;  // the inner corner of the box, the origin of every position below
 constexpr render::Point kNameAt{272, 50};
 constexpr render::Rect kNameWindow{0x10C, 0x32, 0x74, 0x0F};  // a click here does not close the box
-constexpr std::size_t kTypedMax = 14;                         // one character less than the ship record holds
+constexpr std::int32_t kNameMiddle = 166;                     // the middle of the name's window, from the box
+constexpr std::int32_t kNameRight = 224;                      // and its right edge
+// The Remake's field of a centred name: from the original field's left edge to the window's right one.
+constexpr render::Rect kCentredNameField{kShipNameField.x, kShipNameField.y, kX + kNameRight + 1 - kShipNameField.x,
+                                         kShipNameField.h};
+constexpr std::size_t kTypedMax = 14;  // one character less than the ship record holds
 constexpr int kNoMarines = 0xFF;
 constexpr int kSpecialCount = 0x27;
 constexpr std::size_t kNameBuilding = 295;  // + building number: the planetary shields are buildings
@@ -501,8 +506,28 @@ Expected<std::shared_ptr<const ShipWindowArt>, std::string> load_ship_window_art
     return std::shared_ptr<const ShipWindowArt>{std::move(art)};
 }
 
+namespace {
+
+// Where the name starts: at the original's place, or (`centred`, the Remake) in the middle of its window. While it is
+// typed, the line behind it stays inside the window.
+render::Point name_at(const render::FontSet& fonts, std::string_view name, bool centred, bool typing) {
+    if (!centred) {
+        return kNameAt;
+    }
+    render::TextStyle style;
+    style.font = 4;
+    const TextWidth width = name_width(fonts, style);
+    std::int32_t x = kX + kNameMiddle - width(name) / 2;
+    if (typing) {
+        x = std::min(x, kX + kNameRight - width(std::string{name} + "_"));
+    }
+    return {x, kNameAt.y};
+}
+
+}  // namespace
+
 void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::ShipWindowView& view,
-                      const std::optional<std::string>& typing, bool cursor, const TextEdit& edit) {
+                      const std::optional<std::string>& typing, bool cursor, const TextEdit& edit, bool centred_name) {
     surface.clear_clip();
     const sim::RecordTable& r = view.record;
     const int owner = r.u8(0, sf::owner);
@@ -545,7 +570,7 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
     // The name window; a ship of the map is renamed by a click on it.
     c.window(109, 3, 224, 19);
     if (view.battle) {
-        c.centred(c.heading(4), 166, 4, name_of(r));
+        c.centred(c.heading(4), kNameMiddle, 4, name_of(r));
     }
     if (!view.layout.from_monsters(owner)) {
         draw_systems(c, art, view);
@@ -562,8 +587,9 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
     if (!view.battle) {
         render::TextStyle field = c.heading(4);
         field.outline_style = 0;
-        draw_edited_name(surface, *art.fonts, field, kNameAt, typing ? *typing : name_of(r), typing ? edit : TextEdit{},
-                         typing && cursor);
+        const std::string name = typing ? *typing : name_of(r);
+        draw_edited_name(surface, *art.fonts, field, name_at(*art.fonts, name, centred_name, typing.has_value()), name,
+                         typing ? edit : TextEdit{}, typing && cursor);
     }
 }
 
@@ -605,6 +631,10 @@ ShipWindowScreen::ShipWindowScreen(sim::ShipWindowView view, std::shared_ptr<con
     : view_(std::move(view)), art_(std::move(art)), rename_(std::move(rename)), name_(name_of(view_.record)) {
     OPENMOO2_LOG_DEBUG("ui", "ship window: opened, owner {}, in battle {}, picture {}",
                        static_cast<int>(view_.record.u8(0, sf::owner)), view_.battle, view_.picture);
+}
+
+render::Rect ShipWindowScreen::name_field() const noexcept {
+    return centred_name_ ? kCentredNameField : kShipNameField;
 }
 
 void ShipWindowScreen::stop_typing(bool keep) {
@@ -689,8 +719,9 @@ bool ShipWindowScreen::edit_name(const InputEvent& e) {
                             }};
         mine = edit_.key(*typing_, e, rule, text_tools()) != TextEdit::Did::nothing;
     } else {
-        mine = edit_.mouse(e, kShipNameField, *typing_,
-                           [&](render::Point at) { return sign_at(*typing_, at.x - kNameAt.x, width); });
+        const std::int32_t start = name_at(*art_->fonts, *typing_, centred_name_, true).x;
+        mine = edit_.mouse(e, name_field(), *typing_,
+                           [&](render::Point at) { return sign_at(*typing_, at.x - start, width); });
     }
     if (mine) {
         ticks_ = 0;  // the cursor is seen where it goes
@@ -714,7 +745,7 @@ Transition ShipWindowScreen::handle(const InputEvent& event) {
     if (event.type != InputEvent::Type::mouse_down || event.button != MouseButton::left) {
         return Transition::stay();
     }
-    if (rename_ && kShipNameField.contains(event.pos)) {
+    if (rename_ && name_field().contains(event.pos)) {
         if (!typing_) {
             typing_ = name_of(view_.record);
             fresh_ = true;
@@ -737,7 +768,8 @@ Transition ShipWindowScreen::tick() {
 
 void ShipWindowScreen::draw(Surface& surface) {
     constexpr int kCursorTicks = 16;
-    draw_ship_window(surface, *art_, view_, typing_, access_look().calm || (ticks_ / kCursorTicks) % 2 == 0, edit_);
+    draw_ship_window(surface, *art_, view_, typing_, access_look().calm || (ticks_ / kCursorTicks) % 2 == 0, edit_,
+                     centred_name_);
 }
 
 }  // namespace openmoo2::ui

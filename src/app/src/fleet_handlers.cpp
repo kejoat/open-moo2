@@ -159,8 +159,11 @@ ui::Transition open_ship_window(Session& session, std::uint16_t ship, const std:
             renamed();
         }
     };
-    return ui::Transition::push(
-        std::make_unique<ui::ShipWindowScreen>(std::move(view), std::move(*art), std::move(rename)));
+    auto window = std::make_unique<ui::ShipWindowScreen>(std::move(view), std::move(*art), std::move(rename));
+    if (session.program_is_remake()) {
+        window->centre_name();  // Classic keeps the original's place
+    }
+    return ui::Transition::push(std::move(window));
 }
 
 // The scan of a ship during a battle.
