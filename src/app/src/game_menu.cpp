@@ -104,6 +104,17 @@ std::string leave_words(const Session& session) {
                        own_text(session, "Leave anyway?", "Trotzdem beenden?"));
 }
 
+// Whether the menu behaves as the original's: the program's mode decides, not that of the save (rule 0, #1522).
+bool as_the_original(const Session& session) {
+    return session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+}
+
+// The same before a new game (#1522).
+std::string new_game_words(const Session& session) {
+    return std::format("{} {}", render::utf8_to_font_text(auto_not_saved_text(session)),
+                       own_text(session, "Start a new game anyway?", "Trotzdem ein neues Spiel beginnen?"));
+}
+
 // A whole game that needs a mod or rule set this program does not have (#936). Classic keeps the original's mark.
 bool needs_rules(const Session& session, const SaveSlot& slot) {
     return !slot.needs[0].empty() && session.program_is_remake();
@@ -312,6 +323,28 @@ ui::GameMenuActions load_actions(const Options& options, Session& session,
     return actions;
 }
 
+// Writes the auto-save of a game that is left by a button of the menu. The error text; empty also when there was
+// nothing to save.
+std::string save_the_game_left(const Options& options, Session& session) {
+    if (!session.in_game || campaign_forbids_saving(session) ||
+        (run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty())) {
+        return {};
+    }
+    if (nothing_played(session)) {
+        OPENMOO2_LOG_INFO("app", "leaving: nothing was played since {} was loaded, nothing is written",
+                          log::path_str(session.own_files->loaded_from));
+        return {};
+    }
+    session.own_files->waited_for.clear();  // here a moment of waiting is worth it again
+    std::string err = write_auto_save(session);
+    if (err.empty()) {
+        remember_slot(session, kAutoSaveSlot);
+    } else {
+        OPENMOO2_LOG_WARN("app", "leaving the game: {}", err);
+    }
+    return err;
+}
+
 // "New game": the options screen over a fresh main menu.
 ui::Transition start_again(const Options& options, Session& session) {
     auto choices = open_new_game_options(options, session);
@@ -330,23 +363,7 @@ ui::Transition start_again(const Options& options, Session& session) {
 // Quit: writes the auto-save first and asks when that fails.
 ui::Transition leave_program(const Options& options, Session& session) {
     OPENMOO2_LOG_DEBUG("app", "leave the program: in game={}", session.in_game);
-    if (!session.in_game || campaign_forbids_saving(session) ||
-        (run_by_machine(options) && session.save_dir.empty() && session.auto_save_dir.empty())) {
-        return ui::Transition::quit();
-    }
-    if (nothing_played(session)) {
-        OPENMOO2_LOG_INFO("app", "leaving: nothing was played since {} was loaded, nothing is written",
-                          log::path_str(session.own_files->loaded_from));
-        return ui::Transition::quit();
-    }
-    session.own_files->waited_for.clear();  // here a moment of waiting is worth it again
-    const std::string err = write_auto_save(session);
-    if (err.empty()) {
-        remember_slot(session, kAutoSaveSlot);
-        return ui::Transition::quit();
-    }
-    OPENMOO2_LOG_WARN("app", "leaving the game: {}", err);
-    if (!session.assets) {
+    if (save_the_game_left(options, session).empty() || !session.assets) {
         return ui::Transition::quit();
     }
     return question(session, leave_words(session), [] { return ui::Transition::quit(); });
@@ -402,10 +419,19 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
     actions.saved_later = [saved_later] { return std::exchange(*saved_later, false); };
     actions.new_game = [&options, &session] {
         const bool for_good = campaign_forbids_saving(session);
-        return question(session, for_good ? campaign_leave_text(session, false) : h_text(session, kHNewGame),
+        // The original asks whether to give the game up; the Remake keeps it.
+        return question(session,
+                        for_good                   ? campaign_leave_text(session, false)
+                        : as_the_original(session) ? h_text(session, kHNewGame)
+                                                   : own_text(session, "Save this game and start a new one?",
+                                                              "Dieses Spiel speichern und ein neues beginnen?"),
                         [&options, &session, for_good] {
                             if (for_good) {
                                 session.campaign.reset();
+                            } else if (!as_the_original(session) && !save_the_game_left(options, session).empty()) {
+                                // The Remake saves as QUIT does; the original loses the game here (#1522).
+                                return question(session, new_game_words(session),
+                                                [&options, &session] { return start_again(options, session); });
                             }
                             return start_again(options, session);
                         });
