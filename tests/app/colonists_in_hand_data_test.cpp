@@ -12,18 +12,21 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/battle_questions.hpp"
 #include "../new_game_input.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/save/colony_panel.hpp"
 #include "openmoo2/save/colony_state.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_panel.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/monster_demand_screen.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/titled_box.hpp"
@@ -424,6 +427,18 @@ TEST_CASE(
             REQUIRE(list.state().warning_open);
             CHECK((list.state().warning.find(secret) == std::string::npos) == repaired);
             CHECK_FALSE(list.state().warning.empty());
+
+            // The map of a monster that demands money (#1548).
+            auto tables = save::to_economy_state(*game.session.save, "test");
+            REQUIRE(tables);
+            app::BattleQuestion question;
+            question.human = 0;
+            question.star = game.home_star;
+            question.tables = &*tables;
+            Windows demand(app::monster_demand_screen(game.session, question, *game.session.save, {}));
+            const auto& goals = demand.top<ui::MonsterDemandScreen>().model().map.stars;
+            CHECK(goals.at(hidden).name == (repaired ? game.h_text(kUnexplored) : secret));
+            CHECK(goals.at(game.home_star).name == before->stars[game.home_star].name);
         }
     }
 }
