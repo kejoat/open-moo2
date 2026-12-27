@@ -307,10 +307,9 @@ ui::ScienceCaption breakthrough_caption(Session& session, const sim::Breakthroug
         return {};
     }
     const bool german = session.language == Language::german;
-    return {.own = render::utf8_to_font_text(german ? "Durchbruch in " : "Breakthrough in ") +
-                   (**names)[finished.field] +
-                   render::utf8_to_font_text(german ? "! Das Gebiet hat noch mehr zu bieten."
-                                                    : "! The field has more to offer.")};
+    return {.own = render::utf8_to_font_text(german ? "Durchbruch: " : "Breakthrough: ") + (**names)[finished.field] +
+                   render::utf8_to_font_text(german ? ". Das Gebiet hat noch mehr zu bieten."
+                                                    : ". The field has more to offer.")};
 }
 
 }  // namespace
