@@ -99,6 +99,7 @@ TEST_CASE("editor: every word has room on every page (needs MOO2_LBX_DIR)", "[ui
         with([](editor::Plan& p) { p.tasks[1].star = 7; });
         with([](editor::Plan& p) { p.tasks[1].name.clear(); });
         with([](editor::Plan& p) { p.title.clear(); });
+        with([](editor::Plan& p) { p.race = 11; });  // no treaties with anybody
         with([](editor::Plan& p) { p.tasks.clear(); });
     }
     std::ranges::sort(tight);

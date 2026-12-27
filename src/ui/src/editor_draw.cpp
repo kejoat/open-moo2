@@ -232,6 +232,13 @@ void EditorScreen::draw_tasks(NativePainter& painter) {
             painter.lamp(art_->metal->switches[t->must ? 1 : 0], {kSentences.x - 28, f.rect.y});
         }
     }
+    for (const HandGoal& goal : all.by_hand) {
+        const editor::Task& t = plan().tasks[goal.task];
+        if (t.id == place_->task) {
+            painter.surface().pixels().fill_rect(goal.rect, painter.colour({4, 14, 34}));
+        }
+        painter.lamp(art_->metal->switches[t.must ? 1 : 0], {goal.rect.x + 2, goal.rect.y + 2});
+    }
     for (const SentencePart& w : all.words) {
         painter.text(kLabel, w.at, w.text);
     }
@@ -342,6 +349,9 @@ void EditorScreen::draw_spot(NativePainter& painter, const Spot& s) {
             break;
         case Spot::Kind::lamp: {
             const bool race = s.id >= kRace && s.id < kRace + static_cast<int>(kEditorRaces);
+            if (s.id >= kHandGoal && s.id < kHandGoal + 10) {
+                break;  // its sentence stands there already; draw_tasks has marked the chosen one
+            }
             const bool seat = s.id >= kSeat && s.id <= kSeat + static_cast<int>(editor::kMostRivals);
             const TextLook& look = !s.enabled ? kDim : s.on ? kBright : kLabel;
             if (race) {

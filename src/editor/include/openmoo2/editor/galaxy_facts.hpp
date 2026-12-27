@@ -28,6 +28,8 @@ struct GalaxyFacts {
     std::int32_t width = 1, height = 1;
     std::vector<StarFact> stars{};
     std::string fingerprint{};  // campaign::map_fingerprint
+    // By empire: its people sign no treaty but peace (docs/re/diplomacy-audience.md, "The restricted menu").
+    std::vector<bool> no_treaties{};
 };
 
 // Whole parsecs from star to star, rounded up; and the turns the first ships of a game need for them.

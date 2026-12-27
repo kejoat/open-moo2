@@ -190,12 +190,15 @@ cannot be pressed now is dimmer than the others, but its word can still be read 
   what the program would write.
 - **Weak, equal, strong** change only the start of the opponent: without its first ships, as in every game, with 300 BC and a second colony ship.
 - **A test** is the campaign with `"saving": "never"`: no save, no points, no medals. The bar: to the editor (Ctrl + E), a goal counts as reached (Ctrl + G), ten turns (Ctrl + T, up to the first question), the goals (Ctrl + O or O). It can be
-  folded. The end of the campaign leads back to the desk, too.
+  folded. The end of the campaign leads back to the desk, too, and so does leaving it before its first map. Only a game that keeps nothing and was begun by the editor is a test; every start of a campaign forgets an older one.
+- **Every way out** (table in `tests/app/campaign_editor_ways_data_test.cpp`): Escape, QUIT, the X of the window, the end of Windows and an error in the program save first. When that fails the player is asked where he can answer (X, QUIT) or told
+  first (Escape, PLAY IT); behind a test it is tried again every five seconds. When another program has changed the files, the own version goes to the copies. A real crash costs at most what was changed since the last saving, usually a second.
+- **The line at the bottom** promises only that no mistake was found: it looks at names, at stars, at the ways of the first ships, at the number of systems and at peoples that sign no treaties. Whether a goal is too hard, it does not know.
 - **The numbers, measured** (2026-12-27, `tests/app/editor_numbers_data_test.cpp`, hidden): the computer in the player's place, which knows nothing of the goal, on 100 small galaxies a new campaign begins with. It held the proposed 3 or 4
   systems in time in 66, saved 500 BC in 98 and was still there at turn 60 in all 100. The first proposal (up to 5 systems, 20 turns for each) was reached in 8 of 30, so it was made easier. Not measured: the other cards and larger galaxies.
 - **Keys:** Tab and Shift + Tab, arrows to the nearest spot, Enter; Page Up and Page Down turn the pages. In a goal Left and Right change a field, digits write it, Delete removes the goal; on the map the arrows walk from star to star.
   Ctrl + Z and Ctrl + Y everywhere. A right click explains.
-- **A campaign with more in it** (a second map, events, other effects) is refused with a sentence and stays as it is. A goal the cards do not know is shown and can be removed, but not changed.
+- **A campaign with more in it** (a second map, events, other effects) is refused with a sentence and stays as it is. So is one with more than five goals on the map. A goal the cards do not know is shown and can be removed, but not changed.
 - **Not in the first version:** the player chooses the people; more than one language; other ages of the galaxy; a name for the ruler. They belong to the console (E5, E6).
 
 ## 4. Windows that were not drawn yet

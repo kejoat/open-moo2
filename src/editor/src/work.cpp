@@ -150,7 +150,12 @@ void Work::judge() {
     }
     const std::vector<Finding> found = document_.check();
     const auto tell = [&](bool warning, Advice::Kind kind) {
-        const auto first = std::ranges::find_if(found, [&](const Finding& f) { return f.problem.warning == warning; });
+        const auto first = std::ranges::find_if(found, [&](const Finding& f) {
+            // A blank behind a star's name goes when the field is left: the next word may follow.
+            const bool only_blank = f.problem.fault == campaign::Fault::star_name && !f.problem.values.empty() &&
+                                    campaign::star_name_fault(trimmed(f.problem.values.front())).empty();
+            return f.problem.warning == warning && !only_blank;
+        });
         if (first == found.end()) {
             return false;
         }
@@ -164,6 +169,7 @@ void Work::judge() {
 
 void Work::changed() {
     waited_ = 0;
+    rescued_ = false;
     if (lamp_ != Lamp::outside) {
         lamp_ = Lamp::saving;
     }
@@ -173,6 +179,7 @@ std::string Work::set_field(std::string step, const Task& value, FieldKind field
     // The step before is taken back when it was about the same field, so this one leads from where it began.
     if (same_field_ == std::pair{value.id, field} && document_.undo()) {
         (void)renew();
+        changed();  // the files hold the value before, also when nothing is different in the end
     }
     Plan to = plan_;
     const auto task = std::ranges::find(to.tasks, value.id, &Task::id);
@@ -264,6 +271,14 @@ std::string Work::type(Text text, std::string step, const std::string& words, st
 
 void Work::finish_typing() {
     same_field_ = {};
+    // Blanks at the ends of a star's name are no part of it; taking them off belongs to the typing.
+    for (const Task& t : std::vector<Task>{plan_.tasks}) {
+        if (const std::string name = trimmed(t.name); t.card == Card::settle && !name.empty() && name != t.name) {
+            (void)document_.type("the name of a star", name_path(document_, t.place), text_value(name));
+            (void)renew();
+            changed();
+        }
+    }
     document_.finish_typing();
     if (!plan_.begin.empty() && !plan_.end.empty()) {
         return;
@@ -360,6 +375,12 @@ std::optional<Words> Work::make_folder() {
         }
         taken.push_back(name);
     }
+    // From here on a fault takes the new folder away again: it is tried once more in a few seconds.
+    const auto take_away = [&](Words why) {
+        std::error_code ignored;
+        std::filesystem::remove_all(folder, ignored);
+        return why;
+    };
     // campaign.json comes last: without it the folder is no campaign.
     const campaign::PackageFiles files = document_.files();
     std::vector<const std::pair<std::string, std::string>*> order;
@@ -371,15 +392,15 @@ std::optional<Words> Work::make_folder() {
         const std::filesystem::path path = folder / std::filesystem::path{file->first};
         std::filesystem::create_directories(path.parent_path(), ec);
         if (ec) {
-            return fault(ec.message());
+            return take_away(fault(ec.message()));
         }
         if (replace_file(path, bytes_of(file->second))) {
-            return fault(file->first);
+            return take_away(fault(file->first));
         }
     }
     auto opened = Storage::open(folder, copies_folder(campaigns_) / folder.filename());
     if (!opened) {
-        return fault(opened.error().front().text);
+        return take_away(fault(opened.error().front().text));
     }
     storage_.emplace(std::move(opened->storage));
     OPENMOO2_LOG_INFO("editor", "the campaign lies in {}", log::path_str(folder));
@@ -411,6 +432,21 @@ bool Work::save_now() {
         OPENMOO2_LOG_WARN("editor", "not saved: {}", why_.en);
     }
     return lamp_ == Lamp::saved;
+}
+
+bool Work::rescue() {
+    finish_typing();
+    if (save_now() || rescued_) {
+        return true;
+    }
+    if (lamp_ == Lamp::outside && storage_ && storage_->copies() != nullptr) {
+        const auto kept = storage_->copies()->keep(document_.files(), CopyKind::outside, now());
+        rescued_ = kept.has_value();
+        if (!rescued_) {
+            why_ = {kept.error(), kept.error()};
+        }
+    }
+    return rescued_;
 }
 
 void Work::tick(int milliseconds) {

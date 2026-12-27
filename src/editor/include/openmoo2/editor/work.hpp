@@ -82,6 +82,9 @@ public:
     void tick(int milliseconds);
     // At once, before the campaign is played or left; false = it could not be written, or is changed outside.
     bool save_now();
+    // The program ends, or nobody will come back to this campaign: written now, or, when another program has changed
+    // the files, kept among the copies. False = neither could be done, and why() says the reason.
+    bool rescue();
     // The window got the focus: whether somebody else has worked on the files.
     void look_outside();
     std::string take_outside();
@@ -112,6 +115,7 @@ private:
     std::vector<std::pair<std::string, GalaxyFacts>> made_{};  // the last few, for undo and redo
     Lamp lamp_ = Lamp::untouched;
     Words why_{};
+    bool rescued_ = false;                            // this state lies among the copies
     int waited_ = 0;                                  // milliseconds since the last change
     std::pair<std::string, FieldKind> same_field_{};  // the goal and the field the last step has set
 };

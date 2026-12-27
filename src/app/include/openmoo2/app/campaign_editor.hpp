@@ -32,7 +32,11 @@ struct EditorTest {
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_editor(
     const Options& options, Session& session, const std::optional<std::filesystem::path>& folder = std::nullopt);
 
-// Whether the running game is a test of the editor.
+// The program is to end: writes what the editor has not saved yet, open or behind a test. Empty = nothing is lost, else
+// the question for the player in his language.
+[[nodiscard]] std::string save_open_editor(Session& session);
+
+// Whether the running game is a test of the editor: only one that keeps nothing can be one.
 [[nodiscard]] bool editor_test_runs(const Session& session);
 
 // A test: the first goal that is still open counts as reached, those that must be before the others; with the last one
@@ -53,6 +57,9 @@ public:
     [[nodiscard]] bool key(const ui::InputEvent& event);
     [[nodiscard]] bool mouse(const ui::InputEvent& event);
     [[nodiscard]] bool covers(render::Point at) const;
+    // One step of the screen clock: the campaign behind the test is saved, when that has not worked yet, and whoever
+    // leaves the windows before its first map comes back to the editor.
+    void tick();
     void draw(ui::Surface& surface);
 
     // The bar's buttons on a picture of this size, and the little one at the left that folds it.
