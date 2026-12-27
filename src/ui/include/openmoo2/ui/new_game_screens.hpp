@@ -809,6 +809,8 @@ void draw_race_sheet(Surface& surface, const CustomRaceArt& art,
                      const FrameSides* sides = nullptr);
 // The option under `at`: 10 rows from the top of its box, from the box to the cost; the original has gaps between them.
 [[nodiscard]] render::Rect custom_option_field(const CustomOption& option);
+// The option's line as it lights up under the mark: the field with a little room round it.
+[[nodiscard]] render::Rect custom_option_line(const CustomOption& option);
 [[nodiscard]] const CustomOption* custom_option_at(render::Point at);
 
 // The custom race: picks by clicking, a name, CLEAR and ACCEPT, refusal boxes.

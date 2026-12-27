@@ -92,6 +92,7 @@ MarkFields PicksAgainScreen::mark_fields() const {
     for (const CustomOption& o : custom_options()) {
         if (o.kind != CustomOptionKind::government) {  // it stays as it is
             out.places.push_back(custom_option_field(o));
+            out.lit_rows.push_back(custom_option_line(o));
         }
     }
     const render::Size size = art_->sheet->buttons[1]->size;

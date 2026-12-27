@@ -2389,6 +2389,11 @@ render::Rect custom_option_field(const CustomOption& o) {
     return {o.box.x, o.box.y, kAreaRight[o.column] - o.box.x, kAreaHeight};
 }
 
+render::Rect custom_option_line(const CustomOption& o) {
+    const render::Rect r = custom_option_field(o);
+    return {r.x - 2, r.y - 1, r.w + 4, r.h + 2};
+}
+
 // The option whose line has the point.
 const CustomOption* custom_option_at(render::Point at) {
     for (const CustomOption& o : custom_options()) {
@@ -2550,6 +2555,7 @@ MarkFields CustomRaceScreen::mark_fields() const {
     }
     for (const CustomOption& o : custom_options()) {
         out.places.push_back(custom_option_field(o));
+        out.lit_rows.push_back(custom_option_line(o));
     }
     out.places.insert(out.places.end(), {kCustomNameField, field(0), field(1)});
     return out;
