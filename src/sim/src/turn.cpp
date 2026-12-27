@@ -2370,7 +2370,7 @@ void battle_step(Ctx& c) {
         BattleEnv be;
         be.eliminate = [&c, &ts](int empire) {
             OPENMOO2_LOG_DEBUG("sim", "turn {}: empire {} is eliminated", turn_text(ts.stardate), empire);
-            c.effect("battles", {9, empire});
+            c.effect("battles", {kBattleEffectBeaten, empire});
             if (c.hooks.battles_alone) {
                 return;
             }

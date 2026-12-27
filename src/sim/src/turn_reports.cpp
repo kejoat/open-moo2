@@ -5,10 +5,13 @@
 #include "openmoo2/sim/turn_reports.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <string_view>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/turn.hpp"
 
@@ -173,6 +176,56 @@ std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& plane
         items.push_back(it);
     }
     return items;
+}
+
+// See the header.
+std::vector<EmpireEnd> empires_ended(const TurnState& state) {
+    std::vector<EmpireEnd> out;
+    for (const TurnEffect& e : state.effects) {
+        const std::string_view source = e.source;
+        if (source == "battles" && e.v.size() == 2 && e.v[0] == kBattleEffectBeaten) {
+            out.push_back({.empire = static_cast<int>(e.v[1])});
+        } else if (source == "council" && e.step == kStepAbsorbPass && e.v.size() == 3 && e.v[1] != e.v[2] &&
+                   e.v[0] == static_cast<std::int64_t>(CouncilEffectKind::absorb)) {
+            out.push_back({.empire = static_cast<int>(e.v[1]), .master = static_cast<int>(e.v[2])});
+        }
+    }
+    return out;
+}
+
+// See the header.
+void add_empire_ends(std::vector<NewsItem>& items, std::span<const EmpireEnd> ended, bool broadcast) {
+    constexpr int kBeaten = 29, kGaveUp = 34, kWordings = 4;
+    for (const int kind : {kBeaten, kGaveUp}) {
+        // Behind the slot's own story; without one, where it would stand.
+        const auto at = std::ranges::find_if(items, [kind](const NewsItem& it) { return it.kind >= kind; });
+        const bool told = at != items.end() && at->kind == kind;
+        const NewsItem first = told ? *at : NewsItem{};
+        std::ptrdiff_t index = (at - items.begin()) + (told ? 1 : 0);
+        int wording = first.variant;
+        for (const EmpireEnd& end : ended) {
+            if ((end.master >= 0) != (kind == kGaveUp) || (told && end.empire == first.subject)) {
+                continue;
+            }
+            wording = (wording + 1) % kWordings;
+            NewsItem it;
+            it.slot = kind;
+            it.kind = kind;
+            it.state = ev_done_news;
+            it.variant = wording;
+            it.subject = end.empire;
+            it.args.subject = end.empire;
+            it.args.second = end.master;
+            it.story_entry = news_story_entry(kind, wording);
+            if (broadcast) {
+                it.intro_entry = (index == 0 ? 0 : kWordings) + wording;
+            }
+            OPENMOO2_LOG_DEBUG("sim", "news: empire {} left the game in this turn too (master {})", end.empire,
+                               end.master);
+            items.insert(items.begin() + index, it);
+            ++index;
+        }
+    }
 }
 
 // The empires of the news' ranking, see the header.

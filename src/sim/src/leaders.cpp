@@ -30,6 +30,7 @@ constexpr int oGovernment = 0x89F, oPickBig = 0x8B3, oPickSmall = 0x8B2, oPickFa
               oTreasury = 0x32;
 // Star and ship records.
 constexpr int sSpecial = 0x28, sLeader = 0x42, shOwner = 0x63, shLeader = 0x74;
+constexpr int kMaroonedLeader = 3;  // the kind of find (star special 80 + empire with 8 empires)
 // Kinds: 0 = ship officer, 1 = colony leader. Status 3 has no name here.
 // Skill bits: common word.
 constexpr std::uint32_t kHeroA = 0x40, kHeroB = 0x80, kCostDouble = 0x100, kNoUpkeep = 0x200;
@@ -533,8 +534,34 @@ bool Leaders::rescue_marooned(int star, int player) {
     return room;
 }
 
+// Whether nobody may join this empire any more, because it is beaten and the repair is on.
+bool Leaders::out_of_game(int player) const {
+    return r_.fix_no_offers_to_fallen && player >= 0 && player < s_.num_players && s_.players.u8(player, oOut) != 0;
+}
+
+// The finds at the stars are given out before the empires without a colony leave the game, so a star's mark may name
+// one that is beaten: in the original it takes the hero there, who is lost to everybody (#1438). Here he goes to the
+// free leaders, also when a save has him in the service of a beaten empire already.
+void Leaders::free_heroes_of_fallen() {
+    const EmpireLayout& lay = layout_of(s_.players);
+    for (int lid = 0; lid < kLeaders; ++lid) {
+        const int star = assigned(lid);
+        const bool waits = status(lid) == stMarooned && star >= 0 && star < s_.num_stars;
+        const int mark = waits ? s_.stars.i8(star, sSpecial) : 0;
+        const bool found =
+            EmpireLayout::is_find(mark) && lay.find_kind(mark) == kMaroonedLeader && out_of_game(lay.finder(mark));
+        if (found || (status(lid) <= stLimbo && out_of_game(employer(lid)))) {
+            OPENMOO2_LOG_DEBUG("sim", "leader {} would serve a beaten empire and is free", lid);
+            release(lid);
+        }
+    }
+}
+
 // Computer players answer their pending offers and pick up marooned leaders (star special 0x50 + empire).
 void Leaders::ai_offers() {
+    if (r_.fix_no_offers_to_fallen) {
+        free_heroes_of_fallen();
+    }
     for (int p = s_.num_players - 1; p >= 0; --p) {
         if (s_.players.u8(p, oControl) == 100) {
             continue;
@@ -555,7 +582,6 @@ void Leaders::ai_offers() {
         }
         s_.players.w8(p, oPendingOffer, 0xFF);
     }
-    constexpr int kMaroonedLeader = 3;  // the kind of find (star special 80 + empire with 8 empires)
     const EmpireLayout& lay = layout_of(s_.players);
     for (int i = s_.num_stars - 1; i >= 0; --i) {
         const int sp = s_.stars.i8(i, sSpecial);

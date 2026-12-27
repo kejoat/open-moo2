@@ -62,6 +62,8 @@ struct EndgameRules {
     bool fix_surrender_technologies = false;
     // fix.leaders.gone_stays_gone: no ship keeps the leader of an empire that is gone (#1386).
     bool fix_gone_stays_gone = false;
+    // fix.leaders.no_offers_to_fallen: who was only on offer does not die with the empire (#1447).
+    bool fix_no_offers_to_fallen = false;
     std::int32_t council_points = 0;
     std::int32_t time_base = 0;
     std::int32_t time_per_size = 0;
