@@ -489,7 +489,7 @@ Collected with recommendations in ADR [0014](../decisions/0014-campaigns.md).
 
 **Playable:** a campaign in a folder (`campaign.json`, `text/<language>.json`) with one map or several behind each other and
 its endings. `--campaigns` opens the list over the main menu, `--campaign FOLDER --campaign-level easy|normal|hard` starts
-one at once (with `--campaign-choices "race=9,size=1"` also without the windows at its start), `--campaign-dir DIR` names the folder of the list (default: `campaigns` beside the folder of the saves).
+one at once (with `--campaign-choices "race=9,size=1"` also without the windows at its start), `--campaign-dir DIR` names the folder of the list (default: `campaigns` beside the folder of the saves). Those made with the editor lie in its folder `work` (#1638).
 
 | Part | Where |
 |---|---|
