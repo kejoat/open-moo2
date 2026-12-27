@@ -1055,6 +1055,31 @@ void remember_loaded_state(Session& session, const fs::path& file) {
     own.loaded_game = game_to_save(session);
     own.loaded_settings = std::make_shared<const save::Sidecar>(make_sidecar(session, own.loaded_game.get()));
     own.loaded_from = file;
+    own.looked_at.reset();
+}
+
+namespace {
+
+// The session's game is the loaded one with nothing but the traces of screens that were looked at.
+bool stands_after_looks(const Session& session, const save::SaveFile* game) {
+    const OwnFiles& own = *session.own_files;
+    return own.looked_at && game == own.looked_at.get() && session.journal.size() == own.looked_journal;
+}
+
+}  // namespace
+
+bool only_looked(const Session& session) {
+    const OwnFiles& own = *session.own_files;
+    if (!session.save || !own.loaded_game || !own.loaded_settings) {
+        return false;
+    }
+    return stands_after_looks(session, session.save.get()) ||
+           (session.save == own.loaded_game && session.journal.size() == own.loaded_settings->journal.size());
+}
+
+void note_look(Session& session) {
+    session.own_files->looked_at = session.save;
+    session.own_files->looked_journal = session.journal.size();
 }
 
 bool nothing_played(const Session& session) {
@@ -1064,9 +1089,20 @@ bool nothing_played(const Session& session) {
     if (!session.rules_window.expired() && still_holds(session, own.loaded_from)) {
         return true;
     }
-    return session.game_is_remake() && own.loaded_game && own.loaded_settings &&
-           game_to_save(session) == own.loaded_game && still_holds(session, own.loaded_from) &&
-           make_sidecar(session, own.loaded_game.get()) == *own.loaded_settings;
+    if (!session.game_is_remake() || !own.loaded_game || !own.loaded_settings) {
+        return false;
+    }
+    const std::shared_ptr<const save::SaveFile> game = game_to_save(session);
+    const bool looked = stands_after_looks(session, game.get());
+    if ((game != own.loaded_game && !looked) || !still_holds(session, own.loaded_from)) {
+        return false;
+    }
+    save::Sidecar now = make_sidecar(session, own.loaded_game.get());
+    if (looked) {  // the traces stand in these two as well
+        now.journal = own.loaded_settings->journal;
+        now.replay = own.loaded_settings->replay;
+    }
+    return now == *own.loaded_settings;
 }
 
 std::string write_closing_save(const Session& session) {
