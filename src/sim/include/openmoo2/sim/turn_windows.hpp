@@ -17,9 +17,11 @@
 namespace openmoo2::sim {
 
 // A finished research field: the scene of the empire's scientist shows its applications, then the next field is chosen.
+// With ResearchRules::repeat_each_tech an ordinary field gives one application at a time: only the new one is named.
 struct Breakthrough {
     std::uint8_t field = 0;
     std::vector<std::uint16_t> apps{};  // the applications of the field the empire has now; empty = no scene
+    bool one_by_one = false;            // `apps` is the one new application; the field may still be open
     friend bool operator==(const Breakthrough&, const Breakthrough&) = default;
 };
 // Set while the breakthrough of `player` was not shown yet (player byte +0x30).

@@ -99,7 +99,8 @@
 		"opt.newgame.post_warp_start",
 		"opt.newgame.room_for_ships",
 		"opt.research.dearer_late_fields",
-		"opt.research.keep_surplus"
+		"opt.research.keep_surplus",
+		"opt.research.repeat_each_tech"
 	],
 	"fixes": [
 		{

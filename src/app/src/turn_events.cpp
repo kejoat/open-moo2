@@ -547,9 +547,14 @@ CollectedTurn collect_turn_events(Session& session) {
     // The choices that need the player.
     if (const auto finished = sim::next_breakthrough(*state, play_rules(session)->research, viewer)) {
         const std::string field = tech_name(session, finished->field);
+        // With opt.research.repeat_each_tech the field is not finished yet: the new technology is the news (#1692).
+        const std::string tech =
+            finished->one_by_one ? tech_name(session, kFirstApplicationName + finished->apps.front()) : std::string{};
         sink.add(EventKind::research, EventPlace::none, 0,
-                 field.empty() ? tr(session, "A research field is finished.", "Ein Forschungsgebiet ist abgeschlossen.")
-                               : fmt("{}: {}", tr(session, "Research finished", "Forschung abgeschlossen"), field),
+                 !tech.empty() ? fmt("{}: {} ({})", tr(session, "New technology", "Neue Technologie"), tech, field)
+                 : field.empty()
+                     ? tr(session, "A research field is finished.", "Ein Forschungsgebiet ist abgeschlossen.")
+                     : fmt("{}: {}", tr(session, "Research finished", "Forschung abgeschlossen"), field),
                  StopCause::question);
     }
     const auto player_byte = [&](std::size_t at) { return session.save->players[session.viewer].raw[at]; };

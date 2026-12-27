@@ -29,6 +29,10 @@ Expected<ResearchRules, std::string> ResearchRules::from_rule_file(const RuleFil
     OPENMOO2_TRY(row(f, "research.column_chain_start", r.column_chain_start, 0, kResearchFields - 1));
     OPENMOO2_TRY(row(f, "research.column_order", r.column_order, 1, kResearchColumns));
     OPENMOO2_TRY(scalar(f, "research.hyper_step", r.hyper_step, 0, 1'000'000));
+    // The one table of another file; the start of a game (new_game_rules.cpp) reads it, too.
+    if (f.find("newgame.excluded_apps") != nullptr) {
+        OPENMOO2_TRY(matrix(f, "newgame.excluded_apps", r.excluded_apps, 0, kResearchApps - 1));
+    }
     // Cross checks: every index a rule table holds must point into a table, or a lookup would leave it.
     const auto where = [&f](std::string_view name) { return at(*f.find(name), name); };
     for (int i = 0; i < kResearchFields; ++i) {

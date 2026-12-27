@@ -1328,16 +1328,16 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "count for the next field, for every empire. Still at most one breakthrough a turn.",
      "1.31: Ein Durchbruch verbraucht alle gesammelten Forschungspunkte, auch die über den Kosten des Gebiets. Option: "
      "Diese zählen für das nächste Gebiet, bei jedem Reich. Weiter höchstens ein Durchbruch je Spielzug."},
-    {"opt.research.repeat_each_tech", O, false, true, "Repeat research for every technology",
-     "Jede Technologie wiederholt erforschen",
-     "1.31: a race without the Free-research pick gets only the chosen technology of a field, and the field's other "
-     "technologies are lost. Option: the field stays the goal until all of its technologies are gained. Every "
-     "breakthrough gives the chosen one and costs the full field cost again. Races with the Free-research pick and the "
-     "six start areas are unchanged.",
-     "1.31: Ein Volk ohne die Freie-Forschung-Wahl bekommt bei einem Durchbruch nur die gewählte Technologie des "
-     "Gebiets, die übrigen sind verloren. Option: Das Gebiet bleibt Ziel, bis alle seine Technologien da sind. Jeder "
-     "Durchbruch gibt die gewählte und kostet jedes Mal die volle Gebietskosten. Völker mit Freie-Forschung und "
-     "die sechs Startgebiete bleiben, wie sie sind."},
+    {"opt.research.repeat_each_tech", O, false, true, "Every technology of a field", "Alle Technologien eines Gebiets",
+     "1.31: a race gets one technology of a field and can no longer research the others. Option: the field stays open "
+     "until the race has all of them. Every breakthrough gives one and costs as much as the whole field again; then "
+     "you "
+     "choose anew. A race that cannot choose gets the next one by lot. Races that get everything at once and the six "
+     "start fields stay as they are.",
+     "1.31: Ein Volk bekommt eine Technologie eines Gebiets und kann die anderen nicht mehr erforschen. Option: Das "
+     "Gebiet bleibt offen, bis das Volk alle hat. Jeder Durchbruch gibt eine und kostet wieder so viel wie das ganze "
+     "Gebiet, danach wählst du neu. Ein Volk, das nicht wählen kann, bekommt die nächste durch das Los. Völker, die "
+     "alles auf einmal bekommen, und die sechs Startgebiete bleiben, wie sie sind."},
     {"opt.tech.cloak_expires_for_all_players", O, false, true, "Cloaking wears off for every player",
      "Tarnung lässt für jeden Spieler nach",
      "1.31: with ship initiative on, a cloak wears off (and comes back) only for the first player. Option: for every "
