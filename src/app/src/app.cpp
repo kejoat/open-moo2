@@ -1956,9 +1956,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     hooks.star_at = [&map](render::Point at) { return map.star_at(at); };
     hooks.navigate = [&map](const ui::InputEvent& event) { return map.navigate(event); };
     const auto shown = std::make_shared<ShownFleet>(
-        ShownFleet{.icon = icon,
-                   .ship = view->ships.empty() ? std::nullopt : std::optional{view->ships.front().slot},
-                   .follow = session.game_mode == save::SidecarMode::modern});
+        ShownFleet{.icon = icon, .ship = view->ships.empty() ? std::nullopt : std::optional{view->ships.front().slot}});
     hooks.pass = [&session, &map, shown](const ui::InputEvent& event) {
         keep_turn_box(session, map, event, shown->over_turn());
         return map.pass_for(event);
