@@ -1,0 +1,8 @@
+{
+  "name": "wayland",
+  "version": "0.2.5",
+  "description": "Stands in for vcpkg's empty port of the same name (Wayland itself comes from the system) and brings the header of libdecor, so that SDL can ask the player's system for a title bar. The version is that of libdecor.",
+  "homepage": "https://gitlab.freedesktop.org/libdecor/libdecor",
+  "license": "MIT",
+  "supports": "linux"
+}

@@ -9,7 +9,7 @@ No game data is needed to build or to run the tests.
 | Platform | Needed |
 |---|---|
 | Windows | Visual Studio Build Tools (or Visual Studio) with the **C++ x64 workload**, CMake >= 3.28, Ninja, Git, Python 3 (`py -3`) |
-| Linux | GCC >= 13 or Clang >= 17, CMake >= 3.28, Ninja, Git, curl, zip, unzip, tar, pkg-config, Python 3, and the system packages vcpkg's SDL3 build needs (Debian/Ubuntu: `libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxrender-dev libxtst-dev libwayland-dev libxkbcommon-dev libegl-dev libgl-dev libudev-dev libltdl-dev libtool-bin autoconf automake libtool autoconf-archive gettext autopoint gperf bison flex`) |
+| Linux | GCC >= 13 or Clang >= 17, CMake >= 3.28, Ninja, Git, curl, zip, unzip, tar, pkg-config, Python 3, and the system packages vcpkg's SDL3 build needs (Debian/Ubuntu: `libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev libxrender-dev libxtst-dev libwayland-dev libxkbcommon-dev libegl-dev libgl-dev libudev-dev libltdl-dev libtool-bin autoconf automake libtool autoconf-archive gettext autopoint gperf bison flex`). `libdecor-0-dev` is not needed: `cmake/vcpkg-ports/wayland` brings its header (#1578) |
 
 vcpkg is cloned and bootstrapped by the build scripts into `local/tools/vcpkg` (Windows) and `local/tools/vcpkg-linux`
 (Linux/WSL); its downloads and binary caches stay in `local/cache/`. Everything under `local/` is git-ignored. In a git

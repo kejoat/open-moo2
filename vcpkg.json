@@ -16,7 +16,7 @@
     "sdl3",
     {
       "name": "sdl3",
-      "features": ["vulkan"],
+      "features": ["vulkan", "wayland-libdecor"],
       "platform": "linux"
     }
   ]

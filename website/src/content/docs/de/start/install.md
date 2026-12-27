@@ -16,8 +16,9 @@ aus dem Quellcode bauen, und das richtet sich an Entwickler.
 - **Deine eigene Kopie von Master of Orion II.** OpenMOO2 enthält nichts vom Originalspiel. Es liest die Datendateien
   des Spiels (Grafik, Klang, Musik, Texte) aus deiner Installation. Welche Kopien funktionieren: [Unterstützte
   Versionen](/open-moo2/de/start/versions/).
-- **Windows oder Linux.** Für diese beiden Plattformen wird OpenMOO2 gebaut und getestet. Auf einem Linux-Desktop mit einem
-  aktuellen GNOME hat das Fenster keine Titelleiste; spiel dort im Vollbild (F11), oder starte das Spiel mit `SDL_VIDEO_DRIVER=x11`.
+- **Windows oder Linux.** Für diese beiden Plattformen wird OpenMOO2 gebaut und getestet. Auf einem Linux-Desktop mit GNOME
+  kommt die Titelleiste des Fensters aus der Bibliothek libdecor deines Systems. Fehlt sie, hat das Fenster keine Titelleiste;
+  spiel dann im Vollbild (F11) oder installiere sie (Debian, Ubuntu: `libdecor-0-0` und `libdecor-0-plugin-1-gtk`).
 
 ## Was der aktuelle Stand kann
 
