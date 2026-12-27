@@ -2464,6 +2464,7 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         return show(ui::Transition::stay());  // a window that could not be shown has left a word about it
     }
     OPENMOO2_LOG_DEBUG("app", "turn_prompt: no window left, the turn box");
+    map.show_movement();
     const bool ships_leave = !session.new_ships_unread.leaving.empty();
     finish_turn_windows(session);
     if (ships_leave) {
