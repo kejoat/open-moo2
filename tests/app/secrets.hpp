@@ -17,6 +17,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
 
@@ -25,6 +26,7 @@ namespace secrets {
 using namespace openmoo2;
 
 inline constexpr std::size_t kMet = 0x584, kTreaty = 0x627, kLore = 0xE75, kSeesAll = 0x8BA;
+inline constexpr std::size_t kSpies = 0xE57;
 inline constexpr std::size_t kExplored = 0x33, kColonized = 0x38;
 inline constexpr std::size_t kWarship = 10;   // human 1's in the save
 inline constexpr std::size_t kStranger = 3;   // the computer player nobody at the computer has met
@@ -117,7 +119,7 @@ inline std::size_t farthest_star(const save::SaveFile& g) {
 }
 
 // The game both sides start from: the two humans know each other and are at peace, one warship of human 1 stands at a
-// star of human 0, and nobody has met the stranger.
+// star of human 0, he has spies at home and at human 0, and nobody has met the stranger.
 inline void prepare(save::SaveFile& g) {
     for (save::Ship& s : g.ships) {  // no other fleet of human 1
         if (s.owner == 1) {
@@ -132,6 +134,8 @@ inline void prepare(save::SaveFile& g) {
     REQUIRE(g.ships[kWarship].mode == 0);
     g.players[0].raw[kMet + 1] = g.players[1].raw[kMet] = 1;
     g.players[0].raw[kTreaty + 1] = g.players[1].raw[kTreaty] = 0;
+    g.players[1].raw[kSpies + 1] = 5;  // at home
+    g.players[1].raw[kSpies] = 3;      // at human 0
     for (const std::size_t human : {std::size_t{0}, std::size_t{1}}) {
         for (const std::size_t at : {kMet, kTreaty}) {
             g.players[human].raw[at + kStranger] = 0;
@@ -166,27 +170,55 @@ struct Secret {
     std::string name{};
     std::function<void(save::SaveFile&)> change{};
     std::vector<std::string> spared{};
+    // When the change is made of orders of human 1: which. A running game has them in its journal, a changed save alone
+    // has not (journal_of).
+    std::function<std::vector<sim::Command>(const save::SaveFile&)> orders{};
 };
+
+// An order of human 1.
+template <class Order>
+sim::Command by_one(Order what) {
+    return {.player = 1, .order = std::move(what)};
+}
+
+// The lines the orders of a secret have in the journal of the running game.
+inline std::vector<std::string> journal_of(const Secret& secret, const save::SaveFile& g) {
+    std::vector<std::string> out;
+    if (secret.orders) {
+        for (const sim::Command& order : secret.orders(g)) {
+            for (std::string& line : save::journal_lines(g.header.stardate_x10, sim::to_text(order))) {
+                out.push_back(std::move(line));
+            }
+        }
+    }
+    return out;
+}
 
 // The orders of the other person and what he, computer players and unknown stars have.
 inline std::vector<Secret> of_the_others(const app::RulesOfGame& rules) {
-    const auto order = [](auto what) { return sim::Command{.player = 1, .order = std::move(what)}; };
     std::vector<Secret> out;
-    out.push_back(
-        {.name = "a fleet that will leave", .change = [rules, order](save::SaveFile& g) {
-             const std::size_t home = star_of_colony(g, colonies_of(g, 1).front());
-             REQUIRE(give(rules, g,
-                          {order(sim::MoveShips{.ships = {kWarship}, .star = static_cast<std::uint8_t>(home)})}) == 1);
-             REQUIRE(g.ships[kWarship].mode == 2);
-         }});
-    out.push_back({.name = "the other orders of the other person", .change = [rules, order](save::SaveFile& g) {
-                       const std::uint16_t colony = colonies_of(g, 1).front();
-                       sim::SetBuildQueue trade{.colony = colony};
-                       trade.items[0] = sim::kQueueTradeGoods;
-                       CHECK(give(rules, g,
-                                  {order(sim::SetTaxRate{.percent = 30}), order(trade),
-                                   order(sim::SetSpyMode{.other = 0, .mode = 1})}) == 3);
-                   }});
+    const auto by_orders = [&out, rules](std::string name, std::vector<sim::Command> (*orders)(const save::SaveFile&)) {
+        out.push_back({.name = std::move(name),
+                       .change =
+                           [rules, orders](save::SaveFile& g) {
+                               const std::vector<sim::Command> all = orders(g);
+                               CHECK(give(rules, g, all) == all.size());
+                           },
+                       .orders = orders});
+    };
+    by_orders("a fleet that will leave", [](const save::SaveFile& g) -> std::vector<sim::Command> {
+        const std::size_t home = star_of_colony(g, colonies_of(g, 1).front());
+        return {by_one(sim::MoveShips{.ships = {kWarship}, .star = static_cast<std::uint8_t>(home)})};
+    });
+    by_orders("the other orders of the other person", [](const save::SaveFile& g) -> std::vector<sim::Command> {
+        sim::SetBuildQueue trade{.colony = colonies_of(g, 1).front()};
+        trade.items[0] = sim::kQueueTradeGoods;
+        return {by_one(sim::SetTaxRate{.percent = 30}), by_one(trade), by_one(sim::SetSpyMode{.other = 0, .mode = 1})};
+    });
+    by_orders("spies sent and called back in this turn", [](const save::SaveFile&) -> std::vector<sim::Command> {
+        return {by_one(sim::SendSpies{.from = 1, .to = 0, .count = 4}),
+                by_one(sim::SendSpies{.from = 0, .to = 1, .count = 2})};
+    });
     out.push_back({.name = "the name of an unknown star",
                    .change = [](save::SaveFile& g) { g.stars[unknown_star(g, 0)].name = "Secret"; },
                    .spared = {"colonies", "planets"}});  // #1475, #1483

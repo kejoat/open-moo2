@@ -34,6 +34,7 @@ struct Place {
     int click = 32;                           // ... and between two clicks
     render::Rect clicked{0, 0, 640, 480};     // where he clicks
     std::vector<render::Rect> not_clicked{};  // what leaves the turn or the game
+    bool in_short = false;                    // also in the short comparison of every suite run: it showed a leak once
 };
 
 // What one look or click gave: what it was, and everything seen as one number.

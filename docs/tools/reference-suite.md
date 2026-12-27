@@ -21,7 +21,14 @@ py -3 -I original/tools/reference_suite.py --write-counts                       
 | `windows-debug-fast` | 6 minutes | also an iterator into memory that was given back: once a day |
 | `windows-debug` | 18 to 33 minutes | also variables read before they are set; for stepping through one failing case |
 
-The first two with `--jobs 16`, the last with 8, on a busy PC.
+The first two with `--jobs 16`, the last with 8, on a busy PC. Since 2026-12-27 the group `same-view` (2 minutes with `windows-checked`) sets the time of the whole suite.
+
+**Slow runs** (`"slow": true` in the table) are left out, with a line that says so, unless `--slow` is given: once a day, not before every merge. Today these are the three
+`same-view-whole-*` (#1470): two games that differ only in what a player must not know, looked at on every screen. Together 6 minutes with `windows-checked` and three jobs:
+
+```
+py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-checked --slow --only same-view-whole --jobs 3
+```
 
 Run it through the memory wrapper of the owner's PC (`local/tmp/heavy.py --`). It starts 4 test processes side by side
 (`--jobs N`; more than 16 gain nothing, the longest group alone sets the time; about 130 MB each), headless
@@ -42,6 +49,7 @@ error (no test program, a reference missing, bad arguments). `--json`: keys `ran
 - `runs`: `id`, `tests` (Catch2 filter: tags such as `[data]~[smk]` or test-name prefixes ending in `*`), `env`: variable
   to value. Values: `game` (the installed game, `original/install/1.31-en`), `install:NAME` (another install next to it),
   `refs:PATH` (under `local/refs`), `tmp:NAME` (a fresh output folder), `lit:TEXT`; `;` joins several.
+  `slow`: only with `--slow`; `timeout`: seconds for this run instead of `--timeout`. A run that is stopped for its time shows what it has written to the standard error until then.
   Several runs may use the same variable with different case folders; one test may run in several runs.
 - `excluded`: variables that only write dumps or select single cases or switch on extra output, each with the reason.
 - `allowed_skips`: test-name prefix and reason. Empty since 2026-12-19 (the RNG recording
