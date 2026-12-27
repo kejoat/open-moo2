@@ -696,6 +696,33 @@ TEST_CASE("event fixes: with several people a star's event does not ask whose ma
     CHECK(found(*on, 1, true, true, true) == -1);  // who is out of the game does not count
     CHECK(found(*on, 0, false, true) == -1);       // one person: nothing changes
     CHECK(found(*on, 1, false, true) == 2);
+
+    // Whoever sees everything knows every empire, met or not.
+    constexpr int kSeesAll = 0xE75, kSeesAll2 = 0x8BA;
+    for (const int sees : {kSeesAll, kSeesAll2}) {
+        INFO(sees);
+        auto w = galaxy(1, 300);
+        w->several_people = true;
+        w->players.w8(0, kControl, 100);
+        w->players.w8(0, kContact + 2, 0);
+        w->players.w8(0, sees, 1);
+        w->stars.w8(2, kMark, kUnseen);
+        CHECK(Events(*w, on->events).pick_star_owned(2) == 2);
+    }
+
+    // Thirteen empires: a person in empire 10, a star of empire 12.
+    for (const bool met : {false, true}) {
+        INFO(met);
+        auto w = galaxy(1, 300);
+        w->several_people = true;
+        w->players = RecordTable(wide::kPlayer, wide::kSlots);
+        w->num_players = wide::kSlots;
+        w->players.w8(10, kControl, 100);
+        w->players.w8_of(10, kContact, 12, met ? 1 : 0);
+        w->colonies.w8(2, 0, 12);
+        w->stars.w8(2, kMark, kUnseen);
+        CHECK(Events(*w, on->events).pick_star_owned(12) == (met ? 2 : -1));
+    }
 }
 
 TEST_CASE("event fixes: an insult never makes friends, a marriage no enemies, and each counts once (#819)",

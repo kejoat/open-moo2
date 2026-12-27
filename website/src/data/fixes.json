@@ -5350,15 +5350,15 @@
 				"de": "In Spielen mehrerer Personen an einem Computer, wenn nicht alle dieselben Reiche kennen, und in den Spielzügen, in denen Invasoren aufbrechen."
 			},
 			"right": {
-				"en": "The same orders give the same game, whoever sat at the computer first or last.",
-				"de": "Dieselben Befehle ergeben dasselbe Spiel, egal wer zuerst oder zuletzt am Computer saß."
+				"en": "Random events do not depend on who saw the news first or ended the turn last.",
+				"de": "Zufallsereignisse hängen nicht davon ab, wer zuerst die Nachrichten sah oder den Spielzug zuletzt beendet hat."
 			},
 			"basis": "judgement",
 			"repair": {
 				"en": "Such an event may hit every empire that at least one of the people knows. Looking at the news no longer uses up luck of the game.",
 				"de": "So ein Ereignis kann jedes Reich treffen, das mindestens eine der Personen kennt. Der Blick in die Nachrichten verbraucht kein Glück des Spiels mehr."
 			},
-			"play": "only_then",
+			"play": "yes",
 			"default": {
 				"remake": "on",
 				"classic": "off"
@@ -5370,7 +5370,11 @@
 				],
 				"date": "2026-12-24",
 				"doc": "docs/re/original-bugs.md",
-				"ref": "R142"
+				"ref": "R142",
+				"note": {
+					"en": "The part about the stars was checked with the original's own routines; the part about the news was only read in the program.",
+					"de": "Der Teil über die Sterne wurde mit den Routinen des Originals geprüft; der Teil über die Nachrichten wurde nur im Programm gelesen."
+				}
 			},
 			"issue": 1460,
 			"commit": null,
