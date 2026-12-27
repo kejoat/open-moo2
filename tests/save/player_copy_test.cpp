@@ -1022,8 +1022,8 @@ TEST_CASE("player copy: the spies another person sends in this turn are not told
     CHECK(told(journal) == 3);
 }
 
-// Ships he scraps or sends to be refitted, a sold base and colonists on their way change the game at once; the others
-// are told nothing of it before the turn runs (before_orders.hpp).
+// Ships he scraps or sends to be refitted, a sold building and colonists on their way change the game at once; the
+// others are told nothing of it before the turn runs (before_orders.hpp).
 TEST_CASE("player copy: what another person's orders change at once is told when the turn has run (#1617)",
           "[save][copy]") {
     save::SaveFile before = games().at("ships and colonies of strangers");

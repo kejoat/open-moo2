@@ -2,12 +2,15 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Several people at one computer: ships that one of them scraps or unloads stand on the maps of the others until the
 // turn runs (#1617), like ships that were sent away (seats_orders_seen_test.cpp). No game data.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "openmoo2/save/colony_state.hpp"
 #include "two_people.hpp"
 
 using namespace openmoo2;
@@ -147,6 +150,37 @@ TEST_CASE("seats: a ship another person sends to be refitted stays as it was unt
     CHECK(g.seen() == before);
 }
 
+// The first version kept the number of people and the bases alone, a base by its place in the order of the window.
+TEST_CASE("before orders: a line of the first version still tells the people and the bases", "[app][hotseat][saves]") {
+    Game g;
+    save::SaveFile game = *g.s.save;
+    const int live = game.colonies[g.colony].population;
+    for (const auto& [people, bases] : {std::pair{live + 1, 1}, {live - 1, 0x42}, {live, 0}}) {
+        CAPTURE(people, bases);
+        save::read_before_orders(
+            game, {std::to_string(save::full_stardate(game)) + " colony " + std::to_string(g.colony) + " " +
+                   std::to_string(people) + " " + std::to_string(bases)});
+        REQUIRE(game.before_orders.colonies.size() == 1);
+        const auto window = [&](sim::PlayerId viewer) {
+            const auto v = save::to_star_system_view(game, static_cast<std::uint16_t>(g.own), viewer, "test",
+                                                     app::session_view_options(g.s));
+            REQUIRE(v.has_value());
+            const auto slot = std::ranges::find(v->slots, g.colony, &sim::SystemSlot::colony);
+            REQUIRE(slot != v->slots.end());
+            return *slot;
+        };
+        std::vector<std::uint8_t> expected;
+        for (std::size_t n = 0; n < sim::kSpecialBuildingOrder.size(); ++n) {
+            if (((bases >> n) & 1) != 0) {
+                expected.push_back(sim::kSpecialBuildingOrder[n]);
+            }
+        }
+        CHECK(window(0).population == people);
+        CHECK(window(0).special_buildings == expected);
+        CHECK(window(1).population == live);  // his own
+    }
+}
+
 TEST_CASE("before orders: lines that do not fit the game are left out", "[app][hotseat][saves]") {
     Game g;
     g.order(sim::ScrapShips{.ships = {g.ships[0]}});
@@ -193,6 +227,7 @@ TEST_CASE("before orders: lines that do not fit the game are left out", "[app][h
           date + "people",
           date + "people 9999 5 1",
           date + "people 0",
+          date + "people 0 5 15",
           date + "people 0 5 x",
           date + "people 0 5 4294967296",
           date + "people 0 562949953421312 1"}) {

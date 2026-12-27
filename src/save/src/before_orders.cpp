@@ -20,6 +20,7 @@
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/sim/colony_view.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -153,10 +154,12 @@ bool read_people(SaveFile& save, std::string_view rest) {
     if (!buildings || !may_note(save, *slot)) {
         return false;
     }
+    const int kinds = sim::layout_for_slots(save.players.size()).people_kinds();
     ColonyBefore out{.slot = static_cast<std::uint16_t>(*slot), .buildings = *buildings};
     while (!rest.empty()) {
         const auto word = take_number(rest, 0xFFFFFFFFU);
-        if (!word || out.people.size() == kMostPeople) {
+        if (!word || out.people.size() == kMostPeople ||
+            sim::EmpireLayout::kind_of(static_cast<std::uint32_t>(*word)) >= kinds) {
             return false;
         }
         out.people.push_back(static_cast<std::uint32_t>(*word));

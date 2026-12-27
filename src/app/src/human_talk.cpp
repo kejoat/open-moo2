@@ -20,6 +20,22 @@
 #include "shown_names.hpp"
 
 namespace openmoo2::app {
+
+// See hotseat.hpp: the live colonies on purpose, not what is kept for the others (save/before_orders.hpp).
+int offered_colonists(const save::SaveFile& game, std::size_t owner, std::size_t star) {
+    int out = 0;
+    if (star >= game.stars.size()) {
+        return out;
+    }
+    for (const std::uint16_t p : game.stars[star].orbit) {
+        const std::size_t colony = p < game.planets.size() ? game.planets[p].colony : game.colonies.size();
+        out += colony < game.colonies.size() && game.colonies[colony].owner == owner
+                   ? int{game.colonies[colony].population}
+                   : 0;
+    }
+    return out;
+}
+
 namespace {
 
 // JIMTEXT2 messages; codes: 0x80 the one who speaks, 0x81 a star, 0x82 a number, 0x83 a technology, 0x84 a third
@@ -120,7 +136,6 @@ ui::AudienceSystem describe_system(Session& session, std::size_t owner, std::siz
         auto text = (*strings)->at(table[value]);
         return text ? std::string{*text} : std::string{};
     };
-    int colonists = 0;
     if (number < game.stars.size()) {
         for (const std::uint16_t p : game.stars[number].orbit) {
             if (p >= game.planets.size() || game.planets[p].colony >= game.colonies.size()) {
@@ -131,7 +146,6 @@ ui::AudienceSystem describe_system(Session& session, std::size_t owner, std::siz
             if (colony.owner != owner) {
                 continue;
             }
-            colonists += colony.population;
             std::string line =
                 word(ui::kPlanetSizeWords, planet.size) + ", " + word(ui::kPlanetClimateWords, planet.type);
             if (colony.raw[kCapitalFlag] != 0) {
@@ -141,7 +155,7 @@ ui::AudienceSystem describe_system(Session& session, std::size_t owner, std::siz
             out.planets.push_back(std::move(line));
         }
     }
-    out.colonists = filled(session, kColonists, {{0x82, std::to_string(colonists)}});
+    out.colonists = filled(session, kColonists, {{0x82, std::to_string(offered_colonists(game, owner, number))}});
     return out;
 }
 

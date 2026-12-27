@@ -44,7 +44,7 @@ Some values decide by themselves (`special`):
   names (`sim::summary_records`; every kind stands in a table of the test).
 - **A wormhole** is known to who has been at one of its ends, also to an ally, because his range goes through it.
 
-**What another person's orders have changed in this turn** (ships scrapped or sent to be refitted, a sold base, colonists sent away, #1617) he gets as it was before the turn, and no note that there is something ([`remake-save.md`](remake-save.md), section `gone`).
+**What another person's orders have changed in this turn** (ships scrapped or sent to be refitted, a sold building, colonists sent away, #1617) he gets as it was before the turn, and no note that there is something ([`remake-save.md`](remake-save.md), section `gone`).
 
 **Beside the game** (`copy_sidecar_for`) he gets the rules and options, the numbers of the mods the game goes by, his own log, notes, waiting items and exploring ships. Not: the journal (the orders of all), the recording, a turn in the middle, waiting windows, the check
 number of the save (a guess could be tested with it), a campaign's files, and lines this program does not know.
