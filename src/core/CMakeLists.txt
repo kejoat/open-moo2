@@ -40,6 +40,7 @@ openmoo2_add_module(core SOURCES
     src/key_bindings.cpp
     src/key_texts.cpp
     src/json.cpp
+    src/json_write.cpp
     src/message_log.cpp
     src/map_notes.cpp)
 

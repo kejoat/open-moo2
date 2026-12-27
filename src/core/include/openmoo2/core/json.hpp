@@ -4,7 +4,7 @@
 // Small strict JSON reader (RFC 8259) for files of strangers (campaigns, later mods): a value tree with the line of
 // every value. Duplicate keys and invalid UTF-8 are errors; depth and number of values are limited. Whole numbers only:
 // a number with a fraction or an exponent keeps its own type, so the caller can refuse it with its text (no floats).
-// Adapted from OpenA4.
+// Adapted from OpenA4. The writer: json_write.hpp.
 #include <cstddef>
 #include <cstdint>
 #include <optional>
