@@ -16,8 +16,8 @@ namespace openmoo2::sim {
 
 inline constexpr std::size_t kGalaxySettingSteps = 5;  // the most steps a setting has
 
-// The shape of a galaxy (#432, #1083, #1430, docs/design/large-galaxies.md): a wide one is as high as the original's of
-// its size and wider, with as many more stars.
+// The shape of a galaxy (#432, #1083, #1430, docs/design/large-galaxies.md): a wide one has
+// more stars on as much more room, and the form of a wide window (#1683).
 enum class GalaxyShape : std::uint8_t { original, wide_16_9, wide_21_9, wide_32_9 };
 
 // The option of a shape (empty = the original's), and its name in the windows ("16:9").

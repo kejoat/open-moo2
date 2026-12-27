@@ -106,9 +106,11 @@ NamePlace name_place(render::Size screen, const GalaxyMapArt& art, const sim::Ga
     const std::int32_t top = below_star(viewport, view, star) - s.size;
     std::int32_t left = out.centre.x + 1 - width / 2;
     // In the whole galaxy view a name that would leave the window sticks to its left or right border. There the
-    // original skips the spacing of zero-width glyphs (issue #92; inside it does not). A shared name does not. On the
-    // way out of that view the seamless zoom lets it slide under its star.
-    if (const double inside = viewport.names_inside(); s.shares.size() <= 1 && inside > 0.0) {
+    // original skips the spacing of zero-width glyphs (issue #92; inside it does not). A shared name does so in a wide
+    // galaxy only, whose outermost stars stand nearer to the border than half a name (#1683). On the way out of that
+    // view the seamless zoom lets it slide under its star.
+    const bool moves = s.shares.size() <= 1 || sim::wide_galaxy(view.width, view.height);
+    if (const double inside = viewport.names_inside(); moves && inside > 0.0) {
         const std::int32_t usual = left;
         const render::ClipRect area = MapLayout::for_canvas(screen).area();
         if (left < area.x1) {

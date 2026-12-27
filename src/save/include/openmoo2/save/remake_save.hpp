@@ -159,6 +159,13 @@ struct RemakeSave {
         friend bool operator==(const Room&, const Room&) = default;
     };
     std::optional<Room> room{};
+    // `SIZE`: width, height and whole-map scale of a galaxy larger than the programs until 2026-12-27 take (#1683). The
+    // original's tail says them as well; the section is there because such a program has to refuse the game.
+    struct MapSize {
+        std::uint32_t width = 0, height = 0, scale = 0;
+        friend bool operator==(const MapSize&, const MapSize&) = default;
+    };
+    std::optional<MapSize> map_size{};
     // `RULE`: the numbers of the rule tables this game has changed (docs/design/mods.md section 7), empty = none. A
     // program that does not know the section refuses the save: it would play the game by other rules.
     RuleChangeLines rule_changes{};
