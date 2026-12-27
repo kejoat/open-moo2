@@ -314,7 +314,7 @@ struct TacticalPick {
 // cell in the corner of the screen; none: the battle's own view.
 [[nodiscard]] TacticalPick tactical_pick(const sim::TacticalState& state, render::Point at,
                                          std::optional<render::Point> corner = std::nullopt,
-                                         std::int32_t hot = kBattlePointerHot);
+                                         std::int32_t hot = kBattlePointerHot, bool stacks = true);
 // The map cell under the pointer (its hot point).
 [[nodiscard]] render::Point tactical_cell(const sim::TacticalState& state, render::Point at,
                                           std::optional<render::Point> corner = std::nullopt,

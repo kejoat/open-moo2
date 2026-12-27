@@ -805,14 +805,14 @@ render::Point tactical_cell(const sim::TacticalState& state, render::Point at, s
 }
 
 TacticalPick tactical_pick(const sim::TacticalState& state, render::Point at, std::optional<render::Point> corner,
-                           std::int32_t hot) {
+                           std::int32_t hot, bool stacks) {
     constexpr std::int32_t kStackReach = 4;  // a missile or fighter group is caught this far from its place
     using What = TacticalPick::What;
     const render::Point view = corner.value_or(render::Point{state.view_x, state.view_y});
     const sim::RecordTable& S = state.combat.ships;
     const sim::RecordTable& K = state.combat.stacks;
     TacticalPick p;
-    for (int m = 0; m < sim::kTacticalStacks && m < K.count(); ++m) {
+    for (int m = 0; stacks && m < sim::kTacticalStacks && m < K.count(); ++m) {
         const std::int32_t dx = K.i16(m, sim::mf::x) - view.x * kTacticalCell - (at.x + hot);
         const std::int32_t dy = K.i16(m, sim::mf::y) - view.y * kTacticalCell - (at.y + hot);
         if (K.i16(m, sim::mf::weapon) > 0 && std::abs(dx) <= kStackReach && std::abs(dy) <= kStackReach) {
@@ -927,7 +927,9 @@ void TacticalScreen::pointer_changed() {
 }
 
 TacticalPick TacticalScreen::pick(render::Point at, std::int32_t from_mouse) const {
-    TacticalPick p = tactical_pick(run_->state, at, camera_->corner(run_->state), from_mouse);
+    // fix.combat.modes_hold_fire: SCAN and BOARD are for ships, also below missiles.
+    const bool stacks = !run_->options.modes_hold_fire || run_->state.scan + run_->state.boarding == 0;
+    TacticalPick p = tactical_pick(run_->state, at, camera_->corner(run_->state), from_mouse, stacks);
     // The original tells everything about a cloaked ship (#470); the Remake keeps it hidden.
     if (p.what == TacticalPick::What::ship && run_->comforts != nullptr && run_->comforts->battle_hide_cloaked &&
         battle_ship_cloaked(run_->state, p.index, setup_.viewer)) {

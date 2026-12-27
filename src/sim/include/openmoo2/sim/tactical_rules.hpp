@@ -95,6 +95,17 @@ struct TacticalOptions {
     bool home_fighters = false;
     // fix.combat.turn_missile_warning: the missile warning also stops a turn on the spot.
     bool turn_warning = false;
+    // fix.combat.captured_ship_rests: a ship taken in this battle cannot be chosen by an empire that cannot use it.
+    bool captured_ship_rests = false;
+    // fix.combat.board_once: the order to board asks, too, whether the ship has boarded in this turn.
+    bool board_once = false;
+    // fix.combat.last_ship_ends_turn: with ship initiative the end of a side's turn counts for its last ship, too.
+    bool last_ship_ends_turn = false;
+    // fix.combat.modes_hold_fire: while SCAN or BOARD is lit, no click fires at a missile or fighter stack.
+    bool modes_hold_fire = false;
+    // fix.combat.fighters_own_target: fighters sent after a stack follow only that stack, and none start when the
+    // volley has already shot it down.
+    bool fighters_own_target = false;
 };
 [[nodiscard]] TacticalOptions tactical_options_from(const std::vector<std::string>& enabled);
 

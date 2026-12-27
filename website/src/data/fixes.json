@@ -4082,6 +4082,15 @@
 						"en": "It never did anything. A switch without an effect is not offered.",
 						"de": "Er hatte nie eine Wirkung. Einen Schalter ohne Wirkung bieten wir nicht an."
 					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "checked",
+					"issue": 1631,
+					"note": {
+						"en": "It does happen: a volley of beams and fighters whose beams shoot the missiles down. Nothing hangs, but the fighters are lost. The switch \"Fighters stay with their missiles\" repairs it.",
+						"de": "Es kommt doch vor: eine Salve aus Strahlen und Jägern, deren Strahlen die Raketen abschießen. Es hängt nichts, aber die Jäger sind verloren. Der Schalter „Jäger bleiben an ihren Raketen“ behebt es."
+					}
 				}
 			]
 		},
@@ -5129,6 +5138,202 @@
 					"date": "2026-12-24",
 					"event": "built",
 					"issue": 949
+				}
+			]
+		},
+		{
+			"id": "none.combat.frozen_ship_chosen",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "A click on a frozen ship",
+				"de": "Ein Klick auf ein eingefrorenes Schiff"
+			},
+			"sees": {
+				"en": "The game crashes.",
+				"de": "Das Spiel stürzt ab."
+			},
+			"when": {
+				"en": "When you click one of your own frozen ships before any of your ships is done in this turn. Not with ship initiative.",
+				"de": "Wenn du ein eigenes eingefrorenes Schiff anklickst, bevor eines deiner Schiffe in dieser Runde fertig ist. Nicht mit Schiffsinitiative."
+			},
+			"right": {
+				"en": "A frozen ship takes no orders: the click does nothing.",
+				"de": "Ein eingefrorenes Schiff nimmt keine Befehle an: Der Klick bewirkt nichts."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "Repaired in both modes, without a switch, because nobody wants a crash back.",
+				"de": "In beiden Modi behoben, ohne Schalter, denn einen Absturz will niemand zurück."
+			},
+			"play": "only_then",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "L15"
+			},
+			"issue": 1620,
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1518
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1620
+				}
+			]
+		},
+		{
+			"id": "none.combat.fighters_beside_ship",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "Fighters that wait beside their ship",
+				"de": "Jäger, die neben ihrem Schiff warten"
+			},
+			"sees": {
+				"en": "The battle stands still for ever while missiles and fighters fly.",
+				"de": "Der Kampf steht für immer still, während Raketen und Jäger fliegen."
+			},
+			"when": {
+				"en": "Rarely: when fighters that have already struck in this turn have lost their target and stand at one certain spot beside their own ship.",
+				"de": "Selten: wenn Jäger, die in dieser Runde schon zugeschlagen haben, ihr Ziel verloren haben und an einer bestimmten Stelle neben ihrem eigenen Schiff stehen."
+			},
+			"right": {
+				"en": "They land in the next turn, and the battle goes on.",
+				"de": "Sie landen in der nächsten Runde, und der Kampf geht weiter."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "Repaired in both modes, without a switch, because nobody wants a hang back.",
+				"de": "In beiden Modi behoben, ohne Schalter, denn einen Stillstand will niemand zurück."
+			},
+			"play": "only_then",
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "L17"
+			},
+			"issue": 1670,
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1518
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1670
+				}
+			]
+		},
+		{
+			"id": "none.combat.many_captures",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "Many captures in one turn of a very large battle",
+				"de": "Viele gekaperte Schiffe in einer Runde einer sehr großen Schlacht"
+			},
+			"sees": {
+				"en": "The game writes over other values of the battle, and a little later it crashes.",
+				"de": "Das Spiel überschreibt andere Werte des Kampfs und stürzt wenig später ab."
+			},
+			"when": {
+				"en": "With ship initiative and 99 ships on each side, from the twelfth ship on that is captured in one round.",
+				"de": "Mit Schiffsinitiative und 99 Schiffen auf jeder Seite, ab dem zwölften in einer Runde gekaperten Schiff."
+			},
+			"right": {
+				"en": "The order of the ships stays as it is, however many are captured.",
+				"de": "Die Reihenfolge der Schiffe bleibt, egal wie viele gekapert werden."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "Repaired in both modes, without a switch: the original writes over other values there.",
+				"de": "In beiden Modi behoben, ohne Schalter: Das Original überschreibt dort andere Werte."
+			},
+			"play": "only_then",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "L16"
+			},
+			"issue": 1622,
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1518
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1622
+				}
+			]
+		},
+		{
+			"id": "none.combat.more_than_500_ships",
+			"state": "kept",
+			"group": "combat",
+			"title": {
+				"en": "Automatic battle with about 490 ships",
+				"de": "Automatischer Kampf mit etwa 490 Schiffen"
+			},
+			"sees": {
+				"en": "Anything can happen: the game writes over other values.",
+				"de": "Alles kann geschehen: Das Spiel überschreibt andere Werte."
+			},
+			"when": {
+				"en": "When a fleet of about 490 warships attacks the invaders' home, or nearly 500 a colony with an orbital base, without Tactical Combat.",
+				"de": "Wenn eine Flotte von etwa 490 Kriegsschiffen die Heimat der Invasoren angreift oder fast 500 eine Kolonie mit Raumbasis, ohne taktischen Kampf."
+			},
+			"right": {
+				"en": "Everybody takes part, and who is destroyed is gone.",
+				"de": "Alle nehmen teil, und wer zerstört ist, ist weg."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "Room for everybody in both modes, without a switch.",
+				"de": "Platz für alle in beiden Modi, ohne Schalter."
+			},
+			"play": "only_then",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "U16"
+			},
+			"issue": 1621,
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1518
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1621
 				}
 			]
 		},
@@ -9955,6 +10160,342 @@
 			]
 		},
 		{
+			"id": "fix.combat.board_once",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "One boarding a turn",
+				"de": "Einmal entern je Runde"
+			},
+			"sees": {
+				"en": "A ship boards again and again in one turn.",
+				"de": "Ein Schiff entert in einer Runde immer wieder."
+			},
+			"when": {
+				"en": "After a boarding let the ship wait, press the button for boarding with the next ship and let that one wait, too. Not with a single ship.",
+				"de": "Nach dem Entern das Schiff warten lassen, beim nächsten den Knopf zum Entern drücken und es auch warten lassen. Nicht mit einem einzelnen Schiff."
+			},
+			"right": {
+				"en": "One boarding a turn: the button itself refuses a second one with a message.",
+				"de": "Einmal je Runde: Der Knopf selbst lehnt ein zweites Mal mit einer Meldung ab."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The order to board asks the same as the button.",
+				"de": "Der Befehl zum Entern fragt dasselbe wie der Knopf."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M79"
+			},
+			"issue": 1625,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1518
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1625,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.combat.captured_ship_rests",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "A captured ship takes no orders",
+				"de": "Ein gekapertes Schiff nimmt keine Befehle an"
+			},
+			"sees": {
+				"en": "A ship you have just captured fires at its former friends or is blown up on your order.",
+				"de": "Ein gerade gekapertes Schiff feuert auf seine früheren Freunde oder wird auf deinen Befehl gesprengt."
+			},
+			"when": {
+				"en": "When you click it on the battlefield before it has fired in this turn. Not with ship initiative.",
+				"de": "Wenn du es auf dem Kampffeld anklickst, bevor es in dieser Runde gefeuert hat. Nicht mit Schiffsinitiative."
+			},
+			"right": {
+				"en": "Only one ability of a race lets captured ships fight on at once; all others wait for the end of the battle.",
+				"de": "Nur mit einer besonderen Volkseigenschaft kämpfen gekaperte Schiffe sofort weiter; bei allen anderen warten sie das Ende des Kampfs ab."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Such a ship cannot be chosen.",
+				"de": "Ein solches Schiff lässt sich nicht auswählen."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M78"
+			},
+			"issue": 1624,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1518
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1624,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.combat.fighters_own_target",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Fighters stay with their missiles",
+				"de": "Jäger bleiben an ihren Raketen"
+			},
+			"sees": {
+				"en": "Fighters on their way to enemy missiles turn off after a ship and strike the missiles from far away, or they stand still for the rest of the battle and are lost.",
+				"de": "Jäger auf dem Weg zu feindlichen Raketen fliegen einem Schiff nach und treffen die Raketen aus der Ferne, oder sie stehen bis zum Ende des Kampfs still und sind verloren."
+			},
+			"when": {
+				"en": "When a ship moves that has the same number in the battle as the missiles have among the missiles. And when beams of the same volley have already shot the missiles down.",
+				"de": "Wenn sich ein Schiff bewegt, das im Kampf dieselbe Nummer hat wie die Raketen unter den Raketen. Und wenn Strahlen derselben Salve die Raketen schon abgeschossen haben."
+			},
+			"right": {
+				"en": "Fighters fly at what they were sent after; without a target they stay aboard.",
+				"de": "Jäger fliegen zu dem, wohin sie geschickt wurden; ohne Ziel bleiben sie an Bord."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Ships and missiles are told apart, also in the trial of the missile warning, and the volley ends when its target is gone.",
+				"de": "Schiffe und Raketen werden unterschieden, auch beim Probeflug der Raketenwarnung, und die Salve endet, wenn ihr Ziel weg ist."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M83"
+			},
+			"issue": 1630,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1609
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1630,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.combat.last_ship_ends_turn",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "T ends the last ship's turn, too",
+				"de": "T beendet auch den Zug des letzten Schiffs"
+			},
+			"sees": {
+				"en": "The key T changes nothing: the same ship asks for orders again.",
+				"de": "Die Taste T ändert nichts: Dasselbe Schiff wartet wieder auf Befehle."
+			},
+			"when": {
+				"en": "With ship initiative, when every other ship of the round is done.",
+				"de": "Mit Schiffsinitiative, wenn alle anderen Schiffe der Runde fertig sind."
+			},
+			"right": {
+				"en": "T ends the turn of all your ships, also of the last one.",
+				"de": "T beendet den Zug aller deiner Schiffe, auch des letzten."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "When no other ship can act, the round goes on.",
+				"de": "Wenn kein anderes Schiff mehr handeln kann, geht die Runde weiter."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M80"
+			},
+			"issue": 1626,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1518
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1626,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.combat.lost_colony_retreat",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Ships leave a colony that is gone",
+				"de": "Schiffe verlassen eine zerstörte Kolonie"
+			},
+			"sees": {
+				"en": "Ships that got away from a lost battle stand at the same star and attack again in the same turn.",
+				"de": "Schiffe, die einer verlorenen Schlacht entkommen sind, stehen beim selben Stern und greifen im selben Spielzug wieder an."
+			},
+			"when": {
+				"en": "When the battle itself has destroyed the last people and buildings of their only colony there.",
+				"de": "Wenn der Kampf selbst die letzten Bewohner und Gebäude ihrer einzigen Kolonie dort zerstört hat."
+			},
+			"right": {
+				"en": "A beaten side without a colony at the star withdraws, as after every other battle.",
+				"de": "Eine geschlagene Seite ohne Kolonie beim Stern zieht sich zurück, wie nach jedem anderen Kampf."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The colony is no longer counted.",
+				"de": "Die Kolonie wird nicht mehr mitgezählt."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M82"
+			},
+			"issue": 1629,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1609
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1629,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.combat.modes_hold_fire",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "No shot with SCAN or BOARD",
+				"de": "Kein Schuss beim Scannen oder Entern"
+			},
+			"sees": {
+				"en": "You want to look at a ship or board it, and your ship fires at missiles or fighters that stand over it.",
+				"de": "Du willst ein Schiff ansehen oder entern, und dein Schiff feuert auf Raketen oder Jäger, die darüber stehen."
+			},
+			"when": {
+				"en": "With the button for scanning or boarding pressed.",
+				"de": "Mit gedrücktem Knopf zum Scannen oder Entern."
+			},
+			"right": {
+				"en": "The pointer shows that the click is meant for a ship; nothing on the screen speaks of firing.",
+				"de": "Der Mauszeiger zeigt, dass der Klick einem Schiff gilt; nichts auf dem Bildschirm spricht vom Feuern."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Missiles and fighters are passed over: pointer and click mean the ship below.",
+				"de": "Raketen und Jäger werden übergangen: Zeiger und Klick gelten dem Schiff darunter."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M81"
+			},
+			"issue": 1628,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1518
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1628,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.combat.fled_ship_saved",
 			"state": "switch",
 			"group": "combat",
@@ -10336,6 +10877,15 @@
 					"date": "2026-12-24",
 					"event": "built",
 					"issue": 734
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1632,
+					"note": {
+						"en": "With fighters on the way to the missiles the warning itself let them fly and fight once more. It is only a trial now.",
+						"de": "Waren Jäger auf dem Weg zu den Raketen, ließ die Warnung selbst sie ein weiteres Mal fliegen und kämpfen. Sie ist jetzt nur noch eine Probe."
+					}
 				}
 			]
 		},
