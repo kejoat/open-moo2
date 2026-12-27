@@ -373,41 +373,46 @@ ui::Transition open_notes(Session& session, ui::GalaxyMapScreen& map) {
 // Draws the note marks over the map and the words of the one under the pointer.
 void decorate_map(Session& session, ui::GalaxyMapScreen& map) {
     auto art = std::make_shared<std::shared_ptr<const ui::MetalArt>>();  // loaded at the first note
-    map.set_decoration(
-        [&session, art](ui::Surface& surface, const ui::GalaxyMapScreen& self, std::optional<render::Point> pointer) {
-            const MapNotes* notes = own_notes(session);
-            if (notes == nullptr || notes->empty() || (!*art && !(*art = metal(session)))) {
-                return;
+    auto last = std::make_shared<MapNotes>();  // drawn last: they stay while the map fades out (#1453)
+    map.set_decoration([&session, art, last](ui::Surface& surface, const ui::GalaxyMapScreen& self,
+                                             std::optional<render::Point> pointer) {
+        if (!self.fading_out()) {
+            const MapNotes* now = own_notes(session);
+            *last = now != nullptr ? *now : MapNotes{};
+        }
+        const MapNotes* notes = last.get();
+        if (notes->empty() || (!*art && !(*art = metal(session)))) {
+            return;
+        }
+        ui::NativePainter painter(surface, (*art)->palette, (*art)->fonts.get());
+        const render::ClipRect area = self.map_area();
+        const ui::MapViewport& viewport = self.viewport();
+        const std::optional<std::size_t> under = pointer ? self.star_at(*pointer) : std::nullopt;
+        const MapNote* told = nullptr;
+        render::Point told_at{};
+        for (const MapNote& note : notes->all()) {
+            if (note.star >= self.view().stars.size()) {
+                continue;
             }
-            ui::NativePainter painter(surface, (*art)->palette, (*art)->fonts.get());
-            const render::ClipRect area = self.map_area();
-            const ui::MapViewport& viewport = self.viewport();
-            const std::optional<std::size_t> under = pointer ? self.star_at(*pointer) : std::nullopt;
-            const MapNote* told = nullptr;
-            render::Point told_at{};
-            for (const MapNote& note : notes->all()) {
-                if (note.star >= self.view().stars.size()) {
-                    continue;
-                }
-                const sim::StarSight& star = self.view().stars[note.star];
-                const render::Point centre = viewport.to_screen(star.x, star.y);
-                const render::Point mark{centre.x + ui::shown_star_side(viewport, self.view(), note.star) / 2,
-                                         centre.y - 1};
-                if (mark.x < area.x1 || mark.y < area.y1 || mark.x + ui::kNoteMarkSize.w > area.x2 ||
-                    mark.y + ui::kNoteMarkSize.h > area.y2) {
-                    continue;
-                }
-                ui::draw_note_mark(painter, mark, note.sign, session.language);
-                const render::Rect rect{mark.x, mark.y, ui::kNoteMarkSize.w, ui::kNoteMarkSize.h};
-                if (pointer && (under == note.star || rect.contains(*pointer))) {
-                    told = &note;
-                    told_at = {centre.x, centre.y + 14};
-                }
+            const sim::StarSight& star = self.view().stars[note.star];
+            const render::Point centre = viewport.to_screen(star.x, star.y);
+            const render::Point mark{centre.x + ui::shown_star_side(viewport, self.view(), note.star) / 2,
+                                     centre.y - 1};
+            if (mark.x < area.x1 || mark.y < area.y1 || mark.x + ui::kNoteMarkSize.w > area.x2 ||
+                mark.y + ui::kNoteMarkSize.h > area.y2) {
+                continue;
             }
-            if (told != nullptr) {
-                ui::draw_note_words(painter, told_at, area, *told, session.language);
+            ui::draw_note_mark(painter, mark, note.sign, session.language);
+            const render::Rect rect{mark.x, mark.y, ui::kNoteMarkSize.w, ui::kNoteMarkSize.h};
+            if (pointer && (under == note.star || rect.contains(*pointer))) {
+                told = &note;
+                told_at = {centre.x, centre.y + 14};
             }
-        });
+        }
+        if (told != nullptr) {
+            ui::draw_note_words(painter, told_at, area, *told, session.language);
+        }
+    });
 }
 
 // The note strip under a star's popup.
