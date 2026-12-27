@@ -20,6 +20,7 @@
 #include "../test_tmp.hpp"
 #include "battle_play.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -107,7 +108,9 @@ TEST_CASE("research one by one: the scientist and the message log name the one n
     const int me = s.viewer;
     const auto names = s.assets->tech_names();
     REQUIRE(names);
-    const auto name_of = [&](int app) { return (**names)[kFirstTechnologyName + static_cast<std::size_t>(app)]; };
+    const auto name_of = [&](int app) {
+        return app::data_name(s, (**names)[kFirstTechnologyName + static_cast<std::size_t>(app)]);
+    };
     g.stack.set_fade_speed(0);
     for (std::size_t i = 0; i < 3; ++i) {
         CAPTURE(i);
@@ -146,7 +149,7 @@ TEST_CASE("research one by one: the scientist and the message log name the one n
         bool scientist = false;
         for (int n = 0; n < 400 && !scientist; ++n) {
             g.stack.tick();
-            scientist = g.shown() == "science";
+            scientist = g.shown() == "science";  // its sentence is looked at in pictures
             if (!scientist && g.shown() != "galaxy-map") {
                 g.click({320, 240});  // another window of the turn
             }

@@ -658,7 +658,8 @@ technologies. 1.31 gives a race one technology of a field and closes the field, 
 - **Costs:** every breakthrough costs as much as the whole field, and nothing else changes in costs or bonuses. How strong the kinds of races are
   with the rule is a question of its own.
 - **What is shown:** the scientist and the message log name the one new technology after every breakthrough, also after the last
-  (`next_breakthrough`, `Breakthrough::one_by_one`). The encyclopedia's page about a field's technologies follows the rule.
+  (`next_breakthrough`, `Breakthrough::one_by_one`). The scientist's sentence is ours while the field is open, because the original's calls it
+  completed. The encyclopedia's page about a field's technologies follows the rule.
 - **Limits:**
   - Fields finished before the rule was switched on stay closed; what they left out comes only from others, as before.
   - The fields an advanced start gives beyond the first six are closed with one technology each.
@@ -668,6 +669,18 @@ technologies. 1.31 gives a race one technology of a field and closes the field, 
   - The final score counts a field when it is closed, so a field with one technology missing does not count yet.
 - Off, nothing changes: the same bytes and the same draws. Tests: `tests/sim/research_repeat_test.cpp`, `tests/sim/turn_windows_test.cpp`, with
   the player's data `tests/app/research_each_data_test.cpp`.
+- **Measured** (2026-12-27, computer players only, 5 empires, 3 seeds, 300 turns each with and without the rule; hidden test in the same file): known
+  technologies on average, all empires counted, also beaten ones with what they had at the end.
+
+  | Race | Turn 100, off / on | Turn 200, off / on | Turn 300, off / on |
+  |---|---|---|---|
+  | chooses (9) | 27 / 27 | 40 / 41 | 51 / 55 |
+  | cannot choose (3) | 26 / 28 | 35 / 40 | 42 / 53 |
+  | gets everything at once (3) | 35 / 33 | 58 / 55 | 86 / 86 |
+
+  Nobody got stuck: no empire was without a target for more than two turns in a row, with or without the rule. The number of technologies
+  hardly changes because each one costs as much as before; what changes is which ones. Races that choose have closed 14 instead of 20 fields at turn 200, so they
+  know more of the early fields and reach the late ones later. Three seeds are few: differences of a few technologies are chance.
 **`opt.research.dearer_late_fields`** (#1016; decision S139 of 2026-12-25: off at first; Remake only, in no preset): every level of a repeatable field
 costs 10,000 points more, the number the original's window shows and does not ask for (`fix.ui.repeat_cost_shown`). Off at first because late games get longer.
 

@@ -58,6 +58,7 @@ struct ScienceCaption {
     // Who stands in the laboratory: the scientist, a spy or a soldier (SR_R<race>_SC.LBX, _SP, _TR).
     bool spy = false;
     bool soldier = false;
+    std::string own{};  // a sentence of our own in the letters of the font, instead of the message (#1692)
 };
 // `race` = the picture set of the empire (player byte +0x25), `field` the finished field, `apps` its applications
 // (tech numbers, as `sim::next_breakthrough` lists them). Errors name the archive, the entry and the problem.
