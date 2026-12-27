@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The notice about lines of the settings file that are not understood (#1092), and about values the player has written
-// without taking the '#' away (#1060). Remake only; once, and again only when these lines have changed. The log says
-// all of them at every start.
+// The notice about lines of the settings file that are not understood (#1092), about values the player has written
+// without taking the '#' away (#1060) and about a list of rules written by hand that names only a few (#1491). Remake
+// only; once, and again only when these lines have changed. The log says all of them at every start.
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
 
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/config_file.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 
 namespace openmoo2::ui {
 class ScreenStack;
@@ -29,6 +31,11 @@ struct Session;
 // mistake it is taken away, so the same one is told again when it comes back.
 [[nodiscard]] bool settings_notice_due(std::span<const ConfigMistake> mistakes, const std::filesystem::path& told);
 void settings_notice_shown(std::span<const ConfigMistake> mistakes, const std::filesystem::path& told);
+
+// Adds a line when the remembered rules of the mode that is started were written by hand and name only a few: the log
+// and the box say how they are read.
+void note_rules_in_part(std::vector<ConfigMistake>& mistakes, sim::RuleMode mode,
+                        const std::optional<std::vector<std::string>>& rules);
 
 // The notice of one start of the program.
 struct SettingsNotice {
