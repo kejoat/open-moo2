@@ -66,6 +66,21 @@ std::vector<Rect> spots(Size canvas) {
     return out;
 }
 
+// Those of a painted scene. In a picture smaller than its dots only the screen in its middle counts, where the buttons
+// are: the scene beside it can lie a dot off there, because the picture has a whole number of pixels.
+std::vector<Rect> scene_spots(const render::Presentation& p) {
+    if (p.dest.w >= p.logical.w) {
+        return spots(p.logical);
+    }
+    std::vector<Rect> out = spots(render::kClassicSize);
+    const Point origin = app::picture_origin(p.logical, render::kClassicSize);
+    for (Rect& r : out) {
+        r.x += origin.x;
+        r.y += origin.y;
+    }
+    return out;
+}
+
 // The spots as an ordinary screen has them, one pixel for a dot.
 render::Rgba32Image screen_with_spots(Size canvas) {
     render::Rgba32Image out = black(canvas);
@@ -76,13 +91,13 @@ render::Rgba32Image screen_with_spots(Size canvas) {
 }
 
 // The same dots painted with the window's own pixels, where app::SceneStage lays the screen over a scene.
-render::Rgba32Image scene_with_spots(const app::SceneArea& area, Size canvas) {
+render::Rgba32Image scene_with_spots(const app::SceneArea& area, const render::Presentation& p) {
     render::Rgba32Image out = black(area.frame.area);
-    const Point origin = app::picture_origin(canvas, render::kClassicSize);
+    const Point origin = app::picture_origin(p.logical, render::kClassicSize);
     const auto pixel = [&](double start, std::int32_t dot) {
         return static_cast<std::int32_t>(start + dot * area.frame.scale + 0.5);
     };
-    for (const Rect& r : spots(canvas)) {
+    for (const Rect& r : scene_spots(p)) {
         // Shifted by a whole number, so that the cast above rounds the places left of the window down, too.
         constexpr std::int32_t kAway = 100;
         const std::int32_t x0 = pixel(area.frame.left + kAway, r.x - origin.x) - kAway;
@@ -108,9 +123,8 @@ struct Missed {
     std::int64_t pixels = 0;
     std::int64_t spots = 0;
 };
-Missed missed(const render::Rgba32Image& window, const render::Presentation& p) {
+Missed missed(const render::Rgba32Image& window, const render::Presentation& p, const std::vector<Rect>& places) {
     constexpr std::uint8_t kLit = 100;  // above what the glow puts round a spot
-    const std::vector<Rect> places = spots(p.logical);
     std::vector<std::int64_t> seen(places.size(), 0);
     const std::int32_t play = 1 + (p.dest.w > 0 ? p.logical.w / p.dest.w : 0);
     Missed out;
@@ -162,7 +176,7 @@ void write_pictures(platform::Window& window, const render::Presentation& p, con
         CHECK(file.good());
     };
     const render::Rgba32Image screen = on_grey(screen_with_spots(p.logical));
-    const render::Rgba32Image scene = on_grey(scene_with_spots(area, p.logical));
+    const render::Rgba32Image scene = on_grey(scene_with_spots(area, p));
     write("screen.png", shown(window, [&] { window.present(screen, p); }));
     write("scene.png", shown(window, [&] { window.present_scene(scene, area.place, true, p); }));
     write("scene-as-film.png", shown(window, [&] { window.present_film(&scene, area.place, true); }));
@@ -193,7 +207,7 @@ int check_all(platform::Window& window, std::span<const Look> looks) {
                         window.layout(app::run_scaling(player, use, false, step), resolution);
                     CHECK(p.curve == look.values.curve);
                     const render::Rgba32Image flat = screen_with_spots(p.logical);
-                    const Missed screen = missed(shown(window, [&] { window.present(flat, p); }), p);
+                    const Missed screen = missed(shown(window, [&] { window.present(flat, p); }), p, spots(p.logical));
                     CHECK(screen.pixels == 0);
                     CHECK(screen.spots == 0);
                     ++looked;
@@ -203,9 +217,9 @@ int check_all(platform::Window& window, std::span<const Look> looks) {
                     // A painted scene, which fills the height whatever size is chosen.
                     const render::Presentation q = window.layout(app::run_scaling(player, use, true, step), resolution);
                     const app::SceneArea area = app::scene_area(q, out, render::kClassicSize);
-                    const render::Rgba32Image painted = scene_with_spots(area, q.logical);
-                    const Missed scene =
-                        missed(shown(window, [&] { window.present_scene(painted, area.place, true, q); }), q);
+                    const render::Rgba32Image painted = scene_with_spots(area, q);
+                    const Missed scene = missed(
+                        shown(window, [&] { window.present_scene(painted, area.place, true, q); }), q, scene_spots(q));
                     CHECK(scene.pixels == 0);
                     CHECK(scene.spots == 0);
                     ++looked;
@@ -259,8 +273,9 @@ TEST_CASE("picture settings: a click lands on the dot one sees, with every look 
             // The test can see the fault: a scene shown as a film is bent over the whole window, also over the bars.
             const render::Presentation p = window.layout(app::run_scaling({}, Widescreen::fill, true), {1024, 768});
             const app::SceneArea area = app::scene_area(p, size, render::kClassicSize);
-            const render::Rgba32Image painted = scene_with_spots(area, p.logical);
-            CHECK(missed(shown(window, [&] { window.present_film(&painted, area.place, true); }), p).pixels > 100);
+            const render::Rgba32Image painted = scene_with_spots(area, p);
+            CHECK(missed(shown(window, [&] { window.present_film(&painted, area.place, true); }), p, scene_spots(p))
+                      .pixels > 100);
             write_pictures(window, p, area);
         }
         CHECK(check_all(window, looks) == 375);

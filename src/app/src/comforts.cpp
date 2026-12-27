@@ -385,10 +385,7 @@ bool Comforts::mouse(const ui::InputEvent& event) {
 }
 
 void Comforts::picture_moved(std::optional<render::Point> at) {
-    layer_.hide_tooltip();
-    if (at && settings_.comforts.tooltips) {
-        layer_.pointer(*at);
-    }
+    layer_.picture_moved(settings_.comforts.tooltips ? at : std::nullopt);
 }
 
 // What each extra key does.
