@@ -168,6 +168,7 @@ Captures of save d1 (empire 1), headless, English 1.31, instance 96. *Verified* 
 - **Whose spies:** those of the **reported empire at the viewer**, never the viewer's own at that empire, nor those either keeps at home. The routine reads `spies[viewer]` of the
   reported empire's record (+0xE57, low six bits; [`espionage.md`](espionage.md) section 1); the viewer is the current player (global 0x19199C), so several people at one computer
   each read about the spies at themselves. The number is exact and nothing hides it: spies in the hide mode are counted, too. The mode is not shown.
+  The Remake with several people at one computer leaves out what the other one has ordered in this turn (#1521).
 - *Verified (run)*, a game the original's own turn code had played for 195 turns (routine oracle, idle human; no spies set by hand): two computer empires had sent 2 and 12 spies to the human,
   who had none anywhere. Loaded in DOSBox, the reports say 2 and 12.
 - *Verified (run)*, a changed save with another number in every direction (theirs at him 1, 2, 63, 0, his at them 5, 0, 7, 9, at home 21 and 11 to 14) and one with theirs 5, 6, 10, 40 and
