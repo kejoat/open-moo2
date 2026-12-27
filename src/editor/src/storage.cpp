@@ -55,36 +55,58 @@ Words why(std::string_view name, FileProblem problem, std::size_t bytes) {
                                      name)};
 }
 
-// Puts one file into its place or takes it away (`text` = nullptr). `known` = what it holds as far as we know, nullptr
-// = it is not there: anything else that stands there in this very moment is kept beside it (replace_known_file).
-std::optional<Words> put(const fs::path& folder, const std::string& name, const std::string* text,
-                         const std::string* known) {
+// Whether the file holds what we know of it (nullptr = it is not there). Looked at right before it is replaced: what
+// another program has written in this very moment is not written over.
+std::optional<Words> as_known(const fs::path& folder, const std::string& name, const std::string* known) {
     const fs::path file = folder / path_from_text(name);
     std::error_code ec;
-    BeforeEachStep::now();
     if (fs::is_symlink(fs::symlink_status(file, ec))) {
         return Words{
             .en = std::format("{} is a link to another file; nothing is written there", name),
             .de = std::format("{} ist eine Verknüpfung zu einer anderen Datei; dort wird nichts geschrieben", name)};
     }
+    const auto there = read_file_text(file, campaign::kMaxTextFile, kPatience);
+    if (there ? known != nullptr && *there == *known
+              : known == nullptr && there.error().why == ReadError::Why::missing) {
+        return std::nullopt;
+    }
+    return why(name, FileProblem::held, 0);
+}
+
+// Writes the new content beside the file.
+std::optional<Words> prepare(const fs::path& folder, const std::string& name, const std::string& text) {
+    const fs::path file = folder / path_from_text(name);
+    std::error_code ec;
+    BeforeEachStep::now();
+    fs::create_directories(file.parent_path(), ec);
+    const auto problem = write_beside(file, bytes_of(text));
+    return problem ? std::optional{why(name, *problem, text.size())} : std::nullopt;
+}
+
+// Puts what stands beside the file into its place, or takes the file away (`text` = nullptr).
+std::optional<Words> put(const fs::path& folder, const std::string& name, const std::string* text,
+                         const std::string* known) {
+    const fs::path file = folder / path_from_text(name);
+    BeforeEachStep::now();
+    if (auto fault = as_known(folder, name, known)) {
+        return fault;
+    }
     if (text == nullptr) {
-        const auto there = read_file_text(file, campaign::kMaxTextFile);
-        if (known == nullptr || !there || *there != *known) {
-            return !there && there.error().why == ReadError::Why::missing
-                       ? std::nullopt
-                       : std::optional{why(name, FileProblem::held, 0)};
-        }
+        std::error_code ec;
         fs::remove(file, ec);
         return fs::exists(file, ec) ? std::optional{why(name, FileProblem::replace, 0)} : std::nullopt;
     }
-    if (file.has_parent_path()) {
-        fs::create_directories(file.parent_path(), ec);
+    const auto problem = take_place(file);
+    return problem ? std::optional{why(name, *problem, text->size())} : std::nullopt;
+}
+
+// Notes what a file holds now.
+void note(PackageFiles& files, const std::string& name, const std::string* text) {
+    std::erase_if(files.files, [&](const auto& f) { return f.first == name; });
+    if (text != nullptr) {
+        files.files.emplace_back(name, *text);
+        std::ranges::sort(files.files);
     }
-    if (const auto problem = replace_known_file(file, known != nullptr ? std::optional{bytes_of(*known)} : std::nullopt,
-                                                bytes_of(*text), kPatience)) {
-        return why(name, *problem, text->size());
-    }
-    return std::nullopt;
 }
 
 }  // namespace
@@ -158,17 +180,41 @@ std::vector<std::string> Storage::unsaved(const Document& document) const {
 }
 
 Storage::Replaced Storage::replace_files(const PackageFiles& after, const std::vector<std::string>& names) {
+    // First everything is written beside the old files. Only that needs room on the disk.
+    const auto drop_all = [&] {
+        for (const std::string& name : names) {
+            drop_beside(folder_ / path_from_text(name));
+        }
+    };
+    for (const std::string& name : names) {
+        if (const std::string* text = after.find(name)) {
+            if (auto fault = prepare(folder_, name, *text)) {
+                drop_all();
+                return {.fault = std::move(fault)};
+            }
+        }
+    }
+    // Then one after the other takes its place.
+    const PackageFiles before = known_;
     for (std::size_t i = 0; i < names.size(); ++i) {
-        Replaced out{.fault = put(folder_, names[i], after.find(names[i]), known_.find(names[i]))};
+        const std::string* text = after.find(names[i]);
+        Replaced out{.fault = put(folder_, names[i], text, before.find(names[i]))};
         if (!out.fault) {
+            note(known_, names[i], text);
             continue;
         }
+        drop_all();
         // Back to what was there, so the files still belong together.
         for (std::size_t k = 0; k < i; ++k) {
-            if (const auto worse = put(folder_, names[k], known_.find(names[k]), after.find(names[k]))) {
+            const std::string *old = before.find(names[k]), *now = after.find(names[k]);
+            auto worse = old != nullptr ? prepare(folder_, names[k], *old) : std::nullopt;
+            worse = worse ? worse : put(folder_, names[k], old, now);
+            if (worse) {
                 OPENMOO2_LOG_ERROR("editor", "'{}' is half written: {}", log::path_str(folder_), worse->en);
                 out.half = true;
+                continue;
             }
+            note(known_, names[k], old);
         }
         return out;
     }
@@ -176,7 +222,7 @@ Storage::Replaced Storage::replace_files(const PackageFiles& after, const std::v
 }
 
 SaveResult Storage::save(const Document& document, const Moment& when) {
-    PackageFiles after = document.files();
+    const PackageFiles after = document.files();
     const FolderLock alone{folder_};
     std::error_code ec;
     if (const auto there = campaign::read_folder(folder_); !there && fs::exists(folder_ / kMain, ec)) {
@@ -224,7 +270,6 @@ SaveResult Storage::save(const Document& document, const Moment& when) {
     if (done.fault) {
         return failed(std::move(*done.fault));
     }
-    known_ = std::move(after);
     OPENMOO2_LOG_DEBUG("editor", "'{}' saved: {} files", log::path_str(folder_), names.size());
     return {.files = std::move(names)};
 }
