@@ -25,6 +25,8 @@ Du brauchst einen Texteditor und `openmoo2-tool`, das neben dem Spiel liegt (Ord
 }
 ```
 
+`licence` sagt, was andere mit deinem Mod tun dürfen. Das entscheidest du: `CC0-1.0` erlaubt jedem alles, jede andere Lizenz ist genauso gut.
+
 `text/de.json`: die Wörter. `title` oben ist der Name eines Textes hier.
 
 ```json

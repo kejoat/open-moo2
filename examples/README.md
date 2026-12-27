@@ -4,5 +4,5 @@
 |---|---|
 | [`mods/busy-yards`](mods/busy-yards/README.md) | a mod that changes numbers of the rules |
 
-Everything here is our own work, under the licence of the project. Nothing in it comes from the original game: things of the game are named by their
+Everything here is our own work, under the licence of the project (AGPL-3.0-only). Nothing in it comes from the original game: things of the game are named by their
 numbers. How mods are made: [`docs/modding`](../docs/modding/README.md).

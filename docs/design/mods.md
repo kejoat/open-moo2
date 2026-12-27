@@ -107,7 +107,7 @@ stands what the chosen mod does; for a mixed one also what counts at once and wh
 | looks at the details | what it really changes, counted by the program ("12 numbers in 3 tables"), authors, version, licence, every note of the reader, the whole check number. COPY waits for a clipboard in the program |
 | starts a new game | the window with the rules shows "Mods: Busy Yards 1.0.0"; a box names those that are switched on and do not count, with the reason |
 | loads a game | the list of saves marks a game with numbers of mods with "Mods" behind its date |
-| deletes the file of a mod | nothing breaks (section 7) |
+| deletes the file of a mod | nothing breaks (section 7). If it was switched on, the next new game says once that it is gone, and it is forgotten |
 | cannot get into the game any more because of a mod | cannot happen with numbers: the folder is opened only for the window and for a new game with a switched-on mod. `--no-mods` starts without any. The question after a crash comes with the mods of looks, which are read at the start |
 
 **A mod that does not work** stays in the list, dimmed, with one sentence that says why: needs a newer game, needs another mod, a mistake in file and line. It never stops the game, and no message covers the screen because of it.
@@ -137,7 +137,7 @@ busy-yards.ommod
   "format_version": "1.0",
   "package": {
     "id": "example.busy-yards", "version": "1.0.0", "title": "title", "summary": "summary",
-    "authors": [{ "name": "OpenMOO2 project", "role": "author" }], "licence": "CC0-1.0",
+    "authors": [{ "name": "OpenMOO2 project", "role": "author" }], "licence": "AGPL-3.0-only",
     "languages": ["en", "de"], "default_language": "en",
     "needs_game": "1.0.0", "needs_mods": []
   },
@@ -184,13 +184,13 @@ for memory. The PNG reader learns to give numbers of the palette. `openmoo2-tool
 | a file of the original game inside: refused | the program does not look for that | decided (Q66); the project does not host mods of others |
 | three script faults, state per mod | one fault stops the script, every event starts from nothing | the closed room as built here ([`scripting.md`](scripting.md)); nothing in the game calls it yet |
 
-The rest of B1 stays: order by dependencies, then hints, then the player's order, then the id; mods in a circle are left out with the reason; values only; any licence for a mod.
+The rest of B1 stays: order by dependencies, then hints, then the player's order, then the id; mods in a circle are left out with the reason; values only; any licence for a mod of one's own (our examples have the project's, S158).
 
 ## 6. Order and conflicts
 
 1. Only mods that are switched on, fit this version of the game and are without a mistake.
 2. What a mod needs must be there and on, in at least the version it names (same first number); with `sha256` exactly that file. Otherwise it is left out, and what needs it too.
-3. `not_with`: the mod that says so is left out, the other one stays.
+3. `not_with`: the mod that says so is left out, the other one stays. When both say so, the upper one in the player's list stays.
 4. Order: first what others need, then `after`, then the player's order, then the id. The same files and the same order always give the same result.
 5. Two files with one id: the list shows both, and only the one that the player has switched on is used, known by its number. A newer version never takes its place by itself.
 
@@ -211,7 +211,7 @@ switched off. A file with other digits has changed and does not count until it i
 | export for the original game | as today for changed rules: the original plays by its own rules; our settings file beside it takes the lines along |
 | a recording | needs nothing of its own: it stands in the save beside `RULE`, and its player takes the numbers from there |
 | a mod of looks | is not in the save |
-| Classic | writes and reads none of it |
+| Classic | writes none of it and refuses a game that has it, as it refuses a game of a campaign: an exported save with the settings file beside it can only be loaded in the Remake |
 
 This follows the campaigns, whose saves carry their own files, and ADR 0007 ("old saves never break"). Loading compares the number of the resulting rules with `rules-hash`. A
 difference after an update of the program (a corrected base table) goes into the log; with the same version of the program the player is told in one sentence, because then somebody has changed the tables.
@@ -229,6 +229,7 @@ The attacks on archive, names, JSON, links and memory are answered in `campaign-
 | a file with the id of a well-known mod and a higher version | never replaces by itself; both numbers are shown; "official" comes only from the list in the program |
 | a file that is changed after the check | it is read again at the start of a game and must have the same number |
 | signs that turn or hide text in a title | refused; the log and the window use cleaned names |
+| a long text that pushes the program's own words out of the window, or lines that look like them | the program's words come first; those of the author stand behind "The author says:", without line breaks; the reason in `not_with` is one line of at most 200 characters; a box names three things and how many more there are |
 | a loud sound, a flashing animation | loudness as the original's; no more pictures and no faster than the animation it replaces |
 | a folder a mod manager works in | files it puts there are ignored; symbolic links are not followed |
 | scripts | a file with a folder `scripts` is refused with "this mod needs scripts, they come later" |
@@ -286,7 +287,7 @@ the number of the rules is the original one.
 **`example.quarter-report`, a mod with a script** (step 12). A window every ten turns with income, people and ships of the player compared with the last one; and one small event: who has been in debt for five turns gets a
 loan once. As a test: same game twice, same result; the report shows nothing the player cannot see; an endless script stops and the game goes on.
 
-Both contain only own work (section 8), name things of the game by number, and have the licence of the project for now (free to copy, CC0, as in OpenA4, is a question to the owner). Pictures are tested with made-up ones that are drawn by the test itself.
+Both contain only own work (section 8), name things of the game by number, and have the licence of the project, AGPL-3.0-only (S158; OpenA4 gives its examples away as CC0). Whoever makes a mod of his own chooses any licence he likes for it. Pictures are tested with made-up ones that are drawn by the test itself.
 
 ## 12. Pages for players and authors (#160)
 
@@ -327,12 +328,26 @@ There is no step 7: it was the recipes, which are dropped (Q66). The other numbe
 
 **Order:** 0 soon and alone. 1 together with the campaign's file. 2, 3, 4 one after the other. Then 5, 6 and 8 side by side; the rest as it is needed. Mods stay behind the game and the campaign (S18, S29); only step 0 has a date.
 
-**Step 3, how far it is** (2026-12-26). `tests/mods/random_mods_test.cpp` plays games with random allowed numbers (one to fifty), random switches and
-settings, made-up names, no data of the game. The short test runs always (30 games of 6 turns). Two hidden ones, each with another range for every
-`--rng-seed`, were run by hand: `[.random-mods]`, 2,300 games of 60 turns (some of them refused before they began), and `[.limit-mods]`, each of
-the 341 tables at its lowest and at its highest values, 60 turns each. No game stood still. One crashed: an armour bonus of -100 percent leaves no hit points,
-and the damage to a planet is divided by them; the reader refuses it now. **Still open:** battles fought by hand with such numbers (the turns fight theirs
-with AUTO), games of hundreds of turns, and narrower limits for numbers that are allowed but make no sense.
+**Step 3, how far it is** (2026-12-27). Two rules keep a number from stopping the game:
+
+- **A number that something is divided by, that is a place in a table or a kind, or whose product would leave 32 bits, is refused by the reader of its table.** Since the review of
+  2026-12-26: the divisor of each skill of the leaders, the range of a weapon's damage, its kind and reload, the amounts of the council and of the final score, the marks of a find.
+- **What is divided by a sum or a product of several numbers** (the estimates of a battle, the worth of a planet) answers 0 when that is 0, as the ports of the economy and the design always did. The original
+  stops there; its own numbers never lead to it. A loop whose end depends on such a sum ends when a round changes nothing.
+
+How it is searched, all with made-up names (`tests/mods/each_number_test.cpp`, `random_mods_test.cpp`). The first three are hidden and take another range with each `--rng-seed`:
+
+| Test | What it plays |
+|---|---|
+| `[.each-number]`, 549 parts | **each of the nearly 10,000 numbers alone** at its lowest and highest value, at 0, 1 and -1, and small ones at 2 to 5 (they may be the number of a kind): in four late games in which nearly everything is in use (all technologies and buildings, leaders with every skill, ships with every part and weapon in battle with AUTO and calculated, the invaders' star, a council and an event in each turn), in a new game with none or all switches, and in a battle at the invaders' star. It counts per table how often a game went another way, so a table that no game feels is seen |
+| `[.each-number-saves]` | the same in the player's own saves of the original (`MOO2_SAVE_DIR`): spies, landings, long wars |
+| `[.random-late]`, `[.random-mods]`, `[.limit-mods]` | **numbers that harm only together:** one to fifty at random in the late games and in a new one; the same for 60 turns from the start; each table as a whole at its limits |
+| the short ones | run always: a third of the tables, one number each, and 30 games of 6 turns; those that were found, by name |
+
+A whole table at its limits is not enough: with every skill at 0 no leader has a skill, and nothing is divided by it. Found and repaired this way: an armour that leaves no hit points, the
+divisor of a skill, two estimates of a battle divided by 0, and a battle that never ended because a mod had made missiles torpedoes (found by random numbers; the values 2 to 5 are there since). **Still open:**
+battles fought by hand with such numbers, the screens with such numbers (their divisions and places were read, not played), games of hundreds of turns, and narrower limits for numbers that are allowed but make
+no sense.
 
 ### Tests that belong to every step
 

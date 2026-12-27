@@ -28,4 +28,5 @@ Remake; Classic ist das Original und öffnet ihren Ordner nie.
 - Ein Mod enthält kein Programm. Das Spiel liest ihn, ohne ihn auf die Festplatte zu entpacken.
 
 Das Projekt bietet keine fremden Mods an und führt keine Liste. Du gibst deine Datei selbst weiter. Was du hineintust und ob du es darfst, ist deine
-Sache; unsere Beispiele enthalten nur eigene Arbeit.
+Sache. Dein Mod hat die Lizenz, die du wählst. Unsere Beispiele enthalten nur eigene Arbeit und haben die Lizenz des Projekts (AGPL-3.0-only): Ein
+Mod, den du aus einem davon baust, behält diese Lizenz. Ein Mod, den du selbst beginnst, muss das nicht.
