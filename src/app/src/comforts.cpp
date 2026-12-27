@@ -771,9 +771,9 @@ void Comforts::refresh_star_marks() {
     const bool wanted = settings_.overlays.colony_state || settings_.overlays.production;
     // Also below a page of the settings, which shows its changes on the map at once (#1586). Not below other windows:
     // while a turn is told the map still shows the game before it.
-    const bool seen =
-        wanted && !stack_.empty() && (stack_.top()->name() == kMapScreen || stack_.top()->name() == "settings");
-    auto* map = seen ? dynamic_cast<ui::GalaxyMapScreen*>(stack_.find(kMapScreen)) : nullptr;
+    ui::Screen* const top = wanted && !stack_.empty() ? stack_.top() : nullptr;
+    auto* map =
+        dynamic_cast<ui::GalaxyMapScreen*>(top != nullptr && top->name() == "settings" ? stack_.find(kMapScreen) : top);
     // The map itself knows whether it was told: a new one can lie where the last one was.
     if (map == nullptr || (map->has_star_colonies() && marked_save_ == session_.save)) {
         return;
