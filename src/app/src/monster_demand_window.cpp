@@ -14,6 +14,7 @@
 #include "openmoo2/sim/battles.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/monster_demand_screen.hpp"
+#include "shown_names.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -59,6 +60,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> monster_demand_screen(Session
     model.same_star = text(kESameStar);
     model.can_pay = static_cast<std::int32_t>(q.tables->players.u32(q.human, kPlayerReserve)) >= sim::kMonsterDemand;
     model.star = star;
+    // The original names every star of the small map; fix.ui.unexplored_star_name: not those the player does not know
+    // (#1548).
+    if (rule_option_on(session, "fix.ui.unexplored_star_name")) {
+        show_names(session, *map);
+    } else {
+        for (std::size_t s = 0; s < map->stars.size() && s < game.stars.size(); ++s) {
+            map->stars[s].name = game.stars[s].name;
+        }
+    }
     model.map = std::move(*map);
     model.text_style = q.panel_style;
     model.answer = [reply = std::move(reply)](int chosen) {
