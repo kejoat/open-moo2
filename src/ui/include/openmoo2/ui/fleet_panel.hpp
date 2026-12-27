@@ -195,7 +195,8 @@ struct FleetPanelHooks {
     // The width of the last panel, shared by the panels of a session (`kPanelFirstWidth` at first); set = the
     // original's place on the right side, none = the fixed place (fix.ui.panel_place).
     std::shared_ptr<std::int32_t> last_width{};
-    bool movable = false;  // Classic: the box can be dragged by its title (#986, box_drag.hpp)
+    bool movable = false;   // Classic: the box can be dragged by its title (#986, box_drag.hpp)
+    bool whole_bar = true;  // the Remake: the scroll bar of a very large fleet (ScrollBar::whole, #1796)
 };
 
 // The fleet box over the galaxy map: mark ships and send them to a star.
