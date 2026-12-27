@@ -392,6 +392,9 @@ ui::Transition drop_carried(Session& session, ui::CarriedColonists carried, std:
                 sim::Command{.player = session.viewer,
                              .order = sim::MoveColonists{
                                  .colony = carried.colony, .pop = carried.pop, .job = static_cast<std::uint8_t>(job)}});
+            if (r.refusal == sim::CommandRefusal::unsupported) {
+                return ui::Transition::stay();  // no order was possible at all, which the program tells itself
+            }
             if (!r.ok()) {
                 return ui::Transition::push(boxes->plain(job_refusal_text(r.refusal, *session.save, carried)));
             }
