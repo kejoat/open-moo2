@@ -3,7 +3,10 @@
 #pragma once
 // Several humans at one computer in a save (docs/re/hotseat.md): the game mode, who is a human, whose turn is over and
 // the player at the computer.
+#include <cstddef>
 #include <cstdint>
+#include <span>
+#include <string>
 #include <vector>
 
 #include "openmoo2/save/save.hpp"
@@ -45,5 +48,10 @@ void set_news_shown(SaveFile& save, std::uint16_t empire);
 void clear_news_shown(SaveFile& save);
 // The reports of the turn are through for the empire.
 [[nodiscard]] bool reports_done(const SaveFile& save, std::uint16_t empire);
+
+// The spies of `empire` at `viewer` as they were before the orders of this turn, which the journal of the game holds
+// (#1521): `now` without those sent since. The last lines of the journal are the orders of today.
+[[nodiscard]] std::uint8_t spies_before_orders(std::span<const std::string> journal, std::uint32_t stardate_x10,
+                                               std::size_t empire, std::size_t viewer, std::uint8_t now);
 
 }  // namespace openmoo2::save
