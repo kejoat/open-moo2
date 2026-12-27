@@ -168,7 +168,7 @@ scene, and **how the colony was founded decides what follows** (*verified* 2026-
 | outpost ship | star name prompt, then the map | star name prompt, then the map |
 
 The prompt comes when no body of the star had a colony before (a colony by the button at the home star: no prompt). With the animations on an outpost founded after TURN brings no prompt; by the button: not tried.
-Classic does not ask after an outpost yet: #1640.
+Classic asks after an outpost, too, when the animations are off (#1640); the Remake asks after a colony alone.
 Facts from the code (Ghidra, 1.31) checked against captures of four landings (headless DOSBox, English 1.31, one save with the
 target planet edited to four climate / scenery / size / gravity / mineral / special combinations):
 
