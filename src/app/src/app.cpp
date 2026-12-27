@@ -2882,9 +2882,11 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
     OpenWindow here = before_window(session);
     here.waiting.landing = planet;
     window_opened(session, std::move(here));
-    const auto to_colony = [&session, colony, planet_name, back_to_map]() {
+    const auto to_colony = [&session, colony, star, planet, back_to_map]() {
         session.open_window.reset();
-        return back_to_map ? ui::Transition::pop() : new_colony_screen(session, colony, planet_name);
+        // The name as it is now: the player may have given the star another one (#1444).
+        return back_to_map ? ui::Transition::pop()
+                           : new_colony_screen(session, colony, planet_display_name(session, star, planet));
     };
     auto done = [&session, star, colonised, to_colony]() -> ui::Transition {
         if (colonised != 1) {
