@@ -25,7 +25,9 @@ using package::Said;
 
 constexpr std::size_t kMostMods = 200, kDigits = 8;
 // What a box may hold of a stranger's words, so that it always fits the screen: so many lines of a kind, and letters.
-constexpr std::size_t kMostTold = 3, kLongestTold = 200, kLongestSummaryTold = 240, kLongestNote = 120;
+// A sentence of the program (kLongestTold) is long enough for every one of ours, so none loses its middle (#1785); what
+// an author wrote inside one is shortened where the sentence is made.
+constexpr std::size_t kMostTold = 3, kLongestTold = 300, kLongestSummaryTold = 240, kLongestNote = 120;
 constexpr std::string_view kFolderDigits = "folder", kZippedEnding = ".ommod.zip";
 std::atomic<int> looks{0};
 
@@ -672,13 +674,14 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
         // Three notes of both kinds together: the box is no higher than the screen.
         std::vector<std::string> notes;
         for (const package::Problem& p : f.read.problems) {
-            notes.push_back(p.sentence(session.language));
+            notes.push_back(shortened(p.sentence(session.language), kLongestTold));
         }
         for (const std::string& name : f.passed_over) {
-            notes.push_back(own("Left out, no file of a mod: ", "Bleibt weg, keine Datei eines Mods: ") + name);
+            notes.push_back(own("Left out, no file of a mod: ", "Bleibt weg, keine Datei eines Mods: ") +
+                            shortened(name, kLongestNote));
         }
         for (const std::string& note : notes | std::views::take(kMostTold)) {
-            detail(shortened(note, kLongestNote));
+            detail(note);
         }
         and_more(notes.size());
         if (mod.sha256.empty()) {
