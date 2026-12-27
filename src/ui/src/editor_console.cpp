@@ -26,6 +26,7 @@ constexpr std::int32_t kHeadingRows = 24;  // rows of a heading or of the tabs
 constexpr std::int32_t kGoalLeft = 32;     // in front of a goal: its switch
 constexpr std::int32_t kGoalEdge = 5;      // between a goal's words and the edge of its box
 constexpr std::int32_t kColumnGap = 10;    // between the two columns of the wide panel
+constexpr std::int32_t kCountRow = 20;     // below the words: how many lines there are
 constexpr std::int32_t kLongestLine = 90;  // letters, about; longer lines are hard to follow
 
 // How large the letters are: larger ones where there is room for them, and with the switch for larger boxes.
@@ -51,6 +52,11 @@ std::int32_t panel_of(std::int32_t width) {
 
 std::optional<OwnSize> EditorScreen::own_size() const {
     return console_ ? std::optional{OwnSize{kConsoleLeast, place_->finer}} : std::nullopt;
+}
+
+void EditorScreen::own_size_room(bool larger, bool finer, std::int32_t steps) {
+    size_room_ = {larger, finer};
+    place_->finer = steps;  // steps this window does not have would swallow the next presses of Zoom
 }
 
 Places EditorScreen::console_places() const {
@@ -150,7 +156,7 @@ Places EditorScreen::console_places() const {
         const std::int32_t top = out.which[0].y + 24;
         const std::int32_t longest = kLongestLine * font.width("The neighbours claim the gate.") / 30;
         out.area_pitch = pitch;
-        out.area_lines = static_cast<std::size_t>(std::max((side.y + side.h - 6 - top - 6) / pitch, 1));
+        out.area_lines = static_cast<std::size_t>(std::max((side.y + side.h - kCountRow - top - 6) / pitch, 1));
         out.area = {left + kEdge, top, std::min(out.words.w - 2 * kEdge, longest + 8),
                     static_cast<std::int32_t>(out.area_lines) * pitch + 6};
     }
@@ -197,7 +203,11 @@ void EditorScreen::console_spots(std::vector<Spot>& out) const {
         {{kBack, {"Back", "Zurück"}, {}, true},
          {kUndo, {"Undo", "Rückgängig"}, {}, !work().undo_name().empty()},
          {kRedo, {"Redo", "Erneut"}, {"Redo", "Wiederholen"}, !work().redo_name().empty()},
-         {kRemoveTask, {"Remove", "Entfernen"}, {"Remove goal", "Ziel entfernen"}, chosen_task() != nullptr},
+         // Beside a text "Remove" would read as if it took the text away.
+         {kRemoveTask,
+          {"Remove", "Entfernen"},
+          {"Remove goal", "Ziel entfernen"},
+          chosen_task() != nullptr && at.goals.w > 0},
          {kShow, {"Show it", "Zeigen"}, {}, true},
          {kHelp, {"Help", "Hilfe"}, {}, true}}};
     for (std::size_t i = 0; i < keys.size(); ++i) {
@@ -257,6 +267,38 @@ void EditorScreen::next_view(int by) {
     const int first = at.map.w > 0 && at.tabs.size() != 3 ? 1 : 0, count = 3 - first;
     const int now = std::max(static_cast<int>(place_->view), first) - first;
     show_view(static_cast<ConsoleView>(first + (now + by + count) % count));
+}
+
+// Zoom, another window or another setting: the part the keys are at stays in sight, and in a text its cursor.
+void EditorScreen::canvas_changed() {
+    if (!console_) {
+        return;  // the guide is a box and shows the same on every canvas
+    }
+    seen_star_ = -1;
+    keep_in_sight();
+    if (console_places().area.w > 0) {
+        show_cursor();
+    }
+}
+
+void EditorScreen::keep_in_sight() {
+    const auto seen = [&] {
+        const std::vector<Spot> all = spots();
+        return std::ranges::find(all, place_->focus, &Spot::id) != all.end();
+    };
+    if (seen()) {
+        return;
+    }
+    if (const int id = place_->focus; console_) {
+        const bool goals = (id >= kLess && id < kCard + static_cast<int>(editor::kCards)) || id >= kHandGoal;
+        place_->view = id == kMap                                          ? ConsoleView::map
+                       : id == kArea || (id >= kWhich && id <= kWhich + 1) ? ConsoleView::words
+                       : goals                                             ? ConsoleView::goals
+                                                                           : place_->view;
+    }
+    if (!seen()) {
+        step_focus(1);
+    }
 }
 
 void EditorScreen::to_the_map() {

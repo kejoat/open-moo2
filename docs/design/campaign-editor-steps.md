@@ -221,6 +221,8 @@ changes the same work as the guide, so undo, saving and the test are the same.
 - **Its size:** the largest whole step that gives 960 x 540 dots, also where the rest of the game stands at half steps; a size chosen in the settings counts here, too. ZOOM and Ctrl + Plus or Minus change it while the editor is open. In
   a window that is too small for that it has the size of all other screens.
 - **Keys:** as in the guide; Page Up and Page Down change between the parts. Light alone shows the place (S159): a field of a goal lights its ground, on the map the star.
+- **Another canvas** (ZOOM, another window) keeps the part the keys are at in sight, and in a text its cursor; the same after undo. REMOVE GOAL works only while the goals are in sight.
+- **Time for a picture** at 2560 x 720 with 254 stars, five goals and a long text: 4 to 8 ms (2026-12-28, hidden test `[.editor-speed]`), before that 20 ms: the star field is put together once.
 - **Not in it, because it belongs to later steps:** the chart and its stations (E5), goals drawn at their star and events (E6), a list of all mistakes (E7). The choice of ZOOM is not kept when the editor is closed.
 
 ## 4. Windows that were not drawn yet
