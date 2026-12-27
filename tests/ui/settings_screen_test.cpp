@@ -235,7 +235,7 @@ TEST_CASE("settings pages: Defaults sets back the shown page only (#540)", "[ui]
         return f.last;
     };
     ComfortSettings expected = changed;
-    expected.music_volume = 100;
+    expected.music_volume = kVolumeAuto;
     CHECK(after(ui::SettingsPage::sound) == expected);
     expected = changed;
     expected.game.animations = true;
@@ -606,7 +606,7 @@ TEST_CASE("settings: Defaults restores the original's values and is dimmed when 
     f.screen.handle(mouse(kDown, defaults));
     CHECK(f.changes == 0);  // a button acts on the release
     f.screen.handle(mouse(kUp, defaults));
-    CHECK(f.last.music_volume == 100);
+    CHECK(f.last.music_volume == kVolumeAuto);
     CHECK(f.last.fade_speed == 100);
     CHECK(f.last.language == Language::german);  // no matter of taste: stays
     CHECK(f.last.last_rules_remake == s.last_rules_remake);
@@ -671,7 +671,7 @@ TEST_CASE("settings: Accept keeps, every other way out takes the changes back (#
     // Default changes the page only until it is cancelled.
     const Way after_default = [&](Fixture& f) {
         f.click(middle(f.at().button(ui::PageButton::standard)));
-        CHECK(f.last.music_volume == 100);
+        CHECK(f.last.music_volume == kVolumeAuto);
         return f.screen.handle(key(ui::Key::escape)).kind;
     };
     for (const auto& [language, way] : Ways{{Language::english, button(ui::PageButton::cancel)},
@@ -706,7 +706,7 @@ TEST_CASE("settings: Accept keeps, every other way out takes the changes back (#
     CHECK(d.screen.handle(character('x')).kind == Kind::stay);
     CHECK(d.changes == 0);
     CHECK(d.screen.handle(character('d')).kind == Kind::stay);
-    CHECK(d.last.music_volume == 100);
+    CHECK(d.last.music_volume == kVolumeAuto);
 }
 
 TEST_CASE("settings: what Cancel does is the program's, once, and only after a change (#902)", "[ui][settings]") {

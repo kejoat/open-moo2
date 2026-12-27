@@ -11,11 +11,13 @@ ComfortSettings effective_comfort_settings(const ComfortSettings& stored, bool c
         if (s.access.no_fades) {
             s.fade_speed = 0;
         }
+        s.music_volume = volume_in_use(stored.music_volume, classic);
+        s.effects_volume = volume_in_use(stored.effects_volume, classic);
         return s;
     }
     ComfortSettings s = default_comfort_settings();
-    s.music_volume = stored.music_volume;
-    s.effects_volume = stored.effects_volume;
+    s.music_volume = volume_in_use(stored.music_volume, classic);
+    s.effects_volume = volume_in_use(stored.effects_volume, classic);
     s.voice_volume = stored.voice_volume;
     s.skip_intro = stored.skip_intro;
     s.language = stored.language;
