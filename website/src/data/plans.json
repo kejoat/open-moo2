@@ -62,6 +62,7 @@
 {"theme": "players", "issues": [605], "en": "Continue a saved network game at one computer", "de": "Ein gespeichertes Netzwerkspiel an einem Computer fortsetzen"},
 {"theme": "players", "issues": [23, 1460, 1567], "en": "Playing over the network", "de": "Spielen über das Netzwerk"},
 {"theme": "players", "issues": [440], "en": "Battle settings agreed before a network game", "de": "Kampfeinstellungen, die vor einem Netzwerkspiel vereinbart werden"},
+{"theme": "rules", "issues": [1686], "en": "Your own choice of rules is kept when you try a preset", "de": "Deine eigene Regelauswahl bleibt, wenn du eine Vorauswahl ausprobierst"},
 {"theme": "rules", "issues": [604], "en": "Two more faults of the original in the bug-fix menu", "de": "Zwei weitere Fehler des Originals im Fehlermenü"},
 {"theme": "rules", "issues": [252, 334, 335, 336, 337, 338, 340], "en": "Space battles with all animations, options and sounds", "de": "Raumkämpfe mit allen Animationen, Optionen und Klängen"},
 {"theme": "rules", "issues": [888, 303], "en": "A forecast before you attack that also counts defences and minefields", "de": "Eine Vorhersage, bevor du angreifst, die auch Verteidigung und Minenfelder mitzählt"},
