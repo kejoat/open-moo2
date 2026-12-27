@@ -282,7 +282,7 @@ private:
     Transition click_star(std::size_t star);
     Transition pick_relocation(int star);
     Transition finish_relocation(int from, int to, bool lane_blocked);
-    void order_relocation(int from, int to);
+    [[nodiscard]] bool order_relocation(int from, int to);  // false when the game refuses
     Transition cancel_relocation(int star);
     Transition relocate_all(int star);
     void set_mode(FleetsMode mode);
