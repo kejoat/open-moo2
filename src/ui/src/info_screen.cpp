@@ -4,6 +4,7 @@
 #include "openmoo2/ui/info_screen.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <utility>
 
@@ -12,6 +13,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/map_values.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -135,8 +137,50 @@ void draw_chart_number(Surface& surface, const render::FontSet& fonts, std::size
     }
 }
 
+}  // namespace
+
+IncomeLine income_line(const render::FontSet& fonts, std::int32_t income, std::string_view suffix, char separator) {
+    constexpr std::int32_t kNameMiddle = 108, kGap = 4;
+    const std::size_t begin = suffix.find_first_not_of(' ');
+    suffix.remove_prefix(begin == std::string_view::npos ? suffix.size() : begin);
+    const std::size_t space = suffix.find(' ');
+    const std::string unit{space == std::string_view::npos ? std::string_view{} : suffix.substr(0, space)};
+    IncomeLine line;
+    line.word = suffix.substr(space == std::string_view::npos ? 0 : space + 1);
+    const std::string whole = grouped_number(income, separator);
+    const std::string brief = income >= 1000 || income <= -1000 ? std::format("{}k", income / 1000) : whole;
+    const auto amount = [&unit](const std::string& number, bool with_unit) {
+        const std::string padded = std::format("{:>3}", number);
+        return with_unit && !unit.empty() ? std::format("{} {}", padded, unit) : padded;
+    };
+    render::TextStyle style = info::style(2, info::kNormal);
+    // From the best to the tightest; the last one stands even if a language's word were too long for it.
+    const std::array<std::pair<std::string, std::int32_t>, 4> tries{
+        {{amount(whole, true), 0}, {amount(whole, true), 1}, {amount(brief, true), 1}, {amount(brief, false), 1}}};
+    for (const auto& [text, hspace] : tries) {
+        line.amount = text;
+        line.hspace = hspace;
+        if (hspace != 0) {
+            style.hspace = hspace;
+        }
+        const std::int32_t after = kIncomeAmountAt + render::text_width(fonts, style, text) + kGap;
+        const std::int32_t wide = render::text_width(fonts, style, line.word);
+        // Centred like the names; further right when the amount needs the room, further left when the line ends.
+        const std::int32_t leftmost = after + (wide + 1) / 2;
+        const std::int32_t rightmost = kIncomeLineEnd - wide / 2;
+        line.word_middle = std::max(leftmost, std::min(kNameMiddle, rightmost));
+        if (leftmost <= rightmost) {
+            break;
+        }
+    }
+    return line;
+}
+
+namespace {
+
 // Income chart: one bar per value, the legends (`down` rows lower than in the original) and the net income.
-void draw_chart(Surface& surface, const InfoArt& art, const sim::InfoView& view, std::int32_t down) {
+// `in_column`: the Remake's income line.
+void draw_chart(Surface& surface, const InfoArt& art, const sim::InfoView& view, std::int32_t down, bool in_column) {
     const render::FontSet& fonts = *art.fonts;
     const sim::InfoChart chart = sim::info_chart(view.chart);
     info::draw(surface, art.bars[0], {30, kBarY});
@@ -159,7 +203,14 @@ void draw_chart(Surface& surface, const InfoArt& art, const sim::InfoView& view,
         }
         surface.set_clip({at.x, at.y, at.x + 159, at.y + 19});
         render::TextStyle text = info::style(2, kLegendColours[k]);
-        if (k == 0) {
+        if (k == 0 && in_column) {
+            const IncomeLine line = income_line(fonts, view.chart[0], art.value_names[0], art.german ? ' ' : ',');
+            if (line.hspace != 0) {
+                text.hspace = line.hspace;
+            }
+            info::print(surface, fonts, text, {at.x + kIncomeAmountAt, at.y + 3}, line.amount);
+            info::print_centred(surface, fonts, text, at.x + line.word_middle, at.y + 3, line.word);
+        } else if (k == 0) {
             const std::string income = std::format("{}{}", view.chart[0], art.value_names[0]);
             if (render::text_width(fonts, text, income) > 126) {
                 text.hspace = 1;
@@ -357,7 +408,7 @@ void draw_info(Surface& surface, const InfoArt& art, const sim::InfoView& view, 
     const render::FontSet& fonts = *art.fonts;
     info::print_centred(surface, fonts, info::style(4, info::kNormal), 151, 27,
                         std::format("{}{}{}", view.stardate / 10, art.date_separator, view.stardate % 10));
-    draw_chart(surface, art, view, places.down());
+    draw_chart(surface, art, view, places.down(), state.income_in_column);
     const auto page = static_cast<std::size_t>(state.page);
     for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
         info::draw(surface, art.page_buttons[p][p == page ? 1 : 0], kPageButtonAt[p]);
