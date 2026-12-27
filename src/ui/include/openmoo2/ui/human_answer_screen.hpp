@@ -27,6 +27,8 @@ public:
     HumanAnswerScreen(sim::AudienceView view, std::shared_ptr<const AudienceArt> art, std::string message,
                       render::Point pointer, HumanAnswer answered, bool picker = false);
     [[nodiscard]] std::string_view name() const noexcept override { return "human-answer"; }
+    // A long list has pages.
+    [[nodiscard]] std::int64_t shown_page() const override { return static_cast<std::int64_t>(page_); }
     // Something of the program that lives as long as this screen (who sits at the computer, #596).
     void hold(std::shared_ptr<void> kept) { held_ = std::move(kept); }
     Transition handle(const InputEvent& event) override;

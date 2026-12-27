@@ -412,6 +412,11 @@ MarkFields ResearchBoxScreen::mark_fields() const {
             out.page_down = research_list_down_rect(mode(), list.slot);
             out.places.push_back(*out.page_down);
         }
+        for (const auto& arrow : {out.page_up, out.page_down}) {
+            if (arrow) {
+                out.steps.push_back(*arrow);
+            }
+        }
         return out;
     }
     std::optional<std::size_t> first;

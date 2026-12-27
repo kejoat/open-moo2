@@ -92,7 +92,7 @@ TEST_CASE("screen stack: input and ticks go to the top screen only", "[ui][scree
     stack.handle(key(ui::Key::character, 'p'));
     REQUIRE(stack.size() == 2);
     log.lines.clear();
-    stack.handle(key(ui::Key::space));
+    stack.handle(key(ui::Key::character, 'x'));
     stack.tick();
     CHECK(log.lines == std::vector<std::string>{"map+popup got input", "map+popup tick"});
 }
@@ -246,11 +246,11 @@ TEST_CASE("screen stack: a fading transition fades out, switches, fades in, and 
     auto fader = std::make_unique<Fader>();
     fader->log = &log;
     stack.push(std::move(fader));
-    stack.handle(key(ui::Key::space));
+    stack.handle(key(ui::Key::character, 'x'));
     CHECK(stack.fading());
     CHECK(stack.top()->name() == "fader");  // still the old screen while it fades out
     CHECK(stack.fade_level() == 9);
-    stack.handle(key(ui::Key::space));  // ignored
+    stack.handle(key(ui::Key::character, 'x'));  // ignored
     int ticks = 0;
     while (stack.top()->name() == "fader" && ticks < 100) {
         stack.tick();
@@ -325,7 +325,7 @@ int fade_ticks(int speed) {
     ui::ScreenStack stack;
     stack.set_fade_speed(speed);
     stack.push(std::make_unique<Fader>());
-    stack.handle(key(ui::Key::space));
+    stack.handle(key(ui::Key::character, 'x'));
     int n = 0;
     while (stack.fading() && n < 1000) {
         stack.tick();
@@ -659,6 +659,11 @@ TEST_CASE("screen stack: with the original's keys Enter clicks at the pointer an
     ask();
     stack.handle(key(ui::Key::escape));
     ask();
+    stack.handle(key(ui::Key::enter));
+    CHECK(answers == std::vector<bool>{false});  // nobody can have read the question yet
+    for (int n = 0; n < ui::kMarkRestTicks; ++n) {
+        stack.tick();
+    }
     stack.handle(key(ui::Key::enter));
     CHECK(answers == std::vector<bool>{false, true});
 

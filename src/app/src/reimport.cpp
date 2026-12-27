@@ -58,6 +58,8 @@ public:
     }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "import"; }
+    // That of the screen inside.
+    [[nodiscard]] std::int64_t shown_page() const override { return screen_->shown_page(); }
     ui::Transition handle(const ui::InputEvent& event) override { return screen_->handle(event); }
     ui::Transition tick() override { return screen_->tick(); }
     void draw(ui::Surface& surface) override { screen_->draw(surface); }

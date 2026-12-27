@@ -88,6 +88,8 @@ public:
 
     ui::MarkFields fields_{};
     std::function<ui::Transition()> then_{};
+    [[nodiscard]] std::int64_t shown_page() const override { return page_; }
+    std::int64_t page_ = 0;
     std::string name_ = "window";
     bool opaque_ = true;
     bool text_ = false;
@@ -212,9 +214,13 @@ TEST_CASE("mark: the first key shows it, the next ones move it, Enter is one who
         CHECK(play.stack.marked_place() == play.window->fields_.places[3]);
         CHECK(play.seen.chosen.empty());
         play.seen.events.clear();
+        play.wait();
         play.press(Key::enter);
         CHECK(play.seen.chosen == std::vector<std::size_t>{3});
         CHECK(play.seen.events == std::vector<std::string>{"move 3", "down 3", "up 3"});
+        play.press(Key::space);  // too quick: nobody knows what stands there now
+        CHECK(play.seen.chosen == std::vector<std::size_t>{3});
+        play.wait();
         play.press(Key::space);
         CHECK(play.seen.chosen == std::vector<std::size_t>{3, 3});
         CHECK(play.seen.keys == 0);
@@ -237,15 +243,20 @@ TEST_CASE("mark: Enter meant for the window before presses nothing", "[ui][mark]
     // The same for a window that comes up while the player goes by keys; an arrow shows that he has seen it.
     Seen second;
     play.window->then_ = [&] { return ui::Transition::push(std::make_unique<Window>(second, Window::Acts::at_press)); };
+    play.wait();
     play.press(Key::enter);
     REQUIRE(play.stack.size() == 2);
     CHECK(play.stack.marked_place());  // the mark is there at once
     CHECK(second.events == std::vector<std::string>{"move 0"});
     play.press(Key::enter);
     CHECK(second.chosen.empty());
-    play.press(Key::down);
+    play.press(Key::down);  // no arrow makes a window old enough that has just come up
     play.press(Key::enter);
-    CHECK(second.chosen == std::vector<std::size_t>{2});
+    CHECK(second.chosen.empty());
+    play.press(Key::down);
+    play.wait();
+    play.press(Key::enter);
+    CHECK(second.chosen == std::vector<std::size_t>{4});
 }
 
 TEST_CASE("mark: it is where it was when a window over it has closed", "[ui][mark]") {
@@ -259,9 +270,13 @@ TEST_CASE("mark: it is where it was when a window over it has closed", "[ui][mar
         box->opaque_ = false;
         return ui::Transition::push(std::move(box));
     };
+    play.wait();
     play.press(Key::enter);
     REQUIRE(play.stack.size() == 2);
     CHECK_FALSE(play.stack.marked_place());
+    play.press(Key::enter);  // meant for the window before
+    CHECK(second.keys == 0);
+    play.wait();
     play.press(Key::enter);  // a box without places gets every key itself
     CHECK(second.keys == 1);
     play.seen.events.clear();
@@ -374,6 +389,7 @@ TEST_CASE("mark: a window that goes on with a click anywhere does so with Enter,
         return ui::Transition::push(std::move(next));
     };
     play.press(Key::down);
+    play.wait();
     play.press(Key::enter);
     REQUIRE(play.stack.size() == 2);
     scene.events.clear();
@@ -395,6 +411,9 @@ TEST_CASE("mark: a list that gets shorter keeps it on the last place", "[ui][mar
     play.window->fields_.places.clear();
     play.wait(1);
     CHECK_FALSE(play.stack.marked_place());
+    play.press(Key::enter);  // the places went this moment
+    CHECK(play.seen.keys == 0);
+    play.wait();
     play.press(Key::enter);
     CHECK(play.seen.keys == 1);
 }
@@ -420,6 +439,7 @@ TEST_CASE("mark: a sound for the press, at the place that is clicked", "[ui][mar
     play.stack.on_mark_press([&](render::Point at) { heard.push_back(at); });
     play.press(Key::down);
     CHECK(heard.empty());
+    play.wait();
     play.press(Key::enter);
     CHECK(heard == std::vector<render::Point>{{175, 110}});
 }
@@ -473,6 +493,7 @@ TEST_CASE("mark: the click reaches a box with larger dots and an enlarged one", 
         for (std::size_t i = 0; i < places.size(); ++i) {
             play.stack.draw(surface);
             play.press(i == 0 ? Key::down : Key::tab);
+            play.wait();
             play.press(Key::enter);
             REQUIRE(seen.chosen.size() == i + 1);
             CHECK(seen.chosen.back() == i);
@@ -667,4 +688,131 @@ TEST_CASE("mark: Shift and Enter explain the marked place, unless that would lea
     play.press(Key::enter, 1, true);
     CHECK(play.list->explained.size() == 1);
     CHECK(play.list->pressed.empty());
+}
+
+// What may follow a press, and for every one of them: a second Enter or Space, whatever the pause up to a third of a
+// second, does nothing; after that it is a press of its own (docs/design/play-without-mouse.md).
+TEST_CASE("mark: no quick second press does anything the first one has not announced", "[ui][mark]") {
+    enum class Next : std::uint8_t { same, window, box, inner_box, place_gone, list_changed, typing, page, closes };
+    for (const Next next : {Next::same, Next::window, Next::box, Next::inner_box, Next::place_gone, Next::list_changed,
+                            Next::typing, Next::page, Next::closes}) {
+        for (const Key first : {Key::enter, Key::space}) {
+            for (const Key again : {Key::enter, Key::space}) {
+                for (int milliseconds = 0; milliseconds <= 500; milliseconds += 50) {
+                    CAPTURE(static_cast<int>(next), first == Key::enter, again == Key::enter, milliseconds);
+                    if (next == Next::typing && again == Key::space) {
+                        continue;  // a blank in the name
+                    }
+                    Play play;
+                    Seen other;
+                    Window& w = *play.window;
+                    if (next == Next::closes) {
+                        play.stack.push(std::make_unique<Window>(other, Window::Acts::at_release));
+                    }
+                    auto* top = dynamic_cast<Window*>(play.stack.top());
+                    REQUIRE(top != nullptr);
+                    top->then_ = [&]() -> ui::Transition {
+                        switch (next) {
+                            case Next::same:
+                                break;
+                            case Next::window:
+                            case Next::box: {
+                                auto made = std::make_unique<Window>(other, Window::Acts::at_press,
+                                                                     next == Next::window ? 6 : 0);
+                                made->opaque_ = next == Next::window;
+                                return ui::Transition::push(std::move(made));
+                            }
+                            case Next::inner_box:
+                                w.fields_.places.clear();
+                                break;
+                            case Next::place_gone:
+                                w.fields_.places.pop_back();
+                                break;
+                            case Next::list_changed:
+                                w.fields_.places.front().y += 1;
+                                break;
+                            case Next::typing:
+                                w.text_ = true;
+                                break;
+                            case Next::page:
+                                w.page_ = 1;
+                                break;
+                            case Next::closes:
+                                return ui::Transition::pop();
+                        }
+                        return ui::Transition::stay();
+                    };
+                    play.press(Key::tab, true);
+                    play.press(Key::tab, true);  // the last place
+                    play.wait();
+                    play.press(first);
+                    const std::size_t done =
+                        play.seen.chosen.size() + play.seen.keys + other.chosen.size() + other.keys;
+                    REQUIRE(done == 1);
+                    const int ticks = milliseconds * ui::ScreenStack::kTicksPerSecond / 1000;
+                    play.wait(ticks);
+                    play.press(again);
+                    const std::size_t now = play.seen.chosen.size() + play.seen.keys + other.chosen.size() + other.keys;
+                    CHECK(now == (ticks < ui::kMarkRestTicks ? 1U : 2U));
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("mark: whoever goes on pressing presses once per rest time, and as fast as he likes where a place steps",
+          "[ui][mark]") {
+    for (const bool steps : {false, true}) {
+        CAPTURE(steps);
+        Play play;
+        if (steps) {
+            play.window->fields_.steps = {play.window->fields_.places[0]};
+        }
+        play.press(Key::down);
+        play.wait();
+        for (int n = 0; n < 60; n += 6) {  // ten times a second
+            play.press(Key::enter);
+            play.wait(6);
+        }
+        CHECK(play.seen.chosen.size() == (steps ? 10U : 3U));
+    }
+    // Slowly every press counts.
+    Play slow;
+    slow.press(Key::down);
+    for (int n = 0; n < 5; ++n) {
+        slow.wait();
+        slow.press(Key::enter);
+    }
+    CHECK(slow.seen.chosen.size() == 5);
+}
+
+TEST_CASE("mark: a window that comes up by itself under the hand of somebody with a mouse rests as well",
+          "[ui][mark]") {
+    Play play;
+    play.wait(100);
+    Seen box;
+    play.stack.push(std::make_unique<Window>(box, Window::Acts::at_press, 0));
+    play.press(Key::enter);
+    CHECK(box.keys == 0);
+    play.wait();
+    play.press(Key::enter);
+    CHECK(box.keys == 1);
+    play.press(Key::escape);  // no other key rests
+    CHECK(play.stack.size() == 1);
+}
+
+TEST_CASE("mark: Enter with Shift, Ctrl or Alt is no way round the rest", "[ui][mark]") {
+    for (int which = 0; which < 3; ++which) {
+        CAPTURE(which);
+        Play play;
+        play.window->fields_.places.clear();
+        ui::InputEvent e = key(Key::enter, which == 0);
+        e.ctrl = which == 1;
+        e.alt = which == 2;
+        play.stack.handle(e);
+        CHECK(play.seen.keys == 0);
+        play.wait();
+        play.stack.handle(e);
+        CHECK(play.seen.keys == 1);
+    }
 }
