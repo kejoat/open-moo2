@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "battle_questions.hpp"
+#include "game_inputs.hpp"
 #include "job_memory.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -86,8 +87,7 @@ std::optional<ui::Transition> outpost_notice(Session& session, std::uint16_t col
     auto fonts = session.assets->fonts();
     auto h = session.assets->h_strings();
     if (!art || !fonts || !h) {
-        OPENMOO2_LOG_WARN("app", "outpost notice: {}", !art ? art.error() : !fonts ? fonts.error() : h.error());
-        return ui::Transition::stay();
+        return cannot_open(session, !art ? art.error() : !fonts ? fonts.error() : h.error());
     }
     OPENMOO2_LOG_DEBUG("app", "outpost notice: colony {}, planet {}", colony, planet);
     const std::string name = printed_planet_name(session, session.save->planets[planet].star, planet);

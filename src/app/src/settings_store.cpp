@@ -170,6 +170,11 @@ void report_left_out(const fs::path& file, const WrittenConfig& written) {
     }
 }
 
+// Whether there is anything in a file at all: a power failure can leave an empty one.
+bool says_nothing(const std::string& text) {
+    return text.find_first_not_of(" \t\r\n") == std::string::npos;
+}
+
 // A file the player protected is not to be changed; replacing it would work on some systems all the same.
 bool write_protected(const fs::path& file) {
     std::error_code ec;
@@ -266,7 +271,7 @@ LoadedConfig load_config(const fs::path& file, std::chrono::milliseconds patienc
         }
         out.found = true;
         out.config = silent_file_config();  // the player is not a new one
-        out.unread = error.why == ReadError::Why::unreadable ? file : fs::path{};
+        (error.why == ReadError::Why::unreadable ? out.unread : out.refused) = file;
         out.warnings.push_back(
             std::format("cannot read '{}': {}; the default settings are used", content::to_utf8(file), error.text()));
         return out;
@@ -274,10 +279,10 @@ LoadedConfig load_config(const fs::path& file, std::chrono::milliseconds patienc
     out.found = true;
     out.config = silent_file_config();  // as above
     const std::optional<std::string> plain = config_text(*text);
-    if (!plain) {
-        out.warnings.push_back(
-            std::format("'{}' is no text this program can read (save it as UTF-8); the default settings are used",
-                        content::to_utf8(file)));
+    if (!plain || says_nothing(*plain)) {
+        out.refused = file;
+        out.warnings.push_back(std::format("'{}' is {}; the default settings are used", content::to_utf8(file),
+                                           plain ? "empty" : "no text this program can read (save it as UTF-8)"));
         return out;
     }
     if (std::string note = encoding_note(file, *text); !note.empty()) {
@@ -313,9 +318,9 @@ ConfigCreation create_config(const ConfigLocation& at) {
         }
         const auto bytes = read_file_text(older, kMostSettingsBytes, kPatience);
         const std::optional<std::string> text = bytes ? config_text(*bytes) : std::nullopt;
-        if (!text) {
+        if (!text || says_nothing(*text)) {
             // Not written now: the next start tries again, else the player's settings would be forgotten.
-            out.unread = !bytes && bytes.error().why == ReadError::Why::unreadable ? older : fs::path{};
+            (!bytes && bytes.error().why == ReadError::Why::unreadable ? out.unread : out.refused) = older;
             out.problems.push_back(std::format("cannot read '{}', so '{}' is not written yet and the defaults are used",
                                                content::to_utf8(older), content::to_utf8(at.file)));
             return out;
@@ -522,8 +527,17 @@ std::string SettingsFile::save(const ComfortSettings& settings, std::chrono::mil
         older_.clear();
     }
     const FolderLock lock(file_.parent_path());  // what another program writes comes before this look or after it
-    const auto text = read_file_text(file_, kMostSettingsBytes, patience);
+    auto text = read_file_text(file_, kMostSettingsBytes, patience);
     std::string error;
+    fs::path aside;
+    if (!text && text.error().why == ReadError::Why::too_large) {  // no settings, and no copy of it is made
+        auto renamed = set_aside(file_);
+        if (!renamed) {
+            return std::format("'{}' is not changed: {}", content::to_utf8(file_), renamed.error());
+        }
+        aside = std::move(*renamed);
+        text = Unexpected{ReadError{.why = ReadError::Why::missing}};
+    }
     if (!text && text.error().why != ReadError::Why::missing) {
         return refused(file_, text.error());
     }
@@ -532,6 +546,10 @@ std::string SettingsFile::save(const ComfortSettings& settings, std::chrono::mil
     const std::optional<std::string> plain = text ? config_text(*text) : std::nullopt;
     if (!text) {
         error = write_text(file_, format_config(now, rule_names()));
+        if (!error.empty() && !aside.empty()) {
+            std::error_code ec;
+            fs::rename(aside, file_, ec);  // as it was
+        }
     } else if (!plain) {  // nothing of it counts: a whole new file
         error = write_over(lock, file_, *text, false, format_config(now, rule_names()));
     } else if (const WrittenConfig written = write_config(*plain, known_, now, rule_names(), released);

@@ -25,6 +25,7 @@ struct Problem {
     std::string file{};      // inside the package; empty = the package itself
     std::uint32_t line = 0;  // 0 = the whole file
     Said text{};
+    bool held = false;  // the file or folder is there and cannot be read just now: nobody knows what is in it
     // "mod.json, line 12: ..."
     [[nodiscard]] std::string sentence(Language language) const;
     friend bool operator==(const Problem&, const Problem&) = default;

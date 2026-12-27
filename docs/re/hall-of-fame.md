@@ -149,6 +149,7 @@ keep the table in memory only). Each mode has its own (S145, #1313):
   until it is done. A score of Classic is written all the same: then it comes into both tables, which is better than losing it.
 - Two programs at once: the file is only made where none is (`create_file`, `core/safe_file.hpp`), so nobody replaces a table the other one has just made.
 - A write of Classic's made-up table that failed is tried again at the next look.
+- The Remake says once a run that its table, or the `HOF.M2` it wants to copy, is damaged (#1729); Classic says nothing, as the original.
 - A damaged `HOF.M2` is not copied; it stays for Classic, which keeps it as `HOF-old.M2`.
 - An older version started again uses `HOF.M2`, Classic's table, for both modes and does not touch the Remake's.
 - A map of a campaign enters no score in either ([`../design/campaign.md`](../design/campaign.md)).

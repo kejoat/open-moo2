@@ -19,8 +19,9 @@ below names it.
 Save the file as UTF-8. UTF-16 with a byte order mark ("Unicode") is read too (#669). On Windows a line that is no UTF-8 is read in the
 old encoding of that Windows ("ANSI", Windows-1252 in Western Europe), and the log names the first one (#1045); on other
 systems it counts as it is, as the name of a folder does there. Before the program changes such a file it keeps the old
-one as `openmoo2-old.ini`. A file that is no text at all is kept the same way and replaced by a whole new
-one.
+one as `openmoo2-old.ini`. A file that is no text at all (zero bytes after a power failure, UTF-16 without its mark) or larger
+than 16 MB is kept the same way and replaced by a whole new one. Until then the defaults count, as for an empty file, and the
+Remake says so at the start and on the import screen (#1727).
 
 The program changes only the settings that were changed in it since its start. So what you or a second program change in the
 file meanwhile stays, and so does a file that another program (a virus scanner, a backup) held while the game started: the

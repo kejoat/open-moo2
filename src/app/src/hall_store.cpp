@@ -22,6 +22,8 @@ LoadedHall read_hall(const std::filesystem::path& file) {
         out.unread = bytes.error().why == ReadError::Why::unreadable;
         if (out.unread) {
             out.held = file;
+        } else if (bytes.error().why != ReadError::Why::missing) {
+            out.damaged = file;
         }
         OPENMOO2_LOG_DEBUG("app", "no hall of fame: {}: {}", log::path_str(file), bytes.error().text());
         return out;
@@ -29,6 +31,7 @@ LoadedHall read_hall(const std::filesystem::path& file) {
     auto parsed = sim::HallOfFame::parse(*bytes);
     if (!parsed) {
         OPENMOO2_LOG_WARN("app", "'{}' is ignored: {}", log::path_str(file), parsed.error());
+        out.damaged = file;
         return out;
     }
     out.hall = std::move(*parsed);
@@ -62,7 +65,11 @@ LoadedHall make_remake_hall(const std::filesystem::path& file) {
         return out;
     }
     OPENMOO2_LOG_INFO("app", "hall of fame of the Remake made: {}", copied ? "a copy of HOF.M2" : "empty");
-    return read_hall(file);  // another program may have been first
+    LoadedHall made = read_hall(file);  // another program may have been first
+    if (made.damaged.empty()) {
+        made.damaged = std::move(out.damaged);  // the HOF.M2 that could not be copied
+    }
+    return made;
 }
 
 // Before Classic writes: the Remake gets the table as it is now. False = not yet.

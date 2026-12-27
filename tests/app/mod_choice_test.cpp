@@ -12,11 +12,14 @@
 #include <string>
 #include <vector>
 
+#include "../held_file.hpp"
+#include "../held_folder.hpp"
 #include "../mods/mod_support.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/saved_rules.hpp"
 #include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 
 using namespace openmoo2;
@@ -132,9 +135,12 @@ TEST_CASE("mod choice: what does not count is told, and the rest goes on", "[app
     p.add("one.ommod", mod_files("test.one", R"("council.interval": 21)"));
     CHECK_FALSE(app::take_mods(p.options, p.session).empty());
     CHECK(p.session.new_game_mods.changes.empty());
-    // Told once: the window cannot show a file that is gone, so nobody could switch it off there.
+    // A changed one is told before every new game until the player decides about it, one that is gone only once: the
+    // window cannot show it, so nobody could switch it off there.
     const int remembered = p.remembered;
-    CHECK(app::take_mods(p.options, p.session).find("test.one") == std::string::npos);
+    const std::string again = app::take_mods(p.options, p.session);
+    CHECK(again.find("The mod test.one has changed since you switched it on.") != std::string::npos);
+    CHECK(again.find("test.gone") == std::string::npos);
     CHECK(p.remembered == remembered);
     CHECK(std::ranges::find(p.session.mods, p.entry("needy.ommod")) != p.session.mods.end());  // the others stay
     p.session.language = Language::german;
@@ -384,6 +390,7 @@ TEST_CASE("mod choice: a switched-on folder whose mod.json cannot be read is tol
     p.session.mods = wished;
     fs::remove_all(p.root / "often");
     CHECK(app::take_mods(p.options, p.session).find("The mod test.often is gone") != std::string::npos);
+    CHECK(p.session.mods == std::vector<std::string>{wished[1]});
     CHECK(app::take_mods(p.options, p.session).empty());
 }
 
@@ -450,8 +457,8 @@ TEST_CASE("mod choice: a changed mod is told also after a click in the window, a
     const auto actions = app::mod_actions(p.session, shelf);
     (void)actions.toggle(1);
     (void)actions.toggle(1);
-    CHECK(app::take_mods(p.options, p.session).find("The mod test.a is gone or has changed") != std::string::npos);
-    CHECK(app::take_mods(p.options, p.session).empty());  // told once
+    CHECK(app::take_mods(p.options, p.session).find("The mod test.a has changed") != std::string::npos);
+    CHECK(app::take_mods(p.options, p.session).find("The mod test.a has changed") != std::string::npos);
     // Its place is kept, also when the window was never opened.
     shelf = open();
     CHECK(shelf->files[0].read.head.id == "test.a");
@@ -511,4 +518,139 @@ TEST_CASE("mod choice: names that Windows and zip programs make stand in the lis
     CHECK(rows[1].text.find("here lies \"mod.json.txt\", which must be called mod.json") != std::string::npos);
     CHECK(rows[2].text.find("Changes nothing") != std::string::npos);
     CHECK(rows[2].details.find("Left out, no file of a mod: rules/more.json.txt") != std::string::npos);
+}
+
+TEST_CASE("mod choice: a mod that cannot be read for a moment stays switched on, and the player is told (#1728)",
+          "[app][mods][files]") {
+    Player p;
+    p.add("one.ommod", mod_files("test.one", R"("council.interval": 20)"));
+    p.add("two.ommod", mod_files("test.two", R"("economy.building_cost.7": 45)"));
+    p.add("off.ommod", mod_files("test.off", R"("council.interval": 30)"));
+    const std::vector<std::string> wished{p.entry("one.ommod"), "-" + p.entry("off.ommod"), p.entry("two.ommod")};
+    p.session.mods = wished;
+    const auto open = [&] { return std::make_shared<app::ModShelf>(app::look_at_mods(p.options, p.session)); };
+    {
+        const test::HeldFile held(p.root / "one.ommod");
+        if (!held.holds()) {
+            SKIP("this user may read everything");
+        }
+        const InsteadOfWaiting at_once([] { return false; });
+        for (int game = 0; game < 2; ++game) {  // told every time, forgotten never
+            const std::string told = app::take_mods(p.options, p.session);
+            INFO(told);
+            CHECK(
+                told.starts_with("The mod test.one was not found: one.ommod cannot be read now and may be its file. "
+                                 "It stays switched on."));
+            CHECK(told.find("gone") == std::string::npos);
+            CHECK(app::new_game_rules(p.session)->economy.building_cost[7] == 45);
+        }
+        CHECK(p.session.mods == wished);
+        CHECK(p.remembered == 0);
+        // The window shows it in its place, switched on; a click on another one takes nothing from it.
+        const auto shelf = open();
+        auto rows = app::mod_rows(*shelf, p.session);
+        REQUIRE(rows.size() == 4);  // the file that is held has a line of its own
+        CHECK(rows[0].title == "test.one");
+        CHECK(rows[0].on);
+        CHECK_FALSE(rows[0].usable);
+        CHECK(rows[0].text.starts_with("This mod was not found: one.ommod cannot be read now"));
+        CHECK(rows[3].title == "one.ommod");
+        const auto actions = app::mod_actions(p.session, shelf);
+        CHECK(actions.toggle(1)[1].on);
+        CHECK_FALSE(actions.toggle(1)[1].on);
+        CHECK(p.session.mods == wished);
+        p.session.language = Language::german;
+        CHECK(app::take_mods(p.options, p.session)
+                  .starts_with("Der Mod test.one wurde nicht gefunden: one.ommod lässt sich gerade nicht lesen und "
+                               "könnte seine Datei sein. Er bleibt eingeschaltet."));
+        p.session.language = Language::english;
+    }
+    CHECK(app::take_mods(p.options, p.session).empty());
+    CHECK(app::new_game_rules(p.session)->council.interval == 20);
+    // One that is off keeps its place, too, and is no matter for a new game.
+    {
+        const test::HeldFile held(p.root / "off.ommod");
+        const InsteadOfWaiting at_once([] { return false; });
+        CHECK(app::take_mods(p.options, p.session).empty());
+        const auto actions = app::mod_actions(p.session, open());
+        (void)actions.toggle(2);
+        (void)actions.toggle(2);
+        CHECK(p.session.mods == wished);
+    }
+    // Switched off while its file is held: told no more.
+    {
+        const test::HeldFile held(p.root / "one.ommod");
+        const InsteadOfWaiting at_once([] { return false; });
+        CHECK_FALSE(app::mod_actions(p.session, open()).toggle(0)[0].on);
+        CHECK(app::take_mods(p.options, p.session).empty());
+        CHECK(p.session.mods.front() == "-" + wished[0]);
+    }
+    // A damaged file may be the mod, too; one that was taken out of the folder is gone.
+    p.session.mods = wished;
+    p.add("one.ommod", {{"mod.json", "{"}});
+    CHECK(app::take_mods(p.options, p.session)
+              .starts_with("The mod test.one was not found: one.ommod cannot be used and may be its file."));
+    CHECK(p.session.mods == wished);
+    fs::remove(p.root / "one.ommod");
+    CHECK(app::take_mods(p.options, p.session).starts_with("The mod test.one is gone"));
+    CHECK(p.session.mods == std::vector<std::string>{wished[1], wished[2]});
+    CHECK(app::take_mods(p.options, p.session).empty());
+}
+
+TEST_CASE("mod choice: a folder of mods that cannot be read takes no mod away (#1728)", "[app][mods][files]") {
+    Player p;
+    p.add("one.ommod", mod_files("test.one", R"("council.interval": 20)"));
+    write_folder(p.root / "often", mod_files("test.often", R"("economy.building_cost.7": 45)"));
+    const std::vector<std::string> wished{p.entry("one.ommod"), "test.often:folder"};
+    p.session.mods = wished;
+    {
+        const test::HeldFolder held(p.root);
+        if (!held.holds()) {
+            SKIP("this user may read everything");
+        }
+        const std::string told = app::take_mods(p.options, p.session);
+        INFO(told);
+        CHECK(told.starts_with("The mod test.one was not found: the folder of the mods cannot be read now. It stays"));
+        CHECK(told.find("The mod test.often was not found") != std::string::npos);
+        CHECK(p.session.mods == wished);
+        const auto rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+        REQUIRE(rows.size() == 2);
+        CHECK(rows[0].on);
+        CHECK(rows[1].on);
+    }
+    CHECK(app::take_mods(p.options, p.session).empty());
+    // The folder of an author, and one inside it: its numbers are never left out without a word.
+    for (const fs::path& folder : {p.root / "often", p.root / "often" / "rules"}) {
+        INFO(folder.string());
+        {
+            const test::HeldFolder held(folder);
+            const std::string told = app::take_mods(p.options, p.session);
+            INFO(told);
+            CHECK(told.starts_with("often: "));
+            CHECK(told.find("the folder cannot be read now") != std::string::npos);
+            CHECK(app::new_game_rules(p.session)->council.interval == 20);
+            CHECK(p.session.mods == wished);
+        }
+        CHECK(app::take_mods(p.options, p.session).empty());
+    }
+    // A named folder that is not there is on a drive that is not connected.
+    const fs::path away = p.root.parent_path() / (p.root.filename().string() + "-away");
+    fs::rename(p.root, away);
+    CHECK(app::take_mods(p.options, p.session).find("cannot be read now") != std::string::npos);
+    CHECK(p.session.mods == wished);
+    fs::rename(away, p.root);
+    CHECK(app::take_mods(p.options, p.session).empty());
+}
+
+TEST_CASE("mod choice: a mod for a newer OpenMOO2 says so and stays switched on (#1728)", "[app][mods]") {
+    Player p;
+    p.add("one.ommod", mod_files("test.one", R"("council.interval": 20)", {}, "1.0.0", R"("needs_game": "99.0.0")"));
+    const std::vector<std::string> wished{p.entry("one.ommod")};
+    p.session.mods = wished;
+    for (int game = 0; game < 2; ++game) {
+        const std::string told = app::take_mods(p.options, p.session);
+        INFO(told);
+        CHECK(told.find("99.0.0") != std::string::npos);
+        CHECK(p.session.mods == wished);
+    }
 }
