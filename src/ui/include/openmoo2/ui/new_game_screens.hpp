@@ -614,6 +614,8 @@ public:
     HomeStarPromptScreen(std::shared_ptr<const HomePromptArt> art, std::string default_name, Accept accept,
                          StarPromptPlace place = kHomePromptPlace);
     [[nodiscard]] std::string_view name() const noexcept override { return "home-star-prompt"; }
+    // What follows when the old name stays (Escape, an empty name); unset = the prompt just closes.
+    void set_name_kept(std::function<Transition()> follow) { name_kept_ = std::move(follow); }
     void set_original_field(bool on) noexcept { field_.original = on; }  // Classic, see NameField
     [[nodiscard]] bool takes_text() const noexcept override { return field_.typing; }
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
@@ -639,6 +641,7 @@ private:
     [[nodiscard]] render::Rect accept_field() const;
     std::shared_ptr<const HomePromptArt> art_;
     Accept accept_;
+    std::function<Transition()> name_kept_{};
     StarPromptPlace place_{};
     RulerNameState state_{};
     NameField field_{};

@@ -595,6 +595,22 @@ TEST_CASE("name boxes: a click beside the field ends the typing, one on it takes
         taken.clear();
         ui::HomeStarPromptScreen star(prompt_art(), "Ab", take);
         check_name_field(star, ui::kHomePromptAt, taken, original);
+        // Escape or an empty name keeps the old one; what follows is the owner's, else the prompt closes (#1542).
+        for (const bool follows : {false, true}) {
+            for (const bool escape : {false, true}) {
+                ui::HomeStarPromptScreen kept(prompt_art(), escape ? "Ab" : "", take);
+                int after = 0;
+                if (follows) {
+                    kept.set_name_kept([&after] {
+                        ++after;
+                        return ui::Transition::stay();
+                    });
+                }
+                const auto end = kept.handle(key(escape ? ui::Key::escape : ui::Key::enter)).kind;
+                CHECK(end == (follows ? ui::Transition::Kind::stay : ui::Transition::Kind::pop));
+                CHECK(after == (follows ? 1 : 0));
+            }
+        }
         // A click on the field while the player still types takes the name, too.
         taken.clear();
         ui::RulerNameScreen typing(ruler_art(), "Ab", take);
