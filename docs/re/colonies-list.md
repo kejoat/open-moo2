@@ -138,7 +138,7 @@ planet, buildings and technologies, but no race; the Remake counts the viewer's 
 - **Under a box** the icons in hand stay drawn when the colonists were put on a job cell, not when they were put on a name.
 - **Under the box about the departure** (*verified* 2026-12-27, four cases, #1755): the rows are new already, but the empire's six figures are the old ones until the box is
   closed (0xB9E94 adds the empire up only then), and colonists put on a job cell still hang where they were let go. On a job cell the original does not clear the screen: it draws the new lines over the
-  old ones, so a line whose icons moved together shows both, and so do the production icons and the growth (*verified* in a recorded game; Classic draws the new ones alone). After a question (a journey, no room) the screen
+  old ones, so a line whose icons moved together shows both, and so do the production icons and the growth (*verified* in a recorded game; Classic does the same, the Remake draws the new ones alone). After a question (a journey, no room) the screen
   was drawn anew: new figures, no icons. The line on the small map stays in both cases. Classic does the same; in the Remake all is new at once.
 - **Leaving with colonists in hand** (*verified* by saves, 2026-12-23, #235): RETURN, Escape and a click on a building
   entry put the colonists back to work, but **do not calculate the colony again** (0xB9A8C only sets the "employed" bits). The
