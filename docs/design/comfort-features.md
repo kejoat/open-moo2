@@ -104,7 +104,7 @@ map, the lists, the colony screen, the fleet box, the research box, the star box
 | B | the own notes on the map; in a star's box the star's note (#304) |
 | H | the encyclopedia, over a help box at its page (#305) |
 | Shift + T | run turns until something wants the player (#294) |
-| U | map, fleet panel, colony, colonies list: take back the last order of the turn (#302, [`undo.md`](undo.md)) |
+| U | map, fleet panel, colony, colonies list, planets list, leaders, races: take back the last order of the turn (#302, [`undo.md`](undo.md)) |
 | V | map: watch the game again (#300, [`replay.md`](replay.md)) |
 | Tab | the build screen of the next colony that builds nothing; every game and every human begins with the first one (#1452) |
 | Shift + Tab | the next own fleet that stands at a star without an order; the same |

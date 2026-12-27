@@ -22,6 +22,9 @@ constexpr std::int32_t kStripWidth = 210, kLine = 16, kTextLine = 12, kEdge = 6,
 // The exploring ships among those of the panel.
 std::vector<std::uint16_t> exploring_of(const Session& session, const ui::FleetPanel& panel) {
     std::vector<std::uint16_t> out;
+    if (!session.comforts.scouts) {
+        return out;  // switched off nobody explores, and STOP could do nothing (#1585)
+    }
     for (const std::uint16_t ship : panel.slots()) {
         if (is_scout(session, ship)) {
             out.push_back(ship);
@@ -115,7 +118,7 @@ void add_panel_extras(Session& session, ui::FleetPanelHooks& hooks) {
     }
     const std::shared_ptr<const ui::MetalArt> metal = std::move(*art);
     hooks.cell_mark = [&session, metal](ui::Surface& surface, render::Point cell, std::uint16_t ship) {
-        if (!is_scout(session, ship)) {
+        if (!session.comforts.scouts || !is_scout(session, ship)) {
             return;
         }
         const ui::NativePainter painter(surface, metal->palette, metal->fonts.get());

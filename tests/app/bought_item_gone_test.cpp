@@ -20,6 +20,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/settings_screen.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -169,6 +170,10 @@ TEST_CASE("bought item gone: the map says as many turns for the next item as the
         settings.overlays.production = true;
         const app::Options options;
         app::Comforts comforts(options, s, stack, settings);
+        if (rule) {  // switched on a moment ago, and the page of the settings is still open over the map (#1586)
+            stack.push(std::make_unique<ui::SettingsScreen>(std::shared_ptr<const ui::MetalArt>{}, settings,
+                                                            ui::SettingsHandler{}, ui::SettingsList{}));
+        }
         comforts.tick();
         REQUIRE_FALSE(shown.star_colonies().empty());
         CHECK(shown.star_colonies()[0].turns == list->rows[0].turns);
