@@ -242,6 +242,7 @@ sim::ViewOptions session_view_options(const Session& session) {
     const auto ids = active_rule_options(session);
     sim::ViewOptions out = sim::view_options_from({ids.begin(), ids.end()});
     out.orders_of_others_hidden = session.program_is_remake();
+    out.unmet_hidden = out.orders_of_others_hidden;
     return out;
 }
 

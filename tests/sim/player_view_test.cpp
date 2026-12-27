@@ -302,6 +302,37 @@ TEST_CASE("fleets: movement line and eta of own and foreign fleets (#113)", "[si
     CHECK(of(4, false).line_to == sim::kNoStar);
 }
 
+// The original draws the line of a foreign fleet to an outpost of anybody (#1615).
+TEST_CASE("fleets: in the Remake no line tells of an outpost the viewer cannot know", "[sim][view][fleets]") {
+    sim::GameState g = fleet_state();
+    g.colonies = {{.owner = 0, .star = 1}, {.owner = 5, .star = 0, .outpost = true}};
+    // Beside the viewer's colony, so that he sees it.
+    g.ships = {{.owner = 2,
+                .mode = 1,
+                .star_or_trip = 500,
+                .x = g.galaxy.stars[1].x,
+                .y = g.galaxy.stars[1].y,
+                .trip_turns_left = 1}};
+    g.empires[0].all_seeing = false;
+    g.empires[0].known = 0b000001;
+    g.galaxy.stars[0].explored_by = 0;
+    const auto line = [&g](bool hidden) {
+        const sim::GalaxyView v = sim::galaxy_view(g, 0, {.unmet_hidden = hidden});
+        REQUIRE(v.fleets.size() == 1);
+        return v.fleets.front().line_to;
+    };
+    CHECK(line(false) == 0);  // Classic: as the original
+    CHECK(line(true) == sim::kNoStar);
+    g.galaxy.stars[0].explored_by = 1;  // he has been there
+    CHECK(line(true) == 0);
+    g.galaxy.stars[0].explored_by = 0;
+    g.empires[0].known = 0b100001;  // he has met its owner
+    CHECK(line(true) == 0);
+    g.empires[0].known = 0b000001;
+    g.colonies[1].owner = 0;  // his own
+    CHECK(line(true) == 0);
+}
+
 // Wormhole lines (docs/re/galaxy-map.md "Wormhole lines", #222): a star shows its wormhole when the viewer has explored
 // that star or sees everything.
 TEST_CASE("player view: a wormhole line needs an explored end, the lore flag or the all-seeing flag", "[sim][view]") {
@@ -400,6 +431,31 @@ TEST_CASE("player view: a fleet is found again by one of its ships after the vie
     CHECK(sim::fleet_of_ship(before, 5) == std::optional<std::size_t>{1});
     CHECK(sim::fleet_of_ship(after, 5) == std::optional<std::size_t>{2});
     CHECK_FALSE(sim::fleet_of_ship(after, 9));
+}
+
+// The original counts the colonies of everybody for the small letters of a star with outposts alone (#1614).
+TEST_CASE("player view: in the Remake the letters of a name tell of no empire the viewer has not met", "[sim][view]") {
+    sim::GameState g;
+    g.empires = {{.colour = 4, .known = 0b011}, {.colour = 6, .known = 0b001}, {.colour = 2}};
+    const auto small = [&g](bool hidden) {
+        return sim::galaxy_view(g, 0, {.unmet_hidden = hidden}).stars.front().outposts_only;
+    };
+    // An outpost of an empire he knows, and a colony of one nobody has met.
+    g.galaxy.stars = {{.name = "Aa", .explored_by = 1, .colonies = {0, 1}, .outposts_only = true, .outposts = {0, 1}}};
+    CHECK(small(false));
+    CHECK(small(true));
+    g.galaxy.stars.front().colonies[2] = 1;
+    g.galaxy.stars.front().outposts_only = false;
+    CHECK_FALSE(small(false));  // Classic: as the original
+    CHECK(small(true));
+    // Only an outpost of the unmet one: nothing is told either.
+    g.galaxy.stars.front() = {
+        .name = "Aa", .explored_by = 1, .colonies = {0, 0, 1}, .outposts_only = true, .outposts = {0, 0, 1}};
+    CHECK(small(false));
+    CHECK_FALSE(small(true));
+    // Who sees everything knows of it.
+    g.empires[0].all_seeing = true;
+    CHECK(small(true));
 }
 
 TEST_CASE("player view: names of outposts, of shared, promised and foreign stars, gates (#254)", "[sim][view]") {
