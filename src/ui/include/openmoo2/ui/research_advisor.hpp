@@ -35,8 +35,9 @@ struct ResearchAdvisorArt {
 // The scientist, his colours and the black area the box's picture goes over.
 void draw_research_scientist(Surface& surface, const ResearchAdvisorArt& art);
 
-// Everything ResearchBoxScreen needs to show `view` as the advisor dialog.
+// Everything ResearchBoxScreen needs to show `view` as the advisor dialog. `without_scientist`: a scientist that cannot
+// be read leaves black behind the box instead of an error (#1803).
 [[nodiscard]] Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_advisor_art(
-    Assets& assets, const sim::ResearchBoxView& view, int race);
+    Assets& assets, const sim::ResearchBoxView& view, int race, bool without_scientist = false);
 
 }  // namespace openmoo2::ui

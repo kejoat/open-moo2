@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/turn_windows.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -474,6 +475,44 @@ TEST_CASE("window chain: the film of a wave that is missing or damaged is told (
     fs::remove_all(folder);
 }
 
+TEST_CASE("window chain: the research choice opens without its scientist, Classic waits for him (#1803)",
+          "[app][reports][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    if (dir.empty() || cases.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_BATTLE_SAVE_CASES is not set");
+    }
+    const fs::path folder = test::unique_root("openmoo2-scientist", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
+    const fs::path data = folder / "data";
+    const std::vector<std::string> names = copy_data(dir, data);
+    for (const std::string& name : names) {
+        if (name.starts_with("SR_R") && name.ends_with("_SC.LBX")) {
+            fs::remove(data / name);
+        }
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        CAPTURE(classic);
+        auto g = first_game(cases, data, rules, folder, mode);
+        app::Session& s = g->session;
+        auto next = std::make_shared<save::SaveFile>(*s.save);
+        auto state = save::to_turn_state(*next, "scientist");
+        REQUIRE(state);
+        state->players.w8(s.viewer, 0x321, 0);  // nothing is being researched
+        state->players.w8(s.viewer, 0xC4, 3);
+        REQUIRE_FALSE(save::apply_turn_state(*next, *state));
+        s.save = next;
+        const auto window = app::research_window(s);
+        CHECK(window.has_value() == !classic);
+        CHECK(s.windows_held == classic);
+        CHECK((s.data_notice.find("key S") != std::string::npos) == classic);
+    }
+    fs::remove_all(folder);
+}
+
 TEST_CASE("window chain: any file of the data missing, every window still comes once or says so (#1471)",
           "[app][reports][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
@@ -540,9 +579,13 @@ TEST_CASE("window chain: any file of the data missing, every window still comes 
         if (fs::exists(away)) {
             fs::rename(away, file);
         }
-        CHECK(save_test::differences(r.game, whole.game, {}) == "");
-        // What asks comes as often as with whole data; what only tells comes, or the player hears of it.
-        CHECK(r.of("colony") == whole.of("colony"));
+        // What asks comes as often as with whole data; what only tells comes, or the player hears of it. A colony
+        // that builds nothing may be left out with a word (#1803): its queue then stays empty.
+        const bool colony_left = r.of("colony") < whole.of("colony") && r.told;
+        CHECK((r.of("colony") == whole.of("colony") || colony_left));
+        if (!colony_left) {
+            CHECK(save_test::differences(r.game, whole.game, {}) == "");
+        }
         for (const std::string tells : {"arrival-report", "audience", "leader-notice", "turn-summary"}) {
             CAPTURE(tells);
             CHECK(r.of(tells) <= whole.of(tells));

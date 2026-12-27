@@ -391,9 +391,32 @@ TEST_CASE("window chain: a report that cannot be shown does not hide the next on
     }
 }
 
-TEST_CASE("window chain: a colony without orders is asked for again when its screen can be shown (#1538)",
+TEST_CASE("window chain: a colony without orders is asked for again when its screen can be shown (#1538, #1803)",
           "[app][chain][reports]") {
     Game g = played_game("openmoo2-chain-idle", save::SidecarMode::modern, 35010);
+    change(g.session, [](sim::TurnState& t) {
+        t.players.w8(0, kTarget, 29);
+        t.players.w8(0, kFirstField, 3);
+        for (int c = 0; c < t.num_colonies; ++c) {
+            if (t.colonies.i8(c, 0) == 0) {
+                t.colonies.w16(c, kQueue, 0xFFFF);
+            }
+        }
+    });
+    // The Remake: the colony does not hold the turn, one box names the file and what helps (#1803).
+    for (int n = 0; n < 2; ++n) {
+        CHECK_FALSE(app::idle_colony_window(g.session));
+        CHECK_FALSE(g.session.windows_held);
+        CHECK(g.session.data_notice.empty());
+    }
+    REQUIRE(g.session.pending_reports.size() == 1);
+    CHECK(g.session.pending_reports[0].find(".LBX") != std::string::npos);
+    CHECK(g.session.pending_reports[0].find("Put the file back") != std::string::npos);
+}
+
+TEST_CASE("window chain: Classic keeps a colony without orders waiting for its screen (#1538, #1803)",
+          "[app][chain][reports]") {
+    Game g = played_game("openmoo2-chain-idle-classic", save::SidecarMode::classic, 35010);
     change(g.session, [](sim::TurnState& t) {
         t.players.w8(0, kTarget, 29);
         t.players.w8(0, kFirstField, 3);
