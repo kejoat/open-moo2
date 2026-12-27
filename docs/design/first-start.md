@@ -36,6 +36,8 @@ picture and rules, and before the import there is none; the Classic flag only de
   `shared_ptr` to the `PreparedSource`) and the import takes it with the detection (`ImportOptions::prepared` and
   `::detection`): no second extraction, no second hash pass. The scratch folder goes when the entry is removed, when the
   import is done or when the flow ends. Cost: the ~330 MB stay on disk while the image is listed.
+  A killed program leaves them; before the next image or archive is unpacked, our folders older than a day and than this
+  run of the program go (#1531).
 - **Time** (measured on the owner's PC, 373 files / 325 MB, own copy read-only): a check hashes every file once; the
   import copies without hashing and reads the copy back once, comparing with the hash from the check (that proves the
   write and that the source did not change): two passes over the data where there were four (check, a second
