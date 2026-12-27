@@ -23,8 +23,9 @@ namespace openmoo2::app {
 [[nodiscard]] std::string guardian_reward_text(std::string_view message, const std::vector<std::string>& techs);
 
 // The film of the battle step and, for the beaten guardian, the box that follows it. A film that cannot be played is
-// left out; an error when nothing is left to show.
+// left out; an error when nothing is left to show. `lost`: gets the reason when a part is left out and the rest shown.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> battle_film_screen(Session& session,
-                                                                                    const sim::BattleFilm& film);
+                                                                                    const sim::BattleFilm& film,
+                                                                                    std::string* lost = nullptr);
 
 }  // namespace openmoo2::app

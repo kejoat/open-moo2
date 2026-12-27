@@ -92,7 +92,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> event_film(Session& session, 
 }
 
 // The film after a battle, followed by the reward box when there is one.
-Expected<std::unique_ptr<ui::Screen>, std::string> battle_film_screen(Session& session, const sim::BattleFilm& film) {
+Expected<std::unique_ptr<ui::Screen>, std::string> battle_film_screen(Session& session, const sim::BattleFilm& film,
+                                                                      std::string* lost) {
     const std::string_view clip = battle_film_clip(film.kind);
     auto screen = event_film(session, clip);
     if (!screen) {
@@ -105,9 +106,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_film_screen(Session& s
     auto box = reward_box(session, film);
     if (!box) {
         OPENMOO2_LOG_WARN("app", "the box after the film is skipped: {}", box.error());
+        if (screen && lost != nullptr) {
+            *lost = box.error();
+        }
         return screen;
     }
     if (!screen) {
+        if (lost != nullptr) {
+            *lost = screen.error();
+        }
         return box;
     }
     std::vector<ui::ScreenChain::Stage> stages;

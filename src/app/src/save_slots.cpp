@@ -184,6 +184,8 @@ struct RunningGame {
           new_ships(s.new_ships_unread),
           remembered_jobs(s.remembered_jobs),
           lost_told(s.lost_told),
+          map_owed(s.map_owed),
+          settlers_wait(s.settlers_wait),
           windows_held(s.windows_held),
           shown_star(s.shown_star),
           colony_scroll(s.colony_scroll),
@@ -237,6 +239,8 @@ struct RunningGame {
         s.new_ships_unread = new_ships;
         s.remembered_jobs = remembered_jobs;
         s.lost_told = std::move(lost_told);
+        s.map_owed = map_owed;
+        s.settlers_wait = std::move(settlers_wait);
         s.windows_held = windows_held;
         s.shown_star = shown_star;
         s.colony_scroll = std::move(colony_scroll);
@@ -291,6 +295,8 @@ struct RunningGame {
     decltype(Session::new_ships_unread) new_ships;
     decltype(Session::remembered_jobs) remembered_jobs;
     decltype(Session::lost_told) lost_told;
+    bool map_owed;
+    decltype(Session::settlers_wait) settlers_wait;
     bool windows_held;
     decltype(Session::shown_star) shown_star;
     decltype(Session::colony_scroll) colony_scroll;

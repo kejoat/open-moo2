@@ -144,6 +144,21 @@ void prepare(save::SaveFile& g) {
     }
 }
 constexpr std::size_t kWarship = 10, kTransport = 39, kUnarmed = 59;  // human 1's in the save
+// A fleet of `human` that beats the guardian in this turn.
+void beat_guardian(save::SaveFile& g, std::uint8_t human) {
+    const auto guardian = static_cast<std::uint8_t>(sim::layout_for_slots(8).code(sim::SpecialOwner::guardian));
+    const auto at = std::ranges::find(g.ships, guardian, &save::Ship::owner);
+    REQUIRE(at != g.ships.end());
+    // Easy to beat: no shield, computer, armour, devices and weapons.
+    std::fill(at->raw.begin() + 0x14, at->raw.begin() + 0x5C, std::uint8_t{0});
+    const std::uint16_t star = at->star_or_trip;
+    add_ships(g, kWarship, star, human, 90);
+    for (save::Ship& s : g.ships) {
+        if (s.used() && s.owner == human) {
+            arrive(s, star);  // who arrives attacks
+        }
+    }
+}
 
 // What stands behind a window.
 enum class Behind : std::uint8_t { map, console, own_picture };
@@ -388,22 +403,8 @@ TEST_CASE("hotseat: the Remake shows the map of the human a window of the turn s
                               arrive(*at, star);
                           },
                           Siege::leave, decide});
-        scenes.push_back({"guardian" + who, human,
-                          [human, lay](save::SaveFile& g) {
-                              const auto guardian = static_cast<std::uint8_t>(lay.code(sim::SpecialOwner::guardian));
-                              const auto at = std::ranges::find(g.ships, guardian, &save::Ship::owner);
-                              REQUIRE(at != g.ships.end());
-                              // Easy to beat: no shield, computer, armour, devices and weapons.
-                              std::fill(at->raw.begin() + 0x14, at->raw.begin() + 0x5C, std::uint8_t{0});
-                              const std::uint16_t star = at->star_or_trip;
-                              add_ships(g, kWarship, star, human, 90);
-                              for (save::Ship& s : g.ships) {
-                                  if (s.used() && s.owner == human) {
-                                      arrive(s, star);  // who arrives attacks
-                                  }
-                              }
-                          },
-                          Siege::leave, news});
+        scenes.push_back(
+            {"guardian" + who, human, [human](save::SaveFile& g) { beat_guardian(g, human); }, Siege::leave, news});
     }
     for (const Scene& scene : scenes) {
         for (const auto& order : kOrders) {
@@ -428,6 +429,55 @@ TEST_CASE("hotseat: the Remake shows the map of the human a window of the turn s
     for (const auto& [name, window] : windows()) {
         INFO(name);
         CHECK(all.contains(name));
+    }
+}
+
+// The film of the beaten guardian is missing: its box with the finds still comes, and the winner alone reads afterwards
+// which file was needed.
+TEST_CASE("hotseat: a window left out inside a turn is told to its own human only (#1612, needs MOO2_LBX_DIR)",
+          "[app][hotseat][data]") {
+    const Given given;
+    const fs::path data = given.folder / "no-film";
+    fs::create_directories(data);
+    for (const auto& file : fs::directory_iterator(content::from_utf8(given.dir))) {
+        const std::string name = content::to_upper_ascii(content::to_utf8(file.path().filename()));
+        if (file.is_regular_file() && name.ends_with(".LBX") && !name.starts_with("STREAM") && name != "ORIONFIN.LBX") {
+            fs::copy_file(file.path(), data / name);
+        }
+    }
+    for (const std::uint16_t human : {std::uint16_t{0}, std::uint16_t{1}}) {
+        INFO("human " << human << " beats the guardian");
+        const auto t = given.open(given.made([human](save::SaveFile& g) {
+            prepare(g);
+            beat_guardian(g, static_cast<std::uint8_t>(human));
+        }),
+                                  save::SidecarMode::modern, Language::english, data);
+        REQUIRE(t);
+        audio::NullSink silent;
+        t->session.audio_sink = &silent;
+        for (const std::uint16_t who : {std::uint16_t{0}, std::uint16_t{1}}) {
+            t->sit(who);
+            t->end_turn();
+        }
+        bool box = false;
+        for (int n = 0; n < 60 && t->shown() != "next-player"; ++n) {
+            INFO("window " << n << " " << t->shown());
+            CHECK(t->shown() != "event-clip");
+            box = box || (t->shown() == "notice-box" && t->here() == human);
+            t->shown() == "battle-target" ? choose_target(*t) : t->click({320, 300});
+        }
+        REQUIRE(t->shown() == "next-player");
+        CHECK(box);
+        for (const std::uint16_t who : {std::uint16_t{0}, std::uint16_t{1}}) {
+            const auto own = std::ranges::find(t->session.loaded_windows, who, &app::WaitingWindows::empire);
+            const auto told = own == t->session.loaded_windows.end()
+                                  ? 0
+                                  : std::ranges::count_if(own->reports, [](const std::string& r) {
+                                        return r.find("ORIONFIN.LBX") != std::string::npos;
+                                    });
+            CHECK(told == (who == human ? 1 : 0));
+        }
+        CHECK(t->session.pending_reports.empty());
     }
 }
 

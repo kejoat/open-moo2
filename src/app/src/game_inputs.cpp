@@ -10,11 +10,14 @@
 #include <format>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <utility>
 #include <vector>
 
+#include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/new_game_data.hpp"
@@ -22,6 +25,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/ui/assets.hpp"
 
@@ -316,6 +320,77 @@ void tell_after_turn(Session& session, std::string_view error) {
     }
 }
 
+namespace {
+
+// The box about a window of the turn that needed the file.
+std::string lost_window_text(const Session& session, std::string_view file) {
+    return render::utf8_to_font_text(
+        session.language == Language::german
+            ? std::format("Ein Fenster dieses Spielzugs lässt sich nicht zeigen: Die Datei {} der Spieldaten ist nicht "
+                          "lesbar. Das Spiel geht weiter.",
+                          file)
+            : std::format(
+                  "A window of this turn cannot be shown: the file {} of the game data cannot be read. The game "
+                  "goes on.",
+                  file));
+}
+
+}  // namespace
+
+void tell_left_out(Session& session, const std::vector<LeftOut>& windows) {
+    if (!hotseat_game(session)) {
+        for (const LeftOut& w : windows) {
+            tell_lost_window(session, "window of the turn", w.error);
+        }
+        return;
+    }
+    // Every person's box waits with the windows a save holds for him (tell_mind_control does the same).
+    for (const save::Seat& seat : save::living_seats(*session.save)) {
+        std::set<std::string> files;
+        for (const LeftOut& w : windows) {
+            if ((w.empire < 0 || w.empire == static_cast<int>(seat.empire)) && stops_the_game(session, w.error)) {
+                files.insert(data_file_of(w.error));
+            }
+        }
+        if (files.empty()) {
+            continue;
+        }
+        auto own = std::ranges::find(session.loaded_windows, seat.empire, &WaitingWindows::empire);
+        if (own == session.loaded_windows.end()) {
+            session.loaded_windows.push_back({.empire = seat.empire});
+            own = session.loaded_windows.end() - 1;
+        }
+        for (const std::string& file : files) {
+            session.data_missing = file;
+            own->reports.push_back(lost_window_text(session, file));
+        }
+    }
+}
+
+void tell_no_map(Session& session, std::string_view error, bool ran, bool turn_button) {
+    const bool german = session.language == Language::german;
+    const std::string file = stops_the_game(session, error) ? data_file_of(error) : std::string{};
+    session.data_missing = file;
+    std::string text = german ? (ran ? "Der Spielzug ist gelaufen, aber die Karte" : "Die Karte")
+                              : (ran ? "The turn has run, but the map" : "The map");
+    text += german ? " lässt sich nicht zeigen: " : " cannot be shown: ";
+    text += file.empty() ? std::string{error}
+            : german     ? std::format("Die Datei {} der Spieldaten ist nicht lesbar", file)
+                         : std::format("the file {} of the game data cannot be read", file);
+    if (turn_button) {
+        text += german ? ". Beende den Spielzug, um sie zu sehen." : ". Press TURN to see it.";
+    } else {
+        text += german ? ". Schließe diese Meldung, um es noch einmal zu versuchen." : ". Close this box to try again.";
+        // Only where closing the window writes this very game.
+        if (ran && session.in_game && !campaign_forbids_saving(session)) {
+            text += german ? " Du kannst auch das Programmfenster schließen: Dabei wird dein Spiel gespeichert."
+                           : " You can also close the window of the program: your game is saved then.";
+        }
+    }
+    OPENMOO2_LOG_WARN("app", "no map: {}", error);
+    session.data_notice = render::utf8_to_font_text(text);
+}
+
 void tell_lost_window(Session& session, std::string_view what, std::string_view error) {
     OPENMOO2_LOG_WARN("app", "{} not shown: {}", what, error);
     if (!stops_the_game(session, error)) {
@@ -326,15 +401,7 @@ void tell_lost_window(Session& session, std::string_view what, std::string_view 
     if (!session.lost_told.insert(file).second) {
         return;
     }
-    session.pending_reports.push_back(render::utf8_to_font_text(
-        session.language == Language::german
-            ? std::format("Ein Fenster dieses Spielzugs lässt sich nicht zeigen: Die Datei {} der Spieldaten ist nicht "
-                          "lesbar. Das Spiel geht weiter.",
-                          file)
-            : std::format(
-                  "A window of this turn cannot be shown: the file {} of the game data cannot be read. The game "
-                  "goes on.",
-                  file)));
+    session.pending_reports.push_back(lost_window_text(session, file));
 }
 
 bool hold_question(Session& session, std::string_view error) {

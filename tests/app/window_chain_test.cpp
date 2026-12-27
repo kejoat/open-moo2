@@ -11,15 +11,18 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/game_inputs.hpp"
 #include "../../src/app/src/turn_run.hpp"
 #include "../../src/app/src/turn_windows.hpp"
 #include "../new_game_input.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/audio/stream.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/new_game_state.hpp"
@@ -220,10 +223,17 @@ TEST_CASE("window chain: a map that cannot be shown keeps the windows of the tur
         auto old = app::build_galaxy_map(g.session, "game");
         REQUIRE(old);
         auto& map = map_of(**old);
+        ui::ScreenStack stack;
+        stack.push(std::move(*old));
         lose(g, file);
         CHECK(map.press_turn().kind == ui::Transition::Kind::stay);
         CHECK(g.session.save->header.stardate_x10 == 35006);
         CHECK(g.session.data_notice.find(file) != std::string::npos);
+        CHECK(g.session.data_notice.starts_with("The turn has run"));
+        CHECK(g.session.data_notice.find("Press TURN") != std::string::npos);
+        // The program goes on behind the notice: the old map takes over the new game, and is still not the new map.
+        run(stack, 3);
+        CHECK(map.view().stardate_x10 == 35006);
         // Still away: no further turn, the notice again.
         g.session.data_notice.clear();
         CHECK(map.press_turn().kind == ui::Transition::Kind::stay);
@@ -247,7 +257,8 @@ TEST_CASE("window chain: a map that cannot be shown keeps the windows of the tur
             REQUIRE_FALSE(stack.finished());
             CHECK(stack.top()->name() == "turn-battles");
             CHECK(g.session.data_notice.find(file) != std::string::npos);
-            g.session.data_notice.clear();  // shown and closed
+            CHECK(g.session.data_notice.find("TURN") == std::string::npos);  // no map, no button
+            g.session.data_notice.clear();                                   // shown and closed
         }
         CHECK(g.session.save->header.stardate_x10 == 35006);
         find_again(g, file);
@@ -256,6 +267,77 @@ TEST_CASE("window chain: a map that cannot be shown keeps the windows of the tur
         CHECK(map_of(*stack.top()).has_start_prompt());
         CHECK_FALSE(g.session.windows_held);
     }
+}
+
+TEST_CASE("window chain: the notice about a map that is missing says what is true (#1534)", "[app][chain][turn]") {
+    Game g = played_game("openmoo2-chain-no-map", save::SidecarMode::modern, 35005);
+    const std::string error = "archive 'STARBG.LBX' is not in the data folder";
+    const auto text = [&](Language language, bool ran, bool turn_button) {
+        g.session.language = language;
+        app::tell_no_map(g.session, error, ran, turn_button);
+        return g.session.data_notice;
+    };
+    const auto has = [](const std::string& all, std::string_view part) { return all.find(part) != std::string::npos; };
+    for (const Language language : {Language::english, Language::german}) {
+        const bool de = language == Language::german;
+        for (const bool ran : {false, true}) {
+            for (const bool button : {false, true}) {
+                CAPTURE(de, ran, button);
+                const std::string t = text(language, ran, button);
+                CHECK(has(t, "STARBG.LBX"));
+                CHECK_FALSE(has(t, de ? "Frage" : "question"));
+                CHECK_FALSE(has(t, de ? "unver" : "unchanged"));
+                CHECK(t.starts_with(de ? (ran ? "Der Spielzug ist gelaufen" : "Die Karte")
+                                       : (ran ? "The turn has run" : "The map")));
+                CHECK(has(t, de ? "Beende den Spielzug" : "Press TURN") == button);
+                CHECK(has(t, de ? "gespeichert" : "is saved") == (ran && !button));
+            }
+        }
+    }
+    // Nothing is promised where closing the window writes nothing.
+    g.session.in_game = false;
+    CHECK_FALSE(has(text(Language::english, true, false), "saved"));
+}
+
+TEST_CASE("window chain: windows left out inside a turn are told after it, to each person only his own (#1612)",
+          "[app][chain][turn][hotseat]") {
+    const std::vector<app::LeftOut> windows{
+        {.empire = 1, .error = "archive 'AAA.LBX' is not in the data folder"},
+        {.empire = 1, .error = "AAA.LBX: cut off"},
+        {.empire = -1, .error = "BBB.LBX: cut off"},
+        {.empire = 0, .error = "no game is loaded"}};  // about no file: the log only
+    const auto of = [](const std::vector<std::string>& reports, std::string_view file) {
+        return std::ranges::count_if(reports, [&](const std::string& r) { return r.find(file) != std::string::npos; });
+    };
+    Game alone = played_game("openmoo2-chain-left-out", save::SidecarMode::modern, 35005);
+    app::tell_left_out(alone.session, windows);
+    CHECK(alone.session.pending_reports.size() == 2);
+    CHECK(of(alone.session.pending_reports, "AAA.LBX") == 1);
+    CHECK(of(alone.session.pending_reports, "BBB.LBX") == 1);
+
+    Game three = played_game("openmoo2-chain-left-out-3", save::SidecarMode::modern, 35005, 3);
+    app::tell_left_out(three.session, windows);
+    CHECK(three.session.pending_reports.empty());  // nobody sits there
+    for (const std::uint16_t empire : {std::uint16_t{0}, std::uint16_t{1}, std::uint16_t{2}}) {
+        CAPTURE(empire);
+        REQUIRE(app::take_seat(three.session, empire, "game"));
+        CHECK(of(three.session.pending_reports, "AAA.LBX") == (empire == 1 ? 1 : 0));
+        CHECK(of(three.session.pending_reports, "BBB.LBX") == 1);
+    }
+}
+
+TEST_CASE("window chain: a film that cannot be played names its file (#1611)", "[app][chain][films]") {
+    Game g = played_game("openmoo2-chain-film", save::SidecarMode::modern, 35005);
+    audio::NullSink silent;
+    const auto load = app::make_video_loader(*g.session.files, silent);
+    const auto missing = load("ANATKFIN");
+    REQUIRE_FALSE(missing);
+    CHECK(app::data_file_of(missing.error()) == "ANATKFIN.LBX");
+    std::ofstream(g.data / "ANATKFIN.LBX", std::ios::binary) << "no film at all";
+    content::DataFiles files(g.data);
+    const auto damaged = app::make_video_loader(files, silent)("ANATKFIN");
+    REQUIRE_FALSE(damaged);
+    CHECK(app::data_file_of(damaged.error()) == "ANATKFIN.LBX");
 }
 
 TEST_CASE("window chain: a report that cannot be shown does not hide the next one of its kind (#1539)",
