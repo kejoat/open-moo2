@@ -35,7 +35,9 @@ std::vector<SettlerGroup> settlers_under_way(const TurnState& state, int player)
             continue;
         }
         const int colony = state.planets.i16(planet, 0);
-        const bool own = colony >= 0 && colony < state.num_colonies && state.colonies.i8(colony, 0) == player;
+        // Nobody can live in an outpost: who arrives there is lost, as at a colony of somebody else (#1477).
+        const bool own = colony >= 0 && colony < state.num_colonies && state.colonies.i8(colony, 0) == player &&
+                         state.colonies.u8(colony, 6) == 0;
         out.push_back({.planet = static_cast<std::uint16_t>(planet),
                        .star = static_cast<std::uint8_t>(state.planets.u8(planet, 2)),
                        .colony = own ? colony : -1,

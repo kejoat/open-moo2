@@ -68,4 +68,12 @@ inline constexpr std::size_t kPlayerDesignNamesOffset = 0x326;  // design record
 [[nodiscard]] std::optional<std::uint8_t> same_colonist_from(const SaveFile& save, std::uint16_t colony,
                                                              std::uint8_t pop, std::uint32_t like) noexcept;
 
+// The colonists in hand are one and all that are like him behind him in the list: how many that are from `pop` on, and
+// where the first one stands when the order of the list has changed (a sale mixes it, #1473): the last `count` that are
+// like `like`, or all of them when there are fewer now; nullopt = none.
+[[nodiscard]] std::size_t colonists_like(const SaveFile& save, std::uint16_t colony, std::uint8_t pop,
+                                         std::uint32_t like) noexcept;
+[[nodiscard]] std::optional<std::uint8_t> last_colonists_like(const SaveFile& save, std::uint16_t colony,
+                                                              std::uint32_t like, std::size_t count) noexcept;
+
 }  // namespace openmoo2::save

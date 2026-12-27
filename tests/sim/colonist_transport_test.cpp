@@ -175,6 +175,27 @@ TEST_CASE("colonists under way are grouped by planet and turn, and the turn of a
     CHECK(settlers_under_way(s, kPlayer).empty());
 }
 
+TEST_CASE("colonists under way to a planet with only an own outpost have no colony to reach (#1477)",
+          "[sim][transport]") {
+    const TurnRules rules = classic_rules();
+    TurnState s = state();
+    REQUIRE(apply_command(s, rules, send(0, kFar, 1, 2)).ok());
+    s.colonies.w8(kFar, 6, 1);  // the colony was lost, and an outpost stands there now
+    CHECK(settlers_under_way(s, kPlayer) == std::vector{SettlerGroup{2, 1, -1, 2, 2}});
+    s.colonies.w8(kFar, 6, 0);  // settled again before they arrive
+    CHECK(settlers_under_way(s, kPlayer) == std::vector{SettlerGroup{2, 1, kFar, 2, 2}});
+    s.colonies.w8(kFar, 6, 1);
+    int lost = 0;
+    for (int turn = 0; turn < 2; ++turn) {
+        pop_transports_step(
+            s, [](int, int) { return 20; },
+            [&](int, int, int count, int, bool, SettlersLost why) {
+                lost += why == SettlersLost::colony_gone ? count : 0;
+            });
+    }
+    CHECK(lost == 2);  // the turn does what the list said
+}
+
 TEST_CASE("colonists sent to a colony of the same star are there at once", "[commands][transport]") {
     const TurnRules rules = classic_rules();
     TurnState s = state();

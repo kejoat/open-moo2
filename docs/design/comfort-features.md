@@ -39,7 +39,7 @@ Effort: S = hours, M = a day or two, L = more. "Default" is the value of a fresh
 | K8 | **Tooltips** where the original shows only a picture | high for new players | S | on | **built** (`tooltips`, on since #433): the map's panel, the colony screen, the lists |
 | K9 | **Run turns**: end turns one after the other until something wants the player (Shift + T) | medium | M | off (S132) | **built** (`run_turns`, `stop_*`, #294, [`message-log.md`](message-log.md)) |
 | K10 | **Build lists**: own named lists put on one or several colonies and on new ones | high | L | on | **built** (`build_lists`, #295, [`build-lists.md`](build-lists.md)) |
-| K14 | **Colonies list**: a right click on a name shows the planet (picture and description), the stars of the small map can be hovered and clicked | medium | S | on | **built** (#251). Both exist in the original's code but never appear there ([`colonies-list.md`](../re/colonies-list.md)); Classic leaves them out |
+| K14 | **Colonies list**: a right click on a name shows the planet (picture and description), the stars of the small map can be hovered and clicked: the name of a star the player knows (#1475), and his colony opened last there (#1478) | medium | S | on | **built** (#251). Both exist in the original's code but never appear there ([`colonies-list.md`](../re/colonies-list.md)); Classic leaves them out |
 | K11 | Own keys (change the key of an action) | medium | M | - | **built**, #299 ([`key-bindings.md`](key-bindings.md)) |
 | K12 | Load and save screen of the Remake with all files and their turn | high | M | - | the game menu (#236): a missing screen, not a switch |
 | K15 | **Colonies list sorted by morale, growth, distance and people** as well (#436, #466, below) | medium, high for large empires | S | on | **built** (Remake only, no switch: nothing changes until it is used) |
@@ -231,7 +231,7 @@ player uses one. Classic has none of them (no buttons, keys or mark).
 - **Where the buttons are.** The bar has no free room at 640 columns: a click on its "SORT" plate shows the four
   new buttons instead of the seven (and back, where a small arrow stands on the plate). The first set looks exactly
   as the original's (it is compared with its recorded pictures), so the way there is the F1 list and the keys. The
-  bar shows the set of the chosen sort on entry. From a canvas 212 columns wider than 640 (16:9) all eleven stand side by side and there is no arrow (below a canvas of 916 columns the four new ones are narrower and their letters too). The buttons
+  bar shows the set of the chosen sort on entry, also when the list is opened again (#1480). From a canvas 212 columns wider than 640 (16:9) all eleven stand side by side and there is no arrow (below a canvas of 916 columns the four new ones are narrower and their letters too). The buttons
   are built from the player's own lit "name" button and the game's font (no new art), in English or German.
 - A sort by **owner** was also asked for and is not built: in a list of one's own colonies every row has the same
   owner (question to the owner, #436).

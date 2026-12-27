@@ -34,7 +34,7 @@ constexpr std::size_t kStarBlockadeOffset = 0x2A;
 constexpr std::size_t kColonyFoodPerFarmerOffset = 0xDD;  // halves; +1 industry, +2 research
 constexpr std::size_t kColonyFarmOffset = 0xE0;
 constexpr std::size_t kPlanetSpecialOffset = 0x0F;
-constexpr std::size_t kStarGoToOffset = 0x17;  // s8 per empire: the planet the empire goes to first, -1 none
+constexpr std::size_t kStarGoToOffset = 0x17;  // per empire: the orbit of the colony opened last (player_marks.hpp)
 constexpr std::size_t kShipSortByteOffset = 0x10;
 constexpr int kFirstShipCode = -100;          // codes <= -100 are ship records
 constexpr std::size_t kCapitalOffset = 0x29;  // player: planet number of the capital (s16)
@@ -90,33 +90,26 @@ std::int16_t colony_event(const sim::EconomyState& state, int colony, int star) 
     return -1;
 }
 
-// The colony a star of the small map leads to: the planet the empire went to first when it holds a colony of empire 0
-// (the original compares with 0 instead of the player), else the player's colony in the last orbit.
+// The colony a star of the small map leads to: the one the viewer opened last there, else his last one in the order of
+// the orbits. An outpost has no line in the list and counts for nothing (#1478).
 std::int32_t map_star_colony(const SaveFile& save, const Star& star, sim::PlayerId viewer) {
-    const auto colony_of = [&](int planet) -> int {
-        if (planet < 0 || static_cast<std::size_t>(planet) >= save.planets.size()) {
-            return -1;
+    const auto listed = [&](std::size_t orbit) -> std::int32_t {
+        if (orbit >= star.orbit.size() || star.orbit[orbit] >= save.planets.size()) {
+            return sim::kMapStarKeepsColony;
         }
-        const std::uint16_t c = save.planets[static_cast<std::size_t>(planet)].colony;
-        return c < save.colonies.size() && save.colonies[c].used() ? static_cast<int>(c) : -1;
+        const std::uint16_t c = save.planets[star.orbit[orbit]].colony;
+        return c < save.colonies.size() && save.colonies[c].used() && save.colonies[c].owner == viewer &&
+                       save.colonies[c].raw[kColonyOutpostByte] == 0
+                   ? std::int32_t{c}
+                   : sim::kMapStarKeepsColony;
     };
-    int planet = sim::layout_for_slots(save.players.size()).empire(viewer)
-                     ? static_cast<std::int8_t>(sim::empire_u8(star.raw, kStarGoToOffset, viewer))
-                     : -1;
-    const int first = colony_of(planet);
-    if (first < 0 || save.colonies[static_cast<std::size_t>(first)].owner != 0) {
-        for (const std::uint16_t number : star.orbit) {
-            const int c = number == 0xFFFFU ? -1 : colony_of(number);
-            if (c >= 0 && save.colonies[static_cast<std::size_t>(c)].owner == viewer) {
-                planet = number;
-            }
-        }
+    std::int32_t colony = sim::layout_for_slots(save.players.size()).empire(viewer)
+                              ? listed(sim::empire_u8(star.raw, kStarGoToOffset, viewer))
+                              : sim::kMapStarKeepsColony;
+    for (std::size_t orbit = star.orbit.size(); orbit > 0 && colony == sim::kMapStarKeepsColony; --orbit) {
+        colony = listed(orbit - 1);
     }
-    if (planet < 0) {
-        return sim::kMapStarKeepsColony;
-    }
-    const int c = colony_of(planet);
-    return c >= 0 && save.colonies[static_cast<std::size_t>(c)].owner == viewer ? c : -1;
+    return colony;
 }
 
 }  // namespace
@@ -169,7 +162,9 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
         }
         for (std::size_t i = 0; i < map.stars.size() && i < save.stars.size(); ++i) {
             const sim::StarSight& s = map.stars[i];
-            out.stars.push_back({.name = save.stars[i].name,
+            const bool known = s.explored || s.name_tone != sim::NameTone::hidden;  // as the galaxy map (#1475)
+            out.stars.push_back({.name = known ? save.stars[i].name : std::string{},
+                                 .known = known,
                                  .x = static_cast<std::int16_t>(s.x + shift.x),
                                  .y = static_cast<std::int16_t>(s.y + shift.y),
                                  .picture = s.spectral == sim::StarClass::black_hole ? sim::kMapStarBlackHole
@@ -344,6 +339,27 @@ std::optional<std::uint8_t> same_colonist_from(const SaveFile& save, std::uint16
         }
     }
     return std::nullopt;
+}
+
+std::size_t colonists_like(const SaveFile& save, std::uint16_t colony, std::uint8_t pop, std::uint32_t like) noexcept {
+    std::size_t count = 0;
+    for (auto at = same_colonist_from(save, colony, pop, like); at;
+         at = same_colonist_from(save, colony, static_cast<std::uint8_t>(*at + 1), like)) {
+        ++count;
+    }
+    return count;
+}
+
+std::optional<std::uint8_t> last_colonists_like(const SaveFile& save, std::uint16_t colony, std::uint32_t like,
+                                                std::size_t count) noexcept {
+    if (count == 0) {
+        return std::nullopt;
+    }
+    auto at = same_colonist_from(save, colony, 0, like);
+    for (std::size_t here = colonists_like(save, colony, 0, like); at && here > count; --here) {
+        at = same_colonist_from(save, colony, static_cast<std::uint8_t>(*at + 1), like);
+    }
+    return at;
 }
 
 }  // namespace openmoo2::save
