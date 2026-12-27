@@ -23,11 +23,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.ai.better_shield", F, false, true, "An old shield counts less, not a better one",
      "Alter Schild zählt weniger, nicht ein besserer",
      "1.31: a computer player counts a ship as weaker when its shield is better than the owner can build, for "
-     "example after a capture. An outdated shield costs nothing. Fix: the other way round. Computer players play "
-     "differently.",
+     "example after a capture. An outdated shield costs nothing. Fix: the other way round. The same count decides "
+     "which of your own warships is scrapped first when your money runs out: now those with old shields go earlier.",
      "1.31: Ein Computergegner hält ein Schiff für schwächer, wenn sein Schild besser ist, als der Besitzer ihn "
-     "bauen kann, etwa nach einer Eroberung. Ein veralteter Schild kostet nichts. Behoben: umgekehrt. "
-     "Computergegner spielen anders."},
+     "bauen kann, etwa nach einer Eroberung. Ein veralteter Schild kostet nichts. Behoben: umgekehrt. Danach "
+     "richtet sich auch, welches deiner Kriegsschiffe bei Geldmangel zuerst verschrottet wird: Die mit altem Schild "
+     "gehen nun früher."},
     {"fix.ai.character_picks", F, false, true, "Characters fit the race picks",
      "Charaktere passen zu den Volkseigenschaften",
      "1.31: the goals, ships and weapons a computer player prefers are drawn from its race picks, but better ship "
@@ -91,20 +92,24 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "ihres Besitzers. Computergegner bauen weniger Kriegsschiffe."},
     {"fix.ai.shortage_as_wealth", F, false, true, "A shortage does not count as wealth",
      "Mangel zählt nicht als Reichtum",
-     "1.31: for a colony with less than 15 industry the training of ship crews is the most important building of "
-     "all, also when your colony builds automatically. A computer player that loses 64 BC or more a turn plans like "
-     "the richest one, as long as it has 1500 BC. Fix: both count as nothing.",
-     "1.31: Für eine Kolonie mit weniger als 15 Industrie ist die Ausbildung der Besatzungen das wichtigste Gebäude "
-     "überhaupt, auch wenn deine Kolonie automatisch baut. Ein Computergegner, der 64 BC oder mehr je Spielzug "
-     "verliert, plant wie der reichste, solange er 1500 BC hat. Behoben: Beides zählt als nichts."},
+     "1.31: a colony with less than 15 industry wants the training of ship crews before all other buildings. An "
+     "empire that loses 64 BC or more a turn plans like the richest one, as long as it has 1500 BC, and builds more "
+     "defences. Both also count for your colonies that build automatically. An empire in debt draws space monsters. "
+     "Fix: a shortage counts as nothing.",
+     "1.31: Eine Kolonie mit weniger als 15 Industrie will vor allen anderen Gebäuden die Ausbildung der "
+     "Schiffsbesatzungen. Ein Reich, das 64 BC oder mehr je Spielzug verliert, plant wie das reichste, solange es "
+     "1500 BC hat, und baut mehr Abwehr. Beides gilt auch für deine Kolonien, die automatisch bauen. Ein Reich mit "
+     "Schulden zieht Weltraummonster an. Behoben: Mangel zählt als nichts."},
     {"fix.ai.spy_groups", F, false, true, "No group of spies is lost on the way",
      "Keine Gruppe Spione geht unterwegs verloren",
      "1.31: a computer player with more than 63 spies sends them in groups. A second group to the same empire takes "
      "the place of the first, and up to 63 spies are gone. Fix: an empire that has its 63 gets no further group; "
-     "the others go elsewhere or stay home.",
+     "the others go elsewhere or stay home. Only when there are 63 at home and at every empire it can send them to, "
+     "the rest is lost.",
      "1.31: Ein Computergegner mit mehr als 63 Spionen schickt sie in Gruppen los. Eine zweite Gruppe an dasselbe "
      "Reich tritt an die Stelle der ersten, und bis zu 63 Spione sind weg. Behoben: Ein Reich mit 63 bekommt keine "
-     "weitere Gruppe, die anderen gehen woandershin oder bleiben zu Hause."},
+     "weitere Gruppe, die anderen gehen woandershin oder bleiben zu Hause. Nur wenn zu Hause und bei jedem "
+     "möglichen Reich schon 63 sind, geht der Rest verloren."},
     {"fix.ai.strong_ships", F, false, true, "Very strong ships count in full", "Sehr starke Schiffe zählen voll",
      "1.31: in the plans of the computer players a ship with a strength above 32767 counts as below zero. They stop "
      "arming against the strongest ships and send colony ships with far too weak an escort. Fix: every strength "

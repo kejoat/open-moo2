@@ -94,11 +94,15 @@ int AiFleets::ship_destination(int ship) const {
     return s16c(loc);
 }
 
-// The ship's lowest strength against the empires and monster classes of `mask` at the star, 0x7FFF with none.
+// The ship's lowest strength against the empires and monster classes of `mask` at the star, 0x7FFF with none. The
+// original also ends at 0x7FFF; with fix.ai.strong_ships a stronger ship counts in full (#1735).
 int AiFleets::fleet_strength_at(int ship, std::uint32_t mask, int star) {
     const EmpireLayout& lay = layout_of(st().players);
     const bool neb = st().stars.u8(star, 0x6F) != 0;
-    int best = 0x7FFF;
+    constexpr int kNothing = 0x7FFF, kAboveAll = 0x10000;
+    const bool whole = ai_.rules().fix_strong_ships;
+    int best = whole ? kAboveAll : kNothing;
+    const auto lower = [whole, &best](int v) { return v < (whole ? best : s16c(best)); };
     if (lay.any_empire(mask)) {
         for (int foe = st().num_players - 1; foe >= 0; --foe) {
             if (((mask >> foe) & 1) == 0) {
@@ -108,7 +112,7 @@ int AiFleets::fleet_strength_at(int ship, std::uint32_t mask, int star) {
             const auto& table = ai_.strengths();
             const int plain = at < table.size() ? static_cast<int>(table[at]) : 0;
             const int v = neb ? (fd_.strength_neb[at * 2] | fd_.strength_neb[at * 2 + 1] << 8) : plain;
-            if (v < s16c(best)) {
+            if (lower(v)) {
                 best = v;
             }
         }
@@ -119,12 +123,12 @@ int AiFleets::fleet_strength_at(int ship, std::uint32_t mask, int star) {
                 continue;
             }
             const int v = ai_.live_strength(ship, lay.side_at(k), neb) & 0xFFFF;
-            if (v < s16c(best)) {
+            if (lower(v)) {
                 best = v;
             }
         }
     }
-    return best;
+    return best == kAboveAll ? kNothing : best;
 }
 
 // Turns from star `a` to `b` and the first stop on the way, cached per (a, b, owner).
@@ -375,7 +379,7 @@ void AiFleets::assign_defenders(std::vector<Threat>& recs, const StarIndex& inde
             }
             if (best != -1) {
                 const auto bs = static_cast<std::size_t>(recs[static_cast<std::size_t>(best)].star);
-                const auto add = static_cast<std::uint32_t>(s16c(str_at[bs]));
+                const auto add = static_cast<std::uint32_t>(ai_.planned_strength(str_at[bs]));
                 for (int i = best_turn[su]; i < kTurns; ++i) {
                     assigned[bs][static_cast<std::size_t>(i)] += add;
                 }

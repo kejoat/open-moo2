@@ -13,8 +13,8 @@ namespace {
 
 // Sorted by id. What the player has with the switch on, whole sentences that need no other text.
 constexpr auto kLines = std::to_array<RuleLine>({
-    {"fix.ai.better_shield", "Computer players count a ship as weaker for an outdated shield, not for a better one.",
-     "Ein veralteter Schild macht ein Schiff für Computergegner schwächer, kein besserer."},
+    {"fix.ai.better_shield", "A warship counts as weaker for an outdated shield, not for a better one.",
+     "Ein Kriegsschiff zählt weniger, wenn sein Schild veraltet ist, nicht wenn er besser ist."},
     {"fix.ai.character_picks", "All race picks shape what a computer player aims at, not only some of them.",
      "Alle Volkseigenschaften prägen die Ziele eines Computergegners, nicht nur manche."},
     {"fix.ai.colony_worth_flags", "Computer players judge a colony by what it is worth to their own race.",
@@ -34,8 +34,8 @@ constexpr auto kLines = std::to_array<RuleLine>({
      "Ein Computergegner zählt bestellte Kriegsschiffe mit und bestellt sie nicht doppelt."},
     {"fix.ai.shortage_as_wealth", "Weak colonies do not train ship crews first, and losses do not count as income.",
      "Schwache Kolonien bilden nicht zuerst Besatzungen aus, Verluste sind kein Gewinn."},
-    {"fix.ai.spy_groups", "A computer player with more than 63 spies no longer loses them when it divides them.",
-     "Ein Computergegner mit mehr als 63 Spionen verliert beim Verteilen keine mehr."},
+    {"fix.ai.spy_groups", "A second group of a computer player's spies does not take the place of the first.",
+     "Eine zweite Gruppe Spione eines Computergegners ersetzt die erste nicht mehr."},
     {"fix.ai.strong_ships", "Computer players take the strongest ships of all for what they are.",
      "Computergegner halten die allerstärksten Schiffe nicht mehr für schwach."},
     {"fix.colony.base_needs_place",

@@ -274,10 +274,12 @@ int Ai::strength_by_shield(int i, int foe, int shield) {
         }
         total += modified_weapon_strength(static_cast<int>(ecx & 0xFFFF), mods);
     }
-    const int gap = s16(sd.look_shield(owner) - ships.u8(0, b + kShShield));
     // 1.31 takes 10 percent off for each level the shield is BETTER than the owner can build, and nothing for an old
-    // one; the fix is the other way round (#1743).
-    const int off = r_.fix_better_shield ? std::max(gap, 0) : std::max(-gap, 0);
+    // one; the fix is the other way round (#1743), for empires only: the invaders' ships have no shield in their
+    // record, while 7 stands for the best their side knows.
+    const int gap = s16(sd.look_shield(owner) - ships.u8(0, b + kShShield));
+    const int old = layout_of(s_.players).special(owner) ? 0 : std::max(gap, 0);
+    const int off = r_.fix_better_shield ? old : std::max(-gap, 0);
     int factor = 100 - off * 10;
     factor = s16(factor) <= 10 ? 10 : s16(factor);
     total = static_cast<std::int64_t>(u32c(static_cast<std::int64_t>(factor) * total) / 100U);
