@@ -399,7 +399,7 @@ TEST_CASE("mods: another size of the galaxy makes a game that can be opened agai
     std::string why;
     CHECK_FALSE(test::begin_game(wide, {.galaxy_size = 3, .players = 5}, 158, &why).has_value());
     INFO(why);
-    CHECK(why.find("galaxy map scale") != std::string::npos);
+    CHECK(why.find("galaxy.size") != std::string::npos);
 }
 
 // Numbers that would leave their 16 or 32 bits, or draw from a range that is none (#1468).

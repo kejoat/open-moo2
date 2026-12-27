@@ -137,6 +137,9 @@ std::pair<int, int> AiFleets::turns_and_hop(int owner, int a, int b, bool any_st
     const auto& stars = st().stars;
     const auto& pl = st().players;
     const std::size_t c = fd_.stop_at(a, b, owner);
+    if (cache.run(c, 4) == nullptr) {
+        return {0xFF, 0xFFFF};  // a star or an empire outside the tables: nobody gets there
+    }
     const auto tt = [&turns, slots = fd_.stars, rows = fd_.rows](int x, int y, int e) {
         return static_cast<int>(turns[rows.at(x * slots + y, e)]);
     };
