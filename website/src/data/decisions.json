@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q122",
+			"when": "now",
+			"issue": 1760,
+			"title": "How many space monsters shall a normal game of the Remake have?",
+			"asked": "2026-12-27",
+			"about": "With the recommended rules a new galaxy has only one or two space monsters besides the guardian of Orion, on every difficulty. The original has three in a huge galaxy on an easy level and seven on the highest. The reason is one part of our repair of the galaxy generator: it measures the distance between two monsters in another unit, and then hardly more than two have room. You play with this repair. The new row \"Space monsters\" (batch 152) works with both answers.",
+			"options": [
+				{ "key": "a", "name": "As in the original", "means": "That part of the repair goes away. Normal games get the original's number again, and a higher difficulty brings more monsters again." },
+				{ "key": "b", "name": "As it is today", "means": "Few monsters at \"normal\". Whoever wants more takes \"more\"." }
+			],
+			"recommend": "a",
+			"why": "The repair made the galaxy emptier than it was meant to be, and difficulty should count."
+		},
+		{
 			"id": "Q121",
 			"when": "later",
 			"issue": 1759,
