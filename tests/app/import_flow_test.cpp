@@ -4,11 +4,14 @@
 // Synthetic folders and disc images, a made-up edition table; nothing needs the player's game data.
 #include "openmoo2/app/import_flow.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <stdexcept>
 #include <string_view>
 #include <thread>
+#include <vector>
 
 #include "first_start_fixture.hpp"
 #include "openmoo2/app/import_screen.hpp"
@@ -156,6 +159,73 @@ TEST_CASE("import flow: the drive button says so when there is no disc, and list
     flow.wait_idle();
     CHECK(flow.snapshot().entries.size() == 1);
     CHECK(flow.can_import());
+}
+
+// A drive needs seconds until its disc turns: the screen says meanwhile that it is at work (#1647).
+TEST_CASE("import flow: while a drive starts the check can be stopped and nothing imported", "[app][first-start]") {
+    const fs::path root = fx::scratch("flow-slow-drive");
+    const c::EditionTable table = fx::fake_table();
+    fx::make_game(root / "game");
+    fx::make_game(root / "disc");
+    std::atomic<bool> asked{false}, turns{false};
+    std::vector<c::Candidate> in_drive;
+    app::FlowConfig cfg = config_for(root, table);
+    cfg.drives = [&] {
+        asked = true;
+        while (!turns) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        return in_drive;
+    };
+    app::ImportFlow flow(cfg);
+    app::ImportScreen screen(flow, openmoo2::Language::english, {});
+    const auto shows = [&screen](app::ImportButton id) {
+        (void)screen.tick();
+        return std::ranges::any_of(screen.buttons(), [id](const auto& b) { return b.id == id; });
+    };
+    flow.add_source(root / "game");
+    flow.wait_idle();
+    REQUIRE(flow.can_import());
+    REQUIRE(shows(app::ImportButton::import_now));
+    const auto look = [&] {
+        asked = turns = false;
+        flow.add_drives();
+        CHECK(flow.snapshot().searching);  // at once
+        while (!asked) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        CHECK(flow.snapshot().searching);
+        CHECK(shows(app::ImportButton::stop_check));
+        CHECK_FALSE(shows(app::ImportButton::import_now));
+    };
+    // No disc, then one.
+    look();
+    turns = true;
+    flow.wait_idle();
+    CHECK_FALSE(flow.snapshot().searching);
+    CHECK(flow.snapshot().notice == app::FlowNotice::no_drive);
+    CHECK(shows(app::ImportButton::import_now));
+    in_drive = {{c::SourceKind::folder, root / "disc", "drive"}};
+    // Stopped, and an import ordered before the drive has answered: its disc stays out.
+    look();
+    flow.cancel();
+    CHECK(shows(app::ImportButton::import_now));
+    flow.start_import();
+    turns = true;
+    flow.wait_idle();
+    CHECK(flow.snapshot().phase == app::FlowPhase::done);
+    CHECK(flow.snapshot().entries.size() == 1);
+}
+
+TEST_CASE("import flow: a drive that fails ends the search", "[app][first-start]") {
+    const fs::path root = fx::scratch("flow-drive-fails");
+    const c::EditionTable table = fx::fake_table();
+    app::FlowConfig cfg = config_for(root, table);
+    cfg.drives = []() -> std::vector<c::Candidate> { throw std::runtime_error("the drive is gone"); };
+    app::ImportFlow flow(cfg);
+    flow.add_drives();
+    flow.wait_idle();
+    CHECK_FALSE(flow.snapshot().searching);
 }
 
 TEST_CASE("import flow: imports the selected copy and only reads the original", "[app][first-start]") {
