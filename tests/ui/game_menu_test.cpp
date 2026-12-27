@@ -706,9 +706,11 @@ TEST_CASE("game menu: a saved game is chosen, named and loaded with keys alone i
         test::KeyWalk walk(std::move(made), classic);
         walk.letter('l');
         if (classic) {
-            walk.press({Key::down, Key::tab, Key::enter, Key::space, Key::page_down});
+            walk.press({Key::down, Key::tab, Key::space, Key::page_down});
             CHECK(log.calls.empty());
-            CHECK(state.list == 0);  // the original has one list and no such key (#1560)
+            CHECK(state.list == 0);    // the original has one list and no such key (#1560)
+            walk.press({Key::enter});  // a click where the pointer is, here beside the menu: it closes
+            CHECK(log.calls.empty());
             continue;
         }
         walk.press({Key::down});  // on the slot used last
