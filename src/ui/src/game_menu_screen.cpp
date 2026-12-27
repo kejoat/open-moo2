@@ -334,15 +334,7 @@ Transition GameMenuScreen::load_row(std::size_t row) {
     const bool ready = state_.lists[state_.list].rows[row].state == SaveRow::State::ready;
     OPENMOO2_LOG_DEBUG("ui", "game menu: load list {} row {}: ready {}", state_.list, row, ready);
     const auto& action = ready ? actions_.load : actions_.not_loadable;
-    Transition next = action ? action(state_.list, row) : Transition::stay();
-    if (next.kind == Transition::Kind::push && state_.fresh_names) {
-        // The Remake has saved the running game before (#1605) and stays here: the rows name what the files hold now.
-        const std::string label = state_.lists[state_.list].label;
-        open_page(GameMenuPage::load);
-        const auto same = std::ranges::find(state_.lists, label, &SaveRows::label);
-        state_.list = same == state_.lists.end() ? 0 : static_cast<std::size_t>(same - state_.lists.begin());
-    }
-    return next;
+    return action ? action(state_.list, row) : Transition::stay();
 }
 
 // Whether the slot has no name to go on with: an empty one, in the Remake also one with a damaged file, whose row only
@@ -475,6 +467,9 @@ Transition GameMenuScreen::act(GameMenuButton button) {
             open_page(GameMenuPage::save);
             break;
         case GameMenuButton::load:
+            if (actions_.load_page) {
+                return actions_.load_page();
+            }
             open_page(GameMenuPage::load);
             break;
         case GameMenuButton::new_game:

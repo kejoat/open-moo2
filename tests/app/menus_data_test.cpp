@@ -41,6 +41,7 @@
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/game_menu.hpp"
+#include "openmoo2/ui/load_screen.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/options_screen.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
@@ -98,6 +99,32 @@ struct Program {
     void escape() { stack.handle(press(ui::Key::escape)); }
     std::string top() { return std::string{stack.top()->name()}; }
 };
+
+// The line of the page LOAD with this tag ("Slot 3").
+std::size_t load_line(const ui::Screen* top, const std::string& tag) {
+    const auto* page = dynamic_cast<const ui::LoadScreen*>(top);
+    REQUIRE(page != nullptr);
+    const auto line = std::ranges::find(page->saves().lines, tag, &ui::LoadLine::tag);
+    REQUIRE(line != page->saves().lines.end());
+    return static_cast<std::size_t>(line - page->saves().lines.begin());
+}
+std::string load_name(const ui::Screen* top, const std::string& tag) {
+    const std::size_t line = load_line(top, tag);
+    return dynamic_cast<const ui::LoadScreen*>(top)->saves().lines[line].row.name;
+}
+// A click in the middle of a part.
+void click_in(ui::ScreenStack& stack, const render::Rect& part) {
+    ui::InputEvent click;
+    click.button = ui::MouseButton::left;
+    click.pos = {part.x + part.w / 2, part.y + part.h / 2};
+    click.type = ui::InputEvent::Type::mouse_down;
+    stack.handle(click);
+    click.type = ui::InputEvent::Type::mouse_up;
+    stack.handle(click);
+}
+void click_load_line(ui::ScreenStack& stack, const std::string& tag) {
+    click_in(stack, ui::load_row_rect(ui::LoadPage::saves, load_line(stack.top(), tag)));
+}
 
 // The picture as `<OPENMOO2_SCREEN_DUMP>/<name>.png`, when that folder is named.
 void dump(const ui::Surface& surface, const std::string& name) {
@@ -238,7 +265,7 @@ TEST_CASE("menus: a held save can be loaded from the same list later (#1111, nee
     p.stack.push(std::move(*list));
     const std::string page = p.top();
     ui::InputEvent click;
-    click.pos = {320, 89};  // in the main menu the list stands in the middle
+    click.pos = {320, 70};  // the first line
     const auto first_row = [&] {
         click.type = ui::InputEvent::Type::mouse_down;
         p.stack.handle(click);
@@ -459,7 +486,8 @@ TEST_CASE("menus: LOAD saves the game that is left in the Remake alone (#1605, n
         };
         // Slot 1 is played, with an order or without one, and row `n` of the load list is clicked.
         fs::path played = slot(1);
-        const auto click_slot = [&](int n, bool ordered) {
+        const auto click_slot = [&](int n, bool ordered, Language language = Language::english) {
+            p.session.language = language;
             load(played);
             if (ordered) {
                 p.session.journal.emplace_back("35001 the last order");
@@ -469,6 +497,10 @@ TEST_CASE("menus: LOAD saves the game that is left in the Remake alone (#1605, n
             p.stack.push(std::move(*menu));
             wait();
             p.key('l');
+            if (!way.classic) {
+                click_load_line(p.stack, (language == Language::german ? "Platz " : "Slot ") + std::to_string(n));
+                return;
+            }
             ui::InputEvent click;
             click.button = ui::MouseButton::left;
             click.pos = {200, 59 + 31 * (n - 1)};
@@ -540,8 +572,7 @@ TEST_CASE("menus: LOAD saves the game that is left in the Remake alone (#1605, n
         fs::remove_all(second);
         fs::create_directories(second / "in the way");
         for (const Language language : {Language::english, Language::german}) {
-            p.session.language = language;
-            click_slot(10, true);
+            click_slot(10, true, language);
             const auto* box = dynamic_cast<const ui::ConfirmBoxScreen*>(p.stack.top());
             REQUIRE(box != nullptr);
             INFO(box->text());
@@ -553,7 +584,7 @@ TEST_CASE("menus: LOAD saves the game that is left in the Remake alone (#1605, n
             dump(picture, language == Language::german ? "load-not-saved-de" : "load-not-saved-en");
             CHECK(running() == "35001 the last order");
             p.key('n');
-            CHECK(p.top() == "game-menu");
+            CHECK(p.top() == "load-list");
             CHECK(running() == "35001 the last order");
         }
         click_slot(10, true);
@@ -604,21 +635,8 @@ TEST_CASE("menus: LOAD that fails shows slot 10 anew, and a mission without savi
         }
         p.key('l');
     };
-    const auto click_row = [&](int n) {
-        ui::InputEvent click;
-        click.button = ui::MouseButton::left;
-        click.pos = {200, 59 + 31 * (n - 1)};
-        click.type = ui::InputEvent::Type::mouse_down;
-        p.stack.handle(click);
-        click.type = ui::InputEvent::Type::mouse_up;
-        p.stack.handle(click);
-    };
-    const auto row_name = [&](std::size_t n) {
-        const auto* menu = dynamic_cast<const ui::GameMenuScreen*>(p.stack.top());
-        REQUIRE(menu != nullptr);
-        REQUIRE_FALSE(menu->state().lists.empty());
-        return menu->state().lists[0].rows[n - 1].name;
-    };
+    const auto click_row = [&](int n) { click_load_line(p.stack, "Slot " + std::to_string(n)); };
+    const auto row_name = [&](int n) { return load_name(p.stack.top(), "Slot " + std::to_string(n)); };
 
     load(slot(1));
     p.session.journal.emplace_back("35001 the last order");
@@ -627,7 +645,7 @@ TEST_CASE("menus: LOAD that fails shows slot 10 anew, and a mission without savi
     click_row(3);
     REQUIRE(p.top() == "notice-box");
     p.escape();
-    REQUIRE(p.top() == "game-menu");
+    REQUIRE(p.top() == "load-list");
     CHECK(p.session.journal.back() == "35001 the last order");  // he is still in his game
     CHECK(row_name(10) == "(Auto Save)");                       // which slot 10 holds now
     CHECK(row_name(3) == app::read_save_slot(slot(3), 3).name);
@@ -936,25 +954,33 @@ TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_
             auto list = app::open_load_list(p.options, p.session, false);
             REQUIRE(list.has_value());
             p.stack.push(std::move(*list));
-            const auto* menu = dynamic_cast<const ui::GameMenuScreen*>(p.stack.top());
-            REQUIRE(menu != nullptr);
-            REQUIRE(menu->state().lists.size() == (classic ? 1U : 2U));
-            if (!classic) {
-                CHECK(menu->state().lists[1].label == (language == Language::german ? "aufgehoben" : "kept"));
-                CHECK(menu->state().lists[1].rows[0].name.starts_with("KEPT2.omsave: "));  // played last
-                CHECK(menu->state().lists[1].rows[1].name.starts_with("KEPT1.omsave: "));
+            if (classic) {
+                const auto* menu = dynamic_cast<const ui::GameMenuScreen*>(p.stack.top());
+                REQUIRE(menu != nullptr);
+                REQUIRE(menu->state().lists.size() == 1);
+            } else {
+                const auto* page = dynamic_cast<const ui::LoadScreen*>(p.stack.top());
+                REQUIRE(page != nullptr);
+                click_in(p.stack, ui::load_button_rect(1));  // FOLDER
+                REQUIRE(page->page() == ui::LoadPage::places);
+                click_in(p.stack, ui::load_row_rect(ui::LoadPage::places, 1));
+                REQUIRE(page->page() == ui::LoadPage::saves);
+                CHECK(page->saves().title == (language == Language::german ? "Sicherungen" : "Backups"));
+                const auto& lines = page->saves().lines;
+                REQUIRE(lines.size() == 4);
+                CHECK(lines[0].tag == "KEPT2");  // played last
+                CHECK(lines[1].tag == "KEPT1");
                 const std::string map = language == Language::german ? "Karte" : "map";
-                CHECK(menu->state().lists[1].rows[2].name == "KEPT3: " + map + " 1, First");
-                const std::string& cut = menu->state().lists[1].rows[3].name;
-                CHECK(cut.starts_with("KEPT4: " + map + " 2, WWW"));
+                CHECK(lines[2].tag == "KEPT3");
+                CHECK(lines[2].row.name == map + " 1, First");
+                const std::string& cut = lines[3].row.name;
+                CHECK(cut.starts_with(map + " 2, WWW"));
                 render::TextStyle style;
                 style.font = 2;  // of the rows
                 CHECK(render::text_width(**p.session.assets->fonts(), style, cut) <= ui::kSaveNameWidth);
-                p.stack.handle(press(ui::Key::page_down));
-                REQUIRE(menu->state().list == 1);
-                ui::Surface page;
-                p.stack.draw(page);
-                dump(page, "kept-page" + end);
+                ui::Surface picture;
+                p.stack.draw(picture);
+                dump(picture, "kept-page" + end);
             }
             p.escape();
             REQUIRE(p.top() == "main-menu");
