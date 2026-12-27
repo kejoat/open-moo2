@@ -295,10 +295,10 @@ CommandResult check_items(EconomyState& st, const Ai& ai, int c, const std::vect
             return refuse(CommandRefusal::bad_item, std::format("colony {}: {} is not a queue item", c, q));
         }
     }
-    // What stands in the queue already may stay, also when its planet was lost since.
+    // What stands in the queue already may stay, also when its planet was lost since: the original's OK tests nothing
+    // (docs/re/build-queue.md), and a refusal would lock the whole list (#1710).
     const auto queued = std::ranges::count(old_queue, static_cast<std::int16_t>(kColonyBaseBuilding));
-    const int free = std::max(free_planets_at_star(st, c, switches.fix_base_needs_place),
-                              switches.fix_base_needs_place ? static_cast<int>(queued) : 0);
+    const int free = std::max(free_planets_at_star(st, c, switches.fix_base_needs_place), static_cast<int>(queued));
     if (colony_bases > free) {
         return refuse(CommandRefusal::duplicate_item,
                       std::format("colony {}: building 11 queued {} times for {} free planets at the star", c,
