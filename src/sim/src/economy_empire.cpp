@@ -148,7 +148,7 @@ void Economy::player_upkeep(int player) {
         pl.w16(player, 0xBC, 0);
     } else {
         const int rate = pl.u8(player, pKind) == 100 ? 10 : 12 - s_.difficulty;
-        pl.w16(player, 0xBC, static_cast<std::int64_t>(rate) * (used - cp));
+        pl.w16(player, 0xBC, sum_held(s_.ships, std::int64_t{rate} * (used - cp)));
     }
     for (int r = 0; r < s_.num_players; ++r) {
         pl.w16(player, 0xBE, pl.u16(player, 0xBE) + (pl.u8_of(player, 0xE57, r) & 0x3F));
@@ -239,12 +239,12 @@ void Economy::player_stats(int player) {
             pl.w32(player, 0xE78, received);
         }
     }
-    pl.w16(player, 0xA6, pop);
-    pl.w16(player, 0xA8, food);
+    pl.w16(player, 0xA6, sum_held(s_.ships, pop));
+    pl.w16(player, 0xA8, sum_held(s_.ships, food));
     bc += received;
-    pl.w16(player, 0xAA, industry);
+    pl.w16(player, 0xAA, sum_held(s_.ships, industry));
     pl.w16(player, 0xAC, std::min<std::int64_t>(research, 0x7FFF));
-    const int net = s16(food_free - upkeep_free);
+    const int net = s16(sum_held(s_.ships, food_free - upkeep_free));
     pl.w16(player, 0xB0, net);
     if (net > 0) {
         bc += pl.u8(player, pTradePick) != 0 ? net : td(net, 2);
@@ -252,7 +252,9 @@ void Economy::player_stats(int player) {
     bc = std::min<std::int64_t>(bc, 0x7FFF);
     pl.w16(player, 0xAE, bc);
     player_upkeep(player);
-    pl.w16(player, 0xB2, bc - pl.u16(player, 0xB4));
+    const auto upkeep = static_cast<std::int32_t>(pl.u32(player, 0xB4));
+    pl.w16(player, 0xB2,
+           sum_held(s_.ships, bc - (longer_table(s_.ships) ? upkeep : std::int64_t{pl.u16(player, 0xB4)})));
     OPENMOO2_LOG_TRACE("sim", "empire {}: population {}, food balance {}, research {}, gross {} BC, net {} BC", player,
                        pop, net, research, bc, pl.i16(player, 0xB2));
 }
