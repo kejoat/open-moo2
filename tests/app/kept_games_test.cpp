@@ -1296,3 +1296,50 @@ TEST_CASE("kept games: a backup that cannot be made leaves the oldest one whole 
     CHECK_FALSE(fs::exists(root / "SAVE10.GAM.openmoo2.backup-3"));
     CHECK(contents(root).size() == 20);
 }
+
+TEST_CASE("kept games: the save that is loaded next is neither written over nor taken away (#1605)",
+          "[app][saves][kept]") {
+    Game g = running_game("openmoo2-kept-spared", kRemake);
+    fs::create_directories(g.root);
+    const fs::path ten = g.root / "SAVE10.omsave";
+    const fs::path closed = g.root / "CLOSED.omsave";
+    const fs::path kept = g.root / "KEPT1.omsave";
+    SECTION("a kept game on the way to the one that is kept now") {
+        for (const bool spared : {true, false}) {
+            INFO("spared: " << spared);
+            put_state(g.session, kept, 35100, "a");
+            put_state(g.session, ten, 35200, "a");
+            load_state(g.session, 35150, "a120b");
+            const std::string before = bytes_of(kept);
+            REQUIRE(app::write_auto_save(g.session, spared ? kept : fs::path{}).empty());
+            CHECK(date_of(ten) == 35150);
+            CHECK(kept_dates(g.root) == (spared ? Dates{35100, 35200} : Dates{35200}));
+            CHECK((fs::exists(kept) && bytes_of(kept) == before) == spared);
+            fs::remove_all(g.root);
+            fs::create_directories(g.root);
+        }
+    }
+    SECTION("slot 10 and the second place") {
+        put_state(g.session, ten, 35100, "a");
+        put_state(g.session, closed, 35110, "a");
+        load_state(g.session, 35150, "a");
+        const std::string in_ten = bytes_of(ten);
+        REQUIRE(app::write_auto_save(g.session, ten).empty());
+        CHECK(bytes_of(ten) == in_ten);
+        CHECK(date_of(closed) == 35150);
+        const std::string in_closed = bytes_of(closed);
+        REQUIRE(app::write_auto_save(g.session, closed).empty());
+        CHECK(date_of(ten) == 35150);
+        CHECK(bytes_of(closed) == in_closed);
+        CHECK(g.session.own_files->spared.empty());  // for one writing only
+    }
+    SECTION("the oldest backup") {
+        for (int n = 1; n <= 11; ++n) {
+            std::ofstream(ten, std::ios::binary | std::ios::trunc) << "no save " << n;
+            played(ten, 100 - n);
+            REQUIRE(app::keep_as_backup(ten, g.root / "SAVE10.omsave.backup-2"));
+        }
+        CHECK(bytes_of(g.root / "SAVE10.omsave.backup-2") == "no save 2");
+        CHECK(bytes_of(g.root / "SAVE10.omsave.backup-3") == "no save 11");
+    }
+}

@@ -323,6 +323,9 @@ std::string in_the_way_error(const Session& session) {
 
 // Writes `game` over `file` when what stands there may go or is kept (kept_games.hpp); the error text.
 std::string write_over_file(const Session& session, const save::SaveFile& game, const fs::path& file, SaveWriter who) {
+    if (same_file(file, session.own_files->spared)) {
+        return "the player is about to load it";
+    }
     if (session.game_mode != save::SidecarMode::classic &&
         save::is_original_save(first_file_bytes(file, save::kOriginalHeadSize))) {
         return write_game_save(session, game, file);  // refuses it (#574), so nothing has to make way
@@ -984,7 +987,7 @@ static std::string write_second_place(const Session& session, const fs::path& di
     return {};
 }
 
-std::string write_auto_save(const Session& session) {
+std::string write_auto_save(const Session& session, const fs::path& spared) {
     if (!session.save) {
         return "no game is running";
     }
@@ -993,6 +996,16 @@ std::string write_auto_save(const Session& session) {
     }
     save::SaveFile copy = *game_to_save(session);  // #554
     copy.header.description = "(Auto Save)";       // as the original names it
+    // Only for this one writing, whatever its end.
+    struct Spare {
+        fs::path& place;
+        Spare(fs::path& at, const fs::path& file) : place(at) { place = file; }
+        ~Spare() { place.clear(); }
+        Spare(const Spare&) = delete;
+        Spare& operator=(const Spare&) = delete;
+        Spare(Spare&&) = delete;
+        Spare& operator=(Spare&&) = delete;
+    } const spare(session.own_files->spared, spared);
     const fs::path& dir = !session.auto_save_dir.empty() ? session.auto_save_dir : session.save_dir;
     std::string err = write_slot(session, dir, kAutoSaveSlot, std::move(copy), SaveWriter::automatic);
     session.own_files->second_place = false;

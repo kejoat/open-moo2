@@ -150,8 +150,9 @@ struct SaveList {
 // The auto-save of the original (slot 10, before a turn end and when the player leaves): the folder it goes to, empty
 // = none. Writing is save_to_slot's.
 [[nodiscard]] std::filesystem::path auto_save_folder(const Session& session);
-// In the Remake it goes to a second place when slot 10 cannot be written over (kClosedSaveName).
-[[nodiscard]] std::string write_auto_save(const Session& session);
+// In the Remake it goes to a second place when slot 10 cannot be written over (kClosedSaveName). `spared`: the save
+// that is loaded next stays as it is; when it is slot 10 itself, the game goes to the second place.
+[[nodiscard]] std::string write_auto_save(const Session& session, const std::filesystem::path& spared = {});
 // The first one, as soon as a new game is made (#990, Classic): without a name and with the generator as the set-up
 // left it (`setup_end`), before it goes back to the galaxy seed. The slot's game of before is kept.
 [[nodiscard]] std::string write_new_game_save(const Session& session, std::uint32_t setup_end);

@@ -404,6 +404,161 @@ TEST_CASE("menus: the question before the turn is drawn with its umlauts (#1525,
     }
 }
 
+// LOAD in the same menu: the Remake saves the game that is left first, and never over the save that is to be loaded.
+TEST_CASE("menus: LOAD saves the game that is left in the Remake alone (#1605, needs MOO2_LBX_DIR)",
+          "[app][menus][data][saves][classic]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    struct Way {
+        bool classic, several;
+    };
+    for (const Way way : {Way{false, false}, Way{false, true}, Way{true, false}, Way{true, true}}) {
+        INFO((way.classic ? "Classic" : "Remake") << ", several people at one computer: " << way.several);
+        const fs::path dir = test::unique_root("menus-load-saves");
+        fs::remove_all(dir);
+        fs::create_directories(dir);
+        const std::string suffix = way.classic ? ".GAM" : ".omsave";
+        const auto slot = [&](int n) { return dir / ("SAVE" + std::to_string(n) + suffix); };
+        const fs::path second = dir / ("CLOSED" + suffix);
+        const auto bytes = [](const fs::path& file) { return test::saves::bytes_of(file); };
+        auto game = test::saves::synthetic_game(7, 35001);
+        save::set_game_mode(game, way.several ? save::GameMode::hotseat : save::GameMode::single);
+        for (std::size_t i = 0; i < 2; ++i) {
+            game.players[i].raw[save::kSeatEliminatedOffset] = 0;
+            game.players[i].raw[save::kSeatControlOffset] = i == 0 || way.several ? save::kHumanControl : 0;
+        }
+        const fs::path start = dir / "start" / "START.GAM";
+        fs::create_directories(start.parent_path());
+        REQUIRE(save::write_original_save_file(start, game).has_value());
+        Program p(data, way.classic);
+        p.session.save_dir = dir;
+        const auto load = [&](const fs::path& file) {
+            auto loaded = app::load_game(p.options, p.session, file);
+            INFO((loaded ? std::string{} : loaded.error()));
+            REQUIRE(loaded.has_value());
+            loaded->rules_window.reset();
+            p.session.options.animations = false;
+        };
+        // Slots 1, 2 and 10 hold three states of the game.
+        load(start);
+        for (const int n : {1, 2, 10}) {
+            p.session.journal.emplace_back("35001 order " + std::to_string(n));
+            REQUIRE(app::save_to_slot(p.session, n, "state " + std::to_string(n)).empty());
+        }
+        const std::string two = bytes(slot(2));
+        const std::string ten = bytes(slot(10));
+        const auto wait = [&p] {
+            for (int n = 0; n < 60; ++n) {
+                p.stack.tick();
+            }
+        };
+        // Slot 1 is played, with an order or without one, and row `n` of the load list is clicked.
+        fs::path played = slot(1);
+        const auto click_slot = [&](int n, bool ordered) {
+            load(played);
+            if (ordered) {
+                p.session.journal.emplace_back("35001 the last order");
+            }
+            auto menu = app::open_game_menu(p.options, p.session, p.game);
+            REQUIRE(menu.has_value());
+            p.stack.push(std::move(*menu));
+            wait();
+            p.key('l');
+            ui::InputEvent click;
+            click.button = ui::MouseButton::left;
+            click.pos = {200, 59 + 31 * (n - 1)};
+            click.type = ui::InputEvent::Type::mouse_down;
+            p.stack.handle(click);
+            click.type = ui::InputEvent::Type::mouse_up;
+            p.stack.handle(click);
+        };
+        const auto last_order_in = [](const fs::path& file) {
+            const auto read = save::load_save_with_sidecar(file);
+            return read && read->sidecar && !read->sidecar->journal.empty() ? read->sidecar->journal.back()
+                                                                            : std::string{};
+        };
+        const auto running = [&] { return p.session.journal.empty() ? std::string{} : p.session.journal.back(); };
+
+        // Only looked at: nothing is written.
+        click_slot(2, false);
+        CHECK(running() == "35001 order 2");
+        if (!way.several) {  // with several people a look can count as played, as when they leave
+            CHECK(bytes(slot(10)) == ten);
+        }
+        // Played: the game goes to slot 10, the save that is loaded stays as it is.
+        click_slot(2, true);
+        CHECK(running() == "35001 order 2");
+        CHECK(bytes(slot(2)) == two);
+        CHECK((bytes(slot(10)) == ten) == way.classic);
+        CHECK(p.session.options.last_slot == 2);
+        CHECK_FALSE(fs::exists(second));
+        if (way.classic) {  // nothing is written, whatever is loaded
+            click_slot(10, true);
+            CHECK(running() == "35001 order 10");
+            CHECK(bytes(slot(10)) == ten);
+            CHECK_FALSE(fs::exists(second));
+            // Also when a save of the Remake is played: the program's mode decides.
+            played = dir / "start" / "REMAKE.omsave";
+            p.session.game_mode = save::SidecarMode::modern;
+            REQUIRE(app::write_game_save(p.session, *p.session.save, played).empty());
+            click_slot(2, true);
+            CHECK(running() == "35001 order 2");
+            CHECK(bytes(slot(10)) == ten);
+            CHECK_FALSE(fs::exists(dir / "SAVE10.omsave"));
+            CHECK_FALSE(fs::exists(dir / "CLOSED.omsave"));
+            continue;
+        }
+        CHECK(last_order_in(slot(10)) == "35001 the last order");
+        // Slot 10 itself is loaded: the game goes to the second place.
+        fs::remove_all(slot(10));
+        load(slot(2));
+        p.session.journal.emplace_back("35001 order 10");
+        REQUIRE(app::save_to_slot(p.session, 10, "state 10").empty());
+        const std::string own_ten = bytes(slot(10));
+        click_slot(10, true);
+        CHECK(running() == "35001 order 10");
+        CHECK(bytes(slot(10)) == own_ten);
+        CHECK(last_order_in(second) == "35001 the last order");
+        // The load of the slot used last goes back on purpose: it has asked already and saves nothing.
+        load(slot(1));
+        p.session.journal.emplace_back("35001 the last order");
+        p.session.options.last_slot = 2;
+        const std::string closed = bytes(second);
+        p.stack.push(std::move(app::ask_about_last_slot(p.options, p.session, true).next));
+        REQUIRE(p.top() == "confirm-box");
+        p.key('y');
+        CHECK(running() == "35001 order 2");
+        CHECK(bytes(slot(10)) == own_ten);
+        CHECK(bytes(second) == closed);
+        // No place is left: the player is asked, NO leaves him in his game and YES loads.
+        fs::remove_all(second);
+        fs::create_directories(second / "in the way");
+        for (const Language language : {Language::english, Language::german}) {
+            p.session.language = language;
+            click_slot(10, true);
+            const auto* box = dynamic_cast<const ui::ConfirmBoxScreen*>(p.stack.top());
+            REQUIRE(box != nullptr);
+            INFO(box->text());
+            CHECK(box->text().ends_with(language == Language::german ? "Trotzdem laden?" : "Load anyway?"));
+            CHECK(box->text().find("CLOSED.omsave") != std::string::npos);
+            wait();  // the picture of the game loaded before still fades
+            ui::Surface picture;
+            p.stack.draw(picture);
+            dump(picture, language == Language::german ? "load-not-saved-de" : "load-not-saved-en");
+            CHECK(running() == "35001 the last order");
+            p.key('n');
+            CHECK(p.top() == "game-menu");
+            CHECK(running() == "35001 the last order");
+        }
+        click_slot(10, true);
+        p.key('y');
+        CHECK(running() == "35001 order 10");
+        CHECK(bytes(slot(10)) == own_ten);
+    }
+}
+
 // A save of the original asks for its rules in the Remake. Who closes the program there has answered nothing: slot 10
 // is not written, and the save asks again (#1216).
 TEST_CASE("menus: closing the program at the question for the rules saves nothing (#1216, needs MOO2_LBX_DIR)",

@@ -530,7 +530,7 @@ bool Keeping::make_way(const fs::path& file) {
         return false;
     }
     if (!old || !content || !is_save(*old)) {
-        if (keep_as_backup(file) || who_ == SaveWriter::confirmed) {
+        if (keep_as_backup(file, own.spared) || who_ == SaveWriter::confirmed) {
             return true;
         }
         own.in_the_way = {.why = InTheWay::Why::no_copy, .file = file};
@@ -615,12 +615,12 @@ bool Keeping::keep(const SavedState& coming, const save::SaveContent& content, c
             fs::last_write_time(there->file, coming.played, ec);  // the list shows when it was played
         }
         // One that could not be removed the last time goes now, and with it the only copy of this file.
-        return (stays(there) || running != nullptr || keep_as_backup(file)) && kept();
+        return (stays(there) || running != nullptr || keep_as_backup(file, session_.own_files->spared)) && kept();
     }
     if (!stays(&coming)) {
         OPENMOO2_LOG_INFO("app", "{} lies on the way to a kept state of its game", log::path_str(file));
         // Of another game the file gets a backup all the same: nobody was asked, and it may have had a name.
-        return (running != nullptr || keep_as_backup(file)) && kept();
+        return (running != nullptr || keep_as_backup(file, session_.own_files->spared)) && kept();
     }
     const fs::path place = free_place(dir, file.extension());
     if (const std::string why = place.empty() ? "no free number" : copy_to(content, file, place); !why.empty()) {
@@ -700,7 +700,10 @@ void Keeping::written() {
         if (fs::last_write_time(s.file, ec) != s.stamp || ec) {
             continue;  // another program has used the number for something else meanwhile
         }
-        if (s.backup && !keep_as_backup(s.file)) {
+        if (same_file(s.file, session_.own_files->spared)) {
+            continue;  // the player is about to load it; it goes another time
+        }
+        if (s.backup && !keep_as_backup(s.file, session_.own_files->spared)) {
             continue;  // tried again the next time
         }
         if (remove_kept(s.file)) {
@@ -709,7 +712,12 @@ void Keeping::written() {
     }
 }
 
-bool keep_as_backup(const fs::path& file) {
+bool same_file(const fs::path& a, const fs::path& b) {
+    std::error_code ec;
+    return !a.empty() && !b.empty() && (a == b || fs::equivalent(a, b, ec));
+}
+
+bool keep_as_backup(const fs::path& file, const fs::path& spared) {
     std::error_code ec;
     const auto content = read_file_bytes(file, save::kRemakeMaxFileSize);
     const auto sidecar = read_file_text(save::sidecar_path(file), save::kMaxSidecarFile);
@@ -751,7 +759,7 @@ bool keep_as_backup(const fs::path& file) {
     int oldest = 0;
     for (int n = 2; n <= kMostBackups; ++n) {
         const fs::path place = backup_of(n).first;
-        if (fs::is_regular_file(place, ec) &&
+        if (fs::is_regular_file(place, ec) && !same_file(place, spared) &&
             (oldest == 0 || fs::last_write_time(place, ec) < fs::last_write_time(backup_of(oldest).first, ec))) {
             oldest = n;
         }
