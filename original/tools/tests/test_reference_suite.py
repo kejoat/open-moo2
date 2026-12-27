@@ -162,6 +162,33 @@ class Counts(unittest.TestCase):
         self.assertIn("place: report, secret: spies", result.problem)
 
 
+class Recorded(unittest.TestCase):
+    """A run that plays a recorded game with one of the tools (#1827)."""
+
+    def test_the_tool_gets_the_game_program_and_its_exit_code_counts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tests = Path(folder) / "tests" / "openmoo2_tests.exe"
+            game = Path(folder) / "src" / "app" / "openmoo2.exe"
+            for p in (tests, game):
+                p.parent.mkdir(parents=True)
+                p.write_bytes(b"")
+            run = {"id": "r", "recorded": {"tool": "human_cmp.py", "series": "refs:games/A", "args": ["--known", "6:orders"]}}
+            for code, status in ((0, "passed"), (1, "failed")):
+                done = S.subprocess.CompletedProcess([], code, stdout="A: 15 turns\n", stderr="")
+                with mock.patch.object(S.subprocess, "run", return_value=done) as called:
+                    result = S.run_one(run, tests, Path("refs"), Path("game"), Path(folder), 9)
+                command = called.call_args.args[0]
+                self.assertEqual(command[2:7], [str(Path(S.__file__).parent / "turncmp" / "human_cmp.py"), str(game), "game",
+                                                str(Path("refs") / "games/A"), str(Path(folder) / "r-out")])
+                self.assertEqual(command[-2:], ["--known", "6:orders"])
+                self.assertEqual([t.status for t in result.tests], [status])
+                self.assertEqual("15 turns" in result.tests[0].detail, code == 1)
+            self.assertEqual(S.references_of([run]), {"games/A": ["r"]})
+            game.unlink()
+            with self.assertRaises(S.SetupError):
+                S.find_game_program(tests)
+
+
 class Helpers(unittest.TestCase):
     def test_filter_escapes_names_and_keeps_tags(self):
         self.assertEqual(S.catch_filter(["[data]~[smk]", "a, b [x]*", "plain"]),
