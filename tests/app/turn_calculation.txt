@@ -1,7 +1,7 @@
 # How turns are calculated (#1102, src/sim/include/openmoo2/sim/turn_calculation.hpp, docs/design/replay.md).
 # Written by openmoo2_tests "[.write-turn-calculation]", read by tests/app/same_game_test.cpp. Three made-up
 # games of 50 turns: the options they were begun with, their beginnings, and a check number after every tenth turn.
-number 8
+number 9
 rules b2052e7528bd2e65784e1a8bd25ed4353ae23f0f9b8e3d29cea4e24f15482b4a
 recommended fix.ai.better_shield
 recommended fix.ai.character_picks
@@ -361,6 +361,10 @@ alone-recommended-20 1e58c22a5f8bfe1c345a596bc4b0be92dac5a04d39351105839eab5fe76
 alone-recommended-30 0ecc78a0a6b713d4dcf649c18ae8889f20e6e983c1ad759fb45210d293d000f3
 alone-recommended-40 d58746e649076c0c0d13d5726ae13555a1e3f65d6e1ed1d419981890943f872a
 alone-recommended-50 ec064467146aedc424ae941fdee8469fd438918027850c25b810fac8deb84493
+alone-recommended-20 e29a6d1e924efd703f999324a62c919932df22d1a3172754b0b12aeedf1cc340
+alone-recommended-30 2cce14c0340eef6ed7e269c3bfb36dfadd5f159c090c9093f75ce5bd339213ff
+alone-recommended-40 b554397d1dac48a16714240fe676a06ab0030f66be1115cfb367282438083b33
+alone-recommended-50 12cc38d3c354902571a9906cdc1c8502ee7b9992f81bcfcba3682051f0fd1c0d
 alone-none-10 3ca7789d9c1370a81c5999bfa1949f22c6b01f3bf82d2b5b866f1db2d2326469
 alone-none-20 d20cedf62954567f3d323b8b86f5688ffe5adbeab40a66cfaff481855aad4b85
 alone-none-30 91e554f481200c0e162c4302644314157e0f62efd6f39460c8dae15f10958875
@@ -376,3 +380,8 @@ two-humans-20 396e57cf41881e706b2689072187ea694bc7116e72d070db3d5b2f814036c26e
 two-humans-30 87289e1e0e4028c8f5203163cfa9daf9fdeb6a09cff997d77ad2f074c7a7009b
 two-humans-40 bb77ca0a9903ee556b3b118210975affd28f967e03383841f64f2f2d352e1b30
 two-humans-50 19993f3becc890c6236004094700f233432bfa352cbe1a2509f25c8b91ec7037
+two-humans-10 7c6c506e2d1c4ac304e344d225ebda0fabe91273963d5f90229df5d1266ccc09
+two-humans-20 b702e54b3779187a6349812d85c13f608cf982cf29dd09c2c6c88aebec77dc9b
+two-humans-30 7340bfb50d1ad4978b31042762c8a7fffdae9bce294482f538b179a70c45afb1
+two-humans-40 143d655f9ef347229f157b52f5fec5fea4937ea2d20223809cc9ef409b6e6269
+two-humans-50 0233a6106ba9dfe77dcb977ec18e0c54a13ecd55db21651d9a712e8f038ee082
