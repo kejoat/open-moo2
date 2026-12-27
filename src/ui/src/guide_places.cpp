@@ -494,7 +494,11 @@ void PlanetsListScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const
             const render::Rect row{kPlanetFieldLeft, kPlanetFieldTop + layout_.row_delta(r),
                                    kPlanetFieldRight - kPlanetFieldLeft + layout_.extra(),
                                    kRowHigh + layout_.row_growth(r)};
-            give(out, TutorialMarkKind::planet, row);
+            // The frame stands round the planet (#1812), the whole line reacts and stays in sight.
+            give(out, TutorialMarkKind::planet, planet_place(r));
+            out.field = row;
+            out.click = middle(row);
+            out.keep.push_back(row);
             return;
         }
     }
