@@ -141,10 +141,12 @@
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/endgame.hpp"
+#include "openmoo2/sim/galaxy_rules.hpp"
 #include "openmoo2/sim/hall_of_fame.hpp"
 #include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/sim/map_overlay.hpp"
 #include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/tactical.hpp"
@@ -1087,6 +1089,20 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
                 : "This game is made for more than 8 empires. Classic has 8 at most: it can only be loaded in the "
                   "Remake."};
     }
+    // Nor a map that is not one of the original's four (more stars, wide or larger galaxies, #1816).
+    if (session.program_is_classic()) {
+        if (const auto g = save::read_galaxy_block(save_read->save, options.load);
+            g && !sim::is_original_map(g->galaxy_width, g->galaxy_height, g->whole_galaxy_scale)) {
+            OPENMOO2_LOG_WARN("app", "{}: refused, Classic has no map of {} x {} at scale {}", options.load,
+                              g->galaxy_width, g->galaxy_height, g->whole_galaxy_scale);
+            return Unexpected<std::string>{
+                session.language == Language::german
+                    ? "Die Karte dieses Spiels hat eine Größe, die das Original nicht kennt. Classic hat nur dessen "
+                      "vier Karten: Es lässt sich nur im Remake laden."
+                    : "The map of this game has a size the original does not know. Classic has only its four maps: it "
+                      "can only be loaded in the Remake."};
+        }
+    }
     // Neither does it have room for more ships and colonies than the original (opt.newgame.room_for_ships, #1382).
     if (session.program_is_classic() && save::SaveLayout::of(save_read->save).more_room()) {
         OPENMOO2_LOG_WARN("app", "{}: refused, Classic plays no game with room for more ships", options.load);
@@ -1214,8 +1230,25 @@ static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const 
         }
         // What the Remake always did goes on in it too; a game of the Remake has been read that way already (#1030).
         if (save_read->sidecar->mode != save::SidecarMode::modern) {
-            save_read->sidecar->options =
+            std::vector<std::string> switches =
                 sim::imported_options(sim::rule_option_registry(), save_read->sidecar->options);
+            // A Classic game did not have these: the player sees them and may take them away (#1813).
+            const bool added = std::ranges::any_of(switches, [&](const std::string& id) {
+                return std::ranges::find(save_read->sidecar->options, id) == save_read->sidecar->options.end();
+            });
+            if (!offer_rules && added) {
+                offer_rules = true;
+                if (rules_notice[0].empty()) {
+                    rules_notice = {
+                        "This game comes from Classic, and the repairs the Remake always had are now on in it: here "
+                        "you can take them away again.",
+                        "Dieses Spiel kommt aus Classic, und die Korrekturen, die das Remake schon immer hatte, sind "
+                        "jetzt darin an: Hier kannst du sie wieder wegnehmen."};
+                }
+            }
+            // It was played the original's way and goes on so.
+            switches.emplace_back(sim::kOriginalWays);
+            save_read->sidecar->options = std::move(switches);
         }
         save_read->sidecar->mode = save::SidecarMode::modern;
     }
@@ -1983,6 +2016,7 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     const sim::JobMemory jobs_before = jobs_remembered(session, *state, *rules);
     const bool fresh_jobs = !own_jobs(session);
     state->economy_shell.job_memory = jobs_before;
+    state->largest_design = largest_design_of(session);
     const bool new_ships = has_new_ships(*state, session.viewer);
     const int used_before = session.viewer < state->num_players ? state->players.i16(session.viewer, kCommandUsed) : 0;
     const sim::RecordTable ships_before = new_ships ? state->ships : sim::RecordTable{};
@@ -2015,7 +2049,10 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     if (look) {
         note_look(session);
     }
-    session.undo.ordered(command, state->rng.seed() != generator);
+    // The design a build screen makes by itself is no order to take back and ends no chain (make_largest_design).
+    if (!std::holds_alternative<sim::OpenBuildScreen>(command.order)) {
+        session.undo.ordered(command, state->rng.seed() != generator);
+    }
     if (!rules->small.fix_job_memory) {
         session.replay.jobs(session, jobs_before, fresh_jobs, state->economy_shell.job_memory);
     }
@@ -4905,6 +4942,35 @@ void show_build_queue(Session& session, ui::BuildScreen& screen) {
     screen.queue_changed(std::move(*next));
 }
 
+namespace {
+
+// With simple battles the original makes the design of the largest class when the build screen opens
+// (sim::OpenBuildScreen, #1031); where the simple design holds, only a support ship in its slot gives way (#1813). It
+// is the program's own step: it takes back no order and ends no chain of them, so an undo makes it again, from the
+// same numbers: they begin with the colony shown before (#1972).
+void make_largest_design(Session& session, std::uint16_t shown_before) {
+    if (!session.save || !session.rules || session.save->header.raw.at(save::kTacticalOffOffset) == 0) {
+        return;
+    }
+    auto state = save::to_turn_state(*session.save, session.save_name);
+    if (!state) {
+        OPENMOO2_LOG_WARN("app", "{}", state.error().message);
+        return;
+    }
+    state->largest_design = largest_design_of(session);
+    if (!sim::build_screen_makes_design(*state, *play_rules(session), session.viewer)) {
+        return;
+    }
+    session.undo.observe(session);  // what stands since the last tick is a step of its own
+    if (issue_command(session, sim::Command{.player = session.viewer,
+                                            .order = sim::OpenBuildScreen{.seed_colony = shown_before}})
+            .ok()) {
+        session.undo.absorb(session, [shown_before](Session& s) { make_largest_design(s, shown_before); });
+    }
+}
+
+}  // namespace
+
 // The build screen of a colony with its buy, previous/next, design and refit handlers.
 Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& session, std::uint16_t colony,
                                                                      bool from_colonies_list) {
@@ -4913,14 +4979,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
         !(rule_option_on(session, "fix.ui.list_put_back") && rule_option_on(session, "fix.economy.job_memory"))) {
         calculate_colony(session, colony);  // the original's screen does it with every pass
     }
-    // With simple battles the original makes the design of the largest class now (sim::OpenBuildScreen, #1031).
-    // The Remake never did: a human gets the simple design there, also in a game without the switch (#1030).
-    if (session.save && session.rules && session.game_is_classic() &&
-        session.save->header.raw.at(save::kTacticalOffOffset) != 0 &&
-        !rule_option_on(session, "fix.design.largest_class_simple")) {
-        (void)issue_command(session, sim::Command{.player = session.viewer,
-                                                  .order = sim::OpenBuildScreen{.seed_colony = session.shown_colony}});
-    }
+    make_largest_design(session, session.shown_colony);
     session.shown_colony = colony;
     auto loaded = load_build_screen(session, colony, from_colonies_list);
     if (!loaded) {

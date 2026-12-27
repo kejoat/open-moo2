@@ -226,7 +226,8 @@ effort); its import becomes an own origin value (`community-1.50.25`) and conver
 - **Remake run:** an original 1.31/1.40 save is **imported on load**: the game becomes a Remake game (mode Modern),
   `origin original-1.31` and the SHA-256 of the file are recorded, and the first save writes the Remake format. A
   trusted sidecar next to the original (Classic options, or an export of a Remake game) carries its rule set, options and
-  journal over. **Without a sidecar** the game keeps the 1.31 rules (only what the Remake always did is on) and the
+  journal over; a Classic sidecar gets the switches the Remake always had added, and then the Rules window opens once with a sentence why (#1819).
+  **Without a sidecar** the game keeps the 1.31 rules (only what the Remake always did is on) and the
   **Rules window opens once over the map before play continues** (with just these selected; Accept stores the chosen options in the game, they appear in the
   next save's `META`; Back/Escape keeps the 1.31 rules). Closing the program at this window is no answer: nothing is saved, and the original save asks again (#1216). Scripted runs that give `--turns` or `--order` skip the window
   and keep the 1.31 rules.

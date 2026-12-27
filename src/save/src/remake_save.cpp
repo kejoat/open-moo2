@@ -2127,7 +2127,18 @@ Expected<SaveFile, RemakeError> to_original_save(const RemakeSave& save, std::st
         return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, 0,
                                      std::format("does not fit the original's save: {}", kTooManyEmpires))};
     }
-    return to_save_file(save, name, false);
+    auto file = to_save_file(save, name, false);
+    if (file) {
+        // A galaxy with more stars of before #1816 keeps the original's tables, but its map is not one of them.
+        if (const auto g = read_galaxy_block(*file, name);
+            g && !sim::is_original_map(g->galaxy_width, g->galaxy_height, g->whole_galaxy_scale)) {
+            return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, 0,
+                                         std::format("does not fit the original's save: the galaxy is {} x {} at "
+                                                     "scale {}, a map the original does not have",
+                                                     g->galaxy_width, g->galaxy_height, g->whole_galaxy_scale))};
+        }
+    }
+    return file;
 }
 
 Expected<SaveFile, RemakeError> to_game_save(const RemakeSave& save, std::string_view name) {

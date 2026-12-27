@@ -111,6 +111,12 @@ private:
 [[nodiscard]] std::shared_ptr<const PlayRules> rules_of_file(const Session& session,
                                                              std::span<const std::string> switches,
                                                              const RuleChangeLines& changes, bool remake);
+// Whether the game goes the original's way where no switch says otherwise (#1813): Classic, and a Remake game that was
+// begun with sim::kOriginalWays.
+[[nodiscard]] bool original_ways(const Session& session);
+// Whose design of the largest class the person at the computer gets (sim::TurnState::largest_design).
+[[nodiscard]] sim::LargestDesign largest_design_of(const Session& session);
+
 // The costs of the race picks, which no switch reaches: those of the running game, and of the one being set up. Both
 // stay as long as the tables.
 [[nodiscard]] const sim::RaceRules& race_rules(const Session& session);

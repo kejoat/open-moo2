@@ -69,6 +69,7 @@ Expected<sim::CommandResult, std::string> try_on_copy(const Session& session, co
             return Unexpected<std::string>{std::move(error)};
         }
     }
+    state->largest_design = largest_design_of(session);
     const log::Mark mark{"[tried on a copy, nothing is changed] "};
     return sim::apply_command(*state, *play_rules(session), command);
 }
