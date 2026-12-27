@@ -37,7 +37,7 @@ resolver runs ([`combat.md`](combat.md) section 9). A screen redraw increments t
 
 The view's top-left cell (words 0x1918f0, 0x1918f2) is clamped to 0..49 (x) and 0..50 (y) by the scroll routine and by the jump to a place (0x49a41, 0x49d09; the right edge reached in a capture). Ship
 positions are bytes (cells); the largest seen is 65. The battle grid (word array 0x1849a8, 68 words per x column) marks the
-cells that hold a ship (the value 2000 = empty).
+cells that hold a ship; the value 2000 marks a cell the current ship may move to ([`tactical-ai.md`](tactical-ai.md)).
 
 ## Background: three parallax layers (verified)
 

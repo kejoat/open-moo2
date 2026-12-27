@@ -881,6 +881,24 @@ For a player:
 - Build screen: R refits, D opens a design. Leaders screen: point at a fleet on the small map to read which ships it has.
 - Star box in the way: drag it down with the right button until only its title shows.
 
+### Keys, founding, date, sounds (2026-12-26 and 2026-12-27, 1.31 EN, *verified* unless marked)
+
+- **Keys, each pressed alone** (table: [`docs/re/input-fields.md`](../docs/re/input-fields.md) "Keys pressed one by one"): Enter is a click at the pointer in the council's menus too; the invaders' room knows only Enter; the
+  landing scene ends with Enter. F1 to F10 close help, warning and score boxes, the ground battle, landing and laboratory; in the vote they **abstain**, in an audience they say goodbye. Escape on a leader's offer opens the help of
+  REJECT. All letters are the same in five languages but AUTO BUILD on the colony screen (U in Spanish and Italian).
+- **New game:** Escape goes one step back on every page and is CANCEL on the first one (#1418). The race selection opens with the fourth race lit, or with the one under the pointer.
+- **Founding with the animations off** (#1544): after TURN a colony ship ends on the colony screen, by the fleet panel's button on the map; an outpost at a new star asks for the star's name, which it does not with the animations on (seen after TURN).
+- **Outposts:** a click on an own outpost in the star box brings a notice. A colony ship's button is lit for a foreign outpost, too.
+- **The pick that sees the whole galaxy** shows every empire on the races screen, also those never met.
+- **Date:** after 6553.5 comes 6553.6, on the map and in the list of saves (saved with 32 bits).
+- **Sounds** (#1402): notices, help boxes, the attack warning, the combat report and the bombing list click (41) when they close; turn summary, leader's level box, arrival report, news and laboratory do not. The laboratory asks for its
+  music once for the scene and the choice after it, every further scene again. Between two audiences the background music plays.
+- **Demand for a technology** (#1225, *verified (oracle)*): the score is cut to 16 bits, so a price above 32768 turns it round: far behind in research, the dearest technology may be handed over by an empire that hates you, while a
+  cheap one brings war. After an accepted demand the exchange list still offers the same technology: agree and you give yours away for nothing.
+- **Wandering monsters** (#1233): how far the map is zoomed in at the end of the turn moves the place where one appears by a few units (one save: y 472 at scale 10, 469 at scale 15).
+- **Home stars** (#1281, *verified (oracle)*): a race used twice names only the home of its first empire. **Hall of fame** (#1313, *static*): a file without its marker is filled anew at a look, but used as it is at the end of a game.
+- **Leader's offer** (#1399): every opening of the box draws random numbers for the colonies of an empire without a capitol.
+
 ### Reported faults of screens, crashes and freezes (#652 to #655, 2026-12-24, 1.31, *verified* unless marked; all rows: [`docs/re/original-bugs.md`](../docs/re/original-bugs.md) 2.7 to 2.9)
 - **Right button:** word 0x17C4B0: 0 = it means "cancel", 1 = it goes to the field under it. 0x113E92 sets 1 (map, race screen, hall of fame, modem set-up and research choice
   opening), 0x113EBA sets 0, the program starts with 0. A battle before any of these screens (automatic save of several humans) keeps 0, so right clicks turn no ship.

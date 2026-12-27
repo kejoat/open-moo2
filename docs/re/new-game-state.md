@@ -140,7 +140,7 @@ Every remaining difference and its reason:
 
 | Where | Bytes | Reason |
 |---|---|---|
-| header +4 (description) | 24-31 | ten of the saves are the original's own autosave at the end of the set-up, whose description is empty; the remake writes "ruler, race, n colony" as the original does for a save by hand (equal in `24c34f91`; the plural form is a hypothesis) |
+| header +4 (description) | 24-31 | ten of the saves are the original's own autosave at the end of the set-up, whose description is empty; the remake writes "ruler, race, n colony" as the original does for a save by hand (equal in `24c34f91`; the plural form, H string 0xBD for every number but 1, outposts not counted: *verified* 2026-12-27 with a save by hand of an empire with three colonies) |
 | header +0x45 .. +0xBF, +0xE1, +0xE4 | 43 | the network, modem and serial port set-up of the player's own settings file; the original never takes them from a save ([`formats/save.md`](formats/save.md) "Settings block"), the remake has no such settings and writes zeros |
 | header +0x43 | 0-1 | slot of the player's last save, changed by every save and load |
 | header +0x257 | 4 | these saves are the original's automatic save, written just before the generator goes back to the galaxy seed; saves made on the map are equal (#946) |

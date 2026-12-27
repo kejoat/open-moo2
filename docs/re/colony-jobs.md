@@ -47,8 +47,8 @@ Checks in this order; the first that fits ends the order with a box (E string nu
 A blockade of the **goal** refuses nothing, it is one more line of the report (0x84); an event at the goal's star is not told at all, and
 who arrives while it lasts is lost ([`turn-sequence.md`](turn-sequence.md) section 8, step 33) (*static*, 0xFEE4C and 0xB9E94 read again 2026-12-24, #927).
 
-Job refusals of a drop (0xBA5DA, *static*): 0x20A (kind 9 shall not farm), 0x20C (kind 8 shall change its job), 0x187 (42 in the row, or no
-free field, *verified* 2026-12-24 for a colony without fields); picking up kind 9: 0x17E
+Job refusals of a drop (0xBA5DA, *verified (oracle)* 2026-12-27: people, kind 8 and kind 9 from every job to every job, fields full, one free, none): 0x20A (kind 9 shall do anything but farm),
+0x20C (kind 8 shall change its job), 0x187 (no free field, *verified* 2026-12-24 also in the running game; 42 in the row: only read); picking up kind 9: 0x17E
 (*verified*). Then a question when the target is full or cannot feed them (0x209, 0x205, 0x203, 0x206, 0x204); NO gives the box
 0xFE / 0xFD / 0xFC. Boxes for a refusal have the title 0x1D6, the report 0x1D5 with the texts 0x1D1 + 0x84 + 0x83 and
 the turns under way. Within one star the colonists move at once, the report still says "0 turns" (a quirk of the original).

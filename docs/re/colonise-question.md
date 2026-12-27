@@ -73,7 +73,7 @@ Text: R string **175** (colony ship) or **176** (outpost ship) with the planet's
 H string 0xA0 word, as the build screen does). Font 4, centred in the 224 pixel column, the block centred in 126 pixels from y 152
 using height = lines x 17 - 1 (this changes the 3-line case by one pixel; the colony screens' questions have two lines). The text
 colours are the ramp at palette index 0xE3 (the colony screens' ramp is 0xE6); over the galaxy map the original's text is the
-darker orange (202,101,8). Keys as in the other question boxes (Y / N, Enter, Escape).
+darker orange (202,101,8). Keys as in the other question boxes: Y and N, Enter with the pointer on an answer; Escape does nothing ([`input-fields.md`](input-fields.md) "Boxes").
 
 ## The answers
 
@@ -104,7 +104,7 @@ the fleet panel).
 ## The fleet panel's buttons (*verified* 2026-12-19)
 
 The colonise and outpost buttons ([`fleet-panel.md`](fleet-panel.md)) open the same planet choice and question for the first
-ship of the kind in the panel (the marks do not matter), at any time of the turn. An outpost is founded without a question or a scene. Differences: the landing scene ends on the **galaxy map** with the panel of the ships that
+ship of the kind in the panel (the marks do not matter), at any time of the turn. An outpost is founded without a question or a scene (with the animations off the star name prompt can follow, see "The landing scene"). Differences: the landing scene ends on the **galaxy map** with the panel of the ships that
 stay (no colony screen), so the new colony keeps its empty queue (+0x115 = 0xFFFF) and its notice (+0x123 = -39) until it is
 visited; the ship is only freed (mode 5; star word, done bits and +0x35 stay). Parity cases `panel-colony`, `panel-outpost` and
 `panel-own-outpost` (a colony on an own outpost keeps the record's slot and sets the building byte +0x14C): colony, planet, star and
@@ -147,7 +147,15 @@ The stars are reported from the highest number down.
 After YES for a colony ship the turn routine of the questions (`colonisation_after_arrival` 0xfdb01) sets the screen to the
 landing screen (id 0x21, `landing_screen_run` 0xb9802) with the star and orbit of the planet as the screen arguments, when the
 options screen's **animations** switch (settings block +0x06, `opt_animations`, default on) is on. With the switch off there is no
-scene: the star name prompt opens at once (when no body of the star had a colony before) and the map goes on (*static*).
+scene, and **how the colony was founded decides what follows** (*verified* 2026-12-27, 1.31 English, headless, #1544):
+
+| Animations off | after the question that follows TURN | after the button of the fleet panel |
+|---|---|---|
+| colony ship | star name prompt, then the **colony screen** with its notice | star name prompt, then the map |
+| outpost ship | star name prompt, then the map | star name prompt, then the map |
+
+The prompt comes when no body of the star had a colony before (a colony by the button at the home star: no prompt). With the animations on an outpost founded after TURN brings no prompt; by the button: not tried.
+Classic does not ask after an outpost yet: #1640.
 Facts from the code (Ghidra, 1.31) checked against captures of four landings (headless DOSBox, English 1.31, one save with the
 target planet edited to four climate / scenery / size / gravity / mineral / special combinations):
 
@@ -172,7 +180,7 @@ target planet edited to four climate / scenery / size / gravity / mineral / spec
   was caught while it was drawn, each part equals its frame (#235).
 * **Sounds:** `SOUND.LBX` 58 when the following frame number is 1 and 2 (the two landers' descent), 57 at 57 and 62 (touchdown;
   the matching descent voice is faded out first). On leaving all four voices fade (*static*).
-* **End:** one hidden field over the screen: any **left click** ends the scene, also in the middle of the animation, and so does a **right click** (*verified* 2026-12-18, #224: a right click on the finished scene opened the star name prompt); a key does nothing (*verified* 2026-12-18, #219: keys sent to the scene changed nothing, after a click the first key edited the default name: it is appended, not replaced; the prompt
+* **End:** one hidden field over the screen: any **left click** ends the scene, also in the middle of the animation, and so does a **right click** (*verified* 2026-12-18, #224: a right click on the finished scene opened the star name prompt); Enter and F1 to F10 end it too (*verified* 2026-12-27, 1.31 English, headless: Enter and F3), Space, letters, arrows and Escape do nothing (*verified* 2026-12-18, #219, and 2026-12-27: keys sent to the scene changed nothing, after a click the first key edited the default name: it is appended, not replaced; the prompt
   then shows over that frame).
 
 ## The star name prompt (*verified* 2026-12-17, pixel equal)

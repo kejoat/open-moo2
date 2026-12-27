@@ -24,7 +24,8 @@ separately, see "Remake").
   With switch 6 of the GAME menu (byte 0x191be3) a click on a star that is no black hole opens the colony the player looked at last there at
   once ([`game-menu.md`](game-menu.md) "The switches", *verified* 2026-12-19); the popup is the default. The map's keys F5 and F6 (next and previous star with an own
   colony, [`galaxy-map.md`](galaxy-map.md)) go the same way (*read*). `colony_screen_open` refuses with a message popup when the colony is not the current player's or
-  when colony byte +6 is non-zero, that is for an **outpost** (message H 0xD9 with the planet's name); otherwise it sets the current screen to 1, the
+  when colony byte +6 is non-zero, that is for an **outpost** (message H 0xD9 with the planet's name; *verified* 2026-12-27, 1.31 English, headless: the planet of an own outpost clicked in the star box, the box
+  stays open under the notice; Classic does nothing: #1648); otherwise it sets the current screen to 1, the
   return screen to 0 (galaxy map), `screen_args` = planet byte +2 (star), `screen_args + 2` = planet byte +3 (orbit).
 - **From the colony list (screen 0x14), verified:** a click on a row (colony list row) stores that colony's star and
   orbit, sets the current screen to 1 and remembers 0x14 as the return screen. **RETURN** then goes back to the list;
@@ -41,7 +42,7 @@ separately, see "Remake").
 - **Leaving (static):** restores the current player number, stops the screen's input and help lists, and for a real
   colony runs a queue clean-up: the production queue is compacted, and when queue slot 0 (colony +0x115) is empty
   (0xFFFF) it is set to 0xFFFE (the "trade goods" item). The screen can therefore **change a save** by only opening it
-  (hypothesis for the remake: a read-only view must not do this).
+  (*verified* 2026-12-16, [`build-queue.md`](build-queue.md); the remake does the same for the viewer's own colony).
 
 ## Setup and palette
 
@@ -303,7 +304,7 @@ Whole pictures, 640 x 480, without the 24 x 24 pointer picture (since #253 the t
 The remake's colony screen (`ui::ColonyScreen`, `docs/design/ui-screens.md`) draws all layers and texts: `colony_screen.cpp` the landscape,
 panel and icon rows, `colony_panel.cpp` the texts and readouts; the numbers come from `save::to_colony_view` and
 `save::to_colony_panel_view`. The grid uses `sim::Rng` seeded with the colony index, a generator of its own: opening the screen never
-touches the simulation's generator, and nothing writes the save (the queue compaction on leaving is not done). BUY
+touches the simulation's generator, and leaving it fills an empty build list as the original does ([`build-queue.md`](build-queue.md), #199). BUY
 sends the buy command (#184, [`build-queue.md`](build-queue.md)); CHANGE opens the build screen.
 
 **Blend pixels (#93, 2026-12-15):** buildings and satellites are translucent pictures: their ground pads are blend

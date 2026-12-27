@@ -30,7 +30,7 @@ back (#1146). What the original does without the file was not tried.
 | one of several humans is beaten | nothing; the empire is missing from the choice of the next player | - |
 
 The menu of the game has no way to give up. **Keys** (*live* 2026-12-23): a clip ends with any key and either mouse button; the page with
-Escape, Enter or the left button; the box with Enter or either button (not Escape); the table with Escape, Enter or the left
+Escape, Enter or the left button; the box with Enter, F1 to F10 (F2 and F3 pressed 2026-12-27) or either button (not Escape); the table with Escape, Enter or the left
 button. Everything else does nothing. Classic does the same, the Remake takes any key (`ui::EndPageKeys`).
 
 The end check comes before the news of the turn: the news' random draws are not made when the game is over, so the icon rows start from the

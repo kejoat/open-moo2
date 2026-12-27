@@ -131,7 +131,9 @@ loads the pictures and texts only when the human is a candidate; data-gated test
 figure (`tests/ui/council_screen_data_test.cpp`: text pixels equal; the figure itself equals frame 0 of the entry).
 
 **Keys of the meeting** (*live* 2026-12-23): a message goes on with Enter or the left button; Escape, the space bar, letters and the right button
-do nothing. The two menus take no key at all, only a click on a row. Classic does the same; the Remake goes on with any key and takes the
+do nothing. In the two menus Enter takes the row the pointer stands on
+(beside the rows it does nothing), and a function key abstains or leaves the council (*verified* 2026-12-27, 1.31 English, headless; until then this said that they take no key: it was tried
+with the pointer beside the rows; [`input-fields.md`](input-fields.md) "Keys pressed one by one"). The Remake goes on with any key and takes the
 digits and Enter in the menus (`CouncilScreen::set_remake`).
 
 ## 5. Animation (*verified* 2026-12-20, every pixel)

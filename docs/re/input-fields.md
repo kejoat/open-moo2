@@ -164,8 +164,45 @@ Shift turns Num Lock round (Shift + 4: 0x4B00; without Num Lock Shift + 3: `3`).
 | fleets screen | the point is the key of the next fleet (*static*; tried with one fleet only) | nothing (*static*) |
 | name field (home star) | digits, `.`, `*`, `-`, `+` are typed, `/` is not; Enter takes the name | digits and point type nothing and move nothing |
 
-The cursor keys of their own do nothing on the map and in these lists either. Some text fields (ruler, save, ship name) know Left, Right and Delete of the cursor
-block (0x4BE0, 0x4DE0, 0x53E0; *static*, 0x1162CC), never those of the pad.
+The cursor keys of their own do nothing on the map and in these lists either. The routine of the text fields asks for Left, Right and Delete of the cursor
+block (0x4BE0, 0x4DE0, 0x53E0; *static*, 0x1162CC), never for those of the pad, but **in the ship window's name they do nothing** (*verified* 2026-12-27, 1.31 English, headless: "abc", twice Left,
+Delete, x gives "abcx"); ruler's name and name of a save: not tried.
+
+## Keys pressed one by one
+
+*Verified* 2026-12-27 (1.31 English, headless DOSBox, throw-away copies): each key alone, picture and field table before and after, the pointer beside the fields. F = F1 to F10: each of
+them pressed in the help box, elsewhere F3 (score box F2 and F3). F11, F12, Home, Page Down, Delete, Insert, Tab and Backspace did nothing in the help box. A dash = not tried there.
+
+| Screen | Enter | Escape | Space, letter, Up | F1 to F10 |
+|---|---|---|---|---|
+| council, a message | goes on | nothing | nothing | nothing |
+| council, a menu | on a line: takes the line; beside the lines nothing | nothing | nothing (nor a digit) | vote: **abstains**; question about the ruling: leaves the council |
+| score page | document of 2026-12-23: goes on | goes on | nothing | nothing |
+| message box over the score page | document of 2026-12-23: goes on | nothing | nothing | **goes on** |
+| hall of fame | goes on | - | nothing | nothing |
+| news | turns the page | nothing | nothing | nothing |
+| ground battle | - | document: leaves | nothing | **leaves** (seen after the fight) |
+| the invaders' room | goes on | nothing | nothing | nothing |
+| landing scene | **ends it** | nothing | nothing | **ends it** |
+| help box | closes | closes | nothing | **closes** |
+| warning box | - | - | nothing | **closes** |
+| new technology (scene) | - | - | nothing | **goes on** |
+| box of a find over an arrival | - | - | - | **closes** |
+| audience, menu of the player | - | - | - | **ends the audience** |
+| offer of a leader, question | - | opens the help of REJECT | nothing | nothing |
+| offer of a leader, answered | - | - | nothing; N closes it | nothing |
+| race picks again (no field has a key) | - | nothing | nothing | nothing |
+| ship window | - | nothing | nothing | nothing |
+
+So F1 to F10 have no single rule. *Hypothesis* that fits all of them: the key gives the screen a value that is no field; a loop that waits for anything goes on, one that waits for a field does nothing, a
+menu takes it as its way out.
+
+**Letters in other languages** (field tables of the running German, French, Spanish and Italian 1.31 against the English one, 2026-12-27): map, colonies, planets, fleets, leaders, races, information, GAME menu, save
+page, load page, colony, build screen, ship design with its weapon box, offer of a leader. All letters are the same but one: AUTO BUILD on the colony screen is A in English, German and French, **U in Spanish and
+Italian**. Not read there: battle, race report, the other boxes.
+
+**Hidden keys** with a field out of sight: D on the load page (11 x 11 at 629,469), `[` in a battle, Z and Space in the colonies list, Space on the races screen. Pressed in English the picture does not change; what they are for is
+not known.
 
 ## What the text fields take
 

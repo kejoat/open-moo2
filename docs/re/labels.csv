@@ -798,7 +798,7 @@ address,name,comment
 0x0003cc9c,combat_missile_facing,"(stack=EAX, target=EDX, target is a stack=EBX) -> 16-way facing from the stack to the target's centre (or to the target stack). Oracle-verified 2026-12-15."
 0x0003bccd,combat_missile_reached,"(stack=EAX, x=EDX, y=EBX) -> 1 when the squared distance from the stack to the point is below the squared hit radius of the target's hull class (words at 0x175881), or below 64 for a stack target. Oracle-verified 2026-12-15."
 0x0003bb3d,combat_missile_owner,"(stack=EAX) -> owner word (+2) of a stack record. Static."
-0x0003f5f1,combat_facing16,"(x1=EAX, y1=EDX, x2=EBX, y2=ECX) -> facing 0..15: arctangent helper 0x1384b9 of (dx, dy) in integer degrees, negated into 0..359, x 4 + 45, / 90, mod 16. Stand-in in the oracle checks; formula from the code (hypothesis for the rounding of the helper)."
+0x0003f5f1,combat_facing16,"(x1=EAX, y1=EDX, x2=EBX, y2=ECX) -> facing 0..15: arctangent helper 0x1384b9 of (dx, dy) in integer degrees, negated into 0..359, x 4 + 45, / 90, mod 16. Oracle-verified 2026-12-27 against the model (19,881 vectors, 0 differ)."
 0x00034543,combat_ship_draw_xy,"(ship=EAX, out x=EDX, out y=EBX): the screen position of a ship's centre used by the effect routines. Static, stand-in in the sphere check."
 0x00032a20,combat_bearing,"(target=EAX, attacker=EDX) -> relative bearing in degrees of the attacker as seen from the target, input of combat_facing_shield (0x39de0). Static, stand-in in the checks."
 0x00079cf9,combat_defender_net_present,"(player record=EAX, star record=EDX) -> bit (player number) of the star record's byte +0x3f: the defender's net is present at the star (verified read of the byte). Ported in combat_callees.py, oracle-checked (check_callees.py, #119, combat.md 7g)."
