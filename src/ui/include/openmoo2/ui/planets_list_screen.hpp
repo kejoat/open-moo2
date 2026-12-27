@@ -76,7 +76,8 @@ inline constexpr std::size_t kPlanetsMapStarFrames = 5;  // the twinkle of a sta
 
 // Pictures, fonts and texts of the planets list.
 struct PlanetsListArt {
-    std::optional<formats::PalettePart> palette{};  // part of the background picture: all 256 colours
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the mouse pointer in this screen's colours
+    std::optional<formats::PalettePart> palette{};                  // part of the background picture: all 256 colours
     std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};
     std::shared_ptr<const render::Sprite> background{};  // PLNTSUM.LBX 0
     std::array<std::shared_ptr<const render::Sprite>, sim::kPlanetsSortCount> sort_normal{};

@@ -25,6 +25,7 @@ constexpr std::string_view kRaces = "RACES.LBX";
 // Text numbers of the messages and treaty words.
 // Entries of RACES.LBX (docs/re/diplomacy-screen.md "Pictures").
 constexpr std::size_t kEntryBackground = 0;
+constexpr std::size_t kEntryPointer = 4;
 constexpr std::size_t kEntryCarryMark = 1;
 constexpr std::size_t kEntryKnob = 2;
 constexpr std::size_t kEntryMoodBar = 3;
@@ -394,6 +395,7 @@ Expected<std::shared_ptr<const RacesArt>, std::string> load_races_art(Assets& as
         return *s;
     };
     // Palette and the blend colours.
+    art->pointer_images = pointer_of_picture(assets, kRaces, kEntryPointer);
     if (auto picture = assets.picture(kRaces, kEntryBackground)) {
         art->palette = (*picture)->palette;
     } else {
@@ -502,6 +504,7 @@ void draw_races(Surface& surface, const RacesArt& art, const sim::RacesView& vie
     surface.clear_clip();
     surface.fill(0);
     surface.set_blend_colours(art.blend_colours);
+    surface.set_pointer_images(art.pointer_images);
     if (art.palette) {
         surface.apply(*art.palette);
     }

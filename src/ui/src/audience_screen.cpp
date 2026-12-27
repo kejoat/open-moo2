@@ -18,6 +18,7 @@
 #include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/pointer.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -338,6 +339,7 @@ Expected<std::shared_ptr<const AudienceArt>, std::string> load_audience_art(Asse
     };
     if (auto picture = assets.picture(kDiplomat, race)) {  // the small icons carry the scene's palette
         art->palette = (*picture)->palette;
+        art->pointer_images = pointer_of_picture(assets, kDiplomat, race);
     } else {
         return fail(picture.error());
     }
@@ -762,6 +764,7 @@ void draw_audience(Surface& surface, const AudienceArt& art, const sim::Audience
     if (art.blend_colours) {
         surface.set_blend_colours(*art.blend_colours);
     }
+    surface.set_pointer_images(art.pointer_images);
     if (art.palette) {
         surface.apply(*art.palette);
     }

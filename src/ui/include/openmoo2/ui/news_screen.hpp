@@ -56,9 +56,10 @@ void draw_ranking(render::Framebuffer8& pixels, const render::FontSet& fonts, co
 
 // Pictures and stories of one broadcast.
 struct NewsArt {
-    std::optional<formats::PalettePart> palette{};                // EVENTS.LBX 0
-    std::vector<std::shared_ptr<const render::Sprite>> frames{};  // 1: the studio
-    std::size_t loop = 0;                                         // the frames from here on repeat
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the mouse pointer in this screen's colours
+    std::optional<formats::PalettePart> palette{};                  // EVENTS.LBX 0
+    std::vector<std::shared_ptr<const render::Sprite>> frames{};    // 1: the studio
+    std::size_t loop = 0;                                           // the frames from here on repeat
     std::vector<NewsStory> stories{};
     std::vector<std::shared_ptr<const render::Sprite>> pictures{};        // one per story: entry 2 + kind
     std::vector<std::optional<formats::PalettePart>> picture_palettes{};  // the colours each of them brings

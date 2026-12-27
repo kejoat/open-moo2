@@ -7,12 +7,17 @@
 // frame: top-left corner at the mouse position (no hot-spot offset), index 0 transparent, clipped at the edge.
 // The point that counts is that corner too, but in a battle, where it is the middle of the picture.
 #include <cstdint>
+#include <memory>
+#include <string_view>
 
 #include "openmoo2/formats/palette_entry.hpp"
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/sprite.hpp"
 
 namespace openmoo2::ui {
+
+class Assets;
 
 inline constexpr int kPointerNone = 0;    // no pointer drawn
 inline constexpr int kPointerNormal = 1;  // the default of every screen seen so far
@@ -35,5 +40,13 @@ inline constexpr int kPointerCount = static_cast<int>(formats::kCursorCount);
 // the target are cut). Returns false and draws nothing for a number outside 1..kPointerCount.
 bool draw_pointer(render::Framebuffer8& target, const formats::PaletteEntry& images, int number,
                   render::Point at) noexcept;
+
+// The pointer of a screen (docs/re/mouse-pointer.md "The pictures of each screen"). Most take the images of one of the
+// palettes of the font archive; others have a small picture of their own, which stands here for every number. nullptr
+// (logged) when the data has none: the screen goes on without a pointer of its own.
+[[nodiscard]] std::shared_ptr<const formats::PaletteEntry> pointer_from(const render::Sprite& picture);
+[[nodiscard]] std::shared_ptr<const formats::PaletteEntry> pointer_of_palette(Assets& assets, std::size_t palette);
+[[nodiscard]] std::shared_ptr<const formats::PaletteEntry> pointer_of_picture(Assets& assets, std::string_view archive,
+                                                                              std::size_t entry);
 
 }  // namespace openmoo2::ui
