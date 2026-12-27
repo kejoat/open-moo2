@@ -710,8 +710,9 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
     if (!next) {
         OPENMOO2_LOG_ERROR("app", "{}", next.error());
         if (session.game_end) {
+            const bool fades = end_begins_with_fade(session);
             if (auto flow = open_end_of_game(session, session.main_menu)) {  // the end needs no map
-                return ui::Transition::replace(std::move(*flow));
+                return ui::Transition::replace(std::move(*flow)).fading(fades, false);
             }
         }
         stop_run(session, "no map", "Run stopped: the map cannot be shown.",
@@ -737,9 +738,10 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
     }
     if (session.game_end) {
         // The game is over: clips, score screens and the hall of fame take the map's place (#207).
+        const bool fades = end_begins_with_fade(session);
         auto flow = open_end_of_game(session, session.main_menu);
         if (flow) {
-            return ui::Transition::replace(std::move(*flow));
+            return ui::Transition::replace(std::move(*flow)).fading(fades, false);
         }
         OPENMOO2_LOG_ERROR("app", "{}", flow.error());
     }

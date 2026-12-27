@@ -1585,12 +1585,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             // The end of the game could not be shown (#1146): no further turn, it comes as soon as it can.
             session.data_notice.clear();
             look_for_missing_file(session);
+            const bool fades = end_begins_with_fade(session);
             auto flow = open_end_of_game(session, session.main_menu);
             if (!flow) {
                 OPENMOO2_LOG_ERROR("app", "{}", flow.error());
                 return ui::Transition::stay();
             }
-            return ui::Transition::replace(std::move(*flow));
+            return ui::Transition::replace(std::move(*flow)).fading(fades, false);
         }
         if (session.windows_held) {
             // A window after the last turn could not be shown for want of a file (#541): it comes first.
@@ -4773,6 +4774,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& se
 }
 
 // The end of a game: per empire of the score list the ending clips, the score and the hall of fame; then finish.
+bool end_begins_with_fade(const Session& session) {
+    if (!session.game_end || !session.game_end->ending || session.audio_sink == nullptr) {
+        return false;
+    }
+    const auto steps = ui::ending_steps(*session.game_end->ending);
+    return !steps.empty() && steps.front().fade != ui::VideoFade::none;
+}
+
 Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& session,
                                                                     std::function<ui::Transition()> finish) {
     OPENMOO2_LOG_SCOPE("app::open_end_of_game", "scores={}", session.end_scores.size());
@@ -4813,8 +4822,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& ses
                 content::DataFiles& files = *session.files;
                 audio::AudioSink& sink = *session.audio_sink;
                 const ui::VideoFit fit = session.video_fit;
-                stages.push_back([steps = std::move(steps), &files, &sink, fit]() -> std::unique_ptr<ui::Screen> {
-                    return std::make_unique<ui::VideoSequenceScreen>(steps, make_video_loader(files, sink), fit);
+                const ui::VideoPace pace = session.video_pace;
+                stages.push_back([steps = std::move(steps), &files, &sink, fit, pace]() -> std::unique_ptr<ui::Screen> {
+                    return std::make_unique<ui::VideoSequenceScreen>(steps, make_video_loader(files, sink), fit, pace);
                 });
             }
         }
@@ -4863,28 +4873,55 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& ses
 
 // Opens <clip>.LBX of the data folder as a video player.
 ui::VideoLoader make_video_loader(content::DataFiles& files, audio::AudioSink& sink) {
-    return [&files, &sink](std::string_view clip) -> Expected<std::unique_ptr<ui::VideoPlayer>, std::string> {
-        const auto path = files.file_path(std::format("{}.LBX", clip));
-        if (!path) {
-            return Unexpected<std::string>{
-                std::format("archive '{}.LBX' is not in the data folder '{}'", clip, content::to_utf8(files.dir()))};
+    return
+        [&files, &sink](std::string_view clip, bool waits) -> Expected<std::unique_ptr<ui::VideoPlayer>, std::string> {
+            const auto path = files.file_path(std::format("{}.LBX", clip));
+            if (!path) {
+                return Unexpected<std::string>{std::format("archive '{}.LBX' is not in the data folder '{}'", clip,
+                                                           content::to_utf8(files.dir()))};
+            }
+            std::ifstream in(*path, std::ios::binary | std::ios::ate);
+            if (!in) {
+                return Unexpected<std::string>{std::format("cannot open '{}'", content::to_utf8(*path))};
+            }
+            std::vector<std::uint8_t> bytes(static_cast<std::size_t>(in.tellg()));
+            in.seekg(0);
+            in.read(reinterpret_cast<char*>(bytes.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+                    static_cast<std::streamsize>(bytes.size()));
+            if (!in) {
+                return Unexpected<std::string>{std::format("cannot read '{}'", content::to_utf8(*path))};
+            }
+            auto player = ui::VideoPlayer::open(std::move(bytes), std::string{clip}, sink, waits);
+            if (!player) {
+                return Unexpected<std::string>{std::format("{}.LBX: {}", clip, player.error())};
+            }
+            return std::move(*player);
+        };
+}
+
+// The frames of a logo with its colours, read when it is its turn.
+ui::LogoLoader make_logo_loader(content::DataFiles& files) {
+    return [&files](std::string_view archive, std::size_t entry) -> Expected<ui::LogoPicture, std::string> {
+        const std::string name = std::format("{}.LBX", archive);
+        ui::Assets assets(files);
+        const auto head = assets.picture(name, entry);
+        if (!head) {
+            return Unexpected<std::string>{head.error()};
         }
-        std::ifstream in(*path, std::ios::binary | std::ios::ate);
-        if (!in) {
-            return Unexpected<std::string>{std::format("cannot open '{}'", content::to_utf8(*path))};
+        ui::LogoPicture out;
+        if (const auto& part = (*head)->palette) {
+            for (std::size_t i = 0; i < part->colours.size() && part->start + i < out.palette.size(); ++i) {
+                out.palette[part->start + i] = part->colours[i];
+            }
         }
-        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(in.tellg()));
-        in.seekg(0);
-        in.read(reinterpret_cast<char*>(bytes.data()),  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-                static_cast<std::streamsize>(bytes.size()));
-        if (!in) {
-            return Unexpected<std::string>{std::format("cannot read '{}'", content::to_utf8(*path))};
+        for (std::size_t f = 0; f < (*head)->frame_count; ++f) {
+            auto frame = assets.sprite(name, entry, f);
+            if (!frame) {
+                return Unexpected<std::string>{frame.error()};
+            }
+            out.frames.push_back(std::move(*frame));
         }
-        auto player = ui::VideoPlayer::open(std::move(bytes), std::string{clip}, sink);
-        if (!player) {
-            return Unexpected<std::string>{std::format("{}.LBX: {}", clip, player.error())};
-        }
-        return std::move(*player);
+        return out;
     };
 }
 
@@ -4898,13 +4935,14 @@ bool plays_menu_opening(const Options& options) noexcept {
 
 // The clips at program start, nullptr when skipped or none is in the data.
 std::unique_ptr<ui::Screen> open_startup_videos(const Options& options, content::DataFiles& files,
-                                                audio::AudioSink& sink, ui::VideoFit fit) {
+                                                audio::AudioSink& sink, ui::VideoFit fit, ui::VideoPace pace) {
     if (options.skip_intro) {
         OPENMOO2_LOG_INFO("app", "start-up videos skipped (--skip-intro)");
         return nullptr;
     }
     std::vector<ui::VideoStep> steps;
-    for (const ui::VideoStep& step : ui::startup_steps()) {
+    const bool start_clip = files.file_path(std::format("{}.LBX", ui::kStartClip)).has_value();
+    for (const ui::VideoStep& step : ui::startup_steps(start_clip)) {
         if (files.file_path(std::format("{}.LBX", step.clip))) {
             steps.push_back(step);
         } else if (!step.optional) {
@@ -4914,7 +4952,8 @@ std::unique_ptr<ui::Screen> open_startup_videos(const Options& options, content:
     if (steps.empty()) {
         return nullptr;
     }
-    return std::make_unique<ui::VideoSequenceScreen>(std::move(steps), make_video_loader(files, sink), fit);
+    return std::make_unique<ui::VideoSequenceScreen>(std::move(steps), make_video_loader(files, sink), fit, pace,
+                                                     make_logo_loader(files));
 }
 
 // Films fill the window in the Remake, unless the player has switched that off (#520).
@@ -4922,6 +4961,10 @@ ui::VideoFit video_fit(const Options& options, const ComfortSettings& settings) 
     return options.presentation == Presentation::modern && (options.video_letterbox || settings.video_letterbox)
                ? ui::VideoFit::letterbox
                : ui::VideoFit::native;
+}
+
+ui::VideoPace video_pace(const Session& session, const ComfortSettings& settings) noexcept {
+    return {.fade_speed = settings.fade_speed, .quick = session.program_is_remake()};
 }
 
 // What the box of a failed start asks (start_box.hpp).
@@ -5417,6 +5460,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     auto& volume_sink = static_cast<audio::VolumeSink&>(*sink);
     session.audio_sink = sink.get();
     session.video_fit = video_fit(cli_options, comfort);
+    session.video_pace = video_pace(session, comfort);
     ui::ScreenStack stack;
     stack.set_fade_speed(comfort.fade_speed);
     stack.set_animation_speed(comfort.animation_speed);
@@ -5493,7 +5537,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 session.files = std::make_unique<content::DataFiles>(dir);
             }
             if (session.files->error().empty()) {
-                stack.push(open_startup_videos(options, *session.files, *sink, session.video_fit));
+                stack.push(open_startup_videos(options, *session.files, *sink, session.video_fit, session.video_pace));
             }
         }
     }
@@ -5537,6 +5581,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     // The pages of the settings (F10, Modern): what a change does at once.
     const auto act_on_settings = [&] {
         session.video_fit = video_fit(cli_options, comfort);
+        session.video_pace = video_pace(session, comfort);
         window.set_monitor_look(comfort.monitor.values());
         volume_sink.set_volume(comfort.effects_volume);
         game_sound.set_volumes(comfort.music_volume, comfort.effects_volume);
@@ -5656,7 +5701,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         stack.push(std::move(next.next));
         return true;
     };
-    menu_host.volumes = [&] { return std::pair{stored.music_volume, stored.effects_volume}; };
+    menu_host.volumes = [&] { return std::pair{comfort.music_volume, comfort.effects_volume}; };
     menu_host.set_volume = [&](bool effects, int percent, bool released) {
         (effects ? stored.effects_volume : stored.music_volume) = percent;
         (effects ? comfort.effects_volume : comfort.music_volume) = percent;
