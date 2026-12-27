@@ -471,7 +471,7 @@ PointerStyle pointer_style(const Options& options) noexcept {
 // The --help text.
 std::string_view usage_text() noexcept {
     return "usage: openmoo2 [options]\n"
-           "  --load FILE      show the galaxy map of this save: a 1.31 save (SAVEn.GAM) or a Remake save (.omsave)\n"
+           "  --load FILE      open this save and play on from it: a 1.31 save (SAVEn.GAM) or a Remake save (.omsave)\n"
            "  --data DIR       folder with the game's *.LBX files: an imported data folder (default: the folder of\n"
            "                   'openmoo2-tool import run') or an installed game folder; 1.31 data fits 1.31 saves,\n"
            "                   another edition or language only gives a warning\n"
