@@ -336,7 +336,8 @@ void GameAudio::follow_screen(std::string_view screen_name, int theme) {
 }
 
 void GameAudio::device_came() {
-    if (music_ == 0 || track_ != 0 || requested_ == MusicCue::silence) {
+    // A track can be asked for and not play: it waited for the end of another one, and then there was no device.
+    if (music_ == 0 || (track_ != 0 && backend_.music_playing()) || requested_ == MusicCue::silence) {
         return;
     }
     OPENMOO2_LOG_INFO("audio", "a sound device came: the music is tried again");
