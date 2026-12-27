@@ -6,6 +6,8 @@
 #include <filesystem>
 #include <format>
 #include <string>
+#include <string_view>
+#include <variant>
 #include <vector>
 
 #include "../test_tmp.hpp"
@@ -14,6 +16,7 @@
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/economy.hpp"
 #include "synthetic_save.hpp"
 
 using namespace openmoo2;
@@ -143,6 +146,79 @@ TEST_CASE("save limits: an order longer than a line goes on in the next ones", "
         REQUIRE(back.has_value());
         REQUIRE(back->sidecar.has_value());
         CHECK(back->sidecar->journal == lines);
+    }
+}
+
+// Every kind of order that lists ships, designs or officers, as long as it gets in the largest game (#1382): in the
+// journal of both kinds of saves, also when the turn waits in the middle, and read back as the same order.
+TEST_CASE("save limits: orders for all ships of the largest game fit both kinds of saves (#1382)",
+          "[save][remake-save][limits]") {
+    std::vector<std::uint16_t> ships;
+    for (int s = 0; s < sim::kMostShipSlots; ++s) {
+        ships.push_back(static_cast<std::uint16_t>(s));
+    }
+    sim::DesignRecordBytes bytes{};
+    bytes.fill(0xFF);
+    sim::SetBuildQueue queue{.colony = sim::kMostColonySlots - 1};
+    for (const std::uint16_t ship : ships) {
+        queue.refits.push_back({.ship = ship, .design = std::nullopt, .kept = bytes});
+    }
+    for (std::uint8_t k = 0; k < 7; ++k) {
+        queue.items.at(k) = -50;
+        queue.kept.push_back({.item = k, .design = bytes});
+    }
+    sim::LeaderOrders officers;
+    for (std::uint8_t k = 0; k < sim::kLeaderSlotCount; ++k) {
+        officers.steps.push_back({.action = sim::LeaderAction::assign,
+                                  .leader = k,
+                                  .target = static_cast<std::uint16_t>(sim::kMostShipSlots - 1)});
+    }
+    const std::vector<sim::Command> orders{
+        {.player = 12, .order = sim::MoveShips{.ships = ships, .star = 253, .colonise_planet = 1269}},
+        {.player = 12, .order = sim::ScrapShips{.ships = ships}},
+        {.player = 12, .order = sim::UnloadTransports{.colony = sim::kMostColonySlots - 1, .ships = ships}},
+        {.player = 12, .order = sim::PortalAttack{.ships = ships}},
+        {.player = 12, .order = officers},
+        {.player = 12, .order = queue}};
+    const fs::path dir = test::unique_root("save-limits-ships");
+    fs::create_directories(dir);
+    const SaveFile game = a_game();
+    for (const sim::Command& order : orders) {
+        const std::string text = sim::to_text(order);
+        INFO(text.size() << " characters: " << text.substr(0, 40));
+        // Only the list of refits has no end; a recording holds what it left (replay_test.cpp).
+        const bool refits = std::holds_alternative<sim::SetBuildQueue>(order.order);
+        CHECK((text.size() > sim::kMostOrderText) == refits);
+        const std::vector<std::string> lines = journal_lines(35010, text);
+        std::string joined;
+        for (const std::string& line : lines) {
+            CHECK(line.size() <= kSidecarCommandMax);
+            const std::string_view head = joined.empty() ? "35010 " : "35010 + ";
+            REQUIRE(line.starts_with(head));
+            joined += (joined.empty() ? "" : " ") + line.substr(head.size());
+        }
+        CHECK(joined == text);
+        if (!refits) {
+            const auto read = sim::parse_command(joined);
+            INFO((read ? std::string{} : read.error()));
+            REQUIRE(read.has_value());
+            CHECK(*read == order);
+        }
+        Sidecar remake = settings(SidecarMode::modern);
+        remake.journal = lines;
+        Sidecar waiting = remake;
+        waiting.turn = {"options 0", "told"};
+        Sidecar classic = settings(SidecarMode::classic);
+        classic.journal = lines;
+        CHECK(write_remake_game(dir / "a.omsave", game, remake, kOriginNewGame, "").empty());
+        CHECK(write_remake_game(dir / "b.omsave", game, waiting, kOriginNewGame, "").empty());
+        CHECK(write_save_with_sidecar(dir / "A.GAM", game, classic).empty());
+        for (const char* name : {"a.omsave", "b.omsave", "A.GAM"}) {
+            const auto back = load_save_with_sidecar(dir / name);
+            REQUIRE(back.has_value());
+            REQUIRE(back->sidecar.has_value());
+            CHECK(back->sidecar->journal == lines);
+        }
     }
 }
 
