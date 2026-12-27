@@ -249,12 +249,23 @@ struct CampaignMarks {
     friend bool operator==(const CampaignMarks&, const CampaignMarks&) = default;
 };
 
-// A ship its owner has scrapped or unloaded in this turn, and where it stood (gone_ships.hpp, #1617). Not a part of the
-// image: the slot is free there. A load finds these ships again in the journal.
+// A ship that an order of its owner has taken off the map in this turn, as it was before (before_orders.hpp, #1617).
+// Not a part of the image: the slot in the table is free there, or a ship in work has it.
 struct GoneShip {
     std::uint16_t slot = 0;
-    std::uint8_t mode = 0;           // as before the order: 0 orbit, 1 transit, 2 move ordered
-    std::uint16_t star_or_trip = 0;  // the same; 0xFFFF in transit = its goal is not known any more
+    Ship record{};
+};
+// What the window of a star tells others about a colony, as it was before an order of its owner in this turn.
+struct ColonyBefore {
+    std::uint16_t slot = 0;
+    std::uint8_t population = 0;
+    std::uint8_t buildings = 0;  // bit n = the building n of sim::kSpecialBuildingOrder stands
+};
+// Several people at one computer: what the orders of this turn have changed at once and the others must not see yet.
+// Empty again when the turn has run.
+struct BeforeOrders {
+    std::vector<GoneShip> ships{};
+    std::vector<ColonyBefore> colonies{};
 };
 
 // A whole save in memory: header, the tables with all their slots, their counts and the parts kept as bytes.
@@ -273,7 +284,7 @@ struct SaveFile {
     Bytes tail{};               // everything after the ship table, not described yet
     Bytes wide_tail{};          // a game for 13 empires: what `tail` has no place for (tail_values.hpp), else empty
     CampaignMarks campaign_marks{};
-    std::vector<GoneShip> gone_ships{};  // several people at one computer only; empty again when the turn has run
+    BeforeOrders before_orders{};  // several people at one computer only
 
     // Bytes of the flat image (a 1.31 file's size; larger for a larger Remake galaxy, SaveLayout).
     [[nodiscard]] std::uint64_t file_size() const noexcept;

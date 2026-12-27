@@ -12,11 +12,11 @@
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
-#include "openmoo2/save/gone_ships.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/sim/battle_forecast.hpp"
@@ -48,7 +48,8 @@ struct StarSight {
 std::optional<StarSight> sight_of(const Session& session, const save::SaveFile& game, std::uint16_t viewer,
                                   std::size_t star) {
     auto state = save::to_game_state(game, session.save_name);
-    auto system = save::to_star_system_view(game, static_cast<std::uint16_t>(star), viewer, session.save_name);
+    auto system = save::to_star_system_view(game, static_cast<std::uint16_t>(star), viewer, session.save_name,
+                                            session_view_options(session));
     if (!state || !system) {
         return std::nullopt;
     }
@@ -319,7 +320,10 @@ std::vector<std::string> panel_forecast(Session& session, const std::vector<std:
         session.viewer >= session.save->players.size() || star >= session.save->stars.size()) {
         return {};
     }
-    const save::SaveFile& game = *session.save;
+    // What another person has scrapped, sold or sent away in this turn fights as he sees it.
+    const save::SaveFile game = session_view_options(session).orders_of_others_hidden
+                                    ? save::as_seen_by(*session.save, session.viewer)
+                                    : *session.save;
     std::vector<int> attacker;
     for (const std::uint16_t slot : marked) {
         if (slot < game.ships.size() && armed(game, slot)) {

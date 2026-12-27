@@ -10,6 +10,7 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/colony_view.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/player_view.hpp"
 
 namespace openmoo2::save {
 
@@ -37,10 +38,12 @@ inline constexpr std::size_t kStarOfficerOffset = 0x42;     // u8 per player; 0x
                                                                   std::string_view name = "<save>");
 
 // The orbit slots of star `star` for the star system popup. Slots whose planet or colony link is damaged are listed as
-// empty (the popup only needs what it can open). Fails for a star number outside the star table.
+// empty (the popup only needs what it can open). Fails for a star number outside the star table. `options`: whether the
+// orders of other humans are hidden.
 [[nodiscard]] Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& save, std::uint16_t star,
                                                                            sim::PlayerId viewer,
-                                                                           std::string_view name = "<save>");
+                                                                           std::string_view name = "<save>",
+                                                                           const sim::ViewOptions& options = {});
 
 // Replaces the maximum populations of the slots (the planets' base values) by the viewer's, with traits and
 // technologies, as the original's box shows them.

@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Several people at one computer: what an order changes at once and the others must not see before the turn runs
+// (SaveFile::before_orders, #1617). First ships that are off the map: scrapped, unloaded, sent to be refitted. The
+// Remake shows them to the others until the turn runs, as it does with ships that were sent away (#1185). The whole
+// record is kept as it was before the order, for a refit changes it, and a new ship put into a build list takes the
+// record of a scrapped one at once. Then the colonies: a sold base, and colonists who were sent away.
+// tests/app/orders_seen_test.cpp goes through every order.
+#include <cstddef>
+#include <string>
+#include <vector>
+
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/record_table.hpp"
+
+namespace openmoo2::save {
+
+// Notes in `next` the ships of the player that `command` took off the map, and what it changed on his colonies;
+// `before` = the game as it was before the order. A ship that founded a colony or an outpost is not noted: the colony
+// is there for everybody at once.
+void note_before_orders(SaveFile& next, const SaveFile& before, const sim::Command& command);
+
+// The notes as lines of a Remake save (section `gone`, docs/design/remake-save.md), and back. A line of another date (a
+// program that does not know the section keeps it) or one that does not fit the game is left out.
+[[nodiscard]] std::vector<std::string> before_orders_lines(const SaveFile& save);
+void read_before_orders(SaveFile& save, const std::vector<std::string>& lines);
+
+// The note about a slot; null when a ship on the map stands in it.
+[[nodiscard]] const GoneShip* gone_ship(const SaveFile& save, std::size_t slot);
+
+// Whether the slot counts among sim::GameState::ships: a ship on the map, or one of this turn that is gone. Everybody
+// who goes from a number there to a slot, or back, counts with this.
+[[nodiscard]] bool counts_on_map(const SaveFile& save, std::size_t slot);
+
+// The ship of a slot as the others see it: the noted one before the one in the table. It lives as long as `save`.
+[[nodiscard]] const Ship& shown_ship(const SaveFile& save, std::size_t slot);
+
+// Puts the ships that are gone back into a table made of `save`, except those of `viewer`: he knows his own orders.
+void show_gone_ships(const SaveFile& save, sim::RecordTable& ships, int viewer = -1);
+
+// The note about a colony; null = there is none.
+[[nodiscard]] const ColonyBefore* colony_before(const SaveFile& save, std::size_t slot);
+
+// The game as `viewer` sees the others in it: their ships that are gone and their sold buildings in their places. It
+// has no notes.
+[[nodiscard]] SaveFile as_seen_by(SaveFile save, int viewer);
+
+}  // namespace openmoo2::save

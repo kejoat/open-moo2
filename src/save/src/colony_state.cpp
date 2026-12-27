@@ -7,6 +7,7 @@
 #include <format>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
@@ -142,7 +143,8 @@ Expected<sim::ColonyView, SaveError> to_colony_view(const SaveFile& save, std::u
 }
 
 Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& save, std::uint16_t star,
-                                                             sim::PlayerId viewer, std::string_view name) {
+                                                             sim::PlayerId viewer, std::string_view name,
+                                                             const sim::ViewOptions& options) {
     if (star >= save.star_count || star >= save.stars.size()) {
         return Unexpected{error(name, kStarOffset, std::format("star {} outside the {} stars", star, save.star_count))};
     }
@@ -210,7 +212,11 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
             const Colony& colony = save.colonies[planet.colony];
             slot.colony = planet.colony;
             slot.owner = colony.owner;
-            slot.population = colony.raw[kColonyPopulationOffset];
+            // What its owner, another human, has ordered in this turn does not show yet (#1617).
+            const ColonyBefore* was = options.orders_of_others_hidden && colony.owner != viewer
+                                          ? colony_before(save, planet.colony)
+                                          : nullptr;
+            slot.population = was != nullptr ? was->population : colony.raw[kColonyPopulationOffset];
             if (colony.owner < save.players.size()) {
                 slot.owner_race = save.players[colony.owner].race;
             }
@@ -222,8 +228,10 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
             if (slot.owner < save.players.size()) {
                 slot.owner_colour = save.players[slot.owner].raw[kPlayerColourOffset];
             }
-            for (const std::uint8_t id : sim::kSpecialBuildingOrder) {
-                if (colony.raw[kColonyBuildingFlagsOffset + id] != 0) {
+            for (std::size_t n = 0; n < sim::kSpecialBuildingOrder.size(); ++n) {
+                const std::uint8_t id = sim::kSpecialBuildingOrder[n];
+                if (was != nullptr ? ((was->buildings >> n) & 1U) != 0
+                                   : colony.raw[kColonyBuildingFlagsOffset + id] != 0) {
                     slot.special_buildings.push_back(id);
                 }
             }

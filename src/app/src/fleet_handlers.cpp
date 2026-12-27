@@ -3,6 +3,7 @@
 #include "fleet_handlers.hpp"
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -79,6 +80,13 @@ std::optional<int> known_guard(const Session& session, int star) {
     return save::known_guard(*session.save, session.viewer, star, session.save_name, session_view_options(session));
 }
 
+// For the damage bars: the ships an order of another person has taken off the map in this turn, as they were (#1617).
+static void show_ships_of_others(const Session& session, sim::RecordTable& ships) {
+    if (session_view_options(session).orders_of_others_hidden) {
+        save::show_gone_ships(*session.save, ships, session.viewer);
+    }
+}
+
 // The fleets view of the current save, with details when the rule tables are there.
 Expected<sim::FleetsView, std::string> fleets_view_of(Session& session) {
     auto view = save::to_fleets_view(*session.save, session.viewer, session.save_name, session_view_options(session));
@@ -90,6 +98,7 @@ Expected<sim::FleetsView, std::string> fleets_view_of(Session& session) {
         if (!state) {
             return Unexpected<std::string>{state.error().message};
         }
+        show_ships_of_others(session, state->ships);
         sim::fill_fleet_details(*view, *state, *play_rules(session), session_view_options(session).unmet_hidden);
     }
     show_names(session, *view);
@@ -110,7 +119,8 @@ void fill_panel_facts(Session& session, sim::FleetPanelView& view) {
     if (!session.rules) {
         return;
     }
-    if (const auto state = save::to_turn_state(*session.save, session.save_name)) {
+    if (auto state = save::to_turn_state(*session.save, session.save_name)) {
+        show_ships_of_others(session, state->ships);
         sim::fill_ship_hits(view.ships, *state, *play_rules(session),
                             session_view_options(session).unmet_hidden ? int{view.viewer} : -1);
     }
