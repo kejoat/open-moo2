@@ -343,15 +343,24 @@ bool Comforts::key(const ui::InputEvent& event) {
     if (stack_.finished() || stack_.fading()) {
         return false;
     }
+    // A letter of the map over one of its boxes counts as on the map; the box closes first, as with F2.
+    const ui::Screen* const under = stack_.under();
+    const bool over_box = event.of_map && ui::is_map_box(stack_.top()->name()) && under != nullptr &&
+                          under->name() == kMapScreen && session_.program_is_remake();
+    const std::string_view screen = over_box ? kMapScreen : stack_.top()->name();
     // The goals of a campaign (#620); in every other game the key stays free.
-    if (session_.campaign && event.type == ui::InputEvent::Type::key_down && event.key == ui::Key::character &&
-        event.character == 'o' && stack_.top()->name() == kMapScreen) {
+    const bool goals = session_.campaign && event.type == ui::InputEvent::Type::key_down &&
+                       event.key == ui::Key::character && event.character == 'o' && screen == kMapScreen;
+    const auto action = ui::comfort_action(screen, event, settings_.comforts);
+    if (!goals && !action) {
+        return false;
+    }
+    if (over_box && back_to_map() == nullptr) {
+        return true;  // the box wants something first
+    }
+    if (goals) {
         stack_.request(open_campaign_goals(session_));
         return true;
-    }
-    const auto action = ui::comfort_action(stack_.top()->name(), event, settings_.comforts);
-    if (!action) {
-        return false;
     }
     if (*action == ui::ComfortAction::design_fill) {
         return press_fill_ship();

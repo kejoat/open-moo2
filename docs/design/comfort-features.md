@@ -91,6 +91,8 @@ one auto-save file is kept. Classic has none of them. The defaults are in `core/
 The list is in `ui/comfort_keys.cpp`; the F1 page is built from it. A key that has a meaning on a screen of the
 original is never taken there: the letters work on the galaxy map and on the screens named below, the function keys on all main screens (the
 map, the lists, the colony screen, the fleet box, the research box, the star box).
+Over the box of a star and the fleet panel a letter they do not use themselves is the map's, also as an own key: the box closes and T, C, P ... do what
+they do on the map (#1804, `InputEvent::of_map`). Tab moves the mark in the box of a star.
 
 | Key | Effect |
 |---|---|
