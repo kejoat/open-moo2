@@ -6024,7 +6024,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
             if (next.window.w > 0) {
                 window.resize_unseen(next.window);
-                p = lay_out();  // the next places of the script are those of the new picture
+                lay_out_again();  // the next places of the script are those of the new picture
                 continue;
             }
             if (next.unseen()) {  // as from the keyboard: SDL reports it in the next frame

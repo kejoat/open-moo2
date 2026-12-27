@@ -242,6 +242,14 @@ void ComfortLayer::hide_tooltip() noexcept {
     rest_ = -1;
 }
 
+void ComfortLayer::picture_moved(std::optional<render::Point> at) {
+    hide_tooltip();
+    if (at) {
+        pointer_ = *at;
+        rest_ = 0;
+    }
+}
+
 // Removes tooltip and message.
 void ComfortLayer::dismiss() noexcept {
     hide_tooltip();

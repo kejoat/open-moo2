@@ -1123,6 +1123,7 @@ TEST_CASE("wide battle: a moment recorded for another canvas is shown as this on
 
 // F10 over a battle: the tiles, the notices and the refusals read the language anew (#1296).
 TEST_CASE("wide battle: another language counts at once in a battle that runs", "[ui][tactical][wide][language]") {
+    ui::set_access_look({}, Language::english);
     const auto screen = human_screen(1280);
     ui::set_access_look({}, Language::german);
     CHECK(static_cast<Language>(screen->run()->language) == Language::german);
