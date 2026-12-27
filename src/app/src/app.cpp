@@ -2658,10 +2658,25 @@ ui::Transition unload_from_panel(Session& session, const std::string& name, ui::
     };
     auto pick = [&session, &map, reopen, ships](std::uint16_t planet) -> ui::Transition {
         const std::uint16_t colony = session.save->planets[planet].colony;
-        (void)issue_command(session, sim::Command{.player = session.viewer,
-                                                  .order = sim::UnloadTransports{.colony = colony, .ships = ships}});
+        const sim::CommandResult r = issue_command(
+            session,
+            sim::Command{.player = session.viewer, .order = sim::UnloadTransports{.colony = colony, .ships = ships}});
         refresh_map(session, map);
         reopen();
+        constexpr std::uint8_t kLastMapMode = 2;  // a transport that has landed has a mode of its own
+        const auto stay = std::ranges::count_if(
+            ships, [&](std::uint16_t slot) { return session.save->ships[slot].mode <= kLastMapMode; });
+        // Remake: the original lands as many as the barracks take and says nothing about the others.
+        if (r.ok() && stay > 0 && session.game_mode == save::SidecarMode::modern) {
+            if (const auto boxes = map_boxes(session)) {
+                const std::string words =
+                    session.language == Language::german
+                        ? std::format("Die Kasernen dort sind voll. Transporter noch im Orbit: {}.", stay)
+                        : std::format("The barracks there are full. Transports still in orbit: {}.", stay);
+                return ui::Transition::replace(std::make_unique<ui::NoticeBoxScreen>(
+                    boxes->notice, boxes->fonts, render::utf8_to_font_text(words), ui::kNoticeTextBaseMap));
+            }
+        }
         return ui::Transition::pop();
     };
     auto close = [reopen]() -> ui::Transition {

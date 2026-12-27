@@ -289,6 +289,17 @@
    }
   },
   {
+   "id": "refused-orders",
+   "why": "transports that the barracks cannot take are named, and a game in which no order is possible gives no second reason (#1500, #1503)",
+   "tests": [
+    "refused orders: *"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_HOTSEAT_BATTLE_SAVE": "refs:ui-hotseat/files/late2.GAM"
+   }
+  },
+  {
    "id": "window-order",
    "why": "a leader's offer and an arrival in the same turn: which window comes first, with and without the bug fix (#817)",
    "tests": [
