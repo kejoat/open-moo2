@@ -1294,11 +1294,6 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "that cost up to 250 research points. The other start levels stay as they are.",
      "1.31: Bei einem durchschnittlichen Start kennst du sechs Forschungsgebiete. Option: Jedes Reich kennt dann auch "
      "die Technologien, die bis zu 250 Forschungspunkte kosten. Die anderen Startstufen bleiben, wie sie sind."},
-    {"opt.research.dearer_late_fields", O, false, true, "Dearer late technologies", "Teurere späte Technologien",
-     "1.31: the last field of a branch can be researched again and again, for 15000 points and 10000 more each time. "
-     "Option: every level costs 10000 more, so 25000 for the first, for every empire. Late games get longer.",
-     "1.31: Das letzte Gebiet eines Zweigs lässt sich immer wieder erforschen, für 15000 Punkte und jedes Mal 10000 "
-     "mehr. Option: Jede Stufe kostet 10000 mehr, die erste also 25000, bei jedem Reich. Späte Spiele dauern länger."},
     {"opt.newgame.room_for_ships", O, true, true, "Room for more ships in large games",
      "Platz für mehr Schiffe in großen Spielen",
      "1.31: all empires together have at most 500 ships and 250 colonies, and the last free places go to you first. "
@@ -1309,6 +1304,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "zuerst du. Option: Ein neues Spiel ab 72 Sternen, mit breiter Galaxie oder mehr als 8 Reichen hat Platz "
      "für 2000 Schiffe und eine Kolonie auf jedem Planeten, und die letzten Plätze gehen reihum an alle Reiche. "
      "Kleinere Spiele bleiben, wie sie sind. Nur Remake-Spielstände."},
+    {"opt.research.dearer_late_fields", O, false, true, "Dearer late technologies", "Teurere späte Technologien",
+     "1.31: the last field of a branch can be researched again and again, for 15000 points and 10000 more each time. "
+     "Option: every level costs 10000 more, so 25000 for the first, for every empire. Late games get longer.",
+     "1.31: Das letzte Gebiet eines Zweigs lässt sich immer wieder erforschen, für 15000 Punkte und jedes Mal 10000 "
+     "mehr. Option: Jede Stufe kostet 10000 mehr, die erste also 25000, bei jedem Reich. Späte Spiele dauern länger."},
     {"opt.research.keep_surplus", O, false, true, "Surplus research is kept", "Überschüssige Forschung bleibt",
      "1.31: a breakthrough uses up all collected research points, also those beyond the cost of the field. Option: "
      "these "
