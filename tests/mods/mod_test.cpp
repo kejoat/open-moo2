@@ -303,3 +303,120 @@ TEST_CASE("mods: the example of the project is without a mistake or a warning", 
     CHECK(rule_change_lines(base, changed.numbers).size() == 9);
     CHECK(content::game_rules_of(changed.numbers).has_value());
 }
+
+TEST_CASE("mods: every two tables with the same meaning are a pair (#1663)", "[mods][rules]") {
+    const auto notes = [](const std::string& numbers) {
+        const auto read = test::read_mod(mod_files("test.pairs", numbers));
+        CHECK(read.mod);
+        std::string out;
+        for (const package::Problem& p : read.problems) {
+            out += p.sentence(Language::english) + "\n";
+        }
+        return out;
+    };
+    struct Pair {
+        const char *one, *other;
+    };
+    for (const Pair& pair :
+         {Pair{"economy.maintenance_percent.3", "galaxy.advanced_climate_upkeep.3"},
+          Pair{"newgame.skill_kind.4", "leaders.skill.4.0"}, Pair{"newgame.skill_mask.4", "leaders.skill.4.1"},
+          Pair{"movement.fuel_cell.0.0", "design.fuel.1.0"}, Pair{"movement.fuel_cell.0.1", "design.fuel.1.1"},
+          Pair{"combat.component.3.0", "design.special.3.19"}, Pair{"combat.component.3.1", "design.special.3.20"}}) {
+        INFO(pair.one);
+        const std::string one = std::string{"\""} + pair.one + "\": ", other = std::string{"\""} + pair.other + "\": ";
+        // One of the two values is another one than today's.
+        CHECK(says(notes(one + "1") + notes(one + "2"), pair.other));
+        CHECK(says(notes(other + "1") + notes(other + "2"), pair.one));
+        CHECK(notes(one + "1, " + other + "1").empty());
+    }
+    // The tables really hold the same numbers, or the note would be wrong.
+    const RuleFile& base = *test::shipped_rules().numbers;
+    const RuleTable &cells = *base.find("movement.fuel_cell"), &fuel = *base.find("design.fuel");
+    const RuleTable &parts = *base.find("combat.component"), &special = *base.find("design.special");
+    for (std::uint32_t r = 0; r < cells.rows; ++r) {
+        CHECK((cells.at(r, 0) == fuel.at(r + 1, 0) && cells.at(r, 1) == fuel.at(r + 1, 1)));
+    }
+    for (std::uint32_t r = 0; r < parts.rows; ++r) {
+        CHECK((parts.at(r, 0) == special.at(r, 19) && parts.at(r, 1) == special.at(r, 20)));
+    }
+}
+
+// Every check of a table that a mod's own limits do not cover names its number, so that the line of the author is
+// found.
+TEST_CASE("mods: numbers that do not go together are found in the mod (#1658)", "[mods][rules]") {
+    const RuleFile& base = *test::shipped_rules().numbers;
+    const auto today = [&](const char* table, std::uint32_t row, std::uint32_t col) {
+        return base.find(table)->at(row, col);
+    };
+    struct Bad {
+        std::string place;
+        std::int32_t value;
+    };
+    const std::vector<Bad> all{
+        {"combat.weapons.2.0", 6},
+        {"combat.weapons.2.1", 256},
+        {"combat.weapons.2.3", today("combat.weapons", 2, 4) + 1},
+        {"combat.weapons.2.4", today("combat.weapons", 2, 3) - 1},
+        {"combat.weapons.2.4", 30001},
+        {"combat.armour_bonus.3", -100},
+        {"leaders.level_start.1", 0},
+        {"leaders.skill.5.3", 0},
+        {"turn.crew_level_start.2", 0},
+        {"galaxy.size.1.0", 73},
+        {"galaxy.size.1.1", 1518},
+        {"galaxy.size.1.4", 1201},
+        {"galaxy.size.1.5", 31},
+        {"galaxy.nebula_count.1.0", 0},
+        {"galaxy.nebula_count.1.1", 4},
+        {"galaxy.placement.1.2", 6},
+        {"galaxy.size_limits.2", 2},
+        {"galaxy.size_limits.4", 9},
+        {"galaxy.advanced_gravity_factor.0.1", 0},
+        {"race.stat_amount.2.0", 2},
+        {"research.field.3.1", 1000},
+        {"research.app.3.0", 200},
+        {"research.app.3.1", 2},
+        {"research.app.3.2", 255},
+        {"design.ai_wish.3.2", 2},
+        {"design.ai_wish.3.1", 1000},
+        {"design.ai_devices.3.1", 2},
+        {"design.ai_devices.3.0", 1000},
+        {"ai.queue_tech.3.0", 49},
+        {"ai.queue_tech.3.5", 5},
+        {"newgame.race_custom.0.0", 9},
+    };
+    for (const Bad& bad : all) {
+        INFO(bad.place << " = " << bad.value);
+        // Another number on the line before, which has nothing to do with it.
+        const auto mine = test::read_mod(
+            mod_files("test.bad", "\"council.interval\": 20,\n\"" + bad.place + "\": " + std::to_string(bad.value)));
+        CHECK(mistake(mine).empty());
+        REQUIRE(mine.mod);
+        const Wish wish{mine.mod, mod("test.other", R"("economy.building_cost.7": 45)")};
+        const auto changed = mods::apply_mods(base, wish, {0, 1}, test::shipped_limits());
+        const auto read = content::game_rules_of(changed.numbers);
+        REQUIRE_FALSE(read.has_value());
+        const mods::Clash clash = mods::clash_of(read.error(), wish, {0, 1}, test::shipped_limits());
+        INFO(read.error());
+        CHECK(clash.mod == std::size_t{0});
+        CHECK(clash.problem.file == "rules/numbers.json");
+        CHECK(clash.problem.line == 2);
+        CHECK_FALSE(says(clash.problem.text.en, ".rules:"));  // the program's own file
+        CHECK(says(clash.problem.text.en, "'" + bad.place + "'"));
+    }
+    // A whole column of weights: any of them will do.
+    std::string zeros;
+    for (std::uint32_t r = 0; r < base.find("galaxy.climate_weights")->rows; ++r) {
+        zeros += std::string{r == 0 ? "" : ",\n"} + "\"galaxy.climate_weights." + std::to_string(r) + ".1\": 0";
+    }
+    const Wish wish{mod("test.zeros", zeros)};
+    const auto read = content::game_rules_of(mods::apply_mods(base, wish, {0}, test::shipped_limits()).numbers);
+    REQUIRE_FALSE(read.has_value());
+    CHECK(says(read.error(), "'galaxy.climate_weights.N.1'"));
+    CHECK(mods::clash_of(read.error(), wish, {0}, test::shipped_limits()).mod == std::size_t{0});
+    // Nobody's number: the sentence stays, without a line.
+    const auto nobody = mods::clash_of("x.rules:3: 'council.interval': no", wish, {0}, test::shipped_limits());
+    CHECK_FALSE(nobody.mod);
+    CHECK(nobody.problem.line == 0);
+    CHECK(says(nobody.problem.text.en, "do not go together: 'council.interval': no"));
+}
