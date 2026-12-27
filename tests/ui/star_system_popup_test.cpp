@@ -378,6 +378,13 @@ TEST_CASE("planet choice: a click picks any body, CLOSE and Escape close, the qu
     CHECK(closed == 2);
     CHECK(choice.tick().kind == ui::Transition::Kind::stay);
     choice.finish(ui::Transition::pop());
+    // Settled already: what is pressed before the box has gone neither gives up nor picks another planet (#1537).
+    CHECK(choice.handle(esc).kind == ui::Transition::Kind::stay);
+    CHECK(choice.handle(click).kind == ui::Transition::Kind::stay);  // CLOSE
+    click.pos = {kOrigin.x + 50, kOrigin.y + 120};
+    CHECK(choice.handle(click).kind == ui::Transition::Kind::stay);
+    CHECK(picked.size() == 2);
+    CHECK(closed == 2);
     CHECK(choice.tick().kind == ui::Transition::Kind::pop);
     CHECK(choice.tick().kind == ui::Transition::Kind::stay);  // once
 }

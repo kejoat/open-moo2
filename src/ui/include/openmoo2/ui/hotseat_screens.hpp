@@ -233,6 +233,9 @@ private:
 };
 [[nodiscard]] Expected<MultiplayerArt, std::string> load_multiplayer_art(
     Assets& assets, std::uint8_t banner = 0);  // the colour number of the player whose name stands there
+// The same for the call to the computer, which hides a game and so must always come: what is missing is left out
+// (black instead of the console).
+[[nodiscard]] MultiplayerArt load_hand_over_art(Assets& assets, std::uint8_t banner = 0);
 
 // The box between two turns where the next human clicks their own line.
 class NextPlayerScreen final : public Screen {

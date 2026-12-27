@@ -1777,6 +1777,9 @@ PlanetChoiceScreen::PlanetChoiceScreen(std::shared_ptr<const StarSystemPopupArt>
 
 // Escape or CLOSE gives up; a click on a planet picks its orbit.
 Transition PlanetChoiceScreen::handle(const InputEvent& event) {
+    if (next_.kind != Transition::Kind::stay) {
+        return Transition::stay();  // a planet is settled already, the box goes with the next tick
+    }
     if (event.type == InputEvent::Type::mouse_move) {
         hover_ = popup_hover_at(*art_, origin_, event.pos, hover_);
         return Transition::stay();
