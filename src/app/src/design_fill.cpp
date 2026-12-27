@@ -126,7 +126,7 @@ DesignFillReport fill_free_designs(Session& session) {
 int best_production(const sim::ColoniesListView& colonies) noexcept {
     int best = 0;
     for (const sim::ColoniesListRow& row : colonies.rows) {
-        best = std::max(best, int{row.industry});
+        best = std::max(best, int{row.industry} - row.view.production[1].spent);  // the upkeep builds nothing (#1706)
     }
     return best;
 }
