@@ -441,18 +441,22 @@ TEST_CASE("player view: in the Remake the letters of a name tell of no empire th
         return sim::galaxy_view(g, 0, {.unmet_hidden = hidden}).stars.front().outposts_only;
     };
     // An outpost of an empire he knows, and a colony of one nobody has met.
-    g.galaxy.stars = {{.name = "Aa", .explored_by = 1, .colonies = {0, 1}, .outposts_only = true, .outposts = {0, 1}}};
+    g.galaxy.stars = {{.name = "Aa", .colonies = {0, 1}, .outposts_only = true, .outposts = {0, 1}}};
     CHECK(small(false));
     CHECK(small(true));
     g.galaxy.stars.front().colonies[2] = 1;
     g.galaxy.stars.front().outposts_only = false;
     CHECK_FALSE(small(false));  // Classic: as the original
     CHECK(small(true));
-    // Only an outpost of the unmet one: nothing is told either.
-    g.galaxy.stars.front() = {
-        .name = "Aa", .explored_by = 1, .colonies = {0, 0, 1}, .outposts_only = true, .outposts = {0, 0, 1}};
+    g.galaxy.stars.front().explored_by = 1;  // the window of a star he has explored shows him the colony
+    CHECK_FALSE(small(true));
+    // Only an outpost of the unmet one: nothing is told either, unless he has been there.
+    g.galaxy.stars.front() = {.name = "Aa", .colonies = {0, 0, 1}, .outposts_only = true, .outposts = {0, 0, 1}};
     CHECK(small(false));
     CHECK_FALSE(small(true));
+    g.galaxy.stars.front().explored_by = 1;
+    CHECK(small(true));
+    g.galaxy.stars.front().explored_by = 0;
     // Who sees everything knows of it.
     g.empires[0].all_seeing = true;
     CHECK(small(true));
