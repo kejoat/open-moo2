@@ -210,9 +210,14 @@ std::optional<std::string> value_of(const Placeholder& p, const TextContext& c) 
 void Texts::read(std::string_view language, std::string_view json, std::string_view file,
                  std::vector<Problem>& problems) {
     const std::size_t before = problems.size();
-    const auto problem = [&](std::uint32_t line, std::string text) {
+    const auto problem = [&](std::uint32_t line, std::string text, Fault fault = Fault::none,
+                             std::vector<std::string> values = {}) {
         if (room_for(problems, false)) {
-            problems.push_back({.file = std::string{file}, .line = line, .text = std::move(text)});
+            problems.push_back({.file = std::string{file},
+                                .line = line,
+                                .text = std::move(text),
+                                .fault = fault,
+                                .values = std::move(values)});
         }
     };
     if (!is_language(language)) {
@@ -220,7 +225,8 @@ void Texts::read(std::string_view language, std::string_view json, std::string_v
         return;
     }
     if (json.size() > kMaxTextFile) {
-        problem(0, std::format("the file has {} bytes, at most {} are allowed", json.size(), kMaxTextFile));
+        problem(0, std::format("the file has {} bytes, at most {} are allowed", json.size(), kMaxTextFile),
+                Fault::file_too_large, {std::to_string(json.size()), std::to_string(kMaxTextFile)});
         return;
     }
     const JsonParseResult parsed = parse_json(json);
@@ -239,7 +245,8 @@ void Texts::read(std::string_view language, std::string_view json, std::string_v
             problem(m.value.line, std::format("the key \"{}\" must have small letters, digits, _ and dots only",
                                               log::untrusted(m.key, 60)));
         } else if (!m.value.is_string() || utf8_length(m.value.string) > kMaxTextLength) {
-            problem(m.value.line, std::format("{} must be a text of at most {} characters", m.key, kMaxTextLength));
+            problem(m.value.line, std::format("{} must be a text of at most {} characters", m.key, kMaxTextLength),
+                    Fault::text_too_long, {m.key, std::to_string(kMaxTextLength)});
         } else if (std::ranges::any_of(m.value.string, [](char c) {
                        return (static_cast<unsigned char>(c) < 0x20U && c != '\n') || c == 0x7F;
                    })) {
@@ -337,7 +344,9 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
                              .line = texts.line(p.name, language),
                              .station = s.id,
                              .text = std::format("the name \"{}\" of the place {} ({}) {}", log::untrusted(name, 60),
-                                                 p.id, p.name, fault)});
+                                                 p.id, p.name, fault),
+                             .fault = Fault::star_name,
+                             .values = {name, p.id, std::to_string(kStarNameLetters)}});
                 }
             }
         }
@@ -356,7 +365,9 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
                          .line = texts.line(key, language),
                          .station = std::string{station},
                          .text = std::format("the name {} has {} characters, only the first {} are shown", key, letters,
-                                             longest)});
+                                             longest),
+                         .fault = Fault::name_cut,
+                         .values = {key, std::to_string(letters), std::to_string(longest)}});
             }
         }
     };
@@ -378,7 +389,9 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
                          .file = file,
                          .station = use.station,
                          .text = std::format("the text {} is missing{}", use.key,
-                                             needed ? "" : "; the one of the default language is shown")});
+                                             needed ? "" : "; the one of the default language is shown"),
+                         .fault = needed ? Fault::text_missing : Fault::translation_missing,
+                         .values = {use.key, language}});
             }
         }
     }
@@ -390,7 +403,9 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
                 {.warning = true,
                  .file = std::format("text/{}.json", language),
                  .station = station,
-                 .text = std::format("the text {} has the unknown placeholder {{{}}}", key, log::untrusted(name, 60))});
+                 .text = std::format("the text {} has the unknown placeholder {{{}}}", key, log::untrusted(name, 60)),
+                 .fault = Fault::unknown_placeholder,
+                 .values = {key, name}});
         }
     };
     std::map<std::string, KeyNames> read;

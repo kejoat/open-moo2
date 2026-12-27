@@ -1,0 +1,354 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Making and renaming ids (ids.hpp). Which member of a part names which kind of id stands in kUses, once for all.
+#include "openmoo2/editor/ids.hpp"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <optional>
+#include <span>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/campaign/campaign.hpp"
+
+namespace openmoo2::editor {
+namespace {
+
+constexpr std::string_view kMain = "campaign.json", kStations = "nodes";
+
+// Where a kind of id stands: in the "id" of the parts of `list`, and in the members `uses` of any part of its map.
+struct Use {
+    IdKind kind;
+    std::string_view list;
+    std::array<std::string_view, 3> uses;
+    std::string_view placeholder;  // {empire:rival} in a text
+    [[nodiscard]] bool names(std::string_view member) const noexcept {
+        return !member.empty() && std::ranges::find(uses, member) != uses.end();
+    }
+};
+constexpr std::array<Use, 10> kUses{{
+    {IdKind::station, kStations, {"to", "map_of", ""}, ""},
+    {IdKind::variable, "variables", {"variable", "", ""}, "counter"},
+    {IdKind::empire, "empires", {"who", "whom", "from"}, "empire"},
+    {IdKind::place, "places", {"place", "look_at", ""}, "place"},
+    {IdKind::goal, "goals", {"goal", "", ""}, ""},
+    {IdKind::design, "designs", {"design", "", ""}, ""},
+    {IdKind::group, "", {"group", "", ""}, ""},
+    {IdKind::failure, "failures", {"", "", ""}, ""},
+    {IdKind::trigger, "triggers", {"", "", ""}, ""},
+    {IdKind::guide_step, "steps", {"", "", ""}, ""},
+}};
+const Use& use_of(IdKind kind) noexcept {
+    return kUses[static_cast<std::size_t>(kind) % kUses.size()];
+}
+bool is_global(IdKind kind) noexcept {
+    return kind == IdKind::station || kind == IdKind::variable;
+}
+
+std::string_view string_in(const JsonValue& v, std::string_view key) noexcept {
+    const JsonValue* m = v.find(key);
+    return m != nullptr && m->is_string() ? std::string_view{m->string} : std::string_view{};
+}
+
+std::span<const JsonValue> stations_of(const Document& d) {
+    const JsonValue* list = d.find(Path{std::string{kMain}, std::string{kStations}});
+    return list == nullptr ? std::span<const JsonValue>{} : std::span<const JsonValue>{list->items};
+}
+
+// The way to the list that holds the parts of a kind, for a group of ships to its map; empty = there is no such map.
+Path list_path(const Document& d, IdKind kind, std::string_view station) {
+    Path path{std::string{kMain}};
+    if (!is_global(kind)) {
+        const auto stations = stations_of(d);
+        const auto found = std::ranges::find_if(stations, [&](const auto& s) { return string_in(s, "id") == station; });
+        if (found == stations.end()) {
+            return {};
+        }
+        path.emplace_back(std::string{kStations});
+        path.emplace_back(static_cast<std::size_t>(found - stations.begin()));
+        if (kind == IdKind::guide_step) {
+            path.emplace_back(std::string{"guide"});
+        }
+    }
+    if (kind != IdKind::group) {
+        path.emplace_back(std::string{use_of(kind).list});
+    }
+    return path;
+}
+
+// Calls `use(member, path)` for every member below a value that is a string.
+template <class F>
+void each_string(const JsonValue& v, Path& path, F&& use) {
+    for (std::size_t i = 0; i < v.items.size(); ++i) {
+        path.emplace_back(i);
+        each_string(v.items[i], path, use);
+        path.pop_back();
+    }
+    for (const JsonMember& m : v.members) {
+        path.emplace_back(m.key);
+        if (m.value.is_string()) {
+            use(m, path);
+        }
+        each_string(m.value, path, use);
+        path.pop_back();
+    }
+}
+
+// A part of a text and what stands there instead.
+struct Swap {
+    std::string from, to;
+};
+std::string swapped(std::string text, const std::optional<Swap>& swap) {
+    for (std::size_t at = 0; swap && (at = text.find(swap->from, at)) != std::string::npos; at += swap->to.size()) {
+        text.replace(at, swap->from.size(), swap->to);
+    }
+    return text;
+}
+
+// The commands that rename an id, collected from the whole document.
+class Renaming {
+public:
+    Renaming(const Document& d, IdKind kind, std::string_view station, std::string_view from, std::string_view to)
+        : d_(d), kind_(kind), use_(use_of(kind)), station_(station), from_(from), to_(to) {}
+
+    std::vector<Command> commands() {
+        the_part();
+        the_uses();
+        the_start();
+        the_texts();
+        return std::move(out_);
+    }
+
+private:
+    void set(Path at, std::string_view text) { out_.push_back(set_value(std::move(at), text_value(text))); }
+
+    // A value that names the id: by itself, or as the front or the back of "map/place".
+    void rename(const std::string& value, const Path& at) {
+        const std::size_t slash = value.find('/');
+        if (value == from_) {
+            set(at, to_);
+        } else if (slash == std::string::npos) {
+            return;
+        } else if (kind_ == IdKind::place && value.substr(0, slash) == station_ && value.substr(slash + 1) == from_) {
+            set(at, value.substr(0, slash + 1) + to_);
+        } else if (kind_ == IdKind::station && value.substr(0, slash) == from_) {
+            set(at, to_ + value.substr(slash));
+        }
+    }
+
+    // Its own "id".
+    void the_part() {
+        if (kind_ == IdKind::group) {
+            return;
+        }
+        const Path list = list_path(d_, kind_, station_);
+        const std::span<const JsonValue> parts{d_.find(list)->items};
+        for (std::size_t i = 0; i < parts.size(); ++i) {
+            if (string_in(parts[i], "id") == from_) {
+                Path at = list;
+                at.emplace_back(i);
+                at.emplace_back(std::string{"id"});
+                set(std::move(at), to_);
+            }
+        }
+    }
+
+    // Who names it: a station and a variable are named everywhere, a part of a map on its map, and a place of another
+    // one as "map/place".
+    void the_uses() {
+        const auto stations = stations_of(d_);
+        for (std::size_t i = 0; i < stations.size(); ++i) {
+            const bool here = string_in(stations[i], "id") == station_;
+            Path at{std::string{kMain}, std::string{kStations}, i};
+            each_string(stations[i], at, [&](const JsonMember& m, const Path& where) {
+                if (here && m.key == "to") {
+                    behind_.insert(m.value.string);
+                }
+                const bool afar = (kind_ == IdKind::place || kind_ == IdKind::station) && m.key == "place" &&
+                                  m.value.string.find('/') != std::string::npos;
+                if (((here || is_global(kind_)) && use_.names(m.key)) || afar) {
+                    rename(m.value.string, where);
+                }
+            });
+        }
+    }
+    void the_start() {
+        Path at{std::string{kMain}, std::string{"start"}};
+        const JsonValue* start = d_.find(at);
+        if (kind_ != IdKind::station || start == nullptr) {
+            return;
+        }
+        if (start->is_string()) {
+            rename(start->string, at);
+        }
+        each_string(*start, at, [&](const JsonMember& m, const Path& where) {
+            if (m.key == "to") {
+                rename(m.value.string, where);
+            }
+        });
+    }
+
+    // The placeholders: of a part of a map in the texts that its map and the endings behind it show, else in all.
+    void the_texts() {
+        std::optional<Swap> direct, afar;
+        if (!use_.placeholder.empty()) {
+            direct = Swap{std::format("{{{}:{}}}", use_.placeholder, from_),
+                          std::format("{{{}:{}}}", use_.placeholder, to_)};
+        }
+        if (kind_ == IdKind::place) {
+            afar = Swap{std::format("{{place:{}/{}}}", station_, from_), std::format("{{place:{}/{}}}", station_, to_)};
+        } else if (kind_ == IdKind::station) {
+            afar = Swap{std::format("{{place:{}/", from_), std::format("{{place:{}/", to_)};
+        }
+        std::set<std::string_view> shown;  // the texts of these stations
+        for (const JsonValue& s : stations_of(d_)) {
+            const std::string_view id = string_in(s, "id");
+            if (id == station_ || (behind_.contains(id) && string_in(s, "kind") == "ending")) {
+                Path at;
+                each_string(s, at, [&](const JsonMember& m, const Path&) { shown.insert(m.value.string); });
+            }
+        }
+        for (const std::string& name : d_.file_names()) {
+            const JsonValue* texts = d_.find(Path{name});
+            if (name == kMain || texts == nullptr) {
+                continue;
+            }
+            for (const JsonMember& m : texts->members) {
+                std::string text = swapped(m.value.string, afar);
+                if (kind_ == IdKind::variable || shown.contains(m.key)) {
+                    text = swapped(std::move(text), direct);
+                }
+                if (m.value.is_string() && text != m.value.string) {
+                    set(Path{name, m.key}, text);
+                }
+            }
+        }
+    }
+
+    const Document& d_;
+    IdKind kind_;
+    const Use& use_;
+    std::string station_, from_, to_;
+    std::set<std::string_view> behind_{};  // the stations a way of this map leads to
+    std::vector<Command> out_{};
+};
+
+}  // namespace
+
+std::string id_from(std::string_view words, const Ids& taken) {
+    struct Letter {
+        std::string_view sign, instead;
+    };
+    constexpr std::array<Letter, 7> kUmlauts{{{"\u00E4", "ae"},
+                                              {"\u00F6", "oe"},
+                                              {"\u00FC", "ue"},
+                                              {"\u00DF", "ss"},
+                                              {"\u00C4", "ae"},
+                                              {"\u00D6", "oe"},
+                                              {"\u00DC", "ue"}}};
+    std::string id;
+    for (std::size_t i = 0; i < words.size() && id.size() <= campaign::kMaxIdLength; ++i) {
+        const char c = words[i];
+        const auto umlaut =
+            std::ranges::find_if(kUmlauts, [&](const Letter& u) { return words.substr(i).starts_with(u.sign); });
+        if (umlaut != kUmlauts.end()) {
+            id += umlaut->instead;
+            i += umlaut->sign.size() - 1;
+        } else if (c >= 'A' && c <= 'Z') {
+            id += static_cast<char>(c - 'A' + 'a');
+        } else if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
+            id += c;
+        } else if (c != '\'' && !id.empty() && id.back() != '_') {
+            id += '_';
+        }
+    }
+    // It begins with a letter, whatever the words are.
+    if (id.empty() || id.front() < 'a' || id.front() > 'z') {
+        id.insert(0, id.empty() ? "part" : "n");
+    }
+    const auto cut = [](std::string text, std::size_t most) {
+        text.resize(std::min(text.size(), most));
+        while (text.size() > 1 && text.back() == '_') {
+            text.pop_back();
+        }
+        return text;
+    };
+    std::string out = cut(id, campaign::kMaxIdLength);
+    for (std::size_t n = 2; taken.contains(out); ++n) {
+        const std::string number = std::format("_{}", n);
+        out = cut(id, campaign::kMaxIdLength - number.size()) + number;
+    }
+    return out;
+}
+
+std::string shown_id(std::string_view id) {
+    std::string out{id};
+    std::ranges::replace(out, '_', ' ');
+    return out;
+}
+
+Ids ids_of(const Document& document, IdKind kind, std::string_view station) {
+    Ids out;
+    Path path = list_path(document, kind, station);
+    const JsonValue* list = path.empty() ? nullptr : document.find(path);
+    if (list == nullptr) {
+        return out;
+    }
+    if (kind == IdKind::group) {  // a group is there because an effect makes it
+        each_string(*list, path, [&](const JsonMember& m, const Path&) {
+            if (use_of(kind).names(m.key)) {
+                out.insert(m.value.string);
+            }
+        });
+        return out;
+    }
+    for (const JsonValue& part : list->items) {
+        if (const std::string_view id = string_in(part, "id"); !id.empty()) {
+            out.emplace(id);
+        }
+    }
+    return out;
+}
+
+ChangeResult rename_id(Document& document, IdKind kind, std::string_view station, std::string_view from,
+                       std::string_view to) {
+    const Ids ids = ids_of(document, kind, station);
+    if (!ids.contains(from)) {
+        return Unexpected{std::format("there is no {}", from)};
+    }
+    if (from == to) {
+        return std::monostate{};
+    }
+    if (!campaign::is_id(to) || ids.contains(to)) {
+        return Unexpected{std::format("{} {}", to, ids.contains(to) ? "is taken" : "is no id")};
+    }
+    // Tried on a copy: nothing is left of a renaming that the game does not like.
+    Document trial = document;
+    if (auto done = trial.change(std::format("{} is called {}", shown_id(from), shown_id(to)),
+                                 Renaming{document, kind, station, from, to}.commands());
+        !done) {
+        return done;
+    }
+    const std::vector<Finding> before = document.check(), after = trial.check();
+    const auto count = [](const std::vector<Finding>& list, bool warning) {
+        return std::ranges::count_if(list, [&](const Finding& f) { return f.problem.warning == warning; });
+    };
+    for (const bool warning : {false, true}) {
+        if (count(after, warning) <= count(before, warning)) {
+            continue;
+        }
+        const auto fresh = std::ranges::find_if(after, [&](const Finding& f) {
+            return f.problem.warning == warning && std::ranges::none_of(before, [&](const Finding& old) {
+                       return old.problem.file == f.problem.file && old.problem.text == f.problem.text;
+                   });
+        });
+        return Unexpected{fresh == after.end() ? std::string{"the campaign would have one mistake more"}
+                                               : fresh->problem.sentence()};
+    }
+    document = std::move(trial);
+    return std::monostate{};
+}
+
+}  // namespace openmoo2::editor

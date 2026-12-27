@@ -417,7 +417,7 @@ private:
             (void)std::from_chars(token.data(), token.data() + token.size(), out.integer);
         } else {
             out.type = JsonValue::Type::number;
-            out.string = token.substr(0, 40);
+            out.string = token;  // whole: who writes the file again must not cut it
         }
         return true;
     }

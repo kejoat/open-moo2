@@ -17,9 +17,11 @@
 #include <vector>
 
 #include "openmoo2/campaign/condition.hpp"
+#include "openmoo2/campaign/fault.hpp"
 #include "openmoo2/campaign/guide.hpp"
 #include "openmoo2/campaign/start.hpp"
 #include "openmoo2/core/expected.hpp"
+#include "openmoo2/core/json.hpp"
 #include "openmoo2/sim/mission.hpp"
 
 namespace openmoo2::campaign {
@@ -35,7 +37,8 @@ inline constexpr std::size_t kMaxStations = 200, kMaxVariables = 256, kMaxLinks 
                              kMaxDesigns = 40, kMaxGroups = 64;
 inline constexpr std::size_t kMaxIdLength = 40, kMaxKeyLength = 120;
 inline constexpr std::int64_t kMaxNumber = 1'000'000'000;
-inline constexpr std::size_t kMaxProblems = 50;  // so many mistakes and so many warnings are told
+inline constexpr std::size_t kMaxTextFile = std::size_t{1024} * 1024;  // campaign.json and each file of texts
+inline constexpr std::size_t kMaxProblems = 50;                        // so many mistakes and so many warnings are told
 
 // ---- the model; `line` = the line in campaign.json ----
 
@@ -220,6 +223,9 @@ struct Problem {
     std::string station{};
     std::string text{};
     std::string text_de{};  // empty = there is only the English one
+    // The same for a program: what an author can cause in the editor, and the values of the sentence.
+    Fault fault = Fault::none;
+    std::vector<std::string> values{};
     // "campaign.json, line 12, station first: ..."
     [[nodiscard]] std::string sentence(bool german = false) const;
 };
@@ -235,6 +241,15 @@ enum class FilesFrom : std::uint8_t { author, save };
 // Reads and checks campaign.json. The texts are checked separately (texts.hpp).
 [[nodiscard]] ReadResult read_campaign(std::string_view json, std::string_view file = "campaign.json",
                                        FilesFrom from = FilesFrom::author);
+
+// Whether the text can be the id of a station, an empire, a goal ...
+[[nodiscard]] bool is_id(std::string_view text) noexcept;
+
+// The numbers of "format_version"; nullopt when it is not there or not like "1.0".
+struct FormatVersion {
+    int major = 0, minor = 0;
+};
+[[nodiscard]] std::optional<FormatVersion> format_version(const JsonValue& file);
 
 // All text keys the campaign uses, each once, with the line of the first use.
 struct TextUse {
