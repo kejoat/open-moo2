@@ -993,6 +993,9 @@ TEST_CASE(
     "(#1830, #1831)",
     "[ui][planets]") {
     sim::PlanetsListView view = crowd(6);
+    for (sim::PlanetsListPlanet& p : view.planets) {
+        p.food = 0;  // every planet is hostile
+    }
     view.colony_ship = true;
     view.outpost_ship = true;
     view.ships = {waiting(8, 1, 1), waiting(9, 4, 1)};
@@ -1002,14 +1005,9 @@ TEST_CASE(
         screen->set_keep_send_choice(repaired);
         screen->handle(key(ui::Key::character, 'o'));
         REQUIRE(screen->state().ship_button == 1);
-        // The restrictions one by one until the list is empty, then the last one off again.
-        char last = 0;
-        for (char k = '1'; k <= '5' && !screen->state().list.order.empty(); ++k) {
-            screen->handle(key(ui::Key::character, k));
-            last = k;
-        }
+        screen->handle(key(ui::Key::character, '3'));  // without hostile ones: none is left
         REQUIRE(screen->state().list.order.empty());
-        screen->handle(key(ui::Key::character, last));
+        screen->handle(key(ui::Key::character, '3'));
         REQUIRE_FALSE(screen->state().list.order.empty());
         CHECK(screen->state().ship_button == (repaired ? 1 : 0));
 
