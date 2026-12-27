@@ -20,6 +20,7 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/sidecar.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
 
 using namespace openmoo2;
@@ -107,6 +108,17 @@ TEST_CASE("seats: a report names the spies the turn began with, not those just s
     ++next->header.stardate_x10;
     s.save = std::move(next);
     CHECK(told(s) == 7);
+}
+
+TEST_CASE("seats: after turn 30,535 the spies just sent are left out as well (#1521, #1464)", "[app][hotseat]") {
+    app::Session s = game(save::SidecarMode::modern);
+    auto late = std::make_shared<save::SaveFile>(*s.save);
+    late->header.raw[save::kStardateHighOffset] = 1;
+    REQUIRE(save::full_stardate(*late) > 0xFFFF);
+    s.save = std::move(late);
+    send(s, 1, 0, 4);
+    REQUIRE(save::full_stardate(*s.save) > 0xFFFF);
+    CHECK(told(s) == 3);
 }
 
 TEST_CASE("seats: Classic and a game of one person name the spies as they are", "[app][hotseat]") {
