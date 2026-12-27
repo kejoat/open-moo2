@@ -3,6 +3,7 @@
 // A turn, an order or a new game never goes on without a file of the game data (#541): an error names the file, the
 // game stays as it was, and the next try works when the file is back. Made-up data; the [data] test takes files away
 // from a copy of the player's own (MOO2_LBX_DIR), below local/tmp of this checkout.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <memory>
@@ -18,6 +19,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/edition.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
@@ -373,6 +375,7 @@ TEST_CASE("app: no missing file of the player's data changes the game (#541)", "
             CHECK((without.bytes == whole.bytes));
         } else {
             CHECK(app::data_file_of(without.error) == name);
+            CHECK(std::ranges::find(content::needed_files(), name) != content::needed_files().end());  // #1442
             ++needed;
         }
     }

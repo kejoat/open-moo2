@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <string_view>
 
@@ -209,6 +210,38 @@ TEST_CASE("headless run of the test picture: scripted Escape ends it, screenshot
     CHECK(std::filesystem::exists(dir / "t1.png"));
     CHECK(std::filesystem::file_size(dir / "t1.png") > 100);
     CHECK_FALSE(std::filesystem::exists(dir / "t50.png"));  // the program had quit at tick 3
+}
+
+// The data have archives, but not the one of the main menu.
+TEST_CASE("headless run with a game that has no main menu says so instead of the test picture (#1442)",
+          "[app][input-script]") {
+    const auto dir = test::unique_root("openmoo2-no-menu");
+    std::filesystem::create_directories(dir / "data");
+    write_text(dir / "script.txt", "at 9 key escape\n");
+    const auto picture = [&dir](const std::string& name, bool with_data) {
+        app::Options o;
+        o.rules_dir = own_rules();
+        o.headless = true;
+        o.mute = true;
+        o.skip_intro = true;
+        o.window_size = {640, 480};
+        o.data_dir = (dir / "data").string();
+        if (with_data) {
+            write_text(dir / "data" / "FONTS.LBX", std::string("\0\0\xAD\xFE\0\0\0\0\x0C\0\0\0", 12));
+        }
+        o.input_script = (dir / "script.txt").string();
+        o.snap_at = {{5, (dir / name).string()}, {50, (dir / "late.png").string()}};
+        o.frames = 100;
+        CHECK(app::run(o) == 0);
+        std::ifstream in(dir / name, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    };
+    const std::string test_picture = picture("none.png", false);
+    const std::string told = picture("menu.png", true);
+    CHECK(test_picture.size() > 100);
+    CHECK(told.size() > 100);
+    CHECK(told != test_picture);
+    CHECK_FALSE(std::filesystem::exists(dir / "late.png"));  // Escape ends it
 }
 
 TEST_CASE("headless run without --frames ends after the last scripted tick", "[app][input-script]") {

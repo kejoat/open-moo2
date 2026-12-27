@@ -861,6 +861,13 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
         }
         plan.push_back({f.name, f.path, f.size, f.sha256.empty() ? hash_file(f.path) : f.sha256, f.known});
     }
+    std::set<std::string> not_there;  // of them those the source does not have at all (#1442)
+    for (const DamagedFile& f : d.damaged) {
+        if (f.code == kFileMissing) {
+            damaged_need.insert(f.name);
+            not_there.insert(f.name);
+        }
+    }
     const auto find_planned = [&](std::string_view name) {
         return std::ranges::find_if(plan, [&](const Planned& p) { return p.name == name; });
     };
@@ -966,10 +973,11 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                     repaired = true;
                     damaged_need.erase(name);
                     r.damaged_replaced.push_back(name);
-                    add_note({"note-damaged-taken",
+                    const bool missed = not_there.contains(name);
+                    add_note({missed ? "note-missing-taken" : "note-damaged-taken",
                               {name, primary.label, donor.label},
-                              std::format("{} was damaged in '{}' and was taken from '{}'", name, primary.label,
-                                          donor.label)});
+                              std::format("{} was {} in '{}' and was taken from '{}'", name,
+                                          missed ? "missing" : "damaged", primary.label, donor.label)});
                 }
                 if (official && lacking.contains(name)) {
                     taken.push_back(name);
@@ -1014,6 +1022,15 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
     }
     if (!damaged_need.empty()) {
         std::set<std::string> names = damaged_need;
+        if (!options.allow_unknown && std::ranges::includes(not_there, names)) {
+            throw ImportError(
+                "damaged-files",
+                std::format("'{}': {} file(s) are missing without which the game does not run ({}) and no other source "
+                            "has them; add a second source that does (for example the disc or another install) with "
+                            "--source",
+                            primary.label, names.size(), join_names(names)),
+                "needed-files-missing", {primary.label, std::to_string(names.size()), join_names(names)});
+        }
         if (!options.allow_unknown) {
             throw ImportError(
                 "damaged-files",

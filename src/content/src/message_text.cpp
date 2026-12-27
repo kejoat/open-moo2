@@ -6,6 +6,8 @@
 #include <array>
 #include <cstddef>
 
+#include "openmoo2/content/edition.hpp"
+
 namespace openmoo2::content {
 namespace {
 
@@ -81,6 +83,11 @@ constexpr std::array kGerman{
              "{0}: {1} Datei(en) sind beschädigt ({2}) und keine andere Quelle hat sie heil. Füge eine zweite Quelle "
              "hinzu, die diese Dateien unbeschädigt hat (zum Beispiel die Disc oder eine andere Installation); sie "
              "werden dann von dort genommen."},
+    Template{
+        "needed-files-missing",
+        "{0}: {1} Datei(en) fehlen, ohne die das Spiel nicht läuft ({2}), und keine andere Quelle hat sie. Füge eine "
+        "zweite Quelle hinzu, die sie hat (zum Beispiel die Disc oder eine andere Installation); sie werden dann "
+        "von dort genommen."},
     // Notes of a finished import.
     Template{"note-source-no-texts",
              "{0} enthält keine der noch fehlenden Textdateien ({1}); sie sind in dieser Quelle nicht vorhanden und "
@@ -120,6 +127,7 @@ constexpr std::array kGerman{
     Template{"note-patch-unfit",
              "{0} passt nicht zu: {1} (zum Beispiel weil der Kopie die Sprache des Patches fehlt); der Patch wurde "
              "nicht über deine Kopie gelegt."},
+    Template{"note-missing-taken", "{0} fehlte in {1} und wurde aus {2} genommen."},
     Template{"note-damaged-taken", "{0} war in {1} beschädigt und wurde aus {2} genommen."},
     Template{
         "note-files-missing",
@@ -195,6 +203,9 @@ std::string damage_reason(std::string_view code, UiLanguage language) {
     }
     if (code == "first-offset-in-table" || code == "offsets-out-of-order") {
         return de ? "das Inhaltsverzeichnis der Datei ist fehlerhaft" : "the file's table of contents is faulty";
+    }
+    if (code == kFileMissing) {
+        return de ? "die Datei fehlt" : "the file is missing";
     }
     return de ? "die Datei lässt sich nicht öffnen" : "the file cannot be opened";
 }
