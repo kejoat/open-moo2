@@ -64,12 +64,16 @@ std::array<int, 2> told_sides(const Session& session, const BattleQuestion& q) {
             return {q.attacker, invaded_empire(session, q)};
         case Kind::captured:
             return {q.attacker, -1};
+        case Kind::noncombat:
+            return {q.human, -1};
+        case Kind::film:
+            return {q.film.empire, -1};
         default:
             return {-1, -1};
     }
 }
 
-// The names of the technologies taken with a colony; how many they are when the data has no names.
+// The names of the technologies taken with a colony or from a guardian; how many they are when the data has no names.
 std::string captured_names(const Session& session, const std::vector<int>& techs) {
     constexpr std::size_t kFirstApplication = 83;  // the name list starts with the research fields
     const auto names = session.assets ? session.assets->tech_names()
@@ -90,6 +94,17 @@ std::string sentence(const Session& session, const BattleQuestion& q, const save
                      const std::string& place, int reader) {
     const bool german = session.language == Language::german;
     const auto tr = [&](std::string_view en, std::string_view de) { return std::string{german ? de : en}; };
+    if (q.kind == Kind::noncombat) {  // the turn does not say at which star
+        return tr("Your ships without weapons were lost to an attacker.",
+                  "Deine unbewaffneten Schiffe gingen an einen Angreifer verloren.");
+    }
+    if (q.kind == Kind::film) {
+        std::string text = tr("The guardian of the star is beaten.", "Der Wächter des Sterns ist besiegt.");
+        if (!q.film.techs.empty()) {
+            text += tr(" New technologies: ", " Neue Technologien: ") + captured_names(session, q.film.techs) + ".";
+        }
+        return q.film.officer ? text + tr(" An officer joins you.", " Ein Offizier schließt sich dir an.") : text;
+    }
     const sim::EmpireLayout& layout = sim::layout_for_slots(game.players.size());
     const auto side = [&](int p, bool after_von = false) {  // German: "von Monstern", but "gegen Monster"
         if (layout.empire(p)) {
@@ -167,7 +182,8 @@ MessageLog& log_of(Session& session, int empire) {
 // Which battle questions leave a line in the message log.
 bool leaves_log_line(const BattleQuestion& q) noexcept {
     return q.kind == Kind::attacked || q.kind == Kind::report || q.kind == Kind::bombed || q.kind == Kind::invasion ||
-           q.kind == Kind::captured;
+           q.kind == Kind::captured || q.kind == Kind::noncombat ||
+           (q.kind == Kind::film && q.film.kind == sim::BattleFilm::Kind::guardian_beaten);
 }
 
 // The colony and star a question is about.
