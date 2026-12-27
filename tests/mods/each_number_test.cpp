@@ -331,8 +331,8 @@ void begin(const Change& change, std::uint32_t k, Tally& tally) {
 // What the readers must not take, each alone: a number something is divided by.
 TEST_CASE("mods: a number that something is divided by is never 0", "[mods][rules]") {
     const auto refused = [](const std::string& table, std::size_t place) {
-        return test::shipped_limits().at(table).lowest > 0 ||
-               with_changes({{.table = table, .place = place, .value = 0}}) == nullptr;
+        const std::vector<Change> to_0{{.table = table, .place = place, .value = 0}};
+        return test::shipped_limits().at(table).lowest > 0 || with_changes(to_0) == nullptr;
     };
     for (std::size_t skill = 0; skill < sim::kLeaderSkillCount; ++skill) {
         INFO(skill);
