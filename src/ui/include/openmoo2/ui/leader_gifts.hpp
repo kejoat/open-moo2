@@ -34,7 +34,7 @@ struct GiftWords {
 [[nodiscard]] std::string gift_sign(const GiftWords& gifts);
 // The names in one sentence for the tooltip of the portrait (UTF-8); empty for none. `german_data`: the names are in
 // the letters of the German data.
-[[nodiscard]] std::string gift_tooltip(const GiftWords& gifts, bool german_data);
+[[nodiscard]] std::string gift_tooltip(const GiftWords& gifts, DataLanguage data);
 
 struct GiftPiece {
     std::int32_t x = 0;

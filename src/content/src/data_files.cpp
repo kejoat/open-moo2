@@ -3,12 +3,17 @@
 // The archives of the data folder, opened on first use and kept.
 #include "openmoo2/content/data_files.hpp"
 
+#include <algorithm>
+#include <array>
 #include <format>
 #include <mutex>
 #include <set>
 #include <system_error>
 #include <thread>
 
+#include "openmoo2/content/edition.hpp"
+#include "openmoo2/content/error.hpp"
+#include "openmoo2/content/importer.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/utf8.hpp"
@@ -69,6 +74,76 @@ std::optional<fs::path> DataFiles::file_path(std::string_view name) const {
         return std::nullopt;
     }
     return it->second;
+}
+
+namespace {
+
+// What the original of the copy in this folder starts in: an import has noted it or its edition says it, an installed
+// copy says it itself.
+std::optional<DataLanguage> original_language(const fs::path& dir) {
+    std::error_code ec;
+    if (!fs::is_regular_file(dir / kManifestName, ec)) {
+        return language_of_installed_copy(dir);
+    }
+    try {
+        const Manifest manifest = read_manifest(dir);
+        if (const auto own = data_language_of(manifest.original_language)) {
+            return own;
+        }
+        const EditionTable& table = builtin_edition_table();
+        const auto edition = std::ranges::find(table.profiles, manifest.edition_id, &EditionProfile::id);
+        return edition != table.profiles.end() ? data_language_of(edition->language_hint) : std::nullopt;
+    } catch (const ImportError& e) {
+        OPENMOO2_LOG_DEBUG("content", "the language of the original stays unknown: {}", log::untrusted(e.what()));
+        return std::nullopt;
+    }
+}
+
+}  // namespace
+
+HasFile DataFiles::has_file() const {
+    return [this](std::string_view name) { return paths_.contains(name); };  // the names are upper case
+}
+
+const LanguageAnswer& DataFiles::language_answer() const {
+    if (!language_) {
+        const HasFile there = has_file();
+        // Asked only when there is something to decide: the other answers read files.
+        std::size_t count = 0;
+        for (std::size_t n = 0; n < kDataLanguages; ++n) {
+            count += has_language(there, static_cast<DataLanguage>(n)) ? std::size_t{1} : std::size_t{0};
+        }
+        const bool alone = count < 2;
+        language_ = language_of_data(there, chosen_language_, alone ? std::nullopt : original_language(dir_),
+                                     alone ? std::string{} : computer_language());
+        constexpr std::array<std::string_view, 4> kReasons{"chosen", "as the original of this copy", "as the computer",
+                                                           "the first one there"};
+        OPENMOO2_LOG_INFO("content", "language of the game data: {} ({}), {} there",
+                          data_language_word(language_->language).code,
+                          kReasons[static_cast<std::size_t>(language_->reason)], count);
+        if (chosen_language_ != DataLanguage::automatic && chosen_language_ != language_->language) {
+            OPENMOO2_LOG_WARN("content", "the game data have no texts in '{}', the language that was chosen",
+                              data_language_word(chosen_language_).code);
+        }
+    }
+    return *language_;
+}
+
+DataLanguage DataFiles::language() const {
+    return language_answer().language;
+}
+
+LanguageReason DataFiles::language_reason() const {
+    return language_answer().reason;
+}
+
+void DataFiles::choose_language(DataLanguage chosen) {
+    chosen_language_ = chosen;
+    language_.reset();
+}
+
+std::vector<DataLanguage> DataFiles::languages() const {
+    return languages_to_choose(has_file());
 }
 
 Expected<std::shared_ptr<const formats::LbxArchive>, std::string> DataFiles::archive(std::string_view name) {

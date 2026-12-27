@@ -8,11 +8,12 @@
 namespace openmoo2::app {
 
 std::optional<std::string> game_start_texts_notice(const std::filesystem::path& data_dir, bool classic,
-                                                   Language played) {
-    if (!classic || played != Language::english) {
+                                                   DataLanguage played, Language words) {
+    if (!classic) {
         return std::nullopt;
     }
-    return content::peek_classic_texts_warning(data_dir, content::UiLanguage::en);
+    return content::peek_classic_texts_warning(
+        data_dir, words == Language::german ? content::UiLanguage::de : content::UiLanguage::en, played);
 }
 
 }  // namespace openmoo2::app

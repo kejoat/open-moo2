@@ -383,7 +383,8 @@ TEST_CASE("missing: a game imported before starts without a file that is read la
     CHECK(c::data_state(data, false) == c::DataState::incomplete);
     // What the player reads instead.
     const auto told = [](const std::set<std::string_view>& gone, Language language) {
-        return app::late_files_text(c::late_files_missing([&gone](std::string_view n) { return !gone.contains(n); }),
+        return app::late_files_text(c::late_files_missing([&gone](std::string_view n) { return !gone.contains(n); },
+                                                          openmoo2::DataLanguage::german),
                                     language);
     };
     CHECK(told({}, Language::english).empty());
@@ -401,7 +402,9 @@ TEST_CASE("missing: which files are needed depends on the version and the langua
           "[content][damage]") {
     std::set<std::string, std::less<>> have;
     const auto missing = [&have] {
-        return c::needed_files_missing([&have](std::string_view name) { return have.contains(name); });
+        const auto there = [&have](std::string_view name) { return have.contains(name); };
+        const auto language = c::language_of_data(there, openmoo2::DataLanguage::automatic, {}, "").language;
+        return c::needed_files_missing(there, language);
     };
     for (const std::string_view name : c::needed_files()) {
         have.emplace(name);

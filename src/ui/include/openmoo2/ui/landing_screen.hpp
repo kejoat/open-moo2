@@ -57,11 +57,11 @@ struct LandingFacts {
     std::uint8_t gravity = 1;   // planet byte +6
     std::uint8_t special = 0;   // planet byte +15; 0 = none (no line)
     std::int32_t max_population = 0;  // the owner's limit on the planet (the original's max population routine)
+    bool comma = false;  // Italian data: a comma between size and climate, a format of the original's program (#1565)
 };
 
 // The title and the facts in the original's order and formats (E strings 0xE5; 0x28, 0x2D, 0x1F, 0x176, the gravity
-// word and, for a special, 0x46 with its word), from the player's own E strings. (The original takes a fixed "%s %s"
-// instead of 0x2D for the Italian data; the remake's Italian E strings are not checked.)
+// word and, for a special, 0x46 with its word), from the player's own E strings.
 [[nodiscard]] LandingTexts landing_texts(const formats::StringTable& e_strings, const LandingFacts& facts);
 
 // The pictures of a landing scene.

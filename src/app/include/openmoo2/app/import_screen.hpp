@@ -34,6 +34,10 @@ struct ImportScreenHost {
     // Accessibility (#297), offered on the first start: with `keep_access` set, the page after the import shows the
     // switches (starting at `access`) and hands every change over.
     AccessSettings access{};
+    // The language of the game's texts: with `keep_data_language` set, the page after the import has a button for it
+    // when the copy has several, and hands every choice over (#1565).
+    DataLanguage data_language = DataLanguage::automatic;
+    std::function<void(DataLanguage)> keep_data_language{};
     std::function<void(const AccessSettings&)> keep_access{};
 };
 
@@ -47,6 +51,7 @@ enum class ImportButton : std::uint8_t {
     import_now,
     quit,
     start,
+    texts,  // after the import, when the copy has several languages: the next one
     back,
     cancel,
     stop_check  // while a copy is being checked: stops the check
@@ -107,6 +112,8 @@ public:
     [[nodiscard]] std::vector<ShownButton> buttons() const;
     // The text the detail box shows at the moment, as it is wrapped.
     [[nodiscard]] std::vector<std::string> detail_lines() const;
+    // The language the game's texts will have (only after an import).
+    [[nodiscard]] DataLanguage texts_language() const;
     // True on the page that shows the accessibility switches.
     [[nodiscard]] bool offers_access() const noexcept;
 
@@ -114,6 +121,8 @@ private:
     // What a button or key does.
     ui::Transition press(ImportButton button);
     ui::Transition leave();
+    // Takes the next language of the game's texts and keeps it.
+    void next_texts_language();
     // Line 0 goes to the next kind of colour blindness, the others flip a switch.
     void flip_access(std::size_t line);
     [[nodiscard]] std::string detail_text() const;

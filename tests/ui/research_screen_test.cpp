@@ -77,7 +77,7 @@ TEST_CASE("research box: texts come from the data's tech names, messages and E s
     CHECK(ui::research_roman_numeral(21).empty());
     CHECK(ui::research_unit_text(0) == "RP");
     CHECK(ui::research_unit_text(1) == "FP");
-    CHECK(ui::research_unit_text(4) == "PP");
+    CHECK(ui::research_unit_text(4) == "PR");
 }
 
 TEST_CASE("research box: a missing picture or text is an error naming it", "[ui][research]") {

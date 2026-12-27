@@ -101,10 +101,12 @@ TEST_CASE("which characters of the keyboard a text field takes (#874)", "[app][i
             const bool gap = c == '|' && field == FieldText::game;  // not in every font of a name
             CHECK(taken(c, field) == (letter || gap || (c == '_' && !own) ? '\0' : static_cast<char>(c)));
         }
-        for (const std::uint32_t c : {0x00U, 0x09U, 0x0DU, 0x1FU, 0x7FU, 0xE9U, 0x20ACU, 0x1F600U}) {
+        for (const std::uint32_t c : {0x00U, 0x09U, 0x0DU, 0x1FU, 0x7FU, 0x20ACU, 0x1F600U}) {
             CAPTURE(c);
             CHECK(taken(c, field) == '\0');
         }
+        // An accent of another language: the plain letter, but nothing in Classic, as in the original (#1591).
+        CHECK(taken(0xE9, field) == (field == FieldText::original ? '\0' : 'e'));
         CHECK(taken('~', field) == (field == FieldText::original ? '~' : '\0'));  // a gap in the game's fonts
     }
     // A capital is the capital itself, not a small letter with Shift, so no field turns it round.

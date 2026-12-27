@@ -239,7 +239,25 @@ the glyphs drawn by the viewer from `FONTSG.LBX`):*
 The other bytes 0x20-0x7F keep their ASCII look (0x5C and 0x7E occur rarely and were not identified). The game selects the font
 archive with the language byte (static); that the German strings are printed with `FONTSG.LBX` is *verified* (2026-12-18,
 #220: the German 1.31 original draws the colony build screen's item names and the colonies list with the umlauts and the
-sharp s; the remake takes the fonts, blend colours and palettes of the data's language file, `ui::Assets::font_archive_name`). The French, Italian and Spanish sets are expected to work the same way (not examined). The viewer
+sharp s; the remake takes the fonts, blend colours and palettes of the data's language file, `ui::Assets::font_archive_name`). The French, Spanish and Italian sets work the same way
+(*verified* 2026-12-27 in the glyphs of `FONTSF`, `FONTSS` and `FONTSI` and in the words of all their texts, #1565; `render::font_letters`):
+
+| Code | French | Spanish | Italian |
+|---|---|---|---|
+| `#` | e acute | inverted exclamation mark | e acute |
+| `$` | a circumflex | inverted question mark | |
+| `&` | a grave | (an i, in no word) | a grave |
+| `<` | c cedilla | a acute | |
+| `=` | e circumflex | U acute | |
+| `>` | e grave | A acute | e grave |
+| `[` | i diaeresis | E acute | |
+| `]` | i circumflex | e acute | |
+| `` ` `` | | u acute | |
+| `{` | o circumflex | i acute | i grave |
+| `\|` | u circumflex | n tilde | o grave |
+| `}` | u grave | o acute | u grave |
+
+An empty place keeps its ASCII look. The viewer
 (issue #72) draws a text archive with the font of its language (`ESTRGERM`, `HGSTRNGS`, `DIPLOMSG`, `GER_HELP` and the like
 -> `FONTSG.LBX`, else `FONTS.LBX`), font number 1, and shows the codes below 0x20, 0x80 and up as tokens in its own font.
 

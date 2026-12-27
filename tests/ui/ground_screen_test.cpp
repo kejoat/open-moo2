@@ -267,3 +267,11 @@ TEST_CASE("lost press: ground combat (#1507)", "[ui][lost-press]") {
             {.acts = [&acts] { return acts; }});
     }
 }
+
+TEST_CASE("ground screen: Italian data write the name of the troops before their number (#1565)", "[ui][ground]") {
+    ui::GroundTexts texts;
+    texts.count_format = "%d %s";
+    CHECK(ui::troop_count_text(texts, 3, "Troops") == "3 Troops");
+    texts.name_first = true;
+    CHECK(ui::troop_count_text(texts, 3, "Troops") == "Troops: 3");
+}

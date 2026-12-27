@@ -105,6 +105,18 @@ ParseResult parse_options(std::span<const std::string_view> args) {
             } else if (result.error.empty()) {
                 result.error = std::format("--language needs 'en' or 'de', got '{}'", v);
             }
+        } else if (a == "--data-language") {
+            const std::string_view v = value();
+            o.data_language = data_language_of(v);
+            if (!o.data_language && result.error.empty()) {
+                result.error = v == "pl"
+                                   ? "--data-language: the original game has no Polish texts; take en, de, fr, es "
+                                     "or it"
+                                   : std::format(
+                                         "--data-language needs 'auto', 'en', 'de', 'fr', 'es' or 'it', "
+                                         "got '{}'",
+                                         v);
+            }
         } else if (a == "--monitor-look") {
             const std::string_view v = value();
             const auto name = std::ranges::find(kMonitorPresetNames, v);
@@ -577,6 +589,9 @@ std::string_view usage_text() noexcept {
            "  --language L     language of the game's own windows (Rules window, settings): en or de\n"
            "                   (default: the language setting of the settings file; with auto that of the game\n"
            "                   data, on the import screen the system's language)\n"
+           "  --data-language L  language of the game's own texts, where your copy has several: auto, en, de, fr, es "
+           "or it\n"
+           "                   (default: data_language of the settings file, else auto: as the original of your copy)\n"
            "  --monitor-look L  look of an old monitor: off, light, strong or own (over the settings file; only the\n"
            "                   finished picture changes; docs/design/monitor-look.md)\n"
            "  --settings-screen  open the settings at the start (Remake; F10 opens them in the game)\n"

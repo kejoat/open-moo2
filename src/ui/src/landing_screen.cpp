@@ -88,8 +88,9 @@ LandingTexts landing_texts(const formats::StringTable& e_strings, const LandingF
         text(kEColony), std::array<FormatArg, 2>{std::string_view{facts.planet_name}, std::string_view{facts.race}}));
     const std::string size_word = word(kPlanetSizeWords, facts.size);
     const std::string climate_word = word(kPlanetClimateWords, facts.climate);
-    out.facts.push_back(format_game_text(
-        text(kEClimate), std::array<FormatArg, 2>{std::string_view{size_word}, std::string_view{climate_word}}));
+    out.facts.push_back(
+        format_game_text(facts.comma ? std::string{"%s, %s"} : text(kEClimate),
+                         std::array<FormatArg, 2>{std::string_view{size_word}, std::string_view{climate_word}}));
     out.facts.push_back(format_game_text(text(kEPopulation), std::array<FormatArg, 1>{facts.max_population}));
     const std::string mineral_word = word(kPlanetMineralWords, facts.richness);
     out.facts.push_back(format_game_text(text(kEMinerals), std::array<FormatArg, 1>{std::string_view{mineral_word}}));

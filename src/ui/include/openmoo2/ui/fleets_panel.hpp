@@ -32,6 +32,7 @@ struct FleetsTexts {
     std::shared_ptr<const std::vector<std::string>> tech{};
     std::array<std::string, 5> support{};  // by ship kind 1, 2, 4: what the support ship is for
     std::array<std::string, 4> arcs{};     // the short names of the first four arc bits
+    unsigned language = 0;                 // Assets::language()
     [[nodiscard]] std::string h_string(std::size_t number) const;
     [[nodiscard]] std::string e_string(std::size_t number) const;
     [[nodiscard]] std::string tech_name(std::size_t number) const;

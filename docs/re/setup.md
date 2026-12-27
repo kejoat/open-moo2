@@ -37,7 +37,7 @@ Linux build in WSL, headless, 2026-12-13, config `original/tools/dosbox/moo2-tes
 | File | Written by | Content | Status |
 |---|---|---|---|
 | `ORIONCD.INI` | installer | the CD path as a NUL-padded string: 50 bytes, `D:\` for the run above; the digital release has `.\` (2 bytes) | *verified* both |
-| `LANGUAGE.INI` | installer | 2 bytes, digit + NUL; `2` written by the French-box installer | *verified* content; **no effect** on the language (see Language) |
+| `LANGUAGE.INI` | installer | 2 bytes, digit + NUL; `2` written by the French-box installer, `1` in the German digital release | *verified* content; **no effect** on the language (see Language) |
 | `DIG.INI`, `MDI.INI` | `SETSOUND.EXE` | Miles Design driver choice (below) | *verified* |
 | `MOX.SET` | the game, first run | 553 bytes of settings (starts with a run of 0/1 option flags, a `MOX-0` tag, a modem init string `ATZ`) | *verified* it appears; fields unknown |
 
@@ -68,6 +68,11 @@ config, boot to the main menu and into New Game, two runs per language with byte
   differs from the English 1.31 EXE of an installed English game (value 0, SHA-256 4e11be14...c260419f): setting both to 0
   reproduces that EXE byte for byte (checked: the runner printed that hash for the EXE with only these 2 bytes set). The German-box
   1.30 EXE has `1` at the analogue of the first place, i.e. German = 1 is confirmed by an independent build.
+- *static (2026-12-27, #1565):* the program does read `LANGUAGE.INI` at its start (routine 0x10C2F: a number above 5 counts as 0), and then writes its fixed number over it; the
+  same fixed number is written once more where the texts are loaded anew (0x7A9B1). The end of the first routine has the same shape in the 1.30, 1.31 and 1.40b programs, only the
+  address of the language byte differs: `88 0D <address> EB 07 C6 05 <address> 00 C6 05 <address> N`. OpenMOO2 finds N by it (`content::language_of_program`). The settings record has a
+  word for the language too (+0x25E), but the page of the settings offers none in these programs. The installer has a screen that asks for the language and the entries
+  for all six, Polish included (names in its debug information); the French one did not show it.
 - **Second mechanism, needed as well:** right after the language byte the EXE selects a per-language record (table at
   file offset 1048247, 24 bytes per language, in language order: file-name pointer, **expected record size of the
   string table `H?STRNGS.LBX`**, a count) and stops with `H?STRNGS.LBX [entry 0]  has an incorrect record size` if the
@@ -166,7 +171,8 @@ size patch again). `install_moo2.py --german-data <dir>` builds `install/1.31-de
 manifest `manifest-1.31-de.sha256`); `--language de` alone stays as interim `1.31-de-interim`. There is no official
 hash list for 1.31 German, so "exact" rests on the evidence above (version, sizes, matching table). Verified boot
 to "Version 1.31" and New Game in German, two runs byte-identical screenshots.
-- No Polish files exist on the CD (the `ESTRPOLI.LBX` sets are not a language of the game proper), so no `pl`.
+- There is no Polish translation: `ESTRPOLI.LBX` is on the CD, but its sentences are English (about as an early version of `ESTRINGS.LBX`; *verified* in the file 2026-12-27), and no
+  other file for language 5 exists. So no `pl`.
 - With all files present the game starts without `LANGUAGE.INI`; with the French fonts missing it asks for
   `FONTSF.LBX` (*verified*: the font set follows the language).
 

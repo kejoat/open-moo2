@@ -36,6 +36,26 @@
    }
   },
   {
+   "id": "languages",
+   "why": "a copy with the texts of all five languages: files, letters, credits and sentences of each (#1565)",
+   "tests": [
+    "languages: every one of the data*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-fr"
+   }
+  },
+  {
+   "id": "languages-older",
+   "why": "the same with the older French, Spanish and Italian texts of the German edition, whose sentences have another order (#1613)",
+   "tests": [
+    "languages: every one of the data*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "install:1.31-de"
+   }
+  },
+  {
    "id": "smk-clips",
    "why": "every video frame and sound against decoded references",
    "tests": [
@@ -1827,6 +1847,7 @@
  ],
  "excluded": {
   "OPENMOO2_CARD_TESTS": "the tests that need a graphics card must reach it instead of being skipped, before a release on a PC with a card (tests/platform/card.hpp)",
+  "OPENMOO2_LANGUAGE": "set by the test itself: the language of the computer in a made-up folder (#1588)",
   "OPENMOO2_DATA_DIR": "a variable of the program itself; the test that a test run has no data folder of its own is skipped when it is set (tests/app/options_test.cpp)",
   "OPENMOO2_REPLAY_GAMES": "how many turns the hidden play of whole games lasts, whose recordings are watched (tests/app/replay_games_test.cpp)",
   "OPENMOO2_REPLAY_GAMES_SEED": "the seed of those games",

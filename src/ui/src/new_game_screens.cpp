@@ -172,6 +172,17 @@ std::vector<MainMenuButtonPlace> main_menu_buttons(const MainMenuArt& art) {
     return out;
 }
 
+// The credits in English for data that lack them in their language: then also in the English way.
+CreditStyle credit_style(const content::DataFiles& data) {
+    constexpr std::array<CreditStyle, kDataLanguages> kStyles{{{.font = 3, .spacing = 1, .names_x = 194},
+                                                               {.font = 2, .spacing = 2, .names_x = 224},
+                                                               {.font = 2, .spacing = 1, .names_x = 234},
+                                                               {.font = 2, .spacing = 1, .names_x = 216},
+                                                               {.font = 2, .spacing = 1, .names_x = 216}}};
+    const bool own = content::credits_archive(data) != "CREDITS.LBX";
+    return kStyles[own ? static_cast<std::size_t>(data.language()) : 0];
+}
+
 Expected<std::shared_ptr<const MainMenuArt>, std::string> load_main_menu_art(Assets& assets,
                                                                              std::optional<Language> remake) {
     auto art = std::make_shared<MainMenuArt>();
@@ -199,6 +210,7 @@ Expected<std::shared_ptr<const MainMenuArt>, std::string> load_main_menu_art(Ass
     auto credits = content::load_credit_rows(assets.files());
     if (credits) {
         art->credit_rows = std::move(*credits);
+        art->credit_style = credit_style(assets.files());
     } else {
         l.note(credits.error());
     }
@@ -213,8 +225,6 @@ Expected<std::shared_ptr<const MainMenuArt>, std::string> load_main_menu_art(Ass
 
 namespace {
 
-constexpr std::size_t kCreditFont = 3;
-constexpr std::int32_t kCreditHSpace = 1;
 constexpr std::int32_t kCreditFullColoursTop = 300;  // a row in the middle of the window
 // The colours of a row of the roll by its top, for the glyph slots 0, 1, 2 and 3 to 7 (docs/re/new-game.md "Main
 // menu"): darker while the row comes in at the lower edge of the window and while it leaves at the upper one.
@@ -289,7 +299,7 @@ void draw_credit_roll(Surface& surface, const MainMenuArt& art, std::int32_t ste
     }
     // After its last row the window stays empty until the cycle is over, as in the original (docs/re/new-game.md).
     const std::int32_t start = behind ? kCreditHiddenTop : kCreditFirstRowTop;
-    const std::int32_t s = step % credit_cycle_steps(behind);
+    const std::int32_t s = step % credit_cycle_steps(art.credit_rows.size(), behind);
     if (s == 0) {
         return;  // the original's first picture is that of step 1; the Remake's first row is still hidden
     }
@@ -303,8 +313,8 @@ void draw_credit_roll(Surface& surface, const MainMenuArt& art, std::int32_t ste
             continue;
         }
         render::TextStyle style;
-        style.font = kCreditFont;
-        style.hspace = kCreditHSpace;
+        style.font = art.credit_style.font;
+        style.hspace = art.credit_style.spacing;
         style.outline_style = 4;
         style.outline_colour = 0;
         style.colours = credit_colours(behind ? kCreditFullColoursTop : top);
@@ -319,15 +329,17 @@ void draw_credit_roll(Surface& surface, const MainMenuArt& art, std::int32_t ste
             put({kCreditLeftX, top}, left);
         }
         if (!right.empty()) {
-            // A dotted leader joins the heading to its first name.
+            // A dotted leader joins the heading to its first name (0x80C8A).
             if (!left.empty()) {
-                std::int32_t x = kCreditLeftX + render::text_width(*art.fonts, style, left);
-                const std::int32_t dot = render::text_width(*art.fonts, style, ".");
-                for (x += dot + 1; x + 2 * dot <= kCreditRightX + 1; x += dot) {
+                constexpr std::int32_t kGap = 4;
+                std::int32_t x = kCreditLeftX + render::text_width(*art.fonts, style, left) + kGap;
+                const std::int32_t dot = std::max(render::text_width(*art.fonts, style, "."), 1);
+                do {
                     put({x, top}, ".");
-                }
+                    x += dot;
+                } while (x < art.credit_style.names_x - kGap);
             }
-            put({kCreditRightX, top}, right);
+            put({art.credit_style.names_x, top}, right);
         }
     }
     surface.clear_clip();
@@ -562,7 +574,7 @@ Transition MainMenuScreen::tick() {
                              ? -1
                              : static_cast<std::int32_t>(static_cast<std::int64_t>(ticks_ - kCreditStartTicks) *
                                                          kCreditStepsPer60000Ticks / 60000) %
-                                   credit_cycle_steps(state_.credits_behind);
+                                   credit_cycle_steps(art_->credit_rows.size(), state_.credits_behind);
     return Transition::stay();
 }
 

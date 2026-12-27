@@ -104,7 +104,8 @@ or a troop dies): the attack box at the left, the defence box at the right.
   + n**, race = player byte +0x25 of the block's own player, n = 9 for armour (10 when the player byte +0x12F is 3),
   7 for infantry (8 when the byte +0x1A7 is 3), 6 for militia and 7 for rebels. Class names (0xBB695, the same two bytes
   choose): armour 0xC3 for byte 3, else 0x1F8; infantry 0x1AC for byte 3, else **0x14D**; militia 0x174 (all *verified*);
-  rebels 0x1BC (*static*). With the Italian language the count line has the name before the number (a format of the program).
+  rebels 0x1BC (*static*). With the Italian language the count line is `name: number`
+  (a format of the program, *static* 2026-12-27; the popup over a beaten colony does the same for the defenders, not for the attacker).
 - The numbers of the boxes are those of the last full redraw: a round's loss shows when the falling soldier's picture
   starts to die and once more when it is gone, not at the round itself (*verified*).
 

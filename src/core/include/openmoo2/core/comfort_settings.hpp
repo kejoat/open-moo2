@@ -14,6 +14,7 @@
 #include "openmoo2/core/access_settings.hpp"
 #include "openmoo2/core/build_lists.hpp"
 #include "openmoo2/core/comfort_features.hpp"
+#include "openmoo2/core/data_language.hpp"
 #include "openmoo2/core/game_options.hpp"
 #include "openmoo2/core/key_bindings.hpp"
 #include "openmoo2/core/map_area_style.hpp"
@@ -107,6 +108,8 @@ struct ComfortSettings {
     Language language = Language::english;
     // False = `auto`: nobody chose a language yet, the own windows follow the language of the game data.
     bool language_chosen = false;
+    // The language of the original's texts, where the game data have several (#1565); also in Classic.
+    DataLanguage data_language = DataLanguage::automatic;
     // Volumes in percent, 0 (silent) .. 100 (as recorded).
     int music_volume = 100;
     int effects_volume = 100;

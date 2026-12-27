@@ -83,6 +83,9 @@ struct Manifest {
     std::string match{};
     std::string community_patch{};
     std::vector<std::string> languages{};
+    // The code of the language the original of this copy starts in ("fr"), "" = the edition says it
+    // (data_language.hpp).
+    std::string original_language{};
     std::string english_texts{};  // patch level of the English text files in the data ("1.31", "1.30", ...)
     std::string text_source{};    // where the English 1.31 text files came from if not from `source`, else ""
     std::string patched_from{};   // edition id of the older copy the official 1.31 patch was laid over, else ""

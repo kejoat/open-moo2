@@ -338,6 +338,7 @@ ui::Transition garrison_box(const ColonyOnScreen& at) {
     const bool whole = rule_option_on(session, "fix.ui.troop_numbers");
     ui::GroundFacts facts;
     facts.whole_strength = whole;
+    facts.name_first = session.assets->language() == static_cast<unsigned>(DataLanguage::italian);
     facts.alt_armour_name[1] = side.alt_armour;
     facts.alt_infantry_name[1] = side.alt_infantry;
     std::string officer;

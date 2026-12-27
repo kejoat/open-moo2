@@ -23,11 +23,18 @@ namespace {
 // The import screen and everything it needs (its flow with the worker, the system dialogs), as one screen.
 class ReimportScreen final : public ui::Screen {
 public:
-    ReimportScreen(FlowConfig config, platform::Window* window, std::function<void()> restart, bool game_saved)
-        : window_(window), language_(config.language), flow_(std::move(config)), restart_(std::move(restart)) {
+    ReimportScreen(FlowConfig config, platform::Window* window, std::function<void()> restart, bool game_saved,
+                   std::function<void(DataLanguage)> keep_texts)
+        : window_(window),
+          language_(config.language),
+          texts_(config.data_language),
+          flow_(std::move(config)),
+          restart_(std::move(restart)) {
         OPENMOO2_LOG_DEBUG("app", "import screen for another copy of the game");
         ImportScreenHost host;
         host.game_saved = game_saved;
+        host.data_language = texts_;
+        host.keep_data_language = std::move(keep_texts);
         const Language language = language_;
         if (window_ != nullptr) {
             host.choose_folder = [this] { dialog_.open_folder(*window_, {}); };
@@ -70,6 +77,7 @@ private:
     platform::Window* window_;
     platform::FileDialog dialog_;
     Language language_;
+    DataLanguage texts_;
     ImportFlow flow_;
     std::function<void()> restart_;
     std::unique_ptr<ImportScreen> screen_;
@@ -79,8 +87,10 @@ private:
 
 // The import screen as a screen of the running program.
 std::unique_ptr<ui::Screen> make_reimport_screen(FlowConfig config, platform::Window* window,
-                                                 std::function<void()> restart, bool game_saved) {
-    return std::make_unique<ReimportScreen>(std::move(config), window, std::move(restart), game_saved);
+                                                 std::function<void()> restart, bool game_saved,
+                                                 std::function<void(DataLanguage)> keep_texts) {
+    return std::make_unique<ReimportScreen>(std::move(config), window, std::move(restart), game_saved,
+                                            std::move(keep_texts));
 }
 
 // The rules of an imported save are being asked: nothing was played, and a save would never ask again (#1216).
@@ -123,7 +133,7 @@ std::string reimport_question(const Session& session) {
 
 // Asks whether to import another copy of the game; saves a running game first.
 ui::Transition ask_reimport(Session& session, const Options& options, platform::Window& window,
-                            std::function<void()> restart) {
+                            std::function<void()> restart, std::function<void(DataLanguage)> keep_texts) {
     const bool de = session.language == Language::german;
     if (!session.assets) {
         return ui::Transition::stay();
@@ -137,9 +147,11 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
     FlowConfig config;
     config.data_dir = first_start_data_dir(options);
     config.language = session.language;
+    config.data_language = session.data_language;
     const std::string text = render::utf8_to_font_text(reimport_question(session));
-    auto open = [config, restart, &window](bool saved) mutable {
-        return ui::Transition::push(make_reimport_screen(std::move(config), &window, std::move(restart), saved));
+    auto open = [config, restart, keep_texts, &window](bool saved) mutable {
+        return ui::Transition::push(
+            make_reimport_screen(std::move(config), &window, std::move(restart), saved, std::move(keep_texts)));
     };
     auto question = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, text, nullptr,
                                                            ui::box_text_base(ui::kQuestionKindBase, 0));

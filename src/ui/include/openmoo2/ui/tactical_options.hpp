@@ -100,7 +100,8 @@ void draw_tactical_grid(Surface& surface, const std::optional<render::ClipRect>&
 // The shield switch: from the middle of the selected ship the lines between its four shield arcs (colour 0x54) up to
 // the edges of the map, and beside the ship the letter of each arc (docs/re/tactical-combat-screen.md "Options").
 // Facing 0 looks to the right, the number grows counter-clockwise in steps of 22.5 degrees.
+// `language` = Assets::language(): the Italian program has letters of its own.
 void draw_tactical_arcs(Surface& surface, const render::FontSet* fonts, render::Point middle, int facing,
-                        int hull_class);
+                        int hull_class, unsigned language = 0);
 
 }  // namespace openmoo2::ui

@@ -15,6 +15,8 @@
 #include <string>
 #include <string_view>
 
+#include "openmoo2/core/data_language.hpp"
+
 namespace openmoo2::content {
 
 // Interface languages.
@@ -29,13 +31,17 @@ enum class UiLanguage { en, de };
 // True when the data folder's manifest says the English texts are not the 1.31 ones and the warning was not shown yet.
 [[nodiscard]] bool classic_texts_warning_pending(const std::filesystem::path& data_dir);
 
-// The message if it is pending, nothing is marked.
+// The message if it is pending, nothing is marked. `played` = the language of the texts that are shown, if the caller
+// knows it: only a game in English has something to be warned about.
 [[nodiscard]] std::optional<std::string> peek_classic_texts_warning(const std::filesystem::path& data_dir,
-                                                                    UiLanguage language);
+                                                                    UiLanguage language,
+                                                                    std::optional<DataLanguage> played = {});
 
 // The message if it is pending (and marks it as shown); nullopt if the texts are 1.31, the warning was shown before,
-// the folder has no import manifest, or `language` is German and the data has German texts (no English is played).
+// the folder has no import manifest, or no English is played: `played` says so, or without it `language` is German and
+// the data has German texts.
 [[nodiscard]] std::optional<std::string> take_classic_texts_warning(const std::filesystem::path& data_dir,
-                                                                    UiLanguage language);
+                                                                    UiLanguage language,
+                                                                    std::optional<DataLanguage> played = {});
 
 }  // namespace openmoo2::content

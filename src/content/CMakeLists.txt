@@ -7,6 +7,7 @@
 openmoo2_add_module(content
     SOURCES
         src/data_files.cpp
+        src/data_language.cpp
         src/edition.cpp
         src/error.cpp
         src/first_start.cpp

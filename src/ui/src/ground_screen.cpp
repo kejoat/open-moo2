@@ -177,10 +177,16 @@ std::int32_t centred_text(Surface& surface, const render::FontSet& fonts, const 
 
 }  // namespace
 
+std::string troop_count_text(const GroundTexts& texts, int count, std::string_view name) {
+    return texts.name_first ? std::format("{}: {}", name, count)
+                            : format_game_text(texts.count_format, std::array<FormatArg, 2>{count, name});
+}
+
 // The texts of the ground combat screen with the names filled in.
 GroundTexts ground_texts(const formats::StringTable& e, const GroundFacts& facts) {
     GroundTexts out;
     out.whole_strength = facts.whole_strength;
+    out.name_first = facts.name_first;
     const std::array<FormatArg, 2> args{std::string_view{facts.planet_name}, std::string_view{facts.race}};
     out.title_fight = format_game_text(estring(e, kETitleFight), args);
     out.title_attacker_lost = format_game_text(estring(e, kETitleHeld), args);
@@ -394,10 +400,8 @@ void draw_troop_column(Surface& surface, const render::FontSet& fonts, std::uint
     centred_text(
         surface, fonts, style, at.x, at.y + kTroopLinePitch,
         format_game_text(hits < 2 ? texts.hit_one_format : texts.hit_many_format, std::array<FormatArg, 1>{hits}));
-    centred_text(
-        surface, fonts, style, at.x, at.y,
-        format_game_text(texts.count_format,
-                         std::array<FormatArg, 2>{count, std::string_view{texts.class_names[column.side][cls]}}));
+    centred_text(surface, fonts, style, at.x, at.y,
+                 troop_count_text(texts, count, texts.class_names[column.side][cls]));
 }
 
 namespace {

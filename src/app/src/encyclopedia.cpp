@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <set>
@@ -58,30 +59,15 @@ constexpr int kKnownFromStart = 0;
 constexpr std::array<std::size_t, 4> kReplacingBuildings{0x08, 0x17, 0x18, 0x29};
 constexpr std::size_t kRepeatedBuilding = 0x2C;
 
-// The data's text in the fonts' codes as UTF-8 for searching and sorting: the German fonts keep their own letters on
-// ASCII symbols (docs/re/formats/lbx-text.md "Letters beyond ASCII"), our own words have the Latin-1 codes.
-std::string key_of(std::string_view text, bool german_data) {
-    constexpr std::array<std::pair<char, std::string_view>, 7> kGerman{
-        {{']', "Ä"}, {'{', "Ö"}, {'$', "Ü"}, {'[', "ä"}, {'}', "ö"}, {'#', "ü"}, {'|', "ß"}}};
-    std::string out;
-    for (const char c : text) {
+// The data's text in the fonts' codes as UTF-8 for searching and sorting: the fonts of a language keep its letters on
+// ASCII signs (docs/re/formats/lbx-text.md "Letters beyond ASCII"), our own words have the Latin-1 codes.
+std::string key_of(std::string_view text, DataLanguage data) {
+    std::string shown;
+    std::ranges::copy_if(text, std::back_inserter(shown), [](char c) {
         const auto u = static_cast<unsigned char>(c);
-        if (const std::string letter = u >= 0x80 ? render::font_text_to_utf8({&c, 1}, false) : std::string{};
-            letter.size() > 1) {
-            out += letter;
-            continue;
-        }
-        if (u < 0x20 || u >= 0x80) {
-            continue;  // soft hyphens and colour codes have no letter
-        }
-        const auto g = std::ranges::find(kGerman, c, &std::pair<char, std::string_view>::first);
-        if (german_data && g != kGerman.end()) {
-            out += g->second;
-        } else {
-            out += c;
-        }
-    }
-    return out;
+        return u >= 0x20 && (u < 0x80 || render::font_text_to_utf8({&c, 1}, DataLanguage::english) != "?");
+    });  // soft hyphens and colour codes have no letter
+    return render::font_text_to_utf8(shown, data);
 }
 
 // A text of our own, in the fonts' codes.
@@ -97,7 +83,7 @@ public:
           assets_(*session.assets),
           held_(play_rules(session)),
           rules_(*held_),
-          german_data_(session.assets->language() == 1) {
+          data_language_(static_cast<DataLanguage>(session.assets->language())) {
         if (!session.save) {
             return;
         }
@@ -149,7 +135,7 @@ private:
         page.text = std::move(read->text);
         if (page.name.empty()) {
             if (read->data_title != read->title) {
-                page.also = key_of(read->data_title, german_data_);
+                page.also = key_of(read->data_title, data_language_);
             }
             page.name = std::move(read->title);
         }
@@ -168,7 +154,7 @@ private:
 
     // Adds a finished page and returns its index.
     std::size_t add(BookPage page) {
-        page.key = key_of(page.name, german_data_);
+        page.key = key_of(page.name, data_language_);
         book_.pages.push_back(std::move(page));
         return book_.pages.size() - 1;
     }
@@ -599,7 +585,7 @@ private:
     ui::Assets& assets_;
     std::shared_ptr<const PlayRules> held_;
     const PlayRules& rules_;
-    bool german_data_ = false;
+    DataLanguage data_language_ = DataLanguage::english;
     std::optional<sim::ResearchOptions> game_{};  // the choices of the running game; without one every page is general
     std::shared_ptr<const std::vector<std::string>> names_{};
     std::map<int, std::size_t> tech_page_{};

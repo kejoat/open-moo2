@@ -313,7 +313,8 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                 CHECK(std::ranges::all_of(page.key, [](char c) { return static_cast<unsigned char>(c) >= 0x20; }));
                 std::string undivided = page.name;
                 std::erase(undivided, '\b');
-                CHECK(page.key == render::font_text_to_utf8(undivided, session.assets->language() == 1));
+                CHECK(page.key ==
+                      render::font_text_to_utf8(undivided, static_cast<DataLanguage>(session.assets->language())));
                 CHECK(std::ranges::count(b.matches(page.key), i) == 1);
             }
         }
