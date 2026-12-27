@@ -783,18 +783,20 @@ void play_turn(World& w, const Listed& listed) {
         return;
     }
     w.press(Key::character, 't');
-    for (int n = 0; n < 25 && !w.stack.finished() && w.stack.top()->name() != listed.name; ++n) {
+    bool came = false;  // a window of the turn; until then the map is still the one from before
+    for (int n = 0; n < 40 && !w.stack.finished() && w.stack.top()->name() != listed.name; ++n) {
         w.run(kSettle);
-        if (w.stack.top()->name() == "galaxy-map") {
-            if (n == 0) {
-                continue;  // the turn still runs
+        if (w.stack.top()->name() != "galaxy-map") {
+            came = true;
+            if (w.stack.top()->name() != listed.name) {
+                w.press(Key::escape);
             }
+        } else if (came || n > 8) {
             for (const Step& step : steps_of(listed.way)) {
                 w.give(step);
             }
             return;
         }
-        w.press(Key::escape);
     }
 }
 
@@ -861,6 +863,9 @@ TEST_CASE("mark light: in every window with a list the whole line lights up, and
     // The saves with every kind of window after the battles': a list needs a game that has something in it.
     std::vector<test::Case> more = read_reports(content::from_utf8(reports));
     files.battles.insert(files.battles.end(), more.begin(), more.end());
+    // Beside that list: a game with hungry colonies, whose summary has more than one page.
+    files.battles.push_back(
+        {.save = content::from_utf8(reports).parent_path() / "scr" / "en-summary-list.GAM", .start = {}, .clicks = {}});
     for (const Listed& listed : windows_with_lists()) {
         INFO("window " << listed.name << ", way '" << listed.way << "'");
         bool found = false;
