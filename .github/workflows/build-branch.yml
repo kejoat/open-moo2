@@ -1,0 +1,166 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 kejo.at
+# Builds one branch on GitHub's own machines, many branches side by side (docs/ci-runners.md, "Building a branch on GitHub").
+# - By hand or by a script (gh workflow run build-branch.yml -f branch=NAME): builds and tests that branch. It is no part of
+#   CI (ci.yml): it holds nothing up, and a green run here does not replace the run of an integration batch.
+# - After a push to main that changes code: builds main without tests, only to fill the compiler cache that all others read.
+# Costs: `ubuntu-24.04` and `windows-latest` are standard runners, free of charge in public repositories. Never take a larger
+# runner here (labels with more cores): those are billed for public repositories, too. The programs are kept for one day.
+name: Build a branch
+run-name: "${{ inputs.branch && format('Build {0} {1}', inputs.branch, inputs.tag) || 'Fill the compiler cache' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch, tag or commit of this repository
+        required: true
+        type: string
+      presets:
+        description: Presets with commas between them
+        default: windows-checked
+        type: string
+      tests:
+        description: Only the tests whose name matches (ctest -R, a dot for a space); empty = all
+        default: ""
+        type: string
+      run_tests:
+        description: Run the tests
+        default: true
+        type: boolean
+      tag:
+        description: A word of the caller, to find the run again
+        default: ""
+        type: string
+  push:
+    branches: [main]
+    paths: ["src/**", "tests/**", "cmake/**", "CMakeLists.txt", "CMakePresets.json", "vcpkg.json", ".github/workflows/build-branch.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ inputs.branch || 'cache' }}-${{ inputs.presets }}
+  cancel-in-progress: true
+
+env:
+  VCPKG_DISABLE_METRICS: "1"
+  SCCACHE_GHA_ENABLED: "true"
+  # Only main fills the cache (10 GB for the whole repository); a branch reads it.
+  SCCACHE_GHA_RW_MODE: ${{ github.event_name == 'push' && 'READ_WRITE' || 'READ_ONLY' }}
+  SCCACHE_IDLE_TIMEOUT: "0"
+  CMAKE_C_COMPILER_LAUNCHER: sccache
+  CMAKE_CXX_COMPILER_LAUNCHER: sccache
+  OPENMOO2_EMBED_DEBUG_INFO: "1" # /Z7 instead of /Zi: sccache cannot cache a shared PDB
+  # windows-checked is built in a folder with a long name: its programs hold the path of the sources, and the owner's tool
+  # writes the path of the worktree over it, which must not be longer.
+  LONG_NAME: source-of-the-branch-that-is-built-here-with-a-long-name-on-purpose
+
+jobs:
+  plan:
+    # Only here, and only while the repository is public: in a private one these minutes would be billed.
+    if: github.repository == 'kejoat/open-moo2' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        env:
+          PRESETS: ${{ inputs.presets || 'windows-checked,windows-debug,linux-gcc-debug,linux-gcc-release,linux-clang-sanitize' }}
+        run: |
+          matrix="$(jq -cn --arg presets "$PRESETS" '
+            ["windows-debug", "windows-checked", "linux-gcc-debug", "linux-gcc-release", "linux-clang-sanitize"] as $known
+            | ($presets | split(",") | map(gsub("\\s"; "")) | map(select(. != "")) | unique) as $wanted
+            | if ($wanted | length) == 0 or ($wanted - $known | length) > 0 then error("unknown preset in: " + $presets + "; known: " + ($known | join(", "))) else . end
+            | {include: [$wanted[] | {preset: ., os: (if startswith("windows") then "windows-latest" else "ubuntu-24.04" end)}]}')"
+          echo "$matrix"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: ${{ matrix.preset }}
+    needs: plan
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.branch || github.sha }}
+          persist-credentials: false
+      - name: The folder with the long name
+        if: matrix.preset == 'windows-checked'
+        run: git worktree add --detach $env:LONG_NAME
+      - name: Install tools
+        if: runner.os == 'Linux' # the same as in ci.yml
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build clang cmake pkg-config autoconf automake libtool \
+            autoconf-archive curl zip unzip tar libx11-dev libxext-dev libxcursor-dev libxi-dev libxfixes-dev libxrandr-dev \
+            libxrender-dev libxtst-dev libwayland-dev libxkbcommon-dev libegl-dev libgl-dev libudev-dev libltdl-dev \
+            libtool-bin gettext autopoint gperf bison flex python3-venv
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+      - name: Folder for vcpkg and its caches
+        # Short and outside the sources: builds of libraries do not find their files below a very long path.
+        shell: bash
+        run: echo "OPENMOO2_LOCAL_DIR=${{ runner.temp }}/l" >> "$GITHUB_ENV"
+      - name: Restore vcpkg caches
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/l/cache
+          key: vcpkg-branch-${{ runner.os }}-${{ matrix.preset }}-${{ hashFiles('vcpkg.json', 'cmake/**') }}
+          restore-keys: |
+            vcpkg-branch-${{ runner.os }}-${{ matrix.preset }}-
+      - name: Build (Linux)
+        if: runner.os == 'Linux'
+        run: ./build.sh configure "$PRESET" && ./build.sh build "$PRESET"
+        env:
+          PRESET: ${{ matrix.preset }}
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: ${{ matrix.preset == 'windows-checked' && env.LONG_NAME || '.' }}
+        run: |
+          ./build.ps1 configure -Preset $env:PRESET
+          ./build.ps1 build -Preset $env:PRESET
+        env:
+          PRESET: ${{ matrix.preset }}
+      - name: sccache statistics
+        if: always()
+        run: sccache --show-stats
+      - name: Save vcpkg caches
+        if: github.event_name == 'push' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/l/cache
+          key: vcpkg-branch-${{ runner.os }}-${{ matrix.preset }}-${{ hashFiles('vcpkg.json', 'cmake/**') }}
+      - name: Test (Linux)
+        if: runner.os == 'Linux' && inputs.run_tests
+        run: ./build.sh test "$PRESET"
+        env:
+          PRESET: ${{ matrix.preset }}
+          OPENMOO2_CTEST_ARGS: ${{ inputs.tests && format('-R {0}', inputs.tests) || '' }}
+      - name: Test (Windows)
+        if: runner.os == 'Windows' && inputs.run_tests
+        shell: pwsh
+        working-directory: ${{ matrix.preset == 'windows-checked' && env.LONG_NAME || '.' }}
+        run: |
+          $more = if ($env:TESTS) { @{ TestRegex = $env:TESTS } } else { @{} }
+          ./build.ps1 test -Preset $env:PRESET @more
+        env:
+          PRESET: ${{ matrix.preset }}
+          TESTS: ${{ inputs.tests }}
+      - name: Keep the programs for a day
+        # Also after a red test: the caller compares them with the original on the owner's PC.
+        if: ${{ !cancelled() && matrix.preset == 'windows-checked' && github.event_name == 'workflow_dispatch' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: programs-${{ matrix.preset }}
+          path: ${{ env.LONG_NAME }}/local/build/${{ matrix.preset }}/**/openmoo2*.exe
+          retention-days: 1
+          if-no-files-found: error
