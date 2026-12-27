@@ -103,6 +103,7 @@ exactly these numbers from the model and the rule file.
   computer, armour (player), fuel cell (player) and shield (the current player). Missiles and torpedoes with no arc bits get 360 degrees.
 - **Store** (BUILD): name trimmed (an empty name keeps the slot's old one), hull, shield (+0x12), drive, computer, armour, special bits,
   weapons (count twice), picture, cost, stardate, combat speed (flag off), parsecs.
+- The computer players' design routine fills eight slots of 99 when it knows only a very small weapon; the rest of the hull stays empty (*static*).
 - **Parsecs per turn** = the drive table value, +2 with the player's faster-drive flag (player +0x8BC).
 
 ## 6. Automatic refresh

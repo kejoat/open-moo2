@@ -139,7 +139,7 @@ the notice of a **new level** of a leader (his post, else the home world), the *
 middle, as far as the galaxy reaches (0x8238B):
 
 - the star is in sight (0x8A188): always, also with the growing boxes off;
-- it is not: only with them on.
+- it is not: only with them on (switch 3, byte 0x191BE0) and only for the first such window (word 0x17B1C2 < 1; 0x17B1C4 says that the window lies over the map).
 
 The window then grows out of the star when switch 3 is on. **Nothing moves the map back.** The three starfields follow by one, two and four times the way. The leader's star has nothing to do with
 him: the routine takes the number of a colony (the capital, else a drawn one) for the number of a planet. A click on a star, a fleet or the freighters does not move the map
