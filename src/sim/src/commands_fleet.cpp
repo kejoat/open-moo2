@@ -107,6 +107,20 @@ int star_of_ship(const TurnState& ts, int ship) {
     return star_at(ts, ts.ships.u16(ship, mov::kShX), ts.ships.u16(ship, mov::kShY));
 }
 
+// A guardian at a star with a colony of the player, who sees everything there.
+bool guard_at_own_star(const TurnState& ts, PlayerId player, int star) {
+    if (!star_bit(ts, star, mov::kStColonized, static_cast<int>(player))) {
+        return false;
+    }
+    for (int s = 0; s < ts.num_ships; ++s) {
+        if (ts.ships.u8(s, mov::kShMode) == kModeOrbit &&
+            layout_of(ts.players).special(ts.ships.i8(s, mov::kShOwner)) && ts.ships.u16(s, mov::kShTrip) == star) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // The empire exists and still plays.
 CommandResult check_player(const TurnState& ts, PlayerId player) {
     if (static_cast<int>(player) >= ts.num_players || ts.players.u8(player, kEliminated) != 0) {
@@ -326,7 +340,7 @@ CommandResult relocate(TurnState& ts, const TurnRules& rules, PlayerId player, c
     if (o.from < 0) {
         // Every relocation at once: the original checks nothing here (0x785EC, 0x77BB1).
         if (o.to >= 0 && rules.small.fix_relocate_all) {
-            const auto issue = relocation_goal_issue(ts, rules, player, -1, o.to, nullptr);
+            const auto issue = relocation_goal_issue(ts, rules, player, -1, o.to, false);
             if (issue == RelocationIssue::unexplored || issue == RelocationIssue::black_hole) {
                 return refuse(CommandRefusal::bad_star,
                               std::format("star {} {}: no relocation to it", o.to, relocation_text(issue)));
@@ -345,13 +359,14 @@ CommandResult relocate(TurnState& ts, const TurnRules& rules, PlayerId player, c
         return out;
     }
     if (o.to >= 0 && o.to != o.from) {
-        if (const auto issue = relocation_start_issue(ts, player, o.from); issue != RelocationIssue::none) {
+        if (const auto issue = relocation_start_issue(ts, player, o.from, guard_at_own_star(ts, player, o.from));
+            issue != RelocationIssue::none) {
             return refuse(CommandRefusal::bad_star,
                           std::format("star {} {}: no relocation from there", o.from, relocation_text(issue)));
         }
         // A guardian at the goal is a question of the screen, not a refusal.
-        const auto issue = relocation_goal_issue(ts, rules, player, o.from, o.to, nullptr);
-        if (issue != RelocationIssue::none && issue != RelocationIssue::monster) {
+        const auto issue = relocation_goal_issue(ts, rules, player, o.from, o.to, false);
+        if (issue != RelocationIssue::none) {
             return refuse(
                 issue == RelocationIssue::lane_blocked ? CommandRefusal::trip_refused : CommandRefusal::bad_star,
                 std::format("star {} {}: no relocation to it", o.to, relocation_text(issue)));
@@ -470,20 +485,8 @@ std::string with_ships(std::string head, const std::vector<std::uint16_t>& ships
     return head;
 }
 
-// The guardian of a star: 0x7A47A looks at the ships on the player's map; a monster in orbit of an explored star is
-// always on it (hypothesis for one the player does not see).
-int guardian_at(const TurnState& ts, int star) {
-    for (int s = 0; s < ts.num_ships; ++s) {
-        if (ts.ships.u8(s, mov::kShMode) == kModeOrbit &&
-            layout_of(ts.players).special(ts.ships.i8(s, mov::kShOwner)) && ts.ships.u16(s, mov::kShTrip) == star) {
-            return ts.ships.i8(s, mov::kShOwner);
-        }
-    }
-    return -1;
-}
-
 // What forbids a relocation from or to the star (without the colony and lane checks).
-RelocationIssue star_issue(const TurnState& ts, PlayerId player, int star, int* monster) {
+RelocationIssue star_issue(const TurnState& ts, PlayerId player, int star, bool guard) {
     if (ts.stars.u8(star, mov::kStColor) == mov::kBlackHoleClass) {
         return RelocationIssue::black_hole;
     }
@@ -491,13 +494,7 @@ RelocationIssue star_issue(const TurnState& ts, PlayerId player, int star, int* 
         ts.players.u8(player, kGalacticLore) == 0) {
         return RelocationIssue::unexplored;
     }
-    if (const int who = guardian_at(ts, star); who >= 0) {
-        if (monster != nullptr) {
-            *monster = who;
-        }
-        return RelocationIssue::monster;
-    }
-    return RelocationIssue::none;
+    return guard ? RelocationIssue::monster : RelocationIssue::none;
 }
 
 }  // namespace
@@ -519,8 +516,8 @@ ScrapFacts scrap_facts(const TurnState& ts, PlayerId player, const std::vector<s
     return out;
 }
 
-RelocationIssue relocation_start_issue(const TurnState& ts, PlayerId player, int from) {
-    const RelocationIssue issue = star_issue(ts, player, from, nullptr);
+RelocationIssue relocation_start_issue(const TurnState& ts, PlayerId player, int from, bool guard) {
+    const RelocationIssue issue = star_issue(ts, player, from, guard);
     if (issue == RelocationIssue::none && !star_bit(ts, from, mov::kStColonized, static_cast<int>(player))) {
         return RelocationIssue::no_colony;
     }
@@ -528,8 +525,8 @@ RelocationIssue relocation_start_issue(const TurnState& ts, PlayerId player, int
 }
 
 RelocationIssue relocation_goal_issue(const TurnState& ts, const TurnRules& rules, PlayerId player, int from, int to,
-                                      int* monster) {
-    const RelocationIssue issue = star_issue(ts, player, to, monster);
+                                      bool guard) {
+    const RelocationIssue issue = star_issue(ts, player, to, guard);
     if (issue != RelocationIssue::none && issue != RelocationIssue::monster) {
         return issue;
     }

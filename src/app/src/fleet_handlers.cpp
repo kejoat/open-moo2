@@ -4,6 +4,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/fleets.hpp"
+#include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/fleet_details.hpp"
@@ -71,6 +72,11 @@ ui::Transition question_box(Session& session, std::string text, std::function<ui
 
 std::string monster_name(Session& session, int owner) {
     return ui::monster_name(*session.assets, owner);
+}
+
+// The monster at a star the player is told of; none for one he does not see.
+std::optional<int> known_guard(const Session& session, int star) {
+    return save::known_guard(*session.save, session.viewer, star, session.save_name, session_view_options(session));
 }
 
 // The fleets view of the current save, with details when the rule tables are there.
@@ -195,17 +201,17 @@ ui::FleetsHooks fleets_hooks(Session& session) {
     };
     hooks.relocation_start = [&session](int from) {
         const auto state = save::to_turn_state(*session.save, session.save_name);
-        return state ? sim::relocation_start_issue(*state, session.viewer, from) : sim::RelocationIssue::unexplored;
+        return state ? sim::relocation_start_issue(*state, session.viewer, from, known_guard(session, from).has_value())
+                     : sim::RelocationIssue::unexplored;
     };
     hooks.relocation_goal = [&session](int from, int to, std::string& monster) {
         const auto state = save::to_turn_state(*session.save, session.save_name);
         if (!state) {
             return sim::RelocationIssue::unexplored;
         }
-        int owner = 0;
-        const auto issue = sim::relocation_goal_issue(*state, *play_rules(session), session.viewer, from, to, &owner);
-        monster = owner > 0 ? monster_name(session, owner) : std::string{};
-        return issue;
+        const auto guard = known_guard(session, to);
+        monster = guard ? monster_name(session, *guard) : std::string{};
+        return sim::relocation_goal_issue(*state, *play_rules(session), session.viewer, from, to, guard.has_value());
     };
     hooks.box = [&session](ui::FleetsHooks::Box kind, std::string text) {
         return kind == ui::FleetsHooks::Box::notice ? note_box(session, std::move(text))

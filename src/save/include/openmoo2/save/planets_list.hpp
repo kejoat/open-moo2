@@ -5,6 +5,7 @@
 // still settle, with the facts of their rows and the flags of the five display restrictions, plus the star map. Only
 // reads.
 #include <cstddef>
+#include <optional>
 #include <string_view>
 
 #include "openmoo2/core/expected.hpp"
@@ -35,6 +36,11 @@ struct PlanetFactsBox {
                                                                   std::uint16_t planet, const sim::EconomyRules& rules,
                                                                   std::string_view name,
                                                                   const sim::ViewOptions& options);
+
+// The owner number of the monster at a star that the viewer is told of: he sees it on his map, or he knows the galaxy
+// and fix.ui.unseen_guard is on. The list, its question and the relocations of the fleets screen say the same.
+[[nodiscard]] std::optional<int> known_guard(const SaveFile& save, sim::PlayerId viewer, int star,
+                                             std::string_view name, const sim::ViewOptions& options);
 
 // Production lost by a race on a planet of this gravity. The original's list doubles it for a heavy gravity race on a
 // planet with little gravity; `fixed` gives what the economy takes.
