@@ -1,6 +1,6 @@
 # From the editor's design to its first line of code (issue #288)
 
-Status 2026-12-27: **released by the owner with low priority (S154); step E1, typing, is built (#1459, [`text-fields.md`](text-fields.md)), nothing else.** What it is, looks like and offers is decided and written in
+Status 2026-12-27: **released with low priority (S154). Built: step E1, typing (#1459, [`text-fields.md`](text-fields.md)), and step E2, the document (#1498), section 3.10; nothing else.** What it is, looks like and offers is decided and written in
 [`campaign-editor.md`](campaign-editor.md) (S30, S54, S58, S61, S63). **Decided with this page (2026-12-24):** the font (S101), the guide first (S100), the frame (S99); see section 9. This page fills only the gap to the first line of code: the first ten minutes of
 somebody who has never done this, what is missing in the program, the steps with size and order, and the risks. The campaign itself:
 [`campaign.md`](campaign.md), its next steps: [`campaign-next.md`](campaign-next.md).
@@ -49,7 +49,7 @@ Checked in the code of batch 135 and in the documents of its parts.
 | Needed | There today | Missing |
 |---|---|---|
 | Reading and judging a campaign | strict reader with line and station, 90 places that report a mistake (#620) | the sentences are English and speak of the file ("a map has one empire with `control`: `human`"); see section 3.3 |
-| Writing a campaign | nothing: `core/json` only reads | a writer with a fixed layout |
+| Writing a campaign | `core/json_write` and `src/editor` (#1498) | nothing |
 | A galaxy as a picture, without a game | `sim::new_game_galaxy_view` gives the map view of a galaxy that has just been made | a small star map that takes a click; the judgement in one sentence |
 | Typing | `ui/text_edit` (E1): text events of SDL, cursor, marking, copy and paste, several lines | letters the game's fonts do not have (E4) ([SDL_StartTextInput](https://wiki.libsdl.org/SDL3/SDL_StartTextInput), read 2026-12-24: text comes as events only after this call) |
 | Parts in the look of the game | frames of any size, buttons with own letters, switches, lists, scroll bars, help boxes (`native_look`, `lettering`) | the console frame of the drafts, sentence fields, the chart, a strip of steps, a table |
@@ -57,7 +57,7 @@ Checked in the code of batch 135 and in the documents of its parts.
 | Many colours on one page | one palette of 256 for the surface, pictures are matched to it (`NativePainter`) | judged on the chart: if portraits and planets look poor beside each other, the stage lays them over with their own colours. It works in true colours already |
 | A font for long texts | the game's fonts, small and without foreign letters | Inter (decided, S101; section 3.9) |
 | Back from a test game | a campaign ends in the main menu | one hook: where a test goes back to |
-| Undo, copies | the sister project's editor has undo as differences, a journal and copies by time; code may be taken over (it is the owner's) | the same over a JSON tree instead of bytes |
+| Undo, copies | `src/editor` (#1498) | nothing |
 
 ## 3. How it is built
 
@@ -72,17 +72,17 @@ The document is the ordered tree of `campaign.json` and the lists of `text/*.jso
 stays where it was; the order of the author stays; nothing can be stored that the game does not read; and one kind of command is enough.
 
 - **Commands:** set a value, put in, take out, move, rename an id everywhere, set a text. Each keeps what was there before; that is the undo step. A page may join several into one
-  step with a name ("goal *Hold 3 systems* deleted"). Typing in one field is one step until the field is left. At least 500 steps, all kept in memory; closing the editor ends them.
+  step with a name ("goal *Hold 3 systems* deleted"). Typing in one field is one step until the field is left. 1000 steps, all kept in memory; closing the editor ends them.
 - **Writer:** two spaces, short objects in one line, like the samples. **Opening and saving changes the layout once and never again**, and never a value (test: read, write, read
   gives the same tree; write, read, write the same bytes).
-- **Notes and places on the chart** are in the format (`note`, `at`); free notes on the chart become a list `notes` at the top of the file. A `note` is allowed on everything, not only on events. Both can be
+- **Notes and places on the chart** are in the format (`at` of a station; `note` only of an event so far, the reader refuses it elsewhere; to be widened with step E5); free notes on the chart become a list `notes` at the top of the file. A `note` is allowed on everything, not only on events. Both can be
   left out without harm, so they are fields and need no new version.
 - **Ids are made from what the author types** ("The envoy is safe" becomes `the_envoy_is_safe`) and are shown with spaces. They never change by themselves, so links and saved runs keep working.
 
 ### 3.3 Checking
 
-After each change the writer gives the text, the game's own reader judges it (as designed, on a copy, within a blink). **The editor finds the place by itself:** the writer knows which element it wrote into which
-line, and the reader names the line. So `campaign-next.md` section 7 asks for more than needed: the reader need not return a path.
+After each change the writer gives the text, the game's own reader judges it (as designed, on a copy, within a blink). **The editor finds the place by itself:** a line holds many values, so when there are mistakes the
+reader reads the same campaign once more, written with a line for each value; the same mistakes come in the same order, now with a line that means one value. So `campaign-next.md` section 7 asks for more than needed: the reader need not return a path.
 
 The words are another matter. Most mistakes of the reader cannot happen here, because the editor makes no wrong ids and no double names. The ones an author **can** make, some 25, get a **number and its values** beside
 the English sentence; the editor has its own sentence for them in both languages, and a repair where one is safe. Any other mistake (a file written by hand) is shown as it is, with "this part was not made with the editor".
@@ -91,10 +91,11 @@ Checks that are certain and need the galaxy (more systems asked than there are, 
 
 ### 3.4 Saving
 
-One second after the last change the files are written beside and renamed, as saves are. There is no journal: at most one second is lost, and one part less can break. The lamp says *saved*, *saving* or *not saved* with the
+One second after the last change the files are written beside and renamed, as saves are. There is no journal of the changes: at most one second is lost. **When several files change together** (an id that texts name, too),
+the new state is noted whole in the folder of the copies before; a program that was stopped in between finishes the writing at its next start, unless somebody has worked on the files since. The lamp says *saved*, *saving* or *not saved* with the
 reason (disk full, folder locked), and leaving waits for it.
 
-**Copies:** one for each day of work, one before packing, one before a newer program changes the file for the first time; ten of them, in a folder of their own, never inside the campaign. A copy the author has given a name (SAVE AS A
+**Copies:** one for each day of work, one before packing, one before a newer program changes the file for the first time (a day has one copy for each version of the program); ten of them, in a folder of their own, never inside the campaign. A copy the author has given a name (SAVE AS A
 VERSION) is not counted and stays. GO BACK TO shows the list with what differs in numbers ("2 stations, 14 texts"), and going back is an undo step.
 
 **The file was changed by somebody else** (a text program, a synchronised folder) while it is open: seen when the window gets the focus and before each writing. Both are kept: "The file was changed outside. TAKE IT / KEEP MINE",
@@ -152,6 +153,23 @@ fonts do not have. Headings, buttons and everything a player of a campaign sees 
 **Frame: that of the game's main screen**, with thick pipes, the title on a plate at the top and one row of large keys that belongs to the frame. **The words on these large keys are brighter than in the draft**, where they were too dark,
 and can be read at every size. How this is kept: a test measures the letters against the face of the key, at the three widths of 3.6 and in every size a player can choose; at least 4.5 to 1 for every key that can be pressed. A key that
 cannot be pressed now is dimmer than the others, but its word can still be read (at least 3 to 1). The two numbers are ours and may grow when the first page is seen.
+
+### 3.10 What step E2 has built (#1498)
+
+| Part | Where |
+|---|---|
+| The writer, one layout | `core/json_write`; the reader keeps numbers with a fraction whole now, so nothing is lost by writing |
+| Tree, commands, undo and redo, typing as one step, the place of a mistake | `editor/document` |
+| Ids from words, renaming everywhere | `editor/ids`. The table of the members that name an id stands there once; a new part of the format that names something needs its line, and the test that renames every id of every sample finds a missing one |
+| Copies, what differs in numbers, the note of an unfinished writing | `editor/copies` |
+| Opening, saving, "changed outside" | `editor/storage` |
+| 35 mistakes in plain words, English and German | `campaign/fault.hpp` (the reader names them with their values), `editor/plain_words` |
+| `openmoo2-tool campaign format` | [`../tools/campaign.md`](../tools/campaign.md) |
+
+- **What is refused at once** (not as a mistake to be shown): a change after which the files could not be opened again, that is a name twice, more than 64 levels, a file of more than 1 MiB, bytes that are no UTF-8, another
+  `format`. Everything else goes in, and the reader says what it thinks of it.
+- **As long as a file says the same as its author wrote, it keeps the author's bytes**, also after undoing everything. `campaign format` is the way to our layout without a change.
+- **Left for the pages:** repairs with a button, the checks that need the galaxy (both 3.3), when to save, the lock on unknown parts (3.5), which only a page can show; the tree keeps them.
 
 ## 4. Windows that were not drawn yet
 
@@ -256,4 +274,4 @@ This also says for whom the editor is: for stories of one to perhaps twenty stat
 | S100 (asked as Q69), what comes first | **the guide first, then the console** | section 5 |
 | S99 (asked as Q70), which of the two frames | **the frame of the main screen**; the words on the large keys brighter, readable at every size | 3.9, step E4 |
 
-No question of this plan is open. The owner released the building with low priority (S154).
+No question of this plan is open. Building was released on 2026-12-26 with low priority (S154).
