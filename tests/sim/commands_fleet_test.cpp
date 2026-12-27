@@ -115,7 +115,7 @@ bool same_tables(const TurnState& a, const TurnState& b) {
 
 TEST_CASE("fleet orders: the text form round-trips and names what does not fit", "[commands][fleet-orders]") {
     for (const std::string text : {"scrap 0 1 2", "relocate 0 3 5", "relocate 0 -1 -1", "engage 1 7", "unload 0 4 9 10",
-                                   "portal-attack 2 30", "rename-ship 0 1 New%20Name"}) {
+                                   "unload 0 1274 1999", "portal-attack 2 30", "rename-ship 0 1 New%20Name"}) {
         const auto command = parse_command(text);
         INFO(text);
         REQUIRE(command.has_value());
@@ -125,6 +125,8 @@ TEST_CASE("fleet orders: the text form round-trips and names what does not fit",
     CHECK(parse_command("engage 0").error().find("needs 2 words") != std::string::npos);
     CHECK(parse_command("relocate 0 -2 1").error().find("\"-2\"") != std::string::npos);
     CHECK(parse_command("unload 0 4 x").error().find("\"x\"") != std::string::npos);
+    CHECK(parse_command("unload 0 1275 1").error().find("0..1274") != std::string::npos);  // colonies (#1382)
+    CHECK(parse_command("engage 1 255").error().find("0..254") != std::string::npos);      // stars
 }
 
 TEST_CASE("fleet orders: a refused order changes nothing", "[commands][fleet-orders]") {

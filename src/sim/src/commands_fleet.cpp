@@ -721,7 +721,9 @@ std::optional<Expected<Command, std::string>> parse_fleet_order(const std::vecto
         int value = 0;
         const auto [end, ec] = std::from_chars(w.data(), w.data() + w.size(), value);
         const int low = form->name == "relocate" && k > 1 ? -1 : 0;
-        const int high = k == 1 ? kMostEmpires - 1 : (k < fixed ? 254 : kMostShipSlots - 1);
+        // The number behind the player is a colony for the transports, else a star.
+        const int place = form->name == "unload" ? kMostColonySlots - 1 : 254;
+        const int high = k == 1 ? kMostEmpires - 1 : (k < fixed ? place : kMostShipSlots - 1);
         if (ec != std::errc{} || end != w.data() + w.size() || value < low || value > high) {
             return Result{Unexpected<std::string>{
                 std::format("{}: word {} \"{}\" is not a number in {}..{}", form->name, k, w, low, high)}};
