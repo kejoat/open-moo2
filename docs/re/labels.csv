@@ -95,7 +95,7 @@ address,name,comment
 0x0018b06c,stars_ptr,"data: pointer to the star table (0x71-byte records: name, x/y +0xf/+0x11, one-shot special +0x28, orbit planet ids +0x4a). Verified 2026-12-13 (memory equals save offset 0x17ad3)."
 0x0018b0d4,planets_ptr,"data: pointer to the planet table (0x11-byte records: star +2, type +4, special +0xf). Verified 2026-12-13 (memory equals save offset 0x162e9)."
 0x00191994,ship_count,"data: s16 number of used ship slots; colony_count 0x191996, player_count 0x191998, star_count 0x19199a, current_player 0x19199c. Verified 2026-12-13 (values match the save)."
-0x0018afd8,stardate_x10,"data: s16 stardate x10, incremented at the end of turn_end_sequence. Verified 2026-12-13."
+0x0018afd8,stardate_x10,"data: s32 stardate x10, incremented at the end of turn_end_sequence. Verified 2026-12-13, its width 2026-12-27 (read by 0xEBEEB)."
 0x0018f5d4,fleet_ship_table,"data: 500 x 5 bytes (ship id s16, next s16, selection flag u8): ship chains of the fleets on the map. Static, contents seen 2026-12-13."
 0x0018a248,visible_fleet_heads,"data: s16 chain heads of the fleets shown on the galaxy map, count s16 at 0x191a02 (after galaxy_map_hide_undetected). Verified 2026-12-13 (item 7 test)."
 0x00169020,v140_queue_repeat_guard,"1.40b23 only: bought-item test of colony_build_screen_input extended to a repeat marker in slot 1. Static."
