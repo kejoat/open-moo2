@@ -300,7 +300,8 @@ TEST_CASE("editor document: a mistake comes with its value, also where a line ho
         at = text.find('\n', at) + 1;
     }
     CHECK(text.substr(at, text.find('\n', at) - at).find("999") != std::string::npos);
-    CHECK(plain_words(findings[0].problem, false) == "999 does not fit here (star): it can be 0 to 253.");
+    CHECK(plain_words(findings[0].problem, false) ==
+          "999 does not fit here (star): it is a whole number from 0 to 253.");
 }
 
 TEST_CASE("editor document: other files take the place of all, and it can be undone", "[editor]") {
@@ -468,7 +469,7 @@ TEST_CASE("editor ids: a renaming reaches the texts, and one that breaks somethi
                                 set_value(in_main({s("nodes"), k0, s("links"), k0, s("to")}), text_value("second"))}));
     const auto shared = rename_id(d, IdKind::place, "first", "door", "gate");
     REQUIRE_FALSE(shared);
-    CHECK(shared.error().find("placeholder") != std::string::npos);
+    CHECK(shared.error().find("names something that is not there") != std::string::npos);
     CHECK(d.steps() == 2);
 }
 
@@ -483,6 +484,8 @@ TEST_CASE("editor ids: what a new name breaks is seen behind any number of other
     }
     files.files[0].second = with(files.files[0].second, "\"text\": \"hello\" }", "\"text\": \"hello\" }" + messages);
     files.files[1].second = with(files.files[1].second, "{ ", "{ " + words);
+    files.files.emplace_back("text/de.json", "{ \"title\": \"Klein\" }");
+    std::ranges::sort(files.files);
     Document d = opened(files);
     REQUIRE(d.check().size() == campaign::kMaxProblems);
     const JsonValue map = *d.find(in_main({s("nodes"), k0}));
@@ -492,7 +495,7 @@ TEST_CASE("editor ids: what a new name breaks is seen behind any number of other
                                 set_value(in_main({s("nodes"), k0, s("links"), k0, s("to")}), text_value("second"))}));
     const auto shared = rename_id(d, IdKind::place, "first", "gate", "door");
     REQUIRE_FALSE(shared);
-    CHECK(shared.error().find("placeholder") != std::string::npos);
+    CHECK(shared.error().find("names something that is not there") != std::string::npos);
     CHECK(rename_id(d, IdKind::goal, "first", "hold", "keep"));  // this one breaks nothing
 }
 

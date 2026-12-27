@@ -121,10 +121,11 @@ void StartReader::range(const JsonValue& v, StartOption option, Open& out) const
               std::format("\"{}\" kennt kein \"from\" und \"to\": Schreibe eine Liste", name));
         return;
     }
+    const std::string quoted = std::format("\"{}\"", name);
     if (players) {
-        only_(v, std::format("\"{}\"", name), {"from", "to", "begins_with", "drawn"});
+        only_(v, {quoted, quoted}, {"from", "to", "begins_with", "drawn"});
     } else {
-        only_(v, std::format("\"{}\"", name), {"from", "to", "begins_with"});
+        only_(v, {quoted, quoted}, {"from", "to", "begins_with"});
     }
     const JsonValue* const from = v.find("from");
     const JsonValue* const to = v.find("to");
@@ -218,7 +219,7 @@ void StartReader::option(const JsonValue& v, StartOption option, Open& out) cons
 
 void StartReader::own_race(const JsonValue& v, OwnRace& out) const {
     out.line = v.line;
-    only_(v, "\"own_race\"", {"picks", "give_back", "closed", "pictures"});
+    only_(v, {"\"own_race\"", "\"own_race\""}, {"picks", "give_back", "closed", "pictures"});
     if (const JsonValue* m = v.find("picks")) {
         out.picks = whole(*m, "picks", 0, kMostPicks);
     }
@@ -246,7 +247,7 @@ void StartReader::own_race(const JsonValue& v, OwnRace& out) const {
                               json_excerpt(c)));
             continue;
         }
-        only_(c, "an entry of \"closed\"", {"pick", "options"});
+        only_(c, {"an entry of \"closed\"", "ein Eintrag von \"closed\""}, {"pick", "options"});
         const int pick = whole(*number, "pick", 0, kLastPick);
         const JsonValue* const options = c.find("options");
         if (options == nullptr) {
@@ -336,7 +337,7 @@ void StartReader::rules(const JsonValue& v, StartRules& out) const {
 
 void StartReader::chosen(const JsonValue& v, Condition& out) const {
     out.asks = Asks::chosen;
-    only_(v, "the condition \"chosen\"", {"is", "option", "one_of"});
+    only_(v, {"the condition \"chosen\"", "die Bedingung \"chosen\""}, {"is", "option", "one_of"});
     const JsonValue* const name = v.find("option");
     const auto option = name != nullptr && name->is_string() ? parse_start_option(name->string) : std::nullopt;
     const JsonValue* const values = v.find("one_of");
@@ -358,7 +359,7 @@ void StartReader::chosen(const JsonValue& v, Condition& out) const {
 
 void StartReader::race_pick(const JsonValue& v, Condition& out) const {
     out.asks = Asks::race_pick;
-    only_(v, "the condition \"race_pick\"", {"is", "pick", "options"});
+    only_(v, {"the condition \"race_pick\"", "die Bedingung \"race_pick\""}, {"is", "pick", "options"});
     const JsonValue* const pick = v.find("pick");
     if (pick == nullptr) {
         tell_(v.line, "the condition \"race_pick\" needs \"pick\"", "die Bedingung \"race_pick\" braucht \"pick\"");

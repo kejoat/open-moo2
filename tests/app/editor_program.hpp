@@ -57,7 +57,13 @@ struct Program {
         REQUIRE(menu.has_value());
         stack.push(std::move(*menu));
     }
-    void press(ui::Key what, char letter = 0, bool ctrl = false) { stack.handle(press_of(what, letter, ctrl)); }
+    // Enter and Space as somebody presses them who has seen the window (#1420).
+    void press(ui::Key what, char letter = 0, bool ctrl = false) {
+        for (int n = 0; (what == ui::Key::enter || what == ui::Key::space) && n <= ui::kMarkRestTicks; ++n) {
+            stack.tick();
+        }
+        stack.handle(press_of(what, letter, ctrl));
+    }
     void open_list() {
         auto list = app::open_campaign_list(options, session);
         INFO((list ? std::string{} : list.error()));

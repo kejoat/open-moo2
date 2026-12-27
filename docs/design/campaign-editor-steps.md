@@ -163,7 +163,7 @@ cannot be pressed now is dimmer than the others, but its word can still be read 
 | Ids from words, renaming everywhere | `editor/ids`. The table of the members that name an id stands there once; a new part of the format that names something needs its line, and the test that renames every id of every sample finds a missing one |
 | Copies, what differs in numbers, the note of an unfinished writing | `editor/copies` |
 | Opening, saving, "changed outside" | `editor/storage` |
-| 35 mistakes in plain words, English and German | `campaign/fault.hpp` (the reader names them with their values), `editor/plain_words` |
+| The mistakes in plain words, English and German | `campaign/fault.hpp` (the reader names them with their values), `campaign/fault_words`: one table for the editor, the game and the tool (#1744); `editor/plain_words` shows them without what only the file needs |
 | `openmoo2-tool campaign format` | [`../tools/campaign.md`](../tools/campaign.md) |
 
 - **What is refused at once** (not as a mistake to be shown): a change after which the files could not be opened again, that is a name twice, more than 64 levels, a file of more than 1 MiB, bytes that are no UTF-8, another

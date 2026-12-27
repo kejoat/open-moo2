@@ -119,14 +119,19 @@ std::string wide_names(const Session& session, const campaign::Package& package)
                         {.file = std::format("text/{}.json", language),
                          .line = package.texts.line(p.name, language),
                          .station = s.id,
-                         .text = std::format("the name of the place {} ({}) is too wide for a star: {} pixels "
-                                             "before its last letter, {} are allowed",
-                                             p.id, p.name, width, kWidest)});
+                         .text = std::format("the name of the place {} ({}) is too wide for a star: take a shorter "
+                                             "one or narrower letters ({} pixels before its last letter, {} are "
+                                             "allowed)",
+                                             p.id, p.name, width, kWidest),
+                         .text_de = std::format("der Name des Ortes {} ({}) ist zu breit für einen Stern: Nimm einen "
+                                                "kürzeren oder schmalere Buchstaben ({} Bildpunkte vor dem letzten "
+                                                "Buchstaben, erlaubt sind {})",
+                                                p.id, p.name, width, kWidest)});
                 }
             }
         }
     }
-    return campaign::sentences_of(out);
+    return campaign::sentences_of(out, session.language == Language::german);
 }
 
 // The pages of guides that no box can hold (#1088), measured as the author wrote them: a name in braces counts as its
@@ -152,7 +157,10 @@ std::string long_pages(const Session& session, const campaign::Package& package)
                                .station = station,
                                .text = std::format("the text {} is too long for the box of the guide, which holds {} "
                                                    "lines: use a second page",
-                                                   key, ui::kTutorialLines)});
+                                                   key, ui::kTutorialLines),
+                               .text_de = std::format("der Text {} ist zu lang für das Feld der Anleitung, das {} "
+                                                      "Zeilen fasst: Nimm eine zweite Seite",
+                                                      key, ui::kTutorialLines)});
             }
         }
     };
@@ -166,7 +174,7 @@ std::string long_pages(const Session& session, const campaign::Package& package)
             }
         }
     }
-    return campaign::sentences_of(out);
+    return campaign::sentences_of(out, session.language == Language::german);
 }
 
 // Everything in the texts that has no room on the screen.
@@ -205,8 +213,10 @@ void note_orders(Session& session, std::int64_t stardate, const sim::MissionStep
 
 // Why the galaxy is not the one this map needs; empty = it is. The log has its fingerprints, for the author.
 std::string wrong_galaxy(const Session& session, const campaign::Station& station, const sim::TurnState& state) {
-    if (const std::string error = campaign::check_places(station.map, state.num_stars); !error.empty()) {
-        return std::format("station {}: {}", station.id, error);
+    if (const std::string error =
+            campaign::check_places(station.map, state.num_stars, session.language == Language::german);
+        !error.empty()) {
+        return std::format("Station {}: {}", station.id, error);
     }
     // The author's places are star numbers: another galaxy would put the goals somewhere else.
     const std::string fingerprint = campaign::map_fingerprint(state);
@@ -466,6 +476,53 @@ ui::Transition end_prompt(Session& session, ui::GalaxyMapScreen& map) {
     return map_result(session);
 }
 
+// For the author: what the player will not see as it was meant. The game can play the campaign all the same.
+void log_warnings(const campaign::Package& package) {
+    for (const campaign::Problem& warning : package.warnings) {
+        OPENMOO2_LOG_WARN("app", "campaign {}: {}", package.campaign.id, log::untrusted(warning.sentence(), 400));
+    }
+}
+
+// Something that looks like a campaign in a folder without one: it lies a folder deeper, as after unpacking, or its
+// file has another name.
+struct Misplaced {
+    bool deeper = false;
+    std::string name{};
+};
+std::optional<Misplaced> misplaced_in(const std::filesystem::path& folder) {
+    std::error_code ec;
+    constexpr std::size_t kMostLooked = 100;  // a stranger's folder may be large
+    std::size_t looked = 0;
+    for (auto it = std::filesystem::directory_iterator(folder, ec);
+         !ec && it != std::filesystem::directory_iterator() && looked < kMostLooked; it.increment(ec), ++looked) {
+        std::error_code one;
+        const std::string name = listed_name(it->path()).value_or("");
+        if (it->is_directory(one) && std::filesystem::exists(it->path() / "campaign.json", one)) {
+            return Misplaced{.deeper = true, .name = name};
+        }
+        if (name.starts_with("campaign.json.") || name == "campaign.txt") {
+            return Misplaced{.name = name};
+        }
+    }
+    return std::nullopt;
+}
+std::string misplaced_text(const Session& session, const Misplaced& found) {
+    return std::format(
+        "{} {}",
+        found.deeper
+            ? campaign_words(session,
+                             "The campaign lies one folder deeper. This is its folder, and it belongs right into the "
+                             "folder campaigns:",
+                             "Die Kampagne liegt einen Ordner tiefer. Das ist ihr Ordner, und er gehört direkt in den "
+                             "Ordner campaigns:")
+            : campaign_words(session,
+                             "There is no file campaign.json here. Windows may hide the end of a name: this file must "
+                             "be called campaign.json and nothing more:",
+                             "Hier gibt es keine Datei campaign.json. Windows versteckt vielleicht das Ende des "
+                             "Namens: Diese Datei muss campaign.json heißen und nicht mehr:"),
+        found.name);
+}
+
 // What the list shows of a folder, and its campaign when it can be played; `own` = the player has made it here.
 struct Listed {
     ui::CampaignRow row{};
@@ -477,6 +534,14 @@ Listed look_at(const Session& session, const std::filesystem::path& folder, bool
     out.row.about = own ? campaign_words(session, "made by you", "von dir gemacht") : std::string{};
     out.row.title = content::to_utf8(folder.filename());
     out.row.playable = false;
+    std::error_code ec;
+    if (!std::filesystem::exists(folder / "campaign.json", ec)) {
+        if (const auto wrong = misplaced_in(folder)) {
+            out.row.summary = misplaced_text(session, *wrong);
+            OPENMOO2_LOG_WARN("app", "campaign in {}: {}", log::path_str(folder), out.row.summary);
+            return out;
+        }
+    }
     auto files = campaign::read_folder(folder, session.language == Language::german);
     if (!files) {
         OPENMOO2_LOG_WARN("app", "campaign in {} cannot be played: {}", log::path_str(folder), files.error());
@@ -500,6 +565,7 @@ Listed look_at(const Session& session, const std::filesystem::path& folder, bool
                           log::untrusted(wide, 4000));
         return out;
     }
+    log_warnings(**package);
     const campaign::Campaign& c = (*package)->campaign;
     const std::string language = session.language == Language::german ? "de" : "en";
     out.row = {.title = (*package)->texts.find(c.title, language),
@@ -667,12 +733,21 @@ std::vector<std::filesystem::path> campaigns_in(const std::filesystem::path& fol
         for (auto it = std::filesystem::directory_iterator(folder, ec);
              !ec && it != std::filesystem::directory_iterator() && found.size() < kMostListed; it.increment(ec)) {
             std::error_code one;
+            if (!it->is_directory(one) || !listed_name(it->path())) {
+                continue;
+            }
             // A folder that does not say what is in it stands in the list, too: there the player reads why.
             const auto may_be_there = [&one](const std::filesystem::path& file) {
                 return std::filesystem::status(file, one).type() != std::filesystem::file_type::not_found;
             };
-            if (it->is_directory(one) && may_be_there(it->path() / "campaign.json") && listed_name(it->path())) {
+            // One that only seems to be there gets a row that says why, so nobody looks for it in vain.
+            // The folders of the editor lie here, too, and hold campaigns of their own.
+            const bool of_editor = it->path().filename() == editor::work_folder(folder).filename() ||
+                                   it->path().filename() == editor::copies_folder(folder).filename();
+            if (may_be_there(it->path() / "campaign.json") || (!of_editor && misplaced_in(it->path()))) {
                 found.push_back(it->path());
+            } else {
+                OPENMOO2_LOG_DEBUG("app", "campaigns: {} has no campaign.json", log::path_str(it->path()));
             }
         }
     }
@@ -776,7 +851,9 @@ Expected<ui::Transition, std::string> start_campaign(const Options& options, Ses
         return Unexpected<std::string>{error};
     }
     if (std::string wide = without_room(session, *package); !wide.empty()) {
-        return Unexpected<std::string>{std::format("the campaign cannot be played:\n{}", wide)};
+        return Unexpected<std::string>{std::format(
+            "{}\n{}", campaign_words(session, "The campaign cannot be played:", "Die Kampagne ist nicht spielbar:"),
+            wide)};
     }
     session.campaign_start.reset();
     session.new_game_mods = {};  // of a new game that was not begun: the author sets the rules (S57)
@@ -804,17 +881,20 @@ Expected<ui::Transition, std::string> start_folder(const Options& options, Sessi
     const bool german = session.language == Language::german;
     auto files = campaign::read_folder(folder, german);
     if (!files) {
-        return Unexpected<std::string>{std::format("{}: {}", name, files.error())};
+        std::error_code ec;
+        const auto wrong = std::filesystem::exists(folder / "campaign.json", ec) ? std::nullopt : misplaced_in(folder);
+        return Unexpected<std::string>{
+            std::format("{}: {}", name, wrong ? misplaced_text(session, *wrong) : files.error())};
     }
     auto package = campaign::open_package(std::move(*files));
     if (!package) {
-        return Unexpected<std::string>{std::format("{}: {}:\n{}", name,
-                                                   german ? "nicht spielbar" : "it cannot be played",
-                                                   campaign::sentences_of(package.error(), german))};
+        std::vector<campaign::Problem> mistakes = package.error();
+        std::erase_if(mistakes, [](const campaign::Problem& p) { return p.warning; });  // no reason for a refusal
+        return Unexpected<std::string>{
+            std::format("{}: {}\n{}", name, campaign_words(session, "it cannot be played:", "sie ist nicht spielbar:"),
+                        campaign::sentences_of(mistakes, german))};
     }
-    for (const campaign::Problem& warning : (*package)->warnings) {
-        OPENMOO2_LOG_WARN("app", "campaign: {}", warning.sentence());
-    }
+    log_warnings(**package);
     return start_campaign(options, session, std::move(*package),
                           campaign::parse_level(options.campaign_level).value_or(campaign::Level::normal), answers);
 }
@@ -1030,7 +1110,8 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
     if (!package) {
         const auto mistake =
             std::ranges::find_if(package.error(), [](const campaign::Problem& p) { return !p.warning; });
-        return damaged(mistake == package.error().end() ? std::string{} : mistake->sentence());
+        return damaged(mistake == package.error().end() ? std::string{}
+                                                        : mistake->sentence(session.language == Language::german));
     }
     for (const campaign::Problem& warning : (*package)->warnings) {
         OPENMOO2_LOG_INFO("app", "campaign of the save: {}", log::untrusted(warning.sentence(), 400));
