@@ -82,6 +82,8 @@ TEST_CASE("research: with the rule a race gets every technology of a field, one 
     const std::vector<int> apps = apps_of(r, field);
     const int cost = r.field_cost[static_cast<std::size_t>(field)];
     ResearchState s = researching(r, field, false);
+    const int next = r.field_next[static_cast<std::size_t>(field)];
+    s.players.w8(0, kAppState + apps_of(r, next).front(), 1);
     for (std::size_t i = 0; i < apps.size(); ++i) {
         CAPTURE(i, apps[i]);
         REQUIRE(Research(s, r).check_breakthrough(0) == true);
@@ -97,7 +99,7 @@ TEST_CASE("research: with the rule a race gets every technology of a field, one 
         }
     }
     CHECK(s.players.u8(0, kFieldState + field) == 3);
-    CHECK(s.players.u8(0, kFieldState + r.field_next[static_cast<std::size_t>(field)]) == kOpen);
+    CHECK(s.players.u8(0, kFieldState + next) == kOpen);
     CHECK(s.players.u8(0, kTarget) == 0);
     for (const int a : apps) {
         CHECK(s.players.u8(0, kAppState + a) == 3);
