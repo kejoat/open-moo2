@@ -54,7 +54,8 @@ void add_star_marks(StarSight& sight, const Star& star, const GameState& state, 
     }
     sight.outposts_only = star.outposts_only;
     const unsigned known = all_seeing ? state.layout.all_empires() : state.empires[viewer].known | (1U << viewer);
-    if (unmet_hidden) {  // the original counts the colonies of all empires
+    // The original counts the colonies of all empires; the window of an explored star shows them all, too.
+    if (unmet_hidden && !sight.explored) {
         int colonies = 0;
         int outposts = 0;
         for (std::size_t n = 0; n < star.colonies.size(); ++n) {
