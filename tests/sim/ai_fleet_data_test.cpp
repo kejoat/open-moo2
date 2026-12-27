@@ -53,12 +53,12 @@ Rules classic_rules() {
 }
 
 // Unsigned 16-bit little-endian value at an offset.
-int u16_at(const std::vector<std::uint8_t>& t, std::size_t off) {
+int u16_at(const ByteTable& t, std::size_t off) {
     return t[off] | (t[off + 1] << 8);
 }
 
 // Signed 16-bit little-endian value at an offset.
-int s16_at(const std::vector<std::uint8_t>& t, std::size_t off) {
+int s16_at(const ByteTable& t, std::size_t off) {
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(u16_at(t, off)));
 }
 
@@ -244,23 +244,23 @@ TEST_CASE("ai fleet data: the C++ data pass tables reproduce the model on the pl
             AiFleets fleets(ai, ms, r.movement, r.leaders, fd, env);
             fleets.data_tables();
             CHECK(fd.ship_list_count == count);
-            const std::map<std::string, const std::vector<std::uint8_t>*> got = {{"strength_neb", &fd.strength_neb},
-                                                                                 {"bomb", &fd.bomb},
-                                                                                 {"colony_worth", &fd.colony_worth},
-                                                                                 {"star_value", &fd.star_value},
-                                                                                 {"star_threat", &fd.star_threat},
-                                                                                 {"turns", &fd.turns},
-                                                                                 {"stop_cache", &fd.stop_cache},
-                                                                                 {"ship_turns", &fd.ship_turns},
-                                                                                 {"ship_turns2", &fd.ship_turns2},
-                                                                                 {"reach", &fd.reach},
-                                                                                 {"at_star", &fd.at_star},
-                                                                                 {"visible", &fd.visible},
-                                                                                 {"ship_list", &fd.ship_list},
-                                                                                 {"fleet", &fd.fleet},
-                                                                                 {"tech", &fd.tech},
-                                                                                 {"refit_list", &fd.refit_list},
-                                                                                 {"refit_gain", &fd.refit_gain}};
+            const std::map<std::string, const ByteTable*> got = {{"strength_neb", &fd.strength_neb},
+                                                                 {"bomb", &fd.bomb},
+                                                                 {"colony_worth", &fd.colony_worth},
+                                                                 {"star_value", &fd.star_value},
+                                                                 {"star_threat", &fd.star_threat},
+                                                                 {"turns", &fd.turns},
+                                                                 {"stop_cache", &fd.stop_cache},
+                                                                 {"ship_turns", &fd.ship_turns},
+                                                                 {"ship_turns2", &fd.ship_turns2},
+                                                                 {"reach", &fd.reach},
+                                                                 {"at_star", &fd.at_star},
+                                                                 {"visible", &fd.visible},
+                                                                 {"ship_list", &fd.ship_list},
+                                                                 {"fleet", &fd.fleet},
+                                                                 {"tech", &fd.tech},
+                                                                 {"refit_list", &fd.refit_list},
+                                                                 {"refit_gain", &fd.refit_gain}};
             for (const auto& [table, mine] : got) {
                 const auto it = want.find(table);
                 REQUIRE(it != want.end());

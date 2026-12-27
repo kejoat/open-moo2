@@ -123,7 +123,8 @@ void invader_economy(InvaderState& s, const InvaderRules& r, int turn, int civil
         prices_of(s, r).cut = false;  // the changed tables stay as they are (original bug)
     }
     if (since_start > 0 && since_start % r.period == 0) {
-        const int income = (r.bonus_pct[ix(difficulty_row)] * (since_start / r.period) + 99) / 100;
+        const std::int64_t income =
+            (std::int64_t{r.bonus_pct[ix(difficulty_row)]} * (since_start / r.period) + 99) / 100;
         s.offense_points = s16(s.offense_points + income);
         bool home_full = true;
         for (int k = 0; k < kInvaderSizes; ++k) {
