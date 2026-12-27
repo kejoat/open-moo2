@@ -14,23 +14,10 @@
 			],
 			"recommend": "a",
 			"why": "It is what every player expects, and today one can end and make alliances again and again to become popular."
-		},
-		{
-			"id": "Q117",
-			"when": "later",
-			"issue": 1499,
-			"title": "The weapon that destroys planets, in the hands of the computer",
-			"asked": "2026-12-27",
-			"about": "When you use the weapon that destroys planets, the planet becomes an asteroid field and you see a film. When a computer player uses it on a colony, the original only removes the colony: the planet stays and can be settled again, and you see no film. We read this in the original's program; it has not been seen in a game yet. Most likely it was forgotten.",
-			"options": [
-				{ "key": "a", "name": "The same for everybody, as a repair to choose", "means": "The computer's weapon destroys the planet, too, and you see what happened. A switch in the bug fixes: on in the Remake, off in Classic. Losing a planet this way is then final." },
-				{ "key": "b", "name": "As in the original", "means": "The planet stays when the computer does it, and can be settled again. It is only noted in the list of the original's faults." }
-			],
-			"recommend": "a",
-			"why": "One weapon should do one thing. The computer has it only late in a game, so it is rare, and whoever does not like it switches it off."
 		}
 	],
 	"solved": [
+		{ "id": "S161", "issue": 1499, "date": "2026-12-27", "title": "The weapon that destroys planets, in the hands of the computer: a setting, off at first", "decision": "An optional setting: the computer's weapon destroys the planet, too, and you see what happened. It is off at first, in the Remake as well.", "effect": "A rule change that is in no recommended set. Without it everything stays as in the original: the colony is gone, the planet stays and can be settled again." },
 		{ "id": "S160", "issue": 1430, "date": "2026-12-27", "title": "Galactic Council in galaxies with more stars: a rule to choose", "decision": "A switch in the rules window: the council meets as early as in the original's galaxy of the same size, or when half of all stars are settled.", "effect": "The switch is part of the recommended set of the Remake, so new games have the early council; off means half of all stars. In galaxies with the original's number of stars both are the same. Classic keeps the original's rule." },
 		{ "id": "S159", "issue": 1420, "date": "2026-12-27", "title": "Playing with keys: the marked place lights up", "decision": "Only light shows where you are: the marked place lights up in the colour of its window, no frame, no corners, no glow. In a list the whole row lights up, up to its left and right edge.", "effect": "Remake only, seen after the first such key. The row of the save list and every other list lights over its full width. The form with corners that was built first goes." },
 		{ "id": "S158", "issue": 158, "date": "2026-12-27", "title": "Licence of our example mods", "decision": "The licence of the project (AGPL), like the rest of the sources.", "effect": "Whoever builds a mod out of one of our examples passes it on under the AGPL. A mod of one's own can have any licence its author likes." },
