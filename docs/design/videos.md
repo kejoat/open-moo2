@@ -168,10 +168,15 @@ LGPL-2.1, result of a source security review).
   time (#97).
 - `ui::VideoSequenceScreen`: a list of clips, one after the other. Any key or the left or right mouse button (as in the original, seen 2026-12-23) ends the current clip (a
   step with `skip_rest` ends all later ones too); a clip that cannot be opened is logged and skipped.
-- Start-up (`ui::startup_steps`, `app::open_startup_videos`): `SIMTEX` (only when the data has it), then `INTRO`,
+- Start-up (`ui::startup_steps`, `app::open_startup_videos`): `SIMTEX` when the data has it, else the first picture of `LOGO.LBX`; its
+  second picture (64 frames); then `INTRO`,
   before the screen the main menu will take over. `--skip-intro` plays none (as the original's `/skipintro`); a data
-  folder without these clips plays none. Not done yet: the animated logo pictures of `LOGO.LBX` that the original
-  shows first (a key there skips everything; the `skip_rest` flag is ready for it), and the fade in and out.
+  folder without these files shows none. A key or click in a logo ends everything, the intro too (`skip_rest`), as in the original (#1675).
+- Fades (`VideoStep::fade`, `ui::VideoPace`; #1676): the logos, `INTRO`, `WININFIN` and `GENWINFN` come up out of black and go to black in ten steps, the
+  first logo comes up in a hundred, the second is there at once; a step is as long as that of a fade between two screens (two frames at 70 Hz; read, and timed in the
+  running original on 2026-12-27: 2.8 seconds for the first logo). The picture before goes to black first. A film stands at its first picture meanwhile and its sound begins with the film. The speed of the
+  fades counts here, too, and without fades there are none. **Skipping:** Classic goes to black first, as the original; in the Remake a key or click ends
+  everything at once, also during a fade.
 - Placement in Classic, and in the Remake with `video_letterbox = false`: unscaled, centred on the 640x480 screen, black
   bars (the first black colour of the clip's palette; index 0 is a key colour in the clips). The Remake's default is
   section 5b.

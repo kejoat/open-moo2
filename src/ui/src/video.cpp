@@ -21,7 +21,18 @@ constexpr std::uint64_t kStallMicros = 1'000'000;
 // A clip is cut off this long after its nominal length in screen time, whatever the sound clock does.
 constexpr std::uint64_t kOverrunMicros = 2 * kMicrosPerSecond;
 
+// The fades: a step lasts two frames of the original's 70 Hz screen, 12 / 7 ticks of the screen clock, as between two
+// screens. The logos change their frame with the original's 18.2 Hz timer (0x24ed3, docs/re/videos.md).
+constexpr int kQuickStep = 10;  // percent
+constexpr std::int64_t kTimerPerTick = 18207;
+constexpr std::int64_t kTimerPerFrame = 60000;
+
 }  // namespace
+
+// Whether a step comes up out of black.
+static bool comes_up(VideoFade fade) noexcept {
+    return fade == VideoFade::quick || fade == VideoFade::slow;
+}
 
 // Where a clip stands on the screen.
 render::Rect video_destination(render::Size clip, VideoFit fit) noexcept {
@@ -59,7 +70,7 @@ VideoPlayer::~VideoPlayer() {
 
 // Opens a clip and its sound.
 Expected<std::unique_ptr<VideoPlayer>, std::string> VideoPlayer::open(std::vector<std::uint8_t> file, std::string name,
-                                                                      audio::AudioSink& sink) {
+                                                                      audio::AudioSink& sink, bool waits) {
     std::unique_ptr<VideoPlayer> p(new VideoPlayer(std::move(file), std::move(name), sink));
     auto decoder = formats::SmkDecoder::open(p->file_, p->name_);
     if (!decoder) {
@@ -70,15 +81,51 @@ Expected<std::unique_ptr<VideoPlayer>, std::string> VideoPlayer::open(std::vecto
     p->decoder_.emplace(std::move(*decoder));
     const formats::SmkInfo& info = p->decoder_->info();
     p->frame_micros_ = info.frame_micros != 0 ? info.frame_micros : kFallbackFrameMicros;
-    const formats::SmkTrack& track = info.tracks[0];
-    if (track.present && track.rate != 0) {
-        p->format_ = {track.rate, track.channels()};
-        p->sound_ = sink.open(p->format_);
-        OPENMOO2_LOG_DEBUG("ui", "video '{}': sound {} Hz, {} channels, {}", p->name_, track.rate, track.channels(),
-                           p->sound_ ? "open" : "unavailable");
+    if (waits) {
+        p->decode_ahead(0);
+        p->show_due(0);
+    } else {
+        p->begin();
     }
-    p->decode_ahead(0);
     return p;
+}
+
+// Opens the sound; what was decoded while the film waited is queued first.
+void VideoPlayer::begin() {
+    begun_ = true;
+    const formats::SmkTrack& track = decoder_->info().tracks[0];
+    if (track.present && track.rate != 0) {
+        format_ = {track.rate, track.channels()};
+        sound_ = sink_.open(format_);
+        OPENMOO2_LOG_DEBUG("ui", "video '{}': sound {} Hz, {} channels, {}", name_, track.rate, track.channels(),
+                           sound_ ? "open" : "unavailable");
+    }
+    const auto queue = [this](const std::vector<std::uint8_t>& sound) {
+        if (sound_ && !sound.empty()) {
+            sink_.queue(sound);
+            queued_total_ += sound.size();
+        }
+    };
+    queue(first_sound_);
+    first_sound_.clear();
+    for (Pending& p : pending_) {
+        queue(p.sound);
+        p.sound.clear();
+    }
+    decode_ahead(0);
+}
+
+void VideoPlayer::show_due(std::uint32_t due) {
+    while (!pending_.empty() && pending_.front().index <= due) {
+        Pending& p = pending_.front();
+        picture_ = std::move(p.pixels);
+        palette_ = p.palette;
+        shown_ = p.index;
+        if (!begun_) {
+            first_sound_.insert(first_sound_.end(), p.sound.begin(), p.sound.end());
+        }
+        pending_.pop_front();
+    }
 }
 
 render::Size VideoPlayer::size() const noexcept {
@@ -101,7 +148,10 @@ void VideoPlayer::decode_ahead(std::uint32_t due) {
             queued_total_ += frame->audio[0].size();
         }
         pending_.push_back(
-            {frame->index, std::vector<std::uint8_t>(frame->pixels.begin(), frame->pixels.end()), frame->palette});
+            {frame->index, std::vector<std::uint8_t>(frame->pixels.begin(), frame->pixels.end()), frame->palette, {}});
+        if (!begun_) {
+            pending_.back().sound.assign(frame->audio[0].begin(), frame->audio[0].end());
+        }
     }
 }
 
@@ -138,13 +188,7 @@ void VideoPlayer::advance(std::uint64_t micros) {
     const std::uint32_t frames = decoder_->info().frames;
     const auto due = static_cast<std::uint32_t>(std::min<std::uint64_t>(due64, frames));
     decode_ahead(due);
-    while (!pending_.empty() && pending_.front().index <= due) {
-        Pending& p = pending_.front();
-        picture_ = std::move(p.pixels);
-        palette_ = p.palette;
-        shown_ = p.index;
-        pending_.pop_front();
-    }
+    show_due(due);
     if (!finished_ && decoder_->done() && pending_.empty() && clock_ >= std::uint64_t{frames} * frame_micros_) {
         finished_ = true;
     }
@@ -158,29 +202,65 @@ void VideoPlayer::advance(std::uint64_t micros) {
 // --- sequence screen ---
 
 // Plays the clips of a sequence one after the other.
-VideoSequenceScreen::VideoSequenceScreen(std::vector<VideoStep> steps, VideoLoader loader, VideoFit fit)
-    : steps_(std::move(steps)), loader_(std::move(loader)), fit_(fit) {
+VideoSequenceScreen::VideoSequenceScreen(std::vector<VideoStep> steps, VideoLoader loader, VideoFit fit, VideoPace pace,
+                                         LogoLoader logos)
+    : steps_(std::move(steps)), loader_(std::move(loader)), fit_(fit), pace_(pace), logos_(std::move(logos)) {
     start_next();
+}
+
+// Opens the film or the logo of a step; false = it is not there.
+bool VideoSequenceScreen::open_step(const VideoStep& step) {
+    std::string problem;
+    if (step.picture) {
+        auto logo = logos_ ? logos_(step.clip, *step.picture)
+                           : Expected<LogoPicture, std::string>{Unexpected<std::string>{"no loader for pictures"}};
+        if (logo && !logo->frames.empty() && logo->frames.front()) {
+            OPENMOO2_LOG_INFO("ui", "showing logo {} of '{}' ({} frames)", *step.picture, step.clip,
+                              logo->frames.size());
+            logo_ = std::move(*logo);
+            logo_pixels_.fill(0);
+            render::draw_sprite(logo_pixels_, *logo_->frames.front(), {0, 0}, nullptr);
+            logo_at_ = 0;
+            logo_stays_ = step.stays;
+            logo_clock_ = 0;
+            return true;
+        }
+        problem = logo ? "no frames" : logo.error();
+    } else {
+        auto p = loader_(step.clip, comes_up(step.fade) && pace_.fade_speed != 0);
+        if (p) {
+            OPENMOO2_LOG_INFO("ui", "playing clip '{}' ({}x{}, {} frames)", step.clip, (*p)->size().w, (*p)->size().h,
+                              (*p)->info().frames);
+            player_ = std::move(*p);
+            return true;
+        }
+        problem = p.error();
+    }
+    if (step.optional) {
+        OPENMOO2_LOG_INFO("ui", "optional clip '{}' skipped: {}", step.clip, problem);
+    } else {
+        OPENMOO2_LOG_WARN("ui", "clip '{}' skipped: {}", step.clip, problem);
+    }
+    return false;
 }
 
 // Opens the next clip that loads; missing ones are skipped.
 void VideoSequenceScreen::start_next() {
     player_.reset();
+    logo_.reset();
+    level_ = 100;
+    phase_ = Phase::play;
     while (next_ < steps_.size()) {
         const VideoStep& step = steps_[next_++];
-        auto p = loader_(step.clip);
-        if (!p) {
-            if (step.optional) {
-                OPENMOO2_LOG_INFO("ui", "optional clip '{}' skipped: {}", step.clip, p.error());
-            } else {
-                OPENMOO2_LOG_WARN("ui", "clip '{}' skipped: {}", step.clip, p.error());
-            }
+        if (!open_step(step)) {
             continue;
         }
-        OPENMOO2_LOG_INFO("ui", "playing clip '{}' ({}x{}, {} frames)", step.clip, (*p)->size().w, (*p)->size().h,
-                          (*p)->info().frames);
-        player_ = std::move(*p);
         skip_rest_current_ = step.skip_rest;
+        if (comes_up(step.fade) && pace_.fade_speed != 0) {
+            phase_ = Phase::up;
+            fade_ticks_ = 0;
+            level_ = step.fade == VideoFade::slow ? 0 : kQuickStep;
+        }
         return;
     }
 }
@@ -192,8 +272,61 @@ void VideoSequenceScreen::end_current(bool skip_rest) {
         next_ = steps_.size();
     }
     start_next();
-    if (!player_ && fit_ == VideoFit::letterbox) {
+    if (!showing() && fit_ == VideoFit::letterbox) {
         black_ticks_ = kBlackTicks;
+    }
+}
+
+// Whether what is shown goes to black before the next one: it fades itself, or the next one does.
+bool VideoSequenceScreen::goes_to_black() const noexcept {
+    return pace_.fade_speed != 0 && (steps_[next_ - 1].fade != VideoFade::none ||
+                                     (next_ < steps_.size() && steps_[next_].fade != VideoFade::none));
+}
+
+void VideoSequenceScreen::finish(bool skipped) {
+    const bool rest_too = skipped && skip_rest_current_;
+    if (goes_to_black() && !(skipped && pace_.quick)) {
+        phase_ = Phase::down;
+        fade_ticks_ = 0;
+        level_from_ = level_;
+        level_ = std::max(level_from_ - kQuickStep, 0);
+        rest_too_ = rest_too;
+        return;
+    }
+    end_current(rest_too);
+}
+
+// Every step of a fade stands for 12 / 7 ticks at the original's speed; the last one, too.
+void VideoSequenceScreen::step_fade() {
+    ++fade_ticks_;
+    const auto steps = static_cast<int>(std::min<std::int64_t>(fade_ticks_ * 7 * pace_.fade_speed / 1200, 1000));
+    if (phase_ == Phase::down) {
+        level_ = std::max(level_from_ - kQuickStep * (steps + 1), 0);
+        if (kQuickStep * steps >= level_from_) {
+            end_current(rest_too_);
+        }
+        return;
+    }
+    level_ = steps_[next_ - 1].fade == VideoFade::slow ? steps : kQuickStep * (steps + 1);
+    if (level_ > 100) {
+        level_ = 100;
+        phase_ = Phase::play;
+    }
+}
+
+// Draws the frames of a logo that are due; after the last one it stays for a while.
+void VideoSequenceScreen::next_logo_frame() {
+    logo_clock_ += kTimerPerTick;
+    while (logo_ && phase_ == Phase::play && logo_clock_ >= kTimerPerFrame) {
+        logo_clock_ -= kTimerPerFrame;
+        if (logo_at_ + 1 < logo_->frames.size()) {
+            ++logo_at_;
+            if (logo_->frames[logo_at_]) {
+                render::draw_sprite(logo_pixels_, *logo_->frames[logo_at_], {0, 0}, nullptr);
+            }
+        } else if (--logo_stays_ < 1) {
+            finish(false);
+        }
     }
 }
 
@@ -204,7 +337,7 @@ Transition VideoSequenceScreen::leave() {
 
 // A key or a click skips the clip.
 Transition VideoSequenceScreen::handle(const InputEvent& event) {
-    if (!player_) {
+    if (!showing()) {
         return leave();
     }
     const bool key = event.type == InputEvent::Type::key_down;
@@ -212,9 +345,16 @@ Transition VideoSequenceScreen::handle(const InputEvent& event) {
     const bool click = event.type == InputEvent::Type::mouse_down &&
                        (event.button == MouseButton::left || event.button == MouseButton::right);
     if (key || click) {
-        OPENMOO2_LOG_INFO("ui", "clip '{}' skipped by the player at frame {}", player_->name(), player_->frame_index());
-        end_current(skip_rest_current_);
-        if (!player_) {
+        if (phase_ == Phase::down) {  // it is ending already
+            if (pace_.quick) {
+                end_current(rest_too_);
+            }
+        } else {
+            OPENMOO2_LOG_INFO("ui", "clip '{}' skipped by the player at frame {}", steps_[next_ - 1].clip,
+                              player_ ? player_->frame_index() : logo_at_);
+            finish(true);
+        }
+        if (!showing()) {
             return leave();
         }
     }
@@ -222,18 +362,36 @@ Transition VideoSequenceScreen::handle(const InputEvent& event) {
 }
 
 Transition VideoSequenceScreen::tick() {
-    if (!player_) {
+    if (!showing()) {
         black_ticks_ = std::max(black_ticks_ - 1, 0);
         return leave();
     }
-    player_->advance(kMicrosPerSecond / 60);
-    if (player_->finished()) {
-        end_current(false);
-        if (!player_) {
-            return leave();
+    if (phase_ != Phase::play) {
+        step_fade();
+    } else if (logo_) {
+        next_logo_frame();
+    } else {
+        player_->advance(kMicrosPerSecond / 60);
+        if (player_->finished()) {
+            finish(false);
         }
     }
-    return Transition::stay();
+    return showing() ? Transition::stay() : leave();
+}
+
+// The colours of what is shown, as dark as the fade has it.
+formats::Palette VideoSequenceScreen::shown_palette() const {
+    formats::Palette out = logo_ ? formats::to_palette(logo_->palette) : player_->palette();
+    if (level_ < 100) {
+        const auto dark = [this](std::uint8_t c) {  // six bits, rounded down, as the original's palette steps
+            const int six = (c >> 2) * level_ / 100;
+            return static_cast<std::uint8_t>((six << 2) | (six >> 4));
+        };
+        for (formats::Rgb& c : out.colors) {
+            c = {dark(c.r), dark(c.g), dark(c.b)};
+        }
+    }
+    return out;
 }
 
 // The picture for the whole window; black before the first one is due and after the last clip.
@@ -241,18 +399,21 @@ std::optional<FilmFrame> VideoSequenceScreen::film() const {
     if (fit_ != VideoFit::letterbox) {
         return std::nullopt;
     }
-    if (!player_ || !player_->has_picture()) {
+    if (!logo_ && (!player_ || !player_->has_picture())) {
         return FilmFrame{};
     }
-    return FilmFrame{.size = player_->size(),
-                     .pixels = player_->picture(),
-                     .palette = &player_->palette(),
-                     .number = (std::uint64_t{finished_} << 32) + player_->frame_index() + 1};
+    film_palette_ = shown_palette();
+    const std::uint64_t frame = logo_ ? logo_at_ : player_->frame_index();
+    const auto darker = static_cast<std::uint64_t>(100 - level_);
+    return FilmFrame{.size = logo_ ? kScreenSize : player_->size(),
+                     .pixels = logo_ ? std::span<const std::uint8_t>{logo_pixels_.pixels()} : player_->picture(),
+                     .palette = &film_palette_,
+                     .number = (std::uint64_t{finished_} << 32) + (darker << 24) + frame + 1};
 }
 
 // The clip's picture scaled into its place, black bars around.
 void VideoSequenceScreen::draw(Surface& surface) {
-    if (!player_ || !player_->has_picture()) {
+    if (!logo_ && (!player_ || !player_->has_picture())) {
         if (fit_ == VideoFit::letterbox) {
             surface.set_palette({});  // the colours of the clip before: its entry 0 need not be black
         }
@@ -260,7 +421,7 @@ void VideoSequenceScreen::draw(Surface& surface) {
         return;
     }
     formats::Vga6Palette vga{};
-    const formats::Palette& pal = player_->palette();
+    const formats::Palette pal = logo_ ? formats::to_palette(logo_->palette) : player_->palette();
     for (std::size_t i = 0; i < vga.size(); ++i) {
         vga[i] = {static_cast<std::uint8_t>(pal.colors[i].r >> 2), static_cast<std::uint8_t>(pal.colors[i].g >> 2),
                   static_cast<std::uint8_t>(pal.colors[i].b >> 2)};
@@ -274,7 +435,17 @@ void VideoSequenceScreen::draw(Surface& surface) {
     } else {
         vga[0] = {0, 0, 0};
     }
+    if (level_ < 100) {
+        for (formats::Vga6& c : vga) {
+            c = {static_cast<std::uint8_t>(c.r * level_ / 100), static_cast<std::uint8_t>(c.g * level_ / 100),
+                 static_cast<std::uint8_t>(c.b * level_ / 100)};
+        }
+    }
     surface.set_palette(vga);
+    if (logo_) {
+        surface.pixels() = logo_pixels_;
+        return;
+    }
     surface.fill(bar);
     const render::Size src = player_->size();
     const render::Rect dst = video_destination(src, fit_);
@@ -290,23 +461,35 @@ void VideoSequenceScreen::draw(Surface& surface) {
 }
 
 // The clips at the start and after the end of a game.
-std::vector<VideoStep> startup_steps() {
-    return {{.clip = "SIMTEX", .optional = true, .skip_rest = false},
-            {.clip = "INTRO", .optional = false, .skip_rest = false}};
+std::vector<VideoStep> startup_steps(bool start_clip) {
+    const std::string logos{kLogoArchive};
+    std::vector<VideoStep> out;
+    if (start_clip) {
+        out.push_back({.clip = std::string{kStartClip}, .optional = true});
+    } else {
+        out.push_back(
+            {.clip = logos, .optional = true, .skip_rest = true, .fade = VideoFade::slow, .picture = 0, .stays = 15});
+    }
+    out.push_back(
+        {.clip = logos, .optional = true, .skip_rest = true, .fade = VideoFade::out, .picture = 1, .stays = 5});
+    out.push_back({.clip = "INTRO", .fade = VideoFade::quick});
+    return out;
 }
 
 std::vector<VideoStep> ending_steps(EndingCase ending) {
-    const auto step = [](const char* clip) { return VideoStep{.clip = clip, .optional = false, .skip_rest = false}; };
+    const auto step = [](const char* clip) { return VideoStep{.clip = clip}; };
+    // The two films of a victory have the original's fades, the others none (0x14df7, docs/re/videos.md).
+    const auto victory = [](const char* clip) { return VideoStep{.clip = clip, .fade = VideoFade::quick}; };
     switch (ending) {
         case EndingCase::no_human_left:
         case EndingCase::council_won_by_other:
             return {step("LOSERFIN")};
         case EndingCase::last_player_standing:
-            return {step("GENWINFN")};
+            return {victory("GENWINFN")};
         case EndingCase::council_won_by_self:
-            return {step("WININFIN"), step("GENWINFN")};
+            return {victory("WININFIN"), victory("GENWINFN")};
         case EndingCase::antaran_homeworld:
-            return {step("ANWINFIN"), step("GENWINFN")};
+            return {step("ANWINFIN"), victory("GENWINFN")};
         case EndingCase::council_self_turn_end:
             return {};
     }
