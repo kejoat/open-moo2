@@ -213,6 +213,7 @@ void sync_shells(TurnState& ts) {
     ev.num_stars = ts.num_stars;
     ev.stardate = ts.stardate;
     ev.difficulty = ts.difficulty;
+    ev.several_people = ts.game_mode == kHotseatMode;
     CouncilState& co = ts.council;
     co.num_players = ts.num_players;
     co.difficulty = ts.difficulty;
