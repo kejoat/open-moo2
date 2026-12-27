@@ -63,6 +63,22 @@ symlink) or `OPENMOO2_LOCAL_DIR` (Windows) at the kit's per-repository cache vol
 before 2026-12-15 the Linux job missed it and built every port from source); on hosted runners sccache uses the Actions
 cache and the vcpkg binary cache is restored/saved with `actions/cache`.
 
+## Building a branch on GitHub
+
+`.github/workflows/build-branch.yml` builds and tests one branch on GitHub's own machines, started by hand or by a script:
+`gh workflow run build-branch.yml -f branch=NAME -f presets=windows-checked,linux-gcc-debug`. Every preset gets a machine of its
+own (4 cores, 16 GB), and many branches build side by side: the build machines above take one branch after the other. It is no part
+of CI, holds nothing up and does not replace the run of an integration batch.
+
+- **What is built is what is pushed.** The programs of `windows-checked` are kept for one day. That preset is built in a folder with
+  a long name, so that the path of the sources inside the programs can be replaced by that of a worktree.
+- **Compiler cache:** after a push to `main` that changes code the same workflow builds all presets of `main` without tests and
+  fills the cache; branches only read it. GitHub keeps 10 GB for the whole repository.
+- **Costs:** standard runners are
+  [free of charge in public repositories](https://docs.github.com/en/billing/concepts/product-billing/github-actions) (read
+  2026-12-27); larger ones are billed, never use them. The jobs are skipped in forks and when the repository is private.
+- **Limits:** 20 jobs at the same time for the whole account, CI included; 6 hours for a job.
+
 ## macOS: only whether it compiles
 
 `.github/workflows/macos.yml` (#1371, ADR 0010) compiles everything with the preset `macos-clang-debug` on a hosted
