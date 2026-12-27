@@ -93,6 +93,7 @@ public:
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override {
         return volume_drag_.has_value() || scroller_.dragging();
     }
+    [[nodiscard]] MarkFields mark_fields() const override;  // the line its keys stand on
     void draw(Surface& surface) override;
 
     [[nodiscard]] const ComfortSettings& values() const noexcept { return values_; }

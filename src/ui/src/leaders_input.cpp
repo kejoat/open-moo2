@@ -802,7 +802,10 @@ MarkFields LeadersScreen::mark_fields() const {
     const bool acts = host_.assets != nullptr && host_.preview;
     const bool free = state_.mode == LeadersMode::none;
     for (std::size_t s = 0; acts && s < rows.size(); ++s) {
-        out.add(layout_.leader_field(s), rows[s].record);
+        const render::Rect text = layout_.leader_field(s);
+        out.add(text, rows[s].record);
+        constexpr std::int32_t kPortraitLeft = 13, kRail = 4;  // the portrait belongs to the line
+        out.lit_rows.push_back({kPortraitLeft, text.y + kRail, text.x + text.w - kPortraitLeft, text.h - kRail});
     }
     const std::vector<std::int16_t> posts = leader_posts(view_);
     const PostsPlaces list = posts_places(layout_, posts.size());
@@ -822,6 +825,7 @@ MarkFields LeadersScreen::mark_fields() const {
         for (std::int32_t r = 0; r < list.visible; ++r) {
             if (const auto at = static_cast<std::size_t>(state_.first_post + r); at < posts.size()) {
                 out.add(list.row(r), kStars + posts[at]);
+                out.lit_rows.push_back(list.row(r));
             }
         }
         out.list = list.rows;

@@ -251,6 +251,7 @@ MarkFields GameMenuScreen::mark_fields() const {
     for (std::size_t i = 0; i < kSaveRows; ++i) {
         const std::int32_t down = static_cast<std::int32_t>(i) * kRowPitch;
         out.places.push_back({o.x + kRowX - 1, o.y + kRowY + down - 2, kAcross, kRowHeight + 2});
+        out.lit_rows.push_back({o.x + kLineLeft, o.y + kRowY + down - 2, kLineWidth, kRowHeight + 2});
     }
     const auto& buttons = save ? art_->save_buttons : art_->load_buttons;
     const auto& at = save ? kSaveButtonAt : kLoadButtonAt;

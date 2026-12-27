@@ -323,6 +323,16 @@ ClickSound BattlePanelScreen::click_sound(render::Point at) const {
 
 // ---- drawing -------------------------------------------------------------------------------------------------------
 
+// The line the keys stand on, for the mark's light.
+MarkFields BattlePanelScreen::mark_fields() const {
+    MarkFields out;
+    out.light = MarkLight::orange;
+    if (focus_) {
+        out.chosen = metal_line(kPanel, panel_page_line_rect(*focus_));
+    }
+    return out;
+}
+
 void BattlePanelScreen::draw(Surface& surface) {
     if (!art_) {
         return;
