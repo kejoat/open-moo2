@@ -37,10 +37,13 @@
 //     hold: computer empires pay the command points of a new ship from the next booking on (#1771,
 //     fix.turn.economy_step_first), the empire a monster bombed can draw a bad event (#1767,
 //     fix.events.monster_news), a paid monster on its way is still about (#1769, opt.events.come_again)
+//  10 2026-12-27, under switches which older recordings may hold: missiles that reach a ship in flight go by where it
+//     is (#1828), a colony a computer player or a monster bombed away counts no more (#1829), the lasting mood and the
+//     reputation stop at their limits (#1832).
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 9;
+inline constexpr std::uint32_t kTurnCalculation = 10;
 
 }  // namespace openmoo2::sim

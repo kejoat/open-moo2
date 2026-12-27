@@ -3041,6 +3041,15 @@
 					"date": "2026-12-24",
 					"event": "built",
 					"issue": 765
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1828,
+					"note": {
+						"en": "Missiles that reach the ship in flight go by its place at that moment, too.",
+						"de": "Auch Raketen, die das Schiff im Flug erreichen, richten sich nach seinem Ort in diesem Augenblick."
+					}
 				}
 			]
 		},
@@ -3390,8 +3399,8 @@
 				"de": "Eingefrorene Schiffe sind aus dem Kampf"
 			},
 			"sees": {
-				"en": "A ship that is frozen can be taken without a fight on equal terms, and some of its devices still help its fleet.",
-				"de": "Ein eingefrorenes Schiff lässt sich gefahrlos entern, und einige seiner Geräte helfen seiner Flotte weiter."
+				"en": "A ship that is frozen can be boarded although it is out of the battle, and some of its devices still help its fleet.",
+				"de": "Ein eingefrorenes Schiff lässt sich entern, obwohl es aus dem Kampf ist, und einige seiner Geräte helfen seiner Flotte weiter."
 			},
 			"when": {
 				"en": "Boarding: only by the player, not by the computer. The devices: jammer for the fleet, block against retreats, and the scanner bonus against monsters.",
@@ -3439,6 +3448,15 @@
 					"date": "2026-12-24",
 					"event": "built",
 					"issue": 755
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1835,
+					"note": {
+						"en": "Text corrected.",
+						"de": "Text berichtigt."
+					}
 				}
 			]
 		},
@@ -3755,8 +3773,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Lets them hit the next attacker that is still alive. In a battle by hand the computer player also no longer takes the number of a group of missiles for that of a ship.",
-				"de": "Lässt sie den nächsten Angreifer treffen, der noch lebt. In einem selbst geführten Kampf hält der Computergegner außerdem die Nummer einer Raketengruppe nicht mehr für die eines Schiffs."
+				"en": "Lets them hit the next attacker that is still alive.",
+				"de": "Lässt sie den nächsten Angreifer treffen, der noch lebt."
 			},
 			"play": "only_then",
 			"default": {
@@ -3822,6 +3840,15 @@
 					"note": {
 						"en": "Battles with more than 210 groups of missiles in flight now go on without the switch, too; before, OpenMOO2 ended them and calculated them anew.",
 						"de": "Kämpfe mit mehr als 210 fliegenden Raketengruppen gehen nun auch ohne den Schalter weiter; vorher beendete OpenMOO2 sie und berechnete sie neu."
+					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1835,
+					"note": {
+						"en": "Text corrected: the computer player of a battle by hand reads a ship for a group of missiles as before.",
+						"de": "Text berichtigt: Der Computergegner im selbst geführten Kampf liest für eine Raketengruppe wie zuvor ein Schiff."
 					}
 				}
 			]
@@ -3969,8 +3996,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Always uses the rules with the effects on.",
-				"de": "Nimmt immer die Regeln mit eingeschalteten Effekten."
+				"en": "Always uses the rules with the effects on. Ships of the computer and on AUTO then always watch for missiles.",
+				"de": "Nimmt immer die Regeln mit eingeschalteten Effekten. Computergegner und Schiffe auf AUTO achten dann immer auf Raketen."
 			},
 			"play": "yes",
 			"default": {
@@ -4037,6 +4064,15 @@
 					"note": {
 						"en": "The place of a ship that turns on the spot still depended on the view, and so did the defensive fire at it; the switch covers it since.",
 						"de": "Der Ort eines Schiffs, das sich auf der Stelle dreht, hing noch von der Ansicht ab und damit das Abwehrfeuer darauf; seitdem gilt der Schalter auch dafür."
+					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1835,
+					"note": {
+						"en": "Text completed: who watches for missiles.",
+						"de": "Text ergänzt: wer auf Raketen achtet."
 					}
 				}
 			]
@@ -4328,8 +4364,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Calculates with the technologies and the government of the computer player himself.",
-				"de": "Rechnet mit den Technologien und der Regierung des Computergegners selbst."
+				"en": "Calculates with the technologies and the government of the computer player himself. With several players at one computer their own designs keep their own prices, too.",
+				"de": "Rechnet mit den Technologien und der Regierung des Computergegners selbst. Bei mehreren Spielern an einem Computer gelten auch für deren Entwürfe ihre eigenen Preise."
 			},
 			"play": "yes",
 			"default": {
@@ -4358,6 +4394,15 @@
 					"date": "2026-12-24",
 					"event": "built",
 					"issue": 938
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1835,
+					"note": {
+						"en": "Text completed: the designs of the other players.",
+						"de": "Text ergänzt: die Entwürfe der anderen Spieler."
+					}
 				}
 			]
 		},
@@ -7489,8 +7534,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Keeps the choice; when no such ship is left, the player chooses again.",
-				"de": "Behält die Wahl; ist kein solches Schiff mehr da, wählt der Spieler neu."
+				"en": "Keeps the choice; when no such ship is left, its button stays dark and the player chooses again.",
+				"de": "Behält die Wahl; ist kein solches Schiff mehr da, bleibt sein Knopf dunkel, und der Spieler wählt neu."
 			},
 			"play": "no",
 			"default": {
@@ -7519,6 +7564,24 @@
 					"date": "2026-12-25",
 					"event": "built",
 					"issue": 896
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1830,
+					"note": {
+						"en": "A restriction that empties and refills the list keeps the choice.",
+						"de": "Auch eine Einschränkung, die die Liste leert und wieder füllt, lässt die Wahl stehen."
+					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1831,
+					"note": {
+						"en": "The button of a kind without a ship no longer lights up.",
+						"de": "Der Knopf einer Art ohne Schiff leuchtet nicht mehr auf."
+					}
 				}
 			]
 		},
@@ -7843,8 +7906,8 @@
 				"de": "Eine Meldung nennt den Namen eines Sterns, den das Reich nie besucht hat, und die Schiffe fliegen hin."
 			},
 			"when": {
-				"en": "When F5 is pressed on the fleet screen and an unexplored star is clicked.",
-				"de": "Wenn auf dem Flottenbildschirm F5 gedrückt und ein unerforschter Stern angeklickt wird."
+				"en": "When F5 is pressed on the fleet screen, or F4 on the map, and an unexplored star is clicked.",
+				"de": "Wenn auf dem Flottenbildschirm F5 oder auf der Karte F4 gedrückt und ein unerforschter Stern angeklickt wird."
 			},
 			"right": {
 				"en": "The same refusal as with the button for one star.",
@@ -7887,6 +7950,15 @@
 					"date": "2026-12-25",
 					"event": "built",
 					"issue": 867
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1835,
+					"note": {
+						"en": "Text completed: F4 on the map.",
+						"de": "Text ergänzt: F4 auf der Karte."
+					}
 				}
 			]
 		},
@@ -8151,8 +8223,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Counts these messages as serious.",
-				"de": "Zählt diese Meldungen zu den wichtigen."
+				"en": "Counts these messages as serious, also those of leaders who leave and of a settlement base that is paid back.",
+				"de": "Zählt diese Meldungen zu den wichtigen, auch die über Anführer, die gehen, und über eine zurückgezahlte Siedlungsbasis."
 			},
 			"play": "no",
 			"default": {
@@ -8181,6 +8253,15 @@
 					"date": "2026-12-25",
 					"event": "built",
 					"issue": 866
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1835,
+					"note": {
+						"en": "Text completed.",
+						"de": "Text ergänzt."
+					}
 				}
 			]
 		},
@@ -8409,8 +8490,8 @@
 				"de": "Angriff, Abwehr oder Stärke eines Schiffs auf den Bildschirmen sind nicht die des Kampfes."
 			},
 			"when": {
-				"en": "With a design that has one of the two devices, a race with a trait for ship defense, damaged ships without Tactical Combat, and planets with a shield but no defenses.",
-				"de": "Bei einem Entwurf mit einem der zwei Geräte, einem Volk mit einer Eigenschaft für Schiffsabwehr, beschädigten Schiffen ohne taktischen Kampf und Planeten mit Schild, aber ohne Verteidigung."
+				"en": "With a design that has one of the two devices, a race with a trait for ship defense, a race with fast ships, damaged ships without Tactical Combat, and planets with a shield but no defenses.",
+				"de": "Bei einem Entwurf mit einem der zwei Geräte, einem Volk mit einer Eigenschaft für Schiffsabwehr, einem Volk mit schnellen Schiffen, beschädigten Schiffen ohne taktischen Kampf und Planeten mit Schild, aber ohne Verteidigung."
 			},
 			"right": {
 				"en": "What the battle counts with.",
@@ -8491,6 +8572,15 @@
 					"note": {
 						"en": "The ship window on the map also names the two parsecs a turn that a race with fast ships flies farther.",
 						"de": "Das Schiffsfenster auf der Karte nennt auch die zwei Parsec pro Spielzug, die ein Volk mit schnellen Schiffen weiter fliegt."
+					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1833,
+					"note": {
+						"en": "The ship window in battle names these parsecs, too.",
+						"de": "Auch das Schiffsfenster im Kampf nennt diese Parsec."
 					}
 				}
 			]
@@ -8746,8 +8836,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Names the guard in the list, in the question before a ship is sent and in the one before new ships are relocated.",
-				"de": "Nennt den Wächter in der Liste, in der Frage vor dem Losschicken eines Schiffs und in der beim Umleiten neuer Schiffe."
+				"en": "Names the guard in the list, in the box of the star, in the question before a ship is sent and in the one before new ships are relocated.",
+				"de": "Nennt den Wächter in der Liste, im Fenster des Sterns, in der Frage vor dem Losschicken eines Schiffs und in der beim Umleiten neuer Schiffe."
 			},
 			"play": "no",
 			"default": {
@@ -8785,6 +8875,15 @@
 					"note": {
 						"en": "The question before new ships are relocated follows the switch, too. Without it the guard is no longer named there, as in the original.",
 						"de": "Auch die Frage beim Umleiten neuer Schiffe richtet sich nach dem Schalter. Ohne ihn nennt sie den Wächter nicht mehr, wie im Original."
+					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1834,
+					"note": {
+						"en": "The box of the star shows the guard, too.",
+						"de": "Auch das Fenster des Sterns zeigt den Wächter."
 					}
 				}
 			]
@@ -10485,8 +10584,8 @@
 				"de": "Schiffe, die einer verlorenen Schlacht entkommen sind, stehen beim selben Stern und greifen im selben Spielzug wieder an."
 			},
 			"when": {
-				"en": "When the battle itself has destroyed the last people and buildings of their only colony there.",
-				"de": "Wenn der Kampf selbst die letzten Bewohner und Gebäude ihrer einzigen Kolonie dort zerstört hat."
+				"en": "When the battle itself, or the bombs of a computer player or a monster, have destroyed their only colony there.",
+				"de": "Wenn der Kampf selbst oder die Bomben eines Computergegners oder Monsters ihre einzige Kolonie dort zerstört haben."
 			},
 			"right": {
 				"en": "A beaten side without a colony at the star withdraws, as after every other battle.",
@@ -10525,6 +10624,15 @@
 					"event": "built",
 					"issue": 1629,
 					"commit": null
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1829,
+					"note": {
+						"en": "A colony that a computer player or a monster bombed away is no longer counted either.",
+						"de": "Auch eine Kolonie, die ein Computergegner oder ein Monster zerbombt hat, wird nicht mehr mitgezählt."
+					}
 				}
 			]
 		},
@@ -10992,8 +11100,8 @@
 			},
 			"basis": "help",
 			"repair": {
-				"en": "The turn stops and the warning comes. A click on it lets the turn go on.",
-				"de": "Die Drehung hält an und die Warnung kommt. Ein Klick darauf lässt die Drehung weitergehen."
+				"en": "The turn stops and the warning comes. After a click on it the next turn goes all the way.",
+				"de": "Die Drehung hält an und die Warnung kommt. Nach einem Klick darauf geht die nächste Drehung zu Ende."
 			},
 			"play": "only_then",
 			"default": {
@@ -11030,6 +11138,15 @@
 					"note": {
 						"en": "With fighters on the way to the missiles the warning itself let them fly and fight once more. It is only a trial now.",
 						"de": "Waren Jäger auf dem Weg zu den Raketen, ließ die Warnung selbst sie ein weiteres Mal fliegen und kämpfen. Sie ist jetzt nur noch eine Probe."
+					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1835,
+					"note": {
+						"en": "Text corrected: the click alone turns nothing.",
+						"de": "Text berichtigt: Der Klick allein dreht nichts."
 					}
 				}
 			]
@@ -13391,8 +13508,8 @@
 				"de": "Du zerstörst ohne Krieg eine Flotte eines befreundeten Reiches, und es stört sich kaum daran."
 			},
 			"when": {
-				"en": "When a single battle destroys about six points of ships of an empire you get on with.",
-				"de": "Wenn ein einziger Kampf etwa sechs Punkte an Schiffen eines Reiches zerstört, mit dem du gut stehst."
+				"en": "When a single battle destroys about six points of ships of an empire you get on with, or when war and peace repeat.",
+				"de": "Wenn ein einziger Kampf etwa sechs Punkte an Schiffen eines Reiches zerstört, mit dem du gut stehst, oder wenn sich Krieg und Frieden wiederholen."
 			},
 			"right": {
 				"en": "Four ships already make it hate you, so more must not help.",
@@ -13432,6 +13549,15 @@
 					"event": "built",
 					"issue": 820,
 					"commit": null
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1832,
+					"note": {
+						"en": "The lasting mood stops at its limit after repeated wars, too.",
+						"de": "Auch die dauerhafte Stimmung bleibt nach mehreren Kriegen an ihrer Grenze."
+					}
 				}
 			]
 		},
@@ -13514,8 +13640,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Puts such technologies at the end of the list between humans.",
-				"de": "Setzt solche Technologien unter Mitspielern an das Ende der Liste."
+				"en": "Puts such technologies at the end of the list between humans, also in the list of what can be demanded.",
+				"de": "Setzt solche Technologien unter Mitspielern an das Ende der Liste, auch bei dem, was man fordern kann."
 			},
 			"play": "yes",
 			"default": {
@@ -13546,6 +13672,15 @@
 					"event": "built",
 					"issue": 869,
 					"commit": null
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1835,
+					"note": {
+						"en": "Text completed: demands.",
+						"de": "Text ergänzt: Forderungen."
+					}
 				}
 			]
 		},
@@ -13820,6 +13955,15 @@
 					"event": "built",
 					"issue": 1718,
 					"commit": null
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1832,
+					"note": {
+						"en": "The reputation that falls with broken agreements stops at its limit, too.",
+						"de": "Auch das Ansehen, das mit gebrochenen Abmachungen sinkt, bleibt an seiner Grenze."
+					}
 				}
 			]
 		},
@@ -14027,8 +14171,8 @@
 				"de": "Charaktere passen zu den Volkseigenschaften"
 			},
 			"sees": {
-				"en": "A race of born gunners plays like any other.",
-				"de": "Ein Volk geborener Schützen spielt wie jedes andere."
+				"en": "A race of born gunners plays like any other, and a little more food counts like much.",
+				"de": "Ein Volk geborener Schützen spielt wie jedes andere, und etwas mehr Nahrung zählt wie viel."
 			},
 			"when": {
 				"en": "At the start of every game, for races with these picks.",
@@ -14071,6 +14215,15 @@
 					"event": "built",
 					"issue": 829,
 					"commit": null
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1835,
+					"note": {
+						"en": "Text completed: the small food pick.",
+						"de": "Text ergänzt: die kleine Nahrungseigenschaft."
+					}
 				}
 			]
 		},

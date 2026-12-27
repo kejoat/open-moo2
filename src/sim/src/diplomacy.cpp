@@ -386,7 +386,13 @@ I Diplomacy::bond_unit(int a, int b) const {
 // value would soon jump to the good end. Nothing ever raises it again.
 void Diplomacy::lower_reputation(int a, int b, I amount) {
     const I next = i8(a, kRep, b) - amount;
-    set8(a, kRep, b, r_.fix_treaty_end_penalty ? std::max<I>(next, -100) : next);
+    I kept = next;
+    if (r_.fix_treaty_end_penalty) {
+        kept = std::max<I>(next, -100);
+    } else if (r_.fix_counter_overflow) {  // one byte with a sign, like the other counters
+        kept = std::clamp<I>(next, -128, 127);
+    }
+    set8(a, kRep, b, kept);
 }
 
 bool Diplomacy::mood_falls(int a, int b, EndedBy by) const {
@@ -658,7 +664,9 @@ void Diplomacy::declare_war(int a, int b, EndedBy by) {
     break_treaty(a, b, by);
     for (const auto& [x, y] : {std::pair{a, b}, std::pair{b, a}}) {
         const I next = i8(x, kAttTarget, y) - 10;
-        set8(x, kAttTarget, y, r_.fix_treaty_end_penalty ? std::max<I>(next, -100) : next);
+        // Either repair stops at the limit: the value never comes back up once it has wrapped to the friendly end.
+        const bool stops = r_.fix_treaty_end_penalty || r_.fix_relation_overflow;
+        set8(x, kAttTarget, y, stops ? std::max<I>(next, -100) : next);
     }
     const I v = (0xB5 - rnd(25)) & 0xFF;
     set8(a, kAtt, b, v);

@@ -32,11 +32,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.ai.character_picks", F, false, true, "Characters fit the race picks",
      "Charaktere passen zu den Volkseigenschaften",
      "1.31: the goals, ships and weapons a computer player prefers are drawn from its race picks, but better ship "
-     "attack, better ship defence and much food count for nothing. Fix: every pick counts. Different opponents in "
-     "every new game.",
+     "attack, better ship defence and much food count for nothing, and a little more food counts like much. Fix: "
+     "every pick counts as it is. Different opponents in every new game.",
      "1.31: Ziele, Schiffe und Waffen, die ein Computergegner bevorzugt, werden aus seinen Volkseigenschaften gelost, "
-     "aber besserer Schiffsangriff, bessere Schiffsverteidigung und viel Nahrung zählen nichts. Behoben: Jede "
-     "Eigenschaft zählt. Andere Gegner in jedem neuen Spiel."},
+     "aber besserer Schiffsangriff, bessere Schiffsverteidigung und viel Nahrung zählen nichts, und etwas mehr "
+     "Nahrung zählt wie viel. Behoben: Jede Eigenschaft zählt, wie sie ist. Andere Gegner in jedem neuen Spiel."},
     {"fix.ai.colony_worth_flags", F, false, true, "Computer players rate colonies by their own race",
      "Computergegner bewerten Kolonien nach ihrem Volk",
      "1.31: a computer player rates a colony by the race that lives there instead of its own, and picks defence "
@@ -436,10 +436,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Kampfregeln unabhängig vom Bildschirm",
      "1.31: with the combat effects off, weapons fire in every direction and beams shoot down no missiles or fighters. "
      "The speed of the animations and moving the view can change a battle, too. Fix: the rules with the effects on and "
-     "at normal speed always hold. Changes battle results.",
+     "at normal speed always hold. Ships of the computer and on AUTO always watch for missiles then, also with "
+     "your warning off. Changes battle results.",
      "1.31: Sind die Kampfeffekte aus, feuern Waffen in jede Richtung, und Strahlen schießen weder Raketen noch Jäger "
      "ab. Auch das Tempo der Animationen und das Verschieben der Ansicht können einen Kampf ändern. Behoben: Es gelten "
-     "immer die Regeln mit Effekten und normalem Tempo. Ändert Kampfergebnisse."},
+     "immer die Regeln mit Effekten und normalem Tempo. Computergegner und Schiffe auf AUTO achten dann immer auf "
+     "Raketen, auch wenn deine Warnung aus ist. Ändert Kampfergebnisse."},
     {"fix.combat.ship_without_shots", F, false, true, "Unarmed ships are not passed over",
      "Unbewaffnete Schiffe werden nicht übergangen",
      "1.31: after its last step a ship without loaded weapons is done at once; with the last ship the whole turn is "
@@ -474,10 +476,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.combat.turn_missile_warning", F, false, true, "Missile warning when turning", "Raketenwarnung beim Drehen",
      "1.31: with the missile warning on, a flight stops before a missile hits, but a turn on the spot does not: "
      "missiles close to the ship hit it without a warning. Fix: the turn stops, too, and the warning comes. Click on "
-     "it to turn all the way.",
+     "it and turn again to go all the way.",
      "1.31: Ist die Raketenwarnung an, hält ein Flug an, bevor eine Rakete trifft, eine Drehung auf der Stelle aber "
-     "nicht: Raketen nahe am Schiff treffen ohne Warnung. Behoben: Auch die Drehung hält an und die Warnung kommt. Ein "
-     "Klick darauf lässt die Drehung zu Ende gehen."},
+     "nicht: Raketen nahe am Schiff treffen ohne Warnung. Behoben: Auch die Drehung hält an und die Warnung kommt. "
+     "Klicke "
+     "sie an und drehe noch einmal, dann geht die Drehung zu Ende."},
     {"fix.design.largest_class_simple", F, false, true, "Simple battles: the largest ships too",
      "Einfache Kämpfe: auch die größten Schiffe",
      "1.31, simple battles: five ship classes get fixed weapons and a fixed price, the largest one gets a design "
@@ -494,10 +497,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Computergegner entwerfen Schiffe zu eigenen Preisen",
      "1.31: when a computer player designs a ship, its weapons cost and need as much room as for the human at the "
      "computer, with several humans for the one who ended the turn last. Fix: as for the computer player itself. "
-     "Changes its designs.",
+     "With several humans at one computer your own designs keep your prices, too. Changes its designs.",
      "1.31: Entwirft ein Computergegner ein Schiff, kosten die Waffen so viel und brauchen so viel Platz wie für den "
      "Spieler am Computer, bei mehreren Spielern für den, der den Spielzug zuletzt beendet hat. Behoben: wie für den "
-     "Computergegner selbst. Ändert seine Entwürfe."},
+     "Computergegner selbst. Bei mehreren Spielern an einem Computer gelten auch für deine Entwürfe deine eigenen "
+     "Preise. Ändert seine Entwürfe."},
     {"fix.design.refit_condition", F, true, true, "Refit as soon as warships can be built",
      "Umrüsten, sobald Kriegsschiffe gebaut werden können",
      "1.31: after an early start you can build warships for some time before you may refit one, because that needs a "
@@ -553,9 +557,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "letzten 40 Spielzüge."},
     {"fix.diplomacy.human_exchange_list", F, false, true, "Humans may trade every technology",
      "Tausch unter Mitspielern vollständig",
-     "1.31: the lists for gifts and exchanges between two humans leave out what a computer player would have no use "
+     "1.31: the lists for gifts, demands and exchanges between two humans leave out what a computer player would have "
+     "no use "
      "for, for example an older weapon. Fix: between humans every technology the other one can learn is offered.",
-     "1.31: In den Listen für Geschenke und Tausch zwischen zwei menschlichen Spielern fehlt, was ein Computergegner "
+     "1.31: In den Listen für Geschenke, Forderungen und Tausch zwischen zwei menschlichen Spielern fehlt, was ein "
+     "Computergegner "
      "nicht brauchen könnte, zum Beispiel eine ältere Waffe. Behoben: Zwischen ihnen steht jede Technologie da, die "
      "der andere lernen kann."},
     {"fix.diplomacy.joint_war_price", F, false, true, "Price for a joint war", "Preis für einen gemeinsamen Krieg",
@@ -582,10 +588,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.diplomacy.relation_overflow", F, false, true, "Relations stop at their limits",
      "Beziehungen enden an ihrer Grenze",
      "1.31: attack a friendly empire without a declaration of war and destroy many of its ships, and it still stays "
-     "friendly, because the number jumps to its other end. Fix: it stops at its limit, and the victim gets angry.",
+     "friendly, because the number jumps to its other end. After several wars the lasting mood of the two jumps to "
+     "friendship the same way. Fix: they stop at their limits, and the victim gets angry.",
      "1.31: Greifst du ein befreundetes Reich ohne Kriegserklärung an und zerstörst viele Schiffe, bleibt es trotzdem "
-     "freundlich, denn die Zahl springt ans andere Ende. Behoben: Sie bleibt an ihrer Grenze stehen, und das Opfer "
-     "wird wütend."},
+     "freundlich, denn die Zahl springt ans andere Ende. Nach mehreren Kriegen springt auch die dauerhafte Stimmung "
+     "der beiden so zur Freundschaft. Behoben: Sie bleiben an ihrer Grenze stehen, und das Opfer wird wütend."},
     {"fix.diplomacy.spy_truce_pair", F, true, true, "A promise not to spy goes to who asked",
      "Spionageverzicht gilt für den, der fragt",
      "1.31: when a computer player accepts to stop spying, it spares the first player, whoever asked. Fix: it spares "
@@ -1114,10 +1121,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Art des Schiffs in der Planetenliste",
      "1.31: after every order from the planets list the kind of ship is chosen anew. When the last colony ship is "
      "on its way, the next click sends an outpost ship without a question. Fix: your choice stays, and without "
-     "such a ship nothing is chosen.",
+     "such a ship nothing is chosen and its button stays dark.",
      "1.31: Nach jedem Befehl aus der Planetenliste wird die Art des Schiffs neu gewählt. Ist das letzte Kolonieschiff "
      "unterwegs, schickt der nächste Klick ohne Frage ein Außenpostenschiff. Behoben: Deine Wahl bleibt, und ohne so "
-     "ein Schiff ist nichts gewählt."},
+     "ein Schiff ist nichts gewählt und sein Knopf bleibt dunkel."},
     {"fix.ui.points_after_landing", F, true, true, "Command points right after a landing",
      "Kommandopunkte nach einer Landung richtig",
      "1.31: after a colony or outpost ship has landed the map still counts the command points of that ship until the "
@@ -1204,9 +1211,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      true},
     {"fix.ui.serious_reports", F, true, true, "Forced sales are serious reports", "Notverkäufe sind wichtige Meldungen",
      "1.31: with \"Summary for serious messages only\" the turn summary stays closed when ships, buildings or leaders "
-     "had to go for want of money. Fix: it opens for them.",
+     "had to go for want of money. Fix: it opens for them, also for a settlement base that finds no planet and is "
+     "paid back.",
      "1.31: Mit \"Übersicht nur bei Wichtigem\" bleibt die Übersicht des Spielzugs zu, wenn Schiffe, Gebäude oder "
-     "Anführer aus Geldmangel gehen mussten. Behoben: Sie öffnet sich dafür."},
+     "Anführer aus Geldmangel gehen mussten. Behoben: Sie öffnet sich dafür, auch für eine Siedlungsbasis, die "
+     "keinen Planeten findet und zurückgezahlt wird."},
     {"fix.ui.settlers_lost", F, true, true, "Lost settlers are told as lost", "Verlorene Siedler werden so gemeldet",
      "1.31: settlers who reach a star closed by a space anomaly, or a colony that is no longer yours, are gone, "
      "but the turn summary says that they have arrived. Fix: it says that they are lost, and why.",

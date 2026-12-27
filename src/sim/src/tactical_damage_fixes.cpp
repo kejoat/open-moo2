@@ -42,11 +42,11 @@ TacticalRefusal TacticalBattle::check_board_out_of_battle(int t) const {
     return c_.devices_rest(t) ? TacticalRefusal::board_frozen : TacticalRefusal::none;
 }
 
-// Defensive fire at ship i in flight at pixel (x, y) towards (ex, ey). 1.31 shoots at the cell where the move began;
-// fix.combat.defence_range_at_moment: at the cell where the ship is now.
-void TacticalBattle::overwatch_flight(int i, int x, int y, int ex, int ey) {
+// Runs `shots` with ship i at the cell of pixel (x, y), where it is now in flight. 1.31 leaves its record at the cell
+// where the move began until the flight has ended; fix.combat.defence_range_at_moment.
+void TacticalBattle::while_at(int i, int x, int y, const std::function<void()>& shots) {
     if (!r_.fixes.defence_range_at_moment) {
-        overwatch(i, x, y, ex, ey);
+        shots();
         return;
     }
     RecordTable& S = ships();
@@ -54,9 +54,14 @@ void TacticalBattle::overwatch_flight(int i, int x, int y, int ex, int ey) {
     const int from_y = S.u8(i, sf::grid_y);
     S.w8(i, sf::grid_x, (x + 10) / 20);
     S.w8(i, sf::grid_y, (y + 10) / 20);
-    overwatch(i, x, y, ex, ey);
+    shots();
     S.w8(i, sf::grid_x, from_x);
     S.w8(i, sf::grid_y, from_y);
+}
+
+// Defensive fire at ship i in flight at pixel (x, y) towards (ex, ey).
+void TacticalBattle::overwatch_flight(int i, int x, int y, int ex, int ey) {
+    while_at(i, x, y, [&] { overwatch(i, x, y, ex, ey); });
 }
 
 }  // namespace openmoo2::sim

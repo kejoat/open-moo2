@@ -570,7 +570,8 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
 // The window over a battle; index 0 is the planet.
 Expected<std::unique_ptr<Screen>, std::string> battle_ship_window(Assets& assets, const sim::TacticalState& state,
                                                                   const sim::CombatRules& combat,
-                                                                  const sim::DesignRules& design, int index) {
+                                                                  const sim::DesignRules& design, int index,
+                                                                  int fast_ships_bonus) {
     TacticalSetup setup = tactical_setup_from_state(state, tactical_human_side(state));
     std::erase_if(setup.ships, [index](const TacticalShip& s) { return s.slot != index; });
     setup.all_pictures = false;  // only as it flies now
@@ -593,7 +594,7 @@ Expected<std::unique_ptr<Screen>, std::string> battle_ship_window(Assets& assets
         const auto& ships = (*scene)->ships;
         picture = ships.empty() ? nullptr : ships.begin()->second;
     }
-    sim::ShipWindowView view = sim::combat_ship_window(state, combat, design, index);
+    sim::ShipWindowView view = sim::combat_ship_window(state, combat, design, index, fast_ships_bonus);
     auto art = load_ship_window_art(assets, view, std::move(picture));
     if (!art) {
         return Unexpected<std::string>{art.error()};

@@ -315,7 +315,8 @@ private:
     PassClock box_passes_{PassClock::kHalfTimerPasses};
     Transition handle_input(const InputEvent& event);
     Transition handle_event(const InputEvent& event);
-    void press_send(bool outpost);  // SEND COLONY SHIP or SEND OUTPOST SHIP
+    void press_send(bool outpost);             // SEND COLONY SHIP or SEND OUTPOST SHIP
+    void toggle_filter(PlanetsFilter filter);  // a restriction; fix.ui.planets_send_choice keeps the kind of ship
     // The row at a place of the pointer.
     void hover_at(render::Point at);
     [[nodiscard]] std::int32_t row_at(render::Point at) const;

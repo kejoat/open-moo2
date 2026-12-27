@@ -389,6 +389,8 @@ private:
     [[nodiscard]] int single_shots(int i) const;
     [[nodiscard]] TacticalRefusal check_board_out_of_battle(int t) const;
     void overwatch_flight(int i, int x, int y, int ex, int ey);
+    void while_at(int i, int x, int y, const std::function<void()>& shots);  // ship i at that pixel's cell
+    bool in_flight_ = false;  // a stack reaches a flying ship under fix.combat.defence_range_at_moment
     [[nodiscard]] int arc_mask_effects() const;
 
     // estimates (tactical_ai.cpp)

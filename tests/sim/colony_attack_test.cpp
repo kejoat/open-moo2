@@ -612,3 +612,34 @@ TEST_CASE("colony loss: bombs on a colony above 255 hit that one, not the one wi
     CHECK(near.rng.seed() == away.rng.seed());
     CHECK(away.colonies.faults() == 0);
 }
+
+TEST_CASE("colony attack: a colony bombed away by a computer player or a monster counts no more (#1829)",
+          "[sim][colony]") {
+    constexpr int kConverter = 0x26, kCount = kBattlePresenceBytes + 7;  // empire 1's colonies at the star
+    for (const int attacker : {0, 10}) {
+        for (const bool repaired : {false, true}) {
+            CAPTURE(attacker, repaired);
+            EconomyState s = world(1);
+            ship(s, 0, attacker, 0, 1);
+            if (attacker == 0) {
+                s.ships.w16(0, 0x1C, kConverter);
+            }
+            CombatRules combat = rules().combat;
+            combat.fix_lost_colony_retreat = repaired;
+            ColonyAttackRules r = attack_rules();
+            r.combat = &combat;
+            ColonyAttackEnv env;
+            env.tactical_bombardment = [](const std::vector<int>&, int, BombRecord& rec) { rec[3] = 40; };
+            const CampaignCombatEnv battle;
+            ColonyAttack attack(s, r, env, battle, 6, 0);
+            BattlePresence presence;
+            presence.player.resize(6);
+            presence.nonplayer.resize(6);
+            presence.needs.resize(6);
+            presence.player[kStar][kCount] = 2;
+            attack.run({0}, 1, kColony, presence, kStar);
+            REQUIRE(s.colonies.i8(kColony, 0) == -1);  // gone
+            CHECK(presence.player[kStar][kCount] == (repaired ? 1 : 2));
+        }
+    }
+}
