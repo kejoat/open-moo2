@@ -1259,6 +1259,34 @@ TEST_CASE("custom race: a right click on a warning closes it and opens no help (
     CHECK(opened == 1);
 }
 
+// Enlarged, the refusal covers the options and the buttons (#1603).
+TEST_CASE("custom race: with larger boxes the click that closes a refusal takes no option", "[ui][newgame][access]") {
+    ui::set_access_look({.large_boxes = true});
+    ui::ScreenStack stack;
+    auto art = std::make_shared<ui::CustomRaceArt>(*custom_art());
+    art->warning_box = std::make_shared<ui::WarningBoxArt>();
+    auto owned = std::make_unique<ui::CustomRaceScreen>(
+        art, sim::CustomRace{}, [](const auto&, const std::string&) { return ui::Transition::quit(); });
+    const ui::CustomRaceScreen& screen = *owned;
+    for (const std::size_t penalty : {2U, 3U, 4U}) {
+        owned->handle(click_down(ability_at(penalty)));
+    }
+    REQUIRE(screen.state().warning == "limit");
+    stack.push(std::move(owned));
+    const auto click = [&](render::Point at) {
+        ui::InputEvent e = click_down(at);
+        stack.handle(e);
+        e.type = ui::InputEvent::Type::mouse_up;
+        stack.handle(e);
+    };
+    click(ability_at(5));
+    CHECK(screen.state().warning.empty());
+    CHECK_FALSE(screen.state().race.ability[5]);
+    click(ability_at(5));  // the next click counts again
+    CHECK(screen.state().race.ability[5]);
+    ui::set_access_look({});
+}
+
 TEST_CASE("picks again: no help while the introduction or a warning is open (#1326)", "[ui][newgame][help]") {
     auto art = std::make_shared<ui::PicksAgainArt>();
     auto sheet = std::make_shared<ui::CustomRaceArt>(*custom_art());
