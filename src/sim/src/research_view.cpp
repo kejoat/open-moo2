@@ -30,6 +30,20 @@ bool field_counts(const RecordTable& players, int player, int field, const std::
                apps, [&](std::int32_t app) { return app > 0 && players.u8(player, kOffAppState + app) == kKnown; });
 }
 
+std::int64_t next_field_cost(const RecordTable& players, int player, int field, const ResearchRules& rules) {
+    constexpr int kDone = 3, kKnown = 3;
+    const bool repeatable = field >= kFirstRepeatField;
+    const std::int64_t whole = rules.cost_of(field, repeatable ? players.u8(player, kOffCompletions + field) : 0);
+    if (!rules.half_further || field <= 0 || field >= kUnreachableField || is_special_research_field(field) ||
+        players.u8(player, kOffFreeResearch) != 0 || players.u8(player, kOffFieldState + field) == kDone) {
+        return whole;
+    }
+    const bool further = std::ranges::any_of(rules.field_apps[static_cast<std::size_t>(field)], [&](std::int32_t app) {
+        return app > 0 && players.u8(player, kOffAppState + app) == kKnown;
+    });
+    return further ? (whole + 1) / 2 : whole;
+}
+
 // One slot per branch in the screen's column order; an error when the record or the rule table does not fit.
 Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& state, int player,
                                                          const ResearchRules& rules, bool box_mode) {
@@ -82,7 +96,8 @@ Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& st
         slot.field = static_cast<std::uint8_t>(field);
         slot.repeatable = field >= kFirstRepeatField;
         slot.target = box_mode && field == target_field;
-        slot.next_cost = rules.field_cost[f];  // what the next breakthrough really takes, whatever is shown
+        slot.next_cost = static_cast<std::int32_t>(
+            next_field_cost(t, player, field, rules));  // what the next breakthrough really takes, whatever is shown
         std::int32_t cost = slot.next_cost;
         if (slot.repeatable) {
             slot.repeat_number = static_cast<std::uint32_t>(t.u8(player, kOffCompletions + field)) + 1U;

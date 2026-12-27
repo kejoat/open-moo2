@@ -643,8 +643,9 @@ the cost of a field stay after a breakthrough and count for the next field. 1.31
 - The event that steals research points can take from what is kept, as from all collected points.
 - Off, nothing changes; on, no draw is added. Tests: `tests/sim/research_surplus_test.cpp`.
 
-**`opt.research.repeat_each_tech`** (#1692; Remake only, off, in no preset): a field stays open until a race has all of its
-technologies. 1.31 gives a race one technology of a field and closes the field, so the others cannot be researched any more
+**`opt.research.repeat_each_tech` and `opt.research.repeat_each_tech_half`** (#1692; Remake only, off, in no preset): a field stays open until a
+race has all of its technologies. They are two ways of one rule (`RuleChoice`: off, full price, half price; decision S164 of 2026-12-27), so they exclude
+each other and the rules window shows one line. The first id was there before the second and means the full price. 1.31 gives a race one technology of a field and closes the field, so the others cannot be researched any more
 ([`../re/research.md`](../re/research.md) 3.2).
 
 - **Who:** every race without the Free-research pick, persons and computer players, in the same routine (`Research::complete_field`,
@@ -655,7 +656,12 @@ technologies. 1.31 gives a race one technology of a field and closes the field, 
   breakthrough the lot reveals the next one (`reveal_app`, the draws 1.31 makes there as well, only that the field is still open) until
   nothing is hidden. Left out is what the race is never offered at the start of a game: food for a race that eats nothing, cleaning for one
   without pollution, morale for a unified government (`newgame.excluded_apps`). 1.31 reveals those too.
-- **Costs:** every breakthrough costs as much as the whole field. How strong the kinds of races are with the rule is a question of its own.
+- **Costs:** the first technology of a field costs the whole price. Every further one costs the same (full price) or half of it (half price); an odd
+  number is rounded up, which only a mod can bring, because all prices of 1.31 are even. A technology of the field that came by trade or spies makes
+  the next one a further one, because the record does not tell where it came from.
+  - One place reckons it: `next_field_cost` (`research_view.hpp`). The turn step with its chance, the points left over (`keep_surplus`), the expected turns,
+    the window, the list of a branch, the tree, the encyclopedia and the computer players' choice (what can be had within 15 turns) ask there.
+  - The value of a technology in trade, for spies and in the curve of the history stays the one of the whole field.
 - **Where a field counts as researched** (decided by the dispatcher on 2026-12-27): from its first known technology on, as in 1.31 where it closes then,
   for the level that makes weapons smaller and cheaper (`ShipDesign::mini_level`) and for the comparison of two empires' research in talks
   (`Diplomacy::best_field_cost`); both ask `field_counts`. An open field whose first technology came by trade or spies counts there, too:

@@ -474,7 +474,8 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##  * opt.newgame.room_for_ships: Room for more ships in large games
 ##    opt.research.dearer_late_fields: Dearer late technologies
 ##    opt.research.keep_surplus: Surplus research is kept
-##    opt.research.repeat_each_tech: Every technology of a field
+##    opt.research.repeat_each_tech: Every technology of a field: full price
+##    opt.research.repeat_each_tech_half: Every technology of a field: half price
 ##    opt.tech.cloak_expires_for_all_players: Cloaking wears off for every player
 ##  * opt.ui.refit_price_shown: Refit price in the choice
 ##    opt.view.cloaked_ships_stay_hidden: Cloaked ships stay hidden on the map

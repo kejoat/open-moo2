@@ -100,7 +100,8 @@
 		"opt.newgame.room_for_ships",
 		"opt.research.dearer_late_fields",
 		"opt.research.keep_surplus",
-		"opt.research.repeat_each_tech"
+		"opt.research.repeat_each_tech",
+		"opt.research.repeat_each_tech_half"
 	],
 	"fixes": [
 		{
