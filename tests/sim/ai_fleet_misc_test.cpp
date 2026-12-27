@@ -218,6 +218,48 @@ TEST_CASE("fleet planner: a ship under way to a star with a monster counts with 
     CHECK(w.s.ships.i16(0, 0x65) == 1001);  // star 0 has a guard on the way, star 1 none
 }
 
+TEST_CASE("fleet planner: with 254 stars no way stays no way, as with fewer stars (#1430)", "[ai][fleets][large]") {
+    for (const int stars : {72, 252, 253, 254}) {
+        INFO(stars << " stars");
+        World w(3);
+        w.s.stars = RecordTable(kStarRecord, stars + 1);  // with the free map point
+        w.s.planets = RecordTable(kPlanetRecord, 5 * (stars + 1));
+        for (int k = 0; k < stars; ++k) {
+            w.s.stars.w16(k, 0xF, 100 + 15 * k);
+            w.s.stars.w16(k, 0x11, 100);
+            w.s.stars.w8(k, 0x29, 0xFF);  // no wormhole
+        }
+        w.env.num_stars = stars;
+        const int from = stars - 1, to = stars - 2;
+        w.add_ship(0, from, 0);
+        w.s.players.w8(0, 0x59E, to);  // the staging star, the only one that wants guards
+        w.s.stars.w8(to, 0x41, 1);
+        w.fd.size_for(stars + 1, 5 * (stars + 1), 8);
+        std::ranges::fill(w.fd.turns, std::uint8_t{0xFF});
+        std::ranges::fill(w.fd.stop_cache, std::uint8_t{0xFF});
+        w.fd.turns[w.fd.turns_at(from, from, 0)] = 0;
+        w.fd.turns[w.fd.turns_at(from, to, 0)] = 1;
+        Ai ai(w.s, w.r.economy, w.r.ai);
+        ai.set_design_env(&w.design_env);
+        AiFleets f(ai, w.ms, w.r.movement, w.r.leaders, w.fd, w.env);
+        // The ship's own star lies in the supply range, the goal only in the extended one.
+        std::ranges::fill(ai.data().range, std::uint16_t{0});
+        std::ranges::fill(ai.data().range_ext, std::uint16_t{0});
+        ai.data().range[static_cast<std::size_t>(from)] = 1;
+        ai.data().range_ext[static_cast<std::size_t>(from)] = 1;
+        ai.data().range_ext[static_cast<std::size_t>(to)] = 1;
+        f.set_planner_state(0, {}, {});
+        f.idle_fleets();
+        CHECK(w.s.ships.i16(0, 0x65) == from);  // no order: inside the supply range there is no way
+        CHECK(w.s.ships.u8(0, 0x64) == 0);
+        const std::size_t c = w.fd.stop_at(from, to, 0);
+        CHECK(w.fd.stop_cache[c + 1] != 0xFF);   // worked out
+        CHECK(w.fd.stop_cache[c + 1] >= stars);  // and no star
+        CHECK(w.fd.stop_cache[c + 3] == to);     // what a ship that needs no supply would do
+        CHECK(f.misc_faults() == 0);
+    }
+}
+
 namespace {
 
 // The named byte blocks of one case.
