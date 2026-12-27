@@ -61,7 +61,7 @@ What the campaign file prepares:
 | 10 | 0 | people | one worker to the scientists | research 9 becomes 14, building takes longer in return |
 | 11 | 0 | scout | the ship, the star next door | look before you send people |
 | 12 | 0-2 | turns_1 | TURN, twice | everybody moves at the same time |
-| 13 | 2 | settle | closes the report, PLANETS, the best planet | food, minerals, room |
+| 13 | 2 | settle | closes the report, PLANETS, the best planet | room for 9 people, more than on any other; the smaller one beside it gives more per person, but holds only 3 (#1809) |
 | 14 | 2-4 | turns_2 | TURN, twice | - |
 | 15 | 4 | found | YES | more people, more industry, longer reach |
 | 16 | 4 | landed | watches the landing, looks at the colony, RETURN | it asks what to build; in an own game it gets an order here |
