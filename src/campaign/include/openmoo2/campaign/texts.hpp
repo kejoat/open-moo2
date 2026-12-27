@@ -45,7 +45,8 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
 // under which the German fonts keep their umlauts, and the umlauts themselves. Whether it is too wide only the fonts
 // know (app/campaign_game).
 inline constexpr std::size_t kStarNameLetters = 14;
-[[nodiscard]] std::string star_name_fault(std::string_view name);
+// `strict` = also the signs that show letters in French, Spanish and Italian only (`& < = >` and the backtick, #1592).
+[[nodiscard]] std::string star_name_fault(std::string_view name, bool strict = true);
 // Letters of a ruler's name that fit the game's boxes; the rest is cut (as of a design's name after
 // sim::kDesignNameMax), which check_texts() tells.
 inline constexpr std::size_t kRulerLetters = 14;
