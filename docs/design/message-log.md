@@ -100,6 +100,9 @@ the turn summary are made for him) the events of **his** reports go into **his**
 computer; when the next one sits down the session's log is replaced by his, nothing of the human before stays. Running
 turns stays off with several humans.
 
+Every story of the news is a line of the log. When several empires fall or give themselves up in one turn, each has its own story and its
+own line (#1437); the original tells only one of them.
+
 Key **M** on the galaxy map (switch `message_log`, default on) opens the window; M (or the player's own key for it, #1353), Escape or a click beside closes it.
 It is built from the original's own parts like the settings dialog ([`native-look.md`](native-look.md), metal look):
 

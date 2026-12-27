@@ -8,6 +8,8 @@
 #include <array>
 #include <ctime>
 #include <format>
+#include <span>
+#include <vector>
 
 #include "battle_questions.hpp"
 #include "event_films.hpp"
@@ -23,6 +25,7 @@
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/save.hpp"
+#include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/log_words.hpp"
@@ -261,7 +264,7 @@ StoryValues story_values(const sim::StoryArgs& g, int viewer, const StoryNames& 
 }
 
 // Right after a turn: invader notice and news stories with their draws from the turn's generator.
-void collect_turn_reports(Session& session, sim::TurnState& state) {
+void collect_turn_reports(Session& session, sim::TurnState& state, std::span<const sim::EmpireEnd> ended) {
     session.pending_reports.clear();
     session.pending_news.clear();
     session.news_events.clear();
@@ -288,7 +291,11 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
     const bool broadcast = session.options.event_news;
     const bool drawn = broadcast || (session.game_mode == save::SidecarMode::modern && !session.news_drawn_as_shown);
     const bool every_end = rule_option_on(session, "fix.events.monster_end_told");
-    for (const sim::NewsItem& it : sim::collect_news(state.events, state.planets, state.rng, drawn, every_end)) {
+    std::vector<sim::NewsItem> items = sim::collect_news(state.events, state.planets, state.rng, drawn, every_end);
+    if (session.game_mode == save::SidecarMode::modern) {
+        sim::add_empire_ends(items, ended, drawn);
+    }
+    for (const sim::NewsItem& it : items) {
         std::string story = message_entry(files, archive, static_cast<std::size_t>(it.story_entry));
         if (story.empty()) {
             continue;
@@ -370,6 +377,27 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
     OPENMOO2_LOG_DEBUG("app", "collect_turn_reports: {} news stories", session.pending_news.size());
 }
 
+namespace {
+
+// The block of an empire in the windows that wait for whoever has not sat down; a new one when there is none.
+WaitingWindows& waiting_block(Session& session, std::uint16_t empire) {
+    const auto own = std::ranges::find(session.loaded_windows, empire, &WaitingWindows::empire);
+    return own != session.loaded_windows.end() ? *own : session.loaded_windows.emplace_back(WaitingWindows{empire});
+}
+
+}  // namespace
+
+void keep_empire_ends(Session& session, const save::SaveFile& next, const sim::TurnState& state) {
+    const std::vector<sim::EmpireEnd> ended = sim::empires_ended(state);
+    if (session.game_mode != save::SidecarMode::modern || ended.empty()) {
+        return;
+    }
+    for (const save::Seat& seat : save::living_seats(next)) {
+        waiting_block(session, seat.empire).ended = ended;
+    }
+    OPENMOO2_LOG_DEBUG("app", "{} empires left the game: kept for whoever sits down", ended.size());
+}
+
 void tell_mind_control(Session& session, const sim::TurnState& state) {
     if (session.game_mode != save::SidecarMode::modern || !session.save) {
         return;
@@ -398,13 +426,7 @@ void tell_mind_control(Session& session, const sim::TurnState& state) {
             session.pending_reports.push_back(text);
             continue;
         }
-        const auto whose = static_cast<std::uint16_t>(before);
-        auto own = std::ranges::find(session.loaded_windows, whose, &WaitingWindows::empire);
-        if (own == session.loaded_windows.end()) {
-            session.loaded_windows.push_back({.empire = whose});
-            own = session.loaded_windows.end() - 1;
-        }
-        own->reports.push_back(text);
+        waiting_block(session, static_cast<std::uint16_t>(before)).reports.push_back(text);
     }
 }
 

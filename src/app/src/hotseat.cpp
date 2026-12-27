@@ -164,7 +164,9 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
     const bool news = waiting && !save::news_shown(next, session.viewer);
     const auto events = state->events;
     if (news) {
-        collect_turn_reports(session, *state);
+        const auto own = std::ranges::find(session.loaded_windows, session.viewer, &WaitingWindows::empire);
+        collect_turn_reports(session, *state,
+                             own != session.loaded_windows.end() ? own->ended : std::vector<sim::EmpireEnd>{});
     }
     const auto rules = play_rules(session);
     const sim::RecordTable before = state->players;

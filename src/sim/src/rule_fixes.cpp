@@ -125,6 +125,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     apply_rule_fixes(rules.endgame, enabled);
     rules.endgame.fix_surrender_technologies = on("fix.diplomacy.surrender_technologies");
     rules.endgame.fix_gone_stays_gone = on("fix.leaders.gone_stays_gone");
+    rules.endgame.fix_no_offers_to_fallen = on("fix.leaders.no_offers_to_fallen");
     rules.economy.fix_scrap_count = on("fix.economy.scrap_count");
     rules.small.fix_lone_repeat = on("fix.ui.lone_repeat");
     rules.movement.fix_nebula_mark = on("fix.galaxy.nebula_mark");
