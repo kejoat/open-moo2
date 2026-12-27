@@ -122,7 +122,7 @@ inline constexpr int kOrbitsPerStar = 5;
 // A star's number is a byte in the planet and star records, and 0xFF means none.
 inline constexpr int kMostStars = 254;
 // The steps of GalaxyOptions::stars_percent, in the order the windows show them.
-inline constexpr std::array<int, 8> kStarPercents{50, 75, 100, 125, 150, 175, 200, 300};
+inline constexpr std::array<int, 8> kStarPercents{50, 75, 100, 125, 150, 175, 200, 300};  // not an empire
 
 // The pixels of the map in the windows the shapes are made for, in the order of GalaxyShape: 640, 854, 1148 and 1280
 // columns (the most the automatic picture size gives) and 480 lines (ui::MapLayout::area, docs/design/widescreen.md).
