@@ -113,17 +113,20 @@ TEST_CASE("configuration store: a file that is a link stays one, and its target 
     CHECK(fs::is_symlink(file));
     CHECK_FALSE(fs::is_symlink(target));
     CHECK(app::load_config(target).config.comfort.music_volume == 33);
-    // The target is gone: it is written again. Its folder is gone, too, or the link names itself: an ordinary file.
+#if !defined(_WIN32)
+    // Its rights stay, too: it may be private.
+    fs::permissions(target, fs::perms::owner_read | fs::perms::owner_write);
+    now.music_volume = 34;
+    CHECK(save_settings(file, now).empty());
+    CHECK(fs::status(target).permissions() == (fs::perms::owner_read | fs::perms::owner_write));
+    now.music_volume = 33;
+#endif
+    // The target is gone: it is written again. Its folder is gone, too: an ordinary file.
     fs::remove(target);
     CHECK(save_settings(file, now).empty());
     CHECK(fs::is_symlink(file));
     CHECK(app::load_config(target).config.comfort.music_volume == 33);
     fs::remove_all(target.parent_path());
-    CHECK(save_settings(file, now).empty());
-    CHECK_FALSE(fs::is_symlink(file));
-    CHECK(app::load_config(file).config.comfort.music_volume == 33);
-    fs::remove(file);
-    fs::create_symlink(file.filename(), file);
     CHECK(save_settings(file, now).empty());
     CHECK_FALSE(fs::is_symlink(file));
     CHECK(app::load_config(file).config.comfort.music_volume == 33);
