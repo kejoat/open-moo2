@@ -22,7 +22,7 @@ log = logging.getLogger("modes")
 # for that of the program.
 GAME_ASKED = {
     ("include/openmoo2/app/app.hpp", "Session"): (3, "the questions themselves"),
-    ("src/app.cpp", "make_sidecar"): (1, "what the save holds"),
+    ("src/app.cpp", "make_sidecar"): (2, "what the save holds, the number of the turn's calculation in it"),
     ("src/app.cpp", "write_game_save"): (2, "the format of the save"),
     ("src/app.cpp", "game_save_path"): (1, "the suffix of the save"),
     ("src/app.cpp", "zoom_of_turn"): (1, "the turn of a Classic game reads the zoom of the map"),
