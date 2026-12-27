@@ -20,6 +20,14 @@ constexpr auto O = RuleOptionKind::opt;
 // Sorted by id. An entry is a stub (implemented = false) until the Classic behaviour it changes is verified in the
 // running original and the rule is written (ADR 0006). Source of the list: open-decisions 0.1 (owner, 2026-12-15).
 constexpr auto kRegistry = std::to_array<RuleOptionDef>({
+    {"fix.ai.better_shield", F, false, true, "An old shield counts less, not a better one",
+     "Alter Schild zählt weniger, nicht ein besserer",
+     "1.31: a computer player counts a ship as weaker when its shield is better than the owner can build, for "
+     "example after a capture. An outdated shield costs nothing. Fix: the other way round. Computer players play "
+     "differently.",
+     "1.31: Ein Computergegner hält ein Schiff für schwächer, wenn sein Schild besser ist, als der Besitzer ihn "
+     "bauen kann, etwa nach einer Eroberung. Ein veralteter Schild kostet nichts. Behoben: umgekehrt. "
+     "Computergegner spielen anders."},
     {"fix.ai.character_picks", F, false, true, "Characters fit the race picks",
      "Charaktere passen zu den Volkseigenschaften",
      "1.31: the goals, ships and weapons a computer player prefers are drawn from its race picks, but better ship "
@@ -36,6 +44,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Ein Computergegner bewertet eine Kolonie nach dem Volk, das dort lebt, statt nach dem eigenen, und wählt "
      "Abwehranlagen nach Kosten und Gefahr einer anderen Kolonie. Behoben: Es zählen das eigene Volk und die richtige "
      "Kolonie. Computergegner spielen dadurch anders."},
+    {"fix.ai.design_rival", F, false, true, "Computer players arm against whom they know",
+     "Computergegner rüsten gegen die, die sie kennen",
+     "1.31: a computer player designs its ships against the first empire of the list, in a game of one person "
+     "always against that person, also when they never met. Fix: against an empire it has met, first of all one it "
+     "is at war with; as long as it knows nobody, by its own technologies.",
+     "1.31: Ein Computergegner entwirft seine Schiffe gegen das erste Reich der Liste, in einer Partie mit einer "
+     "Person immer gegen diese, auch ohne Kontakt. Behoben: gegen ein Reich, das er kennt, zuerst eines, mit dem er "
+     "Krieg führt; solange er niemanden kennt, nach den eigenen Technologien."},
     {"fix.ai.fighter_space", F, false, true, "Fighters take the space they need", "Jäger brauchen ihren Platz",
      "1.31: when a computer player designs a ship, the two larger kinds of fighters count with the space of the "
      "smallest kind, so the ship carries more weapons than fit. Fix: they count with their real space, as for you. "
@@ -44,6 +60,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "kleinsten, und das Schiff trägt mehr Waffen, als hineinpassen. Behoben: Sie zählen mit ihrem wahren Platz, wie "
      "bei "
      "dir. Solche Schiffe der Computergegner werden schwächer."},
+    {"fix.ai.heavy_mount", F, false, true, "Heavy mounts only where they are allowed",
+     "Schwere Lafette nur, wo sie erlaubt ist",
+     "1.31: from the third difficulty level on a computer player puts the heavy mount on a beam weapon that you "
+     "cannot have with it. Fix: it chooses among the weapons that take the mount.",
+     "1.31: Ab der dritten Schwierigkeitsstufe baut ein Computergegner eine Strahlenwaffe mit schwerer Lafette ein, "
+     "die es für dich so nicht gibt. Behoben: Er wählt unter den Waffen, die diese Lafette haben dürfen."},
     {"fix.ai.secret_attacks", F, false, true, "Secret attacks also after the first",
      "Geheime Angriffe auch nach dem ersten",
      "1.31: when a computer player plans an attack in secret, only its first plan of the game can send a fleet, and "
@@ -53,6 +75,43 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "und nur gegen den ersten Spieler. Spätere Pläne führen zu nichts. Behoben: Auch spätere Pläne können "
      "eine Flotte schicken, gegen den Spieler, dem sie gelten. Bei mehreren Spielern an einem Computer kann es dadurch "
      "jeden treffen."},
+    {"fix.ai.settlers_when_behind", F, false, true, "Small computer empires go on settling",
+     "Kleine Computerreiche siedeln weiter",
+     "1.31: the more colonies a computer player is behind the largest empire, the less often it orders a colony "
+     "ship; from 50 on it never does again. Fix: a chance of 5 in 100 for each shipyard and turn always remains.",
+     "1.31: Je mehr Kolonien einem Computergegner auf das größte Reich fehlen, desto seltener bestellt er ein "
+     "Kolonieschiff, ab 50 nie wieder. Behoben: Eine Chance von 5 zu 100 je Werft und Spielzug bleibt immer."},
+    {"fix.ai.ships_on_order", F, false, true, "Ships on order count for the plan",
+     "Bestellte Schiffe zählen im Plan mit",
+     "1.31: a computer player counts the warships in its shipyards with a strength of 0, so one shipyard after the "
+     "other gets an order for the same need. Fix: they count from the order on, but only in the plan of their "
+     "owner. Computer players build fewer warships.",
+     "1.31: Ein Computergegner zählt die Kriegsschiffe in seinen Werften mit der Stärke 0, daher bekommt eine Werft "
+     "nach der anderen einen Auftrag für denselben Bedarf. Behoben: Sie zählen ab der Bestellung, aber nur im Plan "
+     "ihres Besitzers. Computergegner bauen weniger Kriegsschiffe."},
+    {"fix.ai.shortage_as_wealth", F, false, true, "A shortage does not count as wealth",
+     "Mangel zählt nicht als Reichtum",
+     "1.31: for a colony with less than 15 industry the training of ship crews is the most important building of "
+     "all, also when your colony builds automatically. A computer player that loses 64 BC or more a turn plans like "
+     "the richest one, as long as it has 1500 BC. Fix: both count as nothing.",
+     "1.31: Für eine Kolonie mit weniger als 15 Industrie ist die Ausbildung der Besatzungen das wichtigste Gebäude "
+     "überhaupt, auch wenn deine Kolonie automatisch baut. Ein Computergegner, der 64 BC oder mehr je Spielzug "
+     "verliert, plant wie der reichste, solange er 1500 BC hat. Behoben: Beides zählt als nichts."},
+    {"fix.ai.spy_groups", F, false, true, "No group of spies is lost on the way",
+     "Keine Gruppe Spione geht unterwegs verloren",
+     "1.31: a computer player with more than 63 spies sends them in groups. A second group to the same empire takes "
+     "the place of the first, and up to 63 spies are gone. Fix: an empire that has its 63 gets no further group; "
+     "the others go elsewhere or stay home.",
+     "1.31: Ein Computergegner mit mehr als 63 Spionen schickt sie in Gruppen los. Eine zweite Gruppe an dasselbe "
+     "Reich tritt an die Stelle der ersten, und bis zu 63 Spione sind weg. Behoben: Ein Reich mit 63 bekommt keine "
+     "weitere Gruppe, die anderen gehen woandershin oder bleiben zu Hause."},
+    {"fix.ai.strong_ships", F, false, true, "Very strong ships count in full", "Sehr starke Schiffe zählen voll",
+     "1.31: in the plans of the computer players a ship with a strength above 32767 counts as below zero. They stop "
+     "arming against the strongest ships and send colony ships with far too weak an escort. Fix: every strength "
+     "counts as it is.",
+     "1.31: In den Plänen der Computergegner zählt ein Schiff mit einer Stärke über 32767 als weniger als nichts. "
+     "Sie rüsten gegen die stärksten Schiffe nicht mehr und schicken Kolonieschiffe mit viel zu schwachem Geleit. "
+     "Behoben: Jede Stärke zählt, wie sie ist."},
     {"fix.colony.base_needs_place", F, true, true, "Settlement base only with a free planet",
      "Siedlungsbasis nur mit freiem Planeten",
      "1.31: you can build a settlement base although only another empire's outpost is left at the star; it is then "
@@ -1593,7 +1652,8 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
 
 // Fixes that are not in the Remake's "Recommended" for now, each with its reason. The register's check reads this list
 // too (scripts/ci/check_fix_register.py).
-constexpr std::array<std::string_view, 5> kHeldBack{
+constexpr std::array<std::string_view, 6> kHeldBack{
+    "fix.ai.ships_on_order",            // the computer players end with a third fewer warships (#1737)
     "fix.colony.foreign_outpost_safe",  // it changes the game: the owner's decision (#1062)
     "fix.colony.garrison_limit",        // the computer players ended with fewer colonies in our test games (#773)
     "fix.combat.bombing_loads",         // bombing gets twice as strong for everybody (#835)

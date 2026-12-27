@@ -32,6 +32,12 @@ using econ::tdiv;
     return static_cast<int>(lo);
 }
 
+// The root of a value that can be below zero: the original's gives the cap there, with fix.ai.shortage_as_wealth 0
+// (#1741).
+[[nodiscard]] inline int isqrt_of_balance(std::int64_t value, bool fixed) {
+    return fixed && value < 0 ? 0 : isqrt(value);
+}
+
 // Distance in parsecs between two map points, rounded up (the original's 900 units per parsec).
 [[nodiscard]] std::int64_t parsecs_xy(int x1, int y1, int x2, int y2);
 

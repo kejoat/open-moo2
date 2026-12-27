@@ -328,8 +328,26 @@ int ShipDesign::tier_known(int p, int kind) const {
     return best;
 }
 
-// The empire the AI arms against: the first one whose kPlEmpireFlag byte is 0.
-int ShipDesign::rival() const {
+// The empire the AI arms against: the first one whose kPlEmpireFlag byte is 0. With fix.ai.design_rival one that empire
+// `p` has met, the worst conflict first; with nobody met its own technologies are the measure (#1742).
+int ShipDesign::rival(int p) const {
+    if (r_.fix_design_rival) {
+        constexpr int kContact = 0x584, kTreaty = 0x627, kFirstConflict = 4, kWar = 6;
+        int best = p;
+        int worst = -1;
+        for (int q = 0; q < s_.num_players; ++q) {
+            if (q == p || s_.players.u8(q, kPlEmpireFlag) != 0 || s_.players.u8_of(p, kContact, q) == 0) {
+                continue;
+            }
+            const int treaty = s_.players.u8_of(p, kTreaty, q);
+            const int conflict = treaty >= kFirstConflict && treaty <= kWar ? treaty : 0;
+            if (conflict > worst) {
+                best = q;
+                worst = conflict;
+            }
+        }
+        return best;
+    }
     int q = 0;
     while (s_.players.u8(q, kPlEmpireFlag) != 0) {
         ++q;
@@ -525,7 +543,7 @@ int ShipDesign::bomb_choice(int p) const {
         return 0;
     }
     sort_by_tier(ids, tiers);
-    const int q = rival();
+    const int q = rival(p);
     const std::int64_t cutoff =
         (static_cast<std::int64_t>(tier_known(q, 0x21)) * 2 + kBombCutoffAdd) / 3 + tier_known(q, 10);
     std::size_t i = 0;
@@ -575,7 +593,7 @@ std::pair<int, int> ShipDesign::missile_choice(int p, int hull, std::int64_t bud
         return {0, 0};
     }
     sort_by_tier(ids, tiers);
-    const int q = rival();
+    const int q = rival(p);
     const std::int64_t shield = shield_level_of(q);
     const int q_tier = tier_known(q, 0x1C);
     for (std::size_t i = 0; i < ids.size(); ++i) {
@@ -719,7 +737,7 @@ BeamChoice ShipDesign::beam_choice(int p, int hull, int difficulty) {
     std::vector<int> B(n, 0);
     std::vector<int> C(n, 0);
     sort_by_tier(ids, tiers);
-    const int q = rival();
+    const int q = rival(p);
     // Attack against defence estimate, which decides the accuracy modifiers.
     const int lk_computer = look_computer(p);
     const std::int64_t atk = s16(at(r_.computer, lk_computer, 7));
@@ -832,10 +850,17 @@ BeamChoice ShipDesign::beam_choice(int p, int hull, int difficulty) {
             const int mods_arg = tier3 ? 2 : 0;
             const std::vector<int>& arr = tier3 ? C : B;
             const int mask_out = tier3 ? 0x7FFB : 0x7FF9;
+            const bool heavy_only = tier3 && r_.fix_heavy_mount;
             std::int64_t best = 0;
             std::size_t bi = 0;
+            bool barred = false;  // a beam was left out
             for (std::size_t i = 0; i < n; ++i) {
+                // The original also compares beams that take no heavy mount and sets the mount all the same (#1740).
                 if (ids[i] == 0) {
+                    continue;
+                }
+                if (heavy_only && (flag(ids[i], 2) & 2) == 0) {
+                    barred = true;
                     continue;
                 }
                 const std::int64_t top5 = s16(at(r_.weapon, ids[i], 5));
@@ -867,6 +892,9 @@ BeamChoice ShipDesign::beam_choice(int p, int hull, int difficulty) {
                     best = v;
                     bi = i;
                 }
+            }
+            if (barred && best == 0) {
+                continue;  // no beam with the mount gets through the shield: the space goes to the next step
             }
             out.id[static_cast<std::size_t>(1 + slot)] = ids[bi];
             out.mods[static_cast<std::size_t>(1 + slot)] = arr[bi] & mask_out;
@@ -996,7 +1024,7 @@ void ShipDesign::ai_design_ship(int p, RecordTable& d, int hull, int no_design_g
     }
     const int row = 6 * kind + hull;
     std::int64_t esi = 0;
-    const int q = rival();
+    const int q = rival(p);
     // Each step gets its weight's share of the space plus what earlier steps left.
     for (const StepRow& st : steps()[static_cast<std::size_t>(kind)]) {
         const std::int64_t wt = at(r_.ai_weights, row, st.col);

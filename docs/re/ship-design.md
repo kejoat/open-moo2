@@ -188,7 +188,7 @@ Helpers (all in `labels.csv`, `ai_design_*`):
   of kind 0x15, else list 10.
 - **Tier of a technology kind** (0x5f8d1): the highest research tier among the known technologies of that kind; **it always reads
   empire 0's technologies, whatever player it is given** (a quirk kept in the model). The **rival** every step compares with is
-  the first empire whose byte +0x24 is 0 (the human in normal games); its shield level (0x5f871) and drive enter the beam choice.
+  the first empire whose byte +0x24 is 0 (the human in normal games, met or not, or the designer itself: original-bugs Q36); its shield level (0x5f871) and drive enter the beam choice.
 - **Fighters** (0x601ac): the first of weapon ids 29, 30 whose technology (tech #83, #31) is known and of which at least one fits, else
   weapon id 31; stacks of 20. The returned space is always priced with weapon id 31, so designs with 29 or 30 can hold more than fits: with 29
   89 of 110 were too full, 117 % on average (*verified (oracle)*, #1032; in 1,550 designs of recorded games neither kind occurs).
@@ -218,7 +218,7 @@ Helpers (all in `labels.csv`, `ai_design_*`):
   (computer attack + a signed byte of the empire - the rival's drive speed x 5 + a signed byte of the rival, or a fixed value for a
   human empire). Three variants come out: variant 0 (the "favourite" beam of 0x56a78, mods with bit 2), variant 1 (best figure per space
   with no mod, its modifier word B; doubled for weapons flagged 0x10 when the empire's byte +0x206 is 1) and variant 2 (best figure with
-  mods 2 and 1.5 x damage). Difficulty below 2 simply takes the highest tier for variants 1 and the highest with the allowed-mod
+  mods 2 and 1.5 x damage). The third variant does not ask whether the weapon takes the mount (original-bugs Q34). Difficulty below 2 simply takes the highest tier for variants 1 and the highest with the allowed-mod
   bits for 0 and 2. Then three `rnd(100)` draws decide the arcs from the number of arc-like mod bits and `(20 - tier of kind 0x12) x
   hull class`: arc 1 by default, 0x10 or 2 for variant 0, 2 for variants 1 and 2. Stacks of 99. The helper's return value has stack
   leftovers in its upper 16 bits, which the 16-bit carry discards.

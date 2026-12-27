@@ -796,7 +796,7 @@ void AiFleets::idle_fleets() {
         const std::size_t k = index_of[static_cast<std::size_t>(d)];
         if (k != 0xFF) {
             auto& e = entries[k];
-            e.value += static_cast<std::uint32_t>(s16(strength_at(i, d)));
+            e.value += static_cast<std::uint32_t>(ai_.planned_strength(static_cast<int>(strength_at(i, d) & 0xFFFFU)));
         }
     }
     auto n = static_cast<int>(entries.size());
@@ -871,7 +871,8 @@ void AiFleets::idle_fleets() {
         OPENMOO2_LOG_DEBUG("sim", "ai fleet: empire {} sends idle ship {} to guard star {} by way of {}", p_, ship,
                            dest, pick_stop);
         auto& e = entries[static_cast<std::size_t>(best_k)];
-        e.value += static_cast<std::uint32_t>(s16(strength_at(ship, dest)));
+        e.value +=
+            static_cast<std::uint32_t>(ai_.planned_strength(static_cast<int>(strength_at(ship, dest) & 0xFFFFU)));
         free[static_cast<std::size_t>(pick)] = free.back();
         free.pop_back();
     }
