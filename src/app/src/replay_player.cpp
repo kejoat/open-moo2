@@ -523,13 +523,15 @@ bool ReplayPlayer::play(const ReplayEntry& entry) {
             if (!start) {
                 return fail(entry, shadow_.save->header.rng_seed, entry.after);
             }
-            ReplayBytes now = replay_image(*shadow_.save);
+            save::SaveFile now = *shadow_.save;
             if (next.tables != part.tables) {  // the same game in longer tables (#1789)
-                save::SaveFile longer = *shadow_.save;
-                (void)save::give_planets_room(longer);
-                now = replay_image(longer);
+                (void)save::give_planets_room(now);
             }
-            if (start->image != now) {
+            bool same = start->image == replay_image(now);
+            if (!same && save::mend_links(now, false) != 0) {  // put right when it was loaded (#1386)
+                same = start->image == replay_image(now);
+            }
+            if (!same) {
                 if (part.by.turns == sim::kTurnCalculation) {
                     return fail(entry, shadow_.save->header.rng_seed, replay_digest(start->image));
                 }

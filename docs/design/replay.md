@@ -38,7 +38,7 @@ game. A replay goes on over it and jumps back over it: every part is played with
 
 **When a loaded game gets longer tables** (more than 256 planets, #1789, [`large-galaxies.md`](large-galaxies.md)), the recorder writes the same kind of entry with the new sizes in it
 (`ReplayPart::tables`) and the whole game in them. Every part is read and played in its own tables, and at the border the replay makes the game longer itself and compares. A game saved right after such a load has the entry, too.
-A program from before 2026-12-27 takes such a recording for damaged, says so in its log and starts a new one; the game itself loads there.
+A program from before 2026-12-28 takes such a recording for damaged, says so in its log and starts a new one; the game itself loads there.
 
 | A part of | What happens |
 |---|---|
