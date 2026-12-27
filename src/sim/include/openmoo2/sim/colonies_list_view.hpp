@@ -70,14 +70,15 @@ inline constexpr std::uint8_t kMapStarNoOwner = 8;  // not an empire: a picture 
 inline constexpr std::uint8_t kMapStarBlackHole = 10;
 inline constexpr std::int32_t kMapStarKeepsColony = -2;
 struct ListMapStar {
-    std::string name{};  // the game prints it whether or not the viewer knows the star
+    std::string name{};  // of an unknown star the words of the data for it (app::show_names), empty without them
+    bool known = true;   // the viewer may read its name
     std::int16_t x = 0;
     std::int16_t y = 0;
     // Picture number: the colour (`colour_picture`) of the empire the map shows as the owner, kMapStarNoOwner or
     // kMapStarBlackHole.
     std::uint8_t picture = kMapStarNoOwner;
-    // The colony a click scrolls to and the pointer selects: a colony slot of the viewer, -1 = a planet without one
-    // (the pointer clears the selection), kMapStarKeepsColony = nothing to go to.
+    // The colony a click scrolls to and the pointer selects: a colony of the viewer that is in the list,
+    // kMapStarKeepsColony = nothing to go to.
     std::int32_t colony = kMapStarKeepsColony;
 };
 

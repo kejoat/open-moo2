@@ -8,9 +8,14 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/player_marks.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/movement.hpp"
 #include "synthetic_save.hpp"
 
@@ -354,4 +359,89 @@ TEST_CASE("colonies list: a colony on a planet of a star that does not exist is 
     const auto view = save::to_colonies_list_view(*damaged, 0, classic_rules(), "damaged.gam", {});
     REQUIRE_FALSE(view.has_value());
     CHECK(view.error().message.find("star 200") != std::string::npos);
+}
+
+TEST_CASE("colonies list: a star of the small map leads to the colony opened last there (#1478)", "[save][colonies]") {
+    // Star 0: planet 0 (orbit 0, colony 3), planet 1 (orbit 2, outpost), planet 2 (orbit 4, colony 0). Star 1: planet 3
+    // (orbit 3, colony 4). The orbits are numbers of other planets, too.
+    const auto colonies = [](const save::SaveFile& file, sim::PlayerId viewer) {
+        const auto view = save::to_colonies_list_view(file, viewer, classic_rules(), "crafted", {});
+        REQUIRE(view);
+        return std::pair{view->stars.at(0).colony, view->stars.at(1).colony};
+    };
+    auto file = save::parse_save(crafted_save(), "crafted");
+    REQUIRE(file);
+    for (std::size_t s = 0; s < 2; ++s) {
+        for (std::size_t e = 0; e < 8; ++e) {
+            sim::set_empire_u8(file->stars[s].raw, 0x17, e, 0xFF);
+        }
+    }
+    CHECK(colonies(*file, 0) == std::pair{0, 4});  // nothing opened yet: the last orbit
+    save::note_colony_opened(*file, 3, 0);
+    save::note_colony_opened(*file, 4, 0);
+    CHECK(colonies(*file, 0) == std::pair{3, 4});
+    sim::set_empire_u8(file->stars[1].raw, 0x17, 0, 0);  // no planet there any more: not planet 0 of star 0
+    CHECK(colonies(*file, 0) == std::pair{3, 4});
+    sim::set_empire_u8(file->stars[0].raw, 0x17, 0, 2);  // the outpost, which has no line in the list
+    CHECK(colonies(*file, 0) == std::pair{0, 4});
+    // Another empire at the same computer: its own colony, and nothing where it has none.
+    for (const std::size_t c : {std::size_t{0}, std::size_t{3}}) {
+        file->colonies[c].owner = 1;
+        file->colonies[c].raw[0] = 1;
+    }
+    save::note_colony_opened(*file, 3, 1);
+    CHECK(colonies(*file, 1) == std::pair{3, sim::kMapStarKeepsColony});
+    CHECK(colonies(*file, 0) == std::pair{sim::kMapStarKeepsColony, 4});
+}
+
+TEST_CASE("colonies list: the small map names only the stars the viewer knows (#1475)", "[save][colonies]") {
+    auto file = save::parse_save(crafted_save(), "crafted");
+    REQUIRE(file);
+    constexpr std::size_t kLoreByte = 0xE75;
+    for (std::size_t p = 0; p < 2; ++p) {
+        file->players[p].raw[kLoreByte] = 0;
+        file->players[p].raw[0x8BA] = 0;
+    }
+    // Star 5 has no colony; only empire 1 has been there.
+    save::Star& far = file->stars[5];
+    far.orbit.fill(0xFFFF);
+    far.raw[save::kStarExploredOffset] = 1U << 1;
+    const auto star = [&file](sim::PlayerId viewer) {
+        const auto view = save::to_colonies_list_view(*file, viewer, classic_rules(), "crafted", {});
+        REQUIRE(view);
+        return view->stars.at(5);
+    };
+    REQUIRE_FALSE(far.name.empty());
+    CHECK_FALSE(star(0).known);
+    CHECK(star(0).name.empty());
+    CHECK(star(1).known);
+    CHECK(star(1).name == far.name);
+    CHECK_FALSE(star(0).known);           // sitting down again shows nothing of what the other one knows
+    file->players[0].raw[kLoreByte] = 1;  // a leader who knows the galaxy
+    CHECK(star(0).name == far.name);
+}
+
+TEST_CASE("colonists in hand are found again when the list of the people is mixed (#1473)", "[save][colonies]") {
+    auto file = save::parse_save(crafted_save(), "crafted");
+    REQUIRE(file);
+    save::Colony& home = file->colonies[0];
+    constexpr std::uint32_t kFarmer = 0x200, kWorker = 0x280, kScientist = 0x300;
+    const auto live = [&home](const std::vector<std::uint32_t>& people) {
+        home.raw[0xA] = static_cast<std::uint8_t>(people.size());
+        for (std::size_t k = 0; k < people.size(); ++k) {
+            home.raw[0xC + 4 * k] = static_cast<std::uint8_t>(people[k] & 0xFF);
+            home.raw[0xD + 4 * k] = static_cast<std::uint8_t>(people[k] >> 8);
+        }
+    };
+    live({kWorker, kFarmer, kWorker, kWorker, kScientist});
+    CHECK(save::colonists_like(*file, 0, 1, kWorker) == 2);
+    CHECK(save::last_colonists_like(*file, 0, kWorker, 2) == 2);  // as picked up at place 2
+    CHECK(save::last_colonists_like(*file, 0, kFarmer, 1) == 1);
+    live({kFarmer, kWorker, kWorker, kScientist, kWorker});
+    CHECK(save::last_colonists_like(*file, 0, kWorker, 2) == 2);
+    CHECK(save::last_colonists_like(*file, 0, kFarmer, 1) == 0);  // before its old place
+    live({kScientist, kWorker});
+    CHECK(save::last_colonists_like(*file, 0, kWorker, 2) == 1);  // one of the two is left
+    CHECK_FALSE(save::last_colonists_like(*file, 0, kFarmer, 1));
+    CHECK_FALSE(save::last_colonists_like(*file, 0, kWorker, 0));
 }

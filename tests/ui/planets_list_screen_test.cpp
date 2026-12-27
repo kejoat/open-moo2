@@ -12,6 +12,7 @@
 #include "held_walk.hpp"
 #include "key_walk.hpp"
 #include "lost_press.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -920,4 +921,26 @@ TEST_CASE("lost press: planets list (#1507)", "[ui][lost-press]") {
     lost_press::check<ui::PlanetsListScreen>([] {
         return std::make_unique<ui::PlanetsListScreen>(crowd(40), std::make_shared<const ui::PlanetsListArt>());
     });
+}
+
+TEST_CASE("planets list: Classic takes only the keys of the original (#1482)", "[ui][planets][classic]") {
+    for (const bool classic : {true, false}) {
+        INFO("Classic " << classic);
+        ui::ScreenStack stack;
+        stack.set_fade_speed(0);
+        stack.set_original_keys([classic] { return classic; });
+        stack.allow_mark(false);  // the window's own keys: with places the first key shows the mark (#1441)
+        auto made = std::make_unique<ui::PlanetsListScreen>(crowd(12), std::make_shared<ui::PlanetsListArt>());
+        const ui::PlanetsListScreen& list = *made;
+        stack.push(std::move(made));
+        stack.handle(key(ui::Key::down));
+        CHECK(list.state().first == (classic ? 0U : 1U));
+        stack.handle(key(ui::Key::page_down));
+        CHECK(list.state().first == (classic ? 0U : 4U));
+        stack.handle(key(ui::Key::up));
+        stack.handle(key(ui::Key::page_up));
+        CHECK(list.state().first == 0U);
+        stack.handle(key(ui::Key::character, '+'));
+        CHECK(list.state().first == 1U);
+    }
 }
