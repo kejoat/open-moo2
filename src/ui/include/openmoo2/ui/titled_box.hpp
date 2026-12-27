@@ -57,6 +57,7 @@ public:
                     std::string title, std::string text, std::uint8_t text_base = kNoticeTextBase,
                     BoxPlace place = BoxPlace::screen);
     [[nodiscard]] std::string_view name() const noexcept override { return "titled-box"; }
+    [[nodiscard]] bool reads_on() const noexcept override { return true; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     // A click counts where and when the button is let go, as in the original.

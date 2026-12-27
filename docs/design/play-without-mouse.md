@@ -30,9 +30,11 @@ A window has **places**: what a click may choose or press now. A **mark** stands
   just opened), also for somebody who uses the mouse:
   - The rest begins when a window comes up or goes, by a press or by itself; when it shows another page or a question inside it; when the marked
     place goes or stands for something else and the player has not moved the mark. Nothing but time ends it, no arrow either; a press that comes too
-    soon begins it anew, so hammering does nothing.
+    soon begins it anew, so hammering does nothing. Where Enter only reads on (`Screen::reads_on`: news, notices, the scene of a new technology, the
+    messages of the council, films) it does not begin anew: whoever taps steadily gets a page per rest time.
   - After every other press the same key has to wait as long, for a window cannot say what its button does the second time (HIRE is the
-    next leader then). Whoever goes on pressing gets one press per rest time; an arrow ends this wait.
+    next leader then). Whoever goes on pressing gets one press per rest time; an arrow ends this wait, and so
+    does Page Up, Page Down, Home and End in a long list.
   - **Steps** count as fast as they are pressed: arrows that turn pages or go from fleet to fleet, the values of a new game, a line of the
     settings under Space. A window names them; everything it does not name rests.
   - Letters, Escape, the arrows and the mouse never rest. Classic has none of this.

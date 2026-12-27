@@ -180,6 +180,10 @@ public:
     CouncilScreen(sim::CouncilView view, std::shared_ptr<const CouncilArt> art, Outcome outcome, Done done);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "council"; }
+    // Its messages, not the votes.
+    [[nodiscard]] bool reads_on() const noexcept override {
+        return state_.stage != CouncilStage::vote_menu && state_.stage != CouncilStage::answer_menu;
+    }
     // The meeting goes on by itself as well.
     [[nodiscard]] std::int64_t shown_page() const override { return static_cast<std::int64_t>(state_.stage); }
     Transition handle(const InputEvent& event) override;

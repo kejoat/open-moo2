@@ -58,6 +58,7 @@ public:
     [[nodiscard]] std::optional<FilmFrame> film() const override { return current_ ? current_->film() : std::nullopt; }
     [[nodiscard]] bool fills_height() const noexcept override { return current_ && current_->fills_height(); }
 
+    [[nodiscard]] bool reads_on() const noexcept override { return current_ && current_->reads_on(); }
     // Every stage is a window of its own for the keys, also when it has the name of the one before.
     [[nodiscard]] std::int64_t shown_page() const override {
         constexpr std::int64_t kPagesOfStage = 1'000'000;

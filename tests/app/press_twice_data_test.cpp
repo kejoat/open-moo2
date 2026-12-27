@@ -361,6 +361,18 @@ Left what_is_left(World& w) {
     return out;
 }
 
+// The page a window shows (Screen::shown_page), for its first pages: some have one for every star.
+std::string page_words(const ui::Screen& top) {
+    constexpr std::size_t kMostPages = 6;
+    static std::map<std::string, std::set<std::int64_t>, std::less<>> seen;
+    std::set<std::int64_t>& pages = seen[std::string{top.name()}];
+    if (!pages.contains(top.shown_page()) && pages.size() >= kMostPages) {
+        return " later page";
+    }
+    pages.insert(top.shown_page());
+    return " page " + std::to_string(top.shown_page());
+}
+
 // The window on top as the walk tells one from another.
 std::string sight(ui::ScreenStack& stack) {
     const ui::Screen& top = *stack.top();
@@ -368,7 +380,7 @@ std::string sight(ui::ScreenStack& stack) {
     const bool races = top.name() == "race-select";  // the pictures of an own race stand in the same window
     return std::string{top.name()} + (top.takes_text() ? " text" : "") + (fields.anywhere ? " anywhere" : "") +
            (fields.places.empty() ? "" : " places") + (races ? std::to_string(fields.places.size()) : "") +
-           (stack.size() > 1 ? " over " + std::string{stack.under()->name()} : "");
+           page_words(top) + (stack.size() > 1 ? " over " + std::string{stack.under()->name()} : "");
 }
 
 // The keys a window without places, or beside its places, may take: what leads on is tried, the rest does nothing.
@@ -519,22 +531,30 @@ TEST_CASE("press twice: a second quick Enter does nothing new in any window (nee
             std::string at_once;
             std::string there;
             // The moment played from the start: the first press and, so many milliseconds later, an Enter.
-            const auto play = [&](std::optional<int> late, Key again = Key::enter) {
+            const auto play = [&](std::optional<int> late, Key again = Key::enter, bool shift = false) {
                 World w(files, way);
                 w.ready(step);
                 const ui::Screen& top = *w.stack.top();
-                steps_on = enters && may_step(top, top.mark_fields());
+                const bool same_key = step.place || step.key == again;  // on a line only the same key steps on
+                steps_on = enters && same_key && may_step(top, top.mark_fields());
                 typed = step.key == Key::space && top.takes_text();
+                const std::string before = sight(w.stack);
                 if (step.click) {
                     w.click(*step.click);
                 } else {
                     w.press(step.key, step.letter, step.number, step.shift);
                 }
                 at_once = w.stack.finished() ? std::string{} : std::string{w.stack.top()->name()};
+                // Only while the same window is there: Enter that accepts the settings steps nowhere.
+                steps_on = steps_on && !w.stack.finished() && sight(w.stack) == before &&
+                           may_step(*w.stack.top(), w.stack.top()->mark_fields());
                 const int pause = late ? ticks_of(*late) : 0;
                 w.run(pause);
-                if (late) {
-                    w.press(again);
+                if (late && !w.stack.finished()) {
+                    // A blank is written into a name, and with places Shift + Enter explains.
+                    const ui::Screen& now = *w.stack.top();
+                    const Key key = again == Key::space && now.takes_text() ? Key::enter : again;
+                    w.press(key, 0, 0, shift && (now.takes_text() || now.mark_fields().places.empty()));
                 }
                 w.run(ticks_of(500) - pause + kSettle);
                 there = w.stack.finished() ? std::string{} : sight(w.stack);
@@ -557,13 +577,17 @@ TEST_CASE("press twice: a second quick Enter does nothing new in any window (nee
             // Tab does.
             const Left marked = !enters && there.find(" places") != std::string::npos ? play(150, Key::tab) : one;
             for (const int late : kLate) {
-                const Left two = play(late);
+                const Left two = play(late, late == 150 ? Key::space : Key::enter, late == 316);
+                if (steps_on) {  // the same key on a line of the settings
+                    stepping.insert(name);
+                    continue;
+                }
                 if (late > 334) {  // now it is a press of its own again
                     slow_counted += two == one ? 0 : 1;
                     continue;
                 }
                 ++presses;
-                INFO("after " << step.words() << " a second Enter " << late << " ms later");
+                INFO("after " << step.words() << " a second press " << late << " ms later");
                 CHECK(two.windows == one.windows);
                 CHECK(two.orders == one.orders);
                 CHECK(two.date == one.date);
@@ -592,6 +616,78 @@ TEST_CASE("press twice: a second quick Enter does nothing new in any window (nee
         "press twice: %zu windows reached:%s\n%d second presses (%d over a picture that moves), %d slow ones that "
         "counted; stepping:%s\n%lld s\n",
         reached.size(), list.c_str(), presses, moving, slow_counted, quick.c_str(), static_cast<long long>(seconds));
-    CHECK(reached.size() >= 60);
+    // A window that is lost is named. Not reached, so held by field_mark_test.cpp alone: import, films, ground battle,
+    // landing, invaders' room, score, beaten colony, scrap reports, box that sends colonists, garrison, help boxes,
+    // boxes with a heading, designs to refit, targets of a build list, technology tree, pages of the battle panel and
+    // of the keys, changed rules, distance and zoom of the map, answer of another human, set-up for several, running
+    // turns; and what lies outside of the stack: the box of a guide, the offer of the tutorial, the player's own keys.
+    for (const char* name : {"arrival-report",
+                             "audience",
+                             "banner-select",
+                             "battle-attacked",
+                             "battle-target",
+                             "bombing-report",
+                             "build",
+                             "build-list-edit",
+                             "build-lists",
+                             "campaign-list",
+                             "colonies-list",
+                             "colony",
+                             "combat-report",
+                             "confirm-box",
+                             "council",
+                             "custom-race",
+                             "encyclopedia",
+                             "find",
+                             "fleet-panel",
+                             "fleets",
+                             "galaxy-map",
+                             "galaxy-settings",
+                             "game-menu",
+                             "hall-of-fame",
+                             "hand-over",
+                             "home-star-prompt",
+                             "info",
+                             "key-help",
+                             "leader-notice",
+                             "leader-offer",
+                             "leaders",
+                             "load-list",
+                             "main-menu",
+                             "message-log",
+                             "monster-demand",
+                             "multiplayer-setup",
+                             "new-game-options",
+                             "news",
+                             "next-player",
+                             "note-edit",
+                             "notes",
+                             "notice-box",
+                             "options",
+                             "picks-again",
+                             "planet-choice",
+                             "planets-list",
+                             "race-select",
+                             "races",
+                             "refit-ships",
+                             "replay",
+                             "report",
+                             "research-advisor",
+                             "research-box",
+                             "ruler-name",
+                             "rules",
+                             "science",
+                             "settings",
+                             "ship-design",
+                             "ship-window",
+                             "star-system-popup",
+                             "summary-box",
+                             "tactical",
+                             "tax-box",
+                             "turn-summary",
+                             "warning-box"}) {
+        INFO(name);
+        CHECK(reached.contains(name));
+    }
     CHECK(slow_counted > 0);
 }
