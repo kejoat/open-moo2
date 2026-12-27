@@ -63,6 +63,10 @@ struct ColonyView {
     // Indexed by kind: 0 food, 1 industry, 2 research, 3 BC.
     std::array<ProductionRow, kProductionKinds> production{};
     std::int16_t pollution = 0;  // colony +0x08: shown as pollution icons at the end of the industry row
+    // Taken off the industry before production[1].total was stored, as the pollution (Economy::replicators and
+    // Economy::industry_to_tax): the tooltip adds them up again (#1701).
+    std::uint8_t replicated = 0;      // colony +0x114: food made from industry, 2 industry each
+    std::int16_t industry_taxed = 0;  // colony +0x127: industry the tax rate turned into money
 };
 
 // One orbit slot of a star as the star system popup lists it (docs/re/star-system-popup.md).

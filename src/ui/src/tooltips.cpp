@@ -27,7 +27,7 @@ constexpr std::int32_t kListIconPitch = 18;
 // Count of the colonists in one job.
 std::string job_line(const sim::ColonyView& view, std::size_t job, Language language) {
     static constexpr std::array<std::array<std::string_view, sim::kJobCount>, 2> kJobs{
-        {{"Farmers", "Workers", "Scientists"}, {"Bauern", "Arbeiter", "Wissenschaftler"}}};
+        {{"Farmers", "Workers", "Scientists"}, {"Farmer", "Arbeiter", "Wissenschaftler"}}};
     const auto count = std::ranges::count_if(
         view.pops, [&](const sim::PopSight& p) { return p.job == static_cast<std::uint8_t>(job) && p.employed; });
     return std::format("{}: {}", kJobs[language == Language::german ? 1 : 0][job], count);
@@ -61,6 +61,40 @@ std::string column_line(const sim::ColoniesListRow& row, ColonyColumn what, std:
     return {};
 }
 
+// Industry from what the colony makes down to what is left to build with. The colony's own number (`total`) comes after
+// pollution, food made from industry and tax (docs/re/economy.md, steps 8 to 11), so they are added up again first.
+std::string industry_lines(const sim::ColonyView& view, bool de) {
+    const sim::ProductionRow& row = view.production[1];
+    const int total = static_cast<std::int16_t>(row.total);
+    const int food = view.replicated;
+    const int taxed = std::max<int>(view.industry_taxed, 0);
+    // Pollution never takes everything. A colony that makes nothing at all is one at a blackout: the economy leaves the
+    // pollution of the turn before in its record.
+    const int polluted = total == 0 && food == 0 && taxed == 0 ? 0 : std::max<int>(view.pollution, 0);
+    std::string text = std::format("{}: {} {}", de ? "Industrie" : "Industry", total + taxed + 2 * food + polluted,
+                                   de ? "erzeugt" : "made");
+    if (polluted > 0) {
+        text += de ? std::format("\n{} durch Verschmutzung verloren", polluted)
+                   : std::format("\n{} lost to pollution", polluted);
+    }
+    if (food > 0) {
+        text += de ? std::format("\n{} in {} Nahrung umgewandelt", 2 * food, food)
+                   : std::format("\n{} turned into {} food", 2 * food, food);
+    }
+    if (taxed > 0) {
+        text += de ? std::format("\n{} als Steuer gezahlt", taxed) : std::format("\n{} paid as tax", taxed);
+    }
+    if (row.spent > 0) {
+        text += de ? std::format("\n{} Unterhalt", row.spent) : std::format("\n{} upkeep", row.spent);
+    }
+    if (polluted > 0 || food > 0 || taxed > 0 || row.spent > 0) {
+        const int left = total - row.spent;
+        text += left < 0 ? std::format("\n{} {}", -left, de ? "fehlen" : "missing")
+                         : std::format("\n{} {}", left, de ? "bleiben zum Bauen" : "left to build with");
+    }
+    return text;
+}
+
 }  // namespace
 
 // Made and used of one kind of production.
@@ -79,15 +113,7 @@ std::string production_line(const sim::ColonyView& view, std::size_t kind, Langu
             }
             return text;
         case 1:
-            text = de ? std::format("Industrie: {} erzeugt", made) : std::format("Industry: {} made", made);
-            if (used > 0) {
-                text += de ? std::format(", {} Unterhalt", used) : std::format(", {} upkeep", used);
-            }
-            if (view.pollution > 0) {
-                text += de ? std::format("\n{} gehen durch Verschmutzung verloren", view.pollution)
-                           : std::format("\n{} lost to pollution", view.pollution);
-            }
-            return text;
+            return industry_lines(view, de);
         case 2:
             return de ? std::format("Forschung: {} Punkte", made) : std::format("Research: {} points", made);
         default:
