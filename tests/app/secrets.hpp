@@ -220,8 +220,7 @@ inline std::vector<Secret> of_the_others(const app::RulesOfGame& rules) {
                 by_one(sim::SendSpies{.from = 0, .to = 1, .count = 2})};
     });
     out.push_back({.name = "the name of an unknown star",
-                   .change = [](save::SaveFile& g) { g.stars[unknown_star(g, 0)].name = "Secret"; },
-                   .spared = {"colonies", "planets"}});  // #1475, #1483
+                   .change = [](save::SaveFile& g) { g.stars[unknown_star(g, 0)].name = "Secret"; }});
     out.push_back({.name = "the worlds of an unknown star", .change = [](save::SaveFile& g) {
                        for (const std::uint16_t p : g.stars[unknown_star(g, 1)].orbit) {
                            if (p < g.planet_count && g.planets[p].kind == 3) {
