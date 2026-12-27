@@ -2046,6 +2046,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     }
     hooks.star_at = [&map](render::Point at) { return map.star_at(at); };
     hooks.navigate = [&map](const ui::InputEvent& event) { return map.navigate(event); };
+    hooks.map_dragged = [&map] { return map.drag_from({}); };
     const auto shown = std::make_shared<ShownFleet>(
         ShownFleet{.icon = icon, .ship = view->ships.empty() ? std::nullopt : std::optional{view->ships.front().slot}});
     hooks.pass = [&session, &map, shown](const ui::InputEvent& event) {

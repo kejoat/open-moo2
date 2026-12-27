@@ -72,6 +72,11 @@ public:
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return original_letters(key, "y"); }
     // The two buttons with their pressed pictures; a star counts where the button is let go.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    // To pay or not, then where the monster shall go.
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
+        return state_ == State::no_money ? std::nullopt
+                                         : std::optional<std::int64_t>{static_cast<std::int64_t>(state_)};
+    }
     void draw(Surface& surface) override;
     [[nodiscard]] State state() const noexcept { return state_; }
 

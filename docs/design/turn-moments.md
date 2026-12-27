@@ -23,6 +23,9 @@ may have had a tick already.
 - The **first window** after the click on TURN or after loading takes no press for a third of a second (`ScreenStack::rest_window`); a press meanwhile does
   not begin that time anew. A press on the map ends the rest, so windows the player opens or clicks through never rest for the mouse and quick clicking through the news loses
   nothing. Enter and Space have their own rest at every window ([`play-without-mouse.md`](play-without-mouse.md)); it lasts as long.
+- **A double click answers no question it has opened** (#1862): where a click answers for good (a yes-no question, the lines of a talk, a monster's
+  demand, a leader's offer, the target of an attack, the council's vote, the planet to settle; `Screen::binding_question`), the second and third click of
+  one series count only when the question was already there at the first. News and reports are clicked through as fast as before.
 - **TURN itself** rests as long on the map of a new turn (`ScreenStack::rest_turn`): a double click ends one turn, whoever goes on pressing gets one
   turn per third of a second. Everything else on the map works at once.
 - Classic has none of this: like the original it keeps the presses, and each does what it does in the picture that is there then

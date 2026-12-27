@@ -84,6 +84,9 @@ public:
         return original_letters(key, asks ? "rh" : "ny", asks && reject_help_ != nullptr);
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
+        return state_ == LeaderOfferState::question ? std::optional<std::int64_t>{0} : std::nullopt;
+    }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;
     [[nodiscard]] LeaderOfferState state() const noexcept { return state_; }

@@ -38,6 +38,10 @@ public:
     }
     // A click counts where and when the button is let go, as in the original.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
+    // Without answers it only tells.
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
+        return entries() > 0 ? std::optional<std::int64_t>{0} : std::nullopt;
+    }
     Transition tick() override;
     // Pictures of the room of the player's own (Remake, #1021); null = none.
     void set_own_pictures(std::shared_ptr<const OwnHalls> pictures) { own_.set_pictures(std::move(pictures)); }

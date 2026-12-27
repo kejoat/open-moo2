@@ -276,6 +276,7 @@ public:
     Transition handle(const InputEvent& event) override;
     void renewed() override;  // the question about a system, after the fade-out
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override;  // the lines that answer or offer
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return original_letters(key, "", false);
@@ -361,6 +362,7 @@ private:
     Transition react(const InputEvent& event);
     // The scene of an empire that asks something (audience_request.cpp).
     [[nodiscard]] bool question_open() const noexcept;  // the lines of a request wait for an answer
+    [[nodiscard]] bool lines_act() const noexcept;      // a click on a line of the screen does something
     Transition request_event(const InputEvent& event);
     // Shows the request's answers; `answer_request` sends one (`take`: the technology it wants).
     void open_request();

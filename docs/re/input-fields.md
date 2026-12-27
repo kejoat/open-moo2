@@ -259,13 +259,15 @@ button is let go and draws the picture on top. Both modes use it, on wide canvas
 Rows and lines without a picture are held too (colonies list, leader panels, star box, information screen, summary box, and the lists
 of the remake's own screens, as are the council, the score page and the hall of fame), so they count on release; the
 fleet panel's ship cells, the fleets grid and the job cells follow the button themselves. A press beside every button that is let
-go on one clicks it. **The Remake differs from the original** in two points, Classic does not: a drag of a screen's own (a scroll bar,
-colonists in hand, the panned map, the map of a battle, the boarding slider) does not click the button it ends on, and a click within half a second after a screen closed
-does not reach TURN, beside a star's box or the fleet panel neither (`Screen::drag_from`, `Screen::ends_turn_at`, #1505). The battle, its dialogs and the notices have the field over the whole screen, so a click beside the buttons counts on release too. In Remake O also
+go on one clicks it. **The Remake differs from the original** in these points, Classic does not: a drag of a screen's own (a scroll bar,
+colonists in hand, the panned map also beside the fleet panel, the map of a battle, the boarding slider, the freighter slider, a held spy mode) does not click the button it ends on, a click within half a second after a screen closed
+does not reach TURN, beside a star's box or the fleet panel neither (`Screen::drag_from`, `Screen::ends_turn_at`, #1505). The further
+clicks of a double click answer no question they have opened (`Screen::binding_question`, [`turn-moments.md`](../design/turn-moments.md)), and a right
+or middle press while the left button holds a button does not take that click away. The battle, its dialogs and the notices have the field over the whole screen, so a click beside the buttons counts on release too. In Remake O also
 closes the options panel of a battle, the arrow keys move the boarding slider, and letting go of the click that decided a ground combat does not leave it.
 **When the window loses the focus** no button is held any more (both modes, #1507; the original has no such moment): `ScreenStack::forget_press` clears its own
 presses and calls `Screen::press_lost` on every screen, which orders, closes and stores nothing and ends a drag where it stands. A release without its press is
-dropped. A new screen that remembers a press needs both, `press_lost` and the check of `tests/ui/lost_press.hpp`; `lost_press_test.cpp` finds it if not.
+dropped. A window that opens over another one does the same to the ones below (#1861). A new screen that remembers a press needs both, `press_lost` and the check of `tests/ui/lost_press.hpp`; `lost_press_test.cpp` finds it if not.
 In Classic the keys follow the original too (`Screen::original_key_use`,
 `ScreenStack::set_original_keys`): Enter clicks at the pointer and a question knows only its letters; in Remake Enter means YES and Escape NO, and any key
 closes a notice. The captures are compared by the test of the windows after a turn (`hold=x,y`).

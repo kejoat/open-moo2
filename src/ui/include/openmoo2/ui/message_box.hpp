@@ -142,6 +142,7 @@ public:
         return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::nothing : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override { return 0; }
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
 
