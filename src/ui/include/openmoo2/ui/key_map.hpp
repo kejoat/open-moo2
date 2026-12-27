@@ -17,6 +17,8 @@ namespace openmoo2::ui {
 
 // The screen of the keys themselves; no key is translated or taken there.
 inline constexpr std::string_view kKeyPageName = "key-page";
+// The campaign editor has keys with Ctrl of its own (undo, redo, zoom); no window of the original has any.
+inline constexpr std::string_view kEditorName = "campaign-editor";
 
 // Whether a key of the scope works on the named screen.
 [[nodiscard]] bool in_key_scope(KeyScope scope, std::string_view screen) noexcept;
