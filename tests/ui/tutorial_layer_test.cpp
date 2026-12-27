@@ -444,3 +444,24 @@ TEST_CASE("tutorial box: a button held when the focus is lost is not clicked lat
     CHECK(layer.handle(mouse(Type::mouse_down, on)).taken);  // the next whole click counts
     CHECK(layer.handle(mouse(Type::mouse_up, on)).button == std::size_t{0});
 }
+
+TEST_CASE("tutorial box: a right press on it takes no release of the left button", "[ui][tutorial]") {
+    using Type = ui::InputEvent::Type;
+    ui::TutorialLayer layer;
+    layer.show({.title = "T", .text = "text", .buttons = {"a", "b"}}, {640, 480});
+    const render::Point on_box = middle(layer.layout().value().box);
+    const auto with = [](ui::InputEvent e, ui::MouseButton button) {
+        e.button = button;
+        return e;
+    };
+    CHECK_FALSE(layer.handle(mouse(Type::mouse_down, {620, 20})).taken);  // the map is dragged
+    CHECK(layer.handle(with(mouse(Type::mouse_down, on_box), ui::MouseButton::right)).taken);
+    CHECK_FALSE(layer.handle(mouse(Type::mouse_up, on_box)).taken);  // else the map would stick to the pointer
+    CHECK(layer.handle(with(mouse(Type::mouse_up, on_box), ui::MouseButton::right)).taken);
+    // A right tap on the box while its button is held by the left one: the click stays.
+    const render::Point b = middle(layer.layout().value().buttons[1]);
+    CHECK(layer.handle(mouse(Type::mouse_down, b)).taken);
+    CHECK(layer.handle(with(mouse(Type::mouse_down, b), ui::MouseButton::right)).taken);
+    (void)layer.handle(with(mouse(Type::mouse_up, b), ui::MouseButton::right));
+    CHECK(layer.handle(mouse(Type::mouse_up, b)).button == 1);
+}

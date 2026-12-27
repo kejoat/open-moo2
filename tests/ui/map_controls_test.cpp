@@ -1390,3 +1390,55 @@ TEST_CASE("map with keys: with no star in sight the map stays an area of its own
     walk.press({Key::enter});
     CHECK(did == std::vector<std::string>{"star 0"});
 }
+
+TEST_CASE("fleet panel: a map panned beside it and let go over a button clicks nothing", "[ui][galaxy][fleet-panel]") {
+    ui::MapCamera camera{.scale = 10, .middle = {700, 600}};
+    auto map = screen();
+    ui::GalaxyMapScreen& m = *map;
+    m.set_camera(&camera);
+    int clicks = 0;
+    const auto counts = [&clicks] {
+        ++clicks;
+        return ui::Transition::stay();
+    };
+    m.set_turn_handler(counts);
+    m.set_colonies_handler(counts);
+    ui::ScreenStack stack;
+    stack.push(std::move(map));
+    sim::FleetPanelView fleet;
+    fleet.ships.resize(1);
+    int closed = 0;
+    ui::FleetPanelHooks h;
+    h.star_at = [&m](render::Point at) { return m.star_at(at); };
+    h.pass = [&m](const ui::InputEvent& e) { return m.pass_for(e); };
+    h.navigate = [&m](const ui::InputEvent& e) { return m.navigate(e); };
+    h.map_dragged = [&m] { return m.drag_from({}); };
+    h.closed = [&closed] { ++closed; };
+    auto panel = std::make_unique<ui::FleetPanel>(fleet, std::make_shared<ui::FleetPanelArt>(), render::Point{121, 121},
+                                                  std::move(h));
+    const ui::FleetPanel& shown = *panel;
+    stack.push(std::move(panel));
+    std::vector<render::Point> targets{{573, 458}, {60, 446}};  // TURN and COLONIES of the map
+    for (std::size_t k = 0; k < shown.layout().buttons.size(); ++k) {
+        const render::Rect r = shown.layout().button(k);
+        targets.push_back({r.x + r.w / 2, r.y + r.h / 2});
+    }
+    const render::Rect box = shown.layout().box;
+    const render::Point ground{box.x > 200 ? 100 : box.x + box.w + 30, 330};
+    REQUIRE_FALSE(box.contains(ground));
+    for (const render::Point target : targets) {
+        CAPTURE(target.x, target.y, ground.x, ground.y);
+        const ui::MapCamera before = camera;
+        stack.handle(press(ground));
+        stack.handle(move({ground.x + 20, ground.y + 10}));
+        stack.handle(move(target));
+        ui::InputEvent up = press(target);
+        up.type = ui::InputEvent::Type::mouse_up;
+        stack.handle(up);
+        CHECK_FALSE(camera == before);
+        CHECK(clicks == 0);
+        CHECK(closed == 0);
+        REQUIRE(stack.size() == 2);
+        camera = {.scale = 10, .middle = {700, 600}};
+    }
+}

@@ -8,7 +8,9 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/ui/screen.hpp"
@@ -46,6 +48,70 @@ inline std::vector<std::uint8_t> picture(ui::Screen& screen) {
     screen.draw(surface);
     const auto px = surface.pixels().pixels();
     return {px.begin(), px.end()};
+}
+
+// Another window opens while the button is held and takes its release: a screen under it must be as one that has
+// forgotten the press, however the pointer moves once that window is closed again.
+template <class Checked, class Make>
+void covered(const Make& fresh, const More& more, render::Point at, ui::MouseButton button) {
+    using Type = ui::InputEvent::Type;
+    struct Below final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "below"; }
+        ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
+        void draw(ui::Surface& s) override { s.fill(0); }
+    };
+    struct Other final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "another-window"; }
+        [[nodiscard]] bool opaque() const noexcept override { return false; }
+        ui::Transition handle(const ui::InputEvent& event) override {
+            return event.type == Type::key_down ? ui::Transition::pop() : ui::Transition::stay();
+        }
+        void draw(ui::Surface& /*s*/) override {}
+    };
+    const auto acts = [&more] { return more.acts ? more.acts() : 0; };
+    // `forgets`: the screen is told in so many words, the one to compare with.
+    const auto run = [&](bool forgets) -> std::optional<std::pair<int, std::string>> {
+        ui::ScreenStack stack;
+        stack.push(std::make_unique<Below>());
+        std::unique_ptr<ui::Screen> made = fresh();
+        ui::Screen* const screen = made.get();
+        stack.push(std::move(made));
+        const render::Point shown = screen->in_picture(at);
+        stack.handle(mouse(Type::mouse_down, shown, button));
+        if (stack.top() != screen || stack.fading()) {
+            return std::nullopt;
+        }
+        stack.push(std::make_unique<Other>());
+        if (forgets) {
+            screen->press_lost();
+        }
+        stack.handle(mouse(Type::mouse_up, shown, button));
+        ui::InputEvent escape;
+        escape.type = Type::key_down;
+        escape.key = ui::Key::escape;
+        stack.handle(escape);
+        REQUIRE(stack.top() == screen);
+        const int before = acts();
+        for (const render::Point to : {render::Point{at.x + 37, at.y + 61}, render::Point{320, 8}}) {
+            stack.handle(mouse(Type::mouse_move, screen->in_picture(to), button));
+        }
+        std::string seen;
+        if (more.shows) {
+            seen = more.shows(*screen);
+        } else {
+            const std::vector<std::uint8_t> px = picture(*screen);
+            seen.assign(px.begin(), px.end());
+        }
+        return std::pair{acts() - before, std::move(seen)};
+    };
+    INFO("another window opens while the button is held");
+    const auto forgotten = run(true);
+    const auto left_alone = run(false);
+    REQUIRE(forgotten.has_value() == left_alone.has_value());
+    if (forgotten) {
+        CHECK(left_alone->first == forgotten->first);
+        CHECK((left_alone->second == forgotten->second));
+    }
 }
 
 // `make` gives the same screen every time.
@@ -136,6 +202,7 @@ void check(const Make& make, const More& more = {}) {
                 CHECK_FALSE(stack.fading());
                 CHECK(acts() == told);
             }
+            covered<Checked>(fresh, more, at, button);
         }
     }
     CHECK(remembered > 0);
