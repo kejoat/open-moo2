@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <fstream>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -22,6 +24,14 @@ using test::mod_files;
 namespace fs = std::filesystem;
 
 namespace {
+
+// A mod as its author has it while he works on it: a folder.
+void write_folder(const fs::path& folder, const test::ModFiles& files) {
+    for (const auto& [name, text] : files) {
+        fs::create_directories((folder / name).parent_path());
+        std::ofstream(folder / name, std::ios::binary) << text;
+    }
+}
 
 // A folder with mods and a session of the Remake with the shipped tables.
 struct Player {
@@ -294,4 +304,146 @@ TEST_CASE("mod choice: the rows of the window", "[app][mods]") {
     p.session.language = Language::german;
     CHECK(app::mod_rows(shelf, p.session)[0].text.find("dieses Spiel geht mit seinen eigenen Regeln weiter") !=
           std::string::npos);
+}
+
+TEST_CASE("mod choice: a switched-on mod with a mistake is told before every new game (#1657)", "[app][mods]") {
+    Player p;
+    // The author's folder, as it stands in the settings, with a rule that does not exist.
+    write_folder(p.root / "often", mod_files("test.often", "\n\"council.intervall\": 10"));
+    p.session.mods = {"test.often:folder"};
+    std::string told = app::take_mods(p.options, p.session);
+    CHECK(told.starts_with("often: rules/numbers.json, line 2: there is no rule"));
+    CHECK(told.ends_with("The new game begins without these changes."));
+    CHECK(p.session.new_game_mods.changes.empty());
+    CHECK(p.remembered == 0);
+    // It stays switched on, so the repaired one counts; and the window can switch it off.
+    auto rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+    REQUIRE(rows.size() == 1);
+    CHECK(rows[0].on);
+    CHECK_FALSE(rows[0].usable);
+    p.session.language = Language::german;
+    CHECK(app::take_mods(p.options, p.session).find("rules/numbers.json, Zeile 2: eine Regel") != std::string::npos);
+    const auto shelf = std::make_shared<app::ModShelf>(app::look_at_mods(p.options, p.session));
+    rows = app::mod_actions(p.session, shelf).toggle(0);
+    CHECK_FALSE(rows[0].on);
+    CHECK(p.session.mods == std::vector<std::string>{"-test.often:folder"});
+    CHECK(app::take_mods(p.options, p.session).empty());
+    p.session.mods = {"test.often:folder"};
+    write_folder(p.root / "often", mod_files("test.often", "\"council.interval\": 10"));
+    CHECK(app::take_mods(p.options, p.session).empty());
+    CHECK(app::new_game_rules(p.session)->council.interval == 10);
+    // With a mod.json nobody can read there is no id: the box says both.
+    p.session.language = Language::english;
+    write_folder(p.root / "often", {{"mod.json", "{\n\"format\": \"openmoo2-mod\"\n\"x\": 1}"}});
+    told = app::take_mods(p.options, p.session);
+    CHECK(told.find("The mod test.often is gone or has changed") != std::string::npos);
+    CHECK(told.find("often: mod.json, line 3: this is not valid JSON") != std::string::npos);
+}
+
+TEST_CASE("mod choice: a file that this version cannot read is not called changed (#1657)", "[app][mods]") {
+    Player p;
+    p.add("one.ommod", mod_files("test.one", R"("council.nothing": 20)"));
+    p.session.mods = {p.entry("one.ommod")};
+    CHECK_FALSE(p.session.mods[0].ends_with(":folder"));  // the number of the file, though it has a mistake
+    const std::string told = app::take_mods(p.options, p.session);
+    CHECK(told.find("there is no rule") != std::string::npos);
+    CHECK(told.find("has changed") == std::string::npos);
+}
+
+TEST_CASE("mod choice: numbers that do not go together name the mod and its line (#1658)", "[app][mods]") {
+    Player p;
+    const std::int32_t highest = test::shipped_rules().numbers->find("combat.weapons")->at(2, 4);
+    p.add("a.ommod", mod_files("test.a", "\n\"combat.weapons.2.3\": " + std::to_string(highest + 1)));
+    p.add("b.ommod", mod_files("test.b", R"("combat.weapons.2.1": 3)"));
+    p.session.mods = {p.entry("a.ommod"), p.entry("b.ommod")};
+    const std::string told = app::take_mods(p.options, p.session);
+    INFO(told);
+    CHECK(told.starts_with("Title of test.a: rules/numbers.json, line 2: these numbers do not go together: "));
+    CHECK(told.find("'combat.weapons.2.3'") != std::string::npos);
+    CHECK(told.find("'combat.weapons.2.4'") != std::string::npos);
+    CHECK(told.find(".rules:") == std::string::npos);
+    p.session.language = Language::german;
+    CHECK(app::take_mods(p.options, p.session)
+              .starts_with("Titel von test.a: rules/numbers.json, Zeile 2: diese Zahlen passen nicht zusammen"));
+}
+
+TEST_CASE("mod choice: a changed mod is told also after a click in the window, and keeps its place (#1662)",
+          "[app][mods]") {
+    Player p;
+    p.add("a.ommod", mod_files("test.a", R"("council.interval": 20)"));
+    p.add("b.ommod", mod_files("test.b", R"("council.interval": 30)"));
+    p.session.mods = {p.entry("a.ommod"), p.entry("b.ommod")};
+    p.add("a.ommod", mod_files("test.a", R"("council.interval": 21)", {}, "1.1.0"));
+    const auto open = [&] { return std::make_shared<app::ModShelf>(app::look_at_mods(p.options, p.session)); };
+    auto shelf = open();
+    auto rows = app::mod_rows(*shelf, p.session);
+    REQUIRE(rows.size() == 2);
+    CHECK(rows[0].title == "Title of test.a");  // where the older version stood: the lower one of two wins
+    CHECK_FALSE(rows[0].on);
+    CHECK(rows[0].text.starts_with("This is no longer the file you switched on."));
+    CHECK(rows[1].on);
+    const auto actions = app::mod_actions(p.session, shelf);
+    (void)actions.toggle(1);
+    (void)actions.toggle(1);
+    CHECK(app::take_mods(p.options, p.session).find("The mod test.a is gone or has changed") != std::string::npos);
+    CHECK(app::take_mods(p.options, p.session).empty());  // told once
+    // Its place is kept, also when the window was never opened.
+    shelf = open();
+    CHECK(shelf->files[0].read.head.id == "test.a");
+    rows = app::mod_actions(p.session, shelf).toggle(0);
+    CHECK(rows[0].on);
+    CHECK(app::take_mods(p.options, p.session).empty());
+    CHECK(app::new_game_rules(p.session)->council.interval == 30);
+    // Switched on again in the window before any new game: nothing is left to tell.
+    p.add("a.ommod", mod_files("test.a", R"("council.interval": 22)", {}, "1.2.0"));
+    shelf = open();
+    rows = app::mod_actions(p.session, shelf).toggle(0);
+    CHECK(rows[0].text.starts_with("Changes 1 number of the rules."));
+    CHECK(app::take_mods(p.options, p.session).empty());
+    // A mod that is simply deleted is told after a click, too, and then forgotten.
+    fs::remove(p.root / "a.ommod");
+    (void)app::mod_actions(p.session, open()).toggle(0);
+    CHECK(app::take_mods(p.options, p.session).find("The mod test.a is gone") != std::string::npos);
+    CHECK(p.session.mods.size() == 1);
+}
+
+TEST_CASE("mod choice: with --mod the window says that its switches do nothing (#1664)", "[app][mods]") {
+    Player p;
+    p.add("a.ommod", mod_files("test.a", R"("council.interval": 20)"));
+    app::Options run = p.options;
+    run.mods = {(p.root / "a.ommod").string()};
+    const auto shelf = std::make_shared<app::ModShelf>(app::look_at_mods(run, p.session));
+    const auto rows = app::mod_actions(p.session, shelf).toggle(0);
+    REQUIRE(rows.size() == 1);
+    CHECK(rows[0].on);
+    CHECK(rows[0].text.starts_with("Chosen with --mod for this run: "));
+    CHECK(p.session.mods.empty());
+    CHECK_FALSE(app::mod_rows(app::look_at_mods(p.options, p.session), p.session)[0].text.starts_with("Chosen"));
+}
+
+TEST_CASE("mod choice: two folders with one id are told (#1665)", "[app][mods]") {
+    Player p;
+    write_folder(p.root / "yards", mod_files("test.yards", R"("council.interval": 20)"));
+    const auto rows = [&] { return app::mod_rows(app::look_at_mods(p.options, p.session), p.session); };
+    CHECK(rows().at(0).text.starts_with("Changes 1 number"));
+    write_folder(p.root / "yards-2", mod_files("test.yards", R"("council.interval": 21)"));
+    CHECK(rows().at(0).text.starts_with("Two folders have the id test.yards"));
+    CHECK(rows().at(1).text.starts_with("Two folders have the id test.yards"));
+}
+
+TEST_CASE("mod choice: names that Windows and zip programs make stand in the list with their mistake (#1659)",
+          "[app][mods]") {
+    Player p;
+    p.add("c.ommod.zip", mod_files("test.c", R"("council.interval": 20)"));
+    write_folder(p.root / "d", {{"mod.json.txt", "{}"}});
+    write_folder(p.root / "e", mod_files("test.e", ""));
+    write_folder(p.root / "e", {{"rules/more.json.txt", "{}"}});
+    const auto rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+    REQUIRE(rows.size() == 3);
+    CHECK(rows[0].title == "c.ommod.zip");
+    CHECK(rows[0].text.find("the name must end in .ommod") != std::string::npos);
+    CHECK(rows[1].title == "d");
+    CHECK(rows[1].text.find("here lies \"mod.json.txt\", which must be called mod.json") != std::string::npos);
+    CHECK(rows[2].text.find("Changes nothing") != std::string::npos);
+    CHECK(rows[2].details.find("Left out, no file of a mod: rules/more.json.txt") != std::string::npos);
 }
