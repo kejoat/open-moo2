@@ -29,7 +29,8 @@ struct ModRow {
     std::string text{};     // what it does and when it counts, or why it does not work
     std::string details{};  // for the box behind DETAILS
     bool on = false;
-    bool usable = true;  // else it cannot be switched on
+    bool usable = true;   // else it cannot be switched on
+    std::string check{};  // first 12 signs of the SHA-256 of its file, in fours; empty = a folder (#1713)
 };
 
 inline constexpr MetalPanel kModsPanel{{62, 22}, {236, 58}};
@@ -41,6 +42,8 @@ inline constexpr std::size_t kModsButtons = 4;
 [[nodiscard]] render::Rect mod_row_rect(std::size_t visible_row) noexcept;
 [[nodiscard]] render::Rect mod_switch_rect(std::size_t visible_row) noexcept;
 [[nodiscard]] render::Rect mods_button_rect(ModsButton button) noexcept;
+// The short check number of the chosen mod, at the right of its author and version (#1713).
+[[nodiscard]] render::Rect mods_check_rect() noexcept;
 
 class ModsScreen final : public Screen {
 public:
@@ -78,6 +81,7 @@ private:
     void toggle(std::size_t row);
     void move(bool down);
     void take(std::vector<ModRow> rows);
+    [[nodiscard]] bool has_check() const noexcept;  // the chosen one has a check number
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
 
     std::shared_ptr<const MetalArt> art_;
