@@ -13,7 +13,9 @@
 #include <utility>
 
 #include "checks.hpp"
+#include "openmoo2/core/font_letters.hpp"
 #include "openmoo2/core/json.hpp"
+#include "openmoo2/core/json_words.hpp"
 #include "openmoo2/core/log.hpp"
 
 namespace openmoo2::campaign {
@@ -163,6 +165,40 @@ KeyNames names_in(const Campaign& campaign, const Texts& texts, const std::strin
     return out;
 }
 
+// Tells the signs of a text that the player will not see as they are written; what stands in a placeholder is none.
+template <class Tell>
+void letters_of(const Texts& texts, const TextUse& use, const std::string& language, const std::string& file,
+                Tell&& tell) {
+    std::string missing, turned;
+    const auto add = [](std::string& list, std::string_view sign) {
+        constexpr std::size_t kMost = 40;
+        if (list.find(sign) == std::string::npos && list.size() < kMost) {
+            list += (list.empty() ? "" : " ") + std::string{sign};
+        }
+    };
+    each_placeholder(
+        texts.find(use.key, language),
+        [&](std::string_view plain) {
+            for (std::size_t i = 0; i < plain.size();) {
+                const std::size_t length = utf8_sign(plain.substr(i));
+                const std::string_view sign = plain.substr(i, length);
+                if (!in_game_fonts(sign)) {
+                    add(missing, sign);
+                } else if (umlaut_in_german_fonts(sign)) {
+                    add(turned, sign);
+                }
+                i += length;
+            }
+        },
+        [](std::string_view) {});
+    for (const auto& [fault, signs] :
+         {std::pair{Fault::letters_not_shown, missing}, std::pair{Fault::signs_of_german_letters, turned}}) {
+        if (!signs.empty()) {
+            tell(numbered(fault, {use.key, signs}, file, texts.line(use.key, language), use.station, true));
+        }
+    }
+}
+
 // The value of a known placeholder, nothing when it cannot be told here.
 std::optional<std::string> value_of(const Placeholder& p, const TextContext& c) {
     static const NameSource kNobody{};
@@ -210,48 +246,62 @@ std::optional<std::string> value_of(const Placeholder& p, const TextContext& c) 
 void Texts::read(std::string_view language, std::string_view json, std::string_view file,
                  std::vector<Problem>& problems) {
     const std::size_t before = problems.size();
-    const auto problem = [&](std::uint32_t line, std::string text, Fault fault = Fault::none,
-                             std::vector<std::string> values = {}) {
+    const auto problem = [&](std::uint32_t line, std::string en, std::string de) {
         if (room_for(problems, false)) {
-            problems.push_back({.file = std::string{file},
-                                .line = line,
-                                .text = std::move(text),
-                                .fault = fault,
-                                .values = std::move(values)});
+            problems.push_back(
+                {.file = std::string{file}, .line = line, .text = std::move(en), .text_de = std::move(de)});
+        }
+    };
+    const auto told = [&](std::uint32_t line, Fault fault, std::vector<std::string> values) {
+        if (room_for(problems, false)) {
+            problems.push_back(numbered(fault, std::move(values), std::string{file}, line));
         }
     };
     if (!is_language(language)) {
-        problem(0, "the name of the file must be a language like en.json or pt-BR.json");
+        problem(0, "the name of the file must be a language like en.json or pt-BR.json",
+                "die Datei muss nach einer Sprache heißen, wie de.json oder pt-BR.json");
         return;
     }
     if (json.size() > kMaxTextFile) {
-        problem(0, std::format("the file has {} bytes, at most {} are allowed", json.size(), kMaxTextFile),
-                Fault::file_too_large, {std::to_string(json.size()), std::to_string(kMaxTextFile)});
+        told(0, Fault::file_too_large, {std::to_string(json.size()), std::to_string(kMaxTextFile)});
         return;
     }
     const JsonParseResult parsed = parse_json(json);
-    if (!parsed.value || !parsed.value->is_object()) {
-        problem(parsed.error_line, parsed.value ? "the file must be one object { \"key\": \"text\" }" : parsed.error);
+    if (!parsed.value) {
+        JsonWords words = json_words(parsed);
+        problem(words.line, std::move(words.en), std::move(words.de));
+        return;
+    }
+    if (!parsed.value->is_object()) {
+        problem(parsed.value->line, "the file must be one list in brackets: { \"name\": \"text\", ... }",
+                "die Datei muss eine einzige Liste in Klammern sein: { \"name\": \"Text\", ... }");
         return;
     }
     if (parsed.value->members.size() > kMaxTexts) {
-        problem(0, std::format("{} texts, at most {} are allowed", parsed.value->members.size(), kMaxTexts));
+        problem(0, std::format("{} texts, at most {} are allowed", parsed.value->members.size(), kMaxTexts),
+                std::format("{} Texte, erlaubt sind höchstens {}", parsed.value->members.size(), kMaxTexts));
         return;
     }
     List list;
     std::map<std::string, std::uint32_t, std::less<>> lines;
     for (const JsonMember& m : parsed.value->members) {
         if (!is_text_key(m.key)) {
-            problem(m.value.line, std::format("the key \"{}\" must have small letters, digits, _ and dots only",
-                                              log::untrusted(m.key, 60)));
-        } else if (!m.value.is_string() || utf8_length(m.value.string) > kMaxTextLength) {
-            problem(m.value.line, std::format("{} must be a text of at most {} characters", m.key, kMaxTextLength),
-                    Fault::text_too_long, {m.key, std::to_string(kMaxTextLength)});
+            const std::string key = log::untrusted(m.key, 60);
+            problem(m.value.line, std::format("the name \"{}\" must have small letters, digits, _ and dots only", key),
+                    std::format("der Name \"{}\" darf nur kleine Buchstaben, Ziffern, _ und Punkte haben, keinen "
+                                "Umlaut",
+                                key));
+        } else if (!m.value.is_string()) {
+            problem(m.value.line, std::format("behind {} must stand a text between quotation marks", m.key),
+                    std::format("hinter {} muss ein Text zwischen Anführungszeichen stehen", m.key));
+        } else if (utf8_length(m.value.string) > kMaxTextLength) {
+            told(m.value.line, Fault::text_too_long, {m.key, std::to_string(kMaxTextLength)});
         } else if (std::ranges::any_of(m.value.string, [](char c) {
                        return (static_cast<unsigned char>(c) < 0x20U && c != '\n') || c == 0x7F;
                    })) {
             problem(m.value.line,
-                    std::format("{} contains a control character; only the line break \\n is allowed", m.key));
+                    std::format("{} contains a control character; only the line break \\n is allowed", m.key),
+                    std::format("{} enthält ein Steuerzeichen; erlaubt ist nur \\n für eine neue Zeile", m.key));
         } else {
             list.emplace(m.key, m.value.string);
             lines.emplace(m.key, m.value.line);
@@ -265,6 +315,20 @@ void Texts::read(std::string_view language, std::string_view json, std::string_v
 
 void Texts::set(std::string_view language, std::string_view key, std::string text) {
     languages_[std::string{language}][std::string{key}] = std::move(text);
+}
+
+bool Texts::has_language(std::string_view language) const {
+    return languages_.contains(language);
+}
+
+std::vector<std::string_view> Texts::keys(std::string_view language) const {
+    std::vector<std::string_view> out;
+    if (const auto list = languages_.find(language); list != languages_.end()) {
+        for (const auto& [key, text] : list->second) {
+            out.push_back(key);
+        }
+    }
+    return out;
 }
 
 bool Texts::has(std::string_view key, std::string_view language) const {
@@ -341,16 +405,12 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
                 }
                 const std::string name = texts.find(p.name, language);
                 if (const std::string fault = star_name_fault(name); !fault.empty()) {
+                    OPENMOO2_LOG_DEBUG("campaign", "the name of the place {} {}", p.id, fault);
                     // From a save: cut to the field, other signs only look wrong. The signs of the languages beside
                     // English and German were allowed before #1592, and older campaigns still open.
-                    problem({.warning = from == FilesFrom::save || star_name_fault(name, false).empty(),
-                             .file = std::format("text/{}.json", language),
-                             .line = texts.line(p.name, language),
-                             .station = s.id,
-                             .text = std::format("the name \"{}\" of the place {} ({}) {}", log::untrusted(name, 60),
-                                                 p.id, p.name, fault),
-                             .fault = Fault::star_name,
-                             .values = {name, p.id, std::to_string(kStarNameLetters)}});
+                    problem(numbered(Fault::star_name, {name, p.id, std::to_string(kStarNameLetters)},
+                                     std::format("text/{}.json", language), texts.line(p.name, language), s.id,
+                                     from == FilesFrom::save || star_name_fault(name, false).empty()));
                 }
             }
         }
@@ -364,14 +424,9 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
         for (const std::string& language : campaign.languages) {
             const std::size_t letters = texts.has(key, language) ? utf8_length(texts.find(key, language)) : 0;
             if (letters > longest) {
-                problem({.warning = true,
-                         .file = std::format("text/{}.json", language),
-                         .line = texts.line(key, language),
-                         .station = std::string{station},
-                         .text = std::format("the name {} has {} characters, only the first {} are shown", key, letters,
-                                             longest),
-                         .fault = Fault::name_cut,
-                         .values = {key, std::to_string(letters), std::to_string(longest)}});
+                problem(numbered(Fault::name_cut, {key, std::to_string(letters), std::to_string(longest)},
+                                 std::format("text/{}.json", language), texts.line(key, language), std::string{station},
+                                 true));
             }
         }
     };
@@ -384,18 +439,57 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
             long_name(d.name, static_cast<std::size_t>(sim::kDesignNameMax), s.id);
         }
     }
-    for (const TextUse& use : used_texts(campaign)) {
+    // Of a language without a file, or whose file has a mistake of its own, no single text is told as missing: that
+    // would be one slip in fifty sentences.
+    std::set<std::string_view> without_texts;
+    for (const std::string& language : campaign.languages) {
+        const std::string file = std::format("text/{}.json", language);
+        if (texts.has_language(language)) {
+            continue;
+        }
+        without_texts.insert(language);
+        if (std::ranges::none_of(problems, [&](const Problem& p) { return !p.warning && p.file == file; })) {
+            problem(numbered(Fault::language_missing, {language, file}, file, 0, {},
+                             language != campaign.default_language));
+        }
+    }
+    const std::vector<TextUse> used = used_texts(campaign);
+    // A text nothing uses whose name is nearly the one that is missing; looked for a few times only, each takes a
+    // while.
+    std::map<std::string_view, std::vector<std::string_view>> idle;
+    std::size_t looked = 0;
+    const auto misspelt = [&](const std::string& key, const std::string& language) {
+        constexpr std::size_t kMostLooked = 50;
+        if (++looked > kMostLooked) {
+            return std::string_view{};
+        }
+        const auto [names_of, fresh] = idle.try_emplace(language);
+        if (fresh) {
+            std::set<std::string_view> in_use;
+            for (const TextUse& use : used) {
+                in_use.insert(use.key);
+            }
+            names_of->second = texts.keys(language);
+            std::erase_if(names_of->second, [&](std::string_view name) { return in_use.contains(name); });
+        }
+        return nearest(key, names_of->second);
+    };
+    for (const TextUse& use : used) {
         for (const std::string& language : campaign.languages) {
             const std::string file = std::format("text/{}.json", language);
-            if (!texts.has(use.key, language)) {
+            if (texts.has(use.key, language)) {
+                if (!names.contains(use.key)) {  // those of places were looked at above
+                    letters_of(texts, use, language, file, problem);
+                }
+            } else if (!without_texts.contains(language)) {
                 const bool needed = language == campaign.default_language;
-                problem({.warning = !needed,
-                         .file = file,
-                         .station = use.station,
-                         .text = std::format("the text {} is missing{}", use.key,
-                                             needed ? "" : "; the one of the default language is shown"),
-                         .fault = needed ? Fault::text_missing : Fault::translation_missing,
-                         .values = {use.key, language}});
+                if (const std::string_view near = misspelt(use.key, language); !near.empty()) {
+                    problem(numbered(Fault::text_misspelt, {use.key, language, std::string{near}}, file,
+                                     texts.line(near, language), use.station, !needed));
+                    continue;
+                }
+                problem(numbered(needed ? Fault::text_missing : Fault::translation_missing, {use.key, language}, file,
+                                 0, use.station, !needed));
             }
         }
     }
@@ -403,17 +497,12 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
     const auto tell = [&](const std::string& key, const std::string& station, const std::string& name,
                           const std::vector<std::string>& languages) {
         for (const std::string& language : languages) {
-            problem(
-                {.warning = true,
-                 .file = std::format("text/{}.json", language),
-                 .station = station,
-                 .text = std::format("the text {} has the unknown placeholder {{{}}}", key, log::untrusted(name, 60)),
-                 .fault = Fault::unknown_placeholder,
-                 .values = {key, name}});
+            problem(numbered(Fault::unknown_placeholder, {key, name}, std::format("text/{}.json", language),
+                             texts.line(key, language), station, true));
         }
     };
     std::map<std::string, KeyNames> read;
-    for (const TextUse& use : used_texts(campaign)) {
+    for (const TextUse& use : used) {
         if (!room_for(problems, true)) {
             return;
         }

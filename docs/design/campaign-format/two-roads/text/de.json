@@ -1,0 +1,13 @@
+{
+  "title": "Zwei Wege",
+  "summary": "Ein kleines Tal voller Sterne, und ein Nachbar, der reden will.",
+  "valley.title": "Das Tal",
+  "valley.briefing": "Deine Schiffe haben ein stilles Tal voller Sterne gefunden.\nBesiedle es, bevor es ein anderer tut.",
+  "greeting": "In diesem Tal ist Platz für uns beide, {ruler}.\nSchließe einen Pakt mit uns, oder bleib allein.",
+  "together.title": "Gemeinsam",
+  "together.text": "Ihr habt euch das Tal geteilt, und nie ist ein Schuss gefallen.",
+  "siege.title": "Die Belagerung",
+  "siege.briefing": "Du hast nicht geantwortet. Jetzt führen die {empire:neighbour} Krieg gegen dich.\nHalte zwei Sternsysteme, bis Hilfe kommt.",
+  "alone.title": "Allein",
+  "alone.text": "Das Tal gehört dir, und es ist sehr still."
+}

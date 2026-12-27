@@ -40,20 +40,21 @@ public:
         JsonValue value;
         skip_ws();
         if (!parse_value(value, 0)) {
-            return {.value = std::nullopt, .error = error_, .error_line = error_line_};
+            return std::move(failed_);
         }
         skip_ws();
         if (pos_ != text_.size()) {
-            fail("unexpected text after the JSON document");
-            return {.value = std::nullopt, .error = error_, .error_line = error_line_};
+            fail("unexpected text after the JSON document", JsonFault::behind_the_end);
+            return std::move(failed_);
         }
         return {.value = std::move(value), .error = {}};
     }
 
 private:
     // The first error counts, with line and column of the place the parser stands at.
-    bool fail(const std::string& message) {
-        if (error_.empty()) {
+    bool fail(const std::string& message, JsonFault fault = JsonFault::none, std::uint32_t other_line = 0,
+              std::string found = {}) {
+        if (failed_.error.empty()) {
             std::size_t line = 1;
             std::size_t col = 1;
             for (std::size_t i = 0; i < pos_ && i < text_.size(); ++i) {
@@ -64,10 +65,62 @@ private:
                     ++col;
                 }
             }
-            error_ = std::format("line {}, column {}: {}", line, col, message);
-            error_line_ = static_cast<std::uint32_t>(line);
+            failed_ = {.error = std::format("line {}, column {}: {}", line, col, message),
+                       .error_line = static_cast<std::uint32_t>(line),
+                       .fault = fault,
+                       .column = static_cast<std::uint32_t>(col),
+                       .other_line = other_line,
+                       .found = std::move(found)};
         }
         return false;
+    }
+
+    // Whether the text goes on here with `word`.
+    [[nodiscard]] bool here(std::string_view word) const { return text_.substr(pos_).starts_with(word); }
+
+    // The sign at this place for a message; empty at the end and for one of more than a byte.
+    [[nodiscard]] std::string sign() const {
+        const bool plain = pos_ < text_.size() && text_[pos_] > 0x20 && text_[pos_] < 0x7F;
+        return plain ? std::string{text_[pos_]} : std::string{};
+    }
+
+    // What somebody meant whose sign here begins neither a value nor a name.
+    [[nodiscard]] JsonFault meant() const {
+        const char c = text_[pos_];
+        if (here("\xC2\xA0") || here("\xE2\x80\x8B")) {
+            return JsonFault::odd_blank;
+        }
+        // The curly quotation marks, and those of French.
+        const auto third = static_cast<unsigned char>(pos_ + 2 < text_.size() ? text_[pos_ + 2] : 0);
+        if (c == '\'' || (here("\xE2\x80") && third >= 0x98U && third <= 0x9FU) || here("\xC2\xAB") ||
+            here("\xC2\xBB")) {
+            return JsonFault::wrong_quotes;
+        }
+        if (here("//") || here("/*") || c == '#') {
+            return JsonFault::remark;
+        }
+        if (c == ',' || c == '}' || c == ']') {
+            return JsonFault::value_missing;
+        }
+        const bool letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+        return letter ? JsonFault::no_quotes : JsonFault::none;
+    }
+
+    // Behind a value that ended in line `end`, inside of the bracket `open` of line `begun`, stands neither a comma nor
+    // the end of the bracket.
+    bool no_comma(const std::string& message, std::uint32_t end, char open, std::uint32_t begun) {
+        if (pos_ >= text_.size()) {
+            return fail(message, JsonFault::never_closed, begun, std::string{open});
+        }
+        const char c = text_[pos_];
+        if (c == ']' || c == '}') {
+            return fail(message, JsonFault::wrong_bracket, begun, sign());
+        }
+        if (const JsonFault other = meant(); other == JsonFault::remark || other == JsonFault::odd_blank) {
+            return fail(message, other);
+        }
+        const bool next = line_ != end || c == '"' || c == '{' || c == '[';
+        return fail(message, next ? JsonFault::comma_missing : JsonFault::text_after_value, end, sign());
     }
 
     void skip_ws() {
@@ -94,7 +147,7 @@ private:
             return fail(std::format("more than {} values", kMaxJsonValues));
         }
         if (pos_ >= text_.size()) {
-            return fail("unexpected end of document");
+            return fail("unexpected end of document", depth == 0 ? JsonFault::empty_file : JsonFault::never_closed);
         }
         out.line = line_;
         const char c = text_[pos_];
@@ -109,22 +162,22 @@ private:
             case 't':
                 out.type = JsonValue::Type::boolean;
                 out.boolean = true;
-                return consume("true") || fail("invalid literal, expected 'true'");
+                return consume("true") || fail("invalid literal, expected 'true'", JsonFault::no_quotes);
             case 'f':
                 out.type = JsonValue::Type::boolean;
                 out.boolean = false;
-                return consume("false") || fail("invalid literal, expected 'false'");
+                return consume("false") || fail("invalid literal, expected 'false'", JsonFault::no_quotes);
             case 'n':
                 out.type = JsonValue::Type::null;
-                return consume("null") || fail("invalid literal, expected 'null'");
+                return consume("null") || fail("invalid literal, expected 'null'", JsonFault::no_quotes);
             default:
                 if (c == '-' || (c >= '0' && c <= '9')) {
                     return parse_number(out);
                 }
                 if (static_cast<unsigned char>(c) < 0x20U || static_cast<unsigned char>(c) >= 0x7FU) {
-                    return fail(std::format("unexpected byte 0x{:02x}", static_cast<unsigned char>(c)));
+                    return fail(std::format("unexpected byte 0x{:02x}", static_cast<unsigned char>(c)), meant());
                 }
-                return fail(std::format("unexpected character '{}'", c));
+                return fail(std::format("unexpected character '{}'", c), meant(), 0, sign());
         }
     }
 
@@ -140,10 +193,17 @@ private:
         // every key would make an object with many keys quadratic).
         constexpr std::size_t kLinearKeys = 16;
         std::unordered_set<std::string> seen;
+        const std::uint32_t begun = out.line;
         while (true) {
+            const std::uint32_t before = line_;  // of the comma
             skip_ws();
-            if (pos_ >= text_.size() || text_[pos_] != '"') {
-                return fail("expected a quoted property name");
+            if (pos_ >= text_.size()) {
+                return fail("expected a quoted property name", JsonFault::never_closed, begun, "{");
+            }
+            if (text_[pos_] != '"') {
+                const bool behind_comma = text_[pos_] == '}' && !out.members.empty();
+                return fail("expected a quoted property name", behind_comma ? JsonFault::comma_too_many : meant(),
+                            before, sign());
             }
             std::string key;
             if (!parse_string(key)) {
@@ -157,11 +217,12 @@ private:
             const bool duplicate =
                 out.members.size() < kLinearKeys ? out.find(key) != nullptr : !seen.insert(key).second;
             if (duplicate) {
-                return fail(std::format("duplicate property {}", quoted_excerpt(key)));
+                return fail(std::format("duplicate property {}", quoted_excerpt(key)), JsonFault::name_twice, 0,
+                            quoted_excerpt(key));
             }
             skip_ws();
             if (pos_ >= text_.size() || text_[pos_] != ':') {
-                return fail("expected ':'");
+                return fail("expected ':'", JsonFault::colon_missing);
             }
             ++pos_;
             skip_ws();
@@ -170,6 +231,7 @@ private:
                 return false;
             }
             out.members.push_back(JsonMember{std::move(key), std::move(member)});
+            const std::uint32_t end = line_;
             skip_ws();
             if (pos_ < text_.size() && text_[pos_] == ',') {
                 ++pos_;
@@ -179,7 +241,7 @@ private:
                 ++pos_;
                 return true;
             }
-            return fail("expected ',' or '}'");
+            return no_comma("expected ',' or '}'", end, '{', begun);
         }
     }
 
@@ -191,13 +253,19 @@ private:
             ++pos_;
             return true;
         }
+        const std::uint32_t begun = out.line;
         while (true) {
+            const std::uint32_t before = line_;  // of the comma
             skip_ws();
+            if (!out.items.empty() && here("]")) {
+                return fail("unexpected character ']'", JsonFault::comma_too_many, before, "]");
+            }
             JsonValue item;
             if (!parse_value(item, depth + 1)) {
                 return false;
             }
             out.items.push_back(std::move(item));
+            const std::uint32_t end = line_;
             skip_ws();
             if (pos_ < text_.size() && text_[pos_] == ',') {
                 ++pos_;
@@ -207,14 +275,14 @@ private:
                 ++pos_;
                 return true;
             }
-            return fail("expected ',' or ']'");
+            return no_comma("expected ',' or ']'", end, '[', begun);
         }
     }
 
     // The four hex digits of an escape.
     bool parse_hex4(unsigned& code) {
         if (pos_ + 4 > text_.size()) {
-            return fail("incomplete \\u escape");
+            return fail("incomplete \\u escape", JsonFault::backslash);
         }
         code = 0;
         for (int i = 0; i < 4; ++i) {
@@ -228,7 +296,7 @@ private:
                 code |= static_cast<unsigned>(h - 'A' + 10);
             } else {
                 --pos_;
-                return fail("invalid hex digit in \\u escape");
+                return fail("invalid hex digit in \\u escape", JsonFault::backslash);
             }
         }
         return true;
@@ -268,21 +336,21 @@ private:
             len = 4;
             cp = lead & 0x07U;
         } else {
-            return fail("invalid UTF-8 byte in string");
+            return fail("invalid UTF-8 byte in string", JsonFault::not_utf8);
         }
         if (pos_ + len > text_.size()) {
-            return fail("truncated UTF-8 sequence in string");
+            return fail("truncated UTF-8 sequence in string", JsonFault::not_utf8);
         }
         for (std::size_t i = 1; i < len; ++i) {
             const auto b = static_cast<unsigned char>(text_[pos_ + i]);
             if ((b & 0xC0U) != 0x80U) {
-                return fail("invalid UTF-8 sequence in string");
+                return fail("invalid UTF-8 sequence in string", JsonFault::not_utf8);
             }
             cp = (cp << 6U) | (b & 0x3FU);
         }
         const unsigned minimum = len == 2 ? 0x80U : (len == 3 ? 0x800U : 0x10000U);
         if (cp < minimum || cp > 0x10FFFFU || (cp >= 0xD800U && cp <= 0xDFFFU)) {
-            return fail("invalid UTF-8 sequence in string");
+            return fail("invalid UTF-8 sequence in string", JsonFault::not_utf8);
         }
         out.append(text_.substr(pos_, len));
         pos_ += len;
@@ -293,7 +361,7 @@ private:
         ++pos_;  // opening quote
         while (true) {
             if (pos_ >= text_.size()) {
-                return fail("unterminated string");
+                return fail("unterminated string", JsonFault::text_not_closed);
             }
             const char c = text_[pos_];
             if (c == '"') {
@@ -301,12 +369,15 @@ private:
                 return true;
             }
             if (static_cast<unsigned char>(c) < 0x20U) {
-                return fail("control character in string (must be escaped)");
+                const JsonFault fault = c == '\n' || c == '\r' ? JsonFault::text_not_closed
+                                        : c == '\t'            ? JsonFault::tab_in_text
+                                                               : JsonFault::none;
+                return fail("control character in string (must be escaped)", fault);
             }
             if (c == '\\') {
                 ++pos_;
                 if (pos_ >= text_.size()) {
-                    return fail("unterminated string");
+                    return fail("unterminated string", JsonFault::text_not_closed);
                 }
                 const char e = text_[pos_++];
                 switch (e) {
@@ -355,9 +426,10 @@ private:
                         --pos_;
                         if (static_cast<unsigned char>(e) < 0x20U || static_cast<unsigned char>(e) >= 0x7FU) {
                             return fail(std::format("invalid escape: backslash and byte 0x{:02x}",
-                                                    static_cast<unsigned char>(e)));
+                                                    static_cast<unsigned char>(e)),
+                                        JsonFault::backslash);
                         }
-                        return fail(std::format("invalid escape '\\{}'", e));
+                        return fail(std::format("invalid escape '\\{}'", e), JsonFault::backslash);
                 }
                 continue;
             }
@@ -434,8 +506,7 @@ private:
     std::size_t pos_ = 0;
     std::size_t values_ = 0;
     std::uint32_t line_ = 1;
-    std::uint32_t error_line_ = 0;
-    std::string error_;
+    JsonParseResult failed_{};
 };
 
 // A string as JSON writes it.
@@ -506,7 +577,9 @@ JsonParseResult parse_json(std::string_view text) {
     // Some Windows editors write a mark in front that nobody sees, or save the whole file in another way.
     constexpr std::string_view kByteOrderMark = "\xEF\xBB\xBF";
     if (text.starts_with("\xFF\xFE") || text.starts_with("\xFE\xFF")) {
-        return {.error = "the file is saved as UTF-16 (\"Unicode\"); save it as UTF-8", .error_line = 1};
+        return {.error = "the file is saved as UTF-16 (\"Unicode\"); save it as UTF-8",
+                .error_line = 1,
+                .fault = JsonFault::utf16};
     }
     if (text.starts_with(kByteOrderMark)) {
         text.remove_prefix(kByteOrderMark.size());

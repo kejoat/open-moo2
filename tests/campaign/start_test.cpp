@@ -274,7 +274,8 @@ TEST_CASE("campaign start: ways by race are checked for every race", "[campaign]
          "das die Kampagne nicht festlegt");
     says(lost_if("{ \"is\": \"war\", \"who\": \"player\", \"whom\": \"rival\" }"), "is decided at the start",
          "wird beim Start der Kampagne entschieden");
-    says(lost_if("{ \"is\": \"flag\", \"variable\": \"met\" }"), "cannot play it yet", "cannot play it yet");
+    says(lost_if("{ \"is\": \"flag\", \"variable\": \"met\" }"), "cannot play that yet: a flag or a counter",
+         "noch nicht spielen: ein Schalter");
     says(lost_if("{ \"is\": \"race_pick\", \"pick\": 0 }"), "every race has a government",
          "jedes Volk hat eine Regierung");
     // The first station.
