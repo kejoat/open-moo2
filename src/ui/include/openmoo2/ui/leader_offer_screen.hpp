@@ -75,6 +75,8 @@ public:
     LeaderOfferScreen(std::shared_ptr<const LeaderOfferArt> art, sim::LeaderRow row, std::size_t kind,
                       LeaderOfferMode mode, std::int32_t treasury, std::string gifts, Answer answer);
     [[nodiscard]] std::string_view name() const noexcept override { return "leader-offer"; }
+    // The question, then what came of it.
+    [[nodiscard]] std::int64_t shown_page() const override { return static_cast<std::int64_t>(state_); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {

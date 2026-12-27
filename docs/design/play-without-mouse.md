@@ -25,9 +25,17 @@ A window has **places**: what a click may choose or press now. A **mark** stands
   never two marks; the next key brings it back where it was.
 - **It stays** after an order, and when a box over the window has closed. A list that got shorter has it on its last line.
 - **Round the edge:** the arrow at the end of a row or column goes to its other end, nowhere else.
-- **Enter meant for the window before presses nothing:** for a third of a second after a window has come up (or another page of it, such as the
-  list of LOAD) Enter does nothing,
-  and every such press begins that time anew. An arrow ends it: the player has seen the window.
+- **Enter and Space press only what has stood there for a third of a second** (`kMarkRestTicks`). A second quick press was meant for what was there
+  before, so it does nothing. That holds in every window of the Remake, with places or without (questions, notices, the text field that has
+  just opened), also for somebody who uses the mouse:
+  - The rest begins when a window comes up or goes, by a press or by itself; when it shows another page or a question inside it; when the marked
+    place goes or stands for something else and the player has not moved the mark. Nothing but time ends it, no arrow either; a press that comes too
+    soon begins it anew, so hammering does nothing.
+  - After every other press the same key has to wait as long, for a window cannot say what its button does the second time (HIRE is the
+    next leader then). Whoever goes on pressing gets one press per rest time; an arrow ends this wait.
+  - **Steps** count as fast as they are pressed: arrows that turn pages or go from fleet to fleet, the values of a new game, a line of the
+    settings under Space. A window names them; everything it does not name rests.
+  - Letters, Escape, the arrows and the mouse never rest. Classic has none of this.
 - **A window that goes on with a click anywhere** (`MarkFields::anywhere`, so far the landing on a new colony) has no mark; Enter, Space and
   Escape are that click.
 - **What comes first:** the player's own keys, an open text field, then the mark. A window with places does not get the keys of
@@ -75,6 +83,10 @@ window: twice as large in an enlarged box and on a large screen.
   them, `show_entry` scrolls to one, `list_sorted()` tells that the order is another one. `explained_at` moves the right click to where it
   explains (a leader's portrait).
 - `Screen::forget_mark()`: another page of the same window opens, the mark begins anew there.
+- **The rest of the keys** is kept at one place, `ScreenStack::press`, with `PressRest` (`field_mark.hpp`; the guide's box uses the same). The stack
+  compares what it can see: the window, its places, the mark, an open text field. A window helps where that is not enough: `Screen::shown_page()` when it
+  goes on by itself (council, science, audience, import), `MarkFields::add_step` and `Screen::stepped_line()` for what may be pressed quickly. A layer above
+  the stack that takes an Enter calls `rest_keys()`; a guide that presses itself calls `next_key_counts()` first.
 - A chain of screens (`ScreenChain`) and a screen that shows another one inside do not pass places on; none of the windows below is in one.
 
 What the windows of step 9 leave to later steps: colonists in the colonies list are picked up in step 12, the small maps are chosen from only
@@ -83,7 +95,8 @@ races screen a press on a spy takes it with all to its right, as a click does; t
 On the fleets screen Enter presses the mark now; it closed the screen before, as Escape still does.
 
 **Tests** for every window: from the first key to the choice with keys alone; every place can be reached; Classic does nothing and draws the
-same picture. `tests/ui/field_mark_test.cpp` has the common way.
+same picture. `tests/ui/field_mark_test.cpp` has the common way, and all that may follow a press with a second one 0 to 500 ms later.
+`tests/app/press_twice_data_test.cpp` walks through the windows of the running program and does the same in each (needs the game's data).
 
 ## Steps, one batch each
 

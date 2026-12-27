@@ -232,6 +232,7 @@ TEST_CASE("guide faults: a step whose ships are gone says so and ends (#1079, ne
         if (saved) {  // the game goes on without the guide, and its goals follow
             CHECK(play.stack.top()->name() == "titled-box");
             CHECK_FALSE(play.guide->running());
+            play.stack.next_key_counts();  // no player: the test does not wait
             play.stack.handle(key(ui::Key::enter));
             for (int i = 0; i < 20; ++i) {
                 play.step();
@@ -265,6 +266,7 @@ TEST_CASE("guide faults: a map that is played again has its guide (#1085, needs 
         const std::string_view name = play.stack.top()->name();
         if (play.session.campaign && play.session.campaign->map_ended() && play.ticks % 20 == 0 &&
             (name == "titled-box" || name == "confirm-box")) {
+            play.stack.next_key_counts();  // no player: the test does not wait
             play.stack.handle(key(ui::Key::enter));
         }
     }
@@ -412,6 +414,7 @@ TEST_CASE("guide faults: a right click explains and never leads out of the guide
         play.step();
         const std::string name{play.stack.top()->name()};
         if (!play.guide->running() && name == "titled-box") {
+            play.stack.next_key_counts();  // no player: the test does not wait
             play.stack.handle(key(ui::Key::enter));
             continue;
         }
@@ -531,6 +534,7 @@ TEST_CASE(
     REQUIRE(behind != nullptr);
     CHECK_FALSE(behind->viewport().marks.hover_star.has_value());  // nor behind the goals
     for (int i = 0; i < 5 && play.stack.top()->name() != "galaxy-map"; ++i) {
+        play.stack.next_key_counts();  // no player: the test does not wait
         play.stack.handle(key(ui::Key::enter));
         wait(play, 20);
     }
@@ -630,6 +634,7 @@ TEST_CASE(
             won = won || (play.session.campaign && play.session.campaign->state.result == "won");
             const ui::Screen& top = *play.stack.top();
             if (!play.guide->running() && top.name() == "titled-box") {
+                play.stack.next_key_counts();            // no player: the test does not wait
                 play.stack.handle(key(ui::Key::enter));  // the last box
                 continue;
             }

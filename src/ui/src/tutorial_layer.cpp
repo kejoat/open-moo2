@@ -284,9 +284,9 @@ void TutorialLayer::show(TutorialBox box, render::Size screen, const BoxScale& b
     if (!box_ || box_->text != box.text) {
         sizes_.clear();
         turn_ = box.close_fit ? 0 : turn_;  // moved aside for one text only
+        rest_.begin(clock_);
         if (marked_) {
             marked_ = 0;
-            rest_ = kMarkRestTicks;
         }
     }
     box_ = std::move(box);
@@ -443,18 +443,18 @@ TutorialLayer::Answer TutorialLayer::key(const InputEvent& event) {
     answer.taken = true;
     if (!marked_) {
         marked_ = 0;
-        rest_ = presses ? kMarkRestTicks : 0;
+        if (presses) {
+            rest_.pressed(clock_);
+        }
     } else if (step) {
-        rest_ = 0;
+        rest_.moved();
         const std::size_t count = box_->buttons.size();
         if (*step == MarkStep::right || *step == MarkStep::next) {
             marked_ = (*marked_ + 1) % count;
         } else if (*step == MarkStep::left || *step == MarkStep::previous) {
             marked_ = (*marked_ + count - 1) % count;
         }
-    } else if (rest_ > 0) {
-        rest_ = kMarkRestTicks;
-    } else {
+    } else if (!rest_.too_soon(clock_)) {
         OPENMOO2_LOG_DEBUG("ui", "tutorial: button {} pressed by key", *marked_);
         answer.button = marked_;
     }

@@ -593,6 +593,9 @@ TEST_CASE("next player: everybody sits down with keys alone in the Remake, Class
                 return ui::Transition::stay();
             }));
             const auto press = [&](Key k) {
+                for (int n = 0; k == Key::enter && n < ui::kMarkRestTicks; ++n) {
+                    stack.tick();  // the player has looked
+                }
                 ui::InputEvent e;
                 e.key = k;
                 stack.handle(e);

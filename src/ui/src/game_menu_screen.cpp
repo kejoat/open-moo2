@@ -263,6 +263,7 @@ MarkFields GameMenuScreen::mark_fields() const {
         const std::int32_t half = kPager.w / 2;
         out.places.push_back({o.x + kPager.x, o.y + kPager.y, half, kPager.h});
         out.places.push_back({o.x + kPager.x + half, o.y + kPager.y, kPager.w - half, kPager.h});
+        out.steps = {*(out.places.end() - 2), out.places.back()};
     }
     // The slot used last, else the first one with a game.
     if (state_.list < state_.lists.size()) {

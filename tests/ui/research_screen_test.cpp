@@ -410,6 +410,9 @@ struct KeyPlay {
     }
     void press(std::initializer_list<ui::Key> keys) {
         for (const ui::Key k : keys) {
+            if (k == ui::Key::enter) {
+                wait(ui::kMarkRestTicks);  // the player has looked
+            }
             ui::InputEvent e;
             e.key = k;
             stack.handle(e);

@@ -859,6 +859,9 @@ MarkFields LeadersScreen::mark_fields() const {
         if (!leader && std::ranges::none_of(left_out, same_place(r)) &&
             (free || std::ranges::none_of(cycles, same_place(r)))) {
             out.add_button(r);
+            if (std::ranges::any_of(cycles, same_place(r))) {
+                out.steps.push_back(r);  // from ship to ship
+            }
         }
     }
     return out;

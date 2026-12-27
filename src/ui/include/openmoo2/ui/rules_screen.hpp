@@ -72,6 +72,8 @@ public:
     RulesScreen(std::shared_ptr<const ConsoleArt> art, std::span<const sim::RuleOptionDef> registry, sim::RuleMode mode,
                 std::vector<std::string> initial, Accept accept, Language language = Language::english);
     [[nodiscard]] std::string_view name() const noexcept override { return "rules"; }
+    // The line Space changes.
+    [[nodiscard]] std::optional<std::size_t> stepped_line() const override { return state_.cursor; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     // A row or line counts where the button is let go (docs/re/input-fields.md): the whole screen is one field.

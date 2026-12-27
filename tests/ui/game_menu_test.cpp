@@ -767,7 +767,7 @@ TEST_CASE("game menu: Enter pressed several times quickly loads and saves nothin
         REQUIRE(state.page == wanted);
         for (int n = 0; n < 4; ++n) {  // the hand goes on, five times a second
             walk.wait(12);
-            walk.press({Key::enter});
+            walk.press_quickly(Key::enter);
         }
         CHECK(log.calls.empty());
         CHECK_FALSE(state.edit);

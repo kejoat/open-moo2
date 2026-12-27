@@ -59,8 +59,12 @@ bool TutorialOffer::key(const ui::InputEvent& event) {
     if (event.type != ui::InputEvent::Type::key_down || !layer_.shown()) {
         return false;
     }
+    if (event.key == ui::Key::enter && layer_.too_soon()) {
+        return true;  // the question has just come up by itself
+    }
     if (event.key == ui::Key::enter || event.key == ui::Key::escape) {
         answer(event.key == ui::Key::enter);
+        stack_.rest_keys();
     }
     return true;
 }
