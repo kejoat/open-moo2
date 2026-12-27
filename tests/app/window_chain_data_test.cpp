@@ -21,6 +21,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/open_windows.hpp"
+#include "openmoo2/audio/stream.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -47,16 +48,17 @@ struct Game {
 };
 
 std::unique_ptr<Game> open(const fs::path& file, const fs::path& data,
-                           const std::shared_ptr<const content::GameRules>& rules, const fs::path& folder) {
+                           const std::shared_ptr<const content::GameRules>& rules, const fs::path& folder,
+                           save::SidecarMode mode = save::SidecarMode::modern) {
     auto g = std::make_unique<Game>();
     g->options.load = content::to_utf8(file);
     g->options.data_dir = content::to_utf8(data);
     g->session.rules = rules;
-    g->session.game_mode = save::SidecarMode::modern;
-    g->session.program_mode = save::SidecarMode::modern;
+    g->session.game_mode = mode;
+    g->session.program_mode = mode;
     g->session.language = Language::english;
     g->session.language_chosen = true;
-    g->session.comforts = ComfortFeatures{};
+    g->session.comforts = mode == save::SidecarMode::modern ? ComfortFeatures{} : ComfortFeatures::none();
     g->session.comforts.turn_warning = false;
     g->session.save_dir = folder;
     g->stack.set_fade_speed(0);
@@ -272,17 +274,8 @@ std::string joined(const std::set<std::string>& all) {
     return out;
 }
 
-}  // namespace
-
-TEST_CASE("window chain: any file of the data missing, every window still comes once or says so (#1471)",
-          "[app][reports][data]") {
-    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
-    const std::string cases = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
-    if (dir.empty() || cases.empty()) {
-        SKIP("MOO2_LBX_DIR or OPENMOO2_BATTLE_SAVE_CASES is not set");
-    }
-    const fs::path folder = test::unique_root("openmoo2-chain", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
-    const fs::path data = folder / "data";
+// The files of the player's data but the music, copied into the new folder `data`; gives their names.
+std::vector<std::string> copy_data(const std::string& dir, const fs::path& data) {
     fs::create_directories(data);
     std::vector<std::string> names;
     for (const auto& entry : fs::directory_iterator(content::from_utf8(dir))) {
@@ -293,6 +286,202 @@ TEST_CASE("window chain: any file of the data missing, every window still comes 
         }
     }
     std::ranges::sort(names);
+    return names;
+}
+
+// The first game of one human in the case file that takes the windows.
+std::unique_ptr<Game> first_game(const std::string& cases, const fs::path& data,
+                                 const std::shared_ptr<const content::GameRules>& rules, const fs::path& folder,
+                                 save::SidecarMode mode = save::SidecarMode::modern) {
+    std::ifstream in(content::from_utf8(cases));
+    for (std::string line; std::getline(in, line);) {
+        std::istringstream words(line);
+        std::string name;
+        if (!(words >> name) || name[0] == '#') {
+            continue;
+        }
+        auto g = open(content::from_utf8(cases).parent_path() / content::from_utf8(name), data, rules, folder, mode);
+        if (!app::hotseat_game(g->session) && put_windows(*g, true)) {
+            return g;
+        }
+    }
+    FAIL("no game of one human");
+    return nullptr;
+}
+
+// Three arrivals wait, and before them a colony ship at a free planet, for which the empire has no colony record left.
+// `ordered`: the ship was sent to that planet; else the player chooses one.
+void put_settlers(Game& g, bool ordered) {
+    app::Session& s = g.session;
+    auto next = std::make_shared<save::SaveFile>(*s.save);
+    auto state = save::to_turn_state(*next, "settlers");
+    REQUIRE(state);
+    const int me = s.viewer;
+    int star = -1;
+    int planet = -1;
+    for (int n = 3; n < state->num_stars && planet < 0; ++n) {
+        for (int k = 0; k < 5 && planet < 0; ++k) {
+            const int p = state->stars.i16(n, 0x4A + 2 * k);
+            if (p >= 0 && state->planets.u8(p, 4) == 3 && state->planets.i16(p, 0) == -1) {
+                star = n;
+                planet = p;
+            }
+        }
+    }
+    REQUIRE(planet >= 0);
+    for (int n = 0; n < state->num_stars; ++n) {
+        state->stars.w8(n, 0x37, n == star ? me : 0xFF);
+    }
+    state->stars.w8(star, 0x33, state->stars.u8(star, 0x33) | (1 << me));  // visited
+    state->stars.w8(star, 0x35, 0);
+    std::ranges::fill(state->colonise_done, std::uint8_t{0});
+    for (int c = 0; c < state->colonies.count(); ++c) {
+        if (state->colonies.i8(c, 1) == me) {
+            state->colonies.w8(c, 1, 0xFF);
+        }
+    }
+    int ship = 0;
+    while (ship < state->num_ships && (state->ships.u8(ship, 0x63) != me || state->ships.u8(ship, 0x64) > 2)) {
+        ++ship;
+    }
+    REQUIRE(ship < state->num_ships);
+    state->ships.w8(ship, 0x11, 1);
+    state->ships.w8(ship, 0x64, 0);
+    state->ships.w16(ship, 0x65, star);
+    state->ships.w16(ship, 0x1C, ordered ? planet : 0xFFFF);
+    state->ships.w16(ship, 0x24, ordered ? 1 : 0);
+    state->reports_done = 0;
+    REQUIRE_FALSE(save::apply_turn_state(*next, *state));
+    s.save = next;
+    auto map = app::build_galaxy_map(s, "settlers");
+    REQUIRE(map);
+    app::arm_research_prompt(s, **map);
+    g.stack.request(ui::Transition::restart(std::move(*map)));
+}
+
+// Clicks through the box with the planets until one of them asks for a yes.
+void pick_planet(Game& g) {
+    for (int y = 160; y <= 330; y += 12) {
+        for (int x = 170; x <= 470 && g.stack.top()->name() == "planet-choice"; x += 12) {
+            ui::InputEvent click;
+            click.type = ui::InputEvent::Type::mouse_down;
+            click.button = ui::MouseButton::left;
+            click.pos = {x, y};
+            g.stack.handle(click);
+            click.type = ui::InputEvent::Type::mouse_up;
+            g.stack.handle(click);
+            if (g.stack.top()->name() == "notice-box") {  // nothing can be founded there
+                close_window(g);
+            }
+        }
+    }
+    REQUIRE(g.stack.top()->name() == "confirm-box");
+}
+
+}  // namespace
+
+TEST_CASE("window chain: settlers without a place wait, and the other windows follow (#1610)", "[app][reports][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    if (dir.empty() || cases.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_BATTLE_SAVE_CASES is not set");
+    }
+    const fs::path folder = test::unique_root("openmoo2-settlers");
+    fs::create_directories(folder);
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
+        for (const bool ordered : {true, false}) {
+            const bool classic = mode == save::SidecarMode::classic;
+            CAPTURE(classic, ordered);
+            auto g = first_game(cases, content::from_utf8(dir), rules, folder, mode);
+            put_settlers(*g, ordered);
+            std::map<std::string, int> seen;
+            const auto ships = g->session.save->ship_count;
+            const auto date = g->session.save->header.stardate_x10;
+            int quiet = 0;
+            for (int n = 0; n < 2000 && quiet < 5; ++n) {
+                g->stack.tick();
+                REQUIRE_FALSE(g->stack.finished());
+                const std::string name{g->stack.top()->name()};
+                if (name == "galaxy-map") {
+                    quiet = dynamic_cast<ui::GalaxyMapScreen&>(*g->stack.top()).has_start_prompt() ? 0 : quiet + 1;
+                    continue;
+                }
+                if (name == "turn-box") {
+                    break;
+                }
+                quiet = 0;
+                ++seen[name];
+                REQUIRE(seen[name] < 10);
+                if (name == "planet-choice") {
+                    pick_planet(*g);
+                }
+                if (g->stack.top()->name() == "confirm-box") {
+                    ui::InputEvent yes;
+                    yes.type = ui::InputEvent::Type::key_down;
+                    yes.key = ui::Key::character;
+                    yes.character = 'y';
+                    g->stack.handle(yes);
+                } else {
+                    close_window(*g);
+                }
+            }
+            CHECK(seen[ordered ? "confirm-box" : "planet-choice"] == 1);  // asked once, not again in this turn
+            CHECK(seen["notice-box"] == (classic ? 0 : 1));               // the Remake says why
+            CHECK(seen["arrival-report"] == 3);
+            CHECK(g->session.save->ship_count == ships);
+            CHECK(g->session.save->header.stardate_x10 == date);
+            CHECK_FALSE(app::waiting_windows(g->session));
+        }
+    }
+    fs::remove_all(folder);
+}
+
+TEST_CASE("window chain: the film of a wave that is missing or damaged is told (#1611)", "[app][reports][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    if (dir.empty() || cases.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_BATTLE_SAVE_CASES is not set");
+    }
+    const fs::path folder = test::unique_root("openmoo2-wave", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
+    const fs::path data = folder / "data";
+    (void)copy_data(dir, data);
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    audio::NullSink silent;
+    const fs::path film = data / "ANATKFIN.LBX";
+    for (const std::string what : {"whole", "damaged", "missing"}) {
+        INFO(what);
+        if (what == "damaged") {
+            std::ofstream(film, std::ios::binary | std::ios::trunc) << "no film at all";
+        } else if (what == "missing") {
+            fs::remove(film);
+        }
+        auto g = first_game(cases, data, rules, folder);
+        g->session.audio_sink = &silent;
+        g->session.pending_invaders = sim::InvaderNotice{.room = false, .line = 1};
+        const Read r = read_windows(*g, data / "none.away", data / "none");
+        CHECK(r.of("event-clip") == (what == "whole" ? 1 : 0));
+        CHECK(r.of("notice-box") == (what == "whole" ? 0 : 1));
+        CHECK(r.told == (what != "whole"));
+        CHECK(r.of("arrival-report") == 3);
+    }
+    fs::remove_all(folder);
+}
+
+TEST_CASE("window chain: any file of the data missing, every window still comes once or says so (#1471)",
+          "[app][reports][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    if (dir.empty() || cases.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_BATTLE_SAVE_CASES is not set");
+    }
+    const fs::path folder = test::unique_root("openmoo2-chain", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
+    const fs::path data = folder / "data";
+    const std::vector<std::string> names = copy_data(dir, data);
     auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(loaded);
     const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));

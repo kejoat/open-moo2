@@ -88,6 +88,9 @@ darker orange (202,101,8). Keys as in the other question boxes (Y / N, Enter, Es
   +0x12F = 4, everything else 0; planet colony word = the slot; star: owner mark +0x14 and controller +0x37 = the empire if they
   were 0xFF, colonised mask +0x38 gets the bit, visited +0x33 stays; ship freed as above. Then the star report popup of the arrival
   (the arrival mask is consumed). `Ai::found_outpost` writes exactly this record (parity case `outpost-yes`, equal to the save).
+* **YES without a reserved record** (*static*, 2026-12-27, 0xE5EB3): the original does not ask whether the empire has one. It walks from the first record on
+  until a reserved byte +1 names the empire, without an end at the 250th, so it founds in whatever memory behind the table has that byte there. The remake founds nothing:
+  the settlers wait until the next turn and the other windows follow; the Remake says why, Classic says nothing (#1610).
 * **NO**, or CLOSE in the planet choice (*verified* 2026-12-17 and 2026-12-19): the ship stays in orbit (mode 0), the colonise
   orders of both waiting ships are cleared (+0x1C = 0xFFFF, +0x24 = 0), every finished base of the empire at the star is given back
   for 100 BC each, the star gets the empire's bit in +0x35 and its done bit; then the star report of a first arrival (parity cases
