@@ -3,10 +3,12 @@
 # SPDX-FileCopyrightText: 2026 kejo.at
 """Whole games of the original 1.31 (English) with a human who plays: orders by human_plan.py, battles, votes and audiences. Runs INSIDE WSL.
 
-    human_rec.py ID OUTDIR TURNS SEED --load SAVE.GAM [--actions N]
+    human_rec.py ID OUTDIR TURNS SEED --load SAVE.GAM [--actions N] [--pictures] [--by-hand]
 
 OUTDIR/tNNN.GAM is the save before the orders of turn NNN, oNNN.GAM the one after them, log.jsonl holds every click and answer with
-the pointer's real place; human_cmp.py plays the same in our program. A run goes on by itself where OUTDIR stops. The saves and the
+the pointer's real place; human_cmp.py plays the same in our program. --pictures also keeps in OUTDIR/pics what the player sees before
+every answer (aTTT-N.png), before every order (oTTT-N.png) and on the map after the turn (mTTT.png): window_cmp.py compares them.
+--by-hand fights the first clicks of a battle by hand (moves, shots at whatever stands there, DONE), then AUTO. A run goes on by itself where OUTDIR stops. The saves and the
 pictures (original/capture/headless-ID/) are the player's game data: keep OUTDIR under local/.
 """
 from __future__ import annotations
@@ -23,7 +25,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import human_plan as U  # noqa: E402
 import longrun as L  # noqa: E402
 
-WAIT = {'s': .32, 'm': .45, 'l': 1.0}
+WAIT = {'s': .5, 'm': .6, 'l': 1.2}
+HAND_CLICKS, HAND_DONE, HAND_PAUSE = 36, (365, 429), 7
+HOLD = .25              # the pointer rests after a click: the game may read its place late
 FIRST_TURN = 35000
 HIRE_YES, YES_BOX, BOMB, FULL_SCREEN_CLOSE, SUMMARY_CLOSE = (400, 346), (262, 310), (380, 318), (590, 468), (273, 384)
 AUTO, BATTLE_DONE = (300, 373), (320, 440)
@@ -63,6 +67,14 @@ def auto_lit(rgb: bytes) -> bool:
 class Human(L.Game):
     """The driven game plus the screens a human meets: boxes, battles, saving."""
     base: int | None = None                     # lit() of the map without a box
+    by_hand = False                             # battles by hand (--by-hand)
+    pics: Path | None = None                    # where the pictures go (--pictures)
+    turn = steps_done = 0                       # the turn, and its orders so far: the pictures' names
+
+    def keep(self, name: str, rgb: bytes | None = None) -> None:
+        """Keeps one picture for window_cmp.py, if wanted."""
+        if self.pics:
+            L.H.write_png(self.pics / f'{name}.png', 640, 480, rgb or self.grab())
 
     def box(self, rgb: bytes) -> bool:
         """A box lies over the map."""
@@ -75,6 +87,8 @@ class Human(L.Game):
     def step(self, st: tuple) -> tuple:
         """Does one step of a plan; returns it with the place the pointer really had (up to one pixel beside the wish)."""
         kind, a, b, wait = st
+        self.keep(f'o{self.turn:03d}-{self.steps_done}')
+        self.steps_done += 1
         if kind == 'k':
             if a in L.H.NAMED:
                 self.key(a, WAIT[wait])
@@ -83,10 +97,10 @@ class Human(L.Game):
             return st
         self.move(a, b)
         st = (kind, *L.H.game_pointer(self.inst), wait)
-        self.click((a, b), WAIT[wait] if wait == 's' else .05)
+        self.click((a, b), WAIT[wait] if wait == 's' else HOLD)
         if wait != 's':
             self.move(*L.PARK)
-            time.sleep(WAIT[wait] - .05)
+            time.sleep(WAIT[wait] - HOLD)
         return st
 
     def letter(self, c: str, wait: float) -> None:
@@ -173,7 +187,7 @@ class Human(L.Game):
         if self.on_map(rgb):
             if self.crop(rgb, (STAR_BOX_CLOSE,)) == STAR_BOX_HASH:
                 k, found = times('site'), planets(rgb)
-                return 'site', (441, 352) if k % 8 == 7 or not found else found[(k + first) % len(found)]
+                return 'site', (441, 352) if k % 4 == 3 or not found else found[(k + first) % len(found)]
             if lit(rgb) > 7500:
                 return 'map', SUMMARY_CLOSE
             k = times('map') % 3
@@ -182,11 +196,13 @@ class Human(L.Game):
             return 'map', (318, 316) if k == 1 else r.choice(some)
         if council in L.COUNCIL:                # the vote; a foreign ruler is refused, or the game is over
             return 'council', {2: (253, 415 + 21 * r.randrange(3)), 4: (230, 436)}.get(council, (320, 300))
+        if self.in_battle(rgb) and self.by_hand and (k := times('hand')) < HAND_CLICKS:
+            return 'hand', HAND_DONE if k % 3 == 2 else (r.randrange(40, 600), r.randrange(30, 330))
         if self.in_battle(rgb):
             return 'battle', AUTO if times('battle') % 5 < 4 else BATTLE_DONE
         mid = (320, 240)
         return 'full', (mid, mid, (100, 145), mid, (60, 313), mid, (45, 166), 'ESC', (318, 309), FULL_SCREEN_CLOSE, 'ENTER',
-                        (100, 166))[times('full') % 12]
+                        (100, 166), (230, 436))[times('full') % 13]     # the last: No to a ruling of the council
 
     def human_turn(self, turn: int, r: random.Random) -> list:
         """TURN and the answers of somebody who wants something: [kind, screen number, answer, seconds]."""
@@ -219,6 +235,7 @@ class Human(L.Game):
                 raise L.Stuck(f'turn {turn}: more than 90 screens, the game has probably ended')
             kind, a = self.choose(rgb, r, count, first)
             self.picture(f'hr-{turn:03d}-{len(answers)}', rgb)
+            self.keep(f'a{turn:03d}-{len(answers)}', rgb)
             screen = int.from_bytes(self.mem(SCREEN_ID, 2), 'little')
             if not isinstance(a, str):
                 self.move(*a)
@@ -226,6 +243,8 @@ class Human(L.Game):
             answers.append([kind, screen, a, round(time.monotonic() - start, 1)])
             self.act(a)
             self.move(*L.PARK)
+            if kind == 'hand':
+                time.sleep(HAND_PAUSE)          # flights, shots and the enemy's turn
             if kind == 'battle':
                 self.watch_battle()
         raise L.Stuck(f'turn {turn} did not end')
@@ -235,6 +254,7 @@ def play_turn(g: Human, out: Path, t: int, seed: int, count: int, blocked: list)
     """One turn: the human's orders, the next turn, its windows, then the save."""
     d = (out / f't{t:03d}.GAM').read_bytes()
     rec: dict = {'t': t, 'orders': [], 'answers': []}
+    g.turn, g.steps_done = t, 0
     if int.from_bytes(d[0x29:0x2D], 'little') == FIRST_TURN:                # the home star wants a name
         rec['orders'].append(['name', [g.step(U.key('ENTER', 'l'))]])
     time.sleep(1)
@@ -249,6 +269,7 @@ def play_turn(g: Human, out: Path, t: int, seed: int, count: int, blocked: list)
     rec['blocked_o'] = blocked[:]
     blocked.clear()
     rec['answers'] = g.human_turn(t, random.Random(seed))
+    g.keep(f'm{t:03d}')
     g.save(out / f't{t + 1:03d}.GAM')
     rec['blocked_t'] = blocked[:]
     blocked.clear()
@@ -263,6 +284,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument('seed', type=int)
     ap.add_argument('--load', type=Path, required=True, help='the save the game starts from')
     ap.add_argument('--actions', type=int, default=3, help='different actions per turn')
+    ap.add_argument('--by-hand', action='store_true', help='fight the first clicks of every battle by hand')
+    ap.add_argument('--pictures', action='store_true', help='keep a picture before every order and answer')
     a = ap.parse_args(argv[1:])
     a.out.mkdir(parents=True, exist_ok=True)
     if not (a.out / 't000.GAM').exists():
@@ -277,6 +300,10 @@ def main(argv: list[str]) -> int:
             text.flush()
             print(m, flush=True)
         g = Human(a.id, log)
+        g.by_hand = a.by_hand
+        if a.pictures:
+            g.pics = a.out / 'pics'
+            g.pics.mkdir(exist_ok=True)
         while (t := int(max(a.out.glob('t*.GAM')).stem[1:])) < a.turns and fails <= STUCK_LIMIT:
             try:
                 save = a.out / f't{t:03d}.GAM'
