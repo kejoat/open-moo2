@@ -152,7 +152,8 @@ behind (H 0x7E), at an own colony the money (H 0x80, 0x81). Result (*verified*, 
 **Relocation.** RELOCATE (key R) and two clicks: the star whose new ships leave, then where to. Saved at star +0x54 + 2 x empire (the
 destination or 0xFFFF). The start needs an own colony (H 0x88) and no black hole (0x84) and must be explored (0x86); a star with a
 guardian is refused without a word. The goal may be any explored star (0x83, 0x85); a guardian there is asked about (H 0x87), a black hole between
-the two refused (H 0x82). The same star twice ends the relocation (H 0x89), while the mode is on a right click on a star ends that star's
+the two refused (H 0x82). A guardian counts only when the player sees it on the map: the test (0x75035) asks the list of seen ships (0x7A47A), as the planets list does (*static* 2026-12-27, #1511;
+*verified* for the planets list, V171). With `fix.ui.unseen_guard` whoever knows the galaxy is told of it here, too. The same star twice ends the relocation (H 0x89), while the mode is on a right click on a star ends that star's
 relocation, anywhere else it ends the mode (*verified* 2026-12-24, on empty ground of the map). F5 and a star send **every**
 existing relocation there, Alt+F5 ends all (H 0x77, 0x76); the screen's help box names Alt+F5, and F4 for the other,
 although the program reads F5: F4 does nothing here, F5 turns the pointer into its question (*verified* 2026-12-24). That question is not ended by a right click on empty ground.

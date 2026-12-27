@@ -130,16 +130,16 @@ bool enemy_at(const Context& c, std::size_t s) {
 
 // The name of a monster in orbit at the star, if the viewer sees one there. Monsters are seen only at visited stars;
 // `unseen`: whoever knows the planets of an unvisited star is told of its monster too.
-const Ship* monster_at(const Context& c, std::size_t s, bool unseen) {
-    const bool seen = std::any_of(c.view.fleets.begin(), c.view.fleets.end(), [&](const sim::FleetSight& f) {
+const Ship* monster_at(const SaveFile& save, const sim::GalaxyView& view, bool all_seeing, std::size_t s, bool unseen) {
+    const bool seen = std::any_of(view.fleets.begin(), view.fleets.end(), [&](const sim::FleetSight& f) {
         return f.star == s && f.spot != sim::FleetSpot::star_ordered && f.spot != sim::FleetSpot::in_transit &&
-               c.view.layout.special(f.owner);
+               view.layout.special(f.owner);
     });
-    if (!seen && !(unseen && c.all_seeing)) {
+    if (!seen && !(unseen && all_seeing)) {
         return nullptr;
     }
-    for (const Ship& ship : c.save.ships) {
-        if (ship.used() && ship.mode == 0 && c.view.layout.special(ship.owner) && ship.star_or_trip == s) {
+    for (const Ship& ship : save.ships) {
+        if (ship.used() && ship.mode == 0 && view.layout.special(ship.owner) && ship.star_or_trip == s) {
             return &ship;
         }
     }
@@ -190,6 +190,18 @@ bool not_colonizing(const Ship& ship) {
 }
 
 }  // namespace
+
+std::optional<int> known_guard(const SaveFile& save, sim::PlayerId viewer, int star, std::string_view name,
+                               const sim::ViewOptions& options) {
+    const auto game = to_game_state(save, name);
+    if (!game || star < 0 || viewer >= save.players.size()) {
+        return std::nullopt;
+    }
+    const Ship* guard =
+        monster_at(save, sim::galaxy_view(*game, viewer, options), sim::empire_sees_all(save.players[viewer].raw),
+                   static_cast<std::size_t>(star), options.name_unseen_guards);
+    return guard != nullptr ? std::optional{int{guard->owner}} : std::nullopt;
+}
 
 int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravity, bool fixed) noexcept {
     if (fixed && heavy_gravity_race && gravity == 0) {
@@ -357,7 +369,7 @@ Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& s
                 row.colony_colour = save.players[colony->owner].raw[kPlayerColourOffset];
                 row.colony_label = save.players[colony->owner].race;
             }
-        } else if (const Ship* monster = monster_at(ctx, planet.star, options.name_unseen_guards)) {
+        } else if (const Ship* monster = monster_at(save, seen, all_seeing, planet.star, options.name_unseen_guards)) {
             row.guarded = true;
             row.guard_owner = monster->owner;
             row.colony_label = monster->name;

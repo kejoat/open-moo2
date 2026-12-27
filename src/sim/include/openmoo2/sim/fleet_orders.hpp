@@ -77,12 +77,13 @@ enum class RelocationIssue : std::uint8_t {
     no_colony,     // start only
     lane_blocked,  // goal only: a black hole lies between the two stars
 };
+// `guard`: a monster lives there that the player is told of. The original asks its list of the ships on his map
+// (0x7A47A, called by 0x75035), so a guard he does not see gives neither a refusal nor a question.
 // The test of star `from` as a start.
-[[nodiscard]] RelocationIssue relocation_start_issue(const TurnState& state, PlayerId player, int from);
-// The test of star `to` as a goal for ships of star `from` (-1 = no lane test). `monster` (may be null) gets the
-// guardian's owner number (8 and up) when there is one.
+[[nodiscard]] RelocationIssue relocation_start_issue(const TurnState& state, PlayerId player, int from, bool guard);
+// The test of star `to` as a goal for ships of star `from` (-1 = no lane test).
 [[nodiscard]] RelocationIssue relocation_goal_issue(const TurnState& state, const TurnRules& rules, PlayerId player,
-                                                    int from, int to, int* monster);
+                                                    int from, int to, bool guard);
 // The star that gets the new ships of star `from`, -1 none.
 [[nodiscard]] int relocation_of(const TurnState& state, PlayerId player, int from);
 

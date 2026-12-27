@@ -274,15 +274,17 @@ TEST_CASE("fleet orders: a relocation is set, moved and ended", "[commands][flee
     REQUIRE(apply_command(s, rules, order(RelocateShips{0, 0})).ok());  // the same star twice
     CHECK(relocation_of(s, 0, 0) == -1);
 
-    CHECK(relocation_start_issue(s, 0, 0) == RelocationIssue::none);
-    CHECK(relocation_start_issue(s, 0, 1) == RelocationIssue::no_colony);
-    CHECK(relocation_start_issue(s, 0, 3) == RelocationIssue::unexplored);
+    CHECK(relocation_start_issue(s, 0, 0, false) == RelocationIssue::none);
+    CHECK(relocation_start_issue(s, 0, 1, false) == RelocationIssue::no_colony);
+    CHECK(relocation_start_issue(s, 0, 3, false) == RelocationIssue::unexplored);
     s.stars.w8(2, 0x16, 6);
-    CHECK(relocation_goal_issue(s, rules, 0, 0, 2, nullptr) == RelocationIssue::black_hole);
+    CHECK(relocation_goal_issue(s, rules, 0, 0, 2, false) == RelocationIssue::black_hole);
     s.ships.w8(3, 0x63, 9);
-    int who = -1;
-    CHECK(relocation_goal_issue(s, rules, 0, 0, 1, &who) == RelocationIssue::monster);
-    CHECK(who == 9);
+    // A guard the player sees is a question at the goal and no start; one he does not see changes nothing (#1511).
+    CHECK(relocation_goal_issue(s, rules, 0, 0, 1, true) == RelocationIssue::monster);
+    CHECK(relocation_goal_issue(s, rules, 0, 0, 1, false) == RelocationIssue::none);
+    CHECK(relocation_start_issue(s, 0, 0, true) == RelocationIssue::monster);
+    CHECK(relocation_start_issue(s, 0, 1, true) == RelocationIssue::monster);
 }
 
 TEST_CASE("fleet orders: engaging clears the hold mark of the star", "[commands][fleet-orders]") {
@@ -383,7 +385,7 @@ TEST_CASE("fleet orders: all relocations at once go to an unexplored star only i
         rules.small.fix_relocate_all = repaired;
         TurnState s = fleet_state();
         REQUIRE(apply_command(s, rules, order(RelocateShips{0, 1})).ok());
-        REQUIRE(relocation_goal_issue(s, rules, 0, -1, 3, nullptr) == RelocationIssue::unexplored);
+        REQUIRE(relocation_goal_issue(s, rules, 0, -1, 3, false) == RelocationIssue::unexplored);
         CHECK(apply_command(s, rules, order(RelocateShips{-1, 3})).ok() == !repaired);
         CHECK(relocation_of(s, 0, 0) == (repaired ? 1 : 3));
         CHECK(apply_command(s, rules, order(RelocateShips{-1, 2})).ok());
