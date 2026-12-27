@@ -403,13 +403,13 @@ TEST_CASE("rules change: the texts fit the windows in both languages (needs MOO2
         for (const ui::RulesScreen* const with_notes : {&reading, &first}) {
             const std::vector<std::string> notes = with_notes->side_notes();
             CHECK(notes.size() == 3);
-            std::int32_t y = ui::rules_notes_top();
+            std::int32_t y = ui::rules_notes_top() - 7;  // no gap behind the last one
             for (const std::string& note : notes) {
+                y += 7;
                 for (const std::string& part : painter.wrap(text, note, kNotesWidth)) {
                     CHECK(painter.width(text, part) <= kNotesWidth);
                     y += kLinePitch;
                 }
-                y += 7;
             }
             CHECK(y < ui::rules_bottom_line_y(ui::kScreenSize.h));
         }
