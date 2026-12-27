@@ -621,15 +621,17 @@ TEST_CASE("replay games: played through the windows and watched to the end", "[.
     SECTION("rules changed in a loaded game") {
         std::mt19937 lot(seed);
         for (const bool none : {false, true}) {
+            // Loaded first: a game begun without any rule has no place for them before that (#1508).
             int changes = 0;
-            play_and_watch(none ? "changed-none" : "changed",
-                           new_game(data, folder, crowded, 1, none ? Ids{} : recommended, seed), data, folder, turns,
-                           seed, [&](Running& r, int turn) {
-                               if (turn % 5 == 3 && !r.session.game_end) {
-                                   change_rules(r, lot);
-                                   ++changes;
-                               }
-                           });
+            play_and_watch(
+                none ? "changed-none" : "changed",
+                save_and_load(new_game(data, folder, crowded, 1, none ? Ids{} : recommended, seed), data, folder, true),
+                data, folder, turns, seed, [&](Running& r, int turn) {
+                    if (turn % 5 == 3 && !r.session.game_end) {
+                        change_rules(r, lot);
+                        ++changes;
+                    }
+                });
             CHECK((turns < 4 || changes > 0));
         }
     }
