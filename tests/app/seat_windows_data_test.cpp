@@ -1064,3 +1064,94 @@ TEST_CASE("hotseat: the Remake's forecast on the fleet panel follows the languag
     }
     CHECK(seen > 0);
 }
+
+// Two people attack a treaty partner at two of his stars; at the second window the game is saved and loaded, or not.
+// Once per pair and turn the game asks whether to risk a war (docs/re/turn-sequence.md "A treaty partner").
+TEST_CASE(
+    "hotseat: the Remake asks once in a turn about a treaty partner, also over a load (#1467, needs MOO2_LBX_DIR)",
+    "[app][hotseat][battle-save][data]") {
+    const Given given;
+    constexpr std::size_t kTrade = 0x62F;
+    constexpr std::uint8_t kPartner = 2;
+    enum class Way : std::uint8_t { yes, no, other_human };
+    struct End {
+        std::vector<bool> asked{};  // at every target window: did the question come
+        app::ReplayBytes game{};
+    };
+    const auto play = [&](Way way, bool loads) {
+        auto t = given.open(given.made([way](save::SaveFile& g) {
+            prepare(g);
+            g.header.raw[kTacticalOff] = 1;
+            const std::uint16_t first = star_of(g, kPartner);
+            // Another star without a human's colony; whatever stands at the two belongs to the partner.
+            const auto at = [&g](const save::Colony& c) { return g.planets[c.planet].star; };
+            std::optional<std::uint16_t> second;
+            for (const save::Colony& c : g.colonies) {
+                if (c.used() && c.owner >= kPartner && at(c) != first && !second &&
+                    std::ranges::none_of(g.colonies, [&](const save::Colony& other) {
+                        return other.used() && other.owner < kPartner && at(other) == at(c);
+                    })) {
+                    second = at(c);
+                }
+            }
+            REQUIRE(second.has_value());
+            for (save::Colony& c : g.colonies) {
+                if (c.used() && (at(c) == first || at(c) == *second)) {
+                    c.owner = c.raw[0] = kPartner;
+                }
+            }
+            for (const std::size_t human : {std::size_t{0}, std::size_t{1}}) {
+                g.players[human].raw[kTreaty + kPartner] = g.players[kPartner].raw[kTreaty + human] = 0;
+                g.players[human].raw[kTrade + kPartner] = g.players[kPartner].raw[kTrade + human] = 1;
+            }
+            add_ships(g, kWarship, first, 0, 6);
+            add_ships(g, kWarship, *second, way == Way::other_human ? 1 : 0, 6);
+        }));
+        end_turns(*t, {0, 1});
+        End out;
+        for (int n = 0; n < 80 && t->shown() != "next-player" && t->shown() != "galaxy-map"; ++n) {
+            INFO("window " << n << " " << t->shown());
+            if (t->shown() != "battle-target") {
+                if (t->shown() == "colony-popup" || t->shown() == "monster-demand") {
+                    press(*t, ui::Key::escape);
+                } else {
+                    t->click({320, 300});
+                }
+                continue;
+            }
+            if (out.asked.size() == 1 && loads) {
+                const fs::path slot = t->session.save_dir / "SAVE10.omsave";
+                fs::remove(slot);
+                REQUIRE(app::write_auto_save(t->session).empty());
+                t = given.open(slot);
+                loads = false;
+                continue;  // two people: the call to the one who decides comes again
+            }
+            choose_target(*t);
+            out.asked.push_back(t->shown() == "confirm-box");
+            if (out.asked.back()) {
+                const bool no = way == Way::no && out.asked.size() == 1;
+                press(*t, ui::Key::character, no ? 'n' : 'y');
+                if (no) {
+                    REQUIRE(t->shown() == "battle-target");
+                    t->click({440, 352});  // no attack
+                }
+            }
+        }
+        CHECK((t->shown() == "next-player" || t->shown() == "galaxy-map"));
+        out.game = app::replay_image(*t->session.save);
+        std::fill_n(out.game.begin() + 0x04, 0x25, std::uint8_t{0});  // the name and the slot of the save
+        out.game[0x43] = 0;
+        return out;
+    };
+    for (const Way way : {Way::yes, Way::no, Way::other_human}) {
+        INFO("way " << static_cast<int>(way));
+        const End through = play(way, false);
+        REQUIRE(through.asked.size() >= 2);
+        CHECK(through.asked[0]);
+        CHECK(through.asked[1] == (way != Way::yes));
+        const End loaded = play(way, true);
+        CHECK(loaded.asked == through.asked);
+        CHECK((loaded.game == through.game));
+    }
+}
