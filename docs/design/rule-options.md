@@ -380,17 +380,22 @@ so there is never one below the other: `RulesWindowParts` is the working copy (r
 
 ### "Custom" is kept, and three places of the player's own (#1686, #1687, Remake only)
 
-- **"Custom"** is the last own choice. It is the state of the window after the last switch, in the list or in the Galaxy window, that is no preset. Picking a preset or a place does not
-  touch it, a click brings it back exactly. It is dark only as long as there never was one; a click then says how to get one.
+- **"Custom"** is the last own choice. It is the state of the window after the last switch, in the list or in the Galaxy window, that is no preset. Picking a preset or a place, storing
+  and emptying one do not touch it, a click brings it back exactly. It is dark only as long as there never was one; a click then says how to get one. What the settings file says about
+  it counts: after a place was loaded and accepted, `custom_rules = none` says that no own choice was made yet. Only a file of an older version says nothing; there it is the choice the
+  window opens with.
 - **"Preset 1" to "Preset 3"** below it: a click on an empty one stores what is set now, a click on a filled one sets it, a right click empties it (Ctrl + left click where one button has
   to do, #1601). The line at the bottom says which of these a click does and what it has done. A place is lit as long as exactly its rules are set; "Custom" is not lit then, unless it is the same.
-- **Kept with Accept,** like everything in the window; Cancel leaves the places as they were. From the settings they wait for the page's own Accept, too.
+- **Kept with Accept,** like everything in the window; Cancel leaves the places as they were. An Accept that ends in a box or a question (no room for the empires, the warning of a running
+  game) keeps nothing until it is really taken. From the settings they wait for the page's own Accept, too.
+- **Two windows at once:** F10 opens the settings over the Rules window of a new game. Each window writes only what the player has changed in it, and shows the rest as the settings have it now.
 - **In the settings file** `custom_rules` and `own_rules_1` to `own_rules_3`, in the words of the remembered choice below. So a stored preset takes in later repairs, a rule that is gone is
   left out, and one that came later is off and marked "new" when the set is picked. The words are written again only when the player changes the set: an older program does not lose what
   only a newer one knows.
 - **Running game:** a set changes the open rules, and the note says how many locked ones stay. "Custom" is there what the game had when the window opened; it does not touch the one of the
   next new game. The same for an imported save. **Campaign:** only what its author left open. A window that can only be read stores, sets and empties nothing.
 - **Classic** has none of it: "Custom" is only a state there, the window is as it was (`rules_windows_test.cpp`).
+- **All orders:** `tests/app/rules_walk_test.cpp` goes through every order of the player's steps up to a depth and long random ones, and compares window, settings and new game with a model.
 
 **Language and umlauts (#194)**: the window's own texts (and the registry's `name_de` / `help_de`) are UTF-8 in the
 source. The language is the comfort setting `language = auto|en|de` (settings file; default `auto` = that of the game data,

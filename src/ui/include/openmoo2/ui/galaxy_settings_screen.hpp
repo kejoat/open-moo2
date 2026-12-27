@@ -51,8 +51,10 @@ public:
                        std::function<void(const sim::EmpireRoom&)> keep);
     [[nodiscard]] const std::optional<sim::EmpireRoom>& empires() const noexcept { return room_; }
     // The button Rules (key R): `rules` gets the enabled ids and gives the Rules window, which takes the place of this
-    // one. `leave_word` = what the left button says there. Without it the button is dark.
-    void offer_rules(Accept rules, Bilingual leave_word);
+    // one. `leave_word` = what the left button says there. `changed` hears of every change at once. Without it the
+    // button is dark.
+    void offer_rules(Accept rules, Bilingual leave_word,
+                     std::function<void(const std::vector<std::string>&)> changed = {});
     // As RulesScreen::follow_language.
     void follow_language(std::function<Language()> now) { language_now_ = std::move(now); }
     [[nodiscard]] Language language() const noexcept { return language_; }
@@ -77,6 +79,7 @@ private:
     };
     [[nodiscard]] std::optional<Place> place_at(render::Point p) const noexcept;
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point p) const noexcept;
+    Transition answer(const InputEvent& event);
     Transition key(const InputEvent& event);
     Transition help_at(std::size_t setting) const;
     Transition done() const;
@@ -107,6 +110,7 @@ private:
     std::function<void(const sim::EmpireRoom&)> keep_{};
     Accept rules_{};
     Bilingual leave_word_{};
+    std::function<void(const std::vector<std::string>&)> changed_{};
 };
 
 // Layout (screen pixels), shared by the screen and the tests.

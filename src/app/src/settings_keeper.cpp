@@ -143,6 +143,10 @@ void note_options(ComfortSettings& stored, ComfortSettings& comfort, const GameO
     stored.game = comfort.game = values;
 }
 
+void note_own_rules(Session& session, ComfortSettings& stored, ComfortSettings& comfort, const OwnRuleSets& sets) {
+    stored.own_rules = comfort.own_rules = session.own_rules = sets;
+}
+
 void note_rules(Session& session, ComfortSettings& stored, ComfortSettings& comfort, bool classic,
                 const std::vector<std::string>& ids) {
     if (classic) {
