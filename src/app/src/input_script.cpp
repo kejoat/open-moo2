@@ -217,7 +217,7 @@ bool InputScript::closes_window() const noexcept {
 }
 
 bool InputScript::resizes_window() const noexcept {
-    return std::ranges::any_of(events, [](const ScriptedEvent& e) { return e.window.w > 0; });
+    return std::ranges::any_of(events, [](const ScriptedEvent& e) { return e.window.w > 0 || e.minimise.has_value(); });
 }
 
 // Reads the lines "at <tick> <command> ..."; a click becomes move, press and release.
@@ -286,6 +286,11 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
                 return fail("'ctrl' takes on or off");
             }
             se.ctrl = w[3] == "on";
+        } else if (cmd == "minimise") {
+            if (w.size() != 4 || (w[3] != "on" && w[3] != "off")) {
+                return fail("'minimise' takes on or off");
+            }
+            se.minimise = w[3] == "on";
         } else if (cmd == "click" || cmd == "press" || cmd == "release" || cmd == "move") {
             const bool with_button = cmd != "move";
             if (w.size() != 5 && !(with_button && w.size() == 6)) {
@@ -347,7 +352,7 @@ Expected<InputScript, std::string> parse_input_script(std::string_view text, std
         } else {
             return fail(std::format(
                 "unknown command '{}' (key, text, numlock, shift, ctrl, click, press, release, move, wheel, "
-                "window_click, close, window)",
+                "window_click, close, window, minimise)",
                 cmd));
         }
         if (!err.empty()) {

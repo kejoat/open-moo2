@@ -23,6 +23,7 @@
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/core/local_time.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/save/colonies_list.hpp"
@@ -61,13 +62,8 @@ constexpr std::int64_t kJokeStardate = 35024;
 // The computer's local date is 1 April.
 bool first_of_april() {
     const std::time_t now = std::time(nullptr);
-    std::tm local{};
-#ifdef _WIN32
-    const bool ok = localtime_s(&local, &now) == 0;
-#else
-    const bool ok = localtime_r(&now, &local) != nullptr;
-#endif
-    return ok && local.tm_mon == 3 && local.tm_mday == 1;
+    const std::optional<std::tm> local = local_time(now);
+    return local && local->tm_mon == 3 && local->tm_mday == 1;
 }
 
 // One story text of an archive; empty with a warning when unreadable.

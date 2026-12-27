@@ -309,7 +309,7 @@ int run_window(const ViewerOptions& o) {
         model.draw(canvas, palette);
         window.present(canvas, palette, window.layout(scaling));
         ++frame;
-        if (o.headless) {
+        if (o.headless || (!o.vsync && frames == 0)) {  // as in the game: a whole core would only draw
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
     }

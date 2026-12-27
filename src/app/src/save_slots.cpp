@@ -31,6 +31,7 @@
 #include "openmoo2/content/importer.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/folder_lock.hpp"
+#include "openmoo2/core/local_time.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
@@ -92,17 +93,11 @@ std::optional<SaveTime> file_time(const fs::path& file) {
     // Rounded to the nearest second so that the two clock reads never move the time below its minute.
     const std::time_t when = std::chrono::system_clock::to_time_t(
         std::chrono::round<std::chrono::seconds>(std::chrono::system_clock::now()) - age);
-    std::tm local{};
-#if defined(_WIN32)
-    if (localtime_s(&local, &when) != 0) {
+    const std::optional<std::tm> local = local_time(when);
+    if (!local) {
         return std::nullopt;
     }
-#else
-    if (localtime_r(&when, &local) == nullptr) {
-        return std::nullopt;
-    }
-#endif
-    return SaveTime{local.tm_year + 1900, local.tm_mon + 1, local.tm_mday, local.tm_hour, local.tm_min};
+    return SaveTime{local->tm_year + 1900, local->tm_mon + 1, local->tm_mday, local->tm_hour, local->tm_min};
 }
 
 std::string slot_file_name(int number, std::string_view suffix) {

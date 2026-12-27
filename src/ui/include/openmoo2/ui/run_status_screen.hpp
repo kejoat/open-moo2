@@ -29,6 +29,7 @@ public:
     Transition tick() override;
     [[nodiscard]] bool stops_at_any_press() const override { return true; }
     void draw(Surface& surface) override;
+    void pass_unseen() override { drawn_ = true; }  // nobody to show the box to: the run goes on
 
     [[nodiscard]] const std::string& title() const noexcept { return title_; }
     [[nodiscard]] const std::string& text() const noexcept { return text_; }

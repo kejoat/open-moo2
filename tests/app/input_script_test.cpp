@@ -187,6 +187,16 @@ TEST_CASE("input script: window gives the window another size (#625)", "[app][in
     }
 }
 
+TEST_CASE("input script: minimise hides the window and brings it back (#1852)", "[app][input-script]") {
+    const auto s = app::parse_input_script("at 2 minimise on\nat 9 minimise off\n", "s.txt");
+    REQUIRE(s);
+    REQUIRE(s->events.size() == 2);
+    CHECK(s->events[0].minimise == std::optional{true});
+    CHECK(s->events[1].minimise == std::optional{false});
+    CHECK(s->resizes_window());  // only in runs without a visible window
+    CHECK(error_of("at 1 minimise\n") == "s.txt:1: 'minimise' takes on or off");
+}
+
 TEST_CASE("input script: a missing file is an error naming it", "[app][input-script]") {
     const auto r = app::load_input_script("no-such-script.txt");
     REQUIRE_FALSE(r);
