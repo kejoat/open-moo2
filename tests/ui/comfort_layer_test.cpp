@@ -4,6 +4,8 @@
 #include "openmoo2/ui/comfort_layer.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <optional>
+#include <string>
 #include <vector>
 
 using namespace openmoo2;
@@ -105,4 +107,37 @@ TEST_CASE("comfort layer: a tooltip waits for the pointer to rest and leaves wit
         layer.tick();
     }
     CHECK(layer.shown_message().empty());
+}
+
+// F11, a dragged edge or a setting: the pointer rests, but the picture under it is another one (#1554).
+TEST_CASE("comfort layer: a tooltip goes when the picture lies in the window in another way", "[ui][comforts]") {
+    ui::ComfortLayer layer;
+    layer.set_source([](render::Point at) { return at.x < 300 ? std::string{"left"} : std::string{}; });
+    const auto rest = [&layer] {
+        for (int i = 0; i < 2 * ui::kTooltipDelayTicks; ++i) {
+            layer.tick();
+        }
+    };
+    layer.pointer({100, 50});
+    rest();
+    REQUIRE(layer.shown_tooltip() == "left");
+    // A setting: it stays away until the pointer moves.
+    layer.picture_moved(std::nullopt);
+    CHECK(layer.shown_tooltip().empty());
+    rest();
+    CHECK(layer.shown_tooltip().empty());
+    layer.pointer({101, 50});
+    rest();
+    CHECK(layer.shown_tooltip() == "left");
+    // Another window: it comes again after the usual rest, also where the pointer points to the same dot as before.
+    for (const render::Point at : {render::Point{150, 80}, render::Point{150, 80}}) {
+        layer.picture_moved(at);
+        CHECK(layer.shown_tooltip().empty());
+        rest();
+        CHECK(layer.shown_tooltip() == "left");
+    }
+    // Or not, where the pointer points to something else now.
+    layer.picture_moved(render::Point{400, 80});
+    rest();
+    CHECK(layer.shown_tooltip().empty());
 }

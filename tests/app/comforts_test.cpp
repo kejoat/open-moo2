@@ -8,7 +8,6 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
-#include <optional>
 #include <string>
 
 #include "../save/synthetic_save.hpp"
@@ -509,57 +508,4 @@ TEST_CASE("app: the tip of a battle comes once and is not closed by the key that
         CHECK_FALSE(f.tip_open());
         CHECK(f.told == 0);
     }
-}
-
-TEST_CASE("app: a tooltip goes when the picture lies in the window in another way (#1554)", "[app][comforts]") {
-    Game g;
-    setup(g, "openmoo2-comforts-tooltip");
-    auto map = app::open_galaxy_map(g.options, g.session);
-    REQUIRE(map.has_value());
-    g.session.language = Language::english;
-    ComfortSettings settings;
-    ui::ScreenStack stack;
-    stack.push(std::move(*map));
-    app::Comforts comforts(g.options, g.session, stack, settings);
-    const auto rest = [&] {
-        for (int n = 0; n < ui::kTooltipDelayTicks + 5; ++n) {
-            stack.tick();
-            comforts.tick();
-        }
-    };
-    const auto move = [&](render::Point at) {
-        ui::InputEvent e;
-        e.type = ui::InputEvent::Type::mouse_move;
-        e.pos = at;
-        CHECK_FALSE(comforts.mouse(e));
-    };
-    rest();  // the map has faded in
-    // Somewhere on the panel at the right.
-    std::optional<render::Point> found;
-    for (std::int32_t y = 20; y < 460 && !found; y += 20) {
-        move({590, y});
-        rest();
-        if (!comforts.layer().shown_tooltip().empty()) {
-            found = render::Point{590, y};
-        }
-    }
-    REQUIRE(found);
-    // A setting: it goes and stays away until the pointer moves.
-    comforts.picture_moved(std::nullopt);
-    CHECK(comforts.layer().shown_tooltip().empty());
-    rest();
-    CHECK(comforts.layer().shown_tooltip().empty());
-    move({found->x + 1, found->y});
-    rest();
-    CHECK_FALSE(comforts.layer().shown_tooltip().empty());
-    // Another window: the resting pointer points to another dot, and the tooltip comes again there.
-    comforts.picture_moved(render::Point{found->x + 2, found->y});
-    CHECK(comforts.layer().shown_tooltip().empty());
-    rest();
-    CHECK_FALSE(comforts.layer().shown_tooltip().empty());
-    // Nothing comes with the switch off.
-    settings.comforts.tooltips = false;
-    comforts.picture_moved(found);
-    rest();
-    CHECK(comforts.layer().shown_tooltip().empty());
 }

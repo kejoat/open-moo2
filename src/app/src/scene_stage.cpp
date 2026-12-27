@@ -136,7 +136,11 @@ SceneArea scene_area(const render::Presentation& p, render::Size window, render:
                       std::max(static_cast<std::int32_t>(std::lround(out.place.h * part)), 1)};
     const render::Point origin = picture_origin(p.logical, picture);
     out.frame.scale = part * p.dest.h / p.logical.h;
-    out.frame.left = ((p.dest.x - out.place.x) * part) + (origin.x * out.frame.scale);
+    // The place is a whole number of pixels, so across it a dot can be a little wider than it is high: over a small
+    // picture that adds up to some pixels. The middle of the screen stands where the pointer has it (#1551).
+    const double middle = origin.x + (picture.w / 2.0);
+    out.frame.left =
+        ((p.dest.x - out.place.x + (middle * p.dest.w / p.logical.w)) * part) - (picture.w / 2.0 * out.frame.scale);
     out.frame.top = ((p.dest.y - out.place.y) * part) + (origin.y * out.frame.scale);
     return out;
 }

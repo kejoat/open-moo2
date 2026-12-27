@@ -73,6 +73,9 @@ public:
     void pointer(render::Point at);
     // A click, a key or another screen: the tooltip goes away until the pointer moves and rests again.
     void hide_tooltip() noexcept;
+    // The picture lies in the window in another way: the tooltip goes, its place was one of the old picture. `at`: what
+    // the resting pointer points to now; there it comes again.
+    void picture_moved(std::optional<render::Point> at);
     // The player goes on: the message goes away too.
     void dismiss() noexcept;
     void tick();
