@@ -156,6 +156,9 @@ void EditorScreen::draw_map(NativePainter& painter, render::Rect area, bool plac
                                      : area.h < kLargestMap          ? std::size_t{1}
                                                                      : std::size_t{2},
                            .sky = console_};
+    if (console_) {
+        draw_sky(stars, area);
+    }
     draw_star_map(stars, art_->stars, galaxy, area, names, look);
     // The place that is open, and the star the keys or the pointer are at.
     const auto mark = [&](int star) {

@@ -144,7 +144,8 @@ OwnStep own_step(render::Size area, const Options& options, Widescreen setting, 
     // Too small for it: as large as everything else. Finer than there is: the finest.
     const std::ptrdiff_t first = found != sizes.end() ? found - sizes.begin() : chosen > 0 ? std::ssize(sizes) - 1 : 0;
     const std::ptrdiff_t place = std::clamp<std::ptrdiff_t>(first + wanted.finer, 0, std::ssize(sizes) - 1);
-    return {sizes[static_cast<std::size_t>(place)], place > 0, place + 1 < std::ssize(sizes)};
+    return {sizes[static_cast<std::size_t>(place)], place > 0, place + 1 < std::ssize(sizes),
+            static_cast<int>(place - first)};
 }
 
 std::int32_t box_factor(render::Size area, const Options& options, Widescreen setting, int picture_size) noexcept {

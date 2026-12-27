@@ -42,7 +42,7 @@ public:
     [[nodiscard]] std::optional<ui::OwnSize> own_size() const override {
         return own_ ? std::optional{kWanted} : std::nullopt;
     }
-    void own_size_room(bool larger, bool finer) override { room = {larger, finer}; }
+    void own_size_room(bool larger, bool finer, std::int32_t /*steps*/) override { room = {larger, finer}; }
     ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::pop(); }
     void draw(ui::Surface& /*surface*/) override {}
     std::array<bool, 2> room{};
@@ -81,8 +81,8 @@ TEST_CASE("size of its own: the player makes it larger and finer, up to the ends
     };
     // Steps 3 and 2 of this window, 1 has too many dots; "fill" lies at 3 there, a whole number.
     CHECK(at(0) == app::OwnStep{2, true, false});
-    CHECK(at(-1) == app::OwnStep{3, false, true});
-    CHECK(at(-9) == app::OwnStep{3, false, true});
+    CHECK(at(-1) == app::OwnStep{3, false, true, -1});
+    CHECK(at(-9) == app::OwnStep{3, false, true, -1});  // more than there are: the number says how many count
     CHECK(at(9) == app::OwnStep{2, true, false});
     // The size chosen in the settings counts here, too.
     CHECK(at(0, 3) == app::OwnStep{3, false, true});
@@ -92,7 +92,7 @@ TEST_CASE("size of its own: the player makes it larger and finer, up to the ends
         return app::own_step({1280, 720}, options(), Widescreen::fill, 0, {ui::kConsoleLeast, finer});
     };
     CHECK(small(0) == app::OwnStep{1, true, false});
-    CHECK(small(-1) == app::OwnStep{0, false, true});
+    CHECK(small(-1) == app::OwnStep{0, false, true, -1});
 }
 
 TEST_CASE("size of its own: none in Classic and with a canvas from the command line", "[app][wide][console][classic]") {
@@ -117,7 +117,7 @@ TEST_CASE("size of its own: the screens below keep their canvas", "[app][wide][c
     REQUIRE(stack.own_size() == kWanted);
     // As the app does it: the whole window for this page, and the word that both sizes are left.
     stack.set_canvas({1720, 720}, {.now = true, .other_canvases = true, .automatic = {1148, 480}});
-    stack.own_size_room(true, true);
+    stack.own_size_room(true, true, 0);
     CHECK(stack.picture_size() == render::Size{1720, 720});
     CHECK(own.canvas_width() == 1720);
     CHECK((own.room[0] && own.room[1]));

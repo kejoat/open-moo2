@@ -5954,7 +5954,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
              .other_canvases = (comfort.picture_size > 0 || own) && wide,
              .automatic = wide_canvas(options, comfort.widescreen, at_scale(false, 0))});
         if (laid_for.own) {
-            stack.own_size_room(laid_for.own->larger, laid_for.own->finer);
+            stack.own_size_room(laid_for.own->larger, laid_for.own->finer, laid_for.own->steps);
         }
         if (logged_stage != now.logical) {
             logged_stage = now.logical;

@@ -132,7 +132,7 @@ public:
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kConsoleLargest; }
     [[nodiscard]] bool shows_more(render::Size /*canvas*/, render::Size /*than*/) const override { return console_; }
     [[nodiscard]] std::optional<OwnSize> own_size() const override;
-    void own_size_room(bool larger, bool finer) override { size_room_ = {larger, finer}; }
+    void own_size_room(bool larger, bool finer, std::int32_t steps) override;
     [[nodiscard]] bool takes_text() const noexcept override;
     [[nodiscard]] bool takes_umlauts() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
@@ -205,6 +205,8 @@ private:
     void show_view(ConsoleView view);
     void next_view(int by);
     void to_the_map();  // where the canvas shows one thing at a time: a star is asked for
+    void canvas_changed() override;
+    void keep_in_sight();  // the keys never stand on what this page does not show now
     [[nodiscard]] Transition change_screen(EditorPage page);  // between the guide and the page "console"
     // Where the parts of the page are that both have.
     [[nodiscard]] editor_places::Places places() const;
@@ -258,11 +260,13 @@ private:
     void draw_map(NativePainter& painter, render::Rect area, bool places);
     // Of the page "console" (editor_console_draw.cpp).
     void draw_console(Surface& surface);
-    void draw_goals(NativePainter& painter, const editor_places::Places& at);
+    void draw_sky(NativePainter& painter, render::Rect area);
+    void draw_goals(NativePainter& painter, NativePainter& metal, const editor_places::Places& at);
     void draw_open_field(NativePainter& painter, const editor_places::Places& at);
     void draw_area(NativePainter& painter, const editor_places::Places& at);
     void draw_console_status(NativePainter& painter, const editor_places::Places& at);
-    void draw_console_spot(NativePainter& painter, const editor_places::Places& at, const Spot& spot);
+    void draw_console_spot(NativePainter& painter, NativePainter& metal, const editor_places::Places& at,
+                           const Spot& spot);
     void draw_console_frame(Surface& surface, NativePainter& painter, const editor_places::Places& at);
     [[nodiscard]] std::string field_words() const;  // what the open field asks, or the star under the pointer
     [[nodiscard]] std::string lamp_words() const;   // whether everything is saved
@@ -278,8 +282,10 @@ private:
     Host host_;
     bool console_ = false;             // this screen shows the page "console", for as long as it is open
     std::array<bool, 2> size_room_{};  // a larger and a finer size are left
-    struct FramePicture;               // the frame as it was put together last
+    struct FramePicture;               // the frame and the star field as they were put together last
     std::shared_ptr<FramePicture> picture_{};
+    struct Sky;
+    std::shared_ptr<Sky> sky_{};
     Heard heard_{};
     bool keys_ = false;          // the last input was a key: the map shows its star, a goal its field
     std::optional<int> held_{};  // the button that is held down

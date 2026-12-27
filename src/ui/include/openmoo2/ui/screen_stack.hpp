@@ -132,7 +132,7 @@ public:
     [[nodiscard]] bool fills_height() const noexcept;
     // The size of its own that this screen asks for (Screen::own_size), and what the window leaves it.
     [[nodiscard]] std::optional<OwnSize> own_size() const;
-    void own_size_room(bool larger, bool finer);
+    void own_size_room(bool larger, bool finer, std::int32_t steps);
     // Widescreen: how large a canvas a wide screen can have (even columns, at least 640x480 = the original's screen,
     // the default). May change at any time, e.g. with the window.
     void set_canvas(render::Size canvas) { set_canvas(canvas, {}); }
