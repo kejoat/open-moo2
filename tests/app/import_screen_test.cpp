@@ -514,6 +514,8 @@ TEST_CASE("import screen: every text fits its box in both languages", "[app][fir
             const auto lines = render::plain_wrap(words, layout::kDetail.w - 16, layout::kBodyScale);
             INFO(words);
             CHECK(static_cast<std::int32_t>(lines.size()) <= layout::kDetailLines);
+            // What the box draws (#1843): the number above had drifted from it.
+            CHECK((layout::kDetail.h - 12) / layout::kBodyLine >= layout::kDetailLines);
             CHECK_FALSE(app::entry_status(s, language).empty());
             CHECK(render::plain_text_width(app::entry_status(s, language) + " - " + s.detection.edition_label,
                                            layout::kBodyScale) < 2000);  // the row cuts it in the middle

@@ -126,7 +126,14 @@ std::int32_t EditorScreen::lines(NativePainter& painter, const TextLook& look, r
         heard_(text, all.size() > most ? width + 1 : width, width);
     }
     for (std::size_t i = 0; i < std::min(all.size(), most); ++i) {
-        painter.line(look, {at.x, at.y + static_cast<std::int32_t>(i) * pitch}, all[i]);
+        std::string line = all[i];
+        if (i + 1 == most && all.size() > most) {  // dots say that the text goes on (#1843)
+            while (!line.empty() && painter.line_width(look, line + " ...") > width) {
+                line.pop_back();
+            }
+            line += " ...";
+        }
+        painter.line(look, {at.x, at.y + static_cast<std::int32_t>(i) * pitch}, line);
     }
     return at.y + static_cast<std::int32_t>(std::min(all.size(), most)) * pitch;
 }
