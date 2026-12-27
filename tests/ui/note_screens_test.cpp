@@ -266,3 +266,35 @@ TEST_CASE("note editor: a long text scrolls with the cursor, and the mouse finds
     f.key(ui::Key::del);
     CHECK(note.note().text.size() < 13);
 }
+
+TEST_CASE("note editor: a word longer than a line, and a marking that lost its release", "[ui][notes][text-edit]") {
+    test::FieldStack f(false);
+    auto& note = f.open<ui::NoteEditScreen>(letters(), Language::english, "Alnor", MapNote{.star = 3}, false,
+                                            ui::NoteEditScreen::Done{});
+    f.clipboard = std::string(200, 'a');
+    f.ctrl('v');
+    f.key(ui::Key::home, false, true);
+    f.key(ui::Key::end);
+    f.type("1");  // before the last sign of the first line
+    const std::size_t line = note.note().text.find('1') + 1;
+    REQUIRE(line > 20);
+    REQUIRE(line < 100);
+    f.key(ui::Key::backspace);
+    // Up from the end of the second line stays in the first one, at its end.
+    f.key(ui::Key::down);
+    f.key(ui::Key::end);
+    f.key(ui::Key::up);
+    f.type("2");
+    CHECK(note.note().text.find('2') + 1 == line);
+    f.key(ui::Key::backspace);
+    // A click behind the first line belongs to it, too.
+    const render::Point first{ui::kNotePanel.at.x + 97,
+                              ui::note_sign_rect(kNoteSignCount - 1).y + 2 * ui::note_sign_rect(0).h + 5};
+    f.click({ui::kNotePanel.rect().x + ui::kNotePanel.rect().w - 34, first.y});
+    f.type("3");
+    CHECK(note.note().text.find('3') + 1 == line);
+    f.key(ui::Key::backspace);
+    f.lose_release(first, {first.x + 70, first.y});
+    f.type("x");
+    CHECK(note.note().text == "x" + std::string(200, 'a'));
+}

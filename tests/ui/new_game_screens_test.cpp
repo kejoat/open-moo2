@@ -1411,3 +1411,46 @@ TEST_CASE("name of an own race: Classic types at the end only", "[ui][newgame][t
     f.stack.tick();
     CHECK_FALSE(sheet.state().cursor_on);  // the original shows none
 }
+
+TEST_CASE("name boxes: a marking ends when another window opens, and a ruler's name fits its save",
+          "[ui][newgame][text-edit]") {
+    const auto take = [](const std::string&) { return ui::Transition::stay(); };
+    {
+        test::FieldStack f(false);
+        auto& box = f.open<ui::RulerNameScreen>(ruler_art(), "Abc", take);
+        const render::Point left{ui::kRulerNameAt.x, ui::kRulerNameAt.y + 5};
+        f.lose_release(left, {left.x + 24, left.y});
+        f.type("x");
+        CHECK(box.state().name == "xAbc");
+    }
+    {
+        test::FieldStack f(false);
+        auto& box = f.open<ui::HomeStarPromptScreen>(prompt_art(), "Abc", take);
+        const render::Point left{ui::kHomePromptNameAt.x, ui::kHomePromptNameAt.y + 5};
+        f.lose_release(left, {left.x + 24, left.y});
+        f.type("x");
+        CHECK(box.state().name == "xAbc");
+    }
+    {
+        test::FieldStack f(false);
+        auto& sheet = f.open<ui::CustomRaceScreen>(
+            custom_art(), sim::CustomRace{}, [](const auto&, const std::string&) { return ui::Transition::stay(); });
+        const std::string before = sheet.state().name;
+        const render::Point left{ui::kCustomNameAt.x, ui::kCustomNameField.y + 5};
+        f.lose_release(left, {left.x + 60, left.y});
+        f.type("x");
+        CHECK(sheet.state().name == "x" + before);
+    }
+    // Letters one pixel wide: the width would let 103 of them in, the save keeps 19 (#1459).
+    auto narrow = std::make_shared<ui::RulerNameArt>(*ruler_art());
+    auto fonts = std::make_shared<render::FontSet>();
+    fonts->faces[3].advance.fill(1);
+    narrow->fonts = fonts;
+    for (const bool classic : {false, true}) {
+        test::FieldStack f(classic);
+        auto& box = f.open<ui::RulerNameScreen>(narrow, "", take);
+        box.set_original_field(classic);
+        f.type(std::string(40, 'i'));
+        CHECK(box.state().name.size() == (classic ? 40U : 19U));
+    }
+}

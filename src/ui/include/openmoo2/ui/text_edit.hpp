@@ -84,6 +84,8 @@ public:
     // byte under a point. True when the event was the field's.
     bool mouse(const InputEvent& event, const render::Rect& field, const std::string& text,
                const std::function<std::size_t(render::Point)>& place);
+    // Another screen opens over the field and gets the release of the button (Screen::other_opens).
+    void end_drag() noexcept { dragging_ = false; }
     // The cursor goes to byte `at`; with `mark` the marking follows it.
     void put(const std::string& text, std::size_t at, bool mark);
 
@@ -123,6 +125,9 @@ struct TextLine {
     friend bool operator==(const TextLine&, const TextLine&) = default;
 };
 [[nodiscard]] std::vector<TextLine> text_lines(std::string_view text, std::int32_t room, const TextWidth& width);
+// The last place that still belongs to a line: before its last sign when the line is cut inside a word, because the end
+// of such a line is the beginning of the next one.
+[[nodiscard]] std::size_t last_place(std::string_view text, const TextLine& line) noexcept;
 // The line the cursor stands in.
 [[nodiscard]] std::size_t line_of(const std::vector<TextLine>& lines, std::size_t cursor) noexcept;
 
