@@ -1,15 +1,15 @@
 # Network play: what our turn needs now, the steps, the first playable one (issue #23)
 
-Status 2026-12-24: **a plan; no part of network play is built.** What is decided stands in [`network-play.md`](network-play.md) (S16, S46 to S48, S50 to S53, S66, S96 to S98) and is not
+Status 2026-12-27: **a plan; only step 0 is built (#1460), which needs no network.** What is decided stands in [`network-play.md`](network-play.md) (S16, S46 to S48, S50 to S53, S66, S96 to S98) and is not
 repeated or changed here. This page fills the gap between those decisions and the first line of code. Everything not marked "decided" is a proposal until the owner has said yes.
-It was made by reading the code (commit 70d4a337b, all line numbers are of that state); nothing was built or run. Remake only: Classic keeps the notice it shows today.
+It was made on 2026-12-24 by reading the code (commit 70d4a337b, line numbers are of that state); rows 1, 2, 3 and 9 of section 2 were checked again on 2026-12-27. Remake only: Classic keeps the notice it shows today.
 
 In short:
 
 - **A network game is a hotseat game whose chairs stand at other computers.** The host runs the hotseat of today; the others get a copy of the game in which everything they may not know is blank, and
   send orders in the text form that exists.
-- Because one computer decides (S46), two computers never have to calculate the same turn. But ten places make the result depend on personal settings, on the player's data or on who presses TURN last. Some of them
-  disturb recordings and hotseat today and are cheap to repair now.
+- Because one computer decides (S46), two computers never have to calculate the same turn. But ten places made the result depend on personal settings, on the player's data or on who presses TURN last. Those that
+  disturbed recordings and hotseat are repaired (rows 1 to 3 of section 2).
 - **The first playable step:** two people play a whole game over a direct connection, one after the other, battles calculated by the computer.
 - The largest single piece is the player's copy, the second largest the battle screen. Both are tested without people, the first one even without data of the game.
 
@@ -22,7 +22,7 @@ In short:
 | **S47** turns at different times and live | hotseat: any order of the humans, a mark for who is done, a save at any moment, his windows wait for each | more than one human at work at once: the game has **one** current player, and the owner marks of the stars are those of whoever sits there (`sim/src/turn.cpp:2904`, `take_seat`) |
 | **S48** short codes, the project's server passes data on | nothing | all of it (steps 4 and 10) |
 | **S50** battles live, with or without a time limit, or all calculated; save and leave | calculated: the rule "Tactical Combat off" exists and works with several humans. Saving: the turn is written down as answers and moves and played again (`app/turn_record.hpp`, section `TURN`, [`battle-save.md`](battle-save.md)). AUTO for each side, also switched off again | a limit of time; the battle screen steps the battle itself (`app/src/turn_run.cpp:878`), so a second computer cannot watch it yet |
-| **S51** same version, rules, mods | a number of the rule tables (`rules_hash`), the list of options, both in every save; a recording is refused when they differ (`app/src/replay_player.cpp:53`) | loading a save does not compare them ([mods plan](https://github.com/kejoat/open-moo2/blob/h-plan-mods/docs/design/mods.md), step 0). The version is only `1.2.3`: two builds between two releases have the same one |
+| **S51** same version, rules, mods | a number of the rule tables (`rules_hash`), the list of options, both in every save; a recording is refused when they differ (`app/src/replay_player.cpp:53`) | loading a save does not compare them ([mods plan](https://github.com/kejoat/open-moo2/blob/h-plan-mods/docs/design/mods.md), step 0). The build stands beside the version (#943, `core/version.hpp`) |
 | **S52** one interface each for finding and connecting | nothing | a module `net` between `ui` and `app` (`scripts/ci/check_layers.py`, table `LAYERS`) |
 | **S53** encrypted, hint about addresses | nothing | comes with the library (section 9), which leaves one gap: who is at the other end |
 | **S66** GameNetworkingSockets | our pinned package list offers 1.6.1 | trial with a security check and a report to the owner before it is added |
@@ -42,15 +42,15 @@ What is left. "Now" = before the first public version, because recordings, hotse
 
 | # | Place | What differs | Who notices today | Proposal | When |
 |---|---|---|---|---|---|
-| 1 | `sim/src/turn.cpp:549`, `:1068`, `:1797`; `sim/src/battles.cpp:814`; `sim/src/ai_power.cpp:52`; `sim/src/tactical_setup.cpp:884` | **who ended the turn last, or was asked for a target last.** When a computer player designs ships, costs and room of the weapons are worked out with that human's technologies and government; and in a battle his ships stand on the left | hotseat: the same orders give another game when the other one presses TURN last | Remake: a switch, the designing empire's own technologies count; sides by attacker and defender; the current player is set to the first living human before the turn | now |
-| 2 | `app/src/turn_reports.cpp:278`, `sim/src/turn_reports.cpp:163` | the personal setting "news of events": on = one random number more for each story | two players with the same save go on differently | always draw, only show or not | now |
-| 3 | `app/src/app.cpp:2761` to `:2766`; `sim/src/tactical_setup.cpp:1143` | personal settings that count in battles: **ship initiative** (another order of the ships), missile warning, fast animations | the same | initiative becomes a rule of the game, chosen at the start; the missile warning belongs to the side that switched it; speed must not count (`fix.combat.screen_independent_rules` and `fix.combat.explosion_draws` on in every network game) | initiative now; the rest with step 9 |
+| 1 | `Events::pick_star_owned`, `Ai::sync_design`, `with_ship_design`, `set_up_economy`, `BattleSearch::run` | **who ended the turn last, or was asked for a target last** | nobody in a new game of the Remake | **done:** each empire designs by its own technologies (`fix.design.own_prices`, #938), a refit is valued with its owner's (`fix.design.refit_value`, #999), the attacker stands on the left and a changed treaty is told to all (`TurnState::people_equal`, #938, #598), events at a star do not ask whose map it is (`fix.turn.order_of_people`, #1460) | done |
+| 2 | `collect_turn_reports` | the personal setting "news of events" | nobody in the Remake | **done:** always drawn, only shown or not (#939) | done |
+| 3 | `app/moved_settings.hpp`, `sim/src/tactical_setup.cpp` | personal settings that count in battles: ship initiative, missile warning, fast animations | whoever leaves out the repairs of the last column | **done:** initiative is a rule of each game (`opt.combat.ship_initiative`, #940); missile warning and speed do not count with `fix.combat.screen_independent_rules` (#940, #744), which has to be on in every network game, as `fix.combat.explosion_draws` | done |
 | 4 | `app/src/turn_reports.cpp:48`, `:358` | **the date of the computer**: on 1 April one message more, in the local time zone | a turn at midnight | the computer that decides asks once, the others get the message | with step 2 |
 | 5 | `app/src/game_inputs.cpp:188` (`fill_effect_pictures`), `:172` (`fill_nebulae`) | sizes of the explosion pictures and the cells of the nebulae come from the player's **data files** and count in battles and travel | another edition or changed files | a number over exactly these values goes into the list that is compared (section 4); the host's count | step 3 |
 | 6 | `app/src/game_inputs.cpp:98`, `:149` | **words of the data** are written into the game: names of ships, monsters, designs, titles of leaders. A check number over a whole game differs by language | recordings refuse data of another language (`app/src/replay_player.cpp:78`) | names are left out of every check number, as the battle's does (`app/src/turn_run.cpp:79`); a mixed game shows such names in the host's language | step 1 |
 | 7 | `sim/src/turn_windows.cpp:147`, `sim/commands.hpp:177` | **how many wordings** a message has in the player's data is part of the order "read", and that many are drawn from | another edition or language draws otherwise | allowed as it is while one computer decides; a guest's number is never used, the host takes its own | step 2 |
 | 8 | `app/src/app.cpp:661` (`invader_prices`), `:2730` (`council_winner`) | two values live only in the program's memory, unless `fix.invaders.tables_in_save` is on | a game that is loaded goes on differently from one that is not | that fix is on in every network game; the second value only occurs with one human | step 5 |
-| 9 | `app/src/hotseat.cpp:153`, `app/src/turn_reports.cpp:256` | **sitting down is no order**, but draws random numbers and changes marks. The order in which people sit down changes the game | nobody, one computer | right for one computer that decides; but the list of orders alone never gives the game again, so nothing may be built on that | known |
+| 9 | `app::take_seat` | **sitting down is no order**, but changes marks. The news draw no luck of the game any more (`fix.turn.order_of_people`). **Left: orders that draw** (talks, a technology out of a scrapped ship, a message read) take from one common luck, so what they bring depends on which of two people gives such an order first | nobody, one computer | right for one computer that decides: who comes first at the host is first. Luck of his own for each person would need a new value in the save; not before step 6 | with step 6, if at all |
 | 10 | `save/src/remake_save.cpp:1094` (#670) | **the list of orders loses its oldest lines** in a very long game | whoever believes it is whole (task 700) | the network never uses it as the truth: the game itself is sent, orders carry numbers of their own | known |
 
 Two more, seen on the way: an audience asks "what would you say" without the game's bug fixes (`app.cpp:3131`, `:3157`, `:3167`; also `:1584`, `:3542`), while the order counts with them. No difference in what the player sees was found; in
@@ -108,7 +108,7 @@ One list for each player, one function that compares two of them and says in wor
 
 | Entry | Differs: |
 |---|---|
-| version **and build** (short number of the commit, new) | refused, both named |
+| version **and build** (short number of the commit) | refused, both named |
 | base rules, `rules_hash`, options; with mods the changed numbers from the host | the host's count and are shown; a program that cannot apply them is refused |
 | every switched-on mod and the campaign: id, version, check number of the file | refused, "... has 1.1.0, needed is 1.2.0"; no file is sent |
 | number of the data that count in the rules (row 5) | allowed; one line says that the turns shown for a journey may be one off, the host's count |
@@ -139,7 +139,7 @@ S = up to a day, M = a few days, L = a week or more of agent work. Each one is o
 
 | # | Step | Afterwards | Size | Needs |
 |---|---|---|---|---|
-| 0 | **The turn knows no chair:** rows 1, 2 and 3 (initiative) of section 2; a build number beside the version | hotseat is fair, recordings and saves are ready; useful without any network | M | nothing; **before the first public version** |
+| 0 | **The turn knows no chair:** rows 1, 2 and 3 of section 2; a build number beside the version. **Done** (#938, #939, #940, #943, #999, #1460) | hotseat is fair, recordings and saves are ready; useful without any network | M | nothing |
 | 1 | **The player's copy** with its list of fields and its tests | proof that nobody sees more than he may; hotseat and scripts can use it | M | 0 |
 | 2 | **One door**, two programs' worth of session inside one program, no network | a hotseat game played through copies and messages ends in the same bytes | M to L | 1 |
 | 3 | **Messages:** sizes, numbers, the compared list, reader tested with random data; module `net` with the two interfaces of S52 | everything that can be tested without a line is tested | M | 2 |
@@ -154,8 +154,8 @@ S = up to a day, M = a few days, L = a week or more of agent work. Each one is o
 | 12 | **The project's server:** list of open games, then games it calculates itself | strangers find each other; no player has to stay online | L | 10, 11 |
 | 13 | Mods and campaigns in the compared list | S51 is whole | S | 3, the common file of the sister plans |
 
-**Order:** 0 soon and alone. 1, 2, 3 one after the other, 4 beside them. After 5 two agents can work at once: 6 and 9 (live), 8, 10 and 11 (different times), so that neither kind waits for the other (S47). 7 before anything goes to players.
-Network play stays behind the game and its faults (S16: low priority); only step 0 has a date.
+**Order:** 0 is done. 1, 2, 3 one after the other, 4 beside them. After 5 two agents can work at once: 6 and 9 (live), 8, 10 and 11 (different times), so that neither kind waits for the other (S47). 7 before anything goes to players.
+Network play stays behind the game and its faults (S16: low priority).
 
 **The first line of code after step 0** is `save::copy_for` and its first test: a new game of two humans, 12 turns, the map of the copy equals the map of the game. No window, no line, no data of the game.
 
@@ -186,8 +186,9 @@ automatic save, Ben's program says "the game went back to turn 33"); Windows ask
 
 ## 8. The other steps
 
-**0. The turn knows no chair.** The Remake's hotseat gets two switches (fix register: one for the technologies the computer players' designs are paid with, one for the sides of a battle); recorded cases of Classic stay equal. Ship initiative moves from the settings to the options of a new game;
-old saves take the setting once. *Tests:* the same orders, each human last once: the same bytes; every personal setting switched: the same bytes after 50 turns.
+**0. The turn knows no chair.** Done. `tests/app/same_game_test.cpp` plays 50 turns with three people, each giving his orders right after sitting down, in all six orders, in another order every turn and with other personal settings for each:
+the same bytes. Classic and games begun before keep the original's way, because every repair is a switch of the game. In two of the repairs there is something to know for later: the switches have to be on in every network game (rows 1 and 3), and
+row 9 names what still depends on who is first.
 
 **1. The player's copy.** *Tests:* every view of `save/*.hpp` made from the copy equals the one made from the game, for every human, over long games without data and over all recorded hotseat saves; **twin worlds:** two games that differ only in what the other one did
 in secret give the same copy, byte for byte; each byte of the game changed once that is not on the list: the copy stays the same. *What can go wrong:* a number of a slot tells how many ships exist; the copy cuts the
