@@ -17,8 +17,8 @@ namespace openmoo2::app {
 // True for a start by a person that may be asked: no script, no screenshots, nothing opened directly.
 [[nodiscard]] bool tutorial_may_offer(const Options& options, bool classic);
 
-// The words of the question, UTF-8.
-[[nodiscard]] std::string tutorial_offer_text(bool german);
+// The words of the question with the player's key for the list of keys, UTF-8.
+[[nodiscard]] std::string tutorial_offer_text(bool german, const KeyBindings& keys);
 
 class TutorialOffer {
 public:

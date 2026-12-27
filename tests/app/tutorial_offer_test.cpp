@@ -58,7 +58,7 @@ TEST_CASE("tutorial offer: only a start by a person in the Remake is asked", "[a
 
 TEST_CASE("tutorial offer: it names the right click and F1, for who says no (#1524)", "[app][tutorial]") {
     for (const bool german : {false, true}) {
-        const std::string text = app::tutorial_offer_text(german);
+        const std::string text = app::tutorial_offer_text(german, KeyBindings{});
         INFO(text);
         CHECK(text.find("F1") != std::string::npos);
         CHECK(text.find(german ? "Rechtsklick" : "right click") != std::string::npos);
@@ -76,7 +76,7 @@ TEST_CASE("tutorial offer: its text fits the box in both languages (needs MOO2_L
     const auto art = ui::load_metal_art(assets);
     REQUIRE(art);
     for (const bool german : {false, true}) {
-        CHECK(ui::tutorial_text_fits(**art, app::tutorial_offer_text(german)));
+        CHECK(ui::tutorial_text_fits(**art, app::tutorial_offer_text(german, KeyBindings{})));
     }
 }
 
