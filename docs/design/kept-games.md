@@ -66,8 +66,8 @@ asks again. F5 says there that the rules come first, and choosing another copy o
 **NEW GAME in the menu of a running game** saves as leaving does (Remake, #1522): slot 10, else the second place, nothing after a mere look. When neither can be written it asks
 "Start a new game anyway?". The question before it says that the game is saved. Classic saves nothing there, as the original, also when a save of the Remake is played in it.
 
-**LOAD in the menu of a running game** does the same (Remake, #1605) and asks "Load anyway?". The save that is to be loaded is never touched by it: when it is slot 10, the running
-game goes to the second place; a kept game or a backup that would have to go stays this once. The quick load (F9) and the load of the slot used last (Alt + F9) go back on purpose:
+**LOAD in the menu of a running game** does the same (Remake, #1605) and asks "Load anyway?"; the list is read anew when a load fails. The save that is to be loaded is never touched by it: when it is slot 10, the running
+game goes to the second place; a kept game or a backup that would have to go stays this once. The quick load (F9) and the load of the slot used last (Alt + F9, Classic only) go back on purpose:
 they have a question of their own and save nothing. With several people at one computer it is the same; a campaign that forbids saving asks its own question and writes nothing.
 
 **A finished game** never counts as further. That needs #1130, which has to be in the program before this rule or together with it: until then, closing the

@@ -357,6 +357,10 @@ std::string write_slot(const Session& session, const fs::path& dir, int number, 
     }
     const fs::path file = game_save_path(session, dir, std::format("SAVE{}", number));
     if (std::string err = write_over_file(session, copy, file, who); !err.empty()) {
+        if (same_file(file, session.own_files->spared)) {
+            OPENMOO2_LOG_INFO("app", "slot {} stays as it is: {}", number, err);
+            return err;
+        }
         OPENMOO2_LOG_ERROR("app", "slot {} not written to {}: {}", number, log::path_str(file), err);
         return short_message(std::move(err), file);
     }
@@ -969,8 +973,11 @@ static std::string write_second_place(const Session& session, const fs::path& di
     }
     save::SaveFile copy = *game_to_save(session);
     const bool german = session.language == Language::german;
+    const bool loads_ten =
+        same_file(session.own_files->spared, game_save_path(session, dir, std::format("SAVE{}", kAutoSaveSlot)));
     copy.header.description = render::utf8_to_font_text(
-        session.game_mode == save::SidecarMode::classic
+        loads_ten ? (german ? "Vor dem Laden von Platz 10" : "Saved before slot 10 was loaded")
+        : session.game_mode == save::SidecarMode::classic
             ? (german ? "Beim Schließen gespeichert" : "Saved when the window was closed")
             : (german ? "Automatisch, Platz 10 war nicht frei" : "Automatic save, slot 10 was not free"));
     const fs::path file = game_save_path(session, dir, kClosedSaveName);
@@ -981,8 +988,12 @@ static std::string write_second_place(const Session& session, const fs::path& di
         OPENMOO2_LOG_ERROR("app", "the second place {} is not written either: {}", log::path_str(file), err);
         return first;
     }
-    OPENMOO2_LOG_WARN("app", "slot {} could not be written, the game is in {} instead: {}", kAutoSaveSlot,
-                      log::path_str(file), first);
+    if (loads_ten) {
+        OPENMOO2_LOG_INFO("app", "slot {} is loaded next, the game is in {}", kAutoSaveSlot, log::path_str(file));
+    } else {
+        OPENMOO2_LOG_WARN("app", "slot {} could not be written, the game is in {} instead: {}", kAutoSaveSlot,
+                          log::path_str(file), first);
+    }
     session.own_files->second_place = true;
     return {};
 }

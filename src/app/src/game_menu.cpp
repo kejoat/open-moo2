@@ -345,6 +345,9 @@ ui::GameMenuActions load_actions(const Options& options, Session& session,
         const auto load = [&options, &session, slot = l.slots[row], own = l.kind == SaveListKind::own, several] {
             return load_slot(options, session, slot, own, several);
         };
+        if (session.in_game && campaign_forbids_saving(session)) {  // another game ends this one for good: asked first
+            return question(session, campaign_leave_text(session, false), load);
+        }
         // From the menu of a running game: the Remake saves that one first, the original loses it (#1605).
         if (session.in_game && !as_the_original(session) &&
             !save_the_game_left(options, session, l.slots[row].file).empty()) {
@@ -466,12 +469,6 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
                         [&options, &session] { return leave_program(options, session); });
     };
     actions.no_save = [&session] { return notice(session, render::utf8_to_font_text(campaign_saving_text(session))); };
-    if (campaign_forbids_saving(session)) {  // another game ends this one for good: asked first
-        actions.load = [&session, load = std::move(actions.load)](std::size_t list, std::size_t row) {
-            return question(session, campaign_leave_text(session, false),
-                            [load, list, row] { return load(list, row); });
-        };
-    }
     actions.options = [&session](const GameOptions& values) {
         const int last_slot = session.options.last_slot;  // the menu's copy may be older
         const LastNewGame new_game = session.options.new_game;
