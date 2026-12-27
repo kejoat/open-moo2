@@ -256,15 +256,26 @@ bool tell_data_stop(Session& session, DataStop what, std::string_view error) {
     const Words w = [what]() -> Words {
         switch (what) {
             case DataStop::turn:
-                return {"The turn did not run", "Press TURN to try again.", "Der Spielzug ist nicht gelaufen",
-                        "Beende den Spielzug noch einmal, um es zu versuchen."};
+                return {"The turn did not run", "Put the file back or import your game again, then press TURN.",
+                        "Der Spielzug ist nicht gelaufen",
+                        "Lege die Datei zurück oder importiere dein Spiel neu und beende den Spielzug noch einmal."};
             case DataStop::order:
-                return {"The order was not carried out", "Please give it again.", "Der Befehl wurde nicht ausgeführt",
-                        "Bitte gib ihn noch einmal."};
+                return {"The order was not carried out",
+                        "Put the file back or import your game again, then give it again.",
+                        "Der Befehl wurde nicht ausgeführt",
+                        "Lege die Datei zurück oder importiere dein Spiel neu und gib ihn dann noch einmal."};
             case DataStop::question:
-                return {"A question of the game cannot be shown", "Press TURN to see it again.",
+                return {"A question of the game cannot be shown",
+                        "Put the file back or import your game again, then press TURN.",
                         "Eine Frage des Spiels lässt sich nicht zeigen",
-                        "Beende den Spielzug, dann kommt sie noch einmal."};
+                        "Lege die Datei zurück oder importiere dein Spiel neu und beende dann den Spielzug."};
+            case DataStop::research:
+                return {"The choice of a research field cannot be shown",
+                        "Put the file back or import your game again, then press TURN. The research box (key S) may "
+                        "still work.",
+                        "Die Wahl eines Forschungsfelds lässt sich nicht zeigen",
+                        "Lege die Datei zurück oder importiere dein Spiel neu und beende dann den Spielzug. Die "
+                        "Forschungsauswahl (Taste S) geht vielleicht noch."};
             case DataStop::end:
                 return {"The game is over, but its end cannot be shown", "Press TURN to see it.",
                         "Das Spiel ist zu Ende, aber der Schluss lässt sich nicht zeigen",
@@ -272,8 +283,9 @@ bool tell_data_stop(Session& session, DataStop what, std::string_view error) {
             case DataStop::start:
                 break;
         }
-        return {"This does not work now", "Please try again.", "Das geht gerade nicht",
-                "Bitte versuche es noch einmal."};
+        return {"This does not work now", "Put the file back or import your game again, then try again.",
+                "Das geht gerade nicht",
+                "Lege die Datei zurück oder importiere dein Spiel neu und versuche es noch einmal."};
     }();
     // The last turn of a game did run.
     const bool german = session.language == Language::german;
@@ -327,11 +339,11 @@ std::string lost_window_text(const Session& session, std::string_view file) {
     return render::utf8_to_font_text(
         session.language == Language::german
             ? std::format("Ein Fenster dieses Spielzugs lässt sich nicht zeigen: Die Datei {} der Spieldaten ist nicht "
-                          "lesbar. Das Spiel geht weiter.",
+                          "lesbar. Das Spiel geht weiter. Lege die Datei zurück oder importiere dein Spiel neu.",
                           file)
             : std::format(
                   "A window of this turn cannot be shown: the file {} of the game data cannot be read. The game "
-                  "goes on.",
+                  "goes on. Put the file back or import your game again.",
                   file));
 }
 
@@ -404,8 +416,8 @@ void tell_lost_window(Session& session, std::string_view what, std::string_view 
     session.pending_reports.push_back(lost_window_text(session, file));
 }
 
-bool hold_question(Session& session, std::string_view error) {
-    if (!tell_data_stop(session, DataStop::question, error)) {
+bool hold_question(Session& session, std::string_view error, bool research) {
+    if (!tell_data_stop(session, research ? DataStop::research : DataStop::question, error)) {
         return false;
     }
     session.windows_held = true;
