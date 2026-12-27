@@ -16,7 +16,9 @@ aus dem Quellcode bauen, und das richtet sich an Entwickler.
 - **Deine eigene Kopie von Master of Orion II.** OpenMOO2 enthält nichts vom Originalspiel. Es liest die Datendateien
   des Spiels (Grafik, Klang, Musik, Texte) aus deiner Installation. Welche Kopien funktionieren: [Unterstützte
   Versionen](/open-moo2/de/start/versions/).
-- **Windows oder Linux.** Für diese beiden Plattformen wird OpenMOO2 gebaut und getestet.
+- **Windows oder Linux.** Für diese beiden Plattformen wird OpenMOO2 gebaut und getestet. Auf einem Linux-Desktop mit GNOME
+  kommt die Titelleiste des Fensters aus der Bibliothek libdecor deines Systems. Fehlt sie, hat das Fenster keine Titelleiste;
+  spiel dann im Vollbild (F11) oder installiere sie (Debian, Ubuntu: `libdecor-0-0` und `libdecor-0-plugin-1-gtk`).
 
 ## Was der aktuelle Stand kann
 
@@ -69,7 +71,7 @@ Kommt sie in einen **neuen Ordner**, nimm mit, was neben dem alten Programm lieg
 | Du benutzt | Nimm mit | Wenn du es vergisst |
 | --- | --- | --- |
 | das Programm wie üblich | die Datei `openmoo2.ini` | Einstellungen, eigene Tasten und eigene Bauvorlagen fangen von vorn an. Nennt die Datei einen eigenen Ordner für Spielstände (`save_dir`) oder für das importierte Spiel (`data_dir`), findet das Programm auch die nicht. Steht dort nur ein Name ohne ganzen Pfad, liegt der Ordner meistens neben dem alten Programm: Nimm ihn auch mit |
-| den portablen Modus (neben dem Programm liegt eine Datei `portable.txt`) | `portable.txt` und den Ordner `userdata` | das Programm sucht in den üblichen Ordnern: Spielstände, Einstellungen und das importierte Spiel scheinen weg zu sein |
+| den portablen Modus (neben dem Programm, unter Linux neben dem AppImage, liegt eine Datei `portable.txt`) | `portable.txt` und den Ordner `userdata` | das Programm sucht in den üblichen Ordnern: Spielstände, Einstellungen und das importierte Spiel scheinen weg zu sein |
 
 **Es ist nichts verloren,** wenn du schon gestartet hast: Deine Dateien liegen noch dort, wo sie waren. Beende das Spiel, kopiere
 sie im neuen Ordner über die neuen und starte wieder. Spielstände im [üblichen Ordner](/open-moo2/de/play/saving/#wo-die-dateien-liegen)

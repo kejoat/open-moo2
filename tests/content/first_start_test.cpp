@@ -9,6 +9,7 @@
 #include <fstream>
 
 #include "../app/first_start_fixture.hpp"
+#include "../variable.hpp"
 #include "openmoo2/content/importer.hpp"
 #include "openmoo2/content/paths.hpp"
 
@@ -27,6 +28,50 @@ TEST_CASE("portable mode: portable.txt next to the program means userdata beside
     fs::create_directories(root / "portable.txt");
     CHECK(c::portable_root(root).empty());
 }
+
+// The variables as the start program of an AppImage sets them; every program started from it inherits them.
+TEST_CASE("portable mode: out of an AppImage the place of the package counts (#1580)", "[content][first-start]") {
+    const fs::path root = fx::scratch("portable-package");
+    const fs::path mount = root / "mount";
+    const fs::path stick = root / "stick";
+    const fs::path inside = mount / "usr" / "bin";
+    fs::create_directories(inside);
+    fx::write_file(stick / "portable.txt", "portable");
+    const std::string package = c::to_utf8(stick / "OpenMOO2.AppImage");
+    const std::string appdir = c::to_utf8(mount);
+    CHECK(c::runs_in_appimage(inside, appdir));
+    CHECK(c::placed_dir(inside, package, appdir) == stick);
+    CHECK(c::portable_root(c::placed_dir(inside, package, appdir)) == stick / "userdata");
+    // Another program, started from an editor or a terminal that is an AppImage.
+    const fs::path own = root / "own";
+    fs::create_directories(own);
+    CHECK_FALSE(c::runs_in_appimage(own, appdir));
+    CHECK(c::placed_dir(own, package, appdir) == own);
+    // No AppImage at all, and one that somebody has unpacked.
+    CHECK_FALSE(c::runs_in_appimage(inside, ""));
+    CHECK(c::placed_dir(inside, "", "") == inside);
+    CHECK(c::placed_dir(inside, "", appdir) == inside);
+    CHECK(c::placed_dir({}, package, appdir).empty());
+}
+
+#if !defined(_WIN32)
+TEST_CASE("data folder: a relative XDG folder is ignored (#1583)", "[content][first-start]") {
+    const openmoo2::test::Variable none("OPENMOO2_DATA_DIR", "");
+    const openmoo2::test::Variable home("HOME", "/made/up");
+    std::string usual;
+    {
+        const openmoo2::test::Variable unset("XDG_DATA_HOME", "");
+        usual = c::to_utf8(c::default_data_dir());
+        CHECK(usual.starts_with("/made/up/"));
+    }
+    {
+        const openmoo2::test::Variable relative("XDG_DATA_HOME", "data/of/mine");
+        CHECK(c::to_utf8(c::default_data_dir()) == usual);
+    }
+    const openmoo2::test::Variable full("XDG_DATA_HOME", "/data/of/mine");
+    CHECK(c::to_utf8(c::default_data_dir()) == "/data/of/mine/OpenMOO2/data");
+}
+#endif
 
 TEST_CASE("data state: empty, unfinished and usable", "[content][first-start]") {
     const fs::path root = fx::scratch("state");
