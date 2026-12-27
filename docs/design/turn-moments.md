@@ -12,8 +12,21 @@ click on TURN and the free map, and what a save, a key or the closed window does
 3. **After the turn** (`next_map`): the next person, the end of the game, or a new map whose *start prompt* opens one window per tick (`turn_prompt`)
    until none is left.
 
-The program takes no input while a turn is worked out. Keys and clicks of that time come **all together** with the next picture, so several can meet one
-new screen before it has had a tick.
+The program takes no input while a turn is worked out. Keys and clicks of that time come **all together** with the next picture, when the new screen
+may have had a tick already.
+
+**One rule for all early presses (Remake, #1504): a press counts only for what the player can have seen.**
+
+- What is pressed while the program works on a turn or loads a game (`Session::stood_still`) is dropped by the main loop: keys, clicks and the wheel, on
+  every screen. Not the X of the window, and not where any press stops something (`Screen::stops_at_any_press`): the box of a run of turns, the note
+  between two quiet turns.
+- The **first window** after the click on TURN or after loading takes no press for a third of a second (`ScreenStack::rest_window`); a press meanwhile does
+  not begin that time anew. Windows the player opens or clicks through never rest for the mouse, so quick clicking through the news loses nothing.
+- **TURN itself** rests as long on the map of a new turn (`GalaxyMapScreen::rest_turn`): a double click ends one turn, whoever goes on pressing gets one
+  turn per third of a second. Everything else on the map works at once.
+- Classic has none of this: like the original it keeps the presses, and each does what it does in the picture that is there then
+  ([`../re/input-fields.md`](../re/input-fields.md) "How a click works"). The main loop goes on with them after the first tick of the new map
+  (`kept_events` in `app.cpp`), so a window of the turn opens first and gets them.
 
 ## The states
 
@@ -46,9 +59,8 @@ while a turn runs.
 
 - **An answer is written down by the next tick of `turn-battles`, never by the window.** Until then a save opens with the window again.
 - **TURN is not taken while a start prompt waits.** Several presses during a long turn would else end the next turns before anybody has seen the windows
-  of the first one. A start prompt waits after **every** turn, because only its first tick finds out whether there is a window: what is pressed on TURN while the
-  program works is therefore dropped after a quiet turn too, and TURN works again a sixtieth of a second later. Other keys and clicks on the map may come between two
-  windows: the window follows when their screen closes.
+  of the first one. A start prompt waits after **every** turn, because only its first tick finds out whether there is a window. That holds in both modes; the
+  Remake's rule for early presses above comes on top. Other keys and clicks on the map may come between two windows: the window follows when their screen closes.
 - **What tells is read when it opens, what asks when it is answered.** A new window of the first kind goes through `tell` in `turn_prompt`, or a save loses it.
 - **A loaded turn begins with the switches of its save, the player's settings stay his.** Only a switch he changes in a battle is stored.
 - **From the first screen of the end on the game counts as left** (`Session::in_game`): nothing the program saves by itself touches slot 10.

@@ -62,6 +62,13 @@ Routine 0x1171AB (*static*, the pictures *verified*):
 - Enter is a click at the pointer, wherever it stands (*verified* on the colony screen, in a question, the GAME menu, the game
   settings, the load window, the research box and the new game page);
 - the right button works in the same way and opens the help of the field where the screen has no use for it.
+- **Alt, Shift or Ctrl alone is no key**: pressed twice each during the opening film they do not end it, a letter does (*verified* 2026-12-27, English
+  1.31, headless DOSBox, #1506). That they give no word of the BIOS is a *hypothesis*. In the remake the window reports no such key, nor the Windows key, the locks,
+  Print Screen, the volume and the keys of a music player (`platform/window.cpp`).
+- **Presses made while a turn is worked out are kept** (*verified* 2026-12-27, English 1.31, headless DOSBox, a new game with quiet turns of 0.1 to 0.4 s,
+  #1504): four presses of T within 160 ms ended four turns, four clicks on TURN within 300 ms three, T and two clicks two. Its own ring of ten words
+  took them. When the turn brought a window they ended no further turn: letters pressed meanwhile did
+  nothing in the choice of the next research and in the statement of an empire.
 
 ## Fields of the main screens
 
@@ -238,7 +245,7 @@ of the remake's own screens, as are the council, the score page and the hall of 
 fleet panel's ship cells, the fleets grid and the job cells follow the button themselves. A press beside every button that is let
 go on one clicks it. **The Remake differs from the original** in two points, Classic does not: a drag of a screen's own (a scroll bar,
 colonists in hand, the panned map, the map of a battle, the boarding slider) does not click the button it ends on, and a click within half a second after a screen closed
-does not reach TURN (`Screen::drag_from`, `Screen::ends_turn_at`). The battle, its dialogs and the notices have the field over the whole screen, so a click beside the buttons counts on release too. In Remake O also
+does not reach TURN, beside a star's box or the fleet panel neither (`Screen::drag_from`, `Screen::ends_turn_at`, #1505). The battle, its dialogs and the notices have the field over the whole screen, so a click beside the buttons counts on release too. In Remake O also
 closes the options panel of a battle, the arrow keys move the boarding slider, and letting go of the click that decided a ground combat does not leave it.
 In Classic the keys follow the original too (`Screen::original_key_use`,
 `ScreenStack::set_original_keys`): Enter clicks at the pointer and a question knows only its letters; in Remake Enter means YES and Escape NO, and any key

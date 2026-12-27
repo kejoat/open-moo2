@@ -42,8 +42,16 @@ int turns_of(const std::string& script, bool classic) {
         test::make_input(settings, 0x1504, test::plain_picks(), std::span<const sim::HumanSetup>{kHuman}), "early");
     REQUIRE(game.has_value());
     REQUIRE(game->header.stardate_x10 == kStart);
-    constexpr std::size_t kResearchField = 0x321;  // docs/re/formats/save.md: no question about research comes first
-    game->players[0].raw[kResearchField] = 1;
+    // Something to research (docs/re/research.md), so no question about it comes after the turns.
+    constexpr std::size_t kFieldState = 0xC4, kFields = 83;
+    constexpr std::uint8_t kResearchable = 2;
+    const auto& human = game->players[0].raw;
+    std::size_t field = 1;
+    while (field < kFields && human[kFieldState + field] != kResearchable) {
+        ++field;
+    }
+    REQUIRE(field < kFields);
+    game->players[0].research_target = static_cast<std::uint8_t>(field);
     const fs::path file = data / "START.GAM";
     REQUIRE(save::write_original_save_file(file, *game).has_value());
     fs::remove(data / "AFTER.GAM");  // of the script before
@@ -86,6 +94,10 @@ TEST_CASE("a second press on TURN while the turn is worked out ends no other tur
     CHECK(turns_of("at 10 key t\nat 40 key t\nat 70 key t\nat 90 move 5 5\n", false) == 3);
 }
 
-TEST_CASE("Classic has no rest after a turn: TURN works again at once (#1504)", "[app][turn][input-script][classic]") {
+// Seen in the running original: four presses of T within 160 ms, all while the first turn runs, end four turns
+// (docs/re/input-fields.md).
+TEST_CASE("Classic has no rest after a turn: every press on TURN ends one (#1504)",
+          "[app][turn][input-script][classic]") {
+    CHECK(turns_of("at 10 key t\nat 10 window_click 576 454\nat 10 window_click 576 454\nat 80 move 5 5\n", true) == 3);
     CHECK(turns_of("at 10 key t\nat 18 key t\nat 80 move 5 5\n", true) == 2);
 }
