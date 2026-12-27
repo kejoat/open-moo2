@@ -63,7 +63,8 @@ this document, not the program that runs: a game of the Remake loses no state wh
 
 **Further** is the later date. In a campaign the maps behind the player count first, then the attempt at the map, then the date: a new attempt of turn 20 is
 further than the lost one of turn 50. A state with a turn that waits in the middle (#439) is further than the same date without it. A file whose time lies in the
-future (a clock that was wrong once) counts as written now.
+future (a clock that was wrong once) counts as written now. The Remake also sets such a time of a save in its save folder to now, before Continue looks
+(#1853): the files keep their order and their content. A NO remembered for a time that has not come yet counts for nothing.
 
 **A change of the rules** (#1094) keeps the running game itself first, under the name "Before the rules were changed". The journal gets a line for the change (`35120 rules 4f2a91c0 +2 -1`), and
 the state before such a line is the end of a way of its own: playing on does not make it needless. When a game has more than five ways, both sides of such a change count as at least ten turns, so of many changes the oldest
