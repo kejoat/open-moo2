@@ -410,6 +410,23 @@ TEST_CASE("keys: < and > are keys of the colony screens, in Classic everywhere (
     CHECK(plain->character == 'q');
 }
 
+TEST_CASE("keys: Ctrl + Z and the zoom keys reach the campaign editor, also outside of its texts (#1726)",
+          "[ui][keys]") {
+    for (const char letter : {'z', 'y', '+', '-'}) {
+        ui::InputEvent e;
+        e.key = ui::Key::character;
+        e.character = letter;
+        e.ctrl = true;
+        const auto there = ui::apply_key_bindings("campaign-editor", e, KeyBindings{});
+        INFO("Ctrl + " << letter);
+        REQUIRE(there.has_value());
+        CHECK(there->key == ui::Key::character);
+        CHECK(there->character == letter);
+        CHECK(there->ctrl);
+        CHECK(ui::apply_key_bindings("galaxy-map", e, KeyBindings{})->key == ui::Key::other);
+    }
+}
+
 TEST_CASE("keys: a letter with Ctrl or Alt held is no key of a screen (#1387)", "[ui][keys]") {
     for (const std::string_view screen : {"galaxy-map", "colony", "ship-design", "main-menu"}) {
         for (const bool alt : {false, true}) {

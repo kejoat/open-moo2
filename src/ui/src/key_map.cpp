@@ -177,7 +177,7 @@ std::optional<InputEvent> apply_key_bindings(std::string_view screen, const Inpu
                                              const KeyBindings& bindings) {
     const KeyChord pressed = chord_of(event);
     if (event.type == InputEvent::Type::key_down && (event.ctrl || event.alt) && event.key == Key::character &&
-        screen != kKeyPageName) {
+        screen != kKeyPageName && screen != kEditorName) {
         // As in the original (docs/re/input-fields.md): Ctrl + D is not D. The page of the keys refuses it in words.
         InputEvent none = event;
         none.key = Key::other;
