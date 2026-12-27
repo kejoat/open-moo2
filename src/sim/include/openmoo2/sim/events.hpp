@@ -80,6 +80,8 @@ struct EventHooks {
     // Called with every effect right where the original calls the other subsystem (the turn loop applies it there, so
     // its draws come in the original's order); empty = the effects are only recorded.
     std::function<void(const EventEffect&)> apply{};
+    // (empire, field, points collected) -> the points that stay when an event completes the field
+    std::function<std::int32_t(int, int, std::int32_t)> kept_research{};
     // The tables and options the event code works on.
 };
 

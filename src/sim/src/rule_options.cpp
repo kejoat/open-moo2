@@ -649,10 +649,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Diplomatische Ereignisse ändern Beziehungen",
      "1.31: the diplomatic incident and the marriage are always about you and a computer player, and the relation "
      "never changes. Fix: any two empires that know each other, and their relation changes as the news say. An "
-     "incident can bring a war.",
+     "incident can bring a war. Two people at one computer are never named together.",
      "1.31: Der diplomatische Zwischenfall und die Hochzeit treffen immer dich und einen Computergegner, und die "
      "Beziehung ändert sich nie. Behoben: zwei beliebige Reiche, die sich kennen, und ihre Beziehung ändert sich, wie "
-     "die Nachricht es sagt. Ein Zwischenfall kann zum Krieg führen."},
+     "die Nachricht es sagt. Ein Zwischenfall kann zum Krieg führen. Zwei Personen an einem Computer trifft es nie "
+     "gemeinsam."},
     {"fix.events.finished_stays_finished", F, true, true, "What is over stays over", "Was vorbei ist, bleibt vorbei",
      "1.31: in 5 % of the cases a comet that was destroyed, or a plague that was healed, goes on for one more turn, "
      "and a comet that has hit can hit again. Fix: such an event ends when it is over.",
@@ -674,10 +675,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Monster bleiben und ziehen weiter",
      "1.31: a wandering monster rolls whether it leaves once after the battles and again for every empire, so it "
      "nearly always vanishes in the turn it arrives. Fix: one roll a turn; if it stays it flies on to the next star. "
-     "Monsters become much more dangerous. Not recommended for now, in neither mode: nobody has tried how dangerous.",
+     "One kind of monster still always leaves, and another never does. Monsters become much more dangerous. Not "
+     "recommended for now, in neither mode: nobody has tried how dangerous.",
      "1.31: Ein wanderndes Monster würfelt nach den Kämpfen, ob es abzieht, und dann für jedes Reich noch einmal, und "
      "so verschwindet es fast immer im Spielzug seiner Ankunft. Behoben: ein Wurf je Spielzug; bleibt es, fliegt es "
-     "zum nächsten Stern weiter. Monster werden viel gefährlicher. Vorerst in keinem Modus empfohlen: Wie gefährlich, "
+     "zum nächsten Stern weiter. Eine Art Monster zieht weiter immer ab, eine andere nie. Monster werden viel "
+     "gefährlicher. Vorerst in keinem Modus empfohlen: Wie gefährlich, "
      "hat noch niemand ausprobiert."},
     {"fix.events.monster_news", F, true, true, "Every deed of a monster is told",
      "Jede Tat eines Monsters wird gemeldet",
@@ -807,9 +810,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.leaders.discovery_first", F, true, true, "A hero found joins before an offer",
      "Ein gefundener Held kommt vor einem Angebot",
      "1.31: the offer of a leader is shown before the discovery at a star. Hired or only put off, he can take the "
-     "last place, and the hero found there is lost. Fix: the discovery comes first.",
+     "last place, and the hero found there is lost. Fix: for people the discovery comes first.",
      "1.31: Das Angebot eines Anführers kommt vor der Entdeckung an einem Stern. Angeheuert oder nur vertagt kann er "
-     "den letzten Platz nehmen, und der dort gefundene Held ist verloren. Behoben: Die Entdeckung kommt zuerst."},
+     "den letzten Platz nehmen, und der dort gefundene Held ist verloren. Behoben: Bei Personen kommt die Entdeckung "
+     "zuerst."},
     {"fix.leaders.gone_stays_gone", F, false, true, "A leader who has left can be hired again",
      "Wer gegangen ist, lässt sich wieder anheuern",
      "1.31: when a ship is lost, its leader comes back into service without a look at whether he still serves anybody. "
@@ -1477,8 +1481,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Jede Galaxie hat das Orion-System mit seinem Wächter. Option: Beides gibt es nicht. Auch der Orion-Bonus "
      "im Rat und die Punkte für Orion entfallen."},
     {"opt.galaxy.no_space_monsters", O, false, true, "No space monsters", "Keine Weltraummonster",
-     "1.31: depending on the difficulty, some stars have a space monster that guards a planet. Option: there are none.",
-     "1.31: Je nach Schwierigkeit bewachen Weltraummonster manche Planeten. Option: Es gibt keine."},
+     "1.31: depending on the difficulty, some stars have a space monster that guards a planet. Option: there are none, "
+     "except the guardian of Orion.",
+     "1.31: Je nach Schwierigkeit bewachen Weltraummonster manche Planeten. Option: Es gibt keine, außer dem Wächter "
+     "von Orion."},
     {"opt.galaxy.no_splinter_worlds", O, false, true, "No splinter worlds", "Keine Splitterwelten",
      "1.31: some planets start as splinter colonies. Option: there are none.",
      "1.31: Manche Planeten beginnen als Splitterkolonien. Option: Es gibt keine."},

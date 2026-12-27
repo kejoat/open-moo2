@@ -39,7 +39,8 @@
 //     fix.events.monster_news), a paid monster on its way is still about (#1769, opt.events.come_again)
 //  10 2026-12-27, under switches which older recordings may hold: missiles that reach a ship in flight go by where it
 //     is (#1828), a colony a computer player or a monster bombed away counts no more (#1829), the lasting mood and the
-//     reputation stop at their limits (#1832).
+//     reputation stop at their limits (#1832), no diplomatic event names two people, and the lucky event of a research
+//     keeps the surplus (#1826).
 #include <cstdint>
 
 namespace openmoo2::sim {
