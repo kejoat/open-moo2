@@ -242,6 +242,28 @@ TEST_CASE("build screen: queue slot clicks pick, move and delete; the toggles se
     CHECK(screen.editor().repeat_mode());
 }
 
+TEST_CASE("build screen: after two items changed places the one under the pointer is described (#1756)",
+          "[ui][build]") {
+    sim::BuildScreenView v = view();
+    v.queue[1] = 5;  // a building behind the trade goods
+    ui::BuildScreen screen(v, synthetic_art(), nullptr);
+    screen.handle(click(300, 345));  // the first line is picked
+    ui::InputEvent move;
+    move.type = ui::InputEvent::Type::mouse_move;
+    move.pos = {300, 365};
+    screen.handle(move);
+    CHECK(screen.state().hover_code == 5);
+    screen.handle(click(300, 365));
+    REQUIRE(screen.editor().queue()[1] == sim::kQueueTradeGoods);
+    CHECK(screen.state().hover_code == sim::kQueueTradeGoods);
+    CHECK(screen.state().queue_slot == 1);
+    // A line that is empty now: the first item of the list is described, as with the pointer beside the lines.
+    screen.handle(click(300, 365));
+    screen.handle(click(300, 365));
+    CHECK(screen.editor().queue()[1] == sim::kQueueEmpty);
+    CHECK(screen.state().hover_code == ui::BuildScreenState::kNoHover);
+}
+
 TEST_CASE("build screen: hovering an item selects it for the panel", "[ui][build]") {
     ui::BuildScreen screen(view(), synthetic_art(), nullptr);
     ui::InputEvent move;

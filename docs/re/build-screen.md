@@ -68,7 +68,11 @@ sizes (by three when the pitch is 14 or less). Then the whole list takes the nex
 list (171 building list, 138 ship list); the space between the letters stays the font's own. With German data the longest ship
 name makes the whole ship list one size smaller than with English data.
 
-A **single text** that is too long (screen title, panel title, queue line) is squeezed instead: first its blanks get narrower, then the space
+The **screen title** is a paragraph (0x1031C6: x 235, y 309, 194 x 17, centred): it is squeezed in the same steps as below, but only until it does not break into a second
+line. A line may end where its last letter fits, without the space behind that letter, so a long title is a little wider than a queue line may be (*verified*
+2026-12-27, #1757).
+
+A **single text** that is too long (panel title, queue line) is squeezed instead: first its blanks get narrower, then the space
 between the letters, then the next smaller font is taken (`render::squeezed_style`).
 
 **Cost lines** (the order is *verified*; formats with one number each): the cost (E 0xF2; the colony's price of the item,
@@ -197,6 +201,7 @@ x 485 to 623, 17 high, 18 apart from y 20; seven slots x 207 to 458, 22 high, 20
   DESIGN are *not* lit while their mode is on, only the **pointer** tells: picture 16 in the repeat mode, 17 in the design mode.
 - **Picked slot:** an outline in colour 0x64 (100) over the name, the pointer stays the normal one. Pointing at the picked slot again
   shows what a click does now: the text E 0x101 and the outline in colour 0xEF.
+- **After a click in the queue** the panel tells about the item that stands under the pointer now, also when two items changed places (*verified* 2026-12-27, #1756).
 - **DESIGN mode:** the design under the pointer blinks, 30 ticks of the 18.2 Hz timer bright and 30 dim.
 
 ## REFIT and DESIGN (Tactical Combat on; #196)
