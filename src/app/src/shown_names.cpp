@@ -62,7 +62,7 @@ std::vector<std::string> typed_names(const Session& session, bool utf8) {
 
 std::shared_ptr<const ui::RaceSelectArt> shown_race_buttons(Session& session,
                                                             std::shared_ptr<const ui::RaceSelectArt> art) {
-    if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic || !session.assets ||
+    if (session.program_is_classic() || !session.assets ||
         session.assets->language() != static_cast<unsigned>(formats::Language::german)) {
         return art;
     }

@@ -257,6 +257,9 @@ struct TacticalRun {
     // Classic: the key Z starts the original's super-fast mode, whose rules differ (docs/re/tactical-ai.md 10). In the
     // Remake Z only leaves the pictures out.
     bool super_fast_rules = false;
+    // The key Z is taken only while a ship waits for its orders, as in the original. Goes with the rules above, but a
+    // Remake game in the Classic program has this alone.
+    bool fast_key_waits = false;
     // The switches of the Remake's additions in use, which the player may change during the battle; null = none.
     const ComfortFeatures* comforts = nullptr;
     LiveLanguage language{};  // of the remake's own texts

@@ -30,8 +30,7 @@ void add_rule(std::vector<std::string>& rules) {
 }  // namespace
 
 bool ship_initiative(const Session& session) {
-    return session.game_mode == save::SidecarMode::classic ? session.options.ship_initiative
-                                                           : has_rule(active_rule_options(session));
+    return session.game_is_classic() ? session.options.ship_initiative : has_rule(active_rule_options(session));
 }
 
 GameOptions turn_switches(const Session& session) {
@@ -49,8 +48,7 @@ void set_ship_initiative(save::Sidecar& game, bool on) {
 }
 
 void take_over_settings(Session& session) {
-    if (session.game_mode == save::SidecarMode::classic || !session.sidecar ||
-        session.sidecar->moved_settings >= kMovedSettings) {
+    if (session.game_is_classic() || !session.sidecar || session.sidecar->moved_settings >= kMovedSettings) {
         return;
     }
     const bool in_turn = session.turn && session.turn->again && !session.turn->broken;

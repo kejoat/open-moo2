@@ -241,8 +241,8 @@ void window_opened(Session& session, OpenWindow before) {
 }
 
 const OpenWindow* unread_window(const Session& session) noexcept {
-    const bool there = session.game_mode == save::SidecarMode::modern && session.open_window &&
-                       session.open_window->before && session.open_window->after == session.save;
+    const bool there = session.game_is_remake() && session.open_window && session.open_window->before &&
+                       session.open_window->after == session.save;
     return there ? &*session.open_window : nullptr;
 }
 
@@ -257,7 +257,7 @@ bool waiting_windows(const Session& session) noexcept {
 }
 
 std::vector<std::string> waiting_window_lines(const Session& session) {
-    if (session.game_mode != save::SidecarMode::modern) {
+    if (session.game_is_classic()) {
         return {};
     }
     // What the load brought for those who have not sat down since, then what waits for the one at the screen (#1008).

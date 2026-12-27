@@ -386,7 +386,7 @@ Window arrival_window(Session& session) {
             auto next = open_colony_screen(session, colony);
             return next ? ui::Transition::replace(std::move(*next)) : ui::Transition::stay();
         });
-    screen->set_original(session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic);
+    screen->set_original(session.program_is_classic());
     screen->set_planet_facts(
         [&session, star = report->star](std::uint8_t orbit) { return planet_facts_box(session, star, orbit); });
     if (report->leader >= 0) {

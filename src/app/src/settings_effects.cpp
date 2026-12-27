@@ -135,7 +135,7 @@ bool in_sight(render::Point at) noexcept {
 
 // Goes to the star when the original does, and returns its place in the window; none = no window of a star here.
 std::optional<render::Point> go_to_star(Session& session, int star, bool grows) {
-    if (session.game_mode != save::SidecarMode::classic || !session.save || star < 0 ||
+    if (session.program_is_remake() || !session.save || star < 0 ||
         static_cast<std::size_t>(star) >= session.save->stars.size()) {
         return std::nullopt;
     }

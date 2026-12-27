@@ -485,7 +485,7 @@ bool still_holds(const Session& session, const fs::path& file) {
 Keeping::Keeping(const Session& session, SaveWriter who, const save::SaveFile& game)
     : session_(session),
       who_(who),
-      classic_(session.game_mode == save::SidecarMode::classic),
+      classic_(session.program_is_classic()),
       running_(game_of(session, game)),
       now_(running_progress(session, game)) {}
 

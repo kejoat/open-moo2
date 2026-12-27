@@ -335,7 +335,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> ground_combat_screen(Session&
     auto screen = std::make_unique<ui::GroundScreen>(
         std::move(*art), ui::ground_texts(**e, facts), std::move(lines), q.replay, [] { return ui::Transition::pop(); },
         [&session](const audio::EffectOrder& order) { session.pending_effects.push_back(order); });
-    screen->set_original_clicks(session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic);
+    screen->set_original_clicks(session.program_is_classic());
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
@@ -538,7 +538,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> report_screen(Session& sessio
         return Unexpected<std::string>{report.error()};
     }
     report->black_outline = !q.after_notice;
-    if (session.game_mode == save::SidecarMode::classic) {
+    if (session.program_is_classic()) {
         report->screen_before = session.battle_choice_palette;
     }
     reply(kNoBattleAnswer);
