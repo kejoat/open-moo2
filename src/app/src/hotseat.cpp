@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <charconv>
 #include <format>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -313,6 +314,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
         tell_data_stop(session, DataStop::start, error);
         return Unexpected<std::string>{std::format("player {}: {}", empire, error)};
     }
+    // Nor without the nebulae his new ships fly through: asked before anything of the session changes (#1432).
+    const auto probe = std::make_unique<sim::TurnState>();
+    if (const std::string error = fill_nebulae(session, *probe); !error.empty()) {
+        tell_data_stop(session, DataStop::start, error);
+        return Unexpected<std::string>{std::format("player {}: {}", empire, error)};
+    }
     SeatMemory& seats = seats_of(session);
     store_view(session);
     session.viewer = empire;
@@ -372,9 +379,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> go_on_alone(Session& session,
     auto next = std::make_shared<save::SaveFile>(*session.save);
     save::set_game_mode(*next, save::GameMode::single);
     const auto before = std::exchange(session.save, std::move(next));
+    keep_jobs(session, before);  // the same game (#1440)
     auto map = take_seat(session, empire, name);
     if (!map) {
-        session.save = before;  // still a game for several: the call to him can be tried again
+        // Still a game for several: the call to him can be tried again.
+        const auto alone = std::exchange(session.save, before);
+        keep_jobs(session, alone);
         return map;
     }
     OPENMOO2_LOG_INFO("app", "one human is left: the game goes on with one player");
