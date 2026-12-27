@@ -229,6 +229,20 @@ TEST_CASE("note editor: several lines, Up and Down go through them, Tab chooses 
     CHECK(f.stack.finished());
 }
 
+// Shift + Enter is a sign of the text: it does not wait as Enter does, which presses a button (#1420).
+TEST_CASE("note editor: empty lines are typed as fast as letters", "[ui][notes][text-edit][mark]") {
+    bool stored = false;
+    test::FieldStack f(false);
+    auto& note = f.open<ui::NoteEditScreen>(letters(), Language::english, "Alnor", MapNote{.star = 3}, false,
+                                            [&](std::optional<MapNote>) { stored = true; });
+    f.type("a");
+    f.key(ui::Key::enter, true);
+    f.key(ui::Key::enter, true);
+    f.type("b");
+    CHECK(note.note().text == "a\n\nb");
+    CHECK_FALSE(stored);
+}
+
 TEST_CASE("note editor: Delete takes letters, and the note only when there never was one", "[ui][notes][text-edit]") {
     int erased = 0;
     test::FieldStack f(false);

@@ -46,7 +46,11 @@ struct FieldStack {
         stack.push(std::move(made));
         return out;
     }
+    // Enter as somebody presses it who has seen the window (#1420).
     void key(ui::Key k, bool shift = false, bool ctrl = false) {
+        for (int n = 0; k == ui::Key::enter && !shift && n < ui::kMarkRestTicks; ++n) {
+            stack.tick();
+        }
         ui::InputEvent e;
         e.key = k;
         e.shift = shift;
