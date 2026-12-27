@@ -176,8 +176,7 @@ int invader_victim(TurnState& ts, const InvaderRules& r) {
         }
         std::int16_t w = s16(pl.i16(p, kPlPopulation));
         if (pl.u8(p, kPlControl) == kHuman) {
-            // At most the field's end: an original game never gets there, a large one must not turn negative.
-            w = s16(std::min(w * r.human_weight_pct[ix(std::clamp(ts.difficulty, 0, 4))] / 100, 0x7FFF));
+            w = s16(w * r.human_weight_pct[ix(std::clamp(ts.difficulty, 0, 4))] / 100);
         }
         if (pl.u8(p, kPlPickLuck) == 1) {
             w = s16(w / r.lucky_divisor);

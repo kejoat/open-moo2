@@ -6,6 +6,7 @@
 #include <array>
 
 #include "ai_internal.hpp"
+#include "economy_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
@@ -287,10 +288,14 @@ void Ai::compute_needs(AiNeeds& nm, int p) {
     if (nm.u8(AiNeeds::colony_ships(p)) == 0) {
         nm.w8(AiNeeds::colony_ships(p) + 1, 1);
     }
-    const int v = s16(pl.i16(p, 0x38) - nm.u8(AiNeeds::colony_ships(p) + 2));
+    // With the longer tables the shortfall fills all 16 bits and may ask for more groups than a byte holds (#1770).
+    const bool longer = econ::longer_table(s_.ships);
+    const int spare = pl.i16(p, 0x38) - nm.u8(AiNeeds::colony_ships(p) + 2);
+    const int v = longer ? spare : s16(spare);
     nm.w8(AiNeeds::wanted_freight(p), 0);
     if (v < 0) {
-        nm.w8(AiNeeds::wanted_freight(p), tdiv(4 - v, 5));
+        const std::int64_t groups = tdiv(4 - v, 5);
+        nm.w8(AiNeeds::wanted_freight(p), longer ? std::min<std::int64_t>(groups, 0xFF) : groups);
     }
     OPENMOO2_LOG_TRACE("sim", "ai needs: empire {}: transports {}, warship strength {}, spies {}, freighters {}", p,
                        nm.u8(tneed), nm.i32(need), nm.u8(sneed), nm.u8(AiNeeds::wanted_freight(p)));
