@@ -149,8 +149,14 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN=1 "$app" --version
           APPIMAGE_EXTRACT_AND_RUN=1 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy "$app" --headless --mute --frames 3 --window 640x480
           APPIMAGE_EXTRACT_AND_RUN=1 "$app" --tool --help
+          # Portable mode: portable.txt beside the package, not beside the program inside of it (#1580)
+          mkdir "$RUNNER_TEMP/stick" && cp "$app" "$RUNNER_TEMP/stick/game.AppImage" && touch "$RUNNER_TEMP/stick/portable.txt"
+          said="$(APPIMAGE_EXTRACT_AND_RUN=1 "$RUNNER_TEMP/stick/game.AppImage" --tool import verify 2>&1 || true)"
+          grep -qF "$RUNNER_TEMP/stick/userdata/data" <<< "$said" || { echo "::error::portable mode does nothing: $said"; exit 1; }
           # The licence of every library in the package, the start program of the AppImage included
           package="$PWD/$app"; cd "$RUNNER_TEMP"; "$package" --appimage-extract >/dev/null
+          # The title bar on GNOME: the window library knows the name of the system's library (#1578)
+          grep -q 'libdecor-0\.so\.0' squashfs-root/usr/bin/openmoo2 || { echo "::error::built without libdecor"; exit 1; }
           for name in appimage-runtime cpptrace fmt libdwarf sdl3 spdlog zlib zstd; do
             [ -s "squashfs-root/usr/share/doc/OpenMOO2/licenses/$name.txt" ] || { echo "::error::no licence text of $name"; exit 1; }
           done

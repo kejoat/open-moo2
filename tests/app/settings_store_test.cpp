@@ -15,6 +15,7 @@
 
 #include "../held_file.hpp"
 #include "../test_tmp.hpp"
+#include "../variable.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/key_bindings.hpp"
@@ -90,6 +91,53 @@ TEST_CASE("configuration store: programs that write in the same moment take noth
         CHECK(read(file).find("\n# mine\nmusic_volume = 7\n") != std::string::npos);
         CHECK(read(file.parent_path() / "openmoo2-old.ini") == older);
     }
+}
+
+// The player keeps the file in a synchronised folder.
+TEST_CASE("configuration store: a file that is a link stays one, and its target gets the settings (#1582)",
+          "[app][config]") {
+    const fs::path root = test::unique_root("config-link");
+    const fs::path file = root / "config" / "openmoo2.ini";
+    const fs::path target = root / "synced" / "openmoo2.ini";
+    fs::create_directories(file.parent_path());
+    write(target, "[sound]\nmusic_volume = 7\n");
+    std::error_code ec;
+    fs::create_symlink(fs::path("..") / "synced" / "openmoo2.ini", file, ec);  // relative to the link's folder
+    if (ec) {
+        SKIP("this system lets the test make no link: " << ec.message());
+    }
+    ComfortSettings now = app::load_config(file).config.comfort;
+    CHECK(now.music_volume == 7);
+    now.music_volume = 33;
+    CHECK(save_settings(file, now).empty());
+    CHECK(fs::is_symlink(file));
+    CHECK_FALSE(fs::is_symlink(target));
+    CHECK(app::load_config(target).config.comfort.music_volume == 33);
+    // The target is gone: it is written again. Its folder is gone, too, or the link names itself: an ordinary file.
+    fs::remove(target);
+    CHECK(save_settings(file, now).empty());
+    CHECK(fs::is_symlink(file));
+    CHECK(app::load_config(target).config.comfort.music_volume == 33);
+    fs::remove_all(target.parent_path());
+    CHECK(save_settings(file, now).empty());
+    CHECK_FALSE(fs::is_symlink(file));
+    CHECK(app::load_config(file).config.comfort.music_volume == 33);
+    fs::remove(file);
+    fs::create_symlink(file.filename(), file);
+    CHECK(save_settings(file, now).empty());
+    CHECK_FALSE(fs::is_symlink(file));
+    CHECK(app::load_config(file).config.comfort.music_volume == 33);
+}
+
+TEST_CASE("configuration store: variables of another AppImage and a relative XDG folder change no place (#1580, #1583)",
+          "[app][config]") {
+    const test::Variable package("APPIMAGE", "/opt/Editor.AppImage");
+    const test::Variable mount("APPDIR", "/tmp/.mount_Editor");
+    CHECK(app::config_places().program_dir == content::executable_dir());
+#if !defined(_WIN32)
+    const test::Variable relative("XDG_CONFIG_HOME", "config/of/mine");
+    CHECK(app::config_places().user_dir.is_absolute());
+#endif
 }
 
 TEST_CASE("configuration store: a line deleted while the program runs stays deleted (#1060)", "[app][config]") {

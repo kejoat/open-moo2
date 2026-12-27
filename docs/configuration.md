@@ -40,7 +40,7 @@ program writes the file the line is back in its section.
 
 1. The file named with `--settings FILE`.
 2. The folder in the environment variable `OPENMOO2_CONFIG_DIR`.
-3. Portable mode (`portable.txt` beside the program): the folder `userdata` beside the program.
+3. Portable mode (`portable.txt` beside the program, on Linux beside the AppImage): the folder `userdata` beside it.
 4. **Next to the program**, when that folder can be written to. This is the usual place. A full disk changes nothing about that (#1528); settings of an older place that cannot be taken over for want of room count for this run and are taken over as soon as there is room.
 5. Otherwise the user's folder: `%APPDATA%\OpenMOO2` (Windows), `~/.config/OpenMOO2` (Linux),
    `~/Library/Application Support/OpenMOO2` (macOS). Examples: an installation for all users, an AppImage.
@@ -66,6 +66,7 @@ What the command line says is never written into the file.
 
 ## Good to know
 
+- **The file may be a link,** for example to one in a synchronised folder: the link stays, and the file it names is written.
 - **A file of an older version** is written anew once, at the first start. There every setting stood without a `#`. A line with the default of
   the version that wrote it (its explanation names it) gets the `#` and today's default; every other value is yours and stays. Three
   defaults are for new players only: who has a file already keeps `widescreen = crisp`, `run_turns = true` and `battle_wait_all = true`. Your notes, your build lists and lines the program does not
