@@ -12,6 +12,7 @@
 #include "../formats/lbx_builder.hpp"
 #include "../formats/text_builder.hpp"
 #include "../platform/silent_device.hpp"
+#include "../test_tmp.hpp"
 #include "../ui/galaxy_fixture.hpp"
 #include "openmoo2/audio/game_audio.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -29,7 +30,7 @@ formats::Bytes sound(std::uint32_t millis) {
 
 // A data folder with made-up music and effects: entry 1 of the effects lasts, all others are short.
 content::DataFiles data() {
-    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "openmoo2-game-sound";
+    const std::filesystem::path dir = test::unique_root("openmoo2-game-sound");
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
     test::write_galaxy_file(dir / "STREAM.LBX", test::make_lbx(std::vector<formats::Bytes>(11, sound(3000))));
