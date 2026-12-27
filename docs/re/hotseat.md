@@ -284,6 +284,7 @@ computer. The **Remake** differs so that nobody sees anything of another empire:
   boxes, lists, search, log and replay, until the turn runs (`ViewOptions::orders_of_others_hidden`, #1185; what the original shows there was not looked at);
   in a talk the demand to remove a fleet counts them as well, so neither the menu nor a refusal tells of the order (#1509);
 - the report about another person names their spies here without those sent or called back in this turn (`spies_before_orders`, taken from the journal; #1521);
+- not yet: ships that another person scraps, or transports they unload, are gone from the map at once and tell of the order (#1617);
 - the switches of the command line open no screen and give no order before somebody has sat down (#1510);
 - ships of another person between two stars that still take orders (docs/re/fleet-panel.md "Ships in transit take orders", by his technology and his bases) show neither
   goal, turns nor line, before and after he sends them elsewhere, and the message log says nothing of them until they arrive (`FleetSight::goal_hidden`, #1265). Ships of
