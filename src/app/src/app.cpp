@@ -5314,10 +5314,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                                   .session = session,
                                   .options = options,
                                   .in_force =
-                                      [&, at_start = stored.monitor] {
+                                      [&] {
                                           ComfortSettings now = effective_comfort_settings(stored, classic_mode);
-                                          // --monitor-look counts until the player changes the look itself.
-                                          if (options.monitor_look && stored.monitor == at_start) {
+                                          if (options.monitor_look) {  // gone once the player has changed the look
                                               now.monitor.preset = *options.monitor_look;
                                           }
                                           return now;
@@ -5603,6 +5602,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             if (before.chosen || p.chosen) {
                 pointer_news.size_changed();
             }
+        }
+        if (!(p == before)) {
+            const bool same_window = window_before == laid_window || !mouse_in_window;
+            comforts.picture_moved(same_window ? std::nullopt : std::optional{on_picture(*mouse)});
         }
         if (mouse) {
             pointer_news.tell(stack, on_picture(*mouse));
@@ -5973,7 +5976,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         } else if (scene.picture != nullptr) {
             film_stage.forget();
             const SceneStage::Shown shown = compose_scene(original_pointer);
-            window.present_film(shown.picture, scene_place.place, shown.fresh);
+            window.present_scene(*shown.picture, scene_place.place, shown.fresh, p);
             note_picture_shown();
         } else if (film_stage.forget(); wide_run()) {
             if (session.assets && session.assets.get() != backdrop_assets) {

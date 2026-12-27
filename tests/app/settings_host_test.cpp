@@ -155,6 +155,18 @@ TEST_CASE("settings pages: the rules of the next game, and those of a running on
     CHECK_FALSE(app::setting_lock(pages.session, pages.row("battle_numbers")));
 }
 
+TEST_CASE("settings pages: the speed of the fades is dimmed while \"No fades\" is on (#1552)", "[app][settings]") {
+    Pages pages;
+    ComfortSettings v;
+    const ui::SettingRow fades = pages.row("fade_speed");
+    CHECK_FALSE(app::lock_by_setting(v, fades));
+    v.access.no_fades = true;
+    CHECK(effective_comfort_settings(v, false).fade_speed == 0);  // what the page speaks of
+    CHECK(app::lock_by_setting(v, fades));
+    CHECK_FALSE(app::lock_by_setting(v, pages.row("animation_speed")));
+    CHECK_FALSE(app::lock_by_setting(v, pages.row("access_no_fades")));
+}
+
 TEST_CASE("settings pages: waiting for the screen and the pointer belong to the program (#540)", "[app][settings]") {
     Pages pages;
     bool waits = false;
@@ -251,6 +263,16 @@ TEST_CASE("settings pages: every page opens by its name and closes back, texts f
                     INFO(said.in(language));
                     CHECK(said.en != picture->help.en);
                     CHECK(painter.wrap(body, said.in(language), 318).size() <= 3);
+                }
+                // The same for the fades while "No fades" is on (#1552).
+                if (const auto fades = std::ranges::find(page->rows(), "fade_speed", &ui::SettingRow::key);
+                    fades != page->rows().end()) {
+                    page->change([](ComfortSettings& v) { v.access.no_fades = true; });
+                    page->draw(surface);
+                    const auto said = page->explanation(static_cast<std::size_t>(fades - page->rows().begin()));
+                    INFO(said.in(language));
+                    CHECK(said.en != fades->help.en);
+                    CHECK(painter.wrap(body, said.in(language), ui::kPageTextWidth).size() <= 3);
                 }
                 ui::InputEvent escape;
                 escape.key = ui::Key::escape;

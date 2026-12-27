@@ -67,6 +67,9 @@ struct SettingsHost {
 [[nodiscard]] std::optional<ui::Bilingual> setting_lock(const Session& session, const ui::SettingRow& row,
                                                         bool over_map = true);
 
+// Why a row is dimmed by another setting of `values`: the picture size without Widescreen, the fades with "No fades".
+[[nodiscard]] std::optional<ui::Bilingual> lock_by_setting(const ComfortSettings& values, const ui::SettingRow& row);
+
 // Makes the pages known to the program: Session::settings_page and the game menu's way to them. Classic gets neither:
 // it has the original's own page. `session` and `host` must outlive every screen.
 void install_settings_pages(Session& session, const SettingsHost& host, GameMenuHost& menu, bool classic);

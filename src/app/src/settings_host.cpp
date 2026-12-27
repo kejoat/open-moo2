@@ -330,6 +330,15 @@ std::optional<ui::Bilingual> setting_lock(const Session& session, const ui::Sett
     return std::nullopt;
 }
 
+std::optional<ui::Bilingual> lock_by_setting(const ComfortSettings& values, const ui::SettingRow& row) {
+    if (row.key == "fade_speed" && values.access.no_fades) {  // effective_comfort_settings
+        return ui::Bilingual{"Not while \"No fades\" is on (page Accessibility): screens then change at once.",
+                             "Nicht, solange \"Keine Überblendungen\" an ist (Seite Barrierefreiheit): Bildschirme "
+                             "wechseln dann sofort."};
+    }
+    return picture_size_lock(values, row);
+}
+
 Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_page(Session& session, const SettingsHost& host,
                                                                       ui::SettingsPage page) {
     auto art = dialog_art(session);
@@ -357,7 +366,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_page(Session& s
         if (is_rules_row(row)) {
             return rules;
         }
-        const auto why = picture_size_lock(self->values(), row);
+        const auto why = lock_by_setting(self->values(), row);
         return why ? why : setting_lock(session, row, over_map);
     });
     screen->set_note([&host, display](const ui::SettingRow& row) { return note_on(row, host, display.get()); });

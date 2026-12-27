@@ -29,6 +29,10 @@ void SettingsKeeper::take(const ComfortSettings& values, bool accepted) {
     const bool picked = values.language != session.language;
     const Language file_language = picked ? values.language : stored.language;
     const bool file_chosen = picked || stored.language_chosen;
+    // --monitor-look counts until the player changes the look itself, also when it ends as it was in the file.
+    if (values.monitor != stored.monitor) {
+        p_.options.monitor_look.reset();
+    }
     stored = settings_of_page(values, stored);
     stored.language = file_language;
     stored.language_chosen = file_chosen;
@@ -68,7 +72,7 @@ SettingsKeeper::Undo SettingsKeeper::remember() {
     return [this, stored = p_.stored, comfort = p_.comfort, language = p_.session.language,
             chosen = p_.session.language_chosen, rules = p_.session.last_rules_remake, vsync = p_.options.vsync,
             pointer = p_.options.pointer, pointer_from_config = p_.options.pointer_from_config,
-            window = p_.window ? p_.window() : Undo{}] {
+            monitor_look = p_.options.monitor_look, window = p_.window ? p_.window() : Undo{}] {
         OPENMOO2_LOG_INFO("app", "settings cancelled: everything as it was when the page opened");
         // What the program itself has written down meanwhile is no change of the player's: it stays.
         p_.stored = settings_of_page(stored, p_.stored);
@@ -79,6 +83,7 @@ SettingsKeeper::Undo SettingsKeeper::remember() {
         p_.options.vsync = vsync;
         p_.options.pointer = pointer;
         p_.options.pointer_from_config = pointer_from_config;
+        p_.options.monitor_look = monitor_look;
         call(p_.act);
         call(p_.act_on_program);
         if (window_changed_) {

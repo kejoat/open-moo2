@@ -506,3 +506,36 @@ TEST_CASE("settings cancel: the window comes back from another monitor and full 
     control.restore(before);
     CHECK_FALSE(control.full_screen());
 }
+
+// --monitor-look stands over the file until the player changes the look on the page, also when it ends as it was there.
+TEST_CASE("settings: Off switches the look of --monitor-look off, Cancel brings it back (#1555)", "[app][settings]") {
+    Running run("monitor-look", "[graphics]\r\nmonitor_look = off\r\n");
+    run.options.monitor_look = MonitorPreset::strong;
+    const auto choose = [](ui::SettingsScreen& page, MonitorPreset preset) {
+        page.change([preset](ComfortSettings& v) { v.monitor.preset = preset; });
+    };
+    {  // another setting changes nothing of it (#1299)
+        const auto page = run.open(ui::SettingsPage::graphics);
+        page->change([](ComfortSettings& v) { v.skip_intro = !v.skip_intro; });
+        CHECK(run.options.monitor_look == MonitorPreset::strong);
+        page->handle(key(ui::Key::enter));
+        CHECK(run.options.monitor_look == MonitorPreset::strong);
+    }
+    {
+        const auto page = run.open(ui::SettingsPage::graphics);
+        choose(*page, MonitorPreset::light);
+        CHECK_FALSE(run.options.monitor_look);
+        choose(*page, MonitorPreset::off);
+        CHECK_FALSE(run.options.monitor_look);
+        page->handle(key(ui::Key::escape));
+        CHECK(run.options.monitor_look == MonitorPreset::strong);
+    }
+    {
+        const auto page = run.open(ui::SettingsPage::graphics);
+        choose(*page, MonitorPreset::light);
+        choose(*page, MonitorPreset::off);
+        page->handle(key(ui::Key::enter));
+        CHECK_FALSE(run.options.monitor_look);
+        CHECK(run.comfort.monitor.values() == MonitorValues{});
+    }
+}
