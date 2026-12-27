@@ -362,28 +362,28 @@ TEST_CASE("editor ids: made from words", "[editor]") {
     }
 }
 
-TEST_CASE("editor ids: renamed everywhere: the game finds no new mistake", "[editor]") {
+TEST_CASE("editor ids: renamed everywhere, the game finds no new mistake", "[editor]") {
     using enum IdKind;
     std::size_t renamed = 0;
     for (const PackageFiles& files : all_campaigns()) {
         Document d = opened(files);
         d.tidy();
         const PackageFiles before = d.files();
-        const auto there_and_back = [&](IdKind kind, const std::string& station) {
-            for (const std::string& id : ids_of(d, kind, station)) {
-                INFO(station << " " << id);
-                const auto there = rename_id(d, kind, station, id, "quite_another");
+        const auto there_and_back = [&](IdKind kind, const std::string& map) {
+            for (const std::string& id : ids_of(d, kind, map)) {
+                INFO(map << " " << id);
+                const auto there = rename_id(d, kind, map, id, "quite_another");
                 INFO((there ? "" : there.error()));
                 REQUIRE(there);
-                CHECK(ids_of(d, kind, station).contains("quite_another"));
+                CHECK(ids_of(d, kind, map).contains("quite_another"));
                 REQUIRE(d.undo());
                 CHECK(d.files().files == before.files);
                 ++renamed;
             }
         };
-        for (const std::string& station : ids_of(d, station)) {
+        for (const std::string& map : ids_of(d, station)) {
             for (const IdKind kind : {empire, place, goal, design, group, failure, trigger, guide_step}) {
-                there_and_back(kind, station);
+                there_and_back(kind, map);
             }
         }
         there_and_back(variable, {});
