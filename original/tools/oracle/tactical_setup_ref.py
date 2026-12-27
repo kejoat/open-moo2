@@ -6,7 +6,7 @@ docs/re/tactical-ai.md section 13).
 
     local\tools\oracle-venv\Scripts\python.exe -I original\tools\oracle\tactical_setup_ref.py OUTDIR SAVE.GAM [...]
         [--fights N] [--seed S] [--viewer attacker|defender|other|random]
-        [--monsters] [--initiative] [--devices]
+        [--monsters] [--initiative] [--devices] [--mods] [--specials] [--officers]
 
 Per case: OUTDIR/NAME.GAM (the save the battle starts from: the input with ships moved to a star, colony defences and
 treaties changed), OUTDIR/NAME.after.GAM (the same save with the tables and globals as the routine left them) and
@@ -502,6 +502,81 @@ def add_devices(save: bytes, fight: dict, rng: random.Random) -> bytes:
     return bytes(b)
 
 
+DESIGN_RULES = HERE.parents[2] / "data" / "rules" / "classic-1.31" / "design.rules"
+ARCS = (1, 2, 4, 8, 16)                          # forward, forward extended, back extended, back, 360 degrees
+MISSILES = (14, 15, 16, 17, 18, 19, 20)          # missiles and torpedoes, whose modifiers are others than the beams'
+LEADERS, REC_LEADER, OFFICERS = 0x19A9B, 59, 65  # the ordinary leaders; the last two of the table join by themselves
+
+
+def rule_table(name: str) -> list[list[int]]:
+    """One table of the ship design's rules (data/rules), row by row."""
+    lines = DESIGN_RULES.read_text(encoding="utf-8").splitlines()
+    head = next(k for k, line in enumerate(lines) if line.startswith(f"table {name} "))
+    rows = int(lines[head].split()[2])
+    return [[int(v) for v in line.split()] for line in lines[head + 1:head + 1 + rows]]
+
+
+def empire_ships(b: bytearray, fight: dict) -> list[int]:
+    """Offsets of the ship records of both fleets, without monsters."""
+    records = [TABLES["ship"][0] + i * REC_SHIP for i in fight["fa"] + fight["fd"]]
+    return [r for r in records if b[r + 0x63] < 8]
+
+
+def add_mods(save: bytes, fight: dict, rng: random.Random) -> bytes:
+    """Every beam with one arc and up to three of the modifiers it may have in the first slot, a missile or torpedo with
+    its own in the second."""
+    b = bytearray(save)
+    allowed = [row[2] for row in rule_table("design.weapon_flags")]
+
+    def pick(weapon: int, most: int) -> int:
+        bits = [1 << k for k in range(15) if allowed[weapon] >> k & 1]
+        if 2 in bits and 4 in bits:                      # a mount is one of the two
+            bits.remove(rng.choice((2, 4)))
+        return sum(rng.sample(bits, min(len(bits), rng.randint(0, most))))
+    for r in empire_ships(b, fight):
+        b[r + 0x10] = max(b[r + 0x10], rng.randint(1, 4))
+        b[r + 0x60] = max(b[r + 0x60], 12)
+        beam, missile, n, m = rng.randint(1, 12), rng.choice(MISSILES), rng.randint(2, 20), rng.randint(1, 5)
+        struct.pack_into("<hBBBHB", b, r + 0x1C, beam, n, n, rng.choice(ARCS), pick(beam, 3), 0)
+        if rng.random() < 0.6:
+            struct.pack_into("<hBBBHB", b, r + 0x24, missile, m, m, 16, pick(missile, 3), 5)
+    return bytes(b)
+
+
+def add_specials(save: bytes, fight: dict, rng: random.Random) -> bytes:
+    """One to four ship systems of all the design screen offers, never two that exclude each other."""
+    b = bytearray(save)
+    table = rule_table("design.special")
+    for r in empire_ships(b, fight):
+        b[r + 0x60] = max(b[r + 0x60], 12)
+        b[r + 0x10] = max(b[r + 0x10], rng.randint(1, 4))
+        b[r + 0x17:r + 0x1C] = bytes(5)
+        taken: set[int] = set()
+        for s in rng.sample(range(1, 39), rng.randint(1, 4)):
+            if taken & {x for x in table[s][13:18] if x}:
+                continue
+            taken.add(s)
+            b[r + 0x17 + (s >> 3)] |= 1 << (s & 7)
+    return bytes(b)
+
+
+def add_officers(save: bytes, fight: dict, rng: random.Random) -> bytes:
+    """Officers nobody has hired yet on some of the empires' ships, of every level."""
+    b = bytearray(save)
+    free = [k for k in range(OFFICERS) if b[LEADERS + k * REC_LEADER + 35] == 0 and b[LEADERS + k * REC_LEADER + 57] == 0xFF]
+    rng.shuffle(free)
+    for r in empire_ships(b, fight):
+        if not free or struct.unpack_from("<h", b, r + 0x74)[0] >= 0 or rng.random() < 0.4:
+            continue
+        k = free.pop()
+        p = LEADERS + k * REC_LEADER
+        struct.pack_into("<H", b, p + 36, rng.choice((0, 60, 150, 300, 500)))
+        struct.pack_into("<h", b, p + 53, (r - TABLES["ship"][0]) // REC_SHIP)
+        b[p + 55], b[p + 57], b[p + 58] = 0, 1, b[r + 0x63]
+        struct.pack_into("<h", b, r + 0x74, k)
+    return bytes(b)
+
+
 def make_fight(save: bytes, rng: random.Random, viewer: str, bombs: bool = False,
                spheres: bool = False) -> tuple[bytes, dict] | None:
     """A battle at a random colony (or between two fleets at a star): ships of the attacker and the defender moved
@@ -630,6 +705,10 @@ def main() -> int:
     ap.add_argument("--monsters", action="store_true", help="battles of an empire against monsters of every kind")
     ap.add_argument("--initiative", action="store_true", help="the ship initiative option is on")
     ap.add_argument("--devices", action="store_true", help="cloaks, extra turns and special weapons for both fleets")
+    ap.add_argument("--mods", action="store_true",
+                    help="every beam and missile with random arcs and the modifiers it may have, for both fleets")
+    ap.add_argument("--specials", action="store_true", help="every ship system of the design screen, for both fleets")
+    ap.add_argument("--officers", action="store_true", help="officers of every level on the ships of both fleets")
     ap.add_argument("--colony-real", action="store_true",
                     help="run the removal of a building with its recalculations instead of clearing its byte")
     ap.add_argument("--verbose", action="store_true")
@@ -652,6 +731,9 @@ def main() -> int:
             before, fight = made
             if a.devices:
                 before = add_devices(before, fight, rng)
+            for wanted, change in ((a.mods, add_mods), (a.specials, add_specials), (a.officers, add_officers)):
+                if wanted:
+                    before = change(before, fight, rng)
             fight["settings"][5] = int(a.initiative)
             name = f"{sp.stem}-s{a.seed}-{k}"
             try:
