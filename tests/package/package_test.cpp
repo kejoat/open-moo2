@@ -254,7 +254,31 @@ TEST_CASE("package: an author's folder is read, what does not belong into it is 
     const auto hidden = Archive::open(kFormat, root);
     REQUIRE_FALSE(hidden.has_value());
     CHECK(hidden.error().text.en == "the file is missing; here lies \"Mod.json.txt\", which must be called mod.json");
+    // Links are not followed, and the message does not ask for the name they have. Windows may refuse to make one.
+    std::error_code no_link;
+    fs::create_symlink(root / "Mod.json.txt", root / "mod.json", no_link);
+    if (!no_link) {
+        CHECK(Archive::open(kFormat, root).error().text.en ==
+              "the file is a link, and links are not followed: put the file itself here");
+        fs::remove(root / "mod.json");
+    }
     fs::rename(root / "Mod.json.txt", root / "mod.json");
+    fs::create_symlink(root / "mod.json", root / "rules" / "linked.json", no_link);
+    if (!no_link) {
+        CHECK(std::ranges::count(Archive::open(kFormat, root).value()->passed_over(), "rules/linked.json (link)") == 1);
+        fs::remove(root / "rules" / "linked.json");
+    }
+    // A name that is no text has a sign in its place.
+#ifdef _WIN32
+    const fs::path no_text{std::wstring{L'\xD800'} + L".json"};
+#else
+    const fs::path no_text{"\xFF.json"};
+#endif
+    std::ofstream(root / "rules" / no_text) << "x";
+    if (std::error_code none; fs::exists(root / "rules" / no_text, none)) {
+        CHECK(std::ranges::count(Archive::open(kFormat, root).value()->passed_over(), "rules/?") == 1);
+        fs::remove(root / "rules" / no_text);
+    }
     // The same as a file.
     const auto bytes = test::build_zip(with({}));
     std::ofstream(root / "x.omtest", std::ios::binary)
