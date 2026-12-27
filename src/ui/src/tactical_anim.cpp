@@ -506,6 +506,17 @@ TacticalAutoLook tactical_auto_look(const sim::TacticalState& now, const sim::Ta
     return {.tabs = false, .pressed = (attacks ? known.auto_attacker : known.auto_defender) != 0};
 }
 
+namespace {
+// The set-up of a recorded moment for the canvas of now: the window may have changed its size since.
+TacticalSetup setup_now(const TacticalFrameArt& art, const TacticalScene& scene) {
+    TacticalSetup setup = scene.setup;
+    if (art.canvas.w > 0) {
+        TacticalCamera::fit(setup, scene.state, art.canvas);
+    }
+    return setup;
+}
+}  // namespace
+
 // Map, stacks and panel of one state; in_panel and status keep the panel as it was.
 void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const TacticalSetup& setup,
                          const sim::TacticalState& state, int shown, const sim::TacticalBattle* battle,
@@ -540,7 +551,7 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
         tactical_auto_look(state, known, in_panel != nullptr && in_panel->setup.as_made, shown, setup.viewer);
     panel.tabs = look.tabs;
     panel.pressed[static_cast<std::size_t>(TacticalButton::auto_play)] = look.pressed;
-    const TacticalSetup& framed = in_panel != nullptr ? in_panel->setup : setup;
+    const TacticalSetup framed = in_panel != nullptr ? setup_now(art, *in_panel) : setup;
     // A view larger than the field shows all of its columns or rows.
     panel.view = render::Point{std::max(framed.view_x, 0), std::max(framed.view_y, 0)};
     panel.view_cells = {
@@ -602,7 +613,7 @@ void draw_tactical_state(Surface& surface, const TacticalFrameArt& art, const Ta
 namespace {
 // The stored screen: a map, or a blast's map drawn over the one of the blast before it.
 void draw_under(Surface& surface, const TacticalFrameArt& art, const TacticalScene& scene, std::int32_t tick) {
-    TacticalSetup setup = scene.setup;
+    TacticalSetup setup = setup_now(art, scene);
     if (scene.below) {
         draw_under(surface, art, *scene.below, scene.below_tick);
         setup.over_picture = true;
@@ -615,7 +626,7 @@ void draw_under(Surface& surface, const TacticalFrameArt& art, const TacticalSce
 // One queued frame: stored screen below, state, ship apart, effects, beams and the boarding box.
 void draw_tactical_frame(Surface& surface, const TacticalFrameArt& art, const TacticalFrame& frame) {
     const TacticalScene& scene = *frame.scene;
-    TacticalSetup setup = scene.setup;
+    TacticalSetup setup = setup_now(art, scene);
     if (frame.under) {
         draw_under(surface, art, *frame.under, frame.under_tick);
         setup.over_picture = true;
