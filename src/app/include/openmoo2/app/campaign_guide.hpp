@@ -40,6 +40,10 @@ public:
     [[nodiscard]] bool key(const ui::InputEvent& event);
     // The same; a release beside the place that was pressed is moved off every field.
     [[nodiscard]] bool mouse(ui::InputEvent& event);
+    void press_lost() noexcept {  // the window has lost the focus
+        layer_.press_lost();
+        pressed_ = blocked_ = false;
+    }
     // Whether a point lies on a box of the guide, which takes the clicks there.
     [[nodiscard]] bool covers(render::Point at) const;
     // Puts the mark and the box over the finished picture.

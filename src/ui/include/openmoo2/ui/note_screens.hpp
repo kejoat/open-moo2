@@ -49,6 +49,10 @@ public:
     [[nodiscard]] bool takes_lines() const noexcept override { return true; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override {
+        buttons_.let_go();
+        edit_.end_drag();
+    }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;
     void other_opens() override { edit_.end_drag(); }
@@ -93,6 +97,10 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "notes"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override {
+        scroller_.let_go();
+        buttons_.let_go();
+    }
     Transition tick() override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     // A row or line counts where the button is let go (docs/re/input-fields.md): the whole screen is one field.

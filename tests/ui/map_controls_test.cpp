@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "lost_press.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/map_distance_screen.hpp"
@@ -1007,4 +1008,35 @@ TEST_CASE("a double click on RETURN ends no turn with a box open on the map, in 
     }
     click(stack, press(kReturn));  // later the click is meant
     CHECK(turns == (original ? 2 : 1));
+}
+
+TEST_CASE("lost press: galaxy map (#1507)", "[ui][lost-press]") {
+    // Dragged by the left and by the right button: the camera stays where it was let go.
+    static ui::MapCamera camera;
+    lost_press::check<ui::GalaxyMapScreen>([] {
+        camera = {.scale = 10, .middle = {600, 500}};
+        auto out = screen();
+        out->set_camera(&camera);
+        return out;
+    });
+    for (const ui::MouseButton button : {ui::MouseButton::left, ui::MouseButton::right}) {
+        INFO("button " << static_cast<int>(button));
+        camera = {.scale = 10, .middle = {600, 500}};
+        ui::ScreenStack stack;
+        auto map = screen();
+        map->set_camera(&camera);
+        stack.push(std::move(map));
+        stack.handle(press({300, 250}, button));
+        stack.handle(move({280, 230}));
+        const ui::MapCamera dragged = camera;
+        REQUIRE_FALSE((dragged == ui::MapCamera{.scale = 10, .middle = {600, 500}}));
+        stack.forget_press();
+        stack.handle(move({200, 150}));
+        CHECK(camera == dragged);
+        ui::InputEvent up = press({200, 150}, button);
+        up.type = ui::InputEvent::Type::mouse_up;
+        stack.handle(up);
+        stack.handle(move({250, 100}));
+        CHECK(camera == dragged);
+    }
 }

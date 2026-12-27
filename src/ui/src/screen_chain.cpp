@@ -45,6 +45,13 @@ bool ScreenChain::opaque() const noexcept {
     return current_ ? current_->opaque() : true;
 }
 
+// The left button is not held any more, and nothing was clicked.
+void ScreenChain::press_lost() {
+    if (current_) {
+        current_->press_lost();
+    }
+}
+
 Transition ScreenChain::handle(const InputEvent& event) {
     return current_ ? after(current_->handle(event)) : advance();  // an empty chain is done at the first input
 }

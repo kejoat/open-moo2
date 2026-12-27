@@ -13,6 +13,7 @@
 #include "field_stack.hpp"
 #include "held_walk.hpp"
 #include "key_walk.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/native_look.hpp"
@@ -1716,4 +1717,56 @@ TEST_CASE("custom race: Enter and Escape end the typing of the name in Classic a
             CHECK_FALSE(state.race.ability[2]);
         }
     }
+}
+
+TEST_CASE("lost press: main menu, names, race and picks (#1507)", "[ui][lost-press]") {
+    int acts = 0;
+    const lost_press::More more{.acts = [&acts] { return acts; }};
+    for (const bool opening : {false, true}) {
+        lost_press::check<ui::MainMenuScreen>(
+            [&] {
+                auto out = std::make_unique<ui::MainMenuScreen>(drawable_menu_art(), [&acts](ui::MenuButton) {
+                    ++acts;
+                    return ui::Transition::stay();
+                });
+                if (opening) {
+                    out->start_opening(nullptr, false);
+                }
+                return out;
+            },
+            more);
+    }
+    // Their made-up letters cannot be drawn; marking letters: tests/ui/text_edit_test.cpp.
+    lost_press::More plain = more;
+    plain.shows = lost_press::nothing;
+    const auto take = [&acts](const std::string&) {
+        ++acts;
+        return ui::Transition::pop();
+    };
+    lost_press::check<ui::RulerNameScreen>(
+        [&] { return std::make_unique<ui::RulerNameScreen>(ruler_art(), "Ab", take); }, plain);
+    lost_press::check<ui::HomeStarPromptScreen>(
+        [&] { return std::make_unique<ui::HomeStarPromptScreen>(prompt_art(), "Ab", take); }, plain);
+    lost_press::check<ui::CustomRaceScreen>(
+        [&] {
+            return std::make_unique<ui::CustomRaceScreen>(custom_art(), sim::CustomRace{},
+                                                          [&acts](const auto&, const std::string&) {
+                                                              ++acts;
+                                                              return ui::Transition::pop();
+                                                          });
+        },
+        plain);
+    auto again = std::make_shared<ui::PicksAgainArt>();
+    again->sheet = custom_art();
+    again->notice = std::make_shared<ui::NoticeBoxArt>();
+    lost_press::check<ui::PicksAgainScreen>(
+        [&] {
+            auto out = std::make_unique<ui::PicksAgainScreen>(again, sim::CustomRace{}, [&acts](const auto&) {
+                ++acts;
+                return ui::Transition::pop();
+            });
+            (void)out->handle(key(ui::Key::escape));  // the introduction
+            return out;
+        },
+        plain);
 }

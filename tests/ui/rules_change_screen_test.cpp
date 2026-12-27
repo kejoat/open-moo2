@@ -11,9 +11,11 @@
 #include <string_view>
 #include <vector>
 
+#include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/sim/rule_lines.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/running_rules.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
@@ -345,4 +347,33 @@ TEST_CASE("rules change: the texts fit the windows in both languages (needs MOO2
         }
         CHECK(y < ui::rules_bottom_line_y(ui::kScreenSize.h));
     }
+}
+
+TEST_CASE("lost press: windows of the rules (#1507)", "[ui][lost-press]") {
+    int acts = 0;
+    const lost_press::More more{.acts = [&acts] { return acts; }};
+    RuleChanges changes;
+    for (int i = 0; i < 60; ++i) {
+        changes.on.emplace_back("fix.area.a");
+    }
+    lost_press::check<ui::RulesChangeScreen>(
+        [&] {
+            return std::make_unique<ui::RulesChangeScreen>(
+                nullptr, kReg, changes, ui::RulesChangeFacts{.copy = "KEPT3", .several = true},
+                [&acts] {
+                    ++acts;
+                    return std::string{};
+                },
+                Language::english);
+        },
+        more);
+    lost_press::check<ui::RulesScreen>(
+        [&] {
+            return std::make_unique<ui::RulesScreen>(nullptr, sim::rule_option_registry(), RuleMode::remake, Ids{},
+                                                     [&acts](const Ids&) {
+                                                         ++acts;
+                                                         return ui::Transition::pop();
+                                                     });
+        },
+        more);
 }

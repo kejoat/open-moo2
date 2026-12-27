@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "key_walk.hpp"
+#include "lost_press.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::ui;
@@ -162,4 +163,24 @@ TEST_CASE("window Mods: an empty list does nothing", "[ui][mods]") {
     (void)screen.handle(mouse(InputEvent::Type::mouse_down, mod_switch_rect(0)));
     CHECK(shelf.calls.empty());
     CHECK(press(screen, ModsButton::back).kind == Transition::Kind::pop);
+}
+
+TEST_CASE("lost press: window of the mods (#1507)", "[ui][lost-press]") {
+    Shelf shelf(30);
+    int acts = 0;
+    lost_press::check<ModsScreen>(
+        [&] {
+            return std::make_unique<ModsScreen>(nullptr, shelf.rows, "nothing", Language::english,
+                                                ModsScreen::Actions{.toggle =
+                                                                        [&](std::size_t) {
+                                                                            ++acts;
+                                                                            return shelf.rows;
+                                                                        },
+                                                                    .move =
+                                                                        [&](std::size_t, bool) {
+                                                                            ++acts;
+                                                                            return shelf.rows;
+                                                                        }});
+        },
+        {.acts = [&acts] { return acts; }});
 }

@@ -335,6 +335,7 @@ public:
     [[nodiscard]] std::int64_t shown_page() const override { return box_waiting() ? 1 : ended_ ? 2 : 0; }
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { right_held_ = false; }
     // Every field of the original's battle acts when the mouse button is let go, where the pointer is then.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] bool drag_from(render::Point press) const override;

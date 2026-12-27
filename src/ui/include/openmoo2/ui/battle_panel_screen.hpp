@@ -37,6 +37,7 @@ public:
     [[nodiscard]] std::optional<std::size_t> stepped_line() const override { return focus_; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { buttons_.let_go(); }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_); }
     void draw(Surface& surface) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;

@@ -724,11 +724,7 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
         }
         OPENMOO2_LOG_ERROR("app", "{}", flow.error());
     }
-    if (err.empty() && session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern) {
-        if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(next->get())) {
-            map->rest_turn();
-        }
-    }
+    session.turn_rests = err.empty();
     return ui::Transition::replace(std::move(*next));
 }
 

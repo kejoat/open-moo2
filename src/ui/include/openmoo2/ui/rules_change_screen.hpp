@@ -36,6 +36,10 @@ public:
                       const sim::RuleChanges& changes, RulesChangeFacts facts, Change change, Language language);
     [[nodiscard]] std::string_view name() const noexcept override { return "rules-change"; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override {
+        scroller_.let_go();
+        buttons_.let_go();
+    }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_, scroller_); }
     [[nodiscard]] bool drag_from(render::Point press) const override { return scroller_.track().contains(press); }

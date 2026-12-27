@@ -8,6 +8,7 @@
 
 #include "held_walk.hpp"
 #include "key_walk.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/ui/leader_notice_screen.hpp"
 #include "openmoo2/ui/leader_offer_screen.hpp"
 #include "speed_fixture.hpp"
@@ -483,4 +484,9 @@ TEST_CASE("leaders screen: pages and stars with keys alone in the Remake (#1441)
         CHECK(screen.state().page == 0);
         CHECK(walk.stack.marked_place());
     }
+}
+
+TEST_CASE("lost press: leaders screen (#1507)", "[ui][lost-press]") {
+    lost_press::check<ui::LeadersScreen>(
+        [] { return std::make_unique<ui::LeadersScreen>(two_leaders(), std::make_shared<ui::LeadersArt>()); });
 }

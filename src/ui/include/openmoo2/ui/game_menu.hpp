@@ -187,6 +187,7 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return art_->main_menu; }
     [[nodiscard]] bool gives_place() const noexcept override { return !art_->main_menu; }  // to a page of settings
     Transition handle(const InputEvent& event) override;
+    void press_lost() override;
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter && !state_.edit ? KeyUse::click : KeyUse::own;
@@ -276,6 +277,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "warning-box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { pressed_ = false; }
     // The original's box is one field over the whole screen with the key Escape.
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::own : KeyUse::nothing;
