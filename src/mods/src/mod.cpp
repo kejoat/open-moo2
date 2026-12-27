@@ -258,7 +258,7 @@ private:
 
     // The texts that mod.json names: the default language must have them; the title fits a line.
     void words_there() {
-        constexpr std::size_t kLongestTitle = 60, kLongestSummary = 1000;
+        constexpr std::size_t kLongestTitle = 60, kLongestReason = 200, kLongestSummary = 1000;
         const std::string& language = mod_->head.default_language;
         const std::string where = std::format("text/{}.json", language);
         const auto check = [&](const std::string& name, std::size_t longest) {
@@ -272,18 +272,22 @@ private:
             }
             for (const std::string& l : mod_->head.languages) {
                 const std::string text = mod_->words.find(name, l, language);
-                if (utf8_length(text) > longest || (longest == kLongestTitle && text.find('\n') != std::string::npos)) {
-                    mistake(
-                        std::format("text/{}.json", l), 0,
-                        std::format("the text \"{}\" must be one line of at most {} characters", name, longest),
-                        std::format("der Text \"{}\" muss eine Zeile mit höchstens {} Zeichen sein", name, longest));
+                const bool one_line = longest != kLongestSummary;
+                if (utf8_length(text) > longest || (one_line && text.find('\n') != std::string::npos)) {
+                    mistake(std::format("text/{}.json", l), 0,
+                            one_line ? std::format("the text \"{}\" must be one line of at most {} characters", name,
+                                                   longest)
+                                     : std::format("the text \"{}\" must have at most {} characters", name, longest),
+                            one_line ? std::format("der Text \"{}\" muss eine Zeile mit höchstens {} Zeichen sein",
+                                                   name, longest)
+                                     : std::format("der Text \"{}\" darf höchstens {} Zeichen haben", name, longest));
                 }
             }
         };
         check(mod_->head.title, kLongestTitle);
         check(mod_->head.summary, kLongestSummary);
         for (const NotWith& n : mod_->not_with) {
-            check(n.why, kLongestSummary);
+            check(n.why, kLongestReason);
         }
     }
 

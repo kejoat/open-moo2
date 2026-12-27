@@ -105,25 +105,37 @@ private:
         return true;
     }
 
-    // The mod that says so is left out, the other one stays. All look at the same mods, so the order does not matter.
+    // The mod that says so is left out, the other one stays. When both say so, the upper one in the player's order
+    // stays; these are looked at last, when it is known who counts at all.
     void conflicts() {
+        const auto names = [this](std::size_t i, std::size_t k) {
+            return std::ranges::any_of(wish_[i]->not_with, [&](const NotWith& n) { return n.id == wish_[k]->head.id; });
+        };
         const std::vector<bool> before = in_;
         for (std::size_t i = 0; i < wish_.size(); ++i) {
-            for (const NotWith& n : wish_[i]->not_with) {
-                for (std::size_t k = 0; k < wish_.size(); ++k) {
-                    if (!before[i] || !before[k] || wish_[k]->head.id != n.id) {
-                        continue;
-                    }
-                    const Mod& own = *wish_[i];
-                    const auto why = [&](std::string_view language) {
-                        return n.why.empty() ? std::string{}
-                                             : ": " + own.words.find(n.why, language, own.head.default_language);
-                    };
-                    leave(i, std::format("it does not go together with {}{}", title(k, "en"), why("en")),
-                          std::format("er verträgt sich nicht mit {}{}", title(k, "de"), why("de")));
+            for (std::size_t k = 0; k < wish_.size(); ++k) {
+                if (before[i] && before[k] && names(i, k) && !names(k, i)) {
+                    leave_beside(i, k);
                 }
             }
         }
+        for (std::size_t i = 0; i < wish_.size(); ++i) {
+            for (std::size_t k = 0; k < i; ++k) {
+                if (in_[i] && in_[k] && names(i, k)) {
+                    leave_beside(i, k);
+                }
+            }
+        }
+    }
+    // Leaves mod i out, which does not want to be beside mod k.
+    void leave_beside(std::size_t i, std::size_t k) {
+        const Mod& own = *wish_[i];
+        const auto n = std::ranges::find(own.not_with, wish_[k]->head.id, &NotWith::id);
+        const auto why = [&](std::string_view language) {
+            return n->why.empty() ? std::string{} : ": " + own.words.find(n->why, language, own.head.default_language);
+        };
+        leave(i, std::format("it does not go together with {}{}", title(k, "en"), why("en")),
+              std::format("er verträgt sich nicht mit {}{}", title(k, "de"), why("de")));
     }
 
     // Puts them in order: what others need first, then the hints, then the player's order. False = a circle was found
