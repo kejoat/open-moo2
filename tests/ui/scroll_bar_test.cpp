@@ -109,9 +109,11 @@ TEST_CASE("scroll bar: a list with more rows than pixels has a bar that is seen 
     struct List {
         std::int32_t visible, track, rows;
     };
-    // The fleet panel with 307, 925, 1998 and 2000 ships, the planets list with 408 and 1275, the fleets with 2000.
-    for (const List& l : {List{3, 102, 103}, List{3, 102, 309}, List{3, 102, 666}, List{3, 102, 667},
-                          List{10, 407, 408}, List{10, 407, 1275}, List{5, 234, 500}}) {
+    // The fleet panel with 307, 925, 1998 and 2000 ships, the planets list with 408 and 1275, the fleets with 2000,
+    // the posts of the leaders with 150 stars and their ships with 2000.
+    for (const List& l :
+         {List{3, 102, 103}, List{3, 102, 309}, List{3, 102, 666}, List{3, 102, 667}, List{10, 407, 408},
+          List{10, 407, 1275}, List{5, 234, 500}, List{9, 121, 150}, List{3, 121, 400}}) {
         INFO(l.rows << " rows on " << l.track << " pixels");
         ui::ScrollBar bar{.visible = l.visible, .track = l.track};
         const std::int32_t last = l.rows - l.visible;
