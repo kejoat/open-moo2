@@ -666,7 +666,7 @@ Expected<Plan, Words> read_plan(const Document& document) {
         }
         out.rivals.push_back(std::move(r));
     }
-    if (known != effects.size()) {
+    if (known != effects.size() || list_in(*p.map, "goals").size() > kMostTasks) {
         return refuse();
     }
     for (const JsonValue& goal : list_in(*p.map, "goals")) {

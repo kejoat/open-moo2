@@ -92,6 +92,10 @@ Expected<editor::GalaxyFacts, std::string> look_at_galaxy(const Options& options
                 return view.error().message;
             }
             found = facts_of(game, *view, campaign::map_fingerprint(state));
+            for (int e = 0; e < state.num_players; ++e) {
+                constexpr int kRestrictedMenu = 0x8B2;  // docs/re/diplomacy-audience.md: war, peace and nothing else
+                found->no_treaties.push_back(state.players.u8(e, kRestrictedMenu) == 1);
+            }
             return std::string{};
         });
     if (!fault.empty() || !found) {
@@ -224,13 +228,38 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_editor(
         }
         desk->work = std::move(*work);
     }
+    session.editor_desk = desk;
     return screen_of(options, session, std::move(desk));
+}
+
+std::string save_open_editor(Session& session) {
+    const std::shared_ptr<ui::EditorDesk> desk = session.editor_desk.lock();
+    if (!desk || !desk->work || desk->work->save_now()) {
+        return {};
+    }
+    // Written beside the changes of another program it is not lost, but the player must know where it is.
+    const bool kept = desk->work->rescue();
+    const editor::Words& why = desk->work->why();
+    if (kept) {
+        return campaign_words(session,
+                              "Another program has changed the files of your campaign. Your own version lies among the "
+                              "copies now. Do you want to leave?",
+                              "Ein anderes Programm hat die Dateien deiner Kampagne geändert. Deine eigene Fassung "
+                              "liegt jetzt bei den Kopien. Willst du das Programm verlassen?");
+    }
+    return std::format("{} {} {}",
+                       campaign_words(session, "Your campaign in the editor is not saved.",
+                                      "Deine Kampagne im Editor ist nicht gespeichert."),
+                       campaign_words(session, why.en, why.de),
+                       campaign_words(session, "Do you want to leave all the same and lose the last changes?",
+                                      "Willst du das Programm trotzdem verlassen und die letzten Änderungen "
+                                      "verlieren?"));
 }
 
 // ---- the test game -------------------------------------------------------------------------------------------------
 
 bool editor_test_runs(const Session& session) {
-    return session.editor_test && session.campaign &&
+    return session.editor_test && campaign_forbids_saving(session) &&
            session.campaign->package->campaign.id == session.editor_test->campaign;
 }
 
@@ -367,6 +396,24 @@ void EditorTestBar::press(std::size_t button) {
         default:
             stack_.request(open_campaign_goals(session_));
             break;
+    }
+}
+
+void EditorTestBar::tick() {
+    // CANCEL in the windows of a new game leads to the main menu; begun by the editor, it goes on to there.
+    if (const auto test = session_.editor_test; test && !session_.campaign && !session_.in_game && !stack_.empty() &&
+                                                !stack_.fading() && stack_.top()->name() == "main-menu") {
+        stack_.request(test->back());
+        return;
+    }
+    const std::shared_ptr<ui::EditorDesk> desk = session_.editor_test ? session_.editor_desk.lock() : nullptr;
+    if (!desk || !desk->work) {
+        return;
+    }
+    desk->work->tick(1000 / ui::ScreenStack::kTicksPerSecond);
+    // The player has gone on to another game: the desk is given up once its campaign is safe.
+    if (!editor_test_runs(session_) && session_.in_game && desk->work->lamp() == editor::Work::Lamp::saved) {
+        session_.editor_test.reset();
     }
 }
 
