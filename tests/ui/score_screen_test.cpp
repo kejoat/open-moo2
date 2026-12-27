@@ -184,3 +184,19 @@ TEST_CASE("width change: the score and the hall of fame", "[ui][wide]") {
     hall->background = test::patterned_painting();
     test::check_width_change([&] { return std::make_unique<ui::HallScreen>(sim::HallOfFame{}, hall); });
 }
+
+TEST_CASE("score screen: the factor of a race keeps its zero, whole tenths stay as in the original (#1707)",
+          "[ui][score]") {
+    const auto text = [](int sum, int percent, int score) {
+        sim::FinalScore parts;
+        parts.total = static_cast<decltype(parts.total)>(sum);
+        parts.percent = static_cast<decltype(parts.percent)>(percent);
+        parts.score = static_cast<decltype(parts.score)>(score);
+        return ui::score_total_text(parts);
+    };
+    CHECK(text(100, 100, 100) == "100");
+    CHECK(text(100, 240, 240) == "(100 x 2.40) 240");
+    CHECK(text(100, 200, 200) == "(100 x 2.0) 200");
+    CHECK(text(100, 205, 205) == "(100 x 2.05) 205");  // before: 2.5
+    CHECK(text(100, 5, 5) == "(100 x .05) 5");
+}

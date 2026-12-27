@@ -63,6 +63,8 @@ struct ScoreArt {
 };
 
 [[nodiscard]] Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& assets);
+// The final score as its row prints it; the factor of a race shows its working: "(100 x 1.40) 140".
+[[nodiscard]] std::string score_total_text(const sim::FinalScore& parts);
 
 // `wide`: the background for `places`; without it the original's picture is drawn.
 void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& view, const ScorePlaces& places = {},
