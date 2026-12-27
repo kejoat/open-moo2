@@ -189,7 +189,8 @@ go through the picture's remap list, i.e. the colour search over the colony pale
 
 The screen switches to the colony screen of the new colony (no fade: it comes from the landing screen). On entry
 (`colony_entry_notices` 0xc035e) the colony's notice code in queue slot 7 (+0x123) is shown and cleared: -39 for a colony just
-founded = the notice box (`TEXTBOX.LBX`, ramp 0xA6) with E 0x40 and the planet name; -40 / -41 are the conquered / liberated
+founded = the notice box (`TEXTBOX.LBX`, ramp 0xA6) with E 0x40 and the planet name, already with the name the player has just
+typed at the prompt, like the title of the screen (*verified* 2026-12-26, English 1.31, #1444); -40 / -41 are the conquered / liberated
 variants (E 0x41 / 0x42), an item number the "item done" notice (E 0x39). RETURN leaves for the map, where the arrival's star
 report opens (as after NO).
 

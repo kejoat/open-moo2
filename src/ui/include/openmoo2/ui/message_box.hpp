@@ -179,6 +179,7 @@ public:
     // Where the original's notice does not hear Escape (#409); it counts with the original's keys only.
     void ignore_escape() noexcept { ignores_escape_ = true; }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
+    [[nodiscard]] const std::string& text() const noexcept { return text_; }
     void draw(Surface& surface) override;
 
 private:
