@@ -2,9 +2,21 @@
 
 [Deutsch](getting-started.de.md)
 
-You need a text editor and `openmoo2-tool`, which lies beside the game (folder `bin`).
+You need OpenMOO2, started once with your copy of the game, and a text editor. The one that comes with the system is enough.
 
-**1. A folder with three files.** Call it `often-council` and put this into it:
+**On Windows, first let the endings of files be shown:** in the window of any folder "View", "Show", "File name extensions". Without that a file called `mod.json` may
+really be `mod.json.txt`, and nobody sees why it does not work. In Notepad choose "All files" as the type when you save, and "UTF-8" as the encoding.
+
+**1. A folder with three files.** Make a folder `often-council` wherever you like, for example in your documents, with two folders `text` and `rules` in it:
+
+```
+often-council
+├── mod.json
+├── text
+│   └── en.json
+└── rules
+    └── council.json
+```
 
 `mod.json`: who made it and what it is called. The `id` is your name, a dot and a name for the mod; never change it again.
 
@@ -39,35 +51,61 @@ You need a text editor and `openmoo2-tool`, which lies beside the game (folder `
 { "set": { "council.interval": 10 } }
 ```
 
-**2. Check it.**
+**2. Open a terminal and tell it where the program is.** Open it in the folder that **holds** `often-council`, not inside of it.
+
+*Windows:* right-click on an empty place in the window of that folder, "Open in Terminal" (Windows 10: with Shift held, "Open PowerShell window here"). Then these two lines. If you chose another
+folder in the setup, or a portable copy, write that folder instead; installed for all users it is `C:\Program Files\OpenMOO2`.
+
+```powershell
+Set-Alias openmoo2 "$HOME\AppData\Local\Programs\OpenMOO2\openmoo2.exe"
+Set-Alias openmoo2-tool "$HOME\AppData\Local\Programs\OpenMOO2\openmoo2-tool.exe"
+```
+
+*Linux:* the AppImage holds both programs. Write the place and the name of yours:
+
+```sh
+alias openmoo2="$HOME/Downloads/OpenMOO2-1.0.0-x86_64.AppImage"
+alias openmoo2-tool="$HOME/Downloads/OpenMOO2-1.0.0-x86_64.AppImage --tool"
+```
+
+The terminal knows this until you close it.
+
+**3. Check it.**
 
 ```
 openmoo2-tool mod check often-council
 ```
 
-It says what the mod changes, or every mistake with file and line. Which numbers there are:
+It says what the mod changes, here `council.interval: 10 instead of` the number of the game. Or it names every mistake with file and line; the most common ones are
+explained in [`package.md`](package.md#messages). A line `is left out` means that a file has a wrong name or lies in a wrong folder. Which numbers there are:
 
 ```
 openmoo2-tool mod rules council
 ```
 
-**3. Try it.** Start the game with it, without installing anything:
+**4. Try it.** Start the game with it, without installing anything:
 
 ```
 openmoo2 --mod often-council
 ```
 
-Begin a new game. The Rules window names the mod.
+Begin a new game. The window with the rules names the mod at the left. (In the window Mods the switches are fixed in such a run.)
 
-**4. Make one file of it.**
+**5. Make one file of it.**
 
 ```
 openmoo2-tool mod pack often-council often-council.ommod
 ```
 
-Any zip program does it as well: pack the **content** of the folder (`mod.json` must lie at the top, not in a folder), then change the ending to
-`.ommod`. Whoever gets the file puts it into the folder `mods` and switches it on in the window Mods of the main menu.
+Any zip program does it as well: pack the **content** of the folder (`mod.json` must lie at the top, not in a folder), then change the ending from
+`.zip` to `.ommod`.
 
-**5. A new version:** raise `version` and pack again. Games that are running keep the numbers they were begun with.
+Whoever gets the file puts it into the folder `mods` and switches it on in the window Mods of the main menu. That is `%APPDATA%\OpenMOO2\mods` on
+Windows, `~/.local/share/OpenMOO2/mods` on Linux and `userdata\mods` beside a portable copy; the window makes the folder when it is opened for the first
+time. You can put your folder `often-council` there, too, while you work on it.
+
+**6. A new version:** raise `version` and pack again. Games that are running keep the numbers they were begun with.
+
+**A second mod:** copy the folder, and give the copy an `id` of its own.
 
 Next: [`package.md`](package.md), [`rules.md`](rules.md).
