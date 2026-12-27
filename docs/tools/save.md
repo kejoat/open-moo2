@@ -148,8 +148,8 @@ so writing a read save reproduces the file byte for byte (`openmoo2::save::seria
   `Session::sidecar`. `write_game_save(session, save, path)` is the one way the program writes a save: it adds the
   sidecar (`make_sidecar`: program version, game mode, rule set id and hash of the loaded rule tables, the loaded
   overlays and options) for a Classic game; a Remake game is written as a Remake save (`save/remake_save.hpp`,
-  `write_remake_game`: the same settings plus the origin). The program has no save-writing screen yet; the function is
-  what it will call.
+  `write_remake_game`: the same settings plus the origin). The save screen, the quick save and
+  the automatic saves all write through it (`app/save_slots.cpp`).
 - `save/remake_save.hpp` (#157): the Remake format. `parse_remake_save` / `serialize_remake_save` (no I/O, every error a
   value with file, section offset, field and value), `from_original_save` (import) and `to_original_save` (export),
   `remake_settings_sidecar`, `read_remake_save_file` / `write_remake_save_file` (through a temporary file).

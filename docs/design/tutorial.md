@@ -124,7 +124,7 @@ With the program of this branch without a window (2026-12-24), on the repaired c
 ## Marks (#527)
 
 Wish of the owner (2026-12-23): no foreign frame; a place looks as if the game itself drew attention to it. A step names a place,
-`ui::tutorial_mark_kind` its kind, `ui::draw_tutorial_mark` knows how that kind is marked, so a new step needs nothing of its own.
+`ui::TutorialMarkKind` its kind, `ui::draw_tutorial_mark` knows how that kind is marked, so a new step needs nothing of its own.
 
 | Kind | Mark | Why it is the game's own |
 |---|---|---|

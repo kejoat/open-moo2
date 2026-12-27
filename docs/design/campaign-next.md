@@ -4,7 +4,7 @@ Status 2026-12-24: **a plan; nothing in this document is built** unless a line s
 owner has said yes. **Decided 2026-12-24:** the entry in the list, the page of the peoples and the start (S105; step 1b, step 13); all thirteen peoples at once (S108; step 13);
 loading from a link with what the system has (S107; section 6.4). It goes on where [`campaign.md`](campaign.md) stops: that document stays the reference of the model, this one says in which
 order the rest is built, what the format still lacks, and what can go wrong. Starting point: the code of batch 135 (#620, #621, #807), read together with
-its tests; the guide on a map (#532) was read on its branch and is not merged yet.
+its tests; the guide on a map (#532) has been merged since.
 
 Decided and not touched here: S27, S29, S31, S55 to S58, S61, S63, S81 (what they mean: the page of decisions).
 
@@ -30,7 +30,7 @@ In short:
 | Stations `sequence` and `choice`, links and epilogues with a condition, `map_of`, `bring`, own pictures, own galaxies | in the format, refused with a sentence |
 | Conditions `fleet_strength`, `battle_won`, `ships_lost`, `ships_destroyed`, `chance`; effects `scene`, `give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow`, `forbid`; orders `move`, `attack_star` | in the format, refused |
 | A packed file, a run between two maps, "play on", a new difficulty between maps, medals on a card, a best list | not there |
-| A guide on a map, the effect `remove_ships`, the screens of a new game at the start | on the branch of #532 |
+| A guide on a map, the effect `remove_ships`, the screens of a new game at the start | built (#532) |
 
 **Found while reading, not written down before:**
 
@@ -186,7 +186,7 @@ or more of agent work, as in `campaign.md` section 15; its steps are named in br
 |---|---|---|---|
 | 0 | Measure: is the galaxy of a seed equal in every version of the data we have? | S | - |
 | 1 | A story that branches (3) | S to M | - |
-| 1b | The start through the windows of a new game, ways by race (#994, **decided**) | L, in two hand-ins | 1; the repairs of #898 and the guide of #532 on main |
+| 1b | The start through the windows of a new game, ways by race (#994, **decided**) | L, in two hand-ins | 1; the repairs of #898 on main |
 | 2 | Between two maps: go on, save, start again from a station (3) | S to M | 1 |
 | 3 | Rooms: somebody speaks (4) | M | 1 |
 | 4 | Answers, dates, playing on (new) | M | 3 |
@@ -482,7 +482,7 @@ number ...; needed is 1.2.0"). It sends no file (#465). Whoever has the wrong on
 3. **Orders for fleets of the computer players** (step 9): the only step that reaches into rules which are proved equal to the original. Answer: only for marked ships, as held ships do it, and the same long tests.
 4. **Strangers' files.** One archive layer, one review, no unpacking, no scripts before their check.
 5. **The date that is only shown:** a place that is forgotten shows 3500. Answer: one function, and a test that looks through all screens of a map with another date.
-6. **Two branches change the same files** (#532 adds the guide now). Step 1 starts after that branch is merged.
+6. **The guide on a map** (#532) is built; step 1 builds on it.
 7. **A start with much left open has very many forms** (step 1b). Nobody can try them all by hand. Answer: the checks go through every race and the limits of every number, and what is open is few in the first campaigns.
 
 ## 9. Questions to the owner, and the answers

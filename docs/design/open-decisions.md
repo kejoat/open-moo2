@@ -6,7 +6,7 @@ the proposal in sections 1-6, section 0 wins. This document collects what is sti
 [0006](../decisions/0006-rule-set-and-options.md) (option presets), [0009](../decisions/0009-mods-and-scripting.md)
 (mods and Lua), [0013](../decisions/0013-scope-and-phases.md) (scope and release) and the questions left in the
 other ADRs. Network play (#23) and the project website (#64) have their own decision documents (`network-play.md`
-and `website-plan.md`, on their branches) and are not repeated here.
+and `website-plan.md`) and are not repeated here.
 
 **How to answer:** every point has an id (A1 ... D4). An answer per id is enough ("A2: b", "C8: a"); "as
 recommended" works for any point. Section 1 lists them all on one page.

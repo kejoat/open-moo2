@@ -235,7 +235,7 @@ The *edition fields* of a source: `edition` (id or "unknown"), `edition_label`, 
 "incomplete" | "unknown"), `languages`, `language_hint`, `community_patch`, `community_patch_build`,
 `community_patch_folder`, `community_patch_overlay_lbx`, `files`, `known_files`, `bytes`, `edition_english_texts`,
 `pre_1_31`, `differs_from_1_31` and `missing_for_1_31` (only when `pre_1_31` is "yes"), `closest`, `damaged_files`,
-`damaged`, `importable`.
+`damaged`, `patch`, `patch_wrong_files`, `wanted_patches`, `importable`.
 
 ### import detect
 
@@ -248,6 +248,7 @@ fields as `source.N.<field>`; `source.N.error` instead when a source found by it
 `openmoo2-tool --json import run --source PATH --data-dir DIR [--dry-run] [--allow-unknown] [--scratch-dir DIR]`.
 Without `--data-dir` it writes into the player's OpenMOO2 data folder. `data`: `source`, `source_kind`, the edition
 fields (no prefix), `data_dir`, `dry_run`, `copied`, `skipped`, `removed`, `bytes_copied`, `manifest`,
+`patched_from`, `patch_source`, `patch_files`,
 `english_texts`, `english_texts_note`, `text_files_replaced`, `damaged_replaced`, `text_source`,
 `english_texts_source`, `german_texts`, `german_texts_source`, `classic_texts_warning`, `classic_warning`, `notes`.
 Running it again copies only what is missing or wrong.

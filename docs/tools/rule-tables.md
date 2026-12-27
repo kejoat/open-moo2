@@ -8,11 +8,12 @@ They hold **numbers only**, with our own names; no texts, pictures or code. Desi
 
 ```
 data/rules/classic-1.31/galaxy.rules     base set: the official 1.31 values (Classic mode uses only this)
-data/rules/<overlay>/galaxy.rules        an overlay set: only the entries it changes (Modern options, mods)
+data/rules/<overlay>/galaxy.rules        an overlay set: only the entries it changes (for mods, later: the program loads none yet)
 ```
 
 A rule set is a folder; every `*.rules` file in it is read (sorted by name). Classic mode loads `classic-1.31` and
-nothing else. Modern mode loads it and then the chosen overlay folders in order; a later overlay wins.
+nothing else. The program loads nothing else in either mode today: Remake options are switches in the code, and a save
+that names an overlay is refused. The loader can lay overlays over the base set, a later one wins.
 
 ## File format
 
