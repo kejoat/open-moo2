@@ -73,22 +73,51 @@ shuffle of 640 x 480, the fallback area) become the larger map's. The values are
 | huge | twice | 142 | 2125 x 1680 | 42 | 2550 x 1400 | 51 | 143 / 715 (143 / 715) |
 | huge | 3 times | 213 | 2732 x 2160 | 54 | 3278 x 1800 | 65 | 214 / 1070 (214 / 1070) |
 
-## Wide shapes (implemented, #432, #1083, #1430)
+## Wide shapes (implemented, #432, #1083, #1430, #1683)
 
-The setting "Shape" of a new Remake game has four steps (S155): Original, 16:9, 21:9 and 32:9. A wide map is **as high as the original's of its
-size and wider, with as many more stars**: the ways between neighbours stay, the game is larger. In no preset; Classic never. "Fits my window"
+The setting "Shape" of a new Remake game has four steps (S155): Original, 16:9, 21:9 and 32:9. A wide map has **more stars on as much
+more room**, so the ways between neighbours stay and the game is larger, **and the form of the window it is made for** (#1683). In no preset; Classic never. "Fits my window"
 (#1083) is gone: a window of any size gave a map of any shape.
 
-| Step | Option | Width, stars, planet limit | Shape | Stars: small, medium, large, huge | Map of the huge one |
+| Step | Option | Stars, room, planet limit | Shape | Stars: small, medium, large, huge | Map of the huge one |
 |---|---|---|---|---|---|
 | Original | none | 1 | 1.27 : 1 | 20, 36, 54, 71 | 1518 x 1200 |
-| 16:9 | `opt.galaxy.shape_16_9` | 36/25 = 1.44 | 1.82 : 1 | 29, 52, 78, 102 | 2185 x 1200 |
-| 21:9 | `opt.galaxy.shape_21_9` | 49/25 = 1.96 | 2.48 : 1 | 39, 71, 106, 139 | 2975 x 1200 |
-| 32:9 | `opt.galaxy.shape_32_9` | 49/16 = 3.06 | 3.87 : 1 | 61, 110, 165, 217 | 4648 x 1200 |
+| 16:9 | `opt.galaxy.shape_16_9` | 36/25 = 1.44 | 1.80 : 1 | 29, 52, 78, 102 | 2160 x 1200 |
+| 21:9 | `opt.galaxy.shape_21_9` | 49/25 = 1.96 | 2.54 : 1 | 39, 71, 106, 139 | 3042 x 1200 |
+| 32:9 | `opt.galaxy.shape_32_9` | 49/16 = 3.06 | 2.87 : 1 | 61, 110, 165, 217 | 4011 x 1400 |
 
-`sim::galaxy_dimensions` widens after every other option (`widen`): width, stars, columns of the placement grid and planet limit times the factor.
+`sim::galaxy_dimensions` widens after every other option (`widen`): room, stars, columns of the placement grid and planet limit times the factor.
+Then `fit_window` gives the map its form.
 The grid has to grow with the width: with the old one no map is found for a medium 32:9 galaxy. The distances the homes and monsters ask for come
 from the original's shape of the same area (`even_x`, `even_y`), as with "more stars", so the homes spread over the whole map.
+
+### As far from the frame on all four sides (#1683)
+
+The owner saw much empty space above and below a 32:9 galaxy. Where it came from: until 2026-12-27 a wide map was as high as the original's and only wider, at 32:9 3.87 : 1.
+The map area of the automatic picture size is 2.87 : 1 there, because it ends at 1280 columns. So the width decided the scale, and the height was not filled. The
+rest was small: the scale is a whole number, so a map that is a few units too wide for one is shown a step smaller (all 16:9 maps), and the generator keeps more room at the
+right (names) than above.
+
+- **The form** is that of the map area of a window with 480 rows and 854, 1148 or 1280 columns: 720, 1014 or 1146 x 400 pixels (`sim::kShapeColumns`, `kShapeLines`; a
+  test compares them with `ui::MapLayout`). `fit_window` takes the closest whole scale at which 20 pixels or more stay free outside the outermost stars, and
+  makes the map exactly as large as the window at that scale.
+- **The edge** (`GalaxyDimensions::edge`) is what then lies outside the stars, the same on all four sides. Stars are placed inside it, and at the end all are moved
+  a little apart until the outermost ones stand on it (`fill_map`). Distances only grow by that, by a few percent at most.
+- **The frame** beside a 32:9 picture stays: that the automatic picture size ends at 1280 columns is on purpose ([`widescreen.md`](widescreen.md) "Size and scale").
+
+Free pixels between frame and outermost star in the window of the shape, mean of 1000 galaxies each, 5 empires, with the player's data:
+
+| Size | Shape | Before: left, right, above, below | Now, all four |
+|---|---|---|---|
+| small | 16:9 / 21:9 / 32:9 | 60 72 42 46 / 48 60 25 29 / 43 54 74 77 | 23 to 24 / 27 to 28 / 29 to 30 |
+| medium | 16:9 / 21:9 / 32:9 | 46 51 34 37 / 41 45 23 26 / 40 44 72 75 | 23 / 27 to 28 / 29 to 30 |
+| large | 16:9 / 21:9 / 32:9 | 38 43 31 32 / 38 43 22 24 / 38 42 72 74 | 23 / 27 to 28 / 29 to 30 |
+| huge | 16:9 / 21:9 / 32:9 | 33 33 28 28 / 38 37 22 22 / 25 25 70 69 | 23 / 28 / 22 |
+
+"Before" is the mean of 300. With "more stars" on top the four sides are alike, too, 20 to 37 pixels. In a window of another form or with more rows the map is
+centred, and what is left over lies at two of the sides: with a picture size of the player's own at 32:9 (3.79 : 1) left and right; at 1920x1080 with "crisp" (960x540) about 12 pixels
+more left and right in a medium 16:9 galaxy, 23 in a small one, which is never shown closer than the original's closest scale; at 3840x1080 with "crisp" more above and below. Now and then
+a star at the edge is moved closer to a home afterwards; then that side has a few pixels more.
 
 **The most is 254 stars** (a star's number is a byte). Ten combinations with "more stars" ask for more: with 1.5 times huge at 32:9; with twice
 large at 32:9, huge at 21:9 and 32:9; with three times medium at 32:9, large at 21:9 and 32:9, huge at every wide shape. Such a galaxy has 254
@@ -103,25 +132,25 @@ is chosen, those of all four sizes.
 | Size | Shape | Stars | Nearest star (parsecs) | Stars within 6 parsecs of a home | Nearest rival (parsecs) | Homes with one rival beside them |
 |---|---|---|---|---|---|---|
 | small | original | 20 | 2.46 | 6.3 | 5.6 | 9 % |
-| small | 16:9 / 21:9 / 32:9 | 29 / 39 / 61 | 2.48 / 2.49 / 2.49 | 6.7 / 6.7 / 6.7 | 6.6 / 7.7 / 10.0 | 12 / 17 / 27 % |
+| small | 16:9 / 21:9 / 32:9 | 29 / 39 / 61 | 2.56 / 2.55 / 2.52 | 6.2 / 6.4 / 6.8 | 6.7 / 7.8 / 9.7 | 12 / 19 / 21 % |
 | medium | original | 36 | 2.94 | 5.2 | 10.6 | 3 % |
-| medium | 16:9 / 21:9 / 32:9 | 52 / 71 / 110 | 2.94 / 2.94 / 2.95 | 5.6 / 5.6 / 5.3 | 12.7 / 14.8 / 18.7 | 2 / 10 / 25 % |
+| medium | 16:9 / 21:9 / 32:9 | 52 / 71 / 110 | 2.98 / 2.97 / 2.96 | 5.4 / 5.5 / 5.7 | 12.8 / 14.8 / 18.6 | 2 / 11 / 15 % |
 | large | original | 54 | 3.14 | 4.5 | 15.4 | 4 % |
-| large | 16:9 / 21:9 / 32:9 | 78 / 106 / 165 | 3.16 / 3.17 / 3.18 | 4.7 / 4.6 / 5.0 | 19.7 / 23.2 / 26.6 | 0 / 4 / 31 % |
+| large | 16:9 / 21:9 / 32:9 | 78 / 106 / 165 | 3.17 / 3.18 / 3.18 | 4.6 / 4.6 / 4.6 | 20.0 / 22.9 / 28.6 | 0 / 7 / 13 % |
 | huge | original | 71 | 3.97 | 2.6 | 24.8 | 5 % |
-| huge | 16:9 / 21:9 / 32:9 | 102 / 139 / 217 | 4.01 / 4.02 / 4.05 | 2.8 / 2.8 / 2.8 | 30.7 / 36.0 / 43.7 | 0 / 3 / 29 % |
+| huge | 16:9 / 21:9 / 32:9 | 102 / 139 / 217 | 4.00 / 4.02 / 4.03 | 2.9 / 2.8 / 2.6 | 30.6 / 35.4 / 44.1 | 0 / 4 / 10 % |
 
-- **The nearest star** stays within 3 %, for every number of empires.
-- **Around a home** there are as many stars as before or a few more, because a long map has less edge for its area: with 3 or more empires 9 % fewer to a fifth more, with 2
+- **The nearest star** stays within 4 %, for every number of empires.
+- **Around a home** there are as many stars as before or a few more, because a long map has less edge for its area: with 3 or more empires 3 % fewer to a fifth more, with 2
   in a medium galaxy half more (the original puts two homes into the corners). Fewer stars would mend that and spoil the nearest star (measured with
   96, 92 and 88 %), so the plain factor stays.
 - **Homes** share the stars about as evenly as in the original's shape. With the distance of the smaller map (tried) they crowd at some places: at 32:9
   the best and the worst way to a rival of a galaxy then differ by up to 11 parsecs, now by 2 to 6.
 - **The nearest rival is farther** with the same number of empires: about 1.2, 1.4 and 1.8 times. With more empires it is as near as usual: medium at
-  32:9 with 8 empires 11.3 parsecs, the original's shape with 5 empires 10.6.
-- **32:9 is a long strip**, as before: with 5 empires a quarter or more of the homes have one rival beside them, with 3 two of three. The window says so.
-- **A map is always found**, up to 8 empires at the first try, else after 34 of 50 at most (small 16:9 with 13): 31 ms on
-  average in the largest, 0.6 s at most; with 1.5 times the stars or more on top, rarely up to 3 s.
+  32:9 with 8 empires 11.2 parsecs, the original's shape with 5 empires 10.6.
+- **32:9 is still a long galaxy**: with 5 empires every tenth to every fifth home has one rival beside it (every fourth before #1683), with 3 two of three. The window says so.
+- **A map is always found**, up to 8 empires at the first try, else after 16 of 50 at most (small 16:9 with 13): 30 ms on
+  average in the slowest, 0.3 s at most; with 1.5 times the stars or more on top, rarely up to 3 s.
 - **Specials:** wormholes grow with the stars, guarded systems a little less. The number of nebulae hangs on the size alone (at most 4), as with "more
   stars", so a wide galaxy has as many as the original's shape.
 
@@ -149,9 +178,6 @@ These numbers are rough: other programs ran beside it, and the same 100 turns to
 turn late in the game. The mended mark of the route table (below, "Numbers and marks in one byte") saves no time that shows (55 and 69 s before it, 50 s after it). The game with 217
 stars is the same with and without it, the one with 254 stars goes another way between turn 200 and 300.
 
-**32:9 needs a map over the whole width.** The automatic picture size ends at 1280 columns ([`widescreen.md`](widescreen.md) "Size and
-scale"): the map's area is 2.85 : 1 at 5120x1440. A picture size chosen by the player (#454) gives all columns: 3.79 : 1 with 2.
-
 **What holds for every wide galaxy:** it has at least 73 star slots, one more than the original's table, so it is a Remake game in every size:
 `check_original_layout` and the export refuse it. The whole-map scale is the smallest that fits 506 x 400 pixels: the 640 column window and the small
 maps use it; a wider window takes the scale that fits it (`ui::whole_scale_for`). The small maps of the lists show the galaxy in the middle of their height
@@ -171,7 +197,11 @@ Until 2026-12-26 a wide map had the same stars and area, wider and as much lower
   "Fits my window" becomes 16:9. That player asked for a wide galaxy; 16:9 is the narrowest one and plays nearly as usual, and the
   window shows the choice before the game starts.
 
-**Limits that grow**: the galaxy block accepts widths up to 5400 (the widest is 5220, 32:9 with 254 stars) and whole-map scales up to 107 (104).
+**As high as the original's map** (2026-12-26 to 27, #1430): the same options, stars and room, but only wider: 2185, 2975 and 4648 x 1200 for the huge ones.
+`GalaxySettings::shape_as_high` still makes them (a test compares them with numbers of the program before). Saves and recordings hold the galaxy itself and go on. A campaign's map with
+a fixed seed always gets this one, so that it stays the map its author saw; a map with a random seed gets the new form.
+
+**Limits that grow**: the galaxy block accepts widths up to 5400 (the widest now is 4584, 32:9 with 254 stars; before it was 5220) and whole-map scales up to 107 (91, before 104).
 
 **Slots**: the star table has `max(72, stars + 1)` slots (73 at least with the wide shape, and when a mod gives a map or a scale the original does not have: `sim::fits_original_tables`), the planet table five per star slot. Colonies (250), ships
 (500) and leaders (67) keep the original's tables, unless the rule of step 3 gives the first two more ("More colonies and ships" below); players too up to 8 empires ([`more-empires.md`](more-empires.md) for more). With the original's

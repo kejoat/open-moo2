@@ -1252,22 +1252,23 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Wie mineralreich ein Planet ist, bestimmt der Zufall. Option: im Mittel reicher; die Schwerkraft folgt den "
      "Mineralien."},
     {"opt.galaxy.shape_16_9", O, false, true, "Galaxy for 16:9", "Galaxie für 16:9",
-     "1.31: every galaxy has the shape of a 4:3 screen. Option: it is as high and 1.44 times as wide, with nearly half "
+     "1.31: every galaxy has the shape of a 4:3 screen. Option: it fills a 16:9 window and is larger, with nearly half "
      "as many stars again (29, 52, 78 or 102), which stand as far apart as before. Remake saves only.",
-     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie ist so hoch und 1,44-mal so breit, mit knapp "
+     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie füllt ein 16:9-Fenster und ist größer, mit "
+     "knapp "
      "eineinhalbmal so vielen Sternen (29, 52, 78 oder 102), die so weit auseinander stehen wie sonst. Nur "
      "Remake-Spielstände."},
     {"opt.galaxy.shape_21_9", O, false, true, "Galaxy for 21:9", "Galaxie für 21:9",
-     "1.31: every galaxy has the shape of a 4:3 screen. Option: it is as high and 1.96 times as wide, with twice as "
+     "1.31: every galaxy has the shape of a 4:3 screen. Option: it fills a 21:9 window and is larger, with twice as "
      "many stars (39, 71, 106 or 139), which stand as far apart as before. Turns take longer. Remake saves only.",
-     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie ist so hoch und 1,96-mal so breit, mit "
+     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie füllt ein 21:9-Fenster und ist größer, mit "
      "doppelt so vielen Sternen (39, 71, 106 oder 139), die so weit auseinander stehen wie sonst. Spielzüge dauern "
      "länger. Nur Remake-Spielstände."},
     {"opt.galaxy.shape_32_9", O, false, true, "Galaxy for 32:9", "Galaxie für 32:9",
-     "1.31: every galaxy has the shape of a 4:3 screen. Option: it is as high and 3.06 times as wide, with three times "
+     "1.31: every galaxy has the shape of a 4:3 screen. Option: it fills a 32:9 window and is larger, with three times "
      "as many stars (61, 110, 165 or 217), which stand as far apart as before. A long galaxy: with few empires many "
      "have only one neighbour. Turns take longer. Remake saves only.",
-     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie ist so hoch und 3,06-mal so breit, mit "
+     "1.31: Jede Galaxie hat die Form eines 4:3-Bildschirms. Option: Sie füllt ein 32:9-Fenster und ist größer, mit "
      "dreimal so vielen Sternen (61, 110, 165 oder 217), die so weit auseinander stehen wie sonst. Eine lange Galaxie: "
      "Bei wenigen Reichen haben viele nur einen Nachbarn. Spielzüge dauern länger. Nur Remake-Spielstände."},
     {"opt.galaxy.smaller_planets", O, false, true, "Smaller planets", "Kleinere Planeten",

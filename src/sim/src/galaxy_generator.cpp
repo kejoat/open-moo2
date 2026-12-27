@@ -84,12 +84,17 @@ constexpr std::array<StarStep, kStarSteps> kStarStepFactors{
     {{10, 10, 1000}, {15, 12, 1225}, {20, 14, 1414}, {30, 18, 1732}}};
 
 // How much wider a shape is than the original's map of the same area, and as much lower, in the order of GalaxyShape:
-// 1.27, 1.82, 2.48 and 3.87 : 1.
+// 1.27, 1.82, 2.48 and 3.87 : 1. Its square is how many more stars the shape has. `columns`: the pixels the map has in
+// a window of that shape (kShapeColumns).
 struct ShapeFactor {
     int num;
     int den;
+    int columns;
 };
-constexpr std::array<ShapeFactor, 4> kShapeFactors{{{1, 1}, {6, 5}, {7, 5}, {7, 4}}};
+constexpr std::array<ShapeFactor, 4> kShapeFactors{
+    {{1, 1, kShapeColumns[0]}, {6, 5, kShapeColumns[1]}, {7, 5, kShapeColumns[2]}, {7, 4, kShapeColumns[3]}}};
+
+std::int64_t isqrt(std::int64_t v);
 
 // The map of `d` as wide as the shape says and as high as before: the area, the stars, the columns of the grid and the
 // planet limit grow alike, so everything stands as far apart (#1430). `even` becomes the original's shape of that area,
@@ -120,6 +125,33 @@ void widen(GalaxyDimensions& d, const ShapeFactor& f) {
     d.rows = (d.stars + d.cols - 1) / d.cols;
     d.planet_limit = d.planet_limit * d.stars / before;
 }
+
+// Gives the widened map `d` the form of the window it is made for (#1683): it fills that window exactly at a whole
+// scale. The stars keep the room they have in the original's shape, where the map reaches about 25 pixels beyond the
+// outermost ones, at the scale of the placement. Here the scale of the window says how far it reaches (`edge`, the same
+// on all four sides): the closest one is taken that leaves at least 20 pixels, so that no star comes near the frame.
+void fit_window(GalaxyDimensions& d, int columns) {
+    constexpr std::int64_t kLines = kShapeLines;
+    constexpr std::int64_t kUsual = 25, kLeastShown = 20, kLeastEdge = 22;
+    const std::int64_t area = std::int64_t{d.extent_x} * d.extent_y;
+    const int before = std::max(d.extent_x, 1);
+    for (std::int64_t scale = 1;; ++scale) {
+        const std::int64_t wide = columns * scale / 10, high = kLines * scale / 10;
+        const std::int64_t longer = wide - high;
+        // A height that gives the area together with one that is longer by as much as the window is.
+        const std::int64_t usual_high = (isqrt(longer * longer + 4 * area) - longer) / 2;
+        const std::int64_t stars_high = usual_high - 2 * kUsual * d.scale / 10;
+        const std::int64_t edge = (high - stars_high) / 2;
+        if (edge * 10 >= kLeastShown * scale && edge * 10 >= kLeastEdge * d.scale) {
+            d.extent_x = static_cast<int>(wide);
+            d.extent_y = static_cast<int>(high);
+            d.edge = static_cast<int>(edge);
+            break;
+        }
+    }
+    d.cols = std::max((d.cols * d.extent_x + before / 2) / before, 1);
+    d.rows = (d.stars + d.cols - 1) / d.cols;
+}
 }  // namespace
 
 namespace {
@@ -142,7 +174,8 @@ int most_empires(std::uint8_t size, const GalaxyOptions& options) noexcept {
 }
 
 // The galaxy of a new game of size 0..3: star count, placement grid, map extent and table sizes.
-GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, const GalaxyOptions& options) {
+GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, const GalaxyOptions& options,
+                                   bool shape_as_high) {
     const auto& row = rules.size.at(size < kGalaxySizes ? size : kGalaxySizes - 1);
     GalaxyDimensions d;
     d.stars = row[0];
@@ -183,6 +216,9 @@ GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, 
             d.extent_y = d.extent_y * f.den / f.num;
         } else {
             widen(d, f);
+            if (!shape_as_high) {
+                fit_window(d, f.columns);
+            }
         }
         // The whole map must fit into 506 x 400 pixels; a wider window shows it larger (ui::whole_scale_for).
         d.whole_scale = std::max((d.extent_x * 10 + 505) / 506, (d.extent_y * 10 + 399) / 400);
@@ -507,7 +543,7 @@ class Generator {
 public:
     Generator(const GalaxyRules& rules, const GalaxyInputs& in, const GalaxySettings& cfg)
         : R(rules), in_(in), cfg_(cfg), lay_(layout_for_slots(cfg.players)), rng_(cfg.seed) {
-        dims_ = galaxy_dimensions(rules, cfg.size, cfg.options);
+        dims_ = galaxy_dimensions(rules, cfg.size, cfg.options, cfg.shape_as_high);
         star_total_ = dims_.stars;
         cols_ = dims_.cols;
         rows_ = dims_.rows;
@@ -985,6 +1021,7 @@ private:
         const int margin = place[1];
         const int font = place[2];
         const int half_box = R.star_box / 2;
+        const PlaceArea area = place_area(max_px - half_box, max_py - (margin + half_box));
         for (int i = 0; i < star_total_; ++i) {
             const int xbase = (i % cols_) * cell_w;
             // First position of the grid cell this star belongs to.
@@ -1020,7 +1057,7 @@ private:
                     column.step();
                     xv = s16(xbase + rnd(cell_w * 2)) % ext_x_;
                     pxi = px(xv);
-                    if (24 <= pxi && pxi <= max_px - half_box) {
+                    if (area.left <= pxi && pxi <= area.right) {
                         break;
                     }
                 }
@@ -1029,7 +1066,7 @@ private:
                     row.step();
                     const int yv = s16(ybase + rnd(cell_h * 2)) % ext_y_;
                     const int pyi = px(yv);
-                    if (22 <= pyi && pyi <= max_py - (margin + half_box)) {
+                    if (area.top <= pyi && pyi <= area.bottom) {
                         sws(i, S_Y, yv);
                         break;
                     }
@@ -1041,8 +1078,11 @@ private:
                 if (tries > 150) {
                     tries = 0;
                     for (;;) {
-                        const int fx = rnd(dims_.map_width - 113) + 20;  // 393 and 341 on the original's map
-                        const int fy = rnd(dims_.map_height - 59) + 20;
+                        // 393 and 341 on the original's map; a map with an edge of its own keeps to that.
+                        const int fx = dims_.edge > 0 ? area.left - 1 + rnd(area.right - area.left + 1)
+                                                      : rnd(dims_.map_width - 113) + 20;
+                        const int fy = dims_.edge > 0 ? area.top - 1 + rnd(area.bottom - area.top + 1)
+                                                      : rnd(dims_.map_height - 59) + 20;
                         sws(i, S_X, gx(fx));
                         sws(i, S_Y, gx(fy));
                         if (!position_bad(i, width, min_dist, fx)) {
@@ -1058,7 +1098,47 @@ private:
                 }
             }
         }
+        if (dims_.edge > 0) {
+            fill_map();
+        }
         return false;
+    }
+
+    // Where stars are placed, in pixels of the placement, both ends included.
+    struct PlaceArea {
+        int left = 24;
+        int top = 22;
+        int right = 0;
+        int bottom = 0;
+    };
+
+    // The original's area, whose right and lower ends are given, or the one inside the edge the map brings along.
+    PlaceArea place_area(int right, int bottom) const {
+        if (dims_.edge <= 0) {
+            return {.right = right, .bottom = bottom};
+        }
+        const int edge = (dims_.edge * 10 + scale_ - 1) / scale_;
+        return {.left = edge, .top = edge, .right = px(ext_x_) - edge, .bottom = px(ext_y_) - edge};
+    }
+
+    // Moves all stars a little apart, so that the outermost ones stand at the edge of the map on all four sides
+    // (#1683).
+    void fill_map() {
+        for (const auto& [field, extent] : {Pair{S_X, ext_x_}, Pair{S_Y, ext_y_}}) {
+            int low = extent;
+            int high = 0;
+            for (int s = 0; s < star_total_; ++s) {
+                low = std::min(low, sw(s, field));
+                high = std::max(high, sw(s, field));
+            }
+            const int room = extent - 2 * dims_.edge;
+            if (high <= low || room <= 0) {
+                continue;  // one star, or a map of a mod without room
+            }
+            for (int s = 0; s < star_total_; ++s) {
+                sws(s, field, dims_.edge + (sw(s, field) - low) * room / (high - low));
+            }
+        }
     }
 
     // Too close to an earlier star (black holes: 5 parsecs; others: points, labels, map edge).
@@ -1078,7 +1158,8 @@ private:
             const bool near = std::int64_t{dx} * dx + std::int64_t{dy} * dy <= 800;
             const bool label = std::abs(dy) < min_dist && std::abs(dx) < width;
             const bool row = std::abs(dy) < 15 && std::abs(dx) < px(60);
-            const bool edge = static_cast<int>(c_div(width * 2, 3)) + px_i > max_px;
+            // With an edge of its own the map has room for the names on every side.
+            const bool edge = dims_.edge <= 0 && static_cast<int>(c_div(width * 2, 3)) + px_i > max_px;
             if (near || label || row || edge) {
                 return true;
             }
@@ -2164,13 +2245,14 @@ private:
                                                 {11, -11},
                                                 {15, -6}}};
         const int reach = R.home_near_planet_parsecs * 30 - 6;
+        const PlaceArea area = place_area(px(ext_x_) - 18, px(ext_y_) - 26);
         std::int64_t best = -1;
         Pair place{};
         for (const int radius : {reach, reach * 3 / 4, reach / 2}) {
             for (const auto& [ax, ay] : kAround) {
                 const int nx = x(home) + ax * radius / 16;
                 const int ny = y(home) + ay * radius / 16;
-                if (px(nx) < 24 || px(ny) < 22 || px(nx) > px(ext_x_) - 18 || px(ny) > px(ext_y_) - 26 ||
+                if (px(nx) < area.left || px(ny) < area.top || px(nx) > area.right || px(ny) > area.bottom ||
                     parsecs_xy(nx, ny, x(home), y(home)) > R.home_near_planet_parsecs || !place_open(s, home, nx, ny)) {
                     continue;
                 }
@@ -3432,7 +3514,7 @@ Expected<GeneratedGalaxy, std::string> generate_galaxy(const GalaxyRules& rules,
     if (!settings.leaders.empty() && settings.leaders.size() != 67) {
         return Unexpected{"leaders: 67 states expected, " + std::to_string(settings.leaders.size()) + " given"};
     }
-    const GalaxyDimensions dims = galaxy_dimensions(rules, settings.size, settings.options);
+    const GalaxyDimensions dims = galaxy_dimensions(rules, settings.size, settings.options, settings.shape_as_high);
     const int stars = dims.stars;
     if (stars > kMostStars) {
         return Unexpected{"the galaxy would have " + std::to_string(stars) + " stars, at most " +
