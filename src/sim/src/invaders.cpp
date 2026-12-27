@@ -25,8 +25,8 @@ Expected<InvaderRules, std::string> InvaderRules::from_rule_file(const RuleFile&
     OPENMOO2_TRY(row(f, "turn.invader_max_defense", r.max_defense, 0, 255));
     for (std::size_t k = kInvaderDesigns; k < r.cost.size(); ++k) {
         if (r.cost[k] != 0) {
-            return Unexpected{at(*f.find("turn.invader_cost"), "turn.invader_cost") + ": column " +
-                              std::to_string(k + 1) + " must be 0 (there is no design of this size)"};
+            return Unexpected{rule_at(f, "turn.invader_cost", 0, k) +
+                              ": it must be 0 (there is no design of this size)"};
         }
     }
     OPENMOO2_TRY(row(f, "turn.invader_delay", r.delay, 0, 10000));
