@@ -550,7 +550,7 @@ while a galaxy is too small and comes back with a larger one, because the size g
 | Window | What |
 |---|---|
 | Options (players, size) | a click goes round from 2 to what the size holds with the galaxy settings of the last game, which the Rules window offers again. The mouse wheel goes both ways and stops at the ends. When the number had to go down, or is the last one that fits, one sentence says so at the head of the tooltip and of the help box; when it went down by itself, the tooltip of the size, where the click was, says it too (S95: until 2026-12-24 a dark field between the two buttons did, which the original's window does not have). Right click: a help box of our own in the place of the original's record, which says nothing about room. Tooltip: number and room, and what a click does |
-| Galaxy | one more row "Number of empires": two arrows (also left / right, wheel), the number and "room for 13". It follows every step of the settings above at once. BACK leaves the number as it was. The rows stand 26 instead of 28 pixels apart |
+| Galaxy | one more row "Number of empires": two arrows (also left / right, wheel), the number and "room for 13". It follows every step of the settings above at once. The Rules window takes the number along (#1690); BACK in either leaves it as it was. The rows stand 26 instead of 28 pixels apart |
 | Rules | presets and the single switches (stars, dense cluster) move the number too; the last line of the explanation says when it went down |
 
 - **Without a change** the number is the original's 5 and the options window is the original's, pixel for pixel.

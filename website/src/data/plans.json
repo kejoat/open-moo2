@@ -102,6 +102,7 @@
 {"theme": "comfort", "issues": [1524, 1525, 1526], "en": "Hints for your first game: help, research and the rules window", "de": "Hinweise für die erste Partie: Hilfe, Forschung und das Fenster der Regeln"},
 {"theme": "comfort", "issues": [1459], "en": "Typing as usual in every text field: move the cursor, mark, copy and paste", "de": "Tippen wie gewohnt in jedem Textfeld: Schreibmarke bewegen, markieren, kopieren und einfügen"},
 {"theme": "comfort", "issues": [1601], "en": "With one mouse button: turn a ship in battle and open explanations", "de": "Mit einer Maustaste: im Kampf ein Schiff drehen und Erklärungen öffnen"},
-{"theme": "comfort", "issues": [1605], "en": "Loading another save from the menu saves the running game first", "de": "Wer im Menü einen anderen Spielstand lädt, verliert nichts: Die laufende Partie wird vorher gespeichert"}
+{"theme": "comfort", "issues": [1605], "en": "Loading another save from the menu saves the running game first", "de": "Wer im Menü einen anderen Spielstand lädt, verliert nichts: Die laufende Partie wird vorher gespeichert"},
+{"theme": "comfort", "issues": [1690, 1691], "en": "Rules and galaxy settings belong together: switch between both windows, accept or cancel both at once", "de": "Regeln und Galaxie gehören zusammen: zwischen beiden Fenstern wechseln, beides zugleich übernehmen oder abbrechen"}
 ]
 }
