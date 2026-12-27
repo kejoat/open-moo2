@@ -26,13 +26,24 @@ constexpr std::uint64_t kFadesPerSecond = 2;  // a fading effect takes ten ticks
 // steps of 1 while the game stands still and does nothing else, so those passes are short: the same step here.
 constexpr int kMusicStep = 30;
 constexpr int kStopStep = 25;  // before a film
-constexpr std::int64_t kTimerPerTick = 18207;
-constexpr std::int64_t kTimerPerPass = 60000;
+constexpr std::chrono::microseconds kPass{54'925};
+constexpr std::chrono::microseconds kScreenTick{1'000'000 / ui::ScreenStack::kTicksPerSecond};
+
+// The devices of the player's computer, or silence.
+SoundSystem system_of_player(bool silent) {
+    if (silent) {
+        return {.stream = [] { return std::make_unique<audio::NullSink>(); }};
+    }
+    return {.stream = [] { return std::make_unique<platform::AudioStream>(); }};
+}
 }  // namespace
 
 // Music and effects of the player's data: one channel of music and a few of effects.
 GameSound::GameSound(content::DataFiles* files, bool silent, int music_percent, int effects_percent)
-    : files_(files), silent_(silent), music_sink_(make_sink(music_percent)), music_percent_(music_percent) {
+    : GameSound(files, system_of_player(silent), music_percent, effects_percent) {}
+
+GameSound::GameSound(content::DataFiles* files, SoundSystem system, int music_percent, int effects_percent)
+    : files_(files), system_(std::move(system)), music_sink_(make_sink(music_percent)), music_percent_(music_percent) {
     for (auto& sink : effect_sinks_) {
         sink = make_sink(effects_percent);
     }
@@ -40,13 +51,7 @@ GameSound::GameSound(content::DataFiles* files, bool silent, int music_percent, 
 
 // A device for one channel, or a silent one.
 std::unique_ptr<audio::VolumeSink> GameSound::make_sink(int percent) const {
-    std::unique_ptr<audio::AudioSink> device;
-    if (silent_) {
-        device = std::make_unique<audio::NullSink>();
-    } else {
-        device = std::make_unique<platform::AudioStream>();
-    }
-    return std::make_unique<audio::VolumeSink>(std::move(device), percent);
+    return std::make_unique<audio::VolumeSink>(system_.stream(), percent);
 }
 
 void GameSound::set_volumes(int music_percent, int effects_percent) {
@@ -114,7 +119,7 @@ bool GameSound::open_track(const Track& track) {
     finished_ = false;
     active_ = true;
     fade_step_ = kMusicStep;
-    fade_clock_ = 0;
+    fade_clock_ = {};
     OPENMOO2_LOG_DEBUG("audio", "music track {} starts, loop={}, {} Hz, {} channels", track.id, loop_, format_.rate,
                        format_.channels);
     feed();  // fill the first chunk now
@@ -147,18 +152,18 @@ bool GameSound::music_playing() const {
     return next_ || (active_ && fade_step_ >= 0 && (loop_ || !finished_));
 }
 
-void GameSound::fade_music() {
-    fade_clock_ += kTimerPerTick;
-    while (fade_step_ != 0 && fade_clock_ >= kTimerPerPass) {
-        fade_clock_ -= kTimerPerPass;
+void GameSound::fade_music(std::chrono::microseconds passed) {
+    fade_clock_ += passed;
+    while (fade_step_ != 0 && fade_clock_ >= kPass) {
+        fade_clock_ -= kPass;
         level_ = std::clamp(level_ + fade_step_, 0, std::max(music_percent_, 0));
         if (fade_step_ > 0 && level_ == music_percent_) {
             fade_step_ = 0;
         } else if (fade_step_ < 0 && level_ == 0) {
             const std::optional<Track> next = std::exchange(next_, std::nullopt);
             close_music();
-            if (next) {
-                (void)open_track(*next);
+            if (next && !open_track(*next)) {
+                OPENMOO2_LOG_DEBUG("audio", "no sound device for music track {}: it waits for one", next->id);
             }
             return;
         }
@@ -166,10 +171,24 @@ void GameSound::fade_music() {
     }
 }
 
-// Once per screen tick: a fade, and the running track.
 void GameSound::tick() {
+    std::chrono::microseconds passed = kScreenTick;
+    if (music_sink_->is_clock()) {
+        const auto now = std::chrono::steady_clock::now();
+        const auto before = std::exchange(last_tick_, now);
+        passed = before ? std::chrono::duration_cast<std::chrono::microseconds>(now - *before) : kScreenTick;
+    } else {
+        last_tick_.reset();
+    }
+    pass(passed);
+}
+
+// A fade, and the running track.
+void GameSound::pass(std::chrono::microseconds time) {
     if (active_ && fade_step_ != 0) {
-        fade_music();
+        fade_music(time);
+    } else {
+        fade_clock_ = {};  // the next fade begins with a whole step
     }
     feed();
 }

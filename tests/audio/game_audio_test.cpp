@@ -281,6 +281,11 @@ TEST_CASE("game audio: a sound device that is plugged in later brings the music"
     CHECK(game.current_track() == 2);
     game.device_came();  // another one: the music goes on
     CHECK(r.started.size() == 2);
+    r.playing = false;  // it was to come after another track, and then there was no device (#1674)
+    game.device_came();
+    CHECK(r.started.size() == 3);
+    CHECK(r.playing);
+    r.started.pop_back();
     game.set_volumes(0, 100);
     game.device_came();  // switched off stays off
     CHECK(r.started.size() == 2);
