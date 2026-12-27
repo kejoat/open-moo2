@@ -233,10 +233,12 @@ TEST_CASE("race selection: Escape in the name box keeps a race of one's own (#11
         REQUIRE(game.stack.top()->name() == "custom-race");
         return dynamic_cast<const ui::CustomRaceScreen&>(*game.stack.top()).state();
     };
-    // With the pointer where no button is.
+    // With the pointer where no button is, coming from the first race: the race touched last stays lit (#1654).
     const auto drawn = [](Menu& game) {
         ui::InputEvent away;
         away.type = ui::InputEvent::Type::mouse_move;
+        away.pos = kPicture;
+        game.stack.handle(away);
         away.pos = {5, 5};
         game.stack.handle(away);
         settle(game.stack);
