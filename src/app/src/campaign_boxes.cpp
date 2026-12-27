@@ -544,7 +544,8 @@ std::vector<CampaignBox> ending_boxes(const Session& session, const campaign::Pa
     for (const campaign::MapResult& r : run.results) {
         const campaign::Station* map = package.campaign.station(r.station);
         text += std::format("\n- {}: {} {}, {} {}", map != nullptr ? title_of(*map) : r.station, r.turns,
-                            say("turns", "Spielzüge"), r.points, say("points", "Punkte"));
+                            r.turns == 1 ? say("turn", "Spielzug") : say("turns", "Spielzüge"), r.points,
+                            r.points == 1 ? say("point", "Punkt") : say("points", "Punkte"));
     }
     text += std::format("\n\n{}: {}\n{}: {}\n{}: {} ({} %)", say("Turns in all", "Spielzüge zusammen"), score.turns,
                         say("Points of the ending", "Punkte für das Ende"), score.ending, say("Result", "Ergebnis"),

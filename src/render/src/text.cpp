@@ -191,6 +191,24 @@ constexpr std::array<FontLetter, 12> kOwnSigns{{{'#', 0xA3},
                                                 {'|', 0xFE},
                                                 {'}', 0xFD}}};
 std::atomic<bool> own_signs{false};
+std::atomic<DataLanguage> data_letters{DataLanguage::english};
+
+// The letters of Latin-1 from 0xC0 on without their accents; "?" where there is none to take.
+constexpr std::string_view kPlainLetters = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty";
+static_assert(kPlainLetters.size() == 64);
+
+// A character the fonts have no code of their own for: the open data's sign, the plain letter, or '?'.
+std::string_view other_sign(char32_t code) noexcept {
+    const std::span<const FontLetter> letters = font_letters(data_letters);
+    const auto found = std::ranges::find_if(letters, [code](const FontLetter& l) { return l.latin1 == code; });
+    if (found != letters.end()) {
+        return {&found->sign, 1};
+    }
+    if (code >= 0xC0 && code <= 0xFF && code != 0xD7 && code != 0xF7) {
+        return kPlainLetters.substr(code - 0xC0, 1);
+    }
+    return "?";
+}
 
 // One Latin-1 character as UTF-8.
 void add_latin1(std::string& out, std::uint8_t c) {
@@ -226,6 +244,10 @@ FontSet with_own_signs(FontSet fonts, const FontSet& english) {
         }
     }
     return fonts;
+}
+
+void use_data_letters(DataLanguage language) noexcept {
+    data_letters = language;
 }
 
 void use_own_signs(bool on) noexcept {
@@ -269,7 +291,9 @@ std::string utf8_to_font_text(std::string_view utf8) {
         if (own != kOwnSigns.end()) {
             out += static_cast<char>(own->latin1);
         } else {
-            out += font_sign(code_point(utf8, length)).value_or("?");
+            const char32_t code = code_point(utf8, length);
+            const std::optional<std::string_view> sign = font_sign(code);
+            out += sign ? *sign : other_sign(code);
         }
         utf8.remove_prefix(length);
     }

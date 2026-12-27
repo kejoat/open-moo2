@@ -130,6 +130,7 @@ struct TacticalPanelLine {
     Look look = Look::normal;
     Look count_look = Look::normal;  // a weapon's number: "used" when nothing is left to fire
     bool shut = false;               // switched off in every way: a line through the words says so
+    std::size_t name_end = 0;        // bytes of `text` that are the name; what follows stays when it is shortened
     friend bool operator==(const TacticalPanelLine&, const TacticalPanelLine&) = default;
 };
 // One ship as the panel shows it: name, portrait and damage bars (left: the current ship; right: the ship under the
@@ -166,6 +167,7 @@ struct TacticalPanel {
     bool tabs = true;            // not drawn over the panel picture while the computer plays a ship of its own
     bool specials = false;       // the list is the specials one
     bool tab_specials = false;   // the SPECIALS tab is lit (the list may be older than the tab)
+    bool shorten_names = false;  // the Remake: a line too wide for the list loses the end of its name (#1840)
     std::vector<TacticalPanelLine> lines{};
     // Systems list: label, value (empty = label only), y offset from the first line.
     struct System {

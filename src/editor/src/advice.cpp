@@ -533,8 +533,11 @@ Advice advice_for(const Plan& plan, const GalaxyFacts& galaxy) {
             Task less = t;
             less.count = std::min(fitting_systems(galaxy), std::max(near.systems, 1));
             return {.kind = Advice::Kind::look,
-                    .text = {std::format("This galaxy has {} systems you can settle, not {}.", near.systems, t.count),
-                             std::format("In dieser Galaxie lassen sich {} Systeme besiedeln, nicht {}.", near.systems,
+                    .text = {std::format("This galaxy has {} system{} you can settle, not {}.", near.systems,
+                                         near.systems == 1 ? "" : "s", t.count),
+                             std::format("In dieser Galaxie {} besiedeln, nicht {}.",
+                                         near.systems == 1 ? std::string{"lässt sich 1 System"}
+                                                           : std::format("lassen sich {} Systeme", near.systems),
                                          t.count)},
                     .repaired = changed(less),
                     .button = {std::format("Take {}", less.count), std::format("{} nehmen", less.count)},

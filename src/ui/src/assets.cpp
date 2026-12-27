@@ -65,6 +65,7 @@ static bool lacks_signs(DataLanguage language) {
 
 Assets::Assets(content::DataFiles& files) : files_(&files) {
     render::use_own_signs(lacks_signs(files.language()));
+    render::use_data_letters(files.language());
 }
 
 // One frame of a picture as runs to draw, made once.
