@@ -1493,12 +1493,16 @@ MarkFields RaceSelectScreen::mark_fields() const {
     return out;
 }
 
+void RaceSelectScreen::point(render::Point p) {
+    if (const auto b = button_at(p); b && *b != state_.highlight) {
+        state_.highlight = *b;
+        state_.lit = true;
+    }
+}
+
 Transition RaceSelectScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::mouse_move) {
-        if (const auto b = button_at(e.pos); b && *b != state_.highlight) {
-            state_.highlight = *b;
-            state_.lit = true;
-        }
+        point(e.pos);
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
         if (const auto b = button_at(e.pos)) {
             state_.highlight = *b;
@@ -1953,9 +1957,11 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
         pressed_ = true;
         field_.touched(on_name_field(kStarNameField, place_.at, e.pos));
     } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left) {
+        if (!std::exchange(pressed_, false)) {  // of the press that opened the box: it does not end the typing (#1640)
+            return Transition::stay();
+        }
         const bool on_field = on_name_field(kStarNameField, place_.at, e.pos);
-        const bool act =
-            std::exchange(pressed_, false) && (accept_field().contains(e.pos) || field_.takes_name(on_field));
+        const bool act = accept_field().contains(e.pos) || field_.takes_name(on_field);
         field_.touched(on_field);
         if (act) {
             return finish();

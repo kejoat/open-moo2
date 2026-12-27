@@ -291,6 +291,9 @@ private:
     render::Point pointer_{-1, -1};      // canvas pixels
     render::Point held_from_{-1, -1};    // where the left button went down
     render::Point raw_pointer_{-1, -1};  // the same as handle() got it
+    void tell_fresh();
+    std::optional<render::Point> mouse_at_{};  // the last place of the mouse, none before its first event
+    const Screen* fresh_ = nullptr;            // opened, no step yet
     std::function<bool()> original_keys_{};
     std::function<const TextTools*()> text_tools_{};
 
