@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import series_cmp as S  # noqa: E402
 
 FRAMES = {'s': 14, 'm': 45, 'l': 110, 'turn': 420, 'battle': 3000}         # program frames after a step
+HELD = 8                       # frames a click is held: Classic's news page sees no shorter one, as in the original
 SAVE_CLICKS = [('c', 270, 14, 'l'), ('c', 230, 82, 'l'), ('c', 260, 147, 'm'), ('c', 215, 373, 'l')]      # to slot 4
 TURN = ('c', 578, 453, 'turn')
 CLOSE_ALL = [('k', 'ENTER', 0, 'l')] + [('k', 'ESC', 0, 'l')] * 8
@@ -53,9 +54,10 @@ def script(steps: list) -> tuple[str, int]:
         if kind == 'k':
             out.append(f'at {t} key {KEYS.get(a, a.lower())}')
         else:
-            out += [f'at {t} move {a} {b}', f'at {t + 3} click {a} {b}']
+            up = t + 3 + HELD
+            out += [f'at {t} move {a} {b}', f'at {t + 3} press {a} {b}', f'at {up} release {a} {b}']
             if wait != 's':
-                out.append(f'at {t + 5} move 300 300')
+                out.append(f'at {up + 2} move 300 300')
         t += FRAMES.get(wait, wait) + 6                 # a number: frames as they are
     return '\n'.join(out) + '\n', t
 

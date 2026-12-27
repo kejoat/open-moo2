@@ -63,7 +63,7 @@ class HumanPlanTest(unittest.TestCase):
 class HumanCmpTest(unittest.TestCase):
     def test_script(self):
         text, end = C.script([('c', 5, 6, 's'), ('k', 'ESC', 0, 'm')])
-        self.assertEqual(text.splitlines(), ['at 30 move 5 6', 'at 33 click 5 6', 'at 50 key escape'])
+        self.assertEqual(text.splitlines(), ['at 30 move 5 6', 'at 33 press 5 6', 'at 41 release 5 6', 'at 50 key escape'])
         self.assertEqual(end, 101)
 
     def test_late_screens(self):
