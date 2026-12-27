@@ -1812,7 +1812,7 @@
 			},
 			"when": {
 				"en": "When a colony that may have exactly 42 colonists builds one more, or when settlers of a race with a lower limit fly to a very full colony of another race.",
-				"de": "Wenn eine Kolonie, die genau 42 Kolonisten haben darf, noch einen baut, oder wenn Siedler einer Rasse mit niedrigerer Grenze in eine sehr volle Kolonie einer anderen Rasse fliegen."
+				"de": "Wenn eine Kolonie, die genau 42 Kolonisten haben darf, noch einen baut, oder wenn Siedler eines Volkes mit niedrigerer Grenze in eine sehr volle Kolonie eines anderen Volkes fliegen."
 			},
 			"right": {
 				"en": "A colony never holds more than 42. A built colonist takes the place of another, as in every full colony, and settlers find no room.",
@@ -1843,6 +1843,12 @@
 					"date": "2026-12-25",
 					"event": "found",
 					"issue": 1183
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1519,
+					"note": {"en": "German wording: the peoples are called Volk, not Rasse.", "de": "Deutsche Wortwahl: Volk statt Rasse."}
 				}
 			]
 		},
