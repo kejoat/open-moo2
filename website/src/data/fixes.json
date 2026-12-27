@@ -385,12 +385,12 @@
 			},
 			"right": {
 				"en": "Every empire starts with the same number of colonies. The program takes an unfinished round back, but at the wrong planets.",
-				"de": "Alle Reiche starten mit gleich vielen Kolonien. Das Programm nimmt einen unvollständigen Spielzug zwar zurück, aber bei den falschen Planeten."
+				"de": "Alle Reiche starten mit gleich vielen Kolonien. Das Programm nimmt eine unvollständige Runde zwar zurück, aber bei den falschen Planeten."
 			},
 			"basis": "program",
 			"repair": {
 				"en": "Keeps a clean list for each empire and takes an unfinished round back completely.",
-				"de": "Führt für jedes Reich eine saubere Liste und nimmt einen unvollständigen Spielzug ganz zurück."
+				"de": "Führt für jedes Reich eine saubere Liste und nimmt eine unvollständige Runde ganz zurück."
 			},
 			"play": "yes",
 			"default": {
@@ -447,7 +447,7 @@
 			},
 			"right": {
 				"en": "A step costs what the race sheet says, less what the owned step cost.",
-				"de": "Eine Stufe kostet, was auf dem Bogen steht, abzüglich der vorhandenen Stufe."
+				"de": "Eine Stufe kostet, was auf dem Bogen steht, abzüglich dessen, was die vorhandene Stufe gekostet hat."
 			},
 			"basis": "program",
 			"repair": {
@@ -643,7 +643,7 @@
 					"issue": 654,
 					"note": {
 						"en": "Games do reach it. The running original froze in the second of two ordinary turns after such a colony had risen, and its own turn routines did the same from 8 of 600 starting points.",
-						"de": "Partien erreichen sie doch. Das laufende Original blieb in der zweiten von zwei gewöhnlichen Runden hängen, nachdem sich eine solche Kolonie erhoben hatte, und seine eigenen Rundenroutinen taten dasselbe bei 8 von 600 Ausgangslagen."
+						"de": "Partien erreichen sie doch. Das laufende Original blieb in der zweiten von zwei gewöhnlichen Spielzügen hängen, nachdem sich eine solche Kolonie erhoben hatte, und seine eigenen Routinen für den Spielzug taten dasselbe bei 8 von 600 Ausgangslagen."
 					}
 				},
 				{
@@ -767,7 +767,7 @@
 					"issue": 410,
 					"note": {
 						"en": "Proved with nine turns of recorded games.",
-						"de": "Mit neun Runden aufgezeichneter Partien nachgewiesen."
+						"de": "Mit neun Spielzügen aufgezeichneter Partien nachgewiesen."
 					}
 				}
 			]
@@ -1030,7 +1030,7 @@
 					"issue": 192,
 					"note": {
 						"en": "It does happen: found while turns of computer players were compared.",
-						"de": "Es kommt doch vor: gefunden beim Vergleich der Runden von Computergegnern."
+						"de": "Es kommt doch vor: gefunden beim Vergleich der Spielzüge von Computergegnern."
 					}
 				},
 				{
@@ -1045,7 +1045,7 @@
 					"issue": 718,
 					"note": {
 						"en": "Without the switch our program forgot the old values between two orders, so a sold building always stopped working at once. The original keeps its effect when this colony was the last one calculated, for example because its build screen was open, until another colony is calculated; right after loading a game the sale counts at once there too. Now both cases are as in the original; with the switch nothing changes.",
-						"de": "Ohne den Schalter vergaß unser Programm die alten Werte zwischen zwei Befehlen, ein verkauftes Gebäude wirkte daher immer sofort nicht mehr. Im Original wirkt es weiter, wenn diese Kolonie zuletzt berechnet wurde, zum Beispiel weil ihre Bauliste offen war, bis eine andere Kolonie berechnet wird; gleich nach dem Laden eines Spiels zählt der Verkauf auch dort sofort. Jetzt sind beide Fälle wie im Original; mit dem Schalter ändert sich nichts."
+						"de": "Ohne den Schalter vergaß unser Programm die alten Werte zwischen zwei Befehlen, ein verkauftes Gebäude wirkte daher immer sofort nicht mehr. Im Original wirkt es weiter, wenn diese Kolonie zuletzt berechnet wurde, zum Beispiel weil ihr Baubildschirm offen war, bis eine andere Kolonie berechnet wird; gleich nach dem Laden eines Spiels zählt der Verkauf auch dort sofort. Jetzt sind beide Fälle wie im Original; mit dem Schalter ändert sich nichts."
 					}
 				}
 			]
@@ -1189,7 +1189,7 @@
 					"issue": 652,
 					"note": {
 						"en": "The relations, in whole turns of the original.",
-						"de": "Die Beziehungen, in ganzen Runden des Originals."
+						"de": "Die Beziehungen, in ganzen Spielzügen des Originals."
 					}
 				},
 				{
@@ -1198,7 +1198,7 @@
 					"issue": 1129,
 					"note": {
 						"en": "The research of a turn stood here by mistake: it stops at its limit and does not jump.",
-						"de": "Die Forschung einer Runde stand irrtümlich hier: Sie bleibt an ihrer Grenze stehen und springt nicht."
+						"de": "Die Forschung eines Spielzugs stand irrtümlich hier: Sie bleibt an ihrer Grenze stehen und springt nicht."
 					}
 				}
 			]
@@ -1320,7 +1320,7 @@
 					"issue": 1180,
 					"note": {
 						"en": "A bought ship can leave the build queue because its yard is sold or destroyed. The colony then took no order any more, in all later turns. Now nothing is locked once the bought item is gone; what you paid goes to the next item, its turns are shown right, and BUY costs only the rest.",
-						"de": "Ein gekauftes Schiff kann aus der Bauliste verschwinden, weil seine Werft verkauft oder zerstört wird. Danach nahm die Kolonie in allen späteren Runden keinen Auftrag mehr an. Jetzt ist nichts mehr gesperrt, sobald der gekaufte Auftrag weg ist; das Bezahlte bekommt der nächste Auftrag, seine Runden werden richtig angezeigt, und KAUFEN kostet nur den Rest."
+						"de": "Ein gekauftes Schiff kann aus der Bauliste verschwinden, weil seine Werft verkauft oder zerstört wird. Danach nahm die Kolonie in allen späteren Spielzügen keinen Auftrag mehr an. Jetzt ist nichts mehr gesperrt, sobald der gekaufte Auftrag weg ist; das Bezahlte bekommt der nächste Auftrag, seine Spielzüge werden richtig angezeigt, und KAUFEN kostet nur den Rest."
 					}
 				}
 			]
@@ -1679,7 +1679,7 @@
 					"issue": 773,
 					"note": {
 						"en": "Off in the Remake too for now. In 24 pairs of games over 300 turns the computer players had about three colonies fewer with it (28.9 against 25.8, uncertainty 1.7). Almost all of that comes from one of the three starting positions, so it is not shown yet that it holds in general. It comes back when the reason is known and repaired.",
-						"de": "Vorerst auch im Remake aus. In 24 Spielpaaren über 300 Runden hatten die Computergegner damit etwa drei Kolonien weniger (28,9 gegen 25,8, Unsicherheit 1,7). Fast alles davon stammt aus einer der drei Ausgangslagen; ob es allgemein gilt, ist also noch nicht gezeigt. Er kommt zurück, wenn der Grund bekannt und behoben ist."
+						"de": "Vorerst auch im Remake aus. In 24 Spielpaaren über 300 Spielzüge hatten die Computergegner damit etwa drei Kolonien weniger (28,9 gegen 25,8, Unsicherheit 1,7). Fast alles davon stammt aus einer der drei Ausgangslagen; ob es allgemein gilt, ist also noch nicht gezeigt. Er kommt zurück, wenn der Grund bekannt und behoben ist."
 					}
 				}
 			]
@@ -1807,11 +1807,11 @@
 			},
 			"sees": {
 				"en": "Nothing in that turn. A colony has places for 42 colonists, and one more overwrites its growth numbers. In OpenMOO2 no save of that game could be loaded afterwards.",
-				"de": "In diesem Zug nichts. Eine Kolonie hat Plätze für 42 Kolonisten, und einer mehr überschreibt ihre Wachstumszahlen. In OpenMOO2 ließ sich danach kein Spielstand der Partie mehr laden."
+				"de": "In diesem Spielzug passiert nichts. Eine Kolonie hat Plätze für 42 Kolonisten, und einer mehr überschreibt ihre Wachstumszahlen. In OpenMOO2 ließ sich danach kein Spielstand der Partie mehr laden."
 			},
 			"when": {
 				"en": "When a colony that may have exactly 42 colonists builds one more, or when settlers of a race with a lower limit fly to a very full colony of another race.",
-				"de": "Wenn eine Kolonie, die genau 42 Kolonisten haben darf, noch einen baut, oder wenn Siedler einer Rasse mit niedrigerer Grenze in eine sehr volle Kolonie einer anderen Rasse fliegen."
+				"de": "Wenn eine Kolonie, die genau 42 Kolonisten haben darf, noch einen baut, oder wenn Siedler eines Volkes mit niedrigerer Grenze in eine sehr volle Kolonie eines anderen Volkes fliegen."
 			},
 			"right": {
 				"en": "A colony never holds more than 42. A built colonist takes the place of another, as in every full colony, and settlers find no room.",
@@ -5466,7 +5466,7 @@
 					"commit": "c47fa4bc",
 					"note": {
 						"en": "The help text was wrong and says now what a played turn shows.",
-						"de": "Der Hilfetext war falsch und sagt jetzt, was eine gespielte Runde zeigt."
+						"de": "Der Hilfetext war falsch und sagt jetzt, was ein gespielter Spielzug zeigt."
 					}
 				},
 				{
@@ -7535,12 +7535,12 @@
 			},
 			"right": {
 				"en": "The button does the same in every battle.",
-				"de": "Die Taste tut in jedem Kampf dasselbe."
+				"de": "Die Maustaste tut in jedem Kampf dasselbe."
 			},
 			"basis": "judgement",
 			"repair": {
 				"en": "Accepts the button from the first battle on, not only after a map was opened. In the Remake it always works, so the switch does nothing there.",
-				"de": "Beachtet die Taste ab dem ersten Kampf, nicht erst nach dem Öffnen einer Karte. Im Remake wirkt sie immer, dort tut der Schalter nichts."
+				"de": "Beachtet die Maustaste ab dem ersten Kampf, nicht erst nach dem Öffnen einer Karte. Im Remake wirkt sie immer, dort tut der Schalter nichts."
 			},
 			"play": "no",
 			"default": {
@@ -9479,7 +9479,7 @@
 			},
 			"right": {
 				"en": "A sign should say what is so. The program itself decides by the real speed when a ship is boarded.",
-				"de": "Eine Anzeige soll sagen, was ist. Das Programm selbst entscheidet beim Entern nach der wirklichen Geschwindigkeit."
+				"de": "Eine Anzeige soll sagen, was Sache ist. Das Programm selbst entscheidet beim Entern nach der wirklichen Geschwindigkeit."
 			},
 			"basis": "judgement",
 			"repair": {
@@ -11094,7 +11094,7 @@
 			},
 			"sees": {
 				"en": "The leaders screen promises a mind reader's bonus against spies, but the number on the diplomacy screen rises by less, or not at all.",
-				"de": "Der Anführer-Schirm verspricht den Bonus eines Gedankenlesers gegen Spione, aber die Zahl auf dem Diplomatie-Schirm steigt um weniger oder gar nicht."
+				"de": "Der Anführer-Bildschirm verspricht den Bonus eines Gedankenlesers gegen Spione, aber die Zahl auf dem Diplomatie-Bildschirm steigt um weniger oder gar nicht."
 			},
 			"when": {
 				"en": "With every mind reader you employ.",
@@ -11102,7 +11102,7 @@
 			},
 			"right": {
 				"en": "The number on the leaders screen, as the leader for spying himself really gives it.",
-				"de": "Die Zahl auf dem Anführer-Schirm, so wie der Anführer für die Spionage selbst sie wirklich gibt."
+				"de": "Die Zahl auf dem Anführer-Bildschirm, so wie der Anführer für die Spionage selbst sie wirklich gibt."
 			},
 			"basis": "help",
 			"repair": {
@@ -12596,7 +12596,7 @@
 			},
 			"sees": {
 				"en": "A race of born gunners plays like any other.",
-				"de": "Ein Volk geborener Schützen spielt wie jede andere."
+				"de": "Ein Volk geborener Schützen spielt wie jedes andere."
 			},
 			"when": {
 				"en": "At the start of every game, for races with these picks.",
@@ -12923,7 +12923,7 @@
 					"issue": 1032,
 					"note": {
 						"en": "Measured: 512 of 3,200 battles won with the repair. In 20 test games of 150 turns no such ship was designed, in the same games over 300 turns 58 of 14,476 designs.",
-						"de": "Gemessen: 512 von 3.200 Kämpfen mit der Reparatur gewonnen. In 20 Testpartien von 150 Runden wurde kein solches Schiff entworfen, in denselben Partien über 300 Runden 58 von 14.476 Entwürfen."
+						"de": "Gemessen: 512 von 3.200 Kämpfen mit der Reparatur gewonnen. In 20 Testpartien von 150 Spielzügen wurde kein solches Schiff entworfen, in denselben Partien über 300 Spielzüge 58 von 14.476 Entwürfen."
 					}
 				},
 				{
@@ -13024,7 +13024,7 @@
 					"commit": null,
 					"note": {
 						"en": "It also ends the war declared on nobody (issue 1256).",
-						"de": "Damit endet auch die Kriegserklärung an niemanden (Issue 1256)."
+						"de": "Damit endet auch die Kriegserklärung an niemanden (Thema 1256)."
 					}
 				}
 			]

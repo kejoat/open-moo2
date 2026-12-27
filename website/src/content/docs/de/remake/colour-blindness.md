@@ -2,7 +2,7 @@
 title: Farbenblindheit
 description: Wie OpenMOO2 hilft, wenn du manche Farben nicht unterscheiden kannst, wo du die Hilfe einschaltest und was jede Auswahl ändert.
 sidebar:
-  order: 2
+  order: 4
 ---
 
 Das Originalspiel sagt vieles nur mit einer Farbe: wem ein Stern gehört, wessen Flotte kommt, ob eine Reise möglich ist.
