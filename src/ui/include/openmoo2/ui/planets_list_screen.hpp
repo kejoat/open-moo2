@@ -238,9 +238,7 @@ public:
     }
     [[nodiscard]] const PlanetsListLayout& layout() const noexcept { return layout_; }
     Transition handle(const InputEvent& event) override;
-    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
-    }
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return list_key(key); }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     // The lines in sight with their ship icons, the sort buttons, restrictions, SEND buttons, RETURN.
     [[nodiscard]] MarkFields mark_fields() const override;
@@ -277,6 +275,9 @@ public:
     void set_both_kinds_faults(bool on);
     // Off (the original): after each order the kind of ship is chosen anew (planets_list_keep_choice).
     void set_keep_send_choice(bool on) noexcept { keep_send_choice_ = on; }
+    // What the box says after a click on an unexplored star of the small map (fix.ui.unexplored_star_name); empty = the
+    // original's sentence, which tells the star's name.
+    void set_unexplored_text(std::string text) { unexplored_text_ = std::move(text); }
     // Classic: opens with the sort order and the restrictions of the last visit and writes every change back.
     void keep_choices(std::shared_ptr<PlanetsListChoices> kept);
     // After an order the app hands over the rebuilt view and pictures (nullopt = nothing changed since).
@@ -329,6 +330,7 @@ private:
     std::vector<std::array<bool, 2>> icon_fields_{};  // Classic: [visible row][colony, outpost]
     Refresh refresh_{};
     bool keep_send_choice_ = false;
+    std::string unexplored_text_{};
     bool check_buttons_ = false;     // a row was clicked: the SEND buttons are set again once the list is on top
     render::Point pointer_{-1, -1};  // where the last mouse event was
     const OverlaySettings* overlays_ = nullptr;

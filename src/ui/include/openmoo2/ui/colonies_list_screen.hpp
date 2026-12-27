@@ -229,9 +229,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "colonies-list"; }
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
-    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
-    }
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return list_key(key); }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     // Name, building line and BUY of every line in sight, the sort buttons, RETURN.
     [[nodiscard]] MarkFields mark_fields() const override;

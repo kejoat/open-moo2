@@ -817,6 +817,7 @@ void ColoniesListScreen::show_from(std::size_t first) {
 void ColoniesListScreen::set_extra_sorts(bool on) {
     extra_sorts_ = on;
     layout_ = ColoniesListLayout::for_canvas({layout_.width, layout_.height}, on);
+    share_scroll(scroll_);  // whose order may be one of the four (#1480)
 }
 
 // A sort button or hot key.

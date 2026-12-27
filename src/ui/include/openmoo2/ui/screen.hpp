@@ -246,6 +246,12 @@ public:
     [[nodiscard]] static KeyUse one_field_key(const InputEvent& key) noexcept {
         return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::own : KeyUse::nothing;
     }
+    // The same for a screen with a list: its cursor and page keys are the remake's, the original has none (#1482).
+    [[nodiscard]] static KeyUse list_key(const InputEvent& key) noexcept {
+        const bool moves =
+            key.key == Key::up || key.key == Key::down || key.key == Key::page_up || key.key == Key::page_down;
+        return key.key == Key::enter ? KeyUse::click : moves ? KeyUse::nothing : KeyUse::own;
+    }
     // The buttons that can be pressed now. The stack holds a click on one back until the mouse button is let go:
     // handle() gets the press and the release then. The first one that has the point wins. Screens that follow the
     // mouse button themselves have none here.

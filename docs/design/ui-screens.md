@@ -108,8 +108,8 @@ presentation state `ColoniesListState` (sort order, first row, selected colony);
 `colonies_list_sort`. Texts come from the player's data (E strings, tech names) through `core::format_game_text` and the
 new paragraph printer `render::layout_paragraph / squeeze_paragraph / draw_paragraph` (colour sets, right alignment,
 squeeze; the subset verified in the capture). Opening: the galaxy map's COLONIES button (`set_colonies_handler`) or
-`--colonies`; a click on a row's name pushes the colony screen. Keys: `n p f i s r b` sort, up/down/page keys scroll,
-Escape and RETURN leave. Data-gated test `tests/ui/colonies_list_data_test.cpp` (`OPENMOO2_COLONIES_CASES`: lines
+`--colonies`; a click on a row's name pushes the colony screen. Keys: `n p f i s r b` sort, `+` and `-` scroll, in the
+Remake the cursor and page keys, too (#1482); Escape and RETURN leave. Data-gated test `tests/ui/colonies_list_data_test.cpp` (`OPENMOO2_COLONIES_CASES`: lines
 `<save> <capture.png> [keys=...] [hover=x,y] [ignore=x,y,w,h]`). The rows, the map
 box (`ui/list_map_box.hpp`), morale faces and events (`ui/colony_marks.hpp`), colonists in hand (`app/colonist_orders.hpp`:
 questions, boxes, orders) and the help boxes ([`../re/help-areas.md`](../re/help-areas.md)) follow the original since #251.
@@ -166,7 +166,7 @@ unstable library sort); loader `load_planets_list_art`, free draw function `draw
 state `PlanetsListState` (restrictions, sort button, first row, the scroll bar's position value, hover row, scanned
 star). The row texts use E and H strings from the player's data; the E words are shared with the colonies list
 (`ui/planet_words.hpp`). Opening: the galaxy map's PLANETS button (`set_planets_handler`) or `--planets`. Keys: digits
-1 to 5 switch the restrictions, up / down / page keys scroll, Escape and RETURN leave; the sort buttons, the
+1 to 5 switch the restrictions, `+` and `-` scroll, in the Remake up / down / page keys, too (#1482), Escape and RETURN leave; the sort buttons, the
 restrictions, the arrows and a click on a map star work with the mouse. The SEND buttons send the colonise order (#146, #204). Data-gated test `tests/ui/planets_list_data_test.cpp` (`OPENMOO2_PLANETS_CASES`: lines
 `<save> <capture.png> [key=c] [click=x,y] [hover=x,y] [ignore=x,y,w,h]`, steps replayed in order). The ship markers, route line and travel-time text are drawn (#146); the animation phases of the markers are not reproduced.
 

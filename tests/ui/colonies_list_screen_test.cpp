@@ -6,6 +6,9 @@
 #include "openmoo2/ui/colonies_list_screen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <memory>
+#include <tuple>
+#include <utility>
 
 #include "held_walk.hpp"
 #include "key_walk.hpp"
@@ -1140,7 +1143,7 @@ TEST_CASE("colonies list: opened, built, bought and sorted with keys alone in th
                                                              nullptr, note("build "));
         const auto& screen = *made;
         openmoo2::test::KeyWalk walk(std::move(made), classic);
-        if (classic) {  // the arrows scroll as before, Enter is a click where the pointer is
+        if (classic) {  // only the original's keys, Enter is a click where the pointer is
             const std::size_t first = screen.state().first;
             walk.press({Key::tab, Key::home, Key::end, Key::space, Key::right, Key::enter});
             walk.explain();
@@ -1168,5 +1171,93 @@ TEST_CASE("colonies list: opened, built, bought and sorted with keys alone in th
         CHECK(walk.stack.marked_place()->y == ui::list_name_field(0).y);
         walk.press({Key::escape});
         CHECK(walk.stack.finished());
+    }
+}
+
+TEST_CASE("colonies list sorts: an order of the Remake stays for the next opening (#1480)", "[ui][colonies]") {
+    const auto scroll = std::make_shared<ui::ColonyScroll>();
+    // As the program opens it: the shared position first, then what the Remake adds.
+    const auto open = [&scroll](bool remake) {
+        auto list = std::make_unique<ui::ColoniesListScreen>(twelve_colonies(), art_with_extra_sorts(), nullptr);
+        list->share_scroll(scroll);
+        list->set_hidden_features(remake);
+        list->set_extra_sorts(remake);
+        return list;
+    };
+    for (const auto& [hotkey, sort] :
+         {std::pair{'m', ui::ColoniesSort::morale}, std::pair{'g', ui::ColoniesSort::growth},
+          std::pair{'d', ui::ColoniesSort::distance}, std::pair{'v', ui::ColoniesSort::people}}) {
+        INFO("key " << hotkey);
+        const auto first = open(true);
+        first->handle(key(hotkey));
+        REQUIRE(first->state().sort == sort);
+        const auto second = open(true);
+        CHECK(second->state().sort == sort);
+        CHECK(second->state().more_sorts);
+        CHECK(second->state().order == first->state().order);
+        CHECK(open(false)->state().sort == ui::ColoniesSort::name);  // Classic has no such order
+    }
+    open(true)->handle(key('p'));
+    CHECK(open(true)->state().sort == ui::ColoniesSort::population);
+    CHECK_FALSE(open(true)->state().more_sorts);
+}
+
+TEST_CASE("colonies list sort: a race named like the natives or androids is no part of them (#1481)",
+          "[ui][colonies]") {
+    ui::ColoniesListTexts t = texts();
+    auto e = std::make_shared<formats::StringTable>(*t.e);
+    e->strings[ui::kAndroidWord] = "Robot";
+    e->strings[ui::kNativeWord] = "Local";
+    t.e = e;
+    sim::ColoniesListView view;
+    view.viewer = 0;
+    for (const auto& [name, special, kind] : {std::tuple{"Local", sim::kLayout8.native(), sim::PopKind::native},
+                                              std::tuple{"Robot", sim::kLayout8.android(), sim::PopKind::android}}) {
+        INFO(name);
+        view.races = {name, "Abc", "Abc"};
+        sim::ColoniesListRow r = row(0, "a");
+        const auto live = [&r](int count, int empire, sim::PopKind who) {
+            for (int i = 0; i < count; ++i) {
+                r.view.pops.push_back({.race = 1, .empire = static_cast<std::uint8_t>(empire), .kind = who});
+            }
+        };
+        live(1, 0, sim::PopKind::ordinary);  // the player's own race
+        live(3, special, kind);
+        live(2, 1, sim::PopKind::ordinary);  // two empires of one people count together, as before
+        live(2, 2, sim::PopKind::ordinary);
+        CHECK(ui::colony_people(view, r, t).name == "Abc");
+        CHECK_FALSE(ui::colony_people(view, r, t).own);
+        live(2, special, kind);  // now the largest group, and not the player's own
+        CHECK(ui::colony_people(view, r, t).name == name);
+        CHECK_FALSE(ui::colony_people(view, r, t).own);
+    }
+}
+
+TEST_CASE("colonies list screen: Classic takes only the keys of the original (#1482)", "[ui][colonies][classic]") {
+    for (const bool classic : {true, false}) {
+        INFO("Classic " << classic);
+        ui::ScreenStack stack;
+        stack.set_fade_speed(0);
+        stack.set_original_keys([classic] { return classic; });
+        stack.allow_mark(false);  // the window's own keys: with places the first key shows the mark (#1441)
+        auto made = std::make_unique<ui::ColoniesListScreen>(twelve_colonies(), test_art(), nullptr);
+        const ui::ColoniesListScreen& list = *made;
+        stack.push(std::move(made));
+        REQUIRE(list.state().first == 2);
+        for (const ui::Key back : {ui::Key::up, ui::Key::page_up}) {
+            stack.handle(key_named(back));
+            CHECK(list.state().first == (classic ? 2U : back == ui::Key::up ? 1U : 0U));
+        }
+        for (int n = 0; n < 3; ++n) {
+            stack.handle(key('+'));
+        }
+        CHECK(list.state().first == 0);
+        for (const ui::Key on : {ui::Key::down, ui::Key::page_down}) {
+            stack.handle(key_named(on));
+            CHECK(list.state().first == (classic ? 0U : on == ui::Key::down ? 1U : 2U));
+        }
+        stack.handle(key('+'));
+        stack.handle(key('-'));
+        CHECK(list.state().first == (classic ? 1U : 2U));
     }
 }
