@@ -89,8 +89,14 @@ std::string industry_lines(const sim::ColonyView& view, bool de) {
     }
     if (polluted > 0 || food > 0 || taxed > 0 || row.spent > 0) {
         const int left = total - row.spent;
-        text += left < 0 ? std::format("\n{} {}", -left, de ? "fehlen" : "missing")
-                         : std::format("\n{} {}", left, de ? "bleiben zum Bauen" : "left to build with");
+        if (left < 0) {
+            text += std::format("\n{} {}", -left, !de ? "missing" : left == -1 ? "fehlt" : "fehlen");
+        } else {
+            text += std::format("\n{} {}", left,
+                                !de         ? "left to build with"
+                                : left == 1 ? "bleibt zum Bauen"
+                                            : "bleiben zum Bauen");
+        }
     }
     return text;
 }
