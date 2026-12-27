@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "economy_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/sees_all.hpp"
@@ -19,6 +20,7 @@ constexpr int kRaceNameLength = 15;
 constexpr int kEliminated = 0x24;
 constexpr int kColour = 0x26;
 constexpr int kIncome = 0xAE;                                                        // s16
+constexpr int kNetIncome = 0xB2;                                                     // s16: what is booked
 constexpr int kMaintenance = 0xB4;                                                   // s32: the sum
 constexpr std::array<int, 6> kMaintenanceParts{0xB8, 0xBA, 0xBC, 0xBE, 0xC0, 0xC2};  // s16 each
 constexpr int kMet = 0x584;                                                          // + empire
@@ -98,7 +100,10 @@ InfoView make_info_view(const TurnState& state, int viewer, std::span<const Mess
     for (std::size_t k = 0; k < kMaintenanceParts.size(); ++k) {
         view.chart[k + 1] = players.i16(viewer, kMaintenanceParts[k]);
     }
-    view.net_income = players.i16(viewer, kIncome) - static_cast<std::int32_t>(players.u32(viewer, kMaintenance));
+    // With the longer tables the booked net stops at the end of its field; show what is booked (#1764).
+    view.net_income = econ::longer_table(state.ships)
+                          ? players.i16(viewer, kNetIncome)
+                          : players.i16(viewer, kIncome) - static_cast<std::int32_t>(players.u32(viewer, kMaintenance));
     const auto kept = static_cast<unsigned>(players.u8(viewer, kScreenState));
     view.page = std::min<std::size_t>((kept >> 4U) & 7U, kInfoPages - 1);
     for (std::size_t g = 0; g < kHistoryGraphs; ++g) {

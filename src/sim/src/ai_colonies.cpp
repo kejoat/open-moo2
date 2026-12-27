@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "ai_internal.hpp"
+#include "economy_internal.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/loop_guard.hpp"
 #include "openmoo2/sim/ai.hpp"
@@ -367,7 +368,7 @@ void Ai::freighter_cheat(int p) {
                                             1 - static_cast<std::int64_t>(s_.difficulty) * pl.i16(p, 0x38)
                                       : hint == 1;
         if (top_up) {
-            pl.w16(p, 0x36, pl.u16(p, 0x36) + 5);
+            pl.w16(p, 0x36, econ::sum_held(s_.ships, pl.u16(p, 0x36) + 5));
             OPENMOO2_LOG_DEBUG("sim", "ai colonies: empire {} gets freighters, now {}", p, pl.u16(p, 0x36));
         } else if (pl.u16(p, 0x36) == 0 && s_.difficulty != 0) {
             pl.w16(p, 0x36, 5);
@@ -437,7 +438,8 @@ void Ai::buy_outright(int p) {
     auto& pl = s_.players;
     auto& col = s_.colonies;
     const int ncol = s_.num_colonies;
-    const int upkeep = pl.i16(p, 0xB4);
+    // With the longer tables the sum of the upkeep does not fit 16 bits (#1764).
+    const int upkeep = econ::longer_table(s_.ships) ? static_cast<std::int32_t>(pl.u32(p, 0xB4)) : pl.i16(p, 0xB4);
     OPENMOO2_LOG_TRACE("sim", "ai colonies: empire {} may buy outright: treasury {}, upkeep {}", p, treasury(p),
                        upkeep);
     int reserve = static_cast<int>(tdiv(static_cast<std::int64_t>(treasury(p)) * 3, 4));
@@ -779,7 +781,7 @@ bool Ai::farmers(int p) {
         }
     }
     if (is_short && static_cast<int>(s_.rng.rnd(10)) <= s_.difficulty) {
-        pl.w16(p, 0x36, pl.u16(p, 0x36) + 5);
+        pl.w16(p, 0x36, econ::sum_held(s_.ships, pl.u16(p, 0x36) + 5));
     }
     return is_short;
 }

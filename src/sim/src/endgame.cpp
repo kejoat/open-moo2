@@ -161,9 +161,17 @@ FinalScore Endgame::final_score(int e) const {
     for (const int part : {f.orion, f.time, f.conquest, f.tech, f.antares, f.council, f.captured, f.people}) {
         total = u16(total + part);
     }
-    f.total = total;
     f.percent = race_modifier(e);
-    f.score = u16(td(static_cast<std::int64_t>(s16(total)) * s16(f.percent) + r_.score_round, 100));
+    int score = td(static_cast<std::int64_t>(s16(total)) * s16(f.percent) + r_.score_round, 100);
+    // With the longer tables the people alone can leave 16 bits: the sum and the score stop at the end (#1764).
+    if (longer_table(s_.ships)) {
+        const int sum = s16(f.time) + f.orion + f.conquest + f.tech + f.antares + f.council + f.captured + f.people;
+        total = u16(std::clamp(sum, -0x8000, 0x7FFF));
+        score = std::clamp(td(static_cast<std::int64_t>(s16(total)) * s16(f.percent) + r_.score_round, 100), -0x8000,
+                           0x7FFF);
+    }
+    f.total = total;
+    f.score = u16(score);
     OPENMOO2_LOG_TRACE("sim", "endgame: score of empire {}: total {}, percent {}, final {}", e, f.total, f.percent,
                        f.score);
     return f;

@@ -546,7 +546,8 @@ void Economy::bc_upkeep(int c) {
         }
         const std::int64_t v = (s * 100 + static_cast<std::int64_t>(col.u8(c, cReplicated)) * 100) *
                                (100 + pick(r_.maintenance_percent, col.u8(c, cEffectiveType)));
-        col.w8(c, cBcUpkeep, tdiv(v + 5000, 10000));
+        // One byte holds it; a mod's prices stop at its end instead of starting again at nothing (#1764).
+        col.w8(c, cBcUpkeep, std::min<std::int64_t>(tdiv(v + 5000, 10000), 0xFF));
     }
     col.w16(c, cBcNetNegated, col.u8(c, cBcUpkeep) - col.u16(c, cBc));
 }

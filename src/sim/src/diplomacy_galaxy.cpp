@@ -225,7 +225,7 @@ int colony_capacity(TurnState& ts, RecordTable& players, const TurnRules& rules,
         }
     }
     swap_tables();
-    return sum;
+    return std::min(sum, 0x7FFF);  // the caller keeps 16 bits; only a game with longer tables gets there (#1764)
 }
 
 // How much the two empires' systems touch: shared stars count 5, stars of b in a's range 1.

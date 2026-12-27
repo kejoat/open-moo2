@@ -923,7 +923,7 @@ enum class Bought { building, spy, freighters, ship };
 
 // One colony finishes a bought item in the turn; only the colony step (22), the colony calculation before the income
 // (30) and the economy step (31) run. `trade`: nothing is queued behind, so the colony falls back to trade goods.
-std::int32_t treasury_after(const TurnRules& rules, Bought what, bool trade) {
+std::int32_t treasury_after(const TurnRules& rules, Bought what, bool trade, TurnState* after = nullptr) {
     const EconomyRules economy = test::classic_economy_rules();
     EconomyState s = test::make_state(economy_cases::all().front());
     const int owner = s.colonies.i8(0, 0);
@@ -974,13 +974,17 @@ std::int32_t treasury_after(const TurnRules& rules, Bought what, bool trade) {
     }
     TurnHooks hooks;
     for (int step = 1; step <= kTurnStepCount; ++step) {
-        if (step != kStepTurnColonyStep && step != 30 && step != kStepTurnPlayerEconomyStep) {
+        if (step != kStepTurnColonyStep && step != 30 && step != kStepTurnPlayerEconomyStep &&
+            step != kStepEconColonyPassSecond) {
             hooks.replace[static_cast<std::size_t>(step)] = [](TurnState&) {};
         }
     }
     const TurnReport rep = run_turn(t, rules, hooks);
     REQUIRE(rep.ok);
     CHECK(t.colonies.u16(0, kItem) == (trade ? 0xFFFF : 22));  // the item is done
+    if (after != nullptr) {
+        *after = t;
+    }
     return static_cast<std::int32_t>(t.players.u32(owner, kTreasuryAt));
 }
 
@@ -1006,6 +1010,23 @@ TEST_CASE("turn: with fix.turn.economy_step_first what is new pays no money back
         CAPTURE(static_cast<int>(c.what), c.trade);
         CHECK(treasury_after(none, c.what, c.trade) == c.none);
         CHECK(treasury_after(fix, c.what, c.trade) == c.fixed);
+    }
+}
+
+TEST_CASE("turn: a computer empire's new ship is not free for a second turn with the money first (#1764)",
+          "[sim][turn][fixes]") {
+    // The ship of the played turn above is finished by a computer empire: after the turn it takes its command points
+    // and the empire's next booking holds them, with the fix as without it.
+    for (const bool fix : {false, true}) {
+        CAPTURE(fix);
+        TurnRules rules = classic_rules();
+        rules.small.fix_economy_step_first = fix;
+        TurnState t;
+        treasury_after(rules, Bought::ship, false, &t);
+        const int owner = t.colonies.i8(0, 0);
+        REQUIRE(t.players.u8(owner, 0x28) != 100);
+        CHECK(t.ships.u8(1, 0x80) == 0);
+        CHECK(t.players.i16(owner, 0x3C) == 21);
     }
 }
 

@@ -130,6 +130,22 @@ TEST_CASE("tooltips: the rows of the colony screen", "[ui][comforts]") {
     CHECK(ui::colony_tooltip({320, 300}, v, Language::english, 0).empty());
 }
 
+TEST_CASE("tooltips: food and freighters that are missing are called missing (#1764)", "[ui][comforts]") {
+    sim::ColonyView v;
+    v.production[0] = {.total = 0, .spent = 4, .net = 0};
+    CHECK(ui::production_line(v, 0, Language::english, 0) == "Food: 0 made, 4 needed, 4 missing");
+    v.production[0] = {.total = 1, .spent = 4, .net = 2};
+    CHECK(ui::production_line(v, 0, Language::german, 1) == "Nahrung: 1 erzeugt, 4 benötigt, 1 fehlt, 2 geliefert");
+    v.production[0] = {.total = 9, .spent = 4, .net = -5};  // what an exporter does not eat it gives away
+    CHECK(ui::production_line(v, 0, Language::english, 0) == "Food: 9 made, 4 eaten");
+    sim::MapValues m;
+    m.freighters = 5;
+    m.freighters_free = -3;
+    const render::Size canvas{640, 480};
+    CHECK(ui::map_panel_tooltip({580, 300}, canvas, m, Language::english, 0) == "Freighters: 3 missing");
+    CHECK(ui::map_panel_tooltip({580, 300}, canvas, m, Language::german, 1) == "Frachter: 3 fehlen");
+}
+
 TEST_CASE("tooltips: the industry adds up from what is made to what is left (#1701)", "[ui][comforts]") {
     sim::ColonyView v;
     v.production[1] = {.total = 9, .spent = 0, .net = 0};
