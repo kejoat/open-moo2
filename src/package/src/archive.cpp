@@ -43,6 +43,10 @@ private:
     std::vector<std::uint8_t> bytes_;
 };
 
+char small_letter(char c) noexcept {
+    return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+}
+
 // A part of a name: small letters, digits, _ and -.
 bool plain_part(std::string_view s) noexcept {
     return !s.empty() && std::ranges::all_of(s, [](char c) {
@@ -69,7 +73,20 @@ Unexpected<Problem> too_many(std::size_t count) {
     return refuse({}, std::format("{} files in it, at most {} are allowed", count, kMostEntries),
                   std::format("{} Dateien darin, erlaubt sind höchstens {}", count, kMostEntries));
 }
-Unexpected<Problem> no_main_file(const Format& format) {
+// `beside` = what lies in an author's folder and has no place there: "mod.json.txt" looks like the right name while
+// Windows hides the endings.
+Unexpected<Problem> no_main_file(const Format& format, std::span<const std::string> beside = {}) {
+    const std::string_view stem = format.main_file.substr(0, format.main_file.find('.') + 1);
+    const auto close = std::ranges::find_if(beside, [&](const std::string& name) {
+        return name.size() > stem.size() && std::ranges::equal(name.substr(0, stem.size()), stem, {}, small_letter);
+    });
+    if (close != beside.end()) {
+        return refuse(
+            std::string{format.main_file},
+            std::format("the file is missing; here lies \"{}\", which must be called {}", shown(*close),
+                        format.main_file),
+            std::format("die Datei fehlt; hier liegt \"{}\", das muss {} heißen", shown(*close), format.main_file));
+    }
     return refuse(std::string{format.main_file}, "the file is missing; it must lie at the top and not in a folder",
                   "die Datei fehlt; sie muss ganz oben liegen und nicht in einem Ordner");
 }
@@ -101,22 +118,31 @@ bool known_folder(const Format& format, std::string_view name) noexcept {
     });
 }
 
-// The files of an author's folder, one level deep, or two where the format has it; other files are passed over.
-void list_folder(const Format& format, const fs::path& folder, const std::string& inside, int levels,
-                 std::size_t& looked_at, std::vector<PackedFile>& out) {
+// What is in an author's folder: the files with a place in the format, and the names of everything else.
+struct Listed {
+    std::vector<PackedFile> files{};
+    std::vector<std::string> others{};
+    std::size_t looked_at = 0;
+};
+// One level deep, or two where the format has it.
+void list_folder(const Format& format, const fs::path& folder, const std::string& inside, int levels, Listed& out) {
     constexpr std::size_t kMostLookedAt = 20 * kMostEntries;
     std::error_code ec;
-    for (fs::directory_iterator it(folder, ec), end; !ec && it != end && looked_at < kMostLookedAt; it.increment(ec)) {
-        ++looked_at;
+    for (fs::directory_iterator it(folder, ec), end; !ec && it != end && out.looked_at < kMostLookedAt;
+         it.increment(ec)) {
+        ++out.looked_at;
         std::error_code kind_error;
         const fs::file_type kind = it->symlink_status(kind_error).type();  // of the link itself, not of its aim
         const std::string name = inside + listed_name(it->path()).value_or("");
         if (kind == fs::file_type::directory && levels > 0 && known_folder(format, name + "/")) {
-            list_folder(format, it->path(), name + "/", levels - 1, looked_at, out);
+            list_folder(format, it->path(), name + "/", levels - 1, out);
         } else if (kind == fs::file_type::regular && place_of(format, name) != nullptr) {
             std::error_code size_error;
             const std::uintmax_t size = it->file_size(size_error);
-            out.push_back({.name = name, .size = size_error ? kMostPackageBytes : std::uint64_t{size}});
+            out.files.push_back({.name = name, .size = size_error ? kMostPackageBytes : std::uint64_t{size}});
+        } else if (!name.substr(inside.size()).starts_with('.') && out.others.size() < kMostPassedOver) {
+            // Names with a dot in front belong to the system or to other programs (.git).
+            out.others.push_back(shown(name) + (kind == fs::file_type::directory ? "/" : ""));
         }
     }
 }
@@ -225,8 +251,11 @@ Expected<std::shared_ptr<const Archive>, Problem> Archive::open(const Format& fo
     }
     std::shared_ptr<Archive> out(new Archive());
     out->folder_ = path;
-    std::size_t looked_at = 0;
-    list_folder(format, path, {}, 2, looked_at, out->files_);
+    Listed listed;
+    list_folder(format, path, {}, 2, listed);
+    out->files_ = std::move(listed.files);
+    out->passed_over_ = std::move(listed.others);
+    std::ranges::sort(out->passed_over_);
     std::ranges::sort(out->files_, {}, &PackedFile::name);
     if (out->files_.size() > kMostEntries) {
         return too_many(out->files_.size());
@@ -238,7 +267,7 @@ Expected<std::shared_ptr<const Archive>, Problem> Archive::open(const Format& fo
         }
     }
     if (!out->has(format.main_file)) {
-        return no_main_file(format);
+        return no_main_file(format, out->passed_over_);
     }
     OPENMOO2_LOG_DEBUG("package", "folder {}: {} files, {} bytes", log::path_str(path), out->files_.size(), total);
     return std::shared_ptr<const Archive>{std::move(out)};

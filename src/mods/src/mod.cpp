@@ -51,10 +51,7 @@ const package::Format& mod_format() noexcept {
 }
 
 std::string place_name(std::string_view table, const sim::RuleLimit& shape, std::uint32_t row, std::uint32_t col) {
-    if (shape.rows == 1 && shape.cols == 1) {
-        return std::string{table};
-    }
-    return shape.rows == 1 ? std::format("{}.{}", table, col) : std::format("{}.{}.{}", table, row, col);
+    return rule_place(table, shape.rows, shape.cols, row, col);
 }
 
 namespace {
@@ -100,12 +97,19 @@ constexpr std::array kTwins{
     Twins{{"combat.hull", 5}, {"design.hull", 8}},
     Twins{{"combat.hull_tactical", 0}, {"design.hull", 2}},
     Twins{{"combat.crew", 0}, {"turn.crew_level_start"}},
+    Twins{{"combat.component", 0}, {"design.special", 19}},
+    Twins{{"combat.component", 1}, {"design.special", 20}},
+    Twins{{"movement.fuel_cell", 0}, {"design.fuel", 0}, 1},
+    Twins{{"movement.fuel_cell", 1}, {"design.fuel", 1}, 1},
     Twins{{"economy.mineral_industry"}, {"galaxy.advanced_mine_yield"}},
     Twins{{"economy.climate_food"}, {"galaxy.food"}},
     Twins{{"economy.climate_food"}, {"events.planet_food"}},
     Twins{{"economy.size_farms"}, {"galaxy.farms"}},
     Twins{{"economy.size_pop_base"}, {"galaxy.advanced_size_room"}},
     Twins{{"economy.climate_pop_percent"}, {"galaxy.advanced_climate_percent"}},
+    Twins{{"economy.maintenance_percent"}, {"galaxy.advanced_climate_upkeep"}},
+    Twins{{"newgame.skill_kind"}, {"leaders.skill", 0}},
+    Twins{{"newgame.skill_mask"}, {"leaders.skill", 1}},
 };
 
 class Reader {

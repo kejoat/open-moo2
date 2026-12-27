@@ -81,9 +81,28 @@ Expected<Checked, CommandResult> check(const Args& args) {
         // Each number is allowed; whether all of them together are, the readers of the tables say.
         const auto changed = mods::apply_mods(*out.rules.numbers, {out.read.mod}, {0}, limits);
         if (const auto all = content::game_rules_of(changed.numbers); !all) {
-            const std::string en = std::format("these numbers do not go together: {}", all.error());
-            const std::string de = std::format("diese Zahlen passen nicht zusammen: {}", all.error());
-            out.read.problems.push_back({.text = {en, de}});
+            package::Problem clash = mods::clash_of(all.error(), {out.read.mod}, {0}, limits).problem;
+            // With the numbers of the mods it needs it may be all right: the game looks at them together.
+            if (!out.read.mod->head.needs_mods.empty()) {
+                clash.warning = true;
+                clash.text.en += " (without the mods it needs)";
+                clash.text.de += " (ohne die Mods, die er braucht)";
+            }
+            out.read.problems.push_back(std::move(clash));
+        }
+    }
+    return out;
+}
+
+// The files of the folder that are none of the mod: a wrong ending or a capital letter is easily overlooked.
+std::string left_out_text(const Checked& checked) {
+    std::string out;
+    if (checked.archive) {
+        for (const std::string& name : checked.archive->passed_over()) {
+            out += std::format(
+                "note: {} is left out: it is no file of a mod (wrong folder, ending or name; names have small letters, "
+                "digits, _ and - only)\n",
+                name);
         }
     }
     return out;
@@ -94,6 +113,9 @@ CommandResult refused(const Checked& checked, std::string_view name) {
     std::string all;
     for (const package::Problem& p : checked.read.problems) {
         all += std::format("\n  {}{}", p.warning ? "note: " : "", p.sentence(Language::english));
+    }
+    if (const std::string others = left_out_text(checked); !others.empty()) {
+        all += "\n" + others.substr(0, others.size() - 1);
     }
     return failure("bad-mod", std::format("{}: this mod cannot be used{}", name, all));
 }
@@ -136,11 +158,19 @@ CommandResult run_check(const CommandContext& ctx) {
     for (const package::Problem& p : checked->read.problems) {
         r.text += std::format("note: {}\n", p.sentence(Language::english));
     }
+    r.text += left_out_text(*checked);
+    if (mod.numbers.empty()) {
+        r.text += "note: this mod changes nothing\n";
+    }
+    std::string others;
+    for (const std::string& name : checked->archive->passed_over()) {
+        others += (others.empty() ? "" : ", ") + json_quote(name);
+    }
     r.json_data = std::format(
         "{{\"id\": {}, \"version\": {}, \"title\": {}, \"sha256\": {}, \"content_sha256\": {}, \"numbers\": [{}], "
-        "\"warnings\": {}}}",
+        "\"warnings\": {}, \"left_out\": [{}]}}",
         json_quote(mod.head.id), json_quote(mod.head.version.text()), json_quote(mod.title("en")),
-        json_quote(mod.sha256), json_quote(mod.content), numbers, problems_json(checked->read.problems));
+        json_quote(mod.sha256), json_quote(mod.content), numbers, problems_json(checked->read.problems), others);
     return r;
 }
 
@@ -195,6 +225,10 @@ CommandResult run_pack(const CommandContext& ctx) {
               {"files", std::to_string(files.size())},
               {"bytes", std::to_string(bytes.size())},
               {"sha256", (*again)->sha256()}};
+    r.text = left_out_text(*checked);
+    if (checked->read.mod->numbers.empty()) {
+        r.text += "note: this mod changes nothing\n";
+    }
     return r;
 }
 
