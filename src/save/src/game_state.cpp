@@ -12,6 +12,7 @@
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/fields.hpp"
+#include "openmoo2/save/gone_ships.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
@@ -167,17 +168,18 @@ void mark_open_goals(const SaveFile& save, std::string_view name, sim::GameState
     if (std::ranges::none_of(game.ships, between)) {
         return;
     }
-    const auto turn = to_turn_state(save, name);
+    auto turn = to_turn_state(save, name);
     if (!turn) {
         return;  // the reader of the turn says why
     }
+    show_gone_ships(save, turn->ships);
     std::size_t at = 0;  // game.ships are the used slots in their order
     for (std::size_t slot = 0; slot < save.ships.size() && at < game.ships.size(); ++slot) {
-        if (save.ships[slot].mode > 2) {
+        if (!counts_on_map(save, slot)) {
             continue;
         }
         sim::Ship& ship = game.ships[at++];
-        ship.open_goal = between(ship) && sim::ship_takes_orders(*turn, static_cast<int>(slot));
+        ship.open_goal = ship.open_goal || (between(ship) && sim::ship_takes_orders(*turn, static_cast<int>(slot)));
     }
 }
 
@@ -290,16 +292,20 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
         g.empires.push_back(empire);
     }
     // Ships and colonies the map draws or uses for scanner ranges.
-    for (const Ship& s : save.ships) {
-        if (s.mode > 2) {
+    for (std::size_t slot = 0; slot < save.ships.size(); ++slot) {
+        if (!counts_on_map(save, slot)) {
             continue;  // free slots and queued ships are not on the map
         }
+        const Ship& s = save.ships[slot];
+        const GoneShip* gone = gone_ship(save, slot);
         sim::Ship ship{.owner = s.owner,
-                       .mode = s.mode,
-                       .star_or_trip = s.star_or_trip,
+                       .mode = gone != nullptr ? gone->mode : s.mode,
+                       .star_or_trip = gone != nullptr ? gone->star_or_trip : s.star_or_trip,
                        .x = s.x,
                        .y = s.y,
                        .trip_turns_left = s.trip_turns_left};
+        ship.gone = gone != nullptr;
+        ship.open_goal = ship.gone && ship.mode == 1 && ship.star_or_trip == 0xFFFF;  // its goal is not known any more
         ship.hull = s.raw[kShipHullOffset];
         ship.kind = s.raw[kShipKindOffset];
         ship.name = s.name;

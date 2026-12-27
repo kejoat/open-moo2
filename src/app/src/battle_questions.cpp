@@ -743,6 +743,7 @@ Expected<std::shared_ptr<const save::SaveFile>, std::string> battle_snapshot(con
         return Unexpected<std::string>{err->message};
     }
     save::set_full_stardate(*game, static_cast<std::uint32_t>(q.turn->stardate));
+    game->gone_ships.clear();  // the turn runs: what its orders used up is gone for everybody
     save::set_current_player(*game, static_cast<std::uint16_t>(reader >= 0 ? reader : q.turn->current_player));
     return std::shared_ptr<const save::SaveFile>{std::move(game)};
 }
