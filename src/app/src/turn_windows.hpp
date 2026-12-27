@@ -4,12 +4,15 @@
 // The windows after a turn that show the game's state (docs/re/turn-reports.md section 1, issue #257). Each function
 // returns the window that waits, or nothing; the map asks them in the original's order (turn_prompt in app.cpp) until
 // none is left. Reading a window is a command (sim::ReadReport), sent when the window opens.
+#include <cstdint>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/ui/arrival_report_screen.hpp"
 #include "openmoo2/ui/screen.hpp"
 
 namespace openmoo2::app {
@@ -20,6 +23,13 @@ namespace openmoo2::app {
 [[nodiscard]] std::optional<ui::Transition> race_picks_window(Session& session);
 // Check 8: the report of a star where a ship arrived first.
 [[nodiscard]] std::optional<ui::Transition> arrival_window(Session& session);
+// The same report told by the choice of a planet, which opens for that star before: reads it, so that it does not come
+// again, and gives what lies over the choice at first: the box of a find or the notice about a leader (#1753).
+struct ArrivalFind {
+    std::shared_ptr<const ui::FindBoxArt> box{};
+    std::unique_ptr<ui::Screen> leader{};
+};
+[[nodiscard]] ArrivalFind read_arrival_at(Session& session, std::uint16_t star);
 // Check 9: a leader of the empire has reached a new level.
 [[nodiscard]] std::optional<ui::Transition> leader_window(Session& session);
 // Check 10: what the spies did (a theft of the empire's own spy is a scene of the laboratory).

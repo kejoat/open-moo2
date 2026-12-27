@@ -86,6 +86,20 @@ TEST_CASE("turn windows: arrivals from the last star to the first, with what was
     CHECK(apply_command(*t, rules, read(ReadReport::Kind::arrival, 1)).refusal == CommandRefusal::bad_star);
 }
 
+TEST_CASE("turn windows: the choice of a planet tells the arrival at its star alone (#1753)", "[sim][reports]") {
+    auto t = quiet_state();
+    CHECK_FALSE(arrival_at(*t, kMe, 0));
+    t->stars.w8(0, 0x34, 1);
+    t->stars.w8(1, 0x34, 2);  // only the other empire arrived here
+    t->stars.w8(2, 0x34, 1);
+    t->stars.w8(2, 0x28, 60);  // the cash find of empire 0
+    CHECK(arrival_at(*t, kMe, 0) == ArrivalReport{.star = 0});
+    CHECK_FALSE(arrival_at(*t, kMe, 1));
+    CHECK(arrival_at(*t, kMe, 2) == ArrivalReport{.star = 2, .special = 3});
+    CHECK_FALSE(arrival_at(*t, kMe, -1));
+    CHECK_FALSE(arrival_at(*t, kMe, t->num_stars));
+}
+
 TEST_CASE("turn windows: the find shown for every value of the star's special byte", "[sim][reports]") {
     auto t = quiet_state();
     t->stars.w8(0, 0x34, 1);

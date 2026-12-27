@@ -36,6 +36,9 @@ struct ArrivalReport {
     friend bool operator==(const ArrivalReport&, const ArrivalReport&) = default;
 };
 [[nodiscard]] std::optional<ArrivalReport> next_arrival_report(const TurnState& state, PlayerId player);
+// What the choice of a planet at `star` tells instead of that report (0xC8D56), nothing when no ship arrived there: the
+// original takes the arrival mark away as that window opens, so no report of the star follows (#1753).
+[[nodiscard]] std::optional<ArrivalReport> arrival_at(const TurnState& state, PlayerId player, int star);
 
 // The ambassador of another empire has something to say (player byte +0x657 + viewer of that empire): the number of
 // the message in the diplomacy texts. A statement is marked as read (`ReadReport`), a message that asks something

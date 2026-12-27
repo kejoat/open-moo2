@@ -69,6 +69,18 @@ std::uint8_t found_special(const EmpireLayout& lay, int special, int player) {
     return lay.finder(special) != player ? std::uint8_t{0} : kSpecials[kind];
 }
 
+// The report of one star: its find and, when that is a leader, who waits there.
+ArrivalReport report_of(const TurnState& ts, int star, int player) {
+    ArrivalReport out{.star = static_cast<std::uint8_t>(star),
+                      .special = found_special(layout_of(ts.players), ts.stars.i8(star, kStarSpecial), player)};
+    for (int l = 0; l < ts.leaders.count() && out.special == kFoundLeader && out.leader < 0; ++l) {
+        if (ts.leaders.u8(l, kLeaderStatus) == kMarooned && ts.leaders.i16(l, kLeaderPlace) == star) {
+            out.leader = static_cast<std::int16_t>(l);
+        }
+    }
+    return out;
+}
+
 // Clears the marks of one star's report.
 void read_arrival(TurnState& ts, int star, int player) {
     if (marked_for(ts, star, player)) {
@@ -115,17 +127,17 @@ std::optional<ArrivalReport> next_arrival_report(const TurnState& ts, PlayerId p
     const bool sees_all = ts.players.u8(player, kSeesAll) != 0;
     for (int s = ts.num_stars - 1; s >= 0; --s) {
         if (marked_for(ts, s, player) || (!sees_all && arrived(ts, s, player))) {
-            ArrivalReport out{.star = static_cast<std::uint8_t>(s),
-                              .special = found_special(layout_of(ts.players), ts.stars.i8(s, kStarSpecial), player)};
-            for (int l = 0; l < ts.leaders.count() && out.special == kFoundLeader && out.leader < 0; ++l) {
-                if (ts.leaders.u8(l, kLeaderStatus) == kMarooned && ts.leaders.i16(l, kLeaderPlace) == s) {
-                    out.leader = static_cast<std::int16_t>(l);
-                }
-            }
-            return out;
+            return report_of(ts, s, player);
         }
     }
     return std::nullopt;
+}
+
+std::optional<ArrivalReport> arrival_at(const TurnState& ts, PlayerId player, int star) {
+    if (!plays(ts, player) || star < 0 || star >= ts.num_stars || !arrived(ts, star, player)) {
+        return std::nullopt;
+    }
+    return report_of(ts, star, player);
 }
 
 std::optional<EmpireMessage> next_empire_message(const TurnState& ts, PlayerId player) {

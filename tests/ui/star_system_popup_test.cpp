@@ -11,6 +11,7 @@
 #include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/ui/arrival_report_screen.hpp"
+#include "openmoo2/ui/battle_dialogs.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "popup_fixture.hpp"
 #include "speed_fixture.hpp"
@@ -346,6 +347,78 @@ TEST_CASE("star system popup: own colony opens its screen, CLOSE and Escape clos
     CHECK(s.pixels().at({0, 0}) == 3);  // a popup draws only its own box
 }
 
+TEST_CASE("planet windows: in Classic the facts of a planet stay when the pointer leaves it (#1775)",
+          "[ui][popup][classic]") {
+    const auto art = load(test_view(true), "popup-choice-facts");
+    int picked = 0;
+    const auto move = [](render::Point at) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_move;
+        e.pos = at;
+        return e;
+    };
+    const render::Point planet{ui::kArrivalReportOrigin.x + 120, ui::kArrivalReportOrigin.y + 135};
+    const render::Point empty{ui::kArrivalReportOrigin.x + 300, ui::kArrivalReportOrigin.y + 100};
+    const auto choice = [&](bool classic) -> std::unique_ptr<ui::Screen> {
+        auto out = std::make_unique<ui::PlanetChoiceScreen>(
+            art, ui::kArrivalReportOrigin,
+            [&](ui::PlanetChoiceScreen&, std::uint8_t) {
+                ++picked;
+                return ui::Transition::stay();
+            },
+            [] { return ui::Transition::pop(); });
+        out->set_original(classic);
+        return out;
+    };
+    const auto target = [&](bool classic) -> std::unique_ptr<ui::Screen> {
+        auto out = std::make_unique<ui::TargetDialog>(art, [&](const ui::TargetPick&) {
+            ++picked;
+            return ui::Transition::stay();
+        });
+        out->set_original(classic);
+        return out;
+    };
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        for (const auto& screen : {choice(classic), target(classic)}) {
+            INFO(screen->name());
+            const auto before = lost_press::picture(*screen);
+            (void)screen->handle(move(planet));
+            const auto on = lost_press::picture(*screen);
+            CHECK(on != before);
+            (void)screen->handle(move(empty));
+            CHECK((lost_press::picture(*screen) == on) == classic);
+            // A click there picks nothing, whatever is still described.
+            (void)screen->handle(lost_press::mouse(ui::InputEvent::Type::mouse_down, empty, ui::MouseButton::left));
+            CHECK(picked == 0);
+        }
+    }
+}
+
+TEST_CASE("planet choice: a find lies over it until a click, which does nothing else (#1753)", "[ui][popup]") {
+    int picked = 0;
+    ui::PlanetChoiceScreen choice(
+        load(test_view(true), "popup-choice-find"), kOrigin,
+        [&](ui::PlanetChoiceScreen&, std::uint8_t) {
+            ++picked;
+            return ui::Transition::stay();
+        },
+        [] { return ui::Transition::pop(); });
+    ui::InputEvent click;
+    click.type = ui::InputEvent::Type::mouse_down;
+    click.button = ui::MouseButton::left;
+    click.pos = {kOrigin.x + 120, kOrigin.y + 135};
+    choice.set_find(std::make_shared<const ui::FindBoxArt>(), nullptr);
+    CHECK(choice.handle(click).kind == ui::Transition::Kind::stay);
+    CHECK(picked == 0);
+    CHECK(choice.handle(click).kind == ui::Transition::Kind::stay);
+    CHECK(picked == 1);
+    click.pos = {kOrigin.x + 290, kOrigin.y + 245};  // CLOSE
+    choice.set_find(std::make_shared<const ui::FindBoxArt>(), nullptr);
+    CHECK(choice.handle(click).kind == ui::Transition::Kind::stay);
+    CHECK(choice.handle(click).kind == ui::Transition::Kind::pop);
+}
+
 TEST_CASE("planet choice: a click picks any body, CLOSE and Escape close, the question decides what follows (#255)",
           "[ui][popup]") {
     const auto art = load(test_view(true), "popup-choice");
@@ -494,4 +567,14 @@ TEST_CASE("lost press: star box, its CLOSE and its title (#1507)", "[ui][lost-pr
     }
     lost_press::check<ui::ArrivalReportScreen>(
         [&] { return std::make_unique<ui::ArrivalReportScreen>(art, nullptr, nullptr); }, {.points = points});
+    // The choice of a planet remembers what the notice over it does.
+    lost_press::check<ui::PlanetChoiceScreen>(
+        [&] {
+            auto out = std::make_unique<ui::PlanetChoiceScreen>(
+                art, kOrigin, [](ui::PlanetChoiceScreen&, std::uint8_t) { return ui::Transition::stay(); },
+                [] { return ui::Transition::stay(); });
+            out->set_find(nullptr, std::make_unique<ui::StarSystemPopup>(art, kOrigin, nullptr));
+            return out;
+        },
+        {.points = points});
 }

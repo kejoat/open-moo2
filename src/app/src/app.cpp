@@ -911,9 +911,13 @@ std::string write_game_save(const Session& session, const save::SaveFile& save, 
     }
     // Classic: an original save file with its sidecar. Remake: its own format.
     if (session.game_is_classic()) {
+        save::SaveFile shown = save;
+        if (*session.panel_width != ui::kPanelFirstWidth) {  // a panel was shown: the original keeps its width
+            save::set_fleet_panel_width(shown, static_cast<std::uint16_t>(*session.panel_width));
+        }
         save::SaveContent content;
-        std::string error = save::write_save_with_sidecar(path, save, make_sidecar(session, &save), &content);
-        return written(session, save, path, std::move(content), std::move(error));
+        std::string error = save::write_save_with_sidecar(path, shown, make_sidecar(session, &shown), &content);
+        return written(session, shown, path, std::move(content), std::move(error));
     }
     std::string ext = content::to_utf8(path.extension());
     std::ranges::transform(ext, ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -1307,6 +1311,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     session.replay.load(session, session.sidecar ? std::span<const std::uint8_t>{session.sidecar->replay}
                                                  : std::span<const std::uint8_t>{});
     session.save = save;
+    if (const auto width = save::fleet_panel_width(*save)) {
+        *session.panel_width = *width;  // the first panel stands by the last one before the save (#1758)
+    }
     restore_seat_logs(session);  // a hot seat: the log of every human
     note_known_fleets(session);  // the first turn after a load must not take known fleets for new ones
     OPENMOO2_LOG_INFO("app", "{}: game of player {} loaded, hot seat={}",
@@ -2612,7 +2619,8 @@ std::unique_ptr<ui::Screen> planet_choice(Session& session, std::uint16_t star, 
         if (!ok) {
             OPENMOO2_LOG_DEBUG("app", "planet_choice: planet {} at star {} is not allowed", planet, star);
             return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(
-                boxes.notice, boxes.fonts, boxes.e(troops ? kECannotDrop : kECannotBuild), ui::kNoticeTextBaseMap));
+                boxes.notice, boxes.fonts, boxes.e(troops ? kECannotDrop : kECannotBuild), ui::kNoticeTextBaseMap,
+                ui::kNoticeMapShift));
         }
         OPENMOO2_LOG_DEBUG("app", "planet_choice: planet {} at star {} picked, outpost={}, troops={}", planet, star,
                            outpost, troops);
@@ -2632,8 +2640,12 @@ std::unique_ptr<ui::Screen> planet_choice(Session& session, std::uint16_t star, 
         });
         return ui::Transition::push(std::move(question));
     };
-    return std::make_unique<ui::PlanetChoiceScreen>(std::move(*art), ui::kArrivalReportOrigin, std::move(on_pick),
-                                                    std::move(close));
+    auto choice = std::make_unique<ui::PlanetChoiceScreen>(std::move(*art), ui::kArrivalReportOrigin,
+                                                           std::move(on_pick), std::move(close));
+    choice->set_original(session.program_is_classic());
+    ArrivalFind found = read_arrival_at(session, star);  // no report of the arrival follows, as in the original
+    choice->set_find(std::move(found.box), std::move(found.leader));
+    return choice;
 }
 
 // The words for bases that were paid back because the star is full (fix.colony.base_needs_place).
@@ -4459,12 +4471,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
     };
     auto screen = std::make_unique<ui::ColoniesListScreen>(std::move(*view), std::move(*art), std::move(open),
                                                            std::move(buy), std::move(refresh), std::move(open_build));
-    screen->share_scroll(session.colony_scroll);
-    screen->set_overlays(&session.overlays);
-    screen->set_colonist_handlers(colonist_handlers(session));
     const bool remake = session.program_is_remake();
+    screen->set_original(!remake);
     screen->set_hidden_features(remake);
     screen->set_extra_sorts(remake);
+    screen->share_scroll(session.colony_scroll);  // after these two: it opens the list at the row left last
+    screen->set_overlays(&session.overlays);
+    screen->set_colonist_handlers(colonist_handlers(session));
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 

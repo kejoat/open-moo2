@@ -48,8 +48,16 @@ The star system popup centred on the screen as for the arrival's star report (to
 E 462 colony ship, 461 colony base, 459 outpost ship, the star's name as argument. The pointer over a body shows its facts as in the
 star system popup.
 
+* **It takes the place of the arrival's star report** (0xC8D56; *read* 2026-12-27, *verified* the same day in two games, #1753): as it opens it clears the empire's bit in the
+  star's arrival mask +0x34, so no report of that star follows, whatever the answer is. What the ship found there is told here instead: the box of the find lies over the
+  choice until a click, a leader who waits there joins or leaves with his notice (*read*, not seen). The question about an ordered planet leaves the mask: there the
+  report follows.
 * Click on a body. For a colony it must be a planet (kind 3) without a colony; an **own outpost** there is allowed and becomes the
-  colony. For an outpost any body where nothing stands. Any other body: notice box E 0x236 over the choice, which stays open.
+  colony. For an outpost any body where nothing stands. Any other body: notice box E 0x236 over the choice, which stays open;
+  it stands in the middle of the map window, (-46, -19) from the place it has over a whole screen (*verified* 2026-12-27, #1774).
+* **The facts and the corners stay** when the pointer goes on to an empty place, until it is on another body (0xC8981; *verified* 2026-12-27, #1775). A click there picks nothing. The
+  target window of a battle does the same (0xC93B5, *verified* in a recorded game); the arrival report (0xC8508) and the star box on the map while the pointer is inside it (0x86188) are
+  *read* only. Classic does it in the first two; the Remake lets the facts go with the pointer.
 * A good planet for a **colony** opens the question with the figures: the confirmation box over the choice. First line E 0xD1 with
   the planet's name, centred; then one line each: food per farmer E 0x65 (whole) or 0x64 (with the half), industry per worker E 0x6B,
   research per scientist E 0x73, maintenance E 0x6C and worker penalty E 0x78 (both only when they are not 0), maximum population
@@ -80,21 +88,21 @@ darker orange (202,101,8). Keys as in the other question boxes: Y and N, Enter w
 * **YES, colony ship** (*verified*): the colony is founded on the planet in the empire's reserved colony slot; the landing scene
   opens (title with the planet name, the planet facts in the corner, a name prompt for the star with ACCEPT), then the colony screen
   of the new colony; RETURN leaves it for the map. The ship record is freed (mode 5, +0x1C = 0xFFFF, +0x24 = 0, star word 0xFFFF).
-  The arrival's star report popup follows when the colony screen is left (*verified* 2026-12-17; an earlier note said none
-  follows: it comes only after the colony screen). The remake founds the same colony record (checked field for field against the original's save,
+  After the question about an ordered planet the arrival's star report follows when the colony screen is left (*verified* 2026-12-17), after the planet
+  choice none does (above). The remake founds the same colony record (checked field for field against the original's save,
   data-gated parity case `colony-yes`) and shows the landing scene and the name prompt (#205, below).
 * **YES, outpost ship** (*verified* 2026-12-17): no landing scene. A bare colony record in the reserved slot: owner, reserved byte
   +1 = 0xFF, planet word +2, +4 = 0xFFFF, **outpost byte +6 = 1**, no colonists (+0x0A = 0), queue words +0x115..+0x124 = 0xFFFF,
   +0x12F = 4, everything else 0; planet colony word = the slot; star: owner mark +0x14 and controller +0x37 = the empire if they
-  were 0xFF, colonised mask +0x38 gets the bit, visited +0x33 stays; ship freed as above. Then the star report popup of the arrival
-  (the arrival mask is consumed). `Ai::found_outpost` writes exactly this record (parity case `outpost-yes`, equal to the save).
+  were 0xFF, colonised mask +0x38 gets the bit, visited +0x33 stays; ship freed as above. Then, for an ordered planet, the star report popup of the
+  arrival (the arrival mask is consumed). `Ai::found_outpost` writes exactly this record (parity case `outpost-yes`, equal to the save).
 * **YES without a reserved record** (*static*, 2026-12-27, 0xE5EB3): the original does not ask whether the empire has one. It walks from the first record on
   until a reserved byte +1 names the empire, without an end at the 250th, so it founds in whatever memory behind the table has that byte there. The remake founds nothing:
   the settlers wait until the next turn and the other windows follow; the Remake says why, Classic says nothing (#1610).
 * **NO**, or CLOSE in the planet choice (*verified* 2026-12-17 and 2026-12-19): the ship stays in orbit (mode 0), the colonise
   orders of both waiting ships are cleared (+0x1C = 0xFFFF, +0x24 = 0), every finished base of the empire at the star is given back
-  for 100 BC each, the star gets the empire's bit in +0x35 and its done bit; then the star report of a first arrival (parity cases
-  `colony-no`, `base-giveup`).
+  for 100 BC each, the star gets the empire's bit in +0x35 and its done bit; then, after a NO about an ordered planet, the star report
+  of a first arrival (parity cases `colony-no`, `base-giveup`).
 * **YES with a base** (*verified* 2026-12-19): as with a colony ship (landing scene, colony screen); the builder's building byte goes
   back to 0. Afterwards the screen of the **base's builder colony** opened by itself when its queue was empty (seen once; the
   general "idle colony" step of the map, not part of the question).
@@ -124,13 +132,13 @@ planet}` for the planet choice (planet -1 = close) and `FoundByShip{ship, planet
 figures. The done bits are part of the turn state; the save keeps them for the stars 0 to 71 only (#928). The app opens the boxes after a turn (before the research box):
 `colonise_question`, `star_choice` and `settle_from_panel` in `app.cpp`, `ui::PlanetChoiceScreen` for the choice. A colony opens the
 landing scene, the star name prompt and the colony screen (below); the star report of a first arrival comes last
-(`Session::pending_star_report`). Computer players do not use any of this: their ships found colonies in the turn itself
+(`arrival_window`), unless the planet choice opened for that star: that one reads the arrival itself (`read_arrival_at`, in both modes). Computer players do not use any of this: their ships found colonies in the turn itself
 ([`ai-fleet-planner.md`](ai-fleet-planner.md)). The troop choice (E 463) and the choice of a place for a built planet (E 460), which the original builds with the same
 popup, are not part of it.
 
 ## The star report (*verified* 2026-12-17, pixel equal)
 
-After NO or an outpost YES the star system popup of the arrival opens: the same box as a click on the star (frame, system display,
+After NO or an outpost YES about an ordered planet the star system popup of the arrival opens: the same box as a click on the star (frame, system display,
 fleet strip, CLOSE), but **centred on the screen** (box top-left (147, 104), not at the star's quadrant) and with the title
 `E string 456` (remake numbering; the original's text is "<ships> arrive at the <star> system") with the star's name instead of the
 name line. Data-gated test: `star_system_popup_data_test` word `arrival` (save after the answer + capture; the NO case differs in one
@@ -216,7 +224,7 @@ scene (in the Remake a save made meanwhile brings both back, #1145; the original
 the command **`NameStar{star, name}`** (text form `name-star P STAR NAME`, refused unless the star's only colonised body is the
 empire's colony, the trimmed name 1..14 printable characters). Then the colony screen replaces the scene and opens the notice of
 the new colony on its first tick (the ColoniseShip command has already cleared the code, as the original's screen does); after
-RETURN the star report of the arrival follows (`Session::pending_star_report`, set for every answer).
+RETURN the star report of the arrival follows when the planet was an ordered one.
 Without animations the Remake goes on to the colony after Escape and an empty name as well (#1542); Classic opens the colony after ACCEPT only, while the original,
 as read above, goes on with the map (hypothesis, #1544).
 Tests: `tests/ui/landing_screen_test.cpp` (clock, sounds, prompt overlay), `tests/sim/commands_test.cpp` (`NameStar`), data-gated
