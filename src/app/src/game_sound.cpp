@@ -21,11 +21,29 @@ namespace {
 constexpr std::size_t kLeadSeconds = 60;
 constexpr std::size_t kShortLeadSeconds = 1;
 constexpr std::uint64_t kFadesPerSecond = 2;  // a fading effect takes ten ticks of the 18.2 Hz timer in the original
+constexpr audio::PcmFormat kTrial{22050, 1};  // to see whether a server answers
+
+// The devices of the player's computer. Only the servers of Linux come and go under a running program.
+SoundSystem system_of_player(bool silent) {
+    if (silent) {
+        return {.stream = [] { return std::make_unique<audio::NullSink>(); }};
+    }
+    SoundSystem system{.stream = [] { return std::make_unique<platform::AudioStream>(); }};
+#if defined(__linux__)
+    system.drop = [] { platform::drop_sound_connection(); };
+    system.ask = [trial = std::make_shared<platform::SoundTrial>()] { return trial->look(); };
+    system.now = [] { return SoundWatch::Clock::now(); };
+#endif
+    return system;
+}
 }  // namespace
 
 // Music and effects of the player's data: one channel of music and a few of effects.
 GameSound::GameSound(content::DataFiles* files, bool silent, int music_percent, int effects_percent)
-    : files_(files), silent_(silent), music_sink_(make_sink(music_percent)) {
+    : GameSound(files, system_of_player(silent), music_percent, effects_percent) {}
+
+GameSound::GameSound(content::DataFiles* files, SoundSystem system, int music_percent, int effects_percent)
+    : files_(files), system_(std::move(system)), music_sink_(make_sink(music_percent)) {
     for (auto& sink : effect_sinks_) {
         sink = make_sink(effects_percent);
     }
@@ -33,13 +51,7 @@ GameSound::GameSound(content::DataFiles* files, bool silent, int music_percent, 
 
 // A device for one channel, or a silent one.
 std::unique_ptr<audio::VolumeSink> GameSound::make_sink(int percent) const {
-    std::unique_ptr<audio::AudioSink> device;
-    if (silent_) {
-        device = std::make_unique<audio::NullSink>();
-    } else {
-        device = std::make_unique<platform::AudioStream>();
-    }
-    return std::make_unique<audio::VolumeSink>(std::move(device), percent);
+    return std::make_unique<audio::VolumeSink>(system_.stream(), percent);
 }
 
 void GameSound::set_volumes(int music_percent, int effects_percent) {
@@ -52,7 +64,7 @@ void GameSound::set_volumes(int music_percent, int effects_percent) {
 // Starts a track of the stream archives; false leaves silence.
 bool GameSound::start_music(audio::TrackId track, bool loop) {
     stop_music();
-    if (files_ == nullptr) {
+    if (files_ == nullptr || dead_) {
         return false;
     }
     const char* archive = audio::is_hd_track(track) ? "STREAMHD.LBX" : "STREAM.LBX";
@@ -100,8 +112,105 @@ bool GameSound::music_playing() const {
     return active_ && (loop_ || !finished_);
 }
 
-// Once per screen tick: feeds the device, or advances the silent clock.
+// Once per screen tick.
 void GameSound::tick() {
+    if (system_.drop) {
+        look_after_connection();
+    }
+    feed_music();
+    left_.back() = active_ ? music_sink_->queued_bytes() : 0;
+}
+
+// Sound that waits and does not get less has nobody who plays it.
+void GameSound::look_after_connection() {
+    bool waits = false;
+    bool moves = false;
+    const auto look = [&](const audio::AudioSink& sink, std::size_t& left) {
+        const std::size_t now = sink.queued_bytes();
+        waits = waits || now != 0;
+        moves = moves || now < left;
+        left = now;
+    };
+    for (std::size_t c = 0; c < kEffectChannels; ++c) {
+        look(*effect_sinks_[c], left_[c]);
+    }
+    if (active_) {
+        look(*music_sink_, left_.back());
+    }
+    if (film_ != nullptr && film_->queued_bytes() != 0) {
+        return;
+    }
+    if (!asking_ && watch_.look(system_.now(), waits, moves)) {
+        dead_ = asking_ = true;
+        OPENMOO2_LOG_INFO("audio", "the sound goes nowhere: asking the sound server");
+    }
+    if (!asking_) {
+        return;
+    }
+    const platform::SoundAnswer answer = system_.ask();
+    asking_ = answer == platform::SoundAnswer::waiting;
+    if (answer == platform::SoundAnswer::yes) {
+        reconnect();
+    } else if (answer == platform::SoundAnswer::no) {
+        watch_.no_answer();
+    }
+}
+
+// The byte of the track that is heard now.
+std::size_t GameSound::heard_until() const {
+    if (!music_sink_->is_clock()) {
+        return static_cast<std::size_t>(clock_pos_);
+    }
+    const std::size_t queued = music_sink_->queued_bytes();
+    if (loop_) {
+        return (fed_ + samples_.size() - queued % samples_.size()) % samples_.size();
+    }
+    return fed_ - std::min(fed_, queued);
+}
+
+void GameSound::go_on_from(std::size_t place) {
+    fed_ = place - place % std::max<std::size_t>(format_.channels, 1);
+    clock_pos_ = static_cast<double>(fed_);
+}
+
+// Ends the connection and begins a new one, after the server has answered. Without a device it is tried again: the
+// system can name its default device a moment after the device itself.
+void GameSound::reconnect() {
+    const std::size_t place = active_ ? heard_until() : 0;
+    OPENMOO2_LOG_INFO("audio", "the sound server answers: a new connection");
+    system_.drop();
+    playing_ = {};
+    left_ = {};
+    const bool opened = music_sink_->open(active_ ? format_ : kTrial);
+    if (active_) {
+        go_on_from(place);
+    }
+    if (!opened) {
+        watch_.no_answer();
+        return;
+    }
+    dead_ = false;
+    watch_.connected();
+    if (!active_) {
+        music_sink_->close();
+        reconnected_ = true;
+    }
+}
+
+void GameSound::device_came() {
+    if (dead_ && !asking_) {
+        watch_.device_gone();  // the next try soon
+    }
+}
+
+void GameSound::device_gone() {
+    if (system_.drop && !asking_) {
+        watch_.device_gone();
+    }
+}
+
+// Feeds the device, or advances the silent clock.
+void GameSound::feed_music() {
     if (!active_ || samples_.empty()) {
         return;
     }
@@ -143,7 +252,7 @@ void GameSound::tick() {
 
 // Plays one effect on a free channel, else on the next in turn.
 bool GameSound::play_effect(std::uint8_t entry, int pitch) {
-    if (files_ == nullptr) {
+    if (files_ == nullptr || dead_) {
         return false;
     }
     auto data = files_->entry("SOUND.LBX", entry);
@@ -173,6 +282,7 @@ bool GameSound::play_effect(std::uint8_t entry, int pitch) {
     }
     sink.queue(clip->data);
     playing_[pick] = {entry, clip->data, {rate, clip->channels}, ++effects_started_};
+    left_[pick] = sink.queued_bytes();
     OPENMOO2_LOG_TRACE("audio", "effect {} on channel {}, pitch {}", entry, pick, pitch);
     return true;
 }
@@ -186,7 +296,7 @@ void GameSound::fade_effect(std::uint8_t entry) {
             pick = c;
         }
     }
-    if (pick == kEffectChannels) {
+    if (pick == kEffectChannels || dead_) {
         return;
     }
     const Playing& p = playing_[pick];
@@ -204,9 +314,13 @@ void GameSound::fade_effect(std::uint8_t entry) {
         effect_sinks_[pick]->queue(falling);
     }
     playing_[pick] = {};
+    left_[pick] = effect_sinks_[pick]->queued_bytes();
 }
 
 bool GameSound::effect_playing(std::uint8_t entry) const {
+    if (dead_) {
+        return false;  // nobody hears it, and it would never end
+    }
     for (std::size_t c = 0; c < kEffectChannels; ++c) {
         if (playing_[c].entry == entry && effect_sinks_[c]->queued_bytes() != 0) {
             return true;
@@ -221,6 +335,7 @@ void GameSound::stop_effects() {
     for (std::size_t c = 0; c < kEffectChannels; ++c) {
         effect_sinks_[c]->close();
         playing_[c] = {};
+        left_[c] = 0;
     }
 }
 
