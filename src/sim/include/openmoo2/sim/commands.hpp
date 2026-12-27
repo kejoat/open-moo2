@@ -463,9 +463,11 @@ struct CommandResult {
 };
 
 // What the audience's demand and gift menus offer the player now (the entries' flags and the picker lists, in the
-// original's order). Changes nothing (it works on a copy of the generator).
+// original's order). Changes nothing (it works on a copy of the generator). `orders_hidden`: what another human has
+// ordered in this turn does not show in them (ViewOptions::orders_of_others_hidden).
 [[nodiscard]] AudienceOffers audience_offers(TurnState& state, const DiplomacyRules& diplomacy,
-                                             const ResearchRules& research, PlayerId player, int other);
+                                             const ResearchRules& research, PlayerId player, int other,
+                                             bool orders_hidden = false);
 
 // The stars empire `giver` may hand over to empire `taker` (the original's test 0xE4A09 on every star the giver has a
 // colony at): the demand "give me a system" (giver = the empire, taker = the player) and the gift of a system. Changes

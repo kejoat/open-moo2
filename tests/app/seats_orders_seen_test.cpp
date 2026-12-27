@@ -149,6 +149,56 @@ TEST_CASE("seats: the next person's map does not show where the ships of the one
     }));
 }
 
+// The demand "remove your fleets" of a talk, and its refusal (#1509).
+TEST_CASE("seats: the demands of a talk do not tell that the other one has sent his fleet away", "[app][hotseat]") {
+    constexpr std::array<sim::HumanSetup, 2> kHumans{{{5, 0}, {2, 3}}};
+    constexpr std::size_t kRemoveFleet = 8;
+    sim::NewGameSettings s;
+    s.players = 4;
+    s.galaxy_size = 1;
+    s.tech_level = 1;
+    auto game = save::build_new_game_save(
+        test::make_input(s, 0x13572468, test::plain_picks(), std::span<const sim::HumanSetup>{kHumans}), "test");
+    REQUIRE(game.has_value());
+    auto state = save::to_turn_state(*game, "test");
+    REQUIRE(state.has_value());
+    const sim::TurnRules rules = test::turn_rules();
+    const int theirs = home_of(*state, 0), own = home_of(*state, 1);
+    state->players.w8(0, kMet + 1, 1);
+    state->players.w8(1, kMet, 1);
+    int ship = -1;
+    for (int i = 0; i < state->num_ships; ++i) {
+        if (state->ships.i8(i, kShipOwner) == 1 && state->ships.u8(i, kShipMode) == 0) {
+            ship = i;
+        }
+    }
+    REQUIRE(ship >= 0);
+    const auto offered = [&](bool hidden) {
+        return sim::audience_offers(*state, rules.diplomacy, rules.research, 0, 1, hidden).demand[kRemoveFleet];
+    };
+    CHECK_FALSE(offered(true));  // no fleet of his stands there
+    CHECK_FALSE(offered(false));
+    state->ships.w16(ship, kShipStar, theirs);
+    state->ships.w16(ship, kShipX, state->stars.u16(theirs, kStarX));
+    state->ships.w16(ship, kShipY, state->stars.u16(theirs, kStarY));
+    CHECK(offered(true));
+    CHECK(offered(false));
+    const auto r = sim::apply_command(
+        *state, rules,
+        {.player = 1,
+         .order = sim::MoveShips{.ships = {static_cast<std::uint16_t>(ship)}, .star = static_cast<std::uint8_t>(own)}});
+    INFO(r.message);
+    REQUIRE(r.ok());
+    REQUIRE(state->ships.u8(ship, kShipMode) == 2);
+    CHECK(offered(true));         // the Remake: as his map shows it
+    CHECK_FALSE(offered(false));  // Classic: as the original
+    const auto demanded = sim::apply_command(
+        *state, rules, {.player = 0, .order = sim::Demand{.other = 1, .kind = kRemoveFleet}, .consent = true});
+    INFO(demanded.message);
+    CHECK(demanded.ok());
+    CHECK(demanded.answer == 1);
+}
+
 // Ships between two stars that their owner can still send elsewhere (#1265).
 TEST_CASE("seats: the goal of a fleet in flight that still takes orders is not shown to the next person",
           "[app][hotseat]") {
