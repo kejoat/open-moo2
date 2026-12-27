@@ -80,6 +80,7 @@ openmoo2_add_module(app
         src/settings_host.cpp
         src/settings_keeper.cpp
         src/settings_store.cpp
+        src/sound_watch.cpp
         src/leader_offers.cpp
         src/ship_design_flow.cpp
         src/shown_names.cpp

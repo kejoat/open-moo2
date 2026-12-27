@@ -148,6 +148,12 @@ source exists.
 - A screen gives its sounds as `audio::EffectOrder`: play, fade the newest one of an entry (over half a second), stop all.
 - The choice among several tracks comes from the clock, as in the original; runs by a machine always take the same. A sound device that is plugged in later
   starts the music that could not start before.
+- Linux: a sound server that restarts leaves SDL with a dead connection, and SDL does not connect again. `SoundWatch` notices it (sound that
+  lies in a queue and does not get less for 3 seconds in which the program ran, or a device that has gone). SDL waits without an end for a server that
+  hangs, so a second process tries it first (`SoundTrial`, `openmoo2 --sound-check KIND`, 3 seconds). Only when a sound opens there, `GameSound` ends the connection of
+  all streams, begins a new one and plays the music on where it was; else it asks again, more and more seldom, and opens nothing meanwhile (#1579).
+  SDL does not say whether the server ended or a device was pulled out, so each device that goes away, also one the game does not use, leads to
+  one new connection: running effects end, the music has a short gap.
 - Volumes: the music sink follows `music_volume`, the four effect sinks follow `effects_volume`, both live from the
   settings screen. Music volume 0 = off (the original's 5 % cut-off is not copied; the request is remembered and
   applied when the volume rises).
