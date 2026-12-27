@@ -208,7 +208,8 @@ struct SpokenTo {
 };
 Expected<SpokenTo, std::string> scene_of(Session& session, std::size_t other, std::size_t speaker) {
     auto view = save::to_audience_view(*session.save, static_cast<sim::PlayerId>(other), speaker,
-                                       play_rules(session)->diplomacy, play_rules(session)->research);
+                                       play_rules(session)->diplomacy, play_rules(session)->research, session.save_name,
+                                       session_view_options(session));
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
