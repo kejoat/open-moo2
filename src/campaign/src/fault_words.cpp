@@ -130,9 +130,10 @@ constexpr std::array kWords{
     Words{Fault::unknown_placeholder, "The text \"%k1\" names something that is not there: the player would see {%k2}.",
           "Der Text \"%k1\" nennt etwas, das es nicht gibt: Zu lesen wäre {%k2}."},
     Words{Fault::letters_not_shown,
-          "The text \"%k1\" has signs that the letters of the game do not have: %k2. The player sees a question mark.",
+          "The text \"%k1\" has signs that the letters of the game do not have: %k2. The player sees a question mark, "
+          "or a letter without its accent.",
           "Der Text \"%k1\" enthält Zeichen, die es in der Schrift des Spiels nicht gibt: %k2. Zu lesen ist dort ein "
-          "Fragezeichen."},
+          "Fragezeichen oder der Buchstabe ohne Akzent."},
     Words{Fault::signs_of_german_letters,
           "The text \"%k1\" has %k2. With the German game such a sign looks like an umlaut.",
           "Der Text \"%k1\" enthält %k2. Mit dem deutschen Spiel sieht so ein Zeichen wie ein Umlaut aus."},

@@ -157,6 +157,9 @@ private:
 
     // Adds a finished page and returns its index.
     std::size_t add(BookPage page) {
+        // Some names of the data begin or end with a blank: they would sort before all others (#1841).
+        page.name.erase(0, std::min(page.name.find_first_not_of(' '), page.name.size()));
+        page.name.erase(page.name.find_last_not_of(' ') + 1);
         page.key = key_of(page.name, data_language_);
         book_.pages.push_back(std::move(page));
         return book_.pages.size() - 1;
