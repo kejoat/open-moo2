@@ -748,5 +748,13 @@ TEST_CASE("classic screens: the word to a fallen player waits for the Remake (ne
         remake.click({320, 240});
         REQUIRE(remake.session.seats);
         CHECK(remake.session.seats->fallen.empty());
+        if (one_left) {
+            // The other one is called; his news was collected with the turn and does not come once more.
+            remake.run(2 * kLongest);
+            REQUIRE(remake.stack->top()->name() == "hand-over");
+            remake.click({320, 240});
+            CHECK(save::news_shown(*remake.session.save, writer.viewer));
+            CHECK(remake.session.pending_news.empty());
+        }
     }
 }
