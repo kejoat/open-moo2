@@ -24,6 +24,21 @@ you have.
 Disc images can be given directly: ISO, BIN/CUE, IMG/CCD and MDF/MDS. A copy that matches none of these well enough is
 not imported unless you ask for it with `--allow-unknown`.
 
+## Languages of the texts
+
+A box CD and the German versions of GOG and Steam hold the texts in English, German, French, Spanish and Italian. OpenMOO2
+starts in the language in which the original of your copy starts: the French box in French, the German ones in German.
+
+- **To change it:** the last page of the import has a button "Texts of the game" (key T). Later: settings (F10), page "Interface",
+  row "Texts of the game". It counts from the next start on. In Classic, open the import once more with `--import-screen`, or
+  write `data_language = fr` (or `en`, `de`, `es`, `it`) into the configuration file.
+- **Your saves stay good.** Names that are written in them keep their language. Recorded turns can be watched only in the
+  language in which they were played.
+- **Only one language on your copy:** then there is nothing to choose, as with the English versions of GOG and Steam.
+- **Polish:** the original was never translated into Polish. Choose English or another language of your copy.
+- The windows that OpenMOO2 adds speak German with German texts and English with all others. The row "Language" on the same
+  page changes that.
+
 ## Older copies and the official 1.31 patch
 
 OpenMOO2 is made for version 1.31, the last official one. If your copy is older, give the import two things: your copy
@@ -52,8 +67,8 @@ Checked by comparing the files of both versions (2026-12-13):
 - **GOG's version choice "1.31" has the same game files as its choice "1.40b".** Only the DOSBox package differs. For
   the import the choice therefore makes no difference; only the language does.
 - The English versions start a community update of the DOS program (1.40b23), the German versions the official German
-  1.31 program. OpenMOO2 never uses the game's program file, only its data files, so this does not change the game
-  OpenMOO2 plays.
+  1.31 program. OpenMOO2 plays with the data files only, so this does not change the game. From the program file
+  it reads a single number: the language in which the original starts.
 
 ## Finding your copy
 
