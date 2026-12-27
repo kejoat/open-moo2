@@ -324,3 +324,60 @@ TEST_CASE("ship window: with the signs a torpedo tube that still loads is an emp
     CHECK(count(0x49) == 24);  // its frame stays
     ui::set_access_look({});
 }
+
+// The columns that differ between the window of a ship with that name and of one without: where the name is drawn.
+static std::pair<std::int32_t, std::int32_t> name_columns(std::string_view name, bool centred) {
+    auto art = std::make_shared<ui::ShipWindowArt>(*art_with(5));
+    auto fonts = std::make_shared<render::FontSet>(*art->fonts);
+    for (auto& face : fonts->faces) {
+        face.height = 6;
+        for (std::size_t c = '0'; c <= 'z'; ++c) {
+            for (std::int16_t x = 0; x < 5; ++x) {
+                face.glyphs[c].push_back({x, 0, 1});
+            }
+        }
+    }
+    art->fonts = fonts;
+    ui::Surface with;
+    ui::Surface without;
+    ui::draw_ship_window(with, *art, ship(name), std::nullopt, false, {}, centred);
+    ui::draw_ship_window(without, *art, ship(""), std::nullopt, false, {}, centred);
+    std::pair<std::int32_t, std::int32_t> columns{640, -1};
+    for (std::int32_t y = 46; y < 70; ++y) {
+        for (std::int32_t x = 0; x < 640; ++x) {
+            if (with.pixels().at({x, y}) != without.pixels().at({x, y})) {
+                columns = {std::min(columns.first, x), std::max(columns.second, x)};
+            }
+        }
+    }
+    return columns;
+}
+
+TEST_CASE("ship window: the Remake centres the name in its window, Classic starts it at x 272 (#1888)",
+          "[ui][ship-window][classic]") {
+    for (const std::string_view name : {"Old", "Old Glory 1234"}) {
+        CAPTURE(name);
+        const auto classic = name_columns(name, false);
+        const auto remake = name_columns(name, true);
+        // The outline of the letters aside, the original's place; the window reaches from x 268 to 383.
+        CHECK(classic.first >= 271);
+        CHECK(classic.first <= 273);
+        CHECK(std::abs((remake.first - 268) - (383 - remake.second)) <= 3);
+        CHECK(remake.first >= 268);
+    }
+}
+
+TEST_CASE("ship window: the field of a centred name takes clicks and marks where the letters stand (#1888)",
+          "[ui][ship-window][text-edit]") {
+    test::FieldStack f(false);
+    auto& window = f.open<ui::ShipWindowScreen>(ship("Olde"), art_with(5), [](const std::string&) {});
+    window.centre_name();
+    CHECK(window.name_field().x == ui::kShipNameField.x);
+    CHECK(window.name_field().x + window.name_field().w == 384);
+    f.click({370, kOnName.y});  // right of the original's field, inside the window
+    REQUIRE(window.typing());
+    // Four letters of 5 pixels around x 325 start at 315; a drag from before the last one marks it.
+    f.drag({315 + 3 * 5, kOnName.y}, {500, 300});
+    f.type("x");
+    CHECK(*window.typing() == "Oldx");
+}
