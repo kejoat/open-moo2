@@ -47,6 +47,22 @@ struct Package {
 // Reads campaign.json and text/*.json of a folder; `path` may also name the campaign.json itself. Other files are
 // left alone, links are not followed out of the folder.
 [[nodiscard]] Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& path);
+// The same of a folder in which files may be missing, campaign.json too: those that are there.
+[[nodiscard]] Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& folder);
+
+// As long as one lives, open_package() on this thread does not stop at kMaxProblems but tells everything, up to `most`
+// of both kinds together: for comparing two states of a campaign, not for showing.
+class EveryProblem {
+public:
+    static constexpr std::size_t most = 100'000;
+    EveryProblem() noexcept;
+    ~EveryProblem();
+    EveryProblem(const EveryProblem&) = delete;
+    EveryProblem& operator=(const EveryProblem&) = delete;
+    EveryProblem(EveryProblem&&) = delete;
+    EveryProblem& operator=(EveryProblem&&) = delete;
+};
+
 // Reads and checks the files; the error names every mistake.
 [[nodiscard]] Expected<std::shared_ptr<const Package>, std::vector<Problem>> open_package(
     PackageFiles files, FilesFrom from = FilesFrom::author);

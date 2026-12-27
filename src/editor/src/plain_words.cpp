@@ -54,7 +54,7 @@ constexpr std::array kWords{
           "Das Banner von \"%2\" hat schon ein anderes Reich dieser Karte."},
     Words{Fault::star_taken, "\"%1\" and \"%3\" are the same star. A star can have one name only.",
           "\"%1\" und \"%3\" sind derselbe Stern. Ein Stern kann nur einen Namen haben."},
-    Words{Fault::place_without_galaxy, "A goal names a star, but every run has another galaxy. Keep this galaxy.",
+    Words{Fault::place_without_galaxy, "A place names a star, but every run has another galaxy. Keep this galaxy.",
           "Ein Ort nennt einen Stern, aber jedes Mal gibt es eine andere Galaxie. Behalte diese Galaxie."},
     Words{Fault::ends_at_once, "The map \"%s\" is over before it has begun.",
           "Die Karte \"%s\" ist zu Ende, bevor sie begonnen hat."},
@@ -65,9 +65,11 @@ constexpr std::array kWords{
           "\"%k1\" ist noch nicht übersetzt (%2). Gezeigt wird die andere Sprache."},
     Words{
         Fault::star_name,
-        "The star cannot be called \"%k1\": a name has at most %3 letters, and only letters, digits and simple signs.",
-        "So kann der Stern nicht heißen: \"%k1\". Ein Name hat höchstens %3 Buchstaben, dazu Ziffern und einfache "
-        "Zeichen."},
+        "The star cannot be called \"%k1\": a name has at most %3 letters, digits and simple signs, no blank at an end "
+        "and "
+        "none of ][{}$#|.",
+        "So kann der Stern nicht heißen: \"%k1\". Ein Name hat höchstens %3 Buchstaben, Ziffern und einfache Zeichen, "
+        "kein Leerzeichen am Rand und keines von ][{}$#|."},
     Words{Fault::name_cut, "The name \"%k1\" is too long: only the first %3 letters are shown.",
           "Der Name \"%k1\" ist zu lang: Nur die ersten %3 Buchstaben sind zu sehen."},
     Words{Fault::unknown_placeholder, "The text \"%k1\" names something that is not there: the player would see {%k2}.",
@@ -104,6 +106,9 @@ std::string shown(std::string_view value) {
 }  // namespace
 
 std::string plain_words(const campaign::Problem& problem, bool german) {
+    if (problem.fault == Fault::cannot_open) {
+        return german ? problem.text_de : problem.text;
+    }
     const auto found = std::ranges::find(kWords, problem.fault, &Words::fault);
     if (problem.fault == Fault::none || found == kWords.end()) {
         const std::string& own = german && !problem.text_de.empty() ? problem.text_de : problem.text;

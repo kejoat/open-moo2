@@ -88,7 +88,9 @@ std::string text_file_name(std::string_view language) {
     return is_language(language) ? std::format("{}{}{}", kTextFolder, language, kTextEnding) : std::string{};
 }
 
-std::string fault_of_files(const PackageFiles& files) {
+namespace {
+// Why the files are none of a campaign, or too large; one that is missing is no fault here.
+std::string fault_of_parts(const PackageFiles& files) {
     std::size_t total = 0;
     for (const auto& [name, text] : files.files) {
         if (name != kMain && !text_language(name)) {
@@ -99,9 +101,6 @@ std::string fault_of_files(const PackageFiles& files) {
         }
         total += text.size();
     }
-    if (files.find(kMain) == nullptr) {
-        return std::format("{} is missing", kMain);
-    }
     if (files.files.size() > kMostTextFiles + 1) {
         return std::format("more than {} files of texts", kMostTextFiles);
     }
@@ -109,16 +108,30 @@ std::string fault_of_files(const PackageFiles& files) {
                ? std::format("the campaign has {} bytes of text files, at most {} are allowed", total, kMaxPackedSize)
                : std::string{};
 }
+}  // namespace
+
+std::string fault_of_files(const PackageFiles& files) {
+    return files.find(kMain) == nullptr ? std::format("{} is missing", kMain) : fault_of_parts(files);
+}
 
 Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& path) {
     std::error_code ec;
     const std::filesystem::path folder = std::filesystem::is_directory(path, ec) ? path : path.parent_path();
-    PackageFiles out;
-    auto main = read_file(folder / "campaign.json", kMain);
-    if (!main) {
-        return Unexpected{main.error()};
+    auto out = read_parts(folder);
+    if (out && out->find(kMain) == nullptr) {
+        return Unexpected{std::format("{}: {}", kMain, ReadError{.why = ReadError::Why::missing}.text())};
     }
-    out.files.emplace_back(kMain, std::move(*main));
+    return out;
+}
+
+Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& folder) {
+    std::error_code ec;
+    PackageFiles out;
+    if (auto main = openmoo2::read_file_text(folder / "campaign.json", kMaxTextFile)) {
+        out.files.emplace_back(kMain, std::move(*main));
+    } else if (main.error().why != ReadError::Why::missing) {
+        return Unexpected{std::format("{}: {}", kMain, main.error().text())};
+    }
     const std::filesystem::path texts = folder / "text";
     for (auto it = std::filesystem::directory_iterator(texts, ec); !ec && it != std::filesystem::directory_iterator();
          it.increment(ec)) {
@@ -136,7 +149,7 @@ Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& pat
         }
         out.files.emplace_back(name, std::move(*text));
     }
-    if (std::string fault = fault_of_files(out); !fault.empty()) {
+    if (std::string fault = fault_of_parts(out); !fault.empty()) {
         return Unexpected{std::move(fault)};
     }
     std::ranges::sort(out.files);
