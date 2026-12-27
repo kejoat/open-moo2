@@ -365,11 +365,12 @@ int BuildQueueEditor::first_marker_before_item() const noexcept {
 }
 
 // One pass of the original's loop: the item that moves up into a removed slot is not looked at, so a second marker
-// behind the first one is left for the next question.
+// behind the first one is left for the next question. The original asks at every marker whether any of the queue stands
+// before an item, not whether this one does (0xB09CE): with two of them left the last one goes, which may stay (#1827).
 void BuildQueueEditor::delete_markers_before_items() {
     for (int i = 0; i < sim::kQueueSlots; ++i) {
         if (marker_code(queue_[static_cast<std::size_t>(i)]) && !(repeat_locked_ && i == 1)) {
-            bool behind = false;
+            bool behind = !whole_moves_ && first_marker_before_item() >= 0;
             for (int k = i + 1; k < sim::kQueueSlots; ++k) {
                 behind = behind || queue_[static_cast<std::size_t>(k)] != sim::kQueueEmpty;
             }

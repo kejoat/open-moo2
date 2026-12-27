@@ -215,6 +215,24 @@ TEST_CASE("build queue editor: OK asks about markers that stand before another i
     CHECK(c.items == Queue{kSpy, kE, kE, kE, kE, kE, kE});
 }
 
+TEST_CASE("build queue editor: in 1.31 YES also takes the endless item at the end when another one is left (#1827)",
+          "[ui][build]") {
+    // Recorded in a game of the original: one question, and housing is gone though nothing stood behind it.
+    sim::BuildScreenView v = view_with({-15, 15, kSpy, kRep, kTG, kHouse, kE});
+    v.whole_moves = false;
+    ui::BuildQueueEditor original(v);
+    original.delete_markers_before_items();
+    CHECK(original.queue() == Queue{-15, 15, kSpy, kTG, kE, kE, kE});
+    CHECK(original.first_marker_before_item() == -1);
+    v.whole_moves = true;  // fix.ui.queue_moves: only what stands before an item goes, then the next question comes
+    ui::BuildQueueEditor repaired(v);
+    repaired.delete_markers_before_items();
+    CHECK(repaired.queue() == Queue{-15, 15, kSpy, kTG, kHouse, kE, kE});
+    CHECK(repaired.first_marker_before_item() == 3);
+    repaired.delete_markers_before_items();
+    CHECK(repaired.queue() == Queue{-15, 15, kSpy, kHouse, kE, kE, kE});
+}
+
 TEST_CASE("build queue editor: a new ship item needs a free ship record (the notice at the click, #198)",
           "[ui][build]") {
     sim::BuildScreenView v = view_with({kE, kE, kE, kE, kE, kE, kE});
