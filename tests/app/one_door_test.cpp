@@ -32,9 +32,16 @@
 #include "openmoo2/app/moved_settings.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/scouts.hpp"
+#include "openmoo2/app/undo.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/build_lists.hpp"
+#include "openmoo2/core/map_notes.hpp"
+#include "openmoo2/core/message_log.hpp"
+#include "openmoo2/core/scouts.hpp"
+#include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/seats.hpp"
@@ -45,6 +52,7 @@
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/turn_windows.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -743,7 +751,7 @@ TEST_CASE("one door: nobody orders for others, at the wrong time or what is no o
     CHECK(ask(app::Request::Back{.to = 0}).code != Code::ok);
     CHECK(t.host->save == sitting);
     // A number out of the row is nothing.
-    CHECK(t.table.answer(1, {.number = n + 5, .what = order("tax 1 0")}).code == Code::not_understood);
+    CHECK(t.table.answer(1, {.number = n + 5, .what = order("tax 1 0")}).code == Code::out_of_step);
     CHECK(t.table.answer(0, {.number = 1, .what = app::Request::Sit{}}).code == Code::not_now);
     CHECK(t.host->save == sitting);
 }
@@ -811,6 +819,11 @@ TEST_CASE("one door: the marks of the screens reach the game (#1722)", "[app][on
     guest.door->mark(guest, {.kind = app::ScreenMark::Kind::home_star, .name = "Our star"});
     CHECK(guest.save->stars[home].name == "Our star");
     t.same("after the name of the home star");
+    for (const std::string& odd : {std::string{}, std::string{"\x01"}, std::string{"\xE4"}, std::string(15, 'a')}) {
+        guest.door->mark(guest, {.kind = app::ScreenMark::Kind::home_star, .name = odd});
+        CHECK(guest.save->stars[home].name == "Our star");  // the rule of an order that renames
+    }
+    t.same("after names that are none");
     app::note_summary_shown(*t.one);
     app::note_summary_shown(guest);
     t.same("after the summary");
@@ -896,6 +909,411 @@ TEST_CASE("one door: the numbers of a person are saved with the game (#1722)", "
     const std::string tag{"nums"};
     CHECK(std::ranges::search(*alone, tag).empty());
     CHECK_FALSE(std::ranges::search(*bytes, tag).empty());
+}
+
+// ---- a program that was changed, or is no OpenMOO2 at all ----
+
+namespace {
+
+// Asks as the program of empire 1, with the right numbers.
+class Asker {
+public:
+    explicit Asker(app::HostTable& table) : table_(table) {}
+    app::Answer operator()(decltype(app::Request::what) what) {
+        return table_.answer(1, {.number = ++number_, .what = std::move(what)});
+    }
+
+private:
+    app::HostTable& table_;
+    std::uint32_t number_ = 0;
+};
+
+// The first person is through, so that the second may sit down.
+void first_is_done(app::Session& host) {
+    REQUIRE(app::take_seat(host, 0, "one door").has_value());
+    (void)app::finish_seat(host);
+    app::leave_computer(host);
+}
+
+app::Request::Order order_of(auto order) {
+    return {.text = sim::to_text(sim::Command{.player = 1, .order = std::move(order)})};
+}
+
+}  // namespace
+
+TEST_CASE("one door: a preview tells the counter-offer and nothing else (#1722)", "[app][one-door]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-one-door-preview");
+    TwoTables t(data, 2, {1});
+    first_is_done(*t.host);
+    Asker ask(t.table);
+    REQUIRE(ask(app::Request::Sit{}).code == app::Answer::Code::ok);
+    int plain = 0;
+    for (std::uint8_t other = 2; other < 5; ++other) {
+        for (std::uint8_t kind = 0; kind < 12; ++kind) {
+            const sim::Command treaty{.player = 1, .order = sim::ProposeTreaty{.other = other, .kind = kind}};
+            const auto would = save::preview_command(*t.host->save, *app::play_rules(*t.host), treaty, "one door");
+            REQUIRE(would.has_value());
+            const app::Answer told = ask(app::Request::Preview{.text = sim::to_text(treaty)});
+            CAPTURE(int{other}, int{kind}, would->answer, would->reply, would->offer_kind);
+            CHECK(told.result.ok() == would->ok());
+            CHECK(told.result.answer == 0);
+            CHECK(told.result.reply == 0);
+            CHECK(told.result.reply_wording == 0);
+            CHECK((told.result.message.empty() || !told.result.ok()));  // a refusal has the words of his copy
+            CHECK_FALSE(told.drew);
+            CHECK(told.copy.empty());
+            CHECK(told.result.offer_kind == would->offer_kind);
+            CHECK(told.result.offer_bc == (would->offer_kind != 0 ? would->offer_bc : 0));
+            plain += would->ok() && would->offer_kind == 0 && (would->answer != 0 || would->reply != 0) ? 1 : 0;
+        }
+    }
+    CHECK(plain > 0);  // there was something to hide
+    // Why an order was refused that his copy cannot judge: always the same.
+    std::set<sim::CommandRefusal> why;
+    for (std::uint8_t kind = 0; kind < 12; ++kind) {
+        for (const std::uint16_t what : std::array<std::uint16_t, 4>{0, 1, 40, 200}) {
+            const auto demand = ask(order_of(sim::Demand{.other = 2, .kind = kind, .target = what}));
+            const auto gift = ask(
+                order_of(sim::OfferGift{.other = 2, .kind = kind, .amount = static_cast<std::uint16_t>(60000 + what)}));
+            for (const app::Answer& a : {demand, gift}) {
+                if (a.code == app::Answer::Code::refused) {
+                    why.insert(a.result.refusal);
+                    CHECK(a.result.message.empty());
+                }
+            }
+        }
+    }
+    CHECK(why == std::set{sim::CommandRefusal::not_possible});
+}
+
+TEST_CASE("one door: whatever somebody sends to be kept, the game can be saved (#1722)", "[app][one-door][save]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-one-door-flood");
+    TwoTables t(data, 2, {1});
+    first_is_done(*t.host);
+    Asker ask(t.table);
+    const app::Answer sat = ask(app::Request::Sit{});
+    REQUIRE(sat.code == app::Answer::Code::ok);
+    const auto copy = app::copy_from_bytes(sat.copy);
+    REQUIRE(copy.has_value());
+    const auto number_of = [](const auto& list, std::uint8_t owner) {
+        return static_cast<std::uint16_t>(
+            std::ranges::find_if(list, [owner](const auto& r) { return r.owner == owner; }) - list.begin());
+    };
+    const std::uint16_t mine = number_of(copy->game.colonies, 1), ship = number_of(copy->game.ships, 1);
+    REQUIRE((mine < copy->game.colonies.size() && ship < copy->game.ships.size()));
+    const std::string wait = format_build_wait({.empire = 1, .colony = mine, .items = {7, 8}});
+    const std::string scout = format_scout({.empire = 1, .ship = ship, .name = 4000000000U});
+    const auto savable = [&t] {
+        const auto bytes = app::copy_to_bytes(*t.host->save, app::make_sidecar(*t.host));
+        INFO((bytes ? std::string{} : bytes.error()));
+        CHECK(bytes.has_value());
+    };
+    // The same line again and again, more than any game has: nothing is taken.
+    app::OwnLines flood{.waits = std::vector(100000, wait), .scouts = std::vector(100000, scout)};
+    CHECK(ask(app::Request::Keep{.own = flood}).code == app::Answer::Code::not_understood);
+    CHECK(t.host->build_waits.empty());
+    CHECK(t.host->scouts.empty());
+    savable();
+    CHECK(ask(app::Request::Done{.own = flood}).code == app::Answer::Code::not_understood);
+    CHECK(app::human_at_computer(*t.host) == std::uint16_t{1});  // his turn goes on
+    // As many as are looked at: one for a colony and one for a ship, and none for what is not his.
+    MapNotes notes;
+    notes.set({.star = 1, .text = "here"});
+    notes.set({.star = 900, .text = "nowhere"});
+    app::OwnLines own{.log = std::vector(8000, std::string{"3 "} + std::string{event_kind_key(EventKind{})} +
+                                                   " none 0 " + std::string(240, 'x')),
+                      .notes = notes.to_lines(),
+                      .waits = std::vector(4000, wait),
+                      .scouts = std::vector(4000, scout)};
+    for (std::uint16_t c = 0; c < 250; ++c) {
+        if (copy->game.colonies[c].owner != 1) {
+            own.waits.push_back(format_build_wait({.empire = 1, .colony = c, .items = {7}}));
+        }
+    }
+    for (std::uint16_t s = 0; s < 500; ++s) {
+        if (copy->game.ships[s].owner != 1) {
+            own.scouts.push_back(format_scout({.empire = 1, .ship = s, .name = 1}));
+        }
+    }
+    CHECK(ask(app::Request::Keep{.own = own}).code == app::Answer::Code::ok);
+    CHECK(t.host->build_waits.size() == 1);
+    CHECK(t.host->scouts.size() == 1);
+    CHECK(t.host->log.size() == kLogLimitMax);
+    REQUIRE(t.host->notes.size() > 1);
+    CHECK(t.host->notes[1].to_lines().size() == 1);
+    savable();
+    CHECK(ask(app::Request::Done{.own = own}).code == app::Answer::Code::ok);
+    savable();
+}
+
+TEST_CASE("one door: a program that asks without end does not fill the memory (#1722)", "[app][one-door]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-one-door-memory");
+    TwoTables t(data, 2, {1});
+    first_is_done(*t.host);
+    Asker ask(t.table);
+    REQUIRE(ask(app::Request::Sit{}).code == app::Answer::Code::ok);
+    // Every game that somebody still holds.
+    std::vector<std::weak_ptr<const save::SaveFile>> games;
+    const auto held = [&games] {
+        return static_cast<std::size_t>(std::ranges::count_if(games, [](const auto& g) { return !g.expired(); }));
+    };
+    using Kind = app::ScreenMark::Kind;
+    for (std::uint32_t n = 0; n < 400; ++n) {
+        REQUIRE(
+            ask(app::Request::Mark{.mark = {.kind = Kind::info_page, .value = static_cast<std::uint8_t>(n % 2 + 1)}})
+                .code == app::Answer::Code::ok);
+        games.emplace_back(t.host->save);
+    }
+    CHECK(held() <= 3);  // a look at a screen is no state to go back to
+    games.clear();
+    constexpr std::size_t kPlan = 2000;  // orders in a turn (docs/design/network-steps.md)
+    std::size_t given = 0;
+    for (; given < 500; ++given) {
+        const auto percent = static_cast<std::uint8_t>(given % 2 * 10);
+        REQUIRE(ask(order_of(sim::SetTaxRate{.percent = percent})).code == app::Answer::Code::ok);
+        games.emplace_back(t.host->save);
+    }
+    CHECK(held() <= 2 * app::kUndoSteps + 2);
+    // More orders than anybody gives are refused, and he can still end his turn. Sitting down again counts no anew.
+    for (; given < kPlan; ++given) {
+        (void)ask(app::Request::Order{.text = "tax"});
+    }
+    REQUIRE(ask(app::Request::Sit{}).code == app::Answer::Code::ok);
+    const auto before = t.host->save;
+    CHECK(ask(order_of(sim::SetTaxRate{.percent = 50})).code == app::Answer::Code::refused);
+    CHECK(t.host->save == before);
+    for (int n = 0; n < 10000; ++n) {
+        (void)ask(app::Request::Back{.to = 0});
+    }
+    CHECK(ask(app::Request::Talk{.other = 2}).code == app::Answer::Code::refused);
+    CHECK(ask(app::Request::Done{}).code == app::Answer::Code::ok);
+}
+
+// ---- the other computer was started anew ----
+
+TEST_CASE("one door: whoever asked too early and comes back with a new program gets in (#1722)", "[app][one-door]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-one-door-early");
+    TwoTables t(data, 2, {1});
+    REQUIRE(app::take_seat(*t.host, 0, "one door").has_value());
+    CHECK_FALSE(app::sit_down_far(t.player(1)).empty());
+    (void)app::finish_seat(*t.host);
+    app::leave_computer(*t.host);
+    auto fresh = program(data, std::nullopt);  // the line of the first program ends with it
+    fresh->door = std::make_shared<app::Door>(
+        [&t](const app::Request& r) { return std::optional{t.table.answer(1, r)}; }, sim::PlayerId{1});
+    CHECK(app::sit_down_far(*fresh).empty());
+}
+
+TEST_CASE("one door: a program that stays open gets in again when the other computer was started anew (#1722)",
+          "[app][one-door][hotseat]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-one-door-restart");
+    const auto host = program(data, game_of(2));
+    auto table = std::make_unique<app::HostTable>(*host);
+    table->give_away(1);
+    const auto guest = program(data, std::nullopt);
+    const app::Line line = [&table](const app::Request& r) { return std::optional{table->answer(1, r)}; };
+    guest->door = std::make_shared<app::Door>(line, sim::PlayerId{1});
+    const auto tax = [&guest](std::uint8_t percent) {
+        return app::issue_command(*guest, {.player = 1, .order = sim::SetTaxRate{.percent = percent}}).ok();
+    };
+    // The program that decides ends and comes back with this state of the game.
+    const auto restart = [&](const std::shared_ptr<const save::SaveFile>& game) {
+        table.reset();
+        app::leave_computer(*host);
+        host->save = game;
+        host->scouts.clear();
+        host->person_numbers.clear();
+        table = std::make_unique<app::HostTable>(*host);
+        table->give_away(1);
+    };
+    first_is_done(*host);
+    REQUIRE(app::sit_down_far(*guest).empty());
+    const auto start = host->save;
+    for (int n = 0; n < 5; ++n) {
+        REQUIRE(tax(static_cast<std::uint8_t>(10 * (n % 2 + 1))));
+    }
+    const auto ship = std::ranges::find_if(
+        guest->save->ships, [](const save::Ship& s) { return s.owner == 1 && s.mode == 0 && s.raw[kShipKind] == 0; });
+    REQUIRE(ship != guest->save->ships.end());
+    guest->scouts = {{.empire = 1, .ship = static_cast<std::uint16_t>(ship - guest->save->ships.begin()), .name = 1}};
+    // An order is what he notices it by: it is not carried out, and he sits down again.
+    restart(start);
+    CHECK_FALSE(tax(30));
+    CHECK_FALSE(tax(30));
+    CHECK(host->save == start);
+    REQUIRE(app::sit_down_far(*guest).empty());
+    CHECK(guest->scouts.empty());  // the older state of the game has none
+    CHECK(tax(30));
+    CHECK(tax(40));
+    // The same when sitting down is the first thing he asks for, and when his seat was taken back for a while.
+    restart(host->save);
+    REQUIRE(app::sit_down_far(*guest).empty());
+    CHECK(tax(20));
+    table->take_back(1);
+    CHECK_FALSE(tax(30));
+    table->give_away(1);
+    REQUIRE(app::sit_down_far(*guest).empty());
+    CHECK(tax(30));
+    constexpr std::size_t kTax = 0x31;
+    CHECK(host->save->players[1].raw[kTax] == 30);
+    // Whoever only lost the line keeps what his program remembers.
+    guest->scouts = {{.empire = 1, .ship = 0, .name = 1}};
+    REQUIRE(app::sit_down_far(*guest).empty());
+    CHECK(guest->scouts.size() == 1);
+}
+
+TEST_CASE("one door: whoever comes back in the middle of his turn does not begin it again (#1722)",
+          "[app][one-door][hotseat]") {
+    TwoTables t(data_with_stories("openmoo2-one-door-again"), 2, {1});
+    t.sit(0);
+    t.end_seat(0);
+    t.sit(1);
+    app::Session& guest = t.player(1);
+    const save::PersonNumbers& numbers = t.host->person_numbers.at(1);
+    const auto colony = std::ranges::find(guest.save->colonies, std::uint8_t{1}, &save::Colony::owner);
+    REQUIRE(colony != guest.save->colonies.end());
+    const auto place = static_cast<std::uint16_t>(colony - guest.save->colonies.begin());
+    const std::uint16_t of_game = save::colony_of_game(numbers, *t.host->save, place).value();
+    std::vector<std::int16_t> items;
+    for (std::int16_t building = 1; building < 40; ++building) {
+        items.push_back(building);
+    }
+    items = tidy_build_items(items);
+    sim::SetBuildQueue full{.colony = place};  // with ships, so that also what he can build has to wait
+    full.items.fill(-50);
+    REQUIRE(t.give(1, {.player = 1, .order = full}).ok());
+    REQUIRE(app::put_on_colony(*t.one, of_game, items).waiting > 0);
+    REQUIRE(app::put_on_colony(guest, place, items).waiting > 0);
+    t.end_seat(1);
+    news_to_come(t, 1);
+    t.end_turn();
+    t.sit(0);
+    t.end_seat(0);
+    t.sit(1);
+    REQUIRE_FALSE(guest.pending_news.empty());
+    // He makes room in the list and loses the line: the waiting items come with the next turn, as at one computer.
+    sim::SetBuildQueue shorter{.colony = place};
+    shorter.items.fill(-1);
+    shorter.items[0] = -50;
+    REQUIRE(t.give(1, {.player = 1, .order = shorter}).ok());
+    REQUIRE(app::sit_down_far(guest).empty());
+    t.same("after he came back");
+    CHECK(guest.build_waits.size() == 1);
+    // As long as he has not read the reports they come again, afterwards no more.
+    CHECK_FALSE(guest.pending_news.empty());
+    t.play_seat(1, 7);
+    REQUIRE(t.unread == 0);
+    REQUIRE(t.give(1, {.player = 1, .order = sim::ReadReport{.kind = sim::ReadReport::Kind::all}}).ok());
+    REQUIRE(save::reports_done(*t.host->save, 1));
+    guest.pending_news.clear();
+    guest.pending_reports.clear();
+    REQUIRE(app::sit_down_far(guest).empty());
+    CHECK(guest.pending_news.empty());
+    CHECK(guest.pending_reports.empty());
+    CHECK_FALSE(guest.pending_summary);
+    t.same("after he came back again");
+    t.end_seat(1);
+}
+
+// ---- what goes with a question of the turn ----
+
+TEST_CASE("one door: a question of the turn has only what its window shows (#1722)", "[app][one-door]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-one-door-questions");
+    TwoTables t(data, 2, {1});
+    using Kind = app::BattleQuestion::Kind;
+    std::vector<app::BattleQuestion> asked;
+    t.table.give_away(1, [&asked](const app::TurnQuestion& q) {
+        asked.push_back(*q.question);
+        return std::pair{-1, -1};
+    });
+    first_is_done(*t.host);
+    Asker ask(t.table);
+    REQUIRE(ask(app::Request::Sit{}).code == app::Answer::Code::ok);
+    REQUIRE(ask(app::Request::Done{}).code == app::Answer::Code::ok);
+
+    sim::TurnState turn = state_of(*t.host->save);
+    auto tables = save::to_economy_state(*t.host->save, "one door");
+    REQUIRE(tables.has_value());
+    int colony = -1;
+    for (int c = 0; c < turn.num_colonies; ++c) {
+        colony = turn.colonies.i8(c, 0) == 1 ? c : colony;
+    }
+    REQUIRE(colony >= 0);
+    const sim::TurnHooks hooks = t.table.hooks({});
+    sim::InvasionResult fight{.seed = 77, .screen_seed = 78, .techs = {3, 4, 5, 6}, .tech_count = 4, .planet = 0};
+    fight.attacker[0] = 2;  // empire 2 attacks empire 1
+    fight.defender[0] = 1;
+    hooks.invasion_shown(turn, *tables, colony, 2, true, fight);
+    REQUIRE(asked.size() == 1);
+    CHECK(asked[0].kind == Kind::invasion);
+    CHECK(asked[0].won);
+    CHECK(asked[0].replay.attacker == fight.attacker);
+    CHECK(asked[0].replay.defender == fight.defender);
+    CHECK(asked[0].replay.techs == std::array<int, 4>{});  // nothing tells him what the other one has learned
+    CHECK(asked[0].replay.tech_count == 0);
+    CHECK(asked[0].replay.seed == 0);
+    CHECK(asked[0].replay.screen_seed == 0);
+    CHECK(asked[0].techs.empty());
+
+    // The box after a bombing lists what was destroyed; how many hits the fleet had stands in no line.
+    sim::BombRecord record{};
+    for (std::size_t b = 0; b < record.size(); ++b) {
+        record[b] = static_cast<std::uint8_t>(b + 1);
+    }
+    record[5] = 0;  // no biological weapon: the count of its dead is not shown either
+    sim::set_bombed_colony(record, colony);
+    asked.clear();
+    hooks.colony_bombed(turn, *tables, colony, 2, record);
+    REQUIRE(asked.size() == 1);
+    CHECK(asked[0].kind == Kind::bombed);
+    for (const std::size_t shown :
+         {std::size_t{0}, std::size_t{8}, std::size_t{0xD}, std::size_t{0xE}, std::size_t{0x3E}, std::size_t{0x42}}) {
+        CHECK(asked[0].record[shown] == record[shown]);
+    }
+    for (const std::size_t hidden : {std::size_t{2}, std::size_t{3}, std::size_t{4}, std::size_t{6}, std::size_t{7},
+                                     std::size_t{0x3F}, std::size_t{0x40}, std::size_t{0x41}}) {
+        CAPTURE(hidden);
+        CHECK(asked[0].record[hidden] == 0);
+    }
+    record[5] = 9;
+    asked.clear();
+    hooks.colony_bombed(turn, *tables, colony, 2, record);
+    REQUIRE(asked.size() == 1);
+    CHECK(asked[0].record[5] == 1);
+    CHECK(asked[0].record[0x3F] == record[0x3F]);
+}
+
+// ---- the last person of a game ----
+
+TEST_CASE("one door: no turn runs on a copy, also for the last person of the game (#1722)", "[app][one-door]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-one-door-last");
+    save::SaveFile game = game_of(2);
+    constexpr std::size_t kEliminated = 0x24;
+    game.players[0].raw[kEliminated] = 1;
+    save::set_game_mode(game, save::GameMode::single);
+    const auto host = program(data, std::move(game));
+    REQUIRE(save::living_seats(*host->save).size() == 1);
+    host->viewer = 1;  // the game goes on with him alone
+    app::HostTable table(*host);
+    table.give_away(1);
+    const auto guest = program(data, std::nullopt);
+    guest->door = std::make_shared<app::Door>(
+        [&table](const app::Request& r) { return std::optional{table.answer(1, r)}; }, sim::PlayerId{1});
+    auto map = app::take_far_seat(*guest, "one door");
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map.has_value());
+    CHECK_FALSE(app::hotseat_game(*guest));
+    const auto date = [](const app::Session& s) { return save::full_stardate(*s.save); };
+    const std::uint32_t before = date(*host);
+    const auto copy = guest->save;
+    CHECK_FALSE(app::end_turn(*guest, {}).empty());
+    CHECK(guest->save == copy);
+    auto* shown = dynamic_cast<ui::GalaxyMapScreen*>(map->get());
+    REQUIRE(shown != nullptr);
+    (void)shown->press_turn();
+    CHECK(date(*guest) == before);
+    CHECK(date(*host) == before);                       // the other computer runs it when it wants to
+    CHECK(save::living_seats(*host->save).at(0).done);  // and he is through
 }
 
 // Every place of the program that puts another game into the session: a new one has to go through the door, or say here

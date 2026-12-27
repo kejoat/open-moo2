@@ -40,6 +40,9 @@ inline constexpr std::uint32_t kRemakeMaxTextSection = 1024U * 1024;
 inline constexpr std::string_view kSidecarLineKey = "sidecar-line";
 // The message log: 13 people at one computer with the most messages a log keeps, each of the longest kind.
 inline constexpr std::uint32_t kRemakeMaxLogSection = 8U * 1024 * 1024;
+// The numbers of people at other computers: 13 of them who know every ship, colony and planet of the largest game need
+// 2 MB. A program that does not know the section keeps it, however long it is.
+inline constexpr std::uint32_t kRemakeMaxNumbersSection = 8U * 1024 * 1024;
 inline constexpr std::size_t kRemakeMaxLine = 4096;
 // A journal that lost its oldest orders in a save is as full as its section allows, short of the one order that found
 // no room (at most kRemakeMaxLine bytes), and it never gets shorter again. This many times larger room proves it whole.

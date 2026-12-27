@@ -18,6 +18,7 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/person_numbers.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
@@ -710,4 +711,52 @@ TEST_CASE("remake save: real saves convert and export byte for byte (needs MOO2_
         ++done;
     }
     CHECK(done > 0);
+}
+
+// The numbers of people at other computers (#1722) in the largest game: they are more than the other lines may be.
+TEST_CASE("remake save: the numbers of thirteen people who know everything", "[save][remake][person-numbers]") {
+    RemakeSave r = imported();
+    for (std::uint8_t person = 0; person < 13; ++person) {
+        PersonNumbers numbers;
+        for (std::uint16_t n = 0; n < 360; ++n) {
+            numbers.planets.push_back(n);
+        }
+        for (std::uint16_t n = 0; n < 1275; ++n) {
+            numbers.colonies.push_back({.planet = static_cast<std::uint16_t>(n % 360), .known = true});
+        }
+        for (std::uint16_t n = 0; n < 2000; ++n) {
+            numbers.ships.push_back({.slot = n, .owner = 12, .builder = 12, .built = 35000, .look = ~std::uint64_t{n}});
+        }
+        std::ranges::move(number_lines(person, numbers), std::back_inserter(r.person_numbers));
+    }
+    std::size_t size = 0;
+    for (const std::string& line : r.person_numbers) {
+        size += line.size() + 1;
+    }
+    REQUIRE(size > kRemakeMaxTextSection);
+    Bytes b = serialized(r);
+    const auto back = parse_remake_save(b, "r.omsave");
+    INFO((back ? std::string{} : back.error().message));
+    REQUIRE(back.has_value());
+    CHECK(back->person_numbers == r.person_numbers);
+    // A program that does not know the section keeps it whole and writes it back.
+    const std::size_t at = find_section(b, "nums");
+    b[at] = 'x';
+    fix_sums(b);
+    const auto older = parse_remake_save(b, "r.omsave");
+    REQUIRE(older.has_value());
+    REQUIRE(older->unknown_sections.size() == 1);
+    CHECK(older->unknown_sections[0].payload.size() == size);
+    CHECK(serialized(*older).size() == b.size());
+    // More than any game has: said with the numbers, by the writer and by the reader.
+    const std::vector<std::string> once = r.person_numbers;
+    for (std::size_t all = size; all <= kRemakeMaxNumbersSection; all += size) {
+        std::ranges::copy(once, std::back_inserter(r.person_numbers));
+    }
+    const auto refused = serialize_remake_save(r, "r.omsave");
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().code == RemakeErrorCode::too_large);
+    INFO(refused.error().message);
+    CHECK(refused.error().message.find("numbers of people of ") != std::string::npos);
+    CHECK(refused.error().message.find(" bytes, at most 8388608") != std::string::npos);
 }

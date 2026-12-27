@@ -196,8 +196,10 @@ Answer HostTable::answer(sim::PlayerId empire, const Request& request) {
         return {.number = request.number, .code = Code::not_now};
     }
     Chair& chair = it->second;
-    // A program that starts anew counts from 1 again: only sitting down may do that.
-    const bool begins = std::holds_alternative<Request::Sit>(request.what) && request.number == 1 && chair.last != 1;
+    // A program that starts anew counts from 1 again: only sitting down may do that. Whoever was told that it is not
+    // his turn asks once more; he does not get the old answer.
+    const bool begins = std::holds_alternative<Request::Sit>(request.what) && request.number == 1 &&
+                        (chair.last != 1 || chair.last_answer.code != Code::ok);
     if (!begins && request.number == chair.last && chair.last != 0) {
         OPENMOO2_LOG_DEBUG("app", "request {} of empire {} came twice: the same answer again", request.number, empire);
         return chair.last_answer;
@@ -205,7 +207,7 @@ Answer HostTable::answer(sim::PlayerId empire, const Request& request) {
     if (!begins && request.number != chair.last + 1) {
         OPENMOO2_LOG_WARN("app", "request {} of empire {} after number {}: not carried out", request.number, empire,
                           chair.last);
-        return {.number = request.number, .code = Code::not_understood};
+        return {.number = request.number, .code = Code::out_of_step};
     }
     Answer out = dispatch(chair, empire, request);
     out.number = request.number;
@@ -220,12 +222,26 @@ Answer HostTable::dispatch(Chair& chair, sim::PlayerId empire, const Request& re
         Answer out = sit(chair, empire);
         if (out.code == Code::ok) {
             chair.points[request.number] = UndoHistory::point_of(session_);
+            out.first_time = !std::exchange(chair.seen, true);
         }
         return out;
     }
     if (human_at_computer(session_) != empire || session_.turn) {
         return {.code = Code::not_now};
     }
+    if (const auto* o = std::get_if<Request::Done>(&request.what)) {
+        return done(chair, empire, o->own);
+    }
+    // Every other request costs time and most cost memory, so a program that never ends its turn meets a limit.
+    const bool orders = std::holds_alternative<Request::Order>(request.what);
+    if (chair.requests >= kMostRequests || (orders && chair.orders >= kMostOrders)) {
+        OPENMOO2_LOG_WARN("app", "empire {} has asked {} times in this turn, {} of them orders: no more", empire,
+                          chair.requests, chair.orders);
+        return {.code = Code::refused,
+                .result = {.refusal = sim::CommandRefusal::unsupported, .message = "too many orders in one turn"}};
+    }
+    ++chair.requests;
+    chair.orders += orders ? 1 : 0;
     if (const auto* o = std::get_if<Request::Talk>(&request.what)) {
         return talk(empire, o->other);
     }
@@ -233,12 +249,13 @@ Answer HostTable::dispatch(Chair& chair, sim::PlayerId empire, const Request& re
         return order(chair, empire, o->text, true);
     }
     if (const auto* o = std::get_if<Request::Keep>(&request.what)) {
-        keep(empire, o->own);
+        if (!keep(empire, o->own)) {
+            return {.code = Code::not_understood};
+        }
+        if (chair.news) {
+            chair.news->first_look = false;  // his program has given the orders of the new turn: never twice (#1722)
+        }
         return {};
-    }
-    if (const auto* o = std::get_if<Request::Done>(&request.what)) {
-        chair.points.clear();
-        return done(empire, o->own);
     }
     // The others change the game.
     Answer out;
@@ -264,7 +281,16 @@ Answer HostTable::dispatch(Chair& chair, sim::PlayerId empire, const Request& re
         send_copy(chair, empire, out);
     }
     if (out.code == Code::ok) {
-        chair.points[request.number] = UndoHistory::point_of(session_);
+        // A mark of a screen is nothing to take back: it joins the state before it. And as at one computer, only so
+        // many states are kept: each holds a whole game.
+        if (std::holds_alternative<Request::Mark>(request.what) && !chair.points.empty()) {
+            std::prev(chair.points.end())->second = UndoHistory::point_of(session_);
+        } else {
+            chair.points[request.number] = UndoHistory::point_of(session_);
+        }
+        while (chair.points.size() > 2 * kUndoSteps) {
+            chair.points.erase(chair.points.begin());
+        }
     }
     return out;
 }
@@ -309,6 +335,9 @@ Answer HostTable::sit(Chair& chair, sim::PlayerId empire) {
             return {.code = Code::not_now};
         }
         chair.news = std::move(*news);
+        chair.requests = chair.orders = 0;
+    } else if (chair.news && save::reports_done(*session_.save, empire)) {
+        chair.news.reset();  // he is through with the windows of this turn
     }
     send_copy(chair, empire, out, true);  // also gives numbers to what is new
     if (out.code == Code::ok && chair.news) {
@@ -400,7 +429,23 @@ Answer HostTable::order(Chair& chair, sim::PlayerId empire, const std::string& t
         result = issue_command(session_, *of_game);
     }
     if (!result.ok()) {
-        return refuse(result.refusal);  // the sentence and its values stay here
+        // The sentence and its values stay here. Of an order that his copy could not judge not even the kind is told:
+        // it could be another one for a system or technology the other side has and for one that it has not.
+        return refuse(only_the_game_knows(*command) ? sim::CommandRefusal::not_possible : result.refusal);
+    }
+    if (preview) {
+        // The counter-offer and nothing else: whether a plain proposal would be accepted he hears when he makes it.
+        sim::CommandResult offer;
+        if (result.offer_kind != 0) {
+            offer.offer_kind = result.offer_kind;
+            offer.offer_bc = result.offer_bc;
+            offer.offer_tech = result.offer_tech;
+            offer.offer_star = result.offer_star;
+            offer.offer_tribute = result.offer_tribute;
+            offer.offer_heading = result.offer_heading;
+            offer.offer_wording = show_number(*session_.save, empire, chair.last + 1) ^ 0x5555U;
+        }
+        return {.result = std::move(offer)};
     }
     Answer out{.result = std::move(result), .drew = session_.save->header.rng_seed != luck};
     sim::CommandResult& r = out.result;
@@ -493,7 +538,14 @@ Answer HostTable::mark(sim::PlayerId empire, const ScreenMark& mark) {
     return {};
 }
 
-void HostTable::keep(sim::PlayerId empire, const OwnLines& own) {
+bool HostTable::keep(sim::PlayerId empire, const OwnLines& own) {
+    for (const auto* lines : {&own.log, &own.notes, &own.waits, &own.scouts}) {
+        if (lines->size() > kMostOwnLines) {
+            OPENMOO2_LOG_WARN("app", "{} lines of empire {}, at most {}: not taken", lines->size(), empire,
+                              kMostOwnLines);
+            return false;
+        }
+    }
     // His own lines go into the save of the game, with its numbers.
     save::Sidecar beside;
     beside.message_log = own.log;
@@ -503,13 +555,28 @@ void HostTable::keep(sim::PlayerId empire, const OwnLines& own) {
     beside = save::with_other_numbers(std::move(beside), session_.person_numbers[empire], *session_.save, true);
     std::vector<BuildWait> waits;
     for (const std::string& line : beside.build_waits) {
-        if (const auto wait = parse_build_wait(line); wait && wait->empire == empire) {
+        // One entry for a colony of his, the last one, as after loading (restore_build_waits).
+        const auto wait = parse_build_wait(line);
+        if (!wait || wait->empire != empire || session_.save->colonies[wait->colony].owner != empire) {
+            continue;
+        }
+        const auto known = std::ranges::find(waits, wait->colony, &BuildWait::colony);
+        if (known != waits.end()) {
+            *known = *wait;
+        } else {
             waits.push_back(*wait);
         }
     }
     std::vector<Scout> scouts;
     for (const std::string& line : beside.scouts) {
-        if (const auto scout = parse_scout(line); scout && scout->empire == empire) {
+        const auto scout = parse_scout(line);
+        if (!scout || scout->empire != empire || session_.save->ships[scout->ship].owner != empire) {
+            continue;
+        }
+        const auto known = std::ranges::find(scouts, scout->ship, &Scout::ship);
+        if (known != scouts.end()) {
+            *known = *scout;
+        } else {
             scouts.push_back(*scout);
         }
     }
@@ -519,17 +586,25 @@ void HostTable::keep(sim::PlayerId empire, const OwnLines& own) {
     for (const std::string& line : beside.map_notes) {
         (void)notes.add_line(line);  // a mark `@<empire>` is none: they are his
     }
+    for (std::uint16_t star = session_.save->star_count; star <= kNoteStarMax; ++star) {
+        notes.erase(star);  // no such star
+    }
     session_.notes[empire] = std::move(notes);
     std::erase_if(beside.message_log, [](const std::string& line) { return line.starts_with('@'); });
-    session_.log = MessageLog::from_lines(beside.message_log, message_limit(session_, beside.message_log.size()));
+    // How many messages he keeps is his own setting, so only the largest one counts here.
+    session_.log = MessageLog::from_lines(beside.message_log, kLogLimitMax);
+    return true;
 }
 
-Answer HostTable::done(sim::PlayerId empire, const OwnLines& own) {
-    keep(empire, own);
+Answer HostTable::done(Chair& chair, sim::PlayerId empire, const OwnLines& own) {
+    if (!keep(empire, own)) {
+        return {.code = Code::not_understood};
+    }
     Answer out;
     out.all_done = finish_seat(session_);
     leave_computer(session_);
-    chairs_[empire].news.reset();
+    chair.points.clear();
+    chair.news.reset();
     return out;
 }
 
@@ -566,19 +641,85 @@ std::pair<int, int> HostTable::ask(int empire, BattleQuestion q) {
         const auto his = n >= 0 ? save::his_planet(numbers, static_cast<std::uint16_t>(n)) : std::nullopt;
         return his ? int{*his} : -1;
     };
-    auto sent = std::make_shared<BattleQuestion>(q);
-    sent->turn = nullptr;
-    sent->tables = nullptr;
-    sent->bombing = {};
-    sent->panel_style = {};
-    sent->colony = colony(q.colony);
-    sent->choice.colony = colony(q.choice.colony);
-    sent->summary.colony = colony(q.summary.colony);
-    sent->summary.planet = planet(q.summary.planet);
-    sent->replay.planet = planet(q.replay.planet);
-    sent->replay.seed = sent->replay.screen_seed = 0;  // the luck of the game: whoever has it knows every later roll
-    if (q.kind == BattleQuestion::Kind::bombed) {
-        sim::set_bombed_colony(sent->record, colony(sim::bombed_colony(q.record)));
+    // Only what his window shows, field by field: whatever a question gets later stays here until somebody has thought
+    // about it.
+    auto sent = std::make_shared<BattleQuestion>();
+    using Kind = BattleQuestion::Kind;
+    sent->kind = q.kind;
+    sent->told = q.told;
+    switch (q.kind) {
+        case Kind::target:
+        case Kind::monster:
+            sent->star = q.star;
+            sent->human = q.human;
+            break;
+        case Kind::noncombat:
+            sent->human = q.human;
+            break;
+        case Kind::choice:
+        case Kind::bombing:
+            sent->choice = q.choice;
+            sent->choice.colony = colony(q.choice.colony);
+            break;
+        case Kind::invasion:
+            // Not the technologies: the conqueror hears of them in a question of his own. Nor the state of the luck
+            // before the fight: whoever has it knows every later roll of the game.
+            sent->colony = colony(q.colony);
+            sent->attacker = q.attacker;
+            sent->won = q.won;
+            sent->replay.attacker = q.replay.attacker;
+            sent->replay.defender = q.replay.defender;
+            sent->replay.planet = planet(q.replay.planet);
+            break;
+        case Kind::attacked:
+            sent->star = q.star;
+            sent->colony = colony(q.colony);
+            sent->attacker = q.attacker;
+            sent->defender = q.defender;
+            break;
+        case Kind::report:
+            sent->star = q.star;
+            sent->summary = q.summary;
+            sent->colony = sent->summary.colony = colony(q.summary.colony);
+            sent->summary.planet = planet(q.summary.planet);
+            sent->after_notice = q.after_notice;
+            break;
+        case Kind::film:
+            sent->film = q.film;
+            break;
+        case Kind::bombed: {
+            // What the box lists (bombing_report_lines), not how many hits the fleet had.
+            constexpr std::array<std::size_t, 3> kWords{8, 0xA, 0xC};
+            constexpr std::size_t kBiological = 5, kKilled = 0x3F, kBuildings = 0xE, kGone = 0x42;
+            sent->colony = colony(q.colony);
+            sent->attacker = q.attacker;
+            sent->record[0] = q.record[0];
+            for (const std::size_t at : kWords) {
+                sent->record[at] = q.record[at];
+                sent->record[at + 1] = q.record[at + 1];
+            }
+            for (std::size_t at = kBuildings; at < kKilled; ++at) {
+                sent->record[at] = q.record[at];
+            }
+            if (q.record[kBiological] != 0) {
+                sent->record[kBiological] = 1;
+                sent->record[kKilled] = q.record[kKilled];
+                sent->record[kKilled + 1] = q.record[kKilled + 1];
+            }
+            sent->record[kGone] = q.record[kGone];
+            sim::set_bombed_colony(sent->record, sent->colony);
+            break;
+        }
+        case Kind::speech:
+            sent->attacker = q.attacker;
+            sent->defender = q.defender;
+            sent->message = q.message;
+            break;
+        case Kind::captured:
+            sent->colony = colony(q.colony);
+            sent->attacker = q.attacker;
+            sent->techs = q.techs;
+            break;
     }
     OPENMOO2_LOG_DEBUG("app", "question {} of the turn goes to empire {}", static_cast<int>(q.kind), empire);
     BattleAnswer reply = chair->second.ask({.question = std::move(sent), .copy = std::move(*bytes)});
