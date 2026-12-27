@@ -43,7 +43,8 @@ std::uint8_t visible_owner(const Star& star, const Empire& viewer_empire, Player
 }
 
 // The small things of a star on the map (docs/re/galaxy-map.md "Star names" and "Marks at a star").
-void add_star_marks(StarSight& sight, const Star& star, const GameState& state, PlayerId viewer, bool all_seeing) {
+void add_star_marks(StarSight& sight, const Star& star, const GameState& state, PlayerId viewer, bool all_seeing,
+                    bool unmet_hidden) {
     const bool foreign = visible_owner(star, state.empires[viewer], viewer) != viewer;
     if (all_seeing && foreign && !sight.explored) {
         sight.foreign_unexplored = true;
@@ -53,6 +54,15 @@ void add_star_marks(StarSight& sight, const Star& star, const GameState& state, 
     }
     sight.outposts_only = star.outposts_only;
     const unsigned known = all_seeing ? state.layout.all_empires() : state.empires[viewer].known | (1U << viewer);
+    if (unmet_hidden) {  // the original counts the colonies of all empires
+        int colonies = 0;
+        int outposts = 0;
+        for (std::size_t n = 0; n < star.colonies.size(); ++n) {
+            colonies += ((known >> n) & 1U) != 0 ? star.colonies[n] : 0;
+            outposts += ((known >> n) & 1U) != 0 ? star.outposts[n] : 0;
+        }
+        sight.outposts_only = outposts > 0 && outposts == colonies;
+    }
     for (std::size_t n = 0; n < star.colonies.size() && n < state.empires.size(); ++n) {
         if (star.colonies[n] != 0 && ((known >> n) & 1U) != 0) {
             sight.shares.push_back({.colour = state.empires[n].colour, .colonies = star.colonies[n]});
@@ -226,16 +236,24 @@ std::uint16_t heading_for(const GameState& state, const Ship& head) {
 
 // Whether the viewer sees the movement line of a fleet (docs/re/galaxy-map.md "Movement lines"): always for its own
 // fleets; for foreign ones that are not in orbit when the viewer has a colony at the destination or an outpost of
-// anybody is there.
-bool line_visible(const GameState& state, PlayerId viewer, const Ship& head, std::uint16_t dest) {
+// anybody is there. `unmet_hidden`: only one the viewer can know of, at an explored star or of an empire he has met.
+bool line_visible(const GameState& state, PlayerId viewer, const Ship& head, std::uint16_t dest, bool unmet_hidden) {
     if (head.owner == viewer) {
         return true;
     }
     if (head.mode == 0) {
         return false;
     }
-    return std::any_of(state.colonies.begin(), state.colonies.end(),
-                       [&](const ColonySite& c) { return c.star == dest && (c.owner == viewer || c.outpost); });
+    const Empire none{};
+    const Empire& me = viewer < state.empires.size() ? state.empires[viewer] : none;
+    const bool explored =
+        dest < state.galaxy.stars.size() && ((state.galaxy.stars[dest].explored_by >> viewer) & 1U) != 0;
+    const auto told = [&](std::uint8_t owner) {
+        return !unmet_hidden || explored || me.sees_everything() || ((me.known >> owner) & 1U) != 0;
+    };
+    return std::any_of(state.colonies.begin(), state.colonies.end(), [&](const ColonySite& c) {
+        return c.star == dest && (c.owner == viewer || (c.outpost && told(c.owner)));
+    });
 }
 
 // The original orders its icon list with its C library's qsort (a shell sort with the gaps 3 and 1 below 16 elements,
@@ -495,7 +513,7 @@ std::vector<FleetSight> fleet_sights(const GameState& state, PlayerId viewer, co
             } else if (head.owner == viewer) {
                 f.order_eta = head.trip_turns_left;
             }
-            if (line_visible(state, viewer, head, dest)) {
+            if (line_visible(state, viewer, head, dest, options.unmet_hidden)) {
                 f.line_to = f.route_to;
                 f.eta = f.route_eta;
             }
@@ -626,7 +644,7 @@ GalaxyView galaxy_view(const GameState& state, PlayerId viewer, const ViewOption
         }
         if (is_empire && viewer < state.empires.size()) {
             // A hired officer with the lore skill (+0xE75) sees as much as the all-seeing byte (+0x8BA), #286.
-            add_star_marks(sight, s, state, viewer, me.sees_everything());
+            add_star_marks(sight, s, state, viewer, me.sees_everything(), options.unmet_hidden);
         }
         v.stars.push_back(std::move(sight));
     }

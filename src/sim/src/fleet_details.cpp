@@ -74,17 +74,19 @@ DesignState design_state(const TurnState& ts) {
 }
 
 // 0x702EA's two numbers: the hit points of an undamaged ship (structure and armour, or the strategic value with
-// Tactical Combat off) and the ones this ship has left.
-void fill_hits(FleetsShip& ship, const TurnState& ts, const TurnRules& rules, const ShipDesign& designs) {
+// Tactical Combat off) and the ones this ship has left. `unmet`: with Tactical Combat off the original counts with the
+// best armour the owner knows; of an owner nobody has met that would tell his technology, so the first one counts.
+void fill_hits(FleetsShip& ship, const TurnState& ts, const TurnRules& rules, const ShipDesign& designs,
+               bool unmet = false) {
     const int slot = ship.slot;
     if (slot >= ts.num_ships || ship.kind != 0) {
         return;
     }
     const int damage = ts.ships.u16(slot, kShArmourDamage);
     if (ts.options.tactical_combat_off != 0) {
-        constexpr int kAutoHits = 8, kArmourPercent = 1;
+        constexpr int kAutoHits = 8, kArmourPercent = 1, kFirstArmour = 1;
         const int hull_hits = cell(rules.design.hull, ts.ships.u8(slot, kShHull), kAutoHits);
-        const int armour = designs.look_armour(ts.ships.i8(slot, mov::kShOwner));
+        const int armour = unmet ? kFirstArmour : designs.look_armour(ts.ships.i8(slot, mov::kShOwner));
         ship.max_hits =
             hull_hits + (armour > 0 ? cell(rules.design.armour, armour, kArmourPercent) * hull_hits / 100 : 0);
         ship.hits = ship.max_hits - damage;
@@ -96,6 +98,16 @@ void fill_hits(FleetsShip& ship, const TurnState& ts, const TurnRules& rules, co
     }
     ship.max_hits = static_cast<std::int32_t>(designs.design_structure(design, 0) + designs.ship_armour_hits(slot));
     ship.hits = ship.max_hits - damage - ts.ships.u16(slot, kShStructDamage);
+}
+
+// The owner of a ship is an empire that `viewer` has not met; -1 = nobody looks.
+bool unmet_owner(const TurnState& ts, int slot, int viewer) {
+    constexpr int kMet = 0x584;  // player byte per empire
+    if (viewer < 0 || viewer >= ts.num_players || slot >= ts.num_ships) {
+        return false;
+    }
+    const int owner = ts.ships.i8(slot, mov::kShOwner);
+    return owner != viewer && layout_of(ts.players).empire(owner) && ts.players.u8_of(viewer, kMet, owner) == 0;
 }
 
 }  // namespace
@@ -235,21 +247,22 @@ std::optional<FleetFigures> fleet_figures(const std::vector<FleetsShip>& ships, 
 }
 
 // Hit points of the listed ships.
-void fill_ship_hits(std::vector<FleetsShip>& ships, const TurnState& ts, const TurnRules& rules) {
+void fill_ship_hits(std::vector<FleetsShip>& ships, const TurnState& ts, const TurnRules& rules,
+                    int unmet_hidden_from) {
     DesignState ds = design_state(ts);
     const ShipDesign designs(rules.design, ds);
     for (FleetsShip& ship : ships) {
-        fill_hits(ship, ts, rules, designs);
+        fill_hits(ship, ts, rules, designs, unmet_owner(ts, ship.slot, unmet_hidden_from));
     }
 }
 
 // Fills the whole view; details only for the viewer's ships.
-void fill_fleet_details(FleetsView& view, TurnState& ts, const TurnRules& rules) {
+void fill_fleet_details(FleetsView& view, TurnState& ts, const TurnRules& rules, bool unmet_hidden) {
     DesignState ds = design_state(ts);
     const ShipDesign designs(rules.design, ds);
     for (std::vector<FleetsShip>& fleet : view.ships) {
         for (FleetsShip& ship : fleet) {
-            fill_hits(ship, ts, rules, designs);
+            fill_hits(ship, ts, rules, designs, unmet_hidden && unmet_owner(ts, ship.slot, view.viewer));
             if (ship.owner == view.viewer && ship.slot < ts.num_ships) {
                 ship.details = ship_details(ts, rules, ship.slot);
                 ship.travel = ship_travel(ts, rules, ship.slot);

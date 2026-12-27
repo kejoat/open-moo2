@@ -77,7 +77,7 @@ pixel: a zoomed-in view shows "ak" of a name whose star is left of the window).
 
 | When | How the name looks |
 |---|---|
-| every colony at the star is an outpost | small letters, and every colour slot but the first one palette step darker (a plain name two steps) |
+| every colony at the star is an outpost | small letters, and every colour slot but the first one palette step darker (a plain name two steps). The colonies of **all** empires count, also of those the viewer has not met; the Remake counts those he can know of (`ViewOptions::unmet_hidden`, #1614) |
 | two or more empires the viewer knows have colonies there | one name in the colours of all of them, side by side in the order of the empires: each gets `colonies * ceil(width / all colonies)` columns (computed in tenths). No outline |
 | the viewer sees everything (player +0xE75 or +0x8BA) and has not explored the star | the name in round brackets, in the colour of its derived owner, else plain (the lore byte +0xE75 is set the moment a hired officer has the lore skill, so also in the middle of a turn: the guardian's reward officer joins in the battle step and the map under the boxes after it shows the names; *verified* 2026-12-19, #286, capture and save before and after) |
 | the viewer has promised the star to another empire (star +0x67 + viewer = that empire) | a line under the name, as wide as the name, in a colour of that empire; at the scales 10 to 20 a second row one shade beside it |
@@ -230,7 +230,7 @@ ordered) and the star number must be a real star. Then one of: the fleet is the 
 ship's mode is not 0 (not in orbit) and the viewer has a colony at the destination star or any outpost (colony byte +6
 set) is there. The first test reads the viewer's bit of the star's byte +0x38, not the colonies (read from the code, *verified* 2026-12-23
 with an edited save whose bits were 0 at the viewer's colonies: no line, no text); the remake looks at the colonies, which is the same for
-every save the game wrote itself;
+every save the game wrote itself; the outpost may belong to an empire the viewer has not met, at a star he has never seen, and the Remake then draws no line (`ViewOptions::unmet_hidden`, #1615);
 or it is the **selected fleet**: the fleet whose panel is open (*verified* 2026-12-18, #222, below).
 
 **Line.** From the icon's centre to the destination star's centre. Icon centre = icon top-left + (w/2, h/2) of picture

@@ -90,7 +90,7 @@ Expected<sim::FleetsView, std::string> fleets_view_of(Session& session) {
         if (!state) {
             return Unexpected<std::string>{state.error().message};
         }
-        sim::fill_fleet_details(*view, *state, *play_rules(session));
+        sim::fill_fleet_details(*view, *state, *play_rules(session), session_view_options(session).unmet_hidden);
     }
     show_names(session, *view);
     return std::move(*view);
@@ -111,7 +111,8 @@ void fill_panel_facts(Session& session, sim::FleetPanelView& view) {
         return;
     }
     if (const auto state = save::to_turn_state(*session.save, session.save_name)) {
-        sim::fill_ship_hits(view.ships, *state, *play_rules(session));
+        sim::fill_ship_hits(view.ships, *state, *play_rules(session),
+                            session_view_options(session).unmet_hidden ? int{view.viewer} : -1);
     }
 }
 
