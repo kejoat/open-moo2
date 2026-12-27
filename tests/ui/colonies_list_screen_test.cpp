@@ -747,6 +747,23 @@ TEST_CASE("colonies list screen: under the box of a departure Classic keeps the 
     }
 }
 
+TEST_CASE("colonies list screen: after a box Classic's colonists in hand are at the pointer at once (#1755)",
+          "[ui][colonies][classic]") {
+    const auto art = test_art();
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        ui::ColoniesListScreen screen(colonies_with_people(), art, nullptr);
+        screen.set_original(classic);
+        screen.set_colonist_handlers({.pick_up = [&](ui::CarriedColonists) {
+            return ui::ColoniesListScreen::Update{colonies_with_people(), art};
+        }});
+        screen.handle(mouse(ui::InputEvent::Type::mouse_down, 135, 110));
+        REQUIRE(screen.state().carried);
+        screen.look_back({300, 200});  // a box over the list is gone, the mouse has not moved since
+        CHECK(screen.state().pointer == (classic ? render::Point{300, 200} : render::Point{135, 110}));
+    }
+}
+
 TEST_CASE("colonies list screen: the help of every place; the Remake keeps the names for the planet (#251, #258)",
           "[ui][colonies]") {
     ui::ColoniesListScreen screen(twelve_colonies(), test_art(), nullptr);
