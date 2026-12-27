@@ -450,7 +450,9 @@ void Diplomacy::end_research(int a, int b, EndedBy by) {
     if (b >= n() || a >= n() || u8(a, kResearch, b) == 0) {
         return;
     }
-    set8(b, kV6DF, a, 8);
+    if (counts_against_first(by)) {
+        set8(b, kV6DF, a, 8);
+    }
     OPENMOO2_LOG_DEBUG("sim", "diplomacy: research treaty between {} and {} ends (by {})", a, b, a);
     const I old = u8(a, kResearch, b);
     if (i8(a, kAtt, b) < -100) {
@@ -468,7 +470,9 @@ void Diplomacy::end_trade(int a, int b, EndedBy by) {
     if (b >= n() || a >= n() || u8(a, kTrade, b) == 0) {
         return;
     }
-    set8(b, kV6DF, a, 7);
+    if (counts_against_first(by)) {
+        set8(b, kV6DF, a, 7);
+    }
     OPENMOO2_LOG_DEBUG("sim", "diplomacy: trade treaty between {} and {} ends (by {})", a, b, a);
     const I old = u8(a, kTrade, b);
     if (i8(a, kAtt, b) < -100) {
@@ -487,8 +491,11 @@ void Diplomacy::end_tribute(int a, int b, EndedBy by) {
     if (b >= n() || a >= n()) {
         return;
     }
-    count8(b, kRefusals, a, 1);
+    if (counts_against_first(by)) {
+        count8(b, kRefusals, a, 1);
+    }
     const I old = i16(a, kTribute, b);
+    const bool other_paid = i16(b, kTribute, a) > 0;  // the original forgets this tribute: it ends without a word
     if (i8(a, kAtt, b) < -100) {
         set8(a, kAtt, b, 0x9C);
     }
@@ -498,12 +505,14 @@ void Diplomacy::end_tribute(int a, int b, EndedBy by) {
     set16(b, kTribute, a, 0);
     set8(a, kV7E4, b, 0);
     set8(b, kV7E4, a, 0);
+    if (r_.fix_treaty_end_penalty && s8(u8(b, kTreaty, a)) < 4 && (old > 0 || other_paid)) {
+        // Whoever was left holds it against whoever ended it, whichever of the two has paid (#1759).
+        const int breaker = by == EndedBy::first ? a : b;
+        const int left = by == EndedBy::first ? b : a;
+        lower_reputation(left, breaker, u8(left, kPers) == 4 ? 20 : 10);
+    }
     if (s8(u8(b, kTreaty, a)) < 4 && old > 0) {
-        if (r_.fix_treaty_end_penalty) {  // whoever was left holds it against whoever ended it (#1759)
-            const int breaker = by == EndedBy::first ? a : b;
-            const int left = by == EndedBy::first ? b : a;
-            lower_reputation(left, breaker, u8(left, kPers) == 4 ? 20 : 10);
-        } else {
+        if (!r_.fix_treaty_end_penalty) {
             lower_reputation(a, b, u8(a, kPers) == 4 ? 20 : 10);
         }
         I r = rnd(50);  // drawn in any case
@@ -534,9 +543,11 @@ void Diplomacy::break_treaty(int a, int b, EndedBy by) {
     if (u8(a, kTreaty, b) == 0 || s8(u8(b, kTreaty, a)) >= 4) {
         return;
     }
-    set8(b, kV727, a, 1);
-    count8(b, kRefusals, a, 1);
-    set8(b, kV6DF, a, u8(b, kTreaty, a));
+    if (counts_against_first(by)) {  // the grudge of one character (+0x727) stays for the rest of the game
+        set8(b, kV727, a, 1);
+        count8(b, kRefusals, a, 1);
+        set8(b, kV6DF, a, u8(b, kTreaty, a));
+    }
     set8(a, kBond, b, 0);
     set8(b, kBond, a, 0);
     const I tr = u8(a, kTreaty, b);
@@ -852,6 +863,9 @@ void Diplomacy::turn_begin() {
         for (int b = 0; b < n(); ++b) {
             set16(a, kV737, b, i16(a, kEvAmt, b));
             set16(a, kEvAmt, b, 0);
+            if (r_.fix_treaty_end_penalty && names_ended_treaty(u8(a, kEvPool, b))) {
+                set8(a, kV6DF, b, 0);  // a statement nobody has heard: what it names ended the empire itself
+            }
             for (const int off : {kEvKind, 0x757, 0x75F, 0x767, 0x76F, kEvPool}) {
                 set8(a, off, b, 0);
             }
