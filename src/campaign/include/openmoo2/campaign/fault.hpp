@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The mistakes an author can make without writing a file by hand (#1498). The reader names them beside its sentence, so
-// the campaign editor can say them in its own words (openmoo2/editor/plain_words.hpp). Everything else is `none`: a
-// slip in the writing of the file, for which the reader's sentence is the right one.
+// The mistakes an author can make without writing a file by hand (#1498). fault_words.hpp has a sentence for each, the
+// same in the game, the tool and the campaign editor. Everything else is `none`: a slip in the writing of the file, for
+// which the reader has a sentence of its own.
 #include <cstdint>
 
 namespace openmoo2::campaign {
@@ -15,6 +15,7 @@ enum class Fault : std::uint8_t {
     no_such_station,        // station; "start", a way of it or a link names it
     circle,                 // station the link leads back to
     never_reached,          // station
+    link_never_taken,       // station it leads to, station of the link before it
     nothing_wins,           // -
     victory_leads_nowhere,  // -
     result_leads_nowhere,   // result
@@ -35,14 +36,19 @@ enum class Fault : std::uint8_t {
     ends_at_once,          // -
     hold_of_human,         // -
     // words
-    text_missing,         // key, language; in the default language
-    translation_missing,  // key, language
-    star_name,            // name, place, longest
-    name_cut,             // key, letters, shown letters
-    unknown_placeholder,  // key, placeholder
-    text_too_long,        // key, longest
-    not_in_languages,     // language
-    no_default_language,  // language
+    text_missing,             // key, language; in the default language
+    text_misspelt,            // key, language, the name in the file that is nearly the same and that nothing uses
+    translation_missing,      // key, language
+    language_missing,         // language, file; there is no such file
+    file_passed_over,         // file
+    star_name,                // name, place, longest
+    name_cut,                 // key, letters, shown letters
+    unknown_placeholder,      // key, placeholder
+    letters_not_shown,        // key, signs; the game shows a question mark
+    signs_of_german_letters,  // key, signs; the German game shows an umlaut
+    text_too_long,            // key, longest
+    not_in_languages,         // language
+    no_default_language,      // language
     // sizes
     number_out_of_range,  // field, lowest, highest, value
     text_length,          // field, longest
@@ -51,7 +57,7 @@ enum class Fault : std::uint8_t {
     // versions
     newer_format,      // format of the file; what is unknown is left out
     other_format,      // format of the file; it cannot be read
-    not_playable_yet,  // what
+    not_playable_yet,  // what, the same in German
     // the editor's own
     cannot_open,  // -; the sentence of the problem says why, in both languages
 };

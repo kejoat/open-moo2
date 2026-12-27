@@ -4,12 +4,15 @@
 // its refusal, and the order of the evaluation.
 #include "openmoo2/sim/mission.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
+
+#include "openmoo2/core/log.hpp"
 
 using namespace openmoo2::sim;
 using Kind = ConditionKind;
@@ -460,4 +463,21 @@ TEST_CASE("mission: goals that reach each other are looked at once before the fi
     CHECK(state.result.empty());
     CHECK(state.triggers[0].times == 1);  // it does not end the map, so it happens at once
     CHECK(state.goals.back().state == GoalState::reached);
+}
+
+TEST_CASE("mission: the log names the order that was refused and says why (#1751)", "[sim][mission]") {
+    const auto s = small_game();
+    Mission m = rich_map();
+    CampaignOrder present;
+    present.kind = Order::give_technology;
+    present.who = 7;  // no such empire
+    present.number = 40;
+    m.triggers.push_back({.when = is(Kind::turn_reached, -1, 1), .then = {present}});
+    MissionState state = start_mission(m, {0, 5});
+    CHECK(next_turn(*s, m, state).refused == 1);
+    const auto lines = openmoo2::log::recent_lines();
+    CHECK(std::ranges::any_of(lines, [](const std::string& line) {
+        return line.find("not carried out") != std::string::npos &&
+               line.find("give_technology who=7") != std::string::npos;
+    }));
 }

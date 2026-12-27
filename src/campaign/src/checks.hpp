@@ -2,12 +2,24 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Checks shared by the readers of a campaign's files (not part of the public interface).
+#include <span>
 #include <string_view>
 #include <vector>
 
 #include "openmoo2/campaign/campaign.hpp"
+#include "openmoo2/campaign/fault_words.hpp"
 
 namespace openmoo2::campaign {
+
+// What a sentence is about, in both languages and as its subject: "the condition ..."; only for the time of a call.
+struct What {
+    std::string_view en, de;
+    constexpr What(std::string_view english, std::string_view german) noexcept : en(english), de(german) {}
+    What(const Said& said) noexcept : en(said.en), de(said.de) {}  // NOLINT(google-explicit-constructor)
+};
+
+// The name somebody meant who misspelt it by a letter or two; empty = none is near.
+[[nodiscard]] std::string_view nearest(std::string_view wrong, std::span<const std::string_view> names);
 
 // Whether one more problem of this kind is told: warnings and mistakes have a limit each, so that a file with many
 // warnings (a newer format, a language without its texts) never hides a mistake.

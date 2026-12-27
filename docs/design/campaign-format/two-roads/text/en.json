@@ -1,0 +1,13 @@
+{
+  "title": "Two roads",
+  "summary": "A small valley of stars, and a neighbour who wants to talk.",
+  "valley.title": "The valley",
+  "valley.briefing": "Your ships have found a quiet valley of stars.\nSettle it before somebody else does.",
+  "greeting": "This valley has room for both of us, {ruler}.\nSign a pact with us, or stay alone.",
+  "together.title": "Together",
+  "together.text": "You shared the valley, and nobody ever fired a shot.",
+  "siege.title": "The siege",
+  "siege.briefing": "You gave no answer. Now the {empire:neighbour} are at war with you.\nHold two star systems until help is there.",
+  "alone.title": "Alone",
+  "alone.text": "The valley is yours, and very quiet."
+}

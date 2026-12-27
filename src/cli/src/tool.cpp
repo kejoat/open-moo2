@@ -204,6 +204,7 @@ Tool::Tool() {
     register_mod_commands(*this);
     register_picture_commands(*this);
     register_campaign_commands(*this);
+    register_campaign_numbers(*this);
 }
 
 void Tool::add(Command command) {

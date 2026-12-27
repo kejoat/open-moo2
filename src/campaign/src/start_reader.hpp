@@ -14,6 +14,7 @@
 #include <string_view>
 #include <utility>
 
+#include "checks.hpp"
 #include "openmoo2/campaign/campaign.hpp"
 #include "openmoo2/core/json.hpp"
 
@@ -22,8 +23,7 @@ namespace openmoo2::campaign {
 // Notes a mistake in both languages.
 using TellBoth = std::function<void(std::uint32_t line, std::string english, std::string german)>;
 // Reports every member of an object that is not in the list.
-using OnlyThese =
-    std::function<void(const JsonValue& v, std::string_view what, std::initializer_list<std::string_view> known)>;
+using OnlyThese = std::function<void(const JsonValue& v, What what, std::initializer_list<std::string_view> known)>;
 
 class StartReader {
 public:
