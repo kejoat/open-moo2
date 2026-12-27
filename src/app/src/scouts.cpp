@@ -76,7 +76,8 @@ void send(Session& session, ScoutReport& report) {
     }
     std::vector<std::uint16_t> waiting;
     for (const Scout& s : session.scouts) {
-        if (s.empire == session.viewer && session.save->ships[s.ship].mode == kModeOrbit) {
+        if (s.empire == session.viewer && s.ship < session.save->ships.size() &&
+            session.save->ships[s.ship].mode == kModeOrbit) {
             waiting.push_back(s.ship);
         }
     }
