@@ -1135,15 +1135,13 @@ ClickSound ScreenStack::key_sound(const InputEvent& event) const {
     if (screens_.empty() || phase_ != Phase::none || !original() || screens_.back()->takes_text()) {
         return ClickSound::none;
     }
-    switch (screens_.back()->original_key_use(event)) {
-        case Screen::KeyUse::click:
-            return click_sound(raw_pointer_);
-        case Screen::KeyUse::own:
-            return screens_.back()->key_sound(event);
-        case Screen::KeyUse::nothing:
-            break;
+    const Screen::KeyUse use = screens_.back()->original_key_use(event);
+    if (use == Screen::KeyUse::nothing) {
+        return ClickSound::none;
     }
-    return ClickSound::none;
+    // Enter clicks at the pointer; some screens do that themselves.
+    return use == Screen::KeyUse::click || event.key == Key::enter ? click_sound(raw_pointer_)
+                                                                   : screens_.back()->key_sound(event);
 }
 
 // A box passes input on: it closes, or stays while the screen below opens something.

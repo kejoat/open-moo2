@@ -33,7 +33,7 @@ constexpr std::array kKeySounds{
     KeySounds{"leaders", ",.\x1b", "scpd"},
     KeySounds{"races", "ardi\x1b", ""},
     KeySounds{"info", "\x1b", ""},
-    KeySounds{"colony", "lb", "a\x1b"},
+    KeySounds{"colony", "lb<", "a\x1b"},
     KeySounds{"game-menu", "slnqo\x1b", ""},
     KeySounds{"game-menu-list", "slc", "\x1b"},
     KeySounds{"confirm-box", "", "yn"},
