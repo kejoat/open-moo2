@@ -12831,6 +12831,76 @@
 			]
 		},
 		{
+			"id": "fix.diplomacy.treaty_end_penalty",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Breaking an alliance costs reputation",
+				"de": "Ein Bündnisbruch kostet Ansehen"
+			},
+			"sees": {
+				"en": "You break an alliance, and in the long run the empire you left likes you better than before.",
+				"de": "Du brichst ein Bündnis, und auf lange Sicht mag dich das verlassene Reich lieber als vorher."
+			},
+			"when": {
+				"en": "Whenever an alliance ends because somebody breaks it or declares war. For computer players also when they break a non-aggression pact or a peace.",
+				"de": "Immer wenn ein Bündnis endet, weil es jemand bricht oder den Krieg erklärt. Bei Computergegnern auch, wenn sie einen Nichtangriffspakt oder einen Frieden brechen."
+			},
+			"right": {
+				"en": "The game works out a penalty, but takes a negative number away, so it becomes a reward. It asks only for the lowest value, never for the highest. And it notes it for the one who breaks the treaty, not for the one who was left.",
+				"de": "Das Spiel berechnet eine Strafe, zieht aber eine negative Zahl ab, so wird eine Belohnung daraus. Es fragt nur nach dem kleinsten Wert, nie nach dem größten. Und es merkt sie sich bei dem, der den Vertrag bricht, nicht beim Verlassenen."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The empire that was left thinks less of whoever really broke the treaty: 40 points for an alliance or a peace, 20 for a pact, for the rest of the game. If a person broke an alliance, its mood falls by as much, too. Nobody is punished for being left.",
+				"de": "Das verlassene Reich hält weniger von dem, der den Vertrag wirklich gebrochen hat: 40 Punkte bei Bündnis oder Frieden, 20 beim Pakt, bis zum Ende des Spiels. Hat ein Mensch ein Bündnis gebrochen, sinkt auch die Stimmung um so viel. Niemand wird dafür bestraft, dass er verlassen wurde."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R150"
+			},
+			"issue": 1568,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1568
+				},
+				{
+					"date": "2026-12-27",
+					"event": "decided",
+					"issue": 1568,
+					"decision": "S162",
+					"note": {
+						"en": "Whoever breaks an alliance is disliked for it: on in new games of the Remake, off in Classic.",
+						"de": "Wer ein Bündnis bricht, macht sich damit unbeliebt: in neuen Spielen des Remakes an, in Classic aus."
+					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1568,
+					"commit": null,
+					"note": {
+						"en": "The same line stands for alliances, pacts and peace, so all three are repaired.",
+						"de": "Dieselbe Zeile steht für Bündnisse, Pakte und Frieden, also sind alle drei behoben."
+					}
+				}
+			]
+		},
+		{
 			"id": "fix.ai.character_picks",
 			"state": "switch",
 			"group": "ai",

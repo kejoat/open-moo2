@@ -90,6 +90,7 @@ void apply_rule_fixes(DiplomacyRules& rules, std::span<const std::string> enable
     rules.fix_exchange_demanded_tech = on("fix.diplomacy.exchange_demanded_tech");
     rules.fix_secret_attacks = on("fix.ai.secret_attacks");
     rules.fix_joint_war_price = on("fix.diplomacy.joint_war_price");
+    rules.fix_treaty_end_penalty = on("fix.diplomacy.treaty_end_penalty");
 }
 
 void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) noexcept {

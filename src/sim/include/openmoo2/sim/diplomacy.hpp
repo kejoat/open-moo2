@@ -163,8 +163,11 @@ public:
     // do nothing, and the computer players do not talk of changing it.
     [[nodiscard]] bool locked(int a, int b) const;
     // Treaty changes; `pending_actions` carries out the orders the screens wrote.
-    void break_treaty(int a, int b);
-    void declare_war(int a, int b);
+    // Who really ends the treaty: the empire named first or the other one. The original often names the person first
+    // when a computer empire ends it because of something he did; only fix.diplomacy.treaty_end_penalty asks (#1568).
+    enum class EndedBy : std::uint8_t { first, second };
+    void break_treaty(int a, int b, EndedBy by = EndedBy::first);
+    void declare_war(int a, int b, EndedBy by = EndedBy::first);
     void make_peace(int a, int b);
     void set_tribute(int a, int b, I amount);
     void set_treaty(int a, int b, int kind);
@@ -313,6 +316,7 @@ private:
     [[nodiscard]] I leader_bonus(int p) const { return s_.hooks.leader_bonus ? s_.hooks.leader_bonus(p) : 0; }
     void clamp_att(int a, int b);
     void notify_allies(I other, I subj, I x1);
+    void lower_reputation(int a, int b, I amount);
     void broken_pact_penalty(int a, int b, I old, I small, I big, I code);
     [[nodiscard]] I bond_unit(int a, int b) const;
     void mark_strong_neighbours(int i, PerEmpire<int>& kind, PerEmpire<int>& why);
