@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "../mods/mod_support.hpp"
 #include "../test_tmp.hpp"
 #include "new_game_walk.hpp"
 #include "openmoo2/app/mod_choice.hpp"
@@ -22,6 +23,7 @@
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/sim/running_rules.hpp"
 #include "openmoo2/ui/mods_screen.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "through_the_windows.hpp"
 
 using namespace openmoo2;
@@ -206,6 +208,7 @@ TEST_CASE("game with a mod: from the window to the save, and on without the mod 
         INFO(save.filename().string());
         Menu classic(dir, save::SidecarMode::classic);
         classic.session.program_mode = save::SidecarMode::classic;
+        classic.session.language = Language::english;  // whatever language the data has
         classic.options.load = save.string();
         const auto refused = app::open_galaxy_map(classic.options, classic.session);
         REQUIRE_FALSE(refused.has_value());
@@ -248,6 +251,77 @@ TEST_CASE("game with a mod: a folder with mods that are off changes no byte, in 
         CHECK_FALSE(games[0].empty());
         CHECK(games[0] == games[1]);
         CHECK(app::mod_folder_looks() == looks);
+    }
+    fs::remove_all(root);
+}
+
+TEST_CASE("mod details: the box with everything a mod can say is no higher than the screen (needs MOO2_LBX_DIR)",
+          "[app][mods][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const auto words = [](std::size_t letters) {  // of ordinary width
+        std::string out;
+        while (out.size() < letters) {
+            out += "handsome words ";
+        }
+        out.resize(letters);
+        out.back() = 'x';
+        return out;
+    };
+    std::string authors, numbers;
+    for (int k = 0; k < 9; ++k) {
+        authors +=
+            std::string{k == 0 ? "" : ", "} + R"({"name": ")" + words(80) + R"(", "role": ")" + words(80) + "\"}";
+        numbers += std::string{k == 0 ? "" : ", "} + "\"combat.weapons." + std::to_string(k + 1) + ".4\": 200";
+    }
+    test::ModFiles files =
+        test::mod_files("test." + std::string(75, 'i'), numbers, {}, "1.0.0", R"("summary": "summary")");
+    for (auto& [name, text] : files) {
+        if (name.starts_with("text/")) {
+            text = R"({"title": ")" + words(60) + R"(", "summary": ")" + words(1000) + "\"}";
+        } else if (name == "mod.json") {
+            const auto put = [&text](const std::string& from, const std::string& to) {
+                const std::size_t at = text.find(from);
+                REQUIRE(at != std::string::npos);
+                text.replace(at, from.size(), to);
+            };
+            put(R"([{"name": "Test"}])", "[" + authors + "]");
+            put("CC0-1.0", words(80));
+        }
+    }
+    const fs::path root = test::unique_root("openmoo2-mod-details");
+    // Once as a file with its check number, once as a folder with many files that are none of a mod.
+    test::write_mod(root / "full.ommod", files);
+    for (const auto& [name, text] : files) {
+        fs::create_directories((root / "full" / name).parent_path());
+        std::ofstream(root / "full" / name, std::ios::binary) << text;
+    }
+    for (int k = 0; k < 9; ++k) {
+        std::ofstream(root / "full" / "rules" / (std::to_string(k) + std::string(70, 'n') + ".json.txt")) << "x";
+    }
+    Menu game(dir, save::SidecarMode::modern);
+    game.options.mods_dir = root.string();
+    const auto art = ui::load_metal_art(*game.session.assets);
+    REQUIRE(art.has_value());
+    REQUIRE((*art)->help);
+    for (const Language language : {Language::english, Language::german}) {
+        game.session.language = language;
+        const auto rows = app::mod_rows(app::look_at_mods(game.options, game.session), game.session);
+        REQUIRE(rows.size() == 2);
+        for (const ui::ModRow& row : rows) {
+            REQUIRE(row.usable);
+            ui::Surface surface;
+            const ui::NativePainter painter(surface, (*art)->palette, (*art)->fonts.get());
+            const auto lines = ui::wrap_paragraphs(painter, ui::kHelpBoxText, row.details, ui::kHelpBoxTextWidth);
+            const render::Point first =
+                ui::draw_help_box(surface, painter, *(*art)->help->box, row.title, lines.size());
+            INFO(row.details << "\n" << lines.size() << " lines, the first one at " << first.y);
+            constexpr std::int32_t kFrame = 20;  // of the box above its title and below its text
+            CHECK(first.y >= kFrame);
+            CHECK(first.y + static_cast<std::int32_t>(lines.size()) * ui::kHelpBoxPitch <= ui::kScreenSize.h - kFrame);
+        }
     }
     fs::remove_all(root);
 }
