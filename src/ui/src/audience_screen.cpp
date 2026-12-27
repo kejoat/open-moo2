@@ -932,6 +932,32 @@ render::Rect AudienceScreen::entry_field(std::size_t i) const {
     return {kHeadingX, top - 1, 246, (state_.money_pick ? kMoneyEntryPitch : kEntryPitch) + 1};
 }
 
+// The rectangle the letters of entry `i` fill: a text is drawn on a small picture and its edges are looked up there.
+render::Rect AudienceScreen::entry_words(std::size_t i) const {
+    const AudienceMenuText* sub = menu_text(*art_, state_);
+    const std::string& text = sub != nullptr ? sub->entries.at(i) : art_->entries.at(i);
+    const render::TextStyle style = style_of(colours_of(1, 1));
+    const render::Size room{render::text_width(*art_->fonts, style, text) + 2,
+                            art_->fonts->faces[kHeaderFont].height + 2};
+    render::Framebuffer8 drawn(room);
+    render::draw_text(drawn, *art_->fonts, style, {0, 0}, text, nullptr);
+    std::int32_t x1 = room.w, y1 = room.h, x2 = -1, y2 = -1;
+    for (std::int32_t y = 0; y < room.h; ++y) {
+        for (std::int32_t x = 0; x < room.w; ++x) {
+            if (drawn.at({x, y}) != 0) {
+                x1 = std::min(x1, x);
+                y1 = std::min(y1, y);
+                x2 = std::max(x2, x);
+                y2 = std::max(y2, y);
+            }
+        }
+    }
+    if (x2 < 0) {
+        return entry_field(i);  // an empty text
+    }
+    return {kHeadingX + x1, entry_top(state_, i) + y1, x2 - x1 + 1, y2 - y1 + 1};
+}
+
 // Two entries share a row: the upper one has it, as the first field of the original's table.
 std::int32_t AudienceScreen::entry_at(render::Point at) const {
     for (std::size_t i = 0; i < entry_count(); ++i) {
