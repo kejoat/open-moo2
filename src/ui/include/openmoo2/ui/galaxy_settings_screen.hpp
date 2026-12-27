@@ -29,6 +29,8 @@ public:
     GalaxySettingsScreen(std::shared_ptr<const ConsoleArt> art, std::vector<std::string> enabled, Accept accept,
                          Language language = Language::english);
     [[nodiscard]] std::string_view name() const noexcept override { return "galaxy-settings"; }
+    // The line Space changes.
+    [[nodiscard]] std::optional<std::size_t> stepped_line() const override { return cursor_; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;

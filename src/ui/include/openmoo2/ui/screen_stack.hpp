@@ -10,6 +10,7 @@
 #include <initializer_list>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -82,6 +83,11 @@ public:
     // screen with places (Screen::mark_fields) shows the mark, the next ones move it and press. The mouse takes it
     // away. While `on` is false the mark is not shown and gets no key (a guide holds the keys).
     void allow_mark(bool on) noexcept { mark_allowed_ = on; }
+    // Enter and Space press only what has stood there for kMarkRestTicks (Remake): a second quick press, meant for what
+    // was there before, does nothing. rest_keys(): something above the screens has just taken such a press.
+    // next_key_counts(): the next event is the program's own (a guide) and counts at once.
+    void rest_keys() noexcept { rest_.begin(ticks_); }
+    void next_key_counts() noexcept { counts_ = true; }
     // Called with the pixel of the picture a key is about to click (its sound).
     void on_mark_press(std::function<void(render::Point)> told) { mark_press_ = std::move(told); }
     // Whether the player goes by keys now, and the marked place of the top screen in that screen's coordinates.
@@ -182,6 +188,37 @@ private:
     void move_mark(MarkStep step);               // to the next place; a long list scrolls at its last line
     void turn_list(Key key, MarkFields fields);  // Page Up, Page Down, Home and End in a long list
     void mark_place(const MarkFields& fields, std::size_t place);
+    // What the top screen shows, as far as the keys are concerned.
+    struct Sight {
+        std::uint64_t window = 0;  // counts the changes of the top screen
+        std::string name{};
+        std::int64_t page = 0;
+        std::uint32_t forgotten = 0;
+        bool text = false;
+        bool places = false;
+        bool anywhere = false;
+        [[nodiscard]] bool operator==(const Sight&) const = default;
+    };
+    // The same with all that a press itself may change.
+    struct Pressed {
+        Sight sight{};
+        std::vector<render::Rect> places{};
+        std::vector<std::int64_t> names{};
+        std::optional<std::size_t> mark{};
+        std::optional<std::size_t> line{};
+        std::optional<render::Rect> step{};  // the marked place, when it is one of MarkFields::steps
+        [[nodiscard]] bool operator==(const Pressed&) const = default;
+    };
+    [[nodiscard]] MarkFields fields_now() const;  // none while the mark is not allowed
+    [[nodiscard]] Sight sight_of(const MarkFields& fields) const;
+    [[nodiscard]] Pressed what_is_pressed() const;
+    void window_changed() noexcept;  // another screen is on top
+    // Begins the rest when the top screen shows something else. `ask`: its places are asked for anew, else what
+    // follow_mark() has seen of them counts.
+    void look_again(bool ask = true);
+    void begin_rest() noexcept;
+    void press(const InputEvent& event);  // Enter or Space, if it can be meant for what stands there
+    void pass_on(const InputEvent& event);
     void follow_mark();               // the top screen hears where the mark stands
     void point_at(render::Point at);  // it hears of a pointer there, moved by no hand
     [[nodiscard]] render::Point shown_at(render::Point at) const noexcept;  // the other way of unzoomed()
@@ -192,7 +229,14 @@ private:
     const Screen* told_ = nullptr;  // the screen that has heard of the mark, and where; never read through
     render::Point told_at_{};
     std::optional<std::int64_t> told_name_{};  // and what stands there
-    std::int64_t deaf_until_ = 0;              // the tick from which Enter presses the mark (kMarkRestTicks)
+    bool moving_ = false;                      // the mark goes where the player takes it
+    PressRest rest_{};                         // how long Enter and Space press nothing
+    bool counts_ = false;                      // next_key_counts()
+    std::uint64_t window_ = 0;                 // Sight::window
+    Sight seen_{};
+    bool places_now_ = false;  // Sight::places and Sight::anywhere as they were asked for last
+    bool anywhere_now_ = false;
+    std::optional<Key> steps_{};  // the key that may be pressed again at once (Screen::stepped_line)
     std::function<void(render::Point)> mark_press_{};
     [[nodiscard]] bool original() const { return original_keys_ && original_keys_(); }
     void click_at_pointer(InputEvent event);  // press and release for the screen on top

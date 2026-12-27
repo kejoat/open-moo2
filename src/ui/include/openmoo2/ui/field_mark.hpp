@@ -3,6 +3,7 @@
 #pragma once
 // Playing without a mouse (Remake, docs/design/play-without-mouse.md): the places of a window a mark can stand on, the
 // way from one to the next, and the mark itself. The screen stack moves it and presses; a window only names its places.
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -40,9 +41,17 @@ struct MarkFields {
     std::int32_t lines = 0;  // so many lines are in sight, a page
     bool anywhere = false;   // no places, a click wherever it is goes on: Enter, Space and Escape do that
 
+    // Places a player presses several times in a row (an arrow that turns pages, a value that goes round): the only
+    // ones where a second press counts at once. After every other press the stack lets the keys rest.
+    std::vector<render::Rect> steps{};
+
     // A place of the list, and a button with its position as the name (names of entries are never negative).
     void add(const render::Rect& place, std::int64_t name);
     void add_button(const render::Rect& place);
+    [[nodiscard]] static std::int64_t button_name(const render::Rect& place) noexcept {
+        return -1 - (std::int64_t{place.y} * 65536 + place.x);
+    }
+    void add_step(const render::Rect& place);  // such a button that is one of `steps`
     [[nodiscard]] bool in_list(std::size_t place) const noexcept;
     // The place with this name.
     [[nodiscard]] std::optional<std::size_t> named(std::int64_t name) const noexcept;
@@ -67,6 +76,35 @@ struct MarkFields {
 // Ticks of the screen clock: a window that has just come up does not take the Enter that was meant for the one before;
 // every such press begins them anew.
 inline constexpr std::int32_t kMarkRestTicks = 20;
+
+// Whether a press can be meant for what stands there now. All times are ticks of one clock.
+class PressRest {
+public:
+    // Something else has come up: no other key ends this rest early.
+    constexpr void begin(std::int64_t now) noexcept {
+        deaf_ = fresh_ = now + kMarkRestTicks;
+        same_ = false;
+    }
+    // A press that must not count twice; an arrow ends this rest. `same`: what stands there is known to be the same, so
+    // whoever goes on pressing gets a press per rest time.
+    constexpr void pressed(std::int64_t now, bool same = false) noexcept {
+        deaf_ = now + kMarkRestTicks;
+        same_ = same;
+    }
+    // The player goes on with another key: only what has just come up still rests.
+    constexpr void moved() noexcept { deaf_ = std::min(deaf_, fresh_); }
+    // Asked at a press; one that comes too soon begins the rest anew.
+    [[nodiscard]] constexpr bool too_soon(std::int64_t now) noexcept {
+        const bool soon = now < deaf_;
+        deaf_ = soon && !same_ ? now + kMarkRestTicks : deaf_;
+        return soon;
+    }
+
+private:
+    std::int64_t fresh_ = 0;
+    std::int64_t deaf_ = 0;
+    bool same_ = false;
+};
 
 inline constexpr std::int32_t kMarkReach = 3;  // so many pixels the mark takes outside of its place
 

@@ -270,6 +270,8 @@ public:
     AudienceScreen(sim::AudienceView view, std::shared_ptr<const AudienceArt> art);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "audience"; }
+    // The entrance ends by itself.
+    [[nodiscard]] std::int64_t shown_page() const override { return entrance_runs() ? 1 : state_.closing ? 2 : 0; }
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
     void renewed() override;  // the question about a system, after the fade-out

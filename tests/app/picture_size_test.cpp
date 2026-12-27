@@ -664,7 +664,7 @@ TEST_CASE("picture size: after a fade the new screen hears once where the pointe
     app::PointerNews news;
     CHECK_FALSE(news.tell(stack, {500, 300}));  // nothing has changed
     ui::InputEvent open;
-    open.key = ui::Key::enter;
+    open.key = ui::Key::escape;
     stack.handle(open);
     REQUIRE(stack.fading());
     news.size_changed();
@@ -755,6 +755,12 @@ struct PageOverMap {
         e.type = type;
         e.pos = now->pointed(hand);
         stack.handle(e);
+    }
+    // The page has stood there long enough for Enter and Space.
+    void look() {
+        for (int n = 0; n < ui::kMarkRestTicks; ++n) {
+            stack.tick();
+        }
     }
     void press(ui::Key key) {
         ui::InputEvent e;
@@ -872,6 +878,7 @@ TEST_CASE("picture size: the line chosen with the keys stays while the pointer r
             f.press(ui::Key::down);
         }
         std::set<int> seen;
+        f.look();
         for (std::size_t n = 0; n < f.row.row().choices.size(); ++n) {
             f.press(ui::Key::space);
             seen.insert(f.told.picture_size);
@@ -887,6 +894,7 @@ TEST_CASE("picture size: the line chosen with the keys stays while the pointer r
         while (away.focus() != "picture_size") {
             away.press(ui::Key::down);
         }
+        away.look();
         away.press(ui::Key::space);
         CHECK(away.page->frame_x() == ui::frame_left(away.stack.box_scale().picture.w, 0));
         CHECK(away.page->frame_y() == ui::frame_top(away.stack.box_scale().picture.h, 0));

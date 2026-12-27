@@ -146,6 +146,11 @@ std::optional<std::size_t> TurnSummaryScreen::row_at(render::Point at) const {
 // Pages back or forth, stopping at the ends.
 void TurnSummaryScreen::turn_page(int step) {
     page_ = std::clamp(page_ + step, 0, pages() - 1);
+    // The arrow is gone on the last page that way: its mark goes to the other one, never to CLOSE.
+    if (page_ == (step > 0 ? pages() - 1 : 0) && pages() > 1 &&
+        marked_name() == MarkFields::button_name(step > 0 ? kDownField : kUpField)) {
+        set_marked(0, MarkFields::button_name(step > 0 ? kUpField : kDownField));
+    }
     OPENMOO2_LOG_DEBUG("ui", "turn summary: page {} of {}", page_ + 1, pages());
 }
 
@@ -189,11 +194,11 @@ MarkFields TurnSummaryScreen::mark_fields() const {
     }
     if (page_ > 0) {
         out.page_up = kUpField;
-        out.add_button(kUpField);
+        out.add_step(kUpField);
     }
     if (page_ + 1 < pages()) {
         out.page_down = kDownField;
-        out.add_button(kDownField);
+        out.add_step(kDownField);
     }
     out.add_button(kCloseField);
     return out;

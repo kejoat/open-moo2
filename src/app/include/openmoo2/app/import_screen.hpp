@@ -84,6 +84,8 @@ public:
     ImportScreen(ImportFlow& flow, Language language, ImportScreenHost host);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "import"; }
+    // The import comes to its end by itself.
+    [[nodiscard]] std::int64_t shown_page() const override { return static_cast<std::int64_t>(view_.phase); }
     // True while a copy is being looked at or the list is being searched (the Stop button is shown).
     [[nodiscard]] bool checking() const noexcept { return view_.searching || !view_.busy.empty(); }
     ui::Transition handle(const ui::InputEvent& event) override;

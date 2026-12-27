@@ -62,6 +62,8 @@ public:
     BuildListsScreen(BuildListsArt art, std::vector<BuildList> lists, Place place, Hooks hooks);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "build-lists"; }
+    // The line Space changes.
+    [[nodiscard]] std::optional<std::size_t> stepped_line() const override { return selected_; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
@@ -151,6 +153,8 @@ public:
     BuildTargetsScreen(BuildListsArt art, std::string list_name, std::vector<Colony> colonies, Done done);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "build-targets"; }
+    // The line Space changes.
+    [[nodiscard]] std::optional<std::size_t> stepped_line() const override { return focus_; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;

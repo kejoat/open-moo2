@@ -837,6 +837,7 @@ void ColoniesListScreen::enter_again() {
     refresh();
     state_.order = colonies_list_order(view_, art_->texts, state_.sort);
     state_.first = scroll_->first(state_.order.size(), layout_.rows());
+    list_sorted();  // the mark goes along with its colony
 }
 
 // Takes new rows: the order, the scroll position and the selected colony stay (the original draws the list from the

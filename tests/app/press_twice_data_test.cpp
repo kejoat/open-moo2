@@ -1,0 +1,597 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Data-gated: no second quick Enter does something the first one has not announced (#1412, #1420, #1441,
+// docs/design/play-without-mouse.md), in every window of the Remake that a walk through the running program reaches.
+//
+// The walk begins at the main menu, on the map of a game, at the windows after a turn, at the questions of a turn with
+// battles and at a council. In every window it goes to each place with keys, or takes the window's own keys, and plays
+// the same moment several times: once with one Enter, then with a second one so many milliseconds later. Both must
+// leave the same picture, the same windows and the same game. Exceptions are only what may be pressed several times in
+// a row (MarkFields::steps, Screen::stepped_line). Every window found on the way is walked through as well.
+//
+// Needs MOO2_LBX_DIR; OPENMOO2_BATTLE_SAVE_CASES, OPENMOO2_COUNCIL_TURN_CASES and OPENMOO2_TURN_WINDOW_CASES
+// (battle_save_data_test.cpp, council_turn_data_test.cpp, turn_windows_data_test.cpp) name the saves of a running game.
+// Prints the windows it has reached.
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <deque>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../test_tmp.hpp"
+#include "battle_play.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/comforts.hpp"
+#include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/menus.hpp"
+#include "openmoo2/app/settings_host.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/surface.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+using ui::Key;
+
+namespace {
+
+constexpr int kSettle = 45;  // ticks: fades and the rest of the keys are over
+constexpr int ticks_of(int milliseconds) {
+    return milliseconds * ui::ScreenStack::kTicksPerSecond / 1000;
+}
+
+// One input of a walk: a key, or a click where a window has no keys yet.
+struct Step {
+    Key key = Key::enter;
+    char letter = 0;
+    std::uint8_t number = 0;
+    bool shift = false;
+    std::optional<render::Point> click{};
+    std::optional<std::size_t> place{};  // Enter on this place of the window
+    [[nodiscard]] std::string words() const {
+        if (click) {
+            return std::to_string(click->x) + "," + std::to_string(click->y);
+        }
+        if (place) {
+            return "#" + std::to_string(*place);
+        }
+        if (number != 0) {
+            return "F" + std::to_string(number);
+        }
+        return letter != 0             ? std::string{shift ? "shift+" : ""} + letter
+               : key == Key::enter     ? "enter"
+               : key == Key::space     ? "space"
+               : key == Key::escape    ? "escape"
+               : key == Key::down      ? "down"
+               : key == Key::page_down ? "page_down"
+                                       : "key";
+    }
+};
+
+enum class Start : std::uint8_t { menu, map, windows, turn, council, report };
+
+// Where a walk begins, and what is pressed until the window stands there.
+struct Way {
+    Start start = Start::menu;
+    std::size_t number = 0;  // the case of the list
+    std::vector<Step> steps{};
+};
+
+struct Files {
+    std::string data;
+    std::shared_ptr<const content::GameRules> rules;
+    std::vector<test::Case> battles;
+    std::vector<test::Case> councils;
+    std::vector<test::Case> reports;  // one way to each window of the turn, its clicks in `start`
+    fs::path folder;
+};
+
+// The program as its main loop runs it, without a window.
+struct World {
+    app::Options options{};
+    app::Session session{};
+    app::GameMenuHost game{};
+    app::SettingsHost pages{};
+    ui::ScreenStack stack{};
+    ComfortSettings settings{};
+    std::unique_ptr<app::Comforts> comforts{};
+    fs::path folder{};
+
+    ~World() {
+        std::error_code ignored;
+        fs::remove_all(folder, ignored);
+    }
+    World(const World&) = delete;
+    World& operator=(const World&) = delete;
+    World(World&&) = delete;
+    World& operator=(World&&) = delete;
+    World(const Files& files, const Way& way) {
+        options.headless = true;
+        options.data_dir = files.data;
+        options.seed = 7;
+        session.rules = files.rules;
+        session.game_mode = save::SidecarMode::modern;
+        session.program_mode = save::SidecarMode::modern;
+        session.language_chosen = true;
+        session.comforts = ComfortFeatures{};
+        static int made = 0;  // what one of them saves another one must not find
+        folder = files.folder / std::to_string(++made);
+        fs::create_directories(folder);
+        session.save_dir = folder;
+        app::install_settings_pages(session, pages, game, false);
+        session.game_menu = [this] {
+            auto menu = app::open_game_menu(options, session, game);
+            REQUIRE(menu.has_value());
+            return ui::Transition::push(std::move(*menu));
+        };
+        stack.set_fade_speed(0);
+        comforts = std::make_unique<app::Comforts>(options, session, stack, settings);
+        begin(files, way);
+        run(kSettle);
+        for (const Step& step : way.steps) {
+            give(step);
+            run(kSettle);
+        }
+    }
+    void run(int ticks) {
+        for (int n = 0; n < ticks && !stack.finished(); ++n) {
+            stack.tick();
+        }
+    }
+    void press(Key key, char letter = 0, std::uint8_t number = 0, bool shift = false) {
+        if (stack.finished()) {
+            return;
+        }
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::key_down;
+        e.key = letter != 0 ? Key::character : number != 0 ? Key::function : key;
+        e.character = letter;
+        e.number = number;
+        e.shift = shift;
+        if (!comforts->key(e)) {
+            stack.handle(e);
+        }
+    }
+    // The mark on a place, as with Tab.
+    void go_to(std::size_t place) {
+        const std::size_t count = stack.top()->mark_fields().places.size();
+        for (std::size_t n = 0; n <= count && (!stack.marked_place() || stack.top()->marked() != place); ++n) {
+            press(Key::tab);
+        }
+    }
+    void click(render::Point at) {
+        ui::InputEvent e;
+        e.pos = at;
+        e.button = ui::MouseButton::left;
+        for (const auto type :
+             {ui::InputEvent::Type::mouse_move, ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            e.type = type;
+            stack.handle(e);
+        }
+    }
+    void ready(const Step& step) {
+        if (step.place && !stack.finished()) {
+            go_to(*step.place);
+            run(kSettle);
+        }
+    }
+    void give(const Step& step) {
+        ready(step);
+        if (step.click) {
+            click(*step.click);
+        } else {
+            press(step.key, step.letter, step.number, step.shift);
+        }
+    }
+
+private:
+    void open(const fs::path& save) {
+        options.load = content::to_utf8(save);
+        auto map = app::open_galaxy_map(options, session);
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map);
+        stack.push(std::move(*map));
+        session.in_game = true;
+        // The question about forgotten orders comes with T alone, not between the clicks of a case.
+        session.comforts.turn_warning = false;
+    }
+    void begin(const Files& files, const Way& way) {
+        switch (way.start) {
+            case Start::menu: {
+                auto menu = app::open_main_menu(options, session);
+                REQUIRE(menu.has_value());
+                stack.push(std::move(*menu));
+                break;
+            }
+            case Start::map:
+                open(files.battles.at(way.number).save);
+                break;
+            case Start::windows:
+                open(files.battles.at(way.number).save);
+                put_windows();
+                break;
+            case Start::turn: {
+                const test::Case& c = files.battles.at(way.number);
+                open(c.save);
+                for (const render::Point p : c.start) {
+                    run(60);
+                    click(p);
+                }
+                run(120);
+                break;
+            }
+            case Start::report: {
+                const test::Case& c = files.reports.at(way.number);
+                open(c.save);
+                run(120);
+                for (const render::Point p : c.start) {
+                    click(p);
+                    run(120);
+                }
+                break;
+            }
+            case Start::council: {
+                const test::Case& c = files.councils.at(way.number);
+                open(c.save);
+                run(5);
+                click({578, 453});
+                std::size_t next = 0;
+                int fought = 0;
+                for (int n = 0; n < 400 && stack.top()->name() != "council"; ++n) {
+                    run(60);
+                    const std::string_view name = stack.top()->name();
+                    if (name == "tactical") {
+                        if (fought++ % 60 == 2) {
+                            click({300, 373});  // AUTO
+                        }
+                    } else if (name == "ground-combat" || name == "science") {
+                        click({320, 240});
+                    } else if (name != "council" && name != "turn-battles" && next < c.start.size()) {
+                        click(c.start[next++]);
+                    }
+                }
+                break;
+            }
+        }
+    }
+    // News, reports, the summary and the words of another empire, as the end of a turn leaves them.
+    void put_windows() {
+        constexpr int kMessageToMe = 0x657, kEliminated = 0x24, kGreeting = 1;
+        auto next = *session.save;
+        auto state = save::to_turn_state(next, "windows");
+        REQUIRE(state);
+        for (int e = 0; e < state->num_players; ++e) {
+            if (e != session.viewer && state->players.u8(e, kEliminated) == 0) {
+                state->players.w8(e, kMessageToMe + session.viewer, kGreeting);
+                break;
+            }
+        }
+        state->reports_done = 0;
+        REQUIRE_FALSE(save::apply_turn_state(next, *state));
+        session.save = std::make_shared<const save::SaveFile>(std::move(next));
+        session.pending_news = {{.kind = 1, .intro = "Good evening", .text = "Something happened"},
+                                {.kind = 2, .intro = "And", .text = "something else"}};
+        session.pending_reports = {"The first report", "The second report"};
+        session.pending_summary = true;
+        auto map = app::build_galaxy_map(session, "windows");
+        REQUIRE(map);
+        app::arm_research_prompt(session, **map);
+        stack.request(ui::Transition::restart(std::move(*map)));
+    }
+};
+
+// The first line of each window in the list of turn_windows_data_test.cpp: its save and the clicks that lead there.
+std::vector<test::Case> read_reports(const fs::path& file) {
+    std::ifstream in(file);
+    REQUIRE(in);
+    std::set<std::string> screens;
+    std::vector<test::Case> out;
+    for (std::string line; std::getline(in, line);) {
+        std::istringstream words(line);
+        std::string screen, save, picture;
+        if (!(words >> screen >> save >> picture) || screen[0] == '#' || !screens.insert(screen).second) {
+            continue;
+        }
+        test::Case c{.save = content::from_utf8(save), .start = {}, .clicks = {}};
+        for (std::string word; words >> word;) {
+            if (word.starts_with("clicks=")) {
+                std::istringstream list(word.substr(7));
+                char between = 0;
+                for (render::Point p; list >> p.x >> between >> p.y; list >> between) {
+                    c.start.push_back(p);
+                }
+            }
+        }
+        out.push_back(std::move(c));
+    }
+    return out;
+}
+
+// What is left of a moment: the windows, the picture with its colours, the orders and the date.
+struct Left {
+    std::string windows{};
+    std::size_t picture = 0;
+    std::size_t orders = 0;
+    std::uint32_t date = 0;
+    bool operator==(const Left&) const = default;
+};
+
+Left what_is_left(World& w) {
+    Left out;
+    if (w.stack.finished()) {
+        out.windows = "(closed)";
+        return out;
+    }
+    for (const std::string_view name : w.stack.names()) {
+        out.windows += std::string{name} + " ";
+    }
+    ui::InputEvent hand;  // takes the mark away: a second Enter may show it
+    hand.type = ui::InputEvent::Type::mouse_move;
+    hand.pos = {639, 479};
+    w.stack.handle(hand);
+    w.stack.tick();
+    ui::Surface surface;
+    w.stack.draw(surface);
+    const auto pixels = surface.pixels().pixels();
+    std::string bytes(pixels.begin(), pixels.end());
+    for (const auto& c : surface.rgb_palette().colors) {
+        bytes += {static_cast<char>(c.r), static_cast<char>(c.g), static_cast<char>(c.b)};
+    }
+    out.picture = std::hash<std::string>{}(bytes);
+    for (const std::string& line : w.session.journal) {
+        out.orders = out.orders * 31 + std::hash<std::string>{}(line);
+    }
+    out.date = w.session.save ? w.session.save->header.stardate_x10 : 0U;
+    return out;
+}
+
+// The window on top as the walk tells one from another.
+std::string sight(ui::ScreenStack& stack) {
+    const ui::Screen& top = *stack.top();
+    const ui::MarkFields fields = top.mark_fields();
+    const bool races = top.name() == "race-select";  // the pictures of an own race stand in the same window
+    return std::string{top.name()} + (top.takes_text() ? " text" : "") + (fields.anywhere ? " anywhere" : "") +
+           (fields.places.empty() ? "" : " places") + (races ? std::to_string(fields.places.size()) : "") +
+           (stack.size() > 1 ? " over " + std::string{stack.under()->name()} : "");
+}
+
+// The keys a window without places, or beside its places, may take: what leads on is tried, the rest does nothing.
+std::vector<Step> own_keys(std::string_view name) {
+    static const std::map<std::string_view, std::string_view> kLetters{{"main-menu", "clnmhao"},
+                                                                       {"galaxy-map", "cpflrisgdmjbvhtu"},
+                                                                       {"game-menu", "slnqgupci"},
+                                                                       {"colonies-list", "qm"},
+                                                                       {"planets-list", "co"},
+                                                                       {"fleets", "sarl"},
+                                                                       {"leaders", "pdhs"},
+                                                                       {"races", "ardi"},
+                                                                       {"colony", "balq"},
+                                                                       {"build", "erdbq"},
+                                                                       {"ship-design", "bla"},
+                                                                       {"tactical", "coasbrwdt"},
+                                                                       {"options", "gupci"},
+                                                                       {"rules", "ge"},
+                                                                       {"notes", "en"},
+                                                                       {"build-lists", "ne"},
+                                                                       {"star-system-popup", "b"},
+                                                                       {"fleet-panel", "aleo"},
+                                                                       {"game-options", "gupci"},
+                                                                       {"leader-offer", "hr"},
+                                                                       {"info", ""},
+                                                                       {"multiplayer-setup", "hs"}};
+    std::vector<Step> out{{.key = Key::enter}, {.key = Key::space}, {.key = Key::escape}};
+    if (const auto it = kLetters.find(name); it != kLetters.end()) {
+        for (const char c : it->second) {
+            out.push_back({.letter = c});
+        }
+    }
+    if (name == "galaxy-map" || name == "colony" || name == "tactical") {
+        out.push_back({.number = 1});
+        out.push_back({.number = 5});
+        out.push_back({.number = 9});
+    }
+    if (name == "galaxy-map") {
+        out.push_back({.letter = 't', .shift = true});
+        for (const std::int32_t y : {90, 160, 230, 300, 370}) {  // stars and fleets, wherever they are
+            for (const std::int32_t x : {60, 130, 200, 270, 340, 410, 480}) {
+                out.push_back({.click = render::Point{x, y}});
+            }
+        }
+        for (const std::int32_t y : {60, 125, 195, 255, 320, 385}) {  // the boxes of the panel
+            out.push_back({.click = render::Point{580, y}});
+        }
+    }
+    return out;
+}
+
+// At most so many places of one window, spread over it: a list has the same in every line.
+std::vector<std::size_t> some_places(std::size_t count) {
+    constexpr std::size_t kMost = 12;
+    std::vector<std::size_t> out;
+    for (std::size_t i = 0; i < std::min(count, kMost); ++i) {
+        out.push_back(count <= kMost ? i : i < kMost / 2 ? i : count - kMost + i);
+    }
+    return out;
+}
+
+bool may_step(const ui::Screen& top, const ui::MarkFields& fields) {
+    if (fields.places.empty()) {
+        return top.stepped_line().has_value();
+    }
+    const std::size_t at = std::min(top.marked().value_or(0), fields.places.size() - 1);
+    return std::ranges::find(fields.steps, fields.places[at]) != fields.steps.end();
+}
+
+}  // namespace
+
+TEST_CASE("press twice: a second quick Enter does nothing new in any window (needs MOO2_LBX_DIR)",
+          "[app][mark][data][press-twice]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string battles = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    const std::string councils = content::environment_variable("OPENMOO2_COUNCIL_TURN_CASES");
+    const std::string reports = content::environment_variable("OPENMOO2_TURN_WINDOW_CASES");
+    if (dir.empty() || battles.empty() || councils.empty() || reports.empty()) {
+        SKIP("MOO2_LBX_DIR, OPENMOO2_BATTLE_SAVE_CASES, _COUNCIL_TURN_CASES or _TURN_WINDOW_CASES is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    Files files{.data = dir,
+                .rules = std::make_shared<const content::GameRules>(std::move(*loaded)),
+                .battles = test::read_cases(content::from_utf8(battles)),
+                .councils = test::read_cases(content::from_utf8(councils)),
+                .reports = read_reports(content::from_utf8(reports)),
+                .folder = test::unique_root("openmoo2-press-twice")};
+    for (test::Case& c : files.councils) {  // its clicks come after TURN
+        c.start = std::exchange(c.clicks, {});
+    }
+    fs::create_directories(files.folder);
+
+    // Milliseconds after the first Enter; the rest time is a third of a second.
+    constexpr std::array<int, 4> kLate{0, 150, 316, 500};
+    std::deque<Way> open{
+        {.start = Start::menu}, {.start = Start::map, .number = 1}, {.start = Start::windows, .number = 1}};
+    for (std::size_t n = 0; n < files.battles.size(); ++n) {
+        open.push_back({.start = Start::turn, .number = n});
+    }
+    open.push_back({.start = Start::council});
+    for (std::size_t n = 0; n < files.reports.size(); ++n) {
+        open.push_back({.start = Start::report, .number = n});
+    }
+    std::set<std::string> known;
+    std::set<std::string> queued;
+    std::map<std::string, int> played;
+    int moving = 0;
+    std::set<std::string> reached;
+    std::set<std::string> stepping;
+    int presses = 0;
+    int slow_counted = 0;
+    const auto begun = std::chrono::steady_clock::now();
+    while (!open.empty()) {
+        const Way way = open.front();
+        open.pop_front();
+        World first(files, way);
+        if (first.stack.finished()) {
+            continue;
+        }
+        const std::string here = sight(first.stack);
+        if (!known.insert(here).second) {
+            continue;
+        }
+        std::string path;
+        for (const Step& s : way.steps) {
+            path += " " + s.words();
+        }
+        INFO("window '" << here << "', start " << static_cast<int>(way.start) << " case " << way.number << ", keys"
+                        << path);
+        const std::string name{first.stack.top()->name()};
+        reached.insert(name);
+        std::vector<Step> steps = own_keys(name);
+        if (const std::size_t count = first.stack.top()->mark_fields().places.size();
+            count > 0 && !first.stack.top()->takes_text()) {
+            std::erase_if(steps, [](const Step& s) { return s.letter == 0 && s.number == 0 && s.key != Key::escape; });
+            for (const std::size_t place : some_places(count)) {
+                steps.push_back({.place = place});
+            }
+        }
+        for (const Step& step : steps) {
+            Way next = way;
+            next.steps.push_back(step);
+            const bool enters =
+                step.place || (!step.click && step.letter == 0 && step.number == 0 && step.key != Key::escape);
+            bool steps_on = false;
+            bool typed = false;
+            std::string at_once;
+            std::string there;
+            // The moment played from the start: the first press and, so many milliseconds later, an Enter.
+            const auto play = [&](std::optional<int> late, Key again = Key::enter) {
+                World w(files, way);
+                w.ready(step);
+                const ui::Screen& top = *w.stack.top();
+                steps_on = enters && may_step(top, top.mark_fields());
+                typed = step.key == Key::space && top.takes_text();
+                if (step.click) {
+                    w.click(*step.click);
+                } else {
+                    w.press(step.key, step.letter, step.number, step.shift);
+                }
+                at_once = w.stack.finished() ? std::string{} : std::string{w.stack.top()->name()};
+                const int pause = late ? ticks_of(*late) : 0;
+                w.run(pause);
+                if (late) {
+                    w.press(again);
+                }
+                w.run(ticks_of(500) - pause + kSettle);
+                there = w.stack.finished() ? std::string{} : sight(w.stack);
+                return what_is_left(w);
+            };
+            const Left one = play(std::nullopt);
+            if (!there.empty() && way.steps.size() < 7 && queued.insert(there).second) {
+                open.push_back(next);
+            }
+            if (steps_on) {
+                stepping.insert(name);
+                continue;
+            }
+            // A blank in a name is no press, a key that opens nothing has announced nothing, and a list leads to the
+            // same window from every line.
+            if (typed || (!enters && at_once == name) || ++played[here + " > " + there] > (enters ? 3 : 1)) {
+                continue;
+            }
+            // After a click or a letter the second press may show the mark, and the window lights what it stands on: as
+            // Tab does.
+            const Left marked = !enters && there.find(" places") != std::string::npos ? play(150, Key::tab) : one;
+            for (const int late : kLate) {
+                const Left two = play(late);
+                if (late > 334) {  // now it is a press of its own again
+                    slow_counted += two == one ? 0 : 1;
+                    continue;
+                }
+                ++presses;
+                INFO("after " << step.words() << " a second Enter " << late << " ms later");
+                CHECK(two.windows == one.windows);
+                CHECK(two.orders == one.orders);
+                CHECK(two.date == one.date);
+                if (two.picture != one.picture && two.picture != marked.picture) {
+                    // Some pictures are never the same twice (a battle under a box): then one press differs, too.
+                    const bool moves = play(std::nullopt).picture != one.picture ||
+                                       play(std::nullopt).picture != one.picture ||
+                                       play(std::nullopt).picture != one.picture;
+                    moving += moves ? 1 : 0;
+                    CHECK(moves);
+                }
+            }
+        }
+    }
+    std::string list;
+    for (const std::string& name : reached) {
+        list += " " + name;
+    }
+    std::string quick;
+    for (const std::string& name : stepping) {
+        quick += " " + name;
+    }
+    const auto seconds =
+        std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - begun).count();
+    std::printf(
+        "press twice: %zu windows reached:%s\n%d second presses (%d over a picture that moves), %d slow ones that "
+        "counted; stepping:%s\n%lld s\n",
+        reached.size(), list.c_str(), presses, moving, slow_counted, quick.c_str(), static_cast<long long>(seconds));
+    CHECK(reached.size() >= 60);
+    CHECK(slow_counted > 0);
+}

@@ -816,6 +816,7 @@ MarkFields RacesScreen::mark_fields() const {
         const render::Rect on = races_page_button(1, state_.places);
         out.page_up = state_.page > 0 ? std::optional{back} : std::nullopt;
         out.page_down = state_.page + 1 < pages ? std::optional{on} : std::nullopt;
+        out.steps = {back, on};
     }
     return out;
 }

@@ -253,10 +253,19 @@ public:
     // The places the keyboard can go to and press now (Remake, docs/design/play-without-mouse.md). The stack takes
     // the arrows, Tab, Enter and Space for them; a screen without places gets every key itself.
     [[nodiscard]] virtual MarkFields mark_fields() const { return {}; }
+    // Which of its pages a window shows: a question inside it, the next scene, another list. Another number tells the
+    // stack that Enter would do something else now, so it rests first (docs/design/play-without-mouse.md). Not needed
+    // where mark_fields() or takes_text() changes with the page.
+    [[nodiscard]] virtual std::int64_t shown_page() const { return 0; }
+    // For a window without places: the line that Space or Enter changes step by step. While it stays the same, the same
+    // key counts again at once; none (the default) = the window does not say, and every second press has to wait.
+    [[nodiscard]] virtual std::optional<std::size_t> stepped_line() const { return std::nullopt; }
     // By the screen stack: the place the mark stood on last; it is there again when a box over this screen has
     // closed.
     [[nodiscard]] std::optional<std::size_t> marked() const noexcept { return marked_; }
     [[nodiscard]] std::optional<std::int64_t> marked_name() const noexcept { return marked_name_; }
+    // Counts the calls of forget_mark(): the same place stands for something else after each.
+    [[nodiscard]] std::uint32_t marks_forgotten() const noexcept { return marks_forgotten_; }
     void set_marked(std::size_t place, std::optional<std::int64_t> name = {}) noexcept {
         marked_ = place;
         marked_name_ = name;
@@ -454,6 +463,7 @@ protected:
     void forget_mark() noexcept {
         marked_.reset();
         marked_name_.reset();
+        ++marks_forgotten_;
     }
     // The list has another order now: the mark stays with its entry, and the list scrolls to it.
     void list_sorted() noexcept { sorted_ = true; }
@@ -469,6 +479,7 @@ protected:
 private:
     std::optional<std::size_t> marked_{};
     std::optional<std::int64_t> marked_name_{};  // MarkFields::names
+    std::uint32_t marks_forgotten_ = 0;
     bool sorted_ = false;
     bool system_pointer_ = false;
     std::optional<LiveBox> box_above_{};

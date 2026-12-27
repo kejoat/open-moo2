@@ -222,6 +222,14 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     // The ships in sight, the buttons, and the stars while a click on one does something.
     [[nodiscard]] MarkFields mark_fields() const override;
+    // A star means something else in each mode, and once the first star of a relocation is picked.
+    [[nodiscard]] std::int64_t shown_page() const override {
+        return static_cast<std::int64_t>(state_.mode) * 65536 + state_.relocate_from;
+    }
+    // While relocations are ordered a right click on the map ends one, or the mode: it explains nothing.
+    [[nodiscard]] bool left_by_right_click(render::Point at) const override {
+        return state_.mode == FleetsMode::relocate && kFleetsMapBox.contains(at);
+    }
     std::int32_t scroll_list(std::int32_t lines) override;
     Transition tick() override;
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override {

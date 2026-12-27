@@ -72,6 +72,8 @@ public:
                    SettingsList list);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "settings"; }
+    // The line Space changes.
+    [[nodiscard]] std::optional<std::size_t> stepped_line() const override { return focus_; }
     // It stands in the place of the menu it was opened from, as the original's own settings page.
     [[nodiscard]] bool takes_menu_place() const noexcept override { return true; }
     [[nodiscard]] bool gives_place() const noexcept override { return list_.menu; }

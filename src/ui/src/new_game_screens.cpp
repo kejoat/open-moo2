@@ -924,6 +924,7 @@ MarkFields NewGameOptionsScreen::mark_fields() const {
         out.places.push_back({plate.x, picture.y, plate.w, plate.y + plate.h - picture.y});
     }
     out.places.insert(out.places.end(), kOptionSwitchField.begin(), kOptionSwitchField.end());
+    out.steps = out.places;  // a press goes on to the next value
     out.places.insert(out.places.end(), kOptionButtonField.begin(), kOptionButtonField.end());
     out.first = out.places.size() - 1;
     return out;
