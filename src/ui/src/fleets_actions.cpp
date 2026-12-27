@@ -726,9 +726,12 @@ Transition FleetsScreen::click_star(std::size_t star) {
                            star, plan->blocked, plan->out_of_range, plan->refused);
         if (plan->blocked) {
             // The original names the goal in any case; the Remake does not tell a name the player does not know.
+            // Its English "to" between the two is part of the program: in other languages the Remake says it without.
+            const std::string blocked = t.h_string(kHLaneBlocked);
             const bool named = hooks_.names_unknown_star || view_.star_facts[star].known;
-            return box(FleetsHooks::Box::warning, named ? std::format("{} to {}", t.h_string(kHLaneBlocked), name)
-                                                        : std::string{t.h_string(kHLaneBlocked)});
+            return box(FleetsHooks::Box::warning, !named                 ? blocked
+                                                  : hooks_.english_joint ? std::format("{} to {}", blocked, name)
+                                                                         : std::format("{}: {}", name, blocked));
         }
         if (plan->out_of_range) {
             return box(FleetsHooks::Box::warning, view_.star_facts[star].explored ? t.format(kHOutOfRange, {name})
