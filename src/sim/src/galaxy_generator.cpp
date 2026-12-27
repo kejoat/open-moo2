@@ -268,9 +268,10 @@ constexpr std::uint64_t kDraws = 1'000'000;
 std::size_t uz(int v) {
     return static_cast<std::size_t>(v);
 }
+// C++ truncates toward zero like the original. By 0, which only changed rule tables could lead to: 0.
 std::int64_t c_div(std::int64_t a, std::int64_t b) {
-    return a / b;
-}  // C++ truncates toward zero like the original
+    return b == 0 ? 0 : a / b;
+}
 // The low 16 bits as a signed number (the original's word arithmetic).
 int s16(std::int64_t v) {
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(v & 0xFFFF));

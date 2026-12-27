@@ -50,6 +50,13 @@ Expected<LeaderRules, std::string> LeaderRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(scalar(f, "leaders.shuffle_b_range", r.shuffle_b_range, 1, 67));
     OPENMOO2_TRY(scalar(f, "leaders.offers_per_empire", r.offers_per_empire, 0, 10));
     OPENMOO2_TRY(matrix(f, "leaders.skill", r.skills, 0, 524288));
+    // The value of a skill is divided by column 4 wherever it is worked out: the turn, the battles, the screens.
+    for (std::size_t i = 0; i < r.skills.size(); ++i) {
+        if (r.skills[i][3] < 1) {
+            return Unexpected{at(*f.find("leaders.skill"), "leaders.skill") + " row " + std::to_string(i + 1) +
+                              " column 4: a skill is divided by this number, so it must be at least 1"};
+        }
+    }
     OPENMOO2_LOG_TRACE("sim", "leader rules read");
     return r;
 }
