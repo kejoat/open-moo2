@@ -420,6 +420,8 @@ TEST_CASE("tutorial box: its buttons with keys: the first key marks, the next on
     CHECK_FALSE(layer.key(key(ui::Key::space)).button);  // meant for the text before
     CHECK_FALSE(layer.key(key(ui::Key::right)).button);
     CHECK(layer.marked() == 1);
+    CHECK_FALSE(layer.key(key(ui::Key::space)).button);  // the text has just come up, an arrow changes nothing of that
+    wait();
     CHECK(layer.key(key(ui::Key::space)).button == 1);
     (void)layer.key(key(ui::Key::tab));
     CHECK(layer.marked() == 0);

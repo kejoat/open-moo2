@@ -37,6 +37,9 @@ std::size_t place_of_mark(const Screen& s, const MarkFields& fields) {
     return std::min(s.marked().value_or(fields.first), fields.places.size() - 1);
 }
 
+// Ticks between two questions for the places of a window while the player has no mark there.
+constexpr std::int64_t kLookTicks = 10;
+
 // More lines than any list has.
 constexpr std::int32_t kWholeList = 10000;
 
@@ -171,7 +174,7 @@ void ScreenStack::push(std::unique_ptr<Screen> screen) {
         below->other_opens();
     }
     screens_.push_back(std::move(screen));
-    told_ = nullptr;
+    window_changed();
     holding_ = false;
     kept_.reset();
     slide_.reset();
@@ -196,8 +199,144 @@ std::int32_t ScreenStack::fade_level() const noexcept {
     return kFadeSteps;
 }
 
-// One input: zoom and frame offsets, keys, help, buttons that act on release, then the top screen.
+// One input. In the Remake Enter and Space must be meant for what stands there now.
 void ScreenStack::handle(const InputEvent& event) {
+    if (finished() || phase_ != Phase::none) {
+        return;
+    }
+    if (clicking_ || original()) {
+        pass_on(event);
+        return;
+    }
+    if (event.type != InputEvent::Type::key_down) {
+        pass_on(event);
+        if (event.type != InputEvent::Type::mouse_move) {
+            look_again();
+        }
+        return;
+    }
+    const bool explains = mark_explains(event) && !fields_now().places.empty();
+    const Screen& top = *screens_.back();
+    const bool types =
+        (event.key == Key::space && top.takes_text()) || (event.key == Key::enter && event.shift && top.takes_lines());
+    if (!types && ((event.key == Key::enter && !explains) || event.key == Key::space)) {
+        press(event);
+        counts_ = false;
+        return;
+    }
+    counts_ = false;
+    rest_.moved();
+    steps_.reset();
+    moving_ = mark_step(event).has_value();
+    pass_on(event);
+    moving_ = false;
+    look_again();
+}
+
+// Enter and Space go on only when what they press has stood there for the rest time. That holds for every window, with
+// and without places, and for the questions inside of one.
+void ScreenStack::press(const InputEvent& event) {
+    follow_mark();
+    look_again();
+    if (finished() || phase_ != Phase::none) {
+        return;
+    }
+    const bool shows_mark = !by_keys_ && mark_presses(event) && !holding_ && !slide_ &&
+                            !screens_.back()->takes_text() && !fields_now().places.empty();
+    if (!shows_mark && !counts_ && steps_ != event.key && rest_.too_soon(ticks_)) {
+        OPENMOO2_LOG_DEBUG("ui", "screen '{}': a key pressed too soon does nothing", screens_.back()->name());
+        by_keys_ = true;
+        return;
+    }
+    steps_.reset();
+    const Pressed before = what_is_pressed();
+    pass_on(event);
+    if (finished() || original()) {
+        return;
+    }
+    look_again();
+    const Pressed after = what_is_pressed();
+    if (shows_mark || !(after.sight == before.sight)) {
+        return;  // it has its rest already
+    }
+    if (!after.sight.places) {  // the window does not say what a second press would do
+        rest_.pressed(ticks_);
+        steps_ = after.line && after.line == before.line ? std::optional{event.key} : std::nullopt;
+    } else if (after.step && after.step == before.step) {
+        return;  // a player steps here as fast as he likes
+    } else if (after == before) {
+        rest_.pressed(ticks_, true);
+    } else {
+        begin_rest();
+    }
+}
+
+// The places of the top screen, none while the mark may not be shown.
+MarkFields ScreenStack::fields_now() const {
+    return mark_allowed_ ? screens_.back()->mark_fields() : MarkFields{};
+}
+
+ScreenStack::Sight ScreenStack::sight_of(const MarkFields& fields) const {
+    const Screen& top = *screens_.back();
+    return {.window = window_,
+            .name = std::string{top.name()},
+            .page = top.shown_page(),
+            .forgotten = top.marks_forgotten(),
+            .text = top.takes_text(),
+            .places = !fields.places.empty(),
+            .anywhere = fields.anywhere};
+}
+
+ScreenStack::Pressed ScreenStack::what_is_pressed() const {
+    MarkFields fields = fields_now();
+    const Screen& top = *screens_.back();
+    Pressed out;
+    out.sight = sight_of(fields);
+    if (fields.places.empty()) {
+        out.line = top.stepped_line();
+    } else {
+        out.mark = place_of_mark(top, fields);
+        if (std::ranges::find(fields.steps, fields.places[*out.mark]) != fields.steps.end()) {
+            out.step = fields.places[*out.mark];
+        }
+        out.places = std::move(fields.places);
+        out.names = std::move(fields.names);
+    }
+    return out;
+}
+
+void ScreenStack::window_changed() noexcept {
+    told_ = nullptr;
+    ++window_;
+    begin_rest();
+}
+
+void ScreenStack::begin_rest() noexcept {
+    steps_.reset();
+    rest_.begin(ticks_);
+}
+
+void ScreenStack::look_again(bool ask) {
+    if (finished() || phase_ != Phase::none || original()) {
+        return;
+    }
+    ask = ask || window_ != seen_.window;
+    Sight now = sight_of(ask ? fields_now() : MarkFields{});
+    if (ask) {
+        places_now_ = now.places;
+        anywhere_now_ = now.anywhere;
+    } else {
+        now.places = places_now_;
+        now.anywhere = anywhere_now_;
+    }
+    if (!(now == seen_)) {
+        seen_ = std::move(now);
+        begin_rest();
+    }
+}
+
+// Zoom and frame offsets, keys, help, buttons that act on release, then the top screen.
+void ScreenStack::pass_on(const InputEvent& event) {
     if (finished() || phase_ != Phase::none) {
         return;
     }
@@ -236,9 +375,9 @@ void ScreenStack::handle(const InputEvent& event) {
             click.pos = raw_pointer_;
             click.button = MouseButton::left;
             click.type = InputEvent::Type::mouse_down;
-            handle(click);
+            pass_on(click);
             click.type = InputEvent::Type::mouse_up;
-            handle(click);
+            pass_on(click);
         }
         if (use != Screen::KeyUse::own) {
             return;
@@ -344,13 +483,9 @@ bool ScreenStack::mark_key(const InputEvent& event) {
     }
     const MarkFields fields = top.mark_fields();
     if (fields.anywhere && (presses || back)) {
-        const bool new_window = std::exchange(by_keys_, true) && (told_ != &top || ticks_ < deaf_until_);
+        by_keys_ = true;
         follow_mark();
-        if (new_window && presses) {
-            deaf_until_ = ticks_ + kMarkRestTicks;  // it was meant for the window before
-        } else {
-            press_place({0, 0, top.frame_size().w, top.frame_size().h});
-        }
+        press_place({0, 0, top.frame_size().w, top.frame_size().h});
         return true;
     }
     if (back) {
@@ -382,7 +517,9 @@ bool ScreenStack::mark_key(const InputEvent& event) {
     if (!by_keys_) {  // the first key only shows the mark
         by_keys_ = true;
         follow_mark();
-        deaf_until_ = presses ? ticks_ + kMarkRestTicks : 0;
+        if (presses) {
+            rest_.pressed(ticks_);
+        }
         return true;
     }
     follow_mark();
@@ -391,7 +528,6 @@ bool ScreenStack::mark_key(const InputEvent& event) {
     }
     const std::size_t at = place_of_mark(top, fields);
     if (step) {
-        deaf_until_ = 0;
         move_mark(*step);
     } else if (explains) {
         const render::Rect& own = fields.places[at];
@@ -400,8 +536,6 @@ bool ScreenStack::mark_key(const InputEvent& event) {
             OPENMOO2_LOG_DEBUG("ui", "screen '{}': key explains place {}", top.name(), at);
             press_place({spot.x, spot.y, 1, 1}, MouseButton::right);
         }
-    } else if (ticks_ < deaf_until_) {
-        deaf_until_ = ticks_ + kMarkRestTicks;  // still the hammering on the window before
     } else {
         OPENMOO2_LOG_DEBUG("ui", "screen '{}': key presses place {} of {}", top.name(), at, fields.places.size());
         press_place(fields.places[at]);
@@ -481,7 +615,7 @@ void ScreenStack::press_place(const render::Rect& own, MouseButton button) {
     clicking_ = true;
     for (const auto type : {InputEvent::Type::mouse_move, InputEvent::Type::mouse_down, InputEvent::Type::mouse_up}) {
         click.type = type;
-        handle(click);
+        pass_on(click);
         if (finished() || phase_ != Phase::none || screens_.size() != open || told_ == nullptr ||
             screens_.back().get() != clicked) {
             break;  // what opens with the press knows nothing of its release
@@ -500,7 +634,7 @@ void ScreenStack::point_at(render::Point at) {
     moved.type = InputEvent::Type::mouse_move;
     moved.pos = at;
     const bool was = std::exchange(clicking_, true);
-    handle(moved);
+    pass_on(moved);
     clicking_ = was;
 }
 
@@ -520,13 +654,12 @@ void ScreenStack::follow_mark() {
         top.show_entry(*top.marked_name())) {
         fields = top.mark_fields();
     }
+    places_now_ = !fields.places.empty();
+    anywhere_now_ = fields.anywhere;
     if (fields.places.empty()) {
         told_at_ = kFarOff;  // its places come back: it hears of the mark again
-        if (std::exchange(told_, &top) != &top) {
-            deaf_until_ = ticks_ + kMarkRestTicks;
-            if (raw_pointer_ != hand_) {
-                point_at(hand_);
-            }
+        if (std::exchange(told_, &top) != &top && raw_pointer_ != hand_) {
+            point_at(hand_);
         }
         return;
     }
@@ -534,10 +667,14 @@ void ScreenStack::follow_mark() {
     mark_place(fields, place);
     const render::Rect& own = fields.places[place];
     const render::Point at = shown_at(top.in_picture(render::Point{own.x + own.w / 2, own.y + own.h / 2}));
-    if (told_ != &top || told_at_ == kFarOff) {  // another window, or another page of it: its places have come back
-        deaf_until_ = ticks_ + kMarkRestTicks;
-    } else if (!sorted && told_at_ == at && told_name_ == top.marked_name()) {
-        return;
+    if (told_ == &top && told_at_ != kFarOff) {
+        const bool same_name = told_name_ == top.marked_name();
+        if (!sorted && told_at_ == at && same_name) {
+            return;
+        }
+        if (!moving_ && !(same_name && told_name_)) {
+            begin_rest();  // the mark stands on something else, and the player has not taken it there
+        }
     }
     told_ = &top;
     told_name_ = top.marked_name();
@@ -687,7 +824,7 @@ void ScreenStack::reset(std::unique_ptr<Screen> base) {
     phase_ = Phase::none;
     fade_ticks_ = 0;
     pending_ = {};
-    told_ = nullptr;
+    window_changed();
     holding_ = false;
     kept_.reset();
     closed_at_ = -1000;
@@ -707,6 +844,7 @@ void ScreenStack::note_closed() {
 void ScreenStack::tick() {
     ++ticks_;
     follow_mark();
+    look_again(ticks_ % kLookTicks == 0);
     if (phase_ != Phase::none) {
         ++fade_ticks_;
         if (1 + fade_ticks_ * 7 * fade_speed_ / 1200 >
@@ -721,6 +859,7 @@ void ScreenStack::tick() {
             } else {
                 phase_ = Phase::none;
             }
+            begin_rest();  // only now the picture is whole
         }
         return;
     }
@@ -891,7 +1030,7 @@ void ScreenStack::pass_below(const Transition& t) {
     if (t.pass == BoxPass::close || t.pass == BoxPass::none) {
         OPENMOO2_LOG_INFO("ui", "screen '{}' closed", screens_.back()->name());
         screens_.pop_back();
-        told_ = nullptr;
+        window_changed();
         note_closed();
         apply(screens_.back()->handle(e));
         return;
@@ -906,7 +1045,7 @@ void ScreenStack::pass_below(const Transition& t) {
         renew_ = t.pass == BoxPass::hide;
     } else {
         screens_.pop_back();  // the screen below ends or is replaced: this box belonged to it
-        told_ = nullptr;
+        window_changed();
     }
     apply(std::move(next));
 }
@@ -979,7 +1118,7 @@ void ScreenStack::carry_out(Transition t) {
             }
             const bool full = screens_.back()->opaque();
             screens_.pop_back();
-            told_ = nullptr;
+            window_changed();
             holding_ = false;
             slide_.reset();
             if (t.kind == Transition::Kind::pop) {

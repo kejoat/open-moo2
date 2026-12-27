@@ -60,6 +60,7 @@ TEST_CASE("tutorial: the guide plays it to both endings and leaves no trace (nee
                     ui::InputEvent enter;  // the last box is the player's
                     enter.type = ui::InputEvent::Type::key_down;
                     enter.key = ui::Key::enter;
+                    play.stack.next_key_counts();  // no player: the test does not wait
                     play.stack.handle(enter);
                 }
                 if (play.session.campaign && play.session.in_game) {
@@ -174,6 +175,7 @@ TEST_CASE("tutorial: a ship that has flown all its way does not hold up the batt
             ui::InputEvent enter;
             enter.type = ui::InputEvent::Type::key_down;
             enter.key = ui::Key::enter;
+            play.stack.next_key_counts();  // no player: the test does not wait
             play.stack.handle(enter);
         }
     }
@@ -353,6 +355,7 @@ TEST_CASE("tutorial: it is played to its end with keys alone (#1412, needs MOO2_
             enter.type = ui::InputEvent::Type::key_down;
             enter.key = ui::Key::enter;
             if (!play.guide->key(enter)) {
+                play.stack.next_key_counts();  // no player: the test does not wait
                 play.stack.handle(enter);
             }
         }

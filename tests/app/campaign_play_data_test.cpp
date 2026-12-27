@@ -41,6 +41,7 @@ std::vector<std::string> read_boxes(ui::ScreenStack& stack) {
         const auto* box = dynamic_cast<const ui::TitledBoxScreen*>(stack.top());
         if (box != nullptr) {
             titles.push_back(box->title());
+            stack.next_key_counts();  // no player: the test does not wait
             stack.handle(press(ui::Key::enter));
         } else if (stack.top()->name() == "galaxy-map" && titles.empty()) {
             stack.tick();  // the map asks for its prompt
@@ -95,6 +96,7 @@ TEST_CASE("campaign: the example from the list to the main menu (needs MOO2_LBX_
     REQUIRE(list.has_value());
     stack.push(std::move(*list));
     CHECK(stack.top()->name() == "campaign-list");
+    stack.next_key_counts();  // no player: the test does not wait
     stack.handle(press(ui::Key::enter));
 
     // The briefing, then the name of the home star, then the map is the player's.
@@ -107,6 +109,7 @@ TEST_CASE("campaign: the example from the list to the main menu (needs MOO2_LBX_
         stack.tick();
     }
     CHECK(stack.top()->name() != "galaxy-map");  // the prompt for the home star
+    stack.next_key_counts();                     // no player: the test does not wait
     stack.handle(press(ui::Key::enter));
     REQUIRE(stack.top()->name() == "galaxy-map");
     stack.request(app::open_campaign_goals(session));
@@ -136,6 +139,7 @@ TEST_CASE("campaign: the example from the list to the main menu (needs MOO2_LBX_
     session.pending_news.clear();
     CHECK(show_end() == std::vector<std::string>{"Defeat"});
     REQUIRE(stack.top()->name() == "confirm-box");
+    stack.next_key_counts();              // no player: the test does not wait
     stack.handle(press(ui::Key::enter));  // yes: the same map again
     REQUIRE(stack.top()->name() == "galaxy-map");
     CHECK(session.campaign->run.attempts == 2);
@@ -396,6 +400,7 @@ TEST_CASE("campaign: the questions before the first map can be left with Escape 
     stack.tick();
     click_through("race-select");
     REQUIRE(stack.top()->name() == "ruler-name");
+    stack.next_key_counts();  // no player: the test does not wait
     stack.handle(press(ui::Key::enter));
     REQUIRE(stack.top()->name() == "banner-select");
     stack.handle(press(ui::Key::escape));

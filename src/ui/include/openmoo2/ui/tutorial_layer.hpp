@@ -112,7 +112,6 @@ public:
         ++ticks_;
         ++clock_;
         lit_ = lit_ > 0 ? lit_ - 1 : 0;
-        rest_ = rest_ > 0 ? rest_ - 1 : 0;
     }
     // Places are pixels of the picture `screen`; the box itself, and a mark in a box, have the dots of `boxes` (#454).
     void show(TutorialBox box, render::Size screen, const BoxScale& boxes = {});
@@ -144,6 +143,8 @@ public:
     // The frame stands on a button that can be seen; without it the keys go to the window below again.
     [[nodiscard]] bool frame_shown() const noexcept { return box_ && !box_->buttons.empty() && marked_; }
     void drop_frame() noexcept { marked_.reset(); }
+    // An Enter that answers the box without a mark: whether it came too soon to be meant for this text.
+    [[nodiscard]] bool too_soon() noexcept { return rest_.too_soon(clock_); }
     void draw(Surface& surface);
 
 private:
@@ -175,7 +176,7 @@ private:
     std::optional<std::size_t> pressed_{};  // the button held down
     bool holds_ = false;                    // the press was ours: so is the release
     std::optional<std::size_t> marked_{};   // the button marked by keys
-    std::int32_t rest_ = 0;                 // so long Enter is not yet meant for this text
+    PressRest rest_{};                      // so long Enter is not yet meant for this text
     render::Point hand_{-1, -1};            // where the mouse was last
 };
 

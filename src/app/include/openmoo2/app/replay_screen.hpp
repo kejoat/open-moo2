@@ -31,6 +31,8 @@ public:
     [[nodiscard]] static Expected<std::unique_ptr<ReplayScreen>, std::string> open(const Session& running);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "replay"; }
+    // Space stops and goes on.
+    [[nodiscard]] std::optional<std::size_t> stepped_line() const override { return 0; }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     // As large as the map it shows.
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return ui::kMapLargestCanvas; }

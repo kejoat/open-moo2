@@ -674,6 +674,7 @@ bool CampaignGuide::key(const ui::InputEvent& event) {
         const ui::TutorialLayer::Answer got = layer_.key(event);
         if (got.button) {
             press(*got.button);
+            stack_.rest_keys();  // a second quick Enter must not reach the window under the box
         }
         return got.taken;
     }
@@ -693,6 +694,7 @@ bool CampaignGuide::key(const ui::InputEvent& event) {
     const ui::TutorialLayer::Answer got = layer_.key(event);
     if (got.button) {
         press(*got.button);
+        stack_.rest_keys();
     } else if (!got.taken && event.key != ui::Key::other) {
         layer_.point_again();
     }
@@ -822,6 +824,7 @@ void CampaignGuide::do_step() {
         if (among(kNotes, name)) {
             // The report knows only Escape and a click on CLOSE.
             const bool box = name == "arrival-report";
+            stack_.next_key_counts();
             act_({.type = ui::InputEvent::Type::key_down, .key = box ? ui::Key::escape : ui::Key::enter});
         } else if (name != "turn-battles" && name != "video") {
             OPENMOO2_LOG_DEBUG("app", "guide: '{}' waits for the player", name);
