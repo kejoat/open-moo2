@@ -158,6 +158,8 @@ public:
 
     // Whether a Shift key is held down now, while this window gets the keys.
     [[nodiscard]] bool shift_held() const noexcept;
+    // The same for Ctrl.
+    [[nodiscard]] bool ctrl_held() const noexcept;
 
     // Another size for a window nobody sees (WindowOptions::unseen), as if the player had dragged its edge.
     void resize_unseen(render::Size size);

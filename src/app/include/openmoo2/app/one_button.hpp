@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// Remake (#1601): Ctrl with the left mouse button is the right one, for a mouse, pen or switch with one button only.
+// The press decides; its release belongs to it, whichever of the two is let go first.
+#include <cstdint>
+
+namespace openmoo2::app {
+
+class OneButton {
+public:
+    // The button (SDL's number: 1 left, 3 right) that a press or a release of `used` stands for.
+    [[nodiscard]] std::uint8_t button(std::uint8_t used, bool press, bool ctrl, bool classic) noexcept {
+        constexpr std::uint8_t kLeft = 1, kRight = 3;
+        if (used != kLeft) {
+            return used;
+        }
+        if (press) {
+            right_ = ctrl && !classic;
+        }
+        return right_ ? kRight : kLeft;
+    }
+
+private:
+    bool right_ = false;
+};
+
+}  // namespace openmoo2::app

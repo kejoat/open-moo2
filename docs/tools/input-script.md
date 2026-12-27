@@ -46,6 +46,7 @@ One command per line, `#` starts a comment, blank lines are ignored.
 | `at <tick> text <characters>` | characters for the open text field, as the system's keyboard makes them in any language (#874): UTF-8 without blanks, or one by its number, `U+0023` (`#` starts a comment, `U+0020` is the blank). An event of SDL too, so one tick later; without an open field nothing happens. `key` lines go to a field as before |
 | `at <tick> numlock on`, `at <tick> numlock off` | Num Lock for the pad keys on the lines below (at the start: on) |
 | `at <tick> shift on`, `at <tick> shift off` | holds Shift down or lets it go (at the start: off), for buttons that show their second use: RUN on the map, FILL in the ship design (#1053). Keys take the prefix `shift+` as before |
+| `at <tick> ctrl on`, `at <tick> ctrl off` | the same for Ctrl, for `window_click`: with it the left button is the right one in the Remake (#1601) |
 | `at <tick> click <x> <y> [button]` | mouse move, press and release at the pixel; `x` 0..639 (up to N - 1 with `--canvas-width N`), `y` 0..479 (up to M - 1 with `--canvas-height M`); button `left` (default), `right`, `middle` |
 | `at <tick> press <x> <y> [button]`, `at <tick> release <x> <y> [button]` | mouse move and press / move and release: a button held for some ticks (drawn pressed), a drag (with `move` in between) |
 | `at <tick> move <x> <y>` | move the mouse only (hover) |

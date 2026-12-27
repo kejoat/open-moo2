@@ -33,6 +33,11 @@ Num Lock except `/`, which does nothing there, and nothing at all without it.
 could do that itself (`SDL_HINT_KEYCODE_OPTIONS`, "hide_numpad"), but then nobody could tell a cursor key of the pad from
 the others, which Classic needs, and Shift would not count.
 
+## The mouse
+
+Ctrl + left click is a right click (Remake, #1601, [`accessibility.md`](accessibility.md) "One mouse button"). It cannot be
+changed. F1 lists it.
+
 ## Text fields
 
 While a text field is open (`Screen::takes_text`), characters come from the system's text input, so every keyboard language types what is printed on its keys
