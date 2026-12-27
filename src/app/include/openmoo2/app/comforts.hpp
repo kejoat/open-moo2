@@ -79,6 +79,10 @@ public:
     // While Shift is held TURN shows RUN and DESIGN of the build screen FILL. `guided`: the guide of a campaign holds
     // the input, no button changes then.
     void look(bool shift, bool guided);
+    // The picture lies in the window in another way (F11, a dragged edge, a setting): a tooltip would stand beside its
+    // thing now, so it goes. `at`: where the resting pointer points to after a change of the window; there it comes
+    // again.
+    void picture_moved(std::optional<render::Point> at);
     // Called when a tip has been told, so that it does not come again (ComfortSettings::tip_wait_all_told).
     void on_tip_told(std::function<void()> told) { tip_told_ = std::move(told); }
     // One step of the screen clock, after the stack's.
