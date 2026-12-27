@@ -41,6 +41,8 @@ inline constexpr std::int32_t kGroundHeadingY = 50;
 inline constexpr std::int32_t kGroundItemPitch = 11;
 // The colony's buildings never reach the front cells on this screen, so the troops stay below this row.
 inline constexpr std::int32_t kGroundHorizon = 381;
+// No troop's picture reaches above this row: they appear from row 361 on and rise at most to the landscape's edge.
+inline constexpr std::int32_t kGroundTroopsTop = 330;
 inline constexpr std::int32_t kGroundOpeningPasses = 16;  // the first picture stands for that long before the fight
 
 // The class names, formats and titles as texts of the player's own data (E strings), formatted by the app.
@@ -169,6 +171,7 @@ public:
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLandscapeLargest; }
     Transition handle(const InputEvent& event) override;
     void press_lost() override { pressed_at_.reset(); }
+    void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
     // Any click and Escape count, letters do not; the function keys leave after the fight (during it nobody has tried).
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return one_field_key(key, model_.fight_over());
