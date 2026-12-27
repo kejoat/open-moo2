@@ -257,7 +257,7 @@ table a large map can fill it late in a game (the original's refusal applies: no
   have more than 256 planets, too** (#1789): the limit of 250 leaves out the gas giants, and the homes' further planets come on top. Until 2026-12-27 it had 360 slots, and colonists
   for planet 256 flew to planet 0. A game of the Remake with more than 256 planets now has 73 star and 365 planet slots (`save::with_room_for_planets`), a new one from the start, a saved one from
   its next load on (`save::give_planets_room`; one that waits in the middle of a turn from the load after). What was written before keeps its meaning. Such a game is no save of the original any more, so
-  the export refuses it, and a new one has the longer tables of colonies and ships as well. Classic and every galaxy with fewer planets are as before.
+  the export refuses it, and a new one has the longer tables of colonies and ships as well. A game of Classic and every galaxy with fewer planets are as before; a game of the Remake gets them in Classic, too.
 - **Lane marks**: the star record has room for 72 bits. Stars from 72 on have none: their lane is tested with the
   generator's own test (`sim::lane_marked`: no black hole at either end and the segment within 45 units of a black
   hole), which gives what the bit would hold, since stars and black holes do not move after the generator. The test

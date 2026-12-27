@@ -1160,8 +1160,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         return Unexpected<std::string>{std::move(text)};
     }
     bool offer_rules = false;
-    if (import_run) {
+    // Whatever counts by the rules of the Remake: also one of its games that was exported and that Classic loads.
+    if (!save_read->remake && (import_run || save_read->mode() == save::SidecarMode::modern)) {
         save::drop_false_wide_marks(save_read->save);
+    }
+    if (import_run) {
         // The sidecar of an original save (Classic options or an export of a Remake game) carries over; without one
         // the game keeps the 1.31 rules and the rule choice is offered once (A6).
         if (!save_read->sidecar) {
