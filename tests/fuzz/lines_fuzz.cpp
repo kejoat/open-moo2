@@ -24,6 +24,7 @@
 #include "openmoo2/core/map_notes.hpp"
 #include "openmoo2/core/message_log.hpp"
 #include "openmoo2/core/rule_file.hpp"
+#include "openmoo2/save/person_numbers.hpp"
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/sim/hall_of_fame.hpp"
 #include "openmoo2/sim/last_race.hpp"
@@ -108,6 +109,24 @@ void waiting_items(const Lines& lines) {
     must(app::build_wait_lines(session) == waits && app::scout_lines(session) == scouts);
 }
 
+// The numbers of people at other computers: whatever the lines say, no number leads out of the tables.
+void person_numbers(const Lines& lines) {
+    save::SaveFile game;
+    game.planets.resize(save::kPlanetSlots);
+    game.colonies.resize(save::kColonySlots);
+    game.ships.resize(save::kShipSlots);
+    const save::PersonNumbers read = save::parse_number_lines(lines, 1, game);
+    must(read.planets.size() <= game.planets.size() && read.colonies.size() <= game.colonies.size() &&
+         read.ships.size() <= game.ships.size());
+    for (const std::uint16_t planet : read.planets) {
+        must(planet < game.planets.size());
+    }
+    for (const auto& ship : read.ships) {
+        must(ship.slot == save::kNoRecord || ship.slot < game.ships.size());
+    }
+    must(save::parse_number_lines(save::number_lines(1, read), 1, game) == read);
+}
+
 void sidecar(std::string_view text) {
     const auto read = save::parse_sidecar(text, "fuzz.openmoo2");
     if (!read) {
@@ -142,7 +161,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     }
     const std::span<const std::uint8_t> bytes(data + 1, size - 1);
     const std::string text(bytes.begin(), bytes.end());
-    switch (data[0] % 8) {
+    switch (data[0] % 9) {
         case 0:
             waiting_turn(lines_of(text));
             break;
@@ -164,8 +183,11 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         case 6:
             small_files(text, bytes);
             break;
-        default:
+        case 7:
             (void)RuleFile::parse(text, "fuzz.rules");
+            break;
+        default:
+            person_numbers(lines_of(text));
             break;
     }
     return 0;

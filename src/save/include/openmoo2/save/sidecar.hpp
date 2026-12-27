@@ -125,6 +125,9 @@ struct Sidecar {
     std::vector<std::string> build_waits{};
     // The ships that explore by themselves (#301, core/scouts.hpp); section `xplr`, as above.
     std::vector<std::string> scouts{};
+    // The numbers by which people at other computers know the records of the game (#1722, person_numbers.hpp); section
+    // `nums`, as above. None in a game at one computer.
+    std::vector<std::string> person_numbers{};
     // The turn that waits in the middle, in a battle or at a question (#439, app/turn_record.hpp); section `TURN`, as
     // above. Not empty: the game itself is the one before the turn.
     std::vector<std::string> turn{};
