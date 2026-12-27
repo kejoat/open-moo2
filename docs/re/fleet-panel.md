@@ -127,6 +127,10 @@ remembers the grid place of the first ship that was not marked (0 when all were 
 `fix.ui.panel_after_order` ([`original-bugs.md`](original-bugs.md)) shows the ships that stay, or the ordered ones when none stays. After the portal
 attack the panel shows the fleet of the old fleet's first ship in the table.
 
+**Right click with the map zoomed** (*verified* 2026-12-26, #1252): on the map beside the open panel it moves the map to that place, the panel stays where
+it is with its marks; on the panel itself it opens the help. After such a move the trip line and the status line went on naming a star the pointer had
+passed (seen once, by a scripted jump of the pointer: *hypothesis*).
+
 **Over TURN** (*verified* 2026-12-26, three splits of a fleet of seven): the panel stays open and shows, when the windows of the turn are through, the **same ships as before the turn**: the ones that stayed ("orbiting") when it showed them,
 the ones that were sent (one turn less) when it showed those. It never changes sides by itself.
 

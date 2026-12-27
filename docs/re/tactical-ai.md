@@ -762,7 +762,8 @@ The star past the last one of the galaxy (number = star count) belongs to side 8
 - **Defenders** (0x4D141): the ships at home by hull class 0..4 from the counters (save 0x32856, u16 x 9), **at least
   one of class 4** (the loader writes the missing one into the counter), then a fortress (0x4D18E) that has no drive and
   officer 66. Their equipment is fixed: rule tables `combat.home_ship`, `combat.home_special` and
-  `combat.home_weapon`; `combat.home_jammer` gives a ship one more special that gets better with the hull class and the
+  `combat.home_weapon` (no fighters among them: *verified* 2026-12-26, memory read at the first round of a battle
+  there, two ships of each class and the fortress, no weapon 28 to 31); `combat.home_jammer` gives a ship one more special that gets better with the hull class and the
   difficulty (the fortress is the same at every level). All have computer 5, armour type 6, crew level 3; the ships
   have drive 5. The planet slot (0x4A8D3) is unarmed, without a colony or defences.
 - **Set-up:** no nebula, no net, and no "attacker wins without a screen" shortcut: the fortress always fights.

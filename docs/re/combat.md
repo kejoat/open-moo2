@@ -636,8 +636,8 @@ result too; with `--bombard real` the original's own routine runs (2026-12-18, s
   counter loses 100); the colony is then gone (record +0x42). A destroyed building runs the building removal; every killed pop
   adds 1 (the last pop 10) to the owner's grievance against the attacker (player +0x6FF + 2 x attacker).
 - **One biological hit**: a reservoir pick among the pops that are not androids; with two or more pops `rnd(pops +
-  infantry + tanks)` decides between a pop and the troops (infantry by `rnd(infantry + tanks)`, without infantry a tank even
-  when there is none); with one pop the troops go first, the last pop as above (but a colony with buildings stays, empty).
+  infantry + tanks)` decides between a pop and the troops (only a draw above the pops hits the troops, so there are some then:
+  infantry by `rnd(infantry + tanks)`, without infantry a tank); with one pop the troops go first, the last pop as above (but a colony with buildings stays, empty).
 - **A human attacker** first sees a trial bombardment (its draws count), the planet-destroying weapon in orbit (weapon
   0x26 in a slot of a ship in orbit) and the ground blocks of an invasion, and chooses (hook `TurnHooks::colony_choice`,
   default: leave it): **destroy the planet** (the colony goes with cause 2, the planet becomes kind 1, a planet special and
@@ -654,7 +654,8 @@ result too; with `--bombard real` the original's own routine runs (2026-12-18, s
   attacker's own race in the colony the bombs fall one by one until a trial invasion will succeed (ten trial ground fights,
   seven must be won, transports arriving next turn count) - a last pop of the own race is spared when the attacker has
   transports or the mind-control pick; without own pops, when the attacker reaches two of the defender's stars or the
-  defender has only this one, the planet-destroying weapon destroys the colony (cause 2) or all hits fall at once; else the
+  defender has only this one, the planet-destroying weapon destroys the colony (cause 2; only the colony: the planet stays and can be settled again, and a
+  human victim sees no film, unlike a human's use, which makes it an asteroid field; *static*, 0xE9084) or all hits fall at once; else the
   same hit-by-hit bombing (which stops at the last pop). Then the biological weapons penalty (every other computer empire
   -rnd(10), kind 6), the bombing results for a human defender, relations -10000 (kind 10, the killed pops as value), an empty
   colony is destroyed. Last, with troops in orbit and the colony neither destroyed nor surrendered, the **invasion**.

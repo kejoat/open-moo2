@@ -531,7 +531,8 @@ picture taken later can hold a state that the save beside it does not have.
 **Money at completion** (*static*, spy *verified* 2026-12-23, #495): the colony step pays a new building's upkeep, 5 BC for a freighter fleet and 1 BC for a spy (also without room,
 beside the 100 BC back). Ships, leaders and sales have no such payment.
 **Hall of fame without a file** (0x9F540, *verified* 2026-12-24, #558): 56 draws before the icon rows of the score page: 10 x two rnd(11), 8 x two rnd(8), then per row rnd(k+1) and
-rnd(5) with k = 10..1; score 250 + 125 k + 15 (r - 1) + 10 r. The highest stands first in the file, so the first score entered pushes out the best made-up row. The end of a game
+rnd(5) with k = 10..1; score 250 + 125 k + 15 (r - 1) + 10 r. The highest stands first in the file, so the first score entered pushes out the best made-up row, unless the table was looked at from the
+main menu before (*verified* 2026-12-26): that writes the file at once, a later game loads it sorted and drops the **lowest** row. The end of a game
 touches no save; CONTINUE loads slot 10.
 **Dialogs after a turn** (*verified* 2026-12-24, #559 to #562): they act when the button is let go. The arrival report has neither a CLOSE field nor a key: any left click closes, Escape and
 a right click show the facts of the planet drawn last. A monster's demand: Y pays, Escape refuses. Leaders screen: asteroid belts are searched round (477, 151), the sun stands at
@@ -625,6 +626,10 @@ offer, 0x31FC8 = reports bit. A mouse button still held from TURN counts as a cl
 replaces all leader titles (leader +0x0F, 20 bytes) of an English save when it loads one. *Only seen in the remake's port, not checked in
 the original:* TURN clears breakthrough, arrival bits, finds and messages that were not seen; leader offers stay. *Static:* scene text
 dissolve and message wording draw from the game's generator.
+
+**A ship keeps its design** (#1258, *verified* 2026-12-26): a new ship of the build list takes the 99 bytes of its design slot at the click; DESIGN and BUILD on that slot afterwards do not reach it, a
+ship queued after the change has the new bytes. A refit ordered with a slot that then gets another hull class keeps design and price. For a player: queue the old design, improve it, queue the better one.
+The design routine of the computer players fills eight slots of 99 when only a very small weapon is known; the rest of the hull stays empty (*static*).
 
 ## Leaders screen (#151, [`docs/re/leaders-screen.md`](../docs/re/leaders-screen.md))
 
@@ -847,10 +852,18 @@ For a player: a ruler without a name gets the proposed one. On the fleets screen
   line is that of the kind that is not chosen (0x9BC46). An order of an earlier visit can be taken back only after such a question, also one answered with NO (0x9AF72). The ships stand in the order of the
   first ship of each stack; inside a stack warships, colony ships, transports, outpost ships (0x5DDE0).
 - **Build screen:** with Tactical Combat on, R is REFIT and D is DESIGN (#1036).
-- **Name boxes** (#955): Backspace as the first key empties the field, blanks at both ends go, a click on the field accepts, Escape in the ruler's box goes back to the races. *Hypothesis* (the help says
-  so): CTRL + Backspace empties the field at any time. *Static* (0x5C799, 0x5D2BB inside 0x5A3BC, #1109): after a race of one's own that Escape leads back to the race sheet, not to the races.
+- **Name boxes** (#955): Backspace as the first key empties the field, blanks at both ends go, a click on the field accepts, Escape in the ruler's box goes back to the races. CTRL + Backspace empties the field at any time (*verified* 2026-12-26, also the home star's prompt and the name of a
+  save). *Static* (0x5C799, 0x5D2BB inside 0x5A3BC, #1109): after a race of one's own that Escape leads back to the race sheet, not to the races.
 - **Skills of leaders** (#1012): the formats of the skill rows 4 and 5 (table at 0x17521D) end with a lone percent sign, which is printed as nothing, on every screen.
 - **Fleet panel:** the seven owners that are no empire have colours of their own, SHIPS.LBX 413 to 419 (#997). It stays whole when it is dragged with the right button; only the star box goes down (#986).
+  It does not grow again after an order (*verified* 2026-12-26). Over TURN it keeps the ships it showed (*verified* 2026-12-26, three splits). With the map zoomed, a right click on the map beside the panel moves
+  the map there and the panel stays with its marks; a right click on the panel opens its help (*verified* 2026-12-26, #1252).
+- **Ctrl and Alt** (*verified* 2026-12-25 and 12-26, #1199, #1387): a letter with either held is no key; only Ctrl + `[` works, as Escape.
+- **Boxes** (*verified* 2026-12-26): help box, command summary and research help close by a click at the release or Escape, a letter does nothing; the garrison box of a colony has no key, and a right click
+  there opens the help of a cancel button that lies over it.
+- **A message over a screen** (red warning 0x77961, notice 0xA62E0) switches the right-click help off until it is closed; either button closes it (*verified* 2026-12-26 for the warning of a custom race,
+  the other callers *static*; `docs/re/help-areas.md`).
+- **Colour left open** (*verified* 2026-12-26): the title of the battle report at the invaders' home has 103 outline pixels of (0,12,0), black in the remake; no target window stood before it.
 - **Several people:** the last custom race can be taken by a second person too, with the same picture; both keep their own picks (#1046). The cost of a finished refit is worked out with the
   technologies of the person at the computer, not of the owner (0x6B577; *oracle*, #999).
 - **Escape before a new game** (#900, seen 2026-12-24): race sheet to race selection, race selection to the options, also for one human; picture choice to race selection only read (0x5C510).
@@ -871,7 +884,10 @@ For a player:
 ### Reported faults of screens, crashes and freezes (#652 to #655, 2026-12-24, 1.31, *verified* unless marked; all rows: [`docs/re/original-bugs.md`](../docs/re/original-bugs.md) 2.7 to 2.9)
 - **Right button:** word 0x17C4B0: 0 = it means "cancel", 1 = it goes to the field under it. 0x113E92 sets 1 (map, race screen, hall of fame, modem set-up and research choice
   opening), 0x113EBA sets 0, the program starts with 0. A battle before any of these screens (automatic save of several humans) keeps 0, so right clicks turn no ship.
-- **Windows that belong to a star** move the map (0xC702E, 0x8238B) when settings byte +4 (growing boxes) is on.
+- **Windows that belong to a star** move the zoomed map (0xC702E, 0x8238B; *verified* 2026-12-26 with the tax box): with the star in sight (0x8A188) always, else only with the growing boxes on
+  (settings byte 0x191BE0) and only for the first such window (0x17B1C2 < 1). 0x17B1C4 = the window lies over the map. Nothing moves the map back; the starfields follow by 1, 2 and 4 times the way. The
+  freighter box (0xC9EB0) calls the routine with star 0 and does not move the view. The offer of a leader takes the number of the capital's colony (0xC5FB0, colony byte 0x13F) for that of a planet (*static*).
+  For a player: with the map zoomed in, set the tax rate first, then zoom; in Classic a repair keeps the map in place.
 - **Race picks chosen again:** the price of an owned step is read as cost[3 x trait + choice of the trait *before* - 1] (0x5B226 to 0x5B234), so steps that fit can stay closed.
 - **Last custom race:** CUSTOM, then the last button of the picture choice; it is there once a game was started with a custom race.
 - **Text loads:** 0x249F9 (text of an archive into a buffer) ends the program when the text has limit - 1 letters or more; 0x24ACA (place holders) does the same with its own
@@ -888,6 +904,8 @@ For a player:
 - A saved network game can go on at one computer through that list (0xF4760, *verified* 2026-12-24, #605): it keeps the mode of the set-up over the load and sets player +0x2B (number of the
   person's computer in the network, -1 = none) to -1 for all. Who had left (+0x28 = 0) stays a computer player.
 - Retreat: the ships leave at the start of the own next turn. The set-up has a list of saves of its own (modes 1 to 3 can be opened; the notice names the slot one too low, the dates have no month).
+- **The end** (*verified* 2026-12-26, two and three humans): as soon as one human wins the game is over for all; film, score page and hall line are the winner's, also when the last enemy was another
+  human. With all humans beaten the losing film runs through, then the page of the one who ended the turn last (not always the first).
 - Exchange list of two humans (0x27094, *verified (oracle)* 2026-12-24, #655): leaves out what the value routine 0xFC845 rates 0 for the receiver, that is an older technology of
   seven kinds when the receiver has a better one (the exact condition is *read*). A surrender to another human hands over colonies, ships and money at the end of the turn (*verified*).
 
@@ -937,6 +955,10 @@ For a player: ending a pact, an alliance or a tribute with an empire whose fleet
 you takes it calmly. An empire that is refused a harsh demand and says nothing has picked one of your planets: the attack comes later. When an empire comes to say that it ends the treaties or declares war,
 the others count it as your deed. Ignoring an empire costs nothing. Settle everything before you refuse the council: nobody receives you afterwards. Do not sign a trade treaty while pirates are at a star of either
 partner: it starts at half.
+**Attacks planned in secret** (#985; counted in whole games of the remake, which plays turns as the original: levels 2 to 4, up to 300 turns, so a *hypothesis* about play): one person among six empires is hit
+about once in 450 turns (none in 65 of 120 games; earliest turn 17, half after turn 160). With several people at one computer only the first is ever attacked (143 attacks); most plans then carry a wrong
+empire number (362 of 417 with four people). A computer empire holds one plan; a refused demand or a counter message replaces one whose fleet is under way (*static*). More:
+[`docs/re/diplomacy-audience.md`](../docs/re/diplomacy-audience.md) "Before an attack planned in secret".
 **System counter-offer (#190, *verified 2026-12-18*, 9 cases, whole tables byte-equal):** the empire offers one of its colonised
 stars within the other's supply range, sorted by its population there; a high answer level draws from the more populated half,
 else from the less populated half; an empire with one colonised star offers none (`docs/re/diplomacy-actions.md`). The
@@ -981,6 +1003,8 @@ present mask at the end.
 - Press or release: score page, message box, hall of fame (also from the main menu), council messages and vote menu act when the button is LET GO. A clip ends on the PRESS.
 - Keys: clip = any key, either button; page/table = Escape, Enter, left; box = Enter, either button, not Escape; council message = Enter, left; council menus = no key.
 - The ceremony's messages are drawn from the game's generator before the rest of the turn (0x16BFC); the end check comes before the draws of the turn's news.
+- **Points for time** (*verified* 2026-12-26, #1312): ((galaxy size 0..4 + 1) x 20 + 80) x empires - turns, a signed word (0x9E68B): in a long game below 0, shown so, and it lowers the total
+  (medium galaxy, 5 empires, turn 690: -90). Limits: small with 2 empires 200 turns, medium with 5 600, huge with 8 1440.
 - Missing HOF.M2: the original makes 56 generator steps for the default table before the icon rows (the remake does not: open).
 - Entered row glows: phase -1, 0..6, 5..-1, one step per 6 passes (0x9EE43, word 0x1947C4).
 
@@ -1113,7 +1137,7 @@ For a player:
 - *verified* With the missile warning on, ships stop before a missile hits them, also under AUTO.
 - *verified* An outpost shelters ships without weapons only while it stands: if it falls in the battle, colony ships, outpost ships and transports there are destroyed.
 - *verified* AUTO BUILD keeps the queue you made and adds a building of its own choice when the queue runs out; endless items (housing, trade goods) at the head of the queue give way to its pick.
-- *verified* A fresh installation has ten made-up scores in the hall of fame, about 375 to 1700 points; your first entry pushes out the best of them.
+- *verified* A fresh installation has ten made-up scores in the hall of fame, about 375 to 1700 points; your first entry pushes out the best of them. If you opened the hall of fame from the main menu before that game ended, the lowest of them drops instead (2026-12-26).
 - *verified* The report of an arriving ship closes with a click anywhere; for an asteroid belt on the leaders screen point a little below and right of its picture.
 - *verified* The invaders' home can also be won with Tactical Combat off (300 of the largest ships won and lost 3, 24 lost).
 - *verified* Beating the invaders' home ends the game at once with a win and 250 extra points. 24 very strong ships of the largest class won in the first round.
@@ -1167,6 +1191,9 @@ spies; 14 and 15 are attack and defence of the side's fighters. A colony leader 
 (#652): the spy hunters as said here (improved: 3 % per level and turn); the mind reader does not stop a takeover and defends one level lower than shown. A navigator counts at the
 moment of the order only, so one navigator can send off fleet after fleet. A hero found at a star is lost when an offer of the same turn takes the last free place. **Leaving**
 (#655, *verified (oracle)*): 0x933F2 raises the experience to the start of the next level, so a dismissed leader comes back one level higher.
+**Nobody's officer** (#1386, *verified* 2026-12-26 from prepared saves): the release takes a leader off a ship only when the employer owns it, so a ship can go on naming somebody who has left. When it is
+lost or scrapped the leader becomes idle with employer 255: never paid, never usable, never offered again. The whole way there in play (captured ship, then a debt) is a *hypothesis*.
+**Officer of a lost refit** (#1259, *verified* 2026-12-26 for a sold yard): the ship is gone at once without a word, the officer keeps its number, is paid and does nothing; POOL frees him.
 
 **Skills, second look** (#921, *verified (oracle)* 2026-12-24): the colony skills 46 and 47 do nothing. Crew training counts every colony leader in service who is not on his way,
 also without a post or offered in this very turn. Commando: (level + 1) x 5 or x 7.5 on a ship of the landing fleet, only x 2 or x 3 as governor and in boardings.
@@ -1451,7 +1478,8 @@ designs in the slots and equipped scouts (#256, verified from a save the origina
 battle scans). Routines 0x31F25 / 0x30631 draw it; it opens by a right click on an own ship in the fleet panel, the fleets screen or the
 leaders screen's ship list, and in a battle by SCAN plus a click on any ship, base or the planet. **Special 0x1B (not 0x1F) triples the
 drive's hit points** (routine 0x36470; the remake had the wrong number, so every battle with that special was wrong; verified with changed
-records). **Battle portrait** (0x2D1ED): one shield outline per side by strength (masks COMBAT.LBX entries 0x0C..0x1F, 85 x 80), message 0x47 without speed, planet lines. **Other facts seen on the way:** officers in a battle are converted to 32 greys by
+records). **Parsecs a turn** in the window are the drive's alone: the fast-ships trait (player +0x8BC) raises only the
+combat speed (+4) and the beam defence there, although the ship flies 2 parsecs more (*verified* 2026-12-26). **Battle portrait** (0x2D1ED): one shield outline per side by strength (masks COMBAT.LBX entries 0x0C..0x1F, 85 x 80), message 0x47 without speed, planet lines. **Other facts seen on the way:** officers in a battle are converted to 32 greys by
 (r + g + b/2) x 32 / 158 of the screen palette; palette colours 76 and 223 pulse in a battle; the scanned ship of the fleets screen has no
 animation (every ship picture has one frame; the older note was wrong); the leaders screen's ship box draws damage bars at cell + (3, 52),
 55 wide; the fleet panel's scroll bar is a black track with round ends, thumb from 102 x first / (rows - 1).
@@ -1627,6 +1655,13 @@ Classic gives the original's generator state, so Q9 holds. **Job memory (Q12)** 
 research booked is 152 (150 with current values). Open: the messages when attacked (#226).
 **Animations of the tactical screen** (#252, *verified 2026-12-19* by frame comparison with the original's code run in an emulator; [`docs/re/tactical-animations.md`](../docs/re/tactical-animations.md)): flights, turns, beams and their sounds. The combat record's weapon slot byte +8 is a state (1 = ready), +9 the shots left (a test case that puts the count into +8 makes the ship not fire). A picture that is drawn without setting its frame goes on by itself with every draw (balls of weapons 27/40/43), so its frame depends on all earlier draws of the battle. The closest-colour search uses a list sorted by red that is rebuilt only when the palette is loaded in a certain way, so tables built at the start of a battle depend on the screen before it. *Original bug candidate (hypothesis):* the shield draws one frame with the picture "whole ship covered" when no beam is left (entry -1 of a list).
 **Monster's demand for money** (#262, *verified 2026-12-19*, 1.31 EN; [`docs/re/turn-sequence.md`](../docs/re/turn-sequence.md) section 9): when side 12 (the monster) is about to attack a human's colony, the battle search (0xE9D62, at 0xEA110) first opens a dialog (0xCC735) that asks for 500 BC; the answer is a star or -1 (= attack). With a star the dragon ship (owner 12, +0x65 = star, lowest index wins) gets a trip and a go order (0xFF799 / 0xFFD08), the treasury loses 500 and presence bit 0x10 is cleared (0xE9CD3). *Static only:* with less than 500 BC the dialog goes to a refusal state; the dialog's picture comes from MAINPUPS.LBX.
+
+### Colonies taken and lost (#1161, #1196, 1.31 EN)
+- **Captured technologies** (*verified* 2026-12-26): after an invasion or mind control the laboratory shows them at once in one scene with a soldier, a click each (0x10D0DA, only for a human who got one).
+- **The planet-destroying weapon** (*static*, 0xE87D2): a human's use turns the planet into an asteroid field (its special goes); a computer empire's use (0xE9084) destroys only the colony, the planet can
+  be settled again, and the human victim sees no film.
+- **Invaders' home** (*verified* 2026-12-26, memory at the first battle round): its ships and fortress carry no fighters.
+- **Largest population of a foreign colony** (0xE0B4F, *verified (oracle)* 2026-12-15): counted with the technology and building of the colony's owner, so it can tell of them.
 
 ### Repairs, special weapons and automatic battles (#648, #652, #654, 2026-12-24, 1.31 EN, *verified (oracle)* unless marked; rows: [`docs/re/original-bugs.md`](../docs/re/original-bugs.md) 2.6)
 - **Repair in a battle** (0x35821) raises points only: not the damaged bits, not the units of a weapon slot, not the full strength of the shield. The next damage to a slot counts its

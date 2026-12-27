@@ -160,6 +160,9 @@ message in +0x7C9, then the popup that names the attacker, then the battle. Not 
 - **OpenMOO2:** Classic keeps all of this. `fix.ai.secret_attacks` (on in new games of the Remake, S135, #985) writes the human a plan is against into +0x7CA wherever a plan is made (0x53EDB, 0x4F59B, the refused demand 0x6A), so later plans can send a fleet, too,
   and each of several people can see the scene. An attack without a war stays as it is, and there is room for one plan: a refused demand or a counter message replaces a plan whose fleet is
   under way (*static*). Computer players never plan against each other: a target is only noted where the other one is a human.
+- **How often** (#985, 2026-12-26, whole games of the remake with the original's rules, levels 2 to 4, up to 300 turns; not played in the original): one person among six empires
+  0.22 attacks per 100 turns, none in 65 of 120 games, the earliest in turn 17, half after about turn 160. With several people only the first one is attacked (143 attacks, none on another);
+  with four people 362 of 417 plans carried another empire's number when they were made, and 61 fleets set out.
 - **Reasons** a plan can have (*static*): 0x43, 0x47..0x4F, 0x6D, 0x70, 0x72, 0x73, 0x75, 0x77, 0x79, 0xB0, 0xB1, 0xB2.
 - **No consequence:** none of these messages is one that does something. The war was declared in step 14 of the same turn, when the fleet was one
   turn away (the exception above). The empire table is the same, byte for byte, while the scene is open and after it, and the war stands in it already.
