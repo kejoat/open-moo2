@@ -5,6 +5,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "field_stack.hpp"
+
 using namespace openmoo2;
 using Kind = ui::Transition::Kind;
 
@@ -176,4 +178,91 @@ TEST_CASE("note list: N makes a note, the paging keys move the mark (#1352)", "[
     }
     CHECK(none.screen.focus() == 0);
     CHECK(none.erased.empty());
+}
+
+// ---- the text of a note (#1459) ----------------------------------------------------------------------------------
+
+namespace {
+// Every letter 6 pixels wide, 7 with its gap.
+std::shared_ptr<const ui::MetalArt> letters() {
+    auto fonts = std::make_shared<render::FontSet>();
+    for (render::FontFace& face : fonts->faces) {
+        face.height = 7;
+        face.hspace = 1;
+        face.advance.fill(6);
+    }
+    auto art = std::make_shared<ui::MetalArt>();
+    art->fonts = std::move(fonts);
+    return art;
+}
+}  // namespace
+
+TEST_CASE("note editor: several lines, Up and Down go through them, Tab chooses the sign", "[ui][notes][text-edit]") {
+    std::optional<MapNote> kept;
+    test::FieldStack f(false);
+    auto& note = f.open<ui::NoteEditScreen>(letters(), Language::english, "Alnor", MapNote{.star = 3}, false,
+                                            [&](std::optional<MapNote> n) { kept = std::move(n); });
+    f.type("one?");
+    f.key(ui::Key::up);  // one line: the sign, as before
+    CHECK(note.note().sign == NoteSign::avoid);
+    f.key(ui::Key::enter, true);
+    f.type("two");
+    f.key(ui::Key::up);
+    CHECK(note.note().sign == NoteSign::avoid);
+    f.type("X");
+    CHECK(note.note().text == "oneX?\ntwo");
+    f.key(ui::Key::end);
+    f.type("!");
+    f.key(ui::Key::down, true);
+    f.key(ui::Key::del);
+    CHECK(note.note().text == "oneX?!");
+    f.key(ui::Key::tab);
+    CHECK(note.note().sign == NoteSign::own);
+    f.key(ui::Key::tab, true);
+    CHECK(note.note().sign == NoteSign::avoid);
+    f.clipboard = "\nä\n";
+    f.key(ui::Key::end);
+    f.ctrl('v');
+    f.key(ui::Key::enter);
+    REQUIRE(kept);
+    CHECK(kept->text == "oneX?!\nä\n");
+    CHECK(f.stack.finished());
+}
+
+TEST_CASE("note editor: Delete takes letters, and the note only when there never was one", "[ui][notes][text-edit]") {
+    int erased = 0;
+    test::FieldStack f(false);
+    auto& note = f.open<ui::NoteEditScreen>(letters(), Language::english, "Alnor", MapNote{.star = 3, .text = "ab"},
+                                            true, [&](const std::optional<MapNote>& n) { erased += n ? 0 : 1; });
+    f.key(ui::Key::del);  // the cursor stands behind the last letter
+    f.key(ui::Key::home);
+    for (int i = 0; i < 9; ++i) {  // held down
+        f.key(ui::Key::del);
+    }
+    CHECK(note.note().text.empty());
+    CHECK(erased == 0);
+    f.key(ui::Key::tab);
+    f.key(ui::Key::del);
+    CHECK(erased == 1);
+}
+
+TEST_CASE("note editor: a long text scrolls with the cursor, and the mouse finds its letters",
+          "[ui][notes][text-edit]") {
+    test::FieldStack f(false);
+    auto& note = f.open<ui::NoteEditScreen>(letters(), Language::english, "Alnor", MapNote{.star = 3}, false,
+                                            ui::NoteEditScreen::Done{});
+    f.clipboard = "a\nb\nc\nd\ne\nfgh";
+    f.ctrl('v');
+    // The text's first line: behind the five signs and the star's name.
+    const render::Point first{ui::kNotePanel.at.x + 97,
+                              ui::note_sign_rect(kNoteSignCount - 1).y + 2 * ui::note_sign_rect(0).h + 5};
+    f.click(first);  // four lines are seen, the last one is the sixth
+    f.type("X");
+    CHECK(note.note().text == "a\nb\nXc\nd\ne\nfgh");
+    f.key(ui::Key::home, false, true);
+    f.click(first);
+    f.drag({first.x, first.y}, middle(ui::note_button_rect(2)));  // marks to the last line that is seen; no CANCEL
+    CHECK_FALSE(f.stack.finished());
+    f.key(ui::Key::del);
+    CHECK(note.note().text.size() < 13);
 }

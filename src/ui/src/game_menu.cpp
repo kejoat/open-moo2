@@ -11,6 +11,7 @@
 #include "game_menu_layout.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "text_edit_draw.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -148,6 +149,11 @@ void draw_pager(const Painter& p, const GameMenuState& s) {
 
 // The save name being typed, with its cursor.
 void draw_name_edit(const Painter& p, const SaveNameEdit& e, const render::TextStyle& style, std::int32_t y) {
+    if (e.field) {
+        draw_edited_name(p.surface, *p.art.fonts, style, {p.at.x + kSaveNameX, p.at.y + y}, e.text, *e.field,
+                         e.cursor_lit);
+        return;
+    }
     p.text(style, {kSaveNameX, y}, e.text);
     if (e.cursor_lit) {
         const std::string before = e.text.substr(0, e.cursor);

@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 
+#include "field_stack.hpp"
 #include "held_walk.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
@@ -221,4 +222,36 @@ TEST_CASE("battle portrait: a side of the shield loses its outer outlines with i
 TEST_CASE("ship window: a draw never moves anything, the picture follows the screen clock (#277)",
           "[ui][ship-window][speed]") {
     speed_test::check_screen_speed([] { return std::make_unique<ui::ShipWindowScreen>(ship("Old"), art_with(5)); });
+}
+
+TEST_CASE("ship window: the name is a text field in the Remake, in Classic as before (#1459)",
+          "[ui][ship-window][text-edit]") {
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        std::string renamed;
+        test::FieldStack f(classic);
+        auto& window =
+            f.open<ui::ShipWindowScreen>(ship("Olde"), art_with(5), [&](const std::string& n) { renamed = n; });
+        f.click(kOnName);
+        REQUIRE(window.typing());
+        f.key(ui::Key::left);
+        f.type("r");
+        CHECK(*window.typing() == (classic ? "Older" : "Oldre"));
+        f.clipboard = "Old Ship";
+        f.ctrl('a');
+        f.ctrl('v');
+        CHECK((*window.typing() == "Old Ship") == !classic);
+        if (!classic) {
+            // The first letter stands at x 272 (docs/re/ship-window.md); 5 pixels a letter.
+            f.drag({272 + 3 * 5, kOnName.y}, {500, 300});
+            REQUIRE(f.stack.size() == 1);  // the click outside closes it, the end of a marking does not
+            f.type("s");
+            CHECK(*window.typing() == "Olds");
+        }
+        f.key(ui::Key::enter);
+        CHECK_FALSE(window.typing());
+        f.click({500, 300});
+        CHECK(f.stack.finished());
+        CHECK((renamed == "Olds") == !classic);
+    }
 }

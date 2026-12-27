@@ -18,6 +18,7 @@
 #include "openmoo2/ui/battle_portrait.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
+#include "openmoo2/ui/text_edit.hpp"
 
 namespace openmoo2::ui {
 
@@ -42,7 +43,8 @@ inline constexpr render::Rect kShipNameField{0x106, 0x32, 0x67, 0x0C};
 
 // `typing` = the text of the name field while a name is typed, with the blinking line when `cursor`.
 void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::ShipWindowView& view,
-                      const std::optional<std::string>& typing = std::nullopt, bool cursor = false);
+                      const std::optional<std::string>& typing = std::nullopt, bool cursor = false,
+                      const TextEdit& edit = {});
 
 // The box with a ship's values; over the map its ship can be renamed.
 class ShipWindowScreen final : public Screen {
@@ -56,7 +58,15 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     // A click counts where and when the button is let go, as in the original.
-    [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
+    // Remake: in the open field the mouse sets the cursor and marks letters.
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
+        return typing_ && text_tools() != nullptr
+                   ? std::vector{HeldButton{.field = kShipNameField, .own = true}, held_everywhere()}
+                   : std::vector{held_everywhere()};
+    }
+    [[nodiscard]] bool drag_from(render::Point press) const override {
+        return typing_ && text_tools() != nullptr && kShipNameField.contains(press);
+    }
     Transition tick() override;
     void draw(Surface& surface) override;
 
@@ -65,6 +75,8 @@ public:
 
 private:
     void type(const InputEvent& event);
+    bool edit_name(const InputEvent& event);  // Remake: false = not the field's
+    TextEdit edit_{};
     void stop_typing(bool keep);
     Transition close();
 

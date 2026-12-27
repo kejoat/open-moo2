@@ -17,7 +17,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/render/test_pattern.hpp"
-#include "openmoo2/ui/text_input.hpp"
+#include "openmoo2/ui/text_edit.hpp"
 
 using namespace openmoo2;
 using namespace std::string_view_literals;
@@ -89,11 +89,17 @@ TEST_CASE("which characters of the keyboard a text field takes (#874)", "[app][i
         const auto e = app::typed_event(character, field);
         return !e ? '\0' : e->key == ui::Key::space ? ' ' : e->character;
     };
-    for (const FieldText field : {FieldText::original, FieldText::game, FieldText::german, FieldText::own}) {
+    for (const FieldText field :
+         {FieldText::original, FieldText::game, FieldText::german, FieldText::own, FieldText::own_german}) {
         CAPTURE(static_cast<int>(field));
         for (std::uint32_t c = 0x20; c <= 0x7D; ++c) {
             CAPTURE(c);
-            CHECK(taken(c, field) == (c == '_' && field != FieldText::own ? '\0' : static_cast<char>(c)));
+            // The German fonts draw their umlauts in the place of seven signs (#1459).
+            const bool letter = (field == FieldText::german || field == FieldText::own_german) &&
+                                std::string_view{"[]{}#$|"}.find(static_cast<char>(c)) != std::string_view::npos;
+            const bool own = field == FieldText::own || field == FieldText::own_german;
+            const bool gap = c == '|' && field == FieldText::game;  // not in every font of a name
+            CHECK(taken(c, field) == (letter || gap || (c == '_' && !own) ? '\0' : static_cast<char>(c)));
         }
         for (const std::uint32_t c : {0x00U, 0x09U, 0x0DU, 0x1FU, 0x7FU, 0xE9U, 0x20ACU, 0x1F600U}) {
             CAPTURE(c);
@@ -111,9 +117,22 @@ TEST_CASE("which characters of the keyboard a text field takes (#874)", "[app][i
     CHECK(taken(0xDF, FieldText::german) == '|');
     std::string note;
     for (const std::uint32_t c : {0xDCU, 0xF6U, 0xDFU, 0x5FU, 0x2AU}) {
-        CHECK(ui::type_into(note, *app::typed_event(c, FieldText::own), 20));
+        ui::TextEdit().key(note, *app::typed_event(c, FieldText::own), ui::own_text_rule(nullptr, 20), nullptr);
     }
     CHECK(note == "\xC3\x9C\xC3\xB6\xC3\x9F_*");
+    // What belongs to an open field alone, and what does not (#1459).
+    const auto pressed = [](std::uint32_t code, std::uint8_t mods = 0) {
+        return app::is_field_key(app::key_event(code, mods));
+    };
+    CHECK(pressed('j'));
+    CHECK(pressed('s', platform::kModCtrl));
+    CHECK(pressed(platform::keys::del));
+    CHECK(pressed(platform::keys::left, platform::kModShift));
+    CHECK(pressed(0xFC));
+    CHECK_FALSE(pressed(platform::keys::escape));
+    CHECK_FALSE(pressed(platform::keys::enter));
+    CHECK_FALSE(pressed(platform::keys::f1));
+    CHECK_FALSE(pressed(0x4000007F));
     // A field that closed in the meantime: the press is a key again.
     const auto key = app::as_key(*app::typed_event('T', FieldText::game));
     CHECK(key.character == 't');
