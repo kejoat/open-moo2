@@ -155,6 +155,7 @@ public:
     using Action = std::function<Transition(MenuButton)>;
     MainMenuScreen(std::shared_ptr<const MainMenuArt> art, Action action);
     [[nodiscard]] std::string_view name() const noexcept override { return "main-menu"; }
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
     void press_lost() override { held_ = false; }
@@ -281,6 +282,7 @@ public:
     // What is chosen when it opens (a campaign that shows this screen).
     void set_settings(const sim::NewGameSettings& settings) { state_.settings = settings; }
     [[nodiscard]] std::string_view name() const noexcept override { return "new-game-options"; }
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
@@ -411,6 +413,7 @@ public:
     using Choose = std::function<Transition(std::uint8_t race)>;
     RaceSelectScreen(std::shared_ptr<const RaceSelectArt> art, Choose choose, bool picture_mode = false);
     [[nodiscard]] std::string_view name() const noexcept override { return "race-select"; }
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] ScreenHelp help() const override { return help::race_select(); }
     Transition handle(const InputEvent& event) override;
     // The pointer may stand on a button already (#1654). A race that was given stays lit until the hand moves.
@@ -548,6 +551,7 @@ public:
     using Accept = std::function<Transition(const std::string& name)>;
     RulerNameScreen(std::shared_ptr<const RulerNameArt> art, std::string default_name, Accept accept);
     [[nodiscard]] std::string_view name() const noexcept override { return "ruler-name"; }
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void set_original_field(bool on) noexcept { field_.original = on; }  // Classic, see NameField
     // What Escape does: back to the races or to the sheet of a custom race (0x5D2BB). Unset = nothing.
     void set_cancel(std::function<Transition()> cancel) { cancel_ = std::move(cancel); }
@@ -637,6 +641,7 @@ public:
     HomeStarPromptScreen(std::shared_ptr<const HomePromptArt> art, std::string default_name, Accept accept,
                          StarPromptPlace place = kHomePromptPlace);
     [[nodiscard]] std::string_view name() const noexcept override { return "home-star-prompt"; }
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     // What follows when the old name stays (Escape, an empty name); unset = the prompt just closes.
     void set_name_kept(std::function<Transition()> follow) { name_kept_ = std::move(follow); }
     void set_original_field(bool on) noexcept { field_.original = on; }  // Classic, see NameField
@@ -717,6 +722,7 @@ public:
         cancel_ = std::move(cancel);
     }
     [[nodiscard]] std::string_view name() const noexcept override { return "banner-select"; }
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kBannerChoice); }
     Transition handle(const InputEvent& event) override;
     void press_lost() override { held_ = false; }
@@ -849,6 +855,7 @@ public:
     // Of the program's own refusals (a pick a campaign has closed).
     void set_language(Language language) noexcept { language_ = language; }
     [[nodiscard]] std::string_view name() const noexcept override { return "custom-race"; }
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] bool takes_text() const noexcept override { return state_.editing_name; }
     // None while a warning stands over the sheet: the original switches its help off as long as the box is open
     // (0x77991).

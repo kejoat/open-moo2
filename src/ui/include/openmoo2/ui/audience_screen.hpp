@@ -270,6 +270,7 @@ public:
     AudienceScreen(sim::AudienceView view, std::shared_ptr<const AudienceArt> art);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "audience"; }
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     // The entrance ends by itself.
     [[nodiscard]] std::int64_t shown_page() const override { return entrance_runs() ? 1 : state_.closing ? 2 : 0; }
     [[nodiscard]] ScreenHelp help() const override;

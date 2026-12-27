@@ -245,7 +245,7 @@ public:
     // The pointer is no longer over the window; the next mouse event brings it back. A screen that does something for
     // as long as the pointer stays at a place (the battle scrolls at its edge) stops then.
     virtual void pointer_left() {}
-    // The sound of a left click at a screen pixel; the app plays it when the mouse button goes down.
+    // The sound of a left click at a screen pixel; when it is heard: app/click_sounds.hpp.
     [[nodiscard]] virtual ClickSound click_sound(render::Point /*at*/) const { return ClickSound::field; }
     // What a key does in the original where the remake's own use of it is a convenience (Classic,
     // ScreenStack::set_original_keys, docs/re/input-fields.md): Enter clicks at the pointer on every screen of the

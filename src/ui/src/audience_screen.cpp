@@ -1882,6 +1882,13 @@ Transition AudienceScreen::react(const InputEvent& event) {
     return Transition::stay();
 }
 
+// The lines that can be chosen sound like a button; dim ones and the room are silent (docs/re/game-audio.md, #1827).
+ClickSound AudienceScreen::click_sound(render::Point at) const {
+    const std::vector<HeldButton> lines = held_buttons();
+    const auto line = std::ranges::find_if(lines, [at](const HeldButton& b) { return b.field.contains(at); });
+    return line == lines.end() ? ClickSound::none : line->field == kMapBox ? ClickSound::field : ClickSound::button;
+}
+
 // The lines of the menus and the small map wait for the release, as every field of the original.
 std::vector<HeldButton> AudienceScreen::held_buttons() const {
     std::vector<HeldButton> out;

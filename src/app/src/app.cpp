@@ -47,6 +47,7 @@
 #include "openmoo2/app/campaign_editor.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/campaign_guide.hpp"
+#include "openmoo2/app/click_sounds.hpp"
 #include "openmoo2/app/colonist_orders.hpp"
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/crash_info.hpp"
@@ -5628,21 +5629,25 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     };
     // Clicks of the left button sound as in the original: one sound for fields, another one for the buttons of the
     // screens that tell them apart (a video has none).
-    // On a box of the guide the click is a plain one, whatever lies below it.
-    const auto click_sound = [&](const ui::InputEvent& ev, bool on_guide = false) {
-        if (ev.type == ui::InputEvent::Type::mouse_down && ev.button == ui::MouseButton::left && !stack.empty() &&
-            !stack.fading() && stack.top()->name() != "video") {
-            switch (on_guide ? ui::ClickSound::field : stack.click_sound(ev.pos)) {
-                case ui::ClickSound::none:
-                    break;
-                case ui::ClickSound::field:
-                    game_audio.effect(audio::Effect::click);
-                    break;
-                case ui::ClickSound::button:
-                    game_audio.effect(audio::Effect::button);
-                    break;
-            }
+    const auto play_click = [&](ui::ClickSound sound) {
+        switch (sound) {
+            case ui::ClickSound::none:
+                break;
+            case ui::ClickSound::field:
+                game_audio.effect(audio::Effect::click);
+                break;
+            case ui::ClickSound::button:
+                game_audio.effect(audio::Effect::button);
+                break;
         }
+    };
+    // On a box of the guide the click is a plain one, whatever lies below it.
+    ClickSounds click_sounds;
+    const auto click_sound = [&](const ui::InputEvent& ev, bool on_guide = false) {
+        const ui::ClickSound sound = click_sounds.heard(ev, stack, session.program_is_classic());
+        play_click(on_guide && ev.type == ui::InputEvent::Type::mouse_down && ev.button == ui::MouseButton::left
+                       ? ui::ClickSound::field
+                       : sound);
     };
     // The pages of the settings (F10, Modern): what a change does at once.
     const auto act_on_settings = [&] {
@@ -5790,9 +5795,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
     };
     // A key that presses a marked place sounds as the click it stands for.
-    stack.on_mark_press([&](render::Point at) {
-        click_sound({.type = ui::InputEvent::Type::mouse_down, .pos = at, .button = ui::MouseButton::left});
-    });
+    stack.on_mark_press([&](render::Point at) { play_click(stack.click_sound(at)); });
     Comforts comforts(options, session, stack, comfort);
     // A tip was told (#1053): it does not come again, nor in the next run.
     comforts.on_tip_told([&] {
@@ -6244,6 +6247,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     break;
                 case platform::EventType::focus_lost:
                     stack.forget_press();
+                    click_sounds.forget_press();
                     guide.press_lost();
                     tutorial.press_lost();
                     test_bar.press_lost();
