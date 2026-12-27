@@ -14,14 +14,17 @@
 
 #include "key_walk.hpp"
 #include "openmoo2/ui/arrival_report_screen.hpp"
+#include "openmoo2/ui/battle_dialogs.hpp"
 #include "openmoo2/ui/council_screen.hpp"
 #include "openmoo2/ui/game_menu.hpp"
+#include "openmoo2/ui/garrison_box.hpp"
 #include "openmoo2/ui/ground_screen.hpp"
 #include "openmoo2/ui/help_window.hpp"
 #include "openmoo2/ui/invader_room_screen.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/leader_offer_screen.hpp"
 #include "openmoo2/ui/monster_demand_screen.hpp"
+#include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/science_screen.hpp"
 #include "openmoo2/ui/score_screen.hpp"
 
@@ -95,6 +98,28 @@ std::vector<Case> cases() {
         {"help box", [](bool) { return std::make_unique<ui::HelpWindow>(nullptr, ui::HelpLook::map); }, "EXF", kAll});
     out.push_back({"warning box", [](bool) { return std::make_unique<ui::WarningBoxScreen>(nullptr, nullptr, "?"); },
                    "EXF", kAll});
+    // Seen in the original on 2026-12-27 (#1672).
+    out.push_back({"attack notice",
+                   [](bool) { return std::make_unique<ui::AttackNoticeScreen>(nullptr, nullptr, "?"); }, "EXF", kAll});
+    out.push_back({"report of an automatic battle",
+                   [](bool) { return std::make_unique<ui::CombatReportScreen>(nullptr, nullptr, ui::CombatReport{}); },
+                   "EXF", kAll});
+    out.push_back({"garrison box",
+                   [](bool) {
+                       return std::make_unique<ui::GarrisonBox>(nullptr, ui::GroundTexts{},
+                                                                std::vector<ui::GroundLine>{}, sim::ground::Block{});
+                   },
+                   "EF", kAll});
+    out.push_back({"name of the home star",
+                   [](bool classic) {
+                       auto art = std::make_shared<ui::HomePromptArt>();
+                       art->fonts = std::make_shared<render::FontSet>();
+                       auto box = std::make_unique<ui::HomeStarPromptScreen>(
+                           art, "Old", [](const std::string&) { return ui::Transition::pop(); });
+                       box->set_original_field(classic);
+                       return box;
+                   },
+                   "EXF", "EX"});
     out.push_back({"score", [](bool classic) { return score(classic, {}); }, "EX", kAll});
     out.push_back({"message over the score", [](bool classic) { return score(classic, "text"); }, "EF", kAll,
                    [](test::KeyWalk& walk) {
@@ -183,6 +208,24 @@ TEST_CASE("classic keys: what ends a window in Classic and in the Remake", "[ui]
             CHECK(ends(c, false, which) == (c.remake.find(which) != std::string_view::npos));
         }
     }
+}
+
+TEST_CASE("classic keys: a function key keeps the old name of the home star and forgets what was typed (#1672)",
+          "[ui][classic]") {
+    auto art = std::make_shared<ui::HomePromptArt>();
+    art->fonts = std::make_shared<render::FontSet>();
+    int named = 0;
+    auto box = std::make_unique<ui::HomeStarPromptScreen>(art, "Old", [&named](const std::string&) {
+        ++named;
+        return ui::Transition::pop();
+    });
+    box->set_original_field(true);
+    test::KeyWalk walk(std::move(box), true);
+    walk.letter('x');
+    CHECK_FALSE(walk.stack.finished());
+    walk.function(3);
+    CHECK(walk.stack.finished());
+    CHECK(named == 0);
 }
 
 TEST_CASE("classic keys: the scene of a new technology goes on with Enter, Escape and the function keys",

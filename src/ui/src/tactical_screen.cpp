@@ -1866,7 +1866,7 @@ Screen::KeyUse TacticalScreen::original_key_use(const InputEvent& key) const {
         return KeyUse::click;
     }
     if (box_waiting()) {
-        return one_field_key(key);  // letters close no box
+        return one_field_key(key, true);  // letters close no box; F1 to F10 as on every such box (read, #1672)
     }
     // While the computer plays there is one field without a key; the open options panel leaves C and Escape.
     if (key.key == Key::character && playable() &&

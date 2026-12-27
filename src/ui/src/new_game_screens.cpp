@@ -1902,8 +1902,10 @@ bool HomeStarPromptScreen::drag_from(render::Point press) const {
 }
 
 Transition HomeStarPromptScreen::handle(const InputEvent& e) {
-    if (e.type == InputEvent::Type::key_down && e.key == Key::escape) {
-        OPENMOO2_LOG_DEBUG("ui", "home star prompt: closed with Escape, the old name stays");
+    // Classic: F1 to F10 do the same at the home star (seen there; the box after a landing was not tried, #1672).
+    const bool function = e.key == Key::function && field_.original && !place_.remap_text;
+    if (e.type == InputEvent::Type::key_down && (e.key == Key::escape || function)) {
+        OPENMOO2_LOG_DEBUG("ui", "home star prompt: closed with a key, the old name stays");
         return name_kept_ ? name_kept_() : Transition::pop();  // no other name (original 1.31, issue #181)
     }
     if (text_tools() != nullptr &&
