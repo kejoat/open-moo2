@@ -833,7 +833,7 @@ Transition FleetPanel::handle(const InputEvent& event) {
         return Transition::below(event, pass);
     }
     if (event.type == InputEvent::Type::mouse_wheel && in_box(event.pos)) {
-        if (layout_.large) {
+        if (layout_.large && (hooks_.wheel_lists == nullptr || *hooks_.wheel_lists)) {
             scroll(-event.wheel);
         }
         return Transition::stay();

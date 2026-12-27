@@ -395,6 +395,37 @@ render::Point inside(const render::Rect& r) {
 
 }  // namespace
 
+TEST_CASE("fleet panel: with the switch for lists off the wheel scrolls no ships and still zooms the map (#1584)",
+          "[ui][fleet-panel][comforts]") {
+    bool lists = false;
+    int zoomed = 0;
+    ui::FleetPanelHooks hooks;
+    hooks.wheel_lists = &lists;
+    hooks.navigate = [&](const ui::InputEvent& e) {
+        zoomed += e.type == ui::InputEvent::Type::mouse_wheel ? 1 : 0;
+        return true;
+    };
+    ui::FleetPanel panel(view_with(30), test_art(), {100, 100}, hooks);
+    REQUIRE(panel.layout().large);
+    const render::Rect box = panel.layout().box;
+    const auto wheel = [&](render::Point at) {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_wheel;
+        e.wheel = -1;
+        e.pos = at;
+        panel.handle(e);
+    };
+    const render::Point ships{panel.layout().cell(0).x + 5, panel.layout().cell(0).y + 5};
+    wheel(ships);
+    CHECK(panel.state().first_row == 0);
+    CHECK(zoomed == 0);
+    wheel({box.x > 10 ? 5 : 635, 5});
+    CHECK(zoomed == 1);
+    lists = true;
+    wheel(ships);
+    CHECK(panel.state().first_row == 1);
+}
+
 TEST_CASE("fleet panel: ALL unmarks and marks in turn", "[ui][fleet-panel]") {
     ui::FleetPanel panel(view_with(3), test_art(), {100, 100}, {});
     const render::Point all = inside(panel.layout().all_button());
