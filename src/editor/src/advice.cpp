@@ -135,19 +135,51 @@ std::vector<const CardWords*> story_of(const Plan& plan) {
     return out;
 }
 
-// The smallest number of turns in which a task can come true at all.
+// Turns before which a task cannot come true: the ways of the first ships, for so many systems the nearest ones.
 int least_turns(const Task& t, const GalaxyFacts& galaxy) {
-    switch (t.card) {
-        case Card::hold:
-            return t.hold;
-        case Card::settle:
-            return turns_between(galaxy, home_of(galaxy, 0), t.star);
-        default:
-            return 1;
+    const int own = home_of(galaxy, 0);
+    if (t.card == Card::settle) {
+        return turns_between(galaxy, own, t.star);
     }
+    if (t.card != Card::hold) {
+        return 1;
+    }
+    std::vector<int> ways;
+    for (int s = 0; s < static_cast<int>(galaxy.stars.size()); ++s) {
+        if (s != own && galaxy.stars[static_cast<std::size_t>(s)].can_be_settled()) {
+            ways.push_back(turns_between(galaxy, own, s));
+        }
+    }
+    std::ranges::sort(ways);
+    const auto more = static_cast<std::size_t>(std::max(t.count - 1, 0));  // the first one is home
+    const int way = more == 0 || ways.empty() ? 1 : ways[std::min(more, ways.size()) - 1];
+    return way + t.hold - 1;
+}
+
+// Whether a star is the same one in both galaxies, whoever lives there.
+bool same_star(const GalaxyFacts& a, const GalaxyFacts& b, int star) {
+    if (star < 0 || static_cast<std::size_t>(star) >= std::min(a.stars.size(), b.stars.size())) {
+        return false;
+    }
+    const StarFact& x = a.stars[static_cast<std::size_t>(star)];
+    const StarFact& y = b.stars[static_cast<std::size_t>(star)];
+    return x.x == y.x && x.y == y.y && x.spectral == y.spectral;
 }
 
 }  // namespace
+
+std::string trimmed(std::string_view text) {
+    const std::size_t from = text.find_first_not_of(' ');
+    return from == std::string_view::npos ? std::string{}
+                                          : std::string{text.substr(from, text.find_last_not_of(' ') - from + 1)};
+}
+
+bool can_sign(const GalaxyFacts& galaxy, std::size_t rival) noexcept {
+    const auto refuses = [&](std::size_t empire) {
+        return empire < galaxy.no_treaties.size() && galaxy.no_treaties[empire];
+    };
+    return !refuses(0) && !refuses(rival + 1);
+}
 
 std::optional<Task> new_task(Card card, const Plan& plan, const GalaxyFacts& galaxy, bool german) {
     constexpr std::array<std::string_view, kCards> kIds{"hold", "settle", "destroy", "ally", "survive", "money"};
@@ -167,12 +199,22 @@ std::optional<Task> new_task(Card card, const Plan& plan, const GalaxyFacts& gal
         if (plan.rivals.empty()) {
             return std::nullopt;
         }
-        // One nobody has a goal of this kind about yet, if there is one.
-        const auto used = [&](const Rival& r) {
-            return std::ranges::any_of(plan.tasks, [&](const Task& t) { return t.card == card && t.rival == r.id; });
-        };
-        const auto fresh = std::ranges::find_if_not(plan.rivals, used);
-        out.rival = fresh != plan.rivals.end() ? fresh->id : plan.rivals.front().id;
+        // One nobody has a goal of this kind about yet, if there is one; for a treaty one who signs.
+        const auto fits = [&](std::size_t i) { return card != Card::ally || can_sign(galaxy, i); };
+        for (std::size_t i = 0; i < plan.rivals.size(); ++i) {
+            const std::string& id = plan.rivals[i].id;
+            const bool used =
+                std::ranges::any_of(plan.tasks, [&](const Task& t) { return t.card == card && t.rival == id; });
+            if (fits(i) && (out.rival.empty() || !used)) {
+                out.rival = id;
+                if (!used) {
+                    break;
+                }
+            }
+        }
+        if (out.rival.empty()) {
+            return std::nullopt;
+        }
     }
     if (card == Card::settle) {
         out.star = fitting_star(galaxy, taken_stars(plan));
@@ -205,7 +247,6 @@ Plan fitted(const Plan& from, Plan to, const GalaxyFacts& before, const GalaxyFa
     for (std::size_t i = 0; i < to.rivals.size(); ++i) {
         to.rivals[i].home = to.rivals[i].strength == Strength::strong ? home_of(now, static_cast<int>(i) + 1) : -1;
     }
-    const bool other_stars = before.fingerprint != now.fingerprint;
     for (Task& t : to.tasks) {
         const auto was = std::ranges::find(from.tasks, t.id, &Task::id);
         if (was == from.tasks.end()) {
@@ -213,7 +254,8 @@ Plan fitted(const Plan& from, Plan to, const GalaxyFacts& before, const GalaxyFa
         }
         const bool count_is_ours = t.count == was->count && was->count == fitting_count(*was, from, before);
         const bool until_is_ours = t.until == was->until && was->until == fitting_until(*was, before);
-        if (t.card == Card::settle && other_stars) {
+        if (t.card == Card::settle && !(same_star(before, now, t.star) && free_to_settle(now, t.star)) &&
+            before.fingerprint != now.fingerprint) {
             const int star = fitting_star(now, taken_stars(to, t.id));
             t.star = std::max(star, 0);
         }
@@ -460,7 +502,7 @@ Advice advice_for(const Plan& plan, const GalaxyFacts& galaxy) {
     const Neighbourhood near = look_around(galaxy);
     for (const Task& t : plan.tasks) {
         if (t.card == Card::settle) {
-            if (const std::string fault = campaign::star_name_fault(t.name); !fault.empty()) {
+            if (const std::string fault = campaign::star_name_fault(trimmed(t.name)); !fault.empty()) {
                 Task named = t;
                 named.name = pick(plan.language == "de", kPlaceNames[0].en, kPlaceNames[0].de);
                 return {.kind = Advice::Kind::stop,
@@ -498,26 +540,43 @@ Advice advice_for(const Plan& plan, const GalaxyFacts& galaxy) {
                     .button = {std::format("Take {}", less.count), std::format("{} nehmen", less.count)},
                     .task = t.id};
         }
+        if (t.card == Card::ally) {
+            const auto rival =
+                static_cast<std::size_t>(std::ranges::find(plan.rivals, t.rival, &Rival::id) - plan.rivals.begin());
+            if (!can_sign(galaxy, rival)) {
+                // Another opponent who signs, else this one as an enemy.
+                Task other = t;
+                other.card = Card::destroy;
+                for (std::size_t i = 0; i < plan.rivals.size(); ++i) {
+                    if (can_sign(galaxy, i)) {
+                        other.card = Card::ally;
+                        other.rival = plan.rivals[i].id;
+                        break;
+                    }
+                }
+                return {.kind = Advice::Kind::look,
+                        .text = {"These two peoples sign no treaties with each other but peace.",
+                                 "Diese beiden Völker schließen keine Verträge miteinander, nur Frieden."},
+                        .repaired = changed(other),
+                        .button = other.card == Card::ally ? Words{"Another one", "Ein anderer"}
+                                                           : Words{"Destroy it", "Vernichten"},
+                        .task = t.id};
+            }
+        }
         if (const int least = least_turns(t, galaxy); t.until > 0 && t.until < least) {
             Task later = t;
             later.until = std::max(fitting_until(t, galaxy), least);
-            const bool held = t.card == Card::hold;
             return {
                 .kind = Advice::Kind::look,
-                .text =
-                    held
-                        ? Words{std::format("The time ends with turn {}, but {} turns must be held.", t.until, t.hold),
-                                std::format("Die Zeit endet mit Spielzug {}, zu halten sind aber {}.", t.until, t.hold)}
-                        : Words{std::format("The way there takes {} turns, the time ends with turn {}.", least,
-                                            t.until),
-                                std::format("Der Weg dorthin dauert {} Spielzüge, die Zeit endet mit {}.", least,
-                                            t.until)},
+                .text = {std::format("That takes {} turns at least, but the time ends with turn {}.", least, t.until),
+                         std::format("Das dauert mindestens {} Spielzüge, die Zeit endet aber mit {}.", least,
+                                     t.until)},
                 .repaired = changed(later),
                 .button = {std::format("Turn {}", later.until), std::format("Spielzug {}", later.until)},
                 .task = t.id};
         }
     }
-    return {.kind = Advice::Kind::fine, .text = {"All of this can be done.", "Das alles ist zu schaffen."}};
+    return {.kind = Advice::Kind::fine, .text = {"No mistake found.", "Kein Fehler gefunden."}};
 }
 
 }  // namespace openmoo2::editor
