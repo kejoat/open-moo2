@@ -228,6 +228,19 @@ const RuleTable* RuleFile::find(std::string_view name) const {
     return it == tables.end() ? nullptr : &it->second;
 }
 
+std::string rule_place(std::string_view table, std::uint32_t rows, std::uint32_t cols, std::uint32_t row,
+                       std::uint32_t col) {
+    const auto word = [](std::uint32_t n) { return n == kAnyPlace ? std::string{"N"} : std::to_string(n); };
+    std::string out{table};
+    if (rows > 1) {
+        out += "." + word(row);
+    }
+    if (rows > 1 || cols > 1) {
+        out += "." + word(col);
+    }
+    return out;
+}
+
 std::string rule_set_hash(const RuleFile& rules) {
     Sha256 h;
     for (const auto& [name, table] : rules.tables) {

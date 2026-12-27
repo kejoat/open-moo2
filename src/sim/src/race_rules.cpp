@@ -15,10 +15,10 @@ Expected<RaceRules, std::string> RaceRules::from_rule_file(const RuleFile& f) {
     OPENMOO2_TRY(
         read_table(f, "race.stat_amount", kStatGroups, 4, -1000, 1000,
                    [&r](std::uint32_t row, std::uint32_t col, std::int32_t v) { r.stat_amount[row][col] = v; }));
-    for (const auto& amount : r.stat_amount) {
-        if (amount[0] != 0 && amount[0] != 1) {
-            return Unexpected{at(*f.find("race.stat_amount"), "race.stat_amount") +
-                              ": column 1 must be 0 or 1 (tenths flag), is " + std::to_string(amount[0])};
+    for (std::size_t i = 0; i < r.stat_amount.size(); ++i) {
+        const std::int32_t tenths = r.stat_amount[i][0];  // yes or no
+        if (tenths != 0 && tenths != 1) {
+            return rule_outside(f, "race.stat_amount", i, 0, tenths, 0, 1);
         }
     }
     OPENMOO2_TRY(read_table(f, "race.stat_cost", kStatGroups, 3, -100, 100,

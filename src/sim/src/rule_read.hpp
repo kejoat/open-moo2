@@ -21,6 +21,24 @@ inline std::string at(const RuleTable& t, std::string_view name) {
     return t.source + ":" + std::to_string(t.line) + ": '" + std::string(name) + "'";
 }
 
+// One number of a table that is there, by the name a mod gives it: "'combat.weapons.2.3'". The tool for mods finds the
+// line of the author by these names, so a message names every number it is about.
+inline std::string rule_number(const RuleFile& f, std::string_view name, std::size_t row, std::size_t col) {
+    const RuleTable& t = *f.find(name);
+    return "'" + rule_place(name, t.rows, t.cols, static_cast<std::uint32_t>(row), static_cast<std::uint32_t>(col)) +
+           "'";
+}
+// The same as the beginning of a message: "combat.rules:29: 'combat.weapons.2.3'".
+inline std::string rule_at(const RuleFile& f, std::string_view name, std::size_t row, std::size_t col) {
+    const RuleTable& t = *f.find(name);
+    return t.source + ":" + std::to_string(t.line) + ": " + rule_number(f, name, row, col);
+}
+inline Unexpected<std::string> rule_outside(const RuleFile& f, std::string_view name, std::size_t row, std::size_t col,
+                                            std::int32_t value, std::int32_t lo, std::int32_t hi) {
+    return Unexpected{rule_at(f, name, row, col) + ": " + std::to_string(value) + " is outside " + std::to_string(lo) +
+                      ".." + std::to_string(hi)};
+}
+
 // Tells rule_limits.hpp what a table may hold, when somebody asks.
 void note_limit(std::string_view name, std::uint32_t rows, std::uint32_t cols, std::int32_t lo, std::int32_t hi);
 
@@ -41,9 +59,7 @@ Expected<bool, std::string> read_table(const RuleFile& f, std::string_view name,
         for (std::uint32_t c = 0; c < cols; ++c) {
             const std::int32_t v = t->at(r, c);
             if (v < lo || v > hi) {
-                return Unexpected{at(*t, name) + " row " + std::to_string(r + 1) + " column " + std::to_string(c + 1) +
-                                  ": " + std::to_string(v) + " is outside " + std::to_string(lo) + ".." +
-                                  std::to_string(hi)};
+                return rule_outside(f, name, r, c, v, lo, hi);
             }
             set(r, c, v);
         }
@@ -81,8 +97,8 @@ Expected<bool, std::string> column_sums(const RuleFile& f, std::string_view name
             sum += m[r][c];
         }
         if (sum <= 0) {
-            return Unexpected{at(*f.find(name), name) + ": column " + std::to_string(c + 1) +
-                              " has total weight 0 (a weighted pick would find nothing)"};
+            return Unexpected{rule_at(f, name, kAnyPlace, c) +
+                              ": all these weights together are 0, so nothing could ever be drawn"};
         }
     }
     return true;

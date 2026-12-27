@@ -107,7 +107,7 @@ TEST_CASE("galaxy rules: bad tables give errors with file and entry", "[galaxy][
     range.tables.at("galaxy.gravity").values[0] = 3;
     const auto g = sim::GalaxyRules::from_rule_file(range);
     REQUIRE_FALSE(g.has_value());
-    CHECK(g.error().find("row 1 column 1: 3 is outside 0..2") != std::string::npos);
+    CHECK(g.error().find("'galaxy.gravity.0.0': 3 is outside 0..2") != std::string::npos);
 }
 
 TEST_CASE("galaxy rules: a modern overlay changes a value, classic stays", "[galaxy][rules]") {

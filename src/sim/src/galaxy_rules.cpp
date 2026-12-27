@@ -17,27 +17,46 @@ Expected<GalaxyRules, std::string> GalaxyRules::from_rule_file(const RuleFile& f
     constexpr std::int32_t kMax = 100000;
     // Star counts and map extents.
     OPENMOO2_TRY(matrix(f, "galaxy.size", r.size, 1, kOriginalWidth));
-    for (const auto& s : r.size) {
-        const std::string name = "galaxy.size";
-        if (s[0] > 72 || s[1] < 1 || s[2] < 1 || s[3] / s[1] < 1 || s[4] / s[2] < 1 || s[4] > kOriginalHeight ||
-            s[5] < kLeastMapScale || s[5] > kOriginalMapScale) {
-            return Unexpected{at(*f.find(name), name) +
-                              ": star count must be 1..72, the grid must fit the extent and "
-                              "at most 1518 x 1200, the scale must be 10..30"};
+    for (std::size_t i = 0; i < r.size.size(); ++i) {
+        const auto& s = r.size[i];
+        constexpr std::string_view kName = "galaxy.size";
+        constexpr std::int32_t kMostStars = 72;
+        if (s[0] > kMostStars) {
+            return rule_outside(f, kName, i, 0, s[0], 1, kMostStars);
+        }
+        if (s[4] > kOriginalHeight) {
+            return rule_outside(f, kName, i, 4, s[4], 1, kOriginalHeight);
+        }
+        if (s[5] < kLeastMapScale || s[5] > kOriginalMapScale) {
+            return rule_outside(f, kName, i, 5, s[5], kLeastMapScale, kOriginalMapScale);
+        }
+        for (const std::size_t axis : {std::size_t{0}, std::size_t{1}}) {  // columns and width, rows and height
+            if (s[3 + axis] < s[1 + axis]) {
+                return Unexpected{rule_at(f, kName, i, 1 + axis) + ": a grid of " + std::to_string(s[1 + axis]) +
+                                  " does not fit into " + rule_number(f, kName, i, 3 + axis) + " (" +
+                                  std::to_string(s[3 + axis]) + ")"};
+            }
         }
     }
     // Nebula counts, placement and weight tables.
     OPENMOO2_TRY(matrix(f, "galaxy.nebula_count", r.nebula_count, -4, 4));
-    for (const auto& n : r.nebula_count) {
-        if (n[0] < 1 || n[0] + n[1] < 0 || n[0] + n[1] > 4) {
-            return Unexpected{at(*f.find("galaxy.nebula_count"), "galaxy.nebula_count") +
-                              ": the nebula count must stay within 0..4 (the original has 4 nebula slots)"};
+    for (std::size_t i = 0; i < r.nebula_count.size(); ++i) {
+        const auto& n = r.nebula_count[i];
+        constexpr std::int32_t kSlots = 4;  // of the original
+        if (n[0] < 1) {
+            return rule_outside(f, "galaxy.nebula_count", i, 0, n[0], 1, kSlots);
+        }
+        if (n[0] + n[1] < 0 || n[0] + n[1] > kSlots) {
+            return Unexpected{rule_at(f, "galaxy.nebula_count", i, 1) + ": together with " +
+                              rule_number(f, "galaxy.nebula_count", i, 0) + " it is " + std::to_string(n[0] + n[1]) +
+                              ", the number of nebulae must be 0..4"};
         }
     }
     OPENMOO2_TRY(matrix(f, "galaxy.placement", r.placement, 0, 1000));
-    for (const auto& p : r.placement) {
-        if (p[2] > 5) {
-            return Unexpected{at(*f.find("galaxy.placement"), "galaxy.placement") + ": label font must be 0..5"};
+    for (std::size_t i = 0; i < r.placement.size(); ++i) {
+        constexpr std::int32_t kLastFont = 5;
+        if (r.placement[i][2] > kLastFont) {
+            return rule_outside(f, "galaxy.placement", i, 2, r.placement[i][2], 0, kLastFont);
         }
     }
     OPENMOO2_TRY(matrix(f, "galaxy.star_class_weights", r.star_class_weights, 0, kMax));
@@ -53,11 +72,12 @@ Expected<GalaxyRules, std::string> GalaxyRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(row(f, "galaxy.size_limits", r.size_limits, 1, 10));
     for (std::size_t k = 1; k < r.size_limits.size(); ++k) {
         if (r.size_limits[k] < r.size_limits[k - 1]) {
-            return Unexpected{at(*f.find("galaxy.size_limits"), "galaxy.size_limits") + ": limits must not decrease"};
+            return Unexpected{rule_at(f, "galaxy.size_limits", 0, k) + ": it must not be below " +
+                              rule_number(f, "galaxy.size_limits", 0, k - 1)};
         }
     }
     if (r.size_limits.back() != 10) {
-        return Unexpected{at(*f.find("galaxy.size_limits"), "galaxy.size_limits") +
+        return Unexpected{rule_at(f, "galaxy.size_limits", 0, r.size_limits.size() - 1) +
                           ": the last limit must be 10 so every roll gets a size"};
     }
     // Food, climate, special and monster numbers.
@@ -110,10 +130,10 @@ Expected<GalaxyRules, std::string> GalaxyRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(scalar(f, "galaxy.advanced_wet_num", a.wet_num, 0, 1000));
     OPENMOO2_TRY(scalar(f, "galaxy.advanced_wet_den", a.wet_den, 1, 1000));
     OPENMOO2_TRY(matrix(f, "galaxy.advanced_gravity_factor", a.gravity_factor, 0, 1000));
-    for (const auto& g : a.gravity_factor) {
-        if (g[1] < 1) {
-            return Unexpected{at(*f.find("galaxy.advanced_gravity_factor"), "galaxy.advanced_gravity_factor") +
-                              ": the denominators must be at least 1"};
+    for (std::size_t i = 0; i < a.gravity_factor.size(); ++i) {
+        if (a.gravity_factor[i][1] < 1) {
+            return Unexpected{rule_at(f, "galaxy.advanced_gravity_factor", i, 1) +
+                              ": something is divided by this number, so it must be at least 1"};
         }
     }
     OPENMOO2_TRY(scalar(f, "galaxy.advanced_worth_div", a.worth_div, 1, 1000));
