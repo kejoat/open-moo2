@@ -466,6 +466,7 @@ TEST_CASE("open windows: the landing names the colony as the player has just cal
             for (const char* letter : {"q", "u", "i", "x"}) {
                 g->give(std::string{"key "} + letter);
             }
+            g->run(ui::kMarkRestTicks);  // Enter as somebody presses it who has seen the prompt (#1420)
             g->give("key enter");
             const std::string now = g->session.save->stars[star].name;
             REQUIRE(now != before);
