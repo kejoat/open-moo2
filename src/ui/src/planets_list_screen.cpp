@@ -392,8 +392,9 @@ void draw_stars(Surface& surface, const PlanetsListArt& art, const sim::PlanetsL
     for (std::size_t i = 0; i < view.stars.size(); ++i) {
         const render::Point c = map_star_at(view, i, box);
         const auto& frames = art.map_stars[std::min<std::size_t>(view.stars[i].marker, art.map_stars.size() - 1)];
-        const bool scanned = static_cast<std::int32_t>(i) == state.scanned_star;
-        draw_sprite(surface, frames[scanned ? state.star_frame % kPlanetsMapStarFrames : 0], {c.x - 2, c.y - 2});
+        // Calm pictures: still, the square round it says which one it is.
+        const bool twinkles = static_cast<std::int32_t>(i) == state.scanned_star && !access_look().calm;
+        draw_sprite(surface, frames[twinkles ? state.star_frame % kPlanetsMapStarFrames : 0], {c.x - 2, c.y - 2});
     }
     for (std::size_t i = 0; i < view.stars.size(); ++i) {
         draw_star_sign(surface, map_star_at(view, i, box), view.stars[i].marker);
@@ -628,9 +629,11 @@ void draw_ship_letters(Surface& surface, const PlanetsListArt& art, const sim::P
     }
     constexpr Colours kSteady{0x00, 0x3A, 0x3A, 0x43, 0x42, 0x41, 0x3F, 0x3F};
     Colours glowing = kSteady;
+    // Calm pictures: held at the brightest step, so the letter of the chosen kind still stands out.
+    constexpr std::int32_t kHeldPhase = 3;
+    const std::int32_t phase = access_look().calm ? kHeldPhase : state.letter_phase;
     for (std::int32_t i = 1; i < 8; ++i) {
-        glowing[static_cast<std::size_t>(i)] =
-            kSteady[static_cast<std::size_t>(std::clamp(state.letter_phase + i, 1, 7))];
+        glowing[static_cast<std::size_t>(i)] = kSteady[static_cast<std::size_t>(std::clamp(phase + i, 1, 7))];
     }
     const std::int32_t height = face_height(*art.fonts, kShipLetterFont);
     if (state.both_kinds_faults) {
@@ -1710,6 +1713,17 @@ void PlanetsListScreen::canvas_changed() {
 }
 
 // Draws, on a larger canvas with the background made for it and distance labels.
+// The open warning, for "Larger boxes".
+std::function<void(Surface&)> PlanetsListScreen::inner_box() const {
+    if (!state_.warning_open || !art_->warning_box || !art_->fonts) {
+        return {};
+    }
+    return [this](Surface& to) {
+        draw_warning_box(to, *art_->warning_box, *art_->fonts, state_.warning,
+                         static_cast<std::size_t>(state_.warning_frame));
+    };
+}
+
 void PlanetsListScreen::draw(Surface& surface) {
     state_.boxes = box_scale();
     const render::Size size{layout_.width, layout_.height};

@@ -86,7 +86,7 @@ void draw_list_map(Surface& surface, const ListMapArt& art, const sim::ColoniesL
             // The frame counter belongs to the picture, and every other star drawn with the same picture sets it back:
             // the scanned star then stays in frame 1.
             const auto shared = std::ranges::count(view.stars, view.stars[i].picture, &sim::ListMapStar::picture);
-            frame = shared > 1 ? 1 : pass % kListMapFrames;
+            frame = shared > 1 || access_look().calm ? 1 : pass % kListMapFrames;
         }
         if (const auto& sprite = art.stars[picture][frame]) {
             const render::Point p = list_map_star_at(view, i, box);
@@ -96,6 +96,12 @@ void draw_list_map(Surface& surface, const ListMapArt& art, const sim::ColoniesL
     for (std::size_t i = 0; i < view.stars.size(); ++i) {
         const render::Point p = list_map_star_at(view, i, box);
         draw_star_sign(surface, {p.x + right, p.y}, view.stars[i].picture);
+    }
+    if (scanned >= 0 && static_cast<std::size_t>(scanned) < view.stars.size()) {
+        // Calm pictures: corners round the star that else blinks, or round its owner's sign.
+        const render::Point p = list_map_star_at(view, static_cast<std::size_t>(scanned), box);
+        const std::int32_t side = access_signs() ? kSignBox : 3;
+        draw_held_mark(surface, {p.x + right - side / 2, p.y - side / 2, side, side});
     }
     surface.clear_clip();
 }

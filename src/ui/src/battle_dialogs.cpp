@@ -600,8 +600,7 @@ void AttackNoticeScreen::draw(Surface& surface) {
     }
     // The lights step 0..6 and back, one frame per pass of the box's loop (two timer ticks, as on the other screens).
     const std::size_t phase = light_passes_ % (2 * (kWarningBoxFrames - 1));
-    const std::size_t step = phase < kWarningBoxFrames ? phase : 2 * (kWarningBoxFrames - 1) - phase;
-    const std::size_t frame = access_look().calm ? kWarningBoxFrames - 1 : step;  // held, all lights on
+    const std::size_t frame = phase < kWarningBoxFrames ? phase : 2 * (kWarningBoxFrames - 1) - phase;
     draw_warning_box(surface, *art_, *fonts_, text_, frame);
 }
 

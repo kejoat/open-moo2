@@ -188,6 +188,7 @@ public:
         return original_letters(key, weapon_ ? "bmosa+-" : special_ ? "+-" : box_open() ? "" : "lb");
     }
     void draw(Surface& surface) override;
+    [[nodiscard]] std::function<void(Surface&)> inner_box() const override;
 
     void other_opens() override { edit_.end_drag(); }
     [[nodiscard]] const sim::DesignEditor& design() const noexcept { return design_; }
@@ -218,6 +219,7 @@ protected:
     void canvas_changed() override;
 
 private:
+    [[nodiscard]] std::size_t light_frame() const noexcept;
     // The things on the main screen a click can hit.
     enum class Part : std::uint8_t {
         none,
