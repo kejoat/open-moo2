@@ -20,6 +20,9 @@ struct What {
 
 // The name somebody meant who misspelt it by a letter or two; empty = none is near.
 [[nodiscard]] std::string_view nearest(std::string_view wrong, std::span<const std::string_view> names);
+// How many names nearest() has compared letter by letter on this thread, for the test that a stranger's file cannot
+// make it a long work.
+[[nodiscard]] std::size_t names_compared() noexcept;
 
 // Whether one more problem of this kind is told: warnings and mistakes have a limit each, so that a file with many
 // warnings (a newer format, a language without its texts) never hides a mistake.

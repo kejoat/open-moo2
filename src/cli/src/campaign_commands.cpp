@@ -27,7 +27,7 @@ std::string json_list(const std::vector<std::string>& texts) {
 }
 
 // The folder of the campaign that a command names, by itself or by its campaign.json.
-Expected<fs::path, CommandResult> folder_of(const std::string& name) {
+Expected<fs::path, CommandResult> folder_of(const std::string& name, bool german = false) {
     fs::path folder = path_from_text(name);
     std::error_code ec;
     if (!fs::is_directory(folder, ec)) {
@@ -38,10 +38,14 @@ Expected<fs::path, CommandResult> folder_of(const std::string& name) {
         folder = folder.has_parent_path() ? folder.parent_path() : fs::path{"."};
     }
     if (!fs::exists(folder / "campaign.json", ec)) {
-        return Unexpected{
-            failure("file-not-found", std::format("{}: there is no campaign.json in this folder. Does it lie one "
-                                                  "folder deeper, or is it called campaign.json.txt?",
-                                                  name))};
+        return Unexpected{failure(
+            "file-not-found",
+            std::format(
+                "{}: {}", name,
+                german ? "In diesem Ordner gibt es kein campaign.json. Liegt es einen Ordner tiefer, oder heißt es "
+                         "campaign.json.txt?"
+                       : "there is no campaign.json in this folder. Does it lie one folder deeper, or is it called "
+                         "campaign.json.txt?"))};
     }
     return folder;
 }
@@ -65,11 +69,11 @@ CommandResult run_campaign_check(const CommandContext& ctx) {
     }
     const bool german = language == "de";
     const std::string name{args.positional[0]};
-    const auto folder = folder_of(name);
+    const auto folder = folder_of(name, german);
     if (!folder) {
         return folder.error();
     }
-    auto files = campaign::read_folder(*folder);
+    auto files = campaign::read_folder(*folder, german);
     if (!files) {
         return failure("bad-campaign", files.error());
     }
