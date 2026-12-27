@@ -84,6 +84,18 @@ TEST_CASE("start: with several people no switch opens a screen or gives an order
     }
 }
 
+TEST_CASE("start: a network save opens the map of its current player, so the switches work with it", "[app][options]") {
+    for (const auto kind : {save::GameMode::network, save::GameMode::modem}) {
+        app::Session s = game(2);
+        auto other = std::make_shared<save::SaveFile>(*s.save);
+        save::set_game_mode(*other, kind);
+        s.save = std::move(other);
+        for (const app::Options& o : direct()) {
+            CHECK(app::start_needs_player(o, s).empty());
+        }
+    }
+}
+
 TEST_CASE("start: --colony opens an own colony only and says the same about every other number", "[app][options]") {
     const app::Session s = game(1);
     int own = -1, foreign = -1, unused = -1;
