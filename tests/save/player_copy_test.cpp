@@ -25,6 +25,7 @@
 #include "../../src/save/src/player_copy_rules.hpp"
 #include "../new_game_input.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/build_screen.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_panel.hpp"
@@ -71,7 +72,10 @@ T must(Expected<T, save::SaveError> value) {
     return std::move(*value);
 }
 sim::ViewOptions options() {
-    return {.cloaked_ships_stay_hidden = true, .count_seen_ships = true, .orders_of_others_hidden = true};
+    return {.cloaked_ships_stay_hidden = true,
+            .count_seen_ships = true,
+            .orders_of_others_hidden = true,
+            .unmet_hidden = true};
 }
 
 save::Bytes bytes_of(const save::SaveFile& game) {
@@ -400,20 +404,6 @@ void add_counts(Text& t, const sim::FleetCounts& c) {
     t.line("   ships", c.by_hull, c.colony_ships, c.transports, c.outpost_ships);
 }
 
-// Whether the empire has a colony at the star, or knows of one there.
-bool knows_colony_at(const save::SaveFile& game, std::size_t me, std::uint16_t star) {
-    return star < game.star_count &&
-           std::ranges::any_of(
-               game.stars[star].orbit,
-               [&](std::uint16_t p) {
-                   const std::uint16_t c = p < game.planets.size() ? game.planets[p].colony : std::uint16_t{0xFFFF};
-                   const auto& raw = game.players[me].raw;
-                   return c < game.colonies.size() && game.colonies[c].used() &&
-                          (game.colonies[c].owner == me || sim::empire_u8(raw, kMet, game.colonies[c].owner) != 0 ||
-                           sim::empire_mask_has(game.stars[star].raw, save::kStarExploredOffset, me));
-               });
-}
-
 // The map, the star boxes, the small maps and the lists. Names the player does not know stand in a view of the whole
 // game beside the sign that hides them, so they are left out here.
 std::string seen_by(const save::SaveFile& game, sim::PlayerId me) {
@@ -427,7 +417,7 @@ std::string seen_by(const save::SaveFile& game, sim::PlayerId me) {
         const sim::StarSight& v = map.stars[s];
         t.line("star", s, v.name_tone == sim::NameTone::hidden ? std::string{"?"} : v.name, v.x, v.y, v.size,
                v.spectral, v.name_tone, v.owner_colour, v.explored, v.wormhole_to, v.relocation_to,
-               v.foreign_unexplored, v.promised_to_colour, v.gate_first, v.gate_second);
+               v.foreign_unexplored, v.promised_to_colour, v.gate_first, v.gate_second, v.outposts_only);
         for (const sim::StarShare& share : v.shares) {
             t.line("  share", share.colour, share.colonies);
         }
@@ -453,12 +443,9 @@ std::string seen_by(const save::SaveFile& game, sim::PlayerId me) {
     // The order of two fleets at one place can depend on a hidden ship of the first one, which the copy does not have.
     std::vector<std::string> fleets_seen;
     for (const sim::FleetSight& f : map.fleets) {
-        // An outpost nobody told him of makes the line of a foreign ship visible (#1615); the copy has no such outpost.
-        const bool line = f.owner == me || knows_colony_at(game, me, f.route_to);
         Text one;
-        one.line("fleet", f.owner, f.picture, f.spot, f.star, f.x, f.y, f.ships, f.head_name,
-                 line ? f.line_to : sim::kNoStar, line ? f.eta : std::int16_t{-1}, f.route_to, f.route_eta, f.order_eta,
-                 f.goal_hidden, f.range);
+        one.line("fleet", f.owner, f.picture, f.spot, f.star, f.x, f.y, f.ships, f.head_name, f.line_to, f.eta,
+                 f.route_to, f.route_eta, f.order_eta, f.goal_hidden, f.range);
         add_counts(one, f.counts);
         fleets_seen.push_back(one.str());
     }
@@ -473,7 +460,7 @@ std::string seen_by(const save::SaveFile& game, sim::PlayerId me) {
     REQUIRE(fleets.has_value());
     auto with_details = *fleets;
     sim::TurnState turn = state_of(game);
-    sim::fill_fleet_details(with_details, turn, rules());
+    sim::fill_fleet_details(with_details, turn, rules(), options().unmet_hidden);
     std::vector<std::string> ships_seen;
     for (const auto& ships : with_details.ships) {
         for (const sim::FleetsShip& ship : ships) {
@@ -1033,6 +1020,52 @@ TEST_CASE("player copy: the spies another person sends in this turn are not told
     };
     CHECK(told({}) == 5);
     CHECK(told(journal) == 3);
+}
+
+// Ships he scraps or sends to be refitted, a sold base and colonists on their way change the game at once; the others
+// are told nothing of it before the turn runs (before_orders.hpp).
+TEST_CASE("player copy: what another person's orders change at once is told when the turn has run (#1617)",
+          "[save][copy]") {
+    const save::SaveFile before = games().at("ships and colonies of strangers");
+    const auto home_of = [&before](std::size_t e) {
+        return std::size_t{before.players[e].raw[0x29]} | (std::size_t{before.players[e].raw[0x2A]} << 8U);
+    };
+    const std::uint16_t near = before.planets.at(home_of(0)).star;
+    const auto ship = std::ranges::find_if(
+        before.ships, [near](const save::Ship& s) { return s.owner == 1 && s.mode == 0 && s.star_or_trip == near; });
+    REQUIRE(ship != before.ships.end());
+    const auto slot = static_cast<std::uint16_t>(ship - before.ships.begin());
+    const sim::Command scrap{.player = 1, .order = sim::ScrapShips{.ships = {slot}}};
+    sim::TurnState state = state_of(before);
+    REQUIRE(sim::apply_command(state, rules(), scrap).ok());
+    save::SaveFile game = before;
+    store(game, state);
+    REQUIRE(game.ships[slot].mode == save::kShipFreeMode);
+    CHECK(differences(game, bytes_of(copy_of(before, 0)), bytes_of(copy_of(game, 0))) != "");
+    save::note_before_orders(game, before, scrap);
+    REQUIRE(game.before_orders.ships.size() == 1);
+    // One fewer at the capital of the other person, who may see it himself.
+    const std::uint16_t home = before.planets.at(home_of(1)).colony;
+    REQUIRE(home < game.colonies.size());
+    save::Colony& capital = game.colonies[home];
+    REQUIRE(capital.population > 1);
+    game.before_orders.colonies.push_back({.slot = home, .population = capital.population});
+    capital.raw[save::kColonyPopulationOffset] = --capital.population;
+
+    const save::SaveFile his = copy_of(game, 0);
+    CHECK(differences(game, bytes_of(copy_of(before, 0)), bytes_of(his)) == "");
+    CHECK(his.before_orders.ships.empty());
+    CHECK(his.before_orders.colonies.empty());
+    // Who gave the order knows, and gets no note either.
+    const save::SaveFile own = copy_of(game, 1);
+    CHECK(own.ships[slot].mode == save::kShipFreeMode);
+    CHECK(own.colonies[home].population == capital.population);
+    CHECK(own.before_orders.ships.empty());
+
+    save::Sidecar all;
+    all.before_orders = save::before_orders_lines(game);
+    REQUIRE(all.before_orders.size() == 2);
+    CHECK(save::copy_sidecar_for(all, game, 0).before_orders.empty());
 }
 
 namespace {

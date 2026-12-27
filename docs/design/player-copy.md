@@ -44,7 +44,9 @@ Some values decide by themselves (`special`):
   names (`sim::summary_records`; every kind stands in a table of the test).
 - **A wormhole** is known to who has been at one of its ends, also to an ally, because his range goes through it.
 
-**Beside the game** (`copy_sidecar_for`) he gets the rules and options, his own log, notes, waiting items and exploring ships. Not: the journal (the orders of all), the recording, a turn in the middle, waiting windows, the check
+**What another person's orders have changed in this turn** (ships scrapped or sent to be refitted, a sold base, colonists sent away, #1617) he gets as it was before the turn, and no note that there is something ([`remake-save.md`](remake-save.md), section `gone`).
+
+**Beside the game** (`copy_sidecar_for`) he gets the rules and options, the numbers of the mods the game goes by, his own log, notes, waiting items and exploring ships. Not: the journal (the orders of all), the recording, a turn in the middle, waiting windows, the check
 number of the save (a guess could be tested with it), a campaign's files, and lines this program does not know.
 
 ## What still can be read from it
@@ -74,15 +76,8 @@ copy's answer. Rule for step 2.
 All orders that can be taken back (`app/src/undo.cpp`) give on the copy the same answer, and afterwards the same copy, as on the whole game. New ships of a build list too: the turn keeps free slots for each empire, and he knows
 his own.
 
-**Where the copy shows less than the screens of today.** Three small signs of the whole game tell something the player should not know. The copy leaves them out, so there its picture differs:
-
-| Sign | Issue |
-|---|---|
-| small letters of a star with outposts, although an empire he has not met has a colony there | #1614 |
-| the line of a foreign fleet to a star with an outpost he does not know | #1615 |
-| the damage bar of a ship of an empire he has not met, without Tactical Combat | #1616 |
-
-When a hidden ship stands first in a fleet of which he sees another one, two icons at one place can lie on each other the other way round.
+**The screens tell no more than the copy.** Three small signs of the whole game that told of empires he has not met are repaired (`ViewOptions::unmet_hidden`, #1614 #1615 #1616), and the tests compare them.
+Only one difference is left: when a hidden ship stands first in a fleet of which he sees another one, two icons at one place can lie on each other the other way round.
 
 **For the reader of step 3:** a copy holds one number that no save has, the goal 1500 of a ship whose order is hidden; `save::broken_link` names it.
 
@@ -102,6 +97,6 @@ So a copy after every order costs nothing that anybody feels, and packed, or as 
 
 | Test | Shows |
 |---|---|
-| `tests/save/player_copy_test.cpp`, no data; with `MOO2_SAVE_DIR` the same over real saves, every empire as if a person played it | seven games made by the program, six of them played on (2 and 4 humans, alliances, war, tribute, an officer who knows the galaxy, a race that sees all, 13 empires, the most stars): the views behind the screens equal; a copy of a copy is the same; who sat there last does not matter; orders on both; twin games that differ in a secret |
+| `tests/save/player_copy_test.cpp`, no data; with `MOO2_SAVE_DIR` the same over real saves, every empire as if a person played it | eight games made by the program, seven of them played on (2 and 4 humans, room for 2000 ships, alliances, war, tribute, an officer who knows the galaxy, a race that sees all, 13 empires, the most stars): the views behind the screens equal; a copy of a copy is the same; who sat there last does not matter; orders on both; twin games that differ in a secret |
 | `tests/app/player_copy_data_test.cpp`, player's data | every screen drawn from both, with pointer and clicks all over it; the secrets of `tests/app/secrets.hpp` (#1470) change no byte |
 | `openmoo2_tests "[.copy-perf]"` | time and size |
