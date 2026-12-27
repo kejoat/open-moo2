@@ -139,6 +139,9 @@ void keep_notices(Session& session, std::vector<std::string> notices);
 // Another human makes no lists of what he would swap, so the entry stays dark (a demand and a gift do the same).
 void limit_talk(const Session& session, std::size_t other, sim::AudienceView& view);
 void set_talk_handlers(Session& session, std::size_t other, ui::AudienceHandlers& handlers);
+// The colonists of `owner` at a star that he offers to another human. The one place where an order of this turn shows
+// before the turn has run (#1765): the buyer is told what the colonies hold now, not people who have left already.
+[[nodiscard]] int offered_colonists(const save::SaveFile& game, std::size_t owner, std::size_t star);
 // The scene is there, with a human or a computer player: its random numbers (sim::TalkScene, #411, #458).
 void begin_talk(Session& session, std::size_t other);
 

@@ -5,7 +5,7 @@
 // (SaveFile::before_orders, #1617). First ships that are off the map: scrapped, unloaded, sent to be refitted. The
 // Remake shows them to the others until the turn runs, as it does with ships that were sent away (#1185). The whole
 // record is kept as it was before the order, for a refit changes it, and a new ship put into a build list takes the
-// record of a scrapped one at once. Then the colonies: a sold base, and colonists who were sent away.
+// record of a scrapped one at once. Then the colonies: a sold building, and colonists who were sent away.
 // tests/app/orders_seen_test.cpp goes through every order.
 #include <cstddef>
 #include <string>
