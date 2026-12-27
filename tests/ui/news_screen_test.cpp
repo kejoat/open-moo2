@@ -16,11 +16,13 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <sstream>
 
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/png.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -288,4 +290,43 @@ TEST_CASE("news: the studio equals DOSBox captures of the original (needs MOO2_L
 TEST_CASE("news studio: a draw never moves anything, the picture follows the screen clock (#277)",
           "[ui][news][speed]") {
     speed_test::check_screen_speed([] { return std::make_unique<ui::NewsScreen>(two_stories(), true); });
+}
+
+TEST_CASE("news: quick clicks after a turn turn a page each, only those before the first look are lost (#1504)",
+          "[ui][news][screens]") {
+    struct Base final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "base"; }
+        ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
+        void draw(ui::Surface& s) override { s.fill(1); }
+    };
+    for (const int pause : {1, 3, 6, 10}) {  // 60 to 6 clicks a second
+        INFO("a click every " << pause << " ticks");
+        ui::ScreenStack stack;
+        stack.push(std::make_unique<Base>());
+        stack.rest_window();
+        auto news = std::make_unique<ui::NewsScreen>(two_stories(), true);
+        ui::NewsScreen& screen = *news;
+        stack.push(std::move(news));
+        ui::InputEvent up = click();
+        up.type = ui::InputEvent::Type::mouse_up;
+        int lost = 0;
+        for (int at = 0; at < ui::ScreenStack::kWindowRestTicks; at += pause) {
+            stack.handle(click());
+            stack.handle(up);
+            ++lost;
+            for (int t = 0; t < pause; ++t) {
+                stack.tick();
+            }
+        }
+        CHECK(lost > 0);
+        CHECK(screen.state().page == 0);
+        for (std::size_t page = 1; page < 4; ++page) {
+            stack.handle(click());
+            stack.handle(up);
+            CHECK(screen.state().page == page);
+            for (int t = 0; t < pause; ++t) {
+                stack.tick();
+            }
+        }
+    }
 }
