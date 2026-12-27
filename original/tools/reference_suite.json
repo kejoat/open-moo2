@@ -856,7 +856,7 @@
   },
   {
    "id": "recorded-game-facts-12-A",
-   "why": "30 turns with orders of every kind and talks; the five differences are clicks the original lost (#1827)",
+   "why": "30 turns with orders of every kind and talks; the five differences are of the kinds the README of turncmp explains: lost clicks, the order of the colonies list, a new game's network set-up, a talk (#1827)",
    "tests": [],
    "recorded": {
     "tool": "human_cmp.py",
@@ -888,12 +888,14 @@
   },
   {
    "id": "recorded-game-facts-12-C",
-   "why": "20 turns at war with battles on the battlefield (#1827)",
+   "why": "20 turns at war with battles on the battlefield; the one difference is a click the original lost (#1827)",
    "tests": [],
    "recorded": {
     "tool": "human_cmp.py",
     "series": "refs:recorded-games/facts-12-C",
     "args": [
+     "--known",
+     "0:orders",
      "--jobs",
      "4"
     ]
