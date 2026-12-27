@@ -54,7 +54,9 @@ first three and the last three rows are parts of their own (two pixels narrower 
 **Income chart.** A value is shown in percent of the largest one, rounded: `(value * 1000 / largest + 5) / 10`. The column picture sinks by
 the missing percent, the cap picture cuts its top, the base picture closes it. The income stands at x 30; the other bars that are not
 0 are 18 pixels apart, centred around x 120, the last value at the right is the first one listed. The legend has seven lines, 16 pixels apart,
-from y 344. The net income line is red when it is negative.
+from y 344. The net income line is red when it is negative. The first legend line is the number with the language's ending behind it, centred
+at x 92 of the line (letters 1 apart when wider than 126). The Remake writes the amount where the percentages stand and the word centred
+like the names (#1890); a number too long for that stands closer, then in thousands, never cut.
 
 **History graph.**
 - The curves of the switched-on graphs are **added up**: one curve per empire. With no switch on there is no curve.

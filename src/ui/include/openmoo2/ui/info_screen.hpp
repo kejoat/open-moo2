@@ -124,14 +124,30 @@ struct RaceTraitPlaces {
 [[nodiscard]] RaceTraitPlaces race_trait_places(const render::FontSet& fonts, std::size_t count, std::int32_t higher,
                                                 bool all);
 
+// The Remake's income line of the chart's legend (#1890), places from the line's left edge: the amount in the column
+// of the percentages, the word centred like the names below, further right only when the amount needs the room.
+struct IncomeLine {
+    std::string amount{};  // with the unit of `suffix`, the number right behind the padding a percentage has
+    std::string word{};
+    std::int32_t hspace = 0;  // pixels between the letters; 0 = the font's own
+    std::int32_t word_middle = 0;
+};
+inline constexpr std::int32_t kIncomeAmountAt = 27;  // where the percentages start
+inline constexpr std::int32_t kIncomeLineEnd = 155;  // the last column of a legend line's inside
+// `suffix` is what the language writes behind the number (the unit and the word). Nothing is cut: a line that is too
+// long stands closer, then shortens the number to thousands, then leaves the unit away.
+[[nodiscard]] IncomeLine income_line(const render::FontSet& fonts, std::int32_t income, std::string_view suffix,
+                                     char separator);
+
 // What changes while the screen is open: page, graphs, list positions.
 struct InfoState {
     InfoPage page = InfoPage::reference;
     std::array<bool, sim::kHistoryGraphs> graphs{true, true, true, true};
-    std::size_t race_page = 0;  // of the race statistics
-    bool all_traits = false;    // fix.ui.race_traits_all: closer lines, then smaller letters, when a card is full
-    int lit = -1;               // history: the graph empire whose curve is lit, -1 = all alike (more than 8 only)
-    int pointed = -1;           // the one whose name is under the pointer, where a click lights it
+    std::size_t race_page = 0;      // of the race statistics
+    bool all_traits = false;        // fix.ui.race_traits_all: closer lines, then smaller letters, when a card is full
+    bool income_in_column = false;  // Remake (#1890): the income line stands like the lines below it
+    int lit = -1;                   // history: the graph empire whose curve is lit, -1 = all alike (more than 8 only)
+    int pointed = -1;               // the one whose name is under the pointer, where a click lights it
     ReportState technology{};
     std::size_t summary_page = 0;
     // The chosen message of each shown page, -1 = none; the list opens with its first message chosen.
@@ -170,6 +186,8 @@ public:
     // A click on a message about one of the viewer's colonies (the app pushes the colony screen).
     using ColonyHandler = std::function<Transition(int colony)>;
     void set_all_traits(bool on) noexcept { state_.all_traits = on; }
+    // Remake: the income line stands like the lines below it (#1890); Classic keeps the original's.
+    void set_income_in_column() noexcept { state_.income_in_column = true; }
     void set_colony_handler(ColonyHandler handler) { colony_handler_ = std::move(handler); }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "info"; }
