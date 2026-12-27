@@ -35,6 +35,7 @@
 #include "battle_questions.hpp"
 #include "build_screen_parts.hpp"
 #include "campaign_boxes.hpp"
+#include "campaign_script.hpp"
 #include "film_stage.hpp"
 #include "fleet_handlers.hpp"
 #include "game_inputs.hpp"
@@ -1047,7 +1048,7 @@ static std::string calculate_mended(const Session& session, save::LoadedSave& lo
 
 // Loads the save of options.load into the session and returns the galaxy map (hot seat: the next player's screen);
 // the message says what failed.
-Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options& options, Session& session) {
+static Expected<std::unique_ptr<ui::Screen>, std::string> open_saved_game(const Options& options, Session& session) {
     OPENMOO2_LOG_SCOPE("app::open_galaxy_map", "save={}", options.load);
     const std::filesystem::path load_path = content::from_utf8(options.load);
     // What was read is remembered (#580): the file may change later.
@@ -1302,6 +1303,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         session.surplus_gone = std::move(crowded);
     }
     session.campaign = std::move(campaign);
+    if (session.campaign && session.campaign->script.ended_now) {
+        const auto left_out = script_left_out_text();
+        for (std::size_t i = 0; i < session.rules_notice.size(); ++i) {
+            session.rules_notice[i] += (session.rules_notice[i].empty() ? "" : "\n\n") + left_out[i];
+        }
+    }
     session.rules_choice_pending = offer_rules;
     // No trusted sidecar = a Classic game, whatever the presentation mode (ADR 0007), except an import above.
     session.game_mode = save_read->mode();
@@ -1404,6 +1411,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         remember_loaded_state(session, load_path);
     }
     return map;
+}
+
+Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options& options, Session& session) {
+    auto first = open_saved_game(options, session);
+    return first
+               ? Expected<std::unique_ptr<ui::Screen>, std::string>{behind_script_question(session, std::move(*first))}
+               : std::move(first);
 }
 
 // The viewer's view of the loaded save; nullopt without one.
@@ -3532,7 +3546,12 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
                          .options = static_cast<std::uint16_t>(pack_game_options(switches) | 1U << kPackedNewsDrawn),
                          .council_winner = session.council_winner};
     bool decided = false;
-    const sim::TurnHooks watched = watch_decisions(hooks, decided);
+    sim::TurnHooks watched = watch_decisions(hooks, decided);
+    // The script of a campaign map hears of the battles (#159); null in every other game.
+    const std::unique_ptr<ScriptedTurn> script = ScriptedTurn::of(session);
+    if (script) {
+        script->listen(watched);
+    }
     state->council.winner = session.council_winner;
     const std::int64_t stardate_before = state->stardate;
     // The auto-save comes first and writes the state before the turn (turn_advance of the original: game modes 0 and 1,
@@ -3628,7 +3647,10 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     // The end-of-game checks run after the turn routine, before the next player's dialogs (turn_advance).
     GameEnd end = check_game_end(*state, rules);
     // In a campaign its goals decide instead (#620).
-    std::optional<CampaignTurn> campaign = campaign_turn(session, *state, end, rules);
+    std::optional<CampaignTurn> campaign = campaign_turn(session, *state, end, rules, script.get());
+    if (const std::string fault = script ? script->fault(session) : std::string{}; !fault.empty()) {
+        return fault;  // before anything of this turn reaches the session: it did not happen
+    }
     if (campaign && (campaign->step.game_changed || !before->campaign_marks.empty())) {
         decided = true;  // the replay takes this turn as it was: it knows neither the campaign nor what it holds
     }

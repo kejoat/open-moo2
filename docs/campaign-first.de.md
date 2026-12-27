@@ -326,6 +326,7 @@ sein [Protokoll](logging.md).
 - Das ganze Format: [`design/campaign.md`](design/campaign.md) (englisch); Abschnitt 18 sagt, was diese Version spielt und was später kommt (Szenen, Gespräche mitten auf einer Karte, Bilder).
   Ein Editor, der JSON Schema kennt, hilft beim Tippen: Schreib oben `"$schema": "campaign.schema.json"` und leg
   [diese Datei](design/campaign-format/campaign.schema.json) neben deine.
+- Wenn Ziele und Ereignisse nicht reichen, kann ein Skript rechnen: [`modding/scripts.de.md`](modding/scripts.de.md).
 - Das Werkzeug: [`tools/campaign.md`](tools/campaign.md) (englisch).
 - **Um sie weiterzugeben:** Pack den Ordner `two-roads` als Zip. Wer es bekommt, entpackt es in den Ordner `campaigns`, sodass es dort `campaigns/two-roads/campaign.json` gibt. Eine
   Kampagne, die schon läuft, behält die Dateien, mit denen sie begonnen hat, auch wenn du deine änderst.

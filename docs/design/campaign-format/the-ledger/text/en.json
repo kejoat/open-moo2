@@ -1,0 +1,17 @@
+{
+  "title": "The Ledger",
+  "summary": "A small example for authors: a script lends you money and wants it back. How it is made: docs/modding/scripts.md.",
+  "loan.title": "The Loan",
+  "loan.briefing": "The bank has lent you 200 BC, and it keeps its books well.\n\nEvery tenth turn it takes a tenth of what your treasury holds, at least 10 BC. Whoever cannot pay is noted. After three notes the bank takes everything.",
+  "goal.paid": "Pay back everything you owe the bank",
+  "goal.punctual": "Never miss a payment",
+  "loan.here": "The 200 BC are in your treasury. The first payment is due at the end of turn 10.",
+  "loan.paid": "The bank has taken its payment. You still owe {counter:debt} BC.",
+  "loan.missed": "Your treasury is too empty for the payment. The bank has made a note. It has {counter:missed} of them now.",
+  "loan.war": "The bank has heard of a battle and is worried about its money.",
+  "loan.done": "The last line of the ledger is crossed out. You owe nobody anything.",
+  "free.title": "Free of Debt",
+  "free.text": "You have paid back every coin. The bank would lend to you again at any time. You smile and decline.",
+  "ruin.title": "Ruined",
+  "ruin.text": "Three notes stand in the ledger. The bank now owns your planets, and you owe it the ships as well."
+}

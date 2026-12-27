@@ -417,7 +417,7 @@ TEST_CASE("script room review: no memory in the program ends the script", "[scri
     const EngineResult result =
         make_lua_engine()->run("on('turn_end', function() act.set_flag('enough', (pcall(game.turn))) end)",
                                {.event = Event::turn_end, .turn = 1}, session, Limits{});
-    CHECK(result.fault == Fault::memory);
+    CHECK(result.fault == Fault::machine);
     CHECK(session.commands().empty());
 }
 

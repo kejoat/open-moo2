@@ -22,7 +22,11 @@ openmoo2-tool campaign check my-campaign --language de            # the sentence
   with a wrong name.
 - **Three things only the game itself can tell,** for it needs its data: the name of a star that is too wide, a page of the guide that is too long, a star the galaxy does not have.
 
-With `--json`, `data` of a campaign that can be played is `id`, `version`, `title`, `stations`, `sha256` and `warnings` (a list of `file`, `line`, `station`, `text`).
+- **A script** ([`../modding/scripts.md`](../modding/scripts.md)) is run here, in its closed room and without a game: every function, on every map, six times with made-up
+  answers. A name the campaign does not have, and a fault that comes with every answer, are mistakes; one that comes only with some answers is a warning.
+
+With `--json`, `data` of a campaign that can be played is `id`, `version`, `title`, `stations`, `sha256`, `script` (`null`, or `bytes`, `events`, `trials` and
+`most_instructions`) and `warnings` (a list of `file`, `line`, `station`, `text`).
 
 ## `campaign numbers`
 

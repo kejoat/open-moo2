@@ -271,3 +271,23 @@ TEST_CASE("script functions: the list in the documentation is current", "[script
     CHECK(page.find("NaN or infinity for `%a`, `%e`, `%f` and `%g`") != std::string::npos);
     CHECK(page.find("whole powers are repeated multiplications") != std::string::npos);
 }
+
+TEST_CASE("script functions: the pages for authors name every question, order and moment", "[scripting]") {
+    for (const char* name : {"/docs/modding/scripts.md", "/docs/modding/scripts.de.md"}) {
+        INFO(name);
+        std::ifstream in(std::string(OPENMOO2_SOURCE_DIR) + name, std::ios::binary);
+        const std::string page{std::istreambuf_iterator<char>(in), {}};
+        REQUIRE_FALSE(page.empty());
+        for (const FunctionInfo& row : functions()) {
+            std::string call = std::string(row.command ? "act." : "game.") + std::string(row.name) + "(";
+            for (const Param& param : row.params) {
+                call += (call.ends_with('(') ? "" : ", ") + std::string(param.name);
+            }
+            INFO(call);
+            CHECK(page.find("| `" + call + ")` |") != std::string::npos);
+        }
+        for (std::size_t e = 0; e < kEventCount; ++e) {
+            CHECK(page.find("| `" + std::string(to_string(static_cast<Event>(e))) + "` |") != std::string::npos);
+        }
+    }
+}

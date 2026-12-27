@@ -565,6 +565,7 @@ int BattleSearch::dispatch(int attacker, std::vector<int>& fa, int defender, std
     f.fa = fa;
     f.fd = fd;
     ++battles;
+    env_.begins(f);
     if (game_mode_ < 2 && human(defender)) {
         if (flag != 0) {
             speech(attacker, defender);
@@ -574,6 +575,7 @@ int BattleSearch::dispatch(int attacker, std::vector<int>& fa, int defender, std
     int res = 0;
     if (tactical_off_ != 0 || (!human(attacker) && !human(defender))) {
         res = s16v(env_.strategic(f));
+        env_.fought(f);
         if (human(attacker) || human(defender)) {
             env_.auto_battle_done(f, res);
         }
@@ -594,6 +596,7 @@ int BattleSearch::dispatch(int attacker, std::vector<int>& fa, int defender, std
         };
         f.refuge = {refuge(attacker, -1), refuge(defender, colony)};
         res = s16v(env_.tactical(f));
+        env_.fought(f);
         fa = f.fa;
         fd = f.fd;
     }
@@ -1196,13 +1199,19 @@ int with_campaign_combat(EconomyState& st, int num_stars, int tactical_off, cons
 }  // namespace
 
 int campaign_strategic_combat(EconomyState& st, const BattleFight& f, int num_stars, int tactical_off,
-                              const CombatRules& combat, const DesignRules& design, const CampaignCombatEnv& env) {
+                              const CombatRules& combat, const DesignRules& design, const CampaignCombatEnv& env,
+                              int* rounds) {
     OPENMOO2_LOG_TRACE("sim", "auto-resolve at star {}: side {} ({} ships) against {} ({} ships), colony {}", f.star,
                        f.attacker, f.fa.size(), f.defender, f.fd.size(), f.colony);
-    return with_campaign_combat(st, num_stars, tactical_off, combat, design, env, [&f](Combat& c, CombatState&) {
-        return c.strategic_combat(f.fa, static_cast<int>(f.fa.size()), f.fd, static_cast<int>(f.fd.size()), f.star,
-                                  f.colony, 0, 0);
-    });
+    return with_campaign_combat(
+        st, num_stars, tactical_off, combat, design, env, [&f, rounds](Combat& c, CombatState& cs) {
+            const int result = c.strategic_combat(f.fa, static_cast<int>(f.fa.size()), f.fd,
+                                                  static_cast<int>(f.fd.size()), f.star, f.colony, 0, 0);
+            if (rounds != nullptr) {
+                *rounds = cs.turn;
+            }
+            return result;
+        });
 }
 
 // The planet damage a fleet would do in three volleys, in hits of 40.

@@ -56,6 +56,7 @@ constexpr std::array<Param, 3> kRelation{id("who"), id("whom"), number("amount",
 using F = Function;
 constexpr std::array<FunctionInfo, kFunctionCount> kFunctions{{
     {F::turn, "turn", false, kCount, {}, "number of the turn, from 1"},
+    {F::map, "map", false, id(""), {}, "the station of the map that is played"},
     {F::difficulty, "difficulty", false, one_of("", kDifficulties), {}, "difficulty of the run"},
     {F::flag, "flag", false, kYesNo, kVariable, "a flag of the campaign"},
     {F::counter, "counter", false, kSigned, kVariable, "a counter of the campaign"},
@@ -90,7 +91,7 @@ constexpr std::array<FunctionInfo, kFunctionCount> kFunctions{{
     {F::set_treaty, "set_treaty", true, kYesNo, kSetTreaty, "sets the treaty of two empires"},
     {F::lock_treaty, "lock_treaty", true, kYesNo, kLockTreaty, "nobody can end treaty or war for some turns"},
     {F::declare_war, "declare_war", true, kYesNo, kWhoWhom, "starts a war"},
-    {F::change_relation, "change_relation", true, kYesNo, kRelation, "changes what `who` thinks of `whom`"},
+    {F::change_relation, "change_relation", true, kYesNo, kRelation, "changes what the two think of each other"},
 }};
 
 // The table must stand in the order of the enumeration, because info() uses the number as the place.

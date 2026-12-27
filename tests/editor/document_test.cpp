@@ -93,6 +93,10 @@ TEST_CASE("editor document: every campaign goes through read, write, read and is
         d.tidy();
         const PackageFiles tidy = d.files();
         for (const auto& [name, text] : files.files) {
+            if (name == "script/main.lua") {
+                CHECK(*tidy.find(name) == text);  // no JSON: nothing of it is tidied
+                continue;
+            }
             const auto a = parse_json(text), b = parse_json(*tidy.find(name));
             REQUIRE((a.value && b.value));
             CHECK(same_json(*a.value, *b.value));
@@ -595,4 +599,32 @@ TEST_CASE("editor words: the reader names the mistakes", "[editor]") {
         CHECK_FALSE(found->at.empty());
         CHECK(plain_words(found->problem, true).find('?') == std::string::npos);
     }
+}
+
+TEST_CASE("editor: the script of a campaign goes along, letter by letter (#159)", "[editor][campaign][script]") {
+    const std::string script = "-- \xC3\xA4\r\non(\"turn_end\", function() end)\n";
+    PackageFiles files = test::small_files(
+        with(test::small_campaign(), "\"nodes\": [", "\"script\": \"script/main.lua\",\n\"nodes\": ["));
+    files.files.emplace_back("script/main.lua", script);
+    std::ranges::sort(files.files);
+    Document d = opened(files);
+    CHECK(d.files().files == files.files);
+    d.tidy();
+    CHECK(d.file_text("script/main.lua") == script);
+    // The whole text is one value, so a change of it can be undone like any other.
+    REQUIRE(d.change("script", {set_value({"script/main.lua"}, text_value("on("))}));
+    CHECK(d.file_text("script/main.lua") == "on(");
+    CHECK_FALSE(d.change("script", {set_value({"script/main.lua"}, number_value(5))}));
+    CHECK(d.undo());
+    CHECK(d.file_text("script/main.lua") == script);
+    // Its mistakes are told with their line, those of the other files keep their places.
+    REQUIRE(d.change("script", {set_value({"script/main.lua"}, text_value("-- one\n\x01"))}));
+    const std::vector<Finding> found = d.check();
+    const auto mistake = std::ranges::find_if(found, [](const Finding& f) { return !f.problem.warning; });
+    REQUIRE(mistake != found.end());
+    CHECK(mistake->problem.file == "script/main.lua");
+    CHECK(mistake->problem.line == 2);
+    REQUIRE(d.undo());
+    REQUIRE(d.change("script away", {erase_value({"script/main.lua"})}));
+    CHECK(std::ranges::any_of(d.check(), [](const Finding& f) { return !f.problem.warning; }));
 }

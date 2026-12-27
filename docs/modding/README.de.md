@@ -12,6 +12,8 @@ Remake; Classic ist das Original und öffnet ihren Ordner nie.
 | die Zahl finden, die du ändern willst | [`rules.md`](rules.md) (englisch) |
 | einen fertigen ansehen | [`examples/mods/busy-yards`](../../examples/mods/busy-yards/README.md) |
 
+**Eine Kampagne mit Skript** ist kein Mod, sondern etwas Eigenes: [`scripts.de.md`](scripts.de.md).
+
 ## Was heute geht
 
 - **Zahlen der Regeln:** 341 Tabellen mit fast 10.000 Zahlen: Kosten und Platz von Bauteilen, Schaden, Gebäude, Forschung, Wachstum,

@@ -396,6 +396,7 @@ private:
             }
         }
         m.goals = std::move(kept);
+        m.left_out_goals = gone;
         if (gone.empty()) {
             return;
         }

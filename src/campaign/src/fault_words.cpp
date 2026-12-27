@@ -110,10 +110,10 @@ constexpr std::array kWords{
           "the file %k2 is not there; it must have exactly this name",
           "die Datei %k2 ist nicht da; sie muss genau so heißen"},
     Words{Fault::file_passed_over, "The file %k1 is not used.", "Die Datei %k1 wird nicht benutzt.",
-          "files of texts are called like text/en.json or text/pt-BR.json; Windows may hide a second ending such as "
-          ".txt",
-          "Dateien mit Texten heißen wie text/de.json oder text/pt-BR.json; Windows versteckt eine zweite Endung wie "
-          ".txt vielleicht"},
+          "files of texts are called like text/en.json or text/pt-BR.json, a script is script/main.lua; Windows may "
+          "hide a second ending such as .txt",
+          "Dateien mit Texten heißen wie text/de.json oder text/pt-BR.json, ein Skript ist script/main.lua; Windows "
+          "versteckt eine zweite Endung wie .txt vielleicht"},
     Words{Fault::star_name,
           "The star cannot be called \"%k1\": a name has at most %3 letters, digits and simple signs, no blank at an "
           "end and none of ][{}$#|&<=>`.",

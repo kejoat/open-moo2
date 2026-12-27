@@ -1,0 +1,5 @@
+on('turn_end', function(e)
+  if game.goal_state('hold') == 'open' and e.turn == 3 then act.end_goal('hold', 'reached')
+  elseif e.turn == 4 then act.end_map('peace') end
+  act.show_goal('secret')
+end)

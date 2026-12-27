@@ -12,5 +12,7 @@ namespace openmoo2::sim {
 // Checks and carries out an order from create_ships on. Empty, or why it was refused (then nothing has changed).
 [[nodiscard]] std::string apply_game_order(TurnState& game, const TurnRules& rules, const Mission& mission,
                                            MissionState& state, const CampaignOrder& order);
+// Why such an order would be refused, as far as looking tells; both functions ask it. Changes nothing.
+[[nodiscard]] std::string game_order_fault(const TurnState& game, const CampaignOrder& order);
 
 }  // namespace openmoo2::sim

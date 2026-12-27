@@ -2111,8 +2111,10 @@ void with_event_fleets(Ctx& c, const std::function<void(AiFleets&, ColonyLoss&)>
     ts.event_world.num_colonies = ts.num_colonies;
 }
 
-// The tactical battle with AUTO on the tables of the battle step (see run_tactical_battle).
-std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, BattleFight& f, std::string* why) {
+// The tactical battle with AUTO on the tables of the battle step (see run_tactical_battle); `rounds` gets how many it
+// took.
+std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, BattleFight& f, std::string* why,
+                                 int* rounds = nullptr) {
     TurnState& ts = c.ts;
     if (f.star == ts.num_stars && c.hooks.battle_film) {
         c.hooks.battle_film(ts, st, BattleFilm{.kind = BattleFilm::Kind::invaders_home, .empire = f.attacker});
@@ -2186,6 +2188,7 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
         return std::nullopt;
     }
     // The fight: on the screen of the program, or played here with AUTO for both sides.
+    const int first_round = setup.state.round;
     int result = setup.result;
     if (setup.screen && result == 0) {  // the winner check before the loop may end it at once
         if (c.hooks.tactical_play) {
@@ -2209,6 +2212,9 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
             }
             result = out.result;
         }
+    }
+    if (rounds != nullptr) {
+        *rounds = std::max(setup.state.round - first_round, 0);
     }
     if (c.hooks.tactical_probe && !c.hooks.tactical_probe(ts, setup, 1)) {
         if (why != nullptr) {
@@ -2365,6 +2371,30 @@ private:
     std::map<int, int>& beaten_by_;
 };
 
+// The tables of the battle step are at home in the turn's state as long as this lives, for whoever only looks at them.
+class TablesAtHome {
+public:
+    TablesAtHome(TurnState& ts, EconomyState& st) : ts_(ts), st_(st) { swap(); }
+    TablesAtHome(const TablesAtHome&) = delete;
+    TablesAtHome& operator=(const TablesAtHome&) = delete;
+    ~TablesAtHome() { swap(); }
+
+private:
+    void swap() noexcept {
+        std::swap(ts_.colonies, st_.colonies);
+        std::swap(ts_.planets, st_.planets);
+        std::swap(ts_.stars, st_.stars);
+        std::swap(ts_.leaders, st_.leaders);
+        std::swap(ts_.players, st_.players);
+        std::swap(ts_.events, st_.events);
+        std::swap(ts_.ships, st_.ships);
+        std::swap(ts_.num_colonies, st_.num_colonies);  // the step may have raised them
+        std::swap(ts_.num_ships, st_.num_ships);
+    }
+    TurnState& ts_;
+    EconomyState& st_;
+};
+
 // Step 25: find the battles star by star and fight them (BattleSearch asks through BattleEnv), send the losers home,
 // the discoveries at stars reached, then the empires that have nothing left.
 void battle_step(Ctx& c) {
@@ -2428,10 +2458,24 @@ void battle_step(Ctx& c) {
             return c.hooks.monster_demand ? c.hooks.monster_demand(ts, st, star, human) : -1;
         };
         be.send_ship = [&fl](int ship, int star) { fl.send_campaign_ship(ship, star); };
-        const auto strategic = [&c, &ts, &st, ce, summary](const BattleFight& f) {
+        int rounds = 0;  // of the last battle
+        be.begins = [&c, &ts, &st](const BattleFight& f) {
+            if (c.hooks.battle_begins) {
+                const TablesAtHome home(ts, st);
+                c.hooks.battle_begins(ts, f);
+            }
+        };
+        be.fought = [&c, &ts, &st, &rounds](const BattleFight& f) {
+            if (c.hooks.battle_fought) {
+                const TablesAtHome home(ts, st);
+                c.hooks.battle_fought(ts, f, rounds);
+            }
+        };
+        const auto strategic = [&c, &ts, &st, ce, summary, &rounds](const BattleFight& f) {
             summary->reset();
+            rounds = 0;
             const int r = campaign_strategic_combat(st, f, ts.num_stars, ts.options.tactical_combat_off, c.r.combat,
-                                                    c.r.design, ce);
+                                                    c.r.design, ce, &rounds);
             OPENMOO2_LOG_DEBUG("sim",
                                "turn {}: battle at star {} colony {}: {} attacks {}, resolved at once, result {}",
                                turn_text(ts.stardate), f.star, f.colony, f.attacker, f.defender, r);
@@ -2458,7 +2502,8 @@ void battle_step(Ctx& c) {
             }
             summary->reset();
         };
-        be.tactical = [&c, &ts, &st, &ai, &fl, strategic](BattleFight& f) {
+        be.tactical = [&c, &ts, &st, &ai, &fl, strategic, &rounds](BattleFight& f) {
+            rounds = 0;
             if (c.hooks.tactical_battle) {
                 const int r = c.hooks.tactical_battle(ts, st, f);
                 OPENMOO2_LOG_DEBUG(
@@ -2468,7 +2513,7 @@ void battle_step(Ctx& c) {
                 return r;
             }
             std::string why;
-            if (const auto r = tactical_auto(c, ai, fl, st, f, &why)) {
+            if (const auto r = tactical_auto(c, ai, fl, st, f, &why, &rounds)) {
                 OPENMOO2_LOG_DEBUG(
                     "sim", "turn {}: battle at star {} colony {}: {} attacks {}, tactical, result {} ({})",
                     turn_text(ts.stardate), f.star, f.colony, f.attacker, f.defender, *r, winner_words(*r));

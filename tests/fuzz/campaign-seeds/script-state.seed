@@ -1,0 +1,3 @@
+script e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 1 runs 12 345678 2 9
+script_stop error turn_end 12
+script_text hello
