@@ -772,7 +772,24 @@ TEST_CASE("events come again: a kind comes back 20 turns after its end, never ea
     CHECK(shortest <= kComeAgainAfter + 3);
 }
 
-TEST_CASE("events come again: a monster paid to go is still about (#1761)", "[sim][fixes]") {
+TEST_CASE("event fixes: the name of a bombing told before the update leaves the slot (#1767)", "[sim][fixes]") {
+    const auto on = with({"fix.events.monster_news"});
+    const auto world = galaxy(5, 300);
+    EventWorld& w = *world;
+    // As the old program left it: running, or just told, with the bombed empire in the subject.
+    for (const int state : {ev_running, ev_run_news}) {
+        CAPTURE(state);
+        w.events.w8(19, 0, 1);
+        w.events.w8(19, kState, state);
+        w.events.w8(19, kTimer, 0);
+        w.events.w16(19, kValue, -1);
+        w.events.w16(19, kRest, 0);
+        Events(w, on->events).turn_effects();
+        CHECK_FALSE(Events(w, on->events).player_has_bad_event(1));
+    }
+}
+
+TEST_CASE("events come again: a monster paid to go is still about (#1769)", "[sim][fixes]") {
     const auto on = with({"opt.events.come_again"});
     const auto world = galaxy(1, 300);
     EventWorld& w = *world;
@@ -1083,7 +1100,7 @@ TEST_CASE("event fixes: every deed of a monster is told once (#825)", "[sim][fix
     CHECK(play(*off, 11, {bombs, gone}, {}).size() == 1);  // only that it is gone
     CHECK(play(*off, 10, {beaten}, {}).empty());
 
-    // The name is for the story only: the bombed empire can still get a bad event (#1761).
+    // The name is for the story only: the bombed empire can still get a bad event (#1767).
     auto w = galaxy(5, 300);
     w->events.w8(19, kState, ev_running);
     w->events.w8(19, kTimer, 0xFF);
