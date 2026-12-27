@@ -281,6 +281,11 @@ Transition LandingScreen::pass_on(Transition t) {
 
 Transition LandingScreen::handle(const InputEvent& event) {
     if (overlay_) {
+        // The end of the click that closed the scene is no click beside the name: Classic would take no letter then.
+        if (event.type != InputEvent::Type::mouse_move && std::exchange(scene_click_, false) &&
+            event.type == InputEvent::Type::mouse_up) {
+            return Transition::stay();
+        }
         InputEvent in_frame = event;
         if (in_frame.type != InputEvent::Type::key_down) {
             in_frame.pos = overlay_->in_frame(event.pos);
@@ -299,6 +304,7 @@ Transition LandingScreen::handle(const InputEvent& event) {
     Transition next = done_ ? done_() : Transition::pop();
     if (next.kind == Transition::Kind::push && next.next) {
         overlay_ = std::move(next.next);
+        scene_click_ = event.button == MouseButton::left;
         overlay_->set_canvas({canvas_width(), canvas_height()});
         return Transition::stay();
     }

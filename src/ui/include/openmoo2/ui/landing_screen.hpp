@@ -147,6 +147,7 @@ private:
     Done after_;
     Sound sound_;
     std::unique_ptr<Screen> overlay_{};
+    bool scene_click_ = false;  // the button of the click that opened the overlay is still down
     std::int64_t ticks_ = 0;
     std::size_t frame_ = 0;
     bool finished_ = false;
