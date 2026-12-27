@@ -37,6 +37,9 @@ public:
     void stop_effects() override;
     void tick() override;
 
+    // Whether an effect of this entry still sounds on a channel; never with silent sinks.
+    [[nodiscard]] bool effect_playing(std::uint8_t entry) const;
+
 private:
     // A sink for one channel.
     [[nodiscard]] std::unique_ptr<audio::VolumeSink> make_sink(int percent) const;
