@@ -801,9 +801,14 @@ AskChoice Diplomacy::ask_choice(int a, int h) {
     }
     const I t = s16((stardate() & 0xFFFF) - 0x88B9);
     if (t >= 100) {
-        const I t2 = t >= 0x15E ? 0x135 : s16(t - 0x28);
-        const I sa = s16(hist(a, t) - hist(a, t2));
-        const I sb = s16(hist(h, t) - hist(h, t2));
+        // The list has 350 places and starts anew when it is full. The original reads on behind its end, where the
+        // buildings and the spies stand, and compares that with place 309 (#1717).
+        constexpr I kPlaces = 0x15E, kBack = 0x28;
+        const bool anew = r_.fix_growth_after_350;
+        const I now = anew ? t % kPlaces : t;
+        const I then = anew ? (t - kBack) % kPlaces : (t >= kPlaces ? kPlaces - 1 - kBack : t - kBack);
+        const I sa = s16(hist(a, now) - hist(a, then));
+        const I sb = s16(hist(h, now) - hist(h, then));
         if (sb > sa) {
             v = cdiv(-(sb - sa), 2);
             if (s16(v) < s16(best)) {
@@ -927,12 +932,14 @@ void Diplomacy::ai_ask_human() {
         PerEmpire<I> kind{};
         PerEmpire<I> lim{};
         PerEmpire<I> why{};
+        PerEmpire<Offer> offers{};  // what was worked out for each person
         for (int k = 0; k < n(); ++k) {
             if (human(k) && s8(u8(a, kTreaty, k)) < 4 && u8(a, kOwn, k) == 1 && u8(a, kContact, k) == 1 &&
                 u8(k, kElim) == 0 && u8(a, kPrevTreaty, k) != 1 && u8(a, kPrevTreaty, k) != 2 &&
                 u8(a, kPrevTreaty, k) != 3 && !locked(a, k)) {
                 const AskChoice c = ask_choice(a, k);
                 kind[static_cast<std::size_t>(k)] = c.kind;
+                offers[static_cast<std::size_t>(k)] = offer();
                 if (c.has_limit) {
                     lim[static_cast<std::size_t>(k)] = s16(c.limit);
                     why[static_cast<std::size_t>(k)] = c.reason & 0xFFFF;
@@ -998,6 +1005,9 @@ void Diplomacy::ai_ask_human() {
             set16(a, kEvAmt, k, 10000);
             set8(a, kEvKind, k, 0);
             set8(a, kEvPool, k, msg);
+            if (r_.fix_only_own_goods) {  // the original writes down the last person's offer for everybody (#1714)
+                set_offer(offers[static_cast<std::size_t>(k)]);
+            }
             queue_offer(a, k);
             OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} asks human empire {} (message {}, choice {})", a, k, msg,
                                kd);

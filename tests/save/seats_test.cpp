@@ -301,7 +301,7 @@ TEST_CASE("seats: a human's better offer is paid only when the other human takes
         CHECK(sim::to_text(*command) == text);
         return sim::apply_command(state, rules, *command);
     };
-    const sim::AudienceOffers offers = sim::audience_offers(state, rules.diplomacy, rules.research, 0, 1);
+    const sim::AudienceOffers offers = sim::audience_offers(state, rules, 0, 1);
     REQUIRE_FALSE(offers.gift_money.empty());
     const int sum = offers.gift_money.front();
     const int theirs = state.players.u16(1, kTreasury);

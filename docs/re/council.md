@@ -144,6 +144,8 @@ Every place of the program that holds its address was read (2026-12-24, 24 place
 * The first contact (0x50B57) and the messages to the human (0x4EB06) leave messages out in mode 3 (oracle, `check_diplomacy_ai.py`).
 * The wishes (0x544A1) have a branch for 1 (oracle, `check_diplomacy_talk.py`).
 * **The audience (0x16C4E): with 2 or 3 the empire refuses to talk** (*verified* DOSBox, [`diplomacy-audience.md`](diplomacy-audience.md) "Refusals").
+  A request that was queued before the meeting is still asked afterwards, and a yes makes peace or trade in the last war: the messages are chosen in step 44, the council meets in
+  step 46, and nothing between them clears the byte (*read only*). The Remake takes such requests back (`fix.diplomacy.outdated_requests`, #1715).
 * Two news that are no events ([`events.md`](events.md), slots 30 and 31; oracle): the early mark "nearly half of the stars" (0x23563) and the news of slot 31 (0x2373F, after turn 50) need 0. (An earlier note here took them for
   the flux event; the flux does not ask for the council.)
 * The rest is the council itself, saving, loading and the network.

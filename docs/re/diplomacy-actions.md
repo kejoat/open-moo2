@@ -329,6 +329,10 @@ else a system +0x7B7; handed over by 0x1AEB5), "third" = the empire in +0x787.
 - **All of this table is *verified (oracle)*, 2026-12-25:** 985 answers (every message above but the numbers between 0x1C and 0x24, of which three were taken; yes and no, with a tribute, a technology, money or a system queued) on changed states of recorded games; our program gives the same tables for players, stars, planets,
   colonies and ships in every one (`local/refs/diplomacy-orders`, `pending-1038.txt`).
 - The message byte is cleared in any case.
+- **Nothing asks whether the request still fits or the goods are there** (*verified (oracle)* 2026-12-27, 300 answers, `audience_ref.py --outdated`): 0x61 / 0x62 make a pact or an
+  alliance out of a war, 0x63 / 0x64 sign trade and research in a war, 0x53 to 0x55 turn a pact or an alliance into a peace; a technology changes hands although the giver does not
+  know it, and money comes in full although the giver's treasury holds less (it stops at 0). The Remake looks again before each window (`settle_requests`): switches
+  `fix.diplomacy.outdated_requests` (#1715) and `fix.diplomacy.only_own_goods` (#1714).
 
 ## Verification
 

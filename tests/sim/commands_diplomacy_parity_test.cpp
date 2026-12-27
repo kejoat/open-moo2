@@ -217,7 +217,7 @@ TEST_CASE("diplomacy commands: the same proposals on the same save give the orig
             for (int s = 0; s < c.lists_extra; ++s) {
                 (void)probe.rng.rnd(1);
             }
-            const auto offers = sim::audience_offers(probe, rules->diplomacy, rules->research, first->player, ex.other);
+            const auto offers = sim::audience_offers(probe, *rules, first->player, ex.other);
             std::vector<std::pair<int, int>> got;
             for (const auto& [take, give] : offers.exchange) {
                 got.emplace_back(take, give);

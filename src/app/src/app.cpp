@@ -3870,8 +3870,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
         return Unexpected<std::string>{"audience scene: no save, data or rule tables are loaded"};
     }
     const auto rules = play_rules(session);
-    auto view = save::to_audience_view(*session.save, session.viewer, empire, play_rules(session)->diplomacy,
-                                       rules->research, session.save_name, session_view_options(session));
+    auto view = save::to_audience_view(*session.save, session.viewer, empire, *rules, session.save_name,
+                                       session_view_options(session));
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
@@ -3911,9 +3911,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
         return *result;
     };
     handlers.refresh = [&session, empire]() -> std::optional<sim::AudienceView> {
-        auto fresh =
-            save::to_audience_view(*session.save, session.viewer, empire, play_rules(session)->diplomacy,
-                                   play_rules(session)->research, session.save_name, session_view_options(session));
+        auto fresh = save::to_audience_view(*session.save, session.viewer, empire, *play_rules(session),
+                                            session.save_name, session_view_options(session));
         if (!fresh || save::add_system_offers(*fresh, *session.save, *play_rules(session), session.save_name,
                                               session_view_options(session))) {
             return std::nullopt;

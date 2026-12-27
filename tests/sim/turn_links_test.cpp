@@ -442,6 +442,26 @@ TEST_CASE("turn links: a refused ruling hands the other empires over and starts 
     }
 }
 
+TEST_CASE("turn links: after a refused ruling nothing counts that was asked before the meeting (#1715)",
+          "[sim][turn][council][fixes]") {
+    constexpr int kMessage = 0x657, kPeace = 0x53, kTrade = 0x63, kNews = 0x5F;
+    for (const bool repaired : {false, true}) {
+        TurnRules rules = classic_rules();
+        rules.diplomacy.fix_outdated_requests = repaired;
+        for (const int answer : {0, 1}) {
+            INFO("repaired " << repaired << ", answer " << answer);
+            TurnState t = council_game(4);
+            t.players.w8(1, kMessage + 0, answer == 1 ? kTrade : kPeace);  // the elected empire
+            t.players.w8(1, kTreaty + 0, answer == 1 ? 0 : 5);
+            t.players.w8(0, kTreaty + 1, answer == 1 ? 0 : 5);
+            t.players.w8(2, kMessage + 0, kNews);  // no request: it stays
+            REQUIRE(run_only(t, rules, kStepCouncilTrigger, human_votes({.vote = 2, .answer = answer})).ok);
+            CHECK((t.players.u8(1, kMessage + 0) == 0) == (repaired && answer == 1));
+            CHECK(t.players.u8(2, kMessage + 0) == kNews);
+        }
+    }
+}
+
 TEST_CASE("turn links: a refused ruling leaves a star that was given up in a battle of the same turn alone",
           "[sim][turn][council]") {
     const TurnRules rules = classic_rules();
