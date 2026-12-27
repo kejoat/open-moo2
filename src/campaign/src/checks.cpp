@@ -42,11 +42,13 @@ public:
         station_.clear();
         const Station* first = c_.station(c_.start);
         if (first == nullptr) {
-            problem(0, std::format("\"start\" names the station {}, which does not exist", c_.start));
+            problem(0, std::format("\"start\" names the station {}, which does not exist", c_.start),
+                    Fault::no_such_station, {c_.start});
         }
         for (const Link& way : c_.start_ways) {
             if (c_.station(way.to) == nullptr) {
-                problem(way.line, std::format("\"start\" names the station {}, which does not exist", way.to));
+                problem(way.line, std::format("\"start\" names the station {}, which does not exist", way.to),
+                        Fault::no_such_station, {way.to});
             }
         }
         if (problems_.empty() || std::ranges::all_of(problems_, &Problem::warning)) {
@@ -69,6 +71,16 @@ private:
         }
     }
 
+    // One that the author can cause in the editor, too.
+    void problem(std::uint32_t line, std::string text, Fault fault, std::vector<std::string> values,
+                 bool warning = false) {
+        if (room_for(problems_, warning)) {
+            problem(line, std::move(text), warning);
+            problems_.back().fault = fault;
+            problems_.back().values = std::move(values);
+        }
+    }
+
     template <class T>
     void once(const std::vector<T>& list, std::string_view what) {
         std::set<std::string_view> seen;
@@ -82,23 +94,23 @@ private:
     // ---- names inside a map ----
     void empire(const Map& m, const std::string& id, std::uint32_t line) {
         if (index_of(m.empires, id) < 0) {
-            problem(line, std::format("there is no empire {} on this map", id));
+            problem(line, std::format("there is no empire {} on this map", id), Fault::no_such_empire, {id});
         }
     }
     void place(const Map& m, const std::string& id, std::uint32_t line) {
         if (index_of(m.places, id) < 0) {
-            problem(line, std::format("there is no place {} on this map", id));
+            problem(line, std::format("there is no place {} on this map", id), Fault::no_such_place, {id});
         }
     }
     void goal(const Map& m, const std::string& id, std::uint32_t line) {
         if (index_of(m.goals, id) < 0) {
-            problem(line, std::format("there is no goal {} on this map", id));
+            problem(line, std::format("there is no goal {} on this map", id), Fault::no_such_goal, {id});
         }
     }
     void variable(const std::string& id, bool counter, std::uint32_t line) {
         const int at = index_of(c_.variables, id);
         if (at < 0) {
-            problem(line, std::format("there is no variable {}", id));
+            problem(line, std::format("there is no variable {}", id), Fault::no_such_variable, {id});
         } else if (c_.variables[static_cast<std::size_t>(at)].counter != counter) {
             problem(line, std::format("the variable {} is a {}, not a {}", id, counter ? "flag" : "counter",
                                       counter ? "counter" : "flag"));
@@ -107,19 +119,22 @@ private:
 
     void ship_group(const std::string& id, std::uint32_t line) {
         if (std::ranges::find(groups_, id) == groups_.end()) {
-            problem(line, std::format("no effect \"create_ships\" of this map makes the group {}", id));
+            problem(line, std::format("no effect \"create_ships\" of this map makes the group {}", id),
+                    Fault::no_such_group, {id});
         }
     }
     // Ships for an empire: the design, and who may be held.
     void ships(const Map& m, const Effect& e) {
         if (index_of(m.designs, e.design) < 0) {
-            problem(e.line, std::format("there is no design {} on this map", e.design));
+            problem(e.line, std::format("there is no design {} on this map", e.design), Fault::no_such_design,
+                    {e.design});
         }
         if (e.hold && e.ref.empty()) {
             problem(e.line, "\"hold\" needs a \"group\"");
         }
         if (e.hold && empire_number(m, e.who) == 0) {
-            problem(e.line, "\"hold\" is for ships of a computer player: nobody orders the human's ships about");
+            problem(e.line, "\"hold\" is for ships of a computer player: nobody orders the human's ships about",
+                    Fault::hold_of_human, {});
         }
     }
     // The empires of the computer: no race and no banner twice. What the player may choose himself is looked at in
@@ -134,10 +149,12 @@ private:
         }
         for (const Empire& e : m.empires) {
             if (e.race >= 0 && !races.insert(e.race).second) {
-                problem(e.line, std::format("the race {} of the empire {} is on this map already", e.race, e.id));
+                problem(e.line, std::format("the race {} of the empire {} is on this map already", e.race, e.id),
+                        Fault::race_taken, {std::to_string(e.race), e.id});
             }
             if (e.banner >= 0 && !banners.insert(e.banner).second) {
-                problem(e.line, std::format("the banner {} of the empire {} is on this map already", e.banner, e.id));
+                problem(e.line, std::format("the banner {} of the empire {} is on this map already", e.banner, e.id),
+                        Fault::banner_taken, {std::to_string(e.banner), e.id});
             }
         }
     }
@@ -149,6 +166,7 @@ private:
             if (const auto [at, fresh] = taken.emplace(p.star, p.id); !fresh) {
                 problem(p.line,
                         std::format("the place {} is star {}, which is the place {} already", p.id, p.star, at->second),
+                        Fault::star_taken, {p.id, std::to_string(p.star), std::string{at->second}},
                         saved_);  // the last name stays
             }
         }
@@ -164,7 +182,8 @@ private:
         if (!c.whom.empty()) {
             empire(m, c.whom, c.line);
             if (c.whom == c.who) {
-                problem(c.line, std::format("\"who\" and \"whom\" are both {}", c.who));
+                problem(c.line, std::format("\"who\" and \"whom\" are both {}", c.who), Fault::same_empire_twice,
+                        {c.who});
             }
         }
         if (!c.place.empty()) {
@@ -192,7 +211,8 @@ private:
             if (!e.whom.empty()) {
                 empire(m, e.whom, e.line);
                 if (e.whom == e.who) {
-                    problem(e.line, std::format("\"who\" and \"whom\" are both {}", e.who));
+                    problem(e.line, std::format("\"who\" and \"whom\" are both {}", e.who), Fault::same_empire_twice,
+                            {e.who});
                 }
             }
             if (!e.place.empty()) {
@@ -289,7 +309,8 @@ private:
         }
         if (!m.seed && !m.places.empty()) {
             problem(m.places.front().line,
-                    "a map with \"seed\": \"random\" is another one in every run, so it cannot name a star as a place");
+                    "a map with \"seed\": \"random\" is another one in every run, so it cannot name a star as a place",
+                    Fault::place_without_galaxy, {});
         }
         if (!m.seed && !m.fingerprint.empty()) {
             problem(s.line, "a map with \"seed\": \"random\" cannot have a \"fingerprint\"");
@@ -299,7 +320,7 @@ private:
             // Only a warning: a game that was saved with such a campaign goes on.
             if (std::set<std::string_view> seen; ends_map(m, e, seen)) {
                 problem(e.line, "\"at_start\" ends the map before it has begun; an event can do that after a turn",
-                        true);
+                        Fault::ends_at_once, {}, true);
             }
         }
         for (const Goal& g : m.goals) {
@@ -318,25 +339,29 @@ private:
         if (!required && !m.usual_victory_wins && !ends_well_) {
             problem(s.line,
                     "nothing wins this map: it needs a required goal, \"usual_victory\": \"wins_map\" or the "
-                    "effect \"end_map\"");
+                    "effect \"end_map\"",
+                    Fault::nothing_wins, {});
         }
         bool won = false;
         for (const Link& l : m.links) {
             won = won || l.on.empty() || l.on == sim::kMissionWon;
             if (!l.on.empty() && !results_.contains(l.on)) {
-                problem(l.line, std::format("no effect \"end_map\" of this map gives the result {}", l.on));
+                problem(l.line, std::format("no effect \"end_map\" of this map gives the result {}", l.on),
+                        Fault::no_such_result, {l.on});
             }
             if (c_.station(l.to) == nullptr) {
-                problem(l.line, std::format("a link leads to the station {}, which does not exist", l.to));
+                problem(l.line, std::format("a link leads to the station {}, which does not exist", l.to),
+                        Fault::no_such_station, {l.to});
             }
         }
         if (!won) {
-            problem(s.line, "no link says where a victory leads (\"on\": \"won\")");
+            problem(s.line, "no link says where a victory leads (\"on\": \"won\")", Fault::victory_leads_nowhere, {});
         }
         for (const std::string& r : results_) {
             const bool led = std::ranges::any_of(m.links, [&](const Link& l) { return l.on.empty() || l.on == r; });
             if (!led && r != sim::kMissionLost && r != sim::kMissionWon) {
-                problem(s.line, std::format("no link says where the result {} leads", r));
+                problem(s.line, std::format("no link says where the result {} leads", r), Fault::result_leads_nowhere,
+                        {r});
             }
         }
     }
@@ -351,7 +376,8 @@ private:
         for (std::size_t i = 0; !round && i < mark.size(); ++i) {
             if (mark[i] == 0) {
                 station_ = c_.stations[i].id;
-                problem(c_.stations[i].line, "no way leads to this station", true);
+                problem(c_.stations[i].line, "no way leads to this station", Fault::never_reached, {c_.stations[i].id},
+                        true);
             }
         }
         station_.clear();
@@ -380,7 +406,8 @@ private:
             if (seen == 1) {
                 station_ = c_.stations[static_cast<std::size_t>(at)].id;
                 problem(link.line,
-                        std::format("the link to {} makes a circle; a campaign must come to an end", link.to));
+                        std::format("the link to {} makes a circle; a campaign must come to an end", link.to),
+                        Fault::circle, {link.to});
                 station_.clear();
                 return true;
             }

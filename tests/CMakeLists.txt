@@ -164,6 +164,7 @@ if(OPENMOO2_BUILD_FUZZERS)
         target_compile_options(openmoo2_campaign PRIVATE -fsanitize=fuzzer-no-link)
         target_compile_options(openmoo2_package PRIVATE -fsanitize=fuzzer-no-link)
         target_compile_options(openmoo2_mods PRIVATE -fsanitize=fuzzer-no-link)
+        target_compile_options(openmoo2_editor PRIVATE -fsanitize=fuzzer-no-link)
         # Only the readers of these two large layers.
         foreach(reader commands commands_design commands_diplomacy commands_empire commands_fleet commands_leaders
                        design_order)
@@ -173,7 +174,7 @@ if(OPENMOO2_BUILD_FUZZERS)
         set_property(SOURCE "${PROJECT_SOURCE_DIR}/src/app/src/replay_record.cpp" TARGET_DIRECTORY openmoo2_app
                      APPEND PROPERTY COMPILE_OPTIONS -fsanitize=fuzzer-no-link)
         # Of the large modules only the readers (#1045): the rest would make every test of this build slower.
-        foreach(reader IN ITEMS core/build_lists core/config_file core/config_lines core/config_write core/map_notes core/message_log core/rule_changes
+        foreach(reader IN ITEMS core/json core/json_write core/build_lists core/config_file core/config_lines core/config_write core/map_notes core/message_log core/rule_changes
                                 core/rule_file core/scouts core/utf8 sim/hall_of_fame sim/last_race sim/tactical_moves
                                 app/build_lists app/display_store app/open_windows app/scouts app/turn_record)
             get_filename_component(module "${reader}" DIRECTORY)
@@ -218,6 +219,7 @@ if(OPENMOO2_BUILD_FUZZERS)
         openmoo2_add_fuzzer(fuzz_order fuzz/order_fuzz.cpp LIBS openmoo2::sim SEEDS tests/fuzz/order-seeds)
         openmoo2_add_fuzzer(fuzz_campaign fuzz/campaign_fuzz.cpp LIBS openmoo2::campaign SEEDS tests/fuzz/campaign-seeds)
         openmoo2_add_fuzzer(fuzz_mod fuzz/mod_fuzz.cpp LIBS openmoo2::mods SEEDS tests/fuzz/mod-seeds)
+        openmoo2_add_fuzzer(fuzz_document fuzz/document_fuzz.cpp LIBS openmoo2::editor SEEDS tests/fuzz/campaign-seeds)
         openmoo2_add_fuzzer(fuzz_text fuzz/text_fuzz.cpp LIBS openmoo2::formats SEEDS tests/fuzz/text-seeds)
         openmoo2_add_fuzzer(fuzz_links fuzz/links_fuzz.cpp LIBS openmoo2::save SEEDS tests/fuzz/links-seeds)
         openmoo2_add_fuzzer(fuzz_lines fuzz/lines_fuzz.cpp LIBS openmoo2::app SEEDS tests/fuzz/lines-seeds)
