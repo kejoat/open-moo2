@@ -357,7 +357,7 @@ TEST_CASE("message log window: the explanation shows all of the longest message 
     const std::int32_t help_top =
         ui::log_row_rect(ui::kLogRowsVisible - 1).y + ui::kMetalRowPitch + 11;  // as the window places it
     for (const std::string_view word : {"Schadensfehler, ", "Combat damage slips, ", "WMWM mwmw, "}) {
-        TurnEvent e{.text = {}, .place = EventPlace::star};
+        TurnEvent e{.place = EventPlace::star};
         while (e.text.size() + word.size() < kEventTextMax) {
             e.text += word;
         }
