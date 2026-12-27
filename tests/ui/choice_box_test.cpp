@@ -223,6 +223,53 @@ TEST_CASE("choice box: CLOSE asks to leave, as Escape does", "[ui][box][campaign
     }
 }
 
+TEST_CASE("choice box: the second half of a double click on NO is no answer", "[ui][box][campaign]") {
+    // The question over the box: any click closes it.
+    struct Question final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "question"; }
+        [[nodiscard]] bool opaque() const noexcept override { return false; }
+        ui::Transition handle(const ui::InputEvent& e) override {
+            return e.type == ui::InputEvent::Type::mouse_down ? ui::Transition::pop() : ui::Transition::stay();
+        }
+        void draw(ui::Surface& /*surface*/) override {}
+    };
+    std::vector<std::size_t> chosen;
+    auto made = std::make_unique<ui::ChoiceBoxScreen>(
+        nullptr, std::make_shared<render::FontSet>(test_fonts()), ui::ChoiceBoxScreen::Words{.title = "T"}, kThree,
+        ui::ChoiceBoxScreen::Hooks{.choose =
+                                       [&](std::size_t option) {
+                                           chosen.push_back(option);
+                                           return ui::Transition::pop();
+                                       },
+                                   .leave = [] { return ui::Transition::push(std::make_unique<Question>()); }});
+    const render::Rect first = *made->option_rect(0);
+    test::KeyWalk walk(std::move(made));
+    const auto click = [&](int clicks) {
+        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            ui::InputEvent e;
+            e.type = type;
+            e.pos = {first.x + 5, first.y + 5};
+            e.clicks = clicks;
+            if (!walk.stack.finished()) {
+                walk.stack.handle(e);
+            }
+        }
+    };
+    walk.wait(60);  // the player has read the box, and then the question
+    walk.press({ui::Key::escape});
+    REQUIRE(walk.stack.top()->name() == "question");
+    walk.wait(60);
+    click(1);
+    REQUIRE(walk.stack.top()->name() == "choice-box");
+    walk.wait(20);
+    click(2);
+    CHECK(chosen.empty());
+    REQUIRE_FALSE(walk.stack.finished());
+    walk.wait(30);
+    click(1);
+    CHECK(chosen == std::vector<std::size_t>{0});
+}
+
 TEST_CASE("choice box: Enter alone reads to the options", "[ui][box][campaign]") {
     Box box(words(500));
     for (std::size_t n = 0; n < 10 && box.screen->next_rect(); ++n) {

@@ -264,11 +264,16 @@ bool same_playing(const SavedState& a, const SavedState& b) {
     return a.way == b.way && a.progress.attempt == b.progress.attempt;
 }
 
-// Whether two states of a campaign stand on two branches: from some map on each went to another station (#1577). Not
+// Whether two states of a campaign stand on two branches: from some map on each went to another station (#1577), or the
+// player answered a choice in another way (#1778). Not
 // when one is on an earlier map that the other one has behind it, nor for other points on the same maps.
 bool other_branch(const SavedState& a, const SavedState& b) {
     if (!a.run || !b.run) {
         return false;
+    }
+    const auto [i, j] = std::ranges::mismatch(a.run->decisions, b.run->decisions);
+    if (i != a.run->decisions.end() && j != b.run->decisions.end()) {
+        return true;
     }
     const campaign::Run& shorter = a.run->results.size() <= b.run->results.size() ? *a.run : *b.run;
     const campaign::Run& longer = &shorter == &*a.run ? *b.run : *a.run;

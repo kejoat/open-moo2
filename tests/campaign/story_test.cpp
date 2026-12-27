@@ -285,6 +285,117 @@ TEST_CASE("campaign story: the texts of sequences and choices are looked for, al
     CHECK((*package)->warnings.size() == 2);
 }
 
+TEST_CASE("campaign story: stations nobody reaches may go round in a ring, the campaign opens with warnings",
+          "[campaign][authors]") {
+    // The sample with rings of one and of two sequences, one of them with a way to an ending.
+    auto files = read_folder(std::filesystem::path{OPENMOO2_SOURCE_DIR} / "docs" / "design" / "campaign-format" /
+                             "three-endings");
+    REQUIRE(files);
+    const auto ring = [](const std::string& id, const std::string& links) {
+        return "{ \"id\": \"" + id +
+               "\", \"kind\": \"sequence\", \"title\": \"title\", \"steps\": [{ \"show\": \"text\", "
+               "\"text\": \"dawn.text\" }], \"links\": [" +
+               links + "] }, ";
+    };
+    for (auto& [name, text] : files->files) {
+        if (name == "campaign.json") {
+            const std::size_t at = text.find("\"nodes\": [");
+            REQUIRE(at != std::string::npos);
+            text.insert(at + 10,
+                        ring("a", "{ \"to\": \"a\" }") + ring("b", "{ \"to\": \"c\" }") +
+                            ring("c",
+                                 "{ \"when\": { \"is\": \"flag\", \"variable\": \"beaten\" }, \"to\": \"b\" }, "
+                                 "{ \"to\": \"night\" }"));
+        }
+    }
+    for (const FilesFrom from : {FilesFrom::author, FilesFrom::save}) {
+        const auto package = open_package(*files, from);
+        INFO((package ? std::string{} : sentences_of(package.error())));
+        REQUIRE(package);
+        const std::string told = sentences_of((*package)->warnings);
+        INFO(told);
+        for (const char* const id : {"a", "b", "c"}) {
+            CHECK(contains(told, std::string{"Nobody ever gets to \""} + id + "\""));
+        }
+    }
+}
+
+TEST_CASE("campaign story: a chain as long as a campaign can be is looked through", "[campaign]") {
+    std::string chain;
+    constexpr std::size_t kLong = kMaxStations - 3;
+    for (std::size_t i = kLong; i-- > 0;) {  // the last one first, so that the names go the whole way at once
+        chain += "{ \"id\": \"s" + std::to_string(i) + "\", \"kind\": \"sequence\", \"title\": \"hello\", " +
+                 "\"steps\": [{ \"show\": \"text\", \"text\": \"hello\" }], \"links\": [{ \"to\": \"" +
+                 (i + 1 < kLong ? "s" + std::to_string(i + 1) : std::string{"good"}) + "\" }] },\n";
+    }
+    const std::string json =
+        with(with(with(small_campaign(), "[\"en\", \"de\"]", "[\"en\"]"), kWon, "{ \"on\": \"won\", \"to\": \"s0\" }"),
+             kGood, chain + std::string{kGood});
+    const auto package = open_package(test::small_files(json));
+    INFO((package ? std::string{} : sentences_of(package.error())));
+    REQUIRE(package);
+    CHECK((*package)->warnings.empty());  // the names of the map reach the last one
+    Run run{.level = Level::normal, .station = "s0", .variables = {0, 5}};
+    for (std::size_t i = 0; i < kLong; ++i) {
+        run = after_sequence((*package)->campaign, run);
+    }
+    CHECK(run.station == "good");
+}
+
+TEST_CASE("campaign story: what lies behind an option that is closed to a race is not on its way", "[campaign]") {
+    // Only race 5 can take "shut", and only it has a goal on the map behind it.
+    const std::string five = R"({ "is": "chosen", "option": "race", "one_of": [5] })";
+    const std::string behind =
+        "{ \"id\": \"behind\", \"kind\": \"map\", \"title\": \"hello\", \"galaxy\": { \"source\": \"generated\", "
+        "\"seed\": 9, \"size\": 1, \"fingerprint\": \"3-" +
+        std::string(64, 'a') +
+        "\" }, \"empires\": [{ \"id\": \"me\", \"control\": \"human\" }, "
+        "{ \"id\": \"other\", \"control\": \"computer\" }], \"goals\": [{ \"id\": \"only\", \"need\": \"required\", "
+        "\"only_if\": " +
+        five +
+        ", \"when\": { \"is\": \"turn_reached\", \"turn\": 5 } }], "
+        "\"links\": [{ \"on\": \"won\", \"to\": \"good\" }] },\n";
+    std::string json = with(story(), "\"race\": 3, \"banner\": 2", "\"race\": [3, 5], \"banner\": 2");
+    json = with(json, "\"needs\": { \"is\": \"flag\", \"variable\": \"met\" }", "\"needs\": " + five);
+    json = with(json, "\"value\": -100 }], \"to\": \"good\"", "\"value\": -100 }], \"to\": \"behind\"");
+    json = with(json, kFork.substr(0, 14), behind + std::string{kFork.substr(0, 14)});
+    json = with(json, "\"seed\": 7", "\"seed\": \"random\"");
+    json = with(json, "\"places\": [{ \"id\": \"gate\", \"star\": 3 }],", "");
+    json = with(json, "\"is\": \"owns_star\", \"who\": \"rival\", \"place\": \"gate\"",
+                "\"is\": \"eliminated\", \"who\": \"player\"");
+    const Campaign c = read(json);
+    Choices choices = first_choices(c);
+    const Campaign three = settled(c, choices, Level::normal);
+    CHECK(lost_map(three, Level::normal).empty());
+    CHECK(three.station("fork")->fork.options.size() == 2);  // it is still seen
+    CHECK(ways_of(*three.station("fork")).size() == 1);      // and leads nowhere
+    CHECK(first_maps(three, "fork").empty());
+    choices.set(StartOption::race, 5);
+    const Campaign fifth = settled(c, choices, Level::normal);
+    CHECK(lost_map(fifth, Level::normal).empty());
+    REQUIRE(first_maps(fifth, "fork").size() == 1);
+    CHECK(first_maps(fifth, "fork")[0]->id == "behind");
+    // The same before anybody has chosen, for what the windows say.
+    CHECK(first_maps(c, "fork", {.race = 3}).empty());
+    CHECK(first_maps(c, "fork", {.race = 5}).size() == 1);
+}
+
+TEST_CASE("campaign story: an end of the author's own needs a way whatever the flags are", "[campaign][authors]") {
+    const std::string ends =
+        with(small_campaign(), "\"then\": [{ \"do\": \"message\", \"from\": \"rival\", \"text\": \"hello\" }]",
+             "\"then\": [{ \"do\": \"end_map\", \"outcome\": \"fled\" }]");
+    const std::string flag = "{ \"when\": { \"is\": \"flag\", \"variable\": \"met\" }, \"to\": \"bad\" }";
+    const std::string won{kWon};
+    says(with(ends, kWon, won + ", " + flag), "the story stops here", "hört die Geschichte hier auf");
+    // With a way that always fits it is right, and so is a campaign whose end hangs on the race alone, as before.
+    CHECK(read_campaign(with(ends, kWon, won + ", " + flag + ", { \"to\": \"bad\" }")).campaign.has_value());
+    const std::string race =
+        "{ \"when\": { \"is\": \"chosen\", \"option\": \"race\", \"one_of\": [5] }, \"to\": \"bad\" }";
+    CHECK(read_campaign(with(with(ends, "\"race\": 3, \"banner\": 2", "\"race\": [3, 5], \"banner\": 2"), kWon,
+                             won + ", " + race + ", { \"on\": \"lost\", \"to\": \"bad\" }"))
+              .campaign.has_value());
+}
+
 TEST_CASE("campaign story: before the first map a text can name no place", "[campaign]") {
     std::string json =
         with(with(story(), "[\"en\", \"de\"]", "[\"en\"]"), "\"start\": \"first\"", "\"start\": \"tale\"");
