@@ -73,7 +73,8 @@ recording with one for damaged and starts a new one. A turn that waits in a save
 values it began with in the same way.
 
 **The invaders' tables (#1121).** Without `fix.invaders.tables_in_save` they last as long as the program runs, also over a load, and no save
-holds them. So the first turn after a load is kept as it was, with the tables after it (`taken`, about 3 KB). A program from before this change plays
+holds them. So the first turn after a load is kept as it was, with the tables after it (`taken`, about 3 KB). That holds also where the recording begins anew
+with a save from the middle of a turn, because the tables of that turn come later than the recording. A program from before this change plays
 such a recording as any other. A recording that an older program made has no such turn, and may still stop at a later wave.
 
 The record goes into the Remake's own save, section `rply` ([`remake-save.md`](remake-save.md)); never into a save in
