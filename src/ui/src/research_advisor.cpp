@@ -55,7 +55,11 @@ Expected<std::shared_ptr<const ResearchBoxArt>, std::string> load_research_advis
     auto scientist = load_research_scientist(assets, race);
     if (!scientist && without_scientist) {
         OPENMOO2_LOG_WARN("ui", "research advisor without the scientist: {}", scientist.error());
-        scientist = std::shared_ptr<const ResearchAdvisorArt>{std::make_shared<ResearchAdvisorArt>()};
+        auto bare = std::make_shared<ResearchAdvisorArt>();
+        if (auto room = assets.picture("SCIENCE.LBX", 0); room && (*room)->palette) {
+            bare->palettes.push_back(*(*room)->palette);  // the room's colours: the box's letters use some of them
+        }
+        scientist = std::shared_ptr<const ResearchAdvisorArt>{std::move(bare)};
     }
     if (!scientist) {
         return Unexpected<std::string>{scientist.error()};
