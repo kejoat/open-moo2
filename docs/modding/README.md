@@ -27,6 +27,7 @@ is the original game and never opens their folder.
 - A mod holds no program. The game reads it without unpacking it to the disk.
 
 The project hosts no mods of others and has no list of them. You pass on your file yourself. What you put into it, and whether you may, is your own
-matter; our examples hold only our own work.
+matter. Your mod has whatever licence you choose. Our examples hold only our own work and have the licence of the project (AGPL-3.0-only): a mod that you
+build out of one of them keeps that licence. A mod that you begin yourself does not have to.
 
 Plan and reasons: [`docs/design/mods.md`](../design/mods.md).
