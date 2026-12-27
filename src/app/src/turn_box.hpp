@@ -14,21 +14,17 @@
 
 namespace openmoo2::app {
 
-// The fleet an open panel shows: another one after an order.
+// The fleet an open panel shows: another one after an order. A window over the map and TURN bring the panel back with
+// it, in both modes (docs/re/fleet-panel.md "Over TURN" and "Over another screen", #1250, #1396).
 struct ShownFleet {
     std::size_t icon = 0;                 // its number in the view's fleet list, which an order builds anew
     std::optional<std::uint16_t> ship{};  // one of its ships
-    // false in Classic: closed for another window in the same turn, the panel comes back as it was opened (#1250)
-    bool follow = true;
-    std::optional<std::uint16_t> last{};  // one of the ships shown after the last order
 
     void show(std::optional<std::size_t> now, std::uint16_t first) {
         icon = now.value_or(icon);
-        ship = follow ? std::optional{first} : ship;
-        last = first;
+        ship = first;
     }
-    // Over TURN the panel stays with the ships it shows, in both modes (docs/re/fleet-panel.md "Over TURN", #1396).
-    [[nodiscard]] TurnBox over_turn() const { return {.fleet = true, .number = last.value_or(ship.value_or(0))}; }
+    [[nodiscard]] TurnBox over_turn() const { return {.fleet = true, .number = ship.value_or(0)}; }
 };
 
 // A click or key that a box over the map passes to the map: when it ends the turn the box is remembered.

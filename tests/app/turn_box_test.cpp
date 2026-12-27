@@ -9,19 +9,16 @@
 using namespace openmoo2;
 
 TEST_CASE("fleet panel: over TURN it stays with the ships it showed last, in both modes (#1396)", "[app][fleet]") {
-    for (const bool remake : {false, true}) {
-        CAPTURE(remake);
-        app::ShownFleet shown{.icon = 3, .ship = std::uint16_t{40}, .follow = remake};
-        CHECK(shown.over_turn().fleet);
-        CHECK(shown.over_turn().number == 40);  // no order yet
-        // The first ship was sent and the panel shows the ones that stay.
-        shown.show(4, 41);
-        CHECK(shown.over_turn().number == 41);
-        // Another one was sent and the panel shows that one.
-        shown.show(5, 44);
-        CHECK(shown.icon == 5);
-        CHECK(shown.over_turn().number == 44);
-        // Within the turn Classic comes back to the fleet as it was opened (#1250).
-        CHECK(shown.ship == (remake ? std::uint16_t{44} : std::uint16_t{40}));
-    }
+    app::ShownFleet shown{.icon = 3, .ship = std::uint16_t{40}};
+    CHECK(shown.over_turn().fleet);
+    CHECK(shown.over_turn().number == 40);  // no order yet
+    // The first ship was sent and the panel shows the ones that stay.
+    shown.show(4, 41);
+    CHECK(shown.over_turn().number == 41);
+    // Another one was sent and the panel shows that one.
+    shown.show(5, 44);
+    CHECK(shown.icon == 5);
+    CHECK(shown.over_turn().number == 44);
+    // Over another screen the same, in Classic too (#1250).
+    CHECK(shown.ship == std::uint16_t{44});
 }
