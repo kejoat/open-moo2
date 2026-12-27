@@ -95,8 +95,8 @@ original file. The number says nothing, it is only a free place; one where a fol
 
 - **The same game is kept already:** of the kept states and the one that comes, those go that lie on the way to another one; of equal ones the one written last stays.
   One goes only for a state that stays itself, so a mix of saves with and without orders never takes the last one of a way.
-- **More than five ways** (`kStatesOfGame`): in a campaign an attempt goes first that a later attempt at the same map got as far as, so losing a map again and again takes no
-  place from the end of an earlier map. Else the one goes with which the least is lost beside the others and the running game: first the maps it is ahead of them in a campaign, then the
+- **More than five ways** (`kStatesOfGame`): in a campaign an attempt goes first that a later attempt at the same map got as far as, unless it ended its map (a state further in the story came from it, or the box of its result was open), so losing a map again and again takes no
+  place from the end of an earlier map. Else the one goes with which the least is lost beside the others and the running game: first the maps since their ways parted in a campaign, then the
   turns since their ways parted. It is counted anew after each. The one written last stays when it is worth at least four turns; less than that is what a quick load leaves.
 - **Example.** Lost at 200, now at 190. He loads 150, saves with F5, plays to 152, loads the F5 state again and plays to 153: 200, 190, 152 and 153 are four ways. A game played straight on has one; who tries things out has four or five after a month.
 - **Ten games are kept and an eleventh comes:** first a game in its **first ten turns** makes room, else the game that was **not played for the longest time**, with all its
@@ -167,7 +167,7 @@ save today says why; closing the window goes to `CLOSED`, as today. Nothing else
 ## Where the player finds them
 
 - **Remake:** a page of its own in the load list, "kept" ("aufgehoben"), after "quick, auto". It is there only when there is something on it. Each row: the name of the
-  file, ruler and race, the date in the game, the day it was played. Loading works as everywhere.
+  file, ruler and race, the date in the game, the day it was played. In a campaign the map stands there instead of the ruler, who is the same in all its states: "KEPT1: map 2, The second sun" (#1688). Loading works as everywhere.
 - **Classic:** no page, no box, no other look; its load list leaves `KEPT` files out, as it left the backups out. A Classic player finds a kept game where he finds a
   backup today: in the folder of the saves (until now `SAVE10.GAM.backup`, from now on `KEPT1.GAM` and so on). The log of Classic names file, slot and date whenever it
   keeps one; the page of the Remake shows them all with their file names, and only to look at it changes nothing. The way back is one: he closes the game and copies the two files `KEPT2.GAM`
@@ -184,7 +184,7 @@ state of the same game** lies among the kept games, the saves of every turn, in 
 >
 > "Du warst in dieser Partie schon weiter: Sternzeit 3520.0, gespielt am 24.12. um 22:10. Dein letzter Spielstand: Sternzeit 3510.0. Mit dem späteren weiterspielen?"
 
-(In a campaign: "map 3, stardate 3500.5", for a later map begins with the first date again; and "on another way through the campaign" when the state stands on another branch, where the same number is another map, #1577.) YES loads the later one, NO or Escape the last save. After a NO the program asks no more
+(In a campaign: "map 3, stardate 3500.5", for a later map begins with the first date again; and "on another way through the campaign" when the state stands on another branch, where the same number is another map, #1577; not for the same maps with other points.) YES loads the later one, NO or Escape the last save. After a NO the program asks no more
 for this game about anything that was written up to the time of that state, however far it is; but it remembers that only **when he has really played on** (the next turn has ended). One
 such mark for each game: the start of a hash of the game and the time of the file, not its name (`game_declined_states` in `[remembered]`, ten at most). A further state that was written later is a new
 question. Classic asks nothing, its log says it.
@@ -220,8 +220,8 @@ Classic with and without kept games.
 |---|---|
 | the end of every way stays | looks at 100, 50, 103 and 20 beside the 200; tries from old saves, a sixth way, the one written last with two turns; two ways that parted late and two too many; a way that is played on |
 | the real game stays | a dead end at 200 with the save of every turn and the game at 190; the lost war opened again and played on for a turn; an evening with quick save and quick load |
-| campaign | the last state of a map; an older attempt; the third map at turn 5 beside five tries on the first one; two branches with the same number of maps, reached with other points or variables; eight lost attempts beside the end of the first map |
-| nothing beyond the limit | four players of a campaign with branches and two other games, 45 steps each (ten with 70 steps on 2026-12-27): play, order, load any file, end a map, try again, change the game, write into three slots. After every writing each state that was in a file is still there or was passed on the way to one that is, found by going back turn by turn; else its game has all five places taken, one of them as far (`tests/app/kept_ways_test.cpp`) |
+| campaign | the last state of a map; an older attempt; the third map at turn 5 beside five tries on the first one; two branches with the same number of maps, reached with other points or variables; eight lost attempts beside the end of the first map; a branch with two maps beside five ways on another one; a map that was won and is tried again |
+| nothing beyond the limit | four players of a campaign with branches and two other games, 45 steps each, and one whose saves have lost their oldest orders: play, order, load any file, end a map, try again, change the game, write into two slots. After every writing each state that was in a file is still there or was passed on the way to one that is, found by going back turn by turn; else its game has all five places taken, and the state that went costs no more maps and turns than each that stays, worked out in the test itself (`tests/app/kept_ways_test.cpp`) |
 | without orders | a cut journal: older and newer than the state that was loaded; a file with a time in the future |
 | a look writes nothing | load and leave by the menu and by the window, both modes; the file gone meanwhile; one order given |
 | two ways in turn | 120 kept, 80 in slot 10: load 120, leave: 80 is kept; load 80, leave: 120 is there; 70 of the same way in another file goes, whatever its time |

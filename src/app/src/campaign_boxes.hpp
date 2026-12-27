@@ -10,6 +10,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/campaign/texts.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
 
 namespace openmoo2::app {
 
@@ -30,6 +31,10 @@ struct CampaignBox {
 [[nodiscard]] std::string campaign_say(const Session& session, const campaign::Package& package,
                                        const campaign::Run& run, const std::vector<std::int64_t>& variables,
                                        std::string_view key);
+
+// "map 2, <title>": where a saved campaign stands, UTF-8 in the session's language, for a row of the load list. The
+// names in the title are those of the save. Only the number when its files cannot be read; empty = it is no campaign.
+[[nodiscard]] std::string saved_map_words(const Session& session, const save::LoadedSave& save);
 
 // The guide of the map says what is to be done and what was done: it still has steps, or came to the end with the map.
 // Without it, or when it only spoke of the first turns, the boxes of the map do (#1087).
