@@ -38,7 +38,7 @@ bool is_known(const std::string& id) {
     return sim::find_rule_option(sim::rule_option_registry(), id) != nullptr;
 }
 
-// The names of changed switches for the message log, which keeps only the start of a long text.
+// The names of changed switches for the message log, which keeps a long list in several messages (#1843).
 std::string names_of(const std::vector<std::string>& ids, bool german) {
     std::string out;
     for (const std::string& id : ids) {

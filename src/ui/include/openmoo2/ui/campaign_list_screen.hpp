@@ -42,6 +42,8 @@ inline constexpr std::size_t kCampaignLevels = 3;  // easy, normal, hard
 [[nodiscard]] render::Rect campaign_level_rect(std::size_t level) noexcept;
 // The short check number of the chosen campaign, at the right of the line with author and version (#1713).
 [[nodiscard]] render::Rect campaign_check_rect() noexcept;
+// The description of the chosen campaign; a click on a cut one opens it (#1843).
+[[nodiscard]] render::Rect campaign_summary_rect() noexcept;
 // A check number cut to its first `digits` signs, in groups of four, as two people read it to each other (#1713).
 [[nodiscard]] std::string grouped_check_number(std::string_view number, std::size_t digits = std::string_view::npos);
 // 0 start, 1 back, 2 make an own one, 3 change an own one.
@@ -64,6 +66,11 @@ public:
     // The box with the whole check number of the campaign with this number (#1713): a click on the short one, or D.
     using Details = std::function<Transition(std::size_t campaign)>;
     void offer_check(Details details) { details_ = std::move(details); }
+    // The box with the whole description, or reason, of the chosen one (#1843): a description that does not fit ends
+    // in "..." over a line that says so; a click on it, or R, opens the box.
+    using Read = std::function<Transition(const std::string& title, const std::string& text)>;
+    void offer_read(Read read) { read_ = std::move(read); }
+    [[nodiscard]] bool cut() const noexcept { return cut_; }  // the description shown does not fit (known once drawn)
     [[nodiscard]] std::string_view name() const noexcept override { return "campaign-list"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
@@ -89,6 +96,7 @@ private:
     void take_level(std::size_t level);
     [[nodiscard]] bool level_open(std::size_t level) const noexcept;
     [[nodiscard]] bool has_check() const noexcept;  // the chosen one has a check number to tell
+    [[nodiscard]] Transition read_all() const;
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
 
     std::shared_ptr<const MetalArt> art_;
@@ -98,6 +106,8 @@ private:
     Start start_;
     Editor editor_{};
     Details details_{};
+    Read read_{};
+    bool cut_ = false;
     std::optional<std::size_t> tab_button_{};  // Tab is at this button; Enter presses it
     std::uint32_t ticks_ = 0;
     ListScroller scroller_;

@@ -339,3 +339,41 @@ TEST_CASE("lost press: message log (#1507)", "[ui][lost-press]") {
                                                       nullptr);
     });
 }
+
+TEST_CASE("message log window: the explanation shows all of the longest message (needs MOO2_LBX_DIR)",
+          "[ui][log][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files(content::from_utf8(dir));
+    ui::Assets assets(files);
+    const auto art = ui::load_metal_art(assets);
+    REQUIRE(art);
+    ui::Surface surface;
+    surface.set_palette((*art)->palette);
+    const ui::NativePainter painter(surface, (*art)->palette, (*art)->fonts.get());
+    const std::int32_t field_bottom = ui::kLogPanel.list().y + ui::kLogPanel.list().h;
+    const std::int32_t help_top =
+        ui::log_row_rect(ui::kLogRowsVisible - 1).y + ui::kMetalRowPitch + 11;  // as the window places it
+    for (const std::string_view word : {"Schadensfehler, ", "Combat damage slips, ", "WMWM mwmw, "}) {
+        TurnEvent e{.text = {}, .place = EventPlace::star};
+        while (e.text.size() + word.size() < kEventTextMax) {
+            e.text += word;
+        }
+        e.text += "END.";
+        for (const Language language : {Language::english, Language::german}) {
+            const ui::LogHelp help = ui::log_help(painter, ui::log_message_help(e, language), e.text);
+            INFO(word << help.lines.size() << " lines, font " << help.look.font);
+            REQUIRE_FALSE(help.lines.empty());
+            CHECK_FALSE(help.lines.back().ends_with(" ..."));
+            std::string all;
+            for (const std::string& line : help.lines) {
+                all += line + ' ';
+                CHECK(painter.line_width(help.look, line) <= 448);
+            }
+            CHECK(all.find("END.") != std::string::npos);
+            CHECK(help_top + static_cast<std::int32_t>(help.lines.size()) * help.pitch <= field_bottom);
+        }
+    }
+}

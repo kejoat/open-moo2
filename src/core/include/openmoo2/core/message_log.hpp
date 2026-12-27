@@ -65,6 +65,9 @@ inline constexpr std::size_t kEventTextMax = 240;  // bytes kept of a text (a li
 // One line of the save: `turn kind place number text` separated by blanks, the text last (it may hold blanks, never a
 // line break). The text is cut at kEventTextMax bytes on a character border.
 [[nodiscard]] std::string event_to_line(const TurnEvent& event);
+// A text longer than kEventTextMax in parts that each fit, broken after a comma or at a blank; the later ones begin
+// with "... ". One part for a text that fits (#1843). MessageLog::add stores a long message as these parts.
+[[nodiscard]] std::vector<std::string> message_parts(std::string_view text);
 // nullopt for a line that is not one (the reader skips it and goes on).
 [[nodiscard]] std::optional<TurnEvent> event_from_line(std::string_view line);
 // What stays of the place, a line of its own right after the message: `at <planet>` for a colony, `at <star> <empire>`
