@@ -66,8 +66,8 @@ Set-Alias openmoo2-tool "$HOME\AppData\Local\Programs\OpenMOO2\openmoo2-tool.exe
 *Linux:* Das AppImage enthält beide Programme. Schreibe den Ort und den Namen von deinem:
 
 ```sh
-alias openmoo2="$HOME/Downloads/OpenMOO2-1.0.0-x86_64.AppImage"
-alias openmoo2-tool="$HOME/Downloads/OpenMOO2-1.0.0-x86_64.AppImage --tool"
+alias openmoo2="'$HOME/Downloads/OpenMOO2-1.0.0-x86_64.AppImage'"
+alias openmoo2-tool="'$HOME/Downloads/OpenMOO2-1.0.0-x86_64.AppImage' --tool"
 ```
 
 Das Terminal weiß es, bis du es schließt.
