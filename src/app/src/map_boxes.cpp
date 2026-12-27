@@ -160,6 +160,7 @@ ui::Transition scrap_chosen(Session& session, std::int32_t count, std::int32_t o
             h_text(session, kHShortQuestion),
             std::array<FormatArg, 4>{surplus, std::string_view{surplus_word}, count, std::string_view{word}}),
         nullptr, kQuestionOnMap);
+    box->set_weighs();  // too few freighters are left
     box->set_follow_up([&session, count](bool yes) {
         return yes && count > 0 ? scrap(session, count, false) : ui::Transition::stay();
     });

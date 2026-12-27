@@ -922,6 +922,19 @@ ScreenHelp AudienceScreen::help() const {
     return help::whole_screen(help::kAudience);
 }
 
+std::int32_t audience_mark_width(const AudienceArt& art, const std::vector<std::string>& lines, std::int32_t most) {
+    constexpr std::int32_t kBeside = 10;
+    if (!art.fonts) {
+        return most;
+    }
+    const render::TextStyle style = style_of(colours_of(0, 0));
+    std::int32_t widest = 0;
+    for (const std::string& line : lines) {
+        widest = std::max(widest, render::text_width(*art.fonts, style, line));
+    }
+    return widest > 0 ? std::min(widest + kBeside, most) : most;
+}
+
 // The clickable rectangle of entry `i`: as wide as the original's whatever its text, one row over the text and down to
 // the first row of the next entry.
 render::Rect AudienceScreen::entry_field(std::size_t i) const {
@@ -969,7 +982,10 @@ std::int32_t AudienceScreen::entry_at(render::Point at) const {
 }
 
 // The entry under the pointer is highlighted, else the first usable one of the shown menu.
-void AudienceScreen::reset_menu() {
+void AudienceScreen::reset_menu(bool same_list) {
+    if (!same_list) {
+        forget_mark();
+    }
     state_.selected = 0;
     for (std::size_t i = 0; i < entry_count(); ++i) {
         if (entry_enabled(i)) {
@@ -1416,7 +1432,7 @@ void AudienceScreen::ask_exchange(std::uint16_t take, std::uint16_t give) {
 }
 
 // One page of the list: "previous page" first (after the first page), the items, "next page", then cancel.
-void AudienceScreen::fill_pick_page() {
+void AudienceScreen::fill_pick_page(bool turned) {
     AudienceMenuText& menu = state_.pick;
     menu.heading = pick_heading_;
     menu.entries.clear();
@@ -1438,7 +1454,7 @@ void AudienceScreen::fill_pick_page() {
     const bool request = state_.level == AudienceLevel::request && !art_->counter_menu.entries.empty();
     menu.entries.push_back(request ? art_->counter_menu.entries.back() : art_->cancel);
     page_values_.push_back(-3);
-    reset_menu();
+    reset_menu(turned);
 }
 
 // An entry of the pick list: turns the page, cancels, or goes on with the chosen value.
@@ -1450,7 +1466,7 @@ void AudienceScreen::pick_chosen(std::size_t entry) {
     OPENMOO2_LOG_DEBUG("ui", "audience: pick entry {} (value {})", entry, value);
     if (value == -1 || value == -2) {
         pick_page_ += value == -2 ? 1 : static_cast<std::size_t>(-1);
-        fill_pick_page();
+        fill_pick_page(true);
         return;
     }
     if (value == -3 && better_) {
@@ -1929,6 +1945,78 @@ std::vector<HeldButton> AudienceScreen::held_buttons() const {
     if (!request && state_.map_pick && handlers_.send) {
         out.push_back({.field = kMapBox});
     }
+    return out;
+}
+
+MarkFields AudienceScreen::mark_fields() const {
+    MarkFields out;
+    if (held_buttons().empty()) {
+        return out;  // the entrance, words without a menu
+    }
+    out.light = MarkLight::green;
+    const bool request = view_.request.message != 0;
+    const bool list = state_.level == AudienceLevel::pick || (request && !page_values_.empty());
+    // A line by what it stands for, so that the mark stays on "next page" when the page is turned.
+    constexpr std::int64_t kFirstName = 10;
+    const auto name_of = [&](std::size_t i) {
+        return kFirstName + (list && i < page_values_.size() ? std::int64_t{page_values_[i]} : static_cast<int>(i));
+    };
+    const std::int32_t pitch = state_.money_pick ? kMoneyEntryPitch : kEntryPitch;
+    const AudienceMenuText* sub = menu_text(*art_, state_);
+    const std::int32_t width = audience_mark_width(
+        *art_, sub != nullptr ? sub->entries : std::vector(art_->entries.begin(), art_->entries.end()),
+        entry_field(0).w);
+    for (std::size_t i = 0; i < entry_count(); ++i) {
+        const bool leaves = state_.level == AudienceLevel::main && i + 1 == entry_count();
+        if (!request && (!entry_enabled(i) || (!handlers_.send && !leaves))) {
+            continue;
+        }
+        render::Rect line = entry_field(i);
+        line.h = std::min(line.h, pitch);  // the last row is the next line's, too
+        line.w = std::min(line.w, width);
+        const std::int64_t name = name_of(i);
+        out.add(line, name);
+        out.lit_rows.push_back(line);
+        if (list && (name == kFirstName - 1 || name == kFirstName - 2)) {
+            out.steps.push_back(line);
+            (name == kFirstName - 1 ? out.page_up : out.page_down) = line;
+        }
+    }
+    switch (state_.level) {
+        case AudienceLevel::confirm_war:
+        case AudienceLevel::confirm_surrender:
+        case AudienceLevel::counter:
+        case AudienceLevel::exchange_ask:
+        case AudienceLevel::system_ask:
+        case AudienceLevel::request:
+            out.first = out.places.empty() ? 0 : out.places.size() - 1;
+            break;
+        case AudienceLevel::main:
+        case AudienceLevel::treaty:
+        case AudienceLevel::break_treaty:
+        case AudienceLevel::better:
+        case AudienceLevel::demand:
+        case AudienceLevel::gift:
+        case AudienceLevel::pick:
+            break;
+    }
+    if (request || !state_.map_pick || !handlers_.send) {
+        return out;
+    }
+    // The stars of the small map that can be chosen; of two on one pixel the mouse gets the first one, too.
+    const std::size_t lines = out.places.size();
+    for (const std::int32_t star : pick_values_) {
+        if (star < 0 || static_cast<std::size_t>(star) >= view_.star_dots.size()) {
+            continue;
+        }
+        const sim::AudienceStarDot& dot = view_.star_dots[static_cast<std::size_t>(star)];
+        const render::Rect place{dot.x - kMapHitRadius, dot.y - kMapHitRadius, 2 * kMapHitRadius + 1,
+                                 2 * kMapHitRadius + 1};
+        if (kMapBox.contains(render::Point{dot.x, dot.y}) && std::ranges::find(out.places, place) == out.places.end()) {
+            out.add(place, kFirstName + star);
+        }
+    }
+    out.first = out.places.size() > lines ? lines : 0;
     return out;
 }
 

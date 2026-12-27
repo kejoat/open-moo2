@@ -84,6 +84,8 @@ public:
         return original_letters(key, asks ? "rh" : "ny", asks && reject_help_ != nullptr);
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    // REJECT, HIRE; the mark begins on the one that costs nothing.
+    [[nodiscard]] MarkFields mark_fields() const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;
     [[nodiscard]] LeaderOfferState state() const noexcept { return state_; }

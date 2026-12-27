@@ -305,6 +305,15 @@ std::vector<HeldButton> LeaderOfferScreen::held_buttons() const {
                    .at = {at.x + kRejectAt.x, at.y + kRejectAt.y}}};
 }
 
+MarkFields LeaderOfferScreen::mark_fields() const {
+    MarkFields out;
+    if (state_ == LeaderOfferState::question) {
+        out.add_button(kLeaderOfferRejectField);
+        out.add_button(kLeaderOfferHireField);
+    }
+    return out;
+}
+
 // Buttons and the keys h and r; then any click closes.
 Transition LeaderOfferScreen::handle(const InputEvent& event) {
     const bool click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;

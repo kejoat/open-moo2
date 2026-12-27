@@ -235,6 +235,20 @@ inline constexpr render::Point kLeadersBeltShift{10, 44};
 // Whether what is pointed at is a planet with a field of its own in the original: a belt has none.
 [[nodiscard]] bool popup_planet_has_field(const StarSystemPopupArt& art, const PopupHover& on) noexcept;
 
+// The places of such a box for a player without a mouse (docs/design/play-without-mouse.md): its planets by orbit, then
+// what else is wanted, each where popup_hover_at finds exactly it. `seen`: the part of the screen in which they count.
+struct PopupMarks {
+    render::Rect seen{0, 0, kScreenSize.w, kScreenSize.h};
+    bool ships = false;
+    bool gates = false;
+};
+// The names of the places (MarkFields::names).
+inline constexpr std::int64_t kPopupShipName = 100;  // + the owner; a planet has its orbit, 0 to 4
+inline constexpr std::int64_t kPopupGateName = 200;  // + the number of the icon
+[[nodiscard]] MarkFields popup_mark_fields(const StarSystemPopupArt& art, render::Point origin, const PopupMarks& what);
+// The mark begins on the place with this name, if there is one.
+void begin_mark_at(MarkFields& fields, std::optional<std::int64_t> name) noexcept;
+
 // Classic (#1034): the original looks for a belt under the pointer once before it has drawn the new box, so round the
 // corner of the box it drew last ({0, 0} before the first one). The belt of the new star found there; none: nullopt.
 [[nodiscard]] std::optional<std::size_t> popup_belt_by_corner(const StarSystemPopupArt& art, render::Point corner,
@@ -302,6 +316,9 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    // Every planet, fleet and gate, also those a click does nothing with: the mark tells about them as the pointer
+    // does.
+    [[nodiscard]] MarkFields mark_fields() const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition uncovered() override { return map_.reopen ? map_.reopen() : Transition::stay(); }
     // While the box is dragged the map's background stands still below it, without the mark of the star (0x84DB2).
@@ -369,6 +386,9 @@ public:
     }
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
+    [[nodiscard]] MarkFields mark_fields() const override;
+    // The planet the mark begins on: one that can be picked.
+    void set_likely(std::optional<std::uint8_t> orbit) noexcept { likely_ = orbit; }
     // What happens to this box once the box above it (the question about the picked planet) is gone.
     void finish(Transition next) { next_ = std::move(next); }
 
@@ -382,6 +402,7 @@ private:
     Close close_;
     PassClock passes_{};
     PopupHover hover_{};
+    std::optional<std::uint8_t> likely_{};
     Transition next_{};
 };
 

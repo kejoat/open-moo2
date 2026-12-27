@@ -151,6 +151,16 @@ std::vector<HeldButton> TaxBoxScreen::held_buttons() const {
     return out;
 }
 
+MarkFields TaxBoxScreen::mark_fields() const {
+    MarkFields out;
+    for (const render::Rect& rate : kTaxChoiceFields) {
+        out.add_button(rate);
+    }
+    out.add_button(kTaxAcceptField);
+    out.first = static_cast<std::size_t>(std::clamp(percent_ / 10, 0, static_cast<int>(kTaxChoices) - 1));
+    return out;
+}
+
 // Escape and ACCEPT close; digits and buttons choose a rate.
 Transition TaxBoxScreen::handle(const InputEvent& event) {
     if (is_key(event, Key::escape)) {
@@ -254,6 +264,26 @@ std::vector<HeldButton> FreighterBoxScreen::held_buttons() const {
     for (std::size_t k = 0; k < kFreighterButtons.size(); ++k) {
         out.push_back(held_button(art_->buttons[k][1], {kFreighterButtons[k].x, kFreighterButtons[k].y}));
     }
+    return out;
+}
+
+MarkFields FreighterBoxScreen::mark_fields() const {
+    constexpr int kPage = 10;
+    MarkFields out;
+    out.add_step(kFreighterButtons[0]);
+    out.add_step(kFreighterButtons[1]);
+    out.add_button(kFreighterButtons[2]);
+    out.add_button(kFreighterButtons[3]);
+    out.first = 1;
+    // The first column of the bar that stands for a number (slide_to).
+    const auto on_bar = [this](int value) {
+        const std::int32_t parts = std::max(options_.most, 0) + 1;
+        const std::int32_t wanted = std::clamp(value, 0, parts - 1);
+        const std::int32_t along = std::min((wanted * kFreighterSlider.w + parts - 1) / parts, kFreighterSlider.w - 1);
+        return render::Rect{kFreighterSlider.x + along, kFreighterSlider.y + kFreighterSlider.h / 2, 1, 1};
+    };
+    out.page_up = on_bar(value_ + kPage);
+    out.page_down = on_bar(value_ - kPage);
     return out;
 }
 
