@@ -211,6 +211,7 @@ TEST_CASE("campaign: a save made during the briefing loads with the briefing (#1
         stack.tick();
     }
     REQUIRE(stack.top()->name() != "galaxy-map");  // then the name of the home star, as before
+    stack.next_key_counts();                       // no player: the test does not wait
     stack.handle(press(ui::Key::enter));
     REQUIRE(stack.top()->name() == "galaxy-map");
 
