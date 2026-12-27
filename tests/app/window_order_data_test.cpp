@@ -27,9 +27,11 @@ namespace {
 constexpr std::size_t kStars = 0x17AD3, kLeaders = 0x19A9B, kPlayers = 0x1AA0E;
 constexpr std::size_t kLeaderRecordSize = 59, kStarRecordSize = 113, kStarSlots = 72;
 constexpr std::size_t kStarArrived = 0x34, kStarColonies = 0x38;
-constexpr std::size_t kOffer = 0x5A1, kLeaderStatus = 0x39, kLeaderEmployer = 0x3A;
+constexpr std::size_t kOffer = 0x5A1, kLeaderStatus = 0x39, kLeaderEmployer = 0x3A, kLeaderPlace = 0x35,
+                      kStarFind = 0x28;
 constexpr std::size_t kResearchField = 0x321, kBreakthrough = 0x30, kReportsRead = 0x31FC8;
 constexpr std::uint8_t kLeader = 10, kOffered = 4;
+constexpr std::uint8_t kHero = 11, kMarooned = 5, kHeroFound = 80;  // found by empire 0
 
 }  // namespace
 
@@ -60,10 +62,19 @@ TEST_CASE("window order: an offer comes before an arrival in the original, after
     }
     REQUIRE(star < kStarSlots);
     bytes[kStars + star * kStarRecordSize + kStarArrived] = 1;
+    bytes[kStars + star * kStarRecordSize + kStarFind] = 0;
     const fs::path save = folder / "both.GAM";
-    std::ofstream(save, std::ios::binary).write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-    // The first window over the map.
-    const auto first = [&](const std::vector<std::string>& options) {
+    // The first window over the map; `hero`: one waits at that star.
+    const auto first = [&](const std::vector<std::string>& options, bool hero) {
+        std::vector<char> with = bytes;
+        if (hero) {
+            const std::size_t record = kLeaders + kHero * kLeaderRecordSize;
+            with[record + kLeaderStatus] = static_cast<char>(kMarooned);
+            with[record + kLeaderPlace] = static_cast<char>(star);
+            with[record + kLeaderPlace + 1] = 0;
+            with[kStars + star * kStarRecordSize + kStarFind] = static_cast<char>(kHeroFound);
+        }
+        std::ofstream(save, std::ios::binary).write(with.data(), static_cast<std::streamsize>(with.size()));
         auto g = open(save, data, save::SidecarMode::modern, rules, folder);
         if (!g->session.sidecar) {
             g->session.sidecar.emplace();
@@ -75,7 +86,9 @@ TEST_CASE("window order: an offer comes before an arrival in the original, after
         }
         return std::string{g->shown()} + g->session.data_notice;  // a notice says which file of the data was missing
     };
-    CHECK(first({}) == "leader-offer");
-    CHECK(first({"fix.leaders.discovery_first"}) == "arrival-report");
+    CHECK(first({}, true) == "leader-offer");
+    CHECK(first({"fix.leaders.discovery_first"}, true) == "arrival-report");
+    // An arrival without a hero takes nobody's place: it waits, for the choice of a planet may tell it (#1753).
+    CHECK(first({"fix.leaders.discovery_first"}, false) == "leader-offer");
     fs::remove_all(folder);
 }

@@ -29,6 +29,7 @@
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_windows.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "save_differences.hpp"
@@ -460,9 +461,28 @@ TEST_CASE("window chain: after the choice of a planet no report of the arrival a
     const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
     // How many reports of an arrival come. The choice is left with Escape, the question about an ordered planet with
     // NO.
-    const auto reports = [&](save::SidecarMode mode, bool ordered, bool arrived) {
+    // `hero_first`: the switch that tells of a hero found before everything else, on by default (#817).
+    const auto reports = [&](save::SidecarMode mode, bool ordered, bool arrived, bool hero_first) {
         auto g = first_game(cases, content::from_utf8(dir), rules, folder, mode);
+        if (!g->session.sidecar) {
+            g->session.sidecar.emplace();
+        }
+        g->session.sidecar->options.clear();
+        if (hero_first) {
+            g->session.sidecar->options.emplace_back("fix.leaders.discovery_first");
+        }
         put_settlers(*g, ordered, arrived);
+        // The arrivals that are not told yet, in the running game and in the one a save would hold now.
+        const auto untold = [&g](const save::SaveFile& game) {
+            auto state = save::to_turn_state(game, "arrivals");
+            REQUIRE(state);
+            int n = 0;
+            for (int s = 0; s < state->num_stars; ++s) {
+                n += sim::arrival_at(*state, static_cast<sim::PlayerId>(g->session.viewer), s) ? 1 : 0;
+            }
+            return n;
+        };
+        const int waiting = untold(*g->session.save);
         std::map<std::string, int> seen;
         int quiet = 0;
         for (int n = 0; n < 2000 && quiet < 5; ++n) {
@@ -480,6 +500,14 @@ TEST_CASE("window chain: after the choice of a planet no report of the arrival a
             ++seen[name];
             INFO(name);
             REQUIRE(seen[name] < 10);
+            if (name == "planet-choice") {
+                CHECK(seen["arrival-report"] == 0);  // no arrival is told before
+                CHECK(untold(*g->session.save) == waiting - (arrived ? 1 : 0));
+                // The Remake can be left while the choice is open: a save goes back behind it, and the choice comes
+                // again with what was found there. An original save has no such place.
+                CHECK(untold(*app::game_to_save(g->session)) ==
+                      (mode == save::SidecarMode::modern || !arrived ? waiting : waiting - 1));
+            }
             if (name == "confirm-box") {
                 ui::InputEvent no;
                 no.type = ui::InputEvent::Type::key_down;
@@ -503,9 +531,12 @@ TEST_CASE("window chain: after the choice of a planet no report of the arrival a
         return seen["arrival-report"];
     };
     for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
-        CAPTURE(mode == save::SidecarMode::classic);
-        CHECK(reports(mode, true, true) == reports(mode, true, false) + 1);  // yes and no tell nothing of the star
-        CHECK(reports(mode, false, true) == reports(mode, false, false));
+        for (const bool hero_first : {false, true}) {
+            CAPTURE(mode == save::SidecarMode::classic, hero_first);
+            // The question with yes and no tells nothing of the star.
+            CHECK(reports(mode, true, true, hero_first) == reports(mode, true, false, hero_first) + 1);
+            CHECK(reports(mode, false, true, hero_first) == reports(mode, false, false, hero_first));
+        }
     }
     fs::remove_all(folder);
 }

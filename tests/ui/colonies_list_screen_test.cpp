@@ -685,6 +685,12 @@ TEST_CASE("colonies list screen: Classic opens with the first line in sight lit,
     CHECK(visit(*classic, {600, 400}) == 102);
     CHECK(visit(*classic, {50, 50 + 4 * 31}) == 106);
     CHECK(opened(true)->state().selected == 102);  // and when it opens the next time
+    for (const bool original : {true, false}) {    // with the pointer resting on the fifth line since the map
+        auto list = opened(original);
+        const std::int32_t before = list->state().selected;
+        list->first_look({50, 50 + 4 * 31});
+        CHECK(list->state().selected == (original ? 106 : before));
+    }
     // The other list was left further down: its line does not fit here, so the first of all is lit.
     scroll->top = 6;
     CHECK(opened(true)->state().selected == 100);

@@ -2396,9 +2396,10 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
         refresh_map(session, map);
         again();
     };
-    // fix.leaders.discovery_first: a hero found at a star joins before an offer can fill the last place.
+    // fix.leaders.discovery_first: a hero found at a star joins before an offer can fill the last place. Every other
+    // arrival waits for its turn: the choice of a planet may tell it (#1753).
     if (rule_option_on(session, "fix.leaders.discovery_first")) {
-        if (auto window = arrival_window(session)) {
+        if (auto window = arrival_window(session, true)) {
             return tell(std::move(*window));
         }
         if (windows_stop(session)) {
@@ -2421,7 +2422,11 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
                 *state, session.viewer, rule_option_on(session, "fix.fleets.settlers_together"))) {
             OPENMOO2_LOG_DEBUG("app", "turn_prompt: colonise question for star {}, planet {}, outpost {}",
                                question->star, question->planet, question->outpost);
-            return colonise_question(session, map, *question);
+            ui::Transition window = colonise_question(session, map, *question);
+            if (session.save != before.before) {  // it has read the arrival: a save made meanwhile goes back behind it
+                window_opened(session, std::move(before));
+            }
+            return window;
         }
     }
     if (auto window = arrival_window(session)) {

@@ -35,7 +35,9 @@ struct ArrivalReport {
     std::int16_t leader = -1;  // special 8: the leader who waits there; reading the report hires or frees him
     friend bool operator==(const ArrivalReport&, const ArrivalReport&) = default;
 };
-[[nodiscard]] std::optional<ArrivalReport> next_arrival_report(const TurnState& state, PlayerId player);
+// `leaders_only`: the next one that tells of a leader who waits at the star.
+[[nodiscard]] std::optional<ArrivalReport> next_arrival_report(const TurnState& state, PlayerId player,
+                                                               bool leaders_only = false);
 // What the choice of a planet at `star` tells instead of that report (0xC8D56), nothing when no ship arrived there: the
 // original takes the arrival mark away as that window opens, so no report of the star follows (#1753).
 [[nodiscard]] std::optional<ArrivalReport> arrival_at(const TurnState& state, PlayerId player, int star);

@@ -12587,8 +12587,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Shows the arrivals of the turn before the offer.",
-				"de": "Zeigt die Ankünfte des Spielzugs vor dem Angebot."
+				"en": "Shows the arrival where the hero is found before the offer.",
+				"de": "Zeigt die Ankunft, bei der der Held gefunden wird, vor dem Angebot."
 			},
 			"play": "only_then",
 			"default": {
@@ -12627,6 +12627,15 @@
 					"note": {
 						"en": "The hero could take the last place, and the offer of the same turn then took the money for nobody. That leader is free again now and can offer himself later.",
 						"de": "Der Held konnte den letzten Platz nehmen, und das Angebot desselben Spielzugs nahm dann das Geld für niemanden. Dieser Anführer ist jetzt wieder frei und kann sich später noch einmal anbieten."
+					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1753,
+					"note": {
+						"en": "All arrivals of the turn came before the offer, so the report of a star came before the question which planet to settle there. Now only an arrival with a hero does.",
+						"de": "Alle Ankünfte des Spielzugs kamen vor dem Angebot, also auch der Bericht über einen Stern vor der Frage, welcher Planet dort besiedelt wird. Jetzt kommt nur noch die Ankunft mit einem Helden zuerst."
 					}
 				}
 			]

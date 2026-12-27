@@ -417,6 +417,23 @@ TEST_CASE("planet choice: a find lies over it until a click, which does nothing 
     choice.set_find(std::make_shared<const ui::FindBoxArt>(), nullptr);
     CHECK(choice.handle(click).kind == ui::Transition::Kind::stay);
     CHECK(choice.handle(click).kind == ui::Transition::Kind::pop);
+    // Escape closes the box first and the choice after it. A letter closes the box only in the Remake.
+    ui::InputEvent escape;
+    escape.type = ui::InputEvent::Type::key_down;
+    escape.key = ui::Key::escape;
+    ui::InputEvent letter = escape;
+    letter.key = ui::Key::character;
+    letter.character = 'a';
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        choice.set_original(classic);
+        choice.set_find(std::make_shared<const ui::FindBoxArt>(), nullptr);
+        CHECK(choice.handle(escape).kind == ui::Transition::Kind::stay);
+        CHECK(choice.handle(escape).kind == ui::Transition::Kind::pop);
+        choice.set_find(std::make_shared<const ui::FindBoxArt>(), nullptr);
+        CHECK(choice.handle(letter).kind == ui::Transition::Kind::stay);
+        CHECK((choice.handle(escape).kind == ui::Transition::Kind::pop) == !classic);
+    }
 }
 
 TEST_CASE("planet choice: a click picks any body, CLOSE and Escape close, the question decides what follows (#255)",

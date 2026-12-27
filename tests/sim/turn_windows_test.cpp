@@ -86,6 +86,19 @@ TEST_CASE("turn windows: arrivals from the last star to the first, with what was
     CHECK(apply_command(*t, rules, read(ReadReport::Kind::arrival, 1)).refusal == CommandRefusal::bad_star);
 }
 
+TEST_CASE("turn windows: the reports of leaders alone, before all others (#817, #1753)", "[sim][reports]") {
+    auto t = quiet_state();
+    t->stars.w8(0, 0x34, 1);
+    t->stars.w8(0, 0x28, 80);  // a leader waited there for empire 0
+    t->stars.w8(2, 0x34, 1);
+    CHECK(next_arrival_report(*t, kMe).value().star == 2);
+    CHECK_FALSE(next_arrival_report(*t, kMe, true));  // nobody waits there any more
+    t->leaders.w8(3, 0x39, 5);
+    t->leaders.w16(3, 0x35, 0);
+    CHECK(next_arrival_report(*t, kMe, true) == ArrivalReport{.star = 0, .special = 8, .leader = 3});
+    CHECK(next_arrival_report(*t, kMe).value().star == 2);
+}
+
 TEST_CASE("turn windows: the choice of a planet tells the arrival at its star alone (#1753)", "[sim][reports]") {
     auto t = quiet_state();
     CHECK_FALSE(arrival_at(*t, kMe, 0));

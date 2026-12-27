@@ -22,7 +22,8 @@ namespace openmoo2::app {
 // Check 5: the empire has technology #62 and chooses race picks again (race_picks_window.cpp, issue #261).
 [[nodiscard]] std::optional<ui::Transition> race_picks_window(Session& session);
 // Check 8: the report of a star where a ship arrived first.
-[[nodiscard]] std::optional<ui::Transition> arrival_window(Session& session);
+// `leaders_only`: the next report about a leader found there (fix.leaders.discovery_first).
+[[nodiscard]] std::optional<ui::Transition> arrival_window(Session& session, bool leaders_only = false);
 // The same report told by the choice of a planet, which opens for that star before: reads it, so that it does not come
 // again, and gives what lies over the choice at first: the box of a find or the notice about a leader (#1753).
 struct ArrivalFind {
