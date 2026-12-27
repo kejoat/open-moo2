@@ -10,4 +10,4 @@ A mod with nine numbers in four tables. Try it: `openmoo2-tool mod check example
 | `design.hull.2.0` | 250 | 300 | cost of the third ship size |
 | `design.hull.2.2` and `combat.hull_tactical.2.0` | 30 | 40 | its hit points: the design screen and the battle have a table each, so both change |
 
-Licence: that of the project ([`LICENSE`](../../../LICENSE)).
+Licence: that of the project, AGPL-3.0-only ([`LICENSE`](../../../LICENSE)). A mod of your own may have any licence you like.
