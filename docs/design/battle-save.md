@@ -165,6 +165,8 @@ keeps the original's way: every window over the map of the human who was asked f
 | all windows after the turn (invaders, news, reports, research, race picks, leader, settling, arrival, spies, messages, summary, idle and conquered colonies) | who has sat down | his map | |
 
 No council is called with several humans. When the game is over, its end is for everybody.
+**The call always comes** (#1533): without the pictures of the console the screen is black with the same words, and without those of the choice of
+the next player the first who is not done is called. No error leads to a map before somebody has clicked.
 Code: `human_of` in `app/src/turn_run.cpp`; test: `tests/app/seat_windows_data_test.cpp`.
 
 ## Limits

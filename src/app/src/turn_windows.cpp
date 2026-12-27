@@ -22,6 +22,7 @@
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/races_screen.hpp"
@@ -70,6 +71,12 @@ constexpr std::string_view kWords = "JIMTEXT2.LBX";
 Window skip(const char* what, const std::string& why) {
     OPENMOO2_LOG_WARN("app", "{} not shown: {}", what, why);
     return std::nullopt;
+}
+
+// A window that is read already cannot be shown: the next one follows, also when it is of the same kind.
+Window lost(Session& session, const char* what, const std::string& why) {
+    tell_lost_window(session, what, why);
+    return ui::Transition::stay();
 }
 
 // Marks one report read; false when the game refused. The orders the player gave in the windows before can still be
@@ -258,24 +265,22 @@ void make_statement(sim::AudienceView& view, sim::Rng rng, int message, std::uin
 }
 
 // The popup about a leader: his portrait and skills, the full name above and `sentence(rank name)` below.
-std::unique_ptr<ui::Screen> leader_notice(Session& session, std::uint8_t leader,
-                                          const std::function<std::string(const std::string&)>& sentence) {
+Expected<std::unique_ptr<ui::Screen>, std::string> leader_notice(
+    Session& session, std::uint8_t leader, const std::function<std::string(const std::string&)>& sentence) {
     auto view = save::to_leader_notice_view(*session.save, session.viewer, leader, play_rules(session)->economy,
                                             play_rules(session)->leaders, session.save_name);
     if (!view) {
-        OPENMOO2_LOG_WARN("app", "notice about a leader not shown: {}", view.error().message);
-        return nullptr;
+        return Unexpected<std::string>{view.error().message};
     }
     show_names(session, view->row);
     auto art =
         ui::load_leader_offer_art(*session.assets, view->row, shown_leader_rules(session), ui::LeaderOfferMode::notice);
     if (!art) {
-        OPENMOO2_LOG_WARN("app", "notice about a leader not shown: {}", art.error());
-        return nullptr;
+        return Unexpected<std::string>{art.error()};
     }
     const std::string rank = ui::leader_rank_name((*art)->texts, view->row, view->kind);
-    return std::make_unique<ui::LeaderNoticeScreen>(
-        *art, view->row, ui::leader_full_name((*art)->texts, view->row, view->kind), sentence(rank));
+    return std::unique_ptr<ui::Screen>{std::make_unique<ui::LeaderNoticeScreen>(
+        *art, view->row, ui::leader_full_name((*art)->texts, view->row, view->kind), sentence(rank))};
 }
 
 constexpr render::Size kLeaderNoticeSize{309, 223};  // its picture (MAINPUPS.LBX 0x33)
@@ -344,7 +349,7 @@ Window research_window(Session& session) {
                     return next ? ui::Transition::replace(std::move(next)) : ui::Transition::pop();
                 }));
         }
-        (void)skip("finished research field", art.error());
+        tell_lost_window(session, "finished research field", art.error());
     }
     auto screen = choose();
     return screen ? Window{ui::Transition::push(std::move(screen))} : std::nullopt;
@@ -371,7 +376,7 @@ Window arrival_window(Session& session) {
         if (auto art = ui::load_find_box_art(*session.assets, report->special)) {
             find = *art;
         } else {
-            OPENMOO2_LOG_WARN("app", "{}: {}", kWhat, art.error());
+            tell_lost_window(session, "find of an arrival report", art.error());
         }
     }
     // Read first: a report that cannot be shown must not come back.
@@ -379,7 +384,7 @@ Window arrival_window(Session& session) {
         return skip(kWhat, std::format("star {}", report->star));
     }
     if (!popup) {
-        return skip(kWhat, popup.error());
+        return lost(session, kWhat, popup.error());
     }
     auto screen = std::make_unique<ui::ArrivalReportScreen>(
         std::move(*popup), std::move(find), [&session](std::uint16_t colony) -> ui::Transition {
@@ -391,13 +396,15 @@ Window arrival_window(Session& session) {
         [&session, star = report->star](std::uint8_t orbit) { return planet_facts_box(session, star, orbit); });
     if (report->leader >= 0) {
         // The leader who waited there joined, or left because the empire has enough of his kind.
-        if (auto notice =
-                leader_notice(session, static_cast<std::uint8_t>(report->leader), [&](const std::string& name) {
-                    auto now = save::to_turn_state(*session.save, session.save_name);
-                    const bool joined = now && now->leaders.u8(report->leader, 0x3A) == session.viewer;
-                    return text(joined ? kEStringLeaderJoins : kEStringLeaderLeaves, name);
-                })) {
-            screen->set_first(std::move(notice));
+        auto notice = leader_notice(session, static_cast<std::uint8_t>(report->leader), [&](const std::string& name) {
+            auto now = save::to_turn_state(*session.save, session.save_name);
+            const bool joined = now && now->leaders.u8(report->leader, 0x3A) == session.viewer;
+            return text(joined ? kEStringLeaderJoins : kEStringLeaderLeaves, name);
+        });
+        if (notice) {
+            screen->set_first(std::move(*notice));
+        } else {
+            tell_lost_window(session, "leader found at a star", notice.error());
         }
     }
     return open_at_star(session, report->star, ui::kPopupSize, ui::Transition::push(std::move(screen)));
@@ -459,13 +466,23 @@ Window message_window(Session& session) {
         return skip(kWhat, std::format("empire {}", message->empire));
     }
     if (!art) {
-        return skip(kWhat, view ? art.error() : view.error().message);
+        return lost(session, kWhat, view ? art.error() : view.error().message);
     }
     auto screen = std::make_unique<ui::AudienceScreen>(std::move(*view), std::move(*art));
     screen->set_own_pictures(own_pictures(session, OwnPicture::audience));
     if (question) {
         ui::AudienceHandlers handlers;
-        handlers.send = [&session](const sim::Command& command, bool) { return issue_command(session, command); };
+        handlers.send = [&session](const sim::Command& command, bool) {
+            sim::CommandResult r = issue_command(session, command);
+            if (r.treaty_kept) {  // only in a campaign; read as the next window
+                session.pending_reports.push_back(render::utf8_to_font_text(
+                    session.language == Language::german
+                        ? "In dieser Geschichte lässt sich dieses Verhältnis noch nicht ändern. Das Angebot gilt nicht "
+                          "mehr, niemand hat etwas bezahlt."
+                        : "In this story that treaty cannot be changed yet. The offer is void, nobody has paid."));
+            }
+            return r;
+        };
         screen->set_handlers(std::move(handlers));
     }
     return ui::Transition::push(std::move(screen)).fading(true, false);
@@ -489,8 +506,10 @@ Window leader_window(Session& session) {
     if (!read(session, Read::leader, *leader)) {
         return skip(kWhat, std::format("leader {}", *leader));
     }
-    return screen ? Window{open_at_star(session, star, kLeaderNoticeSize, ui::Transition::push(std::move(screen)))}
-                  : std::nullopt;
+    if (!screen) {
+        return lost(session, kWhat, screen.error());
+    }
+    return open_at_star(session, star, kLeaderNoticeSize, ui::Transition::push(std::move(*screen)));
 }
 
 Window spy_window(Session& session) {
@@ -526,7 +545,7 @@ Window spy_window(Session& session) {
     auto notice = ui::load_notice_box_art(*session.assets);
     auto fonts = session.assets->fonts();
     if (!r || !notice || !fonts) {
-        return skip(kWhat, !r ? r.error() : !notice ? notice.error() : fonts.error());
+        return lost(session, kWhat, !r ? r.error() : !notice ? notice.error() : fonts.error());
     }
     const auto text = [&](std::size_t n, std::initializer_list<std::string_view> words) {
         auto format = (*r)->at(n);
@@ -562,8 +581,11 @@ Window idle_colony_window(Session& session) {
     if (session.idle_colony_shown == *colony) {
         return skip("colony without a project", std::format("the queue of colony {} stays empty", *colony));
     }
-    session.idle_colony_shown = *colony;
     auto screen = open_colony_screen(session, *colony);
+    if (!screen && hold_question(session, screen.error())) {
+        return std::nullopt;  // the player has not seen it: it comes when the file is there again
+    }
+    session.idle_colony_shown = *colony;
     if (!screen) {
         return skip("colony without a project", screen.error());
     }
@@ -581,8 +603,11 @@ Window conquered_window(Session& session) {
     if (session.idle_colony_shown == *colony) {
         return skip("colony with conquered people", std::format("colony {} was shown", *colony));
     }
-    session.idle_colony_shown = *colony;
     auto screen = open_colony_screen(session, *colony);
+    if (!screen && hold_question(session, screen.error())) {
+        return std::nullopt;
+    }
+    session.idle_colony_shown = *colony;
     if (!screen) {
         return skip("colony with conquered people", screen.error());
     }

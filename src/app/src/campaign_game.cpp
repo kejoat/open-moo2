@@ -15,6 +15,7 @@
 #include "game_inputs.hpp"
 #include "home_star.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -431,15 +432,17 @@ ui::Transition map_result(Session& session) {
 
 // The boxes of the last turn first, then the result.
 ui::Transition end_prompt(Session& session, ui::GalaxyMapScreen& map) {
+    session.open_window.reset();  // the one before is closed: read
     map.set_turn_picture(false);
     session.pending_invaders.reset();
     session.pending_summary = false;
-    if (!session.pending_news.empty() || !session.pending_reports.empty()) {
+    if (session.assets && (!session.pending_news.empty() || !session.pending_reports.empty())) {
+        // As every window after a turn that only tells: a save made while it is open lets it come again.
+        OpenWindow before = before_window(session);
         ui::Transition report = next_turn_report(session);
-        if (report.kind != ui::Transition::Kind::stay) {
-            arm_campaign_end(session, map);
-            return report;
-        }
+        window_opened(session, std::move(before));
+        arm_campaign_end(session, map);
+        return report;
     }
     return map_result(session);
 }

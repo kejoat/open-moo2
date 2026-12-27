@@ -258,7 +258,8 @@
     "battle save: a turn left*",
     "open windows: a window open*",
     "open windows: the landing*",
-    "open windows: the whole program closed*"
+    "open windows: the whole program closed*",
+    "window chain: any file of the data missing*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",

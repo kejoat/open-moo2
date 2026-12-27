@@ -33,8 +33,11 @@ struct WaitingWindows {
     // Several humans at one computer: whom the turn cost the empire and who has not been told yet (#599), of any
     // empire.
     std::vector<std::uint16_t> fallen{};
+    // What the program has to say to whoever sits down next (SeatMemory::notices), of any empire.
+    std::vector<std::string> notices{};
     [[nodiscard]] bool empty() const noexcept {
-        return !invaders && news.empty() && reports.empty() && !summary && !landing && fallen.empty();
+        return !invaders && news.empty() && reports.empty() && !summary && !landing && fallen.empty() &&
+               notices.empty();
     }
 };
 

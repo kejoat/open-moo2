@@ -183,6 +183,7 @@ struct RunningGame {
           command_count(s.command_count),
           new_ships(s.new_ships_unread),
           remembered_jobs(s.remembered_jobs),
+          lost_told(s.lost_told),
           windows_held(s.windows_held),
           shown_star(s.shown_star) {}
     void restore(Session& s) && {
@@ -233,6 +234,7 @@ struct RunningGame {
         s.command_count = command_count;
         s.new_ships_unread = new_ships;
         s.remembered_jobs = remembered_jobs;
+        s.lost_told = std::move(lost_told);
         s.windows_held = windows_held;
         s.shown_star = shown_star;
     }
@@ -284,6 +286,7 @@ struct RunningGame {
     decltype(Session::command_count) command_count;
     decltype(Session::new_ships_unread) new_ships;
     decltype(Session::remembered_jobs) remembered_jobs;
+    decltype(Session::lost_told) lost_told;
     bool windows_held;
     decltype(Session::shown_star) shown_star;
 };

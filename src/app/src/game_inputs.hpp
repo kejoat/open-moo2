@@ -40,8 +40,14 @@ enum class DataStop : std::uint8_t { turn, order, question, start, end };
 // Puts the notice for the player into the session (Session::data_notice) when the error is about a file of the data.
 // True = it was about such a file.
 bool tell_data_stop(Session& session, DataStop what, std::string_view error);
-// The notice after a turn that ended with an error, whatever the reason. `ran` = the turn itself is through.
-void tell_turn_failed(Session& session, std::string_view error, bool ran);
+// The notice after a turn that did not happen, whatever the reason.
+void tell_turn_failed(Session& session, std::string_view error);
+// Something failed after a turn that has happened (a file that cannot be written): the player reads it among the
+// windows of that turn, which all come. With several people whoever sits down next, at the end of the game at once.
+void tell_after_turn(Session& session, std::string_view error);
+// A window that only tells something cannot be shown. It counts as read and the next one follows; the player hears once
+// per turn and file which file of the data it needed.
+void tell_lost_window(Session& session, std::string_view what, std::string_view error);
 // A question of the game that cannot be shown stays open: the player is told, and TURN asks again.
 // False = not because of a file of the data.
 bool hold_question(Session& session, std::string_view error);

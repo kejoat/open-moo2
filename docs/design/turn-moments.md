@@ -49,6 +49,12 @@ while a turn runs.
   of the first one. A start prompt waits after **every** turn, because only its first tick finds out whether there is a window: what is pressed on TURN while the
   program works is therefore dropped after a quiet turn too, and TURN works again a sixtieth of a second later. Other keys and clicks on the map may come between two
   windows: the window follows when their screen closes.
+- **A turn that has happened always shows its windows.** What fails after it (a file that cannot be written) is one more report among them (`tell_after_turn`,
+  #1534). A map that cannot be shown keeps them waiting: the old map stays and TURN brings the new one, behind a turn with questions the program tries
+  again after each notice.
+- **A window that cannot be shown never ends the chain.** One that only tells counts as read, gives `stay` and not "nothing", so the next one of its kind follows,
+  and a box names the missing file once per turn (`tell_lost_window`, #1539). One that asks waits for TURN (`hold_question`) and counts as shown only when its screen
+  is there (#1538). A window opened as a start prompt never answers `pop`: that would close the map (#1535).
 - **What tells is read when it opens, what asks when it is answered.** A new window of the first kind goes through `tell` in `turn_prompt`, or a save loses it.
 - **A loaded turn begins with the switches of its save, the player's settings stay his.** Only a switch he changes in a battle is stored.
 - **From the first screen of the end on the game counts as left** (`Session::in_game`): nothing the program saves by itself touches slot 10.

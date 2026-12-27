@@ -11,6 +11,7 @@
 
 #include "battle_questions.hpp"
 #include "event_films.hpp"
+#include "game_inputs.hpp"
 #include "job_memory.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/open_windows.hpp"
@@ -453,7 +454,7 @@ ui::Transition next_invader_notice(Session& session) {
         OPENMOO2_LOG_DEBUG("app", "invader notice: room={} line={}", notice.room, static_cast<int>(notice.line));
         auto art = ui::load_invader_room_art(*session.assets, notice.line);
         if (!art) {
-            OPENMOO2_LOG_WARN("app", "{}", art.error());
+            tell_lost_window(session, "wave of the invaders", art.error());
             return ui::Transition::stay();
         }
         auto room = std::make_unique<ui::InvaderRoomScreen>(std::move(*art), session.options.animations);
@@ -463,7 +464,7 @@ ui::Transition next_invader_notice(Session& session) {
     }
     auto film = event_film(session, kWaveClip);
     if (!film) {
-        OPENMOO2_LOG_WARN("app", "the film of a wave is skipped: {}", film.error());
+        tell_lost_window(session, "film of a wave", film.error());
         return ui::Transition::stay();
     }
     return ui::Transition::push(std::move(*film));
@@ -495,7 +496,7 @@ ui::Transition next_turn_summary(Session& session) {
     auto art = ui::load_turn_summary_art(*session.assets);
     auto state = save::to_turn_state(*session.save, session.save_name);
     if (!art || !state) {
-        OPENMOO2_LOG_WARN("app", "turn summary: {}", !art ? art.error() : state.error().message);
+        tell_lost_window(session, "turn summary", !art ? art.error() : state.error().message);
         return ui::Transition::stay();
     }
     // One translation names the spy's side before the ruler.
@@ -508,7 +509,7 @@ ui::Transition next_turn_summary(Session& session) {
     }
     auto texts = ui::summary_texts(*session.assets, messages);
     if (!texts) {
-        OPENMOO2_LOG_WARN("app", "turn summary: {}", texts.error());
+        tell_lost_window(session, "turn summary", texts.error());
         return ui::Transition::stay();
     }
     std::vector<std::string> rows;

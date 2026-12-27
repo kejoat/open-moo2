@@ -4,7 +4,10 @@
 
 #include <format>
 #include <memory>
+#include <set>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/comforts.hpp"
@@ -40,6 +43,9 @@ std::string fmt(std::string_view format, const A&... args) {
 void read_windows(Session& session) {
     session.pending_invaders.reset();
     session.pending_news.clear();
+    // Nobody looks at these windows: a missing picture is no news either.
+    const std::vector<std::string> reports = session.pending_reports;
+    const std::set<std::string> told = session.lost_told;
     constexpr int kMax = 256;
     for (int n = 0; n < kMax; ++n) {
         if (arrival_window(session) || leader_window(session) || spy_window(session) || message_window(session)) {
@@ -50,6 +56,8 @@ void read_windows(Session& session) {
     if (session.pending_summary) {
         (void)next_turn_summary(session);  // marks the messages as shown, as the window does
     }
+    session.pending_reports = reports;
+    session.lost_told = told;
     session.turn_box.reset();
     finish_turn_windows(session);
 }

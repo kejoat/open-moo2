@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <charconv>
 #include <format>
+#include <iterator>
 #include <utility>
 #include <vector>
 
@@ -108,6 +109,7 @@ void show_view(Session& session, const SeatView& view) {
     session.pending_invaders.reset();
     session.news_events.clear();
     session.open_window.reset();
+    session.lost_told.clear();
 }
 
 // The rows of the "next player" screen.
@@ -313,10 +315,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
         return Unexpected<std::string>{std::format("player {}: {}", empire, *err)};
     }
     restore_waiting_windows(session);
-    if (!seats.notice.empty()) {
-        OPENMOO2_LOG_DEBUG("app", "a report box with the hot seat's notice is queued");
-        session.pending_reports.push_back(std::exchange(seats.notice, {}));
+    for (std::string& notice : seats.notices) {
+        OPENMOO2_LOG_DEBUG("app", "a report box with a notice of the hot seat is queued");
+        session.pending_reports.push_back(std::move(notice));
     }
+    seats.notices.clear();
     const auto before_mark = session.save;
     session.save = std::move(next);
     keep_jobs(session, before_mark);
@@ -388,20 +391,18 @@ std::unique_ptr<ui::Screen> tell_fallen(Session& session, const std::string& nam
     leave_seat(session);
     OPENMOO2_LOG_INFO("app", "hot seat: player {} is out of the game and is told so", empire);
     const auto told = [&session, empire] { std::erase(seats_of(session).fallen, empire); };
-    auto word = hand_over_screen(session, empire, "Your empire has fallen.", "Dein Reich ist untergegangen.",
-                                 [&session, name, told] {
-                                     told();
-                                     return follow_to(open_next_player(session, name), false);
-                                 });
-    if (!word) {
-        told();
-    }
-    return word;
+    return hand_over_screen(session, empire, "Your empire has fallen.", "Dein Reich ist untergegangen.",
+                            [&session, name, told] {
+                                told();
+                                return follow_to(open_next_player(session, name), false);
+                            });
 }
 
-// Those a loaded save says were not told yet.
-void take_loaded_fallen(Session& session) {
+// Those a loaded save says were not told yet, and what the program still has to say to the next one.
+void take_loaded_calls(Session& session) {
     for (WaitingWindows& waiting : session.loaded_windows) {
+        keep_notices(session, std::move(waiting.notices));
+        waiting.notices.clear();
         for (const std::uint16_t empire : std::exchange(waiting.fallen, {})) {
             if (empire < session.save->players.size()) {
                 seats_of(session).fallen.push_back(empire);
@@ -422,7 +423,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
     const bool remake = session.game_mode == save::SidecarMode::modern;
     SeatMemory& memory = seats_of(session);
     if (remake) {
-        take_loaded_fallen(session);
+        take_loaded_calls(session);
     }
     for (const std::uint16_t empire : std::exchange(memory.before_turn, {})) {
         if (remake && std::ranges::find(seats, empire, &save::Seat::empire) == seats.end()) {
@@ -441,17 +442,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
             });
         };
         if (remake && !seats.empty() && human_at_computer(session) != last) {
-            // Somebody else sits there, or a game was loaded: the last human is called first (#569).
-            if (auto screen = call()) {
-                return screen;
-            }
+            return call();  // somebody else sits there, or a game was loaded: the last human is called first (#569)
         }
         auto map = go_on_alone(session, last, name);
-        if (!map && remake && !seats.empty()) {
-            if (auto screen = call()) {  // a file is missing: a click tries again (#602)
-                OPENMOO2_LOG_ERROR("app", "{}", map.error());
-                return screen;
-            }
+        if (!map && !seats.empty()) {  // a file is missing: a click tries again (#602)
+            OPENMOO2_LOG_ERROR("app", "{}", map.error());
+            return call();
         }
         return map;
     }
@@ -461,12 +457,18 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
     }
     leave_seat(session);
     auto rows = seat_rows(session, seats);
-    if (!rows) {
-        return Unexpected<std::string>{rows.error()};
+    Expected<std::shared_ptr<const ui::NextPlayerArt>, std::string> art = Unexpected<std::string>{"no rows"};
+    if (rows) {
+        art = ui::load_next_player_art(*session.assets, *rows);
     }
-    auto art = ui::load_next_player_art(*session.assets, *rows);
     if (!art) {
-        return Unexpected<std::string>{art.error()};
+        // Nobody can choose himself without the pictures: the first who is not done is called. Never a map.
+        const std::string why = rows ? art.error() : rows.error();
+        const std::uint16_t next = std::ranges::find(seats, false, &save::Seat::done)->empire;
+        OPENMOO2_LOG_WARN("app", "{}; player {} is called instead", why, next);
+        session.data_missing = data_file_of(why);  // looked for again when he sits down
+        return hand_over_screen(session, next, "It is your turn.", "Du bist am Zug.",
+                                [&session, next, name] { return follow_to(take_seat(session, next, name), true); });
     }
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::NextPlayerScreen>(
         std::move(*art), std::move(*rows), [&session, name](std::uint16_t empire) -> ui::Transition {
@@ -485,17 +487,13 @@ std::unique_ptr<ui::Screen> hand_over_screen(Session& session, int empire, std::
     const std::uint8_t banner = empire >= 0 && static_cast<std::size_t>(empire) < session.save->players.size()
                                     ? session.save->players[static_cast<std::size_t>(empire)].raw[kBannerByte]
                                     : std::uint8_t{0};
-    auto art = ui::load_multiplayer_art(*session.assets, banner);
-    if (!art) {
-        OPENMOO2_LOG_WARN("app", "{}", art.error());
-        return nullptr;
-    }
+    ui::MultiplayerArt art = ui::load_hand_over_art(*session.assets, banner);
     if (empire < 0 || static_cast<std::size_t>(empire) >= session.save->players.size()) {
-        return std::make_unique<ui::HandOverScreen>(std::move(*art), std::string{}, std::uint8_t{0}, std::string{});
+        return std::make_unique<ui::HandOverScreen>(std::move(art), std::string{}, std::uint8_t{0}, std::string{});
     }
     const save::Player& player = session.save->players[static_cast<std::size_t>(empire)];
     return std::make_unique<ui::HandOverScreen>(
-        std::move(*art), player.leader, banner,
+        std::move(art), player.leader, banner,
         render::utf8_to_font_text(session.language == Language::german ? german : english), std::move(follow));
 }
 
@@ -562,12 +560,9 @@ ui::Transition end_seat(Session& session, const std::string& name) {
     return ui::Transition::replace(std::move(*screen)).fading(true, false);
 }
 
-// A report of the turn run that belongs to the next human who sits down.
-void keep_notice(Session& session) {
-    if (!session.pending_reports.empty()) {
-        seats_of(session).notice = std::move(session.pending_reports.back());
-        session.pending_reports.clear();
-    }
+// Behind those that wait already.
+void keep_notices(Session& session, std::vector<std::string> notices) {
+    std::ranges::move(notices, std::back_inserter(seats_of(session).notices));
 }
 
 // The message logs of all humans as sidecar lines: "@empire" then its lines.

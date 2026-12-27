@@ -635,25 +635,29 @@ struct BeforeTurn {
     std::uint16_t viewer = 0;  // the picture behind a question shows another human's map
 };
 
-// A turn that did not end: the notice, and the game as it was before. `kept`: the record of a turn from a save.
-void take_back(Session& session, const std::string& err, const BeforeTurn& before, std::shared_ptr<TurnRecord> kept) {
+// A turn that ended with an error. True: the turn itself has happened and only something after it failed, so it goes on
+// like every other one, with all its windows. False: the notice, and the game as it was before. `kept`: the record of a
+// turn from a save.
+bool take_back(Session& session, const std::string& err, const BeforeTurn& before, std::shared_ptr<TurnRecord> kept) {
     OPENMOO2_LOG_ERROR("app", "{}", err);
-    const bool ran = session.save != before.save;  // only something after the turn failed
-    tell_turn_failed(session, err, ran);
+    if (session.save != before.save) {
+        stop_run(session, "an error after the turn", "Run stopped: something failed after the turn.",
+                 "Durchlauf angehalten: nach dem Spielzug ging etwas schief.");
+        tell_after_turn(session, err);
+        return true;
+    }
+    tell_turn_failed(session, err);
     if (session.seats) {
         session.seats->before_turn.clear();  // nobody has fallen in it
     }
     (void)run_after_turn(session, false);
-    if (ran) {
-        return;
-    }
     session.viewer = before.viewer;
     if (kept) {
         // It stays the game that was saved in its turn: nothing changes it, every save holds the record (issue_command,
         // turn_record_lines), and TURN goes on. The message log is the one of the place the turn stands at.
         kept->kept = true;
         session.turn = std::move(kept);
-        return;
+        return false;
     }
     session.log = before.log;      // the battles of the turn that did not happen
     forget_battle_lines(session);  // nor those a save made in this turn had already, nor in the logs of the others
@@ -665,9 +669,11 @@ void take_back(Session& session, const std::string& err, const BeforeTurn& befor
         session.save = std::move(same);
         keep_jobs(session, before_mark);
     }
+    return false;
 }
 
-// The next galaxy map after the turn (or the unchanged game's map after an error, which take_back() has told).
+// The next galaxy map after the turn, with an `err` that of the unchanged game (take_back() has told it). A map that
+// cannot be shown gives `stay` and a notice; the windows of the turn then wait until TURN or the next try.
 ui::Transition next_map(Session& session, const std::string& name, const std::string& err, bool replace) {
     if (!err.empty() && !replace) {
         return ui::Transition::stay();
@@ -682,13 +688,25 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
             return ui::Transition::replace(std::move(*seats)).fading(classic, classic && map);
         }
         OPENMOO2_LOG_ERROR("app", "{}", seats.error());
+        return replace ? ui::Transition::quit() : ui::Transition::stay();  // no map: whose eyes see it is not known
     }
     // Run of several turns: windows of a quiet turn are read away.
     const bool running = run_after_turn(session, err.empty());  // #294: reads the windows of a quiet turn
     auto next = build_galaxy_map(session, name);
     if (!next) {
         OPENMOO2_LOG_ERROR("app", "{}", next.error());
-        return replace ? ui::Transition::quit() : ui::Transition::stay();
+        if (session.game_end) {
+            if (auto flow = open_end_of_game(session, session.main_menu)) {  // the end needs no map
+                return ui::Transition::replace(std::move(*flow));
+            }
+        }
+        stop_run(session, "no map", "Run stopped: the map cannot be shown.",
+                 "Durchlauf angehalten: die Karte lässt sich nicht zeigen.");
+        if (session.data_notice.empty() && !hold_question(session, next.error())) {
+            session.data_notice = render::utf8_to_font_text(next.error());
+        }
+        session.windows_held = session.windows_held || err.empty();
+        return ui::Transition::stay();
     }
     // Start prompts of the new map: research, the next turn's prompt, the turn box.
     if (err.empty()) {
@@ -733,6 +751,14 @@ public:
     ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
     // One step of the turn per tick: show what the turn waits for, or leave when it is done.
     ui::Transition tick() override {
+        if (!worker_) {  // the turn is over, its map could not be shown: the next try follows when the notice is read
+            if (!session_.data_notice.empty()) {
+                return ui::Transition::stay();
+            }
+            session_.windows_held = false;
+            look_for_missing_file(session_);
+            return leave();
+        }
         const TurnWorker::State state = worker_->wait();
         if (state == TurnWorker::State::question) {
             const bool tells = worker_->question().kind == BattleQuestion::Kind::noncombat ||
@@ -769,34 +795,18 @@ public:
             backdrop_.reset();
             return council_screen();
         }
-        const std::string err = worker_->error();
+        std::string err = worker_->error();
         const std::string lost = worker_->lost();
         auto kept = worker_->kept();
         worker_.reset();
         if (!lost.empty()) {
             return before_turn(lost);
         }
-        if (err.empty()) {
-            return next_map(session_, name_, err, true);
+        if (!err.empty() && take_back(session_, err, before_, std::move(kept))) {
+            err.clear();
         }
-        take_back(session_, err, before_, std::move(kept));
-        const bool again = private_seats_ && at_computer_ == static_cast<int>(session_.viewer);
-        auto next = next_map(session_, name_, err, true);
-        if (private_seats_ && !again && next.next) {
-            // Another human was called to the computer meanwhile, or a game was loaded: his map is not for everybody.
-            // He sits there from the click on.
-            if (auto call = hand_over_screen(session_, session_.viewer, "It is your turn.", "Du bist am Zug.",
-                                             [&session = session_] {
-                                                 sit_down_at_map(session);
-                                                 return ui::Transition::pop();
-                                             })) {
-                return ui::Transition::restart(std::move(next.next), std::move(call));
-            }
-        }
-        if (private_seats_) {
-            sit_down_at_map(session_);
-        }
-        return next;
+        failed_ = std::move(err);
+        return leave();
     }
     // The map behind a dialog follows the size of the canvas, like the map of the turn.
     [[nodiscard]] bool wide() const noexcept override { return !backdrop_ || backdrop_->wide(); }
@@ -817,6 +827,28 @@ public:
     }
 
 private:
+    // The turn is over, with `failed_` it did not happen: what comes after it takes this screen's place.
+    ui::Transition leave() {
+        const bool again = private_seats_ && at_computer_ == static_cast<int>(session_.viewer);
+        auto next = next_map(session_, name_, failed_, true);
+        if (failed_.empty() || !next.next) {
+            return next;
+        }
+        if (private_seats_ && !again) {
+            // Another human was called to the computer meanwhile, or a game was loaded: his map is not for everybody.
+            // He sits there from the click on.
+            return ui::Transition::restart(
+                std::move(next.next), hand_over_screen(session_, session_.viewer, "It is your turn.", "Du bist am Zug.",
+                                                       [&session = session_] {
+                                                           sit_down_at_map(session);
+                                                           return ui::Transition::pop();
+                                                       }));
+        }
+        if (private_seats_) {
+            sit_down_at_map(session_);
+        }
+        return next;
+    }
     // Remake with several humans at one computer: whose eyes the question is for; -1 = everybody may see it (a battle
     // of two humans, the notice that one attacks, the report). The list of all windows: docs/design/battle-save.md.
     [[nodiscard]] int human_of(const BattleQuestion& q) const {
@@ -856,8 +888,8 @@ private:
             session_.seats->window_for = empire;
         }
     }
-    // The console that calls another human to the computer, once per change; null when he sits there already. `tells`:
-    // the window only tells him something.
+    // The console that calls another human to the computer, once per change; null only when he sits there already.
+    // `tells`: the window only tells him something.
     std::unique_ptr<ui::Screen> call_human(int empire, bool tells = false) {
         if (!private_seats_ || empire < 0 || empire == at_computer_) {
             return nullptr;
@@ -1063,6 +1095,7 @@ private:
     std::string name_;
     BeforeTurn before_;
     bool cannot_ask_ = false;  // the turn was given up
+    std::string failed_{};     // why the turn did not happen
     std::shared_ptr<TurnWorker> worker_;
     int at_computer_ = -1;    // the human who answered last, -1 = nobody has sat down
     bool private_seats_;      // nothing of one human's game may be seen by another (Remake)
@@ -1091,10 +1124,10 @@ ui::Transition turn_button(Session& session, const std::string& name) {
     }
     if (worker->wait() == TurnWorker::State::done) {
         OPENMOO2_LOG_DEBUG("app", "turn button: turn thread started for '{}'", log::path_str(content::from_utf8(name)));
-        const std::string err = worker->error();
+        std::string err = worker->error();
         worker.reset();
-        if (!err.empty()) {
-            take_back(session, err, before, nullptr);
+        if (!err.empty() && take_back(session, err, before, nullptr)) {
+            err.clear();
         }
         return next_map(session, name, err, false);
     }
