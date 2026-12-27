@@ -153,13 +153,13 @@ TEST_CASE("ground screen: a first click fast-forwards, the next one ends it", "[
         screen.tick();
     }
     CHECK(screen.model().fight_over());
-    CHECK(stops == 0);
+    CHECK(stops == 1);  // when it opened: the bombs before it do not sound on (#1655)
     CHECK(screen.handle(click).kind == Transition::Kind::stay);  // the click counts when the button is let go
     CHECK_FALSE(done);
     click.type = InputEvent::Type::mouse_up;
     CHECK(screen.handle(click).kind == Transition::Kind::pop);
     CHECK(done);
-    CHECK(stops == 1);  // nothing sounds on after the screen
+    CHECK(stops == 2);  // nothing sounds on after the screen
 }
 
 TEST_CASE("ground screen model: the animation never reaches the fight's generator", "[ui][ground]") {

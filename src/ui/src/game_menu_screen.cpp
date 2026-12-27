@@ -637,7 +637,8 @@ std::optional<int> GameMenuScreen::slider_at(render::Point at) const {
     return std::nullopt;
 }
 
-// Sounds for buttons and fields; silent while the panel moves.
+// Sounds for buttons and fields; silent while the panel moves. A press on a volume bar is silent too, as in the
+// original: only letting the bar of the sounds go plays its sample (docs/re/game-audio.md, #1656).
 ClickSound GameMenuScreen::click_sound(render::Point at) const {
     if (closing_ || state_.slide) {
         return ClickSound::none;
@@ -649,7 +650,7 @@ ClickSound GameMenuScreen::click_sound(render::Point at) const {
         return ClickSound::button;
     }
     const bool leaves = !art_->main_menu && !game_menu_panel(*art_, state_.page).contains(at);
-    return leaves || row_at(at) || slider_at(at) || on_pager(at) ? ClickSound::field : ClickSound::none;
+    return leaves || row_at(at) || on_pager(at) ? ClickSound::field : ClickSound::none;
 }
 
 // What the pointer holds down.
