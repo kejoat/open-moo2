@@ -37,6 +37,24 @@ GlowGeometry glow_geometry(std::int32_t window_height, bool cheap) noexcept {
     return {divisor, taps};
 }
 
+void ReducedLook::start(Size window) noexcept {
+    at_ = window;
+    seen_ = {};
+}
+
+bool ReducedLook::smaller_now(Size window, std::int64_t now_ms) noexcept {
+    const auto pixels = [](Size s) { return std::int64_t{s.w} * s.h; };
+    if (at_.w <= 0 || at_.h <= 0 || window.w <= 0 || window.h <= 0) {
+        return false;  // nothing is reduced, or the window is minimised
+    }
+    if (window != seen_) {
+        seen_ = window;
+        since_ms_ = now_ms;
+        return false;
+    }
+    return pixels(window) * 4 <= pixels(at_) * 3 && now_ms - since_ms_ >= kStillMs;
+}
+
 void MonitorWatchdog::reset(bool cheap) noexcept {
     seen_ = 0;
     counted_ = 0;
