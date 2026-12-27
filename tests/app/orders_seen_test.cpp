@@ -1,0 +1,289 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Several people at one computer: what the others see of every kind of order before the turn runs (#1617, docs/re/
+// hotseat.md). One table for all of them: a new order does not compile without a line here. The Remake keeps an order
+// to itself, except where the world has changed for everybody: a colony was founded, a star or a ship got a name, a
+// leader was hired, two empires have agreed on something. No game data.
+#include <catch2/catch_test_macros.hpp>
+#include <cstddef>
+#include <functional>
+#include <optional>
+#include <set>
+#include <string>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/save/colony_state.hpp"
+#include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/sim/player_view.hpp"
+#include "two_people.hpp"
+
+using namespace openmoo2;
+using namespace two_people;
+
+namespace {
+
+using Order = decltype(sim::Command::order);
+
+enum class Seen : std::uint8_t {
+    nothing,  // the test gives the order: no screen of the other person changes
+    at_once,  // the test gives the order: he sees it, and may
+    read,     // not given here; the line says what the code shows
+};
+struct Line {
+    std::size_t kind = 0;  // the place in the variant
+    Seen seen = Seen::nothing;
+    std::string why{};
+    std::function<Order(Game&)> order{};
+};
+// A line for the order type T.
+template <class T, std::size_t I = 0>
+constexpr std::size_t place_of() {
+    if constexpr (std::is_same_v<std::variant_alternative_t<I, Order>, T>) {
+        return I;
+    } else {
+        return place_of<T, I + 1>();
+    }
+}
+template <class T>
+Line line(Seen seen, std::string why, std::function<Order(Game&)> order = {}) {
+    return {place_of<T>(), seen, std::move(why), std::move(order)};
+}
+
+// Everything the first person can look at that has anything of the second one: the fleets and the talk (Game::seen),
+// the names of the stars, the window of every star, the planets list, the races and the report.
+std::string everything(Game& g) {
+    std::string out = g.seen();
+    const save::SaveFile& game = *g.s.save;
+    const sim::ViewOptions options = app::session_view_options(g.s);
+    const auto rules = app::play_rules(g.s);
+    const auto add = [&out](auto... values) { ((out += std::to_string(static_cast<int>(values)) + " "), ...); };
+    const auto map = app::session_galaxy_view(g.s);
+    REQUIRE(map.has_value());
+    for (std::size_t s = 0; s < map->stars.size(); ++s) {
+        const sim::StarSight& star = map->stars[s];
+        out += "\nstar " + std::to_string(s) + " " + star.name + " ";
+        add(star.name_tone, star.owner_colour, star.outposts_only, star.gate_first, star.gate_second,
+            star.shares.size(), star.promised_to_colour);
+        const auto window = save::to_star_system_view(game, static_cast<std::uint16_t>(s), 0, "test", options);
+        REQUIRE(window.has_value());
+        out += window->name + " ";
+        add(window->owner_known);
+        for (const sim::SystemSlot& slot : window->slots) {
+            out += "| ";
+            add(slot.present, slot.planet_type, slot.colony, slot.owner, slot.outpost, slot.population, slot.special,
+                slot.richness);
+            for (const std::uint8_t building : slot.special_buildings) {
+                add(building);
+            }
+        }
+    }
+    const auto planets = save::to_planets_list_view(game, 0, rules->economy, "test", options);
+    REQUIRE(planets.has_value());
+    for (const sim::PlanetsListPlanet& p : planets->planets) {
+        out += "\nplanet " + p.name + " " + p.colony_label + " ";
+        add(p.planet, p.climate, p.colony_owner, p.guarded, p.enemy_present, p.special);
+    }
+    const auto races =
+        save::to_races_view(game, 0, rules->economy, rules->research, rules->diplomacy, rules->espionage);
+    REQUIRE(races.has_value());
+    for (const sim::RaceRow& r : races->rows) {
+        out += "\nrace " + r.leader + " ";
+        add(r.empire, r.contact, r.eliminated, r.attitude, r.treaty, r.trade, r.research, r.tribute_paid,
+            r.tribute_taken, r.spies);
+    }
+    auto report = save::to_report_view(game, 1);
+    REQUIRE(report.has_value());
+    out += "\nreport " + report->leader + " ";
+    add(report->personality, report->objective, app::spies_before_orders(g.s, 1, report->active_spies));
+    for (const auto* names : {&report->allies, &report->wars}) {
+        for (const std::string& name : *names) {
+            out += name + ", ";
+        }
+        out += "/ ";
+    }
+    for (const auto& tab : report->tabs) {
+        for (const sim::ReportGroup& group : tab) {
+            for (const std::uint8_t tech : group.techs) {
+                add(tech);
+            }
+        }
+    }
+    return out;
+}
+
+// The first difference of two such texts, a line of each.
+std::string first_difference(const std::string& a, const std::string& b) {
+    std::size_t at = 0;
+    while (at < a.size() && at < b.size() && a[at] == b[at]) {
+        ++at;
+    }
+    if (at == a.size() && at == b.size()) {
+        return {};
+    }
+    const auto row = [at](const std::string& s) {
+        const std::size_t from = at == 0 ? 0 : s.rfind('\n', at - 1) + 1;
+        return s.substr(from, s.find('\n', at) - from);
+    };
+    return row(a) + "\n  now: " + row(b);
+}
+
+// A second colony of the second person, so that people can be sent there: the best planet of his star, or any.
+std::uint16_t free_planet(const Game& g) {
+    for (std::size_t p = 0; p < g.s.save->planet_count; ++p) {
+        const save::Planet& planet = g.s.save->planets[p];
+        if (planet.star == g.own && planet.kind == 3 && planet.colony == 0xFFFF) {
+            return static_cast<std::uint16_t>(p);
+        }
+    }
+    FAIL("no free planet at the star of the second person");
+}
+
+std::vector<Line> table() {
+    constexpr int kKind = 0x11, kBuildings = 0x136, kBase = 40;
+    const auto queue = [](Game& g, std::int16_t item) {
+        sim::SetBuildQueue out{.colony = g.colony};
+        out.items[0] = item;
+        return out;
+    };
+    return {
+        line<sim::SetBuildQueue>(Seen::nothing, "a new ship is no ship yet",
+                                 [queue](Game& g) -> Order { return queue(g, kNewShipItem); }),
+        line<sim::SetBuildQueue>(Seen::nothing, "a refit: the ship stays as it was",
+                                 [](Game& g) -> Order { return g.refit(); }),
+        line<sim::BuyProduction>(Seen::nothing, "what is built comes with the turn",
+                                 [queue](Game& g) -> Order {
+                                     g.order(queue(g, kNewShipItem));
+                                     g.edit([](sim::TurnState& t) { t.players.w32(1, 0x32, 30000); });
+                                     return sim::BuyProduction{.colony = g.colony};
+                                 }),
+        line<sim::MoveColonists>(
+            Seen::nothing, "jobs are nowhere to be seen",
+            [](Game& g) -> Order { return sim::MoveColonists{.colony = g.colony, .pop = 0, .job = 2}; }),
+        line<sim::ChooseResearch>(Seen::read, "the report names what is known, not what is looked for"),
+        line<sim::MoveShips>(Seen::nothing, "the ships still stand there (#1185)",
+                             [](Game& g) -> Order {
+                                 return sim::MoveShips{.ships = {g.ships[1]}, .star = static_cast<std::uint8_t>(g.own)};
+                             }),
+        line<sim::ProposeTreaty>(Seen::read,
+                                 "a treaty counts at once and is told to everybody who knows one of the two"),
+        line<sim::BreakTreaty>(Seen::read, "the same"),
+        line<sim::DeclareWar>(Seen::nothing, "from the screen of the races it begins with the turn",
+                              [](Game& g) -> Order {
+                                  g.edit([](sim::TurnState& t) {
+                                      t.players.w8(1, kMet + 2, 1);
+                                      t.players.w8(2, kMet + 1, 1);
+                                  });
+                                  return sim::DeclareWar{.other = 2};
+                              }),
+        line<sim::Surrender>(Seen::read, "the game of that empire is over at once"),
+        line<sim::ToggleIgnore>(Seen::nothing, "his own mark", [](Game&) -> Order { return sim::ToggleIgnore{0}; }),
+        line<sim::SetSpyMode>(Seen::nothing, "nobody is told what spies do",
+                              [](Game&) -> Order { return sim::SetSpyMode{.other = 0, .mode = 1}; }),
+        line<sim::Demand>(Seen::read, "a word between two empires; what comes of it counts at once"),
+        line<sim::OfferGift>(Seen::read, "the same; a technology given stands in the report at once"),
+        line<sim::ExchangeTech>(Seen::read, "the same"),
+        line<sim::FoundByShip>(Seen::at_once, "a colony is there for everybody, and its ship is used up",
+                               [](Game& g) -> Order {
+                                   g.edit([&](sim::TurnState& t) {
+                                       t.ships.w8(g.ships[0], kKind, 1);
+                                       t.stars.w8(g.own, 0x37, 1);
+                                   });
+                                   return sim::FoundByShip{.ship = g.ships[0],
+                                                           .planet = static_cast<std::int16_t>(free_planet(g))};
+                               }),
+        line<sim::SettleStar>(Seen::read, "the same as founding by a ship"),
+        line<sim::ColoniseShip>(Seen::read, "the same as founding by a ship"),
+        line<sim::NameStar>(Seen::read, "a star has one name for all; it is asked for with the first colony there"),
+        line<sim::SetTaxRate>(Seen::nothing, "his own money", [](Game&) -> Order { return sim::SetTaxRate{30}; }),
+        line<sim::ScrapFreighters>(Seen::read, "freighters are on no map"),
+        line<sim::LeaderOrders>(Seen::read, "a leader who serves one empire offers himself to no other"),
+        line<sim::AnswerLeaderOffer>(Seen::read, "the same"),
+        line<sim::SendColonists>(
+            Seen::nothing, "the people stay in the window of the star until they have left",
+            [](Game& g) -> Order {
+                g.edit([&](sim::TurnState& t) {
+                    t.ships.w8(g.ships[0], kKind, 1);
+                    t.stars.w8(g.own, 0x37, 1);
+                });
+                const auto planet = static_cast<std::int16_t>(free_planet(g));
+                g.order(sim::FoundByShip{.ship = g.ships[0], .planet = planet});
+                g.begin_turn();
+                return sim::SendColonists{
+                    .from = g.colony, .pop = 0, .to = g.s.save->planets[static_cast<std::size_t>(planet)].colony};
+            }),
+        line<sim::SellBuilding>(Seen::nothing, "a sold base stays in the window of the star",
+                                [](Game& g) -> Order {
+                                    g.edit([&](sim::TurnState& t) { t.colonies.w8(g.colony, kBuildings + kBase, 1); });
+                                    return sim::SellBuilding{.colony = g.colony, .building = kBase};
+                                }),
+        line<sim::StoreDesign>(Seen::read, "a design is his own"),
+        line<sim::ReadReport>(Seen::nothing, "reading changes his own marks",
+                              [](Game&) -> Order { return sim::ReadReport{}; }),
+        line<sim::ScrapShips>(Seen::nothing, "the ships still stand there",
+                              [](Game& g) -> Order { return sim::ScrapShips{.ships = {g.ships[1]}}; }),
+        line<sim::RelocateShips>(Seen::nothing, "his own mark",
+                                 [](Game& g) -> Order {
+                                     g.edit([&](sim::TurnState& t) {
+                                         t.stars.w8(g.theirs, 0x33, t.stars.u8(g.theirs, 0x33) | 2);
+                                     });
+                                     return sim::RelocateShips{.from = static_cast<std::int16_t>(g.own),
+                                                               .to = static_cast<std::int16_t>(g.theirs)};
+                                 }),
+        line<sim::EngageStar>(Seen::read, "the mark that he holds his fire is his own"),
+        line<sim::UnloadTransports>(Seen::nothing, "the transports still stand there",
+                                    [](Game& g) -> Order {
+                                        g.put(g.ships[2], g.own);
+                                        g.edit([&](sim::TurnState& t) { t.colonies.w16(g.colony, 0x130, 0); });
+                                        return sim::UnloadTransports{.colony = g.colony, .ships = {g.ships[2]}};
+                                    }),
+        line<sim::PortalAttack>(Seen::read, "an order to leave like any other (#1185)"),
+        line<sim::TreatConquered>(Seen::nothing, "people are killed or become citizens turn by turn",
+                                  [](Game& g) -> Order { return sim::TreatConquered{.colony = g.colony}; }),
+        line<sim::ChoosePicksAgain>(Seen::read, "the race has changed for everybody"),
+        line<sim::RenameShip>(Seen::at_once, "a ship has one name for all; it tells no plan",
+                              [](Game& g) -> Order { return sim::RenameShip{.ship = g.ships[1], .name = "Other"}; }),
+        line<sim::AnswerEmpire>(Seen::read, "as the talks"),
+        line<sim::TalkScene>(Seen::read, "only draws numbers"),
+        line<sim::SendSpies>(Seen::nothing, "the report leaves them out (#1521)",
+                             [](Game& g) -> Order {
+                                 g.edit([](sim::TurnState& t) { t.players.w8(1, 0xE57 + 1, 5); });
+                                 return sim::SendSpies{.from = 1, .to = 0, .count = 3};
+                             }),
+        line<sim::OpenBuildScreen>(Seen::nothing, "opens a screen",
+                                   [](Game&) -> Order { return sim::OpenBuildScreen{}; }),
+    };
+}
+
+}  // namespace
+
+TEST_CASE("orders seen: what the other person at the computer sees of each order before the turn runs",
+          "[app][hotseat][commands]") {
+    std::set<std::size_t> named;
+    for (const Line& l : table()) {
+        named.insert(l.kind);
+        INFO("order type " << l.kind << ": " << l.why);
+        CHECK((l.seen == Seen::read) == !l.order);
+        if (!l.order) {
+            continue;
+        }
+        Game g;
+        g.put(g.ships[1], g.theirs);  // one of his ships stands before the eyes of the other
+        g.put(g.ships[0], g.own);
+        // The order first: it may need something in the game, which the other one sees as well.
+        const Order order = l.order(g);
+        const std::string before = everything(g);
+        g.give(order);
+        const std::string difference = first_difference(before, everything(g));
+        INFO(sim::to_text({.player = 1, .order = order}) << "\n  was: " << difference);
+        CHECK(difference.empty() == (l.seen == Seen::nothing));
+        if (l.seen == Seen::nothing) {
+            g.save_and_load();
+            CHECK(first_difference(before, everything(g)).empty());
+        }
+    }
+    CHECK(named.size() == std::variant_size_v<Order>);  // every kind of order has a line
+}
