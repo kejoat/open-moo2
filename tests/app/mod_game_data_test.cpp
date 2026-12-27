@@ -163,7 +163,9 @@ TEST_CASE("game with a mod: from the window to the save, and on without the mod 
         classic.options.load = save.string();
         const auto refused = app::open_galaxy_map(classic.options, classic.session);
         REQUIRE_FALSE(refused.has_value());
-        CHECK(refused.error().find("Classic has no mods") != std::string::npos);
+        const std::string_view reason =
+            classic.session.language == Language::german ? "Classic kennt keine Mods" : "Classic has no mods";
+        CHECK(refused.error().find(reason) != std::string::npos);
         CHECK(classic.session.save == nullptr);
     }
     fs::remove_all(root);
