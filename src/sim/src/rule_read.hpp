@@ -69,6 +69,9 @@ inline Expected<bool, std::string> scalar(const RuleFile& f, std::string_view na
     return read_table(f, name, 1, 1, lo, hi, [&out](std::uint32_t, std::uint32_t, std::int32_t v) { out = v; });
 }
 
+// The date every game begins at. The program counts the turns from it in many places, so no table can move it.
+inline constexpr std::int32_t kFirstStardate = 35000;
+
 // A weighted pick needs a positive total in every column of `m`.
 template <std::size_t R, std::size_t C>
 Expected<bool, std::string> column_sums(const RuleFile& f, std::string_view name, const RuleMatrix<R, C>& m) {

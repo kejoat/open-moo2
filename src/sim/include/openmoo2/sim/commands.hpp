@@ -477,7 +477,6 @@ struct CommandResult {
 // outpost) on the ordered planet, or choose a planet of the star for the finished colony base or the waiting ship.
 inline constexpr std::uint16_t kNoColoniseShip = 0xFFFF;
 inline constexpr std::uint16_t kNoColonisePlanet = 0xFFFF;
-inline constexpr int kColonyBaseRefund = static_cast<int>(kBuildingRules[11].cost / 2);  // a base given up
 struct ColoniseQuestion {
     std::uint16_t ship = kNoColoniseShip;      // the ship that asks; none: a finished colony base asks
     std::uint16_t planet = kNoColonisePlanet;  // the ordered planet (answer: ColoniseShip); none: choose (SettleStar)

@@ -51,7 +51,7 @@ std::int16_t s16_at(std::span<const std::uint8_t> raw, std::size_t at) {
 }
 
 // The producing sort's kind of a queue code.
-std::int16_t item_sort_type(int q, const SaveFile& save) {
+std::int16_t item_sort_type(int q, const SaveFile& save, const sim::EconomyRules& rules) {
     if (q <= kFirstShipCode) {
         const std::size_t ship = static_cast<std::size_t>(-(q - kFirstShipCode));
         const int byte = ship < save.ships.size() ? save.ships[ship].raw[kShipSortByteOffset] : 0;
@@ -62,8 +62,8 @@ std::int16_t item_sort_type(int q, const SaveFile& save) {
     }
     if (q >= 1 && q <= 0x30) {
         // The original compares the low 16 bits of the building's base cost, plus 10.
-        return static_cast<std::int16_t>(
-            static_cast<std::int16_t>(sim::kBuildingRules[static_cast<std::size_t>(q)].cost) + 10);
+        return static_cast<std::int16_t>(static_cast<std::int16_t>(rules.building_cost[static_cast<std::size_t>(q)]) +
+                                         10);
     }
     if (q == -1 || (q >= -7 && q <= -4)) {
         return -1;
@@ -235,7 +235,7 @@ Expected<sim::ColoniesListView, SaveError> to_colonies_list_view(const SaveFile&
                        .industry = colony.raw[kColonyFoodPerFarmerOffset + 1],
                        .research = colony.raw[kColonyFoodPerFarmerOffset + 2],
                        .special = planet.raw[kPlanetSpecialOffset]};
-        row.item_sort_type = item_sort_type(row.item, save);
+        row.item_sort_type = item_sort_type(row.item, save, rules);
 
         const sim::QueueHead head =
             queue_head(save, economy, static_cast<std::uint16_t>(slot), options.left_over_production);

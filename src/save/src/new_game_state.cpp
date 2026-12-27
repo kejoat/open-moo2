@@ -302,7 +302,7 @@ private:
     // ship, so only an average start has them.
     void reserve_colony_slots() {
         sim::TurnState ts = turn_shell();
-        sim::star_controller_pass(ts, sim::kColonyBaseRefund);
+        sim::star_controller_pass(ts, in_.economy->base_refund());
         es_.colonies = ts.colonies;
         es_.stars = ts.stars;
     }

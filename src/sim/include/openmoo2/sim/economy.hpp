@@ -201,6 +201,9 @@ public:
     // planet and whether the leader serves where a blackout is.
     [[nodiscard]] int colony_officer(int c) const;
     [[nodiscard]] int officer_level(int leader) const;
+    // The hire cost of a leader and what the best famous one of the empire takes off it, as Leaders works them out.
+    [[nodiscard]] int famous_bonus(int player) const;
+    [[nodiscard]] int officer_cost(int player, int leader) const;
     [[nodiscard]] int colony_race_max_pop(int c, int race) const;
     [[nodiscard]] bool leader_at_blackout(int leader) const;
 
@@ -297,8 +300,6 @@ private:
     // growth and shipping
     [[nodiscard]] int race_max_pop(int size, int ptype, int race) const;
     [[nodiscard]] int tribute(int to, int from) const;
-    [[nodiscard]] int famous_bonus(int player) const;
-    [[nodiscard]] int officer_cost(int player, int leader) const;
 
     // turn step (economy_turn.cpp; production and queue: economy_production.cpp): a colony's growth, integration of
     // conquered pops, ground troops, loss of an empty colony, production; then the pieces they use.

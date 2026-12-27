@@ -2737,8 +2737,7 @@ TurnReport run_turn(TurnState& ts, const TurnRules& rules, const TurnHooks& hook
                     ship_slots_reserve(ts, c.r.small, ts.current_player);
                     break;
                 case kStepStarControllerPass:
-                    star_controller_pass(ts, static_cast<int>(kBuildingRules[11].cost / 2),
-                                         c.r.small.fix_settlers_together);
+                    star_controller_pass(ts, c.r.economy.base_refund(), c.r.small.fix_settlers_together);
                     break;
                 case kStepSupplyRecallPass:
                     withdraw(c, [](Movement& m) { return m.recall_pass(); });

@@ -14,7 +14,7 @@ Expected<CouncilRules, std::string> CouncilRules::from_rule_file(const RuleFile&
     CouncilRules r;
     // An amount times a number of 16 bits stays below 32 bits (#1468).
     constexpr std::int32_t kMostAmount = 10000;
-    OPENMOO2_TRY(scalar(f, "council.start_stardate", r.start_stardate, -100000, 1000000));
+    OPENMOO2_TRY(scalar(f, "council.start_stardate", r.start_stardate, kFirstStardate, kFirstStardate));
     OPENMOO2_TRY(scalar(f, "council.first_turn", r.first_turn, -100000, 1000000));
     OPENMOO2_TRY(scalar(f, "council.interval", r.interval, 1, 30000));
     OPENMOO2_TRY(scalar(f, "council.min_empires", r.min_empires, -100000, 1000000));
@@ -58,13 +58,13 @@ Expected<EndgameRules, std::string> EndgameRules::from_rule_file(const RuleFile&
     OPENMOO2_TRY(scalar(f, "endgame.council_points", r.council_points, 0, kMostPoints));
     OPENMOO2_TRY(scalar(f, "endgame.time_base", r.time_base, 0, kMostPoints));
     OPENMOO2_TRY(scalar(f, "endgame.time_per_size", r.time_per_size, 0, kMostPoints));
-    OPENMOO2_TRY(scalar(f, "endgame.start_stardate", r.start_stardate, 0, 1000000));
+    OPENMOO2_TRY(scalar(f, "endgame.start_stardate", r.start_stardate, kFirstStardate, kFirstStardate));
     OPENMOO2_TRY(scalar(f, "endgame.pick_budget", r.pick_budget, 0, kMostPoints));
     OPENMOO2_TRY(scalar(f, "endgame.pick_bonus", r.pick_bonus, 0, kMostPoints));
     OPENMOO2_TRY(scalar(f, "endgame.pick_unit", r.pick_unit, 0, kMostPoints));
     OPENMOO2_TRY(scalar(f, "endgame.pick_flat", r.pick_flat, 0, kMostPoints));
     OPENMOO2_TRY(scalar(f, "endgame.score_round", r.score_round, 0, kMostPoints));
-    OPENMOO2_TRY(scalar(f, "endgame.max_spies", r.max_spies, 0, kMostPoints));
+    OPENMOO2_TRY(scalar(f, "endgame.max_spies", r.max_spies, 0, 63));  // a record has six bits for them
     OPENMOO2_TRY(
         read_table(f, "endgame.pick_codes", 9, 3, -128, 255,
                    [&r](std::uint32_t row, std::uint32_t col, std::int32_t v) { r.pick_codes[row][col] = v; }));

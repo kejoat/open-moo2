@@ -2501,7 +2501,8 @@ std::unique_ptr<ui::Screen> planet_choice(Session& session, std::uint16_t star, 
 // The words for bases that were paid back because the star is full (fix.colony.base_needs_place).
 std::string bases_scrapped_text(const Session& session, std::uint8_t star, std::int32_t bc) {
     const std::string name = star < session.save->stars.size() ? session.save->stars[star].name : std::string{};
-    const std::int32_t bases = bc / sim::kColonyBaseRefund;
+    // With a mod a base may cost nothing, and then it was one at least.
+    const std::int32_t bases = bc / std::max(play_rules(session)->economy.base_refund(), 1);
     const bool german = session.language == Language::german;
     const std::string count = std::to_string(bases);
     const std::string_view unit = ui::money_unit(unit_language(session));
@@ -2550,8 +2551,8 @@ std::unique_ptr<ui::Screen> star_choice(Session& session, ui::GalaxyMapScreen& m
         if (!boxes) {
             return settle(-1);
         }
-        const std::string text = format_game_text(
-            boxes->r(kRStringGiveUpBase), std::array<FormatArg, 1>{static_cast<std::int32_t>(sim::kColonyBaseRefund)});
+        const std::string text = format_game_text(boxes->r(kRStringGiveUpBase),
+                                                  std::array<FormatArg, 1>{play_rules(session)->economy.base_refund()});
         auto question =
             std::make_unique<ui::ConfirmBoxScreen>(boxes->confirm, boxes->fonts, text, nullptr, ui::kQuestionTextBase);
         question->set_follow_up([&session, &map, q, settle](bool yes) -> ui::Transition {
