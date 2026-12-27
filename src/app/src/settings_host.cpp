@@ -17,6 +17,7 @@
 #include "openmoo2/core/data_language.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/setting_places.hpp"
+#include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/running_rules.hpp"
 #include "openmoo2/ui/battle_panel_preview.hpp"
@@ -34,6 +35,7 @@ constexpr std::string_view kProgramTopic = "program";
 constexpr std::string_view kRulesKey = "last_rules_remake";
 constexpr std::string_view kFixesKey = "open:fixes";
 constexpr std::string_view kChangesKey = "open:changes";
+constexpr std::string_view kGalaxyKey = "open:galaxy";
 constexpr std::string_view kReplayKey = "open:replay";
 constexpr std::string_view kTipsKey = "open:tips";
 constexpr std::string_view kBattleTopic = "battle-switch";  // ui/settings_rows.cpp
@@ -76,6 +78,16 @@ std::string count_words(const ShownRules& rules, sim::RuleOptionKind kind, Langu
     return language == Language::german ? std::format("{} von {}", on, all) : std::format("{} of {}", on, all);
 }
 
+// "2 of 10": how many settings of the galaxy are others than the original's.
+std::string galaxy_words(const ShownRules& rules, Language language) {
+    const auto settings = sim::galaxy_settings();
+    const auto other = std::ranges::count_if(settings, [&rules](const sim::GalaxySetting& setting) {
+        return sim::galaxy_setting_step(setting, rules.on) != setting.original();
+    });
+    return language == Language::german ? std::format("{} von {}", other, settings.size())
+                                        : std::format("{} of {}", other, settings.size());
+}
+
 void add_rules_rows(std::vector<ui::SettingRow>& rows, const Session& session) {
     const bool running = session.in_game;
     rows.push_back(
@@ -106,6 +118,13 @@ void add_rules_rows(std::vector<ui::SettingRow>& rows, const Session& session) {
     rows.back().value = [&session](Language l) {
         return count_words(shown_rules(session), sim::RuleOptionKind::opt, l);
     };
+    rows.push_back(ui::action_row(
+        kGalaxyKey, {"Galaxy changes...", "Galaxie..."},
+        {"How the galaxy of the next game is made: stars, planets, monsters and its shape. The number: how many are "
+         "not as in the original.",
+         "Wie die Galaxie des nächsten Spiels entsteht: Sterne, Planeten, Monster und ihre Form. Die Zahl: wie viele "
+         "anders sind als im Original."}));
+    rows.back().value = [&session](Language l) { return galaxy_words(shown_rules(session), l); };
 }
 
 // The language of the original's texts (#1565): what the open game data have, and first the automatic choice with the
@@ -299,20 +318,22 @@ std::shared_ptr<ui::BattlePanelPreview> panel_preview(Session& session, Language
 // What a click on an action row opens.
 ui::Transition open_window(Session& session, const SettingsHost& host, ui::SettingsScreen& page,
                            std::string_view what) {
-    const bool rules = what == kRulesKey || what == "fixes" || what == "changes";
+    const bool rules = what == kRulesKey || what == "fixes" || what == "changes" || what == "galaxy";
     if (rules) {
         if (host.setting_up && !host.setting_up()) {
             session.new_game_mods = {};  // of a new game that was left: its numbers name no galaxy here
         }
         auto window = open_rules_of_settings(
-            session, what == "changes" ? ui::RulesPage::changes : ui::RulesPage::fixes,
+            session, what == "changes" || what == "galaxy" ? ui::RulesPage::changes : ui::RulesPage::fixes,
             [&page](const std::vector<std::string>& ids) {
                 page.change([&ids](ComfortSettings& v) {
                     v.last_rules_remake = ids;
                     v.moved_settings = kMovedSettings;
                 });
             },
-            !host.over_map || host.over_map());
+            !host.over_map || host.over_map(),
+            [&page](const OwnRuleSets& sets) { page.change([&sets](ComfortSettings& v) { v.own_rules = sets; }); },
+            what == "galaxy");
         if (!window) {
             OPENMOO2_LOG_WARN("app", "settings: the rules were not opened: {}", window.error());
             return ui::Transition::stay();
@@ -401,6 +422,9 @@ std::optional<ui::Bilingual> setting_lock(const Session& session, const ui::Sett
     if (row.key == kTextsKey && (!session.files || session.files->languages().size() < 2)) {
         return ui::Bilingual{"Your copy of the game has its texts in this language only.",
                              "Deine Kopie des Spiels hat ihre Texte nur in dieser Sprache."};
+    }
+    if (session.in_game && row.key == kGalaxyKey) {
+        return ui::kGalaxyMade;
     }
     if (row.key == kReplayKey && !session.in_game && !session.replay.finished()) {
         return ui::Bilingual{"There is no game to watch: load one first.",
@@ -496,7 +520,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_settings_menu(Session& s
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
-    Session& session, ui::RulesPage page, std::function<void(const std::vector<std::string>&)> kept, bool over_map) {
+    Session& session, ui::RulesPage page, std::function<void(const std::vector<std::string>&)> kept, bool over_map,
+    std::function<void(const OwnRuleSets&)> kept_own, bool galaxy) {
     if (!session.assets) {
         return Unexpected<std::string>{"the rules window needs the game's pictures: no data folder is open"};
     }
@@ -523,6 +548,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
             running->set_newer(session.sidecar->newer_options);
             rules_seen(session);  // the window shows them this once; the next save knows that he has seen them
         }
+        running->offer_own_sets(session.own_rules, false, std::move(kept_own));
         running->show_page(page);
         return std::unique_ptr<ui::Screen>{std::move(running)};
     }
@@ -551,7 +577,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
         window->follow_dimensions(dimensions_of(session));
         window->set_newer(remembered_choice(session, sim::RuleMode::remake).newer);
     }
+    window->offer_own_sets(session.own_rules, !session.in_game, std::move(kept_own));
     window->show_page(page);
+    if (galaxy) {
+        if (auto first = window->as_galaxy()) {
+            return first;
+        }
+    }
     return std::unique_ptr<ui::Screen>{std::move(window)};
 }
 

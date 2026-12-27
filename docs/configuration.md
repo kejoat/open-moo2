@@ -507,6 +507,27 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## last_rules_classic = none
 #last_rules_classic = recommended
 
+## Your last own choice in the rules window of the Remake; "Custom" brings it back after another preset was
+## picked.
+## Values: empty = none, else as last_rules_remake. Default: empty. Example: custom_rules =
+## -fix.ui.panel_place, recommended
+#custom_rules =
+
+## What you have stored as "Preset 1" in the rules window of the Remake.
+## Values: empty = none, else as last_rules_remake. Default: empty. Example: own_rules_1 = -fix.ui.panel_place,
+## recommended
+#own_rules_1 =
+
+## What you have stored as "Preset 2" in the rules window of the Remake.
+## Values: empty = none, else as last_rules_remake. Default: empty. Example: own_rules_2 = -fix.ui.panel_place,
+## recommended
+#own_rules_2 =
+
+## What you have stored as "Preset 3" in the rules window of the Remake.
+## Values: empty = none, else as last_rules_remake. Default: empty. Example: own_rules_3 = -fix.ui.panel_place,
+## recommended
+#own_rules_3 =
+
 ## --- Battles ---
 
 ## Classic, tactical battles: the ships of both sides act in falling initiative. In the Remake this is a rule

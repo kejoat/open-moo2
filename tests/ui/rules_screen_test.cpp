@@ -78,7 +78,7 @@ TEST_CASE("rules screen: Classic lists fixes only and applies presets", "[ui][ru
     f.screen->handle(click(ui::rules_preset_rect(0, RuleMode::classic)));  // None
     CHECK(f.screen->state().enabled.empty());
     // A tab click on the rule changes page does nothing in Classic.
-    f.screen->handle(click(ui::rules_page_rect(1)));
+    f.screen->handle(click(ui::rules_page_rect(1, RuleMode::classic)));
     CHECK(f.screen->state().page == ui::RulesPage::fixes);
 }
 
@@ -97,7 +97,7 @@ TEST_CASE("rules screen: toggling rows, stubs refuse", "[ui][rules]") {
 
 TEST_CASE("rules screen: Remake has the rule changes page and Tab switches", "[ui][rules]") {
     Fixture f(RuleMode::remake);
-    f.screen->handle(click(ui::rules_page_rect(1)));
+    f.screen->handle(click(ui::rules_page_rect(1, RuleMode::remake)));
     CHECK(f.screen->state().page == ui::RulesPage::changes);
     REQUIRE(f.screen->page_rows().size() == 1);
     f.screen->handle(click(ui::rules_line_rect(1)));
@@ -144,7 +144,7 @@ TEST_CASE("rules screen: the rules of a running game can only be read (#540)", "
     CHECK(f.screen->handle(galaxy).kind == ui::Transition::Kind::stay);
     CHECK(f.screen->state().enabled == before);
     // The list can still be read: its pages, and Back where it always is; there is no Accept.
-    f.screen->handle(click(ui::rules_page_rect(1)));
+    f.screen->handle(click(ui::rules_page_rect(1, RuleMode::remake)));
     CHECK(f.screen->state().page == ui::RulesPage::changes);
     f.screen->handle(click(ui::rules_button_rect(1)));
     CHECK(f.screen->handle(release(ui::rules_button_rect(1))).kind == ui::Transition::Kind::stay);
@@ -560,8 +560,7 @@ TEST_CASE("rules screen: the Remake uses the whole width, in two columns where b
         CHECK(last.x + last.w <= bar.x);
         CHECK(last.y + last.h < ui::rules_bottom_line_y(canvas.h));
         CHECK(screen.button_places().at(0) == ui::rules_button_rect(0, canvas));
-        CHECK(screen.button_places().at(1).x + 640 == 484 + canvas.w);
-        CHECK(screen.button_places().at(2).x * 2 + screen.button_places().at(2).w == canvas.w);
+        CHECK(screen.button_places().at(1).x == 484 + (canvas.w - 640) / 2);  // as in the Galaxy window (#1690)
         if (columns == 2) {
             CHECK(ui::rules_line_rect(half, canvas).y == first.y);
             CHECK(ui::rules_line_rect(half, canvas).x >= first.x + first.w);
@@ -787,9 +786,10 @@ TEST_CASE("rules screen: a guide's box leaves the presets, the first column and 
             CHECK(free(screen.scroller().bar()));
             CHECK(at->box.y + at->box.h < ui::rules_bottom_line_y(canvas.h));
             for (const std::size_t n : {0U, 1U}) {
-                CHECK(free(ui::rules_page_rect(n, canvas.w)));
+                CHECK(free(ui::rules_page_rect(n, RuleMode::remake, canvas.w)));
             }
             CHECK(free(ui::rules_preset_rect(0, RuleMode::remake, canvas.w)));
+            CHECK(free(ui::rules_place_rect(2, canvas.w)));
             if (ui::rules_list_columns(canvas.w) == 2) {
                 for (std::size_t v = 0; v < ui::rules_lines_visible(canvas.h, RuleMode::remake); ++v) {
                     CHECK(free(ui::rules_line_rect(v, canvas)));
