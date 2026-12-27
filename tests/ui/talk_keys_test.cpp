@@ -18,6 +18,7 @@
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
 #include "openmoo2/ui/battle_dialogs.hpp"
+#include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/human_answer_screen.hpp"
 #include "openmoo2/ui/leader_offer_screen.hpp"
 #include "openmoo2/ui/map_boxes.hpp"
@@ -48,6 +49,7 @@ struct Talk {
         art->request_text = "give me";
         art->request_menu = {"well?", {"yes", "no"}};
         art->treaty_menu = {"which?", {"a", "b", "c", "d", "e", "cancel"}};
+        art->break_menu = {"which?", {"a", "b", "c", "d", "e", "cancel"}};
         art->war_confirm = {"sure?", {"war", "cancel"}};
         art->counter_menu = {"", {"agree", "forget it"}};
         art->demand_menu = {"what?", {"0", "1", "2", "3", "4", "5", "tech", "system", "8", "cancel"}};
@@ -241,6 +243,21 @@ TEST_CASE("audience with keys: war, a counter-offer and lists of several pages (
         t.walk->press({Key::enter});
         REQUIRE(t.sent.size() == 1);
         CHECK(t.sent[0].starts_with("war"));
+    }
+    SECTION("the end of a treaty begins on the way back") {
+        v.enabled[1] = true;
+        v.break_enabled.fill(true);
+        Talk t(v);
+        t.walk->choose(1);
+        REQUIRE(t.screen->state().level == ui::AudienceLevel::break_treaty);
+        CHECK(chosen(t) == 5);
+        t.walk->press({Key::enter});
+        CHECK(t.sent.empty());
+        CHECK(t.screen->state().level == ui::AudienceLevel::main);
+        t.walk->choose(1);
+        t.walk->press({Key::up, Key::enter});
+        REQUIRE(t.sent.size() == 1);
+        CHECK(t.sent[0].starts_with("break"));
     }
     SECTION("counter-offer") {
         Talk t(v);
@@ -725,4 +742,83 @@ TEST_CASE("offer of a leader with keys: the mark begins on REJECT (#1786)", "[ui
         walk->press({Key::tab, Key::enter, Key::enter});
         CHECK(answers == std::vector<bool>{true, false});
     }
+}
+
+TEST_CASE("bombing with keys: when the bombs are used up the mark goes to the button that leaves (#1788)",
+          "[ui][battle][mark]") {
+    using Button = sim::ColonyPopupButton;
+    for (const bool all : {true, false}) {  // DROP ALL pressed; HALT marked while the last ones fall
+        CAPTURE(all);
+        std::vector<int> answers;
+        int bombs = 3;
+        const auto view = [&bombs] {
+            sim::ColonyPopupView v;
+            v.population = 5;
+            v.bombs = bombs;
+            v.attacker.counts[1] = 4;
+            return v;
+        };
+        auto made = std::make_unique<ui::ColonyPopup>(
+            std::make_shared<ui::ColonyPopupArt>(),
+            ui::ColonyPopup::Model{.view = view,
+                                   .drop = [&bombs] { return --bombs; },
+                                   .answer = [&answers](int a) { answers.push_back(a); }});
+        const ui::ColonyPopup& popup = *made;
+        KeyWalk walk(std::move(made));
+        const auto at = popup.mark_fields().named(static_cast<std::int64_t>(all ? Button::drop_all : Button::halt));
+        REQUIRE(at);
+        walk.go_to(*at);
+        if (all) {
+            walk.press_quickly(Key::enter);  // too soon after the window came, then in time
+            walk.wait(ui::kMarkRestTicks);
+            walk.press_quickly(Key::enter);
+        }
+        for (int n = 0; n < 600 && popup.bombing() != sim::BombingState::finished; ++n) {
+            walk.wait(1);
+        }
+        REQUIRE(popup.bombing() == sim::BombingState::finished);
+        walk.wait(1);
+        const ui::MarkFields left = popup.mark_fields();
+        REQUIRE(left.named(static_cast<std::int64_t>(Button::invade)));
+        CHECK(popup.marked_name() == static_cast<std::int64_t>(Button::cancel));
+        walk.press_quickly(Key::enter);
+        CHECK(answers.empty());  // it has just come there
+        walk.press({Key::enter});
+        CHECK(answers == std::vector<int>{-1});
+    }
+}
+
+TEST_CASE("set-up for several people with keys: a button that goes takes the mark from no other one (#1788)",
+          "[ui][hotseat][mark]") {
+    auto art = std::make_shared<ui::MultiplayerSetupArt>();
+    auto picture = std::make_shared<render::Sprite>();
+    picture->size = {20, 10};
+    picture->coding = render::Sprite::Coding::raw;
+    picture->bytes.assign(200, 7);
+    for (auto& mode : art->modes) {
+        mode.fill(picture);
+    }
+    for (auto& button : art->buttons) {
+        button.fill(picture);
+    }
+    std::size_t stayed = 0;
+    for (std::size_t place = 0, count = 1; place < count; ++place) {
+        KeyWalk walk(std::make_unique<ui::MultiplayerSetupScreen>(art, ui::MultiplayerMode::modem, nullptr));
+        count = walk.stack.top()->mark_fields().places.size();
+        walk.go_to(place);
+        const auto before = walk.stack.marked_place();
+        REQUIRE(before);
+        walk.letter('h');  // one computer: two buttons are gone
+        walk.wait(1);
+        const std::vector<render::Rect> left = walk.stack.top()->mark_fields().places;
+        REQUIRE(left.size() < count);
+        INFO("place " << place);
+        if (std::ranges::find(left, *before) != left.end()) {
+            ++stayed;
+            CHECK(walk.stack.marked_place() == before);
+        } else {
+            CHECK(walk.stack.marked_place() == left.at(walk.stack.top()->mark_fields().first));
+        }
+    }
+    CHECK(stayed > 2);
 }
