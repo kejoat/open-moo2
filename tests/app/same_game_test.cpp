@@ -1209,6 +1209,49 @@ TEST_CASE("replay: the invaders' tables of a program that loads the game are in 
     }
 }
 
+// A turn that waits in the save (#439) brings the tables it began with, but only after the recording has begun: so also
+// one that begins anew, for another program or without a recording in the save, does not have them (#1121).
+TEST_CASE("replay: the invaders' tables of a turn that waits in a save are in the recording (#1121)",
+          "[app][replay][same-game]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-replay-waiting");
+    std::vector<std::string> rules = recommended_rules();
+    REQUIRE(std::erase(rules, "fix.invaders.tables_in_save") == 1);
+    for (const bool recorded_before : {true, false}) {
+        CAPTURE(recorded_before);
+        Program p(data, warlike_game(1), rules, {});
+        p.humans_attack = false;
+        p.s.replay.load(p.s, {});
+        play(p, 3);
+        REQUIRE(p.s.invader_prices.has_value());
+        const sim::InvaderPrices own = *p.s.invader_prices;
+        sim::InvaderPrices cut = own;
+        for (int& cost : cut.cost) {
+            cost /= 2;
+        }
+        cut.cut = true;
+        // A fresh program has no tables; those of the waiting turn come after the recording, as open_galaxy_map does
+        // it.
+        p.s.invader_prices.reset();
+        p.s.sidecar->turn = {"a turn that waits"};
+        if (recorded_before) {
+            by_another_program(p, sim::kTurnCalculation + 1);
+        } else {
+            p.s.replay.load(p.s, {});
+        }
+        p.s.sidecar->turn.clear();
+        p.s.invader_prices = cut;
+        play(p, 1);
+        change_state(p.s, [&own](sim::TurnState& state, save::SaveFile&) {
+            state.invaders.offense_points = static_cast<std::int16_t>(2 * *std::ranges::max_element(own.cost));
+        });
+        play(p, 3);
+        const auto player = watch(p.s, *p.s.replay.record());
+        CHECK(all_turns(*player));
+        INFO(player->problem());
+        CHECK(player->turn() == (recorded_before ? 7 : 4));
+    }
+}
+
 namespace {
 
 // ---- the guard of sim::kTurnCalculation (#1102) --------------------------------------------------------------------

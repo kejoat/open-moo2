@@ -28,6 +28,7 @@
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/replay_screen.hpp"
+#include "openmoo2/app/running_rules.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -35,6 +36,7 @@
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/research.hpp"
 #include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/sim/running_rules.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/hotseat_screens.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -532,6 +534,27 @@ std::unique_ptr<Running> new_game(const std::string& data, const fs::path& folde
     return r;
 }
 
+// About every sixth switch that may change in a running game (#1094), the other way round.
+void change_rules(Running& r, std::mt19937& lot) {
+    REQUIRE(r.session.sidecar.has_value());
+    Ids wanted = r.session.sidecar->options;
+    std::erase_if(wanted, [](const std::string& id) { return id.starts_with('-'); });
+    for (const sim::RuleOptionDef& d : sim::rule_option_registry()) {
+        if (lot() % 6 != 0 || sim::running_mark(d.id) != sim::RunningMark::open) {
+            continue;
+        }
+        const std::string id{d.id};
+        if (std::erase(wanted, id) == 0 &&
+            std::ranges::none_of(wanted, [&](const std::string& on) { return sim::exclude_each_other(on, d.id); })) {
+            wanted.push_back(id);
+        }
+    }
+    std::ranges::sort(wanted);
+    const std::string why = app::change_running_rules(r.session, wanted);
+    INFO(why);
+    CHECK(why.empty());
+}
+
 }  // namespace
 
 TEST_CASE("replay games: played through the windows and watched to the end", "[.replay-games]") {
@@ -577,7 +600,8 @@ TEST_CASE("replay games: played through the windows and watched to the end", "[.
         }
         std::ranges::sort(files);
         int played = 0;
-        for (std::size_t n = seed; n < files.size() && played < 4; n += 11) {
+        for (std::size_t k = 0; k < files.size() && played < 4; ++k) {
+            const std::size_t n = (seed + 11 * k) % files.size();
             const fs::path copy = folder / files[n].filename();
             fs::copy_file(files[n], copy, fs::copy_options::overwrite_existing);
             auto r = std::make_unique<Running>(data, folder);
@@ -593,6 +617,21 @@ TEST_CASE("replay games: played through the windows and watched to the end", "[.
             play_and_watch("import-" + files[n].stem().string(), std::move(r), data, folder, turns, seed);
         }
         CHECK(played > 0);
+    }
+    SECTION("rules changed in a loaded game") {
+        std::mt19937 lot(seed);
+        for (const bool none : {false, true}) {
+            int changes = 0;
+            play_and_watch(none ? "changed-none" : "changed",
+                           new_game(data, folder, crowded, 1, none ? Ids{} : recommended, seed), data, folder, turns,
+                           seed, [&](Running& r, int turn) {
+                               if (turn % 5 == 3 && !r.session.game_end) {
+                                   change_rules(r, lot);
+                                   ++changes;
+                               }
+                           });
+            CHECK((turns < 4 || changes > 0));
+        }
     }
     SECTION("campaigns") {
         for (const std::string_view which : {"data/campaigns/tutorial", "docs/design/campaign-format/the-watch",
