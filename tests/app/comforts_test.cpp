@@ -24,6 +24,7 @@
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
+#include "openmoo2/ui/key_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -603,4 +604,61 @@ TEST_CASE("app: the switch for lists leaves the wheel to an open fleet panel (#1
         stack.handle(wheel);
     }
     CHECK(zoomed == 1);
+}
+
+TEST_CASE("app: over the box of a star or a fleet a letter of the map closes the box and does its work (#1804)",
+          "[app][comforts][classic]") {
+    // A box that closes with Escape and counts what else it gets.
+    class Box final : public ui::Screen {
+    public:
+        Box(std::string name, int& got) : name_(std::move(name)), got_(got) {}
+        [[nodiscard]] std::string_view name() const noexcept override { return name_; }
+        ui::Transition handle(const ui::InputEvent& event) override {
+            const bool leaves = event.key == ui::Key::escape;
+            got_ += leaves ? 0 : 1;
+            return leaves ? ui::Transition::pop() : ui::Transition::stay();
+        }
+        void draw(ui::Surface& /*surface*/) override {}
+
+    private:
+        std::string name_;
+        int& got_;
+    };
+    Game g;
+    setup(g, "openmoo2-letters-over-boxes");
+    auto map = app::open_galaxy_map(g.options, g.session);
+    REQUIRE(map.has_value());
+    g.session.game_mode = save::SidecarMode::modern;
+    int turns = 0;
+    dynamic_cast<ui::GalaxyMapScreen&>(**map).set_turn_handler([&turns] {
+        ++turns;
+        return ui::Transition::stay();
+    });
+    ui::ScreenStack stack;
+    stack.push(std::move(*map));
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        g.session.program_mode = classic ? save::SidecarMode::classic : save::SidecarMode::modern;
+        ComfortSettings settings;
+        settings.comforts = classic ? ComfortFeatures::none() : ComfortFeatures{};
+        app::Comforts comforts(g.options, g.session, stack, settings);
+        for (const std::string name : {"star-system-popup", "fleet-panel"}) {
+            INFO(name);
+            int got = 0;
+            turns = 0;
+            stack.push(std::make_unique<Box>(name, got));
+            ui::InputEvent t;
+            t.key = ui::Key::character;
+            t.character = 't';
+            const auto meant = ui::apply_key_bindings(name, t, KeyBindings{});
+            REQUIRE(meant.has_value());
+            CHECK(comforts.key(*meant) == !classic);  // Classic: the box passes it on itself, as before
+            CHECK(turns == (classic ? 0 : 1));
+            CHECK(stack.size() == (classic ? 2U : 1U));
+            CHECK(got == 0);
+            if (classic) {
+                stack.request(ui::Transition::pop());
+            }
+        }
+    }
 }

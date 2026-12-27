@@ -225,7 +225,17 @@ std::optional<InputEvent> apply_key_bindings(std::string_view screen, const Inpu
         plain.shift = false;
         return apply_key_bindings(screen, plain, bindings);
     }
-    return moved_away ? std::nullopt : std::optional{event};
+    if (moved_away) {
+        return std::nullopt;
+    }
+    if (pressed.kind == KeyChord::Kind::character && is_map_box(screen)) {  // the box has no use for it: the map's
+        auto meant = apply_key_bindings("galaxy-map", event, bindings);
+        if (meant) {
+            meant->of_map = true;
+        }
+        return meant;
+    }
+    return event;
 }
 
 InputEvent with_sign(std::string_view screen, InputEvent event, bool original) noexcept {

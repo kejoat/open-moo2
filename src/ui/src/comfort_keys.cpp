@@ -131,6 +131,10 @@ bool is_main_screen(std::string_view screen) noexcept {
     return std::ranges::find(kMainScreens, screen) != kMainScreens.end();
 }
 
+bool is_map_box(std::string_view screen) noexcept {
+    return screen == "star-system-popup" || screen == kFleetPanel;
+}
+
 bool is_battle_screen(std::string_view screen) noexcept {
     return screen == "tactical" || screen == "ground-combat";
 }

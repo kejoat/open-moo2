@@ -675,3 +675,34 @@ TEST_CASE("lost press: page of the keys (#1507)", "[ui][lost-press]") {
         },
         {.acts = [&acts] { return acts; }});
 }
+
+TEST_CASE("keys: a letter the open box of the map does not use is the map's, also an own one (#1804)", "[ui][keys]") {
+    const ComfortFeatures on;
+    const auto over = [&on](std::string_view box, const ui::InputEvent& e, const KeyBindings& keys) {
+        const auto meant = ui::apply_key_bindings(box, e, keys);
+        REQUIRE(meant.has_value());
+        return meant->of_map ? ui::comfort_action("galaxy-map", *meant, on) : ui::comfort_action(box, *meant, on);
+    };
+    for (const std::string_view box : {"star-system-popup", "fleet-panel"}) {
+        INFO(box);
+        for (const char c : {'t', 'c', 'p', 'j', 'm'}) {
+            INFO(c);
+            CHECK(over(box, letter(c), {}).has_value());
+            CHECK(over(box, letter(c), {}) == ui::comfort_action("galaxy-map", letter(c), on));
+        }
+    }
+    CHECK(over("star-system-popup", letter('l'), {}) == ui::ComfortAction::leaders);
+    CHECK(over("star-system-popup", letter('b'), {}) == ui::ComfortAction::star_note);  // the box's own
+    CHECK(over("fleet-panel", letter('l'), {}) == ui::ComfortAction::leaders);
+    CHECK(over("fleet-panel", letter('a'), {}) == ui::ComfortAction::mark_all);
+    CHECK(over("fleet-panel", letter('e'), {}) == ui::ComfortAction::explore);
+    KeyBindings keys;
+    keys.keys[action("colonies")] = {key_of('k'), key_f(2)};
+    CHECK(over("star-system-popup", letter('k'), keys) == ui::ComfortAction::colonies);
+    CHECK_FALSE(ui::apply_key_bindings("star-system-popup", letter('c'), keys).has_value());
+    // Not elsewhere, and Space stays the key that presses the mark.
+    CHECK_FALSE(ui::apply_key_bindings("colony", letter('t'), {})->of_map);
+    ui::InputEvent space;
+    space.key = ui::Key::space;
+    CHECK_FALSE(ui::apply_key_bindings("star-system-popup", space, {})->of_map);
+}
