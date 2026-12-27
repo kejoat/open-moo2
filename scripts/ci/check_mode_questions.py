@@ -5,7 +5,9 @@
 A game of the Remake can be loaded in Classic, so the mode of the program and the mode of the game differ. What the
 player sees, hears and presses asks `program_is_classic()` / `program_is_remake()`, and everybody may ask that. What
 the game calculates and stores asks `game_is_classic()` / `game_is_remake()`: only the functions listed here, each with
-its reason. The two fields behind the questions are read by nobody else but the functions listed here.
+its reason and its number of places: one more question in a large function has to be looked at as well. The fields
+behind the questions, the mode of a companion file and the start parameter `presentation` are read by nobody else but
+the functions listed here.
 Run: python3 -I scripts/ci/check_mode_questions.py [--verbose]. Exit code 1 lists every violation.
 """
 import argparse
@@ -16,86 +18,117 @@ from pathlib import Path
 
 log = logging.getLogger("modes")
 
-# (file under src/app, function or class at the left edge): why it asks for the mode of the game, not of the program.
+# (file under src/app, function or class at the left edge): how many times it asks for the mode of the game, and why not
+# for that of the program.
 GAME_ASKED = {
-    ("src/app.cpp", "make_sidecar"): "what the save holds",
-    ("src/app.cpp", "write_game_save"): "the format of the save",
-    ("src/app.cpp", "game_save_path"): "the suffix of the save",
-    ("src/app.cpp", "zoom_of_turn"): "the turn of a Classic game reads the zoom of the map",
-    ("src/app.cpp", "end_turn"): "the order in which several people are calculated",
-    ("src/app.cpp", "open_build_screen"): "an order that makes a design",
-    ("src/crash_info.cpp", "note_running_game"): "the line of the crash report says which rules the game has",
-    ("src/hotseat.cpp", "begin_seat"): "which marks a turn's news leave in the game",
-    ("src/job_memory.cpp", "jobs_of_game"): "the rating the game calculates",
-    ("src/moved_settings.cpp", "ship_initiative"): "a rule of a Remake game, a setting of Classic",
-    ("src/moved_settings.cpp", "take_over_settings"): "the rules stored in the save",
-    ("src/open_windows.cpp", "unread_window"): "which state of the game is saved",
-    ("src/open_windows.cpp", "waiting_window_lines"): "what the save holds",
-    ("src/replay_record.cpp", "can_record"): "the recording in the save",
-    ("src/save_slots.cpp", "write_over_file"): "a game of the Remake never replaces an original save",
-    ("src/save_slots.cpp", "not_saved_text"): "the reason write_over_file refuses",
-    ("src/settings_host.cpp", "shown_rules"): "the rules of the running game",
-    ("src/turn_record.cpp", "turn_record_lines"): "what the save holds",
-    ("src/turn_reports.cpp", "collect_turn_reports"): "how many random numbers the news draw",
-    ("src/turn_run.cpp", "TurnBattlesScreen"): "the rules of a battle played fast",
+    ("include/openmoo2/app/app.hpp", "Session"): (3, "the questions themselves"),
+    ("src/app.cpp", "make_sidecar"): (1, "what the save holds"),
+    ("src/app.cpp", "write_game_save"): (2, "the format of the save"),
+    ("src/app.cpp", "game_save_path"): (1, "the suffix of the save"),
+    ("src/app.cpp", "zoom_of_turn"): (1, "the turn of a Classic game reads the zoom of the map"),
+    ("src/app.cpp", "end_turn"): (1, "the order in which several people are calculated"),
+    ("src/app.cpp", "open_build_screen"): (1, "an order that makes a design"),
+    ("src/crash_info.cpp", "note_running_game"): (1, "the line of the crash report says which rules the game has"),
+    ("src/hotseat.cpp", "open_next_player"): (1, "who is still to be told that he fell stands in the save"),
+    ("src/kept_games.cpp", "Keeping"): (1, "which states of a game are kept: a Remake game loses none"),
+    ("src/hotseat.cpp", "begin_seat"): (1, "which marks a turn's news leave in the game"),
+    ("src/job_memory.cpp", "jobs_of_game"): (1, "the rating the game calculates"),
+    ("src/moved_settings.cpp", "ship_initiative"): (1, "a rule of a Remake game, a setting of Classic"),
+    ("src/moved_settings.cpp", "take_over_settings"): (1, "the rules stored in the save"),
+    ("src/open_windows.cpp", "unread_window"): (1, "which state of the game is saved"),
+    ("src/open_windows.cpp", "waiting_window_lines"): (1, "what the save holds"),
+    ("src/replay_record.cpp", "can_record"): (1, "the recording in the save"),
+    ("src/save_slots.cpp", "write_over_file"): (1, "a game of the Remake never replaces an original save"),
+    ("src/save_slots.cpp", "kept_question"): (1, "asked before a state of a Remake game is lost"),
+    ("src/save_slots.cpp", "remember_loaded_state"): (1, "a look at a Remake game takes the place of no state"),
+    ("src/save_slots.cpp", "nothing_played"): (1, "the same"),
+    ("src/save_slots.cpp", "not_saved_text"): (1, "the reason write_over_file refuses"),
+    ("src/settings_host.cpp", "shown_rules"): (1, "the rules of the running game"),
+    ("src/turn_record.cpp", "turn_record_lines"): (1, "what the save holds"),
+    ("src/turn_reports.cpp", "collect_turn_reports"): (1, "how many random numbers the news draw"),
+    ("src/turn_run.cpp", "TurnBattlesScreen"): (1, "the rules of a battle played fast"),
 }
 # The same for the two fields themselves.
 FIELD_READ = {
-    ("include/openmoo2/app/app.hpp", "Session"): "the fields and the questions",
-    ("src/app.cpp", "make_sidecar"): "writes the mode into the save",
-    ("src/app.cpp", "run_once"): "takes over the mode of the start parameter",
-    ("src/app.cpp", "open_galaxy_map"): "takes a save of the original over into the Remake",
-    ("src/new_game.cpp", "start_new_game"): "writes the mode into the save",
-    ("src/save_slots.cpp", "RunningGame"): "puts the game back when a load has failed",
+    ("include/openmoo2/app/app.hpp", "Session"): (7, "the fields and the questions"),
+    ("src/app.cpp", "make_sidecar"): (2, "writes the mode into the save"),
+    ("src/app.cpp", "run_once"): (2, "takes over the mode of the start parameter"),
+    ("src/app.cpp", "open_galaxy_map"): (4, "takes a save of the original over into the Remake"),
+    ("src/new_game.cpp", "start_new_game"): (1, "writes the mode into the save"),
+    ("src/save_slots.cpp", "RunningGame"): (4, "puts the game back when a load has failed"),
+}
+
+# The start parameter: the mode of the program before there is a session, and what belongs to its window.
+STARTED = {
+    ("src/app.cpp", "open_tactical_battle"): (1, "--tactical, a battle without a game"),
+    ("src/app.cpp", "pointer_place"): (1, "where the mouse points in the window"),
+    ("src/app.cpp", "run_once"): (4, "the start of the program: settings, log, hall of fame, mode of the session"),
+    ("src/app.cpp", "video_fit"): (1, "how a film fills the window"),
+    ("src/display_store.cpp", "picture_resolution"): (1, "the size of the window"),
+    ("src/main_entry.cpp", "mode_name"): (1, "the log of the start"),
+    ("src/options.cpp", "option_conflict"): (6, "options that do not go together"),
+    ("src/options.cpp", "pointer_style"): (1, "the pointer of the window"),
+    ("src/wide_stage.cpp", "run_scaling"): (1, "the picture in the window"),
+    ("src/wide_stage.cpp", "uses_wide_stage"): (1, "the picture in the window"),
 }
 
 ASKS = re.compile(r"\bgame_is_(?:classic|remake)\(")
-# `x.game_mode = value` sets the mode of a session, which is allowed; everything else reads it. The companion file of
-# the running game knows its mode, too.
-FIELD = re.compile(r"(?:(?<!save::)(?<!set_)\b(?:program|game)_mode|\bsidecar(?:->|\.)mode)\b(?!\s*=[^=])(?!\()")
+# `x.game_mode = value` sets the mode of a session, which is allowed; everything else reads it. A companion file knows
+# the mode of its game, too, and who compares anything with a SidecarMode asks for a mode by whatever way he got it.
+FIELD = re.compile(
+    r"(?:(?<!save::)(?<!set_)\b(?:program|game)_mode\b"
+    r"|(?:\bsidecar\b|\bmake_sidecar\()[^;=]*?(?:->|\.)mode\b"
+    r"|(?:->|\.)mode\(\))(?!\s*=[^=])(?!\()(?:\s*[=!]=\s*(?:save::)?SidecarMode::)?"
+    r"|[=!]=\s*(?:save::)?SidecarMode::|SidecarMode::\w+\s*[=!]=")
+PRESENTATION = re.compile(r"(?:->|\.)presentation\b(?!\s*=[^=])")
 # These have a field of the same name, the original's kind of game (one player, several, network).
 OTHER_KIND = re.compile(r"(?:\bslot|\bslots\[row\]|\bstate|\bts)(?:\.|->)game_mode\b|std::uint8_t game_mode\b")
-START = re.compile(r"(?:.*?\b(?:class|struct)\s+(?P<type>\w+)|[^(=]*?(?P<function>[\w:~]+)\()")
+NO_START = ("namespace", "using", "template", "extern", "static_assert")
+START = re.compile(
+    r"(?:.*?\b(?:class|struct)\s+(?P<type>\w+)|[^(=]*?\b(?P<value>\w+)\s*=[^=]|[^(=]*?(?P<function>[\w:~]+)\()")
 
 
 def outer(line: str) -> str | None:
     """The function or class that begins with this line; None for a line that begins nothing."""
-    if not line or line[0] in " \t#/}{)" or line.startswith(("namespace", "using", "template", "extern", "static_assert")):
+    if not line or line[0] in " \t#/}{)" or line.startswith(NO_START):
         return None
     m = START.match(line)
-    return (m["type"] or m["function"].split("::")[-1]) if m else None
+    return (m["type"] or m["value"] or m["function"].split("::")[-1]) if m else None
 
 
 def places(root: Path, pattern: re.Pattern[str]):
-    """Every (file, function, line number, line) in src/app whose code matches."""
+    """Every (file, function, line number, line) in src/app whose code matches, once for each match."""
     base = root / "src" / "app"
     for path in sorted([*base.rglob("*.cpp"), *base.rglob("*.hpp")]):
         name = ""
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             name = outer(line) or name
             code = OTHER_KIND.sub("", line.split("//")[0])
-            if pattern.search(code):
+            for _ in pattern.finditer(code):
                 yield path.relative_to(base).as_posix(), name, number, line.strip()
 
 
 def check(root: Path) -> list[str]:
-    """One text for every place that is not listed, and for every entry that no place needs any more."""
+    """One text for every place that is not listed, and for every entry with another number of places."""
     problems = []
     for pattern, allowed, advice in (
         (ASKS, GAME_ASKED, "what one sees, hears or presses asks program_is_classic(); else list it with its reason"),
         (FIELD, FIELD_READ, "ask program_is_classic() or game_is_classic(), not the field"),
+        (PRESENTATION, STARTED, "where there is a session ask program_is_classic(), not the start parameter"),
     ):
-        used = set()
+        found: dict[tuple[str, str], list[str]] = {}
         for file, name, number, line in places(root, pattern):
-            if file.endswith("app/app.hpp") and name == "Session":
-                used.add((file, name))
-                continue
             if (file, name) in allowed:
-                used.add((file, name))
-                log.debug("%s:%d %s: %s", file, number, name, allowed[file, name])
+                found.setdefault((file, name), []).append(str(number))
+                log.debug("%s:%d %s: %s", file, number, name, allowed[file, name][1])
             else:
                 problems.append(f"src/app/{file}:{number} ({name}): {line}: {advice}")
-        problems += [f"{file} ({name}): is listed but asks no more" for file, name in sorted(allowed.keys() - used)]
+        for (file, name), (count, why) in sorted(allowed.items()):
+            lines = found.get((file, name), [])
+            if len(lines) != count:
+                where = f" (lines {', '.join(lines)})" if lines else ""
+                problems.append(f"src/app/{file} ({name}): {len(lines)} places{where}, listed are {count} for: {why}; "
+                                f"look at each: {advice}")
     return problems
 
 
