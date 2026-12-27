@@ -45,7 +45,8 @@ bool has_met(const Session& session, int empire) {
 
 std::string start_needs_player(const Options& options, const Session& session) {
     const std::string_view name = first_direct_switch(options);
-    if (options.headless || name.empty() || human_at_computer(session)) {
+    // Only a hot seat asks who sits there; any other save opens the map of its current player at once.
+    if (options.headless || name.empty() || !hotseat_game(session) || human_at_computer(session)) {
         return {};
     }
     return std::format(
