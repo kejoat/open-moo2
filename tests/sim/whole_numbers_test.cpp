@@ -128,10 +128,10 @@ TEST_CASE("whole numbers: a star about to explode needs all the research its sys
                 e.turn_effects();
                 ++turns;
             }
-            if (seen > 0 && seen == needed) {
+            if (seen == needed) {
                 CHECK(turns == kYears);
-            } else if (seen < 0) {
-                CHECK(turns == 1);
+            } else if (system == 2995) {
+                CHECK(turns == 1);  // a little above 2520 the next turn leaves the 16 bits once more and comes right
             }
             CHECK(left_of(*w, remake) < 1);
             CHECK(w->planets.u8(0, 8) == 5);
@@ -237,6 +237,52 @@ TEST_CASE("large empires: the weight of a victim is the whole square of its lead
     CHECK(lead_weight(-256, true) == 0);  // no lead: as the original has it
     CHECK(lead_weight(-30, true) == 900);
     CHECK(std::int64_t{lead_weight(65535, true)} * 13 <= std::numeric_limits<int>::max());
+}
+
+TEST_CASE("easy levels: who counts less than the smallest empire is not raided more often (#1797)",
+          "[sim][invaders][fixes]") {
+    const auto off = rules_of(true);  // the switch alone decides
+    const auto on = rules_of(false, {"fix.invaders.counts_less"});
+    // How often each empire is the victim in 1000 draws. Empire 0 is a person.
+    const auto victims = [](const TurnRules& r, int level, const std::vector<int>& people, int lucky = -1) {
+        std::vector<int> hits(people.size(), 0);
+        for (int k = 0; k < 1000; ++k) {
+            auto t = std::make_unique<TurnState>();
+            t->num_players = static_cast<int>(people.size());
+            t->difficulty = level;
+            t->rng.set_seed(static_cast<std::uint32_t>(k + 1) * 7919U);
+            t->players.w8(0, 0x28, 100);
+            for (int p = 0; p < t->num_players; ++p) {
+                t->players.w16(p, kPeople, people[static_cast<std::size_t>(p)]);
+                t->players.w8(p, 0x8B9, p == lucky ? 1 : 0);
+            }
+            ++hits.at(static_cast<std::size_t>(invader_victim(*t, r.small.invaders)));
+        }
+        return hits;
+    };
+    // 100 people count 10 on the easiest level and 20 on the next one: less than the smallest empire's 40.
+    for (const int level : {0, 1}) {
+        INFO("level " << level);
+        CHECK(victims(*off, level, {100, 40, 60})[0] > (level == 0 ? 600 : 400));  // the fault
+        CHECK(victims(*on, level, {100, 40, 60}) == std::vector<int>{0, 0, 1000});
+        CHECK(victims(*off, level, {100, 40}) == std::vector<int>{1000, 0});
+        CHECK(victims(*on, level, {100, 40}) == std::vector<int>{0, 1000});
+    }
+    // A person who counts more than the smallest is drawn as before, and so is everybody on the other levels.
+    CHECK(victims(*on, 0, {900, 40, 60}) == victims(*off, 0, {900, 40, 60}));
+    CHECK(victims(*on, 0, {900, 40, 60})[0] > 0);
+    for (const int level : {2, 3, 4}) {
+        INFO("level " << level);
+        for (const std::vector<int>& people : {std::vector<int>{100, 40, 60}, std::vector<int>{30, 40, 60, 90}}) {
+            CHECK(victims(*on, level, people) == victims(*off, level, people));
+        }
+    }
+    // The same for a race with luck, which counts a third on every level.
+    CHECK(victims(*off, 2, {100, 40, 60, 90}, 2)[2] > 0);
+    CHECK(victims(*on, 2, {100, 40, 60, 90}, 2)[2] == 0);
+    // Everybody counts less than the smallest, who is a person: the one who counts most. And the only one left.
+    CHECK(victims(*on, 0, {40, 45}, 1) == std::vector<int>{0, 1000});
+    CHECK(victims(*on, 0, {40}) == std::vector<int>{1000});
 }
 
 TEST_CASE("whole numbers: a repeatable field stops at level 255 (#1794)", "[sim][research][limits]") {

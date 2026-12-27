@@ -199,7 +199,21 @@ int invader_victim(TurnState& ts, const InvaderRules& r) {
             weakest = k;
         }
     }
-    if (empires.size() > 1) {
+    if (r.fix_counts_less && empires.size() > 1) {
+        // Whoever counts less than the smallest empire is spared as well, instead of weighing the square of what he
+        // lacks (#1797). When nobody is left, the one who counts most is the victim.
+        const std::size_t most = ix(static_cast<int>(std::ranges::max_element(weights) - weights.begin()));
+        const int counts_most = empires[most];
+        for (std::size_t k = empires.size(); k-- > 0;) {
+            if (k == weakest || weights[k] < least) {
+                empires.erase(empires.begin() + static_cast<std::ptrdiff_t>(k));
+                weights.erase(weights.begin() + static_cast<std::ptrdiff_t>(k));
+            }
+        }
+        if (empires.empty()) {
+            return counts_most;
+        }
+    } else if (empires.size() > 1) {
         empires.erase(empires.begin() + static_cast<std::ptrdiff_t>(weakest));
         weights.erase(weights.begin() + static_cast<std::ptrdiff_t>(weakest));
     } else {

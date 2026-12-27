@@ -794,6 +794,16 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Die zwei größten Schiffe, die die Invasoren schicken, können ihre Bomben nur nach vorn abwerfen, ihre "
      "kleineren in alle Richtungen. Behoben: Alle in alle Richtungen. Gilt für Schiffe, die ab dann gebaut werden. "
      "Ändert solche Kämpfe."},
+    {"fix.invaders.counts_less", F, false, true, "Easy levels: the invaders go for others first",
+     "Leichte Stufen: Die Invasoren greifen erst andere an",
+     "1.31: on the two easiest levels your people count only a tenth or a fifth when the invaders choose a victim, and "
+     "with the gift of luck a third, so that they come more seldom. But whoever then counts less than the smallest "
+     "empire is chosen more often than others. Fix: he is spared as long as somebody else counts more.",
+     "1.31: Auf den zwei leichtesten Stufen zählen deine Einwohner nur ein Zehntel oder ein Fünftel, wenn die "
+     "Invasoren "
+     "ein Opfer wählen, mit der Gabe des Glücks ein Drittel, damit sie seltener kommen. Wer dann aber weniger zählt "
+     "als das kleinste Reich, wird öfter gewählt als andere. Behoben: Er wird verschont, solange ein anderer mehr "
+     "zählt."},
     {"fix.invaders.home_fighters", F, false, true, "Fighters at the invaders' home",
      "Jäger in der Heimat der Invasoren",
      "1.31: the invaders' medium ships carry fighters when they attack, but none when they defend their home. Fix: "
