@@ -1703,7 +1703,8 @@ BoxPass GalaxyMapScreen::pass_for(const InputEvent& event) {
         walk_owner_ = shown != view_.fleets.end() ? std::optional<sim::PlayerId>{shown->owner} : std::nullopt;
     }
     if (event.type == InputEvent::Type::key_down) {
-        const bool letter = event.key == Key::character && (event.character == 'g' || original_keys_);
+        const bool own = event.character == 'g' || (event.character == 'd' && design_handler_);
+        const bool letter = event.key == Key::character && (own || original_keys_);
         const bool function = event.key == Key::function && original_keys_;
         if (letter) {
             return event.character == 't' ? BoxPass::close : BoxPass::hide;
