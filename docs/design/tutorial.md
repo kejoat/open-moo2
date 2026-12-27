@@ -204,7 +204,7 @@ file that has these lines is read without a warning, and they do nothing.
 ## Tests
 
 `tests/campaign/reader_test.cpp` (the guide in the format, the tutorial's files without a warning), `tests/app/campaign_guide_data_test.cpp` (with the player's data: played by its
-guide to both endings, twice the same, no file written; what reacts), `tests/app/campaign_guide_faults_data_test.cpp` (every fault once found in the guide; the pointer in the battle), `tests/save/campaign_ships_test.cpp` (`remove_ships`), `tests/ui/tutorial_layer_test.cpp` and
+guide to both endings, twice the same, no file written; what reacts), `tests/app/campaign_guide_faults_data_test.cpp` (every fault once found in the guide; the pointer in the battle), `tests/app/tutorial_places_data_test.cpp` (measured in the pictures at three sizes: frames, glows, the ground combat, what the words say), `tests/save/campaign_ships_test.cpp` (`remove_ships`), `tests/ui/tutorial_layer_test.cpp` and
 `tests/ui/tutorial_marks_test.cpp` (the box and the marks), `tests/app/tutorial_offer_test.cpp` (the question). To look at it: a headless run with
 `--campaign data/campaigns/tutorial --guide-play 150` (`--guide-choice 1` = bombard) tells in its log at which tick every box stands.
 
