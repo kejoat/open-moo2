@@ -441,16 +441,24 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    opt.combat.ship_initiative: Ship initiative
 ##  * opt.combat.special_destroys_with_initiative: Destroying specials with ship initiative
 ##  * opt.events.come_again: Events can come again
+##    opt.galaxy.abundant_planets: Planets in abundance
+##    opt.galaxy.abundant_space_monsters: Space monsters in abundance
+##    opt.galaxy.abundant_specials: Special finds in abundance
 ##    opt.galaxy.closer_homes: Closer home systems
 ##    opt.galaxy.double_stars: Twice the stars
 ##    opt.galaxy.farther_homes: Home systems farther apart
 ##    opt.galaxy.fewer_planets: Fewer planets
+##    opt.galaxy.fewer_space_monsters: Fewer space monsters
 ##    opt.galaxy.fewer_specials: Fewer special finds
 ##    opt.galaxy.five_planet_homes: Five planets at home
 ##    opt.galaxy.friendlier_climates: Friendlier climates
 ##    opt.galaxy.half_more_stars: One and a half times the stars
+##    opt.galaxy.half_stars: Half the stars
 ##    opt.galaxy.harsher_climates: Harsher climates
 ##    opt.galaxy.larger_planets: Larger planets
+##    opt.galaxy.lots_of_planets: Lots of planets
+##    opt.galaxy.lots_of_space_monsters: Lots of space monsters
+##    opt.galaxy.lots_of_specials: Lots of special finds
 ##    opt.galaxy.more_planets: More planets
 ##    opt.galaxy.more_space_monsters: More space monsters
 ##    opt.galaxy.more_specials: More special finds
@@ -461,6 +469,10 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    opt.galaxy.no_splinter_worlds: No splinter worlds
 ##    opt.galaxy.no_wormholes: No wormholes
 ##    opt.galaxy.poorer_minerals: Poorer minerals
+##    opt.galaxy.quarter_more_stars: One and a quarter times the stars
+##    opt.galaxy.rare_planets: Few planets
+##    opt.galaxy.rare_space_monsters: Space monsters rare
+##    opt.galaxy.rare_specials: Special finds rare
 ##    opt.galaxy.rich_neighbour_planet: Stronger neighbour planet
 ##    opt.galaxy.richer_home_systems: Richer home systems
 ##    opt.galaxy.richer_minerals: Richer minerals
@@ -469,7 +481,12 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    opt.galaxy.shape_32_9: Galaxy for 32:9
 ##    opt.galaxy.smaller_planets: Smaller planets
 ##    opt.galaxy.star_cluster: Dense star cluster
+##    opt.galaxy.three_quarter_stars: Three quarters of the stars
+##    opt.galaxy.three_quarters_more_stars: One and three quarter times the stars
 ##    opt.galaxy.triple_stars: Three times the stars
+##    opt.galaxy.very_rare_planets: Very few planets
+##    opt.galaxy.very_rare_space_monsters: Space monsters very rare
+##    opt.galaxy.very_rare_specials: Special finds very rare
 ##    opt.newgame.post_warp_start: Start with more technologies
 ##  * opt.newgame.room_for_ships: Room for more ships in large games
 ##    opt.research.dearer_late_fields: Dearer late technologies

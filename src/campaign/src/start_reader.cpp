@@ -320,7 +320,8 @@ void StartReader::rules(const JsonValue& v, StartRules& out) const {
         } else if (def == nullptr || !sim::selectable_in(*def, sim::RuleMode::remake)) {
             tell_(item.line, std::format("\"open\": there is no rule option {} to choose", name),
                   std::format("\"open\": Eine Regel {} steht nicht zur Auswahl", name));
-        } else if (!sim::has_rule_line(*def) && !sim::earlier_shape(id)) {  // that one opens the shape as before
+        } else if (!sim::has_rule_line(*def) && sim::galaxy_setting_of(id) == nullptr) {
+            // A step of a setting of the galaxy opens the whole setting.
             // Nobody could reach it: it is a further way of a rule and stands in the window by the first one.
             tell_(item.line,
                   std::format("\"open\": the rule option {} has no line of its own in the rules window", name),

@@ -17,20 +17,19 @@
 namespace openmoo2::ui {
 namespace {
 
-// Places of the rows, steps, buttons and help text.
+// Places of the rows, values, buttons and help text.
 constexpr std::int32_t kNameX = 58;
-constexpr std::int32_t kStepX = 232;
-constexpr std::int32_t kStepsWidth = 366;  // a row's steps share it: three as wide as 122 pixels, four narrower
+constexpr std::int32_t kRowRight = 596;
 constexpr std::int32_t kRowTop = 56;
-constexpr std::int32_t kRowPitch = 26;
+constexpr std::int32_t kRowPitch = 23;
 constexpr std::int32_t kRowHeight = 18;
-constexpr std::int32_t kLabelOffset = 20;
+constexpr std::int32_t kDotStep = 4;  // of the dots between a name and its value, as in the Rules window
 constexpr std::int32_t kHelpTop = 343;
 constexpr std::int32_t kHelpPitch = 13;
 constexpr std::int32_t kHelpWidth = 528;
 constexpr std::size_t kHelpLines = 6;
 constexpr render::Size kArrow{kScrollArrowHeight, kScrollBarWidth};  // the scroll bar's, lying
-constexpr std::int32_t kNumberWidth = 34;                            // between the arrows
+constexpr std::int32_t kValueWidth = 106;                            // between the arrows
 constexpr render::Point kNameBarAt{131, 0};
 constexpr render::Point kTitleAt{321, 15};
 
@@ -56,20 +55,20 @@ PixelImage lying(const PixelImage& upright) {
 
 }  // namespace
 
-// Rectangles of a setting's row, a step and a button.
+// Rectangles of a row, its value, its arrows and a button.
 render::Rect galaxy_row_rect(std::size_t setting) noexcept {
-    return {kNameX - 2, kRowTop + static_cast<std::int32_t>(setting) * kRowPitch, kStepX + kStepsWidth - kNameX,
-            kRowHeight};
+    return {kNameX - 2, kRowTop + static_cast<std::int32_t>(setting) * kRowPitch, kRowRight - (kNameX - 2), kRowHeight};
 }
-render::Rect galaxy_step_rect(std::size_t setting, std::size_t step) noexcept {
-    const auto count = static_cast<std::int32_t>(std::max<std::size_t>(sim::galaxy_settings()[setting].count, 3));
-    const std::int32_t pitch = kStepsWidth / count;
-    return {kStepX - 2 + static_cast<std::int32_t>(step) * pitch,
-            kRowTop + static_cast<std::int32_t>(setting) * kRowPitch, pitch - 4, kRowHeight};
+render::Rect galaxy_row_arrow_rect(std::size_t setting, std::size_t index) noexcept {
+    const std::int32_t right = kRowRight - kArrow.w;
+    return {index == 0 ? right - kValueWidth - kArrow.w : right, galaxy_row_rect(setting).y + 1, kArrow.w, kArrow.h};
+}
+render::Rect galaxy_value_rect(std::size_t setting) noexcept {
+    const render::Rect row = galaxy_row_rect(setting);
+    return {kRowRight - kArrow.w - kValueWidth, row.y, kValueWidth, row.h};
 }
 render::Rect galaxy_arrow_rect(std::size_t index) noexcept {
-    const render::Rect row = galaxy_row_rect(sim::galaxy_settings().size());
-    return {kStepX + (index == 0 ? 0 : kArrow.w + kNumberWidth), row.y + 1, kArrow.w, kArrow.h};
+    return galaxy_row_arrow_rect(sim::galaxy_settings().size(), index);
 }
 render::Rect galaxy_button_rect(std::size_t index) noexcept {
     // Where the Rules window has the same ones; Rules stands in the place of its button Galaxy.
@@ -106,15 +105,28 @@ void GalaxySettingsScreen::offer_rules(Accept rules, Bilingual leave_word,
     buttons_.enable(kRulesAt, rules_ != nullptr);
 }
 
-// Chooses a step of one setting.
+// Chooses a step of one setting, unless the setting is idle.
 void GalaxySettingsScreen::set_step(std::size_t setting, std::size_t step) {
     const auto settings = sim::galaxy_settings();
-    if (setting < settings.size() && step < settings[setting].count) {
+    if (setting < settings.size()) {
+        cursor_ = setting;
+    }
+    if (setting < settings.size() && step < settings[setting].count &&
+        !sim::galaxy_setting_idle(settings[setting], enabled_)) {
         sim::set_galaxy_setting(enabled_, settings[setting], step);
         OPENMOO2_LOG_DEBUG("ui", "galaxy settings: setting {} step {}", setting, step);
-        cursor_ = setting;
         fit_empires();
     }
+}
+
+// One step on (+1) or back (-1), which ends at the first and the last one.
+void GalaxySettingsScreen::step_by(std::size_t setting, int by) {
+    set_step(setting, sim::next_galaxy_step(sim::galaxy_settings()[setting], enabled_, by, false, open_));
+}
+
+// The next step, after the last one the first.
+void GalaxySettingsScreen::next_step(std::size_t setting) {
+    set_step(setting, sim::next_galaxy_step(sim::galaxy_settings()[setting], enabled_, 1, true, open_));
 }
 
 // The number of empires as one more row.
@@ -220,18 +232,31 @@ void GalaxySettingsScreen::reset() {
     fit_empires();
 }
 
-// The step or row under a point.
-std::optional<GalaxySettingsScreen::Place> GalaxySettingsScreen::place_at(render::Point p) const noexcept {
-    for (std::size_t s = 0; s < sim::galaxy_settings().size(); ++s) {
-        for (std::size_t k = 0; k < sim::galaxy_settings()[s].count; ++k) {
-            if (galaxy_step_rect(s, k).contains(p)) {
-                return Place{s, k};
-            }
-        }
-    }
-    return std::nullopt;
+// Whether a setting has a step in this direction: 0 back, 1 on. An idle one has none.
+bool GalaxySettingsScreen::goes_on(std::size_t setting, std::size_t direction) const {
+    const sim::GalaxySetting& s = sim::galaxy_settings()[setting];
+    return !sim::galaxy_setting_idle(s, enabled_) &&
+           sim::next_galaxy_step(s, enabled_, direction == 0 ? -1 : 1, false, open_) !=
+               sim::galaxy_setting_step(s, enabled_);
 }
 
+// What a click there does: an arrow steps, the rest of the row takes the next step; nothing on an idle row and where
+// an arrow is missing.
+std::optional<GalaxySettingsScreen::Place> GalaxySettingsScreen::place_at(render::Point p) const {
+    const auto row = row_at(p);
+    if (!row || *row >= sim::galaxy_settings().size() ||
+        sim::galaxy_setting_idle(sim::galaxy_settings()[*row], enabled_)) {
+        return std::nullopt;
+    }
+    for (std::size_t i = 0; i < 2; ++i) {
+        if (galaxy_row_arrow_rect(*row, i).contains(p)) {
+            return goes_on(*row, i) ? std::optional{Place{*row, i == 0 ? -1 : 1}} : std::nullopt;
+        }
+    }
+    return Place{*row, 0};
+}
+
+// The row under a point.
 std::optional<std::size_t> GalaxySettingsScreen::row_at(render::Point p) const noexcept {
     for (std::size_t s = 0; s < rows(); ++s) {
         if (galaxy_row_rect(s).contains(p)) {
@@ -285,7 +310,6 @@ Transition GalaxySettingsScreen::key(const InputEvent& e) {
         step_empires(e.key == Key::left ? -1 : 1);
         return Transition::stay();
     }
-    const std::size_t step = empires ? 0 : sim::galaxy_setting_step(settings[cursor_], enabled_);
     switch (e.key) {
         case Key::escape:
             OPENMOO2_LOG_DEBUG("ui", "galaxy settings: left by escape");
@@ -299,13 +323,13 @@ Transition GalaxySettingsScreen::key(const InputEvent& e) {
             cursor_ = std::min(cursor_ + 1, rows() - 1);
             break;
         case Key::left:
-            set_step(cursor_, step == 0 ? 0 : step - 1);
+            step_by(cursor_, -1);
             break;
         case Key::right:
-            set_step(cursor_, std::min(step + 1, settings[cursor_].count - 1));
+            step_by(cursor_, 1);
             break;
         case Key::space:
-            set_step(cursor_, (step + 1) % settings[cursor_].count);
+            next_step(cursor_);
             break;
         case Key::home:
             reset();
@@ -366,11 +390,24 @@ Transition GalaxySettingsScreen::answer(const InputEvent& e) {
         if (const auto row = row_at(e.pos)) {
             cursor_ = *row;
         }
-    } else if (e.type == InputEvent::Type::mouse_wheel && room_ && row_at(e.pos) == sim::galaxy_settings().size()) {
-        step_empires(e.wheel > 0 ? 1 : -1);
+    } else if (e.type == InputEvent::Type::mouse_wheel) {
+        // Over a row: one step on or back.
+        if (const auto row = row_at(e.pos); row && e.wheel != 0) {
+            const int by = e.wheel > 0 ? 1 : -1;
+            cursor_ = *row;
+            if (*row < sim::galaxy_settings().size()) {
+                step_by(*row, by);
+            } else {
+                step_empires(by);
+            }
+        }
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
         if (const auto place = place_at(e.pos)) {
-            set_step(place->setting, place->step);
+            if (place->by == 0) {
+                next_step(place->setting);
+            } else {
+                step_by(place->setting, place->by);
+            }
         } else if (const auto row = row_at(e.pos)) {
             cursor_ = *row;
         }
@@ -394,12 +431,47 @@ ClickSound GalaxySettingsScreen::click_sound(render::Point at) const {
     return place_at(at) ? ClickSound::field : ClickSound::none;
 }
 
-// The row of the number of empires: arrow, number, arrow, and how many have room.
+// Dots from the end of a name to the left arrow, then the value in the middle between the arrows.
+void GalaxySettingsScreen::draw_value(NativePainter& painter, const TextLook& look, std::size_t row, std::int32_t from,
+                                      std::string_view value) const {
+    const std::int32_t y = galaxy_row_rect(row).y + 2;
+    for (std::int32_t x = from + 2; x + kDotStep + 2 < galaxy_row_arrow_rect(row, 0).x; x += kDotStep) {
+        painter.text(look, {x, y}, ".");
+    }
+    const render::Rect at = galaxy_value_rect(row);
+    painter.text(look, {at.x + at.w / 2, y}, value, TextPlace::centre);
+}
+
+// A setting: name, dots and the chosen step between its arrows; all of it dark while the setting is idle.
+void GalaxySettingsScreen::draw_setting(NativePainter& painter, std::size_t row) const {
+    const ConsoleArt& art = *art_;
+    const bool de = language_ == Language::german;
+    const sim::GalaxySetting& s = sim::galaxy_settings()[row];
+    const std::size_t shown = sim::galaxy_setting_shown(s, enabled_);
+    const bool idle = sim::galaxy_setting_idle(s, enabled_);
+    // As in the Rules window: a value of the player's own is bright, so is the row that is explained below.
+    const TextLook look =
+        idle ? rules_dark_look(art.palette) : rules_option_look(art.palette, shown != s.original(), row == cursor_);
+    const std::int32_t y = galaxy_row_rect(row).y + 2;
+    const std::int32_t end = kNameX + painter.text(look, {kNameX, y}, de ? s.name_de : s.name_en);
+    draw_value(painter, look, row, end, de ? s.steps[shown].name_de : s.steps[shown].name_en);
+    NativePainter arrows(painter.surface(), art.scroll.palette, art.fonts.get());
+    for (std::size_t i = 0; i < 2; ++i) {
+        if (goes_on(row, i)) {  // no arrow at the end
+            const render::Rect at = galaxy_row_arrow_rect(row, i);
+            arrows.lamp(lying(art.scroll.arrows[i][0]), {at.x, at.y});
+        }
+    }
+}
+
+// The row of the number of empires: how many have room, and the number between its arrows.
 void GalaxySettingsScreen::draw_empires(NativePainter& painter) const {
     const ConsoleArt& art = *art_;
     const std::size_t row = sim::galaxy_settings().size();
     const std::int32_t y = galaxy_row_rect(row).y + 2;
-    painter.text(rules_option_look(art.palette, true, row == cursor_), {kNameX, y}, kEmpireTitle.in(language_));
+    const TextLook look = rules_option_look(art.palette, false, row == cursor_);
+    const std::string name = std::format("{} ({})", kEmpireTitle.in(language_), empire_room_words(*room_, language_));
+    const std::int32_t end = kNameX + painter.text(look, {kNameX, y}, name);
     NativePainter arrows(painter.surface(), art.scroll.palette, art.fonts.get());
     for (std::size_t i = 0; i < 2; ++i) {
         const render::Rect at = galaxy_arrow_rect(i);
@@ -407,11 +479,7 @@ void GalaxySettingsScreen::draw_empires(NativePainter& painter) const {
             arrows.lamp(lying(art.scroll.arrows[i][buttons_.held() == kArrowsAt + i ? 1 : 0]), {at.x, at.y});
         }
     }
-    painter.text(rules_option_look(art.palette, true, false), {galaxy_arrow_rect(1).x - kNumberWidth / 2, y},
-                 empire_number(*room_), TextPlace::centre);
-    const render::Rect last = galaxy_arrow_rect(1);
-    painter.text(rules_option_look(art.palette, false, false), {last.x + last.w + 12, y},
-                 empire_room_words(*room_, language_));
+    draw_value(painter, look, row, end, empire_number(*room_));
 }
 
 // Draws the rows, the help of the marked one and the buttons.
@@ -433,17 +501,8 @@ void GalaxySettingsScreen::draw(Surface& surface) {
     painter.text(title, kTitleAt, kTitle.in(language_), TextPlace::centre);
     const bool de = language_ == Language::german;
     const auto settings = sim::galaxy_settings();
-    for (std::size_t s = 0; s < settings.size(); ++s) {
-        const std::int32_t y = galaxy_row_rect(s).y + 2;
-        painter.text(rules_option_look(art.palette, true, s == cursor_), {kNameX, y},
-                     de ? settings[s].name_de : settings[s].name_en);
-        const std::size_t chosen = sim::galaxy_setting_step(settings[s], enabled_);
-        for (std::size_t k = 0; k < settings[s].count; ++k) {
-            const render::Point box{galaxy_step_rect(s, k).x + 2, y};
-            painter.image(art.boxes[k == chosen ? 1 : 0], box);
-            painter.text(rules_option_look(art.palette, k == chosen, false), {box.x + kLabelOffset, y},
-                         de ? settings[s].steps[k].name_de : settings[s].steps[k].name_en);
-        }
+    for (std::size_t row = 0; row < settings.size(); ++row) {
+        draw_setting(painter, row);
     }
     if (room_) {
         draw_empires(painter);
@@ -458,8 +517,10 @@ void GalaxySettingsScreen::draw(Surface& surface) {
     std::string words{empires ? kEmpireHelp.in(language_) : (de ? shown.help_de : shown.help_en)};
     const bool shape = !empires && &shown == sim::galaxy_setting_of(sim::shape_option(sim::GalaxyShape::wide_16_9));
     const bool stars = !empires && &shown == sim::galaxy_setting_of("opt.galaxy.double_stars");
+    const bool idle = !empires && sim::galaxy_setting_idle(shown, enabled_);
     for (const std::string& about :
-         {shape ? shape_note() : std::string{}, shape || stars ? full_note() : std::string{}}) {
+         {idle ? std::string{kGalaxyIdle.in(language_)} : std::string{}, shape ? shape_note() : std::string{},
+          shape || stars ? full_note() : std::string{}}) {
         words += about.empty() ? about : ' ' + about;
     }
     const auto lines = painter.wrap(text, words, kHelpWidth);

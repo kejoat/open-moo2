@@ -320,7 +320,7 @@ TEST_CASE("options screen: the last choice of stars counts for the room (#647)",
     ui::NewGameOptionsScreen screen(options_art(), nullptr);
     const auto room = std::make_shared<sim::EmpireRoom>();
     sim::GalaxyOptions stars;
-    stars.star_step = 1;
+    stars.stars_percent = 150;
     screen.offer_more_empires(room, stars, Language::german);
     for (int i = 0; i < 3; ++i) {
         screen.handle(click_down({325, 155}));  // the smallest galaxy
@@ -1271,7 +1271,7 @@ TEST_CASE("options screen: another language and other stars, chosen with F10, co
     ui::Surface surface;
     screen.handle(mouse(ui::InputEvent::Type::mouse_move, {5, 5}));
     CHECK(screen.tooltip(size) == "Hier haben nur 8 Reiche Platz, darum sind es jetzt 8 statt 13.");
-    now.second.star_step = 1;
+    now.second.stars_percent = 150;
     screen.handle(mouse(ui::InputEvent::Type::mouse_move, {5, 5}));
     CHECK(screen.state().settings.players == 13);
     CHECK(screen.tooltip(size).empty());

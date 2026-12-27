@@ -7,6 +7,8 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 
+#include "openmoo2/sim/galaxy_settings.hpp"
+
 using namespace openmoo2;
 using namespace openmoo2::sim;
 
@@ -417,6 +419,49 @@ TEST_CASE("rule options: validation", "[sim][rules]") {
 TEST_CASE("rule options: modified rules", "[sim][rules]") {
     CHECK_FALSE(rules_modified({}));
     CHECK(rules_modified({"fix.area.a"}));
+}
+
+TEST_CASE("rule options: a setting of the galaxy is one line, its old steps keep their meaning (#1693 to #1698)",
+          "[options]") {
+    const auto reg = rule_option_registry();
+    for (const GalaxySetting& s : galaxy_settings()) {
+        INFO(s.name_en);
+        int lines = 0;
+        for (std::size_t k = 0; k < s.count; ++k) {
+            CHECK_FALSE(s.steps.at(k).name_en.empty());
+            CHECK_FALSE(s.steps.at(k).name_de.empty());
+            if (k == s.original()) {
+                continue;
+            }
+            const RuleOptionDef* const def = find_rule_option(reg, s.steps.at(k).id);
+            REQUIRE(def != nullptr);
+            CHECK(def->implemented);
+            CHECK_FALSE(def->recommended);  // in no preset
+            CHECK_FALSE(available_in(*def, RuleMode::classic));
+            CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {std::string{def->id}}));
+            lines += has_rule_line(*def) ? 1 : 0;
+        }
+        CHECK(lines == 1);
+        for (const auto& text : {s.name_en, s.name_de, s.help_en, s.help_de, s.line_en, s.line_de}) {
+            CHECK_FALSE(text.empty());
+        }
+    }
+    // What settings, saves, recordings, campaigns and mods of before may name.
+    const auto step = [](std::string_view id) {
+        const GalaxySetting& s = *galaxy_setting_of(id);
+        return s.steps.at(galaxy_setting_step(s, {std::string{id}})).name_en;
+    };
+    CHECK(step("opt.galaxy.fewer_planets") == "fewer");
+    CHECK(step("opt.galaxy.more_planets") == "more");
+    CHECK(step("opt.galaxy.fewer_specials") == "fewer");
+    CHECK(step("opt.galaxy.more_specials") == "more");
+    CHECK(step("opt.galaxy.more_space_monsters") == "more");
+    CHECK(step("opt.galaxy.no_space_monsters") == "on");
+    CHECK(step("opt.galaxy.half_more_stars") == "1.5");
+    CHECK(step("opt.galaxy.double_stars") == "2");
+    CHECK(step("opt.galaxy.triple_stars") == "3");
+    CHECK(step("opt.galaxy.wide") == "16:9");
+    CHECK(step("opt.galaxy.wide_32_9") == "32:9");
 }
 
 TEST_CASE("rule options: a rule with three ways is one choice (#756)", "[options]") {

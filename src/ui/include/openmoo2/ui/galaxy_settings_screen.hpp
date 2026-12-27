@@ -4,7 +4,8 @@
 // The Remake's window for the stepped settings of the map generator (issue #169,
 // docs/design/map-generator-options.md). It and the Rules window are two views of one choice (#1690): the button Rules
 // leads there with everything that was changed, Accept and Cancel count for both. One row per setting with its
-// steps; the choice is a list of rule option ids. Drawn like the Rules window (the console look, ui/native_look.hpp).
+// name and the chosen step between two arrows at the right (#1693 to #1698); the choice is a list of rule option ids.
+// Drawn like the Rules window (the console look, ui/native_look.hpp).
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -42,8 +43,8 @@ public:
     [[nodiscard]] FrameRows frame_rows() const noexcept override { return kNamePlateRows; }
     [[nodiscard]] const std::vector<std::string>& enabled() const noexcept { return enabled_; }
     [[nodiscard]] std::size_t cursor() const noexcept { return cursor_; }
-    void set_step(std::size_t setting, std::size_t step);
-    void reset();  // every setting as in the original
+    void set_step(std::size_t setting, std::size_t step);  // nothing while the setting is idle
+    void reset();                                          // every setting as in the original
     // A new game (#647): one more row, the number of empires, whose end follows the settings above it. `size` = the
     // galaxy's; ACCEPT hands the number to `keep` first.
     void offer_empires(const sim::EmpireRoom& room, std::uint8_t size,
@@ -59,6 +60,8 @@ public:
     [[nodiscard]] Language language() const noexcept { return language_; }
     // How large the galaxy gets with the tables of the game (#1430); without it the window names no number of stars.
     void follow_dimensions(sim::DimensionsOf of) { dimensions_ = std::move(of); }
+    // Before a campaign: which steps may be chosen, by their ids (RulesScreen::set_open). The others are stepped over.
+    void set_open(std::function<bool(std::string_view id)> open) { open_ = std::move(open); }
     // The number of stars: "110 stars", or of all four sizes where none is chosen yet (the settings).
     [[nodiscard]] std::string stars_words() const;
     // Behind the text about the shape: what a 32:9 galaxy is like. Empty = nothing.
@@ -70,9 +73,12 @@ public:
 private:
     struct Place {
         std::size_t setting = 0;
-        std::size_t step = 0;
+        int by = 0;  // one step on or back; 0 = the next one, after the last the first
     };
-    [[nodiscard]] std::optional<Place> place_at(render::Point p) const noexcept;
+    void step_by(std::size_t setting, int by);
+    void next_step(std::size_t setting);
+    [[nodiscard]] bool goes_on(std::size_t setting, std::size_t direction) const;
+    [[nodiscard]] std::optional<Place> place_at(render::Point p) const;
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point p) const noexcept;
     Transition answer(const InputEvent& event);
     Transition key(const InputEvent& event);
@@ -88,6 +94,9 @@ private:
     void fit_empires();  // after a change of the galaxy
     [[nodiscard]] std::size_t rows() const noexcept;
     [[nodiscard]] std::vector<sim::GalaxyDimensions> galaxies() const;  // of the chosen size, or of all four
+    void draw_value(NativePainter& painter, const TextLook& look, std::size_t row, std::int32_t from,
+                    std::string_view value) const;
+    void draw_setting(NativePainter& painter, std::size_t row) const;
     void draw_empires(NativePainter& painter) const;
 
     std::shared_ptr<const ConsoleArt> art_;
@@ -96,8 +105,9 @@ private:
     LiveLanguage language_{};  // unless language_now_ says it
     std::function<Language()> language_now_{};
     sim::DimensionsOf dimensions_{};
-    std::size_t cursor_ = 0;  // the setting that is explained
-    ButtonRow buttons_;       // left, original, accept, rules; with the number of empires its two arrows
+    std::function<bool(std::string_view)> open_{};  // unset = every step
+    std::size_t cursor_ = 0;                        // the setting that is explained
+    ButtonRow buttons_;  // left, original, accept, rules; with the number of empires its two arrows
     FrameSides sides_;
     std::optional<sim::EmpireRoom> room_{};
     std::uint8_t size_ = 0;  // with room_
@@ -109,7 +119,8 @@ private:
 
 // Layout (screen pixels), shared by the screen and the tests.
 [[nodiscard]] render::Rect galaxy_row_rect(std::size_t setting) noexcept;
-[[nodiscard]] render::Rect galaxy_step_rect(std::size_t setting, std::size_t step) noexcept;
+[[nodiscard]] render::Rect galaxy_row_arrow_rect(std::size_t setting, std::size_t index) noexcept;  // 0 back, 1 on
+[[nodiscard]] render::Rect galaxy_value_rect(std::size_t setting) noexcept;                         // between them
 [[nodiscard]] render::Rect galaxy_button_rect(std::size_t index) noexcept;  // 0 left, 1 original, 2 accept, 3 rules
 // The arrows of the number of empires: 0 fewer, 1 more. Its row is the one after the last setting.
 [[nodiscard]] render::Rect galaxy_arrow_rect(std::size_t index) noexcept;

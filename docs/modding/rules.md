@@ -36,7 +36,7 @@ both. The check tells you the other name.
 - **The computer players** use your numbers, too, but judge weapons and buildings partly by fixed values of their own. They may never build a weapon you
   made strong.
 - **Numbers of the galaxy** (`galaxy`, `newgame`) only count when the galaxy is made. If no galaxy can be made of them, the new game says so, and the log
-  names the table. `galaxy.size`: 1 to 72 stars, a map of at most 1518 x 1200, a scale of 10 to 30. With few stars on a large map, "Number of stars"
+  names the table. `galaxy.size`: 1 to 72 stars, a map of at most 1518 x 1200, a scale of 10 to 30. With few stars on a large map, "Stars (factor)"
   and the widest shapes together can still ask for a map that is too wide.
 - **Rule options** (the Rules window before a new game) work on top of your numbers.
 - Try a new mod for some turns. The limits keep the game from breaking, not from becoming dull.
