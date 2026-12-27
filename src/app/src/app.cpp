@@ -1261,6 +1261,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     }
     take_over_settings(session);
     if (hotseat_game(session)) {
+        remember_loaded_state(session, load_path);  // who only looks and leaves writes nothing (#1451)
         return open_next_player(session, options.load);
     }
     restore_waiting_windows(session);

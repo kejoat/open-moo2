@@ -14,6 +14,7 @@
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/run_turns.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/scouts.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/app/turn_reports.hpp"
@@ -278,6 +279,25 @@ std::string map_fault(Session& session, const std::shared_ptr<const save::SaveFi
     return map ? std::string{} : map.error();
 }
 
+// What the program does by itself with a game that was only loaded, until somebody plays: to sit down, to be told the
+// news and to be the last one are no moves, and the file brings all of it again. So leaving still writes nothing
+// (#1451).
+class MereLook {
+public:
+    explicit MereLook(Session& session) : session_(session), untouched_(nothing_played(session)) {}
+    // The state now counts as the loaded one, if nothing had been played before.
+    void goes_on() const {
+        if (untouched_) {
+            const std::filesystem::path file = session_.own_files->loaded_from;
+            remember_loaded_state(session_, file);
+        }
+    }
+
+private:
+    Session& session_;
+    bool untouched_;
+};
+
 }  // namespace
 
 // A human sits down: stores the last one's view, shows this one's, runs what the turn kept for him, opens the map.
@@ -287,6 +307,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
     if (!session.save || empire >= session.save->players.size()) {
         return Unexpected<std::string>{std::format("player {} is not in the game", empire)};
     }
+    const MereLook look(session);
     look_for_missing_file(session);
     // The news of the turn are told, and marked as told, below: not without their texts (#541).
     if (const std::string error = check_report_data(session); !error.empty()) {
@@ -338,6 +359,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
         if (auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(map->get()); galaxy != nullptr && hotseat_game(session)) {
             show_done_banners(session, *galaxy);
         }
+        look.goes_on();
     }
     return map;
 }
@@ -356,6 +378,7 @@ void leave_seat(Session& session) {
 // One human left: a game of one from here on, with the council and everything else of it.
 Expected<std::unique_ptr<ui::Screen>, std::string> go_on_alone(Session& session, std::uint16_t empire,
                                                                const std::string& name) {
+    const MereLook look(session);
     auto next = std::make_shared<save::SaveFile>(*session.save);
     save::set_game_mode(*next, save::GameMode::single);
     const auto before = std::exchange(session.save, std::move(next));
@@ -364,6 +387,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> go_on_alone(Session& session,
         session.save = before;  // still a game for several: the call to him can be tried again
         return map;
     }
+    look.goes_on();
     OPENMOO2_LOG_INFO("app", "one human is left: the game goes on with one player");
     return map;
 }
@@ -421,8 +445,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_next_player(Session& ses
     const std::vector<save::Seat> seats = save::living_seats(*session.save);
     const bool remake = session.game_mode == save::SidecarMode::modern;
     SeatMemory& memory = seats_of(session);
-    if (remake) {
+    if (remake && !session.loaded_windows.empty()) {
+        const MereLook look(session);
         take_loaded_fallen(session);
+        look.goes_on();
     }
     for (const std::uint16_t empire : std::exchange(memory.before_turn, {})) {
         if (remake && std::ranges::find(seats, empire, &save::Seat::empire) == seats.end()) {
