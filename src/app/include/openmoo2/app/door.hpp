@@ -117,6 +117,8 @@ struct Answer {
         refused,         // an order: `result` has the reason
         not_now,         // he does not sit at the game
         not_understood,  // no such order, empire or state
+        out_of_step,     // the number does not follow the last one here: this computer was started anew, or he counts
+                         // wrongly; he has to sit down with number 1
     };
     std::uint32_t number = 0;
     Code code = Code::ok;
@@ -125,6 +127,8 @@ struct Answer {
     bool all_done = false;             // Done: he was the last one
     std::vector<std::uint8_t> copy{};  // his new copy as a Remake save; empty = nothing has changed
     std::optional<SeatNews> news{};    // Sit
+    bool first_time = false;  // Sit: this computer has not seen him since it was started. What his program remembers by
+                              // numbers may be of a later state of the game: his lines come with the copy
     std::optional<TalkOffer> talk{};
 };
 
@@ -204,11 +208,18 @@ public:
     [[nodiscard]] sim::TurnHooks hooks(const sim::TurnHooks& here);
 
 private:
+    // What one person can ask for in a turn, far more than anybody plays: the plan has 2000 orders, and the screens
+    // note something every time one opens. Sitting down and the end of the turn always go through.
+    static constexpr int kMostRequests = 10000, kMostOrders = 2000;
+    // Lines of each kind in OwnLines, more than the largest game can have.
+    static constexpr std::size_t kMostOwnLines = 8192;
     struct Chair {
         AskPerson ask{};
-        std::uint32_t last = 0;  // the request answered last, and its answer
+        int requests = 0, orders = 0;  // in this turn
+        std::uint32_t last = 0;        // the request answered last, and its answer
         Answer last_answer{};
         save::SaveFile copy{};  // as he has it now
+        bool seen = false;      // he has sat here since this computer was started
         std::optional<SeatNews> news{};
         std::map<std::uint32_t, UndoHistory::Point> points{};  // the game after his requests, as far as he can go back
     };
@@ -216,8 +227,9 @@ private:
     [[nodiscard]] Answer order(Chair& chair, sim::PlayerId empire, const std::string& text, bool preview);
     [[nodiscard]] Answer talk(sim::PlayerId empire, std::uint8_t other);
     [[nodiscard]] Answer mark(sim::PlayerId empire, const ScreenMark& mark);
-    void keep(sim::PlayerId empire, const OwnLines& own);
-    [[nodiscard]] Answer done(sim::PlayerId empire, const OwnLines& own);
+    // False when it is more than any game has; then nothing is taken.
+    [[nodiscard]] bool keep(sim::PlayerId empire, const OwnLines& own);
+    [[nodiscard]] Answer done(Chair& chair, sim::PlayerId empire, const OwnLines& own);
     [[nodiscard]] Answer dispatch(Chair& chair, sim::PlayerId empire, const Request& request);
     // Makes his copy anew and puts it into the answer.
     void send_copy(Chair& chair, sim::PlayerId empire, Answer& answer, bool beside = false);

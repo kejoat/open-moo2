@@ -387,6 +387,13 @@ TEST_CASE("destroyed planets: the owner is told what is left, and he alone (#149
     app::tell_destroyed_planets(s, *state);
     REQUIRE(s.pending_reports.size() == 1);
     CHECK(s.pending_reports[0].find("(Blues) broke up the whole planet. Only an asteroid field") != std::string::npos);
+    // The last person of a game, who sat at another computer and is back: words, not the line that travels (#1722).
+    const std::string words = std::exchange(s.pending_reports, {}).front();
+    s.far_people.insert(std::uint16_t{0});
+    app::tell_destroyed_planets(s, *state);
+    REQUIRE(s.pending_reports.size() == 1);
+    CHECK(s.pending_reports[0] == words);
+    s.far_people.clear();
     s.pending_reports.clear();
     s.game_mode = save::SidecarMode::classic;
     app::tell_destroyed_planets(s, *state);
