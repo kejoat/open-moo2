@@ -171,6 +171,11 @@ struct Session {
     // fame opens. A battle of the automatic save of a game with several humans can come before that: the button turns
     // no ship then (fix.ui.right_button_after_load, docs/re/hotseat.md).
     bool right_button = false;
+    // The program stood still (a turn, a game being loaded): what was pressed meanwhile was meant for the picture
+    // before. The main loop drops it (Remake, #1504, docs/design/turn-moments.md) and takes both marks back.
+    bool stood_still = false;
+    // The same, and the player waits for what comes: the first window rests for a moment (ScreenStack::rest_window).
+    bool window_rests = false;
     // Where the colonies list and the colony screen's box with the colonies are scrolled to.
     std::shared_ptr<ui::ColonyScroll> colony_scroll = std::make_shared<ui::ColonyScroll>();
     std::filesystem::path save_to{};  // --save-to: where every turn end writes the game (empty = no)

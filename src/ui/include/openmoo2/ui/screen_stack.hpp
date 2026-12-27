@@ -105,6 +105,16 @@ public:
     }
     // The pointer has left the window, or the window has lost the focus: no event comes until it is back.
     void pointer_left();
+    // The window has lost the focus: a mouse button held now clicks nothing when it is let go, here or elsewhere.
+    void forget_press();
+    // The press of this button was dropped before it came here: its release does nothing either.
+    void skip_release(MouseButton button) noexcept;
+    // A turn is over or a game is loaded (Remake): for kWindowRestTicks keys and clicks do nothing in the window that
+    // comes now, they were meant for the picture before. Windows a player opens or clicks through never rest.
+    void rest_window() noexcept { rests_until_ = ticks_ + kWindowRestTicks; }
+    static constexpr std::int64_t kWindowRestTicks = 20;  // a third of a second
+    // Do the keys work as in the original (Classic)?
+    [[nodiscard]] bool original() const { return original_keys_ && original_keys_(); }
     // The sound a left click at `at` makes on the top screen.
     [[nodiscard]] ClickSound click_sound(render::Point at) const;
     // Whether the screen that fills the picture wants the whole height of the window (Screen::fills_height).
@@ -240,14 +250,19 @@ private:
     bool anywhere_now_ = false;
     std::optional<Key> steps_{};  // the key that may be pressed again at once (Screen::stepped_line)
     std::function<void(render::Point)> mark_press_{};
-    [[nodiscard]] bool original() const { return original_keys_ && original_keys_(); }
     void click_at_pointer(InputEvent event);  // press and release for the screen on top
     void note_closed();                       // a screen went away: see Screen::ends_turn_at
+    [[nodiscard]] bool too_soon(const InputEvent& event);     // rest_window()
+    [[nodiscard]] bool turn_ends_at(render::Point at) const;  // Screen::ends_turn_at, also beside a live box
     // The left button went down beside every button and is still held: it clicks the button it is let go on.
     std::optional<render::Point> slide_{};
     bool message_at_press_ = false;  // a field over the whole screen lay there when the button went down
     const Screen* slide_screen_ = nullptr;
     bool swallow_release_ = false;  // the release of a press that was not passed on
+    bool swallow_right_ = false;    // the same for the right button
+    bool left_down_ = false;        // held now, as far as the window has said
+    bool right_down_ = false;
+    std::int64_t rests_until_ = 0;  // rest_window()
     bool by_mouse_ = false;         // the last input was the mouse's
     std::int64_t ticks_ = 0;
     std::int64_t closed_at_ = -1000;  // the tick at which a click last closed a screen

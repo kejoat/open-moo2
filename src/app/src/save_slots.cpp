@@ -1343,6 +1343,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> load_into_session(const Optio
                                                                      const fs::path& path, bool at_one_computer) {
     OPENMOO2_LOG_SCOPE("app::load_into_session", "file={}", log::path_str(path));
     RunningGame before(session);
+    session.stood_still = session.window_rests = true;  // what is pressed meanwhile is not meant for the loaded game
     // The start of the program with --load, on this session.
     Options load = options;
     load.load = content::to_utf8(path);

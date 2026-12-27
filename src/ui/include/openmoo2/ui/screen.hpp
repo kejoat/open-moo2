@@ -291,6 +291,10 @@ public:
     // A button that opens nothing but lets time pass lies here (the map's TURN, under the RETURN of the screens): in
     // the Remake a second click right after a screen closed does not reach it (ScreenStack).
     [[nodiscard]] virtual bool ends_turn_at(render::Point /*at*/) const { return false; }
+    // Something goes on by itself here, and any press stops it: also one that comes while the program works.
+    [[nodiscard]] virtual bool stops_at_any_press() const { return false; }
+    // The map: it does not rest after a turn, a player who goes on quickly loses no click (ScreenStack::rest_window).
+    [[nodiscard]] virtual bool known_before() const { return stops_at_any_press(); }
     // A right click here leaves the screen in place of explaining something: the guide of a campaign lets no such click
     // through (#1405). Coordinates as in handle().
     [[nodiscard]] virtual bool left_by_right_click(render::Point /*at*/) const { return false; }
