@@ -13,6 +13,8 @@
 #include <vector>
 
 #include "../new_game_input.hpp"
+#include "openmoo2/save/before_orders.hpp"
+#include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/remake_save.hpp"
@@ -214,6 +216,41 @@ TEST_CASE("many empires: a galaxy without room ends with the reason after 50 map
     const auto more = sim::generate_galaxy(rules().galaxy, inputs, s);
     REQUIRE_FALSE(more.has_value());
     CHECK(more.error() == "players must be 1..13, is 14");
+}
+
+TEST_CASE("many empires: the others see the colony of the thirteenth as it was before his order (#1765)",
+          "[save][wide][hotseat]") {
+    const save::SaveFile before = built(make_input(settings(13, 3, 1), 0x9E3779B9U, plain_picks()));
+    REQUIRE(save::is_wide(before));
+    const auto at = std::ranges::find_if(before.colonies, [](const save::Colony& c) { return c.owner == 12; });
+    REQUIRE(at != before.colonies.end());
+    const auto slot = static_cast<std::uint16_t>(at - before.colonies.begin());
+    REQUIRE(at->population > 1);
+    save::SaveFile next = before;
+    save::Colony& colony = next.colonies[slot];
+    colony.raw[save::kColonyPopulationOffset] = --colony.population;
+    colony.raw[save::kColonyBuildingFlagsOffset + 15] ^= 1;
+    save::note_before_orders(next, before, {.player = 12, .order = sim::SendColonists{.from = slot}});
+    REQUIRE(next.before_orders.colonies.size() == 1);
+    const auto lines = save::before_orders_lines(next);
+    save::read_before_orders(next, lines);
+    CHECK(save::before_orders_lines(next) == lines);
+    const auto people = [&next, slot](sim::PlayerId viewer, bool hidden) {
+        const auto state = save::to_economy_state_for(next, viewer, {.orders_of_others_hidden = hidden}, "many");
+        REQUIRE(state.has_value());
+        return state->colonies.u8(slot, 0x0A) + 100 * (state->colonies.u8(slot, 0x136 + 15) != 0 ? 1 : 0);
+    };
+    const auto live = [slot](const save::SaveFile& game) {
+        const save::Colony& c = game.colonies[slot];
+        return c.raw[save::kColonyPopulationOffset] + 100 * (c.raw[save::kColonyBuildingFlagsOffset + 15] != 0 ? 1 : 0);
+    };
+    CHECK(people(0, true) == live(before));
+    CHECK(people(12, true) == live(next));  // he knows
+    CHECK(people(0, false) == live(next));  // Classic
+    const auto seen = save::to_economy_state(save::as_seen_by(next, 0), "many");
+    const auto was = save::to_economy_state(before, "many");
+    REQUIRE((seen && was));
+    CHECK(std::ranges::equal(seen->colonies.bytes(), was->colonies.bytes()));
 }
 
 TEST_CASE("many empires: the start state of every start level, difficulty and kind of battles (#585)",

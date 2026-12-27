@@ -9,6 +9,7 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/colony_panel_view.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/player_view.hpp"
 
 namespace openmoo2::save {
 
@@ -24,11 +25,12 @@ namespace openmoo2::save {
 // The planet's place among the star's planets: the occupied orbit slots up to and including its own (1-based).
 [[nodiscard]] std::size_t planet_place(const Star& star, std::uint16_t planet) noexcept;
 
-// The colony screen's panel for one colony; `left_over_counts` as in queue_head.
+// The colony screen's panel for one colony. `options`: `left_over_production` as in queue_head, and whether the planets
+// beside it tell the orders of other humans.
 [[nodiscard]] Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& save,
                                                                              const sim::EconomyRules& rules,
                                                                              std::uint16_t colony, sim::PlayerId viewer,
-                                                                             std::string_view name = "<save>",
-                                                                             bool left_over_counts = false);
+                                                                             std::string_view name,
+                                                                             const sim::ViewOptions& options);
 
 }  // namespace openmoo2::save

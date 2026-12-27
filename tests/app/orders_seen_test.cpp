@@ -16,7 +16,10 @@
 #include <vector>
 
 #include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/save/before_orders.hpp"
+#include "openmoo2/save/colony_panel.hpp"
 #include "openmoo2/save/colony_state.hpp"
+#include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "two_people.hpp"
@@ -27,6 +30,7 @@ using namespace two_people;
 namespace {
 
 using Order = decltype(sim::Command::order);
+constexpr int kBuildings = 0x136, kMoreRoom = 15;  // the building with this number makes room for two more
 
 enum class Seen : std::uint8_t {
     nothing,  // the test gives the order: no screen of the other person changes
@@ -54,7 +58,9 @@ Line line(Seen seen, std::string why, std::function<Order(Game&)> order = {}) {
 }
 
 // Everything the first person can look at that has anything of the second one: the fleets and the talk (Game::seen),
-// the names of the stars, the window of every star, the planets list, the races and the report.
+// the names of the stars, the window of every star, the planets beside his own colonies on the colony screen, the
+// planets list and its boxes, the systems of the officers' screen, the races and the report. Also what is worked out
+// for him from the game, like the limit of the people of a colony (#1765).
 std::string everything(Game& g) {
     std::string out = g.seen();
     const save::SaveFile& game = *g.s.save;
@@ -63,29 +69,60 @@ std::string everything(Game& g) {
     const auto add = [&out](auto... values) { ((out += std::to_string(static_cast<int>(values)) + " "), ...); };
     const auto map = app::session_galaxy_view(g.s);
     REQUIRE(map.has_value());
+    auto state = save::to_economy_state_for(game, 0, options, "test");
+    REQUIRE(state.has_value());
+    const auto add_system = [&](const sim::StarSystemView& window) {
+        for (const sim::SystemSlot& slot : window.slots) {
+            out += "| ";
+            add(slot.present, slot.planet_type, slot.colony, slot.owner, slot.outpost, slot.population,
+                slot.max_population, slot.special, slot.richness, slot.gravity, slot.size);
+            for (const std::uint8_t building : slot.special_buildings) {
+                add(building);
+            }
+        }
+    };
     for (std::size_t s = 0; s < map->stars.size(); ++s) {
         const sim::StarSight& star = map->stars[s];
         out += "\nstar " + std::to_string(s) + " " + star.name + " ";
         add(star.name_tone, star.owner_colour, star.outposts_only, star.gate_first, star.gate_second,
             star.shares.size(), star.promised_to_colour);
-        const auto window = save::to_star_system_view(game, static_cast<std::uint16_t>(s), 0, "test", options);
+        auto window = save::to_star_system_view(game, static_cast<std::uint16_t>(s), 0, "test", options);
         REQUIRE(window.has_value());
         out += window->name + " ";
         add(window->owner_known);
-        for (const sim::SystemSlot& slot : window->slots) {
-            out += "| ";
-            add(slot.present, slot.planet_type, slot.colony, slot.owner, slot.outpost, slot.population, slot.special,
-                slot.richness);
-            for (const std::uint8_t building : slot.special_buildings) {
-                add(building);
-            }
+        save::fill_viewer_populations(*window, game, sim::Economy(*state, rules->economy));  // as the box does
+        add_system(*window);
+    }
+    for (std::size_t c = 0; c < game.colonies.size(); ++c) {
+        if (game.colonies[c].owner != 0) {
+            continue;
         }
+        const auto panel =
+            save::to_colony_panel_view(game, rules->economy, static_cast<std::uint16_t>(c), 0, "test", options);
+        REQUIRE(panel.has_value());
+        out += "\ncolony screen " + std::to_string(c) + " ";
+        for (const sim::PanelPlanet& p : panel->planets) {
+            out += "| ";
+            add(p.present, p.planet_type, p.colony, p.owner, p.outpost, p.population, p.max_population, p.kind, p.size,
+                p.gravity, p.richness);
+        }
+    }
+    const auto officers = save::to_leaders_view(game, 0, rules->economy, rules->leaders, "test",
+                                                static_cast<std::int16_t>(g.own), {}, options);
+    REQUIRE(officers.has_value());
+    for (const sim::StarSystemView& window : officers->systems) {
+        out += "\nofficers, star " + std::to_string(window.star) + " ";
+        add_system(window);
     }
     const auto planets = save::to_planets_list_view(game, 0, rules->economy, "test", options);
     REQUIRE(planets.has_value());
     for (const sim::PlanetsListPlanet& p : planets->planets) {
         out += "\nplanet " + p.name + " " + p.colony_label + " ";
-        add(p.planet, p.climate, p.colony_owner, p.guarded, p.enemy_present, p.special);
+        add(p.planet, p.climate, p.colony_owner, p.guarded, p.enemy_present, p.special, p.max_population, p.food,
+            p.minerals, p.gravity_penalty);
+        const auto facts = save::to_planet_facts(game, 0, p.planet, rules->economy, "test", options);
+        REQUIRE(facts.has_value());
+        add(facts->max_population);
     }
     const auto races =
         save::to_races_view(game, 0, rules->economy, rules->research, rules->diplomacy, rules->espionage);
@@ -144,8 +181,49 @@ std::uint16_t free_planet(const Game& g) {
     return static_cast<std::uint16_t>(p);
 }
 
+// A colony of the second person at the star of the first one: eight people, the last one of a race that lives below the
+// ground, so that more fit in, and the building that makes more room. The first person has been there.
+std::uint16_t neighbour(Game& g) {
+    constexpr int kPeople = 0x0A, kList = 0x0C, kUnderground = 0x8AC, kController = 0x37, kExplored = 0x33;
+    g.put(g.ships[0], g.theirs);
+    int planet = -1;
+    g.edit([&](sim::TurnState& t) {
+        t.ships.w8(g.ships[0], 0x11, 1);
+        t.stars.w8(g.theirs, kController, 1);
+        t.stars.w8(g.theirs, kExplored, 3);
+        t.players.w8(2, kUnderground, 1);
+        t.players.w16(1, 0x36, 40);  // freighters
+        for (int p = 0; p < t.planets.count() && planet < 0; ++p) {
+            planet = t.planets.u8(p, 2) == g.theirs && t.planets.u8(p, 4) == 3 && t.planets.i16(p, 0) == -1 ? p : -1;
+        }
+        for (int p = 0; p < t.planets.count() && planet < 0; ++p) {  // no free one: a belt becomes one
+            if (t.planets.u8(p, 2) == g.theirs && t.planets.i16(p, 0) == -1) {
+                t.planets.w8(p, 4, 3);
+                planet = p;
+            }
+        }
+        REQUIRE(planet >= 0);
+        t.planets.w8(planet, 5, 2);
+        t.planets.w8(planet, 8, 8);
+    });
+    g.order(sim::FoundByShip{.ship = g.ships[0], .planet = static_cast<std::int16_t>(planet)});
+    const std::uint16_t colony = g.s.save->planets[static_cast<std::size_t>(planet)].colony;
+    REQUIRE(colony < g.s.save->colonies.size());
+    g.edit([&](sim::TurnState& t) {
+        t.colonies.w8(colony, kPeople, 8);
+        const std::uint32_t word = t.colonies.u32(colony, kList);
+        for (int k = 0; k < 8; ++k) {
+            t.colonies.w32(colony, kList + 4 * k, (word & ~0xFU) | (k == 7 ? 2U : 1U));
+        }
+        t.colonies.w8(colony, kBuildings + kMoreRoom, 1);
+        t.stars.w8(g.theirs, kController, 0);
+    });
+    g.begin_turn();
+    return colony;
+}
+
 std::vector<Line> table() {
-    constexpr int kKind = 0x11, kBuildings = 0x136, kBase = 40;
+    constexpr int kKind = 0x11, kBase = 40;
     const auto queue = [](Game& g, std::int16_t item) {
         sim::SetBuildQueue out{.colony = g.colony};
         out.items[0] = item;
@@ -217,6 +295,12 @@ std::vector<Line> table() {
                 return sim::SendColonists{
                     .from = g.colony, .pop = 0, .to = g.s.save->planets[static_cast<std::size_t>(planet)].colony};
             }),
+        line<sim::SendColonists>(
+            Seen::nothing, "nor does the limit tell that somebody of another race has left",
+            [](Game& g) -> Order { return sim::SendColonists{.from = neighbour(g), .pop = 7, .to = g.colony}; }),
+        line<sim::SellBuilding>(
+            Seen::nothing, "the limit does not tell that the building for more people is sold",
+            [](Game& g) -> Order { return sim::SellBuilding{.colony = neighbour(g), .building = kMoreRoom}; }),
         line<sim::SellBuilding>(Seen::nothing, "a sold base stays in the window of the star",
                                 [](Game& g) -> Order {
                                     g.edit([&](sim::TurnState& t) { t.colonies.w8(g.colony, kBuildings + kBase, 1); });

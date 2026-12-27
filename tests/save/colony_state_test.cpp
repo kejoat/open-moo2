@@ -234,7 +234,7 @@ TEST_CASE("colony panel view: the readouts of the colony screen", "[save][colony
     put16(b, c + 0x132, 2);
     put16(b, c + 0x115, static_cast<std::uint16_t>(-3));
     b[star + 0x2A] = 1;  // empire 0 is blockaded here
-    auto v = save::to_colony_panel_view(parsed(b), rules->economy, kColony, 0, "test");
+    auto v = save::to_colony_panel_view(parsed(b), rules->economy, kColony, 0, "test", {});
     INFO((v ? std::string{} : v.error().message));
     REQUIRE(v);
     CHECK(v->star_name == parsed(b).stars[kStar].name);
@@ -269,7 +269,7 @@ TEST_CASE("colony panel view: the readouts of the colony screen", "[save][colony
     b[leader + 1] = 0;
     b[leader + 0x31] = 9;
     b[leader + 0x37] = 3;
-    v = save::to_colony_panel_view(parsed(b), rules->economy, kColony, 0, "test");
+    v = save::to_colony_panel_view(parsed(b), rules->economy, kColony, 0, "test", {});
     REQUIRE(v);
     CHECK_FALSE(v->blockaded);
     CHECK(v->officer == 2);
@@ -277,8 +277,8 @@ TEST_CASE("colony panel view: the readouts of the colony screen", "[save][colony
     CHECK(v->officer_portrait == 9);
     CHECK(v->officer_turns == 3);
 
-    CHECK_FALSE(save::to_colony_panel_view(parsed(b), rules->economy, 4, 0, "test"));
-    CHECK_FALSE(save::to_colony_panel_view(parsed(b), rules->economy, kColony, 200, "test"));
+    CHECK_FALSE(save::to_colony_panel_view(parsed(b), rules->economy, 4, 0, "test", {}));
+    CHECK_FALSE(save::to_colony_panel_view(parsed(b), rules->economy, kColony, 200, "test", {}));
 }
 
 TEST_CASE("colony panel view: a ship in work has the banner colour of its builder (#931)", "[save][colony]") {

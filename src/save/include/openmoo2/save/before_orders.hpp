@@ -9,10 +9,14 @@
 // tests/app/orders_seen_test.cpp goes through every order.
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "openmoo2/core/expected.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/record_table.hpp"
 
 namespace openmoo2::save {
@@ -43,8 +47,19 @@ void show_gone_ships(const SaveFile& save, sim::RecordTable& ships, int viewer =
 // The note about a colony; null = there is none.
 [[nodiscard]] const ColonyBefore* colony_before(const SaveFile& save, std::size_t slot);
 
-// The game as `viewer` sees the others in it: their ships that are gone and their sold buildings in their places. It
-// has no notes.
+// How many people live in the colony of a slot as `viewer` sees it.
+[[nodiscard]] std::uint8_t shown_population(const SaveFile& save, std::size_t slot, sim::PlayerId viewer,
+                                            const sim::ViewOptions& options);
+
+// The state for what the program works out for `viewer` about colonies, also of others: with hidden orders those have
+// their people and buildings from before them. Whoever shows a number about somebody else's colony takes this, not
+// to_economy_state (#1765).
+[[nodiscard]] Expected<sim::EconomyState, SaveError> to_economy_state_for(const SaveFile& save, sim::PlayerId viewer,
+                                                                          const sim::ViewOptions& options,
+                                                                          std::string_view name);
+
+// The game as `viewer` sees the others in it: their ships that are gone, their people and their sold buildings in their
+// places. It has no notes.
 [[nodiscard]] SaveFile as_seen_by(SaveFile save, int viewer);
 
 }  // namespace openmoo2::save

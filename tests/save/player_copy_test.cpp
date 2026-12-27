@@ -504,7 +504,7 @@ std::string seen_by(const save::SaveFile& game, sim::PlayerId me) {
         if (!game.colonies[c].used() || game.colonies[c].owner != me) {
             continue;
         }
-        const auto p = must(save::to_colony_panel_view(game, rules().economy, c, me, "copy"));
+        const auto p = must(save::to_colony_panel_view(game, rules().economy, c, me, "copy", {}));
         t.line("panel", c, p.star_name, p.planet_numeral, p.focus, p.settled, p.blockaded, p.plague, p.boom, p.growth,
                p.employed, p.morale, p.grows_food, p.marines, p.armour, p.officer_name, p.officer_turns, p.autobuild,
                p.head.item, p.head.label, p.head.cost, p.head.progress, p.head.turns, p.buyable);
@@ -1057,8 +1057,10 @@ TEST_CASE("player copy: what another person's orders change at once is told when
     REQUIRE(home < game.colonies.size());
     save::Colony& capital = game.colonies[home];
     REQUIRE(capital.population > 1);
-    game.before_orders.colonies.push_back({.slot = home, .population = capital.population});
+    const save::SaveFile ordered = game;
     capital.raw[save::kColonyPopulationOffset] = --capital.population;
+    save::note_before_orders(game, ordered, {.player = 1, .order = sim::SendColonists{.from = home}});
+    REQUIRE(game.before_orders.colonies.size() == 1);
 
     const save::SaveFile his = copy_of(game, 0);
     CHECK(differences(game, bytes_of(copy_of(before, 0)), bytes_of(his)) == "");

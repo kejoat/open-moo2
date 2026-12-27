@@ -216,7 +216,7 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
             const ColonyBefore* was = options.orders_of_others_hidden && colony.owner != viewer
                                           ? colony_before(save, planet.colony)
                                           : nullptr;
-            slot.population = was != nullptr ? was->population : colony.raw[kColonyPopulationOffset];
+            slot.population = shown_population(save, planet.colony, viewer, options);
             if (colony.owner < save.players.size()) {
                 slot.owner_race = save.players[colony.owner].race;
             }
@@ -230,7 +230,7 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
             }
             for (std::size_t n = 0; n < sim::kSpecialBuildingOrder.size(); ++n) {
                 const std::uint8_t id = sim::kSpecialBuildingOrder[n];
-                if (was != nullptr ? ((was->buildings >> n) & 1U) != 0
+                if (was != nullptr ? ((was->buildings >> id) & 1U) != 0
                                    : colony.raw[kColonyBuildingFlagsOffset + id] != 0) {
                     slot.special_buildings.push_back(id);
                 }
