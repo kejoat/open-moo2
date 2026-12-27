@@ -231,6 +231,7 @@ void ScreenStack::push(std::unique_ptr<Screen> screen) {
     OPENMOO2_LOG_INFO("ui", "screen '{}' opened ({} open)", screen->name(), screens_.size() + 1);
     for (const auto& below : screens_) {
         below->other_opens();
+        below->press_lost();  // a button held now is let go up there
     }
     screens_.push_back(std::move(screen));
     fresh_ = screens_.back().get();
@@ -483,15 +484,21 @@ void ScreenStack::pass_on(const InputEvent& event) {
     }
     // A double click on a RETURN that lies over TURN would end the turn, as in the original: not in the Remake.
     if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
-        swallow_release_ = !original() && !clicking_ && (ticks_ - closed_at_ < kSecondClickTicks || turn_rests()) &&
-                           turn_ends_at(pointer_);
+        const bool ends = !original() && !clicking_ && (ticks_ - closed_at_ < kSecondClickTicks || turn_rests()) &&
+                          turn_ends_at(pointer_);
+        const bool unread = answers_unread(e);
+        swallow_release_ = ends || unread;
         if (swallow_release_) {
-            OPENMOO2_LOG_DEBUG("ui", "screen '{}': a second click is ignored, it would end the turn",
-                               screens_.back()->name());
+            OPENMOO2_LOG_DEBUG("ui", "screen '{}': a second click is ignored, it would {}", screens_.back()->name(),
+                               ends ? "end the turn" : "answer a question not read yet");
             return;
         }
     } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left &&
                std::exchange(swallow_release_, false)) {
+        return;
+    }
+    // Remake: another button pressed while one is held does not take that click away.
+    if (e.type == InputEvent::Type::mouse_down && e.button != MouseButton::left && holding_ && !original()) {
         return;
     }
     // The original's buttons wait for the release and act where the pointer is then (docs/re/input-fields.md).
@@ -548,6 +555,22 @@ void ScreenStack::pass_on(const InputEvent& event) {
         const MarkFields fields = top->mark_fields();
         by_keys_ = fields.places.empty() && fields.chosen;
     }
+}
+
+// The first click of a series says what the player meant; a double or triple click has no other target.
+bool ScreenStack::answers_unread(const InputEvent& press) {
+    if (original() || clicking_) {
+        return false;
+    }
+    const Screen& top = *screens_.back();
+    const auto question = top.binding_question();
+    const std::optional<Asked> now =
+        question ? std::optional{Asked{.window = window_, .page = top.shown_page(), .question = *question}}
+                 : std::nullopt;
+    if (press.clicks <= 1) {
+        asked_at_first_ = now;
+    }
+    return press.clicks > 1 && now && now != asked_at_first_;
 }
 
 // Playing without a mouse: a key moves the mark or presses the marked place.

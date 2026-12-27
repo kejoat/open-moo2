@@ -381,6 +381,8 @@ public:
         }
     }
     Transition tick() override;
+    // A planet picked here is settled.
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override { return 0; }
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }

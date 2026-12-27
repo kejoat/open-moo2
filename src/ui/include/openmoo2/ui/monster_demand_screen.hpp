@@ -75,6 +75,11 @@ public:
     // The buttons that do something now, and the stars once one is to be chosen. The mark begins on the refusal, then
     // on the first star the monster can go to.
     [[nodiscard]] MarkFields mark_fields() const override;
+    // To pay or not, then where the monster shall go.
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
+        return state_ == State::no_money ? std::nullopt
+                                         : std::optional<std::int64_t>{static_cast<std::int64_t>(state_)};
+    }
     void draw(Surface& surface) override;
     [[nodiscard]] State state() const noexcept { return state_; }
 

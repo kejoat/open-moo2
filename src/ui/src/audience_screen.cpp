@@ -1934,16 +1934,30 @@ ClickSound AudienceScreen::click_sound(render::Point at) const {
     return line == lines.end() ? ClickSound::none : line->field == kMapBox ? ClickSound::field : ClickSound::button;
 }
 
+// A greeting, a report or an empty room have no lines; a request has them once it is open.
+bool AudienceScreen::lines_act() const noexcept {
+    if (entrance_runs() || view_.statement || state_.empty_room || state_.closing) {
+        return false;
+    }
+    return view_.request.message != 0 ? question_open() : view_.talks || state_.level != AudienceLevel::main;
+}
+
+// Each menu is a question of its own, so is the request of the other empire.
+std::optional<std::int64_t> AudienceScreen::binding_question() const {
+    if (!lines_act()) {
+        return std::nullopt;
+    }
+    constexpr std::int64_t kRequested = 100;
+    return view_.request.message != 0 ? kRequested : static_cast<std::int64_t>(state_.level);
+}
+
 // The lines of the menus and the small map wait for the release, as every field of the original.
 std::vector<HeldButton> AudienceScreen::held_buttons() const {
     std::vector<HeldButton> out;
-    if (entrance_runs() || view_.statement || state_.empty_room || state_.closing) {
+    if (!lines_act()) {
         return out;
     }
     const bool request = view_.request.message != 0;
-    if (request ? !question_open() : !view_.talks && state_.level == AudienceLevel::main) {
-        return out;
-    }
     for (std::size_t i = 0; i < entry_count(); ++i) {
         if (request || entry_enabled(i)) {
             out.push_back({.field = entry_field(i)});

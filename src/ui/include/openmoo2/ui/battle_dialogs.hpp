@@ -147,6 +147,7 @@ public:
     [[nodiscard]] MarkFields mark_fields() const override;
     // Whether a target can be attacked: the mark begins on the first one that can.
     void set_attackable(std::function<bool(const TargetPick&)> attackable) { attackable_ = std::move(attackable); }
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override { return 0; }
     Transition tick() override;
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
@@ -234,6 +235,7 @@ public:
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] MarkFields mark_fields() const override;  // its buttons; the mark begins on the one that leaves
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override { return 0; }
     Transition tick() override;
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;

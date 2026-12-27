@@ -417,6 +417,10 @@ public:
     // By the screen stack: the window has lost the focus, so no button is held any more and none of the presses is a
     // click. Forget them; what was dragged stays where it is. No order, no closing (tests/ui/lost_press_test.cpp).
     virtual void press_lost() {}
+    // The question it asks now that a click answers for good, as a number of its own; none = a click costs nothing
+    // here. In the Remake the second half of a double click that opened the question is no answer
+    // (docs/design/turn-moments.md).
+    [[nodiscard]] virtual std::optional<std::int64_t> binding_question() const { return std::nullopt; }
     // By the screen stack after Transition::renew: the fade-out is over, the next scene of the same screen begins.
     virtual void renewed() {}
     // The part of the screen that the guide of a campaign asks for (ui/guide_places.hpp), in the coordinates of
