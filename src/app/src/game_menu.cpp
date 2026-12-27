@@ -8,9 +8,11 @@
 #include <string_view>
 #include <vector>
 
+#include "load_saved.hpp"
 #include "openmoo2/app/campaign_editor.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/kept_games.hpp"
+#include "openmoo2/app/load_page.hpp"
 #include "openmoo2/app/menus.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/game_format.hpp"
@@ -123,7 +125,8 @@ bool needs_rules(const Session& session, const SaveSlot& slot) {
     return !slot.needs[0].empty() && session.program_is_remake();
 }
 
-// Takes letters off the end of a row's name until it fits the width of a name the player may type.
+}  // namespace
+
 void cut_to_row(const Session& session, std::string& name) {
     const auto fonts = session.assets ? session.assets->fonts() : Unexpected<std::string>{std::string{"no data"}};
     constexpr std::size_t kNameFont = 2;  // of the list
@@ -134,8 +137,7 @@ void cut_to_row(const Session& session, std::string& name) {
     }
 }
 
-// A slot as the list draws it.
-ui::SaveRow row_of(const Session& session, const SaveSlot& slot) {
+ui::SaveRow save_row(const Session& session, const SaveSlot& slot) {
     ui::SaveRow row;
     if (slot.state == SlotState::empty) {
         return row;
@@ -151,20 +153,6 @@ ui::SaveRow row_of(const Session& session, const SaveSlot& slot) {
     } else {
         row.state = slot.state == SlotState::network ? ui::SaveRow::State::network : ui::SaveRow::State::ready;
         row.name = slot.name.empty() ? h_text(session, kHUnnamed, slot.number) : slot.name;
-        if (slot.kept) {  // which file it is, and whose game (kept-games.md)
-            // Of a campaign the map, for all its states have one ruler; the name without its ending leaves more room.
-            std::string file = content::to_utf8(slot.file.filename());
-            if (const std::size_t at = file.find(save::kRemakeSuffix);
-                !slot.map_words.empty() && at != std::string::npos) {
-                file.erase(at, save::kRemakeSuffix.size());
-            }
-            row.name = std::format("{}: {}", render::utf8_to_font_text(file),
-                                   slot.map_words.empty() ? shown_text(session, slot.owner, false) : slot.map_words)
-                           .substr(0, kNameLength);
-            if (!slot.map_words.empty()) {
-                cut_to_row(session, row.name);
-            }
-        }
         // A point in every language: the original's own list writes it so, unlike its map (seen with German data,
         // #873).
         row.stardate =
@@ -182,6 +170,8 @@ ui::SaveRow row_of(const Session& session, const SaveSlot& slot) {
     return row;
 }
 
+namespace {
+
 std::string list_label(const Session& session, SaveListKind kind) {
     switch (kind) {
         case SaveListKind::own:
@@ -191,14 +181,14 @@ std::string list_label(const Session& session, SaveListKind kind) {
         case SaveListKind::others:
             return own_text(session, "quick, auto", "weitere");
         case SaveListKind::kept:
-            return own_text(session, "kept", "aufgehoben");
+            break;  // the Remake's (load_page.cpp)
         case SaveListKind::original:
             return own_text(session, "original", "Original");
     }
     return {};
 }
 
-// The message for a slot that cannot be loaded.
+// The message for a slot that cannot be loaded. `art`: with the original's box, null = one of the Remake's.
 ui::Transition not_loadable(Session& session, const std::shared_ptr<const ui::GameMenuArt>& art, const SaveSlot& slot) {
     if (slot.newer) {  // only a Remake save, so the original has no words for it
         OPENMOO2_LOG_WARN("app", "save slot {}: {}", slot.number, slot.problem);
@@ -235,6 +225,9 @@ ui::Transition not_loadable(Session& session, const std::shared_ptr<const ui::Ga
             const std::string why = render::utf8_to_font_text(unreadable_save_text(session, slot));
             return notice(session, slot.trouble == SaveTrouble::held ? why : std::format("{} {}", text, why));
         }
+    }
+    if (!art) {
+        return notice(session, std::move(text));
     }
     return ui::Transition::push(
         std::make_unique<ui::WarningBoxScreen>(art->warning, art->fonts, std::move(text), art->made_for));
@@ -291,8 +284,10 @@ ui::Transition load_slot(const Options& options, Session& session, const SaveSlo
     auto game = load_game(options, session, slot.file, several);
     if (!game) {
         OPENMOO2_LOG_WARN("app", "save slot {}: {}", slot.number, game.error());
-        return notice(session, std::format("{}. {}", h_text(session, kHNotLoaded, slot.number),
-                                           render::utf8_to_font_text(game.error())));
+        const std::string what = slot.number == 0  // no slot, so the original has no words for it
+                                     ? own_text(session, "This game could not be loaded", "Laden nicht möglich")
+                                     : h_text(session, kHNotLoaded, slot.number);
+        return notice(session, std::format("{}. {}", what, render::utf8_to_font_text(game.error())));
     }
     if (own) {
         remember_slot(session, slot.number);
@@ -327,8 +322,8 @@ bool told_to_wait(const Session& session, const SaveSlot& slot) {
     return slot.state == SlotState::damaged && slot.trouble == SaveTrouble::held && session.program_is_remake();
 }
 
-// From a list of the menus into the game: the picture fades out and the map fades in; a message about a failure does
-// not.
+}  // namespace
+
 ui::Transition into_game(ui::Transition t) {
     const bool game = t.kind != ui::Transition::Kind::push && t.kind != ui::Transition::Kind::stay;
     // The choice of the next player stands there at once (recorded, docs/re/hotseat.md "Fades and sounds").
@@ -336,55 +331,58 @@ ui::Transition into_game(ui::Transition t) {
     return game ? std::move(t).fading(true, map) : std::move(t);
 }
 
-// What the load list can do; the save screen adds to it.
+ui::Transition load_chosen(const Options& options, Session& session, const SaveSlot& chosen, bool own, bool several) {
+    const SaveSlot slot = look_again(chosen);
+    if (slot.state != SlotState::ready && !(several && slot.state == SlotState::network)) {
+        return not_loadable(session, nullptr, slot);
+    }
+    if (several && slot.game_mode == 0) {
+        return notice(session, own_text(session, "This is a game for one player. LOAD GAME in the main menu opens it.",
+                                        "Das ist ein Spiel für eine Person. SPIEL LADEN im Hauptmenü öffnet es."));
+    }
+    const auto load = [&options, &session, slot, own, several] {
+        return load_slot(options, session, slot, own, several);
+    };
+    if (session.in_game && campaign_forbids_saving(session)) {  // another game ends this one for good: asked first
+        return question(session, campaign_leave_text(session, false), load);
+    }
+    // From the menu of a running game: that one is saved first (#1605).
+    if (session.in_game && !save_the_game_left(options, session, slot.file).empty()) {
+        return question(session, load_words(session, slot.file), load);
+    }
+    return load();
+}
+
+namespace {
+
+// What the load list of Classic can do; the save page adds to it.
 ui::GameMenuActions load_actions(const Options& options, Session& session,
-                                 const std::shared_ptr<const ui::GameMenuArt>& art, bool several = false) {
+                                 const std::shared_ptr<const ui::GameMenuArt>& art) {
     // The lists as they were drawn: a click means the file the player saw.
     auto shown = std::make_shared<std::vector<SaveList>>();
     ui::GameMenuActions actions;
-    actions.lists = [&session, shown, several] {
+    actions.lists = [&session, shown] {
         *shown = list_saves(session);
         std::vector<ui::SaveRows> rows;
         for (const SaveList& list : *shown) {
             ui::SaveRows& out = rows.emplace_back();
             out.label = list_label(session, list.kind);
             for (std::size_t i = 0; i < out.rows.size(); ++i) {
-                out.rows[i] = row_of(session, list.slots[i]);
-                if (several && out.rows[i].state == ui::SaveRow::State::network) {
-                    out.rows[i].state = ui::SaveRow::State::ready;  // it goes on with everybody at this computer
-                }
+                out.rows[i] = save_row(session, list.slots[i]);
             }
         }
         return rows;
     };
     actions.last_slot = [&session] { return session.options.last_slot; };
-    actions.load = [&options, &session, shown, several](std::size_t list, std::size_t row) {
+    actions.load = [&options, &session, shown](std::size_t list, std::size_t row) {
         const SaveList& l = (*shown)[list];
-        if (several && l.slots[row].game_mode == 0) {
-            return notice(session,
-                          own_text(session, "This is a game for one player. LOAD GAME in the main menu opens it.",
-                                   "Das ist ein Spiel für eine Person. SPIEL LADEN im Hauptmenü öffnet es."));
-        }
-        const auto load = [&options, &session, slot = l.slots[row], own = l.kind == SaveListKind::own, several] {
-            return load_slot(options, session, slot, own, several);
-        };
-        if (session.in_game && campaign_forbids_saving(session)) {  // another game ends this one for good: asked first
-            return question(session, campaign_leave_text(session, false), load);
-        }
-        // From the menu of a running game: the Remake saves that one first, the original loses it (#1605).
-        if (session.in_game && !as_the_original(session) &&
-            !save_the_game_left(options, session, l.slots[row].file).empty()) {
-            return question(session, load_words(session, l.slots[row].file), load);
-        }
-        return load();
+        // As in the original the game that is left is lost.
+        return load_slot(options, session, l.slots[row], l.kind == SaveListKind::own);
     };
-    actions.not_loadable = [&session, shown, art, several, load = actions.load](std::size_t list, std::size_t row) {
+    actions.not_loadable = [&session, shown, art, load = actions.load](std::size_t list, std::size_t row) {
         SaveSlot& slot = (*shown)[list].slots[row];
         slot = look_again(std::move(slot));
-        if (slot.state == SlotState::ready || (several && slot.state == SlotState::network)) {
-            return load(list, row);
-        }
-        return not_loadable(session, art, slot);
+        return slot.state == SlotState::ready ? load(list, row) : not_loadable(session, art, slot);
     };
     return actions;
 }
@@ -533,10 +531,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
         const int last_slot = session.options.last_slot;  // the menu's copy may be older
         const LastNewGame new_game = session.options.new_game;
         std::string declined = std::move(session.options.declined_states);
+        std::string folder = std::move(session.options.load_folder);
         session.options = values;
         session.options.last_slot = last_slot;
         session.options.new_game = new_game;
         session.options.declined_states = std::move(declined);
+        session.options.load_folder = std::move(folder);
         if (session.remember_options) {
             session.remember_options(session.options);
         }
@@ -552,6 +552,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
         actions.more_settings = std::move(host.remake_settings);
     }
     if (language) {
+        actions.load_page = [&options, &session] {
+            auto page = open_load_page(options, session, false, false);
+            return page ? ui::Transition::push(std::move(*page))
+                        : notice(session, render::utf8_to_font_text(page.error()));
+        };
         actions.page = [&session](ui::MenuWord page) { return open_menu_page(session, page); };
         actions.explain = [&session](ui::MenuWord word) { return explain_menu_word(session, word); };
     }
@@ -572,11 +577,11 @@ ui::Transition ask_about_last_slot(const Options& options, Session& session, boo
     if (!session.assets || !session.save || number < 1 || number > kSaveSlots) {
         return ui::Transition::stay();
     }
-    const SaveSlot slot = list_saves(session).front().slots[static_cast<std::size_t>(number) - 1];
+    const SaveSlot slot = own_slots(session).slots[static_cast<std::size_t>(number) - 1];
     // Here the original calls a file it cannot read an empty slot, too, and a save into it gets these words as its
     // name.
     const bool readable = slot.state == SlotState::ready || slot.state == SlotState::network;
-    std::string name = readable ? row_of(session, slot).name : h_text(session, kHEmptySlot);
+    std::string name = readable ? save_row(session, slot).name : h_text(session, kHEmptySlot);
     // The original counts from 0 here, although its lists count from 1.
     std::string text = format_game_text(h_text(session, load ? kHLoadLast : kHSaveLast),
                                         std::array<FormatArg, 2>{number - 1, std::string_view{name}});
@@ -602,12 +607,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_load_list(const Options&
     if (!session.assets) {
         return Unexpected<std::string>{"load list: the data is not open"};
     }
-    auto art =
-        ui::load_game_menu_art(*session.assets, true, menu_language(session), main_menu_saves(session).can_continue);
+    if (session.program_is_remake()) {
+        return open_load_page(options, session, several, true);
+    }
+    auto art = ui::load_game_menu_art(*session.assets, true);
     if (!art) {
         return Unexpected<std::string>{art.error()};
     }
-    ui::GameMenuActions actions = load_actions(options, session, *art, several);
+    ui::GameMenuActions actions = load_actions(options, session, *art);
     for (auto* action : {&actions.load, &actions.not_loadable}) {  // the second one loads, too: look_again
         *action = [act = std::move(*action)](std::size_t list, std::size_t row) { return into_game(act(list, row)); };
     }
@@ -626,8 +633,8 @@ bool for_several(const SaveSlot& slot) {
 }  // namespace
 
 std::string no_multiplayer_save(const Session& session) {
-    const std::vector<SaveList> lists = list_saves(session);
-    return std::ranges::any_of(lists.front().slots, for_several) ? std::string{} : h_text(session, kHNoneForSeveral);
+    return std::ranges::any_of(own_slots(session).slots, for_several) ? std::string{}
+                                                                      : h_text(session, kHNoneForSeveral);
 }
 
 MultiplayerListFixes multiplayer_list_fixes(const std::optional<std::vector<std::string>>& chosen) {
@@ -661,7 +668,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_load_list(co
     if (!warning) {
         return Unexpected<std::string>{warning.error()};
     }
-    const auto slots = std::make_shared<std::array<SaveSlot, kSaveSlots>>(list_saves(session).front().slots);
+    const auto slots = std::make_shared<std::array<SaveSlot, kSaveSlots>>(own_slots(session).slots);
     // Before the first new Classic game nothing is chosen: the original's list.
     const MultiplayerListFixes fixes = multiplayer_list_fixes(
         session.last_rules_classic ? std::optional{remembered_rules(session, sim::RuleMode::classic)} : std::nullopt);
@@ -669,7 +676,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_load_list(co
     ui::MultiplayerLoadScreen::Rows rows;
     for (std::size_t i = 0; i < rows.size(); ++i) {
         const SaveSlot& slot = (*slots)[i];
-        const ui::SaveRow line = row_of(session, slot);
+        const ui::SaveRow line = save_row(session, slot);
         const bool empty = slot.state == SlotState::empty;
         rows[i] = {.loadable = for_several(slot),
                    .icon = line.icon,
@@ -733,11 +740,12 @@ static Continued look_for_continue(const Session& session, const SaveSlot& ten) 
 
 // Which of "continue" and "load" the main menu offers.
 MainMenuSaves main_menu_saves(const Session& session) {
-    const std::vector<SaveList> lists = list_saves(session);
-    const Continued found = look_for_continue(session, lists.front().slots[kAutoSaveSlot - 1]);
+    const Continued found = look_for_continue(session, own_slots(session).slots[kAutoSaveSlot - 1]);
     return {.can_continue = found.base.slot.state == SlotState::ready || told_to_wait(session, found.base.slot) ||
                             found.newest || (found.unreadable && told_to_wait(session, *found.unreadable)),
-            .can_load = std::ranges::any_of(lists, [](const SaveList& l) { return !l.empty(); })};
+            // The Remake's page leads to every folder of the computer, so there may always be something.
+            .can_load = session.program_is_remake() ||
+                        std::ranges::any_of(list_saves(session), [](const SaveList& l) { return !l.empty(); })};
 }
 
 // Continue with what the program has saved by itself; `found`: of continue_slot().
@@ -782,7 +790,7 @@ static ui::Transition continue_found(const Options& options, Session& session, c
 
 // The main menu's "continue". In the Remake nothing written later is passed over without a word (#1179).
 ui::Transition continue_game(const Options& options, Session& session) {
-    Continued found = look_for_continue(session, list_saves(session).front().slots[kAutoSaveSlot - 1]);
+    Continued found = look_for_continue(session, own_slots(session).slots[kAutoSaveSlot - 1]);
     if (found.unreadable) {
         if (told_to_wait(session, *found.unreadable)) {
             OPENMOO2_LOG_WARN("app", "continue: {}", found.unreadable->problem);

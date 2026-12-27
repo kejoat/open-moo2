@@ -755,7 +755,7 @@ TEST_CASE("leaving the program saves the running game in slot 10; Continue and L
           "[app][saves]") {
     Game g = running_game("openmoo2-slots-leave", save::SidecarMode::modern);
     CHECK_FALSE(app::main_menu_saves(g.session).can_continue);
-    CHECK_FALSE(app::main_menu_saves(g.session).can_load);
+    CHECK(app::main_menu_saves(g.session).can_load);  // the page leads to other folders, too (#1800)
     CHECK(app::continue_game(g.options, g.session).kind == ui::Transition::Kind::stay);
     CHECK(app::leave_program(g.options, g.session).kind == ui::Transition::Kind::quit);
     CHECK(fs::exists(g.root / "SAVE10.omsave"));

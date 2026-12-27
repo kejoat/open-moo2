@@ -16,6 +16,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/ui/game_menu.hpp"
+#include "openmoo2/ui/load_screen.hpp"
 
 using namespace openmoo2;
 using namespace new_game_walk;
@@ -126,11 +127,12 @@ TEST_CASE("play by keys: new game, a turn, a choice of research, save and load w
     // LOAD: the mark begins on the slot used last; the question is answered with Enter.
     press(game.stack, Key::escape);
     press(game.stack, Key::character, 'l');
-    const auto* menu = dynamic_cast<const ui::GameMenuScreen*>(game.stack.top());
-    REQUIRE(menu != nullptr);
-    CHECK(menu->mark_fields().first == 2);
-    CHECK(menu->state().lists.at(0).rows.at(2).name == "by keys");
-    mark(game.stack, 2);
+    const auto* page = dynamic_cast<const ui::LoadScreen*>(game.stack.top());
+    REQUIRE(page != nullptr);
+    const std::size_t first = page->mark_fields().first;
+    CHECK(page->saves().lines.at(first).tag.ends_with(" 3"));
+    CHECK(page->saves().lines.at(first).row.name == "by keys");
+    mark(game.stack, first);
     press(game.stack, Key::enter);
     enter_to_map(game.stack, met);
     CHECK(game.session.save->header.stardate_x10 == played);

@@ -486,20 +486,19 @@ TEST_CASE("hotseat: LOAD of the set-up opens games for several only, in both mod
             CHECK(stack->top()->name() == (classic ? "multiplayer-load" : "load-list"));
             return stack;
         };
+        // The Remake's page has no line for the empty slot 3.
+        const auto row = [](int slot) { return 70 + 31 * (slot > 3 ? slot - 2 : slot - 1); };
         // Chooses a slot and says which screen is on top then.
         const auto after = [&](int slot) {
             const auto stack = list();
-            run_step(*stack, std::format("click:250,{}", classic ? 122 + 27 * (slot - 1) : 85 + 31 * (slot - 1)));
-            if (stack->top()->name() == "load-list") {
-                run_step(*stack, "click:255,398");  // the Remake's LOAD button
-            }
+            run_step(*stack, std::format("click:250,{}", classic ? 122 + 27 * (slot - 1) : row(slot)));
             return std::string{stack->top()->name()};
         };
         CHECK(after(1) == (classic ? "next-player" : "rules"));  // the Remake asks for the rules of such a game first
         const auto line = [&session] { return session.save->players[0].raw[save::kSeatLineOffset]; };
         CHECK(line() == (classic ? 0xFF : game->players[0].raw[save::kSeatLineOffset]));  // the original's list only
         CHECK(after(2) == (classic ? "warning-box" : "notice-box"));
-        CHECK(after(3) == "warning-box");
+        CHECK((!classic || after(3) == "warning-box"));
         for (const int slot : {4, 5}) {
             CHECK(after(slot) == (classic ? "next-player" : "rules"));
             CHECK(save::game_mode(*session.save) == save::GameMode::hotseat);
@@ -513,10 +512,7 @@ TEST_CASE("hotseat: LOAD of the set-up opens games for several only, in both mod
         ui::ScreenStack main_menu;
         main_menu.push(std::move(*menu));
         main_menu.push(std::move(*own_list));
-        run_step(main_menu, std::format("click:250,{}", 85 + 31 * 3));
-        if (main_menu.top()->name() == "load-list") {
-            run_step(main_menu, "click:255,398");
-        }
+        run_step(main_menu, std::format("click:250,{}", classic ? 85 + 31 * 3 : row(4)));
         CHECK(main_menu.top()->name() == (classic ? "warning-box" : "notice-box"));
         if (classic) {
             // The bug-fix menu's two entries change what the list and its notice show, and nothing else (#604).

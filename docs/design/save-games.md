@@ -202,7 +202,8 @@ In ordinary play nobody sees a question: leaving writes slot 10 last. The load l
 ## What the player sees
 
 - **Classic** shows the original's menu, pixel for pixel.
-- When there are saves beyond the ten slots, the load pages get a switch between their two buttons (also Page Up / Page Down): the ten slots, the
+- **Remake:** LOAD opens a window of its own with a button for other places and folders ([`load-page.md`](load-page.md)).
+- **Classic:** when there are saves beyond the ten slots, the load pages get a switch between their two buttons (also Page Up / Page Down): the ten slots, the
   older file of a slot that holds both formats, quick and automatic saves (newest first), the original's saves. With only the ten slots nothing
   is added.
 - **Remake:** the first page has a button for every page of the settings ([`menus.md`](menus.md)); the message about a damaged file says what is wrong with it.

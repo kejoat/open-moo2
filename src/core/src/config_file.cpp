@@ -969,6 +969,9 @@ void add_other_keys(std::vector<Key>& t) {
     t.push_back(number_key("game_last_slot", "The save slot used last; 0 = none.", 0, 10, 3,
                            [](auto& c) -> auto& { return c.comfort.game.last_slot; }));
     t.push_back(declined_states_key());
+    t.push_back(folder_key("game_load_folder",
+                           "The folder the page Load was led to last, to look for saved games there; empty = none.",
+                           [](auto& c) -> auto& { return c.comfort.game.load_folder; }));
     add_new_game_keys(t);
     // The options panel of a tactical battle, in the order of kBattleSwitchFields.
     constexpr std::array<std::string_view, kBattleSwitchFields.size()> kSwitchMeanings{
