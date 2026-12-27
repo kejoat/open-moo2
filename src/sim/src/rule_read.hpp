@@ -22,7 +22,7 @@ inline std::string at(const RuleTable& t, std::string_view name) {
 }
 
 // One number of a table that is there, by the name a mod gives it: "'combat.weapons.2.3'". The tool for mods finds the
-// line of the author by these names, so a message names every number it is about.
+// line of the author by these names, so a message names every number that can be at fault, and no other.
 inline std::string rule_number(const RuleFile& f, std::string_view name, std::size_t row, std::size_t col) {
     const RuleTable& t = *f.find(name);
     return "'" + rule_place(name, t.rows, t.cols, static_cast<std::uint32_t>(row), static_cast<std::uint32_t>(col)) +
