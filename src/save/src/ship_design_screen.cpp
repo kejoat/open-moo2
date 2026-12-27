@@ -34,7 +34,7 @@ Expected<sim::DesignState, SaveError> design_state(const SaveFile& save, sim::Pl
     state.num_ships = economy->num_ships;
     state.num_players = economy->num_players;
     state.rng = economy->rng;
-    state.stardate = save.header.stardate_x10;
+    state.stardate = static_cast<int>(full_stardate(save));
     return state;
 }
 
