@@ -108,7 +108,7 @@ technologies up to 250 research points, 5 of them only with Tactical Combat on, 
 other two levels.
 
 **`opt.newgame.room_for_ships`** (Remake only, on in "Recommended"; decision S152, #1382): a new game that no save of the
-original can hold (more than 72 stars, another shape, more than eight empires) gets 2000 ship records and a colony record
+original can hold (72 stars or more, another shape, more than eight empires) gets 2000 ship records and a colony record
 for every planet record, and the last free ship records go round all living empires. The switch is read once, when the
 tables are made (`NewGameStateInput::room_for_ships`); after that the size of the tables says it, so it means nothing in a
 running game. Why only in these games: [`large-galaxies.md`](large-galaxies.md).
