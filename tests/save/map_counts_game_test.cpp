@@ -279,6 +279,30 @@ TEST_CASE("map counts: ships that have nowhere to go fall to the side that beat 
     CHECK(t.sum(Count::ship_lost, 1, 0) == 3);
 }
 
+TEST_CASE("map counts: the invaders at their home are ships like others (#1814)", "[save][campaign][counts]") {
+    Fight f{77, true, false};
+    sim::TurnState& s = *f.game;
+    const int home = s.num_stars, invaders = 8;  // the star behind the last one
+    for (const int mine : group_of(s, 1)) {
+        s.ships.w16(mine, kStar, home);
+    }
+    s.invaders.defense = {};
+    s.invaders.defense[0] = 2;
+    s.invaders.defense[1] = 1;  // and the one of class 4 that is always there
+    int battles = 0;
+    f.hooks.tactical_battle = [&](sim::TurnState& ts, sim::EconomyState&, const sim::BattleFight& b) {
+        battles += b.star == home ? 1 : 0;
+        ts.invaders.defense[0] = 0;
+        ts.invaders.defense[4] = 0;
+        return 1;
+    };
+    const sim::MapCounts t = f.turn();
+    CHECK(battles == 1);
+    CHECK(t.sum(Count::battle_won, 0, invaders, home) == 1);
+    CHECK(t.sum(Count::ship_lost, invaders, 0) == 3);
+    CHECK(t.sum(Count::ship_lost, invaders, 0, -1, 4) == 1);
+}
+
 TEST_CASE("map counts: two people at one computer, each has his own counts (#1814)", "[save][campaign][counts]") {
     Fight f{77, true, false};
     sim::TurnState& s = *f.game;
@@ -574,9 +598,10 @@ TEST_CASE("map counts: long games, counted a second time from the tables (#1814)
             destroyed += total.sum(Count::ship_lost, -1, e);
         }
     }
-    WARN("6 games, 150 turns at most: " << battles << " battles won, " << destroyed << " ships destroyed; lost: "
-                                << seen["ships"] << " warships, " << seen["colonies"] << " colonies, " << seen["spies"]
-                                << " spies; " << seen["thefts"] << " thefts, " << seen["hungry"] << " hungry turns");
+    WARN("6 games, 150 turns at most: " << battles << " battles won, " << destroyed
+                                        << " ships destroyed; lost: " << seen["ships"] << " warships, "
+                                        << seen["colonies"] << " colonies, " << seen["spies"] << " spies; "
+                                        << seen["thefts"] << " thefts, " << seen["hungry"] << " hungry turns");
     CHECK(battles > 0);
     CHECK(destroyed > 0);
     for (const auto& [what, count] : seen) {
