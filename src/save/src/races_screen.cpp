@@ -116,8 +116,7 @@ Expected<sim::RacesView, SaveError> to_races_view(const SaveFile& save, sim::Pla
 }
 
 Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, sim::PlayerId viewer, std::size_t other,
-                                                        const sim::DiplomacyRules& diplomacy,
-                                                        const sim::ResearchRules& research, std::string_view name,
+                                                        const sim::TurnRules& rules, std::string_view name,
                                                         const sim::ViewOptions& options) {
     auto turn = to_turn_state(save, name);
     if (!turn) {
@@ -156,7 +155,8 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
     sim::DiplomacyState state;
     state.core.players = turn->players;
     state.core.num_players = turn->num_players;
-    sim::Diplomacy dip(state, diplomacy, research);
+    state.core.options.stardate_x10 = turn->stardate;  // a campaign's lock on the treaty asks for it (#1720)
+    sim::Diplomacy dip(state, rules.diplomacy, rules.research);
     const int a = static_cast<int>(viewer);
     const int b = static_cast<int>(other);
     const std::uint8_t treaty = sim::empire_u8(me.raw, kPlayerTreatyOffset, other);
@@ -197,8 +197,7 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
     if (options.orders_of_others_hidden) {
         show_gone_ships(save, turn->ships, viewer);  // the demand to remove a fleet counts them (#1617)
     }
-    view.offers = sim::audience_offers(*turn, diplomacy, research, viewer, static_cast<int>(other),
-                                       options.orders_of_others_hidden);
+    view.offers = sim::audience_offers(*turn, rules, viewer, static_cast<int>(other), options.orders_of_others_hidden);
     // The tech exchange is usable without a war while the exchange lists built when the audience opened are not empty
     // (0x17847).
     e[static_cast<std::size_t>(sim::AudienceEntry::exchange_tech)] = !war_running && !view.offers.exchange.empty();

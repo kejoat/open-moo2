@@ -184,8 +184,7 @@ struct Game {
             }
         }
         if (viewer == 0) {
-            const auto talk = save::to_audience_view(*s.save, 0, 1, app::play_rules(s)->diplomacy,
-                                                     app::play_rules(s)->research, "test", options);
+            const auto talk = save::to_audience_view(*s.save, 0, 1, *app::play_rules(s), "test", options);
             REQUIRE(talk.has_value());
             add(talk->offers.demand[kRemoveFleet]);
         }

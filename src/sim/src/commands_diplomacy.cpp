@@ -1062,8 +1062,7 @@ CommandResult exchange_tech(TurnState& ts, const TurnRules& rules, PlayerId play
 }  // namespace
 
 // The entries of the audience menus that are usable, and their lists; the game state is left as it was.
-AudienceOffers audience_offers(TurnState& ts, const DiplomacyRules& diplomacy, const ResearchRules& research,
-                               PlayerId player, int other, bool orders_hidden) {
+AudienceOffers audience_offers(TurnState& ts, const TurnRules& rules, PlayerId player, int other, bool orders_hidden) {
     OPENMOO2_LOG_TRACE("sim", "audience menus of empire {} with empire {}", player, other);
     AudienceOffers out;
     const int h = static_cast<int>(player);
@@ -1083,8 +1082,8 @@ AudienceOffers audience_offers(TurnState& ts, const DiplomacyRules& diplomacy, c
     }
     {
         const Rng saved = ts.rng;
-        DiplomacyLoan loan(ts);
-        Diplomacy dip(ts.diplomacy, diplomacy, research);
+        DiplomacyLoan loan(ts, &rules);  // the officers count in the lines of the exchange (#1719)
+        Diplomacy dip(ts.diplomacy, rules.diplomacy, rules.research);
         for (const auto& e : dip.tech_offer_list(h, other, 0, kTechMax, true)) {
             out.demand_techs.push_back(static_cast<std::uint16_t>(e.first));
         }
@@ -1126,6 +1125,11 @@ void with_diplomacy(TurnState& ts, const TurnRules& rules, Body body) {
     body(dip, loan);
 }
 
+// Whether the empire knows the technology.
+bool knows_tech(const RecordTable& players, int empire, int tech) {
+    return players.u8(empire, dip::kAppState + tech) == 3;
+}
+
 // 0x1AEB5: what `giver` has queued for `taker` changes hands: a tribute, a technology, money or a system.
 void deliver_offer(TurnState& ts, const TurnRules& rules, int giver, int taker) {
     int star = -1;
@@ -1138,10 +1142,16 @@ void deliver_offer(TurnState& ts, const TurnRules& rules, int giver, int taker) 
         if (const int tribute = pl.u8_of(giver, 0x75F, taker); tribute != 0) {
             dip.set_tribute(giver, taker, tribute == 1 ? 1 : 2);
         } else if (const int tech = pl.u8_of(giver, 0x767, taker); tech != 0) {
+            if (rules.diplomacy.fix_only_own_goods && !knows_tech(pl, giver, tech)) {
+                return;  // the original hands over what the giver never had (#1714)
+            }
             dip.gain_tech(taker, tech);
             loan.gained(rules, dip);
-        } else if (const int bc = pl.i16_of(giver, 0x777, taker); bc != 0) {
+        } else if (int bc = pl.i16_of(giver, 0x777, taker); bc != 0) {
             const auto treasury = [&pl](int p) { return static_cast<std::int32_t>(pl.u32(p, dip::kTreasury)); };
+            if (rules.diplomacy.fix_only_own_goods) {  // the original pays the whole sum out of an emptier treasury
+                bc = std::min(bc, std::max(treasury(giver), 0));
+            }
             pl.w32(taker, dip::kTreasury, static_cast<std::int64_t>(treasury(taker)) + bc);
             pl.w32(giver, dip::kTreasury, std::max<std::int64_t>(static_cast<std::int64_t>(treasury(giver)) - bc, 0));
         } else {
@@ -1342,6 +1352,108 @@ bool wish_locked(const TurnState& ts, int player, int empire, int message) {
 }
 
 constexpr int kExchangeRequest = 0x65;  // the empire wants one technology and lets the player choose another for it
+constexpr int kMessage = 0x657;         // what an empire says to each of the others, 0 = nothing
+
+// Whether the request still fits what is between the two and a third empire: something can have come between it and
+// the answer, another request in the same turn or the order of another person. A lock is asked about by `wish_locked`.
+bool request_fits(const TurnState& ts, int player, int empire, int message) {
+    const RecordTable& pl = ts.players;
+    constexpr int kFirstWar = 4, kPact = 1, kAllied = 2;
+    const int treaty = pl.u8_of(player, dip::kTreaty, empire);
+    if (message >= 0x53 && message <= 0x55) {
+        return treaty >= kFirstWar;  // peace
+    }
+    if (treaty >= kFirstWar) {
+        return false;  // nobody asks an enemy for anything else
+    }
+    const int third = pl.i8_of(empire, 0x787, player);
+    const bool lives =
+        third >= 0 && third < ts.num_players && third != player && third != empire && pl.u8(third, kEliminated) == 0;
+    const int with_third = lives ? pl.u8_of(player, dip::kTreaty, third) : 0;
+    switch (message) {
+        case 0x56:  // help in the war of an ally
+            return lives && treaty == kAllied && with_third < kFirstWar &&
+                   pl.u8_of(empire, dip::kTreaty, third) >= kFirstWar;
+        case 0x61:
+            return treaty != kPact && treaty != kAllied;
+        case 0x62:
+            return treaty == kPact;
+        case 0x63:
+            return pl.u8_of(player, dip::kTrade, empire) == 0;
+        case 0x64:
+            return pl.u8_of(player, dip::kResearch, empire) == 0;
+        case kExchangeRequest: {
+            const int wanted = pl.u8_of(empire, 0x7AF, player);
+            return knows_tech(pl, player, wanted) && !knows_tech(pl, empire, wanted);
+        }
+        case 0x66:
+        case 0x67:
+            return lives && with_third < kFirstWar;
+        case 0x68:
+            return lives && with_third > 0 && with_third < kFirstWar;
+        default:
+            return true;
+    }
+}
+
+// Whether `giver` still has something of what is written down for `taker`; money is cut to what is left of it.
+bool goods_left(TurnState& ts, const TurnRules& rules, int giver, int taker) {
+    RecordTable& pl = ts.players;
+    if (pl.u8_of(giver, 0x75F, taker) != 0) {
+        return true;  // a tribute
+    }
+    if (const int tech = pl.u8_of(giver, 0x767, taker); tech != 0) {
+        return knows_tech(pl, giver, tech);
+    }
+    if (const int bc = pl.i16_of(giver, 0x777, taker); bc != 0) {
+        const int left = std::min(bc, std::max(treasury_of(ts, giver), 0));
+        if (left < bc) {
+            OPENMOO2_LOG_DEBUG("sim", "empire {} has only {} of the {} BC for empire {}", giver, left, bc, taker);
+            pl.w16_of(giver, 0x777, taker, left);
+            pl.w16_of(taker, 0x777, giver, left);
+        }
+        return left > 0;
+    }
+    const int star = pl.i16_of(giver, 0x7B7, taker);
+    return star >= 0 && star < ts.num_stars && may_hand_over(ts, pl, rules, star, giver, taker);
+}
+
+// What `empire` asks `player` or gives him, as it stands by now: a request that fits no more is taken back, one whose
+// goods are gone, too, or it goes on without them.
+void settle_request(TurnState& ts, const TurnRules& rules, int player, int empire) {
+    const int message = ts.players.u8_of(empire, kMessage, player);
+    int now = message;
+    if (rules.diplomacy.fix_outdated_requests && is_proposal_message(message) &&
+        !request_fits(ts, player, empire, message)) {
+        now = 0;
+    }
+    const bool demand = (now >= 0x1C && now <= 0x24) || now == 0x69 || now == 0x6A;
+    const bool player_gives = demand || now == 0x54;
+    const bool empire_gives = now == 0x55 || now == 0x60 || now == 0x67 || now == 0x6B;
+    if (rules.diplomacy.fix_only_own_goods && (player_gives || empire_gives) &&
+        !(player_gives ? goods_left(ts, rules, player, empire) : goods_left(ts, rules, empire, player))) {
+        switch (now) {
+            case 0x54:
+            case 0x55:
+                now = 0x53;  // a plain peace
+                break;
+            case 0x60:
+                now = 0x5F;  // the same thanks without a present
+                break;
+            case 0x67:
+                now = 0x66;  // the same war without a price
+                break;
+            default:
+                now = 0;
+                break;
+        }
+    }
+    if (now != message) {
+        OPENMOO2_LOG_DEBUG("sim", "the message {:#x} of empire {} to empire {} is out of date: {:#x}", message, empire,
+                           player, now);
+        ts.players.w8_of(empire, kMessage, player, now);
+    }
+}
 
 // The technologies the player may offer in exchange, up to the worth the empire stored.
 std::vector<std::pair<int, int>> request_exchange_list(TurnState& ts, Diplomacy& dip, int player, int empire) {
@@ -1354,6 +1466,30 @@ std::vector<std::pair<int, int>> request_exchange_list(TurnState& ts, Diplomacy&
 }
 
 }  // namespace
+
+void settle_requests(TurnState& ts, const TurnRules& rules) {
+    if (!rules.diplomacy.fix_outdated_requests && !rules.diplomacy.fix_only_own_goods) {
+        return;
+    }
+    for (int player = 0; player < ts.num_players; ++player) {
+        for (int empire = 0; empire < ts.num_players && is_human(ts, player); ++empire) {
+            if (empire != player && !is_human(ts, empire)) {
+                settle_request(ts, rules, player, empire);
+            }
+        }
+    }
+}
+
+void drop_requests(TurnState& ts) {
+    for (int player = 0; player < ts.num_players; ++player) {
+        for (int empire = 0; empire < ts.num_players; ++empire) {
+            if (is_proposal_message(ts.players.u8_of(empire, kMessage, player))) {
+                OPENMOO2_LOG_DEBUG("sim", "the request of empire {} to empire {} is dropped", empire, player);
+                ts.players.w8_of(empire, kMessage, player, 0);
+            }
+        }
+    }
+}
 
 // That list for the screen; the generator is put back.
 std::vector<std::uint16_t> empire_request_techs(TurnState& ts, const DiplomacyRules& diplomacy,
@@ -1377,13 +1513,21 @@ CommandResult apply_empire_answer(TurnState& ts, const TurnRules& rules, PlayerI
     if (auto r = check_pair(ts, player, o.empire); !r.ok()) {
         return r;
     }
-    constexpr int kMessage = 0x657;
     const int h = static_cast<int>(player);
     const int empire = o.empire;
-    const int message = ts.players.u8_of(empire, kMessage, h);
-    if (!is_proposal_message(message)) {
+    const int asked = ts.players.u8_of(empire, kMessage, h);
+    if (!is_proposal_message(asked)) {
         return refuse(CommandRefusal::not_possible,
-                      std::format("empire {} asks empire {} nothing (message {})", empire, h, message));
+                      std::format("empire {} asks empire {} nothing (message {})", empire, h, asked));
+    }
+    settle_request(ts, rules, h, empire);  // a game saved before the repair can hold one that is out of date
+    const int message = ts.players.u8_of(empire, kMessage, h);
+    if (message == 0) {
+        CommandResult out;
+        open_request_scene(ts.rng);
+        finish_turn_reports(ts, rules);
+        out.message = std::format("the request of empire {} (message {:#x}) is out of date", empire, asked);
+        return out;
     }
     if (o.accept && wish_locked(ts, h, empire, message)) {
         // The lock came after the wish: it is void, before anything of its price changes hands.
