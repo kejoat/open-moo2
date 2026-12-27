@@ -123,6 +123,16 @@ TEST_CASE("info view: the kept page and graphs and the money", "[sim][info]") {
     CHECK(make_info_view(s, 0).page == 4);
 }
 
+TEST_CASE("info view: with the longer tables the net income is the one that is booked (#1764)", "[sim][info][limits]") {
+    TurnState s = small_state();
+    s.players.w16(0, 0xAE, 50);
+    s.players.w32(0, 0xB4, 32867);
+    s.players.w16(0, 0xB2, -32768);
+    CHECK(make_info_view(s, 0).net_income == -32817);  // the original's: what it makes minus what it pays
+    s.ships = RecordTable(kShipRecord, kMostShipSlots);
+    CHECK(make_info_view(s, 0).net_income == -32768);
+}
+
 TEST_CASE("info chart: percent of the largest value, rounded", "[sim][info]") {
     const InfoChart c = info_chart({90, 45, 1, 0, 0, 0, 30});
     CHECK(c.percent == std::array<std::int32_t, 7>{100, 50, 1, 0, 0, 0, 33});

@@ -5787,6 +5787,15 @@
 						"en": "Built as decided.",
 						"de": "So umgesetzt."
 					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1771,
+					"note": {
+						"en": "A new ship of a computer player takes its command points from the next booking on. Before, it was free for one booking more.",
+						"de": "Ein neues Schiff eines Computergegners braucht seine Kommandopunkte ab der nächsten Buchung. Vorher war es eine Buchung länger frei."
+					}
 				}
 			]
 		},
@@ -14619,6 +14628,50 @@
 					"date": "2026-12-25",
 					"event": "found",
 					"issue": 1035
+				}
+			]
+		},
+		{
+			"id": "none.economy.sums_16_bits",
+			"state": "kept",
+			"group": "colonies",
+			"title": {
+				"en": "Very large sums of an empire turn negative",
+				"de": "Sehr große Summen eines Reiches werden negativ"
+			},
+			"sees": {
+				"en": "Spare food that reaches nobody, or upkeep that pays money instead of costing it.",
+				"de": "Überschüssige Nahrung, die niemanden erreicht, oder Unterhalt, der Geld bringt statt zu kosten."
+			},
+			"when": {
+				"en": "Only with sums above 32,767, far beyond an ordinary game.",
+				"de": "Nur bei Summen über 32.767, weit jenseits einer gewöhnlichen Partie."
+			},
+			"right": {
+				"en": "A large sum stays large.",
+				"de": "Eine große Summe bleibt groß."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "Games of the original's size keep its arithmetic. The Remake's larger games, where such sums are reachable, stop each sum at its largest value.",
+				"de": "Partien in der Größe des Originals rechnen wie das Original. Die größeren Partien des Remakes, in denen solche Summen erreichbar sind, halten jede Summe bei ihrem größten Wert an."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R174"
+			},
+			"issue": 1770,
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1770
 				}
 			]
 		}

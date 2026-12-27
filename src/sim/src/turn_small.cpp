@@ -8,6 +8,7 @@
 #include <array>
 #include <vector>
 
+#include "economy_internal.hpp"
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/ai.hpp"
@@ -428,8 +429,8 @@ void grow_treaty(TurnState& ts, int p, int q, int cur_off, int tgt_off, int targ
         const int bump = rem == 0 ? 0 : (rem >= static_cast<int>(ts.rng.rnd(5)) ? 1 : 0);
         next = std::min(target / 5 + cur + bump, target);
     }
-    ts.players.w16_of(p, tgt_off, q, static_cast<std::uint16_t>(target));
-    ts.players.w16_of(p, cur_off, q, static_cast<std::uint16_t>(next));
+    ts.players.w16_of(p, tgt_off, q, econ::sum_held(ts.ships, target));
+    ts.players.w16_of(p, cur_off, q, econ::sum_held(ts.ships, next));
     OPENMOO2_LOG_TRACE("sim", "turn {}: treaty value of empire {} with {}: {} -> {} (target {})",
                        turn_text(ts.stardate), p, q, cur, next, target);
 }
@@ -501,8 +502,8 @@ void treaty_values_step(TurnState& ts, const TurnSmallRules& rules, const std::f
                 ++all;
             }
         }
-        ts.players.w16(owner, kCitizens, static_cast<std::uint16_t>(ts.players.u16(owner, kCitizens) + own));
-        ts.players.w16(owner, kCitizensAll, static_cast<std::uint16_t>(ts.players.u16(owner, kCitizensAll) + all));
+        ts.players.w16(owner, kCitizens, econ::sum_held(ts.ships, ts.players.u16(owner, kCitizens) + own));
+        ts.players.w16(owner, kCitizensAll, econ::sum_held(ts.ships, ts.players.u16(owner, kCitizensAll) + all));
     }
 }
 

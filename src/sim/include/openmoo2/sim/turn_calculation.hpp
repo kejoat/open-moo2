@@ -31,10 +31,13 @@
 //     truce that a campaign keeps does not run out (#1721), the exchange list of an audience counts the leaders from
 //     its opening on (#1719), whom the end of trade, research, a tribute or a treaty counts against (#1759: under the
 //     switch fix.diplomacy.treaty_end_penalty, which older recordings may hold)
+//  9  2026-12-27, computer empires pay the command points of a new ship from the next booking on (#1764: under the
+//     switch fix.turn.economy_step_first, which older recordings may hold); in games with the longer tables the sums of
+//     an empire stop at the end of their fields (food, freighters, building upkeep, treaties, score)
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 8;
+inline constexpr std::uint32_t kTurnCalculation = 9;
 
 }  // namespace openmoo2::sim
