@@ -25,6 +25,7 @@
 #include "../../src/core/src/config_table.hpp"
 #include "../new_game_input.hpp"
 #include "../ui/galaxy_fixture.hpp"
+#include "../ui/lost_press.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/moved_settings.hpp"
@@ -1189,6 +1190,19 @@ TEST_CASE("replay: buttons pressed on the way count from the goal (needs MOO2_LB
     INFO((opened ? std::string{} : opened.error()));
     REQUIRE(opened.has_value());
     app::ReplayScreen& screen = **opened;
+    // The focus is lost with a button held: nothing is pressed (#1507).
+    std::vector<render::Point> bar;
+    for (int b = 0; b <= static_cast<int>(app::ReplayButton::leave); ++b) {
+        const render::Rect r = screen.button(static_cast<app::ReplayButton>(b));
+        bar.push_back({r.x + r.w / 2, r.y + r.h / 2});
+    }
+    lost_press::check<app::ReplayScreen>(
+        [&p]() -> std::unique_ptr<ui::Screen> {
+            auto again = app::ReplayScreen::open(p->s);
+            REQUIRE(again.has_value());
+            return std::move(*again);
+        },
+        {.points = bar, .grid = false});
     const auto click = [&screen](app::ReplayButton b) {
         const render::Rect at = screen.button(b);
         for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {

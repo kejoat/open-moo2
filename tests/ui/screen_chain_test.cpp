@@ -6,6 +6,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "lost_press.hpp"
+#include "openmoo2/ui/landing_screen.hpp"
+
 using namespace openmoo2;
 
 namespace {
@@ -74,4 +77,32 @@ TEST_CASE("screen chain: without a finish step the chain pops itself; an empty c
     ui::ScreenChain empty({});
     CHECK(empty.current() == nullptr);
     CHECK(empty.handle(key()).kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("lost press: chain and landing scene hand it on (#1507)", "[ui][lost-press]") {
+    struct Holder final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "holder"; }
+        ui::Transition handle(const ui::InputEvent& e) override {
+            held = e.type == ui::InputEvent::Type::mouse_down || (held && e.type == ui::InputEvent::Type::mouse_move);
+            return ui::Transition::stay();
+        }
+        void press_lost() override { held = false; }
+        [[nodiscard]] bool holds_map() const noexcept override { return held; }
+        void draw(ui::Surface& s) override { s.fill(held ? 1 : 2); }
+        bool held = false;
+    };
+    lost_press::check<ui::ScreenChain>([] {
+        std::vector<ui::ScreenChain::Stage> stages;
+        stages.emplace_back([] { return std::make_unique<Holder>(); });
+        auto out = std::make_unique<ui::ScreenChain>(std::move(stages));
+        (void)out->tick();
+        return out;
+    });
+    lost_press::check<ui::LandingScreen>([] {
+        auto out = std::make_unique<ui::LandingScreen>(std::make_shared<ui::LandingArt>(), ui::LandingTexts{},
+                                                       [] { return ui::Transition::push(std::make_unique<Holder>()); });
+        (void)out->handle(lost_press::mouse(ui::InputEvent::Type::mouse_down, {320, 300}, ui::MouseButton::left));
+        (void)out->handle(lost_press::mouse(ui::InputEvent::Type::mouse_up, {320, 300}, ui::MouseButton::left));
+        return out;
+    });
 }

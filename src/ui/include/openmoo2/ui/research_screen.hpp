@@ -148,6 +148,7 @@ public:
     // it; a left click on a slot picks its current line, one on a header opens the branch's field list;
     // a right click on a line of either opens the help of its technology.
     Transition handle(const InputEvent& event) override;
+    void press_lost() override;
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;

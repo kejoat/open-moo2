@@ -386,13 +386,14 @@ bool Comforts::mouse(const ui::InputEvent& event) {
 
 // What each extra key does.
 void Comforts::run(ui::ComfortAction action) {
+    stack_.asked_on_map();
     switch (action) {
         case ui::ComfortAction::help:
             open_help();
             return;
         case ui::ComfortAction::end_turn:
             if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(stack_.top())) {
-                if (!map->turn_too_soon()) {
+                if (!stack_.turn_rests()) {
                     stack_.request(map->press_turn());
                 }
             }

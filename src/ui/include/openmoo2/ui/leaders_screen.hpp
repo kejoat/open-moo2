@@ -283,6 +283,7 @@ public:
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLeadersLargest; }
     [[nodiscard]] const LeadersLayout& layout() const noexcept { return layout_; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { bar_hold_.let_go(); }
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }

@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "held_walk.hpp"
+#include "lost_press.hpp"
 
 using namespace openmoo2;
 
@@ -559,4 +560,16 @@ TEST_CASE("fleet panel: showing the same ships again (a rename) keeps the marks 
     CHECK(panel.state().first_row == 1);
     CHECK(panel.marked_slots() == marked);
     CHECK(panel.view().ships[4].name == "new name");
+}
+
+TEST_CASE("lost press: fleet panel, its bar and its title (#1507)", "[ui][lost-press]") {
+    for (const bool movable : {false, true}) {
+        INFO("movable " << movable);
+        ui::FleetPanelHooks hooks;
+        hooks.movable = movable;
+        const render::Rect title = ui::fleet_panel_layout(view_with(30), {100, 100}).title();
+        lost_press::check<ui::FleetPanel>(
+            [&] { return std::make_unique<ui::FleetPanel>(view_with(30), test_art(), render::Point{100, 100}, hooks); },
+            {.points = {{title.x + 60, title.y + 5}}});
+    }
 }

@@ -202,6 +202,9 @@ go on one clicks it. **The Remake differs from the original** in two points, Cla
 colonists in hand, the panned map, the map of a battle, the boarding slider) does not click the button it ends on, and a click within half a second after a screen closed
 does not reach TURN, beside a star's box or the fleet panel neither (`Screen::drag_from`, `Screen::ends_turn_at`, #1505). The battle, its dialogs and the notices have the field over the whole screen, so a click beside the buttons counts on release too. In Remake O also
 closes the options panel of a battle, the arrow keys move the boarding slider, and letting go of the click that decided a ground combat does not leave it.
+**When the window loses the focus** no button is held any more (both modes, #1507; the original has no such moment): `ScreenStack::forget_press` clears its own
+presses and calls `Screen::press_lost` on every screen, which orders, closes and stores nothing and ends a drag where it stands. A release without its press is
+dropped. A new screen that remembers a press needs both, `press_lost` and the check of `tests/ui/lost_press.hpp`; `lost_press_test.cpp` finds it if not.
 In Classic the keys follow the original too (`Screen::original_key_use`,
 `ScreenStack::set_original_keys`): Enter clicks at the pointer and a question knows only its letters; in Remake Enter means YES and Escape NO, and any key
 closes a notice. The captures are compared by the test of the windows after a turn (`hold=x,y`).

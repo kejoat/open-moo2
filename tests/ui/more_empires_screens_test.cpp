@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -623,4 +624,71 @@ TEST_CASE("next player: everybody sits down with keys alone in the Remake, Class
             CHECK(chosen.back() == open.front());
         }
     }
+}
+
+TEST_CASE("lost press: windows of several people at one computer (#1507)", "[ui][lost-press]") {
+    int acts = 0;
+    const lost_press::More more{.acts = [&acts] { return acts; }, .shows = lost_press::nothing};
+    auto setup = std::make_shared<ui::MultiplayerSetupArt>();
+    for (auto& faces : setup->modes) {
+        faces.fill(plain({120, 30}, 3));
+    }
+    for (auto& faces : setup->buttons) {
+        faces.fill(plain({90, 24}, 4));
+    }
+    lost_press::check<ui::MultiplayerSetupScreen>(
+        [&] {
+            return std::make_unique<ui::MultiplayerSetupScreen>(setup, ui::MultiplayerMode{},
+                                                                [&acts](ui::MultiplayerMode, ui::MultiplayerButton) {
+                                                                    ++acts;
+                                                                    return ui::Transition::pop();
+                                                                });
+        },
+        more);
+    auto load = std::make_shared<ui::MultiplayerLoadArt>();
+    load->panel = plain({400, 380}, 2);
+    load->cancel = load->cancel_held = plain({90, 24}, 3);
+    ui::MultiplayerLoadScreen::Rows rows{};
+    lost_press::check<ui::MultiplayerLoadScreen>(
+        [&] {
+            return std::make_unique<ui::MultiplayerLoadScreen>(
+                load, rows, [](std::size_t) { return ui::Transition::pop(); },
+                [&acts] {
+                    ++acts;
+                    return ui::Transition::pop();
+                });
+        },
+        more);
+    auto humans = std::make_shared<ui::HotseatSetupArt>();
+    humans->panel = plain({400, 300}, 2);
+    for (auto& faces : humans->buttons) {
+        faces.fill(plain({90, 24}, 4));
+    }
+    lost_press::check<ui::HotseatSetupScreen>(
+        [&] {
+            return std::make_unique<ui::HotseatSetupScreen>(humans, 2, 5, [&acts](ui::HotseatButton) {
+                ++acts;
+                return ui::Transition::pop();
+            });
+        },
+        more);
+    lost_press::check<ui::NextPlayerScreen>(
+        [&] {
+            return std::make_unique<ui::NextPlayerScreen>(seat_art(4), seats(4), [&acts](std::uint16_t) {
+                ++acts;
+                return ui::Transition::pop();
+            });
+        },
+        more);
+    auto flags = std::make_shared<ui::BannerArt>();
+    flags->frame = plain({640, 480}, 1);
+    flags->banners.assign(8, plain({84, 94}, 9));
+    lost_press::check<ui::BannerScreen>(
+        [&] {
+            return std::make_unique<ui::BannerScreen>(flags, [&acts](std::uint8_t) {
+                ++acts;
+                return ui::Transition::pop();
+            });
+        },
+        more);
 }

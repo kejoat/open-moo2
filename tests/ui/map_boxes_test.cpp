@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "held_walk.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
@@ -232,4 +233,27 @@ TEST_CASE("warning box: a text of seven lines or more is printed in the smaller 
     CHECK(rows(2) == std::vector<std::int32_t>{223, 241});
     CHECK(rows(6) == std::vector<std::int32_t>{187, 205, 223, 241, 259, 277});
     CHECK(rows(7) == std::vector<std::int32_t>{187, 202, 217, 232, 247, 262, 277});
+}
+
+TEST_CASE("lost press: tax and freighter boxes (#1507)", "[ui][lost-press]") {
+    int acts = 0;
+    const lost_press::More more{.points = {{300, 296}}, .acts = [&acts] { return acts; }};
+    lost_press::check<ui::TaxBoxScreen>(
+        [&] {
+            return std::make_unique<ui::TaxBoxScreen>(nullptr, 20, [&acts](int) {
+                ++acts;
+                return true;
+            });
+        },
+        more);
+    ui::FreighterBoxScreen::Options options;
+    options.most = 40;
+    lost_press::check<ui::FreighterBoxScreen>(
+        [&] {
+            return std::make_unique<ui::FreighterBoxScreen>(nullptr, options, [&acts](int) {
+                ++acts;
+                return ui::Transition::pop();
+            });
+        },
+        more);
 }

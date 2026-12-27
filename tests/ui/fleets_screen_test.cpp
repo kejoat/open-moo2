@@ -8,6 +8,7 @@
 
 #include "held_walk.hpp"
 #include "key_walk.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "speed_fixture.hpp"
 
@@ -640,4 +641,17 @@ TEST_CASE("fleets screen: a large fleet scrolls under the mark row by row (#1441
     walk.press({Key::home, Key::page_down});
     CHECK(screen.state().first_row > 0);
     CHECK(screen.state().hover_ship == screen.state().first_row * columns);
+}
+
+TEST_CASE("lost press: fleets screen (#1507)", "[ui][lost-press]") {
+    lost_press::check<ui::FleetsScreen>([] { return std::make_unique<ui::FleetsScreen>(order_view(), screen_art()); },
+                                        {.shows = [](const ui::Screen& s) {
+                                            const ui::FleetsState& state =
+                                                dynamic_cast<const ui::FleetsScreen&>(s).state();
+                                            std::string out = std::to_string(state.first_row);
+                                            for (const bool marked : state.selected) {
+                                                out += marked ? 'x' : '.';
+                                            }
+                                            return out;
+                                        }});
 }

@@ -149,6 +149,7 @@ public:
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kRacesLargest; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { mode_held_ = false; }
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }

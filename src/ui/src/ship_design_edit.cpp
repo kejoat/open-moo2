@@ -462,6 +462,15 @@ Transition ShipDesignScreen::act(const Hit& h) {
     return Transition::stay();
 }
 
+// The left button is not held any more, and nothing was clicked.
+void ShipDesignScreen::press_lost() {
+    pressed_ = {};
+    box_pressed_ = {};
+    holding_ = false;
+    held_size_ = -1;
+    edit_.end_drag();
+}
+
 // All input: message boxes first, then keys, wheel, drags, press and release.
 Transition ShipDesignScreen::handle(const InputEvent& event) {
     using Type = InputEvent::Type;

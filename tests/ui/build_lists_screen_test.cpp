@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "field_stack.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 
 using namespace openmoo2;
@@ -278,4 +279,44 @@ TEST_CASE("build list editor: the name is a text field, Tab still leads to the l
     f.key(ui::Key::space);
     CHECK(edit.list().name == "Who?");
     CHECK(edit.list().items.size() == 2);
+}
+
+TEST_CASE("lost press: the windows of the build lists (#1507)", "[ui][lost-press]") {
+    int acts = 0;
+    const lost_press::More more{.acts = [&acts] { return acts; }};
+    std::vector<BuildList> many;
+    for (int i = 0; i < 40; ++i) {
+        many.push_back({"list " + std::to_string(i), {}, {1}});
+    }
+    lost_press::check<ui::BuildListsScreen>(
+        [&] {
+            return std::make_unique<ui::BuildListsScreen>(
+                art(), many, ui::BuildListsScreen::Place{.where = "Here"},
+                ui::BuildListsScreen::Hooks{.changed = [&acts](const std::vector<BuildList>&) { ++acts; },
+                                            .use =
+                                                [&acts](const BuildList&) {
+                                                    ++acts;
+                                                    return ui::Transition::pop();
+                                                }});
+        },
+        more);
+    lost_press::check<ui::BuildListEditScreen>(
+        [&] {
+            return std::make_unique<ui::BuildListEditScreen>(art(), BuildList{"some name", {}, Items(30, 1)}, Items{},
+                                                             [&acts](const BuildList&) { ++acts; });
+        },
+        more);
+    std::vector<ui::BuildTargetsScreen::Colony> colonies;
+    for (std::uint16_t c = 0; c < 40; ++c) {
+        colonies.push_back({c, "Colony", ""});
+    }
+    lost_press::check<ui::BuildTargetsScreen>(
+        [&] {
+            return std::make_unique<ui::BuildTargetsScreen>(art(), "one", colonies,
+                                                            [&acts](const std::vector<std::uint16_t>&) {
+                                                                ++acts;
+                                                                return ui::Transition::pop();
+                                                            });
+        },
+        more);
 }

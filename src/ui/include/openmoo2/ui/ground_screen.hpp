@@ -162,6 +162,7 @@ public:
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLandscapeLargest; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { pressed_at_.reset(); }
     // Any click and Escape count, letters do not.
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::own : KeyUse::nothing;

@@ -176,6 +176,7 @@ struct Session {
     bool stood_still = false;
     // The same, and the player waits for what comes: the first window rests for a moment (ScreenStack::rest_window).
     bool window_rests = false;
+    bool turn_rests = false;  // a new turn: its map takes no TURN for as long (ScreenStack::rest_turn)
     // Where the colonies list and the colony screen's box with the colonies are scrolled to.
     std::shared_ptr<ui::ColonyScroll> colony_scroll = std::make_shared<ui::ColonyScroll>();
     std::filesystem::path save_to{};  // --save-to: where every turn end writes the game (empty = no)

@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "lost_press.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -128,4 +129,21 @@ TEST_CASE("hotseat: the call takes no input for the same time at every animation
         CHECK_FALSE(click_after(ui::kCallDeafTicks - 1));
         CHECK(click_after(ui::kCallDeafTicks));
     }
+}
+
+TEST_CASE("lost press: call to the computer (#1507)", "[ui][lost-press]") {
+    int acts = 0;
+    lost_press::check<ui::HandOverScreen>(
+        [&] {
+            auto out = std::make_unique<ui::HandOverScreen>(ui::MultiplayerArt{}, "Ann", std::uint8_t{0},
+                                                            "It is your turn.", [&acts] {
+                                                                ++acts;
+                                                                return ui::Transition::pop();
+                                                            });
+            for (int n = 0; n < ui::kCallDeafTicks; ++n) {
+                (void)out->tick();
+            }
+            return out;
+        },
+        {.acts = [&acts] { return acts; }, .shows = lost_press::nothing});
 }

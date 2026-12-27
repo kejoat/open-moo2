@@ -15,6 +15,7 @@
 #include "colony_panel_fixture.hpp"
 #include "height_change.hpp"
 #include "held_walk.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/colony_send_box.hpp"
@@ -879,4 +880,27 @@ TEST_CASE("colony panel: the smallest planets of three climates have each other'
     CHECK(picture(2, 0, true) == 16);
     CHECK(picture(3, 0, true) == 26);
     CHECK(picture(0, 1, true) == 12);
+}
+
+TEST_CASE("lost press: box that sends colonists (#1507)", "[ui][lost-press]") {
+    content::DataFiles files(test::make_colony_panel_data("openmoo2-colony-lost"));
+    ui::Assets assets(files);
+    const sim::ColonyPanelView numbers = panel();
+    const auto screen = ui::load_colony_screen_art(assets, colony(), &numbers);
+    REQUIRE(screen);
+    std::vector<ui::SendRow> rows;
+    for (std::uint16_t c = 0; c < 9; ++c) {
+        rows.push_back({.colony = c, .name = "C", .pops = {pop(0, 1)}});
+    }
+    const auto art = ui::load_colony_send_art(assets, rows, (*screen)->panel);
+    REQUIRE(art);
+    int acts = 0;
+    lost_press::check<ui::ColonySendBox>(
+        [&] {
+            return std::make_unique<ui::ColonySendBox>(*art, rows, [&acts](std::uint16_t) {
+                ++acts;
+                return ui::Transition::stay();
+            });
+        },
+        {.acts = [&acts] { return acts; }});
 }

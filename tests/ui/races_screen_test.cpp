@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "held_walk.hpp"
+#include "lost_press.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -146,5 +147,10 @@ TEST_CASE("races screen: drawing without pictures or fonts leaves a black screen
 TEST_CASE("races screen: a draw never moves anything, the picture follows the screen clock (#277)",
           "[ui][races][speed]") {
     speed_test::check_screen_speed(
+        [] { return std::make_unique<ui::RacesScreen>(two_empires(), std::make_shared<ui::RacesArt>()); });
+}
+
+TEST_CASE("lost press: races screen (#1507)", "[ui][lost-press]") {
+    lost_press::check<ui::RacesScreen>(
         [] { return std::make_unique<ui::RacesScreen>(two_empires(), std::make_shared<ui::RacesArt>()); });
 }

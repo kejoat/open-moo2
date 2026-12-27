@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "held_walk.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -1077,4 +1078,33 @@ TEST_CASE("build screen: filling the free designs changes no ship that waits in 
     CHECK((*sent->refits[0].kept)[0] == 'A');
     REQUIRE(sent->kept.size() == 1);
     CHECK(sent->kept[0].design[0] == 'A');
+}
+
+TEST_CASE("lost press: build screen and the ships to refit (#1507)", "[ui][lost-press]") {
+    int acts = 0;
+    lost_press::More more{.acts = [&acts] { return acts; }, .shows = lost_press::nothing};
+    lost_press::check<ui::BuildScreen>(
+        [&] {
+            return std::make_unique<ui::BuildScreen>(view(), synthetic_art(),
+                                                     [&acts](const sim::SetBuildQueue&) -> std::optional<std::size_t> {
+                                                         ++acts;
+                                                         return std::nullopt;
+                                                     });
+        },
+        more);
+    more.shows = nullptr;
+    auto ships = std::make_shared<sim::BuildScreenView>();
+    for (std::int16_t k = 0; k < 40; ++k) {
+        ships->refit_ships.push_back({.ship = static_cast<std::uint16_t>(k), .name = "One"});
+    }
+    auto art = std::make_shared<ui::RefitPopupArt>();
+    art->fonts = std::make_shared<render::FontSet>();
+    lost_press::check<ui::RefitShipScreen>(
+        [&] {
+            return std::make_unique<ui::RefitShipScreen>(ships, art, [&acts](std::size_t, bool) {
+                ++acts;
+                return ui::Transition::pop();
+            });
+        },
+        more);
 }

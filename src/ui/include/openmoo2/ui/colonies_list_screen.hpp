@@ -229,6 +229,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "colonies-list"; }
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { bar_hold_.let_go(); }
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }

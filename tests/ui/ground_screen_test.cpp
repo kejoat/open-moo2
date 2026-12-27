@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "lost_press.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/sim/ground.hpp"
 #include "speed_fixture.hpp"
@@ -245,4 +246,24 @@ TEST_CASE("ground screen: a draw never moves anything, the picture follows the s
         return std::make_unique<GroundScreen>(art, GroundTexts{}, std::array<std::vector<GroundLine>, 2>{},
                                               make_fight(5, 12, 4), [] { return Transition::pop(); });
     });
+}
+
+TEST_CASE("lost press: ground combat (#1507)", "[ui][lost-press]") {
+    for (const bool original : {false, true}) {
+        INFO("original clicks " << original);
+        int acts = 0;
+        lost_press::check<GroundScreen>(
+            [&] {
+                auto art = std::make_shared<GroundArt>();
+                art->colony = std::make_shared<ColonyScreenArt>();
+                auto out = std::make_unique<GroundScreen>(art, GroundTexts{}, std::array<std::vector<GroundLine>, 2>{},
+                                                          make_fight(5, 12, 4), [&acts] {
+                                                              ++acts;
+                                                              return Transition::pop();
+                                                          });
+                out->set_original_clicks(original);
+                return out;
+            },
+            {.acts = [&acts] { return acts; }});
+    }
 }

@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "lost_press.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/ui/battle_letters.hpp"
 #include "openmoo2/ui/battle_panel_screen.hpp"
@@ -292,4 +293,14 @@ TEST_CASE("battle tiles: the page changes the lists at once and gives them back"
     over.pos = middle(ui::panel_page_line_rect(kWeapons));
     narrow.handle(over);
     CHECK(narrow.note().starts_with("Click"));
+}
+
+TEST_CASE("lost press: battle numbers page (#1507)", "[ui][lost-press]") {
+    int acts = 0;
+    lost_press::check<ui::BattlePanelScreen>(
+        [&] {
+            return std::make_unique<ui::BattlePanelScreen>(nullptr, BattlePanelTiles{}, 854, true, Language::english,
+                                                           [&acts](const BattlePanelTiles&) { ++acts; });
+        },
+        {.acts = [&acts] { return acts; }});
 }

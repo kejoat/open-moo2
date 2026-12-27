@@ -4,6 +4,7 @@
 // The open screens, bottom to top (docs/design/ui-screens.md): input and ticks go to the top screen, drawing starts at
 // the highest opaque screen and goes up, transitions are applied after the handler returns. The app owns one stack.
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -107,12 +108,22 @@ public:
     void pointer_left();
     // The window has lost the focus: a mouse button held now clicks nothing when it is let go, here or elsewhere.
     void forget_press();
-    // The press of this button was dropped before it came here: its release does nothing either.
-    void skip_release(MouseButton button) noexcept;
-    // A turn is over or a game is loaded (Remake): for kWindowRestTicks keys and clicks do nothing in the window that
+    // A turn is over or a game is loaded (Remake): for kMarkRestTicks keys and clicks do nothing in the window that
     // comes now, they were meant for the picture before. Windows a player opens or clicks through never rest.
-    void rest_window() noexcept { rests_until_ = ticks_ + kWindowRestTicks; }
-    static constexpr std::int64_t kWindowRestTicks = 20;  // a third of a second
+    void rest_window() noexcept {
+        rests_until_ = ticks_ + kMarkRestTicks;
+        begin_rest();
+    }
+    // The player has asked for what opens next, on the map: it does not rest.
+    void asked_on_map() noexcept {
+        if (!screens_.empty() && screens_.back()->known_before() && !screens_.back()->stops_at_any_press()) {
+            rests_until_ = 0;
+        }
+    }
+    // The map of a new turn (Remake): its TURN does nothing for as long, so a double click ends one turn and whoever
+    // goes on pressing gets a turn per rest. turn_rests(): asked where a key ends the turn.
+    void rest_turn() noexcept { turn_rests_until_ = ticks_ + kMarkRestTicks; }
+    [[nodiscard]] bool turn_rests() const { return ticks_ < turn_rests_until_ && !original(); }
     // Do the keys work as in the original (Classic)?
     [[nodiscard]] bool original() const { return original_keys_ && original_keys_(); }
     // The sound a left click at `at` makes on the top screen.
@@ -250,8 +261,8 @@ private:
     bool anywhere_now_ = false;
     std::optional<Key> steps_{};  // the key that may be pressed again at once (Screen::stepped_line)
     std::function<void(render::Point)> mark_press_{};
-    void click_at_pointer(InputEvent event);  // press and release for the screen on top
-    void note_closed();                       // a screen went away: see Screen::ends_turn_at
+    void click_at_pointer(InputEvent event);                  // press and release for the screen on top
+    void note_closed();                                       // a screen went away: see Screen::ends_turn_at
     [[nodiscard]] bool too_soon(const InputEvent& event);     // rest_window()
     [[nodiscard]] bool turn_ends_at(render::Point at) const;  // Screen::ends_turn_at, also beside a live box
     // The left button went down beside every button and is still held: it clicks the button it is let go on.
@@ -259,11 +270,11 @@ private:
     bool message_at_press_ = false;  // a field over the whole screen lay there when the button went down
     const Screen* slide_screen_ = nullptr;
     bool swallow_release_ = false;  // the release of a press that was not passed on
-    bool swallow_right_ = false;    // the same for the right button
-    bool left_down_ = false;        // held now, as far as the window has said
-    bool right_down_ = false;
-    std::int64_t rests_until_ = 0;  // rest_window()
-    bool by_mouse_ = false;         // the last input was the mouse's
+    // Held now by a press that came here: a release without one is dropped (its press was, or the focus was lost).
+    std::array<bool, 3> down_{};
+    std::int64_t rests_until_ = 0;       // rest_window()
+    std::int64_t turn_rests_until_ = 0;  // rest_turn()
+    bool by_mouse_ = false;              // the last input was the mouse's
     std::int64_t ticks_ = 0;
     std::int64_t closed_at_ = -1000;  // the tick at which a click last closed a screen
     // The double-click time: 30 ticks of 1/60 second.

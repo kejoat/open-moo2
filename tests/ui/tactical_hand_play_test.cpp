@@ -18,6 +18,7 @@
 
 #include "../sim/tactical_cases.inc"
 #include "held_walk.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
@@ -1109,4 +1110,20 @@ TEST_CASE("tactical screen: clicks on a weapon line switch it off completely and
     click(*screen, line);
     CHECK(s.combat.ships.i8(ship, sf::weapon(0, sf::w_state)) == 1);
     CHECK_FALSE(look().shut);
+}
+
+TEST_CASE("lost press: battle and boarding (#1507)", "[ui][lost-press]") {
+    lost_press::check<ui::TacticalScreen>([] { return open_screen(human_run()); });
+    int acts = 0;
+    lost_press::check<ui::TacticalBoardScreen>(
+        [&] {
+            return std::make_unique<ui::TacticalBoardScreen>(std::make_shared<ui::TacticalPanelArt>(), 5,
+                                                             [&acts](bool, int) { ++acts; });
+        },
+        {.points = {{250, 256}, {300, 256}},
+         .acts = [&acts] { return acts; },
+         .shows =
+             [](const ui::Screen& s) {
+                 return std::to_string(dynamic_cast<const ui::TacticalBoardScreen&>(s).marines());
+             }});
 }

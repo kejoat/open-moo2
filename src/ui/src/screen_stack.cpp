@@ -142,32 +142,14 @@ void ScreenStack::pointer_left() {
     }
 }
 
-// The screen hears that the button was let go beside everything; the real release, if it still comes, does nothing.
+// No click comes of it, whatever the system tells later: a release without its press is dropped by handle().
 void ScreenStack::forget_press() {
-    swallow_right_ = std::exchange(right_down_, false) || swallow_right_;
-    if (!std::exchange(left_down_, false)) {
-        return;
-    }
-    OPENMOO2_LOG_DEBUG("ui", "the window lost the focus with the mouse button held: nothing is clicked");
+    down_ = {};
     holding_ = false;
     kept_.reset();
     slide_.reset();
-    if (std::exchange(swallow_release_, true) || finished() || phase_ != Phase::none) {
-        return;
-    }
-    InputEvent up;
-    up.type = InputEvent::Type::mouse_up;
-    up.button = MouseButton::left;
-    up.pos = kFarOff;
-    by_mouse_ = true;
-    apply(screens_.back()->handle(up));
-}
-
-void ScreenStack::skip_release(MouseButton button) noexcept {
-    if (button == MouseButton::left) {
-        swallow_release_ = true;
-    } else {
-        swallow_right_ = true;
+    for (const auto& screen : screens_) {
+        screen->press_lost();
     }
 }
 
@@ -175,13 +157,17 @@ void ScreenStack::skip_release(MouseButton button) noexcept {
 bool ScreenStack::too_soon(const InputEvent& event) {
     const bool press = event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down ||
                        event.type == InputEvent::Type::mouse_wheel;
-    if (!press || ticks_ >= rests_until_ || original() || screens_.back()->known_before()) {
+    if (!press || ticks_ >= rests_until_ || original()) {
+        return false;
+    }
+    if (screens_.back()->known_before()) {
+        asked_on_map();
         return false;
     }
     OPENMOO2_LOG_DEBUG("ui", "screen '{}': pressed before anybody can have read it, does nothing",
                        screens_.back()->name());
     if (event.type == InputEvent::Type::mouse_down) {
-        skip_release(event.button);
+        down_.at(static_cast<std::size_t>(event.button)) = false;
     }
     return true;
 }
@@ -245,17 +231,11 @@ std::int32_t ScreenStack::fade_level() const noexcept {
 
 // One input. In the Remake Enter and Space must be meant for what stands there now.
 void ScreenStack::handle(const InputEvent& event) {
-    if (event.type == InputEvent::Type::mouse_down || event.type == InputEvent::Type::mouse_up) {
-        const bool down = event.type == InputEvent::Type::mouse_down;
-        if (event.button == MouseButton::left) {
-            left_down_ = down;
-        } else if (event.button == MouseButton::right) {
-            right_down_ = down;
-            const bool swallowed = std::exchange(swallow_right_, false);
-            if (!down && swallowed) {
-                return;
-            }
-        }
+    if (event.type == InputEvent::Type::mouse_down) {
+        down_.at(static_cast<std::size_t>(event.button)) = true;
+    } else if (event.type == InputEvent::Type::mouse_up &&
+               !std::exchange(down_.at(static_cast<std::size_t>(event.button)), false)) {
+        return;
     }
     if (finished() || phase_ != Phase::none) {
         return;
@@ -470,10 +450,10 @@ void ScreenStack::pass_on(const InputEvent& event) {
     }
     // A double click on a RETURN that lies over TURN would end the turn, as in the original: not in the Remake.
     if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
-        swallow_release_ = !original() && !clicking_ && ticks_ - closed_at_ < kSecondClickTicks &&
+        swallow_release_ = !original() && !clicking_ && (ticks_ - closed_at_ < kSecondClickTicks || turn_rests()) &&
                            turn_ends_at(pointer_);
         if (swallow_release_) {
-            OPENMOO2_LOG_DEBUG("ui", "screen '{}': second click after a close is ignored, it would end the turn",
+            OPENMOO2_LOG_DEBUG("ui", "screen '{}': a second click is ignored, it would end the turn",
                                screens_.back()->name());
             return;
         }

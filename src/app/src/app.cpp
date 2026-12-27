@@ -5867,7 +5867,17 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             running = false;
         }
     });
+    // A turn or a loaded game that has just come, in the events or in the ticks of a round.
+    const auto begin_rests = [&] {
+        if (std::exchange(session.window_rests, false)) {
+            stack.rest_window();
+        }
+        if (std::exchange(session.turn_rests, false)) {
+            stack.rest_turn();
+        }
+    };
     while (running && (frame_limit == 0 || frame < frame_limit)) {
+        begin_rests();
         scene = {};  // its picture belongs to a screen that may close now
         note_running_game(session, stack.empty() ? std::string_view{} : stack.top()->name());
         if (options.test_crash) {  // the hidden test option only (#451)
@@ -5897,16 +5907,13 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             const platform::Event& e = events[at];
             // The original keeps such presses, and each does what it does in the picture that is there then: Classic
             // goes on with them after the first tick of the new map, which opens the window of the turn.
-            if (session.stood_still && stack.original()) {
+            if ((stood_still || session.stood_still) && stack.original()) {
                 kept_events.assign(events.begin() + static_cast<std::ptrdiff_t>(at), events.end());
                 break;
             }
             if (too_early(e)) {
                 OPENMOO2_LOG_DEBUG("app", "pressed while the program stood still: dropped");
-                if (e.type == platform::EventType::mouse_down) {
-                    stack.skip_release(e.button == 3 ? ui::MouseButton::right : ui::MouseButton::left);
-                }
-                continue;
+                continue;  // the stack drops a release without its press
             }
             switch (e.type) {
                 case platform::EventType::quit:
@@ -5986,6 +5993,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     break;
                 case platform::EventType::focus_lost:
                     stack.forget_press();
+                    guide.press_lost();
+                    tutorial.press_lost();
                     break;
                 case platform::EventType::resized:
                     break;
@@ -6050,9 +6059,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (stack.finished()) {
             break;
         }
-        if (std::exchange(session.window_rests, false)) {
-            stack.rest_window();
-        }
+        begin_rests();
         // Screen clock: fixed ticks of real time; headless runs take one tick per frame (reproducible snapshots).
         if (options.headless) {
             tick_screens(stack, game_audio);

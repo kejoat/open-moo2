@@ -45,6 +45,7 @@ public:
         return introduction_ || !warning_.empty() ? ScreenHelp{} : help::custom_race();
     }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { pressed_ = false; }
     // The introduction and a warning go when the button is let go, wherever; the sheet follows the button itself.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
         return introduction_ || !warning_.empty() ? std::vector{held_everywhere()} : std::vector<HeldButton>{};
