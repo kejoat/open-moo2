@@ -219,6 +219,7 @@ void sync_shells(TurnState& ts) {
     co.difficulty = ts.difficulty;
     co.stardate = ts.stardate;
     co.star_count = ts.num_stars;
+    co.galaxy_size = ts.galaxy_size;
     co.mode = ts.game_mode;
     co.dip_mode = ts.diplomacy.mode;
 }

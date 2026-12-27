@@ -442,6 +442,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    opt.combat.one_shot_each: One shot for each special weapon
 ##    opt.combat.ship_initiative: Ship initiative
 ##  * opt.combat.special_destroys_with_initiative: Destroying specials with ship initiative
+##  * opt.council.as_early_as_usual: The council meets as early as usual
 ##  * opt.events.come_again: Events can come again
 ##    opt.galaxy.closer_homes: Closer home systems
 ##    opt.galaxy.double_stars: Twice the stars

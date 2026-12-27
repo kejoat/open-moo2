@@ -23,6 +23,14 @@ constexpr int oElim = 0x24, oControl = 0x28, oPop = 0xA6, oGovernment = 0x1DF, o
 
 }  // namespace
 
+int council_stars_needed(int stars, int galaxy_size, bool as_early_as_usual) noexcept {
+    if (as_early_as_usual) {
+        const int row = std::clamp(galaxy_size, 0, static_cast<int>(kUsualStars.size()) - 1);
+        stars = std::min(stars, kUsualStars[static_cast<std::size_t>(row)]);
+    }
+    return td(s16(stars), 2);
+}
+
 // Living empires and living humans; votes: one per started `vote_divisor` of population.
 int Council::alive_count() const {
     int n = 0;
@@ -50,7 +58,7 @@ int Council::votes_of(int p) const {
     return ceil_votes(s_.players.i16(p, oPop));
 }
 
-// A meeting when the interval is over (or none has been held), enough empires live and half the galaxy is settled.
+// A meeting when the interval is over (or none has been held), enough empires live and enough stars are settled.
 bool Council::trigger() {
     const int t = turn();
     if (t < r_.first_turn) {
@@ -62,7 +70,7 @@ bool Council::trigger() {
     if (!(alive_count() > r_.min_empires - 1)) {
         return false;
     }
-    if (!(s_.marked_stars >= td(s16(s_.star_count), 2))) {
+    if (!(s_.marked_stars >= council_stars_needed(s_.star_count, s_.galaxy_size, r_.as_early_as_usual))) {
         return false;
     }
     s_.next_turn = s16((s_.stardate - r_.start_stardate + r_.interval) & 0xFFFF);

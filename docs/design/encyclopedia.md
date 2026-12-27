@@ -21,7 +21,7 @@ technologies as a tree. It only shows: no command, no random draw, nothing in a 
 | Races | help records, the stock picks | - |
 | Abilities | help records of the race design's picks | pick costs and amounts |
 | Game functions | help records | - |
-| Rules | own short texts (English, German) | upkeep surcharges |
+| Rules | own short texts (English, German) | upkeep surcharges, settled stars the council needs |
 
 Numbers are those of the running game's rule set, so fixes and options are included. Ship values are the base values
 before miniaturisation. Buildings and ship parts cost industry, not

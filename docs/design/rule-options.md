@@ -45,7 +45,7 @@ notes. Without changed numbers everything is the same object as before.
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 201 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 204 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them. `fix.events.arrival_without_zoom` repairs something only
@@ -386,8 +386,8 @@ game is offered first; in a running game it shows that game's rules (`RulesUse`,
 
 Remake only, status 2026-12-26. In Classic and in campaigns a game keeps the rules it was begun with: the file of a campaign names them, and each new map takes them from there.
 
-**The marks** (`sim::RunningMark`, `src/sim/src/running_rules.cpp`): each switch is `open` (it can be switched both ways, 144 today) or locked with one of three reasons:
-`game_made` (it counts only while a game is made, 39), `does_not_fit` (what the game has already would not fit the other rule, 4), `no_effect` (it changes nothing in the Remake, 11).
+**The marks** (`sim::RunningMark`, `src/sim/src/running_rules.cpp`): each switch is `open` (it can be switched both ways, 147 today) or locked with one of three reasons:
+`game_made` (it counts only while a game is made, 42), `does_not_fit` (what the game has already would not fit the other rule, 4), `no_effect` (it changes nothing in the Remake, 11).
 A switch without a mark is locked, and `tests/sim/running_rules_test.cpp` fails for it. Before a switch is marked open, somebody has read every place that asks it: what does it store in the game or in the
 program's memory, does anything count from an earlier moment, is something written by one rule and read by the other, what do computer players in the middle of a plan do, what do a save and a recording say?
 In doubt it is locked. The ways of one rule (`RuleChoice`) have the same mark. The hidden test `[.running-rules]` (below) has to pass.
@@ -631,6 +631,26 @@ kind at most once in a game ([`../re/events.md`](../re/events.md) "Every kind on
   second or later ones; 36 pairs over 600 turns 13.4 and 14.4, 3.8 of them again. It adds few events because the chance of one grows with the turns since the last: one in about 40 turns, whatever kinds are free, and
   28 kinds do not run out. Bad events, lost ships, colonies and money and the time of a turn do not differ measurably; over 600 turns events cost 3.8 instead of 2.4 people a game, of about 1,050.
 
+**`opt.council.as_early_as_usual`** (#1430; decision S160 of 2026-12-27; Remake only, on in new games): the council needs as many settled stars as in the original's galaxy of the same size.
+1.31 asks for half of all stars ([`../re/council.md`](../re/council.md) section 2), and a galaxy of the Remake can have up to 254.
+
+| Size | Stars of the original | Needs, with the rule | Needs without it, at 32:9 |
+|---|---|---|---|
+| small | 20 | 10 | 30 of 61 |
+| medium | 36 | 18 | 55 of 110 |
+| large | 54 | 27 | 82 of 165 |
+| huge | 71 | 35 | 108 of 217 |
+
+- **How:** `council_stars_needed`: half (truncated, as in the original) of the smaller of two numbers, the stars there are and those of the original's galaxy of this size (`kUsualStars`, compared with the size table by
+  a test). So a galaxy with the original's number, or with fewer (a map of a campaign, or half the stars), is the same with both ways: half of the stars it has. The size is the one the game was begun with (save, header +0x104).
+- **Which meetings:** the condition is asked before every meeting, as in the original, so the rule counts for the later ones as well. Else the second one would wait for half of all stars.
+- **Not changed:** turn 25, the 25 turns between two meetings, three living empires (with two in the Galaxy window it names no number), that only colonies count which the person knows of, votes, answers. With several people at one computer no council meets.
+- **A mod** that gives a galaxy more stars in the rule tables is one of the galaxies the rule is for: the number of the original is in the code, not taken from the table.
+- **What the screens say:** the Galaxy window of a new game names the number behind the texts about the number of stars and the shape, by the rule as it is ticked at that moment (`council_note`; nothing for several people);
+  the encyclopedia has a page "When the council meets" with the numbers of the running game.
+- **Running games** may switch it both ways: it is asked only in the moment of the meeting, nothing is stored. **Recordings** name the switch; without it nothing differs.
+- **Measured:** "Three rules of 2026-12-27" below.
+
 **`opt.combat.computer_destroys_planets`** (#1499; decision S161 of 2026-12-27; Remake only, off at first, in no preset): the weapon that destroys planets leaves an asteroid field also when a computer player uses it on a
 colony. In 1.31 only the colony goes (0xE9084; [`../re/combat.md`](../re/combat.md) section 7h).
 
@@ -642,6 +662,21 @@ colony. In 1.31 only the colony goes (0xE9084; [`../re/combat.md`](../re/combat.
   only an asteroid field is left (`tell_destroyed_planets`). With several people the box waits for the one it concerns; the film names nobody and is shown as every film. Between computer players nobody is told, as before.
 - **Running games** may switch it both ways. What is destroyed stays destroyed.
 - **Measured:** "Three rules of 2026-12-27" below.
+
+**Three rules of 2026-12-27, measured** (whole games of computer players with the recommended rules, each once without and once with the one switch, hidden test `[.rule-games]`, `tests/app/rule_games_count_test.cpp`):
+
+| Rule | Games | Without | With |
+|---|---|---|---|
+| `opt.council.as_early_as_usual` | huge at 32:9 (217 stars), 8 empires, level 1, 6 games of 400 turns | no council | first in turn 186, 194, 349 and 375, twice none |
+| | the same, level 3 | turns 376, 380, 387, 387 and 392, once none | turns 121, 205, 229, 234, 246 and 262 |
+| | huge, original shape (71 stars), level 3, 3 games of 300 turns | turn 208, twice none | the same |
+| `opt.combat.computer_destroys_planets` | large, 5 and 8 empires, level 3, 16 games of 400 turns | the weapon is never used | the same games |
+| | the same over 300 turns, but every ship gets the weapon in turn 100 | 6.6 colonies a game lost to it, 47 at the end | 6.4 colonies and as many planets lost, 46 colonies at the end |
+| `fix.diplomacy.treaty_end_penalty` | large, 8 empires, levels 1 and 3, 24 games of 300 turns, computer players only | at a time 0.67 pacts, 1.47 wars and 0.04 alliances, 42.2 colonies at the end | 0.67, 1.47, 0.04 and 42.2; the sum of all +0x6D7 63 instead of 37 below zero |
+| | a person and a computer empire with a pact, war, 100 turns, then the person offers peace: accepted of 400 draws (test, all else neutral) | he broke the pact: 206; the empire broke it: 400 | 48; 287, as if there had been no treaty |
+
+So the council comes about 150 turns earlier in the widest huge galaxy and never where nothing should change. Computer players hardly ever have the weapon, and even armed with it from turn 100 on they do not empty a galaxy.
+They rarely sign alliances, and one of 24 games saw one broken, so the repaired penalty is felt in the treaties of persons.
 
 **`opt.research.keep_surplus`** (#706; decision S87 of 2026-12-24: wanted, off at first; Remake only, in no preset): the research points beyond
 the cost of a field stay after a breakthrough and count for the next field. 1.31 sets the collected points to 0
