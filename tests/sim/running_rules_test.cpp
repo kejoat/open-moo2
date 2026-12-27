@@ -203,10 +203,10 @@ TEST_CASE("running rules: what only Classic asks has no effect in the Remake and
          {"fix.events.arrival_without_zoom", "fix.ui.load_list_month", "fix.ui.load_slot_number", "fix.ui.map_stays",
           "fix.ui.race_selection_custom_button", "fix.ui.right_button_after_load"}) {
         INFO(id);
-        CHECK(sim::running_mark(id) == sim::RunningMark::no_effect);
-        const sim::RuleOptionDef* rule = sim::find_rule_option(sim::rule_option_registry(), id);
+        CHECK(running_mark(id) == RunningMark::no_effect);
+        const RuleOptionDef* rule = find_rule_option(rule_option_registry(), id);
         REQUIRE(rule != nullptr);
-        if (!sim::classic_only(id)) {
+        if (!classic_only(id)) {
             CHECK(rule->help_en.find("Only in Classic") != std::string_view::npos);
             CHECK(rule->help_de.find("Nur in Classic") != std::string_view::npos);
         }
