@@ -432,9 +432,10 @@ public:
     // while the player works with the screen. docs/design/tall-screens.md has the list of all screens.
     [[nodiscard]] virtual bool shows_more(render::Size /*canvas*/, render::Size /*than*/) const { return false; }
     // The size of its dots this screen asks for; none = the one of all screens. The app then gives it the whole window
-    // at the largest whole step with such a canvas, and says whether another step is left on either side.
+    // at the largest whole step with such a canvas, and says whether another step is left on either side and how many
+    // of the steps asked for this window has.
     [[nodiscard]] virtual std::optional<OwnSize> own_size() const { return std::nullopt; }
-    virtual void own_size_room(bool /*larger*/, bool /*finer*/) {}
+    virtual void own_size_room(bool /*larger*/, bool /*finer*/, std::int32_t /*steps*/) {}
     // A screen that is not wide but whose background goes on to the edges of the canvas (ui/frame_sides.hpp): it draws
     // and gets input at 640x480 as every other one, in the middle of the canvas.
     [[nodiscard]] virtual const FrameSides* sides() const noexcept { return nullptr; }

@@ -41,8 +41,10 @@ struct StarMapName {
 // A map with more room.
 struct StarMapLook {
     std::size_t larger = 0;  // so many steps larger pictures, at most 2, and larger names with the last one
-    bool sky = false;        // the star field in place of black ground
+    bool sky = false;        // the ground is there already (draw_star_sky), else it is black
 };
+// The star field of the main screen in `area`. It goes through every pixel several times: keep it.
+void draw_star_sky(NativePainter& painter, const StarMapArt& art, render::Rect area);
 void draw_star_map(NativePainter& painter, const StarMapArt& art, const editor::GalaxyFacts& galaxy, render::Rect area,
                    const std::vector<StarMapName>& names, StarMapLook look = {});
 

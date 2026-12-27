@@ -47,6 +47,7 @@ struct OwnStep {
     int step = 0;  // 0 = the automatic size
     bool larger = false;
     bool finer = false;
+    int steps = 0;  // of those asked for (ui::OwnSize::finer): so many the window has
     friend bool operator==(const OwnStep&, const OwnStep&) = default;
 };
 [[nodiscard]] OwnStep own_step(render::Size area, const Options& options, Widescreen setting, int chosen,
