@@ -60,6 +60,7 @@ Expected<DesignRules, std::string> DesignRules::from_rule_file(const RuleFile& f
     r.field_cost = research->field_cost;
     r.app_field = research->app_field;
     r.app_kind = research->app_kind;
+    r.field_apps = research->field_apps;
     OPENMOO2_LOG_TRACE("sim", "design rules read");
     return r;
 }

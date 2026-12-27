@@ -10,6 +10,7 @@
 #include "diplomacy_math.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/diplomacy.hpp"
+#include "openmoo2/sim/research_view.hpp"
 
 namespace openmoo2::sim {
 
@@ -75,7 +76,9 @@ int Diplomacy::break_reaction(int kind, int human, int ai) {
 I Diplomacy::best_field_cost(int p) const {
     I best = 0;
     for (int f = 0; f < kResearchFields; ++f) {
-        if (u8(p, 0xC4 + f) == 3 && best < res_.field_cost[static_cast<std::size_t>(f)]) {
+        const auto k = static_cast<std::size_t>(f);
+        if (best < res_.field_cost[k] &&
+            field_counts(s_.core.players, p, f, res_.field_apps[k], res_.repeat_each_tech)) {
             best = res_.field_cost[static_cast<std::size_t>(f)];
         }
     }

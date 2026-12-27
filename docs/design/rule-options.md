@@ -655,8 +655,14 @@ technologies. 1.31 gives a race one technology of a field and closes the field, 
   breakthrough the lot reveals the next one (`reveal_app`, the draws 1.31 makes there as well, only that the field is still open) until
   nothing is hidden. Left out is what the race is never offered at the start of a game: food for a race that eats nothing, cleaning for one
   without pollution, morale for a unified government (`newgame.excluded_apps`). 1.31 reveals those too.
-- **Costs:** every breakthrough costs as much as the whole field, and nothing else changes in costs or bonuses. How strong the kinds of races are
-  with the rule is a question of its own.
+- **Costs:** every breakthrough costs as much as the whole field. How strong the kinds of races are with the rule is a question of its own.
+- **Where a field counts as researched** (decided by the dispatcher on 2026-12-27): from its first known technology on, as in 1.31 where it closes then,
+  for the level that makes weapons smaller and cheaper (`ShipDesign::mini_level`) and for the comparison of two empires' research in talks
+  (`Diplomacy::best_field_cost`); both ask `field_counts`. An open field whose first technology came by trade or spies counts there, too:
+  the record does not tell where it came from. In 1.31 such a field counts only when nothing of it is left to choose.
+- **New race picks in the middle of a game:** what the race has no use for any more is taken out of its open fields, and a field closes when nothing
+  else is left (`Research::drop_excluded`, before the research of the turn). A target among it is given up; the points stay.
+- **Events about a chosen field** pass over an empire that has none after a breakthrough, also without `fix.events.no_research_field`.
 - **What is shown:** the scientist and the message log name the one new technology after every breakthrough, also after the last
   (`next_breakthrough`, `Breakthrough::one_by_one`). The scientist's sentence is ours while the field is open, because the original's calls it
   completed. The encyclopedia's page about a field's technologies follows the rule.
@@ -681,6 +687,7 @@ technologies. 1.31 gives a race one technology of a field and closes the field, 
   Nobody got stuck: no empire was without a target for more than two turns in a row, with or without the rule. The number of technologies
   hardly changes because each one costs as much as before; what changes is which ones. Races that choose have closed 14 instead of 20 fields at turn 200, so they
   know more of the early fields and reach the late ones later. Three seeds are few: differences of a few technologies are chance.
+
 **`opt.research.dearer_late_fields`** (#1016; decision S139 of 2026-12-25: off at first; Remake only, in no preset): every level of a repeatable field
 costs 10,000 points more, the number the original's window shows and does not ask for (`fix.ui.repeat_cost_shown`). Off at first because late games get longer.
 

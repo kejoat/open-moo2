@@ -20,6 +20,7 @@
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/research_state.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/help_window.hpp"
@@ -120,6 +121,12 @@ TEST_CASE("encyclopedia: the page about the breakthrough follows the rule for su
     CHECK(pages(Language::german).find("nicht mehr erforschen") == std::string::npos);
     CHECK(pages(Language::english).find("a field stays open until you have all its technologies") != std::string::npos);
     CHECK(pages(Language::german).find("bleibt ein Gebiet offen, bis du alle") != std::string::npos);
+    // The page is found by the name of the rule; the German one has to be shorter to fit the list.
+    const auto* rule = sim::find_rule_option(sim::rule_option_registry(), "opt.research.repeat_each_tech");
+    REQUIRE(rule != nullptr);
+    CHECK(pages(Language::english).find(std::string{rule->name_en} + ": ") != std::string::npos);
+    CHECK(rule->name_de.starts_with("Alle Technologien"));
+    CHECK(pages(Language::german).find("Alle Technologien: ") != std::string::npos);
 
     // The price of the first level of a repeatable technology is the one the game asks for (#1016).
     const auto prices = [&session](const std::string& start) {
