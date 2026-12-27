@@ -127,15 +127,17 @@ TEST_CASE("player copy: a secret of the others changes no byte of it", "[app][ho
         auto game = save::read_save_file(content::from_utf8(given.save));
         REQUIRE(game.has_value());
         prepare(*game);
-        const sim::ViewOptions options{
-            .cloaked_ships_stay_hidden = true, .count_seen_ships = true, .orders_of_others_hidden = true};
+        const sim::ViewOptions options{.cloaked_ships_stay_hidden = true,
+                                       .count_seen_ships = true,
+                                       .orders_of_others_hidden = true,
+                                       .unmet_hidden = true};
         const auto bytes = save::serialize_save(copy_of(*game, 0, options));
         REQUIRE(bytes.has_value());
         CHECK_FALSE(all.empty());
         for (const secrets::Secret& secret : all) {
             save::SaveFile other = *game;
             secret.change(other);
-            const auto after = save::serialize_save(copy_of(other, 0, options));
+            const auto after = save::serialize_save(copy_of(other, 0, options, secrets::journal_of(secret, *game)));
             REQUIRE(after.has_value());
             const auto [here, there] = std::ranges::mismatch(*bytes, *after);
             const bool same = here == bytes->end() && there == after->end();
