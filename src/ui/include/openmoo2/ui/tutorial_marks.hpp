@@ -21,7 +21,7 @@ namespace openmoo2::ui {
 
 // The kinds of places a mark knows.
 enum class TutorialMarkKind : std::uint8_t {
-    button,     // its own lit or pressed picture comes and goes
+    button,     // the letters of its own lit or pressed picture come and go, on its letters
     star,       // the brackets of the star box; the map itself lets the name glow
     planet,     // the same brackets, as under the pointer in the star box
     fleet,      // the same, close round the icon; the map itself plays the icon's frames
@@ -39,7 +39,7 @@ struct TutorialMark {
     // gets brighter. The sprite belongs to the screen below and is only good until that screen changes.
     const render::Sprite* lit = nullptr;
     render::Point lit_at{};
-    // The lit picture shows the button sunk: it comes and goes whole, a mixture would show its word twice.
+    // The button goes down as a whole, with its lamps (the plates of the map's bar): the picture is shown or not.
     bool sinks = false;
     // What gets brighter, when that is not all of `place` (the people without the lines between their rows).
     std::vector<render::Rect> parts{};

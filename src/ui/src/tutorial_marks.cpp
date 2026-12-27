@@ -4,9 +4,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstdlib>
 #include <format>
 #include <map>
+#include <optional>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
@@ -56,11 +60,88 @@ void recolour(NativePainter& painter, render::Rect area, const Wanted& wanted) {
 
 using Change = std::pair<std::uint8_t, std::optional<formats::Vga6>>;
 
-// A button's own lit picture, `level` of kMarkLevels strong.
+// The letters of a button's lit picture, and how much further right and down they stand than those of the button
+// itself: the lit pictures of the game show it held down, with its word one or two pixels away (#1810).
+struct Lettering {
+    std::vector<render::Point> dots{};
+    render::Point moved{};
+};
+
+// Looks for them in `area` of both pictures; none = no coloured letters, or not the same word on the button.
+std::optional<Lettering> find_lettering(const render::Framebuffer8& now, const render::Framebuffer8& lit,
+                                        const formats::Vga6Palette& colours, render::Rect area) {
+    constexpr std::int32_t kWarm = 12;     // of 63: so much more red than blue has a lit letter, the metal has none
+    constexpr std::int32_t kFarthest = 4;  // pixels
+    constexpr double kClear = 6.0;         // of 63: the least difference between the letters and the metal round them
+    Lettering out;
+    std::vector<render::Point> beside;
+    const auto warm = [&](render::Point p) {
+        return area.contains(p) && colours[lit.at(p)].r - colours[lit.at(p)].b >= kWarm;
+    };
+    for (std::int32_t y = area.y; y < area.y + area.h; ++y) {
+        for (std::int32_t x = area.x; x < area.x + area.w; ++x) {
+            if (warm({x, y})) {
+                out.dots.push_back({x, y});
+            } else if (warm({x - 1, y}) || warm({x + 1, y}) || warm({x, y - 1}) || warm({x, y + 1})) {
+                beside.push_back({x, y});
+            }
+        }
+    }
+    if (out.dots.empty() || beside.empty()) {
+        return std::nullopt;
+    }
+    // The player holds the button down: it shows that picture already, with nothing left to look for.
+    const auto same = std::ranges::count_if(out.dots, [&](render::Point p) { return now.at(p) == lit.at(p); });
+    if (std::cmp_greater(same * 2, out.dots.size())) {
+        return out;
+    }
+    // Where the button's own letters differ most from the metal beside them, dark or light, there the word stands.
+    const auto light = [&](const std::vector<render::Point>& dots, render::Point by) {
+        std::int64_t sum = 0, count = 0;
+        for (const render::Point p : dots) {
+            if (const render::Point at{p.x - by.x, p.y - by.y}; area.contains(at)) {
+                const formats::Vga6& c = colours[now.at(at)];
+                sum += c.r * 3 + c.g * 6 + c.b;
+                ++count;
+            }
+        }
+        return count == 0 ? 0.0 : static_cast<double>(sum) / (10.0 * static_cast<double>(count));
+    };
+    double best = kClear;
+    bool found = false;
+    for (std::int32_t dy = -kFarthest; dy <= kFarthest; ++dy) {
+        for (std::int32_t dx = -kFarthest; dx <= kFarthest; ++dx) {
+            const double clear = std::abs(light(out.dots, {dx, dy}) - light(beside, {dx, dy}));
+            if (clear > best) {
+                best = clear;
+                out.moved = {dx, dy};
+                found = true;
+            }
+        }
+    }
+    return found ? std::optional{std::move(out)} : std::nullopt;
+}
+
+// A button's own lit picture, `level` of kMarkLevels strong: its letters glow where those of the button stand, the
+// button itself does not move. A picture without such letters comes as a whole.
 void draw_lit(NativePainter& painter, const TutorialMark& mark, render::Rect area, std::int32_t level) {
     Surface& surface = painter.surface();
     render::Framebuffer8 lit = surface.pixels();
     render::draw_sprite(lit, *mark.lit, mark.lit_at, nullptr, surface.blend_table());
+    const formats::Vga6Palette& colours = surface.palette();
+    if (const auto letters = find_lettering(surface.pixels(), lit, colours, area)) {
+        for (const render::Point p : letters->dots) {
+            const render::Point at{p.x - letters->moved.x, p.y - letters->moved.y};
+            if (!area.contains(at)) {
+                continue;
+            }
+            const std::uint8_t to = lit.at(p);
+            surface.pixels().put(at, level == kMarkLevels ? to
+                                                          : painter.colour(between(colours[surface.pixels().at(at)],
+                                                                                   colours[to], level, kMarkLevels)));
+        }
+        return;
+    }
     if (level == kMarkLevels) {
         for (std::int32_t y = area.y; y < area.y + area.h; ++y) {
             for (std::int32_t x = area.x; x < area.x + area.w; ++x) {
@@ -69,7 +150,6 @@ void draw_lit(NativePainter& painter, const TutorialMark& mark, render::Rect are
         }
         return;
     }
-    const formats::Vga6Palette& colours = surface.palette();
     recolour(painter, area, [&](render::Point p, std::uint8_t now) -> Change {
         const std::uint8_t to = lit.at(p);
         return {to, to == now ? std::nullopt : std::optional{between(colours[now], colours[to], level, kMarkLevels)}};
