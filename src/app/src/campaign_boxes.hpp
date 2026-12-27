@@ -39,7 +39,9 @@ struct CampaignBox {
 
 // "map 2, <title>": where a saved campaign stands, UTF-8 in the session's language, for a row of the load list. The
 // names in the title are those of the save. Only the number when its files cannot be read; empty = it is no campaign.
-[[nodiscard]] std::string saved_map_words(const Session& session, const save::LoadedSave& save);
+// `campaign_title` (when given) gets the title of the campaign, when the save has its files.
+[[nodiscard]] std::string saved_map_words(const Session& session, const save::LoadedSave& save,
+                                          std::string* campaign_title = nullptr);
 
 // The guide of the map says what is to be done and what was done: it still has steps, or came to the end with the map.
 // Without it, or when it only spoke of the first turns, the boxes of the map do (#1087).

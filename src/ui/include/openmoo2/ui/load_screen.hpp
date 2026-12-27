@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The Remake's page LOAD (#1800, docs/design/load-page.md) in the look of the original's dialogs (native-look.md): the
-// saves of one place, ten in sight, with LOAD, FOLDER and CANCEL below them; behind FOLDER the choice of the place, and
-// a page that goes through the folders of the computer. Classic keeps the original's list (game_menu.hpp). The screen
+// The Remake's page LOAD (#1800, #1802, docs/design/load-page.md) in the look of the original's dialogs
+// (native-look.md): first the playthroughs, when there are several, then the saves of one, ten in sight, with LOAD,
+// FOLDER and CANCEL below them; behind FOLDER the choice of the place, and a page that goes through the folders of the
+// computer. Classic keeps the original's list (game_menu.hpp). The screen
 // knows no files: a LoadHost of the app tells what there is, piece by piece while it is still being read.
 #include <array>
 #include <cstddef>
@@ -30,8 +31,25 @@ struct LoadArt {
 };
 [[nodiscard]] Expected<std::shared_ptr<const LoadArt>, std::string> load_load_art(Assets& assets);
 
-// The pages: the saves, the places they can come from, the folders of the computer.
-enum class LoadPage : std::uint8_t { saves, places, folders };
+// The pages: the playthroughs (#1802), the saves of one, the places they can come from, the folders of the computer.
+enum class LoadPage : std::uint8_t { games, saves, places, folders };
+
+// A playthrough: every save of one game. The texts are in the codes of the game's fonts.
+struct LoadGame {
+    struct Star {
+        std::int32_t x = 0, y = 0;  // in the units of the game's map
+        std::uint8_t colour = 0;    // as in the save: blue, white, yellow, orange, red, brown, black
+        bool own = false;
+    };
+    std::string title{};
+    std::vector<std::string> lines{};
+    std::vector<Star> stars{};  // the small map; empty = no picture
+    std::size_t saves = 0;
+};
+struct LoadGames {
+    std::string note{};  // UTF-8, below the list
+    std::vector<LoadGame> games{};
+};
 
 // A save. The texts of `row` are in the codes of the game's fonts, all others here are UTF-8.
 struct LoadLine {
@@ -75,7 +93,13 @@ public:
 
     // Whether more was read since the last call: then the page asks again.
     [[nodiscard]] virtual bool changed() = 0;
-    // The saves of the chosen place. While they are read the list only gets longer at its end.
+    // Where the chosen place begins: with its playthroughs, or with the saves when it has only one.
+    [[nodiscard]] virtual LoadPage first_page() = 0;
+    // The one played last first. While they are read the list only gets longer at its end.
+    [[nodiscard]] virtual LoadGames games() = 0;
+    virtual void take_game(std::size_t game) = 0;  // its saves become the list
+    // The saves of the chosen playthrough, or all of the place. While they are read the list only gets longer at its
+    // end.
     [[nodiscard]] virtual LoadLines saves() = 0;
     // The save on this line: into the game, or a box that says what is wrong.
     [[nodiscard]] virtual Transition load(std::size_t line) = 0;
@@ -118,6 +142,8 @@ public:
     void draw(Surface& surface) override;
 
     [[nodiscard]] LoadPage page() const noexcept { return page_; }
+    [[nodiscard]] const LoadGames& games() const noexcept { return games_; }
+    [[nodiscard]] std::size_t chosen_game() const noexcept { return chosen_; }
     [[nodiscard]] const LoadLines& saves() const noexcept { return saves_; }
     [[nodiscard]] const std::vector<LoadPlace>& places() const noexcept { return places_; }
     [[nodiscard]] const FolderLines& folder() const noexcept { return folder_; }
@@ -134,7 +160,10 @@ private:
     [[nodiscard]] std::optional<std::size_t> bright_line() const noexcept;
     [[nodiscard]] std::optional<std::size_t> row_at(render::Point at) const noexcept;
     Transition key(const InputEvent& event);
+    Transition click_game(std::size_t game, const InputEvent& event);
+    void open_game();
     [[nodiscard]] std::array<Bilingual, 3> button_words() const noexcept;
+    void draw_games(NativePainter& painter) const;
     void draw_saves(NativePainter& painter) const;
     void draw_places(NativePainter& painter) const;
     void draw_folder(NativePainter& painter) const;
@@ -143,6 +172,10 @@ private:
     std::unique_ptr<LoadHost> host_;
     LiveLanguage language_;
     LoadPage page_ = LoadPage::saves;
+    LoadPage before_places_ = LoadPage::saves;  // where FOLDER was pressed
+    LoadGames games_{};
+    std::size_t chosen_ = 0;                // the playthrough LOAD opens
+    std::optional<std::size_t> clicked_{};  // the one clicked last: the second click of a double click opens it
     LoadLines saves_{};
     std::vector<LoadPlace> places_{};
     FolderLines folder_{};
