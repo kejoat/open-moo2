@@ -41,6 +41,8 @@ PAGES = {
     f"{cl.GITHUB}/some/tool/releases/latest": "https://github.com/some/tool/releases/tag/tool%2B2",
     f"{cl.GITHUB}/some/loader/commits.atom": f"<id>tag:github.com,2008:Grit::Commit/{'c' * 40}</id>",
     "https://registry.npmjs.org/astro/latest": {"version": "7.0.0"},
+    f"{cl.GITLAB}/api/v4/projects/libdecor%2Flibdecor/repository/tags": [
+        {"name": "0.2.5"}, {"name": "0.3.0-rc1"}, {"name": "0.2.10"}],
 }
 PINS = (cl.Pin(cl.RESEARCH, "loader", "scripts/get.ps1", r"Commit = '([0-9a-f]{40})'", "commit:some/loader"),)
 
@@ -50,7 +52,7 @@ def answer(url: str) -> cl.Answer:
     if url not in PAGES:
         raise cl.CheckError(f"{url}: HTTP 404")
     page = PAGES[url]
-    if isinstance(page, dict):
+    if not isinstance(page, str):
         return cl.Answer(url, json.dumps(page).encode())
     return cl.Answer(page if page.startswith("https://") else url, page.encode())
 
@@ -105,6 +107,11 @@ class ProjectTest(unittest.TestCase):
                    json.dumps({"name": "openmoo2-wuffs", "version-semver": "0.4.0-alpha.13"}))
         row = self.rows()[0]["openmoo2-wuffs"]
         self.assertEqual((row.newest, row.state), ("v0.4.0-alpha.14", "newer"))
+
+    def test_an_own_port_can_come_from_gitlab(self):
+        self.write("cmake/vcpkg-ports/wayland/vcpkg.json", json.dumps({"name": "wayland", "version": "0.2.5"}))
+        row = self.rows()[0]["wayland"]
+        self.assertEqual((row.newest, row.state), ("0.2.10", "newer"))
 
     def test_a_list_that_does_not_answer_is_named(self):
         def broken(url):

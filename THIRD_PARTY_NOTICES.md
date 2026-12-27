@@ -16,6 +16,7 @@ before every release they are checked for new ones, [`docs/release.md`](docs/rel
 | [zlib](https://zlib.net/), [zstd](https://github.com/facebook/zstd) | Linux: compressed debug information (brought by libdwarf) | Zlib, BSD-3-Clause |
 | [liburing](https://github.com/axboe/liburing) | Linux: file access (brought by SDL3) | MIT or LGPL-2.1 |
 | [Wuffs](https://github.com/google/wuffs) 0.4.0-alpha.13 | the player's own pictures that are no PNG: JPEG, WebP, BMP, TGA, GIF (formats, private); the project's release file, unchanged, with a recipe of our own (`cmake/vcpkg-ports/openmoo2-wuffs`) | MIT (or Apache-2.0), Copyright 2023 The Wuffs Authors |
+| [libdecor](https://gitlab.freedesktop.org/libdecor/libdecor) 0.2.5 | Linux: the title bar on GNOME. Only its header is used to build SDL3 (`cmake/vcpkg-ports/wayland`); the library is loaded from the player's system, when it is there | MIT, Copyright 2017-2018 Red Hat Inc., 2018 Jonas Ådahl, 2019 Christian Rauch: `licenses/wayland.txt` |
 | [Catch2](https://github.com/catchorg/Catch2) | unit tests only | BSL-1.0 |
 | [Lua](https://www.lua.org/) 5.5.1 | scripts of campaigns (scripting layer, private); compiled with small changes (`cmake/vcpkg-ports/openmoo2-lua`) | MIT, Copyright (C) 1994-2026 Lua.org, PUC-Rio |
 
