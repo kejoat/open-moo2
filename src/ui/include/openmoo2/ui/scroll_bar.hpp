@@ -65,6 +65,7 @@ public:
         return held_ && event.type == InputEvent::Type::mouse_move && field.contains(event.pos);
     }
     [[nodiscard]] bool held() const noexcept { return held_; }
+    void let_go() noexcept { held_ = false; }
 
 private:
     bool held_ = false;

@@ -67,6 +67,10 @@ public:
     [[nodiscard]] std::optional<std::size_t> stepped_line() const override { return selected_; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override {
+        scroller_.let_go();
+        buttons_.let_go();
+    }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
@@ -110,6 +114,12 @@ public:
     [[nodiscard]] bool takes_umlauts() const noexcept override { return true; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override {
+        all_scroller_.let_go();
+        item_scroller_.let_go();
+        buttons_.let_go();
+        edit_.end_drag();
+    }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
@@ -160,6 +170,10 @@ public:
     [[nodiscard]] std::optional<std::size_t> stepped_line() const override { return focus_; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override {
+        scroller_.let_go();
+        buttons_.let_go();
+    }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;

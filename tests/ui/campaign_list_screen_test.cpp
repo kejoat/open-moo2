@@ -8,6 +8,8 @@
 #include <utility>
 #include <vector>
 
+#include "lost_press.hpp"
+
 using namespace openmoo2;
 using namespace openmoo2::ui;
 
@@ -97,4 +99,18 @@ TEST_CASE("campaign list: an empty list starts nothing", "[ui][campaign]") {
     (void)list.handle(mouse(InputEvent::Type::mouse_down, campaign_row_rect(0)));
     CHECK_FALSE(list.chosen());
     CHECK_FALSE(started.what);
+}
+
+TEST_CASE("lost press: list of the campaigns (#1507)", "[ui][lost-press]") {
+    std::vector<CampaignRow> rows(30, CampaignRow{.title = "Campaign"});
+    int acts = 0;
+    lost_press::check<CampaignListScreen>(
+        [&] {
+            return std::make_unique<CampaignListScreen>(nullptr, rows, "nothing", Language::english,
+                                                        [&acts](std::size_t, std::size_t) {
+                                                            ++acts;
+                                                            return Transition::pop();
+                                                        });
+        },
+        {.acts = [&acts] { return acts; }});
 }

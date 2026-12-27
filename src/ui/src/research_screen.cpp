@@ -445,6 +445,16 @@ MarkFields ResearchBoxScreen::mark_fields() const {
     return out;
 }
 
+// The left button is not held any more, and nothing was clicked.
+void ResearchBoxScreen::press_lost() {
+    if (state_.list) {
+        state_.list->pressed = ResearchListState::Part::none;
+    } else {
+        state_.header_pressed.reset();
+    }
+    state_.cancel_pressed = pick_armed_ = list_outside_ = false;
+}
+
 // Escape closes the list or the screen; hover, press, release, help.
 Transition ResearchBoxScreen::handle(const InputEvent& event) {
     if (pick_ticks_ > 0 || list_close_ticks_ > 0 || !art_) {

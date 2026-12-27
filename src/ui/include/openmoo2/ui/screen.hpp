@@ -350,6 +350,9 @@ public:
     // By the screen stack: another screen opens above. A mouse button held now is let go up there, so a drag of this
     // screen's own ends here.
     virtual void other_opens() {}
+    // By the screen stack: the window has lost the focus, so no button is held any more and none of the presses is a
+    // click. Forget them; what was dragged stays where it is. No order, no closing (tests/ui/lost_press_test.cpp).
+    virtual void press_lost() {}
     // By the screen stack after Transition::renew: the fade-out is over, the next scene of the same screen begins.
     virtual void renewed() {}
     // The part of the screen that the guide of a campaign asks for (ui/guide_places.hpp), in the coordinates of

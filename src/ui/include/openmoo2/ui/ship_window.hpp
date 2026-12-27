@@ -57,6 +57,7 @@ public:
     [[nodiscard]] bool takes_text() const noexcept override { return typing_.has_value(); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { edit_.end_drag(); }
     // A click counts where and when the button is let go, as in the original.
     // Remake: in the open field the mouse sets the cursor and marks letters.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override {

@@ -39,6 +39,7 @@ public:
     ui::Transition handle(const ui::InputEvent& event) override;
     ui::Transition tick() override;
     void draw(ui::Surface& surface) override;
+    void press_lost() override { row_.let_go(); }
 
     [[nodiscard]] ReplayPlayer& player() noexcept { return *player_; }
     [[nodiscard]] bool playing() const noexcept { return playing_; }

@@ -71,6 +71,10 @@ public:
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kTreeLargest; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override {
+        buttons_.let_go();
+        scroll_.let_go();
+    }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition tick() override;
     // A row or line counts where the button is let go (docs/re/input-fields.md): the whole screen is one field.

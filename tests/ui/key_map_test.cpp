@@ -15,6 +15,7 @@
 #include <string_view>
 #include <vector>
 
+#include "lost_press.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/core/key_texts.hpp"
@@ -661,4 +662,14 @@ TEST_CASE("keys: the player's own key closes the window it opened (#1353)", "[ui
     for (const char* screen : {"notes", "build-lists", "build-list-edit", "note-edit", "find"}) {
         CHECK(seen(screen, 'x') == 'x');  // another window, or a name being typed
     }
+}
+
+TEST_CASE("lost press: page of the keys (#1507)", "[ui][lost-press]") {
+    int acts = 0;
+    lost_press::check<ui::KeyPageScreen>(
+        [&] {
+            return std::make_unique<ui::KeyPageScreen>(nullptr, KeyBindings{}, Language::english,
+                                                       [&acts](const KeyBindings&) { ++acts; });
+        },
+        {.acts = [&acts] { return acts; }});
 }

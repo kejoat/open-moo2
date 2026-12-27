@@ -8,7 +8,9 @@
 #include <memory>
 
 #include "held_walk.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/ui/arrival_report_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "popup_fixture.hpp"
 #include "speed_fixture.hpp"
@@ -466,4 +468,23 @@ TEST_CASE("star system popup: a draw never moves anything, the picture follows t
     const auto art = load(test_view(true), "popup-speed");
     speed_test::check_screen_speed(
         [art] { return std::make_unique<ui::StarSystemPopup>(art, kOrigin, ui::StarSystemPopup::OpenColony{}); });
+}
+
+TEST_CASE("lost press: star box, its CLOSE and its title (#1507)", "[ui][lost-press]") {
+    const auto art = load(test_view(true), "popup-lost");
+    const std::vector<render::Point> points{
+        {kOrigin.x + 100, kOrigin.y + 8},
+        {kOrigin.x + ui::kPopupCloseButton.x + 5, kOrigin.y + ui::kPopupCloseButton.y + 5}};
+    for (const bool movable : {false, true}) {
+        INFO("movable " << movable);
+        lost_press::check<ui::StarSystemPopup>(
+            [&] {
+                auto out = std::make_unique<ui::StarSystemPopup>(art, kOrigin, nullptr);
+                out->set_map_hooks({.movable = movable});
+                return out;
+            },
+            {.points = points});
+    }
+    lost_press::check<ui::ArrivalReportScreen>(
+        [&] { return std::make_unique<ui::ArrivalReportScreen>(art, nullptr, nullptr); }, {.points = points});
 }

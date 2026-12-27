@@ -85,6 +85,7 @@ public:
     // The original's field has no sound (docs/re/game-audio.md).
     [[nodiscard]] ClickSound click_sound(render::Point /*at*/) const override { return ClickSound::none; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { press_ = Press::none; }
     Transition tick() override;
     // Enter turns the page without the wait of the mouse button; the original's pages have no other key.
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {

@@ -44,6 +44,7 @@ public:
         return true;
     }
     [[nodiscard]] bool held() const noexcept { return hold_.has_value(); }
+    void let_go() noexcept { hold_.reset(); }  // the box stays where it is
 
 private:
     struct Hold {

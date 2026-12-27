@@ -11,6 +11,7 @@
 
 #include "field_stack.hpp"
 #include "key_walk.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -794,4 +795,44 @@ TEST_CASE("game menu: LOAD and SAVE each begin on the slot used last (#1420)", "
     REQUIRE(state.page == ui::GameMenuPage::save);
     walk.wait(30);
     CHECK(walk.stack.top()->marked() == 0);
+}
+
+TEST_CASE("lost press: GAME menu and warning box (#1507)", "[ui][lost-press]") {
+    // A volume bar tells its last place once more, and nothing else is called.
+    for (const bool main_menu : {false, true}) {
+        INFO("over the main menu " << main_menu);
+        Log log;
+        lost_press::check<ui::GameMenuScreen>(
+            [&] { return std::make_unique<ui::GameMenuScreen>(blank_art(main_menu), still(), actions(log)); },
+            {.points = {{130 + 100, 25 + 205}, {130 + 100, 25 + 255}, {30, 240}},
+             .acts = [&log] { return static_cast<int>(log.calls.size()); }});
+    }
+    Log log;
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<ui::GameMenuScreen>(blank_art(false), still(), actions(log)));
+    std::optional<render::Point> bar;
+    for (std::int32_t y = 26; y < 400 && !bar; ++y) {
+        ui::GameMenuScreen probe(blank_art(false), still(), actions(log));
+        log.calls.clear();
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_down;
+        e.pos = {300, y};
+        (void)probe.handle(e);
+        if (!log.calls.empty()) {
+            bar = e.pos;
+        }
+    }
+    REQUIRE(bar);
+    log.calls.clear();
+    ui::InputEvent down;
+    down.type = ui::InputEvent::Type::mouse_down;
+    down.pos = *bar;
+    stack.handle(down);
+    REQUIRE(log.calls.size() == 1);
+    stack.forget_press();
+    REQUIRE(log.calls.size() == 2);
+    CHECK(log.calls[1] == log.calls[0] + " released");  // stored where the bar stands, not at 0
+    CHECK(log.calls[0] != "music 0");
+    lost_press::check<ui::WarningBoxScreen>(
+        [] { return std::make_unique<ui::WarningBoxScreen>(nullptr, nullptr, "?"); });
 }

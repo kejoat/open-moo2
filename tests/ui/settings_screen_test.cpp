@@ -11,6 +11,7 @@
 #include <set>
 #include <string_view>
 
+#include "lost_press.hpp"
 #include "openmoo2/core/setting_places.hpp"
 #include "openmoo2/ui/settings_pages.hpp"
 
@@ -908,4 +909,21 @@ TEST_CASE("settings: after a page of scrolling Space changes a row in sight (#13
     f.screen.handle(mouse(kUp, {track.x + 5, track.y}));
     REQUIRE(f.screen.scroller().first() == 0);
     CHECK(in_sight(f.screen));
+}
+
+TEST_CASE("lost press: settings (#1507)", "[ui][lost-press]") {
+    int acts = 0;
+    lost_press::check<ui::SettingsScreen>(
+        [&] {
+            return std::make_unique<ui::SettingsScreen>(
+                nullptr, ComfortSettings{}, [&acts](const ComfortSettings&, bool) { ++acts; }, all_pages());
+        },
+        {.acts = [&acts] { return acts; }});
+    lost_press::check<ui::SettingsScreen>(
+        [&] {
+            return std::make_unique<ui::SettingsScreen>(
+                nullptr, ComfortSettings{}, [&acts](const ComfortSettings&, bool) { ++acts; },
+                one_page(ui::SettingsPage::sound));
+        },
+        {.acts = [&acts] { return acts; }});
 }

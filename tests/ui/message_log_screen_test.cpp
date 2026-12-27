@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "key_walk.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -330,4 +331,11 @@ TEST_CASE("message log window: the mark scrolls the list, stays with its message
     CHECK(screen.mask() == kAllEventKinds);
     walk.press({Key::escape});
     CHECK(walk.stack.finished());
+}
+
+TEST_CASE("lost press: message log (#1507)", "[ui][lost-press]") {
+    lost_press::check<ui::MessageLogScreen>([] {
+        return std::make_unique<ui::MessageLogScreen>(nullptr, events(60), Language::english, kAllEventKinds, nullptr,
+                                                      nullptr);
+    });
 }

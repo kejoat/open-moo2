@@ -75,6 +75,10 @@ public:
     // The line Space changes.
     [[nodiscard]] std::optional<std::size_t> stepped_line() const override { return state_.cursor; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override {
+        scroller_.let_go();
+        buttons_.let_go();
+    }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     // A row or line counts where the button is let go (docs/re/input-fields.md): the whole screen is one field.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_, scroller_); }

@@ -29,6 +29,7 @@ public:
     }
     [[nodiscard]] bool opaque() const noexcept override;
     Transition handle(const InputEvent& event) override;
+    void press_lost() override;
     Transition tick() override;
     [[nodiscard]] bool scales_with_animation_speed() const noexcept override;
     [[nodiscard]] bool black_surround() const noexcept override { return current_ && current_->black_surround(); }

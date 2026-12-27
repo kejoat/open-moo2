@@ -21,8 +21,9 @@ may have had a tick already.
   every screen. Not the X of the window, and not where any press stops something (`Screen::stops_at_any_press`): the box of a run of turns, the note
   between two quiet turns.
 - The **first window** after the click on TURN or after loading takes no press for a third of a second (`ScreenStack::rest_window`); a press meanwhile does
-  not begin that time anew. Windows the player opens or clicks through never rest for the mouse, so quick clicking through the news loses nothing.
-- **TURN itself** rests as long on the map of a new turn (`GalaxyMapScreen::rest_turn`): a double click ends one turn, whoever goes on pressing gets one
+  not begin that time anew. A press on the map ends the rest, so windows the player opens or clicks through never rest for the mouse and quick clicking through the news loses
+  nothing. Enter and Space have their own rest at every window ([`play-without-mouse.md`](play-without-mouse.md)); it lasts as long.
+- **TURN itself** rests as long on the map of a new turn (`ScreenStack::rest_turn`): a double click ends one turn, whoever goes on pressing gets one
   turn per third of a second. Everything else on the map works at once.
 - Classic has none of this: like the original it keeps the presses, and each does what it does in the picture that is there then
   ([`../re/input-fields.md`](../re/input-fields.md) "How a click works"). The main loop goes on with them after the first tick of the new map

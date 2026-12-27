@@ -32,6 +32,7 @@ public:
     // The line Space changes.
     [[nodiscard]] std::optional<std::size_t> stepped_line() const override { return cursor_; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { buttons_.let_go(); }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }

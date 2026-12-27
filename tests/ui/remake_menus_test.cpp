@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "lost_press.hpp"
 #include "openmoo2/ui/game_menu.hpp"
 #include "openmoo2/ui/menu_letters.hpp"
 #include "openmoo2/ui/menu_pictures.hpp"
@@ -499,4 +500,28 @@ TEST_CASE("menu monitor: the higher one covers its old place, the painting stays
     CHECK(grown.at({389, 240}) == 3);
     // Nothing of it in sight: nothing changes.
     CHECK(std::ranges::equal(ui::grow_monitor(bare, bare).pixels(), bare.pixels()));
+}
+
+TEST_CASE("lost press: GAME menu and options of the Remake (#1507)", "[ui][lost-press]") {
+    int acts = 0;
+    const lost_press::More more{.acts = [&acts] { return acts; }};
+    const auto act = [&acts](MenuWord) {
+        ++acts;
+        return ui::Transition::stay();
+    };
+    lost_press::check<ui::GameMenuScreen>(
+        [&] {
+            ui::GameMenuState state;
+            state.options.animations = false;
+            ui::GameMenuActions a;
+            a.page = act;
+            a.new_game = a.quit = [&acts] {
+                ++acts;
+                return ui::Transition::stay();
+            };
+            return std::make_unique<ui::GameMenuScreen>(game_art(), std::move(state), std::move(a));
+        },
+        more);
+    lost_press::check<ui::OptionsScreen>([&] { return std::make_unique<ui::OptionsScreen>(options_art(), act, act); },
+                                         more);
 }
