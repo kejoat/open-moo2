@@ -93,6 +93,9 @@ void store_campaign_turn(Session& session, CampaignTurn turn);
 [[nodiscard]] bool campaign_map_ended(const Session& session) noexcept;
 // Puts the result of the map on the galaxy map, before anything else can be done there.
 void arm_campaign_end(Session& session, ui::Screen& map);
+// After a load at turn 0 of a map: the briefing, the goals and the start's messages again, then the home star's name,
+// for the save may be from before they were read. False without a running campaign map.
+bool arm_loaded_briefing(Session& session, ui::Screen& map);
 // The goals and the briefing again (key O on the map); a stay without a campaign.
 [[nodiscard]] ui::Transition open_campaign_goals(Session& session);
 

@@ -756,6 +756,25 @@ bool campaign_map_ended(const Session& session) noexcept {
     return session.campaign && session.campaign->map_ended();
 }
 
+bool arm_loaded_briefing(Session& session, ui::Screen& map) {
+    if (!session.campaign || campaign_map_ended(session) || !session.save) {
+        return false;
+    }
+    // The messages of the start are not in a save: what happens at a map's start is worked out again, on a copy of the
+    // game and of the map's state that are thrown away.
+    std::vector<sim::MissionNews> news;
+    if (auto state = save::to_turn_state(*session.save, "briefing")) {
+        const CampaignGame& game = *session.campaign;
+        sim::MissionState start = campaign::start_map(game.run, game.mission);
+        news = sim::begin_mission(*state, game.mission, start, new_game_rules(session).get()).news;
+    } else {
+        OPENMOO2_LOG_WARN("app", "campaign: no messages after the load: {}", state.error().message);
+    }
+    OPENMOO2_LOG_DEBUG("app", "campaign: loaded at the start of a map, the briefing comes again");
+    arm_briefing(session, map, std::move(news));
+    return true;
+}
+
 void arm_campaign_end(Session& session, ui::Screen& map) {
     if (auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(&map); galaxy != nullptr && campaign_map_ended(session)) {
         galaxy->set_start_prompt([&session](ui::GalaxyMapScreen& self) { return end_prompt(session, self); });

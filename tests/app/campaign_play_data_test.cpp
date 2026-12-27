@@ -13,6 +13,7 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/galaxy_inputs.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -154,6 +155,66 @@ TEST_CASE("campaign: the example from the list to the main menu (needs MOO2_LBX_
     CHECK(stack.top()->name() == "main-menu");
     CHECK_FALSE(session.campaign);
     CHECK_FALSE(session.in_game);
+}
+
+TEST_CASE("campaign: a save made during the briefing loads with the briefing (#1490, needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("campaign-briefing");
+    fs::create_directories(root / "saves");
+    app::Options options;
+    options.headless = true;
+    options.data_dir = dir;
+    options.campaign = content::to_utf8(fs::path(OPENMOO2_SOURCE_DIR) / "docs/design/campaign-format/one-map");
+    app::Session session;
+    session.program_mode = session.game_mode = save::SidecarMode::modern;
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    session.language_chosen = true;
+    session.save_dir = root / "saves";
+    app::install_campaigns(options, session);
+
+    ui::ScreenStack stack;
+    stack.set_fade_speed(0);
+    auto menu = app::open_main_menu(options, session);
+    REQUIRE(menu.has_value());
+    stack.push(std::move(*menu));  // where the player starts a campaign from
+    auto started = app::start_campaign_folder(options, session);
+    INFO((started ? std::string{} : started.error()));
+    REQUIRE(started.has_value());
+    stack.request(std::move(*started));
+    REQUIRE(stack.top()->name() == "galaxy-map");
+    stack.tick();  // the first window of the story
+    REQUIRE(dynamic_cast<const ui::TitledBoxScreen*>(stack.top()) != nullptr);
+    REQUIRE(app::save_to_slot(session, 3, "story").empty());
+    const std::vector<std::string> story = read_boxes(stack);
+    REQUIRE(story.size() >= 3);
+
+    const auto load = [&] {
+        auto game = app::load_game(options, session, app::game_save_path(session, session.save_dir, "SAVE3"));
+        INFO((game ? std::string{} : game.error()));
+        REQUIRE(game.has_value());
+        stack.request(std::move(*game).transition());
+        REQUIRE(stack.top()->name() == "galaxy-map");
+        return read_boxes(stack);
+    };
+    CHECK(load() == story);
+    for (int i = 0; i < 5 && stack.top()->name() == "galaxy-map"; ++i) {
+        stack.tick();
+    }
+    REQUIRE(stack.top()->name() != "galaxy-map");  // then the name of the home star, as before
+    stack.handle(press(ui::Key::enter));
+    REQUIRE(stack.top()->name() == "galaxy-map");
+
+    // A turn later the story is not told again.
+    session.pending_reports.clear();
+    REQUIRE(app::end_turn(session).empty());
+    REQUIRE(app::save_to_slot(session, 3, "later").empty());
+    CHECK(load().empty());
 }
 
 TEST_CASE("campaign: a new game without one is the same as before (needs MOO2_LBX_DIR)", "[app][campaign][data]") {
