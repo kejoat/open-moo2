@@ -104,7 +104,7 @@ exactly these numbers from the model and the rule file.
 - **Store** (BUILD): name trimmed (an empty name keeps the slot's old one), hull, shield (+0x12), drive, computer, armour, special bits,
   weapons (count twice), picture, cost, stardate, combat speed (flag off), parsecs.
 - The computer players' design routine fills eight slots of 99 when it knows only a very small weapon; the rest of the hull stays empty (*static*).
-- **Parsecs per turn** = the drive table value, +2 with the player's faster-drive flag (player +0x8BC).
+- **Parsecs per turn** = the drive table value, +2 with the player's faster-drive flag (player +0x8BC); an owner from number 8 on (no empire): 1 with any drive, 0 without (0x575D6).
 
 ## 6. Automatic refresh
 
@@ -208,7 +208,7 @@ Helpers (all in `labels.csv`, `ai_design_*`):
 - **Bombs** (0x608af / 0x60a5d): bomb weapons (kind 3, not flagged 0x80) sorted by tier; the first whose tier plus
   miniaturization level (at most 5) reaches `(2 x tier of kind 0x21 + 2) / 3 + tier of kind 10` is taken, else the highest. Stacks of 99, ammunition byte 10.
 - **Missiles** (0x60362 / 0x60779): missile and torpedo weapons known, sorted by tier. Those whose top damage is below the rival's
-  shield level + 4 are dropped. Each gets a modifier word from its level (+0x5820 from level 1, +0x400 when empire 0 knows a
+  shield level + 4 are dropped. Each gets a modifier word from its level (+0x5820 from level 1, +0x400 from level 1 when empire 0 knows a
   technology of kind 0x1C, +0x300 from level 2, +0x2000 from level 2 with tech #59), masked by the weapon's allowed-mod mask
   (`design.weapon_flags` column 3). Difficulty below 2: the highest tier, no mods. Otherwise the best (top damage minus the rival's
   shield) x 10 / space with ammunition 5; then, if fewer than `design.ai_hull_min[hull class]` fit, ammunition is capped at 5 and,

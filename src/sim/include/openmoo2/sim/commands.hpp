@@ -277,7 +277,7 @@ struct Demand {
 };
 
 // The audience's "offer gift": `kind` 0 a tribute of 5%, 1 of 10%, 2 the technology `amount`, 3 the star `amount`, 4
-// the money `amount` (BC). The empire thanks (reply message); reputation and attitude of the pair grow.
+// the money `amount` (BC). The empire thanks (reply message); attitude and the value it drifts to grow.
 struct OfferGift {
     std::uint8_t other = 0;
     std::uint8_t kind = 0;

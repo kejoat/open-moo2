@@ -130,11 +130,13 @@ component), then **one more** refusal penalty by the handler (so -60 even when a
 **The answer** (`Diplomacy::demand_answer`): `score = rnd(200) + (power_trend + pop_gap + tech_gap) / 3 + worst_relation +
 2 x bias` (`bias` = the temper table at the partner's personality, 6 while the partner is personality 4 and the **human** has the
 provoked flag +0x727 about it; the draws come in this order: the population gap's draw, then `rnd(200)`). Per kind: 0 minus
-(75 when the partner has a pact with the target, 150 for an alliance, else 25) minus half the partner's reputation of the target minus a quarter of
-the power trend (partner against target) minus 25 more when the target is no human; 1 minus (the temper table of the target + 80) (0 when the target is human); 2
-minus twice the partner's reputation of the target; 3, 5, 8 minus 50; 4 minus 150; 6 minus 100 x the value of the technology for the
+(75 when the partner has a pact with the target, 150 for an alliance, else 25) minus half the partner's **attitude** (+0x617) about the target minus a quarter of
+the power trend (partner against target) minus 25 more when the target is no human; 1 minus (the temper table of the target + 80) (the whole sum becomes 0 when the target is human); 2
+minus twice the partner's **attitude** (+0x617) about the target; 3, 5, 8 minus 50; 4 minus 150; 6 minus 100 x the value of the technology for the
 human / its best finished field cost; 7 minus the share of the partner's population at the star in 1000ths (at most 300). The
 `tech_gap` is the percent by which the other's best finished field (`best_field_cost`, the dearest finished field's cost / 25) is above one's own.
+(Until 2026-12-27 kinds 0 and 2 said "reputation" here, #1558. The answer never reads the reputation +0x6D7: read in 0x539D9; a demand of kind 2 recorded in the running
+original with attitude 24 and reputation 0 was disliked, sum -33; with the reputation it would be 15 and accepted.)
 Then the ladder, by the human's treaty with the partner:
 
 | | pact or alliance | other |
@@ -165,8 +167,9 @@ Five entries (JIMTEXT 64..68, heading 63): **0 / 1** a tribute of 5% / 10% (usab
 best first): the partner gains it; **3** a system (marked for the hand-over, *verified* in part 7); **4** money: the treasury must be above 100 BC and five amounts
 are offered, `s = min(treasury, 32000) / 20 x 20`: below 100 the multiples of 20 up to `s`; else `s / 100 x 20`, then `s x 2/5`, `x 3/5`,
 `x 4/5` (each cut to a multiple of 20) and `s` itself. The amount moves from the human to the partner. Then the **thanks**
-(`gift_thanks`): the pair's grudge counters (+0x817) are divided by the gift's weight, the human's reputation and attitude
-target about the partner grow (the weight x (`rnd(4)` + 4), capped 100) and are copied into the partner's record; weight: money
+(`gift_thanks`): the pair's counters +0x817 (turns in contact, the pressure of the partner's wishes) are divided by the gift's weight; the human's
+**attitude** (+0x617) about the partner grows by the weight x (`rnd(4)` + 4) and the value it drifts to (+0x61F) by the weight alone, each at most 100, and both
+are copied into the partner's record. The reputation (+0x6D7) does not change (corrected 2026-12-27, #1558: read in 0x53723, and nine recorded gifts, seven of them of the running original). Weight: money
 `amount / max(upkeep, 10) / 10` (at most 8), tribute 2, technology `tier x 5 / best own tier` (the tiers of the research fields),
 system half the population + 1. The gift memory counter (+0x827, `remember_gift`) rises (for money only when the amount reaches
 `(stardate x 10 - 35000) x 5`). A technology gift rebuilds the exchange lists in the original (one `rnd(150)` draw: made).

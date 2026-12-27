@@ -103,7 +103,7 @@ diplomacy relation event, so they only act on AI candidates with contact, and no
 * `absorb_pass` (also a step of **every** turn, after the espionage step): for every star (last to first) and empire (last to
   first) with a hand-over mark (star +0x67 + empire != 0xFF) the star handover runs (`star_handover` 0xE493A: moves the presence, clears the
   mark); then for every empire (last to first) with a master `absorb_empire` (0xE4B5F): its ships change owner, its techs are given to the master
-  (known ones), its colonies pass over, spies are recalled, treasury and the two per-turn totals are added to the master, the master byte is
+  (known ones), its colonies pass over, spies are recalled, the treasury (+0x32) and the first per-turn total (+0x36, not +0x40) are added to the master's, the master byte is
   cleared and the empire is eliminated (`empire_eliminate` 0xE45FF). The council check records these bodies' arguments
   (`("absorb", empire, master)`, `("star_handover", star, empire, new owner)`) and compares them with the model's effect list; the bodies themselves
   are ported in `endgame.py` and checked in section 9b. *Live*: the three absorbed empires had the eliminated byte set (+0x24 = 1).
