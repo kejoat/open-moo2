@@ -162,6 +162,11 @@ TEST_CASE("campaign windows: a race the campaign does not allow cannot be taken"
         CHECK(races.state().lit == (b == 4));
     }
     CHECK(chosen == std::vector{4});
+    // Without a mouse the mark goes to this one only (#1420).
+    const MarkFields marks = races.mark_fields();
+    REQUIRE(marks.places.size() == 1);
+    const render::Point open = race_button_origin(4);
+    CHECK(marks.places[0].contains(render::Point{open.x + 5, open.y + 5}));
 }
 
 TEST_CASE("campaign windows: only the open rules can be switched", "[ui][campaign][rules]") {
