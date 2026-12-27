@@ -407,6 +407,8 @@ TEST_CASE("fill designs: a ship may cost what the best colony builds in twenty t
     view.rows[1].industry = 31;
     view.rows[2].industry = -4;
     CHECK(app::best_production(view) == 31);
+    view.rows[1].view.production[1].spent = 5;  // the industry upkeep is taken off first (#1706)
+    CHECK(app::best_production(view) == 26);
     CHECK(app::kFillTurns == 20);
 }
 
