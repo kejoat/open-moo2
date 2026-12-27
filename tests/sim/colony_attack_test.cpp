@@ -5,8 +5,10 @@
 #include "openmoo2/sim/colony_attack.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -337,6 +339,82 @@ TEST_CASE("colony attack: the destroy film is asked for only when a human destro
     EconomyState computer = world(3);  // both empires are computer-controlled: no choice, no film
     const auto no = clips_of_bombing(computer, 0, 0);
     CHECK(std::ranges::count(no, "planet_destroyed_clip") == 0);
+}
+
+TEST_CASE("colony attack: a computer player's weapon destroys the planet only with the rule (#1499)", "[sim][colony]") {
+    constexpr int kSecond = 6, kConverter = 0x26, kSpecialOfPlanet = 0xF, kSpecialOfStar = 0x28, kStarMask = 0x38;
+    struct Seen {
+        EconomyState s{};
+        std::vector<std::string> clips{};
+        std::vector<std::array<int, 3>> told{};
+        int seer = -1;
+    };
+    // Empire 0 (a computer player) with the weapon at the only star of empire 1, which owns two colonies there.
+    const auto attack = [&](bool rule, int defender_control) {
+        auto out = std::make_unique<Seen>();
+        out->s = world(3);
+        EconomyState& s = out->s;
+        s.players.w8(1, 0x28, static_cast<std::uint8_t>(defender_control));
+        s.planets.w8(kPlanet, 4, 3);
+        s.planets.w8(kPlanet, kSpecialOfPlanet, 5);
+        s.stars.w8(kStar, kSpecialOfStar, 5);
+        s.stars.w8(kStar, kStarMask, 1 << 1);
+        s.stars.w16(kStar, 0x4A + 2, kSecond);
+        s.planets.w16(kSecond, 0, 1);
+        s.planets.w8(kSecond, 2, kStar);
+        s.planets.w8(kSecond, 4, 3);
+        for (int k = 0; k < s.colonies.record_size(); ++k) {
+            s.colonies.w8(1, k, s.colonies.u8(kColony, k));
+        }
+        s.colonies.w16(1, 2, kSecond);
+        s.num_colonies = 2;
+        ship(s, 0, 0, 0, 1);
+        s.ships.w16(0, 0x1C, kConverter);
+        CombatRules combat = rules().combat;
+        combat.computer_destroys_planets = rule;
+        ColonyAttackRules r = attack_rules();
+        r.combat = &combat;
+        ColonyAttackEnv env;
+        env.screen = [&out](const char* what, int, int b) {
+            out->clips.emplace_back(what);
+            out->seer = b;
+        };
+        env.planet_destroyed = [&out](int planet, int owner, int attacker) {
+            out->told.push_back({planet, owner, attacker});
+        };
+        const CampaignCombatEnv battle;
+        ColonyAttack one(s, r, env, battle, 6, 0);
+        BattlePresence presence;
+        presence.player.resize(6);
+        presence.nonplayer.resize(6);
+        presence.needs.resize(6);
+        one.run({0}, 1, kColony, presence, kStar);
+        return out;
+    };
+    const auto off = attack(false, 0x64);
+    const auto on = attack(true, 0x64);
+    for (const Seen* one : {off.get(), on.get()}) {  // the colony is gone either way, its neighbour and the ship not
+        CHECK(one->s.planets.u16(kPlanet, 0) == 0xFFFF);
+        CHECK(one->s.colonies.i8(kColony, 0) == -1);
+        CHECK(one->s.colonies.i8(1, 0) == 1);
+        CHECK(one->s.planets.u8(kSecond, 4) == 3);
+        CHECK(one->s.players.u16(1, 0x29) == kSecond);
+        CHECK(one->s.ships.u8(0, 0x64) == 0);
+    }
+    CHECK(off->s.rng.seed() == on->s.rng.seed());
+    CHECK(off->s.planets.u8(kPlanet, 4) == 3);  // the original: the planet stays with its find, nobody sees a film
+    CHECK(off->s.planets.u8(kPlanet, kSpecialOfPlanet) == 5);
+    CHECK(off->clips.empty());
+    CHECK(off->told.empty());
+    CHECK(on->s.planets.u8(kPlanet, 4) == 1);  // as when a human does it
+    CHECK(on->s.planets.u8(kPlanet, kSpecialOfPlanet) == 0);
+    CHECK(on->s.stars.u8(kStar, kSpecialOfStar) == 0);
+    CHECK(on->clips == std::vector<std::string>{"planet_destroyed_clip"});
+    CHECK(on->seer == 1);
+    CHECK(on->told == std::vector<std::array<int, 3>>{{kPlanet, 1, 0}});
+    const auto computers = attack(true, 0);  // between two computer players nobody looks on
+    CHECK(computers->s.planets.u8(kPlanet, 4) == 1);
+    CHECK(computers->clips.empty());
 }
 
 TEST_CASE("colony attack: the monster film is asked for only when it bombs a human colony", "[sim][colony]") {
