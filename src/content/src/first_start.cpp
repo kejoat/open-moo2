@@ -62,12 +62,19 @@ DataState data_state(const fs::path& dir, bool require_manifest, DataLanguage ch
     // settings file names.
     const bool stopped = fs::exists(dir / kUnfinishedName, ec);
     if (!stopped && (!require_manifest || fs::is_regular_file(dir / kManifestName, ec))) {
+        if (older_than_playable(files)) {
+            return DataState::outdated;
+        }
         // A folder that lacks most of them is something else: the start says what it lacks instead of a menu.
         const std::size_t missing = needed_files_missing(files).size();
         return missing == 0 || missing * 2 > needed_files().size() ? DataState::usable : DataState::incomplete;
     }
     OPENMOO2_LOG_DEBUG("content", "{}: no manifest or the mark of a stopped import: unfinished", log::path_str(dir));
     return DataState::unfinished;
+}
+
+bool older_than_playable(const DataFiles& files) {
+    return older_than_playable([&files](std::string_view name) { return files.file_path(name).has_value(); });
 }
 
 std::vector<Candidate> drives_among(const std::vector<fs::path>& mounts) {

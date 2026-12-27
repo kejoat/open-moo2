@@ -58,6 +58,9 @@ constexpr std::array<std::string_view, 56> kNeededFiles{
     "PATCH13.LBX",  "PLANETS.LBX",  "PLNTSUM.LBX",  "RACEICON.LBX", "RACENAME.LBX", "RACEOPT.LBX",  "RACES.LBX",
     "RACESEL.LBX",  "RACESTUF.LBX", "REFITPUP.LBX", "RSTRING0.LBX", "SCIENCE.LBX",  "SHIPNAME.LBX", "SHIPS.LBX",
     "SPHERSFX.LBX", "STARBG.LBX",   "STARNAME.LBX", "TECHNAME.LBX", "TECHSEL.LBX",  "TEXTBOX.LBX",  "WARNING.LBX"};
+// The files that came with version 1.3: an older game has none of them.
+constexpr std::array<std::string_view, 7> kLaterFiles{"ESTRINGS.LBX", "HESTRNGS.LBX", "KENTEXT1.LBX", "JIMTEXT2.LBX",
+                                                      "RSTRING0.LBX", "BILLTEX2.LBX", "PATCH13.LBX"};
 // See late_files_missing(); the texts of the audiences are added by language.
 constexpr std::array<LateFile, 24> kLateFiles{
     {{"SR_R0_SC.LBX", LateUse::research}, {"SR_R1_SC.LBX", LateUse::research}, {"SR_R2_SC.LBX", LateUse::research},
@@ -505,17 +508,14 @@ constexpr std::array<std::string_view, 6> kEnglish{"ESTRINGS.LBX", "HESTRNGS.LBX
 }  // namespace
 
 std::vector<std::string> needed_files_missing(const HasFile& there, DataLanguage language) {
-    // The files that came with version 1.3: an older game has none of them.
-    constexpr std::array<std::string_view, 7> kLater{"ESTRINGS.LBX", "HESTRNGS.LBX", "KENTEXT1.LBX", "JIMTEXT2.LBX",
-                                                     "RSTRING0.LBX", "BILLTEX2.LBX", "PATCH13.LBX"};
     const auto holds = [](const auto& names, std::string_view name) {
         return std::ranges::find(names, name) != names.end();
     };
-    const bool later = std::ranges::any_of(kLater, there);
+    const bool later = !lacks_version_13_files(there);
     const bool english = language == DataLanguage::english;
     std::vector<std::string> out;
     for (const std::string_view name : needed_files()) {
-        const bool expected = (later || !holds(kLater, name)) && (english || !holds(kEnglish, name));
+        const bool expected = (later || !holds(kLaterFiles, name)) && (english || !holds(kEnglish, name));
         if (expected && !there(name)) {
             out.emplace_back(name);
         }
@@ -530,6 +530,15 @@ std::vector<std::string> needed_files_missing(const HasFile& there, DataLanguage
         }
     }
     return out;
+}
+
+bool lacks_version_13_files(const HasFile& there) {
+    return std::ranges::none_of(kLaterFiles, there);
+}
+
+bool older_than_playable(const HasFile& there) {
+    return lacks_version_13_files(there) &&
+           needed_files_missing(there, DataLanguage::english).size() * 2 <= needed_files().size();
 }
 
 std::optional<DataLanguage> original_language_of(const Detection& detection) {

@@ -81,6 +81,9 @@ enum class Tone : unsigned char { good, caution, bad };
                                           DataLanguage texts = DataLanguage::automatic, bool untouched = true);
 // The failure page: the importer's message names the file and the reason.
 [[nodiscard]] std::string describe_failure(const FlowSnapshot& snapshot, Language language);
+// Instead of the main menu for data of version 1.1 or 1.2 without the official patch (#1799): on the import screen, or
+// (`here` false) on a screen of its own.
+[[nodiscard]] std::string outdated_data_text(Language language, bool here);
 // Instead of the main menu, when files of the imported game are not there that nobody can play without (#1442): on the
 // import screen, or (`here` false) on a screen of its own.
 [[nodiscard]] std::string needed_files_text(const std::vector<std::string>& missing, Language language, bool here);
