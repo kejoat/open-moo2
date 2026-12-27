@@ -55,6 +55,9 @@ enum class ComfortAction : std::uint8_t {
 // and the boxes over the map. From them the keys may go to another screen. Not: dialogs with a question, the build
 // screen (an uncommitted queue), battles, the turn.
 [[nodiscard]] bool is_main_screen(std::string_view screen) noexcept;
+// The boxes over the galaxy map that leave it usable: the box of a star and the fleet panel. A letter they do not use
+// themselves is the map's (Remake, #1804; the original does the same with its own letters).
+[[nodiscard]] bool is_map_box(std::string_view screen) noexcept;
 // The battles of a turn: F9 works there too, with the switch `save_in_battle` (#439).
 [[nodiscard]] bool is_battle_screen(std::string_view screen) noexcept;
 // Where F5 saves: wherever closing the window does, so also in the windows of a turn, at the council and between two

@@ -50,6 +50,8 @@ struct InputEvent {
     bool shift = false;
     bool ctrl = false;
     bool alt = false;
+    // key_down: a letter pressed over a box of the map that has no use for it: it is the map's (key_map.hpp, #1804).
+    bool of_map = false;
     render::Point pos{};  // mouse events: screen pixel (outside 0..639 / 0..479 on the bars of Modern presentation)
     MouseButton button = MouseButton::left;  // mouse_down / mouse_up
     std::int32_t wheel = 0;                  // mouse_wheel: rows (positive = up)
