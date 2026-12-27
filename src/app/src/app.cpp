@@ -5482,6 +5482,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     // Declared after the session: it reads the music and sounds from the session's data files.
     GameSound game_sound(session.files.get(), options.mute || options.headless, comfort.music_volume,
                          comfort.effects_volume);
+    game_sound.watch_film(sink.get());
     // The choice among the tracks comes from the clock, as in the original; a test run always hears the same.
     const auto clock = std::chrono::system_clock::now().time_since_epoch();
     const auto seed = static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(clock).count());
@@ -5495,6 +5496,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
         session.pending_effects.clear();
         game_audio.tick();
+        if (game_sound.take_reconnected()) {
+            game_audio.device_came();  // music that could not start meanwhile
+        }
     };
     // Clicks of the left button sound as in the original: one sound for fields, another one for the buttons of the
     // screens that tell them apart (a video has none).
@@ -6089,7 +6093,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 case platform::EventType::resized:
                     break;
                 case platform::EventType::sound_device:
+                    game_sound.device_came();
                     game_audio.device_came();
+                    break;
+                case platform::EventType::sound_device_gone:
+                    game_sound.device_gone();
                     break;
             }
         }

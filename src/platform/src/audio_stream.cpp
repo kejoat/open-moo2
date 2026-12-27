@@ -4,7 +4,9 @@
 
 #include <SDL3/SDL.h>
 
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "openmoo2/core/log.hpp"
 
@@ -31,16 +33,29 @@ struct AudioStream::Impl {
             stream = nullptr;
         }
     }
+    // Closes the stream and gives back its share of the connection; the last one ends it.
+    void leave() {
+        close_stream();
+        if (subsystem) {
+            OPENMOO2_LOG_DEBUG("platform", "audio stream: the audio subsystem stops");
+            SDL_QuitSubSystem(SDL_INIT_AUDIO);
+            subsystem = false;
+        }
+    }
+    // All of the program; only the main thread has streams.
+    static std::vector<Impl*>& all() {
+        static std::vector<Impl*> streams;
+        return streams;
+    }
 };
 
-AudioStream::AudioStream() : impl_(std::make_unique<Impl>()) {}
+AudioStream::AudioStream() : impl_(std::make_unique<Impl>()) {
+    Impl::all().push_back(impl_.get());
+}
 
 AudioStream::~AudioStream() {
-    impl_->close_stream();
-    if (impl_->subsystem) {
-        OPENMOO2_LOG_DEBUG("platform", "audio stream: the audio subsystem stops");
-        SDL_QuitSubSystem(SDL_INIT_AUDIO);
-    }
+    std::erase(Impl::all(), impl_.get());
+    impl_->leave();
 }
 
 bool AudioStream::open(const audio::PcmFormat& format) {
@@ -105,6 +120,24 @@ bool AudioStream::set_gain(int percent) noexcept {
 
 void AudioStream::close() {
     impl_->close_stream();
+}
+
+void AudioStream::drop_all() {
+    for (Impl* const stream : Impl::all()) {
+        stream->leave();
+    }
+}
+
+void drop_sound_connection() {
+    // Without the name SDL would take the next kind that answers while the server starts, such as the bare sound card,
+    // and keep the server from it.
+    if (const char* const kind = SDL_GetCurrentAudioDriver()) {
+        const std::string name = kind;
+        if (!SDL_SetHint(SDL_HINT_AUDIO_DRIVER, name.c_str())) {
+            OPENMOO2_LOG_DEBUG("platform", "the sound server's kind '{}' is not kept: {}", name, SDL_GetError());
+        }
+    }
+    AudioStream::drop_all();
 }
 
 }  // namespace openmoo2::platform
