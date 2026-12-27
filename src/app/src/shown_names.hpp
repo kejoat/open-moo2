@@ -4,6 +4,7 @@
 // The peoples' names on the screen (#1051): the names of records and finished texts of the running game as the option
 // "natural German names" shows them. What is stored (saves, recordings, the message log, waiting windows) keeps the
 // names of the data; it goes through here on its way to the screen. Without the option everything stays as it is.
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -20,6 +21,7 @@
 #include "openmoo2/sim/leaders_screen_view.hpp"
 #include "openmoo2/sim/planets_list_view.hpp"
 #include "openmoo2/sim/report_view.hpp"
+#include "openmoo2/ui/new_game_screens.hpp"
 
 namespace openmoo2::app {
 
@@ -32,6 +34,10 @@ void use_natural_names(Session& session);
 [[nodiscard]] std::string shown_race(const Session& session, const save::Player& player);
 // The same by empire number; empty when there is no such empire.
 [[nodiscard]] std::string shown_race(const Session& session, const save::SaveFile& game, int empire);
+// The race choice with the peoples' German names on its buttons (#1439): German data and the Remake only, else
+// unchanged.
+[[nodiscard]] std::shared_ptr<const ui::RaceSelectArt> shown_race_buttons(Session& session,
+                                                                          std::shared_ptr<const ui::RaceSelectArt> art);
 // A finished text that was stored with the names of the data. UTF-8 or the game's codes (`utf8` false).
 [[nodiscard]] std::string shown_text(const Session& session, std::string_view text, bool utf8 = true);
 

@@ -308,7 +308,7 @@ ui::Transition choose_custom_picture(const Options& options, Session& session, c
         return ui::Transition::stay();
     }
     auto screen = std::make_unique<ui::RaceSelectScreen>(
-        std::move(*race_art),
+        shown_race_buttons(session, std::move(*race_art)),
         [&options, &session, settings, humans, last](std::uint8_t button) -> ui::Transition {
             const bool again = button == sim::kRaceCount && last;
             const std::uint8_t picture = again ? last->picture : button;
@@ -431,7 +431,8 @@ ui::Transition choose_race(const Options& options, Session& session, const sim::
         }
     }
     auto race_screen = std::make_unique<ui::RaceSelectScreen>(
-        std::move(*race_art), [&options, &session, settings, humans](std::uint8_t race) -> ui::Transition {
+        shown_race_buttons(session, std::move(*race_art)),
+        [&options, &session, settings, humans](std::uint8_t race) -> ui::Transition {
             if (race == sim::kRaceCount) {
                 return choose_custom_picture(options, session, settings, humans);
             }
