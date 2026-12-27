@@ -66,6 +66,9 @@ Once another state was saved over the loaded file, nothing is a mere look any mo
 the Rules window of an imported save stands, nothing is written either, also with several people at one computer (#1216): slot 10 keeps its game, and the save that is loaded again
 asks again. F5 says there that the rules come first, and choosing another copy of the game data saves nothing either. With a game of Classic slot 10 is written, as in the original.
 
+**NEW GAME in the menu of a running game** saves as leaving does (Remake, #1522): slot 10, else the second place, nothing after a mere look. When neither can be written it asks
+"Start a new game anyway?". The question before it says that the game is saved. Classic saves nothing there, as the original, also when a save of the Remake is played in it.
+
 **A finished game** never counts as further. That needs #1130, which has to be in the program before this rule or together with it: until then, closing the
 window while the end is shown wrote the finished game over slot 10. Of those that older versions wrote, a save tells it only after a defeat: no person's empire lives in it. Such a state is not kept, takes no place and is never offered. After a
 victory or a vote of the council a save has no mark of it; it counts by its date like any other.
