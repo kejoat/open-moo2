@@ -2636,6 +2636,50 @@
 			]
 		},
 		{
+			"id": "none.fleets.wormhole_turns_recounted",
+			"state": "kept",
+			"group": "fleets",
+			"title": {
+				"en": "Too many turns for a foreign fleet in a wormhole",
+				"de": "Zu viele Spielzüge bei einer fremden Flotte im Wurmloch"
+			},
+			"sees": {
+				"en": "A foreign fleet in a wormhole or a gate shows several turns, but arrives with the next one.",
+				"de": "Eine fremde Flotte in einem Wurmloch oder Tor zeigt mehrere Spielzüge an, kommt aber schon mit dem nächsten an."
+			},
+			"when": {
+				"en": "When a nebula lies between the two stars and the building that slows foreign ships was just finished, sold or lost, or a colony changed its owner.",
+				"de": "Wenn zwischen den beiden Sternen ein Nebel liegt und das Gebäude, das fremde Schiffe bremst, gerade fertig, verkauft oder verloren wurde oder eine Kolonie den Besitzer wechselte."
+			},
+			"right": {
+				"en": "One turn: such a ship does not fly through the nebula.",
+				"de": "Ein Spielzug: So ein Schiff fliegt nicht durch den Nebel."
+			},
+			"basis": "program",
+			"reason": {
+				"en": "The flight itself is right and the wrong number is gone after one turn; computer players may read it once. Both modes do as the original does.",
+				"de": "Der Flug selbst stimmt, und die falsche Zahl ist nach einem Spielzug weg; Computerspieler lesen sie höchstens einmal. Beide Modi verhalten sich wie das Original."
+			},
+			"play": "only_then",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/fleet-movement.md",
+				"ref": "V204"
+			},
+			"issue": 1492,
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1492
+				}
+			]
+		},
+		{
 			"id": "none.fleets.scrap_refund_cut",
 			"state": "open",
 			"group": "fleets",
@@ -11150,8 +11194,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Looks at the pilots of every fleet under way before it flies on, and corrects its speed and its turns left.",
-				"de": "Sieht vor jedem Weiterflug nach den Navigatoren einer Flotte und berichtigt ihr Tempo und die restlichen Spielzüge."
+				"en": "Looks at the pilots of every fleet under way after every order, at the end of a turn and before it flies on, and corrects its speed and its turns left.",
+				"de": "Sieht nach jedem Befehl, am Ende eines Spielzugs und vor jedem Weiterflug nach den Navigatoren einer Flotte und berichtigt ihr Tempo und die restlichen Spielzüge."
 			},
 			"play": "yes",
 			"default": {
