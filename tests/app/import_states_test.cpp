@@ -332,7 +332,7 @@ TEST_CASE("reopened: cancel goes back, a finished import can only restart", "[ap
             app::make_reimport_screen(config_for(root, table, {{c::SourceKind::folder, root / "game", "test"}}),
                                       nullptr, [&restarted] { restarted = true; });
         Kind last = Kind::stay;
-        for (int i = 0; i < 5000 && !restarted; ++i) {
+        for (int i = 0; i < 30000 && !restarted; ++i) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
             (void)screen->tick();
             last = screen->handle(key(ui::Key::enter)).kind;

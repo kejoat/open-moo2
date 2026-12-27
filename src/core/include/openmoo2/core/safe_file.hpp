@@ -89,8 +89,11 @@ private:
     std::filesystem::path only_{};
 };
 
-// For tests only: as long as one lives, take_place calls `next` before each further try instead of waiting; false = its
-// patience is over. So a test counts tries and does not depend on a clock.
+// One wait before a further try at a file another program holds; false = `until` is reached.
+[[nodiscard]] bool wait_for_next_try(std::chrono::steady_clock::time_point until);
+
+// For tests only: as long as one lives, every such wait (take_place, create_file, reading with patience, loading a save
+// patiently) calls `next` instead; false = the patience is over. So a test counts tries and does not depend on a clock.
 class InsteadOfWaiting {
 public:
     explicit InsteadOfWaiting(std::function<bool()> next);

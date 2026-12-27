@@ -52,19 +52,6 @@ bool may_be_let_go(const std::filesystem::path& file) {
            (std::filesystem::is_regular_file(there) &&
             (there.permissions() & std::filesystem::perms::owner_write) != std::filesystem::perms::none);
 }
-
-// Waits before a further try. False = the patience is over.
-bool wait_for_next_try(std::chrono::steady_clock::time_point until) {
-    if (const std::function<bool()>* const next = instead_of_waiting.load(); next != nullptr) {
-        return (*next)();
-    }
-    constexpr std::chrono::milliseconds kPause{50};
-    if (std::chrono::steady_clock::now() >= until) {
-        return false;
-    }
-    std::this_thread::sleep_for(kPause);
-    return true;
-}
 #endif
 
 // How many of the `wanted` bytes for `file` still fit.
@@ -137,6 +124,18 @@ int sync_path(const std::filesystem::path& path, int flags) {
 #endif
 
 }  // namespace
+
+bool wait_for_next_try(std::chrono::steady_clock::time_point until) {
+    if (const std::function<bool()>* const next = instead_of_waiting.load(); next != nullptr) {
+        return (*next)();
+    }
+    constexpr std::chrono::milliseconds kPause{50};
+    if (std::chrono::steady_clock::now() >= until) {
+        return false;
+    }
+    std::this_thread::sleep_for(kPause);
+    return true;
+}
 
 bool flush_to_disk(const std::filesystem::path& file) {
 #if defined(_WIN32)
