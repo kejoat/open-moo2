@@ -479,6 +479,17 @@ TEST_CASE("fix.galaxy.home_planet_minimum: every home system gets at least 2 pla
         CHECK(def->help_en.find("can end with only 1 planet.") != std::string_view::npos);
         CHECK(def->help_de.find("kann am Ende nur 1 Planeten haben.") != std::string_view::npos);
     }
+    // The galaxy window says the same about the step "Original" (#1703).
+    const sim::GalaxySetting* setting = sim::galaxy_setting_of("opt.galaxy.richer_home_systems");
+    REQUIRE(setting != nullptr);
+    CHECK(setting->help_en.find("can be only one. With the bug fix") != std::string_view::npos);
+    CHECK(setting->help_de.find("kann es nur einer sein. Mit der Korrektur") != std::string_view::npos);
+    // The fix it points to is named as the rules window names it.
+    const sim::RuleOptionDef* fix =
+        sim::find_rule_option(sim::rule_option_registry(), "fix.galaxy.home_planet_minimum");
+    REQUIRE(fix != nullptr);
+    CHECK(setting->help_en.find(fix->name_en) != std::string_view::npos);
+    CHECK(setting->help_de.find(fix->name_de) != std::string_view::npos);
 }
 
 // ---- generator fixes (#239): off = the original's slips, on = what was meant

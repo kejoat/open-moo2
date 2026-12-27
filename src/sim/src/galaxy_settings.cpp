@@ -56,8 +56,10 @@ constexpr std::array<GalaxySetting, 10> kSettings{{
        {"opt.galaxy.more_space_monsters", "More", "Mehr"}}}},
     {"Home systems",
      "Heimatsysteme",
-     "How many planets every home system is sure to have. In the original it can end with only two.",
-     "Wie viele Planeten jedes Heimatsystem sicher hat. Im Original können es nur zwei sein.",
+     "How many planets every home system is sure to have. In the original it can be only one. With the bug fix "
+     "\"Guaranteed planets in home systems\" there are at least two.",
+     "Wie viele Planeten jedes Heimatsystem sicher hat. Im Original kann es nur einer sein. Mit der Korrektur "
+     "\"Garantierte Planeten in Heimatsystemen\" sind es mindestens zwei.",
      {{{"", "Original", "Original"},
        {"opt.galaxy.richer_home_systems", "4 planets", "4 Planeten"},
        {"opt.galaxy.five_planet_homes", "5 planets", "5 Planeten"}}}},
