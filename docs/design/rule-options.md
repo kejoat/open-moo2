@@ -45,7 +45,7 @@ notes. Without changed numbers everything is the same object as before.
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 199 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 200 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them. `fix.events.arrival_without_zoom` repairs something only
@@ -379,7 +379,7 @@ game is offered first; in a running game it shows that game's rules (`RulesUse`,
 
 Remake only, status 2026-12-26. In Classic and in campaigns a game keeps the rules it was begun with: the file of a campaign names them, and each new map takes them from there.
 
-**The marks** (`sim::RunningMark`, `src/sim/src/running_rules.cpp`): each switch is `open` (it can be switched both ways, 142 today) or locked with one of three reasons:
+**The marks** (`sim::RunningMark`, `src/sim/src/running_rules.cpp`): each switch is `open` (it can be switched both ways, 143 today) or locked with one of three reasons:
 `game_made` (it counts only while a game is made, 39), `does_not_fit` (what the game has already would not fit the other rule, 4), `no_effect` (it changes nothing in the Remake, 11).
 A switch without a mark is locked, and `tests/sim/running_rules_test.cpp` fails for it. Before a switch is marked open, somebody has read every place that asks it: what does it store in the game or in the
 program's memory, does anything count from an earlier moment, is something written by one rule and read by the other, what do computer players in the middle of a plan do, what do a save and a recording say?
@@ -523,6 +523,7 @@ builds the rules of a game ("One way to the rules" above); the tables and the ru
 | `fix.ui.last_race_text` | picture choice of a custom race, sentence of the race used last: half a unit less food reads 0, half a unit less money 1; the poor home is missing | -1/2 with its sign, and the poor home. Recommended: display only | verified (V173, #848); the poor home static |
 | `fix.ui.no_last_race_button_multiplayer` | the picture choice of a custom race offers the race used last also to several humans | not in games of several humans at one computer (#844). Recommended: as 1.40 | static (B9) |
 | `fix.ui.hidden_ship_counts` | box of a star, line and filters of the fleets screen: the number of a foreign fleet's ships comes from all ships of that empire at the place, also unseen ones | the ships the viewer sees. Recommended: display only | verified (V169, #845) |
+| `fix.ui.values_in_sentences` | Spanish and Italian: sentences that name other things than the English ones get the values of the English ones: the ship stands for its officer, turns for settlers, the empire for the star; the smallest galaxy reads medium | every place gets what it names (`app/src/translated_sentences.*`, `ui::FleetsHooks::fix_values_in_sentences`). A number the original reads from outside is 0 without the switch, a text empty. Recommended: display only |
 | `fix.ui.unseen_guard` | planets list with an officer who knows the galaxy: a guarded star nobody visited is listed as free | the guard is named, also in the question before a ship is sent. Recommended: display only | verified (V171, #846) |
 | `fix.ui.planet_numbers` | facts of a planet: half a unit of food is cut, in the question before a colony it is ".1" (Q18); a tolerant race reads "no extra maintenance" on the bad climates and pays it; planets list: 50 percent for a heavy gravity race on little gravity, the economy takes 25 | the numbers of the economy step. Recommended: display only | verified (V172, V174, V175, #847, #849, #850) |
 | `fix.ui.ship_numbers` | ship design: the engine upgrade counts twice in beam defense, the targeting device is missing in beam attack; ship window on the map: half of the race's trait in missile evasion, and the speed without the extra parsecs of a race with fast ships (#1081); Tactical Combat off: all damage off the structure ("-8 of 4"); scan of a planet: its shield plus the owner's best ship shield, although that protects only standing defenses | the numbers of the battle; without Tactical Combat the share of its points a ship has left there, off the armour first. Recommended: display only | verified (V176 to V179, #851 to #854) |

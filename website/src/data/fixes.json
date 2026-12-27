@@ -8322,6 +8322,66 @@
 			]
 		},
 		{
+			"id": "fix.ui.values_in_sentences",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Values in translated sentences",
+				"de": "Werte in übersetzten Sätzen"
+			},
+			"sees": {
+				"en": "A question names the ship where its officer belongs, turns where settlers belong, or an empire where a star belongs; the smallest galaxy is called medium.",
+				"de": "Eine Frage nennt das Schiff, wo sein Offizier hingehört, Spielzüge statt Siedlern oder ein Reich statt eines Sterns; die kleinste Galaxie heißt mittelgroß."
+			},
+			"when": {
+				"en": "Only with Spanish or Italian texts: scrapping a ship with an officer (both), settlers for a full planet (Spanish), the size of a new galaxy and the invaders' answer without money (Italian).",
+				"de": "Nur mit spanischen oder italienischen Texten: ein Schiff mit Offizier verschrotten (beide), Siedler für einen vollen Planeten (Spanisch), die Größe einer neuen Galaxie und die Antwort der Angreifer, wenn Geld fehlt (Italienisch)."
+			},
+			"right": {
+				"en": "Every place of a sentence gets what the sentence names there.",
+				"de": "Jede Stelle eines Satzes bekommt, was der Satz dort nennt."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Gives the values in the order and number of the translated sentence.",
+				"de": "Setzt die Werte so ein, wie der übersetzte Satz sie nennt."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"reading"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "V207",
+				"note": {
+					"en": "Seen in the running game: the galaxy and the officer. The other two are read in the program (V206, V208).",
+					"de": "Im laufenden Spiel gesehen: die Galaxie und der Offizier. Die anderen zwei sind im Programm gelesen (V206, V208)."
+				}
+			},
+			"issue": 1613,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1613
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1613
+				}
+			]
+		},
+		{
 			"id": "opt.view.cloaked_ships_stay_hidden",
 			"state": "switch",
 			"group": "screens",

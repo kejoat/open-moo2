@@ -1686,3 +1686,20 @@ TEST_CASE("custom race: Enter and Escape end the typing of the name in Classic a
         }
     }
 }
+
+TEST_CASE("game options: only the Italian original calls the smallest galaxy medium (#1613)",
+          "[ui][newgame][language]") {
+    auto table = std::make_shared<formats::StringTable>();
+    table->strings.assign(600, "other");
+    table->strings[480] = "small";
+    table->strings[371] = "middlo";
+    ui::OptionTexts texts;
+    texts.e = table;
+    sim::NewGameSettings settings;
+    settings.galaxy_size = 0;
+    CHECK(texts.value_text(settings, sim::OptionKind::galaxy_size) == "small");
+    texts.small_reads_medium = true;
+    CHECK(texts.value_text(settings, sim::OptionKind::galaxy_size) == "middla");
+    settings.galaxy_size = 1;
+    CHECK(texts.value_text(settings, sim::OptionKind::galaxy_size) == "middlo");
+}

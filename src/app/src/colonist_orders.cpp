@@ -19,6 +19,7 @@
 #include "openmoo2/ui/titled_box.hpp"
 #include "settings_effects.hpp"
 #include "shown_names.hpp"
+#include "translated_sentences.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -28,8 +29,7 @@ using Done = ui::ColoniesListScreen::ColonistHandlers::Done;
 // E string numbers: questions, their declined forms, refusals, report.
 // Offset of the race name in a player record; the two special colonist kinds.
 // E string numbers.
-constexpr std::size_t kAskTurns = 0x209, kAskFull = 0x205, kAskFullLater = 0x203, kAskBoth = 0x206,
-                      kAskBothLater = 0x204;
+constexpr std::size_t kAskTurns = 0x209, kAskFullLater = 0x203, kAskBothLater = 0x204;
 constexpr std::size_t kDeclinedTurns = 0xFE, kDeclinedFull = 0xFD, kDeclinedBoth = 0xFC;
 constexpr std::size_t kOutpost = 0x1FD, kLastColonist = 0x241, kTooMany = 0x24D, kBlockaded = 0x207,
                       kNoFreighters = 0x184, kOtherOwner = 0x211, kConquered = 0x20E, kNoReason = 0xE4;
@@ -192,18 +192,17 @@ private:
         const std::int32_t turns = last_.turns;
         std::string text;
         std::string declined;
+        const auto words = [this](std::size_t number) { return boxes_->text(number); };
         if (kind == Question::turns) {
             text = boxes_->text(kAskTurns, turns);
             declined = boxes_->text(kDeclinedTurns, turns);
         } else if (kind == Question::full) {
-            text = sent == 0 ? boxes_->text(kAskFull, left) : boxes_->text(kAskFullLater, sent, left);
+            text =
+                sent == 0 ? full_planet_question(*session_, words, left, 0) : boxes_->text(kAskFullLater, sent, left);
             declined = boxes_->text(kDeclinedFull);
         } else {
-            // The Spanish sentence names the settlers, too: the original gives it the turns only (#1613).
-            const bool names_them = game_format_places(boxes_->text(kAskBoth), 'd') == 2;
-            text = sent != 0    ? boxes_->text(kAskBothLater, sent, left, turns)
-                   : names_them ? boxes_->text(kAskBoth, left, turns)
-                                : boxes_->text(kAskBoth, turns);
+            text = sent == 0 ? full_planet_question(*session_, words, left, turns)
+                             : boxes_->text(kAskBothLater, sent, left, turns);
             declined = boxes_->text(kDeclinedBoth, turns);
         }
         auto box =

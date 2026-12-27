@@ -641,3 +641,45 @@ TEST_CASE("fleets screen: a large fleet scrolls under the mark row by row (#1441
     CHECK(screen.state().first_row > 0);
     CHECK(screen.state().hover_ship == screen.state().first_row * columns);
 }
+
+TEST_CASE("fleets screen: the question about the officer of a scrapped ship, repaired and as the original asks (#1613)",
+          "[ui][fleets][language]") {
+    // The question a language with this sentence gets.
+    const auto question = [](const std::string& sentence, bool repaired) {
+        auto art = std::make_shared<ui::FleetsArt>(icon_art());
+        auto h = std::make_shared<formats::StringTable>();
+        h->strings.assign(400, "text");
+        h->strings[0x7E] = sentence;
+        auto e = std::make_shared<formats::StringTable>();
+        e->strings.assign(900, "Rank");
+        art->texts.h = h;
+        art->texts.e = e;
+        sim::FleetsView view = order_view();
+        sim::FleetsShip& ship = view.ships.front().front();
+        ship.name = "Ship";
+        ship.details = sim::ShipDetails{};
+        ship.details->officer_name = "Name";
+        ui::FleetsHooks hooks;
+        hooks.fix_values_in_sentences = repaired;
+        hooks.scrap_facts = [slot = ship.slot](const std::vector<std::uint16_t>&) {
+            sim::ScrapFacts f;
+            f.at_own_colony = true;
+            f.officers_on.push_back(slot);
+            return f;
+        };
+        std::string asked;
+        hooks.ask = [&asked](const std::string& text, std::function<ui::Transition(bool)>) {
+            asked = text;
+            return ui::Transition::stay();
+        };
+        ui::FleetsScreen screen(std::move(view), std::move(art), hooks);
+        screen.handle(press_at(ui::fleets_cell_at(0)));
+        screen.handle(press_at(ui::kFleetsScrapAt));
+        return asked;
+    };
+    CHECK(question("send %s %s of %s", true) == "send Rank Name of Ship");
+    CHECK(question("send %s %s of %s", false) == "send Ship Rank Name of ");
+    for (const bool repaired : {false, true}) {
+        CHECK(question("without %s, %s waits", repaired) == "without Ship, Rank Name waits");
+    }
+}

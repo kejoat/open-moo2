@@ -175,6 +175,7 @@ constexpr auto kMarks = std::to_array<Marked>({
     {"fix.ui.system_question_side", M::open},
     {"fix.ui.troop_numbers", M::open},
     {"fix.ui.unseen_guard", M::open},
+    {"fix.ui.values_in_sentences", M::open},
     {"opt.combat.auto_may_retreat", M::open},
     {"opt.combat.black_holes_all_lost", M::open},
     {"opt.combat.black_holes_defender_lost", M::open},

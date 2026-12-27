@@ -27,6 +27,7 @@
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
 #include "shown_names.hpp"
+#include "translated_sentences.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -253,7 +254,7 @@ private:
 
     // ---- the page of the options ----
     Window options_page() {
-        auto art = ui::load_new_game_options_art(*session_.assets);
+        auto art = ui::load_new_game_options_art(*session_.assets, smallest_galaxy_reads_medium(session_));
         if (!art) {
             return Unexpected<std::string>{art.error()};
         }
