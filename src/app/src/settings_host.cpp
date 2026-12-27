@@ -228,6 +228,9 @@ ui::Transition open_window(Session& session, const SettingsHost& host, ui::Setti
                            std::string_view what) {
     const bool rules = what == kRulesKey || what == "fixes" || what == "changes";
     if (rules) {
+        if (host.setting_up && !host.setting_up()) {
+            session.new_game_mods = {};  // of a new game that was left: its numbers name no galaxy here
+        }
         auto window = open_rules_of_settings(
             session, what == "changes" ? ui::RulesPage::changes : ui::RulesPage::fixes,
             [&page](const std::vector<std::string>& ids) {
