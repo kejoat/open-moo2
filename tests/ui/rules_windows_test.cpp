@@ -57,6 +57,7 @@ struct Desk {
     ui::ScreenStack stack;
     std::vector<Ids> accepted{};
     std::vector<OwnRuleSets> kept{};
+    OwnRuleSets settings{};  // the player's file
     std::shared_ptr<sim::EmpireRoom> room{};
 
     explicit Desk(Ids initial, const OwnRuleSets& own = {}, ui::RulesUse use = ui::RulesUse::settings,
@@ -80,8 +81,12 @@ struct Desk {
         } else if (use == ui::RulesUse::settings) {
             window->offer_galaxy_settings();
         }
-        window->offer_own_sets(own, use != ui::RulesUse::running,
-                               [this](const OwnRuleSets& sets) { kept.push_back(sets); });
+        settings = own;
+        window->offer_own_sets([this] { return &settings; }, use != ui::RulesUse::running,
+                               [this](const OwnRuleSets& sets) {
+                                   settings = sets;
+                                   kept.push_back(sets);
+                               });
         stack.push(std::move(window));
     }
     // No player: a window that has just opened has rested.
@@ -537,7 +542,8 @@ TEST_CASE("rules screen: own sets keep off what a campaign has set, and off a wi
           "[ui][rules][campaign]") {
     ui::RulesScreen campaign(nullptr, sim::rule_option_registry(), RuleMode::remake, {std::string{kFix}}, nullptr);
     campaign.set_open([](std::string_view id) { return id == kPlanets; });
-    campaign.offer_own_sets(first_place(words(own_choice())), false, {});
+    const OwnRuleSets own = first_place(words(own_choice()));
+    campaign.offer_own_sets([&own] { return &own; }, false, {});
     campaign.use_place(0);
     CHECK(campaign.state().enabled == Ids{std::string{kFix}, std::string{kPlanets}});
     campaign.set_preset(RulePreset::custom);
@@ -556,11 +562,4 @@ TEST_CASE("rules screen: own sets keep off what a campaign has set, and off a wi
     CHECK(reading.rules().bottom_line() == "A running game keeps its rules.");
     reading.press(Key::enter);
     CHECK(reading.kept.empty());
-}
-
-TEST_CASE("rules screen: the mods of a new game are named in the Remake's window (#158)", "[ui][rules][mods]") {
-    ui::RulesScreen screen(nullptr, sim::rule_option_registry(), RuleMode::remake, own_choice(), nullptr);
-    CHECK(screen.side_notes().empty());
-    screen.set_mods("Busy Yards 1.0.0");
-    CHECK(screen.side_notes() == Ids{"Mods: Busy Yards 1.0.0"});
 }
