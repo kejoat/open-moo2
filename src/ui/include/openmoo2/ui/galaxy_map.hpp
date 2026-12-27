@@ -108,6 +108,7 @@ struct MapViewport {
     bool lines_below_nebulae = false;  // the map's first pass, frozen by a message box
     bool first_icons = false;          // no icon plays its frames (Screen::holds_map)
     bool measuring = false;            // F9: names over the stars and marks, no movement lines
+    bool movement = true;              // false: no lines and no "eta" of fleets under way (hide_movement)
     std::optional<FineLook> fine{};    // only between and beyond the original's scales with the seamless zoom (#600)
     // The signs beside the colours, placed already (while the map glides); null = placed anew.
     const std::vector<StarSigns>* signs = nullptr;
@@ -382,6 +383,8 @@ public:
     using PlanetsHandler = std::function<Transition()>;
     void set_planets_handler(PlanetsHandler handler) { planets_handler_ = std::move(handler); }
     // The star of the box that lies over the map.
+    // Classic, behind the windows of a turn's battles: the fleets under way stand there without line and "eta" (#1763).
+    void hide_movement() noexcept { viewport_.movement = false; }
     [[nodiscard]] std::optional<std::size_t> box_star() const { return box_above() ? box_above()->star : std::nullopt; }
     // The same for the LEADERS button (the app pushes the leaders screen).
     using LeadersHandler = std::function<Transition()>;

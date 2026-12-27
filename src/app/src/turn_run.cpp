@@ -1035,6 +1035,9 @@ private:
             if (map && *map) {
                 backdrop_ = std::move(*map);
                 if (auto* shown = dynamic_cast<ui::GalaxyMapScreen*>(backdrop_.get())) {
+                    if (session_.program_is_classic()) {
+                        shown->hide_movement();  // the Remake says here, too, where the fleets go
+                    }
                     own_camera(*shown, reader);
                     shown->set_turn_picture(false);
                     q.panel_style = [shown] { return shown->panel_text_style(); };  // below the dialog as long as it

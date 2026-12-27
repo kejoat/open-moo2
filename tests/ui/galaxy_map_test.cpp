@@ -379,6 +379,39 @@ TEST_CASE("galaxy map: a relocation line runs to the star the new ships go to, w
     CHECK(s.pixels().at({160, 160}) == 0);
 }
 
+TEST_CASE("galaxy map: behind the windows of a turn's battles Classic draws no line of a fleet under way (#1763)",
+          "[ui][galaxy][classic]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-no-lines"));
+    ui::Assets assets(files);
+    sim::GalaxyView view;
+    view.width = 759;
+    view.height = 600;
+    view.stars.push_back({.x = 150, .y = 150, .size = 0, .spectral = sim::StarClass::yellow});
+    view.stars.push_back({.x = 300, .y = 300, .size = 0, .spectral = sim::StarClass::yellow});
+    view.fleets.push_back(
+        {.owner = 0, .picture = 0, .spot = sim::FleetSpot::in_transit, .x = 225, .y = 225, .line_to = 1, .eta = 3});
+    // The art of a view without lines: the synthetic data has no text table for the "eta" texts.
+    sim::GalaxyView plain = view;
+    plain.fleets[0].line_to = sim::kNoStar;
+    auto art = ui::load_galaxy_map_art(assets, plain);
+    REQUIRE(art);
+    const auto points = [&](const sim::GalaxyView& shown, bool hidden) {
+        ui::GalaxyMapScreen screen(shown, ui::MapViewport::whole_galaxy(15, 1), *art);
+        if (hidden) {
+            screen.hide_movement();
+        }
+        ui::Surface with;
+        screen.draw(with);
+        int on_the_way = 0;  // from the fleet's icon to the star it goes to
+        for (std::int32_t k = 184; k < 214; ++k) {
+            on_the_way += with.pixels().at({k, k}) != 0 ? 1 : 0;
+        }
+        return on_the_way;
+    };
+    CHECK(points(view, false) > points(plain, false));
+    CHECK(points(view, true) == points(plain, false));
+}
+
 TEST_CASE("galaxy map: the selected fleet shows its course, the others only what the viewer sees (#222)",
           "[ui][galaxy][fleets]") {
     content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-selected"));
