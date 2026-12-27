@@ -198,6 +198,10 @@ public:
     // picture that is not `fresh` is the one of the last call and is not uploaded again. The look of an old monitor
     // covers the whole window as one screen, with the lines and the curve the main menu has.
     void present_film(const render::Rgba32Image* picture, render::Rect place, bool fresh);
+    // A scene with the window's own pixels at `place`, for the screen that `on` lays into the window. The look of an
+    // old monitor covers that screen, as in present(), so window_to_logical(on, ...) finds what is seen there.
+    void present_scene(const render::Rgba32Image& picture, render::Rect place, bool fresh,
+                       const render::Presentation& on);
 
     // Full screen, monitor, place and size, and what to remember of them.
     [[nodiscard]] DisplayControl& display() noexcept;
@@ -227,11 +231,16 @@ private:
     void draw_picture(SDL_Texture* source, const render::Presentation& presentation);
     // Hands the finished window to the waiting test picture and shows it.
     void finish_frame();
-    // The film drawn into a picture of the window's size, for the look of an old monitor; null when that fails.
-    SDL_Texture* film_in_window(render::Rect place, render::Size out);
+    // The film drawn into a picture of the monitor's size, for the look of an old monitor; null when that fails.
+    // `to_edge`: what the film leaves free shows it too, stretched, instead of black.
+    SDL_Texture* film_on_monitor(render::Rect place, render::Size monitor, bool to_edge);
     void create_renderer(bool graphics_card);
     // Loads the look of an old monitor for the renderer; false = not possible here, monitor_state() says so.
     bool load_monitor_look();
+    // Draws the wanted look in full from now on, whatever was left out before.
+    void start_monitor_look();
+    // The same when the look was reduced for a slow card and the window has become smaller since.
+    void try_look_again();
     // Every texture is made anew at its next use.
     void forget_textures() noexcept;
     // The textures, or everything that draws, made anew after a frame that failed.
@@ -241,7 +250,9 @@ private:
     void draw_frame(const render::Rgba32Image& picture, const render::Presentation& presentation);
     // Hands a picture to its texture. Throws PlatformError.
     void upload(SDL_Texture* texture, const render::Rgba32Image& picture, const char* what);
-    void draw_film(const render::Rgba32Image& picture, render::Rect place, render::Size out, bool fresh);
+    // `on`: the screen a scene stands for; null = a film, for which the whole window is the monitor.
+    void draw_film(const render::Rgba32Image& picture, render::Rect place, render::Size out, bool fresh,
+                   const render::Presentation* on);
 
     struct Impl;
     std::unique_ptr<Impl> impl_;
