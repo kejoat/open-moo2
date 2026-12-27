@@ -177,7 +177,7 @@ inline void fill_with_everything(sim::TurnState& ts, int kind) {
             ts.colonies.w8(c, kBuildings + b, (b + kind) % 7 == 0 ? 0 : 1);
         }
     }
-    // Kind 3: peace, treaties of every sort, and all stars taken, so that the council meets.
+    // Kind 3: peace, treaties of every sort, and all stars taken. The council does not meet for all that.
     for (int s = 0; s < ts.num_stars && kind == 3; ++s) {
         constexpr int kMark = 0x14;
         if (ts.stars.u8(s, kMark) == 0xFF) {
@@ -256,7 +256,7 @@ inline void fill_with_everything(sim::TurnState& ts, int kind) {
             ts.stars.w8_of(place, kStarLeader, e, lid);
         }
     }
-    ts.stardate = 35298;  // the council meets, the invaders buy and events happen within the next turns
+    ts.stardate = 35298;  // the invaders buy and events happen within the next turns
 }
 
 // A game like that, with the shipped numbers. The save is the start of the turn in which it all happens.
