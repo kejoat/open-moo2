@@ -3,7 +3,8 @@
 // opt.research.repeat_each_tech (#1692) in the running program, with the player's own data (the owner's PC only):
 // - after every breakthrough of a field the scientist and the message log name the one new technology,
 // - a hidden count of whole games of computer players with and without the rule:
-//     MOO2_LBX_DIR=<data folder> OPENMOO2_RESEARCH_EACH="SEED TURNS FILE" openmoo2_tests "[.research-each]"
+//     MOO2_LBX_DIR=<data folder> OPENMOO2_RESEARCH_EACH="SEED TURNS TACTICAL FILE" openmoo2_tests "[.research-each]"
+//   TACTICAL 1: with tactical combat, so all technologies are in the game and the computer players design their ships.
 //   Empire 0 cannot choose, the first other one that could gets everything at once. Lines "ARM SEED TURN EMPIRE RACE
 //   ..." go to FILE.
 #include <algorithm>
@@ -49,9 +50,10 @@ std::shared_ptr<const content::GameRules> shipped_rules() {
     return std::make_shared<const content::GameRules>(std::move(*loaded));
 }
 
-// A new game of the Remake with the recommended rules, `rule` = with the one of this file.
+// A new game of the Remake with the recommended rules and `rule`, a way of the rule of this file (empty = off).
 void begin(Game& g, const std::string& data, const std::shared_ptr<const content::GameRules>& rules,
-           const fs::path& folder, std::uint32_t seed, bool rule, const app::NewGameChoices& chosen) {
+           const fs::path& folder, std::uint32_t seed, const std::string& rule, const app::NewGameChoices& chosen,
+           bool tactical = false) {
     g.options.data_dir = data;
     g.options.seed = seed;
     g.session.rules = rules;
@@ -62,18 +64,19 @@ void begin(Game& g, const std::string& data, const std::shared_ptr<const content
     app::open_assets(g.session);
     g.session.new_game_rule_options = sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake,
                                                           sim::default_preset(sim::RuleMode::remake));
-    if (rule) {
-        g.session.new_game_rule_options.emplace_back(kOption);
+    if (!rule.empty()) {
+        g.session.new_game_rule_options.push_back(rule);
         std::ranges::sort(g.session.new_game_rule_options);
     }
     sim::NewGameSettings s;
     s.players = 5;
     s.galaxy_size = 2;
     s.difficulty = 2;
+    s.tactical_combat = tactical;
     const auto map = app::start_new_game(g.options, g.session, s, chosen);
     INFO((map ? std::string{} : map.error()));
     REQUIRE(map);
-    REQUIRE(app::play_rules(g.session)->research.repeat_each_tech == rule);
+    REQUIRE(app::play_rules(g.session)->research.repeat_each_tech == !rule.empty());
 }
 
 // Changes the running game through its state.
@@ -102,7 +105,7 @@ TEST_CASE("research one by one: the scientist and the message log name the one n
     const auto& apps = rules->research.field_apps[field];
     REQUIRE(apps[2] > 0);
     Game g;
-    begin(g, data, rules, folder, 1692, true, {.race = 0, .ruler_name = "RULER"});
+    begin(g, data, rules, folder, 1692, kOption, {.race = 0, .ruler_name = "RULER"});
     app::Session& s = g.session;
     s.comforts = ComfortFeatures{};
     const int me = s.viewer;
@@ -168,9 +171,10 @@ TEST_CASE("research one by one: whole games of computer players with and without
     }
     std::uint32_t seed = 0;
     int turns = 0;
+    int tactical = 0;
     std::string file;
     std::istringstream words(what);
-    REQUIRE(words >> seed >> turns >> file);
+    REQUIRE(words >> seed >> turns >> tactical >> file);
     const auto rules = shipped_rules();
     const fs::path folder = test::unique_root("openmoo2-research-each-" + std::to_string(seed));
     fs::create_directories(folder);
@@ -183,11 +187,11 @@ TEST_CASE("research one by one: whole games of computer players with and without
     app::NewGameChoices chosen{.race = 0, .ruler_name = "RULER"};
     chosen.custom_picks = picks;
     chosen.custom_name = "LOTS";
-    for (const bool rule : {false, true}) {
-        const std::string arm = rule ? "on" : "off";
+    for (const std::string arm : {"off", "full", "half"}) {
+        const std::string rule = arm == "off" ? "" : arm == "full" ? kOption : std::string{kOption} + "_half";
         INFO("arm " << arm << ", seed " << seed);
         Game g;
-        begin(g, data, rules, folder, seed, rule, chosen);
+        begin(g, data, rules, folder, seed, rule, chosen, tactical == 1);
         // Nobody is human; one empire that could choose gets everything at once, no other does.
         sim::TurnHooks first;
         first.before_step = [](sim::TurnState& t, int step) {
