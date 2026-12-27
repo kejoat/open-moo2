@@ -37,10 +37,13 @@
 //     hold: computer empires pay the command points of a new ship from the next booking on (#1771,
 //     fix.turn.economy_step_first), the empire a monster bombed can draw a bad event (#1767,
 //     fix.events.monster_news), a paid monster on its way is still about (#1769, opt.events.come_again)
-//  10 2026-12-27, under switches which older recordings may hold: missiles that reach a ship in flight go by where it
-//     is (#1828), a colony a computer player or a monster bombed away counts no more (#1829), the lasting mood and the
-//     reputation stop at their limits (#1832), no diplomatic event names two people, and the lucky event of a research
-//     keeps the surplus (#1826).
+//  10 2026-12-27, numbers of a long or large game (#1777): the work left at a supernova is counted in full (#1791), the
+//     hits of biological weapons stop at 32,767 (#1790), a computer empire counts up to 255 transports, colony ships
+//     and missing freighters (#1792), a repeatable field stops at level 255 (#1794), the council keeps its 25 turns
+//     after turn 32,742 (#1795); under switches which older recordings may hold: missiles that reach a ship in flight
+//     go by where it is (#1828), a colony a computer player or a monster bombed away counts no more (#1829), the
+//     lasting mood and the reputation stop at their limits (#1832), no diplomatic event names two people, and the lucky
+//     event of a research keeps the surplus (#1826).
 #include <cstdint>
 
 namespace openmoo2::sim {

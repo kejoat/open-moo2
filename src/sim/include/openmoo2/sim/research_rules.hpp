@@ -57,6 +57,7 @@ struct ResearchRules {
     bool half_further = false;
     // opt.research.dearer_late_fields: every level of a repeatable field costs `hyper_step` more (#1016).
     bool dearer_late_fields = false;
+    bool whole_numbers = false;   // use_whole_numbers: the level of a repeatable field stops at 255
     std::int32_t hyper_step = 0;  // extra cost of a repeatable field per completion
     // Derived like the original's start-up code: the apps of every field in ascending app id order, 4 slots, 0 = empty.
     std::array<std::array<std::int32_t, 4>, kResearchFields> field_apps{};

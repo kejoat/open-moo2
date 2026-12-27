@@ -366,6 +366,13 @@ int Events::pirate_strength(int star) const {
     return x < r_.pirate_min ? 0 : x;
 }
 
+// See the header.
+int lead_weight(int lead, bool whole) noexcept {
+    const std::int64_t square = static_cast<std::int64_t>(lead) * lead;
+    constexpr std::int64_t kMost = 1 << 26;  // 13 of them fit an int; beyond a lead of 8192 all are as good as equal
+    return static_cast<int>(whole && lead > 0 ? std::min(square, kMost) : square & 0xFFFF);
+}
+
 // Draws an index by weight.
 int Events::victim_weights_pick(PerEmpire<int>& wts, int n) {
     int tot = 0;
@@ -426,8 +433,7 @@ int Events::pick_victim(int good) {
             wt(i) = wt(i + 1);
         }
         for (int i = 0; i < n - 1; ++i) {
-            const int d = wt(i) - mn;
-            wt(i) = u16(static_cast<std::int64_t>(d) * d);
+            wt(i) = lead_weight(wt(i) - mn, r_.fix_large_empires);
         }
         // Good event: never the largest empire.
     } else {
@@ -453,7 +459,7 @@ int Events::pick_victim(int good) {
             const int d = s16(mx) - wt(i);
             const int sg = d < 0 ? 0xFFFF : 0;
             const int ab = u16(((d & 0xFFFF) ^ sg) - sg);
-            wt(i) = u16(static_cast<std::int64_t>(ab) * ab);
+            wt(i) = lead_weight(ab, r_.fix_large_empires);
         }
     }
     const int k = victim_weights_pick(wts, n - 1);
@@ -857,6 +863,19 @@ void Events::determine_event() {
 // make about that much, so the colony can still be saved.
 constexpr int kLeastResearch = 5;
 
+// The work left at a supernova; `second` = the slot's last value while the first one is enough. Below zero it stops at
+// the end of the first one's field.
+void Events::set_work_left(int k, int left, int second) {
+    auto& ev = w_.events;
+    if (r_.whole_numbers && left > 0x7FFF) {
+        ev.w16(k, 5, left & 0xFFFF);
+        ev.w16(k, 7, 0x8000 | std::min(left >> 16, 0xFF));
+        return;
+    }
+    ev.w16(k, 5, r_.whole_numbers ? std::max(left, -0x8000) : left);
+    ev.w16(k, 7, r_.whole_numbers && long_work(second) ? 0x7FFF : second);  // no mark on a number that needs none
+}
+
 // Fills the slot of a new event; a kind that cannot happen after all is freed again.
 void Events::fill_slot(int kind, int victim, const std::vector<int>& techs, int col, int other, int ship,
                        const std::array<int, 3>& fleet) {
@@ -973,14 +992,14 @@ void Events::fill_slot(int kind, int victim, const std::vector<int>& techs, int 
             for (int k = 0; k < 5; ++k) {
                 const int pn = star_orbit(star, k);
                 if (pn != -1 && w_.planets.i16(pn, plColony) != -1) {
-                    tot = s16(tot + colony_research(w_.planets.i16(pn, plColony)));
+                    tot += colony_research(w_.planets.i16(pn, plColony));
+                    tot = r_.whole_numbers ? tot : s16(tot);
                 }
             }
             if (r_.fix_supernova_no_research) {
                 tot = std::max(tot, kLeastResearch);
             }
-            ev.w16(kind, 5, u16(static_cast<std::int64_t>(s8(t)) * tot));
-            ev.w16(kind, 7, u16(static_cast<std::int64_t>(s8(t)) * tot));
+            set_work_left(kind, s8(t) * tot, u16(static_cast<std::int64_t>(s8(t)) * tot));
         }
     } else if (kind == 0x19) {
         const int star = pick_star_owned(victim);
@@ -1355,11 +1374,12 @@ void Events::effect_of(int k) {
         }
     } else if (k == 24) {
         if (st(k) != ev_new_news) {
+            const auto left = [&] { return r_.whole_numbers ? work_left(a(k), b(k)) : a(k); };
             each_colony_of_star(target, [&](int c) {
-                ev.w16(k, 5, a(k) - s16(colony_research(c)));
+                set_work_left(k, left() - s16(colony_research(c)), b(k));
                 recalc(c);
             });
-            if (a(k) < 1) {
+            if (left() < 1) {
                 done();
             } else {
                 ev.w8(k, 2, ev.u8(k, 2) - 1);

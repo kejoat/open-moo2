@@ -39,6 +39,7 @@ struct CouncilRules {
     bool no_orion = false;
     // opt.council.as_early_as_usual (set per game, #1430): a galaxy with more stars needs no more settled ones.
     bool as_early_as_usual = false;
+    bool whole_numbers = false;  // use_whole_numbers: the turn of the next meeting goes on beyond 32,767
     std::int32_t charm_bonus = 0;
     std::int32_t pick_malus = 0;
     std::int32_t government_bonus = 0;

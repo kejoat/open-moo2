@@ -18,6 +18,10 @@ namespace openmoo2::sim {
 // that act elsewhere (e.g. `fix.popup.colony_ship_count` in the user interface, `opt.galaxy.*` in the generator) are
 // ignored.
 void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) noexcept;
+// The Remake's games (#1777): numbers that a long or large game drives out of the original's 8 and 16 bits keep their
+// value or stop at the end of their field, instead of beginning again at 0 or below it. No switch: Classic never has it
+// (its numbers are the original's), every game of the Remake does.
+void use_whole_numbers(TurnRules& rules) noexcept;
 // The switches of the combat rules alone (part of the one above).
 void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) noexcept;
 // Those of ship design and of research alone: the first designs (#976) and the technologies of an advanced start (#995)

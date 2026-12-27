@@ -264,6 +264,34 @@ TEST_CASE("tactical bombardment: ten volleys give bomb or biological hits", "[si
         CHECK(rec[5] == 1);
         CHECK(rec[6] >= 1);  // 60 shots of 10 per cent
     }
+    // 200 ships with 4 x 99 pieces and ten loads: 5 volleys, about 39,600 hits (#1790).
+    SECTION("more biological hits than 16 bits hold") {
+        for (const bool remake : {false, true}) {
+            CombatRules combat = rules().combat;
+            combat.whole_numbers = remake;
+            EconomyState s = world(kBio);
+            std::vector<int> fleet;
+            for (int i = 0; i < 200; ++i) {
+                for (int k = 0; k < kShipRecord; ++k) {
+                    s.ships.w8(i, k, s.ships.u8(0, k));
+                }
+                for (int slot = 0; slot < 4; ++slot) {
+                    for (int k = 0; k < 8; ++k) {
+                        s.ships.w8(i, 0x1C + 8 * slot + k, s.ships.u8(0, 0x1C + k));
+                    }
+                    s.ships.w8(i, 0x1E + 8 * slot, 99);
+                    s.ships.w8(i, 0x1F + 8 * slot, 99);
+                }
+                fleet.push_back(i);
+            }
+            s.num_ships = 200;
+            const BombRecord rec = bombard(s, fleet, {}, combat);
+            const int hits = static_cast<std::int16_t>(rec[6] | rec[7] << 8);
+            INFO("remake " << remake << ", hits " << hits);
+            CHECK((hits == 0x7FFF) == remake);
+            CHECK((hits < 0) == !remake);
+        }
+    }
     SECTION("defences still standing fall, also when the hits are only an estimate") {
         EconomyState s = world(kBomb);
         s.colonies.w8(kColony, kBuildings + kBeamBattery, 1);

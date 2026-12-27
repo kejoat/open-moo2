@@ -132,9 +132,10 @@ template <typename Draw>
 // The items of one empire's announcement run, in slot order. Draws come in the original's order per item: the
 // builder's variant draw first, then the intro line's rnd(4); the first item of the run gets the intro entries 0..3,
 // the following ones 4..7. The slots are edited as the builder does (a monster's attack target is cleared).
-// `every_end`: as in news_variant.
+// `every_end`: as in news_variant. `whole_numbers`: the work left at a supernova may need both values (work_left).
 [[nodiscard]] std::vector<NewsItem> collect_news(RecordTable& events, const RecordTable& planets, Rng& rng,
-                                                 bool broadcast = true, bool every_end = false);
+                                                 bool broadcast = true, bool every_end = false,
+                                                 bool whole_numbers = false);
 
 // An empire that left the game in a turn: beaten, or handed over to the one it gave itself up to.
 struct EmpireEnd {
