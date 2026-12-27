@@ -723,18 +723,11 @@ bool keep_as_backup(const fs::path& file) {
         return out;
     };
     const auto backup_of = [&](int n) { return std::pair{backup(file, n), backup(save::sidecar_path(file), n)}; };
-    const auto keep_as = [&](const fs::path& place, const fs::path& beside) {
-        if (!sidecar) {
-            fs::remove(beside, ec);
-        }
-        auto problem = sidecar ? openmoo2::replace_file(beside, bytes_of(*sidecar)) : std::nullopt;
-        if (!problem) {
-            problem = openmoo2::replace_file(place, *content);
-        }
-        if (problem) {
-            fs::remove(beside, ec);
-            OPENMOO2_LOG_WARN("app", "no backup of {} can be made: {}", log::path_str(file),
-                              file_problem_text(*problem, content->size()));
+    const auto keep_as = [&](const fs::path& place) {
+        // `place` may be an older backup: it stays whole with its companion file when this one cannot be made (#1532).
+        if (const std::string problem = save::replace_save_files(place, *content, sidecar ? &*sidecar : nullptr);
+            !problem.empty()) {
+            OPENMOO2_LOG_WARN("app", "no backup of {} can be made: {}", log::path_str(file), problem);
             return false;
         }
         fs::last_write_time(place, fs::last_write_time(file, ec), ec);
@@ -751,7 +744,7 @@ bool keep_as_backup(const fs::path& file) {
             return true;  // kept already
         }
         if (missing(there) && missing(sidecar_there)) {
-            return keep_as(place, beside);
+            return keep_as(place);
         }
     }
     // All names are taken: the oldest makes room, never the first one, which may be another game of an older version.
@@ -767,9 +760,9 @@ bool keep_as_backup(const fs::path& file) {
         OPENMOO2_LOG_WARN("app", "there is no free name for a backup of {}", log::path_str(file));
         return false;
     }
-    const auto [place, beside] = backup_of(oldest);
+    const fs::path place = backup_of(oldest).first;
     OPENMOO2_LOG_WARN("app", "{} backups of one file are the most: {} makes room", kMostBackups, log::path_str(place));
-    return keep_as(place, beside);
+    return keep_as(place);
 }
 
 std::vector<fs::path> kept_files(const fs::path& dir) {

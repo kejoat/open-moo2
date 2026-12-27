@@ -118,10 +118,13 @@ bool keep_sidecar_of(const std::filesystem::path& from, const std::filesystem::p
     return !held(save) && !replace_file(before, bytes_of(save ? no_sidecar_line(bytes_of(*save)) : std::string{}));
 }
 
-// Replaces a save and its sidecar together; the error text, empty on success. The sidecar goes first, because the one
-// of before can stand beside it for that moment, while the save has only one place.
-std::string replace_both(const std::filesystem::path& path, std::span<const std::uint8_t> bytes,
-                         const std::string& sidecar) {
+}  // namespace
+
+// The sidecar goes first, because the one of before can stand beside it for that moment, while the save has only one
+// place. For a save without one the line that says so stands there, and the old sidecar goes last.
+std::string replace_save_files(const std::filesystem::path& path, std::span<const std::uint8_t> bytes,
+                               const std::string* sidecar) {
+    const std::size_t sidecar_size = sidecar != nullptr ? sidecar->size() : 0;
     const std::filesystem::path companion = sidecar_path(path);
     const std::filesystem::path before = sidecar_of_before(path);
     const auto error = [](const std::filesystem::path& file, FileProblem problem, std::size_t size) {
@@ -129,7 +132,7 @@ std::string replace_both(const std::filesystem::path& path, std::span<const std:
     };
     // A saving that did not end comes first: its `.old` may be the only right sidecar and is needed below.
     if (!settle_sidecar(path).in_place) {
-        return error(companion, FileProblem::replace, sidecar.size());
+        return error(companion, FileProblem::replace, sidecar_size);
     }
     std::error_code ec;
     const bool had_sidecar = std::filesystem::exists(companion, ec);
@@ -137,8 +140,10 @@ std::string replace_both(const std::filesystem::path& path, std::span<const std:
     if (const auto problem = write_beside(path, bytes)) {
         return error(path, *problem, bytes.size());
     }
-    auto problem = write_beside(companion, bytes_of(sidecar));
-    if (!problem) {
+    std::optional<FileProblem> problem;
+    if (sidecar == nullptr) {
+        problem = had_sidecar ? replace_file(before, bytes_of(no_sidecar_line(bytes))) : std::nullopt;
+    } else if (problem = write_beside(companion, bytes_of(*sidecar)); !problem) {
         if (keep_sidecar_of(path, had_sidecar ? companion : std::filesystem::path{}, path)) {
             problem = take_place(companion);
         } else {
@@ -149,12 +154,14 @@ std::string replace_both(const std::filesystem::path& path, std::span<const std:
     if (problem) {
         drop_beside(path);
         std::filesystem::remove(before, ec);  // the sidecar itself has not been touched
-        return error(companion, *problem, sidecar.size());
+        return error(companion, *problem, sidecar_size);
     }
     if (const auto refused = take_place(path)) {
         // The save of before stays, so its sidecar takes its place again, in one step. When that fails, or the program
         // ends here, it stands at `before`, and the next look at the save finds it (settle_sidecar, the load).
-        if (had_sidecar) {
+        if (sidecar == nullptr) {
+            std::filesystem::remove(before, ec);  // its sidecar was not touched
+        } else if (had_sidecar) {
             std::filesystem::rename(before, companion, ec);
         } else if (std::filesystem::remove(companion, ec); !ec) {
             std::filesystem::remove(before, ec);
@@ -162,11 +169,15 @@ std::string replace_both(const std::filesystem::path& path, std::span<const std:
         OPENMOO2_LOG_DEBUG("save", "'{}' and its sidecar stay as they were", log::path_str(path));
         return error(path, *refused, bytes.size());
     }
+    if (sidecar == nullptr && had_sidecar) {
+        std::filesystem::remove(companion, ec);
+        if (ec) {
+            return {};  // held: the line at `before` tells that it does not belong here (settle_sidecar)
+        }
+    }
     std::filesystem::remove(before, ec);
     return {};
 }
-
-}  // namespace
 
 SettledSidecar settle_sidecar(const std::filesystem::path& path) {
     const std::filesystem::path companion = sidecar_path(path);
@@ -225,7 +236,7 @@ std::string move_save_with_sidecar(const std::filesystem::path& from, const std:
     }
     const bool both = !own.file.empty() || std::filesystem::exists(sidecar_path(to), ec);
     if (both) {
-        // As in replace_both: at every moment one of the two places has a whole game.
+        // As in replace_save_files: at every moment one of the two places has a whole game.
         if (!keep_sidecar_of(from, own.file, to)) {
             std::filesystem::remove(sidecar_of_before(to), ec);
             return "its companion file cannot be copied";
@@ -374,7 +385,7 @@ std::string write_save_with_sidecar(const std::filesystem::path& path, const Sav
     if (!sidecar_text) {
         return sidecar_text.error().message;
     }
-    if (std::string error = replace_both(path, *bytes, *sidecar_text); !error.empty()) {
+    if (std::string error = replace_save_files(path, *bytes, &*sidecar_text); !error.empty()) {
         return error;
     }
     OPENMOO2_LOG_DEBUG("save", "'{}' written as an original save with its sidecar, {} bytes", log::path_str(path),
