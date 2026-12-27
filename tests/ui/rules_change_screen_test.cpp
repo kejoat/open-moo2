@@ -333,8 +333,9 @@ TEST_CASE("rules change: the texts fit the windows in both languages (needs MOO2
         room->wanted = 13;
         reading.offer_galaxy_settings(room, 0);
         reading.set_newer(preset_options(rule_option_registry(), RuleMode::remake, RulePreset::recommended));
+        reading.set_mods(std::string(60, 'm') + " 1.0.0, " + std::string(60, 'n') + " 1.0.0");
         const std::vector<std::string> notes = reading.side_notes();
-        CHECK(notes.size() == 2);
+        CHECK(notes.size() == 3);
         std::int32_t y = 232;
         for (const std::string& note : notes) {
             for (const std::string& part : painter.wrap(text, note, kNotesWidth)) {
