@@ -433,9 +433,11 @@ MarkFields ResearchBoxScreen::mark_fields() const {
         // A project that gives all its lines is one place.
         const auto lines = static_cast<std::int32_t>(slot.lines.size());
         const std::int32_t high = kResearchLinePitch * (slot.all_lines ? lines : 1);
+        const render::Rect box = research_slot_box(o);
         for (std::int32_t i = 0; i < (slot.all_lines ? 1 : lines); ++i) {
             out.places.push_back(
                 {o.x + kMarkLineDx, o.y + kMarkLineDy + kResearchLinePitch * i, kMarkLineWidth, high - kMarkLineGap});
+            out.lit_rows.push_back({box.x + 1, out.places.back().y, box.w - 2, out.places.back().h});
         }
     }
     if (!advisor()) {

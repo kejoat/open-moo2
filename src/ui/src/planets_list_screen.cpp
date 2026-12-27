@@ -1252,6 +1252,8 @@ MarkFields PlanetsListScreen::mark_fields() const {
         out.add({kPlanetFieldLeft, top, kPlanetFieldRight + layout_.extra() - kPlanetFieldLeft + 1,
                  kPlanetFieldBottom - kPlanetFieldTop + layout_.row_growth(r) + 1},
                 name);
+        const render::Rect& line = out.places.back();  // the field ends a column early and lies on the rail below
+        out.lit_rows.push_back({line.x, line.y, line.w + 1, line.h - 2});
         for (const std::uint8_t kind : {std::uint8_t{1}, std::uint8_t{4}}) {
             if (undo_ && icon && !original_orders_ && ship_for_planet(view_, planet, kind) >= 0) {
                 out.add(ship_icon_rect(icon->size, kind, r, layout_), name + (kind == 1 ? 1 : 2));

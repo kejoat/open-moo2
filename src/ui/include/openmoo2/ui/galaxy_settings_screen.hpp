@@ -34,6 +34,7 @@ public:
     Transition handle(const InputEvent& event) override;
     void press_lost() override { buttons_.let_go(); }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    [[nodiscard]] MarkFields mark_fields() const override;  // the line its keys stand on
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }

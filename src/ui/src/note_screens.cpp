@@ -508,6 +508,16 @@ ClickSound NotesScreen::click_sound(render::Point at) const {
     return row_at(at) || !kNotesPanel.rect().contains(at) ? ClickSound::field : ClickSound::none;
 }
 
+// The line the keys stand on, for the mark's light.
+MarkFields NotesScreen::mark_fields() const {
+    MarkFields out;
+    out.light = MarkLight::orange;
+    if (focus_ < rows_.size() && focus_ >= scroller_.first() && focus_ - scroller_.first() < scroller_.visible()) {
+        out.chosen = metal_line(kNotesPanel, notes_row_rect(focus_ - scroller_.first()), &scroller_);
+    }
+    return out;
+}
+
 void NotesScreen::draw(Surface& surface) {
     if (!art_) {
         return;

@@ -1214,6 +1214,22 @@ void RulesScreen::draw_bottom_line(NativePainter& painter) const {
     }
 }
 
+// The line the keys stand on, for the mark's light.
+MarkFields RulesScreen::mark_fields() const {
+    MarkFields out;
+    out.light = MarkLight::green;
+    for (std::size_t v = 0; state_.cursor && !state_.at_preset && !state_.at_page && v < scroller_.visible(); ++v) {
+        if (const RulesLine* line = line_at(v); line != nullptr && !line->heading && line->row == *state_.cursor) {
+            render::Rect r = rules_line_rect(v, place());
+            if (rules_line_rect(scroller_.visible() - 1, place()).x == r.x) {  // the last column: up to the scroll bar
+                r.w = scroller_.bar().x - r.x;
+            }
+            out.chosen = r;
+        }
+    }
+    return out;
+}
+
 // The whole screen in the look of the custom race screen.
 void RulesScreen::draw(Surface& s) {
     look_at_language();

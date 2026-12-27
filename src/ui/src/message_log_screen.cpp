@@ -215,6 +215,7 @@ MarkFields MessageLogScreen::mark_fields() const {
     out.light = MarkLight::orange;
     for (std::size_t v = 0; v < kLogRowsVisible && scroller_.first() + v < shown_.size(); ++v) {
         out.add(log_row_rect(v), static_cast<std::int64_t>(shown_at_[scroller_.first() + v]));
+        out.lit_rows.push_back(metal_line(kLogPanel, log_row_rect(v), &scroller_));
     }
     for (std::size_t k = 0; k < kEventKindCount; ++k) {
         out.add_button(log_chip_rect(k));

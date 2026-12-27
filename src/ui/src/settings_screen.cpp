@@ -560,6 +560,21 @@ ClickSound SettingsScreen::click_sound(render::Point at) const {
     return scrolls || row || (!touched_ && !layout_.panel().rect().contains(at)) ? ClickSound::field : ClickSound::none;
 }
 
+// The line the keys stand on, for the mark's light.
+MarkFields SettingsScreen::mark_fields() const {
+    MarkFields out;
+    out.light = MarkLight::orange;
+    const bool switches =
+        std::ranges::any_of(list_.rows, [](const SettingRow& row) { return row.kind == SettingKind::on_off; });
+    for (std::size_t v = 0; art_ && focus_ && v < layout_.visible(); ++v) {
+        if (const SettingsLine* line = line_at(v); line != nullptr && !line->heading && line->row == *focus_) {
+            out.chosen =
+                metal_line(layout_.panel(), layout_.line(v), &scroller_, switches ? art_->column[0].size.w : 0);
+        }
+    }
+    return out;
+}
+
 // The dialog: rows, scroll bar, the marked row's help and the two buttons.
 void SettingsScreen::draw(Surface& surface) {
     if (!art_) {

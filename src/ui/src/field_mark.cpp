@@ -7,7 +7,6 @@
 #include <limits>
 #include <optional>
 
-#include "openmoo2/render/blend.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 namespace openmoo2::ui {
@@ -201,86 +200,105 @@ namespace {
 
 // 6-bit colours of MarkLight.
 constexpr std::array<formats::Vga6, 3> kLights{{{50, 55, 63}, {30, 63, 20}, {63, 44, 14}}};
-constexpr std::int32_t kSoftEdge = 3;     // the light of a place grows over so many pixels from its edge
-constexpr double kBrighter = 0.45;        // a lit pixel is so much brighter, its hue stays,
-constexpr double kTint = 0.10;            // and takes so much of the light
-constexpr std::int32_t kLongestArm = 13;  // of a corner
+constexpr std::int32_t kSoftEdge = 3;  // the light of a single place grows over so many pixels from its edge
+constexpr double kBrighter = 0.75;     // a lit pixel is so much brighter, its hue stays,
+constexpr double kTint = 0.16;         // and takes so much of the light;
+constexpr double kLeast = 8;           // at least so much brighter dark ground must be, of 63: black too;
+constexpr double kGround = 15;         // so bright is dark ground at most, and from twice that on there is no least:
+                                       // letters keep their hue where the palette has no brighter one
+constexpr std::int32_t kTiny = 16;     // a place so small (a star) gets twice the light
 
-// The colour nearest to `from`, made brighter and then mixed with `part` of `to`.
-std::uint8_t mixed(const formats::Vga6Palette& palette, const formats::Vga6& from, const formats::Vga6& to, double part,
-                   double brighter = 0) {
-    const int most = std::max({int{from.r}, int{from.g}, int{from.b}, 1});
-    const double up = std::min(1 + brighter, 63.0 / most);
-    const auto channel = [&](int a, int b) { return static_cast<int>(a * up * (1 - part) + b * part + 0.5); };
-    return render::closest_colour(palette, channel(from.r, to.r), channel(from.g, to.g), channel(from.b, to.b));
+// How bright an eye sees a colour, 0 to 63.
+double brightness(double r, double g, double b) noexcept {
+    return 0.30 * r + 0.59 * g + 0.11 * b;
 }
 
-// The place as if its lamp were on.
-void light_place(Surface& surface, const render::Rect& place, const formats::Vga6& light) {
+// The colour a pixel of colour `from` gets under `strong` (1 = all) of the light. The nearest colour of the palette
+// alone could be the old one again, so only brighter ones count; the brightest of all when none is bright enough.
+std::uint8_t lit_colour(const formats::Vga6Palette& palette, std::uint8_t from, const formats::Vga6& light,
+                        double strong) {
+    const formats::Vga6& old = palette.at(from);
+    const double up = std::min(1 + kBrighter * strong, 63.0 / std::max({int{old.r}, int{old.g}, int{old.b}, 1}));
+    const double part = kTint * strong;  // at most about a third
+    std::array<double, 3> wanted{old.r * up * (1 - part) + light.r * part, old.g * up * (1 - part) + light.g * part,
+                                 old.b * up * (1 - part) + light.b * part};
+    const double had = brightness(old.r, old.g, old.b);
+    const double least = std::min(had + kLeast * strong * std::clamp(2 - had / kGround, 0.0, 1.0), 63.0);
+    const double more =
+        std::max(least - brightness(wanted[0], wanted[1], wanted[2]), 0.0) / brightness(light.r, light.g, light.b);
+    wanted = {std::min(wanted[0] + light.r * more, 63.0), std::min(wanted[1] + light.g * more, 63.0),
+              std::min(wanted[2] + light.b * more, 63.0)};
+    std::optional<std::uint8_t> best;
+    std::uint8_t brightest = from;
+    double nearest = 0;
+    double most = had;
+    for (std::size_t i = 1; i < palette.size() - 1; ++i) {  // the first and the last colour are never searched
+        const formats::Vga6& c = palette.at(i);
+        const double bright = brightness(c.r, c.g, c.b);
+        if (bright > most) {
+            most = bright;
+            brightest = static_cast<std::uint8_t>(i);
+        }
+        const double dr = c.r - wanted[0];
+        const double dg = c.g - wanted[1];
+        const double db = c.b - wanted[2];
+        const double far = dr * dr + dg * dg + db * db;
+        if (bright >= least && (!best || far < nearest)) {
+            best = static_cast<std::uint8_t>(i);
+            nearest = far;
+        }
+    }
+    return best.value_or(brightest);
+}
+
+// The place as if its lamp were on. `line`: a line of a list or a tiny place, which is lit alike up to its edges.
+void light_place(Surface& surface, const render::Rect& place, const formats::Vga6& light, bool line,
+                 double strong = 1) {
     // The new colour of each old one, per step of the soft edge; made when it is first needed.
     std::array<std::array<std::optional<std::uint8_t>, 256>, kSoftEdge> table{};
-    const render::Rect screen{0, 0, surface.pixels().size().w, surface.pixels().size().h};
-    for (std::int32_t y = place.y; y < place.y + place.h; ++y) {
-        for (std::int32_t x = place.x; x < place.x + place.w; ++x) {
-            if (!screen.contains({x, y})) {
-                continue;
-            }
+    const render::Rect seen = render::intersect(place, {0, 0, surface.width(), surface.height()});
+    for (std::int32_t y = seen.y; y < seen.y + seen.h; ++y) {
+        for (std::int32_t x = seen.x; x < seen.x + seen.w; ++x) {
             const std::int32_t edge = std::min(
                 {x - place.x, y - place.y, place.x + place.w - 1 - x, place.y + place.h - 1 - y, kSoftEdge - 1});
+            const std::int32_t step = line ? kSoftEdge - 1 : edge;
             const std::uint8_t old = surface.pixels().at({x, y});
-            auto& lit = table.at(static_cast<std::size_t>(edge)).at(old);
+            auto& lit = table.at(static_cast<std::size_t>(step)).at(old);
             if (!lit) {
-                const double soft = static_cast<double>(edge + 1) / kSoftEdge;
-                lit = mixed(surface.palette(), surface.palette().at(old), light, kTint * soft, kBrighter * soft);
+                lit = lit_colour(surface.palette(), old, light, strong * (step + 1) / kSoftEdge);
             }
             surface.pixels().put({x, y}, *lit);
         }
     }
 }
 
-// One arm of a corner: two rows of light that fade towards the end and a shadow outside. `at(along, out)` is a pixel
-// of it, `out` 1 = outside, 0 the bright row, -1 the inner one.
-template <typename At>
-void draw_arm(Surface& surface, std::int32_t length, bool first, const formats::Vga6& light, const At& at) {
-    const render::Rect screen{0, 0, surface.pixels().size().w, surface.pixels().size().h};
-    const auto mix = [&](render::Point p, const formats::Vga6& to, double part) {
-        if (screen.contains(p)) {
-            const formats::Vga6 old = surface.palette().at(surface.pixels().at(p));
-            surface.pixels().put(p, mixed(surface.palette(), old, to, part));
-        }
-    };
-    for (std::int32_t i = first ? -1 : 0; i <= length; ++i) {
-        mix(at(i, 1), {0, 0, 0}, 0.75 * (1.0 - 0.6 * std::max(i, 0) / length));
-    }
-    for (std::int32_t i = first ? 0 : 1; i < length; ++i) {  // the second arm begins beside the first one
-        const double bright = 1.0 - 0.7 * i / length;
-        mix(at(i, 0), light, bright);
-        if (i > (first ? 0 : 1)) {
-            mix(at(i, -1), light, 0.8 * bright);
-        }
-    }
-}
-
 }  // namespace
 
-void draw_field_mark(Surface& surface, const render::Rect& place, MarkLight colour, bool own_light) {
-    const formats::Vga6& light = kLights.at(static_cast<std::size_t>(colour));
-    if (!own_light) {
-        light_place(surface, place, light);
+render::Rect MarkFields::row_of(const render::Rect& place) const noexcept {
+    const render::Point middle{place.x + place.w / 2, place.y + place.h / 2};
+    const auto row = std::ranges::find_if(lit_rows, [middle](const render::Rect& r) { return r.contains(middle); });
+    return row == lit_rows.end() ? place : *row;
+}
+
+void draw_field_mark(Surface& surface, const render::Rect& place, MarkLight light) {
+    const bool tiny = std::min(place.w, place.h) <= kTiny && std::max(place.w, place.h) <= 2 * kTiny;
+    light_place(surface, place, kLights.at(static_cast<std::size_t>(light)), tiny, tiny ? 2 : 1);
+}
+
+void draw_field_mark(Surface& surface, const MarkFields& fields, const render::Rect& place) {
+    if (fields.own_light) {
+        return;
     }
-    const std::int32_t across = std::clamp(place.w / 4, 4, kLongestArm);
-    const std::int32_t upright = std::clamp(place.h / 2 - 2, 4, kLongestArm);
-    for (const std::int32_t sx : {-1, 1}) {
-        for (const std::int32_t sy : {-1, 1}) {
-            const render::Point corner{sx < 0 ? place.x - 2 : place.x + place.w + 1,
-                                       sy < 0 ? place.y - 2 : place.y + place.h + 1};
-            draw_arm(surface, across, true, light, [&](std::int32_t along, std::int32_t out) {
-                return render::Point{corner.x - sx * along, corner.y + sy * out};
-            });
-            draw_arm(surface, upright, false, light, [&](std::int32_t along, std::int32_t out) {
-                return render::Point{corner.x + sx * out, corner.y - sy * along};
-            });
-        }
+    const render::Rect row = fields.row_of(place);
+    if (row == place && std::ranges::find(fields.lit_rows, place) == fields.lit_rows.end()) {
+        draw_field_mark(surface, place, fields.light);
+        return;
+    }
+    const formats::Vga6& light = kLights.at(static_cast<std::size_t>(fields.light));
+    light_place(surface, row, light, true);
+    constexpr double kPart = 0.5;   // letters stay well apart from their ground
+    if (place.w * 5 < row.w * 3) {  // a button or one column of the line: Enter presses only that
+        light_place(surface, render::intersect(place, row), light, true, kPart);
     }
 }
 

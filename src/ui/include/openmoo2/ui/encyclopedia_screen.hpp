@@ -83,6 +83,7 @@ public:
         return list_scroll_.track().contains(press) || page_scroll_.track().contains(press) ||
                search_field().contains(press);
     }
+    [[nodiscard]] MarkFields mark_fields() const override;  // the line its keys stand on
     void draw(Surface& surface) override;
 
     // This window lies over the tree: Back leads there, Close also closes what is below (through `close_all`).
