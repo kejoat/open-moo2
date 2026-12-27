@@ -221,6 +221,43 @@ TEST_CASE("galaxy map: a name shared by two empires has columns of both colours 
     CHECK(s.pixels().at({217, 229}) == 0);
 }
 
+// The outermost stars of a wide galaxy stand near the border, so a shared name moves in there as any other (#1683).
+TEST_CASE("galaxy map: a shared name is whole at both sides of a wide galaxy, and as ever in any other",
+          "[ui][galaxy][wide]") {
+    content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-shared-border"));
+    ui::Assets assets(files);
+    const std::string name(12, 'A');  // 48 pixels wide
+    sim::GalaxyView view =
+        small_view({star_at(4, 300, name, sim::NameTone::owner, 0), star_at(380, 300, name, sim::NameTone::owner, 0),
+                    star_at(755, 300, name, sim::NameTone::owner, 0)});
+    for (sim::StarSight& s : view.stars) {
+        s.shares = {{.colour = 0, .colonies = 1}, {.colour = 1, .colonies = 1}};
+    }
+    auto art = ui::load_galaxy_map_art(assets, view);
+    REQUIRE(art);
+    for (const bool wide : {false, true}) {
+        CAPTURE(wide);
+        view.height = wide ? 400 : 600;
+        ui::Surface s;
+        ui::draw_galaxy_map(s, **art, view, ui::MapViewport::whole_galaxy(15, 1));
+        // The pixels in the colours of the two empires, below a star.
+        const auto letters = [&s](std::int32_t from, std::int32_t to) {
+            int count = 0;
+            for (std::int32_t y = 226; y < 245; ++y) {
+                for (std::int32_t x = from; x <= to; ++x) {
+                    const std::uint8_t c = s.pixels().at({x, y});
+                    count += c == 74 || c == 79 || c == 99 || c == 104 ? 1 : 0;
+                }
+            }
+            return count;
+        };
+        const int whole = letters(200, 350);
+        CHECK(whole > 0);
+        CHECK((letters(0, 120) == whole) == wide);
+        CHECK((letters(430, 639) == whole) == wide);
+    }
+}
+
 TEST_CASE("galaxy map: the fleet panel's line starts at the icon's centre without any fleet under way (#254)",
           "[ui][galaxy][fleets]") {
     content::DataFiles files(test::make_galaxy_data("openmoo2-galaxy-trip-line"));

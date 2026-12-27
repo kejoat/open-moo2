@@ -5,6 +5,7 @@
 #include "openmoo2/save/remake_save.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <format>
 #include <initializer_list>
@@ -17,8 +18,10 @@
 #include "openmoo2/core/sha256.hpp"
 #include "openmoo2/core/utf8.hpp"
 #include "openmoo2/core/version.hpp"
+#include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/wide_save.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/galaxy_rules.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 
 namespace openmoo2::save {
@@ -548,6 +551,12 @@ private:
             }
             return room(s);
         }
+        if (tag == "SIZE") {
+            if (auto e = once(s, seen_size_)) {
+                return e;
+            }
+            return map_size(s);
+        }
         if (tag == "CAMP") {
             if (auto e = once(s, seen_camp_)) {
                 return e;
@@ -801,6 +810,38 @@ private:
             return missing_key(s, colonies ? "ships" : "colonies");
         }
         out_.room = out;
+        return std::nullopt;
+    }
+
+    // SIZE: the galaxy's width, height and whole-map scale.
+    std::optional<RemakeError> map_size(const Section& s) {
+        Pairs pairs;
+        if (auto e = lines(s, pairs)) {
+            return e;
+        }
+        RemakeSave::MapSize out;
+        struct Field {
+            std::string_view key;
+            std::uint32_t* value;
+            bool seen = false;
+        };
+        std::array<Field, 3> fields{{{"width", &out.width}, {"height", &out.height}, {"scale", &out.scale}}};
+        for (const auto& [key, value] : pairs) {
+            const auto field = std::ranges::find(fields, std::string_view{key}, &Field::key);
+            if (field == fields.end()) {
+                return bad_key(s, key, value, "unknown key; update OpenMOO2");
+            }
+            if (auto e = twice(s, key, field->seen)) {
+                return e;
+            }
+            if (!parse_number(value, *field->value)) {
+                return bad_key(s, key, value, "not a number 0..4294967295");
+            }
+        }
+        if (const auto missing = std::ranges::find(fields, false, &Field::seen); missing != fields.end()) {
+            return missing_key(s, missing->key);
+        }
+        out_.map_size = out;
         return std::nullopt;
     }
 
@@ -1133,8 +1174,8 @@ private:
     RemakeSave out_{};
     bool seen_meta_ = false, seen_game_ = false, seen_rand_ = false, seen_jrnl_ = false, seen_mlog_ = false,
          seen_bwai_ = false, seen_note_ = false, seen_xplr_ = false, seen_rply_ = false, seen_turn_ = false,
-         seen_rule_ = false, seen_wind_ = false, seen_emps_ = false, seen_room_ = false, seen_camp_ = false,
-         seen_misn_ = false, seen_cdef_ = false;
+         seen_rule_ = false, seen_wind_ = false, seen_emps_ = false, seen_room_ = false, seen_size_ = false,
+         seen_camp_ = false, seen_misn_ = false, seen_cdef_ = false;
 };
 
 // ---- writing ----
@@ -1532,6 +1573,11 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
     if (save.room) {
         w.section(out, "ROOM", std::format("colonies {}\nships {}\n", save.room->colonies, save.room->ships));
     }
+    if (save.map_size) {
+        w.section(out, "SIZE",
+                  std::format("width {}\nheight {}\nscale {}\n", save.map_size->width, save.map_size->height,
+                              save.map_size->scale));
+    }
     if (!save.rule_changes.empty()) {
         std::string text;
         for (const std::string& line : save.rule_changes.lines()) {
@@ -1739,6 +1785,10 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.room = {.colonies = static_cast<std::uint32_t>(layout.colony_slots),
                     .ships = static_cast<std::uint32_t>(layout.ship_slots)};
     }
+    if (const auto g = read_galaxy_block(save, name);
+        g && !sim::fits_earlier_limits(g->galaxy_width, g->galaxy_height, g->whole_galaxy_scale)) {
+        out.map_size = {.width = g->galaxy_width, .height = g->galaxy_height, .scale = g->whole_galaxy_scale};
+    }
     OPENMOO2_LOG_DEBUG("save", "{}: {} bytes of the original layout taken over, origin {}, rule set {}, sidecar {}",
                        log::untrusted(name), b.size(), log::untrusted(out.meta.origin),
                        log::untrusted(out.meta.ruleset), settings.has_value());
@@ -1873,6 +1923,17 @@ Expected<SaveFile, RemakeError> to_save_file(const RemakeSave& save, std::string
     if (!parsed) {
         return Unexpected{make_error(RemakeErrorCode::does_not_fit, name, parsed.error().offset,
                                      std::format("does not fit the original's save: {}", parsed.error().message))};
+    }
+    if (save.map_size) {
+        const auto g = read_galaxy_block(*parsed, name);
+        if (!g) {
+            return unfit(g.error().message);
+        }
+        if (*save.map_size != RemakeSave::MapSize{g->galaxy_width, g->galaxy_height, g->whole_galaxy_scale}) {
+            return unfit(std::format("section SIZE says {} x {} at scale {}, the galaxy is {} x {} at scale {}",
+                                     save.map_size->width, save.map_size->height, save.map_size->scale, g->galaxy_width,
+                                     g->galaxy_height, g->whole_galaxy_scale));
+        }
     }
     OPENMOO2_LOG_DEBUG("save", "{}: {} bytes of the {} layout built from the Remake save", log::untrusted(name),
                        b.size(), larger ? "game's" : "original's");

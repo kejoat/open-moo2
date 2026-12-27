@@ -120,7 +120,10 @@ Expected<GalaxyBlock, SaveError> read_galaxy_block(const SaveFile& save, std::st
         return Unexpected{error(SaveErrorCode::count_out_of_range, name, kWholeGalaxyScaleOffset,
                                 std::format("galaxy map scale value {} is not one of 10, 15, 20, 30 (the original's "
                                             "sizes; a 1.31 save?), 12, 14, 18 (more stars){}",
-                                            scale, larger ? " or 10 to 107 (a larger galaxy)" : ""))};
+                                            scale,
+                                            larger ? std::format(" or {} to {} (a larger galaxy)", sim::kLeastMapScale,
+                                                                 sim::kLargerMapScale)
+                                                   : std::string{}))};
     }
     if (b.zoom_cap < 0 || b.zoom_cap > 3) {
         return Unexpected{error(SaveErrorCode::count_out_of_range, name, kZoomCapOffset,

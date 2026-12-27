@@ -30,7 +30,7 @@ All numbers little-endian. A file is a fixed start, a list of sections and a che
   the game would be incomplete without it), a lower-case first letter an **ancillary** one (a reader that does not
   know it keeps it and writes it back unchanged). The idea comes from PNG's chunk naming.
 - **Order:** `META` first (exactly once), `SUMS` last (exactly once, nothing after it); the rest in any order. The
-  writer uses: `META GAME RAND TABL... BLOB... EMPS ROOM CAMP MISN CDEF TURN jrnl ... SUMS`.
+  writer uses: `META GAME RAND TABL... BLOB... EMPS ROOM SIZE RULE CAMP MISN CDEF TURN jrnl ... SUMS`.
 - **Integrity:** `SUMS` holds the SHA-256 (32 bytes) of every byte before its tag. A file whose sum does not match is
   refused (`checksum`, "the file is damaged"); there is no "load anyway". SHA-256 is already in `core` (rule-set and
   sidecar hashes); the cost is irrelevant for a file of about 200 KB.
@@ -69,6 +69,7 @@ decimal. Keys a reader does not know are kept in file order and written back unc
 | `RULE` | text, critical | the numbers of the rule tables this game has changed (#158, [`mods.md`](mods.md) section 7): `<table> <row> <column> <value>` per line, counted from 0, sorted by name, row and column, each place once, at most 20,000 lines. Only numbers that differ from the base set. Written only in a game that began with mods. The game goes by these lines alone; the lines `mod` of `META` say where they come from |
 | `EMPS` | binary, critical | only in a game for 13 empires (#573, [`more-empires.md`](more-empires.md) section 2.5): what the end of the original's file has no place for (below) |
 | `ROOM` | text, critical | only in a game with more colony and ship records than the original's (#1382, [`large-galaxies.md`](large-galaxies.md)): `colonies <records>` (250 to 1275) and `ships <records>` (500 to 2000). The two tables say the same and must agree. The section is there for programs from before it: they refuse the file and say that OpenMOO2 has to be updated |
+| `SIZE` | text, critical | only in a game whose galaxy is larger than 5400 x 2160 or shown whole at a scale above 107 (#1683; a mod with few stars on a large map and a wide shape): `width`, `height` and `scale`. The original's tail says the same and must agree. The section is there for programs from before the higher limits: they refuse the file and say that OpenMOO2 has to be updated |
 | `SUMS` | binary, critical | SHA-256 of everything before |
 
 **`META` keys:**

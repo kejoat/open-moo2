@@ -201,7 +201,9 @@ Until 2026-12-26 a wide map had the same stars and area, wider and as much lower
 `GalaxySettings::shape_as_high` still makes them (a test compares them with numbers of the program before). Saves and recordings hold the galaxy itself and go on. A campaign's map with
 a fixed seed always gets this one, so that it stays the map its author saw; a map with a random seed gets the new form.
 
-**Limits that grow**: the galaxy block accepts widths up to 5400 (the widest now is 4584, 32:9 with 254 stars; before it was 5220) and whole-map scales up to 107 (91, before 104).
+**Limits that grow**: the galaxy block accepts maps up to 5800 x 2320 and whole-map scales up to 115 (`sim::kLargerWidth` and its neighbours, one place for generator, rules and
+saves). Without a mod the largest are 4584 x 1600 and 3672 x 2040 at scale 91; until 2026-12-27 the widest was 5220 x 1347 at 104. The rest is for mods with few stars on a large map. The limits were
+5400 x 2160 and 107 until then: a save above them has the section `SIZE`, so that a program of before says that it was saved by a newer version ([`remake-save.md`](remake-save.md)).
 
 **Slots**: the star table has `max(72, stars + 1)` slots (73 at least with the wide shape, and when a mod gives a map or a scale the original does not have: `sim::fits_original_tables`), the planet table five per star slot. Colonies (250), ships
 (500) and leaders (67) keep the original's tables, unless the rule of step 3 gives the first two more ("More colonies and ships" below); players too up to 8 empires ([`more-empires.md`](more-empires.md) for more). With the original's
@@ -270,7 +272,7 @@ offsets. Such an image exists only in memory: `check_original_layout` refuses it
 export to the original (`to_original_save`, `openmoo2-tool save convert`) says which table does not fit. The Remake
 save stores the tables with their slot counts (`from_original_save` cuts them at the layout's offsets); loading uses
 `to_game_save`, which accepts larger star and planet tables (at most 255 star slots). The galaxy block accepts
-larger extents (up to 5400 x 2160) and whole-map scales up to 107 only for such a game.
+larger extents (up to 5800 x 2320) and whole-map scales up to 115 only for such a game.
 
 **Map**: the map shows the whole galaxy at the larger scale with the smallest sprites, star names at scales from 25 on in the
 smallest font. Nebulae exist as pictures for the original's four scales only; at any other scale the next larger

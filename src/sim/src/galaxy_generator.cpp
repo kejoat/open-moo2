@@ -96,9 +96,9 @@ constexpr std::array<ShapeFactor, 4> kShapeFactors{
 
 std::int64_t isqrt(std::int64_t v);
 
-// The map of `d` as wide as the shape says and as high as before: the area, the stars, the columns of the grid and the
-// planet limit grow alike, so everything stands as far apart (#1430). `even` becomes the original's shape of that area,
-// so that the homes spread over the whole map.
+// The map of `d` as wide as the shape says and as high as before (fit_window gives it its form): the area, the stars,
+// the columns of the grid and the planet limit grow alike, so everything stands as far apart (#1430). `even` becomes
+// the original's shape of that area, so that the homes spread over the whole map.
 void widen(GalaxyDimensions& d, const ShapeFactor& f) {
     const int num = f.num * f.num, den = f.den * f.den;
     const int before = d.stars;
@@ -1158,7 +1158,7 @@ private:
             const bool near = std::int64_t{dx} * dx + std::int64_t{dy} * dy <= 800;
             const bool label = std::abs(dy) < min_dist && std::abs(dx) < width;
             const bool row = std::abs(dy) < 15 && std::abs(dx) < px(60);
-            // With an edge of its own the map has room for the names on every side.
+            // With an edge of its own the map keeps no room for the names: they move in from the window's border.
             const bool edge = dims_.edge <= 0 && static_cast<int>(c_div(width * 2, 3)) + px_i > max_px;
             if (near || label || row || edge) {
                 return true;
