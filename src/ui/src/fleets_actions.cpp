@@ -838,24 +838,28 @@ Transition FleetsScreen::finish_relocation(int from, int to, bool lane_blocked) 
     if (from == to) {
         return cancel_relocation(from);
     }
-    order_relocation(from, to);
+    (void)order_relocation(from, to);  // nothing is said either way
     return Transition::stay();
 }
 
 // Sends the relocation; -1 means all stars (`from`) or none (`to`).
-void FleetsScreen::order_relocation(int from, int to) {
+bool FleetsScreen::order_relocation(int from, int to) {
     state_.relocate_from = -1;
-    if (hooks_.order) {
-        hooks_.order(sim::Command{
-            .player = view_.viewer,
-            .order = sim::RelocateShips{.from = static_cast<std::int16_t>(from), .to = static_cast<std::int16_t>(to)}});
-        OPENMOO2_LOG_DEBUG("ui", "fleets screen: relocation {} to {} sent", from, to);
+    if (!hooks_.order) {
+        return true;
     }
+    const sim::CommandResult result = hooks_.order(sim::Command{
+        .player = view_.viewer,
+        .order = sim::RelocateShips{.from = static_cast<std::int16_t>(from), .to = static_cast<std::int16_t>(to)}});
+    OPENMOO2_LOG_DEBUG("ui", "fleets screen: relocation {} to {}: ok {}", from, to, result.ok());
+    return result.ok();
 }
 
 // Ends one star's relocation and says so.
 Transition FleetsScreen::cancel_relocation(int star) {
-    order_relocation(star, -1);
+    if (!order_relocation(star, -1)) {
+        return Transition::stay();  // the program says why
+    }
     const std::string_view name{view_.stars[static_cast<std::size_t>(star)].name};
     return box(FleetsHooks::Box::warning, art_->texts.format(kHRelocationEnded, {name}));
 }
@@ -874,7 +878,9 @@ Transition FleetsScreen::relocate_all(int star) {
         }
     }
     set_mode(FleetsMode::orders);
-    order_relocation(-1, star);
+    if (!order_relocation(-1, star)) {
+        return Transition::stay();
+    }
     if (star < 0) {
         return box(FleetsHooks::Box::notice, t.h_string(kHAllCancelled));
     }
