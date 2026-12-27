@@ -29,10 +29,12 @@
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/order_numbers.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/sim/summary_messages.hpp"
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
+#include "openmoo2/sim/turn_windows.hpp"
 #include "wide_game.hpp"
 
 using namespace openmoo2;
@@ -627,4 +629,97 @@ TEST_CASE("person numbers: a game for 13 empires and the largest galaxy (#1722)"
     CHECK(copy.planet_count == numbers.planets.size());
     CHECK(copy.planet_count < game.planet_count);
     CHECK(bytes_of(copy_of(game, 0, numbers)) == bytes_of(copy));
+}
+
+// A galaxy whose stars all have five planets has more than a byte can name (#1789), and his numbers go beyond it for
+// planets that have a low one in the game.
+TEST_CASE("person numbers: whoever knows more than 256 planets reads the right ones (#1722)",
+          "[save][person-numbers]") {
+    save::SaveFile game = new_game(3);
+    REQUIRE(game.stars.size() == save::kStarSlots);
+    constexpr std::size_t kExplored = 0x33, kOrbitList = 0x4A;
+    for (std::size_t s = 0; s < game.star_count; ++s) {
+        save::Star& star = game.stars[s];
+        for (std::size_t o = 0; o < star.orbit.size() && game.planet_count < game.planets.size(); ++o) {
+            if (star.orbit[o] != kNone) {
+                continue;
+            }
+            const std::uint16_t p = game.planet_count++;
+            save::Planet& planet = game.planets[p];
+            planet = game.planets[0];
+            planet.colony = kNone;
+            put16(planet.raw, 0, kNone);
+            planet.star = planet.raw[2] = static_cast<std::uint8_t>(s);
+            planet.orbit = planet.raw[3] = static_cast<std::uint8_t>(o);
+            star.orbit[o] = p;
+            put16(star.raw, kOrbitList + 2 * o, p);
+        }
+    }
+    REQUIRE(game.planet_count > 300);
+    const sim::TurnState start = state_of(game);
+    int colony = -1;
+    for (int c = 0; c < start.num_colonies; ++c) {
+        colony = start.colonies.i8(c, 0) == 0 ? c : colony;
+    }
+    REQUIRE(colony >= 0);
+    const auto planet = static_cast<std::uint16_t>(start.colonies.i16(colony, 2));
+
+    // Nobody who has seen little can tell from his copy how large the galaxy is.
+    save::PersonNumbers few;
+    const save::SaveFile small = copy_of(game, 1, few);
+    REQUIRE(few.planets.size() < 256);
+    CHECK(small.planets.size() == game.planets.size());
+
+    for (std::size_t s = 0; s < game.star_count; ++s) {
+        game.stars[s].raw[kExplored] |= 1U;
+    }
+    // He sees all of them, and his own came last but a few: in an order that the game cannot have, but he can.
+    save::PersonNumbers numbers;
+    (void)copy_of(game, 0, numbers);
+    REQUIRE(numbers.planets.size() > 300);
+    std::iter_swap(std::ranges::find(numbers.planets, planet), numbers.planets.end() - 3);
+    const std::uint16_t his = save::his_planet(numbers, planet).value();
+    REQUIRE(his > 255);
+    REQUIRE(planet < 256);
+
+    sim::TurnState state = state_of(game);
+    state.players.w16(0, 0x40, 1);  // somebody on his way to the colony
+    state.players.w16(0, 0x42, planet << 8);
+    state.players.w16(0, 0x44, 0);
+    std::array<std::uint8_t, sim::kSpyReportBytes> sabotage{};
+    sabotage[3] = 1;
+    sabotage[4] = 2;
+    sabotage[6] = static_cast<std::uint8_t>(planet);
+    sabotage[7] = 5;
+    state.spy_reports = {sabotage};
+    store(game, state);
+    std::vector<std::pair<int, sim::Message>> messages{{0, sim::colony_message(sim::ColonyNote::produced, planet)}};
+    save::share_message_queue(game, game);
+    save::write_queued_messages(game, messages);
+
+    const save::SaveFile copy = copy_of(game, 0, numbers);
+    CHECK(save::his_planet(numbers, planet) == his);
+    const sim::TurnState seen = state_of(copy);
+    const std::uint32_t word = seen.players.u32(0, 0x42);
+    CHECK((((word >> 8U) & 0xFFU) | (((word >> 26U) & 7U) << 8U)) == his);
+    const auto deed = sim::next_spy_deed(seen, 0);
+    REQUIRE(deed.has_value());
+    CHECK(deed->planet == his);
+    const auto told = save::queued_messages(copy, 0), of_game = save::queued_messages(game, 0);
+    REQUIRE(told.size() == 1);
+    const auto a = sim::summary_message(state_of(game), 0, of_game[0]), b = sim::summary_message(seen, 0, told[0]);
+    CHECK(a.parts == b.parts);
+    CHECK(b.colony == int{*save::his_colony(numbers, game, static_cast<std::uint16_t>(colony))});
+    // Every planet is there, with what it is.
+    REQUIRE(copy.planet_count == numbers.planets.size());
+    for (std::uint16_t p = 0; p < copy.planet_count; ++p) {
+        CHECK(copy.planets[p].star == game.planets[numbers.planets[p]].star);
+        CHECK(copy.stars[copy.planets[p].star].orbit[copy.planets[p].orbit] == p);
+    }
+    // And his orders go to the right one.
+    const auto order =
+        sim::with_numbers({.player = 0, .order = sim::SettleStar{.star = 0, .planet = static_cast<std::int16_t>(his)}},
+                          save::to_game_numbers(numbers, game));
+    REQUIRE(order.has_value());
+    CHECK(std::get<sim::SettleStar>(order->order).planet == planet);
 }

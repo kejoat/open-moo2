@@ -534,7 +534,7 @@ void tell_lost_planets(Session& session, const sim::TurnState& state, std::strin
         OPENMOO2_LOG_DEBUG("app", "empire {} is told that empire {} took planet {} from it ({})", before, other, planet,
                            source);
         if (!hotseat_game(session)) {
-            session.pending_reports.push_back(text);
+            session.pending_reports.push_back(lost_planet_words(session, text));  // it is shown here
             continue;
         }
         waiting_block(session, static_cast<std::uint16_t>(before)).reports.push_back(text);

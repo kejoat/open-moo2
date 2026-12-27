@@ -57,7 +57,8 @@ void learn(PersonNumbers& numbers, const SaveFile& game, const SaveFile& copy, s
 
 // The copy with his numbers instead of the game's, after learn(). Free places of the tables that the turn keeps for his
 // new ships and colonies are in it, but no more ships than his build lists can take: how many there really are would
-// tell how many ships all empires have.
+// tell how many ships all empires have. Whoever knows more than 256 planets gets a copy with one star and five planet
+// records more than the original's tables, because only then a message or a colonist under way can name them all.
 [[nodiscard]] Expected<SaveFile, SaveError> with_his_numbers(const SaveFile& copy, const PersonNumbers& numbers,
                                                              sim::PlayerId person, std::string_view name = "<copy>");
 

@@ -1630,7 +1630,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     // human's battles (turn_run.hpp, #187) and for the galactic council (#481); a game end opens the end-of-game
     // screens (#207). Hot seat: the button ends this player's seat.
     const auto run_turn = [&session, name]() -> ui::Transition {
-        return hotseat_game(session) ? end_seat(session, name) : turn_button(session, name);
+        // At another computer always the seat, also when he is the last person of the game: the turn does not run here.
+        return session.door || hotseat_game(session) ? end_seat(session, name) : turn_button(session, name);
     };
     // The vote byte of a player is 0xFF unless they surrendered.
     const auto surrendered = [&session] {
@@ -3502,6 +3503,9 @@ sim::TurnHooks watch_decisions(const sim::TurnHooks& hooks, bool& decided) {
 // the writes. Returns "" or what failed; hooks ask the player during the turn.
 std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     OPENMOO2_LOG_SCOPE("app::end_turn", "save={}", session.save_name);
+    if (session.door) {
+        return "end turn: the game runs at another computer, here is only a copy";
+    }
     auto prepared = prepare_turn(session);
     const auto turn_started = std::chrono::steady_clock::now();
     if (!prepared) {

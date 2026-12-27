@@ -12,6 +12,7 @@
 #include <tuple>
 #include <utility>
 
+#include "codec.hpp"
 #include "openmoo2/core/build_lists.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/message_log.hpp"
@@ -422,6 +423,49 @@ void list_numbers(const Tables& t, SaveFile& copy, sim::PlayerId person) {
     }
 }
 
+// More planets than a byte can name. In the original's tables a colonist under way, a colony message and the report of
+// a sabotage hold only that byte; one star and its five planets more, and they hold the whole number.
+constexpr std::size_t kPlanetsInAByte = 256;
+
+// Gives a copy these tables when his own numbers need them (#1722, #1789). It hangs on what he knows alone, so the size
+// of the tables tells him nothing. What the copy holds already keeps its meaning.
+void make_room_for_planets(SaveFile& copy, const PersonNumbers& numbers, sim::PlayerId person) {
+    const SaveLayout before = SaveLayout::of(copy);
+    if (numbers.planets.size() <= kPlanetsInAByte || !before.original_galaxy()) {
+        return;
+    }
+    detail::decode_record(blank_record(copy_rules::kStar, before.star_size()), copy.stars.emplace_back());
+    for (std::size_t o = 0; o < kOrbits; ++o) {
+        detail::decode_record(blank_record(copy_rules::kPlanet, kPlanetSize), copy.planets.emplace_back());
+    }
+    // The places of the high part, which nobody has read until now.
+    const MutBytes mine = copy.players[person].raw;
+    for (std::size_t k = 0; k < kMostTravellers; ++k) {
+        const std::size_t at = kTravellers + 2 + 4 * k;
+        const std::uint32_t word = u32_at(mine, at) & ~(7U << 26U);
+        put16(mine, at, word & 0xFFFFU);
+        put16(mine, at + 2, word >> 16U);
+    }
+    const std::size_t first = detail::tail_entry(copy, kMessageFirstOffset, person);
+    const std::size_t count = detail::tail_entry(copy, kMessageCountOffset, person);
+    for (std::size_t i = first; i < first + count; ++i) {
+        if (detail::list_byte(copy, detail::kMessageList, i, 0) == static_cast<int>(sim::MessageKind::colony)) {
+            const std::uint8_t extra = detail::list_byte(copy, detail::kMessageList, i, sim::kColonyExtra);
+            detail::put_list_byte(copy, detail::kMessageList, i, sim::kColonyExtra,
+                                  static_cast<std::uint8_t>(extra & sim::kRefitMark));
+        }
+    }
+    const std::size_t reports = u16_at(copy.tail, kSpyReportCountOffset - kTailOffset);
+    for (std::size_t r = 0; r < reports; ++r) {
+        detail::put_list_byte(copy, detail::kSpyReportList, r, sim::kSpyPlanetHigh, 0);
+    }
+    for (std::size_t k = kColoniseDoneBytes; k < detail::colonise_done_bytes(copy); ++k) {  // of the star that is more
+        detail::put_at(copy.tail, detail::colonise_done_place(k) - kTailOffset, 0);
+    }
+    OPENMOO2_LOG_DEBUG("save", "empire {} knows {} planets: his copy gets {} planet records", person,
+                       numbers.planets.size(), copy.planets.size());
+}
+
 }  // namespace
 
 void learn(PersonNumbers& numbers, const SaveFile& game, const SaveFile& copy, sim::PlayerId person) {
@@ -431,8 +475,10 @@ void learn(PersonNumbers& numbers, const SaveFile& game, const SaveFile& copy, s
     learn_ships(numbers, game, copy, person, date);
 }
 
-Expected<SaveFile, SaveError> with_his_numbers(const SaveFile& copy, const PersonNumbers& numbers, sim::PlayerId person,
-                                               std::string_view name) {
+Expected<SaveFile, SaveError> with_his_numbers(const SaveFile& of_game, const PersonNumbers& numbers,
+                                               sim::PlayerId person, std::string_view name) {
+    SaveFile copy = of_game;
+    make_room_for_planets(copy, numbers, person);
     const Tables t = tables_of(numbers, copy);
     SaveFile work = copy;
     event_numbers(t, work);
