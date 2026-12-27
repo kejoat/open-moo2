@@ -103,7 +103,9 @@ std::string text_at(const RecordTable& table, int record, int offset, int length
 // The fields of a record and the values made from them.
 class Reader {
 public:
-    Reader(const TurnState& state, const MessageRecord& record) : state_(&state), record_(&record) {}
+    // `records` (when given) gets the number of every record that is read.
+    Reader(const TurnState& state, const MessageRecord& record, SummaryRecords* records)
+        : state_(&state), record_(&record), records_(records) {}
 
     [[nodiscard]] int u8(std::size_t at) const { return (*record_)[at]; }
     [[nodiscard]] int s8(std::size_t at) const { return static_cast<std::int8_t>((*record_)[at]); }
@@ -121,19 +123,31 @@ public:
     // Whether a kind of people is an empire's race.
     [[nodiscard]] bool of_an_empire(int kind) const { return layout_of(state_->players).people_of_empire(kind); }
     [[nodiscard]] SummaryValue race(int empire) const {
+        note(&SummaryRecords::empires, empire);
         return name(text_at(state_->players, empire, kEmpireRace, kEmpireNameLength));
     }
     [[nodiscard]] SummaryValue race_or_natives(int empire) const {
         return empire < state_->num_players ? race(empire) : word(kNatives);
     }
     [[nodiscard]] std::string ruler(int empire) const {
+        note(&SummaryRecords::empires, empire);
         return text_at(state_->players, empire, kEmpireLeader, kEmpireNameLength);
     }
-    [[nodiscard]] SummaryValue star(int n) const { return name(text_at(state_->stars, n, 0, 15)); }
-    [[nodiscard]] SummaryValue officer(int n) const { return name(text_at(state_->leaders, n, 0, 15)); }
-    [[nodiscard]] SummaryValue ship(int n) const { return name(text_at(state_->ships, n, 0, 16)); }
+    [[nodiscard]] SummaryValue star(int n) const {
+        note(&SummaryRecords::stars, n);
+        return name(text_at(state_->stars, n, 0, 15));
+    }
+    [[nodiscard]] SummaryValue officer(int n) const {
+        note(&SummaryRecords::leaders, n);
+        return name(text_at(state_->leaders, n, 0, 15));
+    }
+    [[nodiscard]] SummaryValue ship(int n) const {
+        note(&SummaryRecords::ships, n);
+        return name(text_at(state_->ships, n, 0, 16));
+    }
     // Ship fields, 0 for a number outside the table.
     [[nodiscard]] int ship_field(int n, int offset) const {
+        note(&SummaryRecords::ships, n);
         return n >= 0 && n < state_->ships.count() ? state_->ships.u8(n, offset) : 0;
     }
     [[nodiscard]] int ship_cost(int n) const {
@@ -152,6 +166,7 @@ public:
         if (n < 0 || n >= state_->planets.count()) {
             return v;
         }
+        note(&SummaryRecords::planets, n);
         const int at = state_->planets.u8(n, 2);
         v.name = text_at(state_->stars, at, 0, 15);
         for (int k = 0; k < 5 && at < state_->stars.count(); ++k) {  // the place counts the planets, not the orbits
@@ -182,8 +197,15 @@ public:
     }
 
 private:
+    void note(std::vector<int> SummaryRecords::* kind, int n) const {
+        if (records_ != nullptr) {
+            (records_->*kind).push_back(n);
+        }
+    }
+
     const TurnState* state_;
     const MessageRecord* record_;
+    SummaryRecords* records_;
 };
 
 // "Production done" with the next item of the queue.
@@ -296,12 +318,11 @@ int colony_of(const TurnState& state, int planet, int viewer) {
     return colony >= 0 && colony < state.colonies.count() && state.colonies.i8(colony, 0) == viewer ? colony : -1;
 }
 
-}  // namespace
-
 // One record; byte 0 is the message kind.
-SummaryMessage summary_message(const TurnState& state, int viewer, const MessageRecord& record, bool spy_word_first) {
+SummaryMessage read_message(const TurnState& state, int viewer, const MessageRecord& record, bool spy_word_first,
+                            SummaryRecords* records) {
     SummaryMessage out;
-    const Reader r{state, record};
+    const Reader r{state, record, records};
     const auto add = [&](int r_string, std::vector<SummaryValue> values) {
         out.parts.push_back({r_string, std::move(values)});
     };
@@ -422,6 +443,18 @@ SummaryMessage summary_message(const TurnState& state, int viewer, const Message
         default:
             break;  // kind 3 and unknown ones print nothing
     }
+    return out;
+}
+
+}  // namespace
+
+SummaryMessage summary_message(const TurnState& state, int viewer, const MessageRecord& record, bool spy_word_first) {
+    return read_message(state, viewer, record, spy_word_first, nullptr);
+}
+
+SummaryRecords summary_records(const TurnState& state, int viewer, const MessageRecord& record) {
+    SummaryRecords out;
+    (void)read_message(state, viewer, record, false, &out);
     return out;
 }
 

@@ -55,8 +55,15 @@ struct SummaryMessage {
     friend bool operator==(const SummaryMessage&, const SummaryMessage&) = default;
 };
 
+// The records a message names, by number: what a person has to know to read it (save::copy_for, #1567).
+struct SummaryRecords {
+    std::vector<int> empires{}, stars{}, planets{}, leaders{}, ships{};
+};
+
 // `spy_word_first` = the Italian word order of the message about a killed spy.
 [[nodiscard]] SummaryMessage summary_message(const TurnState& state, int viewer, const MessageRecord& record,
                                              bool spy_word_first = false);
+// The records that summary_message() reads for the message.
+[[nodiscard]] SummaryRecords summary_records(const TurnState& state, int viewer, const MessageRecord& record);
 
 }  // namespace openmoo2::sim

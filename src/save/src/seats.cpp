@@ -4,11 +4,15 @@
 #include "openmoo2/save/seats.hpp"
 
 #include <algorithm>
+#include <format>
+#include <string_view>
+#include <variant>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "tail_values.hpp"
 
 namespace openmoo2::save {
@@ -97,6 +101,25 @@ void clear_news_shown(SaveFile& save) {
 
 bool reports_done(const SaveFile& save, std::uint16_t empire) {
     return bit_of(save, kReportsDoneOffset, empire);
+}
+
+std::uint8_t spies_before_orders(std::span<const std::string> journal, std::uint32_t stardate_x10, std::size_t empire,
+                                 std::size_t viewer, std::uint8_t now) {
+    const std::string today = std::format("{} ", stardate_x10);
+    int spies = now;
+    for (auto line = journal.rbegin(); line != journal.rend() && line->starts_with(today); ++line) {
+        const auto command = sim::parse_command(std::string_view{*line}.substr(today.size()));
+        const auto* sent = command ? std::get_if<sim::SendSpies>(&command->order) : nullptr;
+        if (sent == nullptr || command->player != empire) {
+            continue;
+        }
+        if (sent->to == viewer) {
+            spies -= sent->count;
+        } else if (sent->from == viewer) {
+            spies += sent->count;
+        }
+    }
+    return static_cast<std::uint8_t>(std::clamp(spies, 0, sim::kMostSpies));
 }
 
 }  // namespace openmoo2::save
