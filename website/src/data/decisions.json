@@ -1,6 +1,21 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
+		{
+			"id": "Q120",
+			"when": "later",
+			"issue": 1692,
+			"title": "Every technology of a field: what do the second and third one cost?",
+			"asked": "2026-12-27",
+			"about": "Your new rule keeps a research field open until a race has all its technologies. Now every breakthrough costs the full price of the field again. In six counted games of 300 turns races that choose then knew 55 technologies instead of 51, and creative races 86 either way. So the rule gives more choice, but hardly more technologies, and late fields come later (14 instead of 20 finished fields at turn 200). It is off at first, so nothing hurries: play it once before you decide.",
+			"options": [
+				{ "key": "a", "name": "Full price, as now", "means": "More choice, little more knowledge. Creative races stay as strong as they are." },
+				{ "key": "b", "name": "Half the price for every further one", "means": "Races without the creative pick catch up clearly; the creative pick is worth less." },
+				{ "key": "c", "name": "To choose in the rules window", "means": "One row with the price of further technologies: full, three quarters, half, a quarter. Full at first." }
+			],
+			"recommend": "c",
+			"why": "It fits the other rules with several steps that you wished for today, and you can find the right price by playing."
+		}
 	],
 	"solved": [
 		{ "id": "S163", "issue": 1578, "date": "2026-12-27", "title": "Linux: a title bar for the window through libdecor", "decision": "Use it: the build fetches the header of libdecor (MIT licence, fixed version and check number), so that the window gets a title bar on GNOME.", "effect": "Nothing of it goes into our package; the player's own system brings the helper. Without it everything works as before. One more line in the list of third parties." },
