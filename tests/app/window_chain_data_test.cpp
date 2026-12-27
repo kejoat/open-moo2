@@ -294,7 +294,8 @@ std::unique_ptr<Game> first_game(const std::string& cases, const fs::path& data,
                                  const std::shared_ptr<const content::GameRules>& rules, const fs::path& folder,
                                  save::SidecarMode mode = save::SidecarMode::modern) {
     std::ifstream in(content::from_utf8(cases));
-    for (std::string line; std::getline(in, line);) {
+    std::unique_ptr<Game> found;
+    for (std::string line; !found && std::getline(in, line);) {
         std::istringstream words(line);
         std::string name;
         if (!(words >> name) || name[0] == '#') {
@@ -302,11 +303,12 @@ std::unique_ptr<Game> first_game(const std::string& cases, const fs::path& data,
         }
         auto g = open(content::from_utf8(cases).parent_path() / content::from_utf8(name), data, rules, folder, mode);
         if (!app::hotseat_game(g->session) && put_windows(*g, true)) {
-            return g;
+            found = std::move(g);
         }
     }
-    FAIL("no game of one human");
-    return nullptr;
+    INFO("a game of one human in " << cases);
+    REQUIRE(found != nullptr);
+    return found;
 }
 
 // Three arrivals wait, and before them a colony ship at a free planet, for which the empire has no colony record left.
