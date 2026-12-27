@@ -46,7 +46,8 @@ function(openmoo2_configure_target target)
     # at the repository root, and the program names its symbol file without its folder.
     file(TO_NATIVE_PATH "${PROJECT_SOURCE_DIR}/" source_root)
     if(MSVC)
-        target_compile_options(${target} PRIVATE "$<$<NOT:$<CONFIG:Debug>>:/d1trimfile:${source_root}>")
+        # With a minus sign: sccache takes an unknown word with a slash for a second source file and caches nothing (#1815).
+        target_compile_options(${target} PRIVATE "$<$<NOT:$<CONFIG:Debug>>:-d1trimfile:${source_root}>")
         target_link_options(${target} PRIVATE "$<$<NOT:$<CONFIG:Debug>>:LINKER:/PDBALTPATH:%_PDB%>")
     else()
         target_compile_options(${target} PRIVATE $<$<NOT:$<CONFIG:Debug>>:-ffile-prefix-map=${source_root}=>)
