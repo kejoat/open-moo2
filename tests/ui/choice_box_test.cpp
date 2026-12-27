@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The box in which a campaign lets the player choose (#1778): its pages, the mouse alone, the keyboard alone, a closed
+// option. Made-up fonts.
+#include "openmoo2/ui/choice_box.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "key_walk.hpp"
+#include "openmoo2/ui/box_zoom.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+// Every letter is 4 wide with 1 between, the space 3: a line holds about 67 letters.
+render::FontSet test_fonts() {
+    render::FontSet set;
+    for (render::FontFace& face : set.faces) {
+        face.height = 13;
+        face.hspace = 1;
+        face.vspace = 2;
+        for (int c = 'A'; c <= 'Z'; ++c) {
+            face.advance[static_cast<std::size_t>(c)] = 4;
+        }
+        face.advance[' '] = 3;
+    }
+    return set;
+}
+
+std::string words(int count) {
+    std::string out;
+    for (int i = 0; i < count; ++i) {
+        out += i == 0 ? "WORD" : " WORD";
+    }
+    return out;
+}
+
+const std::vector<ui::ChoiceOption> kThree{
+    {.text = "ONE"}, {.text = "TWO", .reason = "WHY NOT", .open = false}, {.text = "THREE"}};
+
+struct Box {
+    std::vector<std::size_t> chosen{};
+    int left = 0;
+    ui::ChoiceBoxScreen* screen = nullptr;
+    std::unique_ptr<test::KeyWalk> walk{};
+
+    explicit Box(std::string text, std::vector<ui::ChoiceOption> options = kThree,
+                 std::shared_ptr<const ui::NoticeBoxArt> art = nullptr) {
+        auto made = std::make_unique<ui::ChoiceBoxScreen>(
+            std::move(art), std::make_shared<render::FontSet>(test_fonts()),
+            ui::ChoiceBoxScreen::Words{.title = "T", .text = std::move(text), .back = "BACK", .next = "NEXT"},
+            std::move(options),
+            ui::ChoiceBoxScreen::Hooks{.choose =
+                                           [this](std::size_t option) {
+                                               chosen.push_back(option);
+                                               return ui::Transition::pop();
+                                           },
+                                       .leave =
+                                           [this] {
+                                               ++left;
+                                               return ui::Transition::stay();
+                                           }});
+        screen = made.get();
+        walk = std::make_unique<test::KeyWalk>(std::move(made));
+    }
+    void click(render::Point at, ui::MouseButton button = ui::MouseButton::left) {
+        for (const auto type :
+             {ui::InputEvent::Type::mouse_move, ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            if (walk->stack.finished()) {
+                return;
+            }
+            ui::InputEvent e;
+            e.type = type;
+            e.pos = at;
+            e.button = button;
+            walk->stack.handle(e);
+        }
+    }
+    void click(const std::optional<render::Rect>& place) {
+        REQUIRE(place.has_value());
+        click(render::Point{place->x + place->w / 2, place->y + place->h / 2});
+    }
+};
+
+}  // namespace
+
+TEST_CASE("choice box: text and options on as few pages as they need", "[ui][box][campaign]") {
+    const render::FontSet fonts = test_fonts();
+    auto pages = ui::choice_pages(fonts, "TEXT", kThree);
+    REQUIRE(pages.size() == 1);
+    // The text, a gap, three options with a gap between, and the reason under the closed one.
+    REQUIRE(pages[0].size() == 8);
+    CHECK(pages[0][0].text == "TEXT");
+    CHECK(pages[0][2].option == 0);
+    CHECK(pages[0][2].first);
+    CHECK(pages[0][4].option == 1);
+    CHECK(pages[0][5].reason);
+    CHECK(pages[0][5].text == "WHY NOT");
+    CHECK(pages[0][7].option == 2);
+    CHECK(ui::choice_pages(fonts, "", kThree)[0].front().option == 0);
+
+    // Nothing is lost, however long the parts are, and no page has more lines than there is room for.
+    for (const int text : {0, 40, 250, 700}) {
+        for (const int option : {1, 60, 400}) {
+            INFO(text << " words, options of " << option);
+            const std::vector<ui::ChoiceOption> options{
+                {.text = words(option)}, {.text = words(option), .reason = words(option), .open = false}};
+            std::size_t letters = 0;
+            std::vector<int> firsts(2, 0);
+            for (const ui::ChoicePage& page : ui::choice_pages(fonts, words(text), options)) {
+                CHECK(page.size() <= ui::kTitledBoxLines);
+                CHECK_FALSE(page.empty());
+                for (const ui::ChoiceLine& line : page) {
+                    letters += static_cast<std::size_t>(std::ranges::count(line.text, 'W'));
+                    if (line.first) {
+                        ++firsts[static_cast<std::size_t>(line.option)];
+                    }
+                }
+            }
+            CHECK(letters == static_cast<std::size_t>(text + 3 * option));
+            CHECK(firsts == std::vector<int>{1, 1});
+        }
+    }
+}
+
+TEST_CASE("choice box: the mouse alone", "[ui][box][campaign]") {
+    Box box("TEXT");
+    REQUIRE(box.screen->pages().size() == 1);
+    // A click that was meant for the box before takes nothing.
+    box.click(box.screen->option_rect(0));
+    CHECK(box.chosen.empty());
+    box.walk->wait(ui::kMarkRestTicks);
+    box.click(box.screen->option_rect(1));  // closed
+    box.click({5, 5});                      // beside the box
+    const render::Rect third = *box.screen->option_rect(2);
+    box.click({third.x + 5, third.y + 5}, ui::MouseButton::right);
+    CHECK(box.chosen.empty());
+    CHECK_FALSE(box.walk->stack.finished());
+    box.click(third);
+    CHECK(box.chosen == std::vector<std::size_t>{2});
+    CHECK(box.walk->stack.finished());
+
+    // Over the pages and back; on a page of text alone a click anywhere goes on.
+    Box pages(words(500));
+    REQUIRE(pages.screen->pages().size() >= 3);
+    CHECK_FALSE(pages.screen->back_rect());
+    pages.click({5, 5});
+    CHECK(pages.screen->page() == 1);
+    pages.click(pages.screen->back_rect());
+    CHECK(pages.screen->page() == 0);
+    while (pages.screen->next_rect()) {
+        pages.click(pages.screen->next_rect());
+    }
+    CHECK(pages.screen->page() + 1 == pages.screen->pages().size());
+    REQUIRE(pages.screen->option_rect(0));
+    pages.click(pages.screen->option_rect(0));
+    CHECK(pages.chosen.empty());  // the page has only just come
+    pages.walk->wait(ui::kMarkRestTicks);
+    pages.click(pages.screen->option_rect(0));
+    CHECK(pages.chosen == std::vector<std::size_t>{0});
+}
+
+TEST_CASE("choice box: the keyboard alone", "[ui][box][campaign]") {
+    Box box("TEXT");
+    // Two places: the closed option is none.
+    CHECK(box.screen->mark_fields().places.size() == 2);
+    CHECK(test::arrows_reach_all(box.screen->mark_fields()));
+    box.walk->choose(1);
+    CHECK(box.chosen == std::vector<std::size_t>{2});
+
+    Box numbers("TEXT");
+    numbers.walk->letter('1');
+    CHECK(numbers.chosen.empty());  // too soon
+    numbers.walk->wait(ui::kMarkRestTicks);
+    numbers.walk->letter('2');  // closed
+    numbers.walk->letter('4');  // there is none
+    CHECK(numbers.chosen.empty());
+    numbers.walk->press({ui::Key::escape});
+    CHECK(numbers.left == 1);
+    CHECK_FALSE(numbers.walk->stack.finished());
+    numbers.walk->letter('1');
+    CHECK(numbers.chosen == std::vector<std::size_t>{0});
+
+    Box pages(words(500));
+    const std::size_t last = pages.screen->pages().size() - 1;
+    numbers.walk.reset();
+    pages.walk->wait(ui::kMarkRestTicks);
+    pages.walk->letter('1');  // on another page
+    CHECK(pages.chosen.empty());
+    for (std::size_t n = 0; n < last; ++n) {
+        CHECK(test::arrows_reach_all(pages.screen->mark_fields()));
+        pages.walk->press({ui::Key::page_down});
+    }
+    CHECK(pages.screen->page() == last);
+    pages.walk->press({ui::Key::page_up});
+    CHECK(pages.screen->page() == last - 1);
+    pages.walk->press({ui::Key::page_down});
+    pages.walk->choose(0);
+    CHECK(pages.chosen == std::vector<std::size_t>{0});
+}
+
+TEST_CASE("choice box: CLOSE asks to leave, as Escape does", "[ui][box][campaign]") {
+    auto button = std::make_shared<render::Sprite>();
+    button->size = {60, 20};
+    auto art = std::make_shared<ui::NoticeBoxArt>();
+    art->close[0] = button;
+    for (const int text : {1, 500}) {
+        Box box(words(text), kThree, art);
+        REQUIRE(box.screen->close_rect());
+        CHECK(test::arrows_reach_all(box.screen->mark_fields()));
+        box.click(box.screen->close_rect());
+        CHECK(box.left == 1);
+        CHECK(box.screen->page() == 0);
+        CHECK_FALSE(box.walk->stack.finished());
+        CHECK(box.chosen.empty());
+    }
+}
+
+TEST_CASE("choice box: Enter alone reads to the options", "[ui][box][campaign]") {
+    Box box(words(500));
+    for (std::size_t n = 0; n < 10 && box.screen->next_rect(); ++n) {
+        box.walk->press({ui::Key::enter});
+    }
+    CHECK(box.screen->page() + 1 == box.screen->pages().size());
+    CHECK(box.chosen.empty());
+}
+
+TEST_CASE("choice box: it stands on the picture with every number of options, also enlarged", "[ui][box][campaign]") {
+    CHECK(ui::is_zoomable_box("choice-box"));
+    for (const int length : {1, 90}) {
+        std::vector<ui::ChoiceOption> options;
+        for (int i = 0; i < 6; ++i) {
+            options.push_back({.text = words(length)});
+        }
+        Box box(words(200), options);
+        for (std::size_t page = 0; page < box.screen->pages().size(); ++page) {
+            for (const render::Rect& place : box.screen->mark_fields().places) {
+                CHECK(place.x >= 0);
+                CHECK(place.y >= 0);
+                CHECK(place.x + place.w <= 640);
+                CHECK(place.y + place.h <= 480);
+            }
+            box.walk->press({ui::Key::page_down});
+        }
+    }
+}

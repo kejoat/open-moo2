@@ -94,7 +94,7 @@ middle of a map does not change its story.
 | goals, failures, events | `only_if` (new). A goal that does not fit is not there: not shown, not counted, no points; an effect on it is left out, and a condition that asks for it is never true |
 
 `only_if` is a word of its own because `when` of a goal is the goal itself. `when` in this table and `only_if` are decided when the campaign begins, so they may ask for `chosen`, `race_pick` and `difficulty`, also with
-`all`, `any` and `not`. A flag or a counter there belongs to step 1 of [`campaign-next.md`](campaign-next.md) and is refused with that sentence; a condition of the map (treasury, war) is a mistake.
+`all`, `any` and `not`. A flag or a counter may stand in `when` of links and pages since #1778, and waits there for the story ([`campaign.md`](campaign.md) section 21); in `only_if` and in `start` it is refused as "not yet". A condition of the map (treasury, war) is a mistake.
 
 **One file or a series?** Both give the player the same thing, one entry and then the page of the peoples.
 
@@ -328,7 +328,7 @@ The design was held against the code, the decisions, the tutorial and the saves 
 | S57 ("the author sets the rules, the player chooses the difficulty") | `open` rules and a fixed level seemed to break it | S105 is the later word: the author decides for each option. Left out, both are as S57 says |
 | `chosen` as a condition of the simulation | it would need a sentence for each option, a state in the save of every map, and a look at every place that reads the campaign | decided once: `settled()` makes a campaign without questions. The simulation knows no new condition |
 | goals that are not there | an event may show or end such a goal, a condition may ask for it, and its effects may make a ship group others name | the effect is left out, the condition is never true, the group keeps its name and is never made |
-| flags in `only_if` | they are known when a map is entered, not at the start | refused for now, with step 1 |
+| flags in `only_if` | they are known when a map is entered, not at the start | refused for now; a goal that hangs on a flag can ask for it in its `when` |
 | `instead` "can be taken as well" | the example B of this page broke the rule itself | the player has one race only, so the rule is: not the race of another empire of the map |
 | level in the list or in the window | two places for one question | always the list, but with `"ask"` always the window |
 | the tutorial | its file says `banner: 2` and lets the player choose; with quiet windows its guide would point at places that do not react | `screens` keeps its meaning, the file and the pictures of the tutorial are untouched |

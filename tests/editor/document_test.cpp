@@ -473,6 +473,32 @@ TEST_CASE("editor ids: a renaming reaches the texts, and one that breaks somethi
     CHECK(d.steps() == 2);
 }
 
+TEST_CASE("editor ids: a renaming reaches what is told behind the map, through a sequence and a choice (#1778)",
+          "[editor]") {
+    PackageFiles files = test::small_files();
+    files.files[0].second = with(
+        with(files.files[0].second, "{ \"on\": \"won\", \"to\": \"good\" }", "{ \"on\": \"won\", \"to\": \"tale\" }"),
+        "{ \"id\": \"good\"",
+        "{ \"id\": \"tale\", \"kind\": \"sequence\", \"title\": \"title\", \"steps\": [{ \"show\": \"text\", \"text\": "
+        "\"tale\" }], \"links\": [{ \"to\": \"fork\" }] }, "
+        "{ \"id\": \"fork\", \"kind\": \"choice\", \"title\": \"title\", \"options\": ["
+        "{ \"id\": \"a\", \"text\": \"fork.a\", \"to\": \"good\" }, "
+        "{ \"id\": \"b\", \"text\": \"fork.b\", \"needs\": { \"is\": \"flag\", \"variable\": \"met\" }, "
+        "\"needs_text\": \"fork.b\", \"to\": \"bad\" }] }, { \"id\": \"good\"");
+    files.files[1].second = with(files.files[1].second, "{ ",
+                                 "{ \"tale\": \"At {place:gate}\", \"fork.a\": \"To {place:gate}\", \"fork.b\": "
+                                 "\"From {place:gate}\", ");
+    Document d = opened(files);
+    REQUIRE(rename_id(d, IdKind::place, "first", "gate", "door"));
+    CHECK(string_at(d, {s("text/en.json"), s("tale")}) == "At {place:door}");
+    CHECK(string_at(d, {s("text/en.json"), s("fork.a")}) == "To {place:door}");
+    CHECK(string_at(d, {s("text/en.json"), s("fork.b")}) == "From {place:door}");
+    REQUIRE(rename_id(d, IdKind::station, {}, "fork", "question"));
+    REQUIRE(rename_id(d, IdKind::variable, {}, "met", "seen"));
+    CHECK(d.file_text("campaign.json").find("\"to\": \"question\"") != std::string::npos);
+    CHECK(d.file_text("campaign.json").find("\"variable\": \"seen\" }") != std::string::npos);
+}
+
 TEST_CASE("editor ids: what a new name breaks is seen behind any number of other warnings", "[editor]") {
     PackageFiles files = test::small_files();
     // 60 texts without a German version, and all of them in use.
@@ -556,7 +582,7 @@ TEST_CASE("editor words: the reader names the mistakes", "[editor]") {
              Case{"\"points\": 100", "\"points\": -1", Fault::number_out_of_range},
              Case{"\"licence\": \"CC0\"", "\"licence\": \"\"", Fault::text_length},
              Case{"[{ \"name\": \"A\" }]", "[]", Fault::list_length},
-             Case{"\"kind\": \"ending\"", "\"kind\": \"choice\"", Fault::not_playable_yet},
+             Case{"\"do\": \"message\"", "\"do\": \"scene\"", Fault::not_playable_yet},
              Case{"\"star\": 3 }", "\"star\": 3, \"name\": \"long\" }", Fault::star_name},
          }) {
         PackageFiles files = test::small_files(with(test::small_campaign(), c.from, c.to));

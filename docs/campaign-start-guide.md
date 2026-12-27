@@ -1,8 +1,8 @@
-# For makers of campaigns: what the player chooses at the start
+# For makers of campaigns: what the player chooses, at the start and in the story
 
 A campaign can fix everything, leave a few things open, or be as free as a normal new game. This page has the forms and examples; the reasons
 stand in [`design/campaign-start.md`](design/campaign-start.md), the rest of the format in [`design/campaign.md`](design/campaign.md). A campaign to copy from:
-[`three-ways`](design/campaign-format/three-ways/campaign.json). **Your first campaign?** Begin with [`campaign-first.md`](campaign-first.md).
+[`three-ways`](design/campaign-format/three-ways/campaign.json); for a story that branches: [`three-endings`](design/campaign-format/three-endings/campaign.json). **Your first campaign?** Begin with [`campaign-first.md`](campaign-first.md).
 
 **Try it:** put the folder of your campaign into `campaigns` beside your saves, or start it with `openmoo2 --campaign FOLDER`. A mistake is told with file, line and value, in
 the language of the game, English or German; the program goes on only when there is none. `openmoo2-tool campaign check FOLDER` tells the same and changes nothing;
@@ -110,7 +110,43 @@ campaign once for each race and names the station where one is stuck, and a requ
 picks, on the difficulty or on another answer it cannot know: then it only warns, and the program looks again when the player has chosen. If a map that is still ahead cannot be won with these
 answers, a box says so and the player goes back to the race; `--campaign-choices` ends with the same sentence.
 
-## 5. Maps with stars of their own
+## 5. A story that branches
+
+Between two maps the story can go on without one. Two kinds of stations do that:
+
+```json
+{
+  "id": "letter", "kind": "sequence", "title": "letter.title",
+  "steps": [{ "show": "text", "text": "letter.one" }, { "show": "text", "when": {...}, "text": "letter.two" }],
+  "then": [{ "do": "add", "variable": "trust", "value": 1 }],
+  "links": [{ "when": { "is": "counter", "variable": "trust", "at_least": 5 }, "to": "harbour" }, { "to": "tower" }]
+},
+{
+  "id": "crossing", "kind": "choice", "title": "crossing.title", "text": "crossing.text",
+  "options": [
+    { "id": "share", "text": "crossing.share", "then": [{ "do": "add", "variable": "trust", "value": 3 }], "to": "letter" },
+    { "id": "build", "text": "crossing.build", "needs": { "is": "flag", "variable": "full_chest" },
+      "needs_text": "crossing.build.closed", "to": "storm" }
+  ]
+}
+```
+
+| You want | You write |
+|---|---|
+| something to remember | `"variables"` at the top: `{ "id": "beaten", "type": "flag" }` is yes or no, `{ "id": "trust", "type": "counter", "min": 0, "max": 10, "start": 1 }` a number |
+| to change it on a map | `then` of a goal or an event: `{ "do": "set_flag", "variable": "beaten", "value": true }` or `{ "do": "add", "variable": "trust", "value": -2 }` |
+| to change it between two maps | the same in `then` of a sequence or an option. Nothing else is possible there; ships and money come with `at_start` of the next map |
+| a way that hangs on it | `when` of a link, with `flag`, `counter` or `difficulty`, also `chosen` and `race_pick`. **The first link that fits is taken, and the last one has no `when`** |
+| a page that hangs on it | `when` of a page of the briefing or the epilogue, or of a step |
+| an option that is not always open | `needs`, and `needs_text` says why it is closed. It stays in sight, dim. One option at least has no `needs` |
+| a defeat that leads on | `{ "on": "lost", "to": "retreat" }`; without it the player tries the map again |
+
+- **What happened on a map** (a war, a treasury, a goal) no way can ask for: let a goal or an event there set a flag.
+- **A choice has two to six options,** a sequence up to 100 steps. A long text turns its pages by itself; a line `---` begins a new one where you want it.
+- **The story can begin before the first map.** Its texts can name `{ruler}` and `{player_race}` then, but no place and no empire: there is no galaxy yet.
+- **Nothing goes round:** every way leads on, so every story has an end. A station nobody reaches is a warning.
+
+## 6. Maps with stars of their own
 
 A map with `"seed": 4711` is the galaxy you have seen, and your goals name its stars. So its size, age, technology level and number of empires cannot be open, nor a rule that changes the galaxy.
 
@@ -121,19 +157,20 @@ A map with `"seed": 4711` is the galaxy you have seen, and your goals name its s
    These lines are there for **every** map with a seed that the race can reach, also for the later ones: the program makes them all once when the campaign begins.
 3. Write that one into the map: `"fingerprint": "3-..."`. The program then notices it when somebody's galaxy is another one, and says so before the first map, not after a victory.
 
-## 6. Without the windows
+## 7. Without the windows
 
 `--campaign-choices` answers what the windows would ask, for trying things out: `"race=9,size=1,players=4,tactical_combat=false"`. Also `players=lot`, `game_level=3`, `rule=+opt.galaxy.no_wormholes`,
 and for an own race `race=own,picture=4,picks=...` with the 31 numbers a save of such a campaign shows. What you leave out is as the windows begin. The answers count for this one start. What the windows would not let you choose is refused with a sentence: a level or a value
 the campaign does not have, more empires than the first galaxy holds, an own race that costs or gives back too much, two rules that exclude each other. A step of a galaxy setting takes the place of the one before.
 
-## 7. Limits
+## 8. Limits
 
 | | At most |
 |---|---|
 | values of a list, ways of `start` | 14 |
 | ids in `rules.open` | 200 |
 | empires on a map | 13; the smallest galaxy holds 8 unless its rules give it more stars |
+| options of a choice, steps of a sequence | 6, 100 |
 | conditions inside conditions | 4 levels |
 
-A flag or a counter cannot be asked for in `start`, `links`, pages and `only_if` yet, and neither can what happens on a map: these are decided when the campaign begins.
+A flag or a counter cannot be asked for in `start` and `only_if` yet: these are decided when the campaign begins. A goal can ask for one in its `when`.

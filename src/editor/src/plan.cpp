@@ -607,8 +607,13 @@ Expected<Document, std::string> new_document(const Plan& plan, std::string_view 
 Expected<Plan, Words> read_plan(const Document& document) {
     const Parts p = parts_of(document);
     const auto refuse = [] { return Unexpected<Words>{more_than_the_guide()}; };
-    if (p.file == nullptr || p.package == nullptr || p.map == nullptr || p.ending == nullptr || p.words == nullptr ||
-        list_in(*p.file, "nodes").size() != 2) {
+    if (p.file == nullptr || p.package == nullptr || p.map == nullptr || p.ending == nullptr || p.words == nullptr) {
+        return refuse();
+    }
+    // What somebody has written round the one map by hand (sequences, choices, more endings) stays as it is (#1778);
+    // the guide goes on changing the map and the first ending.
+    const std::vector<JsonValue>& nodes = list_in(*p.file, "nodes");
+    if (std::ranges::count_if(nodes, [](const JsonValue& n) { return text_in(n, "kind") == "map"; }) != 1) {
         return refuse();
     }
     const JsonValue* galaxy = p.map->find("galaxy");

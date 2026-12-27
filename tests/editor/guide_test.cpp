@@ -304,7 +304,7 @@ TEST_CASE("guide: the program's own names fit a star, and its texts are there fo
 
 TEST_CASE("guide: a campaign with more in it is not opened, and one with foreign parts keeps them", "[editor][guide]") {
     const fs::path samples = fs::path(OPENMOO2_SOURCE_DIR) / "docs/design/campaign-format";
-    for (const char* name : {"one-map", "the-watch", "three-ways"}) {
+    for (const char* name : {"one-map", "the-watch", "three-ways", "three-endings"}) {
         const auto files = campaign::read_folder(samples / name);
         REQUIRE(files.has_value());
         const auto document = Document::open(*files);
@@ -333,6 +333,62 @@ TEST_CASE("guide: a campaign with more in it is not opened, and one with foreign
     REQUIRE(change_plan(*document, "c", *plan).has_value());
     CHECK(read_plan(*document)->tasks == plan->tasks);
     CHECK(document->file_text("campaign.json").find("\"number\": 40") != std::string::npos);
+    CHECK(campaign::open_package(document->files()).has_value());
+}
+
+// The part of a file from `from` up to and with `to`, without its layout: the editor writes files in its own.
+static std::string piece(const std::string& text, std::string_view from, std::string_view to) {
+    const std::size_t at = text.find(from), end = text.find(to, at);
+    INFO("not there: " << from);
+    REQUIRE(end != std::string::npos);
+    std::string out = text.substr(at, end + to.size() - at);
+    std::erase_if(out, [](char c) { return c == ' ' || c == '\n'; });
+    return out;
+}
+
+TEST_CASE("guide: sequences and choices round the one map stay word for word (#1778)", "[editor][guide]") {
+    const auto work = new_work();
+    campaign::PackageFiles files = work->document().files();
+    for (auto& [name, text] : files.files) {
+        if (name == "campaign.json") {
+            const std::size_t to = text.find("\"to\": \"");
+            REQUIRE(to != std::string::npos);
+            const std::size_t id = to + 7, end = text.find('"', id);
+            const std::string goal = text.substr(id, end - id);
+            text.replace(id, end - id, "tale");
+            const std::size_t nodes = text.find("\"nodes\": [");
+            REQUIRE(nodes != std::string::npos);
+            text.insert(
+                nodes + 10,
+                R"({ "id": "tale", "kind": "sequence", "title": "tale.title", "steps": [{ "show": "text", "text": "tale.one" }], )"
+                R"("links": [{ "to": "fork" }] }, { "id": "fork", "kind": "choice", "title": "fork.title", "options": [)"
+                R"({ "id": "a", "text": "fork.a", "to": ")" +
+                    goal + R"(" }, { "id": "b", "text": "fork.b", "to": "other" }] }, )");
+            const std::size_t close = text.rfind(']');
+            text.insert(close, R"(, { "id": "other", "kind": "ending", "title": "other.title", "result": "defeat" })");
+        } else {
+            text.insert(text.find('{') + 1,
+                        R"("tale.title": "Tale", "tale.one": "One", "fork.title": "Fork", "fork.a": "A", )"
+                        R"("fork.b": "B", "other.title": "Other",)");
+        }
+    }
+    const auto package = campaign::open_package(files);
+    INFO((package ? std::string{} : campaign::sentences_of(package.error())));
+    REQUIRE(package.has_value());
+    auto document = Document::open(files);
+    REQUIRE(document.has_value());
+    const std::string before = document->file_text("campaign.json");
+    auto plan = read_plan(*document);
+    REQUIRE(plan.has_value());
+    plan->race = plan->race == 2 ? 3 : 2;
+    plan->end = "Another end.";
+    REQUIRE(change_plan(*document, "c", *plan).has_value());
+    const std::string after = document->file_text("campaign.json");
+    CHECK(after != before);
+    for (const std::string_view from : {"\"id\": \"tale\"", "\"id\": \"fork\"", "\"id\": \"other\""}) {
+        CHECK(piece(after, from, "\"title\"") == piece(before, from, "\"title\""));
+    }
+    CHECK(piece(after, "\"kind\": \"choice\"", "\"other\"") == piece(before, "\"kind\": \"choice\"", "\"other\""));
     CHECK(campaign::open_package(document->files()).has_value());
 }
 

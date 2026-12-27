@@ -5,8 +5,8 @@
 // campaign.json, its strict reader with all checks, and the rules of a map made from it for the simulation.
 //
 // The files come from strangers: every size is limited, every mistake is a sentence with file, line, station and value,
-// and nothing in them can crash the program. What the format knows but this version cannot play yet (sequences,
-// choices, some conditions and effects) is refused with a sentence of its own.
+// and nothing in them can crash the program. What the format knows but this version cannot play yet (rooms and pictures
+// in a sequence, some conditions and effects) is refused with a sentence of its own.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -34,7 +34,8 @@ inline constexpr int kFormatMinor = 0;
 inline constexpr std::size_t kMaxStations = 200, kMaxVariables = 256, kMaxLinks = 16, kMaxGoals = 12, kMaxFailures = 12,
                              kMaxTriggers = 200, kMaxPlaces = 64, kMaxEffects = 64, kMaxParts = 16,
                              kMaxConditions = 1000, kMaxPages = 10, kMaxEpilogue = 30, kMaxEmpires = 13,
-                             kMaxDesigns = 40, kMaxGroups = 64;
+                             kMaxDesigns = 40, kMaxGroups = 64, kMaxSteps = 100, kFewestForkOptions = 2,
+                             kMostForkOptions = 6;
 inline constexpr std::size_t kMaxIdLength = 40, kMaxKeyLength = 120;
 inline constexpr std::int64_t kMaxNumber = 1'000'000'000;
 inline constexpr std::size_t kMaxTextFile = std::size_t{1024} * 1024;  // campaign.json and each file of texts
@@ -93,15 +94,15 @@ struct Trigger {
     std::vector<Effect> then{};
     std::uint32_t line = 0;
 };
-// The first link whose `on` fits the result is taken; an empty `on` always fits. `when` asks for the answers at the
-// start.
+// The first link whose `on` fits the result and whose `when` is true is taken; an empty `on` fits everything but a
+// defeat. `when` asks for the answers at the start and for the story so far: flags, counters, the difficulty.
 struct Link {
     std::string on{};
     std::vector<Condition> when{};
     std::string to{};
     std::uint32_t line = 0;
 };
-// A page of a briefing or an epilogue; `when` asks for the answers at the start.
+// A page of a briefing or an epilogue, or a step of a sequence; `when` as for a link.
 struct Page {
     std::string text{};  // text key
     std::vector<Condition> when{};
@@ -157,20 +158,43 @@ struct Map {
     Guide guide{};  // empty = none
     bool usual_victory_wins = false;
     Number gold_turns{}, silver_turns{};  // 0 = no such medal
-    std::vector<Link> links{};
 };
 struct Ending {
     bool victory = true;
     Number points{};
     std::vector<Page> epilogue{};
 };
-enum class StationKind : std::uint8_t { map, ending };
+// Something is told between two maps; then flags and counters change, then the links are looked at.
+struct Sequence {
+    std::vector<Page> steps{};
+    std::vector<Effect> then{};  // set_flag and add only
+};
+// One way of a fork. One whose `needs` is not true is shown and cannot be taken; `needs_text` says why.
+struct ForkOption {
+    std::string id{};
+    std::string text{};              // text key
+    std::vector<Condition> needs{};  // as for a link
+    std::string needs_text{};        // text key, may be empty
+    std::vector<Effect> then{};      // set_flag and add only
+    std::string to{};
+    std::uint32_t line = 0;
+};
+// The player decides how the story goes on ("choice" in the file; Choices are the answers at the start).
+struct Fork {
+    std::string text{};  // text key, may be empty
+    std::vector<ForkOption> options{};
+};
+enum class StationKind : std::uint8_t { map, ending, sequence, fork };
 struct Station {
     std::string id{};
     StationKind kind = StationKind::map;
     std::string title{};  // text key
     Map map{};            // StationKind::map
     Ending ending{};      // StationKind::ending
+    Sequence sequence{};  // StationKind::sequence
+    Fork fork{};          // StationKind::fork
+    // The ways on from a map or a sequence, in the order they are looked at. Those of a fork are its options (ways_of).
+    std::vector<Link> links{};
     std::uint32_t line = 0;
 };
 
@@ -212,6 +236,17 @@ struct Campaign {
 
     [[nodiscard]] const Station* station(std::string_view id) const noexcept;
 };
+
+// Where the story can go on from a station, whatever its kind: the links, or the options of a fork.
+struct Way {
+    std::string_view to{};
+    std::uint32_t line = 0;
+    const std::vector<Condition>* when = nullptr;  // never null in what ways_of() gives
+};
+[[nodiscard]] std::vector<Way> ways_of(const Station& station);
+// The first maps that can come when the story stands at `from`, in the order of the ways: `from` itself when it is a
+// map, else those behind the sequences and forks.
+[[nodiscard]] std::vector<const Station*> first_maps(const Campaign& campaign, std::string_view from);
 
 // ---- reading ----
 

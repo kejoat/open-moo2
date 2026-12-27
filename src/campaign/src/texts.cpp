@@ -86,8 +86,8 @@ void each_placeholder(std::string_view text, Plain&& plain, Inside&& f) {
     }
 }
 
-// The places and empires a text can name at a station: a map knows its own, an ending those that every map before it
-// has.
+// The places and empires a text can name at a station: a map knows its own, every other station those that all maps
+// right before it have, also with sequences and choices between them.
 struct Known {
     std::set<std::string_view> places{}, empires{};
     [[nodiscard]] bool has(const Placeholder& p) const {
@@ -104,33 +104,54 @@ Known known_on(const Map& map) {
     }
     return out;
 }
-// For every station by its id. An ending no map leads to knows nothing.
-std::map<std::string_view, Known> known_names(const Campaign& campaign) {
-    std::map<std::string_view, Known> out;
-    std::set<std::string_view> entered;  // endings that have the names of one map already
-    for (const Station& s : campaign.stations) {
+// For every station by its id. One that a run may come to without a map before it knows nothing.
+class KnownNames {
+public:
+    explicit KnownNames(const Campaign& campaign) {
+        for (const Station& s : campaign.stations) {
+            for (const Way& way : ways_of(s)) {
+                before_[way.to].push_back(&s);
+            }
+        }
+        const auto first = [&](std::string_view id) {
+            const Station* const s = campaign.station(id);
+            if (s != nullptr && s->kind != StationKind::map) {
+                known_[id] = {};
+            }
+        };
+        first(campaign.start);
+        for (const Link& way : campaign.start_ways) {
+            first(way.to);
+        }
+        for (const Station& s : campaign.stations) {
+            (void)at(s);
+        }
+    }
+    [[nodiscard]] const std::map<std::string_view, Known>& all() const noexcept { return known_; }
+
+private:
+    // The chart has no circle when the texts are looked at, so this comes to an end.
+    const Known& at(const Station& s) {
+        if (const auto found = known_.find(s.id); found != known_.end()) {
+            return found->second;
+        }
+        Known names;
         if (s.kind == StationKind::map) {
-            out[s.id] = known_on(s.map);
-        }
-    }
-    for (const Station& s : campaign.stations) {
-        for (const Link& link : s.map.links) {
-            const Station* to = campaign.station(link.to);
-            if (to == nullptr || to->kind != StationKind::ending) {
-                continue;
+            names = known_on(s.map);
+        } else if (const auto from = before_.find(s.id); from != before_.end()) {
+            names = at(*from->second.front());
+            for (const Station* const other : from->second) {
+                const Known& there = at(*other);
+                std::erase_if(names.places, [&](std::string_view id) { return !there.places.contains(id); });
+                std::erase_if(names.empires, [&](std::string_view id) { return !there.empires.contains(id); });
             }
-            Known& names = out[to->id];
-            const Known& here = out[s.id];
-            if (entered.insert(to->id).second) {
-                names = here;
-                continue;
-            }
-            std::erase_if(names.places, [&](std::string_view id) { return !here.places.contains(id); });
-            std::erase_if(names.empires, [&](std::string_view id) { return !here.empires.contains(id); });
         }
+        return known_[s.id] = std::move(names);
     }
-    return out;
-}
+
+    std::map<std::string_view, std::vector<const Station*>> before_{};
+    std::map<std::string_view, Known> known_{};
+};
 
 // The placeholders of one text key, each once with the languages that have it: those that are wrong everywhere, and
 // those that name a place or an empire, which depends on the station.
@@ -516,7 +537,8 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
             }
         }
     }
-    const std::map<std::string_view, Known> known = known_names(campaign);
+    const KnownNames names_at(campaign);
+    const std::map<std::string_view, Known>& known = names_at.all();
     const Known nothing{};
     for (const Station& s : campaign.stations) {
         const auto at = known.find(s.id);
