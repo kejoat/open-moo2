@@ -122,8 +122,70 @@ TEST_CASE("mod choice: what does not count is told, and the rest goes on", "[app
     p.add("one.ommod", mod_files("test.one", R"("council.interval": 21)"));
     CHECK_FALSE(app::take_mods(p.options, p.session).empty());
     CHECK(p.session.new_game_mods.changes.empty());
+    // Told once: the window cannot show a file that is gone, so nobody could switch it off there.
+    const int remembered = p.remembered;
+    CHECK(app::take_mods(p.options, p.session).find("test.one") == std::string::npos);
+    CHECK(p.remembered == remembered);
+    CHECK(std::ranges::find(p.session.mods, p.entry("needy.ommod")) != p.session.mods.end());  // the others stay
     p.session.language = Language::german;
+    p.session.mods.emplace_back("test.gone:12345678");
     CHECK(app::take_mods(p.options, p.session).find("hat sich geändert") != std::string::npos);
+    CHECK(p.remembered == remembered + 1);
+}
+
+TEST_CASE("mod choice: the words of a stranger never fill a box or hide those of the program", "[app][mods]") {
+    Player p;
+    std::string lines;
+    for (int k = 0; k < 90; ++k) {
+        lines += "line " + std::to_string(k) + "\\n";
+    }
+    std::string authors;
+    for (int k = 0; k < 50; ++k) {
+        authors += std::string{k == 0 ? "" : ", "} + R"({"name": "Author )" + std::to_string(k) + "\"}";
+    }
+    test::ModFiles files =
+        mod_files("test.long", R"("council.interval": 20)", {}, "1.0.0",
+                  R"("summary": "summary", "needs_mods": [{"id": "test.none", "version": "1.0.0"}])");
+    for (auto& [name, text] : files) {
+        if (name.starts_with("text/")) {
+            text = R"({"title": "Long", "summary": ")" + lines + "\"}";
+        } else if (name == "mod.json") {
+            const std::string one = R"([{"name": "Test"}])";
+            const std::size_t at = text.find(one);
+            REQUIRE(at != std::string::npos);
+            text.replace(at, one.size(), "[" + authors + "]");
+        }
+    }
+    p.add("long.ommod", files);
+    p.session.mods = {p.entry("long.ommod")};
+    const auto rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+    REQUIRE(rows.size() == 1);
+    REQUIRE(rows[0].usable);
+    CHECK(rows[0].text.starts_with("Switched on, but does not count: it needs the mod test.none 1.0.0"));
+    CHECK(rows[0].text.find("\nThe author says: line 0 line 1 ") != std::string::npos);
+    CHECK(std::ranges::count(rows[0].text, '\n') == 1);
+    CHECK(rows[0].details.find("and 47 more") != std::string::npos);
+    CHECK(rows[0].details.find("The author says: line 0 ") != std::string::npos);
+    CHECK(std::ranges::count(rows[0].details, '\n') < 12);
+    // A box before a new game: three mods by name, then how many more, and always the program's last sentence.
+    for (const char* id : {"a", "b", "c", "d", "e"}) {
+        p.session.mods.push_back("test.gone-" + std::string{id} + ":12345678");
+    }
+    const std::string told = app::take_mods(p.options, p.session);
+    CHECK(told.find("test.gone-c") != std::string::npos);
+    CHECK(told.find("test.gone-d") == std::string::npos);
+    CHECK(told.find("And 3 more.") != std::string::npos);
+    CHECK(told.ends_with("The new game begins without these changes."));
+}
+
+TEST_CASE("mod choice: a file of a mod may be called .OMMOD", "[app][mods]") {
+    Player p;
+    p.add("BIG.OMMOD", mod_files("test.big", R"("council.interval": 20)"));
+    p.add("none.OMMO", mod_files("test.none", R"("council.interval": 20)"));
+    const app::ModShelf shelf = app::look_at_mods(p.options, p.session);
+    REQUIRE(shelf.files.size() == 1);
+    CHECK(shelf.files[0].read.head.id == "test.big");
+    CHECK(shelf.files[0].read.mod != nullptr);
 }
 
 TEST_CASE("mod choice: numbers that are allowed one by one but not together", "[app][mods]") {
