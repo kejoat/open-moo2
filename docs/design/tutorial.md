@@ -94,7 +94,7 @@ Step 21 begins with the same look at the target of the fleet (S121).
 
 **The texts:** a box says what to do and why, in one to three short sentences, one word for one thing (scout, warship, transport, guard). Where a window of the game leaves
 only a strip free, the text must fit on one line (steps 13, 23, 31, 32); a test plays the tutorial in both languages and fails when a box would cover what it
-speaks of. Should there be no free place all the same (another campaign, another language), the box stands over the window and leaves only the marked place free.
+speaks of. In the ground combat the box stands between the numbers at the top and the ground the troops fight on (#1811). Should there be no free place all the same (another campaign, another language), the box stands over the window and leaves only the marked place free.
 
 While TURN is marked (steps 12, 14, 17, 22) the box also leaves the player's flying ships free, their way and the star they fly to, as long as there is another place for it:
 the flight is the one thing that happens then.
