@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q118",
+			"when": "later",
+			"issue": 1568,
+			"title": "Ending an alliance: a better reputation instead of a worse one",
+			"asked": "2026-12-27",
+			"about": "In the original, whoever ends an alliance is afterwards liked better by the ally they left, not worse. Ending a pact lowers your reputation as one expects; ending an alliance raises it. The routine takes away a number that is negative already, so it is most likely a slip of the sign. We compared the routine with ours in 1,000 cases; Classic does the same.",
+			"options": [
+				{ "key": "a", "name": "Repaired in the Remake, as a switch", "means": "Whoever breaks an alliance is disliked for it. On in new Remake games, off in Classic, and it can be switched off." },
+				{ "key": "b", "name": "As in the original", "means": "Ending an alliance makes friends. It is noted in the list of the original's faults, nothing more." }
+			],
+			"recommend": "a",
+			"why": "It is what every player expects, and today one can end and make alliances again and again to become popular."
+		},
+		{
 			"id": "Q117",
 			"when": "later",
 			"issue": 1499,
