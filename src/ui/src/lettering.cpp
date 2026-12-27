@@ -741,6 +741,22 @@ LetterWord fitted_word(std::string_view utf8, const LetterStyle& style, std::int
     return word;
 }
 
+LetterWord heavier_word(const LetterWord& word) {
+    LetterWord out{.size = {word.size.w + 1, word.size.h}, .above = word.above};
+    for (std::int32_t y = 0; y < out.size.h; ++y) {
+        for (std::int32_t x = 0; x < out.size.w; ++x) {
+            out.cover.push_back(static_cast<std::uint8_t>(std::max(word.at(x, y), word.at(x - 1, y))));
+        }
+    }
+    return out;
+}
+
+std::int32_t edge_percent(const LetterWord& word, const LetterEdge& edge, std::int32_t x, std::int32_t y) {
+    const std::int32_t sum = edge.left * word.at(x + 1, y) + edge.right * word.at(x - 1, y) +
+                             edge.above * word.at(x, y + 1) + edge.below * word.at(x, y - 1);
+    return std::min(sum / kLetterFull, edge.most);
+}
+
 void draw_word(NativePainter& painter, const LetterWord& word, const LetterLook& look, render::Point at) {
     constexpr std::int32_t kSolid = kLetterFull / 2;
     render::Framebuffer8& canvas = painter.surface().pixels();
@@ -764,6 +780,8 @@ void draw_word(NativePainter& painter, const LetterWord& word, const LetterLook&
                         }
                     }
                 }
+            } else if (cover < kLetterFull && look.soft) {
+                back = mixed(look.soft->colour, under, edge_percent(word, *look.soft, x, y), 100);
             } else if (cover < kLetterFull && look.shadow) {
                 if (std::max({word.at(x - 1, y), word.at(x, y - 1), word.at(x - 1, y - 1)}) >= kSolid) {
                     back = mixed(*look.shadow, under, 1, 2);

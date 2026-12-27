@@ -135,6 +135,40 @@ TEST_CASE("race words: our letters stand dark and lit in the word's place", "[ui
     CHECK(out->last_race_button[0] == nullptr);  // not offered: it does not appear
 }
 
+// The painted letters are soft (#1682): full strokes, one pixel of half-tone beside them, then the bare metal.
+TEST_CASE("race words: the strokes are full and end in one pixel of half-tone", "[ui][race_words]") {
+    const auto painted = art();
+    ui::RaceWords one = words();
+    one.buttons.fill("I");  // a single upright stroke
+    const auto out = ui::with_race_words(painted, one);
+    const auto light = [&](std::int16_t v) {
+        return std::int32_t{painted->base_palette[static_cast<std::size_t>(v)].r};
+    };
+    const ui::PixelImage dark = ui::to_pixels(*out->buttons[0][0]);
+    const ui::PixelImage lit = ui::to_pixels(*out->buttons[0][1]);
+    constexpr std::int32_t kRow = 21;
+    std::int32_t from = 0;
+    while (from < kButton.w && dark.at(from, kRow) != kInk) {
+        ++from;
+    }
+    REQUIRE(from < kButton.w);
+    std::int32_t to = from;
+    while (dark.at(to, kRow) == kInk) {
+        ++to;
+    }
+    const std::int32_t metal = light(plate(kRow));
+    for (const std::int32_t x : {from - 1, to}) {
+        CHECK(light(dark.at(x, kRow)) < metal * 4 / 5);
+        CHECK(light(dark.at(x, kRow)) > metal / 2);
+    }
+    CHECK(dark.at(from - 2, kRow) == plate(kRow));
+    CHECK(dark.at(to + 1, kRow) == plate(kRow));
+    // Lit: the same place, a pixel wider.
+    CHECK(lit.at(from, kRow) == kGold);
+    CHECK(lit.at(to, kRow) == kGold);
+    CHECK(lit.at(to + 1, kRow) != kGold);
+}
+
 TEST_CASE("race words: what cannot be written keeps its painted picture", "[ui][race_words]") {
     const auto painted = art();
     ui::RaceWords some = words();
@@ -158,11 +192,13 @@ TEST_CASE("race words: what cannot be written keeps its painted picture", "[ui][
     CHECK(ui::with_race_words(empty, words()) == empty);
 }
 
-TEST_CASE("race words: names of ten letters fit without the narrowest letters", "[ui][race_words]") {
+TEST_CASE("race words: names of ten letters fit without squeezed letters", "[ui][race_words]") {
     for (const std::string word : {"Tristanier", "Kolonisten"}) {
         CAPTURE(word);
-        const ui::LetterWord fitted = ui::fitted_word(word, ui::kNameLetters, 86);
-        CHECK(fitted.size.w <= 86);
-        CHECK(fitted.size.w > ui::letter_word(word, ui::kNameLetters, ui::kLetterTiers - 1).size.w);
+        CHECK(ui::race_name_tier(word) <= ui::kNarrowestName);
+        CHECK(ui::letter_word(word, ui::kNameLetters, ui::race_name_tier(word)).size.w <= 92);
     }
+    CHECK(ui::race_name_tier("Eigenes") == 0);
+    CHECK(ui::race_name_tier("Letztes") == 0);
+    CHECK(ui::race_name_tier("Eigenes Volk") > ui::kNarrowestName);  // too long (#1682)
 }

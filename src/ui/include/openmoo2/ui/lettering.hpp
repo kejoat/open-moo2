@@ -80,11 +80,11 @@ inline constexpr LetterStyle kHeadingLetters{.height = 8,
 // The names on the buttons of the race choice (#1439) and the title above them.
 inline constexpr LetterStyle kNameLetters{.height = 15,
                                           .width = 10,
-                                          .stem = {14, 13, 12, 10, 8},
+                                          .stem = {12, 12, 11, 10, 9},
                                           .shrink = {0, 1, 2, 3, 4},
-                                          .gap = {1, 1, 1, 1, 1},
-                                          .bar = 8,
-                                          .thin = 10,
+                                          .gap = {2, 2, 2, 2, 2},
+                                          .bar = 7,
+                                          .thin = 8,
                                           .round = 6,
                                           .space = 5,
                                           .face = LetterFace::broad,
@@ -92,12 +92,12 @@ inline constexpr LetterStyle kNameLetters{.height = 15,
                                           .descent = 3,
                                           .above = 3};
 inline constexpr LetterStyle kRaceTitleLetters{.height = 27,
-                                               .width = 20,
-                                               .stem = {34, 32, 30, 28, 24},
+                                               .width = 18,
+                                               .stem = {28, 28, 26, 24, 20},
                                                .shrink = {0, 1, 2, 3, 5},
-                                               .gap = {1, 1, 1, 1, 1},
-                                               .bar = 18,
-                                               .thin = 20,
+                                               .gap = {3, 3, 3, 3, 3},
+                                               .bar = 16,
+                                               .thin = 16,
                                                .round = 9,
                                                .space = 9,
                                                .special = 150,
@@ -105,6 +105,17 @@ inline constexpr LetterStyle kRaceTitleLetters{.height = 27,
                                                .small_top = 7,
                                                .descent = 5,
                                                .above = 6};
+
+// The half-tones around a painted letter: how much of `colour` (percent) a pixel beside a stroke takes, by the side of
+// the stroke it lies on, and the most where several strokes meet.
+struct LetterEdge {
+    formats::Vga6 colour{};
+    std::int32_t left = 0;
+    std::int32_t right = 0;
+    std::int32_t above = 0;
+    std::int32_t below = 0;
+    std::int32_t most = 0;
+};
 
 // Colours of a word. Edges are mixed with what is already on the screen, then matched to the screen's palette.
 struct LetterLook {
@@ -114,6 +125,7 @@ struct LetterLook {
     std::optional<formats::Vga6> shadow{};  // darkens the pixels right of and below the strokes
     formats::Vga6 glow{63, 63, 63};         // brightens the pixels next to the strokes ...
     std::int32_t glow_percent = 0;          // ... by this much
+    std::optional<LetterEdge> soft{};       // soft edges, as painted
 };
 
 // A word as cover values 0 .. kLetterFull, row by row; the capitals start `above` rows below the top.
@@ -135,6 +147,10 @@ struct LetterWord {
 [[nodiscard]] LetterWord letter_word(std::string_view utf8, const LetterStyle& style, std::size_t tier);
 // The word in the widest tier that is not wider than `room` (the narrowest when none is).
 [[nodiscard]] LetterWord fitted_word(std::string_view utf8, const LetterStyle& style, std::int32_t room);
+// The same word with every stroke a pixel wider to the right, in the same place.
+[[nodiscard]] LetterWord heavier_word(const LetterWord& word);
+// How much of the edge's colour the pixel takes, in percent.
+[[nodiscard]] std::int32_t edge_percent(const LetterWord& word, const LetterEdge& edge, std::int32_t x, std::int32_t y);
 // Draws a word; `at` is the upper left corner of its capitals.
 void draw_word(NativePainter& painter, const LetterWord& word, const LetterLook& look, render::Point at);
 
