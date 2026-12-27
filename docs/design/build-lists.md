@@ -49,7 +49,7 @@ random draw. The original's queue keeps its seven places.
 | When is it brought in? | after the turn, before the reports and the log are made, so a colony with something to come does not ask for orders. In a hot seat when the human takes the seat, only for his own colonies |
 | Several items of the same turn | the simulation decides what is possible (`BuildScreenView::building_ids`); nothing is guessed from the technology |
 | A command is refused | everything waits for the next turn, with a line in the log file |
-| Build screen open | its edits are sent first, as with OK; then the list; then the screen shows the new queue |
+| Build screen open | its edits are sent first, as with OK: the question about endless items before others, or the setting that deletes them (#1711); then the list; then the screen shows the new queue. Refused edits get OK's message, and the list is not put on (#1712) |
 
 ## Formats
 

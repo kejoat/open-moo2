@@ -14,8 +14,9 @@ namespace openmoo2::app {
 
 // The build screen's view of a colony of the viewer: its queue and what can be built. `session` has a save and rules.
 [[nodiscard]] Expected<sim::BuildScreenView, std::string> read_build_view(const Session& session, std::uint16_t colony);
-// Sends the edits of the open screen as its OK does; true when there were none or the command was taken.
-[[nodiscard]] bool store_build_edits(Session& session, const ui::BuildScreen& screen);
+// Sends the edits of the open screen as its OK does; true when there were none or the command was taken. A refused one
+// is told on the screen.
+[[nodiscard]] bool store_build_edits(Session& session, ui::BuildScreen& screen);
 // The screen shows the queue the game has now.
 void show_build_queue(Session& session, ui::BuildScreen& screen);
 

@@ -251,6 +251,23 @@ TEST_CASE("faults: a settlement base is offered for a planet it can get (#768)",
               CommandRefusal::duplicate_item);
         CHECK(apply_command(s, *fixed, one_base).ok());
     }
+    SECTION("with every choice of rules the list of a colony whose base lost its planet can be changed (#1710)") {
+        const TurnState start = s;
+        for (const TurnRules* rules : {none.get(), fixed.get()}) {
+            INFO("fix.colony.base_needs_place " << rules->small.fix_base_needs_place);
+            TurnState t = start;
+            REQUIRE(apply_command(t, *rules, one_base).ok());
+            put_colony(t, 1, 1, kOther, false);  // the last free planet is settled
+            REQUIRE(free(*rules, 0) >= 0);
+            CHECK(apply_command(t, *rules, one_base).ok());  // OK without a change
+            CHECK(apply_command(t, *rules, queue_of(0, {kColonyBaseBuilding, -2, -1, -1, -1, -1, -1})).ok());
+            CHECK(t.colonies.i16(0, 0x115 + 2) == -2);
+            CHECK(apply_command(t, *rules, queue_of(0, {kColonyBaseBuilding, kColonyBaseBuilding, -1, -1, -1, -1, -1}))
+                      .refusal == CommandRefusal::duplicate_item);  // but no further one
+            CHECK(apply_command(t, *rules, queue_of(0, {-2, -1, -1, -1, -1, -1, -1})).ok());
+            CHECK_FALSE(apply_command(t, *rules, one_base).ok());  // and once out it does not come back
+        }
+    }
 }
 
 TEST_CASE("faults: finished bases without a planet, and one given up (#769, #770)", "[sim][faults]") {

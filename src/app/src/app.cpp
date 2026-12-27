@@ -4616,8 +4616,15 @@ Expected<BuildScreenParts, std::string> load_build_screen(Session& session, std:
 
 }  // namespace
 
-// Sends the queue as edited on the build screen, unless nothing changed; false when it was refused.
-bool store_build_edits(Session& session, const ui::BuildScreen& screen) {
+// The E string that says why the build screen's queue was refused: the ship notice of the click, for anything else the
+// original's general "cannot do that".
+static std::size_t queue_refusal_text(sim::CommandRefusal why) {
+    return why == sim::CommandRefusal::no_free_ship ? 0x21A : 0x1B0;
+}
+
+// Sends the queue as edited on the build screen, unless nothing changed; false when it was refused, and the screen says
+// why (#1712).
+bool store_build_edits(Session& session, ui::BuildScreen& screen) {
     const sim::SetBuildQueue order = screen.editor().command();
     const save::Colony& colony = session.save->colonies[order.colony];
     constexpr std::size_t kAutobuildByte = 0x129;
@@ -4625,7 +4632,13 @@ bool store_build_edits(Session& session, const ui::BuildScreen& screen) {
         std::ranges::equal(order.items, std::span{colony.queue}.first(order.items.size()))) {
         return true;
     }
-    return issue_command(session, sim::Command{.player = session.viewer, .order = order}).ok();
+    const sim::CommandResult r = issue_command(session, sim::Command{.player = session.viewer, .order = order});
+    if (!r.ok()) {
+        OPENMOO2_LOG_WARN("app", "the build screen's queue was not applied ({}): {}", sim::to_string(r.refusal),
+                          r.message);
+        screen.tell_refused(queue_refusal_text(r.refusal));
+    }
+    return r.ok();
 }
 
 // Shows the game's queue on the screen again.
@@ -4664,8 +4677,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
         }
         OPENMOO2_LOG_WARN("app", "the build screen's queue was not applied ({}): {}", sim::to_string(r.refusal),
                           r.message);
-        // The ship notice of the click; any other refusal shows the original's general "cannot do that" notice.
-        return r.refusal == sim::CommandRefusal::no_free_ship ? 0x21A : 0x1B0;
+        return queue_refusal_text(r.refusal);
     };
     auto buy = [&session](std::uint16_t c) { return buy_flow(session, c); };
     auto other = [&session](std::uint16_t from, bool forward) -> ui::Transition {
