@@ -924,24 +924,26 @@ void council_session_effect(Ctx& c, const CouncilEffect& x) {
     row.insert(row.end(), x.v.begin(), x.v.end());
     c.effect("council", std::move(row));
     const auto& v = x.v;
+    // The original names the elected empire first, but it is the person who refuses the ruling and so ends it all.
+    constexpr auto kBy = Diplomacy::EndedBy::second;
     switch (x.kind) {
         case CouncilEffectKind::relation_event:
             with_diplomacy(c, [&v](Diplomacy& d) { d.relation_event(v[0], v[1], v[2], v[3]); });
             break;
         case CouncilEffectKind::end_trade:
-            with_diplomacy(c, [&v](Diplomacy& d) { d.end_trade(v[0], v[1]); });
+            with_diplomacy(c, [&v](Diplomacy& d) { d.end_trade(v[0], v[1], kBy); });
             break;
         case CouncilEffectKind::end_research:
-            with_diplomacy(c, [&v](Diplomacy& d) { d.end_research(v[0], v[1]); });
+            with_diplomacy(c, [&v](Diplomacy& d) { d.end_research(v[0], v[1], kBy); });
             break;
         case CouncilEffectKind::end_tribute:
-            with_diplomacy(c, [&v](Diplomacy& d) { d.end_tribute(v[0], v[1]); });
+            with_diplomacy(c, [&v](Diplomacy& d) { d.end_tribute(v[0], v[1], kBy); });
             break;
         case CouncilEffectKind::break_treaty:
-            with_diplomacy(c, [&v](Diplomacy& d) { d.break_treaty(v[0], v[1]); });
+            with_diplomacy(c, [&v](Diplomacy& d) { d.break_treaty(v[0], v[1], kBy); });
             break;
         case CouncilEffectKind::declare_war:
-            with_diplomacy(c, [&v](Diplomacy& d) { d.declare_war(v[0], v[1]); });
+            with_diplomacy(c, [&v](Diplomacy& d) { d.declare_war(v[0], v[1], kBy); });
             break;
         case CouncilEffectKind::star_handover:
             c.ts.stars.w8_of(v[0], kStarHandover, v[1], 0xFF);

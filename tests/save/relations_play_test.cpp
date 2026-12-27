@@ -123,6 +123,9 @@ public:
             INFO("turn " << turn_ << ": " << report.error);
             REQUIRE(report.ok);
             look("the turn");
+            if (t().council.session <= sim::council_in_session) {  // a refused ruling takes all requests back
+                still_there("the turn");
+            }
             if (chance(12)) {
                 save_and_load();
             }
@@ -182,6 +185,88 @@ private:
         REQUIRE(back.has_value());
         game_ = std::move(*back);
         load();
+    }
+
+    // A request of a computer empire that waits for a person's answer.
+    struct Waiting {
+        int empire = 0, person = 0, message = 0;
+    };
+
+    // Whether the request can be asked as things stand, told anew from what each message says, not from the program.
+    bool can_be_asked(sim::TurnState& s, const Waiting& w) {
+        const sim::RecordTable& pl = s.players;
+        const auto gone = [&](int e) { return e < 0 || e >= s.num_players || pl.u8(e, dip::kElim) != 0; };
+        if (gone(w.empire) || gone(w.person)) {
+            return false;
+        }
+        const int treaty = pl.u8_of(w.person, dip::kTreaty, w.empire);
+        const bool war = treaty >= kFirstWar;
+        const int third = pl.i8_of(w.empire, 0x787, w.person), wanted = pl.u8_of(w.empire, 0x7AF, w.person);
+        switch (w.message) {
+            case 0x53:
+            case 0x54:
+            case 0x55:
+                return war;
+            case 0x56:
+                return treaty == 2 && !gone(third) && pl.u8_of(w.empire, dip::kTreaty, third) >= kFirstWar &&
+                       pl.u8_of(w.person, dip::kTreaty, third) < kFirstWar;
+            case 0x61:
+                return treaty == 0 || treaty == 3;
+            case 0x62:
+                return treaty == 1;
+            case 0x63:
+                return !war && pl.u8_of(w.person, dip::kTrade, w.empire) == 0;
+            case 0x64:
+                return !war && pl.u8_of(w.person, dip::kResearch, w.empire) == 0;
+            case 0x65:
+                return !war && pl.u8(w.person, dip::kAppState + wanted) == kKnown &&
+                       pl.u8(w.empire, dip::kAppState + wanted) != kKnown;
+            case 0x7D:
+                return !war;
+            default:
+                return !war && has_goods(s, w.person, w.empire);
+        }
+    }
+
+    // Whether `giver` has something of what is written down for `taker`.
+    bool has_goods(sim::TurnState& s, int giver, int taker) {
+        const sim::RecordTable& pl = s.players;
+        if (pl.u8_of(giver, 0x75F, taker) != 0) {
+            return true;
+        }
+        if (const int tech = pl.u8_of(giver, 0x767, taker); tech != 0) {
+            return pl.u8(giver, dip::kAppState + tech) == kKnown;
+        }
+        if (pl.i16_of(giver, 0x777, taker) != 0) {
+            return static_cast<std::int32_t>(pl.u32(giver, dip::kTreasury)) > 0;
+        }
+        const auto systems = sim::systems_to_hand_over(s, rules_, giver, taker);
+        return std::ranges::find(systems, pl.i16_of(giver, 0x7B7, taker)) != systems.end();
+    }
+
+    // Writes down the requests that can be asked now ...
+    void note_requests(sim::TurnState& s) {
+        waiting_.clear();
+        for (int e = 0; e < s.num_players; ++e) {
+            for (int p = 0; p < s.num_players; ++p) {
+                const Waiting w{.empire = e, .person = p, .message = s.players.u8_of(e, kMessage, p)};
+                if (e != p && sim::is_proposal_message(w.message) && can_be_asked(s, w)) {
+                    waiting_.push_back(w);
+                }
+            }
+        }
+    }
+    // ... and finds one that is gone although it still can be asked. `answered`: that one is gone for a good reason.
+    void still_there(const std::string& after, std::pair<int, int> answered = {-1, -1}) {
+        for (const Waiting& w : waiting_) {
+            if (std::pair{w.empire, w.person} != answered) {
+                need(t().players.u8_of(w.empire, kMessage, w.person) != 0 || !can_be_asked(t(), w), after, [&] {
+                    return std::format("the valid request {:#x} of empire {} to {} is gone", w.message, w.empire,
+                                       w.person);
+                });
+            }
+        }
+        waiting_.clear();
     }
 
     // Brings into one turn what a game spreads over many: computer players who have long not spoken do so soon, some
@@ -250,6 +335,11 @@ private:
                 }
             }
         };
+        h.after_step = [this](sim::TurnState& s, const sim::StepRun& run) {
+            if (run.step == sim::kStepDiplomacyAiMessages) {
+                note_requests(s);
+            }
+        };
         h.council_vote = [this](const sim::CouncilState&, const sim::CouncilRules&) {
             return sim::CouncilPlan{.vote = pick(3), .answer = 1};
         };
@@ -259,7 +349,9 @@ private:
     // One person's part of the turn: every message is answered, then some talks.
     void sit_down(int me) {
         if (plan_.people > 1) {
+            note_requests(t());
             sim::take_seat(t(), rules_, static_cast<sim::PlayerId>(me));
+            still_there(std::format("empire {} sat down", me));
         }
         for (int k = 0; k < 40; ++k) {
             const auto message = sim::next_empire_message(t(), static_cast<sim::PlayerId>(me));
@@ -295,11 +387,18 @@ private:
                  [&] { return std::format("empire {} does not know technology {}", giver, tech); });
             need(tribute != 0 || tech != 0 || sum <= std::max<std::int64_t>(money(giver), 0), name,
                  [&] { return std::format("empire {} has {} of {} BC", giver, money(giver), sum); });
+            if (tribute == 0 && tech == 0 && sum == 0) {
+                need(has_goods(t(), giver, taker), name,
+                     [&] { return std::format("empire {} may not hand over the system asked for", giver); });
+            }
         }
         need(!question || (treaty >= kFirstWar) == (message >= 0x53 && message <= 0x55), name,
              [&] { return std::format("the request does not fit treaty {}", treaty); });
+        bool taken = false;
+        note_requests(t());
         if (!question) {
-            order(me, sim::ReadReport{.kind = sim::ReadReport::Kind::message, .number = narrow(empire)}, empire, name);
+            taken = order(me, sim::ReadReport{.kind = sim::ReadReport::Kind::message, .number = narrow(empire)}, empire,
+                          name);
         } else {
             sim::AnswerEmpire a{.empire = narrow(empire), .accept = !chance(3)};
             if (message == 0x65 && a.accept) {
@@ -309,11 +408,14 @@ private:
                 a.take =
                     list.empty() ? std::uint16_t{0} : list[static_cast<std::size_t>(pick(narrow_size(list.size())))];
             }
-            order(me, a, empire, name);
+            taken = order(me, a, empire, name);
         }
         ++answers_;
-        if (t().players.u8_of(empire, kMessage, me) == message) {
-            t().players.w8_of(empire, kMessage, me, 0);  // refused, or the next one is the same: not for ever
+        still_there(name, {empire, me});
+        const bool left = t().players.u8_of(empire, kMessage, me) != 0;
+        need(taken && !left, name, [] { return std::string{"the answer is refused, the window would come for ever"}; });
+        if (left) {
+            t().players.w8_of(empire, kMessage, me, 0);  // the test itself goes on
         }
     }
 
@@ -393,9 +495,9 @@ private:
         }
     }
 
-    // Gives an order; money may only change hands by it.
+    // Gives an order; money may only change hands by it. False = the rules refuse it.
     template <typename Order>
-    void order(int me, const Order& what, int other, const std::string& name) {
+    bool order(int me, const Order& what, int other, const std::string& name) {
         std::int64_t before = 0, after = 0;
         for (int p = 0; p < t().num_players; ++p) {
             before += money(p);
@@ -404,12 +506,14 @@ private:
         if (person(other)) {
             command.consent = !chance(3);
         }
-        orders_ += sim::apply_command(t(), rules_, command).ok() ? 1 : 0;
+        const bool taken = sim::apply_command(t(), rules_, command).ok();
+        orders_ += taken ? 1 : 0;
         for (int p = 0; p < t().num_players; ++p) {
             after += money(p);
         }
         need(after <= before, name, [&] { return std::format("{} BC out of nothing", after - before); });
         look(name);
+        return taken;
     }
 
     // Everything that lies between two empires.
@@ -470,6 +574,7 @@ private:
     save::SaveFile game_{};
     std::unique_ptr<sim::TurnState> state_{};
     std::vector<int> opinions_{};
+    std::vector<Waiting> waiting_{};
     std::vector<std::string> faults_{};
     int turn_ = 0, answers_ = 0, orders_ = 0;
 };
