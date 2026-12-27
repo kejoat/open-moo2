@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "openmoo2/core/monitor_settings.hpp"
+#include "openmoo2/render/geometry.hpp"
 
 namespace openmoo2::render {
 
@@ -32,7 +33,7 @@ public:
     // The budget lets a screen with 24 pictures a second pass, whose pictures are 41.7 ms apart (#1277).
     explicit MonitorWatchdog(std::int64_t budget_us = 45'000, int window = 90, int warmup = 60) noexcept
         : budget_us_(budget_us), window_(window), warmup_(warmup) {}
-    // Starts over (other values, other size). `cheap` = the cheap form is drawn already.
+    // Starts over (other values, a smaller window: ReducedLook). `cheap` = the cheap form is drawn already.
     void reset(bool cheap) noexcept;
     // Intervals above 250 ms (a turn's work, a minimised window) do not count.
     Action feed(std::int64_t frame_us) noexcept;
@@ -47,6 +48,23 @@ private:
     std::int64_t sum_us_ = 0;
     std::int64_t last_mean_us_ = 0;
     bool cheap_ = false;
+};
+
+// When a look that was reduced for a slow card is worth another try: the window has at most three quarters of the
+// pixels it had then, and has kept its size for a second (nobody drags its edge).
+class ReducedLook {
+public:
+    static constexpr std::int64_t kStillMs = 1000;
+    // The look was reduced in a window of this size.
+    void start(Size window) noexcept;
+    void clear() noexcept { at_ = {}; }
+    // Asked before every picture; true = try the whole look again.
+    [[nodiscard]] bool smaller_now(Size window, std::int64_t now_ms) noexcept;
+
+private:
+    Size at_{};  // empty = nothing is reduced
+    Size seen_{};
+    std::int64_t since_ms_ = 0;  // how long the window has had that size
 };
 
 }  // namespace openmoo2::render
