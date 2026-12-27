@@ -137,7 +137,7 @@ GalaxySettings make_galaxy_settings(const NewGameSettings& s, const std::vector<
     g.difficulty = s.drawn_difficulty();
     g.rich_neighbour_any = s.drawn_for.has_value();
     g.shape_as_high = s.drawn_for.has_value();
-    g.more_monsters_apart = s.drawn_for.has_value();
+    g.monsters_as_before = s.drawn_for.has_value();
     g.tech = s.tech_level;
     g.races = traits;
     g.races.resize(s.players);

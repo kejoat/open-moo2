@@ -660,10 +660,13 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "kann."},
     {"fix.galaxy.generator_quirks", F, false, true, "Faults of the galaxy generator", "Fehler des Galaxiegenerators",
      "1.31: the world that should feed one home can lie near another, full galaxies lose the wrong planet, and "
-     "monsters stand closer together on larger maps. Fix: all three are right. New galaxies become different.",
+     "monsters stand closer together on larger maps. Fix: all three are right. There are as many monsters as before, "
+     "but as far apart as the map allows; a wide galaxy or one with more stars has more of them. New galaxies become "
+     "different.",
      "1.31: Die Welt, die eine Heimat ernähren soll, kann bei einer anderen liegen, volle Galaxien verlieren den "
-     "falschen Planeten, und auf größeren Karten stehen Monster dichter. Behoben: Alle drei stimmen. Neue Galaxien "
-     "werden anders."},
+     "falschen Planeten, und auf größeren Karten stehen Monster dichter. Behoben: Alle drei stimmen. Es gibt so viele "
+     "Monster wie sonst, aber so weit auseinander, wie die Karte es zulässt; eine breite Galaxie oder eine mit mehr "
+     "Sternen hat mehr davon. Neue Galaxien werden anders."},
     {"fix.galaxy.home_planet_minimum", F, false, true, "Guaranteed planets in home systems",
      "Garantierte Planeten in Heimatsystemen",
      "1.31: the game tries at most three times to add a planet to a home system, so there can be fewer than two. Fix: "
@@ -1317,10 +1320,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "vier oder fünf."},
     {"opt.galaxy.abundant_space_monsters", O, false, true, "Space monsters in abundance",
      "Weltraummonster im Überfluss",
-     "1.31: the difficulty gives the chance of a space monster at a system. Option: about one system in three is "
-     "guarded, on the highest difficulty every second one. Every home keeps a neighbour to settle.",
-     "1.31: Die Schwierigkeit bestimmt die Chance auf ein Weltraummonster je System. Option: Etwa jedes dritte System "
-     "ist bewacht, auf der höchsten Schwierigkeit jedes zweite. Jede Heimat behält einen Nachbarn zum Besiedeln."},
+     "1.31: size and difficulty decide how many space monsters there are. Option: three to four times as many, but "
+     "never at more than half of the systems. Every home keeps a neighbour to settle.",
+     "1.31: Größe und Schwierigkeit bestimmen, wie viele Weltraummonster es gibt. Option: drei- bis viermal so viele, "
+     "aber nie in mehr als der Hälfte der Systeme. Jede Heimat behält einen Nachbarn zum Besiedeln."},
     {"opt.galaxy.abundant_specials", O, false, true, "Special finds in abundance", "Besondere Funde im Überfluss",
      "1.31: about one system in three holds something special. Option: about nine in ten.",
      "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa neun von zehn."},
@@ -1342,10 +1345,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: chance decides how many planets a star has. Option: about two thirds as many.",
      "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: etwa zwei Drittel davon."},
     {"opt.galaxy.fewer_space_monsters", O, false, true, "Fewer space monsters", "Weniger Weltraummonster",
-     "1.31: the difficulty gives the chance of a space monster at a system. Option: more than half of them are left. "
-     "Orion keeps its guardian.",
-     "1.31: Die Schwierigkeit bestimmt die Chance auf ein Weltraummonster je System. Option: Gut die Hälfte bleibt "
-     "übrig. Orion behält seinen Wächter."},
+     "1.31: size and difficulty decide how many space monsters there are. Option: more than half as many. Orion keeps "
+     "its guardian.",
+     "1.31: Größe und Schwierigkeit bestimmen, wie viele Weltraummonster es gibt. Option: gut halb so viele. Orion "
+     "behält seinen Wächter."},
     {"opt.galaxy.fewer_specials", O, false, true, "Fewer special finds", "Weniger besondere Funde",
      "1.31: about one system in three holds something special. Option: about one in six.",
      "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa jedes sechste."},
@@ -1375,10 +1378,8 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: chance decides how many planets a star has. Option: about 60 % more.",
      "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: etwa 60 % mehr."},
     {"opt.galaxy.lots_of_space_monsters", O, false, true, "Lots of space monsters", "Viele Weltraummonster",
-     "1.31: the difficulty gives the chance of a space monster at a system. Option: three times that chance, and they "
-     "stand closer together. About one system in four is guarded.",
-     "1.31: Die Schwierigkeit bestimmt die Chance auf ein Weltraummonster je System. Option: die dreifache Chance, und "
-     "sie stehen dichter. Etwa jedes vierte System ist bewacht."},
+     "1.31: size and difficulty decide how many space monsters there are. Option: two and a half times as many.",
+     "1.31: Größe und Schwierigkeit bestimmen, wie viele Weltraummonster es gibt. Option: zweieinhalbmal so viele."},
     {"opt.galaxy.lots_of_specials", O, false, true, "Lots of special finds", "Viele besondere Funde",
      "1.31: about one system in three holds something special. Option: about three in four.",
      "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa drei von vier."},
@@ -1386,10 +1387,8 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: chance decides how many planets a star has. Option: about a third more.",
      "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: etwa ein Drittel mehr."},
     {"opt.galaxy.more_space_monsters", O, false, true, "More space monsters", "Mehr Weltraummonster",
-     "1.31: the difficulty gives the chance of a space monster at a system. Option: twice that chance, and they stand "
-     "closer together. About one system in six is guarded.",
-     "1.31: Die Schwierigkeit bestimmt die Chance auf ein Weltraummonster je System. Option: die doppelte Chance, und "
-     "sie stehen dichter. Etwa jedes sechste System ist bewacht."},
+     "1.31: size and difficulty decide how many space monsters there are. Option: nearly twice as many.",
+     "1.31: Größe und Schwierigkeit bestimmen, wie viele Weltraummonster es gibt. Option: knapp doppelt so viele."},
     {"opt.galaxy.more_specials", O, false, true, "More special finds", "Mehr besondere Funde",
      "1.31: about one system in three holds something special. Option: about three in five.",
      "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa drei von fünf."},
@@ -1429,10 +1428,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: etwa halb so viele. Jedes Heimatsystem hat "
      "mindestens zwei."},
     {"opt.galaxy.rare_space_monsters", O, false, true, "Space monsters rare", "Weltraummonster selten",
-     "1.31: the difficulty gives the chance of a space monster at a system. Option: about a third of them is left. "
-     "Orion keeps its guardian.",
-     "1.31: Die Schwierigkeit bestimmt die Chance auf ein Weltraummonster je System. Option: Etwa ein Drittel bleibt "
-     "übrig. Orion behält seinen Wächter."},
+     "1.31: size and difficulty decide how many space monsters there are. Option: about a third as many. Orion keeps "
+     "its guardian.",
+     "1.31: Größe und Schwierigkeit bestimmen, wie viele Weltraummonster es gibt. Option: etwa ein Drittel davon. "
+     "Orion behält seinen Wächter."},
     {"opt.galaxy.rare_specials", O, false, true, "Special finds rare", "Besondere Funde selten",
      "1.31: about one system in three holds something special. Option: about one in nine.",
      "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa jedes neunte."},
@@ -1498,10 +1497,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: etwa 40 % davon. Jedes Heimatsystem hat "
      "mindestens zwei."},
     {"opt.galaxy.very_rare_space_monsters", O, false, true, "Space monsters very rare", "Weltraummonster sehr selten",
-     "1.31: the difficulty gives the chance of a space monster at a system. Option: about one of seven of them is "
-     "left. Orion keeps its guardian.",
-     "1.31: Die Schwierigkeit bestimmt die Chance auf ein Weltraummonster je System. Option: Etwa eines von sieben "
-     "bleibt übrig. Orion behält seinen Wächter."},
+     "1.31: size and difficulty decide how many space monsters there are. Option: about one of seven. Orion keeps its "
+     "guardian.",
+     "1.31: Größe und Schwierigkeit bestimmen, wie viele Weltraummonster es gibt. Option: etwa eines von sieben. Orion "
+     "behält seinen Wächter."},
     {"opt.galaxy.very_rare_specials", O, false, true, "Special finds very rare", "Besondere Funde sehr selten",
      "1.31: about one system in three holds something special. Option: about one in thirty.",
      "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa jedes dreißigste."},

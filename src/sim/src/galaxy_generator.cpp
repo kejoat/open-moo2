@@ -108,14 +108,8 @@ constexpr Steps kPlanetRows{-8, -5, -3, 0, 3, 6, 9};
 constexpr Steps kMoreBodies{0, 0, 0, 0, 0, 0, 1};
 // Of 100 systems, how many more (or fewer) than usual hold nothing special.
 constexpr Steps kNothingSpecial{33, 25, 18, 0, -24, -38, -54};
-// Fewer space monsters: of 100 that are placed as usual so many stay. More: the chance of one in percent of the usual
-// one (at most kMostMonsterChance), into how many parts the area is cut that they keep between them, and the most of
-// them in percent of the usual most.
-constexpr Steps kMonstersStay{15, 35, 60, 100, 100, 100, 100};
-constexpr Steps kMonsterChance{100, 100, 100, 100, 200, 300, 450};
-constexpr Steps kMonstersCloser{1, 1, 1, 1, 2, 4, 8};
-constexpr Steps kMonstersMost{100, 100, 100, 100, 200, 250, 300};
-constexpr int kMostMonsterChance = 50;
+// Space monsters in percent of the number the original gives a galaxy of that size and difficulty (#1696, #1760).
+constexpr Steps kMonsterPercent{15, 35, 60, 100, 175, 250, 400};
 
 // How much wider a shape is than the original's map of the same area, and as much lower, in the order of GalaxyShape:
 // 1.27, 1.82, 2.48 and 3.87 : 1. Its square is how many more stars the shape has. `columns`: the pixels the map has in
@@ -1386,13 +1380,9 @@ private:
         if (rnd(100) > none_limit) {
             pick_special(s, true, 0);
         }
-        int chance = R.monster_chance.at(cfg_.difficulty);
-        if (more_monsters()) {
-            const int raised = chance * at_step(kMonsterChance, cfg_.options.space_monsters) / 100;
-            chance = std::max(chance, std::min(raised, kMostMonsterChance));
-        } else if (cfg_.options.space_monsters > 0) {
-            chance *= 3;
-        }
+        // "More" as it was until 2026-12-27: three times the chance.
+        const int chance = R.monster_chance.at(cfg_.difficulty) *
+                           (cfg_.options.space_monsters == 1 && cfg_.monsters_as_before ? 3 : 1);
         if (rnd(100) - 1 < chance && !cfg_.options.no_space_monsters) {
             ++monster_count_;
         }
@@ -3267,27 +3257,18 @@ private:
         }
     }
 
-    // More space monsters than usual, by the numbers of today (GalaxySettings::more_monsters_apart).
-    [[nodiscard]] bool more_monsters() const {
-        return cfg_.options.space_monsters > 0 && !(cfg_.more_monsters_apart && cfg_.options.space_monsters == 1);
-    }
-
-    // Marks up to `monster_count_` free stars, spread apart, as guarded.
-    void place_monsters() {
+    // The number of the monsters is worked out first and then each gets a place (#1760): with the repair of the
+    // generator's faults and with every step but the usual one. Else they are placed as the original does it.
+    [[nodiscard]] bool number_first() const {
         const int step = cfg_.options.space_monsters;
-        const bool closer = more_monsters();
-        const int most = static_cast<int>(R.monster_max) * (closer ? at_step(kMonstersMost, step) : 100) / 100;
-        const int n = std::min(monster_count_, most);
-        if (n <= 0) {
-            return;
-        }
-        // The map's diagonal in pixels is compared with distances in galaxy units: on a larger map the monsters keep
-        // a smaller part of it between them. Fix: in units, which leaves room for two or three of them. So the steps
-        // with more monsters keep to the pixels, else they would add hardly any.
-        const bool units = cfg_.options.fix_generator_quirks && !closer;
-        const std::int64_t wide = units ? dims_.even_x : px(dims_.even_x);
-        const std::int64_t high = units ? dims_.even_y : px(dims_.even_y);
-        const std::int64_t far = (wide * wide + high * high) / (closer ? at_step(kMonstersCloser, step) : 1);
+        return step == 0 ? cfg_.options.fix_generator_quirks && !cfg_.monsters_as_before
+                         : step != 1 || !cfg_.monsters_as_before;
+    }
+    [[nodiscard]] bool more_monsters() const { return cfg_.options.space_monsters > 0 && number_first(); }
+
+    // 1 for the stars a monster can guard: a planet or other body, no home, no colony, not Orion, no world with food
+    // that an empire needs.
+    std::vector<int> stars_to_guard() const {
         std::vector<int> free(uz(star_total_), 0);
         for (int s = 0; s < star_total_; ++s) {
             if (sget(s, S_SPECIAL) == SPECIAL_ORION || is_food_world(s)) {
@@ -3298,6 +3279,49 @@ private:
             }
             free[uz(s)] = 1;
         }
+        return free;
+    }
+
+    // A home would lose the last neighbour it is promised.
+    bool needed_open(int s) const {
+        return (open_promise() && last_neighbour(s)) || (rich_and_open() && last_strong_neighbour(s));
+    }
+
+    void set_guard(int s) {
+        sset(s, S_SAVED_SPECIAL, sget(s, S_SPECIAL));
+        sset(s, S_SPECIAL, SPECIAL_MONSTER);
+        OPENMOO2_LOG_TRACE("sim", "galaxy: monster at star {}", s);
+    }
+
+    // Space monsters: as the original places them, or the number first.
+    void place_monsters() {
+        if (number_first()) {
+            spread_monsters(monster_number());
+        } else {
+            place_as_original(std::min(monster_count_, static_cast<int>(R.monster_max)), true);
+        }
+    }
+
+    // The original's way: up to n monsters, each at a star drawn until one is far enough from the others. The distance
+    // is the map's diagonal over the root of twice the monsters that stand. Without `keep` it only counts how many find
+    // a place, which is the number of monsters the original gives such a galaxy.
+    int place_as_original(int n, bool keep) {
+        if (n <= 0) {
+            return 0;
+        }
+        // The map's diagonal in pixels is compared with distances in galaxy units, so on a larger map the monsters keep
+        // a smaller part of it between them. In the maps of before the repair took units for both, which leaves room
+        // for one or two of them (#1760). A count takes the scale of the size, so that a map with more stars, and the
+        // dense cluster, have room for as many as the original's.
+        const bool units = keep && cfg_.options.fix_generator_quirks;
+        const std::int64_t scale = keep ? scale_ : R.size.at(cfg_.size)[5];
+        const auto side = [&](int extent) {
+            return units ? extent : static_cast<int>(c_div(static_cast<std::int64_t>(extent) * 10, scale));
+        };
+        const std::int64_t wide = side(dims_.even_x);
+        const std::int64_t high = side(dims_.even_y);
+        const std::int64_t far = wide * wide + high * high;
+        std::vector<int> free = stars_to_guard();
         std::vector<int> placed;
         for (int k = 0; k < n; ++k) {
             const std::int64_t min_d =
@@ -3309,19 +3333,9 @@ private:
                 if (s < 0) {
                     break;  // no star left to pick (the model would fail)
                 }
-                bool ok = true;
-                for (const int q : placed) {
-                    if (dist2(s, q) < min_d) {
-                        ok = false;
-                        break;
-                    }
-                }
-                if (ok && open_promise() && last_neighbour(s)) {
-                    ok = false;  // the only planet near a home that can be settled stays open
-                }
-                if (ok && rich_and_open() && last_strong_neighbour(s)) {
-                    ok = false;  // and so does the strong one
-                }
+                // The only planet near a home that can be settled stays open, and so does the strong one.
+                const bool ok = std::ranges::none_of(placed, [&](int q) { return dist2(s, q) < min_d; }) &&
+                                !(keep && needed_open(s));
                 if (ok) {
                     chosen = s;
                     break;
@@ -3335,19 +3349,95 @@ private:
                 OPENMOO2_LOG_TRACE("sim", "galaxy: {} of {} monsters placed, no star far enough", placed.size(), n);
                 break;
             }
-            sset(chosen, S_SAVED_SPECIAL, sget(chosen, S_SPECIAL));
-            sset(chosen, S_SPECIAL, SPECIAL_MONSTER);
+            if (keep) {
+                set_guard(chosen);
+            }
             free[uz(chosen)] = 0;
             placed.push_back(chosen);
-            OPENMOO2_LOG_TRACE("sim", "galaxy: monster at star {}", chosen);
         }
-        // Fewer monsters: some of them leave again. Only this makes fewer of them everywhere, because the distance
-        // between them leaves out most of those that were rolled.
-        for (const int s : placed) {
-            if (step < 0 && rnd(100) > at_step(kMonstersStay, step)) {
-                sset(s, S_SPECIAL, sget(s, S_SAVED_SPECIAL));
-                sset(s, S_SAVED_SPECIAL, 0);
+        return static_cast<int>(placed.size());
+    }
+
+    // How many monsters the galaxy gets: the original's number for its size and difficulty, times the step, times the
+    // stars against the original's. Each hundred percent is a number of its own, rolled for as many stars as the
+    // original has and counted as the original does it: so a small galaxy, which often has none, still gets some with
+    // "abundant". Never more than half of the systems a monster could guard.
+    int monster_number() {
+        if (cfg_.options.no_space_monsters) {
+            return 0;
+        }
+        const int usual = R.size.at(cfg_.size)[0];
+        int with_bodies = 0;
+        for (int s = 1; s < star_total_; ++s) {
+            with_bodies += cls(s) != BLACK_HOLE && !empty(s) ? 1 : 0;
+        }
+        const auto roll = [&] {
+            int rolled = 0;
+            const int rolls = (with_bodies * usual + rnd(star_total_) - 1) / star_total_;
+            for (int k = 0; k < rolls; ++k) {
+                rolled += rnd(100) - 1 < R.monster_chance.at(cfg_.difficulty) ? 1 : 0;
             }
+            return rolled;
+        };
+        int wanted = 0;
+        int percent = at_step(kMonsterPercent, cfg_.options.space_monsters) * star_total_ / usual;
+        for (bool first = true; percent > 0; percent -= 100, first = false) {
+            const int rolled = first && star_total_ == usual ? monster_count_ : roll();
+            const int found = place_as_original(std::min(rolled, static_cast<int>(R.monster_max)), false);
+            for (int k = 0; k < found; ++k) {
+                wanted += percent >= 100 || rnd(100) <= percent ? 1 : 0;
+            }
+        }
+        const std::vector<int> free = stars_to_guard();
+        return std::min(wanted, (static_cast<int>(std::ranges::count(free, 1)) + 1) / 2);
+    }
+
+    // Gives n monsters their places as far apart as the map allows: it begins with the distance two of them should
+    // have, now in galaxy units, and lowers it until all have found a star. The stars are tried in three shuffled
+    // orders.
+    void spread_monsters(int n) {
+        if (n <= 0) {
+            return;
+        }
+        const std::vector<int> free = stars_to_guard();
+        std::vector<int> stars;
+        for (int s = 0; s < star_total_; ++s) {
+            if (free[uz(s)] != 0) {
+                stars.push_back(s);
+            }
+        }
+        if (stars.empty()) {
+            return;
+        }
+        std::array<std::vector<int>, 3> orders;
+        for (std::vector<int>& order : orders) {
+            order = stars;
+            shuffle_list(order);
+        }
+        std::int64_t apart = (static_cast<std::int64_t>(dims_.even_x) * dims_.even_x +
+                              static_cast<std::int64_t>(dims_.even_y) * dims_.even_y) /
+                             2;
+        for (;;) {
+            for (const std::vector<int>& order : orders) {
+                std::vector<int> placed;
+                for (const int s : order) {
+                    if (static_cast<int>(placed.size()) < n &&
+                        std::ranges::none_of(placed, [&](int q) { return dist2(s, q) < apart; }) && !needed_open(s)) {
+                        set_guard(s);
+                        placed.push_back(s);
+                    }
+                }
+                if (static_cast<int>(placed.size()) >= n || apart == 0) {
+                    OPENMOO2_LOG_TRACE("sim", "galaxy: {} of {} monsters placed, {} squared units apart", placed.size(),
+                                       n, apart);
+                    return;
+                }
+                for (const int s : placed) {
+                    sset(s, S_SPECIAL, sget(s, S_SAVED_SPECIAL));
+                    sset(s, S_SAVED_SPECIAL, 0);
+                }
+            }
+            apart = apart < 900 ? 0 : apart * 85 / 100;  // below a parsec the distance no longer counts
         }
     }
 

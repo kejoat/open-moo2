@@ -39,15 +39,36 @@ same random draws.
 (All ids start with `opt.galaxy.`.) The words and the numbers of stars are the owner's (2026-12-27, #1693 to #1698), the factors behind the words were chosen by counting, below.
 The ids that existed before keep their step: `fewer_` and `more_` for planets and special finds with the same numbers, the three numbers of stars, the shapes.
 
-**Space monsters** (#1696). In the original the monsters keep a distance from each other that is worked out in pixels of the map. The repair `fix.galaxy.generator_quirks`
-works it out in galaxy units, and then only one or two of them have room in any galaxy, whatever was rolled: 1.1 on average, 1.5 in the hugest galaxy on the
-highest difficulty, against 3.1 and 7.5 without the repair. So:
+**Space monsters** (#1696, #1760, decision S166). The original rolls a chance for each system and then places the monsters one by one, each at a star that is far enough from
+the others; whoever finds none is left out. The distance is worked out in pixels of the map. The repair `fix.galaxy.generator_quirks` took galaxy units until 2026-12-27, and then only one
+or two monsters had room, whatever was rolled. Now **the number comes first** (`monster_number`), then each monster gets a place (`spread_monsters`), with the repair and with every step but
+"normal":
 
-- **Fewer:** everything is rolled and placed as usual, then each monster stays with a chance of 60, 35 or 15 %. A smaller chance at the start would hardly show.
-- **More:** the chance for each system is 2, 3 or 4.5 times the usual one, at most 50 %; the distance is worked out in pixels, also with the repair, and its square is a
-  half, a quarter or an eighth; at most 40, 50 or 60 monsters. Until 2026-12-27 "more" was three times the chance with the usual distance, which gave 2.4 monster ships instead
-  of 2.1 with the repair. A campaign's map with a fixed seed still gets that (`GalaxySettings::more_monsters_apart`), so it stays the map it was.
-- **"Normal"** is untouched: with the original's rules the original's monsters, with the recommended rules the few of today.
+- **The number** is the original's: it is rolled and counted by the original's own way of placing (`place_as_original`), without keeping the places. So it has the original's mean and
+  spread for each size and difficulty.
+- **More or fewer stars, wide shapes:** the number grows and falls with the stars. Each hundred percent is a number of its own, rolled for as many stars as the size has in the original.
+- **The steps** are 15, 35, 60, 100, 175, 250 and 400 % of that number, in every size and on every difficulty; "abundant" is three to four times as many in the end, because no more than half of the systems a
+  monster could guard get one.
+- **The places:** as far apart as the map allows. It begins with the distance two monsters should have, in galaxy units, and lowers it by 8 % of its length each time until all have found a star;
+  three shuffled orders of the stars are tried each time. The last neighbour a home is promised, its strong neighbour and its world with food are never taken.
+- **Without the repair** and with "normal" (rules "None", Classic) nothing of this happens: the original to the byte. A campaign's map with a fixed seed gets its monsters as until
+  2026-12-27 (`GalaxySettings::monsters_as_before`), also with "more", so it stays the map it was.
+
+Mean number of monsters without Orion's guardian, 1000 galaxies each, 2 to 8 players, lowest and highest difficulty:
+
+| | small | medium | large | huge |
+|---|---|---|---|---|
+| original (without the repair) | 0.6, 1.0 | 1.6, 3.4 | 2.4, 5.6 | 3.1, 7.5 |
+| with the repair until 2026-12-27 | 0.6, 1.0 | 0.9, 1.3 | 1.2, 1.4 | 1.3, 1.5 |
+| with the repair now | 0.6, 1.0 | 1.6, 3.4 | 2.3, 5.6 | 3.1, 7.5 |
+| their mean distance (parsecs): original, now, on the highest difficulty | 15.7, 14.8 | 12.8, 14.4 | 11.6, 14.6 | 12.4, 17.5 |
+| more | 1.1, 1.7 | 2.8, 5.9 | 4.1, 9.8 | 5.5, 12.9 |
+| lots | 1.6, 2.4 | 3.9, 7.9 | 5.9, 13.2 | 7.9, 17.6 |
+| abundant | 2.4, 3.4 | 6.0, 9.8 | 9.4, 16.5 | 12.4, 22.8 |
+| half the stars | 0.3, 0.4 | 0.6, 1.0 | 1.2, 2.6 | 1.6, 3.7 |
+| 3 times the stars | 2.1, 3.7 | 4.8, 11.6 | 7.3, 17.5 | 9.4, 22.8 |
+| 32:9 | 2.4, 4.7 | 4.9, 11.7 | 7.4, 17.6 | 9.5, 23.1 |
+
 - With `no_space_monsters` the other row is **idle** (`sim::galaxy_setting_idle`, #1697): dimmed, shows "normal", cannot be changed. The chosen step stays in the list of the
   enabled ids beside the switch and counts again when the switch is off. Until 2026-12-27 "none" was a step of the monsters.
 
@@ -90,13 +111,13 @@ home" are the systems within 6 parsecs that can be settled at once.
 
 | Step | Planets: bodies | planets | open near a home | Finds | systems with a wormhole | Monster ships | guarded | open near a home |
 |---|---|---|---|---|---|---|---|---|
-| very rare | 44 | 34 | 2.1 | 2.9 | 0.6 | 1.2 | 3.8 % | 3.4 |
-| rare | 58 | 41 | 2.5 | 5.0 | 2.1 | 1.4 | 4.5 % | 3.4 |
-| fewer | 75 | 50 | 2.7 | 6.7 | 3.5 | 1.7 | 5.3 % | 3.3 |
-| normal | 116 | 73 | 3.3 | 11.0 | 6.9 | 2.1 | 6.6 % | 3.3 |
-| more | 157 | 95 | 3.7 | 16.6 | 11.5 | 6.3 | 16.6 % | 3.0 |
-| lots | 184 | 110 | 3.9 | 19.9 | 12.6 | 9.1 | 23.5 % | 2.8 |
-| abundant | 212 | 125 | 3.9 | 23.9 | 10.1 | 12.6 | 31.8 % | 2.6 |
+| very rare | 44 | 34 | 2.1 | 4.3 | 0.6 | 1.4 | 4.4 % | 3.4 |
+| rare | 58 | 41 | 2.4 | 6.4 | 2.1 | 1.9 | 5.7 % | 3.3 |
+| fewer | 75 | 51 | 2.7 | 8.0 | 3.5 | 2.6 | 7.3 % | 3.3 |
+| normal | 116 | 73 | 3.2 | 12.1 | 6.9 | 3.6 | 9.8 % | 3.2 |
+| more | 157 | 96 | 3.6 | 17.4 | 11.4 | 5.6 | 14.6 % | 3.1 |
+| lots | 184 | 111 | 3.7 | 20.6 | 12.2 | 7.4 | 18.9 % | 3.0 |
+| abundant | 212 | 126 | 3.8 | 24.4 | 9.6 | 10.3 | 25.7 % | 2.8 |
 
 - **What a home is promised** holds with these steps whatever repairs are on, also with none ("scarce" steps: fewer stars, planets rare or very rare, more monsters;
   `scarce()` in `galaxy_generator.cpp`): a neighbour within 4 parsecs that nobody guards and no black hole cuts off, a planet with food within 6 parsecs, with "Stronger neighbour
@@ -104,7 +125,7 @@ home" are the systems within 6 parsecs that can be settled at once.
   promises. Before 2026-12-27, evening, that was so with the repairs only; without them up to one home of five had no open neighbour with monsters in abundance. In a corner of the map the
   neighbour may stand a little closer to another star than usual.
 - "Normal" and all other steps leave these things to the original's steps and the repairs, as before.
-- On the highest difficulty "abundant" guards 39 % (small) to 50 % (huge) of the systems: the most there is.
+- On the highest difficulty "abundant" guards 18 % (small) to 35 % (huge) of the systems, with three times the stars 39 %: the most there is.
 - Wormholes end at 4, 8, 12 or 16 systems by size, as in the original, and need a system without another find: so "abundant" has a few less than "lots".
 - Even with planets in abundance the limit of 250 bodies besides gas giants, which is what the table of the colonies holds, is reached in the hugest galaxies only.
 
