@@ -30,9 +30,12 @@ inline constexpr std::size_t kDifficulties = 5;
 // The largest galaxy of the original in galaxy units, and the scales its whole map can have.
 inline constexpr std::int32_t kOriginalWidth = 1518, kOriginalHeight = 1200;
 inline constexpr std::int32_t kLeastMapScale = 10, kOriginalMapScale = 30;
-// The same with a larger star table than the original's (#163): 1.8 times the sides, and the widest 32:9 galaxy with
-// 254 stars has 5220 x 1347 at scale 104 (#1430).
-inline constexpr std::int32_t kLargerWidth = 5400, kLargerHeight = 2160, kLargerMapScale = 107;
+// The same with a larger star table than the original's (#163). Without a mod the largest are 4584 x 1600 and 3672 x
+// 2040 at scale 91, and 5220 x 1347 at scale 104 among those made until 2026-12-27 (#1430, #1683). The rest is for mods
+// with few stars on a large map, whose wide galaxies are higher than before.
+inline constexpr std::int32_t kLargerWidth = 5800, kLargerHeight = 2320, kLargerMapScale = 115;
+// The limits until 2026-12-27: the programs of that time refuse a larger galaxy (the section SIZE of a Remake save).
+inline constexpr std::int32_t kEarlierWidth = 5400, kEarlierHeight = 2160, kEarlierMapScale = 107;
 // Whether a galaxy of this size can stand in a save with the original's tables (save::read_galaxy_block): the
 // original's four scales and those of the steps with more stars. Any other needs a larger star table (#1430).
 [[nodiscard]] constexpr bool fits_original_tables(int width, int height, int scale) noexcept {
@@ -43,6 +46,10 @@ inline constexpr std::int32_t kLargerWidth = 5400, kLargerHeight = 2160, kLarger
 // The same for a save with a larger star table.
 [[nodiscard]] constexpr bool fits_larger_tables(int width, int height, int scale) noexcept {
     return scale >= kLeastMapScale && scale <= kLargerMapScale && width <= kLargerWidth && height <= kLargerHeight;
+}
+// Whether a program of before the higher limits takes a galaxy of this size.
+[[nodiscard]] constexpr bool fits_earlier_limits(int width, int height, int scale) noexcept {
+    return width <= kEarlierWidth && height <= kEarlierHeight && scale <= kEarlierMapScale;
 }
 
 struct GalaxyRules {

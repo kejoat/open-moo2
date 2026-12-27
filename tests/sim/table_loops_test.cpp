@@ -211,7 +211,7 @@ TEST_CASE("galaxy generator: a map that no save can hold is refused with the tab
     auto rules = sim::GalaxyRules::from_rule_file(file);
     REQUIRE(rules.has_value());
     // A table with such a map is refused when it is read (#1468); the generator does not rely on that.
-    const int width = GENERATE(5401, 32'767, 100'000);  // of the smallest map
+    const int width = GENERATE(5801, 32'767, 100'000);  // of the smallest map
     rules->size.at(0).at(3) = width;
     numbers(file, "galaxy.size").at(3) = width;
     CHECK_FALSE(sim::GalaxyRules::from_rule_file(file).has_value());
@@ -224,7 +224,7 @@ TEST_CASE("galaxy generator: a map that no save can hold is refused with the tab
     REQUIRE_FALSE(g.has_value());
     INFO(g.error());
     CHECK(g.error().find("galaxy.size") != std::string::npos);
-    CHECK(g.error().find("at most 5400 x 2160") != std::string::npos);
+    CHECK(g.error().find("at most 5800 x 2320") != std::string::npos);
 }
 
 TEST_CASE("new game rules: changed picks that no race has are refused (#1261)", "[newgame][rules]") {
