@@ -155,7 +155,7 @@ front again with no further window of the turn to come, so it never covers the c
   is in orbit now, at any star), `stop_fleets` (a new fleet of another empire at a colony or on its way there), `stop_battles`, `stop_diplomacy` (messages and contact), `stop_leaders`, `stop_spies`, `stop_events`,
   `stop_summary` (the turn summary would open; the original's own switches for it decide that).
 - **With `stop_battles` off** (#1443) the windows of the battle step that only tell something (who attacks, the report, a bombing, a ground battle, a film, ships lost without a fight, captured
-  technologies) are read like the windows after a turn; their lines stand in the log. Whom to attack, what to do with a beaten colony, a monster's demand and a battle by hand still stop the run. With
+  technologies) are read like the windows after a turn; their lines stand in the log (of the films only that of a beaten guardian with its reward; the others show what another line tells). Whom to attack, what to do with a beaten colony, a monster's demand and a battle by hand still stop the run. With
   Tactical Combat on the notice of an attack stops it too, because the player's own battle may follow; the speech of a leader before his attack also stops it while `stop_diplomacy` is on.
 - **The limit**: `run_limit` turns at most (1 to 100, default 20; the settings offer 5 to 100). The turn that reaches it
   is shown as after a single turn.
