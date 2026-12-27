@@ -49,7 +49,7 @@ struct Played {
     std::unique_ptr<ui::TacticalScreen> screen{};
     sim::TacticalState* state = nullptr;
 
-    explicit Played(std::int32_t width, bool with_switches = true) {
+    explicit Played(std::int32_t width, bool with_switches = true, const std::vector<std::string>& rules = {}) {
         const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
         REQUIRE(file.has_value());
         auto run = std::make_unique<ui::TacticalRun>();
@@ -57,6 +57,8 @@ struct Played {
         run->pictures = file->pictures;
         run->combat = &classic().combat;
         run->rules = &classic().tactical;
+        run->options = sim::tactical_options_from(rules);
+        run->moves = std::make_shared<sim::TacticalMoves>();
         run->animations = false;
         run->comforts = with_switches ? &on : nullptr;
         auto panel = std::make_shared<ui::TacticalPanelArt>();
@@ -592,5 +594,86 @@ TEST_CASE("battle windows: the texts have room in English and German (needs MOO2
         const std::string line = (*panel)->texts.name(ui::kDesignNameWeaponPlural + weapon) + " 100/120";
         CAPTURE(weapon, render::text_width(**fonts, style, line));
         CHECK(kNameFrom + render::text_width(**fonts, style, line) <= ui::kTacticalList.x2);
+    }
+}
+
+// Fighters on their way home to a hidden ship of the enemy do not tell its name (#1635).
+TEST_CASE("battle windows: fighters that fly home do not name a hidden carrier", "[ui][tactical]") {
+    Played p(1280);
+    sim::TacticalState& s = *p.state;
+    auto& S = s.combat.ships;
+    auto& K = s.combat.stacks;
+    const int viewer = p.screen->setup().viewer;
+    const int foe = p.foe();
+    REQUIRE(foe > 0);
+    constexpr int kGroup = 5;
+    S.w8(foe, 0, 'Q');
+    S.w8(foe, 1, 0);
+    K.w16(kGroup, sim::mf::weapon, 30);
+    K.w16(kGroup, sim::mf::count, 2);
+    K.w16(kGroup, sim::mf::owner, S.u8(foe, sf::owner));
+    K.w16(kGroup, sim::mf::ship, foe);
+    K.w16(kGroup, sim::mf::target, foe);
+    const auto title = [&](int looks, Language language, int shown) {
+        ui::TacticalPanel panel =
+            ui::tactical_panel(s, nullptr, classic().combat, nullptr, {}, shown, false, {.stack = kGroup});
+        const bool hidden = ui::hide_battle_turn(panel, s, shown, looks, language);
+        CHECK(hidden == (shown == foe && ui::battle_ship_cloaked(s, foe, looks)));
+        return panel.stack.title;
+    };
+    const auto tells = [](const std::string& t) { return t.find('Q') != std::string::npos; };
+    S.w8(foe, sf::cloak_state, 0);
+    CHECK(tells(title(viewer, Language::english, s.current)));
+    S.w8(foe, sf::cloak_state, 4);
+    CHECK(title(viewer, Language::english, s.current) == "Cloaked");
+    CHECK(title(viewer, Language::german, s.current) == "Getarnt");
+    CHECK(title(viewer, Language::german, foe) == "Getarnt");                 // in its own turn, too
+    CHECK(tells(title(S.u8(foe, sf::owner), Language::english, s.current)));  // its owner knows
+    // On the way to another group of the same number there is nothing to hide.
+    K.w8(kGroup, sim::mf::target_is_stack, 1);
+    CHECK(title(viewer, Language::english, s.current) != "Cloaked");
+}
+
+// SCAN and BOARD are for ships, also below missiles (#1628).
+TEST_CASE("battle windows: with SCAN or BOARD lit a click means the ship below the missiles", "[ui][tactical]") {
+    using Kind = sim::TacticalOrder::Kind;
+    for (const std::string& id : {std::string{}, std::string{"fix.combat.modes_hold_fire"}}) {
+        for (const Kind mode : {Kind::scan_mode, Kind::board_mode, Kind::look}) {
+            CAPTURE(id, mode);
+            const bool lit = mode != Kind::look;
+            Played p(640, true, {id});
+            sim::TacticalState& s = *p.state;
+            auto& S = s.combat.ships;
+            auto& K = s.combat.stacks;
+            const int foe = p.foe();
+            REQUIRE(foe > 0);
+            (void)p.screen->order({mode, 20, 20});
+            REQUIRE(s.scan + s.boarding == (lit ? 1 : 0));
+            const int x = s.view_x + 2, y = s.view_y + 2;
+            S.w8(foe, sf::hull_class, 0);
+            S.w8(foe, sf::cloak_state, 0);
+            S.w8(foe, sf::grid_x, x);
+            S.w8(foe, sf::grid_y, y);
+            K.w16(3, sim::mf::weapon, 14);
+            K.w16(3, sim::mf::count, 2);
+            K.w16(3, sim::mf::owner, S.u8(foe, sf::owner));
+            K.w16(3, sim::mf::ship, foe);
+            K.w16(3, sim::mf::target, s.current);
+            K.w16(3, sim::mf::x, x * 20 + 10);
+            K.w16(3, sim::mf::y, y * 20 + 10);
+            s.grid[static_cast<std::size_t>(x) * sim::kTacticalGridH + static_cast<std::size_t>(y)] =
+                static_cast<std::int16_t>(foe);
+            constexpr render::Point kAt{38, 38};
+            constexpr int kScanShip = 13, kBoardShip = 3, kFire = 12;
+            const bool ship = !id.empty() && lit;
+            const int cursor = p.screen->pointer_cursor(kAt);
+            CHECK((cursor == (mode == Kind::scan_mode ? kScanShip : kBoardShip)) == ship);
+            CHECK((cursor == kFire) == !lit);
+            p.send(ui::InputEvent::Type::mouse_down, kAt);
+            const bool fired = std::ranges::any_of(p.screen->run()->moves->list, [](const sim::TacticalMove& m) {
+                return m.kind == sim::TacticalMove::Kind::order && m.order.kind == Kind::fire_stack;
+            });
+            CHECK(fired == !ship);
+        }
     }
 }

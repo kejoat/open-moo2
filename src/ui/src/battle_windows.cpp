@@ -66,11 +66,17 @@ bool battle_ship_cloaked(const sim::TacticalState& state, int ship, int viewer) 
 }
 
 bool hide_battle_turn(TacticalPanel& panel, const sim::TacticalState& state, int shown, int viewer, Language language) {
+    const std::string_view hidden = language == Language::german ? "Getarnt" : "Cloaked";
+    const sim::RecordTable& K = state.combat.stacks;
+    if (const int m = panel.stack.stack; m >= 0 && m < K.count() && K.u8(m, sim::mf::target_is_stack) == 0 &&
+                                         battle_ship_cloaked(state, K.i16(m, sim::mf::target), viewer)) {
+        panel.stack.title = hidden;  // fighters on their way home to it
+    }
     if (!battle_ship_cloaked(state, shown, viewer)) {
         return false;
     }
     panel.left = {};
-    panel.instead = language == Language::german ? "Getarnt" : "Cloaked";
+    panel.instead = hidden;
     panel.lines.clear();
     panel.systems.clear();
     return true;

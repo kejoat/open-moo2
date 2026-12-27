@@ -330,6 +330,14 @@ int TacticalBattle::fire_ship(int i, int dx, int dy, int t, int x, int y, int fl
                     if (kind != 0) {
                         tell_volley();
                         apply_beam_kills();  // the beams fired so far are shown first
+                        if (options_.fighters_own_target && flag != 0 && stacks().i16(t, mf::weapon) == 0) {
+                            // 1.31 lets the fighters start all the same; they get the free record of their target and
+                            // aim at themselves.
+                            OPENMOO2_LOG_DEBUG("sim", "fire: ship {}: stack {} is shot down, slot {} keeps its shots",
+                                               i, t, k);
+                            acted = 1;
+                            break;
+                        }
                     }
                     int more = 1;
                     TacticalShot shot{.weapon = wid, .mods = mods};
@@ -1035,11 +1043,19 @@ int TacticalBattle::turn_cost(int i) const {
     return c_.has_special(i, 0x12) != 0 ? 1 : c_.has_special(i, 0x11) != 0 ? 0 : 2;
 }
 
+// Whether stack k flies at this ship. 1.31 compares only the number, which can be that of another stack as well: then
+// fighters on their way to missiles follow a ship that has nothing to do with them (fix.combat.fighters_own_target).
+bool TacticalBattle::stack_aims_at(int k, int ship) const {
+    const RecordTable& K = stacks();
+    return K.i16(k, mf::weapon) > 0 && K.i16(k, mf::target) == ship &&
+           (!options_.fighters_own_target || K.u8(k, mf::target_is_stack) == 0);
+}
+
 // Moves the stacks aimed at ship i while it flies or turns; returns those that have arrived.
 std::vector<int> TacticalBattle::stacks_follow(int i, int cx, int cy, int base_step) {
     std::vector<int> hit;
     for (int k = 0; k < kTacticalStacks; ++k) {
-        if (stacks().i16(k, mf::weapon) > 0 && stacks().i16(k, mf::target) == i) {
+        if (stack_aims_at(k, i)) {
             const int speed = ships().i16(i, sf::speed);
             int stp = speed != 0 ? base_step * stacks().u8(k, mf::speed) / speed : 5;
             stp = std::max(s16(stp), 2);
@@ -1225,7 +1241,8 @@ int TacticalBattle::move_ship(int i, int x, int y) {
     // for a ship the computer steers it counts only without screen_independent_rules, with it such a ship always looks.
     const bool looks = s_.impact_test == 1 || (options_.screen_independent_rules && computer_plays_);
     if (looks && s_.move_c2 == 0 && s_.step_word != 2) {
-        const Impact r = impact_test(i, ex, ey);
+        // The trial puts back only the stacks that follow the ship; fighters behind those have flown for good in 1.31.
+        const Impact r = options_.fighters_own_target ? try_flight(i, ex, ey) : impact_test(i, ex, ey);
         impact = r.stopped;
         ex = r.x;
         ey = r.y;
@@ -1820,17 +1837,35 @@ void TacticalBattle::take_ship(int t, int x, int y) {
     }
     S.w8(t, sf::retreating, 0);
     S.w8(t, sf::tractor_target, 0xFF);
-    int n = 0;
-    while (n < kTacticalTurnList && s_.turn_list[static_cast<std::size_t>(n)] != -10) {
-        ++n;
+    turn_list_up();
+    s_.taken = s16(s_.taken + 1);
+}
+
+// After a capture the turn order moves up by one, with a done entry in front. Without room for its end mark (198 ships
+// and twelve captures in one turn) the original writes behind the list, over other values of the battle; here the entry
+// of a ship that is done is closed instead, and the ships still to move keep their order.
+void TacticalBattle::turn_list_up() {
+    int last = 0;
+    while (last < kTacticalTurnList && s_.turn_list[static_cast<std::size_t>(last)] != kTurnListEnd) {
+        ++last;
     }
-    // The turn list moves up by one so the taken ship is done for this round.
-    for (int d = n; d >= 0; --d) {
+    if (last + 1 >= kTacticalTurnList) {
+        do {
+            --last;
+        } while (last >= 0 && turn_entry(last) != kTurnListDone);
+        OPENMOO2_LOG_DEBUG("sim", "turn order: full, the done entry {} is closed", last);
+        if (last < 0) {
+            return;  // every ship is still to move: the taken one is not functional and is passed over
+        }
+        --last;
+    }
+    for (int d = last; d >= 0; --d) {
         set_turn_entry(d + 1, turn_entry(d));
     }
-    set_turn_entry(0, -1);
-    s_.turn_ptr = s16(s_.turn_ptr + 1);
-    s_.taken = s16(s_.taken + 1);
+    set_turn_entry(0, kTurnListDone);
+    if (s_.turn_ptr <= last) {
+        s_.turn_ptr = s16(s_.turn_ptr + 1);
+    }
 }
 
 // ---- repairs (0x35e0c, 0x4cfe7, 0x35821) ---------------------------------------------------------------------------
@@ -2129,12 +2164,17 @@ void TacticalBattle::move_stacks(int side) {
             const auto [ox, oy] = center_offsets(tgt);
             const int x = s16(ox + S.u8(tgt, sf::grid_x) * 20);
             const int y = s16(oy + S.u8(tgt, sf::grid_y) * 20);
+            const std::array<int, 3> before{K.i16(k, mf::x), K.i16(k, mf::y), K.i16(k, mf::flight)};
             const int hit = move_missile(k, x, y, K.u8(k, mf::speed)) & 0xFF;
             seen = seen || on_screen(K.i16(k, mf::x) / 20, K.i16(k, mf::y) / 20) != 0;
-            if (x != K.i16(k, mf::x) || y != K.i16(k, mf::y)) {
+            const bool arrives = hit == 1 && (w_kind(K.i16(k, mf::weapon)) != 4 || K.u8(k, mf::state) == 1);
+            // 1.31 waits for ever for fighters that have struck in this turn and stand at their point of aim, beside
+            // the middle of the ship (original-bugs.md L17); nothing about them changes any more.
+            const bool flies = before != std::array<int, 3>{K.i16(k, mf::x), K.i16(k, mf::y), K.i16(k, mf::flight)};
+            if ((x != K.i16(k, mf::x) || y != K.i16(k, mf::y)) && (flies || arrives)) {
                 settled = false;
             }
-            if (hit == 1 && (w_kind(K.i16(k, mf::weapon)) != 4 || K.u8(k, mf::state) == 1)) {
+            if (arrives) {
                 arrived.emplace_back(k, K.i16(k, mf::target));
             }
         }
@@ -2575,7 +2615,7 @@ int TacticalBattle::follow_saved(int i, int cx, int cy, int base, std::vector<Sa
     const int speed = ships().i16(i, sf::speed);
     int hit = 0;
     for (int k = 0; k < kTacticalStacks; ++k) {
-        if (K.i16(k, mf::weapon) > 0 && K.i16(k, mf::target) == i && K.i16(k, mf::ship) != i) {
+        if (stack_aims_at(k, i) && K.i16(k, mf::ship) != i) {
             int stp = speed != 0 ? s16(base * K.u8(k, mf::speed) / speed) : 5;
             stp = std::max(stp, 2);
             auto& sv = saved[static_cast<std::size_t>(k)];
