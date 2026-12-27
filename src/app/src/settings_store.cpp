@@ -81,8 +81,8 @@ std::optional<std::string> read_text(const fs::path& file, std::chrono::millisec
     return text ? std::optional{std::move(*text)} : std::nullopt;
 }
 
-// The file that is written for `file`: what a link names, so that the link stays one (#1582). A link that leads nowhere
-// useful (a circle, a folder that is gone) is itself replaced.
+// The file that is written for `file`: what a link names, so that the link stays one (#1582). A link into a
+// folder that is gone is itself replaced.
 fs::path behind_links(const fs::path& file) {
     constexpr int kMostLinks = 40;  // as many as Linux follows
     fs::path at = file;
@@ -109,8 +109,16 @@ std::string write_text(const fs::path& file, const std::string& text) {
             return std::format("cannot create the folder of '{}': {}", content::to_utf8(file), ec.message());
         }
     }
-    if (const auto problem = openmoo2::replace_file(behind_links(file), bytes_of(text))) {
-        return std::format("'{}': {}", content::to_utf8(file), file_problem_text(*problem, text.size()));
+    const fs::path target = behind_links(file);
+    const fs::file_status before = fs::status(target, ec);
+    if (const auto problem = openmoo2::replace_file(target, bytes_of(text))) {
+        return std::format("'{}': {}", content::to_utf8(target), file_problem_text(*problem, text.size()));
+    }
+    if (target != file && fs::exists(before)) {  // a file elsewhere may be private, or shared with a group
+        fs::permissions(target, before.permissions(), ec);
+        if (ec) {
+            OPENMOO2_LOG_WARN("config", "'{}' does not keep its rights: {}", log::path_str(target), ec.message());
+        }
     }
     return {};
 }

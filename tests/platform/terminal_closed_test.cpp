@@ -14,16 +14,22 @@ using namespace openmoo2;
 
 namespace {
 
-// Sets what SIGHUP does for one test: a run of the tests may ignore it itself.
+// Sets what the signals do for one test, as they stand when the game starts: a run of the tests may ignore SIGHUP, and
+// Catch2 catches SIGTERM.
 class Hangup {
 public:
-    explicit Hangup(void (*handler)(int)) : before_(std::signal(SIGHUP, handler)) {}
-    ~Hangup() { static_cast<void>(std::signal(SIGHUP, before_)); }
+    explicit Hangup(void (*handler)(int))
+        : before_(std::signal(SIGHUP, handler)), term_before_(std::signal(SIGTERM, SIG_DFL)) {}
+    ~Hangup() {
+        static_cast<void>(std::signal(SIGHUP, before_));
+        static_cast<void>(std::signal(SIGTERM, term_before_));
+    }
     Hangup(const Hangup&) = delete;
     Hangup& operator=(const Hangup&) = delete;
 
 private:
     void (*before_)(int);
+    void (*term_before_)(int);
 };
 
 // The game runs, the terminal is closed: how often the main loop is asked by the system to end.

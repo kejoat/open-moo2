@@ -525,8 +525,8 @@ Locations system_locations() {
     const std::string home_text = environment_variable("HOME");
     if (!home_text.empty()) {
         UnixEnvironment env;
-        env.xdg_config_home = environment_variable("XDG_CONFIG_HOME");
-        env.xdg_data_home = environment_variable("XDG_DATA_HOME");
+        env.xdg_config_home = to_utf8(xdg_folder("XDG_CONFIG_HOME"));
+        env.xdg_data_home = to_utf8(xdg_folder("XDG_DATA_HOME"));
         env.wineprefix = environment_variable("WINEPREFIX");
 #if defined(__APPLE__)
         where = unix_locations(fs::path(home_text), env, true);
