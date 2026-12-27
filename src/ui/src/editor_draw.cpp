@@ -364,10 +364,13 @@ void EditorScreen::draw_spot(NativePainter& painter, const Spot& s) {
             heard(painter, look, s.label, s.rect.w - 28);
             break;
         }
-        case Spot::Kind::field:
-            draw_recess(painter, s.rect, s.on ? formats::Vga6{4, 14, 34} : formats::Vga6{2, 7, 2});
+        case Spot::Kind::field: {
+            // Blue is the chosen one; under the light of the keys its green letters could not be read on blue.
+            const bool lit = keys_ && place_->focus == s.id;
+            draw_recess(painter, s.rect, s.on && !lit ? formats::Vga6{4, 14, 34} : formats::Vga6{2, 7, 2});
             painter.text(kBright, {s.rect.x + 3, s.rect.y + 3}, s.label);
             break;
+        }
         case Spot::Kind::text: {
             draw_recess(painter, s.rect, {0, 0, 0});
             const std::string& text = s.id == kTitle ? plan().title : chosen_task()->name;
@@ -382,14 +385,6 @@ void EditorScreen::draw_spot(NativePainter& painter, const Spot& s) {
         case Spot::Kind::area:
         case Spot::Kind::map:
             break;  // the page has drawn them
-    }
-    // The brackets show where the keys are; in a text the cursor does.
-    if (keys_ && place_->focus == s.id && s.kind != Spot::Kind::text && s.kind != Spot::Kind::area) {
-        const std::int32_t out = s.kind == Spot::Kind::button ? 4 : 3;
-        draw_tutorial_mark(painter, art_->marks.get(),
-                           {.kind = TutorialMarkKind::star,
-                            .place = {s.rect.x - out, s.rect.y - out, s.rect.w + 2 * out, s.rect.h + 2 * out}},
-                           static_cast<std::uint32_t>(focus_ticks_));
     }
 }
 
