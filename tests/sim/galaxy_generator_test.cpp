@@ -12,12 +12,14 @@
 #include <fstream>
 #include <set>
 #include <string>
+#include <string_view>
 #include <tuple>
 
 #include "../test_tmp.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/new_game.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -454,6 +456,7 @@ TEST_CASE("fix.galaxy.home_planet_minimum: every home system gets at least 2 pla
     o.home_planet_minimum = true;
     int deficient = 0;
     int same = 0;
+    int least = 99;
     for (std::uint32_t seed = 1; seed <= 150; ++seed) {
         const std::uint8_t size = static_cast<std::uint8_t>(seed % 4);
         const std::uint8_t players = size == 0 ? 2 : 5;
@@ -461,11 +464,21 @@ TEST_CASE("fix.galaxy.home_planet_minimum: every home system gets at least 2 pla
         const auto on = make(seed, o, size, players);
         CHECK(min_planets(on) >= 2);
         deficient += min_planets(off) < 2 ? 1 : 0;
+        least = std::min(least, min_planets(off));
         // A top-up happens during the home step; later steps may still add planets, so only some galaxies differ.
         same += (on.planets.size() == off.planets.size() && on.home_planets == off.home_planets) ? 1 : 0;
     }
     CHECK(deficient > 0);  // the 1.31 rule does leave a home system below 2 planets: the option, not the seed, fixes it
     CHECK(same > 0);       // and the rule leaves galaxies alone where the 1.31 attempts already reach 2
+    // The number that the texts of the two options for home systems name (#1486).
+    CHECK(least == 1);
+    for (const std::string_view id : {"opt.galaxy.five_planet_homes", "opt.galaxy.richer_home_systems"}) {
+        INFO(id);
+        const sim::RuleOptionDef* def = sim::find_rule_option(sim::rule_option_registry(), id);
+        REQUIRE(def != nullptr);
+        CHECK(def->help_en.find("can end with only 1 planet.") != std::string_view::npos);
+        CHECK(def->help_de.find("kann am Ende nur 1 Planeten haben.") != std::string_view::npos);
+    }
 }
 
 // ---- generator fixes (#239): off = the original's slips, on = what was meant
