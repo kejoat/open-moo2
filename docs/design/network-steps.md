@@ -1,6 +1,6 @@
 # Network play: what our turn needs now, the steps, the first playable one (issue #23)
 
-Status 2026-12-27: **a plan; steps 0 (#1460) and 1 (#1567, [`player-copy.md`](player-copy.md)) are built, which need no network.** What is decided stands in [`network-play.md`](network-play.md) (S16, S46 to S48, S50 to S53, S66, S96 to S98) and is not
+Status 2026-12-27: **a plan; steps 0 (#1460), 1 (#1567, [`player-copy.md`](player-copy.md)) and 2 (#1722, [`one-door.md`](one-door.md)) are built, which need no network.** What is decided stands in [`network-play.md`](network-play.md) (S16, S46 to S48, S50 to S53, S66, S96 to S98) and is not
 repeated or changed here. This page fills the gap between those decisions and the first line of code. Everything not marked "decided" is a proposal until the owner has said yes.
 It was made on 2026-12-24 by reading the code (commit 70d4a337b); rows 1, 2, 3 and 9 of section 2 were checked again on 2026-12-27. Remake only: Classic keeps the notice it shows today.
 
@@ -140,7 +140,7 @@ S = up to a day, M = a few days, L = a week or more of agent work. Each one is o
 |---|---|---|---|---|
 | 0 | **The turn knows no chair:** rows 1, 2 and 3 of section 2; a build number beside the version. **Done** (#938, #939, #940, #943, #999, #1460) | hotseat is fair, recordings and saves are ready; useful without any network | M | nothing |
 | 1 | **The player's copy** with its list of fields and its tests | proof that nobody sees more than he may; hotseat and scripts can use it. **Done** (#1567) | M | 0 |
-| 2 | **One door**, two programs' worth of session inside one program, no network | a hotseat game played through copies and messages ends in the same bytes | M to L | 1 |
+| 2 | **One door**, two programs' worth of session inside one program, no network | a hotseat game played through copies and messages ends in the same bytes. **Done** (#1722) | M to L | 1 |
 | 3 | **Messages:** sizes, numbers, the compared list, reader tested with random data; module `net` with the two interfaces of S52 | everything that can be tested without a line is tested | M | 2 |
 | 4 | **Trial of the library** (S66): fixed version, security check, report to the owner; two programs on one computer, with artificial loss and delay | the owner says yes or no; no line of the game depends on it yet | M | nothing, beside 0 to 3 |
 | 5 | **First playable:** host and join by address and code word, one after the other, battles calculated, coming back | two people play a whole game | M | 3, 4 |
@@ -153,10 +153,10 @@ S = up to a day, M = a few days, L = a week or more of agent work. Each one is o
 | 12 | **The project's server:** list of open games, then games it calculates itself | strangers find each other; no player has to stay online | L | 10, 11 |
 | 13 | Mods and campaigns in the compared list | S51 is whole | S | 3, the common file of the sister plans |
 
-**Order:** 0 and 1 are done. 2 and 3 one after the other, 4 beside them. After 5 two agents can work at once: 6 and 9 (live), 8, 10 and 11 (different times), so that neither kind waits for the other (S47). 7 before anything goes to players.
+**Order:** 0 to 2 are done. 3 is next, 4 beside it. After 5 two agents can work at once: 6 and 9 (live), 8, 10 and 11 (different times), so that neither kind waits for the other (S47). 7 before anything goes to players.
 Network play stays behind the game and its faults (S16: low priority).
 
-**The next line of code** is the one door of step 2. Its first customer is the audience, because the copy cannot fill its menu ([`player-copy.md`](player-copy.md), "What the copy cannot do").
+**The next line of code** is the reader of the messages of step 3: `app/door.hpp` has them as values, they need bytes, largest sizes and a test with random data.
 
 ## 7. The first playable step (5)
 
@@ -191,15 +191,11 @@ row 9 names what still depends on who is first.
 
 **1. The player's copy.** Done: [`player-copy.md`](player-copy.md) has the rules, what still can be read from a copy, what a copy cannot do, and the tests.
 
-**2. One door.** Texts have to become numbers on the way: the news are finished sentences today (`Session::pending_news`), the host's list `sim::NewsItem` has the numbers. Sitting down has to be taken apart into what changes the game (`begin_seat`) and what shows the map
-(`take_seat` builds a map only to see whether it can). *Tests:* section 7, 1 and 2; every window after a turn at a guest (the cases of `seat_windows_data_test.cpp`).
-What step 1 leaves to this step ([`player-copy.md`](player-copy.md)):
-- **Numbers of his own for each person.** Planets, colonies and ships keep their numbers in the copy, and the gaps tell how many bodies an unexplored star has and about how many ships and colonies there are. The computer that decides keeps
-  one list for each person: his number for every record he knows, given in the order in which he learned of them and never used again for another one. The copy, the orders, the answers, the messages and the reports go through that list;
-  a number that is not in it is refused like one that does not exist. The list is saved with the game, so that he finds the same numbers when he comes back. *Tests:* twin games with one body, ship or colony more that he does not know
-  give the same copy byte for byte; every kind of order there and back; a freed place taken by a stranger's ship.
-- **Each order is tried on the copy first.** What the copy refuses is refused with its answer, because "belongs to somebody else" says that there is something.
-- **What the copy cannot make** comes with the answers as numbers: the lists of a talk with a computer player, the news about others, the warning of the invaders.
+**2. One door.** Done: [`one-door.md`](one-door.md) has the messages, the numbers of his own for each person, what is checked, what is not there yet, and the tests. Corrected on the way:
+- "A number is never used again for another one" does not work: the tables have a fixed number of places, and in a long game one sees more ships than that. A number is given out again, but not in the same turn.
+- Not every order can be tried on the copy first. Demands, gifts, exchanges and the answer to a request depend on what the other side thinks; there he gets only the code of a refusal.
+- The free places for new ships that the turn keeps for him tell about how many ships there are in all. The copy has only as many as one order needs.
+- What step 5 has to do besides: the ground battle's film, the windows of a turn's questions at the guest, the numbers of the news in the save, `fix.economy.job_memory` on in every network game. Step 6 must raise the number of free places in the copy, because a guest then gives many orders before a new copy comes.
 
 **6. At the same time.** Decided (S98): before the game the group chooses between all at once, which is preset, and one after the other. The owner marks and the current player are no longer in the common game while people play, only in each copy. Two want the same (a leader, a free planet): who comes first at the host gets it, the other one is told in his next answer. Orders of one player change the others' copies only at the
 turn's end, except what they would see at once in hotseat today; so nobody gains by waiting. The host compares the guest's check number at every TURN: a difference is logged, the host's copy counts, and in tests it is a
