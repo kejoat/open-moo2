@@ -341,3 +341,33 @@ TEST_CASE("information screen: the keys of the curves are the Remake's (#1560)",
         CHECK(walk.stack.finished());
     }
 }
+
+TEST_CASE("information screen: the Remake's income line reads like the lines below and cuts nothing (#1890)",
+          "[ui][info]") {
+    render::FontSet fonts;
+    for (auto& face : fonts.faces) {
+        face.advance.fill(5);
+    }
+    // What the line takes, from the line's left edge: the amount's last column and the word's first and last one.
+    const auto checked = [&fonts](std::int32_t income, std::string_view suffix) {
+        const ui::IncomeLine line = ui::income_line(fonts, income, suffix, ',');
+        render::TextStyle style;
+        style.font = 2;
+        style.hspace = line.hspace == 0 ? style.hspace : line.hspace;
+        const std::int32_t amount_end = ui::kIncomeAmountAt + render::text_width(fonts, style, line.amount);
+        const std::int32_t wide = render::text_width(fonts, style, line.word);
+        CAPTURE(income, line.amount, line.word, line.hspace, line.word_middle);
+        CHECK(line.word_middle - wide / 2 >= amount_end);
+        CHECK(line.word_middle + wide / 2 <= ui::kIncomeLineEnd);
+        return line;
+    };
+    CHECK(checked(0, " BC INCOME").amount == "  0 BC");  // the number stands where a percentage's does
+    CHECK(checked(10, " BC INCOME").amount == " 10 BC");
+    CHECK(checked(10, " BC INCOME").word == "INCOME");
+    CHECK(checked(10, " BC INCOME").word_middle == 108);  // as the names below
+    CHECK(checked(32767, " BC INCOME").amount == "32,767 BC");
+    CHECK(checked(-32768, " BC INCOME").amount == "-32,768 BC");
+    // A long word of a language: first closer letters, then thousands, then without the unit; the word stays whole.
+    CHECK(checked(32767, " BC EINKOMMENSTEUER").word == "EINKOMMENSTEUER");
+    CHECK(checked(32767, " BC ABCDEFGHIJKLMNOPQ").amount.starts_with("32k"));
+}

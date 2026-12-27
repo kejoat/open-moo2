@@ -4003,6 +4003,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
     }
     auto screen = std::make_unique<ui::InfoScreen>(std::move(view), std::move(*art));
     screen->set_all_traits(rule_option_on(session, "fix.ui.race_traits_all"));
+    if (session.program_is_remake()) {
+        screen->set_income_in_column();  // Classic keeps the original's line
+    }
     screen->set_keep(keep);
     // The original asks for the colony, but the end of the information screen writes "back to the map" over it (#1013).
     const bool to_colony = rule_option_on(session, "fix.ui.message_to_colony");
