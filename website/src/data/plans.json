@@ -112,6 +112,7 @@
 {"theme": "rules", "issues": [1699], "en": "If you like: choose how much distance lowers the chance to hit, in five steps", "de": "Auf Wunsch: in fünf Stufen wählen, wie stark die Entfernung die Trefferchance senkt"},
 {"theme": "mods", "issues": [1682], "en": "German race choice: softer letters and shorter words on the buttons", "de": "Deutsche Wahl des Volkes: weichere Schrift und kürzere Wörter auf den Knöpfen"},
 {"theme": "empires", "issues": [1683], "en": "Wide galaxies: the stars reach nearer to the top and bottom edge", "de": "Breite Galaxien: Die Sterne reichen näher an den oberen und unteren Rand"},
-{"theme": "campaign", "issues": [1713], "en": "The list of campaigns shows a check number, so that two players can compare their files", "de": "Die Liste der Kampagnen zeigt eine Prüfzahl, damit zwei ihre Dateien vergleichen können"}
+{"theme": "campaign", "issues": [1713], "en": "The list of campaigns shows a check number, so that two players can compare their files", "de": "Die Liste der Kampagnen zeigt eine Prüfzahl, damit zwei ihre Dateien vergleichen können"},
+{"theme": "screen", "issues": [1892], "en": "Wide windows: more buttons in the lower bar of the galaxy map", "de": "Breite Fenster: mehr Knöpfe in der unteren Leiste der Galaxiekarte"}
 ]
 }
