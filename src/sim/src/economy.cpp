@@ -80,13 +80,13 @@ int Economy::colony_officer(int c) const {
     return lid;
 }
 
-// Level by experience (+0x24), 0..5; leader 66 never gets the famous bonus.
+// Level by experience (+0x24), 0..5; one leader never gets the famous bonus.
 int Economy::officer_level(int leader) const {
     bool famous = false;
-    if (leader != 66) {
+    if (leader != r_.no_famous_leader) {
         famous = s_.players.u8(s_.leaders.i8(leader, 0x3A), pFamous) != 0;
     }
-    return std::min(leader_level(s_.leaders.u16(leader, 0x24), famous), 5);
+    return leader_level(r_, s_.leaders.u16(leader, 0x24), famous);
 }
 
 // Production factor in quarters (4 = no penalty) for a pop of `race` on the colony's planet.

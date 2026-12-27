@@ -31,6 +31,12 @@ Expected<EconomyRules, std::string> EconomyRules::from_rule_file(const RuleFile&
     OPENMOO2_TRY(row(f, "economy.integration_rate", r.integration_rate, 0, 1000));
     OPENMOO2_TRY(row(f, "economy.ground_force_base", r.ground_force_base, 0, 1000));
     OPENMOO2_TRY(row(f, "economy.buy_rate", r.buy_rate, 0, 1000));
+    // Checked by LeaderRules as well.
+    OPENMOO2_TRY(row(f, "leaders.level_start", r.level_start, 0, 32767));
+    OPENMOO2_TRY(scalar(f, "leaders.hero_value_a", r.hero_value_a, 0, 10000));
+    OPENMOO2_TRY(scalar(f, "leaders.hero_value_b", r.hero_value_b, 0, 10000));
+    OPENMOO2_TRY(scalar(f, "leaders.hero_divisor", r.hero_divisor, 1, 1000));
+    OPENMOO2_TRY(scalar(f, "leaders.no_famous_leader", r.no_famous_leader, 0, 66));
     OPENMOO2_LOG_TRACE("sim", "economy rules read");
     return r;
 }
