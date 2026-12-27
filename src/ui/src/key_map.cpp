@@ -47,7 +47,7 @@ constexpr std::array<ScreenLetters, 11> kScreenLetters{{
     {"races", "ardi", "races screen", "Völkerseite"},
     {"colony", "bal", "colony", "Kolonie"},
     {"build", "erdb", "build screen", "Bauliste"},
-    {"ship-design", "lbmosa12345", "ship design", "Schiffsentwurf"},
+    {"ship-design", "lbmosa12345+-", "ship design", "Schiffsentwurf"},
     {"tactical", "coasbrwdtz", "battle", "Kampf"},
 }};
 

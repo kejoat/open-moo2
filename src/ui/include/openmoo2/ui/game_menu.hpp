@@ -282,10 +282,8 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     void press_lost() override { pressed_ = false; }
-    // The original's box is one field over the whole screen with the key Escape.
-    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::own : KeyUse::nothing;
-    }
+    // The original's box is one field over the whole screen with the key Escape; the function keys close it, too.
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return one_field_key(key, true); }
     Transition tick() override;
     void draw(Surface& surface) override;
     // A second reason: its box follows when this one is closed.

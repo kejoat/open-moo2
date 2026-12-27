@@ -249,13 +249,16 @@ public:
     enum class KeyUse : std::uint8_t { own, click, nothing };
     [[nodiscard]] virtual KeyUse original_key_use(const InputEvent& /*key*/) const { return KeyUse::own; }
     // The same for a box that is one field over the whole screen with the key Escape: letters do nothing (#1397).
-    [[nodiscard]] static KeyUse one_field_key(const InputEvent& key) noexcept {
-        return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::own : KeyUse::nothing;
+    // `functions`: F1 to F10 close it, too. In the original they give the open screen a value that is no field, so what
+    // waits for anything goes on; that was tried window by window (docs/re/input-fields.md, #1560).
+    [[nodiscard]] static KeyUse one_field_key(const InputEvent& key, bool functions = false) noexcept {
+        const bool own = key.key == Key::escape || (functions && key.key == Key::function);
+        return key.key == Key::enter ? KeyUse::click : own ? KeyUse::own : KeyUse::nothing;
     }
     // The same for a screen of the original whose fields have these keys (small letters, digits, signs): no other key
-    // reaches it, neither the cursor and page keys nor Tab or a letter of the Remake's. The function keys pass.
-    [[nodiscard]] static KeyUse original_letters(const InputEvent& key, std::string_view letters,
-                                                 bool escape = true) noexcept {
+    // reaches it, neither the cursor and page keys nor Tab or a letter of the Remake's. `functions`: F1 to F10.
+    [[nodiscard]] static KeyUse original_letters(const InputEvent& key, std::string_view letters, bool escape = true,
+                                                 KeyUse functions = KeyUse::own) noexcept {
         switch (key.key) {
             case Key::enter:
                 return KeyUse::click;
@@ -268,7 +271,7 @@ public:
                            ? KeyUse::own
                            : KeyUse::nothing;
             case Key::function:
-                return KeyUse::own;
+                return functions;
             default:
                 return KeyUse::nothing;
         }
