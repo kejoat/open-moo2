@@ -17,7 +17,7 @@
   "note.build_ok": "Jetzt stehen sie in der Liste. Drücke OK, dann beginnt die Arbeit.",
   "note.build_first": "Über den Frachtern steht etwas, das nie fertig wird. Drücke YES, dann verschwindet es.",
   "step.build.1": "Dein Planet baut noch nichts. Drücke unten COLONIES, die Liste deiner Kolonien.",
-  "note.job": "Klicke jetzt in die Reihe der Forschung. Sie steigt von 9 auf 14 Punkte; ein Mikroskop steht für zehn. Dafür wird langsamer gebaut. Die Bauern bleiben: Sie erzeugen gerade genug Nahrung.",
+  "note.job": "Klicke jetzt in die Reihe der Forschung. Sie steigt von 9 auf 14 Punkte; ein Mikroskop steht für zehn. Dafür wird langsamer gebaut. Die Farmer bleiben: Sie erzeugen gerade genug Nahrung.",
   "note.people_map": "Als Nächstes teilst du deine Leute neu ein. Drücke unten COLONIES, die Liste deiner Kolonien.",
   "step.people.1": "Jeder arbeitet in einer von drei Reihen: Nahrung, Industrie, Forschung. Klicke den markierten Arbeiter an; er hängt dann am Zeiger.",
   "note.scout_ship": "Das ist dein Späher. Klicke ihn an: Nur ein gewähltes Schiff kann fliegen.",
@@ -76,5 +76,5 @@
   "ship.sentry": "Wache 1",
   "ship.picket": "Wache 2",
   "end.title": "Hier endet die Einführung",
-  "end.text": "Du hast Leute eingeteilt, Forschung gewählt, eine Kolonie gegründet, ein Reich getroffen und einen Kampf gewonnen. Daraus besteht jedes Spiel. Meist gewinnst du es, wenn du alle anderen besiegst oder der Rat dich zum Herrscher wählt.\n\nBeginne jetzt mit NEUES SPIEL dein eigenes. Stell es dort klein ein, mit drei Reichen wie hier. Willst du die Kämpfe selbst führen, schalte TACTICAL COMBAT ein. Ein Rechtsklick erklärt das meiste, F1 zeigt die Tasten."
+  "end.text": "Du hast Leute eingeteilt, Forschung gewählt, eine Kolonie gegründet, ein Reich getroffen und einen Kampf gewonnen. Daraus besteht jedes Spiel. Meist gewinnst du es, wenn du alle anderen besiegst oder der Rat dich zum Herrscher wählt.\n\nBeginne jetzt mit NEUES SPIEL ein eigenes Spiel. Stell es klein ein, mit drei Reichen wie hier. Willst du die Kämpfe selbst führen, schalte TACTICAL COMBAT ein. Ein Rechtsklick erklärt das meiste, F1 zeigt die Tasten."
 }
