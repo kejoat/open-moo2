@@ -60,8 +60,8 @@ public:
             }
         }
         look_at_start();
-        guided_ = first_ != nullptr && !first_->guide.empty() && first_->guide.only_marked &&
-                  !campaign::asks_anything(package_->campaign);
+        guided_ = first_ != nullptr && first_id_ == run_.station && !first_->guide.empty() &&
+                  first_->guide.only_marked && !campaign::asks_anything(package_->campaign);
     }
 
     // The first window, or the campaign itself.
@@ -154,8 +154,10 @@ private:
         }
         run_ = campaign::start_run(*package_, level_, seed_, choices_);
         settled_ = campaign::settled(package_, run_);
-        const campaign::Station* station = settled_->campaign.station(run_.station);
-        first_ = station != nullptr && station->kind == campaign::StationKind::map ? &station->map : nullptr;
+        // Of several maps that may follow a story the first one stands for all.
+        const std::vector<const campaign::Station*> maps = campaign::first_maps(settled_->campaign, run_.station);
+        first_ = maps.empty() ? nullptr : &maps.front()->map;
+        first_id_ = maps.empty() ? std::string{} : maps.front()->id;
     }
 
     [[nodiscard]] bool shown(Step step) const {
@@ -393,7 +395,7 @@ private:
     }
     // Whether the number of empires on the first map is the chosen one.
     [[nodiscard]] bool first_size_counts() const {
-        const campaign::Station* station = c().station(run_.station);
+        const campaign::Station* station = c().station(first_id_);
         return station != nullptr && station->map.others == campaign::kOthersAsChosen;
     }
 
@@ -523,7 +525,7 @@ private:
         if (!data) {
             return Unexpected<std::string>{data.error()};
         }
-        const std::uint32_t seed = first_ != nullptr ? campaign::map_seed(run_, *now.station(run_.station)) : run_.seed;
+        const std::uint32_t seed = first_ != nullptr ? campaign::map_seed(run_, *now.station(first_id_)) : run_.seed;
         const std::size_t at = static_cast<std::size_t>(now.race) * content::kRulerNamesPerRace +
                                (seed >> 7U) % content::kRulerNamesPerRace;
         return at < data->ruler_names.size() ? data->ruler_names[at] : std::string{};
@@ -590,7 +592,8 @@ private:
     campaign::Choices choices_;
     campaign::Run run_{};                                 // with the answers so far
     std::shared_ptr<const campaign::Package> settled_{};  // the campaign with them
-    const campaign::Map* first_ = nullptr;                // its first map
+    const campaign::Map* first_ = nullptr;                // its first map ...
+    std::string first_id_{};                              // ... and the station it stands at
     // The guide of the first map leads through windows in which nothing is open (the tutorial): it lets only the marked
     // place react and says why, so they look as always.
     bool guided_ = false;

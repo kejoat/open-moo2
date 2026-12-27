@@ -285,9 +285,9 @@ std::vector<std::string> later_maps(const campaign::Package& package, const camp
         if (at->map.seed && at->id != run.station) {
             out.push_back(at->id);
         }
-        for (const campaign::Link& link : at->map.links) {
-            if (seen.insert(link.to).second) {
-                open.push_back(link.to);
+        for (const campaign::Way& way : campaign::ways_of(*at)) {
+            if (seen.emplace(way.to).second) {
+                open.emplace_back(way.to);
             }
         }
     }
@@ -410,6 +410,29 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
     return ui::Transition::restart(std::move(*map)).fading(true, true);
 }
 
+// The player wants to leave at a choice: between two maps there is nothing to save.
+ui::Transition ask_to_leave(Session& session) {
+    auto art = session.assets ? ui::load_confirm_box_art(*session.assets)
+                              : Unexpected<std::string>{std::string{"no data folder is open"}};
+    auto fonts = session.assets ? session.assets->fonts() : Unexpected<std::string>{std::string{"no fonts"}};
+    if (!art || !fonts) {
+        return leave_campaign(session);
+    }
+    const std::string text =
+        editor_test_runs(session) || session.editor_test
+            ? campaign_words(session, "Do you want to end the test and go back to the editor?",
+                             "Willst du den Test beenden und zum Editor zurück?")
+            : campaign_words(session,
+                             "Do you want to leave the campaign? What you decide here is only saved with the next map.",
+                             "Willst du die Kampagne verlassen? Was du hier entscheidest, wird erst mit der nächsten "
+                             "Karte gespeichert.");
+    auto question = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, render::utf8_to_font_text(text), nullptr,
+                                                           ui::box_text_base(ui::kQuestionKindBase, 0));
+    question->set_beside_game();
+    question->set_follow_up([&session](bool yes) { return yes ? leave_campaign(session) : ui::Transition::pop(); });
+    return ui::Transition::push(std::move(question));
+}
+
 // Enters the station the run stands at; the campaign is settled (campaign/start.hpp).
 Expected<ui::Transition, std::string> enter_station(const Options& options, Session& session,
                                                     const std::shared_ptr<const campaign::Package>& package,
@@ -421,9 +444,28 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
     if (station->kind == campaign::StationKind::map) {
         return start_map(options, session, package, run, seat);
     }
+    session.campaign_start.reset();
+    const auto go_on = [&options, &session, package, seat](const campaign::Run& next) {
+        auto entered = enter_station(options, session, package, next, seat);
+        return entered ? std::move(*entered) : stop_campaign_with(session, entered.error());
+    };
+    if (station->kind == campaign::StationKind::sequence) {
+        return show_campaign_boxes(
+            session, sequence_boxes(session, *package, run, seat),
+            [package, run, go_on] { return go_on(campaign::after_sequence(package->campaign, run)); },
+            story_place(run));
+    }
+    if (station->kind == campaign::StationKind::fork) {
+        return show_campaign_fork(
+            session, *package, run, seat,
+            {.choose = [package, run, go_on](
+                           std::size_t option) { return go_on(campaign::after_fork(package->campaign, run, option)); },
+             .leave = [&session] { return ask_to_leave(session); }});
+    }
     OPENMOO2_LOG_INFO("app", "campaign {}: the ending {} is reached", package->campaign.id, run.station);
-    return show_campaign_boxes(session, ending_boxes(session, *package, run),
-                               [&session] { return leave_campaign(session); });
+    return show_campaign_boxes(
+        session, ending_boxes(session, *package, run, seat), [&session] { return leave_campaign(session); },
+        story_place(run));
 }
 
 // The result of the map, then the next station; after a defeat without one the player may try again.
@@ -432,7 +474,8 @@ ui::Transition map_result(Session& session) {
     const std::int64_t turns = session.save ? std::int64_t{save::full_stardate(*session.save)} - kStartStardate : 0;
     const campaign::MapResult result =
         campaign::judge_map(game->run, game->station(), game->mission, game->state, turns);
-    const campaign::Run next = campaign::after_map(game->run, game->station(), game->state, result);
+    const campaign::Run next =
+        campaign::after_map(game->package->campaign, game->run, game->station(), game->state, result);
     // With a guide to the end the story goes on at once: it has said what was done. A defeat always has its box.
     if (guide_speaks(*game) && result.result != "lost" && next.station != game->run.station) {
         return enter(session, game->package, next);
@@ -609,7 +652,16 @@ BeginCampaign beginning(const Options& options, Session& session) {
                 return stop_campaign_with(session, error);
             }
             auto entered = enter_station(options, session, package, run, seat);
-            return entered ? std::move(*entered) : stop_campaign_with(session, entered.error());
+            if (!entered) {
+                return stop_campaign_with(session, entered.error());
+            }
+            if (entered->kind != ui::Transition::Kind::push) {
+                return std::move(*entered);
+            }
+            // A story before the first map is told over the main menu, whatever window the start came from.
+            auto menu = open_main_menu(options, session);
+            return menu ? ui::Transition::restart(std::move(*menu), std::move(entered->next))
+                        : stop_campaign_with(session, menu.error());
         };
         const std::vector<std::string> maps = later_maps(*package, run);
         const auto look = [&options, &session, package, run, seat, maps](std::size_t map) {
@@ -702,7 +754,12 @@ ui::Transition leave_running_campaign(Session& session) {
 std::string look_at_campaign_map(const Options& options, Session& session, const campaign::Package& package,
                                  const std::function<std::string(const save::SaveFile&, const sim::TurnState&)>& look) {
     const std::vector<std::string> rules = session.new_game_rule_options;  // of the last new game
-    const campaign::Run run = campaign::start_run(package, campaign::Level::normal, 0);
+    campaign::Run run = campaign::start_run(package, campaign::Level::normal, 0);
+    const std::vector<const campaign::Station*> maps = campaign::first_maps(package.campaign, run.station);
+    if (maps.empty()) {
+        return {};  // a story without a map
+    }
+    run.station = maps.front()->id;
     bool looked = false;
     std::string error;
     const auto map = generate_map(options, session, package, run, {.banner = package.campaign.banner},

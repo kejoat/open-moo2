@@ -65,8 +65,79 @@ void play(const campaign::Campaign& c, const campaign::Station& station, std::sp
                 __builtin_trap();
             }
         }
-        (void)campaign::next_station(station, state.result);
+        (void)campaign::next_station(c, station, state.result, state.variables, level);
     }
+}
+
+// Goes through the story with random choices and results of the maps, to an ending: it never stops on the way, and
+// after every station the run is one a save gives back. `c` is settled; `package` has the campaign of the file.
+void tell(const campaign::Package& package, const campaign::Campaign& c, campaign::Run run,
+          std::span<const std::uint8_t> data) {
+    std::size_t at = 0;
+    const auto draw = [&](std::size_t below) { return std::size_t{data[at++ % data.size()]} % below; };
+    for (std::size_t steps = 0; steps <= 3 * c.stations.size(); ++steps) {
+        const auto back = campaign::parse_run(campaign::run_lines(run));
+        const campaign::Station* const station = c.station(run.station);
+        if (station == nullptr || !back || !(*back == run) || !campaign::check_run(package, run).empty()) {
+            __builtin_trap();
+        }
+        switch (station->kind) {
+            case campaign::StationKind::ending:
+                (void)campaign::pages_now(c, run, station->ending.epilogue);
+                (void)campaign::score_of(run, station->ending);
+                return;
+            case campaign::StationKind::sequence:
+                (void)campaign::pages_now(c, run, station->sequence.steps);
+                run = campaign::after_sequence(c, run);
+                break;
+            case campaign::StationKind::fork: {
+                // The one that is drawn, else the next that is open: there is always one.
+                const auto& options = station->fork.options;
+                const std::size_t first = draw(options.size());
+                std::size_t tried = 0;
+                const auto open = [&](std::size_t n) {
+                    return campaign::holds(c, options[n].needs, run.variables, run.level);
+                };
+                while (tried < options.size() && !open((first + tried) % options.size())) {
+                    ++tried;
+                }
+                if (tried == options.size()) {
+                    __builtin_trap();
+                }
+                const std::size_t before = run.decisions.size();
+                run = campaign::after_fork(c, run, (first + tried) % options.size());
+                if (run.decisions.size() != before + 1) {
+                    __builtin_trap();
+                }
+                break;
+            }
+            case campaign::StationKind::map: {
+                (void)campaign::pages_now(c, run, station->map.briefing);
+                sim::MissionState state;
+                for (std::size_t v = 0; v < c.variables.size(); ++v) {
+                    const auto spread = static_cast<std::uint64_t>(c.variables[v].max - c.variables[v].min) + 1;
+                    state.variables.push_back(c.variables[v].min +
+                                              static_cast<std::int64_t>(std::uint64_t{draw(256)} % spread));
+                }
+                // A defeat may mean another attempt; the second one is a victory.
+                state.result = run.attempts > 1 ? "won" : draw(3) == 0 ? "lost" : "won";
+                if (const std::size_t link = draw(station->links.size() + 1);
+                    link < station->links.size() && !station->links[link].on.empty() && run.attempts == 1) {
+                    state.result = station->links[link].on;
+                }
+                const bool may_repeat = state.result == "lost";
+                const std::string here = run.station;
+                run = campaign::after_map(
+                    c, run, *station, state,
+                    {.station = station->id, .result = state.result, .turns = 5, .level = run.level});
+                if (run.station == here && !may_repeat) {
+                    __builtin_trap();
+                }
+                break;
+            }
+        }
+    }
+    __builtin_trap();  // it went round
 }
 
 void play_all(const campaign::Campaign& c, std::span<const std::uint8_t> data) {
@@ -114,6 +185,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     if (read.campaign.has_value() && size > 0) {
         (void)campaign::used_texts(*read.campaign);
         play_all(*read.campaign, bytes);
+        if (!read.campaign->unsettled) {
+            campaign::Package package;
+            package.campaign = *read.campaign;
+            package.sha256 = "0";
+            tell(package, *read.campaign, campaign::start_run(package, campaign::Level::normal, data[0]), bytes);
+        }
         // What is open at the start (#994): the first answers and, for every option, another one of its values.
         campaign::Choices choices = campaign::first_choices(*read.campaign);
         for (std::size_t round = 0; read.campaign->unsettled && round < 2; ++round) {
@@ -130,6 +207,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             const campaign::Campaign now = campaign::settled(*read.campaign, run.choices, run.level);
             (void)campaign::lost_map(now, run.level);
             play_all(now, bytes);
+            tell(package, now, run, bytes);
+            tell(package, now, run, bytes.subspan(size / 2));  // other choices
             for (std::size_t k = 0; k < campaign::kStartOptions; ++k) {
                 const auto& values = read.campaign->open.options[k].values;
                 const auto option = static_cast<campaign::StartOption>(k);

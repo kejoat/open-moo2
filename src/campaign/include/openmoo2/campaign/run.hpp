@@ -32,6 +32,13 @@ struct MapResult {
     friend bool operator==(const MapResult&, const MapResult&) = default;
 };
 
+// What the player took at a fork.
+struct Decision {
+    std::string station{};
+    std::string option{};
+    friend bool operator==(const Decision&, const Decision&) = default;
+};
+
 struct Run {
     std::string campaign{}, version{}, sha256{};  // of the package the run was started with
     std::uint32_t seed = 0;
@@ -41,6 +48,7 @@ struct Run {
     std::vector<std::int64_t> variables{};  // one per variable, as they were when the station was entered
     std::vector<MapResult> results{};       // the maps behind the player, in their order
     Choices choices{};                      // the answers at the start; none in a campaign that asks nothing
+    std::vector<Decision> decisions{};      // at the forks behind the player, in their order
     friend bool operator==(const Run&, const Run&) = default;
 };
 
@@ -54,16 +62,28 @@ struct Run {
 // The state a map is started with, from the variables of the run.
 [[nodiscard]] sim::MissionState start_map(const Run& run, const sim::Mission& mission);
 
-// Where the result of the map leads: the station of the first link that fits; empty = the player tries again. A link
-// without "on" fits every result but a defeat.
-[[nodiscard]] std::string next_station(const Station& station, std::string_view result);
+// ---- between two maps ----
+
+// Whether all conditions of a way, a page or an option are true now (none = yes). `variables` as in Run.
+[[nodiscard]] bool holds(const Campaign& campaign, const std::vector<Condition>& when,
+                         const std::vector<std::int64_t>& variables, Level level);
+// The pages of a list that are to be shown at the station the run stands at.
+[[nodiscard]] std::vector<Page> pages_now(const Campaign& campaign, const Run& run, const std::vector<Page>& pages);
+// Where the result of a map leads: the station of the first link that fits; empty = the player tries again. A link
+// without "on" fits every result but a defeat. `variables` = as the map left them. A sequence has the result "".
+[[nodiscard]] std::string next_station(const Campaign& campaign, const Station& station, std::string_view result,
+                                       const std::vector<std::int64_t>& variables, Level level);
+// The run after the sequence it stands at was told: what it changes comes first, then its links are looked at.
+[[nodiscard]] Run after_sequence(const Campaign& campaign, const Run& run);
+// The run after an option of the fork it stands at was taken; the run as it is when that option is closed or not there.
+[[nodiscard]] Run after_fork(const Campaign& campaign, const Run& run, std::size_t option);
 // The points and the medal of a map that ended after `turns` turns. Without a victory only the points of its goals.
 [[nodiscard]] MapResult judge_map(const Run& run, const Station& station, const sim::Mission& mission,
                                   const sim::MissionState& state, std::int64_t turns);
 // The run after the map: at the next station with the variables as they are now, or at the same map with one attempt
 // more and the variables it was entered with.
-[[nodiscard]] Run after_map(const Run& run, const Station& station, const sim::MissionState& state,
-                            const MapResult& result);
+[[nodiscard]] Run after_map(const Campaign& campaign, const Run& run, const Station& station,
+                            const sim::MissionState& state, const MapResult& result);
 
 // The sum of the run at an ending: the points of the maps and of the ending, then 80, 100 or 130 % by the lowest level
 // that was played.
