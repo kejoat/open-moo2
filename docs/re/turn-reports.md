@@ -287,7 +287,7 @@ shows the colony step's records first.
 Over the galaxy map: `TURNSUM.LBX` entry 0 at (84, 51), the arrows (entries 1, 2) at (441, 95) and (441, 353), CLOSE (entry 3) at (242, 374).
 A row is a diamond (the character `^` of font 4) at x 105 and the text from x 118, wrapped at 320 pixels, lines 17 apart. The first row
 of a page starts at y 103. A row is as high as its printed lines x 17 rounded down to whole tens (10, 30, 50, 60 ...), then 8 pixels
-follow; a row that would end below y 373 opens the next page. One row is bright (colours `6E 75 74 73 74 74 75 76`, the others
+follow; a row whose end with these 8 pixels lies below y 373 opens the next page (*read* 2026-12-27, 0x10A0A7, with the numbers of the running game: top 103, gap 8, limit 373; our program does the same). One row is bright (colours `6E 75 74 73 74 74 75 76`, the others
 `6E 72 71 71 71 72 72 73`): first the first one, then the one the pointer touched last; it stays bright when the pointer leaves the list.
 The arrows turn whole pages. A click on a row of kind 0 opens the screen of that colony, and the list comes back on the same page
 afterwards; on the other kinds nothing happens. CLOSE, ESC and a click outside the window close the list.

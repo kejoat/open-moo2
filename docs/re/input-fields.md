@@ -226,7 +226,7 @@ them pressed in the help box, elsewhere F3 (score box F2 and F3). F11, F12, Home
 | entrance of an audience | - | - | - | nothing, it goes on running |
 
 So F1 to F10 have no single rule. *Hypothesis* that fits all of them: the key gives the screen a value that is no field; a loop that waits for anything goes on, one that waits for a field does nothing, a
-menu takes it as its way out. The result of a boarding runs through 0xA644D (*read*, not pressed): Enter, Escape, F1 to F10 and a click close it, letters do not.
+menu takes it as its way out. The result of a boarding runs through 0xA644D: Enter, Escape and F3 close it, a letter, Space and Up do not (*verified* 2026-12-27, each pressed); a click does (*read*).
 
 **Letters in other languages** (field tables of the running German, French, Spanish and Italian 1.31 against the English one, 2026-12-27): map, colonies, planets, fleets, leaders, races, information, GAME menu, save
 page, load page, colony, build screen, ship design with its weapon box, offer of a leader. All letters are the same but one: AUTO BUILD on the colony screen is A in English, German and French, **U in Spanish and

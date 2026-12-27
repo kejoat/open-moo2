@@ -85,6 +85,23 @@ pinned RNG state. The experiments and the fields they named are in
 [`docs/re/formats/save.md`](../../../docs/re/formats/save.md) ("Named 2026-12-13 ..."). Start saves are local only
 (`local/tmp/savefields/saves/`).
 
+## window_cmp.py: what the player sees, window by window (2026-12-27)
+
+`human_rec.py ... --pictures` also keeps a picture before every order (`oTTT-N`), before every answer at the end of the turn (`aTTT-N`) and of the
+map after it (`mTTT`). `window_cmp.py` does the same clicks in our program (Classic, no fixes) and lists every picture that differs:
+
+```
+wsl -d Ubuntu --exec python3 -u .../human_rec.py ID local/tmp/x/series/A 30 SEED --load .../START.GAM --pictures
+py -3 -I original/tools/turncmp/window_cmp.py openmoo2.exe original/install/1.31-en local/tmp/x/series/A local/tmp/x/out --rules data/rules
+```
+
+A recording serves every later version of our program. `out/sheets` holds original, ours and the differing pixels side by side, `out/windows.jsonl` all
+numbers. Run `human_cmp.py` on the same recording too: where the saves differ, so do the pictures.
+
+**A listed picture is no fault yet.** The original answers a click later than the recorder looks (a page not turned yet, a colonist not picked up yet), its
+pointer passes over stars and rows on its way, planets, lights and ambassadors are in another phase, and a running game keeps an order of the fleets and
+colonies that no save holds. So load the save fresh into the original, do the clicks with pauses of two seconds and compare again; only what stays is a difference.
+
 ## savecmp: what the diff reports
 
 `savecmp.diff_saves(a, b, ignore)` returns (and `--json` prints):
