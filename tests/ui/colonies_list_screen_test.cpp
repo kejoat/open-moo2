@@ -19,6 +19,7 @@
 #include "openmoo2/ui/colony_sorts.hpp"
 #include "openmoo2/ui/lettering.hpp"
 #include "openmoo2/ui/list_map_box.hpp"
+#include "openmoo2/ui/planet_note.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/pop_icons.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -1266,4 +1267,26 @@ TEST_CASE("colonies list screen: Classic takes only the keys of the original (#1
         stack.handle(key('-'));
         CHECK(list.state().first == (classic ? 1U : 2U));
     }
+}
+
+TEST_CASE("colonies list: a planet's note shows half a unit of food with its switch (#1705)", "[ui][colonies]") {
+    auto table = *texts().e;
+    table.strings[0x5E] = "%sFood each%s%d\n";
+    table.strings[0x5F] = "%sWork each%s%d\n";
+    sim::ColoniesListRow row;
+    row.summary.food_x2 = 3;
+    row.summary.industry = 4;
+    const auto line = [&](bool half_food) {
+        const std::string note = ui::planet_note_text(table, row, "Race", half_food);
+        const std::size_t from = note.find("Food each");
+        REQUIRE(from != std::string::npos);
+        const std::string rest = note.substr(from, note.find('\n', from) - from);
+        CHECK(note.find("Work each") != std::string::npos);
+        return rest.substr(rest.size() - 3);  // the last characters: the number stands behind its alignment code
+    };
+    CHECK(line(true) == "1.5");
+    CHECK(line(false).ends_with("1"));  // the original cuts it off
+    CHECK_FALSE(line(false).ends_with("1.5"));
+    row.summary.food_x2 = 4;
+    CHECK(line(true).ends_with("2"));
 }

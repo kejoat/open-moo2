@@ -111,11 +111,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Produktion liegen. Behoben: Die Wiederholung eines gekauften Auftrags lässt sich in diesem Spielzug nicht "
      "abbrechen."},
     {"fix.colony.settler_job_check", F, true, true, "Settlers farm where there are fields",
-     "Siedler werden Bauern, wo es Felder gibt",
+     "Siedler werden Farmer, wo es Felder gibt",
      "1.31: when you send colonists to the farmers of another colony, the fields of the colony they leave count. So "
      "they are refused although there are fields, or sent to a world without any. Fix: the fields of their new colony "
      "count.",
-     "1.31: Schickst du Kolonisten zu den Bauern einer anderen Kolonie, zählen die Felder der Kolonie, die sie "
+     "1.31: Schickst du Kolonisten zu den Farmern einer anderen Kolonie, zählen die Felder der Kolonie, die sie "
      "verlassen. So werden sie abgelehnt, obwohl es dort Felder gibt, oder auf eine Welt ohne Felder geschickt. "
      "Behoben: Es zählen die Felder der neuen Kolonie."},
     {"fix.colony.spy_without_room", F, false, true, "Spy without room", "Spion ohne Platz",
@@ -989,10 +989,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Behoben: immer an derselben Stelle.",
      true},
     {"fix.ui.planet_numbers", F, true, true, "Numbers of a planet", "Zahlen eines Planeten",
-     "1.31: the facts of a planet cut half a unit of food off, the question before a colony writes it as .1, both "
+     "1.31: the facts of a planet and its note in the colonies list cut half a unit of food off, the question before a "
+     "colony writes it as .1, both "
      "call the upkeep on bad climates free for a tolerant race, and the planets list doubles the penalty of little"
      " gravity for a race from a heavy world. Fix: the values the game uses.",
-     "1.31: Die Angaben zu einem Planeten schneiden eine halbe Einheit Nahrung ab, die Frage vor einer Kolonie "
+     "1.31: Die Angaben zu einem Planeten und seine Notiz in der Kolonieliste schneiden eine halbe Einheit Nahrung ab, "
+     "die Frage vor einer Kolonie "
      "schreibt sie als .1, beide nennen den Unterhalt bei schlechtem Klima für ein anpassungsfähiges Volk frei, und "
      "die Planetenliste verdoppelt den Abzug geringer Schwerkraft für ein Volk von einer schweren Welt. Behoben: die "
      "Werte, mit denen das Spiel rechnet."},
