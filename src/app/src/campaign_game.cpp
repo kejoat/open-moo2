@@ -17,6 +17,7 @@
 #include "game_inputs.hpp"
 #include "home_star.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/campaign_editor.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/app/turn_reports.hpp"
@@ -24,6 +25,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/utf8.hpp"
+#include "openmoo2/editor/work.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -464,13 +466,15 @@ ui::Transition end_prompt(Session& session, ui::GalaxyMapScreen& map) {
     return map_result(session);
 }
 
-// What the list shows of a folder, and its campaign when it can be played.
+// What the list shows of a folder, and its campaign when it can be played; `own` = the player has made it here.
 struct Listed {
     ui::CampaignRow row{};
     std::shared_ptr<const campaign::Package> package{};
 };
-Listed look_at(const Session& session, const std::filesystem::path& folder) {
+Listed look_at(const Session& session, const std::filesystem::path& folder, bool own) {
     Listed out;
+    out.row.own = own;
+    out.row.about = own ? campaign_words(session, "made by you", "von dir gemacht") : std::string{};
     out.row.title = content::to_utf8(folder.filename());
     out.row.playable = false;
     auto files = campaign::read_folder(folder);
@@ -497,12 +501,14 @@ Listed look_at(const Session& session, const std::filesystem::path& folder) {
     const campaign::Campaign& c = (*package)->campaign;
     const std::string language = session.language == Language::german ? "de" : "en";
     out.row = {.title = (*package)->texts.find(c.title, language),
-               .about = std::format("{}, {} {}", c.authors.front().name, campaign_words(session, "version", "Version"),
-                                    c.version),
+               .about = own ? out.row.about
+                            : std::format("{}, {} {}", c.authors.front().name,
+                                          campaign_words(session, "version", "Version"), c.version),
                .summary = c.summary.empty() ? std::string{} : (*package)->texts.find(c.summary, language),
                .playable = true,
                .levels = c.open.levels,
-               .level_later = c.open.at(campaign::StartOption::game_level).asked()};
+               .level_later = c.open.at(campaign::StartOption::game_level).asked(),
+               .own = own};
     out.package = std::move(*package);
     return out;
 }
@@ -567,8 +573,12 @@ constexpr std::string_view kRemakeOnly = "campaigns are a part of the Remake; Cl
 // ---- for the windows before the first map ----
 
 ui::Transition leave_campaign(Session& session) {
+    const auto test = editor_test_runs(session) ? session.editor_test : nullptr;
     session.campaign.reset();
     session.campaign_start.reset();
+    if (test) {
+        return test->back();
+    }
     return session.main_menu ? session.main_menu() : ui::Transition::pop();
 }
 
@@ -615,6 +625,27 @@ sim::NewGameSettings campaign_map_settings(const Session& session, const campaig
     return out;
 }
 
+ui::Transition leave_running_campaign(Session& session) {
+    return leave_campaign(session);
+}
+
+std::string look_at_campaign_map(const Options& options, Session& session, const campaign::Package& package,
+                                 const std::function<std::string(const save::SaveFile&, const sim::TurnState&)>& look) {
+    const std::vector<std::string> rules = session.new_game_rule_options;  // of the last new game
+    const campaign::Run run = campaign::start_run(package, campaign::Level::normal, 0);
+    bool looked = false;
+    std::string error;
+    const auto map = generate_map(options, session, package, run, {.banner = package.campaign.banner},
+                                  [&](save::SaveFile& game) -> PrepareCampaign::result_type {
+                                      const auto state = save::to_turn_state(game, "new game");
+                                      looked = true;
+                                      error = state ? look(game, *state) : state.error().message;
+                                      return Unexpected<std::string>{std::string{"it was only looked at"}};
+                                  });
+    session.new_game_rule_options = rules;
+    return !looked && !map ? map.error() : error;
+}
+
 // ---- starting ----
 
 std::filesystem::path campaign_folder(const Options& options) {
@@ -656,25 +687,42 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
     const std::filesystem::path folder = campaign_folder(options);
     // Those that come with the program first, then the player's, each by name.
     std::vector<std::filesystem::path> found = campaigns_in(shipped_campaigns(options));
-    const std::vector<std::filesystem::path> own = campaigns_in(folder);
+    const std::vector<std::filesystem::path> theirs = campaigns_in(folder);
+    found.insert(found.end(), theirs.begin(), theirs.end());
+    // Those the player has made with the editor stand last.
+    const std::size_t first_own = found.size();
+    const std::vector<std::filesystem::path> own = campaigns_in(folder.empty() ? folder : editor::work_folder(folder));
     found.insert(found.end(), own.begin(), own.end());
     std::vector<ui::CampaignRow> rows;
     auto packages = std::make_shared<std::vector<std::shared_ptr<const campaign::Package>>>();
-    for (const std::filesystem::path& path : found) {
-        Listed one = look_at(session, path);
+    for (std::size_t i = 0; i < found.size(); ++i) {
+        Listed one = look_at(session, found[i], i >= first_own);
         rows.push_back(std::move(one.row));
         packages->push_back(std::move(one.package));
     }
     OPENMOO2_LOG_INFO("app", "{} campaigns in {}", rows.size(), log::path_str(folder));
-    std::string nothing = campaign_words(session, "There is no campaign yet. Put the folder of a campaign into: ",
-                                         "Es gibt noch keine Kampagne. Lege den Ordner einer Kampagne hierhin: ") +
-                          content::to_utf8(folder);
-    return std::unique_ptr<ui::Screen>{std::make_unique<ui::CampaignListScreen>(
+    std::string nothing =
+        campaign_words(session, "There is no campaign yet. Make your own, or put the folder of a campaign into: ",
+                       "Es gibt noch keine Kampagne. Mach eine eigene, oder lege den Ordner einer Kampagne hierhin: ") +
+        content::to_utf8(folder);
+    auto list = std::make_unique<ui::CampaignListScreen>(
         std::move(*art), std::move(rows), std::move(nothing), session.language,
         [&options, &session, packages](std::size_t index, std::size_t level) -> ui::Transition {
             auto started = start_campaign(options, session, (*packages)[index], static_cast<campaign::Level>(level));
             return started ? std::move(*started) : stop_campaign_with(session, started.error());
-        })};
+        });
+    if (!folder.empty()) {
+        // The editor takes the place of the list; the list comes back anew when it is left.
+        const auto edit = [&options, &session](const std::optional<std::filesystem::path>& path) {
+            auto editor = open_campaign_editor(options, session, path);
+            return editor ? ui::Transition::replace(std::move(*editor))
+                          : show_campaign_boxes(
+                                session, {{campaign_words(session, "Campaign", "Kampagne"), editor.error()}}, {});
+        };
+        list->offer_editor({.make = [edit] { return edit(std::nullopt); },
+                            .change = [edit, found](std::size_t index) { return edit(found[index]); }});
+    }
+    return std::unique_ptr<ui::Screen>{std::move(list)};
 }
 
 Expected<ui::Transition, std::string> start_campaign(const Options& options, Session& session,
@@ -875,6 +923,10 @@ bool campaign_forbids_saving(const Session& session) noexcept {
 }
 
 std::string campaign_saving_text(const Session& session) {
+    if (editor_test_runs(session)) {
+        return campaign_words(session, "This is a test of your campaign, nothing of it is saved.",
+                              "Das ist ein Test deiner Kampagne, davon wird nichts gespeichert.");
+    }
     return campaign_words(session, "This campaign is played in one go, it cannot be saved.",
                           "Diese Kampagne spielst du ohne Unterbrechung, sie lässt sich nicht speichern.");
 }
@@ -884,6 +936,11 @@ std::string campaign_leave_text(const Session& session, bool to_menu) {
         return render::utf8_to_font_text(campaign_words(session, "Do you want to end this for good? Nothing is saved.",
                                                         "Willst du das hier endgültig beenden? Es wird nichts "
                                                         "gespeichert."));
+    }
+    if (editor_test_runs(session)) {
+        return render::utf8_to_font_text(campaign_words(session,
+                                                        "Do you want to end the test and go back to the editor?",
+                                                        "Willst du den Test beenden und zum Editor zurück?"));
     }
     return render::utf8_to_font_text(
         campaign_words(session, "Do you want to end this and go back to the main menu? Nothing is saved.",
