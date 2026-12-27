@@ -355,6 +355,28 @@ TEST_CASE("planets list: who knows the galaxy is told of a guard at an unvisited
     CHECK_FALSE(find(fixed, 0)->guarded);
 }
 
+TEST_CASE("a guard is known where the map shows it, or with the repair to who knows the galaxy (#1511)",
+          "[save][planets][fleets]") {
+    save::Bytes bytes = crafted_save();
+    const std::size_t ship = save::kShipOffset;
+    std::fill_n(bytes.begin() + static_cast<std::ptrdiff_t>(ship), save::kShipSize, std::uint8_t{0});
+    bytes[ship + 0x63] = 14;  // a monster in orbit at star 2, which nobody has visited
+    put16(bytes, ship + 0x65, 2);
+    const auto known = [&bytes](std::vector<std::string> switches) {
+        const auto file = save::parse_save(bytes, "crafted");
+        REQUIRE(file);
+        CHECK_FALSE(save::known_guard(*file, 0, 0, "crafted", sim::view_options_from(switches)));  // nothing is there
+        return save::known_guard(*file, 0, 2, "crafted", sim::view_options_from(switches));
+    };
+    CHECK_FALSE(known({}));
+    CHECK_FALSE(known({"fix.ui.unseen_guard"}));  // nobody knows that star
+    bytes[player_at(0) + 0xE75] = 1;              // an officer who knows the galaxy
+    CHECK_FALSE(known({}));
+    CHECK(known({"fix.ui.unseen_guard"}) == 14);
+    bytes[star_at(2) + 0x33] = 1;  // visited: the map shows it
+    CHECK(known({}) == 14);
+}
+
 TEST_CASE("small maps: a brown star shows its owner only with the repair (#860)", "[save][planets][fleets]") {
     save::Bytes bytes = crafted_save();
     bytes[star_at(0) + 0x16] = 5;  // the viewer's own colony stands at a brown star
