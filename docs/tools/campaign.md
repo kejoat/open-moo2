@@ -19,7 +19,7 @@ openmoo2-tool campaign format my-campaign --check                 # writes nothi
 openmoo2-tool --json campaign format my-campaign
 ```
 
-- **The layout:** two spaces, a list or an object in one line when it has at most 120 letters, the outermost one never; UTF-8, line ends of Unix. Letters like
+- **The layout:** two spaces, a list or an object in one line when it has at most 120 letters, the outermost one never; UTF-8; the lines end as they did in the file, on Windows or elsewhere. Letters like
   `ä` stand as they are, signs nobody can see (a hard blank, a mark of width zero) as `\u00a0`. A second time changes nothing, so it suits a campaign kept in Git.
 - **The files of your campaign are changed in place,** which is the purpose of the command. Each new file is written beside the old one and takes its place in one step, and only when it reads the
   same as before; so a full disk or a power cut costs nothing. No copy is left behind.
