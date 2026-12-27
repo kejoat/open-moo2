@@ -47,7 +47,15 @@ std::vector<std::string> run_to_the_end(app::Session& session) {
         } else {
             seen.emplace_back(chain->name());
         }
+        const ui::Screen* const shown = chain->current();
         (void)chain->handle(enter);
+        // A film with fades goes to black before the next screen comes (#1676).
+        const auto* clips = dynamic_cast<const ui::VideoSequenceScreen*>(shown);
+        const std::size_t over = clips != nullptr ? clips->finished_clips() : 0;
+        for (int n = 0; n < 30 && clips != nullptr && chain->current() == shown && clips->finished_clips() == over;
+             ++n) {
+            (void)chain->tick();
+        }
     }
     CHECK(finished);
     return seen;

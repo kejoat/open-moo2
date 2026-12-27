@@ -84,7 +84,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> event_film(Session& session, 
     if (!frame) {
         return Unexpected<std::string>{frame.error()};
     }
-    auto player = make_video_loader(*session.files, *session.audio_sink)(std::string{clip});
+    auto player = make_video_loader(*session.files, *session.audio_sink)(std::string{clip}, false);
     if (!player) {
         return Unexpected<std::string>{player.error()};
     }

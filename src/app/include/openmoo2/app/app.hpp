@@ -296,6 +296,7 @@ struct Session {
     // The sound sink and the video fit for the ending clips (set by run(); null = no clips are played).
     audio::AudioSink* audio_sink = nullptr;
     ui::VideoFit video_fit = ui::VideoFit::native;
+    ui::VideoPace video_pace{};
     // The invaders' cost and maximum tables, which the original changes in its memory and never saves: they last as
     // long as the program runs (sim::InvaderPrices). With fix.invaders.tables_in_save they are saved in the sidecar /
     // Remake save, restored on load and reset by a new game.
@@ -574,6 +575,9 @@ void arm_loaded_reports(Session& session, ui::Screen& map);
 // what follows the last screen (the main menu in the program). Clears `session.game_end`, and `session.in_game`: the
 // end of a game changes no save, also when the window is closed there (#1130). Errors name the missing data; the game
 // then stays open and `session.game_end` stays, the player is told (`data_notice`), and TURN tries again (#1146).
+// Whether the screen before the end of the game goes to black: its first film comes up out of black (#1676). To be
+// asked before open_end_of_game.
+[[nodiscard]] bool end_begins_with_fade(const Session& session);
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(
     Session& session, std::function<ui::Transition()> finish);
 
@@ -734,17 +738,22 @@ void apply_settings(Session& session, const ComfortSettings& effective);
 // that plays its sound into `sink`. A clip that is not there or not a supported Smacker file is an error naming it.
 // `files` and `sink` must outlive the loader and every player it made.
 [[nodiscard]] ui::VideoLoader make_video_loader(content::DataFiles& files, audio::AudioSink& sink);
+// The same for the logos before the intro: an entry of `NAME.LBX` with its frames.
+[[nodiscard]] ui::LogoLoader make_logo_loader(content::DataFiles& files);
 
 // Whether the first main menu of the run begins with its opening (docs/re/new-game.md).
 [[nodiscard]] bool plays_menu_opening(const Options& options) noexcept;
 
-// The start-up screen: the start-up clips of the player's data in the original's order, or null when the data folder
+// The start-up screen: the logos and clips of the player's data in the original's order, or null when the data folder
 // has none of them (nothing to play, no error) or `options.skip_intro` is set.
 [[nodiscard]] std::unique_ptr<ui::Screen> open_startup_videos(const Options& options, content::DataFiles& files,
-                                                              audio::AudioSink& sink, ui::VideoFit fit);
+                                                              audio::AudioSink& sink, ui::VideoFit fit,
+                                                              ui::VideoPace pace = {});
 
 // How films are shown with these options and settings: as large as the window allows only in the Remake (#520).
 [[nodiscard]] ui::VideoFit video_fit(const Options& options, const ComfortSettings& settings) noexcept;
+// Their fades: as fast as those between the screens; in the Remake a key or click ends a film without one.
+[[nodiscard]] ui::VideoPace video_pace(const Session& session, const ComfortSettings& settings) noexcept;
 
 // Runs the program: parses nothing, expects valid options. Returns the process exit code (0 ok, 1 runtime error).
 int run(const Options& options);

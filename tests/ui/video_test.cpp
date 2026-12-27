@@ -241,14 +241,14 @@ namespace {
 // A loader that serves the given clips and notes what was opened.
 ui::VideoLoader loader_for(std::vector<std::pair<std::string, Bytes>> clips, audio::AudioSink& sink,
                            std::vector<std::string>* opened = nullptr) {
-    return [clips = std::move(clips), &sink,
-            opened](std::string_view name) -> Expected<std::unique_ptr<ui::VideoPlayer>, std::string> {
+    return [clips = std::move(clips), &sink, opened](
+               std::string_view name, bool waits) -> Expected<std::unique_ptr<ui::VideoPlayer>, std::string> {
         if (opened != nullptr) {
             opened->emplace_back(name);
         }
         for (const auto& [n, bytes] : clips) {
             if (n == name) {
-                return ui::VideoPlayer::open(bytes, n, sink);
+                return ui::VideoPlayer::open(bytes, n, sink, waits);
             }
         }
         return Unexpected<std::string>{"not found: " + std::string{name}};
@@ -463,6 +463,144 @@ TEST_CASE("video sequence: the screen stack and a chain hand the film on", "[ui]
     CHECK(stack.film()->pixels.size() == 64);
 }
 
+TEST_CASE("video sequence: a film with fades comes up out of black, stands meanwhile and goes to black (#1676)",
+          "[ui][video]") {
+    audio::NullSink sink;
+    const std::vector<ui::VideoStep> steps{{.clip = "A"}, {.clip = "B", .fade = ui::VideoFade::quick}};
+    const auto loader = loader_for({{"A", make_clip(2)}, {"B", make_clip(30)}}, sink);
+    // The brightness and the shown frame of every tick until the screen closes; `skip_at`: a key then.
+    struct Seen {
+        std::vector<int> levels;
+        std::vector<std::uint32_t> frames;
+    };
+    const auto run = [&](ui::VideoPace pace, int skip_at) {
+        ui::VideoSequenceScreen screen(steps, loader, ui::VideoFit::native, pace);
+        Seen out;
+        for (int t = 0; t < 2000; ++t) {
+            const bool over = t == skip_at ? screen.handle(key()).kind == ui::Transition::Kind::pop
+                                           : screen.tick().kind == ui::Transition::Kind::pop;
+            if (over) {
+                break;
+            }
+            out.levels.push_back(screen.brightness());
+            out.frames.push_back(screen.current() != nullptr ? screen.current()->frame_index() : 0U);
+        }
+        return out;
+    };
+    const Seen whole = run({}, -1);
+    // Film A has no fade of its own, but goes to black for the next one; then B up and down again.
+    std::vector<int> turns;
+    for (const int level : whole.levels) {
+        if (turns.empty() || turns.back() != level) {
+            turns.push_back(level);
+        }
+    }
+    std::vector<int> wanted{100};
+    const auto down = [&wanted] {
+        for (int l = 90; l >= 0; l -= 10) {
+            wanted.push_back(l);
+        }
+    };
+    down();
+    for (int l = 10; l <= 100; l += 10) {
+        wanted.push_back(l);
+    }
+    down();
+    CHECK(turns == wanted);
+    // While it comes up B stands at its first picture.
+    auto at = static_cast<std::size_t>(std::ranges::find(whole.levels, 10) - whole.levels.begin());  // A's way down
+    at = static_cast<std::size_t>(
+        std::find(whole.levels.begin() + static_cast<std::ptrdiff_t>(at), whole.levels.end(), 0) -
+        whole.levels.begin());
+    int stands = 0;
+    for (; at < whole.levels.size() && whole.levels[at] < 100; ++at) {
+        stands += whole.levels[at] > 0 ? 1 : 0;
+        CHECK((whole.levels[at] == 0 || whole.frames[at] == 0));
+    }
+    CHECK(stands >= 15);  // nine steps
+    // Without fades nothing is ever darker, and the sequence is shorter.
+    const Seen plain = run({.fade_speed = 0}, -1);
+    CHECK(std::ranges::all_of(plain.levels, [](int l) { return l == 100; }));
+    CHECK(plain.levels.size() < whole.levels.size());
+    // A key in the middle of B: the original goes to black first, the Remake ends at once.
+    const int in_b = static_cast<int>(whole.levels.size()) / 2;
+    const Seen classic = run({}, in_b);
+    CHECK(classic.levels.back() == 0);
+    CHECK(classic.levels.size() > static_cast<std::size_t>(in_b) + 10);
+    CHECK(run({.quick = true}, in_b).levels.size() == static_cast<std::size_t>(in_b));
+}
+
+TEST_CASE("video sequence: the logos before the intro (#1675)", "[ui][video]") {
+    audio::NullSink sink;
+    const auto dot = [](std::uint8_t colour) {
+        auto s = std::make_shared<render::Sprite>();
+        s->size = ui::kScreenSize;
+        s->coding = render::Sprite::Coding::raw;
+        s->bytes.assign(std::size_t{640} * 480, colour);
+        return std::shared_ptr<const render::Sprite>{std::move(s)};
+    };
+    const ui::LogoLoader logos = [&](std::string_view, std::size_t entry) -> Expected<ui::LogoPicture, std::string> {
+        ui::LogoPicture out;
+        out.palette[7] = {63, 63, 63};
+        out.frames.assign(entry == 0 ? 1 : 64, dot(7));
+        return out;
+    };
+    const auto loader = loader_for({{"INTRO", make_clip(30)}}, sink);
+    const auto play = [&](ui::VideoPace pace, std::size_t skip_in_logo) {
+        ui::VideoSequenceScreen screen(ui::startup_steps(false), loader, ui::VideoFit::native, pace, logos);
+        std::array<int, 3> ticks{};
+        std::size_t last_frame = 0;
+        for (int t = 0; t < 3000; ++t) {
+            const std::size_t part = std::min<std::size_t>(screen.finished_clips(), 2);
+            const bool skip = part == skip_in_logo && ticks[part] == 60;
+            const bool over = (skip ? screen.handle(key()) : screen.tick()).kind == ui::Transition::Kind::pop;
+            ++ticks[part];
+            last_frame = std::max(last_frame, screen.logo_frame().value_or(0));
+            if (over) {
+                break;
+            }
+        }
+        return std::pair{ticks, last_frame};
+    };
+    const auto [ticks, last] = play({}, 9);
+    CHECK(last == 63);  // every frame of the second one
+    // 100 steps up, 15 frame times, 10 steps down; at once, 63 + 5 frame times, 10 steps down. In the running original
+    // (18.2 ticks a second): 51 of them for 98 steps up, 16, 5, then 68 until the next way down.
+    CHECK(std::abs(ticks[0] - (171 + 49 + 17)) <= 6);
+    CHECK(std::abs(ticks[1] - (224 + 17)) <= 6);
+    CHECK(ticks[2] > 100);  // the film
+    // A key in either logo ends everything, the intro too: in the Remake at once, in Classic by way of black.
+    for (const std::size_t logo : {0U, 1U}) {
+        CAPTURE(logo);
+        const auto remake = play({.quick = true}, logo).first;
+        CHECK(remake[logo] == 61);
+        CHECK(remake[2] == 0);
+        const auto classic = play({}, logo).first;
+        CHECK(classic[logo] > 61);
+        CHECK(classic[logo] <= 61 + 20);
+        CHECK(classic[2] == 0);
+    }
+    // They fill the window like a film; the picture has the brightness of the fade.
+    ui::VideoSequenceScreen wide(ui::startup_steps(false), loader, ui::VideoFit::letterbox, {}, logos);
+    REQUIRE(wide.film());
+    CHECK(wide.film()->size == ui::kScreenSize);
+    CHECK(wide.film()->palette->colors[7].r == 0);
+    const auto number = wide.film()->number;
+    for (int t = 0; t < 86; ++t) {
+        (void)wide.tick();
+    }
+    CHECK(wide.brightness() == 50);
+    CHECK(wide.film()->number != number);
+    CHECK(wide.film()->palette->colors[7].r == 125);  // 31 of 63
+    ui::Surface surface;
+    wide.draw(surface);
+    CHECK(surface.palette()[surface.pixels().at({5, 5})].r == 31);
+    // Without the archive the intro comes alone.
+    ui::VideoSequenceScreen none(ui::startup_steps(false), loader, ui::VideoFit::native);
+    REQUIRE(none.current() != nullptr);
+    CHECK(none.current()->name() == "INTRO");
+}
+
 TEST_CASE("video: start-up and ending clip lists follow the original's rules", "[ui][video]") {
     const auto names = [](const std::vector<ui::VideoStep>& s) {
         std::vector<std::string> n;
@@ -472,10 +610,30 @@ TEST_CASE("video: start-up and ending clip lists follow the original's rules", "
         return n;
     };
     using E = ui::EndingCase;
-    const auto startup = ui::startup_steps();
-    CHECK(names(startup) == std::vector<std::string>{"SIMTEX", "INTRO"});
-    CHECK(startup[0].optional);
-    CHECK_FALSE(startup[1].optional);
+    // Before the intro two logos; a copy with the start-up clip shows that instead of the first one (#1675).
+    const auto startup = ui::startup_steps(false);
+    CHECK(names(startup) == std::vector<std::string>{"LOGO", "LOGO", "INTRO"});
+    CHECK(startup[0].picture == 0);
+    CHECK(startup[1].picture == 1);
+    CHECK((startup[0].optional && startup[1].optional));
+    CHECK((startup[0].skip_rest && startup[1].skip_rest));
+    CHECK_FALSE(startup[2].optional);
+    CHECK(names(ui::startup_steps(true)) == std::vector<std::string>{"SIMTEX", "LOGO", "INTRO"});
+    CHECK(ui::startup_steps(true)[1].picture == 1);
+    // Three films fade, no other one (#1676).
+    const auto fading = [](const std::vector<ui::VideoStep>& s) {
+        std::vector<std::string> n;
+        for (const auto& step : s) {
+            if (step.fade != ui::VideoFade::none && !step.picture) {
+                n.push_back(step.clip);
+            }
+        }
+        return n;
+    };
+    CHECK(fading(ui::startup_steps(true)) == std::vector<std::string>{"INTRO"});
+    CHECK(fading(ui::ending_steps(E::council_won_by_self)) == std::vector<std::string>{"WININFIN", "GENWINFN"});
+    CHECK(fading(ui::ending_steps(E::antaran_homeworld)) == std::vector<std::string>{"GENWINFN"});
+    CHECK(fading(ui::ending_steps(E::no_human_left)).empty());
     CHECK(names(ui::ending_steps(E::no_human_left)) == std::vector<std::string>{"LOSERFIN"});
     CHECK(names(ui::ending_steps(E::council_won_by_other)) == std::vector<std::string>{"LOSERFIN"});
     CHECK(names(ui::ending_steps(E::last_player_standing)) == std::vector<std::string>{"GENWINFN"});
