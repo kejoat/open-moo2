@@ -196,10 +196,14 @@ private:
             text = boxes_->text(kAskTurns, turns);
             declined = boxes_->text(kDeclinedTurns, turns);
         } else if (kind == Question::full) {
-            text = sent == 0 ? boxes_->text(kAskFull) : boxes_->text(kAskFullLater, sent, left);
+            text = sent == 0 ? boxes_->text(kAskFull, left) : boxes_->text(kAskFullLater, sent, left);
             declined = boxes_->text(kDeclinedFull);
         } else {
-            text = sent == 0 ? boxes_->text(kAskBoth, turns) : boxes_->text(kAskBothLater, sent, left, turns);
+            // The Spanish sentence names the settlers, too: the original gives it the turns only (#1613).
+            const bool names_them = game_format_places(boxes_->text(kAskBoth), 'd') == 2;
+            text = sent != 0    ? boxes_->text(kAskBothLater, sent, left, turns)
+                   : names_them ? boxes_->text(kAskBoth, left, turns)
+                                : boxes_->text(kAskBoth, turns);
             declined = boxes_->text(kDeclinedBoth, turns);
         }
         auto box =
