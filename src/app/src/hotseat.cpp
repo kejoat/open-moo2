@@ -232,26 +232,12 @@ bool hotseat_game(const Session& session) {
     return session.save && save::game_mode(*session.save) == save::GameMode::hotseat;
 }
 
-// See hotseat.hpp. The orders of this turn are the last lines of the journal, each begins with its stardate.
+// See hotseat.hpp.
 std::uint8_t spies_before_orders(const Session& session, std::size_t empire, std::uint8_t now) {
     if (session.program_is_classic() || !hotseat_game(session) || empire == session.viewer) {
         return now;
     }
-    const std::string today = std::format("{} ", save::full_stardate(*session.save));
-    int spies = now;
-    for (auto line = session.journal.rbegin(); line != session.journal.rend() && line->starts_with(today); ++line) {
-        const auto command = sim::parse_command(std::string_view{*line}.substr(today.size()));
-        const auto* sent = command ? std::get_if<sim::SendSpies>(&command->order) : nullptr;
-        if (sent == nullptr || command->player != empire) {
-            continue;
-        }
-        if (sent->to == session.viewer) {
-            spies -= sent->count;
-        } else if (sent->from == session.viewer) {
-            spies += sent->count;
-        }
-    }
-    return static_cast<std::uint8_t>(std::clamp(spies, 0, sim::kMostSpies));
+    return save::spies_before_orders(session.journal, save::full_stardate(*session.save), empire, session.viewer, now);
 }
 
 // The other human answers now; the last screen that says so gives the computer back.
