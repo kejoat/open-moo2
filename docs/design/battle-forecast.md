@@ -47,7 +47,7 @@ computer only the sight of the one who plays counts. Ships the map hides stay hi
 |---|---|---|
 | defences not seen | good chances, defences unknown | gute Chancen, Abwehr unbekannt |
 | only a colony, defences not seen | defences unknown | Abwehr unbekannt |
-| star not explored | good chances, system unexplored | gute Chancen, System nicht erkundet |
+| star not explored | good chances, system unexplored | gute Chancen, System unerforscht |
 | mines | Mines: 1 to 2 of 6 ships lost | Minen: 1 bis 2 von 6 Schiffen verloren |
 | mines, hardly a loss | Mines: probably no ship lost | Minen: wohl kein Schiff verloren |
 | pointer's box | 3 ships; small base in orbit, missiles on the ground; mines | 3 Schiffe; kleine Basis im Orbit, Raketen am Boden; Minen |
