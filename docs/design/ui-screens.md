@@ -76,7 +76,7 @@ puts the picture into the presentation canvas:
 5. The screen opens through a `Transition` from another screen (or from the app for the first screen).
 
 **While a picture fades out it stands still** (as in the original, `docs/re/new-game.md` "Fades between screens"): the click that ended it may have put the next
-person's view or another game into the session already. A screen that reads such a value when it draws asks `Screen::fading_out()` first; the galaxy map does (#1453).
+person's view or another game into the session already. A screen that reads such a value when it draws asks `Screen::fading_out()` first; the galaxy map and the notes on it do (#1453).
 
 ## The colony screen and the star system popup (#86)
 

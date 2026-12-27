@@ -960,49 +960,62 @@ TEST_CASE("hotseat: the Remake writes nothing when a game was only looked at (#1
     }
 }
 
-// The view of the next person is in place before the fade has begun; the original fades the old picture.
+// The view of the next person is in place before the fade has begun; the original fades the old picture. The same
+// with the notes of the Remake.
 TEST_CASE("hotseat: Classic's zoomed map stands still while it fades out after TURN (#1453, needs MOO2_LBX_DIR)",
           "[app][hotseat][data][classic]") {
     const Given given;
-    const auto t = given.open(given.made([](save::SaveFile&) {}), save::SidecarMode::classic);
-    t->sit(0);
-    for (int n = 0; n < 20 && t->shown() != "galaxy-map"; ++n) {
-        press(*t, ui::Key::escape);
-    }
-    REQUIRE(t->shown() == "galaxy-map");
-    const ui::MapZoomView zoom{.scale = 10, .corner = {100, 100}};
-    t->session.map_zoom = zoom;
-    ui::InputEvent e;
-    e.pos = kTurn;
-    e.type = ui::InputEvent::Type::mouse_move;
-    t->stack.handle(e);
-    // The window of the map; the button beside it is pressed or not.
-    const auto map = [&t] {
-        ui::Surface surface;
-        t->stack.draw(surface);
-        std::vector<std::uint8_t> out;
-        for (int y = 21; y < 421; ++y) {
-            for (int x = 21; x < 527; ++x) {
-                out.push_back(surface.pixels().at({x, y}));
-            }
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        INFO((classic ? "classic" : "remake, with a note"));
+        const auto t = given.open(given.made([](save::SaveFile&) {}), mode);
+        t->sit(0);
+        for (int n = 0; n < 20 && t->shown() != "galaxy-map"; ++n) {
+            press(*t, ui::Key::escape);
         }
-        return out;
-    };
-    const auto before = map();
-    e.button = ui::MouseButton::left;
-    for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
-        e.type = type;
+        REQUIRE(t->shown() == "galaxy-map");
+        const ui::MapZoomView zoom{.scale = 10, .corner = {100, 100}};
+        if (classic) {
+            t->session.map_zoom = zoom;
+        }
+        ui::InputEvent e;
+        e.pos = kTurn;
+        e.type = ui::InputEvent::Type::mouse_move;
         t->stack.handle(e);
+        // The window of the map; the button beside it is pressed or not.
+        const auto map = [&t] {
+            ui::Surface surface;
+            t->stack.draw(surface);
+            std::vector<std::uint8_t> out;
+            for (int y = 21; y < 421; ++y) {
+                for (int x = 21; x < 527; ++x) {
+                    out.push_back(surface.pixels().at({x, y}));
+                }
+            }
+            return out;
+        };
+        if (!classic) {
+            t->session.comforts.map_notes = true;
+            const auto bare = map();
+            t->session.notes[0].set({.star = star_of(*t->session.save, 0), .text = "a note"});
+            REQUIRE((map() != bare));
+        }
+        const auto before = map();
+        e.button = ui::MouseButton::left;
+        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            e.type = type;
+            t->stack.handle(e);
+        }
+        REQUIRE(t->stack.fading());
+        CHECK(t->session.map_zoom == ui::MapZoomView{});
+        CHECK((map() == before));
+        for (int n = 0; n < kScreenTicks; ++n) {
+            t->stack.tick();
+        }
+        t->sit(1);
+        CHECK(t->session.map_zoom == ui::MapZoomView{});  // his own
+        CHECK((t->session.seats->views[0].map_zoom == zoom) == classic);
     }
-    REQUIRE(t->stack.fading());
-    CHECK(t->session.map_zoom == ui::MapZoomView{});
-    CHECK((map() == before));
-    for (int n = 0; n < kScreenTicks; ++n) {
-        t->stack.tick();
-    }
-    t->sit(1);
-    CHECK(t->session.map_zoom == ui::MapZoomView{});  // his own
-    CHECK(t->session.seats->views[0].map_zoom == zoom);
 }
 
 // The panel stays open under the page of the settings, so the strip has to follow.
