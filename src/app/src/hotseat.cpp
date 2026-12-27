@@ -293,9 +293,9 @@ std::string map_fault(Session& session, const std::shared_ptr<const save::SaveFi
     return map ? std::string{} : map.error();
 }
 
-// What the program does by itself with a game that was only loaded, until somebody plays: to sit down, to be told the
-// news and to be the last one are no moves, and the file brings all of it again. So leaving still writes nothing
-// (#1451).
+// What the program does by itself with a game that was only loaded, until somebody plays: to sit down and to be the
+// last one are no moves, and the file brings the news again. So leaving still writes nothing (#1451). Whoever has
+// closed one of the windows with the news has played.
 class MereLook {
 public:
     explicit MereLook(Session& session) : session_(session), untouched_(nothing_played(session)) {}
