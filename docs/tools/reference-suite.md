@@ -23,8 +23,8 @@ py -3 -I original/tools/reference_suite.py --write-counts                       
 
 The first two with `--jobs 16`, the last with 8, on a busy PC. Since 2026-12-27 the group `same-view` (2 minutes with `windows-checked`) sets the time of the whole suite.
 
-**Slow runs** (`"slow": true` in the table) are left out, with a line that says so, unless `--slow` is given: once a day, not before every merge. Today these are the three
-`same-view-whole-*` (#1470): two games that differ only in what a player must not know, looked at on every screen. Together 6 minutes with `windows-checked` and three jobs:
+**Slow runs** (`"slow": true` in the table) are left out, with a line that says so, unless `--slow` is given: once a day, not before every merge. Today these are recorded games
+(`recorded-game-*`, #1827) and the three `same-view-whole-*` (#1470): two games that differ only in what a player must not know, looked at on every screen. Together 6 minutes with `windows-checked` and three jobs:
 
 ```
 py -3 -I original/tools/reference_suite.py --build-dir local/build/windows-checked --slow --only same-view-whole --jobs 3
@@ -51,6 +51,8 @@ error (no test program, a reference missing, bad arguments). `--json`: keys `ran
   `refs:PATH` (under `local/refs`), `tmp:NAME` (a fresh output folder), `lit:TEXT`; `;` joins several.
   `slow`: only with `--slow`; `timeout`: seconds for this run instead of `--timeout`. A run that is stopped for its time shows what it has written to the standard error until then.
   Several runs may use the same variable with different case folders; one test may run in several runs.
+  A run with `recorded` in place of `tests` and `env` plays a recorded game with the game program of the same build: `tool` (`human_cmp.py` or `series_cmp.py` in [`turncmp`](../../original/tools/turncmp/README.md)), `series` (`refs:PATH`), `args`
+  (`--known 6:orders,11:turn` names the differences that are explained; any other turns the run red). Most of them are slow runs.
 - `excluded`: variables that only write dumps or select single cases or switch on extra output, each with the reason.
 - `allowed_skips`: test-name prefix and reason. Empty since 2026-12-19 (the RNG recording
   was the last one).
