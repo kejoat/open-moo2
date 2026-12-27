@@ -27,7 +27,8 @@ struct ReadError {
     Why why = Why::unreadable;
     std::uint64_t size = 0;
     std::uint64_t most = 0;
-    [[nodiscard]] std::string text() const;  // for a message, behind the name of the file and a colon
+    [[nodiscard]] std::string text() const;     // for a message, behind the name of the file and a colon
+    [[nodiscard]] std::string text_de() const;  // the same in German
 };
 
 // How long a file of the player is waited for that another program holds: a virus scanner or a backup lets go of it

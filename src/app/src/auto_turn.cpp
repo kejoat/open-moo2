@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 
+#include "game_inputs.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/fleets.hpp"
@@ -36,8 +37,7 @@ ui::Transition show_note(Session& session, ui::GalaxyMapScreen& map) {
     auto art = ui::load_turn_note_art(*session.assets, shown_race(session, me), me.raw[save::kPlayerColourOffset],
                                       map.view().stardate_x10);
     if (!art) {
-        OPENMOO2_LOG_WARN("app", "{}", art.error());
-        return ui::Transition::stay();
+        return cannot_open(session, art.error());
     }
     OPENMOO2_LOG_DEBUG("app", "quiet turn: the next-turn note");
     return ui::Transition::push(std::make_unique<ui::TurnNoteScreen>(std::move(*art), [&map](bool go_on) {

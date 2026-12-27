@@ -289,6 +289,14 @@ bool tell_data_stop(Session& session, DataStop what, std::string_view error) {
     return true;
 }
 
+ui::Transition cannot_open(Session& session, std::string_view error) {
+    OPENMOO2_LOG_WARN("app", "{}", error);
+    if (session.program_is_remake()) {
+        tell_data_stop(session, DataStop::start, error);
+    }
+    return ui::Transition::stay();
+}
+
 void tell_turn_failed(Session& session, std::string_view error) {
     if (tell_data_stop(session, DataStop::turn, error)) {
         return;

@@ -55,7 +55,7 @@ and DETAILS in the window name them.
 ## Check number
 
 The window (DETAILS) and `openmoo2-tool mod check` show the SHA-256 of the file. Two people with the same number have the same mod. A folder has none.
-A file that has changed since it was switched on does not count until the player switches it on again; it keeps its place in the list. A folder may
+A file that has changed since it was switched on does not count until the player switches it on again; it keeps its place in the list, and every new game says so. A folder may
 change at any time and stays switched on. With a mistake in it a switched-on mod does not count, and every new game says which mistake until it is repaired or the mod is
 switched off. Two folders with one `id` cannot be told apart, and the window says so.
 

@@ -42,13 +42,14 @@ struct Package {
 [[nodiscard]] std::string text_file_name(std::string_view language);
 // Why read_folder would not take these files (a name, a size, their number), whatever they hold; empty = it does. Who
 // writes a campaign asks before, so nothing is written that cannot be opened again.
-[[nodiscard]] std::string fault_of_files(const PackageFiles& files);
+[[nodiscard]] std::string fault_of_files(const PackageFiles& files, bool german = false);
 
 // Reads campaign.json and text/*.json of a folder; `path` may also name the campaign.json itself. Other files are
-// left alone, links are not followed out of the folder.
-[[nodiscard]] Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& path);
+// left alone, links are not followed out of the folder. A file another program holds is waited for (kPatience).
+// `german`: the language of the error.
+[[nodiscard]] Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& path, bool german = false);
 // The same of a folder in which files may be missing, campaign.json too: those that are there.
-[[nodiscard]] Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& folder);
+[[nodiscard]] Expected<PackageFiles, std::string> read_parts(const std::filesystem::path& folder, bool german = false);
 
 // As long as one lives, open_package() on this thread does not stop at kMaxProblems but tells everything, up to `most`
 // of both kinds together: for comparing two states of a campaign, not for showing.
