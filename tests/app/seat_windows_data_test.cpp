@@ -1129,6 +1129,50 @@ TEST_CASE("hotseat: the Remake's forecast on the fleet panel follows the languag
     CHECK(seen > 0);
 }
 
+// With the forecast on the panel has its strip also when nobody may explore.
+TEST_CASE("fleet panel: with exploring switched off no ship is said to explore (#1585, needs MOO2_LBX_DIR)",
+          "[app][scouts][data]") {
+    const Given given;
+    const auto t = given.open(given.made([](save::SaveFile& g) { add_ships(g, kWarship, star_of(g, 0), 0, 2); }));
+    t->sit(0);
+    app::Session& s = t->session;
+    s.comforts.battle_forecast = s.comforts.scouts = true;
+    const std::uint16_t home = star_of(*s.save, 0);
+    const auto ship = std::ranges::find_if(s.save->ships, [home](const save::Ship& one) {
+        return one.used() && one.owner == 0 && one.mode == 0 && one.star_or_trip == home && one.raw[0x11] == 0;
+    });
+    REQUIRE(ship != s.save->ships.end());
+    const auto slot = static_cast<std::uint16_t>(ship - s.save->ships.begin());
+    const auto view = save::fleet_panel_of_ship(*s.save, 0, slot, "scouts", app::session_view_options(s));
+    REQUIRE(view.has_value());
+    REQUIRE(view->has_value());
+    const auto art = ui::load_fleet_panel_art(*s.assets, **view, 0);
+    REQUIRE(art.has_value());
+    const ui::FleetPanel panel(**view, *art, {100, 100}, {});
+    s.scouts = {{.empire = 0, .ship = slot, .name = scout_name(s.save->ships[slot].name)}};
+    REQUIRE(app::is_scout(s, slot));
+    ui::FleetPanelHooks hooks;
+    app::add_panel_extras(s, hooks);
+    REQUIRE(hooks.footer);
+    // Whether the letter on the ship's cell draws anything.
+    const auto letter = [&] {
+        ui::Surface surface;
+        t->stack.draw(surface);  // for the colours
+        surface.clear_clip();
+        const auto pixels = surface.pixels().pixels();
+        const std::vector<std::uint8_t> before(pixels.begin(), pixels.end());
+        hooks.cell_mark(surface, {100, 100}, slot);
+        return !std::ranges::equal(before, surface.pixels().pixels());
+    };
+    CHECK(hooks.footer(panel, std::nullopt));
+    CHECK(letter());
+    s.comforts.scouts = false;
+    CHECK_FALSE(hooks.footer(panel, std::nullopt));
+    CHECK_FALSE(letter());
+    s.comforts.scouts = true;  // the list was kept
+    CHECK(hooks.footer(panel, std::nullopt));
+}
+
 // Two people attack a treaty partner at two of his stars; at the second window the game is saved and loaded, or not.
 // Once per pair and turn the game asks whether to risk a war (docs/re/turn-sequence.md "A treaty partner").
 TEST_CASE(

@@ -25,8 +25,9 @@ constexpr std::array<std::string_view, 6> kNoSave{"video",     "event-clip", "ru
                                                   "turn-note", "key-page",   "main-menu"};
 
 // The original has no wheel: with the switch off, and so in Classic, it does nothing on any of its screens.
-constexpr std::array<std::string_view, 13> kWheelLists{
-    "colonies-list", "planets-list", "fleets", "fleet-panel",     "refit-ships",  "info", "ship-design",
+// Not the fleet panel: beside it the wheel zooms the map, so it asks the switch itself (FleetPanelHooks, #1584).
+constexpr std::array<std::string_view, 12> kWheelLists{
+    "colonies-list", "planets-list", "fleets", "refit-ships",     "info",         "ship-design",
     "tactical",      "leaders",      "report", "colony-send-box", "turn-summary", "races"};
 
 // A letter and what it does.
@@ -102,8 +103,7 @@ constexpr std::array<KeyHelp, 50> kHelp{{
      &ComfortFeatures::battle_tiles, "battle_tab_target"},
     {"Shift + W", "Umschalt + W", "Battle: all ships wait", "Kampf: alle Schiffe warten",
      &ComfortFeatures::battle_wait_all},
-    {"Esc, F5, F9", "Esc, F5, F9", "Battle: game menu, save, load", "Kampf: Spielmenü, speichern, laden",
-     &ComfortFeatures::save_in_battle},
+    {"Esc", "Esc", "Battle: game menu", "Kampf: Spielmenü", &ComfortFeatures::save_in_battle},
     {"Letters, Tab", "Buchstaben, Tab", "On the galaxy map only", "Nur auf der Sternenkarte",
      &ComfortFeatures::screen_keys},
     {"Wheel, + and -", "Mausrad, + und -", "Zoom the map", "Karte vergrößern", nullptr},

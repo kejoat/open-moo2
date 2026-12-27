@@ -204,6 +204,19 @@ TEST_CASE("comfort keys: the list shows the keys that are switched on, in both l
     CHECK(help.handle(letter('x')).kind == ui::Transition::Kind::pop);
 }
 
+TEST_CASE("comfort keys: without the quick save the list promises F5 and F9 nowhere (#1587)", "[ui][comforts]") {
+    ComfortFeatures on;
+    on.quick_save = false;
+    REQUIRE(on.save_in_battle);
+    for (const ui::KeyHelp& line : ui::active_key_help(on)) {
+        for (const std::string_view keys : {line.keys_english, line.keys_german}) {
+            INFO(keys);
+            CHECK(keys.find("F5") == std::string_view::npos);
+            CHECK(keys.find("F9") == std::string_view::npos);
+        }
+    }
+}
+
 TEST_CASE("comfort keys: the list names the sorts of the colonies list as their buttons do (#1373)", "[ui][comforts]") {
     const auto line = std::ranges::find(ui::key_help(), "M G D V", &ui::KeyHelp::keys_english);
     REQUIRE(line != ui::key_help().end());
@@ -233,11 +246,11 @@ TEST_CASE("comfort keys: a list of keys longer than the box is scrolled", "[ui][
 }
 
 TEST_CASE("comfort keys: the wheel switch covers the lists and nothing else", "[ui][comforts]") {
-    for (const std::string_view list : {"colonies-list", "planets-list", "fleets", "fleet-panel", "info",
-                                        "colony-send-box", "turn-summary", "races"}) {
+    for (const std::string_view list :
+         {"colonies-list", "planets-list", "fleets", "info", "colony-send-box", "turn-summary", "races"}) {
         CHECK(ui::is_wheel_list(list));
     }
-    for (const std::string_view other : {"galaxy-map", "settings", "rules"}) {
+    for (const std::string_view other : {"galaxy-map", "settings", "rules", "fleet-panel"}) {
         CHECK_FALSE(ui::is_wheel_list(other));
     }
 }
