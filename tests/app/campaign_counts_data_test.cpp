@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The sample "the-count" (#1814) in the running program: the turn counts, the goals show the numbers in both languages,
 // a save keeps them, and a damaged one is refused. Needs MOO2_LBX_DIR.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -98,7 +99,12 @@ struct Program {
     [[nodiscard]] std::int64_t hungry() const { return session.campaign->state.counts.sum(Count::hungry_turn, 0, -1); }
 };
 
-bool contains(const std::string& text, std::string_view part) {
+// The box has broken its lines by itself.
+bool contains(std::string text, std::string_view part) {
+    std::ranges::replace(text, '\n', ' ');
+    for (std::size_t at = text.find("  "); at != std::string::npos; at = text.find("  ")) {
+        text.erase(at, 1);
+    }
     return text.find(render::utf8_to_font_text(std::string{part})) != std::string::npos;
 }
 
