@@ -225,4 +225,4 @@ A right click on an own ship's cell opens the window with all data of the ship (
 ## Open points
 
 - The message for a black hole in the way joins its text and the star with an English word that is part of the program, not of the text
-  files; the remake does the same in every language.
+  files. Classic does the same in every language; the Remake puts the star in front when the data is not English (#1708).

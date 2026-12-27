@@ -249,6 +249,12 @@ TEST_CASE("fleets screen: a black hole in the way does not tell the name of an u
             REQUIRE_FALSE(screen.selected_slots().empty());
             static_cast<void>(screen.send_to(0));
             CHECK(told == (classic || known ? "text to Secret" : "text"));
+            // Data in another language: no English word in the sentence (the Remake only, app::fleets_hooks).
+            hooks.english_joint = false;
+            ui::FleetsScreen other(view, screen_art(), hooks);
+            other.handle(press_at(ui::kFleetsAllAt));
+            static_cast<void>(other.send_to(0));
+            CHECK(told == (classic || known ? "Secret: text" : "text"));
         }
     }
 }
