@@ -534,18 +534,18 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "handed over. Fix: all that the new master may have. Mostly a computer player becomes stronger.",
      "1.31: Ergibt sich ein Reich einem anderen, werden nur 82 seiner über 200 Technologien angesehen und übergeben. "
      "Behoben: alle, die der neue Herr haben darf. Meist wird dadurch ein Computergegner stärker."},
-    {"fix.diplomacy.treaty_end_penalty", F, false, true, "Breaking an alliance costs reputation",
-     "Ein Bündnisbruch kostet Ansehen",
-     "1.31: the penalty for breaking an alliance has the wrong sign and counts for the wrong side, so it pays off. "
-     "Fix: "
-     "the empire that was left thinks less of whoever broke it, not the other way round. That stays for the rest of "
-     "the "
-     "game; gifts only warm the mood. The same for a non-aggression pact and a peace, also when war ends them.",
+    {"fix.diplomacy.treaty_end_penalty", F, false, true, "Breaking agreements costs reputation",
+     "Vertragsbruch kostet Ansehen",
+     "1.31: the penalty for breaking an alliance has the wrong sign and counts for the wrong side, so it pays off; the "
+     "one for ending trade, research or a tribute counts for the wrong side, too. Fix: whoever really ends an "
+     "agreement "
+     "is trusted less by the empire that was left and by the others, for the rest of the game; gifts only warm the "
+     "mood.",
      "1.31: Die Strafe für den Bruch eines Bündnisses hat das falsche Vorzeichen und trifft die falsche Seite, er "
      "lohnt "
-     "sich also. Behoben: Das verlassene Reich hält weniger von dem, der es gebrochen hat, nicht umgekehrt. Das bleibt "
-     "bis zum Ende des Spiels; Geschenke heben nur die Stimmung. Ebenso bei Nichtangriffspakt und Frieden, auch wenn "
-     "ein Krieg sie beendet."},
+     "sich also; die für das Ende von Handel, Forschung oder Tribut trifft auch die falsche Seite. Behoben: Wer eine "
+     "Abmachung wirklich beendet, dem trauen das verlassene Reich und die anderen weniger, bis zum Ende des Spiels; "
+     "Geschenke heben nur die Stimmung."},
     {"fix.economy.food_from_production", F, false, true, "No production below zero for food",
      "Keine Produktion unter null für Nahrung",
      "1.31: the building that makes missing food from production counts only a part of what it has spent, so the "

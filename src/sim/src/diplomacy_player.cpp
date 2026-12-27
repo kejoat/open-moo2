@@ -195,8 +195,8 @@ DemandAnswer Diplomacy::demand_answer(int h, int a, int kind, int third, I star_
             count8(a, kRefusals, h, 1);
             out.message = 0xA6;
             break_treaty(h, a, EndedBy::second);
-            end_research(h, a);
-            end_trade(h, a);
+            end_research(h, a, EndedBy::second);
+            end_trade(h, a, EndedBy::second);
         } else if (s < -25) {
             bad_mood();
         } else if (s < 0) {

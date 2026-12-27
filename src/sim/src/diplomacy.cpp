@@ -389,13 +389,30 @@ void Diplomacy::lower_reputation(int a, int b, I amount) {
     set8(a, kRep, b, r_.fix_treaty_end_penalty ? std::max<I>(next, -100) : next);
 }
 
-// `a` broke a pact with a peaceful `b`: reputation and attitude suffer, more for some personalities.
-void Diplomacy::broken_pact_penalty(int a, int b, I old, I small, I big, I code) {
+bool Diplomacy::mood_falls(int a, int b, EndedBy by) const {
+    const int breaker = by == EndedBy::first ? a : b;
+    const int left = by == EndedBy::first ? b : a;
+    return !r_.fix_treaty_end_penalty || (human(breaker) && !human(left));
+}
+
+// `a` broke a pact with a peaceful `b`: reputation and attitude suffer, more for some personalities. The original
+// writes the reputation into the record of `a`, where it counts for what `a` thinks of the others. With the repair
+// whoever was left and all who know one of the two think less of whoever ended the agreement (#1759).
+void Diplomacy::broken_pact_penalty(int a, int b, I old, I small, I big, I code, EndedBy by) {
     if (s8(u8(b, kTreaty, a)) < 4 && old == 1) {
         OPENMOO2_LOG_TRACE("sim", "diplomacy: empire {} broke an agreement with {}: penalty (code {})", a, b, code);
-        lower_reputation(a, b, u8(a, kPers) == 4 ? big : small);
-        I r = rnd(20);
+        const bool repaired = r_.fix_treaty_end_penalty;
+        const int breaker = !repaired || by == EndedBy::first ? a : b;
+        const int left = breaker == a ? b : a;
+        if (repaired) {
+            lower_reputation(left, breaker, u8(left, kPers) == 4 ? big : small);
+        } else {
+            lower_reputation(a, b, u8(a, kPers) == 4 ? big : small);
+        }
+        const bool falls = mood_falls(a, b, by);
+        I r = rnd(20);  // drawn in any case: the turn after it stays the same
         r += rnd(20);
+        r = falls ? r : 0;
         I v = i8(a, kAtt, b);
         if (v - s16(r) < -100) {
             set8(a, kAtt, b, 0x9C);
@@ -407,6 +424,7 @@ void Diplomacy::broken_pact_penalty(int a, int b, I old, I small, I big, I code)
         }
         set8(b, kAtt, a, u8(a, kAtt, b));
         r = rnd(20);
+        r = falls ? r : 0;
         v = i8(a, kAttTarget, b);
         if (v - r < -100) {
             set8(a, kAttTarget, b, 0x9C);
@@ -416,14 +434,19 @@ void Diplomacy::broken_pact_penalty(int a, int b, I old, I small, I big, I code)
         set8(b, kAttTarget, a, u8(a, kAttTarget, b));
         set8(a, kV747, b, code);
         for (int k = 0; k < n(); ++k) {
-            if (k != a && k != b) {
+            if (k == a || k == b) {
+                continue;
+            }
+            if (!repaired) {
                 lower_reputation(a, k, 5);
+            } else if (u8(k, kElim) == 0 && (u8(a, kContact, k) == 1 || u8(b, kContact, k) == 1)) {
+                lower_reputation(k, breaker, 5);
             }
         }
     }
 }
 
-void Diplomacy::end_research(int a, int b) {
+void Diplomacy::end_research(int a, int b, EndedBy by) {
     if (b >= n() || a >= n() || u8(a, kResearch, b) == 0) {
         return;
     }
@@ -438,10 +461,10 @@ void Diplomacy::end_research(int a, int b) {
     set8(b, kResearch, a, 0);
     set8(a, kV7E4, b, 0);
     set8(b, kV7E4, a, 0);
-    broken_pact_penalty(a, b, old, 5, 15, 8);
+    broken_pact_penalty(a, b, old, 5, 15, 8, by);
 }
 
-void Diplomacy::end_trade(int a, int b) {
+void Diplomacy::end_trade(int a, int b, EndedBy by) {
     if (b >= n() || a >= n() || u8(a, kTrade, b) == 0) {
         return;
     }
@@ -456,11 +479,11 @@ void Diplomacy::end_trade(int a, int b) {
     set8(b, kTrade, a, 0);
     set8(a, kV7E4, b, 0);
     set8(b, kV7E4, a, 0);
-    broken_pact_penalty(a, b, old, 5, 15, 7);
+    broken_pact_penalty(a, b, old, 5, 15, 7, by);
 }
 
 // The tribute from a to b ends; the refusal is counted.
-void Diplomacy::end_tribute(int a, int b) {
+void Diplomacy::end_tribute(int a, int b, EndedBy by) {
     if (b >= n() || a >= n()) {
         return;
     }
@@ -476,9 +499,16 @@ void Diplomacy::end_tribute(int a, int b) {
     set8(a, kV7E4, b, 0);
     set8(b, kV7E4, a, 0);
     if (s8(u8(b, kTreaty, a)) < 4 && old > 0) {
-        lower_reputation(a, b, u8(a, kPers) == 4 ? 20 : 10);
-        I r = rnd(50);
+        if (r_.fix_treaty_end_penalty) {  // whoever was left holds it against whoever ended it (#1759)
+            const int breaker = by == EndedBy::first ? a : b;
+            const int left = by == EndedBy::first ? b : a;
+            lower_reputation(left, breaker, u8(left, kPers) == 4 ? 20 : 10);
+        } else {
+            lower_reputation(a, b, u8(a, kPers) == 4 ? 20 : 10);
+        }
+        I r = rnd(50);  // drawn in any case
         r += rnd(50);
+        r = mood_falls(a, b, by) ? r : 0;
         const I v = i8(a, kAtt, b);
         if (v - s16(r) < -100) {
             set8(a, kAtt, b, 0x9C);
@@ -535,20 +565,21 @@ void Diplomacy::break_treaty(int a, int b, EndedBy by) {
     } else {
         lower_reputation(a, b, pen);
     }
+    // What all others think of the one who broke it, and whom he left with what. The original means `a`, also when it
+    // was `b` who ended the treaty (#1759).
+    const int judged = repaired ? breaker : a;
+    const int victim = repaired ? left : b;
     for (int k = 0; k < n(); ++k) {
         if (k != a && k != b && u8(k, kElim) == 0 && (u8(a, kContact, k) == 1 || u8(b, kContact, k) == 1)) {
-            count8(k, kV7EE, a, u8(k, kPers) == 4 ? -20 : -10);
-            set8(k, kV7F6, a, b);
-            set8(k, kV7FE, a, u8(a, kTreaty, b));
+            count8(k, kV7EE, judged, u8(k, kPers) == 4 ? -20 : -10);
+            set8(k, kV7F6, judged, victim);
+            set8(k, kV7FE, judged, u8(a, kTreaty, b));
         }
     }
-    count8(b, kV7EE, a, u8(b, kPers) == 4 ? -20 : -10);
-    set8(b, kV7F6, a, b);
-    set8(b, kV7FE, a, u8(a, kTreaty, b));
-    // The attitude is one for both sides, so with the repair it falls only where it is the feeling of the one who was
-    // left alone: a computer empire that a person has left. Else the one who was left would be disliked for it, too.
-    const bool shared = repaired && human(breaker) && !human(left);
-    if (shared && u8(a, kTreaty, b) == 2) {
+    count8(victim, kV7EE, judged, u8(victim, kPers) == 4 ? -20 : -10);
+    set8(victim, kV7F6, judged, victim);
+    set8(victim, kV7FE, judged, u8(a, kTreaty, b));
+    if (repaired && mood_falls(a, b, by) && u8(a, kTreaty, b) == 2) {
         set8(a, kAttTarget, b, std::max<I>(i8(a, kAttTarget, b) + pen, -100));
         set8(b, kAttTarget, a, u8(a, kAttTarget, b));
     }
@@ -610,9 +641,9 @@ void Diplomacy::declare_war(int a, int b, EndedBy by) {
     }
     set8(a, kV70F, b, 0);
     set8(b, kV70F, a, 0);
-    end_trade(a, b);
-    end_research(a, b);
-    end_tribute(a, b);
+    end_trade(a, b, by);
+    end_research(a, b, by);
+    end_tribute(a, b, by);
     break_treaty(a, b, by);
     for (const auto& [x, y] : {std::pair{a, b}, std::pair{b, a}}) {
         const I next = i8(x, kAttTarget, y) - 10;
