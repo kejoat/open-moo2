@@ -245,7 +245,7 @@ GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, 
     if (percent != 100) {
         // Placement keeps the row's scale, so the stars keep the original's spacing in map pixels.
         const StarStep& step = kStarStepFactors.at(step_number);
-        d.stars = d.stars * percent / 100;
+        d.stars = std::max(d.stars * percent / 100, 1);  // a mod may have a size with one star
         d.extent_x = d.extent_x * step.sides / 10;
         d.extent_y = d.extent_y * step.sides / 10;
         d.whole_scale = (d.whole_scale * step.sides + 9) / 10;
@@ -640,11 +640,11 @@ public:
                                static_cast<int>(cfg_.players), rng_.calls());
         }
         limit_planets(dims_.planet_limit);
-        if (cfg_.options.fix_neighbour_promise) {
+        if (open_promise()) {
             keep_neighbour_promises();
-            if (cfg_.options.stars_percent < 100) {
-                feed_homes();
-            }
+        }
+        if (scarce()) {
+            feed_homes();
         }
         // Black holes count as visited.
         for (int s = 0; s < star_total_; ++s) {
@@ -1878,7 +1878,8 @@ private:
             return;
         }
         // After the attempts of the original, go on (bounded) until `minimum` planets exist; 0 = never (the 1.31 rule).
-        const int minimum = richer > 0 ? richer : (cfg_.options.home_planet_minimum ? 2 : 0);
+        const int minimum =
+            richer > 0 ? richer : (cfg_.options.home_planet_minimum || cfg_.options.planets < -1 ? 2 : 0);
         const bool keep_trying = minimum > 0;
         TableLoop loop{"galaxy.home_star", kDraws, "galaxy.star_class_weights"};
         while (cls(s) >= 6) {
@@ -2126,6 +2127,14 @@ private:
         }
     }
 
+    // Fewer stars, few planets or more monsters (#1693, #1695, #1696): what the original leaves to luck would go wrong
+    // too often then. So these steps keep what every home is promised themselves, whatever repairs are on: a neighbour
+    // it can settle at once and a world with food. No other galaxy changes.
+    [[nodiscard]] bool scarce() const {
+        return cfg_.options.stars_percent < 100 || cfg_.options.planets < -1 || more_monsters();
+    }
+    [[nodiscard]] bool open_promise() const { return cfg_.options.fix_neighbour_promise || scarce(); }
+
     // ---- fix.galaxy.neighbour_promise
     // --------------------------------------------------------------------------------
     bool is_home_star(int s) const { return std::find(home_list_.begin(), home_list_.end(), s) != home_list_.end(); }
@@ -2177,39 +2186,73 @@ private:
         }
     }
 
-    // With fewer stars (#1693) a home can have had nothing near it when the food worlds were made: the nearest star
-    // that it can settle at once gives food then.
+    // A star with a planet that gives food, in reach of the home and free to settle.
+    bool feeds(int home, int b) const {
+        if (b == home || is_home_star(b) || guarded(b) || blocked(home, b) || parsecs(home, b) > R.home_food_parsecs) {
+            return false;
+        }
+        return std::ranges::any_of(std::array{0, 1, 2, 3, 4}, [&](int o) {
+            const int p = orbit(b, o);
+            return p > -1 && pget(p, P_KIND) == KIND_PLANET && pget(p, P_FOOD) > 0;
+        });
+    }
+
+    // The nearest star that fits, -1 none.
+    template <class Fits>
+    int nearest_star(int home, const Fits& fits) const {
+        int best = -1;
+        for (int b = 0; b < star_total_; ++b) {
+            if (fits(b) && (best < 0 || dist2(home, b) < dist2(home, best))) {
+                best = b;
+            }
+        }
+        return best;
+    }
+
+    // scarce(): a home whose world with food is missing now gets one. The nearest that is there counts, else the first
+    // planet of the nearest star it can settle at once becomes one.
     void feed_homes() {
         for (const auto& [owner, home_p] : colonies_) {
-            if (food_worlds_.at(uz(owner)) >= 0 || races_.at(uz(owner)).no_food) {
+            if (races_.at(uz(owner)).no_food) {
                 continue;
             }
             const int home = pget(home_p, P_STAR);
-            int best = -1;
-            for (int b = 0; b < star_total_; ++b) {
-                if (b != home && !is_home_star(b) && !guarded(b) && has_planet(b) && !blocked(home, b) &&
-                    parsecs(home, b) <= R.home_food_parsecs && (best < 0 || dist2(home, b) < dist2(home, best))) {
-                    best = b;
-                }
-            }
-            if (best < 0) {
+            int& world = food_worlds_.at(uz(owner));
+            if (world >= 0 && feeds(home, world)) {
                 continue;
             }
-            const int p = first_planet(best);
-            const int orbit_of = pget(p, P_ORBIT);
+            world = nearest_star(home, [&](int b) { return feeds(home, b); });
+            if (world >= 0) {
+                continue;
+            }
+            world = nearest_star(home, [&](int b) {
+                return b != home && !is_home_star(b) && !guarded(b) && has_planet(b) && !blocked(home, b) &&
+                       parsecs(home, b) <= R.home_food_parsecs;
+            });
+            if (world < 0) {
+                continue;
+            }
+            const int p = first_planet(world);
             const int special = pget(p, P_SPECIAL);
             const int count = std::exchange(bodies_used_, p);
-            make_planet(best, p, orbit_of, true);
+            make_planet(world, p, pget(p, P_ORBIT), true);
             pset(p, P_SPECIAL, special);
             bodies_used_ = count;
-            food_worlds_.at(uz(owner)) = best;
-            OPENMOO2_LOG_TRACE("sim", "galaxy: food world of empire {} is star {} after all", owner, best);
+            OPENMOO2_LOG_TRACE("sim", "galaxy: food world of empire {} is star {} after all", owner, world);
+        }
+        // That planet may have been the strong one near a home.
+        for (const int home : home_list_) {
+            if (rich_and_open()) {
+                strengthen_open_neighbour(home);
+            } else if (cfg_.options.rich_neighbour_planet) {
+                strengthen_neighbour(home, R.home_near_planet_parsecs);
+            }
         }
     }
 
     // Both switches are on: the improved planet near a home has to be one that can be settled at once.
     bool rich_and_open() const {
-        return cfg_.options.rich_neighbour_planet && cfg_.options.fix_neighbour_promise && !cfg_.rich_neighbour_any;
+        return cfg_.options.rich_neighbour_planet && open_promise() && !cfg_.rich_neighbour_any;
     }
 
     // Star b is an open neighbour of the home (see open_neighbours) and its first planet is at least large and rich.
@@ -2297,12 +2340,14 @@ private:
         return best >= 0 && give_planet(best);
     }
 
-    // Else the nearest star that nobody needs where it is moves next to the home, as the original's own step does.
-    bool bring_star(int home) {
+    // Else the nearest star that nobody needs where it is moves next to the home, as the original's own step does. When
+    // there is none, the scarce steps take the world with food of another home, which gets a new one (feed_homes).
+    bool bring_star(int home) { return bring_star(home, false) || (scarce() && bring_star(home, true)); }
+    bool bring_star(int home, bool food_world) {
         std::vector<std::pair<std::int64_t, int>> stars;
         for (int b = 0; b < star_total_; ++b) {
-            if (b != home && !is_home_star(b) && !guarded(b) && cls(b) != BLACK_HOLE && !is_food_world(b) &&
-                !last_neighbour(b)) {
+            if (b != home && !is_home_star(b) && !guarded(b) && cls(b) != BLACK_HOLE &&
+                (food_world || !is_food_world(b)) && !last_neighbour(b)) {
                 stars.emplace_back(dist2(home, b), b);
             }
         }
@@ -2346,19 +2391,31 @@ private:
         const PlaceArea area = place_area(px(ext_x_) - 18, px(ext_y_) - 26);
         std::int64_t best = -1;
         Pair place{};
+        const auto look_at = [&](int nx, int ny, int gap) {
+            if (px(nx) < area.left || px(ny) < area.top || px(nx) > area.right || px(ny) > area.bottom ||
+                parsecs_xy(nx, ny, x(home), y(home)) > R.home_near_planet_parsecs ||
+                !place_open(s, home, nx, ny, gap)) {
+                return;
+            }
+            const std::int64_t d =
+                static_cast<std::int64_t>(nx - x(s)) * (nx - x(s)) + static_cast<std::int64_t>(ny - y(s)) * (ny - y(s));
+            if (best < 0 || d < best) {
+                best = d;
+                place = {nx, ny};
+            }
+        };
         for (const int radius : {reach, reach * 3 / 4, reach / 2}) {
             for (const auto& [ax, ay] : kAround) {
-                const int nx = x(home) + ax * radius / 16;
-                const int ny = y(home) + ay * radius / 16;
-                if (px(nx) < area.left || px(ny) < area.top || px(nx) > area.right || px(ny) > area.bottom ||
-                    parsecs_xy(nx, ny, x(home), y(home)) > R.home_near_planet_parsecs || !place_open(s, home, nx, ny)) {
-                    continue;
-                }
-                const std::int64_t d = static_cast<std::int64_t>(nx - x(s)) * (nx - x(s)) +
-                                       static_cast<std::int64_t>(ny - y(s)) * (ny - y(s));
-                if (best < 0 || d < best) {
-                    best = d;
-                    place = {nx, ny};
+                look_at(x(home) + ax * radius / 16, y(home) + ay * radius / 16, kStarGap);
+            }
+        }
+        // In a corner none of these may be free: then every place in reach is looked at, at last a little closer to the
+        // other stars.
+        constexpr int kFine = 6;
+        for (const int gap : {kStarGap, kStarGap / 2}) {
+            for (int ay = -reach; best < 0 && scarce() && ay <= reach; ay += kFine) {
+                for (int ax = -reach; ax <= reach; ax += kFine) {
+                    look_at(x(home) + ax, y(home) + ay, gap);
                 }
             }
         }
@@ -2370,15 +2427,17 @@ private:
         return true;
     }
 
-    // No other star too close on the map (the original's own smallest distance) and no black hole on the way.
-    bool place_open(int s, int home, int nx, int ny) const {
+    // No other star too close on the map (`gap` = squared pixels, kStarGap = the original's own smallest distance) and
+    // no black hole on the way.
+    static constexpr int kStarGap = 800;
+    bool place_open(int s, int home, int nx, int ny, int gap) const {
         for (int t = 0; t < star_total_; ++t) {
             if (t == s) {
                 continue;
             }
             const std::int64_t dx = px(nx) - px(x(t));
             const std::int64_t dy = px(ny) - px(y(t));
-            if (dx * dx + dy * dy <= 800) {
+            if (dx * dx + dy * dy <= gap) {
                 return false;
             }
             if (cls(t) == BLACK_HOLE && lane_near(x(t), y(t), R.lane_block_radius, nx, ny, x(home), y(home))) {
@@ -2443,7 +2502,7 @@ private:
                 continue;
             }
             const int home = pget(home_p, P_STAR);
-            if (cfg_.options.fix_generator_quirks) {
+            if (cfg_.options.fix_generator_quirks || scarce()) {
                 non_food.clear();
             }
             bool found = false;
@@ -2498,7 +2557,7 @@ private:
                     result = empty_star;
                 } else if (near_star > -1) {
                     const int saved_count = bodies_used_;
-                    if (non_food.empty() && cfg_.options.fix_generator_quirks) {
+                    if (non_food.empty() && (cfg_.options.fix_generator_quirks || scarce())) {
                         OPENMOO2_LOG_TRACE("sim", "galaxy: empire {} gets no food world", owner);
                         continue;  // no body near this home can be changed (the original takes one of another home)
                     }
@@ -2867,7 +2926,7 @@ private:
             }
         }
         const int sel = s16(adv_[uz(p)].selected);
-        if (sel == 0 && (cfg_.options.fix_advanced_start_lists || wide())) {
+        if (sel == 0 && (cfg_.options.fix_advanced_start_lists || wide() || scarce())) {
             return 0;  // the original divides by zero here
         }
         if (sel == 0) {
@@ -3257,7 +3316,7 @@ private:
                         break;
                     }
                 }
-                if (ok && cfg_.options.fix_neighbour_promise && last_neighbour(s)) {
+                if (ok && open_promise() && last_neighbour(s)) {
                     ok = false;  // the only planet near a home that can be settled stays open
                 }
                 if (ok && rich_and_open() && last_strong_neighbour(s)) {

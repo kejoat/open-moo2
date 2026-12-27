@@ -14,10 +14,8 @@ namespace {
 constexpr std::array<GalaxySetting, 11> kSettings{{
     {"Planets",
      "Planeten",
-     "How many planets, gas giants and asteroid belts the stars have. Your home system always gets the planets "
-     "it needs.",
-     "Wie viele Planeten, Gasriesen und Asteroidengürtel die Sterne haben. Dein Heimatsystem bekommt immer "
-     "die Planeten, die es braucht.",
+     "How many planets, gas giants and asteroid belts the stars have.",
+     "Wie viele Planeten, Gasriesen und Asteroidengürtel die Sterne haben.",
      "How many planets the stars have. A click takes the next step.",
      "Wie viele Planeten die Sterne haben. Ein Klick nimmt die nächste Stufe.",
      {{{"opt.galaxy.very_rare_planets", "very rare", "sehr selten"},
@@ -118,10 +116,11 @@ constexpr std::array<GalaxySetting, 11> kSettings{{
     {"Stars (factor)",
      "Sterne (Faktor)",
      "How many times the stars of the original the galaxy has. With more stars the map grows, so they stand as "
-     "far apart as before. With fewer it stays as large, so the ways are longer and fewer empires have room.",
-     "Wie viel mal so viele Sterne wie im Original die Galaxie hat. Mit mehr Sternen wächst die Karte, die "
-     "Abstände bleiben also gleich. Mit weniger bleibt sie so groß: Die Wege sind länger, und weniger "
-     "Reiche haben Platz.",
+     "far apart as before. With fewer it stays as large: the ways are longer, fewer empires have room, and the council "
+     "meets earlier.",
+     "Wie viel mal so viele Sterne wie im Original die Galaxie hat. Mit mehr Sternen wächst die Karte, die Abstände "
+     "bleiben also gleich. Mit weniger bleibt sie so groß: Die Wege sind länger, weniger Reiche haben Platz, und der "
+     "Rat tagt früher.",
      "How many times the stars of the original there are. A click takes the next step.",
      "Wie viel mal so viele Sterne wie im Original es gibt. Ein Klick nimmt die nächste Stufe.",
      {{{"opt.galaxy.half_stars", "0.5", "0,5"},

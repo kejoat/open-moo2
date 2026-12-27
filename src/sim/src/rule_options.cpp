@@ -1195,9 +1195,8 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: the home systems keep a minimum distance. Option: a greater one, as far as the map has room.",
      "1.31: Die Heimatsysteme halten einen Mindestabstand. Option: einen größeren, soweit die Karte Platz hat."},
     {"opt.galaxy.fewer_planets", O, false, true, "Fewer planets", "Weniger Planeten",
-     "1.31: chance decides how many planets a star has. Option: about two thirds as many. Home systems keep theirs.",
-     "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: etwa zwei Drittel davon. Heimatsysteme "
-     "behalten ihre."},
+     "1.31: chance decides how many planets a star has. Option: about two thirds as many.",
+     "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: etwa zwei Drittel davon."},
     {"opt.galaxy.fewer_space_monsters", O, false, true, "Fewer space monsters", "Weniger Weltraummonster",
      "1.31: the difficulty gives the chance of a space monster at a system. Option: more than half of them are left. "
      "Orion keeps its guardian.",
@@ -1281,9 +1280,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Eine Galaxie hat 20, 36, 54 oder 71 Sterne (klein bis riesig). Option: ein Viertel mehr (25, 45, 67, 88) "
      "auf einer 1,1-mal so breiten und hohen Karte. Nur Remake-Spielstände."},
     {"opt.galaxy.rare_planets", O, false, true, "Few planets", "Wenige Planeten",
-     "1.31: chance decides how many planets a star has. Option: about half as many. Home systems keep theirs.",
-     "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: etwa halb so viele. Heimatsysteme behalten "
-     "ihre."},
+     "1.31: chance decides how many planets a star has. Option: about half as many. Every home system has at least "
+     "two.",
+     "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: etwa halb so viele. Jedes Heimatsystem hat "
+     "mindestens zwei."},
     {"opt.galaxy.rare_space_monsters", O, false, true, "Space monsters rare", "Weltraummonster selten",
      "1.31: the difficulty gives the chance of a space monster at a system. Option: about a third of them is left. "
      "Orion keeps its guardian.",
@@ -1349,9 +1349,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Eine Galaxie hat 20, 36, 54 oder 71 Sterne (klein bis riesig). Option: dreimal so viele (60, 108, 162, "
      "213) auf einer 1,8-mal so breiten und hohen Karte. Spielzüge dauern länger. Nur Remake-Spielstände."},
     {"opt.galaxy.very_rare_planets", O, false, true, "Very few planets", "Sehr wenige Planeten",
-     "1.31: chance decides how many planets a star has. Option: about 40 % as many. Home systems keep theirs.",
-     "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: etwa 40 % davon. Heimatsysteme behalten "
-     "ihre."},
+     "1.31: chance decides how many planets a star has. Option: about 40 % as many. Every home system has at least "
+     "two.",
+     "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: etwa 40 % davon. Jedes Heimatsystem hat "
+     "mindestens zwei."},
     {"opt.galaxy.very_rare_space_monsters", O, false, true, "Space monsters very rare", "Weltraummonster sehr selten",
      "1.31: the difficulty gives the chance of a space monster at a system. Option: about one of seven of them is "
      "left. Orion keeps its guardian.",
