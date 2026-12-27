@@ -1,29 +1,9 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
-		{
-			"id": "Q124",
-			"when": "now",
-			"issue": 1801,
-			"title": "What shall the arrow keys do on the galaxy map?",
-			"asked": "2026-12-27",
-			"about": "Nearly every window of the Remake can be used without a mouse now: the arrow keys take a light from place to place, and Enter presses what it stands on. The galaxy map is still missing. There the arrow keys already have a job: they move the map when it is enlarged; when the whole galaxy is in sight they do nothing. A controller will use the same way later: its stick does what the arrow keys do. Classic keeps the original's keys in any case.",
-			"pictures": [
-				{ "title": "The map with the light and without it", "note": "The left picture is a drawing made on a picture of the running program: nothing of it is built. The looks would be the same in all three choices; the question is only which key moves the light.", "images": [
-					{ "file": "q124-1.webp", "label": "A: an arrow has taken the light to a star (B and C: after Tab)", "alt": "Galaxy map of the running program with a light square drawn round one star in the middle", "width": 1060, "height": 820 },
-					{ "file": "q124-2.webp", "label": "Today, and B and C before Tab is pressed", "alt": "The same galaxy map without a light", "width": 1060, "height": 820 }
-				] }
-			],
-			"options": [
-				{ "key": "A", "name": "The arrows go from star to star", "means": "An arrow takes the light to the next star or fleet that way, as in all other windows. The map moves along by itself when the light comes near its edge. To move the map alone you hold Shift with the arrow, use the mouse, or the window's edge. Who moves the enlarged map with the arrows today has to get used to Shift." },
-				{ "key": "B", "name": "The arrows move the map, Tab goes to the next star", "means": "Nothing that exists changes. The light goes from star to star with Tab, one after the other, so a star at the other side of the map can take many presses. A controller would need another way." },
-				{ "key": "C", "name": "Tab switches between the two", "means": "The arrows move the map until you press Tab. Then they move the light, until Escape or the mouse takes it away. Nothing that exists changes, but the same key does two things and you have to know which one is on." }
-			],
-			"recommend": "A",
-			"why": "It is the same as in every other window, it takes the fewest presses, and it is what a controller needs. Moving the map stays possible, with Shift."
-		}
 	],
 	"solved": [
+		{ "id": "S168", "issue": 1801, "date": "2026-12-27", "title": "The arrow keys on the galaxy map", "decision": "Tab goes from area to area: the GAME button, the map with its stars, the column at the right (money, command points, food, freighters, research), the bar at the bottom, and TURN as an area of its own. The arrow keys move inside the area: on the map from star to star, in the right column up and down, in the bar left and right, and up and down for the zoom there.", "effect": "Step 11 of playing without a mouse (Remake only). A controller uses the same way later: its shoulder buttons do what Tab does, its stick does what the arrows do." },
 		{ "id": "S167", "issue": 1737, "date": "2026-12-27", "title": "Computer players and the warships they have ordered", "decision": "The computer players go on ordering warships as in the original; counting the ordered ones stays a switch that is off at first.", "effect": "The switch is in the rules (Remake only), off in new games." },
 		{ "id": "S166", "issue": 1760, "date": "2026-12-27", "title": "Space monsters: the original's numbers again, more in larger galaxies", "decision": "A normal game of the Remake has about as many space monsters as the original again, and a higher difficulty brings more. The steps from very rare to abundant change that number clearly. Wide galaxies and galaxies with more stars have more monsters in proportion.", "effect": "No repair of the galaxy generator is removed. The third one changes its way: the number is set first, as in the original, and then the monsters are placed as far apart as the map allows, instead of leaving out those that do not keep a fixed distance. Running games stay as they are." },
 		{ "id": "S165", "issue": 1759, "date": "2026-12-27", "title": "Ending trade, research or tribute: who is disliked for it", "decision": "Repaired, too, with the same switch as broken alliances: whoever really ends an agreement is disliked for it, by the partner and by the others.", "effect": "On in the Remake, off in Classic. It holds for trade, research and tribute as for alliances, pacts and peace." },
