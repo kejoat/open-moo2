@@ -1818,9 +1818,13 @@ Transition PlanetChoiceScreen::handle(const InputEvent& event) {
         }
         return Transition::stay();
     }
+    // The click or key does nothing else. In Classic Escape closes the box as a click does, for the button CLOSE below
+    // it has that key and stays in force (seen in the original); any other key does nothing.
     if (find_ && (event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down)) {
-        find_.reset();  // the click or key does nothing else, as over the report of an arrival
-        OPENMOO2_LOG_DEBUG("ui", "planet choice: find box closed");
+        if (!original_ || event.type == InputEvent::Type::mouse_down || event.key == Key::escape) {
+            find_.reset();
+            OPENMOO2_LOG_DEBUG("ui", "planet choice: find box closed");
+        }
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::mouse_move) {

@@ -237,6 +237,13 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "colonies-list"; }
     [[nodiscard]] ScreenHelp help() const override;
+    // Classic: the line under the resting pointer is lit as soon as the list opens (#1754).
+    void first_look(render::Point pointer) override {
+        if (original_) {
+            state_.pointer = pointer;
+            hover(pointer);
+        }
+    }
     Transition handle(const InputEvent& event) override;
     void press_lost() override { bar_hold_.let_go(); }
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
