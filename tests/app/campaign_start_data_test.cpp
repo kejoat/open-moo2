@@ -648,7 +648,7 @@ TEST_CASE("campaign start: an own race gives back no more than the campaign says
     REQUIRE(weak >= 0);
     const render::Point accept{ui::kCustomAcceptAt.x + 10, ui::kCustomAcceptAt.y + 8};
     p.click(accept);
-    CHECK(p.top() == "custom-race");
+    REQUIRE(p.top() == "custom-race");
     CHECK(p.screen<ui::CustomRaceScreen>().state().warning.find("0 picks at most") != std::string::npos);
     p.press(ui::Key::escape);
     p.press(ui::Key::character, 'c');
