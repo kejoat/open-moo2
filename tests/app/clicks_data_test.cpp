@@ -187,7 +187,7 @@ TEST_CASE("clicks: the screens of a new game sound as the original's fields do (
         new_game_walk::Menu g(data, mode);
         g.options.headless = true;
         check_sounds(g.stack, "main-menu", {{{415, 217, 153, 22}, kField}, {{60, 60, 40, 40}, kNone}});
-        new_game_walk::click(g.stack, {490, 228});
+        new_game_walk::press(g.stack, ui::Key::character, 'n');
         check_sounds(g.stack, "new-game-options",
                      {{{136, 124, 68, 66}, kNone},  // a picture and its plate change without a sound
                       {{276, 354, 101, 21}, kNone},
