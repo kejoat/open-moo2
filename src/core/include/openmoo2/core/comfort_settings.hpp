@@ -104,6 +104,15 @@ enum class Language : unsigned char { english, german };
 // default until 2026-12-25 (silent_file_config, #1055).
 enum class Widescreen : unsigned char { off, crisp, fill };
 
+// The player's own selections of rules and bug fixes in the Rules window of the Remake, in the words of
+// sim/remembered_rules.hpp; unset = there is none.
+inline constexpr std::size_t kOwnRulePlaces = 3;
+struct OwnRuleSets {
+    std::optional<std::vector<std::string>> custom{};  // the last own choice, whatever preset is picked now (#1686)
+    std::array<std::optional<std::vector<std::string>>, kOwnRulePlaces> places{};  // kept by the player (#1687)
+    friend bool operator==(const OwnRuleSets&, const OwnRuleSets&) = default;
+};
+
 struct ComfortSettings {
     Language language = Language::english;
     // False = `auto`: nobody chose a language yet, the own windows follow the language of the game data.
@@ -140,6 +149,7 @@ struct ComfortSettings {
     // chosen in the window and stored in its sidecar.
     std::optional<std::vector<std::string>> last_rules_classic{};
     std::optional<std::vector<std::string>> last_rules_remake{};
+    OwnRuleSets own_rules{};  // Remake only
     // How many of the kMovedSettings `last_rules_remake` speaks for; the others are still taken from `game` when a new
     // Remake game is offered its rules (#940).
     int moved_settings = 0;
