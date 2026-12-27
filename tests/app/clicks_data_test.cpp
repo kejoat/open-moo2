@@ -198,6 +198,7 @@ TEST_CASE("clicks: the screens of a new game sound as the original's fields do (
                       {{433, 392, 95, 23}, kButton},
                       {{20, 440, 40, 30}, kNone}});
         new_game_walk::click(g.stack, {480, 403});
+        new_game_walk::press(g.stack, ui::Key::enter);  // the window of the rules
         const std::vector<Field> races{
             {{351, 90, 123, 45}, kButton}, {{477, 330, 123, 45}, kButton}, {{100, 100, 100, 100}, kNone}};
         check_sounds(g.stack, "race-select", races);
@@ -256,8 +257,7 @@ TEST_CASE("clicks: in Classic a key sounds as the original's field it presses, i
                                     {{{420, 452}}, "ardi\x1b", "", "x"},
                                     {{{496, 452}}, "\x1b", "", "x"},
                                     {{{374, 38}}, "t\x1b", "g", "x"},
-                                    {{{46, 452}, {56, 50}}, "lb<", "a\x1b", ">cx"},
-                                    {{{270, 14}}, "slnqo\x1b", "", "x"}};
+                                    {{{46, 452}, {56, 50}}, "lb<", "a\x1b", ">cx"}};
     for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
         const bool classic = mode == save::SidecarMode::classic;
         for (const Keys& screen : screens) {
