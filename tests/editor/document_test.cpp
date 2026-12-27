@@ -317,6 +317,21 @@ TEST_CASE("editor document: other files take the place of all, and it can be und
     CHECK(d.find(in_main({s("player"), s("banner")}))->integer == 2);
 }
 
+TEST_CASE("editor document: a file keeps the ends of its lines", "[editor]") {
+    PackageFiles files = test::small_files();
+    files.files[1].second = "{\r\n\"title\":\"Small\\nline\"}";
+    Document d = opened(files);
+    REQUIRE(one(d, set_value({s("text/en.json"), s("new")}, text_value("x"))));
+    CHECK(d.file_text("text/en.json") == "{\r\n  \"title\": \"Small\\nline\",\r\n  \"new\": \"x\"\r\n}\r\n");
+    d.tidy();
+    CHECK(d.file_text("campaign.json").find('\r') == std::string::npos);
+    Document again = opened(d.files());
+    again.tidy();
+    CHECK(again.files().files == d.files().files);
+    REQUIRE(d.take("others", test::small_files()));
+    CHECK(d.files().files == test::small_files().files);
+}
+
 TEST_CASE("editor document: the oldest steps are forgotten, never the state", "[editor]") {
     Document d = opened(test::small_files());
     for (std::size_t i = 0; i < kMaxSteps + 5; ++i) {
