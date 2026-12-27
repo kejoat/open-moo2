@@ -25,6 +25,8 @@ You need a text editor and `openmoo2-tool`, which lies beside the game (folder `
 }
 ```
 
+`licence` says what others may do with your mod. It is your choice: `CC0-1.0` lets everybody do everything, any other licence is just as good.
+
 `text/en.json`: the words. `title` above is the name of a text here.
 
 ```json

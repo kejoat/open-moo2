@@ -24,18 +24,18 @@ Anything else in the archive is a mistake, not passed over. In a folder other fi
 | `package.version` | needed | three numbers, `1.2.0` |
 | `package.title`, `.summary` | title needed | **names of texts** in `text/`. A title has one line of at most 60 characters, a summary at most 1000 |
 | `package.authors` | needed | list of `{ "name", "role" }`; `role` may be left out |
-| `package.licence` | needed | under which licence others may use it, for example `CC0-1.0` |
+| `package.licence` | needed | under which licence others may use it, for example `CC0-1.0`; any licence you like |
 | `package.languages`, `.default_language` | needed | `en`, `de`, `pt-BR`; texts missing in a language come from the default one |
 | `package.needs_game` | | the oldest version of OpenMOO2 it works with |
 | `package.needs_mods` | | list of `{ "id", "version", "sha256" }`: these must be switched on, at least in this version with the same first number; with `sha256` exactly this file |
 | `package.based_on` | | list of texts: whose work it builds on |
 | `after` | | list of ids: a hint, these come before this one |
-| `not_with` | | list of `{ "id", "why" }`: does not go together with these; `why` is the name of a text |
+| `not_with` | | list of `{ "id", "why" }`: does not go together with these; `why` is the name of a text of one line and at most 200 characters |
 
 ## Order
 
 1. A mod counts when it is switched on, without a mistake, and everything it needs counts, too.
-2. Of two mods that do not go together the one that says so (`not_with`) is left out.
+2. Of two mods that do not go together the one that says so (`not_with`) is left out. When both say so, the upper one in the list stays.
 3. What others need comes first, then the hints in `after`, then the player's order in the window.
 4. The numbers are laid over the game's one after the other. The **last one wins**, number by number; the window says who wants the same number.
 5. Mods that need each other in a circle are left out. Of two versions of one mod the upper one in the list counts.
