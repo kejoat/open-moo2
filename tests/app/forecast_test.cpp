@@ -352,6 +352,10 @@ TEST_CASE("battle forecast: the strip leaves the window's CLOSE free (#888)", "[
     CHECK(three.lines == std::vector<std::string>{"estimate", "a", "b"});
     CHECK(three.parts == "parts\nassumption");
     CHECK(app::fit_rows(session, words, 2).lines == std::vector<std::string>{"a", "b"});
+    // Lines that wrap take two rows each: fewer of them stay below the window (#1843).
+    const auto doubled = [](const std::vector<std::string>& lines) { return 2 * lines.size(); };
+    CHECK(app::fit_rows(session, words, 4, doubled).lines == std::vector<std::string>{"a", "b"});
+    CHECK(app::fit_rows(session, words, 1, doubled).lines.empty());
 }
 
 TEST_CASE("battle forecast: at the star the defences and the mines count (#888)", "[app][forecast]") {

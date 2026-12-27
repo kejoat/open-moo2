@@ -108,7 +108,7 @@ Key **M** on the galaxy map (switch `message_log`, default on) opens the window;
 It is built from the original's own parts like the settings dialog ([`native-look.md`](native-look.md), metal look):
 
 - Newest first: turn (`T12`, German `Z12`), a small coloured letter for the kind, centred on its line, the text, a `>`
-  when the message has a place. The row of switches above says what the letters and colours mean (below). A long text is shortened with "..."; the explanation below the list shows it in full.
+  when the message has a place. The row of switches above says what the letters and colours mean (below). A long text is shortened with "..."; the explanation below the list shows it in full: three lines, for a long one four lines closer together, and if that is not enough the small letters (#1843).
 - **Filter** by kind: seven switches in two rows (four and three), each with its number key and its **word** in the colour
   of the kind (Colonies, Research, Fleets, Spies, Diplomacy, Leaders, Events; German Kolonien, Forschung, Flotten, Spione,
   Diplomatie, Anführer, Ereignisse). The letter in front of a message is the word's first letter; where it is not (German
@@ -121,7 +121,7 @@ It is built from the original's own parts like the settings dialog ([`native-loo
   message.
 - It is a popup of 640x480, so on a wide canvas (up to 1280 columns) it stands in the middle as the settings dialog does.
 - The number of kept messages is limited (`log_keep`, 50 to 2000, default 500; the settings offer 100 to 2000): the oldest
-  go first. A line holds at most 240 bytes of text. With the log switched off, and in the Classic program, nobody has chosen a number: a save that brings more messages keeps them all (#989).
+  go first. A line holds at most 240 bytes of text; a longer message (the list of rules switched in a running game) is stored as several lines, broken after a comma or at a blank, the later ones beginning with "...", so nothing is lost and a save stays readable for every program (#1843). With the log switched off, and in the Classic program, nobody has chosen a number: a save that brings more messages keeps them all (#989).
 
 ### Where it is kept
 

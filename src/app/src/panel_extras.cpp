@@ -76,7 +76,6 @@ struct ForecastCache {
 ui::TargetFooter forecast_footer(Session& session, ForecastWords words, render::Point origin) {
     // More rows below the window would lie over its CLOSE.
     constexpr std::size_t kRowsBelowWindow = 8;
-    words = fit_rows(session, std::move(words), kRowsBelowWindow);
     if (words.lines.empty() || !session.assets) {
         return {};
     }
@@ -87,9 +86,18 @@ ui::TargetFooter forecast_footer(Session& session, ForecastWords words, render::
         return {};
     }
     const std::shared_ptr<const ui::MetalArt> metal = std::move(*art);
+    constexpr std::int32_t kWidth = 347;  // as wide as the star window
+    // Counted as drawn: with names that wrap, eight lines would be many more rows (#1843).
+    ui::Surface scratch;
+    const ui::NativePainter measure(scratch, metal->palette, metal->fonts.get());
+    words = fit_rows(session, std::move(words), kRowsBelowWindow, [&measure](const std::vector<std::string>& lines) {
+        return wrapped(measure, lines, kWidth - 2 * kEdge).size();
+    });
+    if (words.lines.empty()) {
+        return {};
+    }
     const auto place = std::make_shared<render::Rect>();
     const auto draw = [metal, lines = std::move(words.lines), origin, place](ui::Surface& surface) {
-        constexpr std::int32_t kWidth = 347;  // as wide as the star window
         constexpr std::int32_t kWindowHeight = 273;
         surface.clear_clip();
         const ui::NativePainter painter(surface, metal->palette, metal->fonts.get());
