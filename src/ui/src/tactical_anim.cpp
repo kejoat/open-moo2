@@ -309,7 +309,8 @@ void TacticalPlayer::record_event(const sim::TacticalEvent& event, const sim::Ta
             }
             f.scene = std::make_shared<TacticalScene>(TacticalScene{setup_of(state), state});
             f.tick = tick_++;
-            f.modal = box->raid ? box->raid->wait : box->report.wait;
+            // The original's box of a fight without orders goes after three seconds; "Messages wait for you" keeps it.
+            f.modal = access_look().messages_stay || (box->raid ? box->raid->wait : box->report.wait);
             f.wait = f.modal ? 0 : kBoardingBoxTicks;
             f.boarding = std::move(box);
             pending_.push_back({.effect = audio::Effect::boarding});

@@ -36,6 +36,9 @@ public:
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     [[nodiscard]] ScreenHelp help() const override { return current_ ? current_->help() : ScreenHelp{}; }
     void draw(Surface& surface) override;
+    [[nodiscard]] std::function<void(Surface&)> inner_box() const override {
+        return current_ ? current_->inner_box() : std::function<void(Surface&)>{};
+    }
     [[nodiscard]] bool wide() const noexcept override { return current_ && current_->wide(); }
     [[nodiscard]] render::Size largest_canvas() const noexcept override {
         return current_ ? current_->largest_canvas() : Screen::largest_canvas();

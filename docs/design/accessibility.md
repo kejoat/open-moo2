@@ -10,7 +10,7 @@ a save holds. The first start offers the same lines on the page after the import
 | `access_signs` | Signs beside the colours | a shape per empire colour, a letter per star class, dashed lines for foreign or refused |
 | `access_line_colours` | Blue and orange lines | blue for own / possible, orange for foreign / refused (lines and map marks) |
 | `access_large_boxes` | Larger boxes | small boxes, messages and tooltips at two or three times their size, clicks included |
-| `access_messages_stay` | Messages wait for you | the program's own messages stay until a key or a click |
+| `access_messages_stay` | Messages wait for you | the program's own messages and the result of a boarding or raid stay until a key or a click |
 | `access_calm` | Calm pictures | no blinking and pulsing highlights |
 | `access_no_fades` | No fades | screens change at once (wins over the fade speed, whose row is dimmed then, #1552) |
 
@@ -60,6 +60,8 @@ Code: `ColourSight`, `choose_colour_sight`, `fit_colour_sight`, `apply_colour_si
 | information screen: history curves and their legend | which empire | shape at the legend and at the curve's end |
 | races screen: portrait frames | the empire's colour on the map | the shape in the portrait's corner |
 | audience: star map dots | the owner | the shape on the dot |
+| colony screen: list of the targets of colonists | a blockaded colony or one with the plague | "! " before the name (orange with `line_colours`, #1598) |
+| ship window: rounds a torpedo tube loads | which are still to wait for | an empty frame instead of a full square (#1599) |
 
 The shapes: filled square, triangle up, diamond, ring, plus, cross, triangle down, two bars, for the colour numbers 0 to 7,
 white with a black rim (on the small maps in the star's colour). Five more for the empires 9 to 13 (#434, #616):
@@ -67,8 +69,10 @@ triangle left, triangle right, hourglass, letter H, four dots. Monsters and star
 their picture numbers are 8 to 15, those of the new colours 16 to 20 (`sim::picture_colour`).
 
 Not changed, because something else says it too: negative figures (a minus sign), the overlay marks of the map (an arrow
-up, an arrow down, two lines, "!"), blockade and plague (a word), leader states (a text), the planets list's answers (a
-text), the colonies list's shipped-in food (a ring round the icon). The monsters and invaders have icons of their own.
+up, an arrow down, two lines, "!"), blockade and plague (a word), leader states (a text), what a leader brings
+("(known)"), the planets list's answers (a text), why a ship cannot be refitted (a text), the figures of the colonies list (a sign), the colonies list's shipped-in food (a ring round the icon). The monsters and invaders have icons of their own.
+Only brighter or darker, which every eye tells apart: the row under the pointer, the chosen heading, items a colony cannot build, systems
+that do not fit into a design, locked settings.
 
 ## In the battles
 
@@ -172,10 +176,16 @@ screens: there the frame's portrait and name, and the shapes, tell who it is.
 
 A box over a screen is drawn as ever, its painted pixels are found and shown at a whole-number zoom (2 or 3) round its
 middle (not the see-through corners outside its outline, there the screen below stays at its own size), when that fits into the picture (640x480, wider on a wide canvas). Clicks and the pointer are mapped back. Only
-boxes that have their own clicks: help, question, notice and warning boxes, the key list, tax and freighter box, planet
-choice, leader notice, research help, combat report, battle question. A help text of the usual width has room for this
+boxes that have their own clicks: help, question, notice and warning boxes, messages with a title, the key list, tax and
+freighter box, planet choice, summaries over the map, leader notice and offer, research help, the reports of a combat, a
+bombing and a scrapping, garrison, a monster's demand, battle question, the box while turns run (#1602). Windows with lists
+(notes, search, build lists, settings), the star box and the fleet panel stay. A help text of the usual width has room for this
 only on a wide canvas. A smaller picture size (#454, [`tall-screens.md`](tall-screens.md) "Step 10") gives more room: a large map, and boxes that
 stay as large as before. Code: `ui/box_zoom.*`, `ui/screen_stack.cpp`.
+
+**A message inside a screen** (#1603): the planets list, the ship design, the two race sheets and the score screen draw their
+warnings themselves. `Screen::inner_box` hands the open one to the stack, which lays it enlarged over the small one. Any click
+closes these, so no place has to be mapped.
 
 **Messages and tooltips** (#893) are as many times larger as the question boxes: twice at 640 columns, three times from about 940 columns
 and 680 rows on. A tooltip stands below, above or beside the thing it explains, never on it (the thing = the points with the same
@@ -185,8 +195,23 @@ Without such a place both keep their small size. Code: `tooltip_place`, `message
 ## Calm pictures
 
 Held still: the pulse of red figures, of the chosen entry in lists, of research and refit, the glow of marked star
-names, the brackets and boxes that flash, the blinking fleet of the small maps, the blinking of colonists and buildings
-under the pointer, the red colony title. Animations that are pictures (planets, portraits, videos, battles) go on.
+names, the brackets and boxes that flash, the blinking fleets of the galaxy map and the small maps, the star of the chosen
+row on a small map, the letter of the ship to send, the blinking of colonists and buildings under the pointer, the red colony
+title, the arrow at the own planet, the row just entered in the hall of fame, the lights of every red warning box, the cursor
+of a name (#1596, #1597). Animations that are pictures (planets, portraits, videos, scenes, battles) go on, also the lines of
+movement (their direction is the course), the roll of names in the main menu and a box that opens.
+
+**Held still must not mean lost.** Something held is held at a step that stands out. Where a blink alone says which one is
+meant (fleets, the star of a row), four white corners stand round it: `draw_held_mark`.
+
+`tests/app/calm_data_test.cpp` opens the screens of a running game with the player's data, goes over each with the pointer and
+compares the pictures of a second. Only the places its table names may change.
+
+## One mouse button
+
+Ctrl + left click is a right click everywhere in the Remake (#1601, `app/one_button.hpp`): turning a ship in a battle, the
+window of a ship, the facts of a planet and every explanation. The press decides, its release belongs to it. No switch: the
+left button had no other meaning with Ctrl. Classic keeps the original's buttons.
 
 ## Code
 

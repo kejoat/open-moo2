@@ -774,7 +774,7 @@ Transition GameMenuScreen::handle(const InputEvent& event) {
 Transition GameMenuScreen::tick() {
     ++ticks_;
     if (state_.edit) {
-        state_.edit->cursor_lit = (ticks_ / kSaveNameCursorTicks) % 2 == 0;
+        state_.edit->cursor_lit = access_look().calm || (ticks_ / kSaveNameCursorTicks) % 2 == 0;
     }
     if (!closing_ && !state_.slide) {
         return actions_.saved_later && actions_.saved_later() ? close() : Transition::stay();

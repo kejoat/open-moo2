@@ -9,16 +9,24 @@
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 #include <set>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "colour_sight.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/ui/battle_access.hpp"
 #include "openmoo2/ui/box_zoom.hpp"
+#include "openmoo2/ui/colony_panel.hpp"
 #include "openmoo2/ui/comfort_layer.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
+#include "openmoo2/ui/list_map_box.hpp"
+#include "openmoo2/ui/map_marks.hpp"
 #include "openmoo2/ui/map_values.hpp"
+#include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/score_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/titled_box.hpp"
 
 using namespace openmoo2;
 using test::distance;
@@ -493,4 +501,204 @@ TEST_CASE("access: calm flashes are weaker and the lost part of a bar is a line"
     CHECK(surface.pixels().at({12, 10}) == 0);
     CHECK(surface.pixels().at({12, 14}) == 0);
     CHECK(ui::is_zoomable_box("tactical-board"));
+}
+
+// ---- what a careful reading found (#1572: #1596 to #1603) ----
+
+namespace {
+
+// A one-colour picture.
+std::shared_ptr<const render::Sprite> block(std::int32_t w, std::int32_t h, std::uint8_t colour) {
+    auto s = std::make_shared<render::Sprite>();
+    s->size = {w, h};
+    s->coding = render::Sprite::Coding::raw;
+    s->bytes.assign(static_cast<std::size_t>(w * h), colour);
+    return s;
+}
+
+// The pixels that `draw` makes on an empty screen.
+template <class Draw>
+std::vector<std::uint8_t> drawn(const Draw& draw) {
+    ui::Surface surface;
+    surface.set_palette(cube());
+    surface.fill(3);
+    draw(surface);
+    const auto now = surface.pixels().pixels();
+    return {now.begin(), now.end()};
+}
+
+// Letters that are filled boxes of 4 x 8, a blank too.
+render::FontSet box_fonts() {
+    render::FontSet set;
+    for (render::FontFace& face : set.faces) {
+        face.height = 8;
+        face.hspace = 1;
+        face.vspace = 2;
+        face.advance.fill(4);
+        for (auto& glyph : face.glyphs) {
+            for (std::uint8_t y = 0; y < 8; ++y) {
+                for (std::uint8_t x = 0; x < 4; ++x) {
+                    glyph.push_back({x, y, 1});
+                }
+            }
+        }
+    }
+    return set;
+}
+
+}  // namespace
+
+TEST_CASE("access: calm pictures hold the lights of the red warning box, whoever draws it", "[ui][access]") {
+    ui::WarningBoxArt art;
+    for (std::size_t f = 0; f < ui::kWarningBoxFrames; ++f) {
+        art.frames.push_back(block(30, 20, static_cast<std::uint8_t>(20 + f)));
+    }
+    const render::FontSet fonts = box_fonts();
+    const auto at = [&](std::size_t frame) {
+        return drawn([&](ui::Surface& on) { ui::draw_warning_box(on, art, fonts, "", frame); });
+    };
+    CHECK(at(0) != at(3));
+    const auto held = at(ui::kWarningBoxFrames - 1);
+    const Switches on({.calm = true});
+    for (std::size_t f = 0; f < ui::kWarningBoxFrames; ++f) {
+        CHECK(at(f) == held);
+    }
+}
+
+TEST_CASE("access: calm pictures hold the star of a small map and mark it with corners", "[ui][access]") {
+    ui::ListMapArt art;
+    for (auto& picture : art.stars) {
+        for (std::size_t f = 0; f < picture.size(); ++f) {
+            picture[f] = block(3, 3, static_cast<std::uint8_t>(20 + f));
+        }
+    }
+    sim::ColoniesListView view;
+    view.map_scale = 10;
+    view.stars.resize(2);
+    view.stars[1].x = view.stars[1].y = 200;
+    view.stars[1].picture = 1;  // no other star has it, so its frames run
+    const auto at = [&](std::int32_t scanned, std::uint32_t pass) {
+        return drawn([&](ui::Surface& on) { ui::draw_list_map(on, art, view, scanned, pass); });
+    };
+    CHECK(at(1, 0) != at(1, 2));
+    const auto nobody = at(-1, 0);
+    const Switches on({.calm = true});
+    CHECK(at(-1, 0) == nobody);
+    for (std::uint32_t pass = 0; pass < ui::kListMapFrames; ++pass) {
+        CHECK(at(1, pass) == at(1, 0));
+    }
+    const auto marked = at(1, 0);
+    CHECK(std::ranges::count(marked, std::uint8_t{216}) == 12);  // four corners of three white pixels
+}
+
+TEST_CASE("access: calm pictures hold the icon of the shown fleet and mark it with corners", "[ui][access]") {
+    ui::FleetsArt art;
+    for (auto& picture : art.small_icons) {
+        for (std::size_t f = 0; f < picture.size(); ++f) {
+            picture[f] = block(10, 9, static_cast<std::uint8_t>(20 + f));
+        }
+    }
+    sim::FleetsView view;
+    view.map_scale = 15;
+    view.stars.resize(1);
+    view.stars[0].x = view.stars[0].y = 200;
+    view.icons.resize(1);
+    view.icons[0].star = 0;
+    view.icons[0].spot = sim::FleetSpot::star_primary;
+    const auto at = [&](std::int32_t shown) {
+        return drawn(
+            [&](ui::Surface& on) { ui::fleets_draw_small_icons(on, art, view, ui::kFleetsMapLayout, shown, 0); });
+    };
+    const auto plain = at(0);
+    CHECK(plain == at(-1));
+    const Switches on({.calm = true});
+    CHECK(at(-1) == plain);
+    CHECK(std::ranges::count(at(0), std::uint8_t{216}) == 12);
+
+    ui::MapMarks marks;  // the galaxy map: the icon keeps its first picture
+    for (int pass = 0; pass < 10; ++pass) {
+        CHECK(marks.take_icon(0, true) == 0);
+    }
+}
+
+TEST_CASE("access: calm pictures hold the row just entered in the hall of fame, brighter than the rest",
+          "[ui][access]") {
+    ui::HallGlow glow(2, 0);
+    const Switches on({.calm = true});
+    const int held = glow.phase_of(2);
+    CHECK(held > 0);
+    CHECK(glow.phase_of(1) == 0);
+    for (int pass = 0; pass < 200; ++pass) {
+        glow.pass();
+        CHECK(glow.phase_of(2) == held);
+    }
+}
+
+TEST_CASE("access: a colony in trouble has a sign in the list of the colonists' targets", "[ui][access]") {
+    ui::ColonyPanelArt art;
+    art.fonts = std::make_shared<render::FontSet>(box_fonts());
+    constexpr std::int32_t kWidth = 130, kHeight = 28;
+    const auto at = [&](const std::string& name, bool alarm) {
+        auto pixels =
+            drawn([&](ui::Surface& on) { ui::draw_colony_label(on, art, name, alarm, {100, 100}, kWidth, kHeight); });
+        std::ranges::transform(pixels, pixels.begin(),
+                               [](std::uint8_t p) { return static_cast<std::uint8_t>(p != 3 ? 1 : 0); });
+        return pixels;
+    };
+    CHECK(at("SOL III", true) == at("SOL III", false));  // off: the colour alone, as in the original
+    const Switches on({.signs = true});
+    CHECK(at("SOL III", true) != at("SOL III", false));
+    // The longest name stays inside its field.
+    const auto longest = at("WWWWWWWWWWWWWWW VIII", true);
+    for (std::size_t i = 0; i < longest.size(); ++i) {
+        const auto x = static_cast<std::int32_t>(i % 640);
+        const auto y = static_cast<std::int32_t>(i / 640);
+        if (longest[i] != 0 && (x < 98 || x > 102 + kWidth || y < 98 || y > 102 + kHeight)) {
+            FAIL_CHECK("a pixel at " << x << "," << y);
+        }
+    }
+}
+
+TEST_CASE("access: every message box that a click anywhere closes can be larger", "[ui][access]") {
+    for (const char* name : {"titled-box", "summary-box", "scrap-report", "bombing-report", "run-turns", "garrison-box",
+                             "leader-offer", "monster-demand"}) {
+        INFO(name);
+        CHECK(ui::is_zoomable_box(name));
+    }
+    // Windows with a list of their own, and what lies over a live map, stay.
+    for (const char* name : {"star-system-popup", "fleet-panel", "notes", "find", "rules-change"}) {
+        INFO(name);
+        CHECK_FALSE(ui::is_zoomable_box(name));
+    }
+}
+
+// The planets list, the ship design, the race sheets and the score screen draw their warning themselves.
+TEST_CASE("access: a message inside a screen is enlarged over the whole picture", "[ui][access]") {
+    struct Framed final : ui::Screen {
+        bool open = true;
+        [[nodiscard]] std::string_view name() const noexcept override { return "planets-list"; }
+        [[nodiscard]] bool wide() const noexcept override { return true; }
+        [[nodiscard]] render::Size largest_canvas() const noexcept override { return {4096, 4096}; }
+        static void box(ui::Surface& s) { s.pixels().fill_rect({160, 150, 320, 180}, 7); }
+        [[nodiscard]] std::function<void(ui::Surface&)> inner_box() const override {
+            return open ? std::function<void(ui::Surface&)>{box} : std::function<void(ui::Surface&)>{};
+        }
+        ui::Transition handle(const ui::InputEvent&) override { return ui::Transition::stay(); }
+        void draw(ui::Surface& s) override { s.fill(3); }
+    };
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<Framed>());
+    stack.set_canvas({960, 540});
+    ui::Surface surface;
+    stack.draw(surface);
+    REQUIRE(surface.pixels().size() == render::Size{960, 540});
+    CHECK(surface.pixels().at({480, 270}) == 3);  // off: the screen alone draws it
+    const Switches on({.large_boxes = true});
+    stack.draw(surface);
+    // 320 x 180 at three times its size fills the picture of 960 x 540.
+    CHECK(surface.pixels().at({0, 0}) == 7);
+    CHECK(surface.pixels().at({959, 539}) == 7);
+    dynamic_cast<Framed&>(*stack.top()).open = false;
+    stack.draw(surface);
+    CHECK(surface.pixels().at({480, 270}) == 3);
 }

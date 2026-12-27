@@ -4,6 +4,7 @@
 // name, closing it, and the shield round a ship of a battle. Comparison with captures: ship_window_data_test.cpp.
 #include "openmoo2/ui/ship_window.hpp"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <optional>
 #include <string>
@@ -12,6 +13,7 @@
 #include "held_walk.hpp"
 #include "key_walk.hpp"
 #include "lost_press.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -294,4 +296,31 @@ TEST_CASE("ship window: in Classic Escape does not close it (#1560)", "[ui][ship
         walk.press({Key::escape});
         CHECK(walk.stack.finished() == !classic);
     }
+}
+
+// Red and green squares alone told it (#1599).
+TEST_CASE("ship window: with the signs a torpedo tube that still loads is an empty frame",
+          "[ui][ship-window][access]") {
+    sim::ShipWindowView v = ship("A");
+    v.record.w16(0, sim::sf::weapon(0, sim::sf::w_id), 1);
+    v.record.w8(0, sim::sf::weapon(0, sim::sf::w_count), 1);
+    v.record.w16(0, sim::sf::weapon(0, sim::sf::w_ammo), 1);  // one round to wait
+    v.weapon_kind[0] = 2;
+    v.weapon_reload[0] = 3;
+    const auto art = art_with(4);
+    // Colours of the squares, wherever the table stands: the insides of a waiting and of a loaded one.
+    const auto count = [&](std::uint8_t colour) {
+        ui::Surface surface;
+        surface.fill(3);
+        ui::draw_ship_window(surface, *art, v, std::nullopt, false);
+        return std::ranges::count(surface.pixels().pixels(), colour);
+    };
+    constexpr std::uint8_t kWaits = 0x4B, kLoaded = 0x54;
+    CHECK(count(kWaits) == 25);
+    CHECK(count(kLoaded) == 50);
+    ui::set_access_look({.signs = true});
+    CHECK(count(kWaits) == 0);
+    CHECK(count(kLoaded) == 50);
+    CHECK(count(0x49) == 24);  // its frame stays
+    ui::set_access_look({});
 }
