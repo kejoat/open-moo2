@@ -611,7 +611,8 @@ TEST_CASE("open windows: settlers without a free colony record are told so and t
             REQUIRE_FALSE(save::apply_turn_state(next, *state));
             g->session.save = std::make_shared<const save::SaveFile>(std::move(next));
             g->session.pending_summary = true;
-            g->session.game_mode = way == Way::classic ? save::SidecarMode::classic : save::SidecarMode::modern;
+            g->session.program_mode = way == Way::classic ? save::SidecarMode::classic : save::SidecarMode::modern;
+            g->session.game_takes_program_mode();
             auto map = app::build_galaxy_map(g->session, "no room");
             REQUIRE(map);
             app::arm_research_prompt(g->session, **map);
