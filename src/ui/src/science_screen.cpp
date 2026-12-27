@@ -160,7 +160,7 @@ Expected<std::shared_ptr<const ScienceArt>, std::string> load_science_art(Assets
     if (!names || !caption || !fonts || !blends) {
         return fail(!names ? names.error() : !caption ? caption.error() : !fonts ? fonts.error() : blends.error());
     }
-    for (const char c : *caption) {
+    for (const char c : words.own.empty() ? *caption : words.own) {
         if (c == kTechnologyCode) {
             art->caption += words.technology;
         } else if (c == kRaceCode) {
