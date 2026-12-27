@@ -131,13 +131,22 @@ std::size_t refusal_text(sim::SettleRefusal why) {
     return 0;
 }
 
+// The lower half of the word of a colonist in hand (kind, home, job); 0 for one the colony has no place for (#1562).
+std::uint32_t word_of(const save::SaveFile& save, const ui::CarriedColonists& carried) {
+    if (carried.colony >= save.colonies.size()) {
+        return 0;
+    }
+    const auto& raw = save.colonies[carried.colony].raw;
+    const std::size_t at = save::kColonyPopOffset + 4 * std::size_t{carried.pop};
+    return at + 1 < raw.size() ? raw[at] | (static_cast<std::uint32_t>(raw[at + 1]) << 8) : 0U;
+}
+
 // Why a colonist cannot take a job.
 std::size_t job_refusal_text(sim::CommandRefusal why, const save::SaveFile& save, const ui::CarriedColonists& carried) {
     if (why != sim::CommandRefusal::pop_locked) {
         return kNoRoomInJob;
     }
-    const int kind = sim::EmpireLayout::kind_of(
-        save.colonies[carried.colony].raw[save::kColonyPopOffset + 4 * std::size_t{carried.pop}]);
+    const int kind = sim::EmpireLayout::kind_of(word_of(save, carried));
     return kind == sim::layout_for_slots(save.players.size()).native() ? kFarmersOnly : kFixedJob;
 }
 
@@ -382,9 +391,7 @@ ui::Transition drop_carried(Session& session, ui::CarriedColonists carried, std:
     if (to == carried.colony) {
         // A click on the own name puts them back where they were.
         if (job != sim::kKeepJob) {
-            const auto& raw = session.save->colonies[carried.colony].raw;
-            const std::size_t word = save::kColonyPopOffset + 4 * std::size_t{carried.pop};
-            const std::uint32_t picked = raw[word] | (static_cast<std::uint32_t>(raw[word + 1]) << 8);
+            const std::uint32_t picked = word_of(*session.save, carried);
             OPENMOO2_LOG_DEBUG("app", "colony {}: colonists from {} take job {}", carried.colony, carried.pop,
                                static_cast<int>(job));
             const sim::CommandResult r = issue_command(
