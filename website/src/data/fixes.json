@@ -12935,6 +12935,66 @@
 			]
 		},
 		{
+			"id": "fix.events.large_empires",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Large empires are not spared",
+				"de": "Große Reiche werden nicht verschont"
+			},
+			"sees": {
+				"en": "Disasters and the invaders never hit a certain large empire, but smaller ones again and again.",
+				"de": "Unglücke und Invasoren treffen ein bestimmtes großes Reich nie, kleinere aber immer wieder."
+			},
+			"when": {
+				"en": "When an empire has about 256 people more than the smallest one, or 512, or 768; just above these numbers it is hit far too seldom. For the invaders your people count three times on the hardest level, so about 90 are enough there.",
+				"de": "Wenn ein Reich etwa 256 Einwohner mehr hat als das kleinste, oder 512, oder 768; knapp darüber trifft es das Reich viel zu selten. Für die Invasoren zählen deine Einwohner auf der schwersten Stufe dreifach, dort reichen also etwa 90."
+			},
+			"right": {
+				"en": "The larger the lead, the greater the chance: so the game does it with every smaller lead.",
+				"de": "Je größer der Vorsprung, desto größer die Chance: So macht es das Spiel bei jedem kleineren Vorsprung."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The lead counts in full. As long as nobody leads by 256 people nothing changes.",
+				"de": "Der Vorsprung zählt ganz. Solange niemand um 256 Einwohner vorn liegt, ändert sich nichts."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R180",
+				"note": {
+					"en": "The draw for events in the original's own routine; the one for the invaders was only read.",
+					"de": "Die Ziehung für Ereignisse in der Routine des Originals; die für die Invasoren wurde nur gelesen."
+				}
+			},
+			"issue": 1793,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1793
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1793,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.events.finished_stays_finished",
 			"state": "switch",
 			"group": "events",
@@ -14619,6 +14679,94 @@
 					"date": "2026-12-25",
 					"event": "found",
 					"issue": 1035
+				}
+			]
+		},
+		{
+			"id": "none.events.supernova_16_bits",
+			"state": "kept",
+			"group": "events",
+			"title": {
+				"en": "A star with very much research is saved at once",
+				"de": "Ein Stern mit sehr viel Forschung ist sofort gerettet"
+			},
+			"sees": {
+				"en": "A star is about to explode, and in the next turn it is saved without any effort.",
+				"de": "Ein Stern droht zu explodieren, und im nächsten Spielzug ist er ohne jede Mühe gerettet."
+			},
+			"when": {
+				"en": "When the colonies at the star make more than about 2,500 research points a turn together.",
+				"de": "Wenn die Kolonien an dem Stern zusammen mehr als etwa 2.500 Forschungspunkte je Spielzug machen."
+			},
+			"right": {
+				"en": "The danger stays until enough is researched.",
+				"de": "Die Gefahr bleibt, bis genug erforscht ist."
+			},
+			"basis": "help",
+			"reason": {
+				"en": "The Remake counts in full, without a switch. A save of the original has no place for the number, so Classic keeps its arithmetic.",
+				"de": "Das Remake zählt ganz, ohne Schalter. Ein Spielstand des Originals hat keinen Platz für die Zahl, daher rechnet Classic wie das Original."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R181"
+			},
+			"issue": 1791,
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1791
+				}
+			]
+		},
+		{
+			"id": "none.other.numbers_begin_again",
+			"state": "kept",
+			"group": "other",
+			"title": {
+				"en": "Numbers begin again in extremely large or long games",
+				"de": "Zahlen beginnen in extrem großen oder langen Partien von vorn"
+			},
+			"sees": {
+				"en": "Colonists arrive on another planet, a huge fleet cannot bomb, a repeated field of research is at its first level again, or the council meets every turn.",
+				"de": "Siedler kommen auf einem anderen Planeten an, eine riesige Flotte kann nicht bombardieren, ein wiederholtes Forschungsgebiet steht wieder auf der ersten Stufe, oder der Rat tagt in jedem Spielzug."
+			},
+			"when": {
+				"en": "With more than 256 planets, more than 32,767 hits at once, after 256 repeats of a field or after turn 32,742.",
+				"de": "Mit mehr als 256 Planeten, mehr als 32.767 Treffern auf einmal, nach 256 Wiederholungen eines Gebiets oder nach Spielzug 32.742."
+			},
+			"right": {
+				"en": "A large number stays large.",
+				"de": "Eine große Zahl bleibt groß."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "An ordinary game never comes there. The Remake, whose games can be larger, does it right without a switch; Classic counts as the original.",
+				"de": "Eine gewöhnliche Partie kommt nie dorthin. Das Remake, dessen Partien größer sein können, macht es ohne Schalter richtig; Classic zählt wie das Original."
+			},
+			"play": "no",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R182"
+			},
+			"issue": 1777,
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1777
 				}
 			]
 		}
