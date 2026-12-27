@@ -94,19 +94,6 @@ void row(Surface& surface, const render::FontSet& fonts, const ScorePlaces& plac
     row(surface, fonts, places, y, label, std::format("{}", value));
 }
 
-// The final score; a race modifier shows its working. The factor's hundredths are printed as a plain number, like the
-// original does (205 % = "2.5").
-std::string total_text(const sim::FinalScore& parts) {
-    const int sum = static_cast<std::int16_t>(parts.total);
-    const int score = static_cast<std::int16_t>(parts.score);
-    if (sum == score) {
-        return std::format("{}", score);
-    }
-    const std::string factor = parts.percent < 100 ? std::format(".{}", parts.percent)
-                                                   : std::format("{}.{}", parts.percent / 100, parts.percent % 100);
-    return std::format("({} x {}) {}", sum, factor, score);
-}
-
 // A message of the data with its number filled in.
 std::string with_number(const std::string& format, int n) {
     return format_game_text(format, std::array<FormatArg, 1>{static_cast<std::int32_t>(n)});
@@ -168,6 +155,20 @@ void draw_eliminated(Surface& surface, const ScoreArt& art, const render::FontSe
 }
 
 }  // namespace
+
+// See the header. The original prints the hundredths as a plain number; its factors are whole tenths, so nothing is
+// lost there. Those of a mod may be 2.05, which must not read "2.5" (#1707).
+std::string score_total_text(const sim::FinalScore& parts) {
+    const int sum = static_cast<std::int16_t>(parts.total);
+    const int score = static_cast<std::int16_t>(parts.score);
+    if (sum == score) {
+        return std::format("{}", score);
+    }
+    const int hundredths = parts.percent % 100;
+    const std::string_view zero = hundredths > 0 && hundredths < 10 ? "0" : "";
+    const std::string whole = parts.percent < 100 ? std::string{} : std::to_string(parts.percent / 100);
+    return std::format("({} x {}.{}{}) {}", sum, whole, zero, hundredths, score);
+}
 
 Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& assets) {
     auto art = std::make_shared<ScoreArt>();
@@ -371,7 +372,7 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
     }
     go_on(23);
     // The total, with a rule of three rows over the number.
-    const std::string total = total_text(view.parts);
+    const std::string total = score_total_text(view.parts);
     row(surface, fonts, places, y, art.total, total, true);
     const std::int32_t width = render::text_width(fonts, style(0xD0), total) + 3;
     const std::array<std::uint8_t, 3> rule{0xD1, 0xD2, 0xD1};
