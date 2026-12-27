@@ -57,11 +57,12 @@ std::vector<std::string> wrapped(const ui::NativePainter& painter, const std::ve
     return out;
 }
 
-// The panel's last forecast, kept until the game, the star or the marks change.
+// The panel's last forecast, kept until the game, the star, the marks or the language change.
 struct ForecastCache {
     std::uint64_t revision = 0;
     std::size_t star = 0;
     std::vector<std::uint16_t> marked{};
+    Language language = Language::english;  // of `lines` (#1455)
     std::vector<std::string> lines{};
     bool filled = false;
 };
@@ -129,8 +130,9 @@ void add_panel_extras(Session& session, ui::FleetPanelHooks& hooks) {
         if (star && session.comforts.battle_forecast && panel.view().own()) {
             const std::vector<std::uint16_t> marked = panel.marked_slots();
             if (!cache->filled || cache->revision != session.revision || cache->star != *star ||
-                cache->marked != marked) {
-                *cache = {session.revision, *star, marked, panel_forecast(session, marked, *star), true};
+                cache->marked != marked || cache->language != session.language) {
+                *cache = {
+                    session.revision, *star, marked, session.language, panel_forecast(session, marked, *star), true};
             }
             forecast = cache->lines;
         }
