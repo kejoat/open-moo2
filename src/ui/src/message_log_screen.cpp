@@ -73,6 +73,20 @@ constexpr Bilingual kPlaceHint[]{{"", ""},
 
 }  // namespace
 
+// The whole message and what a click does; many texts of the data have no full stop at their end (#1445).
+std::string log_message_help(const TurnEvent& event, Language language) {
+    std::string text = event.text;
+    const std::string_view hint = kPlaceHint[static_cast<std::size_t>(event.place)].in(language);
+    if (hint.empty()) {
+        return text;
+    }
+    text.erase(text.find_last_not_of(' ') + 1);
+    if (!text.empty()) {
+        text += std::string_view{".!?:"}.find(text.back()) == std::string_view::npos ? ". " : " ";
+    }
+    return text.append(hint);
+}
+
 render::Rect log_row_rect(std::size_t visible_row) noexcept {
     const render::Rect list = kLogPanel.list();
     return {list.x,
@@ -111,6 +125,9 @@ MessageLogScreen::MessageLogScreen(std::shared_ptr<const MetalArt> art, std::vec
       filter_changed_(std::move(filter_changed)),
       scroller_(log_scroll_rect(), kLogRowsVisible),
       buttons_({log_button_rect(0), log_button_rect(1)}) {
+    for (TurnEvent& e : all_) {  // logs of older programs hold texts that begin with a blank (#1445)
+        e.text.erase(0, std::min(e.text.find_first_not_of(' '), e.text.size()));
+    }
     refilter();
     OPENMOO2_LOG_DEBUG("ui", "message log: opened with {} messages", all_.size());
 }
@@ -421,13 +438,7 @@ void MessageLogScreen::draw(Surface& surface) {
             text = std::format("{}. {}", event_kind_name(kind, german),
                                german ? "Klick schaltet diese Art ein oder aus." : "A click shows or hides this kind.");
         } else if (focus_ && *focus_ < shown_.size()) {
-            const TurnEvent& e = shown_[*focus_];
-            text = e.text;
-            const std::string_view hint = kPlaceHint[static_cast<std::size_t>(e.place)].in(language_);
-            if (!hint.empty()) {
-                text += " ";
-                text += hint;
-            }
+            text = log_message_help(shown_[*focus_], language_);
         } else {
             constexpr Bilingual kHint{
                 "Point at a message to read all of it. The keys 1 to 7 and the switches show or hide a kind.",

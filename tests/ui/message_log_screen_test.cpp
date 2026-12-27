@@ -136,6 +136,24 @@ TEST_CASE("message log window: Escape, M, a right click and a click beside close
               .kind == Kind::pop);
 }
 
+TEST_CASE("message log window: a full stop before the hint, no blank before a line (#1445)", "[ui][log]") {
+    TurnEvent e;
+    e.place = EventPlace::star;
+    e.text = "Ships arrive at a star";
+    CHECK(ui::log_message_help(e, Language::english) == "Ships arrive at a star. Click: go to the star.");
+    CHECK(ui::log_message_help(e, Language::german) == "Ships arrive at a star. Klick: zum Stern.");
+    e.text = "Ships arrive! ";
+    CHECK(ui::log_message_help(e, Language::english) == "Ships arrive! Click: go to the star.");
+    e.place = EventPlace::none;
+    e.text = "An empire has grown";
+    CHECK(ui::log_message_help(e, Language::english) == "An empire has grown");
+    // Logs of older programs hold texts that begin with a blank.
+    e.text = " An empire has grown";
+    const ui::MessageLogScreen screen(nullptr, {e}, Language::english, kAllEventKinds, nullptr, nullptr);
+    REQUIRE(screen.shown().size() == 1);
+    CHECK(screen.shown().front().text == "An empire has grown");
+}
+
 TEST_CASE("message log window: the buttons", "[ui][log]") {
     Fixture f(10, static_cast<std::uint8_t>(0b0000011));
     CHECK(f.screen.shown().size() < 10);

@@ -32,6 +32,8 @@ inline constexpr std::size_t kLogRowsVisible = kLogLinesVisible - kLogSwitchRows
 [[nodiscard]] render::Rect log_chip_rect(std::size_t kind) noexcept;
 [[nodiscard]] render::Rect log_button_rect(std::size_t index) noexcept;  // 0 all kinds, 1 close
 [[nodiscard]] render::Rect log_scroll_rect() noexcept;
+// What stands below the list for a message that is pointed at: all of it, and what a click does.
+[[nodiscard]] std::string log_message_help(const TurnEvent& event, Language language);
 
 // The list of this turn's messages with a switch per kind.
 class MessageLogScreen final : public Screen {
