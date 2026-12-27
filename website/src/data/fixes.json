@@ -8449,8 +8449,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Names the guard in the list and in the question.",
-				"de": "Nennt den Wächter in der Liste und in der Frage."
+				"en": "Names the guard in the list, in the question before a ship is sent and in the one before new ships are relocated.",
+				"de": "Nennt den Wächter in der Liste, in der Frage vor dem Losschicken eines Schiffs und in der beim Umleiten neuer Schiffe."
 			},
 			"play": "no",
 			"default": {
@@ -8480,6 +8480,15 @@
 					"date": "2026-12-25",
 					"event": "built",
 					"issue": 846
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1511,
+					"note": {
+						"en": "The question before new ships are relocated follows the switch, too. Without it the guard is no longer named there, as in the original.",
+						"de": "Auch die Frage beim Umleiten neuer Schiffe richtet sich nach dem Schalter. Ohne ihn nennt sie den Wächter nicht mehr, wie im Original."
+					}
 				}
 			]
 		},
