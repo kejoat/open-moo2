@@ -721,7 +721,8 @@ namespace {
 struct Listed {
     std::string_view name;     // of the window
     Start start = Start::map;  // where the way begins
-    // The letters that lead there; `=` is Enter, `<` Escape, `>` an arrow down, `_` Space, `|` Tab, `#` the last race.
+    // The letters that lead there; `=` is Enter, `<` Escape, `>` an arrow down, `(` one to the left, `_` Space, `|`
+    // Tab, `#` the last race.
     std::string_view way{};
     std::vector<Key> keys{Key::down, Key::down};
     bool after_turn = false;   // it has lines only when a turn was played; the way begins behind it
@@ -737,6 +738,8 @@ std::vector<Step> steps_of(std::string_view way) {
             step.key = Key::escape;
         } else if (c == '>') {
             step.key = Key::down;
+        } else if (c == '(') {
+            step.key = Key::left;
         } else if (c == '_') {
             step.key = Key::space;
         } else if (c == '|') {
@@ -757,6 +760,7 @@ std::vector<Listed> windows_with_lists() {
         {.name = "game-menu", .way = "<s"},
         {.name = "game-menu", .way = "<l"},
         {.name = "colonies-list", .way = "c"},
+        {.name = "build", .way = "c=((=", .open_ground = true},
         {.name = "planets-list", .way = "p"},
         {.name = "research-box", .way = "s"},
         {.name = "leaders", .way = "l"},

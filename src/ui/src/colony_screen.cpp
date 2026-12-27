@@ -762,6 +762,7 @@ void ColonyScreen::take(std::shared_ptr<const ColonyScreenArt> art) {
     given_ = std::move(art);
     if (!given_ || places_.original()) {
         art_ = given_;
+        find_buildings();
         return;
     }
     auto placed = std::make_shared<ColonyScreenArt>(*given_);
@@ -789,6 +790,51 @@ void ColonyScreen::take(std::shared_ptr<const ColonyScreenArt> art) {
         placed->high_sky = high_sky_.picture;
     }
     art_ = std::move(placed);
+    find_buildings();
+}
+
+// Looks at every fourth pixel below the panel once; of the points of a building the one nearest to their middle counts.
+void ColonyScreen::find_buildings() {
+    standing_.clear();
+    if (!art_) {
+        return;
+    }
+    constexpr std::int32_t kStep = 4;
+    struct Seen {
+        ColonyHover what{};
+        std::vector<render::Point> points{};
+    };
+    std::vector<Seen> seen;
+    for (std::int32_t y = kColonyPanel.h + kStep; y < places_.rows + kScreenSize.h; y += kStep) {
+        for (std::int32_t x = kStep / 2; x < places_.width; x += kStep) {
+            const ColonyHover on = colony_hover_at(*art_, {x, y});
+            if (on.kind == ColonyHover::Kind::building) {
+                const std::uint8_t id = art_->layout.cell[on.a][on.b];
+                if (id == kGridFiller || std::ranges::find(kHouseIds, id) != kHouseIds.end()) {
+                    continue;  // ground and houses: a click does nothing
+                }
+            } else if (on.kind != ColonyHover::Kind::satellite) {
+                continue;
+            }
+            auto it = std::ranges::find(seen, on, &Seen::what);
+            it = it == seen.end() ? seen.insert(seen.end(), Seen{.what = on}) : it;
+            it->points.push_back({x, y});
+        }
+    }
+    for (const Seen& s : seen) {
+        std::int64_t sum_x = 0;
+        std::int64_t sum_y = 0;
+        for (const render::Point& p : s.points) {
+            sum_x += p.x;
+            sum_y += p.y;
+        }
+        const auto count = static_cast<std::int64_t>(s.points.size());
+        const render::Point middle{static_cast<std::int32_t>(sum_x / count), static_cast<std::int32_t>(sum_y / count)};
+        const auto best = std::ranges::min_element(s.points, {}, [middle](const render::Point& p) {
+            return std::abs(p.x - middle.x) + std::abs(p.y - middle.y);
+        });
+        standing_.push_back({s.what, *best});
+    }
 }
 
 // True while colonists are taken off work (in hand).
@@ -837,6 +883,13 @@ void ColonyScreen::renew() {
 Transition ColonyScreen::key(const InputEvent& event) {
     if (event.key == Key::enter && enter_clicks_) {
         return frame_.pointer ? press(*frame_.pointer) : Transition::stay();
+    }
+    if (event.key == Key::escape && frame_.carrying && !enter_clicks_ && actions_.drop) {
+        OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: carried colonists go back to their job", view_.colony);
+        Transition next = covered(actions_.drop(view_.colony, sim::kKeepJob));
+        frame_.carrying = false;
+        mark_row(carried_from_);
+        return next;
     }
     if (event.key == Key::escape || event.key == Key::enter) {
         OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: closed by key", view_.colony);
@@ -900,6 +953,114 @@ std::vector<HeldButton> ColonyScreen::held_buttons() const {
         out.push_back({moved(kColonyBuyField, places_.right_x()), nullptr, {}});
     }
     return out;
+}
+
+namespace {
+
+// Names of the marked places (MarkFields::names), each kind with a range of its own.
+constexpr std::int64_t kRowName = 1000, kPlanetName = 2000, kStandingName = 10000, kColonistName = 100000;
+constexpr std::int64_t kColonistsOfRow = 1000;
+
+}  // namespace
+
+MarkFields ColonyScreen::mark_fields() const {
+    MarkFields out;
+    const ColonyPanelArt* panel = art_ ? art_->panel.get() : nullptr;
+    if (panel == nullptr) {
+        return out;
+    }
+    constexpr std::int32_t kRowHigh = 25;  // without the line between two rows of the panel
+    const std::int32_t rows_x = kPopRowX + places_.colonists_x();
+    const auto button = [&out](const auto& b) {
+        if (b.sprite) {
+            out.add_button({b.at.x, b.at.y, b.sprite->size.w, b.sprite->size.h});
+        }
+    };
+    const auto planets = [&] {
+        for (std::size_t s = 0; s < sim::kOrbitSlots; ++s) {
+            const sim::PanelPlanet& p = panel->view.planets[s];
+            const bool goes = frame_.carrying ? static_cast<bool>(actions_.send) : static_cast<bool>(actions_.go_to);
+            if (goes && p.colony != sim::kNoColony && p.own && !p.outpost && p.colony != view_.colony &&
+                !panel->planet_field[s].empty()) {
+                out.add(panel->planet_field[s], kPlanetName + static_cast<std::int64_t>(s));
+            }
+        }
+    };
+    if (frame_.carrying) {
+        for (std::int32_t row = 0; row < 3; ++row) {
+            const render::Rect line{rows_x, kPopRowY + row * kPopRowPitch, kPopFieldWidth + places_.colonists,
+                                    kRowHigh};
+            out.add(line, kRowName + row);
+            out.lit_rows.push_back(line);
+        }
+        out.first = carried_from_;
+        planets();
+        button(panel->transport_button);
+        return out;
+    }
+    if (!panel->view.settled && actions_.conquered) {
+        out.add_button(moved(kColonyTitleField, 0, places_.extra()));
+    }
+    planets();
+    for (std::size_t n = 0; n < kColonyNumberFields.size() && actions_.number; ++n) {
+        const bool morale = static_cast<ColonyNumber>(n) == ColonyNumber::morale;
+        render::Rect number = moved(kColonyNumberFields[n], morale ? places_.colonists_x() : places_.production_x(),
+                                    morale ? places_.colonists : places_.production);
+        number.h = kRowHigh;
+        out.add_button(number);
+    }
+    bool begun = false;
+    for (std::uint8_t row = 0; row < 3 && actions_.pick_up; ++row) {
+        const std::size_t count = population_row(view_, row).size();
+        const std::int32_t pitch = pop_pitch(places_, count);
+        if (count > 0 && !begun) {
+            out.first = out.places.size();
+            begun = true;
+        }
+        for (std::size_t k = 0; k < count; ++k) {
+            out.add({rows_x + pitch * static_cast<std::int32_t>(k), kPopRowY + row * kPopRowPitch, pitch, kRowHigh},
+                    kColonistName + kColonistsOfRow * row + static_cast<std::int64_t>(k));
+        }
+    }
+    button(panel->transport_button);
+    if (actions_.autobuild) {
+        out.add_button(moved(kAutobuildField, places_.right_x()));
+    }
+    if (change_) {
+        button(art_->change_button);
+    }
+    if (buy_) {
+        out.add_button(moved(kColonyBuyField, places_.right_x()));
+    }
+    for (std::size_t k = 0; k < standing_.size() && (actions_.sell || actions_.describe); ++k) {
+        constexpr std::int32_t kPlace = 25;
+        const Standing& s = standing_[k];
+        out.add({s.at.x - kPlace / 2, s.at.y - kPlace / 2, kPlace, kPlace},
+                kStandingName + (s.what.kind == ColonyHover::Kind::satellite ? 1000 : 0) + s.what.a * 10 + s.what.b);
+    }
+    for (std::size_t g = 0; g < panel->garrison.size() && actions_.garrison; ++g) {
+        const render::Rect field = panel->garrison[g].field();
+        if (colony_hover_at(*art_, {field.x + field.w / 2, field.y + field.h / 2}).kind ==
+            ColonyHover::Kind::garrison) {
+            out.add_button(field);
+        }
+    }
+    if (actions_.leaders && view_.officer_assigned) {
+        const render::Rect portrait = moved(kOfficerField, places_.right_x());
+        out.add_button({portrait.x, portrait.y + places_.bottom_y(), portrait.w, portrait.h});
+    } else if (actions_.leaders) {
+        button(art_->leaders_button);
+    }
+    button(art_->return_button);
+    return out;
+}
+
+void ColonyScreen::mark_row(std::uint8_t job) {
+    const std::size_t count = population_row(view_, job).size();
+    forget_mark();
+    if (count > 0) {
+        set_marked(0, kColonistName + kColonistsOfRow * job + static_cast<std::int64_t>(count) - 1);
+    }
 }
 
 // The sounds of the original's fields (docs/re/game-audio.md "The fields of the main screens and their sounds", #1422):
@@ -1039,7 +1200,14 @@ Transition ColonyScreen::click(render::Point at) {
         at.x >= pops_x && at.x < pops_x + kPopFieldWidth + places_.colonists && at.y >= kPopRowY && row < 3) {
         if (frame_.carrying) {
             OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: carried colonists to row {}", colony, row);
-            return actions_.drop ? covered(actions_.drop(colony, static_cast<std::int8_t>(row))) : Transition::stay();
+            if (!actions_.drop) {
+                return Transition::stay();
+            }
+            Transition next = covered(actions_.drop(colony, static_cast<std::int8_t>(row)));
+            if (!frame_.carrying) {
+                mark_row(static_cast<std::uint8_t>(row));
+            }
+            return next;
         }
         // The icon whose slot ends right of the pointer, the last one when the pointer is right of all.
         const std::vector<std::uint8_t> in_row = population_row(view_, static_cast<std::uint8_t>(row));
@@ -1050,6 +1218,10 @@ Transition ColonyScreen::click(render::Point at) {
         const auto slot = std::min<std::size_t>(in_row.size() - 1, static_cast<std::size_t>((at.x - pops_x) / pitch));
         Actions::Picked picked = actions_.pick_up(colony, in_row[slot]);
         frame_.carrying = picked.carrying;
+        carried_from_ = static_cast<std::uint8_t>(row);
+        if (picked.carrying) {
+            forget_mark();  // the places are others now
+        }
         OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: colonist {} of row {} picked up: {}", colony, in_row[slot],
                            row, picked.carrying);
         return covered(std::move(picked.next));
