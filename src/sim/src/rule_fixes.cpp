@@ -173,6 +173,7 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     rules.events.fix_order_of_people = on("fix.turn.order_of_people");
     rules.events.fix_large_empires = on("fix.events.large_empires");
     rules.small.invaders.fix_large_empires = on("fix.events.large_empires");
+    rules.small.invaders.fix_counts_less = on("fix.invaders.counts_less");
     rules.movement.fix_monster_leaves_once = on("fix.events.monster_leaves_once");
     rules.small.fix_guardian_technologies = on("fix.ui.guardian_technologies");
     rules.council.no_orion = on("opt.galaxy.no_orion");

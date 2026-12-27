@@ -121,6 +121,7 @@ constexpr auto kMarks = std::to_array<Marked>({
     {"fix.galaxy.nebula_mark", M::does_not_fit},
     {"fix.galaxy.neighbour_promise", M::game_made},
     {"fix.invaders.bomb_arc", M::open},
+    {"fix.invaders.counts_less", M::open},
     {"fix.invaders.home_fighters", M::open},
     {"fix.invaders.tables_in_save", M::does_not_fit},
     {"fix.leaders.captured_on_the_way", M::open},

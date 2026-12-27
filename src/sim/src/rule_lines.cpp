@@ -218,6 +218,8 @@ constexpr auto kLines = std::to_array<RuleLine>({
      "Nahe jeder Heimat liegt ein Stern mit einem Planeten, ohne Wächter."},
     {"fix.invaders.bomb_arc", "All ships of the invaders drop their bombs in every direction.",
      "Alle Schiffe der Invasoren werfen ihre Bomben in jede Richtung ab."},
+    {"fix.invaders.counts_less", "On the two easiest levels the invaders really go for other empires first.",
+     "Auf den zwei leichtesten Stufen greifen die Invasoren wirklich erst andere Reiche an."},
     {"fix.invaders.home_fighters", "The invaders defend their home with fighters, too: the last battle gets harder.",
      "Die Invasoren verteidigen ihre Heimat auch mit Jägern: Der letzte Kampf wird schwerer."},
     {"fix.invaders.tables_in_save", "The invaders are as strong after loading as they were before.",

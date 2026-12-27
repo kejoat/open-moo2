@@ -11081,6 +11081,62 @@
 			]
 		},
 		{
+			"id": "fix.invaders.counts_less",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Easy levels: the invaders go for others first",
+				"de": "Leichte Stufen: Die Invasoren greifen erst andere an"
+			},
+			"sees": {
+				"en": "On the two easiest levels the invaders come to you again and again, although others are larger.",
+				"de": "Auf den zwei leichtesten Stufen kommen die Invasoren immer wieder zu dir, obwohl andere größer sind."
+			},
+			"when": {
+				"en": "When a tenth of your people (the easiest level) or a fifth (the next one) is less than the smallest empire has. The same for a race with the gift of luck, whose people count a third.",
+				"de": "Wenn ein Zehntel deiner Einwohner (die leichteste Stufe) oder ein Fünftel (die nächste) weniger ist, als das kleinste Reich hat. Ebenso bei einem Volk mit der Gabe des Glücks, dessen Einwohner ein Drittel zählen."
+			},
+			"right": {
+				"en": "Who counts less is chosen more seldom: that is what the smaller numbers are for.",
+				"de": "Wer weniger zählt, wird seltener gewählt: Dafür sind die kleineren Zahlen da."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Who counts less than the smallest empire is spared like that one, as long as somebody else counts more.",
+				"de": "Wer weniger zählt als das kleinste Reich, wird wie dieses verschont, solange ein anderer mehr zählt."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R183"
+			},
+			"issue": 1797,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1797
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1797,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.ui.window_without_drive",
 			"state": "kept",
 			"group": "combat",

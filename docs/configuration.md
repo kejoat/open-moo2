@@ -378,6 +378,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.galaxy.nebula_mark: Nebulae where you see them
 ##    fix.galaxy.neighbour_promise: A planet to settle near every home
 ##    fix.invaders.bomb_arc: Bombs of the invaders in every direction
+##    fix.invaders.counts_less: Easy levels: the invaders go for others first
 ##  - fix.invaders.home_fighters: Fighters at the invaders' home
 ##    fix.invaders.tables_in_save: Invaders stay as strong after loading
 ##  * fix.leaders.captured_on_the_way: No leader for a captured ship
