@@ -18,9 +18,7 @@
 namespace openmoo2::app {
 
 std::optional<Language> menu_language(const Session& session) {
-    return session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern
-               ? std::optional{session.language}
-               : std::nullopt;
+    return session.program_is_remake() ? std::optional{session.language} : std::nullopt;
 }
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_options_screen(Session& session) {

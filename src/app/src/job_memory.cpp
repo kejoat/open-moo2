@@ -82,7 +82,7 @@ std::optional<sim::JobMemory> jobs_from_text(std::string_view text) {
 }
 
 sim::JobMemory jobs_of_game(const Session& session, sim::JobMemory memory) {
-    memory.in_rating = session.game_mode == save::SidecarMode::classic;  // the Remake's rating never used it (#975)
+    memory.in_rating = session.game_is_classic();  // the Remake's rating never used it (#975)
     return memory;
 }
 

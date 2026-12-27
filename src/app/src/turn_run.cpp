@@ -689,7 +689,7 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
         if (seats) {
             // The original fades the old map out; the choice of the next player then stands there at once, the map of
             // the last human left fades in (recorded, docs/re/hotseat.md "Fades and sounds").
-            const bool classic = session.game_mode == save::SidecarMode::classic;
+            const bool classic = session.program_is_classic();
             const bool map = (*seats)->name() == "galaxy-map";
             return ui::Transition::replace(std::move(*seats)).fading(classic, classic && map);
         }
@@ -796,7 +796,7 @@ public:
           name_(std::move(name)),
           before_(std::move(before)),
           worker_(std::move(worker)),
-          private_seats_(hotseat_game(session) && session.game_mode == save::SidecarMode::modern) {
+          private_seats_(hotseat_game(session) && session.program_is_remake()) {
         session_.battle_choice_palette.reset();        // the map of a new turn has its own palette again
         const auto here = human_at_computer(session);  // after loading: nobody, also when all are done (#570)
         at_computer_ = here ? static_cast<int>(*here) : -1;
@@ -1051,18 +1051,19 @@ private:
             run = battle_run(worker_->rules(), ts, setup);
         }
         run->moves = worker_->moves();
-        if (session_.comforts.save_in_battle && session_.game_mode == save::SidecarMode::modern) {
+        if (session_.comforts.save_in_battle && session_.program_is_remake()) {
             run->menu = session_.game_menu;
         }
         run->scan = battle_scan(session_);
         // The original has no save from the middle of a battle, so the Remake's never waits for a map (#1030).
-        run->right_button = session_.right_button || session_.game_mode == save::SidecarMode::modern ||
+        run->right_button = session_.right_button || session_.program_is_remake() ||
                             rule_option_on(session_, "fix.ui.right_button_after_load");
         run->comforts = &session_.comforts;
         run->box_lights_weapons = !rule_option_on(session_, "fix.ui.refused_boarding_list");
         run->language = session_.language;
         run->in_turn = true;
-        run->super_fast_rules = session_.game_mode == save::SidecarMode::classic;
+        run->super_fast_rules = session_.game_is_classic();   // how the battle is calculated
+        run->fast_key_waits = session_.program_is_classic();  // when the key is taken
         run->sound = [&s = session_](const audio::EffectOrder& order) { s.pending_effects.push_back(order); };
         run->close_after = 2 * ui::ScreenStack::kTicksPerSecond;
         run->on_end = [w = worker_](const ui::TacticalRun& r, int result, int rounds, std::string_view unsupported) {

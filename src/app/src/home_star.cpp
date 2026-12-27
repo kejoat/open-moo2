@@ -54,7 +54,7 @@ void ask_home_star_name(Session& session, ui::GalaxyMapScreen& map, std::size_t 
                 rename_star(session, star, chosen);
                 return ui::Transition::pop();
             });
-        box->set_original_field(session.game_mode == save::SidecarMode::classic);
+        box->set_original_field(session.program_is_classic());
         return ui::Transition::push(std::move(box));
     });
 }
