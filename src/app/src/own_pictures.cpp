@@ -128,7 +128,17 @@ std::optional<RefusedPicture>& refused_picture() {
 void refused(const fs::path& path, const Refusal& refusal) {
     refused(path, refusal.why);
     if (refusal.fault && !refused_picture()) {
-        refused_picture() = RefusedPicture{path, *refusal.fault};
+        refused_picture() = RefusedPicture{.file = path, .fault = *refusal.fault};
+    }
+}
+
+// The same for the text file `beside` a picture of the council.
+void places_refused(const fs::path& picture, const fs::path& beside, const std::string& why) {
+    refused(beside, why);
+    std::error_code ec;
+    const bool held = fs::is_regular_file(beside, ec) && !std::ifstream(beside, std::ios::binary);
+    if (!held && !refused_picture()) {
+        refused_picture() = RefusedPicture{.file = picture, .places = true};
     }
 }
 
@@ -300,6 +310,9 @@ static std::shared_ptr<const ui::OwnHalls> look_for_pictures(const fs::path& fol
                                   static_cast<std::size_t>(ending - kEndings.begin())});
         }
     }
+    if (ec) {
+        tell(true, std::format("own pictures: {} cannot be read: {}", log::path_str(folder), ec.message()));
+    }
     if (odd > 0) {
         tell(true, std::format("own pictures: {} file(s) in {} have a name with invalid characters, left out", odd,
                                log::path_str(folder)));
@@ -322,9 +335,10 @@ static std::shared_ptr<const ui::OwnHalls> look_for_pictures(const fs::path& fol
         beside.replace_extension(".txt");
         auto places = hall_places(beside, *size);
         if (!places || places->windows.size() < ui::kFewestHallSeats) {
-            refused(beside, places ? std::format("{} windows, at least {} are needed", places->windows.size(),
-                                                 ui::kFewestHallSeats)
-                                   : places.error());
+            places_refused(
+                path, beside,
+                places ? std::format("{} windows, at least {} are needed", places->windows.size(), ui::kFewestHallSeats)
+                       : places.error());
             continue;
         }
         out->halls.push_back({content::to_utf8(path.filename()), *size, std::move(places->windows), places->apart});

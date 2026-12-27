@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "fleet_handlers.hpp"
 
+#include "game_inputs.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/fleets.hpp"
@@ -23,9 +24,8 @@ namespace {
 constexpr std::uint8_t kNoteBase = ui::box_text_base(ui::kNoticeKindBase, 0);
 constexpr std::uint8_t kQuestionBase = ui::box_text_base(ui::kQuestionKindBase, 0);
 
-ui::Transition failed_box(const std::string& error) {
-    OPENMOO2_LOG_WARN("app", "box: {}", error);
-    return ui::Transition::stay();
+ui::Transition failed_box(Session& session, const std::string& error) {
+    return cannot_open(session, error);
 }
 
 }  // namespace
@@ -41,8 +41,9 @@ std::string h_text_of(Session& session, std::size_t number) {
 ui::Transition note_box(Session& session, std::string text, render::Point shift) {
     auto art = ui::load_notice_box_art(*session.assets);
     auto fonts = session.assets->fonts();
-    if (!art || !fonts) {
-        return failed_box(!art ? art.error() : fonts.error());
+    if (!art || !fonts) {  // no cannot_open: its notice comes in this very box
+        OPENMOO2_LOG_WARN("app", "notice box: {}", !art ? art.error() : fonts.error());
+        return ui::Transition::stay();
     }
     return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(*art, *fonts, std::move(text), kNoteBase, shift));
 }
@@ -50,12 +51,12 @@ ui::Transition note_box(Session& session, std::string text, render::Point shift)
 ui::Transition warning_box(Session& session, std::string text) {
     auto palette = session.assets->font_palette(0);
     if (!palette) {
-        return failed_box(palette.error());
+        return failed_box(session, palette.error());
     }
     auto art = ui::load_warning_box_art(*session.assets, (*palette)->colours);
     auto fonts = session.assets->fonts();
     if (!art || !fonts) {
-        return failed_box(!art ? art.error() : fonts.error());
+        return failed_box(session, !art ? art.error() : fonts.error());
     }
     return ui::Transition::push(std::make_unique<ui::WarningBoxScreen>(*art, *fonts, std::move(text)));
 }
@@ -64,7 +65,7 @@ ui::Transition question_box(Session& session, std::string text, std::function<ui
     auto art = ui::load_confirm_box_art(*session.assets);
     auto fonts = session.assets->fonts();
     if (!art || !fonts) {
-        return failed_box(!art ? art.error() : fonts.error());
+        return failed_box(session, !art ? art.error() : fonts.error());
     }
     auto box = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, std::move(text), nullptr, kQuestionBase);
     box->set_follow_up(std::move(answer));
@@ -134,7 +135,7 @@ ui::Transition open_ship_window(Session& session, std::uint16_t ship, const std:
     }
     auto state = save::to_turn_state(*session.save, session.save_name);
     if (!state) {
-        return failed_box(state.error().message);
+        return failed_box(session, state.error().message);
     }
     const auto rules = play_rules(session);
     const log::Mark mark{"[preview, nothing is changed] "};
@@ -148,7 +149,7 @@ ui::Transition open_ship_window(Session& session, std::uint16_t ship, const std:
     }
     auto art = ui::load_ship_window_art(*session.assets, view);
     if (!art) {
-        return failed_box(art.error());
+        return failed_box(session, art.error());
     }
     auto rename = [&session, ship, renamed = std::move(renamed)](const std::string& name) {
         OPENMOO2_LOG_DEBUG("app", "ship window: rename ship {}", ship);
@@ -171,7 +172,7 @@ std::function<ui::Transition(const sim::TacticalState& state, int ship)> battle_
         session.scanned_captured = state.combat.ships.u8(ship, sim::sf::departed) == 1;
         const auto rules = play_rules(session);  // with the repairs of this game
         auto window = ui::battle_ship_window(*session.assets, state, rules->combat, rules->design, ship);
-        return window ? ui::Transition::push(std::move(*window)) : failed_box(window.error());
+        return window ? ui::Transition::push(std::move(*window)) : failed_box(session, window.error());
     };
 }
 
@@ -237,7 +238,7 @@ ui::FleetsHooks fleets_hooks(Session& session) {
         auto art = ui::load_notice_box_art(*session.assets);
         auto fonts = session.assets->fonts();
         if (!art || !fonts) {
-            return failed_box(!art ? art.error() : fonts.error());
+            return failed_box(session, !art ? art.error() : fonts.error());
         }
         return ui::Transition::push(ui::make_scrap_reports(*art, *fonts, std::move(reports)));
     };
@@ -248,8 +249,7 @@ ui::FleetsHooks fleets_hooks(Session& session) {
     hooks.leaders = [&session]() -> ui::Transition {
         auto screen = open_leaders_screen(session, session.shown_star);
         if (!screen) {
-            OPENMOO2_LOG_WARN("app", "{}", screen.error());
-            return ui::Transition::stay();
+            return cannot_open(session, screen.error());
         }
         return ui::Transition::push(std::move(*screen));
     };

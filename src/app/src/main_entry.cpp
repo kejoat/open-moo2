@@ -299,6 +299,8 @@ int start(std::span<const std::string_view> args, Start& known) {
     o.settings_file = content::to_utf8(at.file);
     o.settings_older_counts = !creation.waiting.empty();
     o.settings_older = content::to_utf8(o.settings_older_counts ? creation.waiting : creation.unread);
+    o.settings_refused = !creation.refused.empty();  // of an older place; run() finds out about the file itself
+    o.settings_fault = content::to_utf8(o.settings_refused ? creation.refused : creation.unread);
     o.keep_dir = content::to_utf8(at.keep_dir);
 
     const fs::path logs = log_folder(o, at);
@@ -324,6 +326,7 @@ int start(std::span<const std::string_view> args, Start& known) {
              .empty()) {  // held by another program: once more, for the mode and the folders stand in it (#1113)
         loaded = load_config_in_use(at, creation);
         o.settings_unread = !loaded.unread.empty();
+        o.settings_fault = content::to_utf8(loaded.unread);
         if (!o.settings_unread) {
             config = std::move(loaded.config);
             apply_program_settings(o, config.program, !content::environment_variable("OPENMOO2_DATA_DIR").empty());

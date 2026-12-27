@@ -269,12 +269,37 @@ std::optional<FileProblem> create_file(const std::filesystem::path& file, std::s
     return std::nullopt;
 }
 
-Expected<OldCopy, std::string> keep_old_copy(const std::filesystem::path& file, std::span<const std::uint8_t> bytes) {
-    constexpr int kMostCopies = 99;
+namespace {
+constexpr int kMostCopies = 99;
+// "openmoo2-old.ini", then "openmoo2-old-2.ini".
+std::filesystem::path old_name(const std::filesystem::path& file, int n) {
+    std::filesystem::path name = file.parent_path() / file.stem();
+    name += n == 1 ? "-old" : std::format("-old-{}", n);
+    name += file.extension();
+    return name;
+}
+}  // namespace
+
+Expected<std::filesystem::path, std::string> set_aside(const std::filesystem::path& file) {
     for (int n = 1; n <= kMostCopies; ++n) {
-        std::filesystem::path name = file.parent_path() / file.stem();
-        name += n == 1 ? "-old" : std::format("-old-{}", n);
-        name += file.extension();
+        std::filesystem::path name = old_name(file, n);
+        std::error_code ec;
+        if (std::filesystem::symlink_status(name, ec).type() != std::filesystem::file_type::not_found) {
+            continue;
+        }
+        std::filesystem::rename(file, name, ec);
+        if (ec) {
+            return Unexpected{std::format("it cannot be renamed: {}", ec.message())};
+        }
+        OPENMOO2_LOG_INFO("core", "'{}' is called '{}' now", log::path_str(file), log::path_str(name.filename()));
+        return name;
+    }
+    return Unexpected<std::string>{"no free name for it"};
+}
+
+Expected<OldCopy, std::string> keep_old_copy(const std::filesystem::path& file, std::span<const std::uint8_t> bytes) {
+    for (int n = 1; n <= kMostCopies; ++n) {
+        std::filesystem::path name = old_name(file, n);
         const auto there = read_file_bytes(name, bytes.size());
         if (there && std::ranges::equal(*there, bytes)) {
             return OldCopy{.file = std::move(name)};

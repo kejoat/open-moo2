@@ -1515,4 +1515,26 @@ std::string lost_save_folder_text(const fs::path& folder, Language language) {
                                               name);
 }
 
+std::string unread_save_folder_text(const fs::path& folder, Language language) {
+    std::error_code ec;
+    if (folder.empty() || !fs::is_directory(folder, ec)) {
+        return {};
+    }
+    const fs::directory_iterator look(folder, ec);
+    if (!ec) {
+        return {};
+    }
+    const std::string name = content::to_utf8(folder);
+    OPENMOO2_LOG_WARN("app", "the folder of the saves cannot be read: {}: {}", log::path_str(folder), ec.message());
+    return language == Language::german
+               ? std::format(
+                     "Der Ordner für Spielstände lässt sich nicht lesen: {}. Deshalb sind keine Spielstände zu sehen. "
+                     "Prüfe, ob du ihn öffnen darfst, und starte das Spiel neu.",
+                     name)
+               : std::format(
+                     "The save folder cannot be read: {}. So no saved games can be seen. Check that you may open it, "
+                     "and start the game again.",
+                     name);
+}
+
 }  // namespace openmoo2::app
