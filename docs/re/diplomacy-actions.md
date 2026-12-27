@@ -310,7 +310,7 @@ else a system +0x7B7; handed over by 0x1AEB5), "third" = the empire in +0x787.
 | 0x53 | peace | peace | - | - |
 | 0x54 | peace for the player's goods | pays, peace, "pleased" | - | - |
 | 0x55 | peace, the empire gives goods | gets them, peace | - | - |
-| 0x56 | an ally's war against the third | the player declares war on the third | the alliance ends | 0x58 / 0x57 |
+| 0x56 | an ally's war against the third | the player declares war on the third | the alliance ends (the original names the player as the one who ends it) | 0x58 / 0x57 |
 | 0x61, 0x62 | pact, alliance | signed | - | - |
 | 0x63, 0x64 | trade, research treaty | signed as by the player's own proposal | - | - |
 | 0x65 | an exchange: it wants technology +0x7AF | the player gains the chosen one, then the empire its own | - | - |

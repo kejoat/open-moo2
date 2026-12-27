@@ -95,6 +95,7 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         {"fix.diplomacy.relation_overflow", [](const TurnRules& r) { return r.diplomacy.fix_relation_overflow; }},
         {"fix.diplomacy.spy_truce_pair", [](const TurnRules& r) { return r.diplomacy.fix_spy_truce_pair; }},
         {"fix.diplomacy.joint_war_price", [](const TurnRules& r) { return r.diplomacy.fix_joint_war_price; }},
+        {"fix.diplomacy.treaty_end_penalty", [](const TurnRules& r) { return r.diplomacy.fix_treaty_end_penalty; }},
         {"fix.ui.settlers_lost", [](const TurnRules& r) { return r.small.fix_settlers_lost; }},
         {"fix.diplomacy.demand_dear_tech", [](const TurnRules& r) { return r.diplomacy.fix_demand_dear_tech; }},
         {"fix.diplomacy.exchange_demanded_tech",
@@ -1085,6 +1086,115 @@ TEST_CASE("diplomacy fixes: a big change of a relation stops at the limit (#820)
             last = now;
         }
     }
+}
+
+// Two empires with a treaty; `before` = both reputations and the value the attitude drifts to.
+namespace {
+struct TreatyPair {
+    // What 0 thinks of 1, what 1 thinks of 0, and the value the attitude drifts to, on both sides.
+    using View = std::array<int, 4>;
+    std::unique_ptr<DiplomacyState> s = std::make_unique<DiplomacyState>();
+    TreatyPair(int treaty, int before, const std::array<bool, 2>& people, int character = 2) {
+        s->core.num_players = 2;
+        for (int p = 0; p < 2; ++p) {
+            s->core.players.w8(p, dip::kCtl, people.at(static_cast<std::size_t>(p)) ? 100 : 1);
+            s->core.players.w8(p, dip::kPers, character);
+            s->core.players.w8_of(p, dip::kContact, 1 - p, 1);
+            s->core.players.w8_of(p, dip::kTreaty, 1 - p, treaty);
+            s->core.players.w8_of(p, dip::kAttTarget, 1 - p, before);
+            s->core.players.w8_of(p, dip::kRep, 1 - p, before);
+        }
+    }
+    [[nodiscard]] View now() const {
+        const RecordTable& p = s->core.players;
+        return {p.i8_of(0, dip::kRep, 1), p.i8_of(1, dip::kRep, 0), p.i8_of(0, dip::kAttTarget, 1),
+                p.i8_of(1, dip::kAttTarget, 0)};
+    }
+};
+using By = Diplomacy::EndedBy;
+constexpr std::array<bool, 2> kPersonFirst{true, false}, kPersonSecond{false, true}, kComputers{false, false};
+}  // namespace
+
+TEST_CASE("diplomacy fixes: whoever breaks an alliance is disliked for it (#1568)", "[sim][fixes]") {
+    using View = TreatyPair::View;
+    const auto off = with({});
+    const auto on = with({"fix.diplomacy.treaty_end_penalty"});
+    const auto ended = [](const TurnRules& r, int treaty, int before, const std::array<bool, 2>& people,
+                          By by = By::first, int character = 2) {
+        TreatyPair pair(treaty, before, people, character);
+        Diplomacy(*pair.s, r.diplomacy, r.research).break_treaty(0, 1, by);
+        CHECK(pair.s->core.players.u8_of(0, dip::kTreaty, 1) == 0);
+        return pair.now();
+    };
+    // The original: the breaker likes the other one 40 better, three times that for one character, the attitude of both
+    // rises, and beyond 127 the byte turns over. It never asks who really ended the treaty.
+    for (const By by : {By::first, By::second}) {
+        CHECK(ended(*off, 2, 10, kPersonFirst, by) == View{50, 10, 50, 50});
+        CHECK(ended(*off, 2, 0, kComputers, by, 4) == View{120, 0, 120, 120});
+        CHECK(ended(*off, 2, 90, kComputers, by) == View{-126, 90, -100, -100});
+        CHECK(ended(*off, 1, 0, kPersonFirst, by) == View{20, 0, 0, 0});
+        CHECK(ended(*off, 3, 0, kPersonFirst, by) == View{40, 0, 0, 0});
+    }
+    // The repair, a person breaks: the computer empire he has left dislikes him for it, its record and its mood.
+    CHECK(ended(*on, 2, 10, kPersonFirst) == View{10, -30, -30, -30});
+    CHECK(ended(*on, 2, 0, kPersonFirst, By::first, 4) == View{0, -100, -100, -100});
+    CHECK(ended(*on, 2, -90, kPersonFirst) == View{-90, -100, -100, -100});
+    CHECK(ended(*on, 1, 0, kPersonFirst) == View{0, -20, 0, 0});
+    CHECK(ended(*on, 3, 0, kPersonFirst) == View{0, -40, 0, 0});
+    // A computer empire breaks: it holds nothing against the person it has left, and the mood it has stays.
+    CHECK(ended(*on, 2, 10, kPersonSecond) == View{10, -30, 10, 10});
+    // The same when the original names the person first, because of something he did.
+    CHECK(ended(*on, 2, 10, kPersonFirst, By::second) == View{-30, 10, 10, 10});
+    CHECK(ended(*on, 1, 0, kPersonFirst, By::second) == View{-20, 0, 0, 0});
+    // Two computer empires: only the one that was left thinks less of the other one.
+    CHECK(ended(*on, 2, 10, kComputers) == View{10, -30, 10, 10});
+    // However often treaties end and wars begin, the repaired values stay at their limit and never turn over.
+    TreatyPair pair(2, 0, kPersonFirst);
+    Diplomacy d(*pair.s, on->diplomacy, on->research);
+    View last = pair.now();
+    for (int k = 0; k < 60; ++k) {
+        for (int p = 0; p < 2; ++p) {
+            pair.s->core.players.w8_of(p, dip::kTreaty, 1 - p, 2);
+            pair.s->core.players.w8_of(p, dip::kTrade, 1 - p, 1);
+            pair.s->core.players.w8_of(p, dip::kResearch, 1 - p, 1);
+        }
+        d.declare_war(0, 1);
+        const View now = pair.now();
+        for (std::size_t v = 0; v < now.size(); ++v) {
+            CHECK(now.at(v) <= last.at(v));
+            CHECK(now.at(v) >= -100);
+        }
+        last = now;
+    }
+    CHECK(last == View{-100, -100, -100, -100});
+}
+
+// What a person feels of it: the peace a computer empire grants, over all draws, after a war that ended a treaty.
+TEST_CASE(
+    "diplomacy fixes: after a broken pact peace is harder for the breaker, not for the one who was attacked (#1568)",
+    "[sim][fixes]") {
+    const auto granted = [](const TurnRules& r, bool person_breaks) {
+        int yes = 0;
+        for (std::uint32_t seed = 1; seed <= 400; ++seed) {
+            TreatyPair pair(1, 0, kPersonFirst);
+            pair.s->core.rng.set_seed(seed * 2654435761U);
+            Diplomacy d(*pair.s, r.diplomacy, r.research);
+            person_breaks ? d.declare_war(0, 1) : d.declare_war(1, 0);
+            RecordTable& p = pair.s->core.players;
+            for (int o = 0; o < 4; ++o) {  // the first anger is over
+                p.w16_of(1, dip::kRel0 + dip::kRelStep * o, 0, 0);
+            }
+            p.w8_of(1, dip::kAtt, 0, 0);
+            p.w8_of(1, dip::kV717, 0, 100);  // a long war
+            yes += d.audience_answer(1, 0, 3).cls == 3 ? 1 : 0;
+        }
+        return yes;
+    };
+    const auto off = with({});
+    const auto on = with({"fix.diplomacy.treaty_end_penalty"});
+    CAPTURE(granted(*off, true), granted(*off, false), granted(*on, true), granted(*on, false));
+    CHECK(granted(*on, true) < granted(*off, true));  // he broke it, and it counts against him now
+    CHECK(granted(*on, true) < granted(*on, false));  // the one who was attacked has it easier than the breaker
 }
 
 TEST_CASE("diplomacy fixes: two humans see what a computer empire has no use for (#869)", "[sim][fixes]") {

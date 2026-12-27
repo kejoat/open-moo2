@@ -346,6 +346,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.diplomacy.relation_overflow: Relations stop at their limits
 ##  * fix.diplomacy.spy_truce_pair: A promise not to spy goes to who asked
 ##    fix.diplomacy.surrender_technologies: All technologies of a surrendered empire
+##    fix.diplomacy.treaty_end_penalty: Breaking an alliance costs reputation
 ##    fix.economy.food_from_production: No production below zero for food
 ##    fix.economy.job_memory: Colonies use new values at once
 ##    fix.economy.scrap_count: No ship too many scrapped for a debt

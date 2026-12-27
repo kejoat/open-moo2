@@ -1153,12 +1153,12 @@ void deliver_offer(TurnState& ts, const TurnRules& rules, int giver, int taker) 
     }
 }
 
-// The player ends everything that binds him to the empire.
+// The empire ends everything that binds it to the player; the original names the player as the one who does it.
 void end_all_treaties(Diplomacy& dip, int player, int empire) {
     dip.end_trade(player, empire);
     dip.end_research(player, empire);
     dip.end_tribute(player, empire);
-    dip.break_treaty(player, empire);
+    dip.break_treaty(player, empire, Diplomacy::EndedBy::second);
 }
 
 // The scene of an empire that asks something draws its music (one of three), the wording of the message (prepared, not
@@ -1182,13 +1182,15 @@ void sign_agreement(TurnState& ts, const TurnRules& rules, int a, int b, bool re
 }
 
 // What a statement of another empire does once the player has heard it (the end of 0x1A5A0). The original names the
-// player as the one who ends the treaties or starts the war, so the player's reputation takes the penalty.
+// player as the one who ends the treaties or starts the war. With fix.diplomacy.treaty_end_penalty it is the empire.
 void hear_empire_message(TurnState& ts, const TurnRules& rules, int player, int empire, int message) {
     OPENMOO2_LOG_DEBUG("sim", "empire {} hears the statement {:#x} of empire {}", player, message, empire);
     if (message >= 0x30 && message <= 0x33) {
         with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { end_all_treaties(dip, player, empire); });
     } else if (message == 0x39 || message == 0x3A) {
-        with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { dip.declare_war(player, empire); });
+        with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) {
+            dip.declare_war(player, empire, Diplomacy::EndedBy::second);
+        });
     } else if (message == 0x60 || message == 0x6B) {
         deliver_offer(ts, rules, empire, player);
     }
@@ -1287,7 +1289,9 @@ int refuse_empire(TurnState& ts, const TurnRules& rules, int player, int empire,
     switch (message) {
         case 0x56:
         case 0x68:
-            with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) { dip.break_treaty(player, empire); });
+            with_diplomacy(ts, rules, [&](Diplomacy& dip, DiplomacyLoan&) {
+                dip.break_treaty(player, empire, Diplomacy::EndedBy::second);
+            });
             if (message == 0x68) {
                 return 0;
             }
