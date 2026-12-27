@@ -124,6 +124,10 @@ TEST_CASE("wide build: 640 columns are the original's layout", "[ui][build][wide
         CHECK(b.width == ui::kBuildLeftWidth);
         CHECK(b.at(0) == render::Point{ui::kBuildLeftX, ui::kBuildListTop});
     }
+    // The rows of the original's field table: 172 wide from x 13, 139 wide from x 485 (#1651).
+    CHECK(l.buildings(5).field(1) == render::Rect{13, 39, 172, 19});
+    CHECK(l.ships(5).field(0).x == 485);
+    CHECK(l.ships(5).field(0).w == 139);
     CHECK(l.buildings(23).pitch == 19);
     CHECK(l.buildings(24).pitch == 18);
     CHECK(l.buildings(42).pitch == 10);
@@ -154,11 +158,12 @@ TEST_CASE("wide build: every name of a list is found where it stands", "[ui][bui
                 for (std::size_t i = 0; i < count; ++i) {
                     const render::Point at = p.at(i);
                     REQUIRE(p.entry_at(at) == i);
-                    REQUIRE(p.entry_at({at.x + p.width - 1, at.y + p.pitch - 1}) == i);
+                    REQUIRE(p.entry_at({at.x + p.width, at.y + p.pitch - 1}) == i);  // the field's last column (#1651)
+                    REQUIRE(p.field(i) == render::Rect{at.x, at.y, p.width + 1, p.pitch});
                     REQUIRE(at.y + p.pitch <= 480);
                 }
                 CHECK_FALSE(p.entry_at({p.x - 1, 100}));
-                CHECK_FALSE(p.entry_at({p.x + p.step * (p.columns - 1) + p.width, 100}));
+                CHECK_FALSE(p.entry_at({p.x + p.step * (p.columns - 1) + p.width + 1, 100}));
                 CHECK_FALSE(p.entry_at({p.x, ui::kBuildListTop - 1}));
             }
         }
