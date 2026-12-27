@@ -189,6 +189,7 @@ TEST_CASE("comfort keys: the list shows the keys that are switched on, in both l
     CHECK(std::ranges::none_of(fresh, goals));
     CHECK(std::ranges::count_if(all, goals) == 1);
     CHECK(std::ranges::count(all, "1 to 5", &ui::KeyHelp::keys_english) == 1);
+    CHECK(std::ranges::count(fresh, "Right click", &ui::KeyHelp::keys_english) == 1);  // #1524
     const auto few = ui::active_key_help(ComfortFeatures::none());
     CHECK_FALSE(few.empty());
     CHECK(few.size() < all.size());

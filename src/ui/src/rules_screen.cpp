@@ -788,6 +788,13 @@ std::vector<std::string> RulesScreen::side_notes() const {
     if (room_ && room_->lowered()) {
         out.push_back(empire_note(*room_, language_));
     }
+    // Before a new game, as long as nothing was changed: a first player may simply go on (#1526).
+    if (whole_height() && room_ && use_ == RulesUse::new_game && newer_note().empty() &&
+        sim::detect_preset(registry_, state_.mode, state_.enabled) == sim::RulePreset::recommended) {
+        out.emplace_back(language_ == Language::german
+                             ? "\"Empfohlen\" passt für die erste Partie. Du musst hier nichts ändern."
+                             : "\"Recommended\" suits a first game. You need not change anything here.");
+    }
     return out;
 }
 

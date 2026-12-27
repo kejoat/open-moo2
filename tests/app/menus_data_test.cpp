@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "../held_file.hpp"
+#include "../new_game_input.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/campaign_game.hpp"
@@ -30,6 +31,7 @@
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/platform/window.hpp"
+#include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/seats.hpp"
@@ -379,6 +381,11 @@ TEST_CASE("menus: the question before the turn is drawn with its umlauts (#1525,
     p.session.save_dir = dir;
     auto loaded = app::load_game(p.options, p.session, dir / "SAVE1.GAM");
     REQUIRE(loaded.has_value());
+    // A new game: nothing is researched and the home colony builds nothing.
+    auto fresh = save::build_new_game_save(test::make_input(5, 1, 1, 0x13572468), "test");
+    REQUIRE(fresh.has_value());
+    p.session.save = std::make_shared<const save::SaveFile>(std::move(*fresh));
+    p.session.viewer = 0;
     const auto art = ui::load_confirm_box_art(*p.session.assets);
     const auto fonts = p.session.assets->fonts();
     REQUIRE(art.has_value());

@@ -309,7 +309,7 @@ empty, and change nothing else. Off = the original's picture, pixel for pixel.
 - **Auto-save files**: the new game is written first (`AUTOSAVE0`), then the older ones move on to `AUTOSAVE2`, `AUTOSAVE3`, ... up
   to the chosen number, then it becomes `AUTOSAVE`. So a disk without room costs none of them (#1110). With 1 the file is simply replaced, as before. The original's own slot 10 stays as it is.
 - **Question before the turn**: it uses the original's question box and names what was forgotten. YES ends the turn, NO
-  stays on the map. Colonies that were reported can be reached with Tab.
+  stays on the map. For research it names the microscope to click (#1525). Colonies that were reported can be reached with Tab.
 - **Mouse wheel**: one notch moves one row (planets, colonies: the selection as the arrow keys do). In the fleets
   screen the wheel scrolls the ships of a fleet with more than 20 ships; the original's arrows there are not made yet.
   In the ship design screen it scrolls the weapon and the special systems box, in the race report the list of allies and

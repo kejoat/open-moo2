@@ -21,9 +21,11 @@ bool tutorial_may_offer(const Options& o, bool classic) {
 
 std::string tutorial_offer_text(bool german) {
     return german ? "Möchtest du ein kurzes Übungsspiel, das dir zeigt, wie man spielt? Es dauert etwa fünfzehn "
-                    "Minuten. Diese Frage kommt nur einmal; später findest du es im Hauptmenü unter KAMPAGNE."
+                    "Minuten. Diese Frage kommt nur einmal; später findest du es im Hauptmenü unter KAMPAGNE. "
+                    "In jedem Spiel erklärt ein Rechtsklick fast alles, und F1 zeigt die Tasten."
                   : "Would you like a short practice game that shows you how to play? It takes about fifteen "
-                    "minutes. This is asked only once; later you find it in the main menu under CAMPAIGN.";
+                    "minutes. This is asked only once; later you find it in the main menu under CAMPAIGN. "
+                    "In every game a right click explains almost everything, and F1 lists the keys.";
 }
 
 bool TutorialOffer::asks_now() const {

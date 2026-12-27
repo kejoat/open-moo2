@@ -552,8 +552,10 @@ std::string describe_result(const FlowSnapshot& s, Language l) {
         out += "\n" + say(note, l);
     }
     if (r.detection.pre_131) {
-        out += de(l) ? "\nSpäter geht das im Remake so: Einstellungen (F10), \"Andere Kopie des Spiels...\"."
-                     : "\nTo do that later, in the Remake: settings (F10), \"Other copy of the game...\".";
+        out += de(l) ? "\nSpäter geht das im Remake so: Einstellungen (F10), Seite \"Anzeige\", \"Andere Kopie des "
+                       "Spiels...\"."
+                     : "\nTo do that later, in the Remake: settings (F10), page \"Interface\", \"Other copy of the "
+                       "game...\".";
     }
     // About an older copy the notes say it all, and the first start has room for 13 lines only.
     if (!s.classic_warning.empty() && !r.detection.pre_131) {

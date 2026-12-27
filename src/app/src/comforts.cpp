@@ -148,7 +148,10 @@ std::string forgotten_orders(const Session& session) {
     if (auto research = save::to_research_state(*session.save);
         research && sim::research_needs_choice(*research, session.viewer)) {
         text += text.empty() ? "" : " ";
-        text += de ? "Es wird nichts erforscht." : "No research is chosen.";
+        // The names of planets are in the letters of the font already, this sentence is not.
+        text +=
+            render::utf8_to_font_text(de ? "Es wird nichts erforscht. Wählen kannst du mit dem Mikroskop rechts unten."
+                                         : "No research is chosen. Choose it with the microscope at the lower right.");
     }
     if (!text.empty()) {
         text += de ? " Spielzug trotzdem beenden?" : " End the turn anyway?";
