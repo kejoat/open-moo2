@@ -13,8 +13,11 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/advanced_start.hpp"
+#include "openmoo2/sim/diplomacy.hpp"
+#include "openmoo2/sim/research_view.hpp"
 #include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/sim/rule_options.hpp"
+#include "openmoo2/sim/ship_design.hpp"
 #include "research_support.hpp"
 
 using namespace openmoo2;
@@ -303,6 +306,107 @@ TEST_CASE("research: the rule draws nothing for a race that chooses, and works w
     REQUIRE(Research(s, both).check_breakthrough(0) == true);
     CHECK(s.players.u8(0, kFieldState + field) == kOpen);
     CHECK(s.players.u32(0, kPoints) == static_cast<std::uint32_t>(2 * cost));
+}
+
+// Where the original asks for a closed field, one with its first technology counts (weapons, talks).
+TEST_CASE("research: one breakthrough makes weapons smaller with and without the rule (#1692)", "[research][design]") {
+    auto game = content::load_game_rules(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(game.has_value());
+    const int behind = 66;  // three technologies, follows field 31
+    REQUIRE(game->research.field_next[31] == behind);
+    const int weapon = game->research.field_apps[31][0];
+    for (const bool repeat : {false, true}) {
+        for (const bool everything : {false, true}) {
+            CAPTURE(repeat, everything);
+            ResearchRules r = game->research;
+            r.repeat_each_tech = repeat;
+            DesignRules d = game->design;
+            d.one_by_one = repeat;
+            ResearchState s = researching(r, behind, everything);
+            s.players.w8(0, kFieldState + 31, kDone);
+            const auto level = [&] {
+                DesignState ds;
+                ds.num_players = 1;
+                ds.players = s.players;
+                return ShipDesign(d, ds).mini_level(0, weapon);
+            };
+            const auto dearest = [&] {
+                DiplomacyState ds;
+                ds.core.num_players = 1;
+                ds.core.players = s.players;
+                return Diplomacy(ds, game->diplomacy, r).best_field_cost(0);
+            };
+            CHECK(level() == 0);
+            CHECK(dearest() == r.field_cost[31] / 25);
+            REQUIRE(Research(s, r).check_breakthrough(0) == true);
+            CHECK(s.players.u8(0, kFieldState + behind) == (repeat && !everything ? kOpen : kDone));
+            CHECK(level() == 1);
+            CHECK(dearest() == r.field_cost[66] / 25);
+        }
+    }
+    // A race that gets everything at once: a traded technology closes nothing, with the rule as without it.
+    ResearchState s = researching(game->research, behind, true);
+    s.players.w8(0, kAppState + game->research.field_apps[66][0], kKnown);
+    for (const bool repeat : {false, true}) {
+        CHECK_FALSE(field_counts(s.players, 0, behind, game->research.field_apps[66], repeat));
+    }
+    s.players.w8(0, kFreeResearch, 0);
+    CHECK_FALSE(field_counts(s.players, 0, behind, game->research.field_apps[66], false));
+    CHECK(field_counts(s.players, 0, behind, game->research.field_apps[66], true));
+    s.players.w8(0, kFieldState + behind, 1);  // out of reach: a technology from outside does not count
+    CHECK_FALSE(field_counts(s.players, 0, behind, game->research.field_apps[66], true));
+}
+
+// New picks in the middle of a game (#1692): technology 50 of field 67 is about pollution, its other one, 49, is not.
+TEST_CASE("research: with the rule new race picks leave no useless technology in the way (#1692)", "[research]") {
+    const int field = 67;
+    const int useless = 50;
+    const int useful = 49;
+    for (const bool repeat : {false, true}) {
+        for (const bool lots : {false, true}) {
+            CAPTURE(repeat, lots);
+            const ResearchRules r = rules(repeat);
+            REQUIRE(apps_of(r, field) == std::vector<int>{useful, useless});
+            const int next = r.field_next[static_cast<std::size_t>(field)];
+            ResearchState s = researching(r, field, false);
+            s.players.w8(0, kAppState + apps_of(r, next).front(), 1);
+            s.players.w8(0, kTargetApp, useless);
+            s.players.w8(0, kRandomResearch, lots ? 1 : 0);
+            s.players.w8(0, kAppState + useful, lots ? 0 : kKnown);  // hidden, or gained before
+            s.players.w32(0, kPoints, 100);
+            s.players.w16(0, kResearchPoints, 7);
+            s.players.w8(0, kPollutionProof, 1);
+            REQUIRE(Research(s, r).check_breakthrough(0) == false);
+            CHECK(s.players.u32(0, kPoints) == 107U);
+            if (!repeat) {  // as the original
+                CHECK(s.players.u8(0, kTarget) == field);
+                CHECK(s.players.u8(0, kAppState + useless) == 1);
+                continue;
+            }
+            CHECK(s.players.u8(0, kTarget) == 0);
+            CHECK(s.players.u8(0, kAppState + useless) == 0);
+            CHECK(s.players.u8(0, kAppState + useful) == (lots ? 1 : kKnown));
+            CHECK(s.players.u8(0, kFieldState + field) == (lots ? kOpen : kDone));
+            CHECK(s.players.u8(0, kFieldState + next) == (lots ? 0 : kOpen));
+        }
+    }
+}
+
+TEST_CASE("research: with the rule an event finds no field 0 to finish (#1692)", "[research]") {
+    const ResearchRules r = rules(true);
+    ResearchState s = researching(r, ordinary_field_with_two_apps(r), false);
+    s.players.w8(0, kFieldState, kDone);
+    s.players.w8(0, kTarget, 0);
+    const auto before = s.players.bytes();
+    REQUIRE(Research(s, r).complete_field(0, 0, 1));
+    CHECK(std::ranges::equal(before, s.players.bytes()));
+    TurnRules turn;
+    apply_rule_fixes(turn, std::vector<std::string>{});
+    CHECK_FALSE(turn.events.fix_no_research_field);
+    CHECK_FALSE(turn.design.one_by_one);
+    apply_rule_fixes(turn, std::vector<std::string>{kOption});
+    CHECK(turn.events.fix_no_research_field);
+    CHECK(turn.design.one_by_one);
 }
 
 // Classic refuses the option, so its games never have it; in the Remake it is in no preset.
