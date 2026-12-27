@@ -134,6 +134,9 @@ struct NewerStates {
     // An automatic save written later still that cannot be loaded, or not now.
     std::filesystem::path unreadable{};
 };
+// Saves of the folder whose time lies in the future (a clock that was wrong once) get the time of now, in their order;
+// what is in them stays (#1853). Else they count as newer than everything written from now on.
+void settle_future_times(const std::filesystem::path& dir);
 [[nodiscard]] NewerStates newer_states(const Session& session, const std::filesystem::path& chosen);
 // The remembered NOs with this one: one for each game, the last kKeptGames.
 [[nodiscard]] std::string with_declined(std::string_view remembered, std::string_view mark);

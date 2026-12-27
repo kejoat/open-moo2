@@ -179,6 +179,9 @@ public:
     void set_scene_hole(std::uint8_t colour);
     // Draws into `surface`, which gets picture_size(); with no screen open it is filled with index 0.
     void draw(Surface& surface);
+    // In its place while nobody sees the window: the screens are laid out and told as for a picture, none is drawn
+    // (#1852). Screen::pass_unseen for the one on top.
+    void pass_unseen(Surface& surface);
     // The fade of the whole picture: 10 = normal, 9 .. 0 while the old screen fades out, 1 .. 10 while the new one
     // fades in. A step lasts two frames of the original's 70 Hz screen = 1.714 ticks; 10 steps a fade, input is
     // ignored.

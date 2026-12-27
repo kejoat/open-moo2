@@ -917,6 +917,46 @@ TEST_CASE("kept games: a save with a time in the future counts as written now (#
     CHECK(kept_dates(g.root) == Dates{35010, 35120});
 }
 
+TEST_CASE("continue: a clock that was ahead once hides no newer save and leaves every file as it is (#1853)",
+          "[app][saves][kept]") {
+    Game g = running_game("openmoo2-kept-future", kRemake);
+    const fs::path ten = g.root / "SAVE10.omsave";
+    load_state(g.session, 35100);
+    REQUIRE(app::write_auto_save(g.session).empty());
+    put_state(g.session, g.root / "CLOSED.omsave", 35050, "a");
+    put_state(g.session, g.root / "RESCUED.omsave", 35150, "a");
+    played(g.root / "CLOSED.omsave", -24 * 365);  // the clock was a year ahead
+    played(g.root / "RESCUED.omsave", -24 * 30);
+    const auto before = contents(g.root);
+    app::settle_future_times(g.root);
+    CHECK(contents(g.root) == before);
+    const auto now = fs::file_time_type::clock::now();
+    CHECK(fs::last_write_time(g.root / "CLOSED.omsave") <= now);
+    CHECK(fs::last_write_time(g.root / "RESCUED.omsave") < fs::last_write_time(g.root / "CLOSED.omsave"));
+    // A time that was right stays.
+    CHECK(fs::last_write_time(ten) < fs::last_write_time(g.root / "RESCUED.omsave"));
+    // A save of now is the newest again.
+    REQUIRE(app::write_auto_save(g.session).empty());
+    CHECK(app::continue_slot(g.session, app::read_save_slot(ten, 10)).slot.file == ten);
+}
+
+TEST_CASE("continue: a NO said while the clock was ahead covers nothing that is written now (#1853)",
+          "[app][saves][kept]") {
+    Game g = running_game("openmoo2-kept-future-no", kRemake);
+    const fs::path ten = g.root / "SAVE10.omsave";
+    load_state(g.session, 35100);
+    REQUIRE(app::write_auto_save(g.session).empty());
+    put_state(g.session, g.root / "RESCUED.omsave", 35150, "a");
+    played(g.root / "RESCUED.omsave", -24 * 365);
+    played(ten, 1);
+    const auto asked = app::newer_states(g.session, ten);
+    REQUIRE(asked.newest);
+    g.session.options.declined_states = app::with_declined({}, asked.newest->state.mark);
+    app::settle_future_times(g.root);
+    put_state(g.session, g.root / "RESCUED.omsave", 35160, "a");
+    CHECK(app::newer_states(g.session, ten).newest);
+}
+
 TEST_CASE("kept games: a save whose companion file is not settled is written over by nobody (#992, #1122)",
           "[app][saves][kept][classic]") {
     Game g = running_game("openmoo2-kept-settle", kClassic);

@@ -200,6 +200,7 @@ void DisplayControl::monitors_changed(std::int64_t now_ms) {
         OPENMOO2_LOG_INFO("platform", "the window's monitor is missing, now on monitor {} of {}", refuge->id,
                           monitors_.size());
         const bool moved = !away_ || on_ != refuge->id;
+        const render::Rect waited = away_window_;
         away_ = true;
         on_ = refuge->id;
         away_window_ = fit_window({refuge->bounds.x + window_.x - home_.bounds.x,
@@ -207,18 +208,26 @@ void DisplayControl::monitors_changed(std::int64_t now_ms) {
                                   *refuge);
         if (full_screen_) {
             (void)device_.fill_monitor(on_);
-        } else if (moved && !maximized_) {
+        } else if ((moved || away_window_.w < waited.w || away_window_.h < waited.h) && !maximized_) {
             device_.place(away_window_, false);
         }
         return;
     }
     const bool back = away_;
     const bool changed = !(home->bounds == home_.bounds);
+    const bool smaller = home->bounds.w < home_.bounds.w || home->bounds.h < home_.bounds.h;
     if (changed) {
         window_.x += home->bounds.x - home_.bounds.x;
         window_.y += home->bounds.y - home_.bounds.y;
     }
     adopt(*home);
+    // A window that no longer fits on the smaller monitor would have its buttons off the screen (#1851). Also behind
+    // full screen and a maximized window: it is the size they give back.
+    const render::Rect fitted = fit_window(window_, *home);
+    const bool too_large = smaller && (fitted.w < window_.w || fitted.h < window_.h);
+    if (too_large) {
+        window_ = fitted;
+    }
     if (full_screen_) {
         if (back || changed) {
             OPENMOO2_LOG_INFO("platform", "full screen on monitor {} again", on_);
@@ -230,7 +239,7 @@ void DisplayControl::monitors_changed(std::int64_t now_ms) {
     if (lost) {
         window_ = fit_window(window_, *home);
     }
-    if (back || lost || (changed && !maximized_)) {
+    if (back || lost || ((changed || too_large) && !maximized_)) {
         OPENMOO2_LOG_INFO("platform", "window put to {},{} {}x{} on monitor {}", window_.x, window_.y, window_.w,
                           window_.h, on_);
         device_.place(window_, maximized_);

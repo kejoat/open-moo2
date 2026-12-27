@@ -946,10 +946,40 @@ std::optional<std::int64_t> time_of_mark(std::string_view mark) {
 
 // Whether the player has said NO to `state`, or to one of its game written later, and has played on.
 static bool declined_before(const Session& session, const SavedState& state, std::string_view mark) {
+    // A NO to a time that has not come yet was said while the clock was wrong: it would cover everything until then.
+    const auto now = fs::file_time_type::clock::now().time_since_epoch().count();
     return std::ranges::any_of(marks_in(session.options.declined_states), [&](std::string_view m) {
         const auto declined = time_of_mark(m);
-        return declined && game_of_mark(m) == game_of_mark(mark) && *declined >= state.stamp.time_since_epoch().count();
+        return declined && *declined <= now && game_of_mark(m) == game_of_mark(mark) &&
+               *declined >= state.stamp.time_since_epoch().count();
     });
+}
+
+void settle_future_times(const fs::path& dir) {
+    // A folder of another machine may be a little ahead.
+    constexpr auto kAhead = std::chrono::minutes{1};
+    const auto now = fs::file_time_type::clock::now();
+    std::vector<std::pair<fs::file_time_type, fs::path>> future;
+    for (const fs::path& file : files_in(dir)) {
+        std::error_code ec;
+        const fs::file_time_type stamp = fs::last_write_time(file, ec);
+        if (!ec && stamp > now + kAhead && (same_format(file, "a.GAM") || same_format(file, "a.omsave"))) {
+            future.emplace_back(stamp, file);
+        }
+    }
+    std::ranges::sort(future);
+    // Two seconds apart, the latest one now.
+    auto behind = static_cast<std::int64_t>(future.size());
+    for (const auto& [stamp, file] : future) {
+        std::error_code ec;
+        fs::last_write_time(file, now - std::chrono::seconds{2 * --behind}, ec);
+        if (ec) {
+            OPENMOO2_LOG_WARN("app", "{} has a time in the future, which cannot be changed: {}", log::path_str(file),
+                              ec.message());
+        } else {
+            OPENMOO2_LOG_INFO("app", "{} had a time in the future: it counts as written now", log::path_str(file));
+        }
+    }
 }
 
 NewerStates newer_states(const Session& session, const fs::path& chosen) {

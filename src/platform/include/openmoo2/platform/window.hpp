@@ -186,6 +186,14 @@ public:
     // For test runs: from now on the window counts as minimised, or no longer.
     void minimise_unseen(bool on);
 
+    // Nobody sees the window: minimised, or covered on systems that say so. The caller then works out no picture and
+    // calls rest() in its place (#1852); present() and its kin only rest by themselves.
+    [[nodiscard]] bool unseen() const noexcept;
+    // One round without a picture: a short pause, and the screen may sleep.
+    void rest();
+    // Whether the system is asked to leave the screen on: while a film or a scene is seen (#1850).
+    [[nodiscard]] bool keeps_screen_awake() const noexcept;
+
     // Size of the window's drawing area in pixels (high-DPI aware).
     [[nodiscard]] render::Size output_size() const;
     // Presentation of the current output size under these scaling rules; with `resolution` as on a screen of that size,
@@ -251,8 +259,9 @@ private:
     void forget_textures() noexcept;
     // The textures, or everything that draws, made anew after a frame that failed.
     void renew(Renewal what);
-    // Draws a frame, with what is made anew in between when it fails.
-    void show(const std::function<void()>& draw);
+    // Draws a frame, with what is made anew in between when it fails. `moving`: a film or a scene, so the screen stays
+    // on.
+    void show(const std::function<void()>& draw, bool moving);
     void draw_frame(const render::Rgba32Image& picture, const render::Presentation& presentation);
     // Hands a picture to its texture. Throws PlatformError.
     void upload(SDL_Texture* texture, const render::Rgba32Image& picture, const char* what);

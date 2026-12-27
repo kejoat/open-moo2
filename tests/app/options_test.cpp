@@ -30,6 +30,13 @@ app::ParseResult parse(std::initializer_list<std::string_view> args) {
 }
 }  // namespace
 
+TEST_CASE("a loop rests after a picture when nothing else paces it (#1855)", "[app][options]") {
+    CHECK(app::loop_rests(true, true, 0));    // no window
+    CHECK(app::loop_rests(false, false, 0));  // no wait for the screen: a whole core would only draw
+    CHECK_FALSE(app::loop_rests(false, true, 0));
+    CHECK_FALSE(app::loop_rests(false, false, 100));  // a run of so many pictures goes as fast as it can
+}
+
 TEST_CASE("Modern is the default presentation, --classic selects Classic", "[app][options]") {
     CHECK(parse({}).options.presentation == app::Presentation::modern);
     CHECK(parse({"--classic"}).options.presentation == app::Presentation::classic);

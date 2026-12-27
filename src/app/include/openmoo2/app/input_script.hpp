@@ -25,6 +25,8 @@
 //                                     Needs a --save-dir of the run's own (script_close_problem, save_slots.hpp)
 //   at <tick> window <w> <h>          another size of the window, as if its edge was dragged (runs without a visible
 //                                     window only; seen in pictures with --canvas-width window)
+//   at <tick> minimise on|off         the window counts as minimised, or no longer (runs without a visible window
+//                                     only)
 // A tick is the index of the main loop frame (0 = the first); in a headless run it is also the screen clock. Events of
 // one tick run in file order, before that frame's tick and drawing.
 #include <cstdint>
@@ -47,6 +49,7 @@ struct ScriptedEvent {
     render::Size window{};                     // the command 'window'; empty for all others
     std::optional<bool> shift{};               // the command 'shift'; `event` is empty then
     std::optional<bool> ctrl{};                // the same for 'ctrl'
+    std::optional<bool> minimise{};            // the command 'minimise'; `event` is empty then
     std::uint32_t pad_key = 0;                 // a key of the number pad (platform::keys); `event` is empty then
     std::uint8_t pad_modifiers = 0;            // its platform::kMod* bits
     bool num_lock = true;                      // and Num Lock while it is pressed

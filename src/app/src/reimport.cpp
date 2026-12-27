@@ -72,6 +72,7 @@ public:
     ui::Transition handle(const ui::InputEvent& event) override { return screen_->handle(event); }
     ui::Transition tick() override { return screen_->tick(); }
     void draw(ui::Surface& surface) override { screen_->draw(surface); }
+    void pass_unseen() override { screen_->pass_unseen(); }
     [[nodiscard]] ui::ClickSound click_sound(render::Point) const override { return ui::ClickSound::none; }
     [[nodiscard]] const ImportScreen& inner() const noexcept { return *screen_; }
 

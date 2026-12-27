@@ -799,6 +799,12 @@ void apply_settings(Session& session, const ComfortSettings& effective);
 // Their fades: as fast as those between the screens; in the Remake a key or click ends a film without one.
 [[nodiscard]] ui::VideoPace video_pace(const Session& session, const ComfortSettings& settings) noexcept;
 
+// Whether a loop of the program waits a moment after a picture: without a window, or when the player has switched the
+// wait for the screen off and no number of frames is asked for. A whole core would only draw else (#1855).
+[[nodiscard]] constexpr bool loop_rests(bool headless, bool vsync, std::int64_t frame_limit) noexcept {
+    return headless || (!vsync && frame_limit == 0);
+}
+
 // Runs the program: parses nothing, expects valid options. Returns the process exit code (0 ok, 1 runtime error).
 int run(const Options& options);
 // Whether a window of the program has shown a picture, and the error run() ended with before that (#1093).

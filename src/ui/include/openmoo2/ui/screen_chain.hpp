@@ -44,6 +44,11 @@ public:
     [[nodiscard]] int pointer_cursor(render::Point at) const noexcept override;
     [[nodiscard]] ScreenHelp help() const override { return current_ ? current_->help() : ScreenHelp{}; }
     void draw(Surface& surface) override;
+    void pass_unseen() override {
+        if (current_) {
+            current_->pass_unseen();
+        }
+    }
     [[nodiscard]] std::function<void(Surface&)> inner_box() const override {
         return current_ ? current_->inner_box() : std::function<void(Surface&)>{};
     }

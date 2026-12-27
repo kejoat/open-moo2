@@ -397,14 +397,43 @@ void Window::renew(Renewal what) {
     }
 }
 
-void Window::show(const std::function<void()>& draw) {
-    if (impl_->minimised_unseen || (SDL_GetWindowFlags(impl_->window.get()) & SDL_WINDOW_MINIMIZED) != 0) {
-        // Nobody sees it, and a minimised window does not wait for the screen on every system: the program would run
-        // as fast as it can.
-        impl_->film.reset();  // the picture that comes back is taken anew
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+namespace {
+
+// Nobody touches the mouse during a film or a scene; else the system's own idle time counts. Both calls do nothing when
+// the state is already so, and a system that has no such wish to take refuses in silence.
+void keep_screen_awake(bool on) {
+    if (on) {
+        static_cast<void>(SDL_DisableScreenSaver());
+    } else {
+        static_cast<void>(SDL_EnableScreenSaver());
+    }
+}
+
+}  // namespace
+
+bool Window::unseen() const noexcept {
+    return impl_->minimised_unseen ||
+           (SDL_GetWindowFlags(impl_->window.get()) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED)) != 0;
+}
+
+bool Window::keeps_screen_awake() const noexcept {
+    return !SDL_ScreenSaverEnabled();
+}
+
+void Window::rest() {
+    keep_screen_awake(false);
+    // Nobody sees it, and a minimised window does not wait for the screen on every system: the program would run as
+    // fast as it can.
+    impl_->film.reset();  // the picture that comes back is taken anew
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+}
+
+void Window::show(const std::function<void()>& draw, bool moving) {
+    if (unseen()) {
+        rest();
         return;
     }
+    keep_screen_awake(moving);
     draw_with_tries(
         [&] {
             if (std::exchange(impl_->driver_reset, false)) {
@@ -816,7 +845,7 @@ void Window::present(const render::Rgba32Image& picture, const render::Presentat
         throw PlatformError("Window::present", "", "picture size does not match the presentation");
     }
     try_look_again();
-    show([&] { draw_frame(picture, presentation); });
+    show([&] { draw_frame(picture, presentation); }, false);
 }
 
 void Window::draw_frame(const render::Rgba32Image& picture, const render::Presentation& presentation) {
@@ -911,15 +940,17 @@ void Window::present_film(const render::Rgba32Image* picture, render::Rect place
     const render::Size out = output_size();
     impl_->watch_frame_time(out);
     if (picture == nullptr || place.empty() || out.w <= 0 || out.h <= 0) {
-        show([this] {
-            SDL_Renderer* renderer = impl_->renderer.get();
-            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-            SDL_RenderClear(renderer);
-            finish_frame();
-        });
+        show(
+            [this] {
+                SDL_Renderer* renderer = impl_->renderer.get();
+                SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+                SDL_RenderClear(renderer);
+                finish_frame();
+            },
+            true);
         return;
     }
-    show([&] { draw_film(*picture, place, out, fresh, nullptr); });
+    show([&] { draw_film(*picture, place, out, fresh, nullptr); }, true);
 }
 
 // A scene in true colours, bent and lined as the screens before and after it.
@@ -932,7 +963,7 @@ void Window::present_scene(const render::Rgba32Image& picture, render::Rect plac
     try_look_again();
     const render::Size out = output_size();
     impl_->watch_frame_time(out);
-    show([&] { draw_film(picture, place, out, fresh, &on); });
+    show([&] { draw_film(picture, place, out, fresh, &on); }, true);
 }
 
 // A new texture takes the picture in any case, so a film goes on where it is.
