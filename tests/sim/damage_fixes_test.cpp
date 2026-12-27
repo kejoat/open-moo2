@@ -622,7 +622,9 @@ TEST_CASE("damage repairs: missiles that reach a flying ship meet it where it is
         RecordTable& S = a.ships();
         a.speed(kMe, 40);
         S.w8(kMe, sf::shield_type, 1);
-        S.w16(kMe, sf::shield_max, 5000);
+        for (const int field : {sf::shield_max, sf::shield_hp, sf::shield_hp_max}) {
+            S.w16(kMe, field, 5000);
+        }
         for (int side = 0; side < 4; ++side) {
             S.w16(kMe, sf::shield_facing + 2 * side, 5000);
         }
