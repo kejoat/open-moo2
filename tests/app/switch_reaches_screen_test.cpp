@@ -182,7 +182,8 @@ TEST_CASE("build time: the build screen says the turns of the colonies list and 
                 const auto row = std::ranges::find(list->rows, colony, &sim::ColoniesListRow::colony);
                 REQUIRE(row != list->rows.end());
                 CHECK(told == row->turns);
-                const auto panel = save::to_colony_panel_view(*s.save, rules->economy, colony, s.viewer, "test");
+                const auto panel = save::to_colony_panel_view(*s.save, rules->economy, colony, s.viewer, "test",
+                                                              app::session_view_options(s));
                 REQUIRE(panel.has_value());
                 CHECK(told == panel->head.turns);
                 even += industry > upkeep && facts->cost % (industry - upkeep) == 0 ? 1 : 0;
