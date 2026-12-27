@@ -1075,7 +1075,7 @@ private:
                 }
                 continue;
             }
-            const bool near = dx * dx + dy * dy <= 800;
+            const bool near = std::int64_t{dx} * dx + std::int64_t{dy} * dy <= 800;
             const bool label = std::abs(dy) < min_dist && std::abs(dx) < width;
             const bool row = std::abs(dy) < 15 && std::abs(dx) < px(60);
             const bool edge = static_cast<int>(c_div(width * 2, 3)) + px_i > max_px;
@@ -1363,7 +1363,7 @@ private:
             const int w = pic[0] | (pic[1] << 8);
             const int h = pic[2] | (pic[3] << 8);
             if (u < w && v < h) {
-                const std::size_t k = uz(0x10 + v * w + u);
+                const std::size_t k = 0x10 + uz(v) * uz(w) + uz(u);
                 if (k < pic.size() && pic[k] > 5) {
                     return true;
                 }
@@ -1399,7 +1399,7 @@ private:
                     if (u < 0 || v < 0 || u >= w || v >= h) {
                         return false;
                     }
-                    const std::size_t k = kPictureStart + uz(v * w + u);
+                    const std::size_t k = kPictureStart + uz(v) * uz(w) + uz(u);
                     return k < pic.size() && pic[k] > 5;
                 });
                 coloured += cloud ? 1 : 0;
@@ -2516,7 +2516,8 @@ private:
             if (!cfg_.options.fix_generator_quirks && off + 2 <= table) {
                 o = static_cast<std::int16_t>(static_cast<std::uint16_t>(stars_[off] | (stars_[off + 1] << 8)));
             }
-            if (o <= -1 || copy.at(uz(o * kPlanetRec + P_KIND)) == KIND_GAS_GIANT) {
+            // A number that is no body: again whatever lies there, which is no gas giant.
+            if (o <= -1 || (o < planet_slots_ && copy.at(uz(o * kPlanetRec + P_KIND)) == KIND_GAS_GIANT)) {
                 continue;
             }
             --bodies_used_;
@@ -2734,7 +2735,7 @@ private:
                 for (int o = 0; o < 5; ++o) {
                     const int pl = orbit(st, o);
                     if (pl > -1 && pget(pl, P_KIND) == KIND_PLANET && a.listed[uz(pl)] == 0 &&
-                        pget_word(pl, P_COLONY) == -1) {
+                        pget_word(pl, P_COLONY) == -1 && uz(a.count) < a.recs.size()) {
                         a.recs.at(uz(a.count)) = AdvRec{0, 0, 0, pl, 0};
                         ++a.count;
                         a.listed[uz(pl)] = 1;
@@ -3436,6 +3437,12 @@ Expected<GeneratedGalaxy, std::string> generate_galaxy(const GalaxyRules& rules,
     if (stars > kMostStars) {
         return Unexpected{"the galaxy would have " + std::to_string(stars) + " stars, at most " +
                           std::to_string(kMostStars) + " are possible"};
+    }
+    // The place of a star is a signed 16-bit number in its record.
+    if (constexpr int kMostUnits = 32767; dims.extent_x > kMostUnits || dims.extent_y > kMostUnits) {
+        return Unexpected{"the map would have " + std::to_string(dims.extent_x) + " x " +
+                          std::to_string(dims.extent_y) + " units, at most " + std::to_string(kMostUnits) +
+                          " are possible (galaxy.size)"};
     }
     if (inputs.star_names.size() < static_cast<std::size_t>(stars) || inputs.star_names.size() > 4096) {
         return Unexpected{"the star name list has " + std::to_string(inputs.star_names.size()) + " names, at least " +
