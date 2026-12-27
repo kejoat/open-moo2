@@ -75,6 +75,9 @@ puts the picture into the presentation canvas:
    captures of the original (`tests/ui/galaxy_map_data_test.cpp` is the model; cases in a local file).
 5. The screen opens through a `Transition` from another screen (or from the app for the first screen).
 
+**While a picture fades out it stands still** (as in the original, `docs/re/new-game.md` "Fades between screens"): the click that ended it may have put the next
+person's view or another game into the session already. A screen that reads such a value when it draws asks `Screen::fading_out()` first; the galaxy map does (#1453).
+
 ## The colony screen and the star system popup (#86)
 
 `ui::ColonyScreen` follows the checklist: RE in [`../re/colony-screen.md`](../re/colony-screen.md); player view

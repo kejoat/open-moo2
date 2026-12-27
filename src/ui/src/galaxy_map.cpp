@@ -2220,10 +2220,11 @@ void GalaxyMapScreen::draw_old_pictures(Surface& surface) {
 
 // Sets up the viewport for this frame and draws.
 void GalaxyMapScreen::draw(Surface& surface) {
-    if (zoom_ != nullptr && (viewport_.x != zoom_->corner.x || viewport_.y != zoom_->corner.y)) {
+    // While it fades out the view and the values may be another player's or another game's already (#1453).
+    if (zoom_ != nullptr && !fading_out() && (viewport_.x != zoom_->corner.x || viewport_.y != zoom_->corner.y)) {
         look();  // a window of a star has moved the view (app/settings_effects)
     }
-    if (values_source_) {
+    if (values_source_ && !(fading_out() && view_.values)) {
         view_.values = values_source_();
     }
     viewport_.marks.box_star = box_above() ? box_above()->star : std::nullopt;
