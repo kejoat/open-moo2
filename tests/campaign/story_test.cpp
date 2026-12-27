@@ -1,0 +1,436 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// A story that branches (#1778): sequences and choices between the maps, ways and pages that ask for flags and
+// counters, every way of the sample with three endings, each mistake of an author, and the choices in a save.
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "campaign_support.hpp"
+#include "openmoo2/campaign/package.hpp"
+#include "openmoo2/campaign/run.hpp"
+#include "openmoo2/campaign/start.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::campaign;
+using openmoo2::test::small_campaign;
+using openmoo2::test::with;
+
+namespace {
+
+bool contains(const std::string& text, std::string_view part) {
+    return text.find(part) != std::string::npos;
+}
+
+// The small campaign with a sequence and a choice behind its map: first -> tale -> fork -> good or bad.
+constexpr std::string_view kWon = "{ \"on\": \"won\", \"to\": \"good\" }";
+constexpr std::string_view kGood = "{ \"id\": \"good\", \"kind\": \"ending\"";
+constexpr std::string_view kTale =
+    R"({ "id": "tale", "kind": "sequence", "title": "tale.title",
+"steps": [{ "show": "text", "text": "tale.one" }, { "show": "text", "when": { "is": "flag", "variable": "met" }, "text": "tale.met" }],
+"then": [{ "do": "add", "variable": "trust", "value": 3 }],
+"links": [{ "when": { "is": "counter", "variable": "trust", "at_least": 10 }, "to": "good" }, { "to": "fork" }] },
+)";
+constexpr std::string_view kFork =
+    R"({ "id": "fork", "kind": "choice", "title": "fork.title", "text": "fork.text",
+"options": [
+{ "id": "open", "text": "fork.open", "to": "bad" },
+{ "id": "shut", "text": "fork.shut", "needs": { "is": "flag", "variable": "met" }, "needs_text": "fork.why", "then": [{ "do": "set_flag", "variable": "met", "value": false }, { "do": "add", "variable": "trust", "value": -100 }], "to": "good" }] },
+)";
+std::string story() {
+    std::string json = with(small_campaign(), kWon, "{ \"on\": \"won\", \"to\": \"tale\" }");
+    return with(std::move(json), kGood, std::string{kTale} + std::string{kFork} + std::string{kGood});
+}
+
+Campaign read(const std::string& json) {
+    ReadResult r = read_campaign(json);
+    INFO(sentences_of(r.problems));
+    REQUIRE(r.campaign.has_value());
+    return std::move(*r.campaign);
+}
+
+// A mistake (or a warning) with both sentences and a line.
+void says(const std::string& json, std::string_view en, std::string_view de, bool warning = false) {
+    const ReadResult r = read_campaign(json);
+    const auto found =
+        std::ranges::find_if(r.problems, [&](const Problem& p) { return contains(p.sentence(false), en); });
+    INFO("looked for: " << en << "\n" << sentences_of(r.problems) << "\n" << sentences_of(r.problems, true));
+    REQUIRE(found != r.problems.end());
+    CHECK(found->warning == warning);
+    CHECK(found->line > 0);
+    CHECK_FALSE(found->station.empty());
+    CHECK(contains(found->sentence(true), de));
+    CHECK(r.campaign.has_value() == warning);
+}
+
+std::shared_ptr<const Package> sample() {
+    const auto files = read_folder(std::filesystem::path{OPENMOO2_SOURCE_DIR} / "docs" / "design" / "campaign-format" /
+                                   "three-endings");
+    REQUIRE(files);
+    const auto package = open_package(*files);
+    INFO((package ? std::string{} : sentences_of(package.error())));
+    REQUIRE(package);
+    INFO(sentences_of((*package)->warnings));
+    CHECK((*package)->warnings.empty());
+    return *package;
+}
+
+// The run after its map ended so, with the flags the map has set.
+Run played(const Campaign& c, const Run& run, std::string result, const std::vector<std::int64_t>& variables) {
+    const Station& map = *c.station(run.station);
+    REQUIRE(map.kind == StationKind::map);
+    sim::MissionState state = start_map(run, make_mission(c, map.map, run.level));
+    state.variables = variables;
+    state.result = std::move(result);
+    return after_map(c, run, map, state, {.station = map.id, .result = state.result, .turns = 9});
+}
+
+std::vector<std::string> texts_of(const std::vector<Page>& pages) {
+    std::vector<std::string> out;
+    for (const Page& p : pages) {
+        out.push_back(p.text);
+    }
+    return out;
+}
+using Texts_ = std::vector<std::string>;
+
+}  // namespace
+
+TEST_CASE("campaign story: a sequence changes the story, then its links are looked at in their order", "[campaign]") {
+    const Campaign c = read(story());
+    CHECK(c.station("tale")->kind == StationKind::sequence);
+    CHECK(c.station("fork")->kind == StationKind::fork);
+    Run run{.level = Level::normal, .station = "tale", .variables = {0, 5}};
+    CHECK(texts_of(pages_now(c, run, c.station("tale")->sequence.steps)) == Texts_{"tale.one"});
+    Run next = after_sequence(c, run);
+    CHECK(next.station == "fork");
+    CHECK(next.variables == std::vector<std::int64_t>{0, 8});
+    // The way asks for what the sequence itself has changed, and a counter stays within its limits.
+    run.variables = {1, 9};
+    CHECK(texts_of(pages_now(c, run, c.station("tale")->sequence.steps)) == Texts_{"tale.one", "tale.met"});
+    next = after_sequence(c, run);
+    CHECK(next.station == "good");
+    CHECK(next.variables == std::vector<std::int64_t>{1, 10});
+    CHECK(after_sequence(c, next) == next);  // an ending is none
+}
+
+TEST_CASE("campaign story: a choice is noted, changes the story and leads on; a closed option does nothing",
+          "[campaign]") {
+    const Campaign c = read(story());
+    const Fork& fork = c.station("fork")->fork;
+    REQUIRE(fork.options.size() == 2);
+    Run run{.level = Level::normal, .station = "fork", .variables = {0, 8}};
+    CHECK(holds(c, fork.options[0].needs, run.variables, run.level));
+    CHECK_FALSE(holds(c, fork.options[1].needs, run.variables, run.level));
+    CHECK(after_fork(c, run, 1) == run);
+    CHECK(after_fork(c, run, 2) == run);
+    CHECK(after_fork(c, run, 0).station == "bad");
+    run.variables = {1, 8};
+    const Run next = after_fork(c, run, 1);
+    CHECK(next.station == "good");
+    CHECK(next.variables == std::vector<std::int64_t>{0, 0});
+    REQUIRE(next.decisions.size() == 1);
+    CHECK(next.decisions[0] == Decision{.station = "fork", .option = "shut"});
+}
+
+TEST_CASE("campaign story: conditions in groups, the difficulty and the links of a map", "[campaign]") {
+    const std::string both =
+        R"({ "all": [{ "not": { "is": "flag", "variable": "met" } }, )"
+        R"({ "any": [{ "is": "counter", "variable": "trust", "at_least": { "easy": 1, "normal": 6, )"
+        R"("hard": 9 } }, { "is": "difficulty", "level": "hard" }] }] })";
+    const Campaign c = read(
+        with(story(), "{ \"on\": \"won\", \"to\": \"tale\" }",
+             "{ \"on\": \"won\", \"when\": " + both + ", \"to\": \"fork\" }, { \"on\": \"won\", \"to\": \"tale\" }"));
+    const Station& first = *c.station("first");
+    const auto to = [&](std::vector<std::int64_t> variables, Level level) {
+        return next_station(c, first, "won", variables, level);
+    };
+    CHECK(to({0, 5}, Level::easy) == "fork");
+    CHECK(to({0, 5}, Level::normal) == "tale");
+    CHECK(to({0, 6}, Level::normal) == "fork");
+    CHECK(to({0, 0}, Level::hard) == "fork");
+    CHECK(to({1, 9}, Level::hard) == "tale");
+    CHECK(next_station(c, first, "lost", {0, 9}, Level::hard) == "bad");
+}
+
+TEST_CASE("campaign story: what the race decides is decided at the start, the rest waits for the story", "[campaign]") {
+    const std::string five = R"({ "is": "chosen", "option": "race", "one_of": [5] })";
+    const std::string met = R"({ "is": "flag", "variable": "met" })";
+    std::string json = with(story(), "\"race\": 3, \"banner\": 2", "\"race\": [3, 5], \"banner\": 2");
+    json = with(json, "\"needs\": " + met, "\"needs\": { \"all\": [" + five + ", " + met + "] }");
+    json = with(json, "\"when\": " + met + ", \"text\": \"tale.met\"",
+                "\"when\": { \"any\": [" + five + ", " + met + "] }, \"text\": \"tale.met\"");
+    const Campaign c = read(json);
+    Choices choices = first_choices(c);
+    const Campaign three = settled(c, choices, Level::normal);
+    choices.set(StartOption::race, 5);
+    const Campaign fifth = settled(c, choices, Level::normal);
+    const Run run{.level = Level::normal, .station = "fork", .variables = {1, 5}};
+    CHECK_FALSE(holds(three, three.station("fork")->fork.options[1].needs, run.variables, run.level));
+    CHECK(three.station("fork")->fork.options.size() == 2);  // it stays, closed
+    CHECK(holds(fifth, fifth.station("fork")->fork.options[1].needs, run.variables, run.level));
+    CHECK_FALSE(holds(fifth, fifth.station("fork")->fork.options[1].needs, {0, 5}, run.level));
+    const Run fresh{.level = Level::normal, .station = "tale", .variables = {0, 5}};
+    CHECK(pages_now(three, fresh, three.station("tale")->sequence.steps).size() == 1);
+    CHECK(pages_now(fifth, fresh, fifth.station("tale")->sequence.steps).size() == 2);
+}
+
+TEST_CASE("campaign story: each mistake is a sentence with its line, in both languages", "[campaign][authors]") {
+    const std::string good = story();
+    const std::string_view needs =
+        "\"needs\": { \"is\": \"flag\", \"variable\": \"met\" }, \"needs_text\": "
+        "\"fork.why\", ";
+    const auto changed = [&](std::string_view from, std::string_view to) { return with(good, from, to); };
+    // The ways.
+    says(changed(", { \"to\": \"fork\" }] }", "] }"), "put a last link without \"when\" behind them",
+         "Setze einen letzten Weg ohne \"when\" dahinter");
+    says(changed("{ \"on\": \"won\", \"to\": \"tale\" }",
+                 "{ \"on\": \"won\", \"when\": { \"is\": \"flag\", \"variable\": \"met\" }, \"to\": \"tale\" }"),
+         "the story stops here", "hört die Geschichte hier auf");
+    says(changed("{ \"to\": \"fork\" }] }", "{ \"on\": \"won\", \"to\": \"fork\" }] }"), "a sequence has none",
+         "Eine Folge hat keines");
+    says(changed("\"text\": \"fork.open\", \"to\": \"bad\"", "\"text\": \"fork.open\", \"to\": \"nowhere\""),
+         "no such station", "diese Station gibt es nicht");
+    says(changed("\"text\": \"fork.open\", \"to\": \"bad\"", "\"text\": \"fork.open\", \"to\": \"first\""),
+         "makes a circle", "ist ein Kreis");
+    says(changed("{ \"to\": \"fork\" }] }", "{ \"to\": \"bad\" }] }"), "Nobody ever gets to \"fork\"",
+         "Zu \"fork\" kommt niemand", true);
+    says(changed("{ \"when\": { \"is\": \"counter\", \"variable\": \"trust\", \"at_least\": 10 }, \"to\": \"good\" }, ",
+                 "{ \"to\": \"good\" }, "),
+         "is never taken", "geht niemand", true);
+    // The options.
+    says(changed("\"text\": \"fork.open\", \"to\"",
+                 "\"text\": \"fork.open\", \"needs_text\": \"fork.why\", "
+                 "\"needs\": { \"is\": \"flag\", \"variable\": \"met\" }, \"to\""),
+         "one must have none", "Eine darf keines haben");
+    says(changed(needs, "\"needs\": { \"is\": \"flag\", \"variable\": \"met\" }, "), "without \"needs_text\"",
+         "ohne \"needs_text\"", true);
+    says(changed(needs, "\"needs_text\": \"fork.why\", "), "has no \"needs\"", "hat kein \"needs\"");
+    says(changed("\"id\": \"shut\"", "\"id\": \"open\""), "two of the option open", "die Möglichkeit open gibt es");
+    says(changed("{ \"id\": \"open\", \"text\": \"fork.open\", \"to\": \"bad\" },", ""), "options", "options");
+    // What only a map can answer or do.
+    says(changed(needs,
+                 "\"needs\": { \"is\": \"treasury\", \"who\": \"player\", \"at_least\": 5 }, "
+                 "\"needs_text\": \"fork.why\", "),
+         "\"needs\" stands outside of a map", "\"needs\" steht außerhalb einer Karte");
+    says(changed("{ \"do\": \"set_flag\", \"variable\": \"met\", \"value\": false }",
+                 "{ \"do\": \"give_money\", \"who\": \"player\", \"amount\": 5 }"),
+         "only \"set_flag\" and \"add\" are possible", "Nur \"set_flag\" und \"add\" sind möglich");
+    says(changed("{ \"do\": \"add\", \"variable\": \"trust\", \"value\": 3 }",
+                 "{ \"do\": \"end_map\", \"outcome\": \"won\" }"),
+         "only \"set_flag\" and \"add\" are possible", "Nur \"set_flag\" und \"add\" sind möglich");
+    // The variables.
+    says(changed("\"is\": \"flag\", \"variable\": \"met\" }, \"needs_text\"",
+                 "\"is\": \"flag\", \"variable\": \"seen\" }, \"needs_text\""),
+         "nothing with the name \"seen\"", "nichts mit dem Namen \"seen\"");
+    says(changed("\"is\": \"counter\", \"variable\": \"trust\"", "\"is\": \"counter\", \"variable\": \"met\""),
+         "is a flag, not a counter", "nicht ein Zähler");
+    says(changed("{ \"do\": \"add\", \"variable\": \"trust\", \"value\": 3 }",
+                 "{ \"do\": \"add\", \"variable\": \"luck\", \"value\": 3 }"),
+         "nothing with the name \"luck\"", "nichts mit dem Namen \"luck\"");
+    // What a later version plays.
+    says(changed("{ \"show\": \"text\", \"text\": \"tale.one\" }", "{ \"show\": \"picture\" }"),
+         "cannot play that yet: a step \"picture\"", "noch nicht spielen: ein Schritt \"picture\"");
+    says(changed("{ \"show\": \"text\", \"text\": \"tale.one\" }",
+                 "{ \"show\": \"text\", \"music\": 3, \"text\": \"tale.one\" }"),
+         "cannot play that yet: \"music\"", "noch nicht spielen: \"music\"");
+    says(changed("{ \"show\": \"text\", \"text\": \"tale.one\" }", "{ \"show\": \"song\", \"text\": \"tale.one\" }"),
+         "\"show\" must be one of text", "\"show\" kann text sein");
+    says(changed("\"text\": \"fork.text\",", "\"text\": \"fork.text\", \"picture\": { \"file\": \"media/a.png\" },"),
+         "cannot play that yet: \"picture\"", "noch nicht spielen: \"picture\"");
+}
+
+TEST_CASE("campaign story: a choice that is wrong for every race is told once", "[campaign][authors]") {
+    const std::string json = with(with(story(), "\"race\": 3, \"banner\": 2", "\"race\": \"ask\", \"banner\": 2"),
+                                  ", { \"to\": \"fork\" }] }", "] }");
+    const std::string text = sentences_of(read_campaign(json).problems);
+    INFO(text);
+    const std::size_t at = text.find("the story stops here");
+    REQUIRE(at != std::string::npos);
+    CHECK(text.find("the story stops here", at + 1) == std::string::npos);
+}
+
+TEST_CASE("campaign story: the texts of sequences and choices are looked for, also what they name", "[campaign]") {
+    PackageFiles files = test::small_files(with(story(), "[\"en\", \"de\"]", "[\"en\"]"));
+    std::string& texts = files.files[1].second;
+    auto package = open_package(files);
+    REQUIRE_FALSE(package);
+    const std::string missing = sentences_of(package.error());
+    INFO(missing);
+    for (const char* const key :
+         {"tale.title", "tale.one", "tale.met", "fork.title", "fork.text", "fork.open", "fork.shut", "fork.why"}) {
+        CHECK(contains(missing, std::string{"\""} + key + "\""));
+    }
+    texts = with(texts, "{ \"title\"",
+                 "{ \"tale.title\": \"T\", \"tale.one\": \"At {place:gate}\", \"tale.met\": \"{empire:rival}\", "
+                 "\"fork.title\": \"F\", \"fork.text\": \"{place:door}\", \"fork.open\": \"{counter:trust}\", "
+                 "\"fork.shut\": \"S \u00E9\", \"fork.why\": \"W\", \"title\"");
+    texts = with(texts, "\"good.title\": \"Good\"", "\"good.title\": \"Good {place:gate}\"");
+    package = open_package(files);
+    INFO((package ? std::string{} : sentences_of(package.error())));
+    REQUIRE(package);
+    // The places of the map before are known, also behind two stations; another one is not. A sign is told.
+    const std::string told = sentences_of((*package)->warnings);
+    INFO(told);
+    CHECK_FALSE(contains(told, "{place:gate}"));
+    CHECK_FALSE(contains(told, "{empire:rival}"));
+    CHECK(contains(told, "{place:door}"));
+    CHECK(contains(told, "fork.shut"));
+    CHECK((*package)->warnings.size() == 2);
+}
+
+TEST_CASE("campaign story: before the first map a text can name no place", "[campaign]") {
+    std::string json =
+        with(with(story(), "[\"en\", \"de\"]", "[\"en\"]"), "\"start\": \"first\"", "\"start\": \"tale\"");
+    json = with(with(json, "{ \"to\": \"fork\" }] }", "{ \"to\": \"first\" }] }"),
+                "{ \"on\": \"won\", \"to\": \"tale\" }", "{ \"on\": \"won\", \"to\": \"fork\" }");
+    PackageFiles files = test::small_files(json);
+    files.files[1].second = with(files.files[1].second, "{ \"title\"",
+                                 "{ \"tale.title\": \"T\", \"tale.one\": \"At {place:gate}\", \"tale.met\": \"M\", "
+                                 "\"fork.title\": \"F\", \"fork.text\": \"At {place:gate}\", \"fork.open\": \"O\", "
+                                 "\"fork.shut\": \"S\", \"fork.why\": \"W\", \"title\"");
+    const auto package = open_package(files);
+    INFO((package ? std::string{} : sentences_of(package.error())));
+    REQUIRE(package);
+    const std::string told = sentences_of((*package)->warnings);
+    INFO(told);
+    CHECK(contains(told, "station tale: The text \"tale.one\""));
+    CHECK_FALSE(contains(told, "\"fork.text\""));
+    const std::vector<const Station*> maps = first_maps((*package)->campaign, "tale");
+    REQUIRE(maps.size() == 1);
+    CHECK(maps[0]->id == "first");
+}
+
+TEST_CASE("campaign story: every way of the sample leads to one of its three endings", "[campaign]") {
+    const auto package = sample();
+    const Campaign& c = package->campaign;
+    struct Way {
+        std::string_view first, choice, second, ending;
+        bool chest;
+        std::size_t pages;  // of the epilogue
+    };
+    const std::vector<Way> ways{
+        {"won", "share", "", "harbour", false, 1},  {"won", "share", "", "harbour", true, 2},
+        {"lost", "share", "", "harbour", false, 2}, {"lost", "share", "", "harbour", true, 3},
+        {"won", "build", "won", "tower", true, 1},  {"won", "build", "lost", "night", true, 1},
+        {"lost", "build", "won", "tower", true, 1}, {"won", "wait", "won", "tower", false, 1},
+        {"won", "wait", "lost", "night", false, 1}, {"lost", "wait", "won", "tower", false, 1},
+        {"lost", "wait", "lost", "night", true, 1},
+    };
+    std::set<std::string> reached;
+    for (const Level level : {Level::easy, Level::normal, Level::hard}) {
+        const Campaign now = settled(c, {}, level);
+        for (const Way& way : ways) {
+            INFO(way.first << " " << way.choice << " " << way.second << ", chest " << way.chest);
+            Run run = start_run(*package, level, 3);
+            CHECK(run.station == "letter");
+            CHECK(pages_now(now, run, now.station("letter")->sequence.steps).size() ==
+                  (level == Level::hard ? std::size_t{3} : std::size_t{2}));
+            run = after_sequence(now, run);
+            REQUIRE(run.station == "lamps");
+            run = played(now, run, std::string{way.first}, {0, way.chest ? 1 : 0, run.variables[2]});
+            if (way.first == "lost") {
+                CHECK(run.station == "retreat");
+                run = after_sequence(now, run);
+            }
+            REQUIRE(run.station == "crossing");
+            const Fork& fork = now.station("crossing")->fork;
+            CHECK(holds(now, fork.options[1].needs, run.variables, level) == way.chest);
+            const auto option = std::ranges::find(fork.options, way.choice, &ForkOption::id) - fork.options.begin();
+            run = after_fork(now, run, static_cast<std::size_t>(option));
+            if (!way.second.empty()) {
+                REQUIRE(run.station == "storm");
+                CHECK(pages_now(now, run, now.station("storm")->map.briefing).size() ==
+                      (way.first == "lost" ? std::size_t{2} : std::size_t{1}));
+                run = played(now, run, std::string{way.second}, run.variables);
+            }
+            if (run.station == "dawn") {
+                run = after_sequence(now, run);
+            }
+            CHECK(run.station == way.ending);
+            reached.insert(run.station);
+            const Ending& ending = now.station(run.station)->ending;
+            CHECK(pages_now(now, run, ending.epilogue).size() == way.pages);
+            // The way a save goes.
+            const auto back = parse_run(run_lines(run));
+            REQUIRE(back);
+            CHECK(*back == run);
+            CHECK(check_run(*package, *back).empty());
+            CHECK(run.decisions == std::vector<Decision>{{.station = "crossing", .option = std::string{way.choice}}});
+        }
+    }
+    CHECK(reached == std::set<std::string>{"harbour", "night", "tower"});
+    for (const TextUse& use : used_texts(c)) {
+        INFO(use.key);
+        CHECK(package->texts.has(use.key, "en"));
+        CHECK(package->texts.has(use.key, "de"));
+    }
+}
+
+TEST_CASE("campaign story: a save keeps the choices, and a damaged one is refused", "[campaign][saves]") {
+    PackageFiles files = test::small_files(with(story(), "[\"en\", \"de\"]", "[\"en\"]"));
+    files.files[1].second = with(files.files[1].second, "{ \"title\"",
+                                 "{ \"tale.title\": \"T\", \"tale.one\": \"1\", \"tale.met\": \"M\", "
+                                 "\"fork.title\": \"F\", \"fork.text\": \"X\", \"fork.open\": \"O\", "
+                                 "\"fork.shut\": \"S\", \"fork.why\": \"W\", \"title\"");
+    const auto package = open_package(files);
+    INFO((package ? std::string{} : sentences_of(package.error())));
+    REQUIRE(package);
+    Run run = start_run(**package, Level::normal, 7);
+    // Without a choice a run is written as it was before there were any.
+    const std::vector<std::string> plain{"campaign test.small 1.0.0 " + (*package)->sha256,
+                                         "seed 7",
+                                         "level normal",
+                                         "station first 1",
+                                         "variable 0",
+                                         "variable 5"};
+    CHECK(run_lines(run) == plain);
+    run.decisions = {{.station = "fork", .option = "shut"}};
+    std::vector<std::string> lines = run_lines(run);
+    CHECK(lines.back() == "choice fork shut");
+    REQUIRE(parse_run(lines));
+    CHECK(*parse_run(lines) == run);
+    CHECK(check_run(**package, run).empty());
+    CHECK(check_new_run(**package, run).empty());
+
+    for (const std::string line : {"choice", "choice fork", "choice fork shut again", "choice Fork shut",
+                                   "choice fork sh-ut", "choice fork open"}) {  // the last one: the fork came once
+        INFO(line);
+        std::vector<std::string> broken = lines;
+        broken.push_back(line);
+        const auto read = parse_run(broken);
+        REQUIRE_FALSE(read);
+        CHECK(contains(read.error(), line));
+    }
+    // Names the campaign does not have.
+    for (const Decision& d : {Decision{"fork", "none"}, Decision{"tale", "shut"}, Decision{"gone", "shut"}}) {
+        INFO(d.station << " " << d.option);
+        run.decisions = {d};
+        CHECK(contains(check_run(**package, run), "no choice " + d.station + " with an option " + d.option));
+    }
+}
+
+TEST_CASE("campaign story: the first map behind a story decides what the windows at the start offer", "[campaign]") {
+    // Eight empires at most fit into the small first galaxy, whether a sequence stands before it or not.
+    const std::string empires = "\"empires\": [{ \"id\": \"rival\"";
+    std::string json =
+        with(story(), "\"player\": {", "\"choices\": { \"players\": { \"from\": 3, \"to\": 13 } }, \"player\": {");
+    json = with(with(json, "\"seed\": 7", "\"seed\": \"random\""), "\"places\": [{ \"id\": \"gate\", \"star\": 3 }],",
+                "\"others\": \"as_chosen\",");
+    json = with(json, "\"is\": \"owns_star\", \"who\": \"rival\", \"place\": \"gate\"",
+                "\"is\": \"eliminated\", \"who\": \"player\"");
+    const Campaign plain = read(json);
+    Choices choices = first_choices(plain);
+    const int most = room_at_start(plain, choices, Level::normal);
+    CHECK(most < 13);
+    json = with(json, "\"start\": \"first\"", "\"start\": \"tale\"");
+    json = with(with(json, "{ \"to\": \"fork\" }] }", "{ \"to\": \"first\" }] }"),
+                "{ \"on\": \"won\", \"to\": \"tale\" }", "{ \"on\": \"won\", \"to\": \"fork\" }");
+    CHECK(room_at_start(read(json), choices, Level::normal) == most);
+}

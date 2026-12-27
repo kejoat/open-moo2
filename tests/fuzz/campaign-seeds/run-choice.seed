@@ -1,0 +1,8 @@
+campaign a.b 1.0.0 0
+seed 7
+level normal
+station storm 1
+variable 1
+variable 0
+result lamps lost 9 1 0 none normal
+choice crossing wait

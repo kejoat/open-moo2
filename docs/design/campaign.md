@@ -1,7 +1,7 @@
 # Single-player campaigns (issue #287)
 
-Status 2026-12-24: **steps 1, 5 and most of 6 of the plan are built** (#620, #621; sections 18 to 20 say what works and what
-was changed in this design); everything else is design. Decision proposal: ADR [0014](../decisions/0014-campaigns.md).
+Status 2026-12-27: **steps 1, 5, most of 6, and the branches of step 3 are built** (#620, #621, #1778; sections 18 to 21 say what works and
+what was changed in this design); everything else is design. Decision proposal: ADR [0014](../decisions/0014-campaigns.md).
 The editor has a page of its own: [`campaign-editor.md`](campaign-editor.md) (#288). The story of the first campaign is
 #289. Format files: [`campaign-format/campaign.schema.json`](campaign-format/campaign.schema.json) and a complete small
 [example](campaign-format/example/campaign.json).
@@ -456,7 +456,7 @@ what a long story needs from the format; the numbers below stay as names.
 |---|---|---|---|---|
 | 1 (built, #620) | **Two maps from start to score card**: JSON reader, reduced format (map, ending), generated maps with a seed, conditions marked "today", goals and elimination, plain briefing and result boxes, `CAMP` / `MISN` / `CDEF` in the save, simple card | [one map](campaign-format/one-map/campaign.json), or several behind each other; save and load in the middle | L | - |
 | 2 | **Briefing, goals window, tracker, recap** in the look of the game | the same, as it should feel | M | 1 |
-| 3 | **Branches**: choices, flags, counters, link `lost`, epilogue by condition, chart of the run, `.omrun`, restart from a station | a story with three endings | M | 1 |
+| 3 (the branches built, #1778, section 21; chart, `.omrun`, restart open) | **Branches**: choices, flags, counters, link `lost`, epilogue by condition, chart of the run, `.omrun`, restart from a station | a story with three endings | M | 1 |
 | 4 | **Sequences**: picture, text, audience and other scenes, clips of the game, Smacker files, skipping, journal | the owner's "race appears, speaks, OK, map starts" | M | 1 |
 | 5 (built, #621) | **Given opponents and `at_start`**: races, banners, relations, money, technologies, explored places | maps that begin in the middle of a story | M | 1 |
 | 6 (ships, groups, holds, presents and locks built, #621; the rest open) | **Events**: the rest of the effects, reinforcements, battle and loss counters, ship groups, locks, forbidden things | convoys, betrayals, defence until relief arrives | L | 5 |
@@ -501,14 +501,14 @@ one at once (with `--campaign-choices "race=9,size=1"` also without the windows 
 | Conditions, orders, evaluation, state of a map | `sim/mission`; `apply_campaign_order()` is the only place through which a campaign changes a game, scripts (#159) use it too |
 | Model, reader, checks, texts, sentences, files, run | `src/campaign` |
 | Sections `CAMP`, `MISN`, `CDEF` | `save/remake_save`, [`remake-save.md`](remake-save.md) |
-| List of the campaigns; boxes with a title | `ui/campaign_list_screen`, `ui/titled_box` |
+| List of the campaigns; boxes with a title; the box of a choice | `ui/campaign_list_screen`, `ui/titled_box`, `ui/choice_box` |
 | Start, end of a turn, end of a map, save and load | `app/campaign_game`, the words in `app/campaign_boxes` |
 
-**What the reader accepts today.** Stations `map` (`generated`) and `ending`; every condition marked "today" in section 4;
+**What the reader accepts today.** Stations `map` (`generated`), `ending`, `sequence` with steps `text`, and `choice` (section 21); every condition marked "today" in section 4;
 the effects `message`, `show_goal`, `end_goal`, `set_flag`, `add`, `end_map`, `give_money`, `reveal_star`; links by result.
 Section 19 adds more of both. Everything else of the format is refused with "is part of the format, but this version of the game
-cannot play it yet", with file, line and station: sequences, choices, `map_of`, `bring`, hand-made galaxies,
-pictures, flags and counters in the conditions of links and epilogues, the other effects. What the player chooses at the start, and what
+cannot play it yet", with file, line and station: the other steps of a sequence, `map_of`, `bring`, hand-made galaxies,
+pictures, flags and counters in `only_if` and `start`, the other effects. What the player chooses at the start, and what
 depends on his race, is built since #994: [`campaign-start.md`](campaign-start.md), for authors [`../campaign-start-guide.md`](../campaign-start-guide.md). The large
 [example](campaign-format/example/campaign.json) therefore cannot be played yet; [`one-map`](campaign-format/one-map/campaign.json)
 can.
@@ -753,3 +753,37 @@ them and chooses a name and a banner. Since #994 it needs no guide: what the cam
 done (`ui/guide_places.*`). `app/campaign_guide.*` asks the screen on top, draws the box of `ui/tutorial_layer.*`, lets events through or not, and
 clicks. It gives no order of its own and changes no rule; the step it is at is saved with the map (line `guide N` of the section `MISN`) when the campaign can be
 saved. Without a campaign, and in Classic, it never draws and never takes an event.
+
+## 21. A story that branches (#1778, step 1 of [`campaign-next.md`](campaign-next.md))
+
+The sample [`three-endings`](campaign-format/three-endings/campaign.json) uses all of this; for authors: [`../campaign-start-guide.md`](../campaign-start-guide.md) section 5.
+
+**Where it is.** `Station::links` holds the ways on from a map or a sequence; those of a choice are its options, and `ways_of()` gives both alike, for the checks, the first
+maps and the texts. In the code a choice is a `Fork`, because `Choices` are the answers at the start. `campaign/run` has the pure functions: `holds()`, `pages_now()`, `after_sequence()`,
+`after_fork()`, `after_map()`. `app/campaign_game` goes from station to station, `app/campaign_boxes` makes the words.
+
+**What is asked when.** `when` of a link, of a step, of a page of the briefing or the epilogue, and `needs` of an option may ask for `flag`, `counter`, `difficulty`, `chosen` and
+`race_pick`, also with `all`, `any`, `not`. What the start can answer is decided there (`settled()`); flags and counters wait until the story comes to the place. The order:
+
+| Station | Order |
+|---|---|
+| map | the map ends; its links are asked with the variables as it left them. A defeat whose links do not fit means: try again, with the variables of before |
+| sequence | the steps are shown, `then` changes the story, the links are asked with what it has changed |
+| choice | `needs` of all options, the player takes one, its `then`, its `to` |
+| ending | the epilogue, then the sum |
+
+`then` between two maps knows only `set_flag` and `add`: there is no galaxy to change. A counter stays within its limits as on a map.
+
+**The box of a choice** (`ui/choice_box`) is the box with a title that the campaign uses everywhere. Options have numbers; one whose `needs` is not true stays, dim, with "-" for its number
+and `needs_text` under it, also when the race decides it. Long texts and options go on further pages with "Back" and "Next"; an option is only parted when it is longer than a page.
+Mouse alone: click, the wheel for the pages, CLOSE to leave. Keyboard alone: arrows and Enter, the numbers 1 to 6, Page Up and Page Down. For a quarter of a second after a page has come nothing
+is taken, so a quick click through the text decides nothing. Escape and CLOSE ask whether the campaign is to be left. "Larger boxes" makes it larger, too.
+
+**A story before the first map** is told over the main menu, after the windows of the start. Nobody has a game then, so its texts can name the ruler and his people, but no place and no
+empire (the checks warn). The windows show what the first map behind it takes; of several the first one, and the number of empires is one that all of them hold.
+
+**The save.** Between two maps there is still no game to save: a save made there is that of the finished map, and after a load its result comes again and the story from there (`.omrun`
+is step 2). A line `choice <station> <option>` of `CAMP` notes each choice; a run without one is written as before. A choice the campaign does not have, or the same station twice, is refused as damaged.
+
+**Checks of its own:** when every link of a result asks for the story, a last one without `when` must stand behind them; one option at least has no `needs`; an option with `needs` and
+without `needs_text` is a warning (the player reads "Not possible now"); `on` in a sequence, and a condition or an effect that needs a map, are mistakes that say what to do instead.

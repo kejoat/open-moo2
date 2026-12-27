@@ -198,7 +198,7 @@ cannot be pressed now is dimmer than the others, but its word can still be read 
   systems in time in 66, saved 500 BC in 98 and was still there at turn 60 in all 100. The first proposal (up to 5 systems, 20 turns for each) was reached in 8 of 30, so it was made easier. Not measured: the other cards and larger galaxies.
 - **Keys:** Tab and Shift + Tab, arrows to the nearest spot, Enter; Page Up and Page Down turn the pages. In a goal Left and Right change a field, digits write it, Delete removes the goal; on the map the arrows walk from star to star.
   Ctrl + Z and Ctrl + Y everywhere. A right click explains.
-- **A campaign with more in it** (a second map, events, other effects) is refused with a sentence and stays as it is. So is one with more than five goals on the map. A goal the cards do not know is shown and can be removed, but not changed.
+- **A campaign with more in it** (a second map, events, other effects) is refused with a sentence and stays as it is. So is one with more than five goals on the map. Sequences, choices and more endings that somebody has written round the one map are no reason to refuse it (#1778): they stay word for word, and the guide changes the map and the first ending. A goal the cards do not know is shown and can be removed, but not changed.
 - **Not in the first version:** the player chooses the people; more than one language; other ages of the galaxy; a name for the ruler. They belong to the console (E5, E6).
 
 ### 3.12 What step E4 has built (#1726)

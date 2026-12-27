@@ -142,7 +142,8 @@ void draw_by_lot(const Campaign& campaign, Choices& choices, Level level, std::u
 // Which options nobody is asked for have another value on another first map, so that the answers decide them.
 [[nodiscard]] std::array<bool, kStartOptions> set_by_the_way(const Campaign& campaign);
 
-// The campaign as it is played with these answers on this level: nothing in it is open any more.
+// The campaign as it is played with these answers on this level: nothing in it is open any more. What a way or a page
+// asks of the story (flags, counters) stays, and holds() in run.hpp decides it when it comes to it.
 [[nodiscard]] Campaign settled(const Campaign& campaign, const Choices& choices, Level level);
 // The same for a whole package and the answers of a run. A campaign that asks nothing and has no ways comes back as it
 // is, the same object.
@@ -163,12 +164,14 @@ void draw_by_lot(const Campaign& campaign, Choices& choices, Level level, std::u
 
 // ---- conditions that ask for the answers ----
 enum class Truth : std::uint8_t { no, yes, unknown };
-// What is known when a condition is looked at: at the start everything, in the checks only the race.
+// What is known when a condition is looked at: at the start all answers, in the checks only the race, between two maps
+// the flags and counters.
 struct KnownAnswers {
     int race = -1;                     // kOwnRace = an own one; -1 = not known
     const Choices* choices = nullptr;  // null = not known
     const RacePicks* picks = nullptr;
     std::optional<Level> level{};
+    const std::vector<std::int64_t>* variables = nullptr;  // flags and counters; only while the story is played
 };
 [[nodiscard]] Truth truth_of(const Campaign& campaign, const Condition& condition, const KnownAnswers& known);
 // Whether all conditions of a list are true (none = yes).

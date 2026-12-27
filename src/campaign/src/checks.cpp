@@ -39,6 +39,7 @@ public:
             if (s.kind == StationKind::map) {
                 map(s);
             }
+            between_maps(s);
         }
         station_.clear();
         const Station* first = c_.station(c_.start);
@@ -334,32 +335,68 @@ private:
             problem(s.line, Fault::nothing_wins, {});
         }
         bool won = false;
-        for (const Link& l : m.links) {
+        for (const Link& l : s.links) {
             won = won || l.on.empty() || l.on == sim::kMissionWon;
             if (!l.on.empty() && !results_.contains(l.on)) {
                 problem(l.line, Fault::no_such_result, {l.on});
             }
-            if (c_.station(l.to) == nullptr) {
-                problem(l.line, Fault::no_such_station, {l.to});
-            }
         }
-        never_taken(m);
         if (!won) {
             problem(s.line, Fault::victory_leads_nowhere, {});
         }
         for (const std::string& r : results_) {
-            const bool led = std::ranges::any_of(m.links, [&](const Link& l) { return l.on.empty() || l.on == r; });
+            const bool led = std::ranges::any_of(s.links, [&](const Link& l) { return l.on.empty() || l.on == r; });
             if (!led && r != sim::kMissionLost && r != sim::kMissionWon) {
                 problem(s.line, Fault::result_leads_nowhere, {r});
             }
         }
     }
 
+    // What stands outside of a map: the variables, and where the ways lead.
+    void between_maps(const Station& s) {
+        const auto pages = [&](const std::vector<Page>& list) {
+            for (const Page& p : list) {
+                story(p.when);
+            }
+        };
+        pages(s.map.briefing);
+        pages(s.ending.epilogue);
+        pages(s.sequence.steps);
+        changes(s.sequence.then);
+        once(s.fork.options, {"option", "die Möglichkeit"});
+        for (const ForkOption& o : s.fork.options) {
+            changes(o.then);
+        }
+        for (const Way& way : ways_of(s)) {
+            story(*way.when);
+            if (c_.station(way.to) == nullptr) {
+                problem(way.line, Fault::no_such_station, {std::string{way.to}});
+            }
+        }
+        never_taken(s.links);
+    }
+    // The variables of conditions that no map answers.
+    void story(const std::vector<Condition>& list) {
+        for (const Condition& c : list) {
+            if (c.asks == Asks::game && (c.kind == ConditionKind::flag || c.kind == ConditionKind::counter)) {
+                variable(c.ref, c.kind == ConditionKind::counter, c.line);
+            }
+            story(c.parts);
+        }
+    }
+    void changes(const std::vector<Effect>& list) {
+        for (const Effect& e : list) {
+            if (e.kind == CampaignOrderKind::set_flag || e.kind == CampaignOrderKind::add) {
+                variable(e.ref, e.kind == CampaignOrderKind::add, e.line);
+            }
+        }
+    }
+
     // A link behind one that fits whenever it does. Only a warning: the campaign can be played, also a saved one. A
     // link with "when" may be gone for a race, so it hides nothing.
-    void never_taken(const Map& m) {
-        for (auto l = m.links.begin(); l != m.links.end(); ++l) {
-            const auto first = std::find_if(m.links.begin(), l, [&](const Link& e) {
+    void never_taken(const std::vector<Link>& links) {
+        for (auto l = links.begin(); l != links.end(); ++l) {
+            const auto first = std::find_if(links.begin(), l, [&](const Link& e) {
                 return e.when.empty() && (e.on == l->on || (e.on.empty() && l->on != sim::kMissionLost));
             });
             if (first != l) {
@@ -371,9 +408,13 @@ private:
     // ---- the chart: no circle, nothing that is never reached ----
     void chart() {
         std::vector<int> mark(c_.stations.size(), 0);  // 0 not seen, 1 on the way, 2 done
-        bool round = chart_from(c_.start, mark);
+        std::vector<std::vector<Way>> ways;
+        for (const Station& s : c_.stations) {
+            ways.push_back(ways_of(s));
+        }
+        bool round = chart_from(c_.start, ways, mark);
         for (const Link& way : c_.start_ways) {
-            round = round || chart_from(way.to, mark);
+            round = round || chart_from(way.to, ways, mark);
         }
         for (std::size_t i = 0; !round && i < mark.size(); ++i) {
             if (mark[i] == 0) {
@@ -385,7 +426,7 @@ private:
     }
 
     // Everything that is reached from a first station; true = a circle was found.
-    bool chart_from(const std::string& start, std::vector<int>& mark) {
+    bool chart_from(const std::string& start, const std::vector<std::vector<Way>>& ways, std::vector<int>& mark) {
         // An own stack instead of recursion: the number of links to follow.
         std::vector<std::pair<int, std::size_t>> way{{index_of(c_.stations, start), 0}};
         int& first = mark[static_cast<std::size_t>(way.front().first)];
@@ -395,18 +436,18 @@ private:
         first = 1;
         while (!way.empty()) {
             const int at = way.back().first;
-            const std::vector<Link>& links = c_.stations[static_cast<std::size_t>(at)].map.links;
+            const std::vector<Way>& links = ways[static_cast<std::size_t>(at)];
             if (way.back().second >= links.size()) {
                 mark[static_cast<std::size_t>(at)] = 2;
                 way.pop_back();
                 continue;
             }
-            const Link& link = links[way.back().second++];
+            const Way& link = links[way.back().second++];
             const int next = index_of(c_.stations, link.to);
             int& seen = mark[static_cast<std::size_t>(next)];
             if (seen == 1) {
                 station_ = c_.stations[static_cast<std::size_t>(at)].id;
-                problem(link.line, Fault::circle, {link.to});
+                problem(link.line, Fault::circle, {std::string{link.to}});
                 station_.clear();
                 return true;
             }
@@ -649,6 +690,14 @@ void each_text(const Station& s, F&& use) {
     for (const Page& page : s.ending.epilogue) {
         use(page.text, s.line);
     }
+    for (const Page& page : s.sequence.steps) {
+        use(page.text, page.line);
+    }
+    use(s.fork.text, s.line);
+    for (const ForkOption& o : s.fork.options) {
+        use(o.text, o.line);
+        use(o.needs_text, o.line);
+    }
 }
 
 // Collects keys, each once, with the station of the first use.
@@ -681,6 +730,38 @@ std::vector<TextUse> station_texts(const Station& station) {
     Uses uses;
     each_text(station, [&](const std::string& key, std::uint32_t line) { uses.add(key, line, station.id); });
     return std::move(uses.out);
+}
+
+std::vector<Way> ways_of(const Station& station) {
+    std::vector<Way> out;
+    for (const Link& l : station.links) {
+        out.push_back({.to = l.to, .line = l.line, .when = &l.when});
+    }
+    for (const ForkOption& o : station.fork.options) {
+        out.push_back({.to = o.to, .line = o.line, .when = &o.needs});
+    }
+    return out;
+}
+
+std::vector<const Station*> first_maps(const Campaign& campaign, std::string_view from) {
+    std::vector<const Station*> out;
+    std::set<std::string_view> seen{from};
+    std::vector<std::string_view> open{from};
+    for (std::size_t i = 0; i < open.size(); ++i) {
+        const Station* const s = campaign.station(open[i]);
+        if (s == nullptr || s->kind == StationKind::map) {
+            if (s != nullptr) {
+                out.push_back(s);
+            }
+            continue;
+        }
+        for (const Way& way : ways_of(*s)) {
+            if (seen.insert(way.to).second) {
+                open.push_back(way.to);
+            }
+        }
+    }
+    return out;
 }
 
 int empire_number(const Map& map, std::string_view id) noexcept {

@@ -124,6 +124,10 @@ constexpr What kGuidePlace{"a place of the guide", "eine Stelle der Anleitung"};
 constexpr What kGuideStep{"a step of the guide", "ein Schritt der Anleitung"};
 constexpr What kEnding{"an ending", "ein Ende"};
 constexpr What kStation{"a station", "eine Station"};
+constexpr What kSequence{"a sequence", "eine Folge (\"sequence\")"};
+constexpr What kStep{"a step of a sequence", "ein Schritt einer Folge"};
+constexpr What kFork{"a choice", "eine Entscheidung (\"choice\")"};
+constexpr What kForkOption{"an option of a choice", "eine Möglichkeit einer Entscheidung"};
 constexpr What kAuthor{"an author", "ein Autor"};
 constexpr What kStartWay{"a way of \"start\"", "ein Weg von \"start\""};
 constexpr What kVariable{"a variable", "eine Variable"};
@@ -569,26 +573,45 @@ private:
         return m == nullptr ? Condition{} : condition(*m, 1);
     }
 
-    // "when" of a way or a page and "only_if": what is known before the map begins. Empty = the member is not there.
-    std::vector<Condition> known_condition(const JsonValue& v, std::string_view key) {
+    // What a condition outside of a map may ask for: the answers at the start, or the story so far, too.
+    enum class Knows : std::uint8_t { start, story };
+
+    // "when" of a way or a page, "needs" of an option and "only_if": what is known when no map is played. Empty = the
+    // member is not there.
+    std::vector<Condition> known_condition(const JsonValue& v, std::string_view key, Knows knows) {
         const JsonValue* m = v.find(key);
         if (m == nullptr) {
             return {};
         }
         unsettled_ = true;
         std::vector<Condition> out{condition(*m, 1)};
-        known_only(out.front(), key);
+        known_only(out.front(), key, knows);
         return out;
     }
-    void known_only(const Condition& c, std::string_view key) {
+    void known_only(const Condition& c, std::string_view key, Knows knows) {
         using enum ConditionKind;
         for (const Condition& part : c.parts) {
-            known_only(part, key);
+            known_only(part, key, knows);
         }
         if (c.asks != Asks::game || c.kind == all || c.kind == any || c.kind == negation || c.kind == difficulty) {
             return;
         }
-        if (c.kind == flag || c.kind == counter) {
+        const bool story = c.kind == flag || c.kind == counter;
+        if (knows == Knows::story) {
+            if (!story) {
+                both(c.line,
+                     std::format("\"{}\" stands outside of a map: it can ask for \"flag\", \"counter\", "
+                                 "\"difficulty\", \"chosen\" and \"race_pick\", not for what happens on a map (let a "
+                                 "goal or an event there set a flag)",
+                                 key),
+                     std::format("\"{}\" steht außerhalb einer Karte: Es kann nach \"flag\", \"counter\", "
+                                 "\"difficulty\", \"chosen\" und \"race_pick\" fragen, nicht nach dem, was auf einer "
+                                 "Karte geschieht (lass dort ein Ziel oder ein Ereignis einen Schalter setzen)",
+                                 key));
+            }
+            return;
+        }
+        if (story) {
             later(c.line, Said{std::format("a flag or a counter in \"{}\"", key),
                                std::format("ein Schalter oder ein Zähler in \"{}\"", key)});
             return;
@@ -971,7 +994,7 @@ private:
             only(page, what, {"text", "picture", "when"});
             if (const JsonValue* m = need(page, "text", what)) {
                 out.push_back({.text = key_of(*m, "text"),
-                               .when = ways ? known_condition(page, "when") : std::vector<Condition>{},
+                               .when = ways ? known_condition(page, "when", Knows::story) : std::vector<Condition>{},
                                .line = page.line});
             }
         }
@@ -993,7 +1016,7 @@ private:
             }
             out.hidden = truth_in(g, "hidden", false);
             out.text = key_in(g, "text");
-            out.only_if = known_condition(g, "only_if");
+            out.only_if = known_condition(g, "only_if", Knows::start);
             out.when = condition_in(g, kGoal);
             out.hold_turns = number_in(g, "hold_turns", 1, kMaxNumber, out.hold_turns);
             out.until_turn = number_in(g, "until_turn", 1, kMaxNumber, out.until_turn);
@@ -1013,7 +1036,7 @@ private:
             out.line = f.line;
             out.id = id_in(f, "id", kFailure);
             out.text = key_in(f, "text");
-            out.only_if = known_condition(f, "only_if");
+            out.only_if = known_condition(f, "only_if", Knows::start);
             out.when = condition_in(f, kFailure);
             out.hold_turns = number_in(f, "hold_turns", 1, kMaxNumber, out.hold_turns);
             map.failures.push_back(std::move(out));
@@ -1033,7 +1056,7 @@ private:
             Trigger out;
             out.line = t.line;
             out.id = id_in(t, "id", kEvent);
-            out.only_if = known_condition(t, "only_if");
+            out.only_if = known_condition(t, "only_if", Knows::start);
             out.when = condition_in(t, kEvent);
             out.repeat_every = number_in(t, "repeat_every", 1, kMaxNumber, out.repeat_every);
             (void)need(t, "then", kEvent);
@@ -1050,7 +1073,7 @@ private:
             }
             only(l, kLink, {"on", "when", "to"});
             out.push_back({.on = l.find("on") != nullptr ? id_in(l, "on", kLink) : std::string{},
-                           .when = known_condition(l, "when"),
+                           .when = known_condition(l, "when", Knows::story),
                            .to = id_in(l, "to", kLink),
                            .line = l.line});
         }
@@ -1278,6 +1301,109 @@ private:
         }
     }
 
+    // ---- between two maps ----
+    // The effects of a sequence or an option. No map is there: only the story can change.
+    std::vector<Effect> story_effects(const JsonValue& v) {
+        std::vector<Effect> out = effects(v, "then");
+        for (const Effect& e : out) {
+            if (e.kind != CampaignOrderKind::set_flag && e.kind != CampaignOrderKind::add) {
+                both(e.line,
+                     "\"then\" stands outside of a map here: only \"set_flag\" and \"add\" are possible (what "
+                     "happens in the galaxy belongs into \"at_start\" of the next map)",
+                     "\"then\" steht hier außerhalb einer Karte: Nur \"set_flag\" und \"add\" sind möglich (was in "
+                     "der Galaxie geschieht, gehört in \"at_start\" der nächsten Karte)");
+            }
+        }
+        return out;
+    }
+    // Members the format has for later versions.
+    void later_members(const JsonValue& v, What what, std::initializer_list<std::string_view> names) {
+        for (const std::string_view name : names) {
+            if (const JsonValue* m = v.find(name)) {
+                later(m->line,
+                      Said{std::format("\"{}\" of {}", name, what.en), std::format("\"{}\" ({})", name, what.de)});
+            }
+        }
+    }
+
+    void sequence_station(const JsonValue& v, Station& s) {
+        conditions_ = 0;
+        only(v, kSequence, {"id", "kind", "title", "at", "steps", "then", "links"});
+        for (const JsonValue& step : list(v, "steps", 1, kMaxSteps)) {
+            if (!object(step, kStep)) {
+                continue;
+            }
+            const JsonValue* const show = need(step, "show", kStep);
+            if (show == nullptr) {
+                continue;
+            }
+            constexpr std::array<std::string_view, 4> kLaterSteps{"picture", "game_scene", "game_video", "video"};
+            if (show->is_string() && std::ranges::find(kLaterSteps, show->string) != kLaterSteps.end()) {
+                later(show->line, Said{std::format("a step \"{}\"", show->string),
+                                       std::format("ein Schritt \"{}\"", show->string)});
+                continue;
+            }
+            (void)word<bool>(*show, "show", {{"text", true}});
+            later_members(step, kStep, {"picture", "voice", "music", "move", "seconds"});
+            only(step, kStep, {"show", "text", "when", "picture", "voice", "music", "move", "seconds"});
+            if (const JsonValue* m = need(step, "text", kStep)) {
+                s.sequence.steps.push_back({.text = key_of(*m, "text"),
+                                            .when = known_condition(step, "when", Knows::story),
+                                            .line = step.line});
+            }
+        }
+        s.sequence.then = story_effects(v);
+        s.links = links(v);
+        for (const Link& l : s.links) {
+            if (!l.on.empty()) {
+                both(l.line, "\"on\" asks for the result of a map: a sequence has none, leave it out",
+                     "\"on\" fragt nach dem Ergebnis einer Karte: Eine Folge hat keines, lass es weg");
+            }
+        }
+    }
+
+    void fork_station(const JsonValue& v, Fork& fork) {
+        conditions_ = 0;
+        later_members(v, kFork, {"picture"});
+        only(v, kFork, {"id", "kind", "title", "at", "text", "picture", "options"});
+        fork.text = key_in(v, "text");
+        const std::span<const JsonValue> options = list(v, "options", kFewestForkOptions, kMostForkOptions);
+        for (const JsonValue& o : options) {
+            if (!object(o, kForkOption)) {
+                continue;
+            }
+            later_members(o, kForkOption, {"picture"});
+            only(o, kForkOption, {"id", "text", "picture", "needs", "needs_text", "then", "to"});
+            ForkOption out;
+            out.line = o.line;
+            out.id = id_in(o, "id", kForkOption);
+            if (const JsonValue* m = need(o, "text", kForkOption)) {
+                out.text = key_of(*m, "text");
+            }
+            out.needs = known_condition(o, "needs", Knows::story);
+            out.needs_text = key_in(o, "needs_text");
+            if (out.needs.empty() && !out.needs_text.empty()) {
+                both(o.line, "\"needs_text\" says why an option is closed, but this one has no \"needs\"",
+                     "\"needs_text\" sagt, warum eine Möglichkeit verschlossen ist, aber diese hat kein \"needs\"");
+            } else if (!out.needs.empty() && o.find("needs_text") == nullptr) {
+                both(o.line, "without \"needs_text\" the player does not read why this option is closed when it is",
+                     "ohne \"needs_text\" liest der Spieler nicht, warum diese Möglichkeit verschlossen ist, wenn sie "
+                     "es ist",
+                     true);
+            }
+            out.then = story_effects(o);
+            out.to = id_in(o, "to", kForkOption);
+            fork.options.push_back(std::move(out));
+        }
+        if (!options.empty() &&
+            std::ranges::none_of(fork.options, [](const ForkOption& o) { return o.needs.empty(); })) {
+            both(
+                v.line, "every option of this choice has \"needs\", so all of them may be closed: one must have none",
+                "jede Möglichkeit dieser Entscheidung hat ein \"needs\", also können alle verschlossen sein: Eine darf "
+                "keines haben");
+        }
+    }
+
     void map_station(const JsonValue& v, Map& map) {
         conditions_ = 0;
         for (const std::string_view key : {"map_of", "bring"}) {
@@ -1320,7 +1446,6 @@ private:
             map.gold_turns = number_in(*m, "gold_turns", 1, kMaxNumber, map.gold_turns);
             map.silver_turns = number_in(*m, "silver_turns", 1, kMaxNumber, map.silver_turns);
         }
-        map.links = links(v);
     }
 
     void ending_station(const JsonValue& v, Ending& ending) {
@@ -1357,15 +1482,26 @@ private:
         const JsonValue* kind = need(v, "kind", kStation);
         if (kind == nullptr) {
             // told already
-        } else if (kind->is_string() && (kind->string == "sequence" || kind->string == "choice")) {
-            later(kind->line, Said{std::format("a station of the kind \"{}\"", kind->string),
-                                   std::format("eine Station der Art \"{}\"", kind->string)});
         } else {
-            s.kind = word<StationKind>(*kind, "kind", {{"map", StationKind::map}, {"ending", StationKind::ending}});
-            if (s.kind == StationKind::map) {
-                map_station(v, s.map);
-            } else {
-                ending_station(v, s.ending);
+            s.kind = word<StationKind>(*kind, "kind",
+                                       {{"map", StationKind::map},
+                                        {"ending", StationKind::ending},
+                                        {"sequence", StationKind::sequence},
+                                        {"choice", StationKind::fork}});
+            switch (s.kind) {
+                case StationKind::map:
+                    map_station(v, s.map);
+                    s.links = links(v);
+                    break;
+                case StationKind::ending:
+                    ending_station(v, s.ending);
+                    break;
+                case StationKind::sequence:
+                    sequence_station(v, s);
+                    break;
+                case StationKind::fork:
+                    fork_station(v, s.fork);
+                    break;
             }
         }
         station_.clear();
@@ -1568,7 +1704,7 @@ private:
                 continue;
             }
             only(w, kStartWay, {"when", "to"});
-            Link way{.when = known_condition(w, "when"), .to = id_in(w, "to", kStartWay), .line = w.line};
+            Link way{.when = known_condition(w, "when", Knows::start), .to = id_in(w, "to", kStartWay), .line = w.line};
             const bool last = &w == &ways.back();
             if (last != way.when.empty()) {
                 both(w.line, "the ways of \"start\" need a \"when\" each, only the last one has none",

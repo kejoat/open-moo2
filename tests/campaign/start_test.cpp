@@ -253,10 +253,10 @@ TEST_CASE("campaign start: ways by race are checked for every race", "[campaign]
     const Campaign two = read(changed(
         {{kPlayer, race}, {kWon, "{ \"on\": \"won\", " + for_five + "\"to\": \"bad\" }, " + std::string{kWon}}}));
     Choices choices = first_choices(two);
-    CHECK(settled(two, choices, Level::normal).station("first")->map.links.size() == 2);
+    CHECK(settled(two, choices, Level::normal).station("first")->links.size() == 2);
     choices.set(StartOption::race, 5);
     const Campaign five = settled(two, choices, Level::normal);
-    CHECK(next_station(*five.station("first"), "won") == "bad");
+    CHECK(next_station(five, *five.station("first"), "won", {0, 0}, Level::normal) == "bad");
     // A required goal for one race only.
     says(changed({{kPlayer, race},
                   {kGoalId, std::string{kGoalId} +

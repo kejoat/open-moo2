@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// A choice in the story of a campaign (#1778, Remake only): the original's box with a title, a text, and under it two
+// to six options to take. One that is closed is dim, has no number and says why. What does not fit into one box goes on
+// a further page of it. Mouse alone: click an option, "Next" and "Back", CLOSE to leave; keyboard alone:
+// arrows and Enter, or the number, Escape to leave.
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/titled_box.hpp"
+
+namespace openmoo2::ui {
+
+// All texts in the codes of the game's fonts.
+struct ChoiceOption {
+    std::string text{};
+    std::string reason{};  // why it is closed; may be empty
+    bool open = true;
+};
+
+// One line of the box as it is printed.
+struct ChoiceLine {
+    std::string text{};
+    int option = -1;      // -1 = the text above the options
+    bool reason = false;  // says why the option is closed
+    bool first = false;   // the first line of the option: it has the number
+};
+using ChoicePage = std::vector<ChoiceLine>;
+
+// The pages of the box: as few as possible; an option is parted only when it is longer than a page. At least one. With
+// several of them each has two lines less, which hold "Back" and "Next".
+[[nodiscard]] std::vector<ChoicePage> choice_pages(const render::FontSet& fonts, std::string_view text,
+                                                   const std::vector<ChoiceOption>& options,
+                                                   std::size_t lines = kTitledBoxLines);
+
+class ChoiceBoxScreen final : public Screen {
+public:
+    // `back` and `next` are the words of the two fields that turn the pages.
+    struct Words {
+        std::string title{}, text{}, back{}, next{};
+    };
+    // What happens then; a `push` of `choose` takes the place of this box, a `restart` happens as it is.
+    struct Hooks {
+        std::function<Transition(std::size_t option)> choose{};
+        std::function<Transition()> leave{};  // Escape or CLOSE; its box lies over this one
+    };
+    ChoiceBoxScreen(std::shared_ptr<const NoticeBoxArt> art, std::shared_ptr<const render::FontSet> fonts, Words words,
+                    std::vector<ChoiceOption> options, Hooks hooks, BoxPlace place = BoxPlace::map);
+
+    [[nodiscard]] std::string_view name() const noexcept override { return "choice-box"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    [[nodiscard]] bool renews_map() const noexcept override { return true; }
+    // The rest after a page has come is meant for the hand, not for the picture.
+    [[nodiscard]] bool scales_with_animation_speed() const noexcept override { return false; }
+    Transition handle(const InputEvent& event) override;
+    Transition tick() override;
+    void pointer_left() override { pointer_.reset(); }
+    void first_look(render::Point pointer) override { pointer_ = pointer; }
+    [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] MarkFields mark_fields() const override;
+    [[nodiscard]] std::int64_t shown_page() const override { return static_cast<std::int64_t>(page_); }
+    void draw(Surface& surface) override;
+
+    [[nodiscard]] const Words& words() const noexcept { return words_; }
+    [[nodiscard]] const std::vector<ChoicePage>& pages() const noexcept { return pages_; }
+    [[nodiscard]] std::size_t page() const noexcept { return page_; }
+    [[nodiscard]] const std::vector<ChoiceOption>& options() const noexcept { return options_; }
+    // The lines of an option on the page that is shown; none when it is on another one.
+    [[nodiscard]] std::optional<render::Rect> option_rect(std::size_t option) const;
+    [[nodiscard]] std::optional<render::Rect> back_rect() const;
+    [[nodiscard]] std::optional<render::Rect> next_rect() const;
+    [[nodiscard]] std::optional<render::Rect> close_rect() const;  // none without the picture of the button
+
+private:
+    [[nodiscard]] NoticeLayout layout() const;
+    [[nodiscard]] render::Rect turn_rect(bool forward) const;
+    [[nodiscard]] bool only_text() const;  // no option on this page: a click anywhere goes on
+    [[nodiscard]] bool open_here(std::size_t option) const;
+    void turn(bool forward);
+    Transition choose(std::size_t option);
+    Transition click(render::Point at);
+
+    std::shared_ptr<const NoticeBoxArt> art_;
+    std::shared_ptr<const render::FontSet> fonts_;
+    Words words_;
+    std::vector<ChoiceOption> options_;
+    Hooks hooks_;
+    BoxPlace place_;
+    std::vector<ChoicePage> pages_{};
+    std::int32_t pitch_ = 15;
+    std::size_t page_ = 0;
+    std::int32_t rest_ = 0;  // ticks in which nothing is taken: the page has just come under the pointer
+    std::optional<render::Point> pointer_{};
+};
+
+}  // namespace openmoo2::ui

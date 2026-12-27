@@ -166,9 +166,6 @@ private:
             const bool here = string_in(stations[i], "id") == station_;
             Path at{std::string{kMain}, std::string{kStations}, i};
             each_string(stations[i], at, [&](const JsonMember& m, const Path& where) {
-                if (here && m.key == "to") {
-                    behind_.insert(m.value.string);
-                }
                 const bool afar = (kind_ == IdKind::place || kind_ == IdKind::station) && m.key == "place" &&
                                   m.value.string.find('/') != std::string::npos;
                 if (((here || is_global(kind_)) && use_.names(m.key)) || afar) {
@@ -193,7 +190,33 @@ private:
         });
     }
 
-    // The placeholders: of a part of a map in the texts that its map and the endings behind it show, else in all.
+    // This station and what is told behind it until the next map begins: sequences, choices, endings.
+    std::set<std::string_view> speaks_of_it() const {
+        std::set<std::string_view> out{station_};
+        for (std::size_t before = 0; before != out.size();) {
+            before = out.size();
+            for (const JsonValue& s : stations_of(d_)) {
+                const std::string_view id = string_in(s, "id");
+                if (!out.contains(id) || (id != station_ && string_in(s, "kind") == "map")) {
+                    continue;
+                }
+                Path at;
+                each_string(s, at, [&](const JsonMember& m, const Path&) {
+                    if (m.key == "to") {
+                        out.insert(m.value.string);
+                    }
+                });
+            }
+        }
+        for (const JsonValue& s : stations_of(d_)) {
+            if (const std::string_view id = string_in(s, "id"); id != station_ && string_in(s, "kind") == "map") {
+                out.erase(id);
+            }
+        }
+        return out;
+    }
+
+    // The placeholders: of a part of a map in the texts that its map and the stations behind it show, else in all.
     void the_texts() {
         std::optional<Swap> direct, afar;
         if (!use_.placeholder.empty()) {
@@ -206,9 +229,9 @@ private:
             afar = Swap{std::format("{{place:{}/", from_), std::format("{{place:{}/", to_)};
         }
         std::set<std::string_view> shown;  // the texts of these stations
+        const std::set<std::string_view> speaking = speaks_of_it();
         for (const JsonValue& s : stations_of(d_)) {
-            const std::string_view id = string_in(s, "id");
-            if (id == station_ || (behind_.contains(id) && string_in(s, "kind") == "ending")) {
+            if (speaking.contains(string_in(s, "id"))) {
                 Path at;
                 each_string(s, at, [&](const JsonMember& m, const Path&) { shown.insert(m.value.string); });
             }
@@ -234,7 +257,6 @@ private:
     IdKind kind_;
     const Use& use_;
     std::string station_, from_, to_;
-    std::set<std::string_view> behind_{};  // the stations a way of this map leads to
     std::vector<Command> out_{};
 };
 

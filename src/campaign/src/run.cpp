@@ -7,6 +7,7 @@
 #include <array>
 #include <charconv>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <utility>
 
@@ -122,14 +123,75 @@ sim::MissionState start_map(const Run& run, const sim::Mission& mission) {
     return sim::start_mission(mission, run.variables);
 }
 
-std::string next_station(const Station& station, std::string_view result) {
-    for (const Link& link : station.map.links) {
+bool holds(const Campaign& campaign, const std::vector<Condition>& when, const std::vector<std::int64_t>& variables,
+           Level level) {
+    return truth_of(campaign, when, {.level = level, .variables = &variables}) == Truth::yes;
+}
+
+std::vector<Page> pages_now(const Campaign& campaign, const Run& run, const std::vector<Page>& pages) {
+    std::vector<Page> out;
+    std::ranges::copy_if(pages, std::back_inserter(out),
+                         [&](const Page& p) { return holds(campaign, p.when, run.variables, run.level); });
+    return out;
+}
+
+std::string next_station(const Campaign& campaign, const Station& station, std::string_view result,
+                         const std::vector<std::int64_t>& variables, Level level) {
+    for (const Link& link : station.links) {
         const bool fits = link.on.empty() ? result != sim::kMissionLost : link.on == result;
-        if (fits) {
+        if (fits && holds(campaign, link.when, variables, level)) {
             return link.to;
         }
     }
     return {};
+}
+
+namespace {
+// Flags and counters after the effects, each kept within its limits as on a map (sim/mission.cpp).
+void change_story(const Campaign& campaign, const std::vector<Effect>& effects, Level level,
+                  std::vector<std::int64_t>& variables) {
+    for (const Effect& e : effects) {
+        const auto found = std::ranges::find(campaign.variables, e.ref, &Variable::id);
+        const auto at = static_cast<std::size_t>(found - campaign.variables.begin());
+        if (at >= variables.size() || found == campaign.variables.end()) {
+            continue;  // the reader and check_run() let none through
+        }
+        const std::int64_t amount = e.amount.at(level);
+        const std::int64_t wanted = e.kind == sim::CampaignOrderKind::add ? variables[at] + amount : amount;
+        variables[at] = std::clamp(wanted, found->min, found->max);
+    }
+}
+}  // namespace
+
+Run after_sequence(const Campaign& campaign, const Run& run) {
+    Run out = run;
+    const Station* const station = campaign.station(run.station);
+    if (station == nullptr || station->kind != StationKind::sequence) {
+        return out;
+    }
+    change_story(campaign, station->sequence.then, run.level, out.variables);
+    out.station = next_station(campaign, *station, {}, out.variables, run.level);
+    if (out.station.empty() && !station->links.empty()) {
+        out.station = station->links.back().to;  // the checks demand a link that always fits
+    }
+    OPENMOO2_LOG_INFO("campaign", "sequence {} told: on to {}", run.station, out.station);
+    return out;
+}
+
+Run after_fork(const Campaign& campaign, const Run& run, std::size_t option) {
+    Run out = run;
+    const Station* const station = campaign.station(run.station);
+    if (station == nullptr || station->kind != StationKind::fork || option >= station->fork.options.size() ||
+        !holds(campaign, station->fork.options[option].needs, run.variables, run.level)) {
+        OPENMOO2_LOG_WARN("campaign", "option {} of {} cannot be taken", option, run.station);
+        return out;
+    }
+    const ForkOption& taken = station->fork.options[option];
+    change_story(campaign, taken.then, run.level, out.variables);
+    out.decisions.push_back({.station = station->id, .option = taken.id});
+    out.station = taken.to;
+    OPENMOO2_LOG_INFO("campaign", "choice {}: {} is taken, on to {}", station->id, taken.id, taken.to);
+    return out;
 }
 
 MapResult judge_map(const Run& run, const Station& station, const sim::Mission& mission, const sim::MissionState& state,
@@ -156,9 +218,10 @@ MapResult judge_map(const Run& run, const Station& station, const sim::Mission& 
     return out;
 }
 
-Run after_map(const Run& run, const Station& station, const sim::MissionState& state, const MapResult& result) {
+Run after_map(const Campaign& campaign, const Run& run, const Station& station, const sim::MissionState& state,
+              const MapResult& result) {
     Run out = run;
-    const std::string next = next_station(station, result.result);
+    const std::string next = next_station(campaign, station, result.result, state.variables, run.level);
     if (next.empty()) {
         ++out.attempts;
     } else {
@@ -205,6 +268,9 @@ std::vector<std::string> run_lines(const Run& run) {
     for (const MapResult& r : run.results) {
         out.push_back(std::format("result {} {} {} {} {} {} {}", r.station, r.result, r.turns, r.attempts, r.points,
                                   to_string(r.medal), to_string(r.level)));
+    }
+    for (const Decision& d : run.decisions) {
+        out.push_back(std::format("choice {} {}", d.station, d.option));
     }
     return out;
 }
@@ -256,6 +322,14 @@ Expected<Run, std::string> parse_run(std::span<const std::string> lines) {
         } else if (key == "chosen") {
             const auto w = words_of(line, 3);
             ok = !w.empty() && read_choice(w[1], w[2], out.choices);
+        } else if (key == "choice") {
+            const auto w = words_of(line, 3);
+            // Each fork lies on the way once: the chart has no circle.
+            ok = !w.empty() && is_id(w[1]) && is_id(w[2]) &&
+                 std::ranges::find(out.decisions, w[1], &Decision::station) == out.decisions.end();
+            if (ok) {
+                out.decisions.push_back({.station = std::string{w[1]}, .option = std::string{w[2]}});
+            }
         } else if (key == "result") {
             MapResult r;
             if (read_result(line, r)) {
