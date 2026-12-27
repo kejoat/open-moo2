@@ -64,6 +64,9 @@ struct NewGameStateInput {
     // opt.newgame.room_for_ships: more colony and ship slots, in a game that is too large for a save of the original
     // anyway (docs/design/large-galaxies.md, #1382).
     bool room_for_ships = false;
+    // The Remake: a galaxy with more than 256 planets gets a star record more than the original's 72, so that
+    // everything that names a planet holds its whole number (with_room_for_planets, #1789).
+    bool room_for_planets = false;
     bool no_repair_offer = false;  // fix.research.repair_tech_offer (sim::start_technologies)
 
     // Rule tables (run-time copies owned by the caller).

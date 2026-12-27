@@ -27,4 +27,14 @@ inline constexpr std::string_view kTooManyEmpires =
 // from.
 [[nodiscard]] Expected<SaveFile, SaveError> narrow_save(const SaveFile& save, std::string_view name = "<save>");
 
+// Planets whose number fits a byte. With the original's tables a colonist under way, a colony message and the report of
+// a sabotage hold only that byte of a planet (sim/src/pop_words.hpp); with one record more they hold the whole number.
+inline constexpr std::size_t kPlanetsInAByte = 256;
+// The tables of a game with more planets than that: one star record and its five planets more than the original's
+// (#1789). New games of the Remake begin with them (NewGameStateInput::room_for_planets).
+[[nodiscard]] SaveLayout with_room_for_planets(SaveLayout layout, std::size_t planets) noexcept;
+// Gives a loaded game of the Remake these tables when it needs them; true when it did. What was written into the old
+// ones keeps its meaning: a word that names a planet by one byte goes on naming that planet.
+bool give_planets_room(SaveFile& save);
+
 }  // namespace openmoo2::save
