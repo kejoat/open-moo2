@@ -341,7 +341,11 @@ TEST_CASE("mod choice: the longest box before a new game fits the screen (#1728,
     // One of each kind, with the longest ids: a changed one, a changed one with a mistake, one with a mistake, others
     // that are not to be found.
     const std::string tail = "." + std::string(70, 'm');
-    test::write_mod(root / "a.ommod", test::mod_files("test" + tail + "a", R"("council.interval": 20)"));
+    test::ModFiles usable = test::mod_files("test" + tail + "a", R"("council.interval": 20)");
+    for (auto& [name, text] : usable) {
+        text = name.starts_with("text/") ? std::string{R"({"title": "A"})"} : text;
+    }
+    test::write_mod(root / "a.ommod", usable);
     test::write_mod(root / "b.ommod", test::mod_files("test" + tail + "b", R"("council.interval.of.nothing": 20)"));
     Menu game(dir, save::SidecarMode::modern);
     game.options.mods_dir = root.string();
@@ -358,16 +362,22 @@ TEST_CASE("mod choice: the longest box before a new game fits the screen (#1728,
         game.session.mods = wished;
         const std::string told = app::take_mods(game.options, game.session);
         INFO(told);
-        ui::Surface surface;
+        for (const char* hint : {"before every new game until", "Every new game names", "vor jedem neuen Spiel, bis",
+                                 "nennt jedes neue Spiel"}) {  // both ways it ends
+            CHECK((told.find(hint) != std::string::npos) ==
+                  ((language == Language::german) == (std::string_view{hint}.find("neue") != std::string::npos)));
+        }
+        ui::Surface menu, surface;
+        game.stack.draw(menu);
+        game.stack.draw(surface);
         ui::NoticeBoxScreen(*art, *fonts, render::utf8_to_font_text(told)).draw(surface);
         const auto pixels = surface.pixels().pixels();
-        const auto empty = [&](std::size_t line) {
-            const auto row = pixels.subspan(line * 640, 640);
-            return std::ranges::all_of(row, [&](std::uint8_t p) { return p == pixels[0]; });
+        const auto untouched = [&](std::size_t line) {
+            return std::ranges::equal(pixels.subspan(line * 640, 640), menu.pixels().pixels().subspan(line * 640, 640));
         };
-        CHECK(empty(4));
-        CHECK(empty(475));
-        CHECK_FALSE(empty(240));
+        CHECK(untouched(4));
+        CHECK(untouched(475));
+        CHECK_FALSE(untouched(240));
         if (const std::string shots = content::environment_variable("OPENMOO2_SCREEN_DUMP"); !shots.empty()) {
             const formats::Palette pal = surface.rgb_palette();
             std::vector<std::uint8_t> rgb;
