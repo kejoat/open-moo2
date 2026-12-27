@@ -9,8 +9,8 @@ In short:
 
 - **The first small version is the guide** (decided, S100; design section 2 A), five pages in the size and look the game's dialogs have today. It makes a campaign of one map
   and one ending, and needs nothing of the campaign that is not built. The large console with the chart comes after it and keeps the guide.
-- **The largest gap is not the chart, it is typing.** The program has no real text input: no cursor, no marking, no copying, no line breaks, and no
-  sign beyond letters, digits and `- + , . /`. Whoever writes a question mark into a story gets nothing.
+- **The largest gap is not the chart, it is typing.** The program has no real text input: no cursor, no marking, no copying, no line breaks. (Since #874 a
+  field takes what the keyboard prints, [`key-bindings.md`](key-bindings.md) "Text fields".)
 - **The document is the file.** The editor keeps the same JSON tree the game reads, writes it after every change and lets the game's own reader judge it. Nothing is
   stored beside it but backups.
 - A long story that exists as text already **is not typed in here** (section 6).

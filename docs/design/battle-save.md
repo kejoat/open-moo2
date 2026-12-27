@@ -3,6 +3,8 @@
 Status 2026-12-23. **Remake only**, switch `save_in_battle` (on). Decided as S50 (first of all for network play, where
 the players agree whether a battle may be saved and left); useful for one player as well.
 
+Every moment between TURN and the free map, and what a save does there: [`turn-moments.md`](turn-moments.md).
+
 ## What the player gets
 
 | In a space battle | Remake | Classic, or the switch is off |

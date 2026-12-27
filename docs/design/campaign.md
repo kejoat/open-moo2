@@ -120,7 +120,7 @@ turn 100"). So a goal is never without words, and translations of simple goals a
 Conditions are combined with `all`, `any` and `not` (four levels at most). `who` is the id of an empire of this map.
 
 **What the simulation can answer today.** "Today" = the value is in the state at the end of a turn and existing code
-reads it; the check itself is not written yet. "New" = something has to be recorded or built first.
+reads it. "New" = something has to be recorded or built first.
 
 | Condition | Meaning | State |
 |---|---|---|

@@ -381,7 +381,7 @@ This replaces the estimate of section 3, which looked at single maps and stopped
 | Meeting others | contact by range; each contact opens an audience | same rule. More than two new contacts in one turn: one report with a list, the audiences on request |
 | Treaties, spies | every empire deals with every other: 156 instead of 56 directions | same rules; the list of spy reports (50) and the message shares (100 for all) grow in proportion |
 | Difficulty | bonuses per computer player, no dependence on their number | unchanged; more neighbours are harder early and leave more victims later: say so in the help text |
-| Colonies, ships | 250 and 500 slots for all: 19 colonies per empire instead of 31 | needs step 3 of `large-galaxies.md` first, or full tables stop the growth |
+| Colonies, ships | 250 and 500 slots for all: 19 colonies per empire instead of 31 | built without step 3 of `large-galaxies.md`: full tables can stop the growth |
 | Turn time | tables per pair of empires grow 2.6 times, work per empire 1.6 times (*calculated*) | target: at most 3 times today's turn with 8 empires on the same map; measure in step 5, not at the end |
 
 Maps on which enough homes were found with the original's distance rule (100 seeds each, single maps, before step 8; what the program does now: section 2.6):

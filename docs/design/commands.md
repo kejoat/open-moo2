@@ -19,8 +19,9 @@ hotseat and network play all use the same entry point. RE of the first order typ
 
 Rules of the layer:
 
-- **Deterministic and pure:** no I/O, no clock; no random draws except in the diplomacy commands, whose answers draw from
-  the state's generator as the original's do (the unit tests check the generator state of every other command); the same
+- **Deterministic and pure:** no I/O, no clock; no random draws except where the original draws (the diplomacy answers, a message
+  read with `ReadReport`, `ScrapShips`, `OpenBuildScreen`), from the state's generator as the original does (the
+  unit tests check the generator state of every other command); the same
   state (generator included) and command always give the same result. The sim does not log (ADR 0005); the app logs every command (info
   when applied, warning with the refusal code and message when refused).
 - **All or nothing:** every check runs before the first write; a refused command leaves the state byte for byte
@@ -69,7 +70,7 @@ notice box for a refusal or the question box that sends `BuyProduction` on YES. 
 `Session::revision` changed, keeping sort and scroll position. The boxes and the build screen are compared pixel for
 pixel with captures of the original (build-screen.md "Verification").
 
-**Known gaps (follow-ups):** the animated item pictures of the build screen, the next / previous colony arrows, the ship names with a counter (the text part of the name option), the refit price of a finished refit.
+**Known gaps (follow-ups):** the animated item pictures of the build screen, the ship names with a counter (the text part of the name option), the refit price of a finished refit.
 
 ## Journal
 
@@ -118,11 +119,6 @@ whose ACCEPT sends `NameStar` (#205).
 **Colonies list (#251):** colonists in hand put down in their own colony send `MoveColonists`, in another colony `SendColonists`
 ([`../re/colony-jobs.md`](../re/colony-jobs.md) "Sending colonists to another colony") after the original's questions; the refusal boxes come first.
 
-**Known gaps (follow-ups):** (the galaxy map's fleet panel with marking ships and the star click exists since #184), the
-advisor dialog art of the research prompt, the original's confirmation and message boxes of SEND (second ship for a planet,
-re-routing a moving ship, a guarded star, the message after the order) and its undo (a click on a row's ship icon), the
-cursor picture while colonists are carried, the crew experience that grows by one for every ship in the original's turn.
-
 ## Order type 5: diplomacy (2026-12-17, issue #190)
 
 `ProposeTreaty`, `BreakTreaty`, `DeclareWar`, `Surrender`, `ToggleIgnore`, `SetSpyMode`, `SendSpies` (#935): the audience scene's proposals and the
@@ -130,8 +126,7 @@ diplomacy screen's buttons, RE'd and compared byte for byte with the original in
 (18 live cases). Results carry the reply message number, the answer and a counter-offer (`CommandResult::answer`, `reply`,
 `offer_*`); the UI asks `save::preview_command` first when it needs to know whether a counter-offer comes. Text forms:
 `propose P O KIND ACCEPT`, `break P O WHICH`, `war P O NOW`, `surrender P O`, `ignore P O`, `spy-mode P O MODE`, `spies P FROM TO COUNT`, `demand P O KIND
-TARGET`, `gift P O KIND AMOUNT` (second session, 24 more cases). `exchange P O GIVE TAKE`. Not covered:
-audiences between humans. The results also carry the generator states the scene picks its wordings with (#249). `audience_offers` gives the UI the usable
+TARGET`, `gift P O KIND AMOUNT` (second session, 24 more cases). `exchange P O GIVE TAKE`. The results also carry the generator states the scene picks its wordings with (#249). `audience_offers` gives the UI the usable
 entries and the lists of the pickers.
 
 **Two humans at one computer (#291):** `Command::consent` carries the answer of the human who is spoken to; text form `agreed ` or `declined `

@@ -8,10 +8,10 @@ format: [`../tools/rule-tables.md`](../tools/rule-tables.md).
 - **Plain text, one file per area**, own format (`openmoo2-rules 1`), readable and diffable, no library, no code
   execution. Numbers only (ADR 0006: no texts, graphics or code). Why not JSON/TOML: tables are matrices of integers;
   a line per row stays readable, and the parser stays 150 lines with exact error positions (file, line, name).
-- **Where:** `data/rules/<ruleset>/<area>.rules` in the repository, shipped next to the program. First area:
-  `galaxy` (generator). One folder per rule set: `classic-1.31` is the base (the official 1.31 values, the only set
-  Classic mode loads); Modern options are **overlay folders** (`data/rules/opt-<name>/`, later issues) that hold only
-  the entries they change.
+- **Where:** `data/rules/<ruleset>/<area>.rules` in the repository, shipped next to the program. One file per
+  area (`galaxy`, `economy`, `combat`, ...). One folder per rule set: `classic-1.31` is the base (the official 1.31
+  values, the only set the program loads); an **overlay folder** (for mods, later) would hold only the entries it
+  changes. Remake options are switches in the code, not overlays ([`rule-options.md`](rule-options.md)).
 - **Names:** `<area>.<name>` in lower case with underscores, our own names (never original routine or table names),
   documented in the file. A table has a fixed shape (rows x columns); values are 32-bit signed integers.
 - **Versions:** the base set is always the 1.31 value. Differences of other versions (1.1/1.30/1.40b/1.50) are
@@ -19,9 +19,8 @@ format: [`../tools/rule-tables.md`](../tools/rule-tables.md).
   set, never an edit of the base. Format version `1` in the header; a loader refuses newer versions with a clear
   error and ignores nothing silently (unknown or missing names, wrong shapes, out-of-range values are errors that name
   file, line and value).
-- **Classic vs Modern:** `RuleSet::load(base)` = Classic (exactly the base files, hash-checked in the vanilla
-  guarantee test later). Modern = base + the enabled overlays in a fixed order (later wins); an overlay may only
-  replace existing names with the same shape. The simulation receives one resolved, immutable `GalaxyRules` (typed
+- **Overlays:** the loader can lay overlay folders over the base files in a fixed order (later wins); an overlay may
+  only replace existing names with the same shape. The program loads none. The simulation receives one resolved, immutable `GalaxyRules` (typed
   struct, no string lookups in the hot path) built from the merged file, so options cannot be reached from rule code
   except through a value.
 - **Layers:** parser and merge in `core` (`core/rule_file.hpp`, pure text in, no I/O); typed rule structs in `sim`
@@ -33,6 +32,4 @@ format: [`../tools/rule-tables.md`](../tools/rule-tables.md).
 
 ## Open for later issues
 
-Overlay sets for the fan-patch options (`fix.*`/`opt.*`), the rule-set hash for the vanilla guarantee test, the install rule that ships `data/rules`
-next to the packaged program (the program already looks there, see `docs/tools/rule-tables.md`), and the other areas
-(ships, planets, research). The `economy` area (#96) holds the per-index numbers; which building gives which bonus stays code.
+Overlay folders in the program: the loader can apply them, the program loads none ([`mods.md`](mods.md)).

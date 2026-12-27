@@ -59,8 +59,8 @@ puts the picture into the presentation canvas:
   `ui::MapViewport` = scale and view corner, the starfield parallax offsets). Presentation state is never part of
   the simulation; fields of it that the original keeps in the save (the galaxy-map scale steps) come from the save
   layer through the app.
-- Screens do not change the simulation. Player actions will become simulation commands (ADR 0005); the read-only
-  galaxy map has none yet.
+- Screens do not change the simulation. A player's action is a simulation command (ADR 0005,
+  [`commands.md`](commands.md)).
 - Visual effects that need randomness (star twinkling, later) use their own generator, never the simulation's: the
   original's twinkling does not draw from the game generator either (static, [`../re/galaxy-map.md`](../re/galaxy-map.md)).
 
@@ -155,7 +155,7 @@ with captures. Simulation side: `sim/new_game.hpp` (`NewGameSettings`, cycling, 
 assignment of the other empires, generator settings, `new_game_galaxy_view`); data side: `content/new_game_data.hpp`
 (race traits, home star names, ruler names). The app (`app/new_game.cpp`, `open_main_menu`, `start_new_game`) chains
 main menu -> options (push) -> race selection (replace) -> ruler name (replace) -> banner colour (replace) -> generated galaxy map (replace); the galaxy seed is `--seed N` or
-taken from the clock. Headless navigation: `docs/tools/input-script.md` ("New game" example). A new game has a full game state since #182, so its map has the star popup, the colonies list and the other screens. Not made: the home star name prompt and the fade between screens. The custom race screen (`sim/custom_race.hpp`, `race.rules`) and the race description lines are made (#143, #144).
+taken from the clock. Headless navigation: `docs/tools/input-script.md` ("New game" example). A new game has a full game state since #182, so its map has the star popup, the colonies list and the other screens. After it the home star name prompt opens (`app/home_star.cpp`). The custom race screen (`sim/custom_race.hpp`, `race.rules`) and the race description lines are made (#143, #144).
 
 ## The planets list (#133)
 
@@ -223,8 +223,7 @@ Data-gated tests `tests/ui/audience_screen_data_test.cpp` (`OPENMOO2_AUDIENCE_CA
 - Text drawing is there (`render::draw_text` with `render::FontSet`, `ui::Assets::fonts()`; the galaxy map draws star
   names, #74). The values of the right panel are drawn by `ui::draw_map_values` (#240). Open: the highlighted-name variant; the pointer is done (#84):
   Classic draws the original's cursor pictures, see [`../re/mouse-pointer.md`](../re/mouse-pointer.md).
-- Animations need the original's timing (main-screen frame rate): black holes, star twinkling, palette cycling.
-- Presentation level 2 for combat.
+- Animations need the original's timing (main-screen frame rate): star twinkling, palette cycling.
 
 ## Data folder, logging and save sanity checks (#65)
 
@@ -323,7 +322,7 @@ With a `ui::TacticalRun` (a whole battle: state, rule tables, panel art) the bat
 pointer is over), nothing else changes the battle. Refused orders open the original's message box. The panel
 (`ui/tactical_panel.hpp`) is a view model (`tactical_panel`, testable without pictures) plus `draw_tactical_panel`; the boarding
 box is `TacticalBoardScreen`. Opening: `--tactical FILE` (with `--data`) or a battle of the turn (`src/app/src/turn_run.cpp`).
-Not offered: the options panel except the self destruct, and all animations. Data-gated test `tests/ui/tactical_data_test.cpp` (`OPENMOO2_TACTICAL_CASES`: lines
+The options panel is `ui/tactical_options.cpp`, the animations `ui/tactical_anim.cpp`. Data-gated test `tests/ui/tactical_data_test.cpp` (`OPENMOO2_TACTICAL_CASES`: lines
 `<setup.txt> <capture.png> [ignore=x,y,w,h]`), unit tests `tests/ui/tactical_screen_test.cpp`.
 
 ## The dialogs of a human attacker (#187)

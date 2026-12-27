@@ -88,9 +88,8 @@ rule. A new layer goes into both tables.
 
 ## Programs
 
-- `openmoo2`: the game program. `--load SAVEn.GAM` shows the galaxy map of a 1.31 save read-only (milestone M3,
-  #61; pictures from `--data DIR` or the importer's default folder; Escape quits); without
-  `--load` it shows the 640x480 test picture. `--classic` = exactly 640x480 at a whole-number factor (ADR 0004);
+- `openmoo2`: the game program. It starts in the main menu; `--load SAVEn.GAM` opens a save and plays on from it
+  (pictures from `--data DIR` or the importer's default folder). `--classic` = exactly 640x480 at a whole-number factor (ADR 0004);
   default Modern = the canvas follows the window at a whole-number zoom, the 640x480 screen centred with filled bars.
   `--headless` (dummy video and audio drivers, software renderer) with `--frames N` for tests; `--snap PATH` writes
   the 640x480 screen as PNG at the end (game data: never commit it); `--input-script FILE` and `--snap-at TICK PATH`

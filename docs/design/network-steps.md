@@ -17,45 +17,45 @@ In short:
 
 | Decided | There today | Missing |
 |---|---|---|
-| **S46** one computer decides, the others send orders | every order goes through one function, `issue_command` (`app/src/app.cpp:1453`), checked by the rules, all or nothing; text form both ways (`sim/src/commands.cpp:1044`, `:1180`); the turn is one function on one game (`end_turn`, `app.cpp:2707`); several humans take part in it (`app/src/hotseat.cpp`) | a way to send; a game for the guest: the screens read the **whole** game, `session.save` stands at 440 places in 42 files of `app/src` |
+| **S46** one computer decides, the others send orders | every order goes through one function, `issue_command` (`app/src/app.cpp`), checked by the rules, all or nothing; text form both ways (`sim/src/commands.cpp`); the turn is one function on one game (`end_turn`, `app.cpp`); several humans take part in it (`app/src/hotseat.cpp`) | a way to send; a game for the guest: the screens read the **whole** game, `session.save` stands at 440 places in 42 files of `app/src` |
 | S46 "receive what they may see" | the map is made through a view of one empire (`sim/player_view.hpp`); a test says that another human's orders do not change it (`tests/save/seats_test.cpp`, "a human's map shows nothing ...") | the other 14 views (`save/*.hpp`, `to_..._view`) take the whole game and leave out what they do not show |
-| **S47** turns at different times and live | hotseat: any order of the humans, a mark for who is done, a save at any moment, his windows wait for each | more than one human at work at once: the game has **one** current player, and the owner marks of the stars are those of whoever sits there (`sim/src/turn.cpp:2904`, `take_seat`) |
+| **S47** turns at different times and live | hotseat: any order of the humans, a mark for who is done, a save at any moment, his windows wait for each | more than one human at work at once: the game has **one** current player, and the owner marks of the stars are those of whoever sits there (`sim/src/turn.cpp`, `take_seat`) |
 | **S48** short codes, the project's server passes data on | nothing | all of it (steps 4 and 10) |
-| **S50** battles live, with or without a time limit, or all calculated; save and leave | calculated: the rule "Tactical Combat off" exists and works with several humans. Saving: the turn is written down as answers and moves and played again (`app/turn_record.hpp`, section `TURN`, [`battle-save.md`](battle-save.md)). AUTO for each side, also switched off again | a limit of time; the battle screen steps the battle itself (`app/src/turn_run.cpp:878`), so a second computer cannot watch it yet |
-| **S51** same version, rules, mods | a number of the rule tables (`rules_hash`), the list of options, both in every save; a recording is refused when they differ (`app/src/replay_player.cpp:53`) | loading a save does not compare them ([mods plan](https://github.com/kejoat/open-moo2/blob/h-plan-mods/docs/design/mods.md), step 0). The version is only `1.2.3`: two builds between two releases have the same one |
+| **S50** battles live, with or without a time limit, or all calculated; save and leave | calculated: the rule "Tactical Combat off" exists and works with several humans. Saving: the turn is written down as answers and moves and played again (`app/turn_record.hpp`, section `TURN`, [`battle-save.md`](battle-save.md)). AUTO for each side, also switched off again | a limit of time; the battle screen steps the battle itself (`app/src/turn_run.cpp`), so a second computer cannot watch it yet |
+| **S51** same version, rules, mods | a number of the rule tables (`rules_hash`), the list of options, both in every save; a recording is refused when they differ (`app/src/replay_player.cpp`) | loading a save compares them and refuses or says it (#936, [`remake-save.md`](remake-save.md) "Other rules"). The version is only `1.2.3`: two builds between two releases have the same one |
 | **S52** one interface each for finding and connecting | nothing | a module `net` between `ui` and `app` (`scripts/ci/check_layers.py`, table `LAYERS`) |
 | **S53** encrypted, hint about addresses | nothing | comes with the library (section 9), which leaves one gap: who is at the other end |
 | **S66** GameNetworkingSockets | our pinned package list offers 1.6.1 | trial with a security check and a report to the owner before it is added |
 | **S16** the project's server | the program runs without a window (`--headless`) | a server that **calculates** needs the player's data, see 2 (rows 5 and 6): a turn does not run without them |
 
 Built and usable as it is: byte differences of two games (`replay_patch`, `apply_replay_patch`, `app/replay_record.hpp`), the check number of a game (`replay_digest`), the check of all links in a strange save
-(`save/src/links.cpp`), the sorting of all orders into "can be taken back" and "cannot" (`app/src/undo.cpp:27`; a new kind of order does not compile without it), bounds checks in every table
+(`save/src/links.cpp`), the sorting of all orders into "can be taken back" and "cannot" (`app/src/undo.cpp`; a new kind of order does not compile without it), bounds checks in every table
 (`sim/record_table.hpp`).
 
 ## 2. What two computers could calculate differently
 
 Looked for: order of maps and sets, floating point, threads, time, language, settings, versions of the data, the shortened list of orders. **Not a problem:** no unordered container in the rules; the only floating point
-number is a square root that is corrected to the exact whole number (`sim/src/ai_data.cpp:24`); every `std::sort` in the rules sorts keys that occur once or
+number is a square root that is corrected to the exact whole number (`sim/src/ai_data.cpp`); every `std::sort` in the rules sorts keys that occur once or
 cannot be told apart; nobody else touches the game while the turn's own thread runs.
 
 What is left. "Now" = before the first public version, because recordings, hotseat and saves meet it too.
 
 | # | Place | What differs | Who notices today | Proposal | When |
 |---|---|---|---|---|---|
-| 1 | `sim/src/turn.cpp:549`, `:1068`, `:1797`; `sim/src/battles.cpp:814`; `sim/src/ai_power.cpp:52`; `sim/src/tactical_setup.cpp:884` | **who ended the turn last, or was asked for a target last.** When a computer player designs ships, costs and room of the weapons are worked out with that human's technologies and government; and in a battle his ships stand on the left | hotseat: the same orders give another game when the other one presses TURN last | Remake: a switch, the designing empire's own technologies count; sides by attacker and defender; the current player is set to the first living human before the turn | now |
-| 2 | `app/src/turn_reports.cpp:278`, `sim/src/turn_reports.cpp:163` | the personal setting "news of events": on = one random number more for each story | two players with the same save go on differently | always draw, only show or not | now |
-| 3 | `app/src/app.cpp:2761` to `:2766`; `sim/src/tactical_setup.cpp:1143` | personal settings that count in battles: **ship initiative** (another order of the ships), missile warning, fast animations | the same | initiative becomes a rule of the game, chosen at the start; the missile warning belongs to the side that switched it; speed must not count (`fix.combat.screen_independent_rules` and `fix.combat.explosion_draws` on in every network game) | initiative now; the rest with step 9 |
-| 4 | `app/src/turn_reports.cpp:48`, `:358` | **the date of the computer**: on 1 April one message more, in the local time zone | a turn at midnight | the computer that decides asks once, the others get the message | with step 2 |
-| 5 | `app/src/game_inputs.cpp:188` (`fill_effect_pictures`), `:172` (`fill_nebulae`) | sizes of the explosion pictures and the cells of the nebulae come from the player's **data files** and count in battles and travel | another edition or changed files | a number over exactly these values goes into the list that is compared (section 4); the host's count | step 3 |
-| 6 | `app/src/game_inputs.cpp:98`, `:149` | **words of the data** are written into the game: names of ships, monsters, designs, titles of leaders. A check number over a whole game differs by language | recordings refuse data of another language (`app/src/replay_player.cpp:78`) | names are left out of every check number, as the battle's does (`app/src/turn_run.cpp:79`); a mixed game shows such names in the host's language | step 1 |
-| 7 | `sim/src/turn_windows.cpp:147`, `sim/commands.hpp:177` | **how many wordings** a message has in the player's data is part of the order "read", and that many are drawn from | another edition or language draws otherwise | allowed as it is while one computer decides; a guest's number is never used, the host takes its own | step 2 |
-| 8 | `app/src/app.cpp:661` (`invader_prices`), `:2730` (`council_winner`) | two values live only in the program's memory, unless `fix.invaders.tables_in_save` is on | a game that is loaded goes on differently from one that is not | that fix is on in every network game; the second value only occurs with one human | step 5 |
-| 9 | `app/src/hotseat.cpp:153`, `app/src/turn_reports.cpp:256` | **sitting down is no order**, but draws random numbers and changes marks. The order in which people sit down changes the game | nobody, one computer | right for one computer that decides; but the list of orders alone never gives the game again, so nothing may be built on that | known |
-| 10 | `save/src/remake_save.cpp:1094` (#670) | **the list of orders loses its oldest lines** in a very long game | whoever believes it is whole (task 700) | the network never uses it as the truth: the game itself is sent, orders carry numbers of their own | known |
+| 1 | `sim/src/turn.cpp`; `sim/src/battles.cpp`; `sim/src/ai_power.cpp`; `sim/src/tactical_setup.cpp` | **who ended the turn last, or was asked for a target last.** When a computer player designs ships, costs and room of the weapons are worked out with that human's technologies and government; and in a battle his ships stand on the left | hotseat: the same orders give another game when the other one presses TURN last | Remake: a switch, the designing empire's own technologies count; sides by attacker and defender; the current player is set to the first living human before the turn | now |
+| 2 | `app/src/turn_reports.cpp`, `sim/src/turn_reports.cpp` | the personal setting "news of events": on = one random number more for each story | two players with the same save go on differently | always draw, only show or not | done (#939) |
+| 3 | `app/src/app.cpp`; `sim/src/tactical_setup.cpp` | personal settings that count in battles: **ship initiative** (another order of the ships), missile warning, fast animations | the same | initiative becomes a rule of the game, chosen at the start; the missile warning belongs to the side that switched it; speed must not count (`fix.combat.screen_independent_rules` and `fix.combat.explosion_draws` on in every network game) | initiative done (#940); the rest with step 9 |
+| 4 | `app/src/turn_reports.cpp` | **the date of the computer**: on 1 April one message more, in the local time zone | a turn at midnight | the computer that decides asks once, the others get the message | with step 2 |
+| 5 | `app/src/game_inputs.cpp` (`fill_effect_pictures`, `fill_nebulae`) | sizes of the explosion pictures and the cells of the nebulae come from the player's **data files** and count in battles and travel | another edition or changed files | a number over exactly these values goes into the list that is compared (section 4); the host's count | step 3 |
+| 6 | `app/src/game_inputs.cpp` | **words of the data** are written into the game: names of ships, monsters, designs, titles of leaders. A check number over a whole game differs by language | recordings refuse data of another language (`app/src/replay_player.cpp`) | names are left out of every check number, as the battle's does (`app/src/turn_run.cpp`); a mixed game shows such names in the host's language | step 1 |
+| 7 | `sim/src/turn_windows.cpp`, `sim/commands.hpp` | **how many wordings** a message has in the player's data is part of the order "read", and that many are drawn from | another edition or language draws otherwise | allowed as it is while one computer decides; a guest's number is never used, the host takes its own | step 2 |
+| 8 | `app/src/app.cpp` (`invader_prices`, `council_winner`) | two values live only in the program's memory, unless `fix.invaders.tables_in_save` is on | a game that is loaded goes on differently from one that is not | that fix is on in every network game; the second value only occurs with one human | step 5 |
+| 9 | `app/src/hotseat.cpp`, `app/src/turn_reports.cpp` | **sitting down is no order**, but draws random numbers and changes marks. The order in which people sit down changes the game | nobody, one computer | right for one computer that decides; but the list of orders alone never gives the game again, so nothing may be built on that | known |
+| 10 | `save/src/remake_save.cpp` (#670) | **the list of orders loses its oldest lines** in a very long game | whoever believes it is whole (task 700) | the network never uses it as the truth: the game itself is sent, orders carry numbers of their own | known |
 
-Two more, seen on the way: an audience asks "what would you say" without the game's bug fixes (`app.cpp:3131`, `:3157`, `:3167`; also `:1584`, `:3542`), while the order counts with them. No difference in what the player sees was found; in
+Two more, seen on the way: an audience asks "what would you say" without the game's bug fixes (in `app.cpp`), while the order counts with them. No difference in what the player sees was found; in
 a network game the host answers both, with one set of rules. And the kind of game "network" of the original (2) **must not be used**: with it the turn fights no battles at all
-(`sim/src/battles.cpp:794`), refuses every talk of two humans (`sim/src/commands_diplomacy.cpp:170`) and clears marks (`sim/src/movement.cpp:170`). Our network game is kind 1, several at one computer.
+(`sim/src/battles.cpp`), refuses every talk of two humans (`sim/src/commands_diplomacy.cpp`) and clears marks (`sim/src/movement.cpp`). Our network game is kind 1, several at one computer.
 
 ### What gives the game away
 
@@ -63,9 +63,9 @@ The host must never send these, and today's screens read them:
 
 | What | Where it is read | Instead |
 |---|---|---|
-| **the state of the random numbers.** Whoever has it once knows every later roll of the game | the game itself (header, `rng_seed`); `sim/commands.hpp:415` to `:417`; `app/src/turn_windows.cpp:388`; `save/src/races_screen.cpp:125`; `sim/colony_attack.hpp:41`; `app/src/settings_effects.cpp:102` | a number for show, made from the state by SHA-256: the screens only pick words and places with it. One exception: the film of a ground battle fights the battle again from its number (`colony_attack.hpp:41`), so there the host has to send who hits whom |
+| **the state of the random numbers.** Whoever has it once knows every later roll of the game | the game itself (header, `rng_seed`); `sim/commands.hpp`; `app/src/turn_windows.cpp`; `save/src/races_screen.cpp`; `sim/colony_attack.hpp`; `app/src/settings_effects.cpp` | a number for show, made from the state by SHA-256: the screens only pick words and places with it. One exception: the film of a ground battle fights the battle again from its number (`colony_attack.hpp`), so there the host has to send who hits whom |
 | **the seed of the galaxy** (header, 4 bytes at 264). With it a guest makes the same galaxy at home and sees every planet | saves | blank |
-| the sentence of a refused order: it names values, for example how much an empire dislikes the player (`sim/src/commands_diplomacy.cpp:177`) | log, notices | only the code of the refusal is sent |
+| the sentence of a refused order: it names values, for example how much an empire dislikes the player (`sim/src/commands_diplomacy.cpp`) | log, notices | only the code of the refusal is sent |
 | rests in unused records (`save/links.hpp`) | nobody | only records the player may know are copied, the rest is zero |
 
 ## 3. How it works
@@ -77,7 +77,7 @@ secret. All screens stay as they are, because they still read a game. Scripts of
 **One door.** `issue_command`, taking a seat, ending the turn, taking back, the windows after the turn and the questions of a turn go through one interface with two forms: *here* (what happens today) and *far* (send, wait for the answer).
 The two forms differ in one file, not in the more than 40 places that give orders.
 
-**The turn's questions.** The turn already stops in the middle and waits for an answer (`app/src/turn_run.cpp:343`). For a guest the question goes out as numbers with a fresh copy of the game at that moment, his program shows the window, two numbers
+**The turn's questions.** The turn already stops in the middle and waits for an answer (`app/src/turn_run.cpp`). For a guest the question goes out as numbers with a fresh copy of the game at that moment, his program shows the window, two numbers
 come back. No answer in time = the answer "nothing" that exists (`kNoBattleAnswer`).
 
 **Orders.** First every order is sent and answered at once. When all play at the same time (step 6) the orders are split by the rule of taking back: what can be taken back (building, moving, taxes, research) needs nothing hidden and draws nothing, so the
@@ -104,7 +104,7 @@ Measured before for recordings ([`replay.md`](replay.md)): a whole game of 143 s
 
 ## 4. The list that is compared (S51)
 
-One list for each player, one function that compares two of them and says in words what differs. The same function for mods and campaigns ([campaign plan](https://github.com/kejoat/open-moo2/blob/h-plan-campaign/docs/design/campaign-next.md) 6.6, mods plan section 9, step 11).
+One list for each player, one function that compares two of them and says in words what differs. The same function for mods and campaigns ([campaign plan](campaign-next.md) 6.6, mods plan section 9, step 11).
 
 | Entry | Differs: |
 |---|---|
@@ -128,7 +128,7 @@ Report numbers of #655 (lines 79 to 95 of its result).
 | **86, 91 boarding where nobody arrives: both wait for ever** | the order was not sent because it did nothing, but its answer was waited for | **every order gets an answer, also one that does nothing or is refused; every wait has an end.** Test: each kind of order once without effect |
 | 87 shuttles capture the last ship | both must notice the end at the same point | the host says "over", as an answer like any other |
 | **88 the bonus of a found system is lost** | a mark on the guest's computer never reached the host | "read" is an order (`ReadReport`, arrival) and clears the mark at the host; besides `fix.specials.claimed_system_keeps_planets` is on by default in the Remake. Test: a find by a guest, the next turn, the bonus is there |
-| 89 computer players fight during a human battle | the host answers nobody while it calculates | the turn runs in a thread of its own already, but the window waits for it (`app/src/turn_run.cpp:164`); with step 2 it looks again and again instead, and serves the connection meanwhile. Test: a turn that takes 60 seconds, nobody is thrown out |
+| 89 computer players fight during a human battle | the host answers nobody while it calculates | the turn runs in a thread of its own already, but the window waits for it (`app/src/turn_run.cpp`); with step 2 it looks again and again instead, and serves the connection meanwhile. Test: a turn that takes 60 seconds, nobody is thrown out |
 | 90 right button after loading | state of a menu | is no part of a network message |
 | 92, 93 goodbye, surrender | whether a message comes was not certain | every scene ends with an answer or by time |
 | 94, 95 list of an exchange, page of a list | one list, one page for all | the list is made for each by the host; pages stay with the guest |

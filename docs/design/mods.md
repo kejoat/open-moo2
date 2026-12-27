@@ -1,11 +1,11 @@
 # Mods: what they change, how they are made, found and switched on (issues #158, #160)
 
-Status 2026-12-24: **a plan; no part of a mod system is built.** `src/mods` is an empty layer and the button Mods is dimmed. Everything not marked
+Status 2026-12-27: **a plan; no part of a mod system is built** except step 0. `src/mods` is an empty layer and the button Mods is dimmed. Everything not marked
 "decided" is a proposal until the owner has said yes. **The three questions of this plan are answered** (2026-12-24, Q65 to Q67, section 15); building begins only on
-the owner's word, except step 0 (#936). Basis: ADR [0009](../decisions/0009-mods-and-scripting.md), the answers B1 to B6 in
+the owner's word (step 0, #936, is built). Basis: ADR [0009](../decisions/0009-mods-and-scripting.md), the answers B1 to B6 in
 [`open-decisions.md`](open-decisions.md), and the mod system of OpenA4, which works and may be copied. This page fills the gap between those documents
 and the first line of code; it does not repeat them. The file itself, its number, its folder and the link are planned once for campaigns **and** mods in
-`campaign-next.md` section 6 (issues #287, #464, #465; branch `h-plan-campaign`, not merged when this was written).
+`campaign-next.md` section 6 (issues #287, #464, #465).
 
 Decided and not touched here: S17 (scripts see only what the player may see), S18 (low priority; installable with the common mod managers), S51 (network
 game: the same version, rules and mods), S57 (a campaign's author sets the rules), S58, S61, S63 (files and links, no list, no upload server, no files of others
@@ -36,9 +36,8 @@ In short:
 
 ## 2. Found while reading: what stands between the documents and the code
 
-1. **A save does not insist on its rules.** `rules-hash` is compared only when a replay is opened. A save with other rules, an overlay or a mod loads without a
-   word, plays with the program's rules, and its `mod` lines are gone after the next save. Harmless today, because no such file exists. It must change
-   **before the first public version**, or that version would silently spoil saves made with mods later (step 0).
+1. **A save insists on its rules** (built, #936): an overlay, a mod or another rule set is refused; other tables of the player
+   and unknown switches are said ([`remake-save.md`](remake-save.md) "Other rules").
 2. **The rules are read once, at the start of the program**, for all games. A mod needs rules **per game** (step 2). All uses go through `play_rules(session)`
    and `new_game_rules(session)` ([`rule-options.md`](rule-options.md) "One way to the rules"), so this is one place, not a hundred.
 3. **An overlay replaces a whole table.** Two mods that change two different weapons would shut each other out. So a mod changes **single numbers** (section 5).
@@ -286,7 +285,7 @@ S = up to a day, M = a few days, L = a week or more of agent work. Each one is o
 
 | # | Step | Afterwards | Size | Needs |
 |---|---|---|---|---|
-| 0 (in work, #936) | **A save insists on its rules:** compare `rules-hash` when loading; overlays and mods that this program cannot apply are refused with a sentence; no line is lost | no version we give away spoils a later save | S | nothing; **before the first public version** |
+| 0 (built, #936) | **A save insists on its rules:** compare `rules-hash` when loading; overlays and mods that this program cannot apply are refused with a sentence; no line is lost | no version we give away spoils a later save | S | nothing; **before the first public version** |
 | 1 | **The common file:** archive, limits, head, numbers, folder, taken out of the campaign reader into a layer of its own (`src/package`, below `campaign` and `mods`, which may not use each other) | campaigns and mods as one file | M | is step 8 of `campaign-next.md`; built once, by whoever comes first |
 | 2 | **Numbers:** patch, order, conflicts; rules per game; section `RULE`; start option `--mod`; `openmoo2-tool mod check`, `mod rules` | a mod changes a game, and its save stands alone | M | 0; a folder is enough, so it does not wait for 1 |
 | 3 | **Numbers of strangers:** narrower limits, pairs, limits for the loops of the turn (those of the start of a game: #937), random mods played by the tests | a bad mod is refused or plays, it never stops the program | M to L | 2 |

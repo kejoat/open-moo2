@@ -184,7 +184,7 @@ How `extra` = width - 640 is used:
   industry lost, the mask for morale) or a word of our own in the game's font, English or German.
 - In the colonies list the box with the output pictures grows with the canvas, so many pictures stand less close; the
   map, the empire's figures and RETURN keep their size at the right. The seven sort buttons keep their size and spread
-  over the bar; with 212 columns or more the Remake's three further ones stand in the same row (#436). In the planets list the scroll bar and the whole right panel move.
+  over the bar; with 212 columns or more the Remake's four further ones stand in the same row (#436). In the planets list the scroll bar and the whole right panel move.
 - With a column for the special and the owner, these no longer stand under the planet's name. The overlays L1, L2 and L3
   are not drawn while the same figure has a column.
 - Clicks, carrying colonists, the wheel, keys, help, tooltips and the stars of the small maps use the same layout.
