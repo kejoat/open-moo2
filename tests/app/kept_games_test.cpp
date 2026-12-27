@@ -927,6 +927,7 @@ TEST_CASE("continue: a clock that was ahead once hides no newer save and leaves 
     put_state(g.session, g.root / "RESCUED.omsave", 35150, "a");
     played(g.root / "CLOSED.omsave", -24 * 365);  // the clock was a year ahead
     played(g.root / "RESCUED.omsave", -24 * 30);
+    played(ten, 1);
     const auto before = contents(g.root);
     app::settle_future_times(g.root);
     CHECK(contents(g.root) == before);
