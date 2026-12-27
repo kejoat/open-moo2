@@ -113,9 +113,10 @@ TEST_CASE("large sums: a shortfall of freighters above 16 bits stays a shortfall
     const EconomyRules rules = classic_economy_rules();
     constexpr int kFood = 0xE7, kEats = 0xEF;
     EconomyState s = state_of(true);
-    colonies_of(s, 201, [&s](int c) {
-        s.colonies.w16(c, kFood, c == 0 ? 40000 : 0);
-        s.colonies.w8(c, kEats, c == 0 ? 0 : 200);  // 40,000 wanted
+    // 90 colonies with 400 spare each and 150 that want 240 each: 36,000 either way.
+    colonies_of(s, 240, [&s](int c) {
+        s.colonies.w16(c, kFood, c < 90 ? 400 : 0);
+        s.colonies.w8(c, kEats, c < 90 ? 0 : 240);
     });
     s.players.w16(0, 0x36, 100);
     s.players.w16(0, 0x40, 0);
@@ -164,8 +165,9 @@ TEST_CASE("large sums: a computer empire counts all of its upkeep before it buys
         s.ships = RecordTable(kShipRecord, kMostShipSlots);
         s.num_ships = 0;
         Ai ai(s, er, rules);
+        ai.economy().all_colony_calculations();
         int c = 0;
-        while (s.colonies.i8(c, 0) < 0) {
+        while (s.colonies.i8(c, 0) < 0 || ai.economy().blockaded(c)) {
             ++c;
         }
         const int p = s.colonies.i8(c, 0);
@@ -180,6 +182,11 @@ TEST_CASE("large sums: a computer empire counts all of its upkeep before it buys
             s.players.w32(p, 0x32, 1000);
         }
         const std::uint32_t before = s.players.u32(p, 0x32);
+        ai.economy().all_colony_calculations();
+        s.players.w32(p, 0xB4, upkeep);
+        INFO("colony " << c << " of " << p << ", price " << ai.cost_to_buy(c) << ", blockaded "
+                       << ai.economy().blockaded(c));
+        REQUIRE(ai.cost_to_buy(c) > 0);
         ai.buy_outright(p);
         CHECK((s.players.u32(p, 0x32) == before) == (upkeep != 0));
     }
