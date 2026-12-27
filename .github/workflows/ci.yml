@@ -149,11 +149,13 @@ jobs:
     name: linux (${{ matrix.preset }})
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && fromJSON('["self-hosted","linux","x64","openmoo2"]') || 'ubuntu-24.04' }}
+    # Only the job that holds up the whole run goes to the owner's machine (docs/ci-runners.md, "Which job runs where"): alone it
+    # is much quicker there; before, it waited 20 to 30 minutes for the two gcc jobs, which GitHub's machines do meanwhile.
+    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && matrix.preset == 'linux-clang-sanitize' && fromJSON('["self-hosted","linux","x64","openmoo2"]') || 'ubuntu-24.04' }}
     env:
       VCPKG_DISABLE_METRICS: "1"
       # self-hosted: sccache's local disk cache on the runner instead of the GitHub Actions cache
-      SCCACHE_GHA_ENABLED: ${{ vars.USE_SELF_HOSTED == 'true' && 'false' || 'true' }}
+      SCCACHE_GHA_ENABLED: ${{ vars.USE_SELF_HOSTED == 'true' && matrix.preset == 'linux-clang-sanitize' && 'false' || 'true' }}
       # main fills the cache (build-branch.yml); what the batches wrote would push it out (10 GB for the repository)
       SCCACHE_GHA_RW_MODE: READ_ONLY
       SCCACHE_IDLE_TIMEOUT: "0" # keep the server (and its statistics) alive through the long test step
@@ -164,8 +166,6 @@ jobs:
       matrix:
         # linux-clang-sanitize = ASan + UBSan; linux-gcc-release = the build of the packages (package.yml): with
         # optimisation gcc reports more, and warnings are errors
-        # The longest job first: there are two Linux runners for three jobs, and GitHub hands them out in this order. With
-        # linux-clang-sanitize last it waited 20 of the 47 minutes of a run for a free runner (measured 2026-12-26, #1371).
         preset: [linux-clang-sanitize, linux-gcc-release, linux-gcc-debug]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -231,7 +231,8 @@ jobs:
       OPENMOO2_EMBED_DEBUG_INFO: "1" # /Z7 instead of /Zi: sccache cannot cache a shared PDB
       # The self-hosted Windows VM (18 threads, 32 GB, shared by three runner instances) ran out of compiler heap on
       # the large generated test case files at full parallelism (batches 34 and 36, 2026-12-17).
-      CMAKE_BUILD_PARALLEL_LEVEL: ${{ vars.USE_SELF_HOSTED_WINDOWS == 'true' && '6' || '' }}
+      # 10 since 2026-12-27: one job of ours at a time; the agents' builds use 14 there without trouble.
+      CMAKE_BUILD_PARALLEL_LEVEL: ${{ vars.USE_SELF_HOSTED_WINDOWS == 'true' && '10' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11

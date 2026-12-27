@@ -33,11 +33,22 @@ repository (<https://github.com/kejoat/open-atrain4>), installed on the VMs unde
 - **Game data never runs on the VMs** (owner, 2026-12-13): tests that need the original game run on the owner's PC.
 - The VMs stay until the owner says otherwise. Changes on a VM only when the owner asks; every change is reported.
 
-## Switch on / off
+## Which job runs where
 
-**Now off** (both variables `false` since 2026-12-27, a4 too): CI runs on GitHub-hosted runners, so that the VMs are free for the
-builds of the branches, which stood still during every CI run. All jobs passed there without a filled cache, side by side:
-linux-clang-sanitize 81 min, windows-debug 80, linux-gcc-debug 61, linux-gcc-release 49.
+Owner, 2026-12-27: what holds up a run goes to the owner's machines, everything else to GitHub, so that the machines are free for the
+builds of the branches (they stand still while a CI job runs there).
+
+| Job | Machine | Why |
+|---|---|---|
+| `linux-clang-sanitize` | Linux VM | the slowest: 25 to 43 min there, 81 on GitHub |
+| `windows-debug` | Windows VM | 41 to 50 min there, 80 on GitHub |
+| `linux-gcc-debug`, `linux-gcc-release` | GitHub | 61 and 49 min without a filled compiler cache, beside the two above |
+| light jobs, macOS, packages, branch builds, filling the cache | GitHub | nobody waits for them, or many run side by side |
+
+Times of 2026-12-27; on GitHub without a filled cache. Before, one run took 63 to 83 minutes with all four jobs on the VMs. Look at the
+times again when a job grows: the longest one decides.
+
+## Switch on / off
 
 - **On:** `open-moo2` → Settings → Secrets and variables → Actions → Variables: `USE_SELF_HOSTED` = `true` (set
   2026-12-13).
@@ -58,7 +69,7 @@ game files, the owner's original media folders, `local/`, AI/workflow files, pro
 #1401), and the single required check **`gate (required jobs)`**: it
 passes only if every other job succeeded or was skipped on purpose. Triggers: push to `main` and manual runs only.
 
-Runner switches (repository variables): `USE_SELF_HOSTED=true` puts only the heavy `linux` build on the shared Linux
+Runner switches (repository variables): `USE_SELF_HOSTED=true` puts only `linux-clang-sanitize` on the shared Linux
 runners (the light jobs `changes`, `guard`, `tests`, `format` and `gate` always run on GitHub-hosted `ubuntu-latest`, so they never
 wait behind a C++ build, #60) (image with toolchain, cmake, ninja, sccache); `USE_SELF_HOSTED_WINDOWS=true` puts `windows` on the Windows VM
 (labels `self-hosted,windows,x64,openmoo2`). Unset = GitHub-hosted runners (`ubuntu-24.04` / `windows-latest`). On
