@@ -151,7 +151,6 @@ TEST_CASE("scouts: ships of real games explore (needs MOO2_LBX_DIR)", "[app][sco
     CHECK(sent > 0);
 }
 
-// All ships of a design have one name, and the slot of a lost ship is used again.
 TEST_CASE("scouts: the words name the ships that go and those that do not (#1702)", "[app][scouts]") {
     app::Session session;
     session.language = Language::english;
@@ -170,6 +169,7 @@ TEST_CASE("scouts: the words name the ships that go and those that do not (#1702
           "selbstständig.");
 }
 
+// All ships of a design have one name, and the slot of a lost ship is used again.
 TEST_CASE("scouts: a lost ship is forgotten with the switch off, too (#1469)", "[app][scouts]") {
     auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(), "s.gam");
     REQUIRE(parsed.has_value());
