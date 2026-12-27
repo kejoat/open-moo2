@@ -9,6 +9,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/ui/pointer.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -36,6 +37,7 @@ Expected<std::shared_ptr<const InvaderRoomArt>, std::string> load_invader_room_a
         return fail(!palette ? palette.error() : room.error());
     }
     art->palette = (*palette)->palette;
+    art->pointer_images = pointer_of_picture(assets, kRoomArchive, kEntryPalette);
     for (std::size_t f = 0; f < (*room)->frame_count; ++f) {
         auto frame = assets.sprite(kRoomArchive, kEntryRoom, f);
         if (!frame) {
@@ -137,6 +139,7 @@ void InvaderRoomScreen::draw(Surface& surface) {
     if (!art_) {
         return;
     }
+    surface.set_pointer_images(art_->pointer_images);
     if (art_->palette) {
         surface.apply(*art_->palette);
     }

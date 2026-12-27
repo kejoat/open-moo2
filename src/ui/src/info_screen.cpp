@@ -12,6 +12,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_look.hpp"
+#include "openmoo2/ui/pointer.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -177,21 +178,6 @@ void draw_chart(Surface& surface, const InfoArt& art, const sim::InfoView& view,
     info::print_centred(surface, fonts, small, 120, 324, art.maintenance_label);
     info::print_centred(surface, fonts, info::style(2, view.net_income < 0 ? info::kRed : info::kNormal), 105, 196,
                         art.net_income);
-}
-
-// The original makes a picture of its archive the mouse pointer of this screen.
-std::shared_ptr<const formats::PaletteEntry> pointer_from(const render::Sprite& sprite) {
-    auto out = std::make_shared<formats::PaletteEntry>();
-    constexpr auto kSide = static_cast<std::int32_t>(formats::kCursorSize);
-    const render::Framebuffer8 image = unpacked(sprite);
-    for (auto& cursor : out->cursors) {
-        for (std::int32_t y = 0; y < std::min(image.height(), kSide); ++y) {
-            for (std::int32_t x = 0; x < std::min(image.width(), kSide); ++x) {
-                cursor[static_cast<std::size_t>(y * kSide + x)] = image.at({x, y});
-            }
-        }
-    }
-    return out;
 }
 
 }  // namespace

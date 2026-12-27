@@ -9,6 +9,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/ui/pointer.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -103,6 +104,7 @@ Expected<std::shared_ptr<const NewsArt>, std::string> load_news_art(Assets& asse
         return fail(!palette ? palette.error() : studio.error());
     }
     art->palette = (*palette)->palette;
+    art->pointer_images = pointer_of_picture(assets, kArchive, kEntryPalette);
     for (std::size_t f = 0; f < (*studio)->frame_count; ++f) {
         auto frame = assets.sprite(kArchive, kEntryStudio, f);
         if (!frame) {
@@ -325,6 +327,7 @@ void NewsScreen::draw(Surface& surface) {
     if (!art_) {
         return;
     }
+    surface.set_pointer_images(art_->pointer_images);
     if (art_->palette) {
         surface.apply(*art_->palette);
     }

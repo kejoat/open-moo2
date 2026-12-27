@@ -28,6 +28,7 @@ inline constexpr std::uint8_t kResearchAdvisorColours = 0x10;  // ... and its co
 struct ResearchAdvisorArt {
     render::Framebuffer8 scientist{kScreenSize};   // the whole screen behind the box
     std::vector<formats::PalettePart> palettes{};  // in the order they are applied, before the box's own part
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the mouse pointer in these colours
 };
 // The scientist of the picture set `race` (player byte +0x25). Errors name the archive, the entry and the problem.
 [[nodiscard]] Expected<std::shared_ptr<const ResearchAdvisorArt>, std::string> load_research_scientist(Assets& assets,

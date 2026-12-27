@@ -24,6 +24,33 @@ Code: `src/ui/pointer.*`, `ui::Screen::pointer_cursor`, app main loop. Format of
   remake draws it on the presented canvas after the screen picture, so `--snap` stays pointer-free.
 - Start position (static): the centre of the screen, (320, 240).
 
+## The pictures of each screen
+
+*Read* 2026-12-27 (every call of `palette_load` and of 0x12E1E0, 1.31 English) and *verified* the same day for the screens marked "live": the 576
+bytes at `mouse_cursor_images` in the running game were compared with the player's files (#1752).
+
+| Screen | Pictures of the pointer |
+|---|---|
+| galaxy map and the boxes over it (live) | palette 0 |
+| colony screen, build screen, colonies list (live), landing | palette 1 |
+| battle | palette 3 |
+| ship design | palette 4 (number 1 as in palette 0) |
+| main menu, load screen | palette 5 |
+| planets list (live) | palette 6 |
+| fleets (live), leaders (live) | palette 8 (number 1 as in palette 0) |
+| new game, race selection | palette 9 |
+| hot seat and the screens of a game with several people | palette 11 |
+| score, hall of fame | palette 12 |
+
+Eight screens have a picture of 24 x 24 of their own, the one that also carries the screen's colours; 0x12E1E0 writes it over number 1 of the palette's
+pictures: race relations `RACES.LBX` 4 (live), information `INFO.LBX` 1 (live), council `COUNCIL.LBX` 0, news `EVENTS.LBX` 0, the room of the invaders
+`ANTAROOM.LBX` 0, laboratory `SCIENCE.LBX` 0, the choice of a research field before the scientist `TECHSEL.LBX` 13, audience `DIPLOMAT.LBX` 0 to 12 by race. The pointer
+in recorded pictures of the news, the laboratory and that choice equals them in every pixel (*verified* 2026-12-27; council, room and audience are *read*). The race report loads nothing and keeps the pointer of the race
+relations. In all of them it is the same steel blue pointer; that of the hall of fame differs most.
+
+The remake: `ui::pointer_of_palette` and `ui::pointer_of_picture`. A screen that sets its palette also has to set these pictures, or those of the
+screen before are drawn in its colours.
+
 ## Which image where: the mouse-field tables
 
 A screen registers a **table of mouse fields** with a routine that takes (table pointer, record count); all screens

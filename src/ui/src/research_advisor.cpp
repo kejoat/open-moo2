@@ -6,6 +6,7 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/research_screen.hpp"
 
 namespace openmoo2::ui {
@@ -34,12 +35,15 @@ Expected<std::shared_ptr<const ResearchAdvisorArt>, std::string> load_research_s
             art->palettes.push_back(*picture->palette);
         }
     }
+    constexpr std::size_t kPointerEntry = 13;
+    art->pointer_images = pointer_of_picture(assets, "TECHSEL.LBX", kPointerEntry);
     return std::shared_ptr<const ResearchAdvisorArt>{std::move(art)};
 }
 
 // Draws the scientist and blanks the right half for the lists.
 void draw_research_scientist(Surface& surface, const ResearchAdvisorArt& art) {
     surface.pixels() = art.scientist;
+    surface.set_pointer_images(art.pointer_images);
     for (const formats::PalettePart& part : art.palettes) {
         surface.apply(part);
     }

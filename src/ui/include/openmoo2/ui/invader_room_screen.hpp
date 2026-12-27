@@ -25,7 +25,8 @@ namespace openmoo2::ui {
 
 // The pictures of the invader's room.
 struct InvaderRoomArt {
-    std::optional<formats::PalettePart> palette{};  // ANTAROOM.LBX 0
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the mouse pointer in this screen's colours
+    std::optional<formats::PalettePart> palette{};                  // ANTAROOM.LBX 0
     // ANTAROOM.LBX 1: every frame is drawn over the picture so far; after the last one the frames from `loop` on
     // repeat.
     std::vector<std::shared_ptr<const render::Sprite>> frames{};

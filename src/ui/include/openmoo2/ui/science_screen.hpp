@@ -36,8 +36,9 @@ struct ScienceApp {
 
 // Pictures and texts of the research scene.
 struct ScienceArt {
-    std::optional<formats::PalettePart> scientist_palette{};  // SR_R<race>_SC.LBX 0: colours 0..148
-    std::optional<formats::PalettePart> palette{};            // SCIENCE.LBX 0: colours 192..255
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the mouse pointer in this screen's colours
+    std::optional<formats::PalettePart> scientist_palette{};        // SR_R<race>_SC.LBX 0: colours 0..148
+    std::optional<formats::PalettePart> palette{};                  // SCIENCE.LBX 0: colours 192..255
     SpriteFrames scientist{};  // every frame is drawn over the ones before; after the last the first one clears all
     SpriteFrames room{};       // SCIENCE.LBX 2: the gas in the tube (every frame whole, translucent)
     SpriteFrames monitor{};    // SCIENCE.LBX 1: opens with the frames before `monitor_loop`, then repeats the others
