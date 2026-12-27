@@ -45,9 +45,12 @@ struct ModFile {
     std::filesystem::path path{};
     std::string name{};  // of the file, for a mod without a title
     mods::ReadMod read{};
-    std::string sha256{};                      // of the file, also of one with a mistake; empty = a folder
-    std::vector<std::string> passed_over{};    // names in a folder that are no files of a mod
-    bool wanted = false;                       // the player has switched it on, also when it cannot be read now
+    std::string sha256{};                    // of the file, also of one with a mistake; empty = a folder
+    std::vector<std::string> passed_over{};  // names in a folder that are no files of a mod
+    bool folder = false;
+    bool wanted = false;     // the player has switched it on, also when it cannot be read now
+    std::string known_as{};  // the remembered id of a folder whose mod.json cannot be read
+    [[nodiscard]] const std::string& id() const noexcept { return read.head.id.empty() ? known_as : read.head.id; }
     [[nodiscard]] std::string digits() const;  // as in ModWish
 };
 
