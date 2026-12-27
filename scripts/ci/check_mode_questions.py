@@ -59,7 +59,7 @@ FIELD_READ = {
     ("src/app.cpp", "make_sidecar"): (2, "writes the mode into the save"),
     ("src/app.cpp", "run_once"): (2, "takes over the mode of the start parameter"),
     ("src/app.cpp", "calculate_mended"): (1, "a loaded game is put right by its own rules"),
-    ("src/app.cpp", "open_galaxy_map"): (5, "takes a save of the original over into the Remake, makes its tables longer"),
+    ("src/app.cpp", "open_galaxy_map"): (6, "takes a save of the original over into the Remake, puts a game of the Remake right"),
     ("src/new_game.cpp", "start_new_game"): (1, "writes the mode into the save"),
     ("src/save_slots.cpp", "RunningGame"): (4, "puts the game back when a load has failed"),
 }
