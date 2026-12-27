@@ -63,6 +63,9 @@ struct OldCopy {
 [[nodiscard]] Expected<OldCopy, std::string> keep_old_copy(const std::filesystem::path& file,
                                                            std::span<const std::uint8_t> bytes);
 
+// The same for a file that is too large to be read: it is given that name. The new name, or the error text.
+[[nodiscard]] Expected<std::filesystem::path, std::string> set_aside(const std::filesystem::path& file);
+
 // replace_file by the rule above. `known`: what the writer read there and understood; nullopt = nothing, e.g. a damaged
 // file. When the file holds anything else now, a copy is kept first. `patience`: for reading and for replacing.
 [[nodiscard]] std::optional<FileProblem> replace_known_file(const std::filesystem::path& file,

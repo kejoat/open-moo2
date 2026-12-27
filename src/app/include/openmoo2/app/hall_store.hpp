@@ -26,6 +26,7 @@ struct LoadedHall {
     std::optional<std::vector<std::uint8_t>> known{};  // the file's bytes, when they were understood
     bool unread = false;                               // the file is there, but another program holds it
     std::filesystem::path held{};                      // which one: the Remake's own, or HOF.M2 while it is copied
+    std::filesystem::path damaged{};                   // the file that is there and is no table; the same two
 };
 
 // A score for the table, as HallOfFame::insert takes it.

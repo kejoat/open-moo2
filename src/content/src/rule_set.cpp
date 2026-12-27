@@ -44,7 +44,7 @@ Expected<std::vector<RuleFile>, std::string> read_folder(const std::filesystem::
     }
     std::vector<RuleFile> out;
     for (const auto& f : files) {
-        const auto text = read_file_text(f, kMostRuleBytes);
+        const auto text = read_file_text(f, kMostRuleBytes, kPatience);  // without them the program does not start
         if (!text) {
             return Unexpected{to_utf8(f) + ": " + text.error().text()};
         }
@@ -65,7 +65,7 @@ bool shipped_rule_set(const std::filesystem::path& root, std::string_view base) 
     std::error_code ec;
     Sha256 sha;
     for (const std::filesystem::path& file : rule_files(root / std::string(base), ec)) {
-        const auto content = read_file_text(file, kMostRuleBytes);
+        const auto content = read_file_text(file, kMostRuleBytes, kPatience);
         std::string text = to_utf8(file.filename()) + "\n" + (content ? *content : std::string{});
         std::erase(text, '\r');
         sha.update(text);

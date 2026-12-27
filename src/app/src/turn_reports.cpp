@@ -593,8 +593,7 @@ ui::Transition next_turn_summary(Session& session) {
             OPENMOO2_LOG_DEBUG("app", "turn summary: colony {} opened", colonies[row]);
             auto screen = open_colony_screen(session, static_cast<std::uint16_t>(colonies[row]));
             if (!screen) {
-                OPENMOO2_LOG_WARN("app", "{}", screen.error());
-                return ui::Transition::stay();
+                return cannot_open(session, screen.error());
             }
             return ui::Transition::push(std::move(*screen));
         }));

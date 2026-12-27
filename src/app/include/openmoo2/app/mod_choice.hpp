@@ -50,6 +50,9 @@ struct ModFile {
     bool folder = false;
     bool wanted = false;     // the player has switched it on, also when it cannot be read now
     std::string known_as{};  // the remembered id of a folder whose mod.json cannot be read
+    // No file, but a remembered mod that was not found while something in the folder could not be read: these digits.
+    // It keeps its place and its switch, for nobody knows that it is gone.
+    std::string missed{};
     [[nodiscard]] const std::string& id() const noexcept { return read.head.id.empty() ? known_as : read.head.id; }
     [[nodiscard]] std::string digits() const;  // as in ModWish
 };
@@ -57,10 +60,12 @@ struct ModFile {
 // What is there, in the order of the list, and what of it counts.
 struct ModShelf {
     std::filesystem::path folder{};
+    package::Said not_all{};  // why not everything in it was seen; empty = it was
     std::vector<ModFile> files{};
     bool fixed = false;                     // chosen with --mod for this run
     std::vector<bool> on{};                 // by file: switched on, and it can be read
-    std::vector<ModWish> gone{};            // switched on, but not in the folder any more, or changed; not told yet
+    std::vector<ModWish> gone{};            // switched on, but not in the folder any more; not told yet
+    std::vector<ModWish> changed{};         // switched on, but the folder has another file of it: told until he decides
     std::vector<std::size_t> order{};       // files that count for a new game, the first one first
     std::vector<package::Said> left_out{};  // by file: why it does not count although it is on
     std::vector<mods::Contest> contests{};  // places are those in `files`

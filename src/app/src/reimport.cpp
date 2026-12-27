@@ -7,6 +7,7 @@
 #include <string_view>
 #include <utility>
 
+#include "game_inputs.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/first_start.hpp"
 #include "openmoo2/app/import_screen.hpp"
@@ -142,8 +143,7 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
     auto art = ui::load_confirm_box_art(*session.assets);
     auto fonts = session.assets->fonts();
     if (!art || !fonts) {
-        OPENMOO2_LOG_WARN("app", "question about another copy of the game: {}", !art ? art.error() : fonts.error());
-        return ui::Transition::stay();
+        return cannot_open(session, !art ? art.error() : fonts.error());
     }
     FlowConfig config;
     config.data_dir = first_start_data_dir(options);

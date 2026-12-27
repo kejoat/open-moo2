@@ -47,6 +47,9 @@ enum class DataStop : std::uint8_t { turn, order, question, start, end };
 // Puts the notice for the player into the session (Session::data_notice) when the error is about a file of the data.
 // True = it was about such a file.
 bool tell_data_stop(Session& session, DataStop what, std::string_view error);
+// A screen or a box that a click or a key asked for cannot be opened: the log says why, and in the Remake the player
+// reads which file of the data it needed. Else the button would seem dead. The screen in front stays.
+ui::Transition cannot_open(Session& session, std::string_view error);
 // The notice after a turn that did not happen, whatever the reason.
 void tell_turn_failed(Session& session, std::string_view error);
 // Something failed after a turn that has happened (a file that cannot be written): the player reads it among the

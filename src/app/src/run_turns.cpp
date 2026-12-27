@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "game_inputs.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/data_names.hpp"
@@ -280,8 +281,7 @@ ui::Transition open_message_log(Session& session, ui::GalaxyMapScreen& map) {
     }
     auto art = ui::load_metal_art(*session.assets);
     if (!art) {
-        OPENMOO2_LOG_WARN("app", "message log: {}", art.error());
-        return ui::Transition::stay();
+        return cannot_open(session, art.error());
     }
     auto jump = [&session, &map](const TurnEvent& event) { return jump_to_place(session, map, event); };
     auto changed = [&session](std::uint8_t mask) { session.log_filter = mask; };

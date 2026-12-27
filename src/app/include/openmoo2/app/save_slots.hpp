@@ -123,6 +123,9 @@ struct SaveList {
 // cannot be made either: a stick or a network drive that is not connected. Empty = there is nothing to say; a folder
 // that only waits for the first save is made then, with all steps to it. UTF-8, in the player's language.
 [[nodiscard]] std::string lost_save_folder_text(const std::filesystem::path& folder, Language language);
+// The same for any folder of the saves that is there and does not say what is in it: the lists would be empty without a
+// word.
+[[nodiscard]] std::string unread_save_folder_text(const std::filesystem::path& folder, Language language);
 // The folders that may hold saves of the original game: the data folder when it is an installed game, else the folder
 // the data was imported from. Never written to.
 [[nodiscard]] std::vector<std::filesystem::path> original_save_folders(const std::filesystem::path& data_dir);

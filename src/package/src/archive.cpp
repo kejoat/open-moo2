@@ -66,6 +66,20 @@ Unexpected<Problem> refuse(std::string file, std::string en, std::string de) {
                        log::untrusted(en));
     return Unexpected<Problem>{{.file = std::move(file), .text = {std::move(en), std::move(de)}}};
 }
+// A file or folder that is there and cannot be read now, or one that is no such file.
+Unexpected<Problem> not_read(std::string file, const ReadError& error) {
+    const bool held = error.why == ReadError::Why::unreadable;
+    auto out = refuse(
+        std::move(file), held ? "the file cannot be read now" : "the file cannot be read: " + error.text(),
+        held ? "die Datei lässt sich gerade nicht lesen" : "die Datei lässt sich nicht lesen: " + error.text_de());
+    out.error.held = held;
+    return out;
+}
+Unexpected<Problem> folder_not_read(std::string folder) {
+    auto out = refuse(std::move(folder), "the folder cannot be read now", "der Ordner lässt sich gerade nicht lesen");
+    out.error.held = true;
+    return out;
+}
 Unexpected<Problem> unreadable(const formats::DiscError& error) {
     return refuse({}, std::format("the archive cannot be read: {}", shown(error.message)),
                   std::format("das Archiv ist nicht lesbar: {}", shown(error.message)));
@@ -130,6 +144,7 @@ struct Listed {
     std::vector<PackedFile> files{};
     std::vector<std::string> others{};
     std::size_t looked_at = 0;
+    std::optional<Problem> fault{};  // a folder or a file that is there and cannot be looked at
 };
 // One level deep, or two where the format has it.
 void list_folder(const Format& format, const fs::path& folder, const std::string& inside, int levels, Listed& out) {
@@ -146,7 +161,11 @@ void list_folder(const Format& format, const fs::path& folder, const std::string
         } else if (kind == fs::file_type::regular && place_of(format, name) != nullptr) {
             std::error_code size_error;
             const std::uintmax_t size = it->file_size(size_error);
-            out.files.push_back({.name = name, .size = size_error ? kMostPackageBytes : std::uint64_t{size}});
+            if (size_error) {
+                out.fault = not_read(name, ReadError{}).error;
+                return;
+            }
+            out.files.push_back({.name = name, .size = std::uint64_t{size}});
         } else if (!name.substr(inside.size()).starts_with('.') && out.others.size() < kMostPassedOver) {
             // Names with a dot in front belong to the system or to other programs (.git).
             // A name with signs that are no letters; Linux hands out its bytes.
@@ -156,6 +175,12 @@ void list_folder(const Format& format, const fs::path& folder, const std::string
                                                                              ? std::string{}
                                                                              : std::string{kLink}));
         }
+        if (out.fault) {
+            return;
+        }
+    }
+    if (ec) {  // else the numbers in it would be left out without a word
+        out.fault = folder_not_read(inside).error;
     }
 }
 
@@ -256,8 +281,7 @@ Expected<std::shared_ptr<const Archive>, Problem> Archive::open(const Format& fo
     if (!fs::is_directory(path, ec)) {
         auto bytes = openmoo2::read_file_bytes(path, kMostPackageBytes, kPatience);
         if (!bytes) {
-            return refuse({}, std::format("the file cannot be read: {}", bytes.error().text()),
-                          std::format("die Datei lässt sich nicht lesen: {}", bytes.error().text()));
+            return not_read({}, bytes.error());
         }
         return read_bytes(format, std::move(*bytes), path_to_text(path.filename()));
     }
@@ -265,6 +289,9 @@ Expected<std::shared_ptr<const Archive>, Problem> Archive::open(const Format& fo
     out->folder_ = path;
     Listed listed;
     list_folder(format, path, {}, 2, listed);
+    if (listed.fault) {
+        return Unexpected<Problem>{std::move(*listed.fault)};
+    }
     out->files_ = std::move(listed.files);
     out->passed_over_ = std::move(listed.others);
     std::ranges::sort(out->passed_over_);
@@ -301,8 +328,7 @@ Expected<std::string, Problem> Archive::read(std::string_view name) const {
     }
     auto text = openmoo2::read_file_text(folder_ / path_from_text(known->name), known->size, kPatience);
     if (!text) {
-        return refuse(known->name, std::format("the file cannot be read: {}", text.error().text()),
-                      std::format("die Datei lässt sich nicht lesen: {}", text.error().text()));
+        return not_read(known->name, text.error());
     }
     return std::move(*text);
 }
