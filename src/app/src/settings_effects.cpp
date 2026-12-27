@@ -13,6 +13,7 @@
 #include "battle_questions.hpp"
 #include "job_memory.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colonies_list.hpp"
@@ -40,23 +41,28 @@ UndoHistory::Again mark_again(Change change) {
     };
 }
 
-// Changes the running game outside a command: a mark of the screens, nothing a rule reads. `change` is kept for later:
-// it must own what it uses.
+// Changes the running game outside a command: a mark of the screens, nothing a rule reads and no playing (note_look).
+// `change` is kept for later: it must own what it uses.
 template <typename Change>
 auto mark(Session& session, Change change) {
     session.undo.observe(session);
     const std::shared_ptr<const save::SaveFile> before = session.save;
+    const bool look = only_looked(session);
     auto next = std::make_shared<save::SaveFile>(*session.save);
+    const auto store = [&] {
+        session.save = std::move(next);
+        keep_jobs(session, before);
+        session.undo.absorb(session, mark_again(change));
+        if (look) {
+            note_look(session);
+        }
+    };
     if constexpr (std::is_void_v<decltype(change(*next))>) {
         change(*next);
-        session.save = std::move(next);
-        keep_jobs(session, before);
-        session.undo.absorb(session, mark_again(change));
+        store();
     } else {
         auto result = change(*next);
-        session.save = std::move(next);
-        keep_jobs(session, before);
-        session.undo.absorb(session, mark_again(change));
+        store();
         return result;
     }
 }

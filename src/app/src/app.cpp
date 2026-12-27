@@ -89,6 +89,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/edition.hpp"
 #include "openmoo2/content/error.hpp"
+#include "openmoo2/content/first_start.hpp"
 #include "openmoo2/content/new_game_data.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/warnings.hpp"
@@ -211,8 +212,14 @@ public:
     }
 };
 
-// Instead of the main menu when the data cannot give one (#1442): why, in the program's own letters, because the
-// letters of the game may be what is missing. Any click, Enter and Escape end the program.
+// Whether the data are a game that lacks files nobody can play without. The import screen says so for the player's own
+// folder; one that was named on the command line never opens it (#1685).
+bool lacks_needed_files(const Session& session) {
+    return session.files && content::data_state(session.files->dir(), false) == content::DataState::incomplete;
+}
+
+// Instead of the main menu when the data cannot give one, or no game behind it (#1442, #1685): why, in the program's
+// own letters, because the letters of the game may be what is missing. Any click, Enter and Escape end the program.
 class NoMenuScreen final : public ui::Screen {
 public:
     NoMenuScreen(std::string text, Language language) : text_(std::move(text)), language_(language) {}
@@ -1793,6 +1800,17 @@ bool has_new_ships(const sim::TurnState& state, sim::PlayerId empire) {
     }
     return false;
 }
+
+// An order that is no playing: a visit of the leaders without a step (what leaving that screen works out anew is not
+// the player's doing), or one after which the game is the same to the byte.
+bool changes_nothing(const save::SaveFile& before, const save::SaveFile& after, const sim::Command& command) {
+    if (const auto* visit = std::get_if<sim::LeaderOrders>(&command.order); visit != nullptr && visit->steps.empty()) {
+        return true;
+    }
+    const auto one = save::serialize_save(before, "before the order");
+    const auto two = save::serialize_save(after, "after the order");
+    return one && two && *one == *two;
+}
 }  // namespace
 
 sim::CommandResult issue_command(Session& session, const sim::Command& command) {
@@ -1863,6 +1881,7 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
         return failed(err->message);
     }
     session.replay.catch_up(session);
+    const bool look = only_looked(session) && changes_nothing(*session.save, *next, command);
     session.save = std::move(next);
     remember_jobs(session, session.save, state->economy_shell.job_memory);
     ++session.revision;
@@ -1874,6 +1893,9 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
         session.new_ships_unread.leaving = new_ships_leaving(session.viewer, ships_before, state->ships);
     }
     std::ranges::move(save::journal_lines(state->stardate, text), std::back_inserter(session.journal));
+    if (look) {
+        note_look(session);
+    }
     session.undo.ordered(command, state->rng.seed() != generator);
     if (!rules->small.fix_job_memory) {
         session.replay.jobs(session, jobs_before, fresh_jobs, state->economy_shell.job_memory);
@@ -5176,7 +5198,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         // Without a save the program opens the main menu of the player's data; without data, the test picture.
         session.menu_opening = plays_menu_opening(options);
         auto menu = open_main_menu(options, session);
-        if (menu) {
+        if (menu && lacks_needed_files(session)) {
+            base = std::make_unique<NoMenuScreen>(
+                needed_files_text(content::needed_files_missing(*session.files), session.language, false),
+                session.language);
+        } else if (menu) {
             base = std::move(*menu);
             if (options.campaigns) {
                 auto list = open_campaign_list(options, session);
@@ -5425,7 +5451,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         // A game that goes, but not everywhere: said once at every start, until a complete copy is imported (#1442).
         const auto late = content::late_files_missing(
             [&session](std::string_view name) { return session.files->file_path(name).has_value(); });
-        if (!late.empty() && (late.size() < content::kLateFileCount || !run_by_machine(options))) {
+        if (lacks_needed_files(session)) {  // a save or a campaign was named: it begins as far as it can
+            session.data_notice = render::utf8_to_font_text(
+                needed_files_text(content::needed_files_missing(*session.files), session.language, true));
+        } else if (!late.empty() && (late.size() < content::kLateFileCount || !run_by_machine(options))) {
             session.data_notice = render::utf8_to_font_text(late_files_text(late, session.language));
         }
     }
