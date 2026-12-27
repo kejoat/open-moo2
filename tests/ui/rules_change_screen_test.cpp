@@ -364,9 +364,13 @@ TEST_CASE("rules change: the texts fit the windows in both languages (needs MOO2
         ui::RulesScreen first(*art, rule_option_registry(), RuleMode::remake, {}, nullptr, language);
         first.set_preset(RulePreset::recommended);
         first.offer_galaxy_settings(room, 0);
+        // Two mods with long names above them.
+        const std::string mods = std::string(60, 'm') + " 1.0.0, " + std::string(60, 'n') + " 1.0.0";
+        reading.set_mods(mods);
+        first.set_mods(mods);
         for (const ui::RulesScreen* const with_notes : {&reading, &first}) {
             const std::vector<std::string> notes = with_notes->side_notes();
-            CHECK(notes.size() == 2);
+            CHECK(notes.size() == 3);
             std::int32_t y = 232;
             for (const std::string& note : notes) {
                 for (const std::string& part : painter.wrap(text, note, kNotesWidth)) {
