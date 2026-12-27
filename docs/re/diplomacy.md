@@ -31,7 +31,7 @@ empire. Names are ours; offsets are record offsets and the arrays are indexed by
 | +0x65F / +0x66F / +0x67F | s16 | `event_amount`, `event_x2`, `event_x1` | the strongest event of the turn (amount = signed change; 10000 = a message-only record); the two extras are arguments of the message |
 | +0x68F, +0x69F, +0x6AF, +0x6BF | s16 each | `relation[0..3]` | four feeling components (see 2.2); +0x6BF is the "fear/threat" side |
 | +0x6CF, +0x6DF | u8 | | last refused-proposal kind, last reason code (7 = trade treaty ended, 8 = research treaty ended, or the old treaty number) |
-| +0x6D7 | **i8** | `reputation` | grows by treaty-breaking rules below; enters every answer score |
+| +0x6D7 | **i8** | `reputation` | what `a` holds against `b` (or for him): raised by `break_treaty`, lowered by the ends of trade, research and tribute, by nothing else; enters every answer of `a` (section 4 "Whose opinion") |
 | +0x6E7 | u8 | | kind of the last gift from that empire: the gift routine (0x53723) writes it into the record of the empire that **gets** the gift, at the index of the giver (*verified* with the arguments of its four calls, 2026-12-24, #831); tested by the answer routine (6.9) |
 | +0x6EF / +0x6FF | s16 | `given_value` / `taken_value` | value exchanged in gifts and trades; reset by war and peace |
 | +0x70F, +0x717 | u8 | | `+0x717` = turns of the current war (stops at 250); +0x70F cleared by war and peace |
@@ -126,8 +126,16 @@ chance `sum % 100` percent). Meaning: at the high levels a human who signs many 
   `a`'s reputation about `b` **+20 / +40 / +40** for a non-aggression pact / alliance / peace (x 3 when `a` has personality 4); every third empire with contact to either side
   and the other empire itself lose 10 `opinion` of `a` (20 for personality 4); the end of an alliance also **raises** `attitude_target` of both by the same amount (+40, +120 for
   personality 4), because the original subtracts a negative number. Only -100 is a limit and the value is a signed byte: from 88 on (from 8 on with personality 4) it runs over
-  into the negative and is cut to -100 when it lands below that. (Until 2026-12-27 this said "lowers", #1558; the model and our program had it right.)
+  into the negative and is cut to -100 when it lands below that. (Until 2026-12-27 this said "lowers", #1558; the model and our program had it right.) That only the lower limit is there says
+  that a penalty was meant. That it was meant for the other record is a *hypothesis*: the factor 3 for character 4, who cannot stand broken treaties, fits only the one who was left. Repair: `fix.diplomacy.treaty_end_penalty` (#1568), on in the Remake.
   treaty and pact links cleared; all four components of both sides -200.
+- **Whose opinion (*verified (oracle)*: writers and readers are ported and equal with other values in both directions).** Every reader of +0x6D7 takes it from the record of the one who **judges**, about the one who is judged:
+  the answers to proposals (0x53146, 0x5272D), the treaties of computer pairs (0x2552D), the reaction to a deed, the war talk, the wishes (0x501CA), the vote in the council (0x16021), and the estimate of what somebody would give (0x26BBD).
+  `break_treaty(a, b)` writes it into the record of `a`, who breaks, about `b`. So 1.31 makes the breaker like the one he left better, and the one who was left holds nothing against him there. A person's record is read only where a computer
+  empire guesses what he would give, so for a person who breaks a treaty this value does nothing; what he feels is `attitude_target`, which is copied to both sides, as the attitude itself is one value for a pair (section 3.1 d).
+- **Who counts as the breaker:** the first argument. The original also puts the **person** there when a computer empire ends the treaty or declares war because of something he did: the reaction to a deed (0x4F0DC, kinds 1 to 9; 0x4F59B), the answer to a demand (0x539D9), the
+  reaction to an ended agreement (0x533F4), the statements 0x30 to 0x33, 0x39 and 0x3A when they are heard, a refused request (0x1AA0E). With kinds 10 and 11 (he has attacked) he really is the one.
+- **Nothing makes +0x6D7 good again:** no gift (0x53723 changes the attitude and its target only), no new treaty, no turn step; it is 0 at the start of a game. In 1.31 only a broken treaty raises it.
 - **`end_trade` 519AC, `end_research` 5175B** (flag set and the other side not at war): code 7 / 8 recorded; reputation -5 (-15 for personality 4) and, for
   each other empire, -5; attitude -(rnd(20) + rnd(20)) and `attitude_target` -rnd(20) on both sides. **`end_tribute` 51C02**: reputation -10
   (-20), attitude -(rnd(50) + rnd(50)).

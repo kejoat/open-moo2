@@ -52,7 +52,7 @@ int Diplomacy::break_reaction(int kind, int human, int ai) {
         case 1:
         case 2:
             if (angry) {
-                declare_war(human, ai);
+                declare_war(human, ai, EndedBy::second);
             }
             set8(human, 0x727, ai, 1);
             set8(ai, 0x727, human, 1);
@@ -60,12 +60,12 @@ int Diplomacy::break_reaction(int kind, int human, int ai) {
         case 7:
         case 8:
             if (angry && (u8(ai, kTreaty, human) == 1 || u8(ai, kTreaty, human) == 2)) {
-                break_treaty(human, ai);
+                break_treaty(human, ai, EndedBy::second);
             }
             return kind == 7 ? 0x9C : 0x9E;
         default:
             if (angry) {
-                declare_war(human, ai);
+                declare_war(human, ai, EndedBy::second);
             }
             return 0xAB + fourth;
     }
@@ -175,7 +175,7 @@ DemandAnswer Diplomacy::demand_answer(int h, int a, int kind, int third, I star_
             return;
         }
         out.message = 0xA5;
-        declare_war(h, a);
+        declare_war(h, a, EndedBy::second);
     };
     if (pact) {
         if (s < -100 || temper(a, h) == 6) {
@@ -184,7 +184,7 @@ DemandAnswer Diplomacy::demand_answer(int h, int a, int kind, int third, I star_
             set8(h, kRefusals, a, u8(h, kRefusals, a) + 1);
             set8(a, kRefusals, h, u8(a, kRefusals, h) + 1);
             out.message = 0xA6;
-            break_treaty(h, a);
+            break_treaty(h, a, EndedBy::second);
             end_research(h, a);
             end_trade(h, a);
         } else if (s < -25) {
