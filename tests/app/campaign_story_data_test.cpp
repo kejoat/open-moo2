@@ -13,6 +13,7 @@
 
 #include "../test_tmp.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/campaign_editor.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/campaign/package.hpp"
@@ -20,6 +21,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/ui/choice_box.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/titled_box.hpp"
 
@@ -295,4 +297,96 @@ TEST_CASE("campaign story: Escape at a choice asks before the campaign is left (
     }
     CHECK(p.top() == "main-menu");
     CHECK_FALSE(p.session.campaign);
+}
+
+namespace {
+
+// The question that lies over the choice.
+std::string question_of(Program& p) {
+    const auto* box = dynamic_cast<const ui::ConfirmBoxScreen*>(p.stack.top());
+    INFO("on top: " << p.top());
+    REQUIRE(box != nullptr);
+    return box->text();
+}
+
+}  // namespace
+
+TEST_CASE("campaign story: whoever leaves at a choice keeps the map that was won (needs MOO2_LBX_DIR)",
+          "[app][campaign][saves][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path saves = test::unique_root("campaign-story-kept") / "saves";
+    Program p{dir, saves, Language::english};
+    p.start(sample());
+    CHECK_FALSE(p.read());
+    p.end_map("won", true);
+    REQUIRE(p.read());
+    CHECK_FALSE(fs::exists(saves / "SAVE10.omsave"));
+    p.press(ui::Key::escape);
+    CHECK(question_of(p).find("is saved") != std::string::npos);
+    p.press(ui::Key::character, 'y');
+    REQUIRE(p.top() == "main-menu");
+    REQUIRE(fs::exists(saves / "SAVE10.omsave"));
+    Program other{dir, saves, Language::english};
+    auto map = app::load_into_session(other.options, other.session, saves / "SAVE10.omsave");
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map.has_value());
+    other.stack.reset(std::move(*map));
+    REQUIRE(other.read());
+    CHECK(other.choice().options()[1].open);  // the chest of the map that was won
+}
+
+TEST_CASE(
+    "campaign story: the question at a choice says what is saved, and a test goes back to its editor (needs "
+    "MOO2_LBX_DIR)",
+    "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    // The sample, beginning with its choice.
+    auto files = campaign::read_folder(fs::path(OPENMOO2_SOURCE_DIR) / "docs/design/campaign-format/three-endings");
+    REQUIRE(files.has_value());
+    for (auto& [name, text] : files->files) {
+        if (const std::size_t at = text.find("\"start\": \"letter\""); at != std::string::npos) {
+            text.replace(at, 17, "\"start\": \"crossing\"");
+        }
+    }
+    const auto opened = campaign::open_package(std::move(*files));
+    REQUIRE(opened.has_value());
+    const fs::path saves = test::unique_root("campaign-story-words") / "saves";
+    {
+        Program p{dir, saves, Language::english};
+        p.start(*opened);
+        REQUIRE(p.top() == "choice-box");
+        p.press(ui::Key::escape);
+        CHECK(question_of(p).find("before the first map") != std::string::npos);
+    }
+    {
+        auto never = std::make_shared<campaign::Package>(**opened);
+        never->campaign.saving = campaign::Saving::never;
+        Program p{dir, saves, Language::english};
+        p.start(never);
+        p.press(ui::Key::escape);
+        CHECK(question_of(p).find("Nothing is saved.") != std::string::npos);
+    }
+    // A test of the editor, while the campaign of a game that was left for a new one is still there.
+    Program p{dir, saves, Language::english};
+    p.start(sample());
+    CHECK_FALSE(p.read());
+    const auto old = p.session.campaign;
+    REQUIRE(old);
+    p.start(*opened);
+    CHECK_FALSE(p.session.campaign);
+    bool back = false;
+    p.session.editor_test = std::make_shared<const app::EditorTest>(app::EditorTest{.campaign = "another", .back = [&] {
+                                                                                        back = true;
+                                                                                        return p.session.main_menu();
+                                                                                    }});
+    p.press(ui::Key::escape);
+    CHECK(question_of(p).find("back to the editor") != std::string::npos);
+    p.press(ui::Key::character, 'y');
+    CHECK(back);
 }

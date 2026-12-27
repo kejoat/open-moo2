@@ -69,6 +69,35 @@ void play(const campaign::Campaign& c, const campaign::Station& station, std::sp
     }
 }
 
+// What the list of the campaigns, a start and a load do with the files: every check of the texts and the names in them.
+// Each text names a place and an empire of the first map, so the way of the names through the chart is gone, too.
+void open_all(const campaign::Campaign& c, std::string_view json) {
+    std::string names, words;
+    for (const campaign::Station& s : c.stations) {
+        for (const campaign::Place& p : s.map.places) {
+            names = names.empty() ? "{place:" + p.id + "}" : names;
+        }
+    }
+    for (const campaign::TextUse& use : campaign::used_texts(c)) {
+        words += (words.empty() ? "{\"" : ",\"") + use.key + "\":\"" + names + " {empire:x}\"";
+    }
+    words += words.empty() ? "{}" : "}";
+    for (const auto from : {campaign::FilesFrom::author, campaign::FilesFrom::save}) {
+        campaign::PackageFiles files;
+        files.files.emplace_back("campaign.json", std::string{json});
+        for (const std::string& language : c.languages) {
+            if (const std::string name = campaign::text_file_name(language); !name.empty()) {
+                files.files.emplace_back(name, words);
+            }
+        }
+        (void)campaign::open_package(std::move(files), from);
+    }
+    (void)campaign::set_by_the_way(c);
+    for (const campaign::Station& s : c.stations) {
+        (void)campaign::first_maps(c, s.id);
+    }
+}
+
 // Goes through the story with random choices and results of the maps, to an ending: it never stops on the way, and
 // after every station the run is one a save gives back. `c` is settled; `package` has the campaign of the file.
 void tell(const campaign::Package& package, const campaign::Campaign& c, campaign::Run run,
@@ -183,7 +212,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     }
     const campaign::ReadResult read = campaign::read_campaign(text);
     if (read.campaign.has_value() && size > 0) {
-        (void)campaign::used_texts(*read.campaign);
+        open_all(*read.campaign, text);
         play_all(*read.campaign, bytes);
         if (!read.campaign->unsettled) {
             campaign::Package package;
