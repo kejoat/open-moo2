@@ -21,6 +21,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/wide_save.hpp"
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/events.hpp"
 #include "openmoo2/sim/galaxy_rules.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 
@@ -563,6 +564,12 @@ private:
             }
             return map_size(s);
         }
+        if (tag == "WIDE") {
+            if (auto e = once(s, seen_wide_)) {
+                return e;
+            }
+            return wide_numbers(s);
+        }
         if (tag == "CAMP") {
             if (auto e = once(s, seen_camp_)) {
                 return e;
@@ -848,6 +855,32 @@ private:
             return missing_key(s, missing->key);
         }
         out_.map_size = out;
+        return std::nullopt;
+    }
+
+    // WIDE: one line for each kind of number, so far only `supernova`. A later kind is refused as the section was.
+    std::optional<RemakeError> wide_numbers(const Section& s) {
+        Pairs pairs;
+        if (auto e = lines(s, pairs)) {
+            return e;
+        }
+        RemakeSave::WideNumbers out;
+        bool seen = false;
+        for (const auto& [key, value] : pairs) {
+            if (key != "supernova") {
+                return bad_key(s, key, value, "unknown key; update OpenMOO2");
+            }
+            if (auto e = twice(s, key, seen)) {
+                return e;
+            }
+            if (!parse_number(value, out.supernova)) {
+                return bad_key(s, key, value, "not a number 0..4294967295");
+            }
+        }
+        if (!seen) {
+            return missing_key(s, "supernova");
+        }
+        out_.wide_numbers = out;
         return std::nullopt;
     }
 
@@ -1181,7 +1214,7 @@ private:
     bool seen_meta_ = false, seen_game_ = false, seen_rand_ = false, seen_jrnl_ = false, seen_mlog_ = false,
          seen_bwai_ = false, seen_note_ = false, seen_xplr_ = false, seen_rply_ = false, seen_turn_ = false,
          seen_rule_ = false, seen_wind_ = false, seen_gone_ = false, seen_emps_ = false, seen_room_ = false,
-         seen_size_ = false, seen_camp_ = false, seen_misn_ = false, seen_cdef_ = false;
+         seen_size_ = false, seen_wide_ = false, seen_camp_ = false, seen_misn_ = false, seen_cdef_ = false;
 };
 
 // ---- writing ----
@@ -1587,6 +1620,9 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
                   std::format("width {}\nheight {}\nscale {}\n", save.map_size->width, save.map_size->height,
                               save.map_size->scale));
     }
+    if (save.wide_numbers) {
+        w.section(out, "WIDE", std::format("supernova {}\n", save.wide_numbers->supernova));
+    }
     if (!save.rule_changes.empty()) {
         std::string text;
         for (const std::string& line : save.rule_changes.lines()) {
@@ -1706,6 +1742,25 @@ static void keep_sidecar_lines(const Sidecar& settings, RemakeMeta& meta, std::s
     }
 }
 
+namespace {
+
+// The slot of the supernova in the tail of a save, and what it needs when that is more than the original's field holds
+// (sim::work_left); nullopt for every other game.
+constexpr std::size_t kSupernovaSlot = kEventOffset - kTailOffset + kEventSize * sim::kSupernova;
+constexpr std::size_t kSlotState = 1, kSlotFirst = 5, kSlotSecond = 7;
+std::optional<std::uint32_t> supernova_work(const SaveFile& save) {
+    if (save.tail.size() < kSupernovaSlot + kEventSize || save.tail[kSupernovaSlot + kSlotState] == 0) {
+        return std::nullopt;
+    }
+    const int second = get16(save.tail, kSupernovaSlot + kSlotSecond);
+    if (!sim::long_work(second)) {
+        return std::nullopt;
+    }
+    return static_cast<std::uint32_t>(sim::work_left(get16(save.tail, kSupernovaSlot + kSlotFirst), second));
+}
+
+}  // namespace
+
 Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const std::optional<Sidecar>& settings,
                                                      std::string_view origin, std::string_view origin_sha256,
                                                      std::string_view name) {
@@ -1798,6 +1853,9 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
     if (const auto g = read_galaxy_block(save, name);
         g && !sim::fits_earlier_limits(g->galaxy_width, g->galaxy_height, g->whole_galaxy_scale)) {
         out.map_size = {.width = g->galaxy_width, .height = g->galaxy_height, .scale = g->whole_galaxy_scale};
+    }
+    if (const auto work = supernova_work(save)) {
+        out.wide_numbers = {.supernova = *work};
     }
     OPENMOO2_LOG_DEBUG("save", "{}: {} bytes of the original layout taken over, origin {}, rule set {}, sidecar {}",
                        log::untrusted(name), b.size(), log::untrusted(out.meta.origin),
@@ -1944,6 +2002,19 @@ Expected<SaveFile, RemakeError> to_save_file(const RemakeSave& save, std::string
                                      save.map_size->width, save.map_size->height, save.map_size->scale, g->galaxy_width,
                                      g->galaxy_height, g->whole_galaxy_scale));
         }
+    }
+    // The section WIDE and the slot say the same. Without the section the slot has no such mark: what looks like one is
+    // the second value of the original, which nobody reads.
+    const auto work = supernova_work(*parsed);
+    if (save.wide_numbers && work != save.wide_numbers->supernova) {
+        return unfit(std::format("section WIDE says {} for the supernova, its slot says {}",
+                                 save.wide_numbers->supernova, work.value_or(0)));
+    }
+    if (work && !save.wide_numbers) {
+        put16(parsed->tail, kSupernovaSlot + kSlotSecond, 0);
+    } else if (work && !larger) {  // the original counts on from the most its field holds
+        put16(parsed->tail, kSupernovaSlot + kSlotFirst, 0x7FFF);
+        put16(parsed->tail, kSupernovaSlot + kSlotSecond, 0x7FFF);
     }
     OPENMOO2_LOG_DEBUG("save", "{}: {} bytes of the {} layout built from the Remake save", log::untrusted(name),
                        b.size(), larger ? "game's" : "original's");

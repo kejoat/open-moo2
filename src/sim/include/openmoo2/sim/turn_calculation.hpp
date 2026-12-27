@@ -31,10 +31,14 @@
 //     truce that a campaign keeps does not run out (#1721), the exchange list of an audience counts the leaders from
 //     its opening on (#1719), whom the end of trade, research, a tribute or a treaty counts against (#1759: under the
 //     switch fix.diplomacy.treaty_end_penalty, which older recordings may hold)
+// 10  2026-12-27, numbers of a long or large game (#1777): the work left at a supernova is counted in full (#1791), the
+//     hits of biological weapons stop at 32,767 (#1790), a computer empire counts up to 255 transports, colony ships and
+//     missing freighters (#1792), a repeatable field stops at level 255 (#1794), the council keeps its 25 turns after
+//     turn 32,742 (#1795)
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 8;
+inline constexpr std::uint32_t kTurnCalculation = 10;
 
 }  // namespace openmoo2::sim

@@ -592,6 +592,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "way round. Nothing travels during a disturbance, and at any other time comets come from turn 200 on.",
      "1.31: Kometen kommen nur, während der Hyperraum gestört ist, also fast nie, und frühe Monster auch. Behoben: "
      "umgekehrt. Während der Störung reist nichts, und sonst kommen Kometen ab Spielzug 200."},
+    {"fix.events.large_empires", F, false, true, "Large empires are not spared", "Große Reiche werden nicht verschont",
+     "1.31: disasters and the invaders are to hit large empires most. But an empire with 256 more people than the "
+     "smallest one is never drawn, and with somewhat more it is drawn far too seldom. Good events pass the smallest "
+     "empire by in the same way. Fix: the larger the lead, the greater the chance.",
+     "1.31: Unglücke und Invasoren sollen vor allem große Reiche treffen. Doch ein Reich mit 256 Einwohnern mehr als "
+     "das "
+     "kleinste wird nie gezogen, eines mit etwas mehr viel zu selten. Gute Ereignisse gehen genauso am kleinsten Reich "
+     "vorbei. Behoben: Je größer der Vorsprung, desto größer die Chance."},
     {"fix.events.monster_end_told", F, false, true, "News of the hydra's end", "Meldung vom Ende der Hydra",
      "1.31: five kinds of monsters can roam the galaxy. The news tells when the hydra comes and when it attacks, but "
      "by a slip never that it was destroyed or has left, although the texts are there. Fix: the news tells it.",

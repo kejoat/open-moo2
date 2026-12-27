@@ -45,7 +45,7 @@ notes. Without changed numbers everything is the same object as before.
 ## The registry
 
 Ids use `[a-z0-9_-]` words. Why each repair exists, what is right, its default and its history stand in the register of
-all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 239 entries today,
+all bug fixes ([`fix-register.md`](fix-register.md)); this file says how the switches work in the code. 240 entries today,
 sorted by id in `src/sim/src/rule_options.cpp` (map generator options below included). **A switch without any effect on
 a game is not offered** (#239): ten entries for places no state of a game reaches, or that the remake does not show, were
 taken out ([`../re/original-bugs.md`](../re/original-bugs.md) 2.4 says why); a remembered choice drops them. `fix.events.arrival_without_zoom` repairs something only
@@ -476,7 +476,7 @@ game is offered first; in a running game it shows that game's rules (`RulesUse`,
 
 Remake only, status 2026-12-26. In Classic and in campaigns a game keeps the rules it was begun with: the file of a campaign names them, and each new map takes them from there.
 
-**The marks** (`sim::RunningMark`, `src/sim/src/running_rules.cpp`): each switch is `open` (it can be switched both ways, 165 today) or locked with one of three reasons:
+**The marks** (`sim::RunningMark`, `src/sim/src/running_rules.cpp`): each switch is `open` (it can be switched both ways, 166 today) or locked with one of three reasons:
 `game_made` (it counts only while a game is made, 59), `does_not_fit` (what the game has already would not fit the other rule, 4), `no_effect` (it changes nothing in the Remake, 11).
 A switch without a mark is locked, and `tests/sim/running_rules_test.cpp` fails for it. Before a switch is marked open, somebody has read every place that asks it: what does it store in the game or in the
 program's memory, does anything count from an earlier moment, is something written by one rule and read by the other, what do computer players in the middle of a plan do, what do a save and a recording say?
@@ -510,6 +510,21 @@ new when the save's newest switch is older, unless the player had begun with "No
 **The proof with real games:** `openmoo2_tests "[.running-rules]"` with `MOO2_LBX_DIR` and `MOO2_SAVE_DIR`: every open switch by itself, all at once and "None", each in a game of the player's own. 25 turns with it the
 other way, 25 turns back; after each change the game is saved and loaded by a second program, and both play the next turn alike; no record names one that is not there; at the end the recording is played from
 its beginning. `OPENMOO2_RUNNING_RULES_PART=3/8` plays the third of eight parts, so that eight programs share the work. One that fails there is locked.
+
+## Numbers without a switch (#1777)
+
+Some numbers of the original have 8 or 16 bits and begin again at 0, or below it, in a game that is long or large enough. In the Remake they do not: `sim::use_whole_numbers` sets a mark in the
+rules, `app::RulesOfGame` calls it for every game of the Remake and never for Classic. There is no switch, because nobody would want the other way and an ordinary game never comes there.
+
+| Number | Classic, as the original | Remake |
+|---|---|---|
+| research a star about to explode still needs | 16 bits with a sign: saved at once from about 2,500 points a turn on | in full (`sim::work_left`), saved with the section `WIDE` ([`remake-save.md`](remake-save.md)) |
+| biological hits of one bombing | 16 bits with a sign | stops at 32,767, far more than a colony has people |
+| transports, colony ships, missing freighters in the plan of a computer empire | begin again after 255 | stop at 255, above every limit the plan has for them |
+| level of a repeatable field | begins again after 255 | stops at 255; the field can be researched on at that price |
+| turn of the next council | below zero from turn 32,743 on: a council every turn | worked out from the same 16 bits (`Council::next_meeting`) |
+
+A planet above number 255 is another matter: there the tables are longer, see [`large-galaxies.md`](large-galaxies.md). Tests: `tests/sim/whole_numbers_test.cpp`.
 
 ## Implemented fixes (#194)
 
@@ -562,6 +577,7 @@ builds the rules of a game ("One way to the rules" above); the tables and the ru
 | `fix.events.no_research_field` | kinds 3 and 18 (0x2230A, 0x206A2) do not ask whether the victim has a research field: with field 0 the news name the start of the tree, kind 18 empties the points and gains nothing | both are thrown away like a kind without a target, and another one is drawn; an empire whose choice after a finished field waits is hit as before, for kind 18 gives it the rest of that field. Not recommended in Classic: it changes play | original-bugs R140 |
 | `fix.events.pirate_loot` | the loot of kind 15 is a signed word and its product 32 bits | the slot's third value holds the high word (`loot_of`), the news name it. Recommended | original-bugs 144 |
 | `fix.events.supernova_no_research` | kind 24 needs turns x research of the star, 0 without research, and 0 left counts as solved | the research counts as at least 5 (`kLeastResearch`). Not recommended: it changes play | original-bugs 145 |
+| `fix.events.large_empires` | the square of an empire's lead, its weight in the draw of a victim for events and invaders, has 16 bits: a lead of 256 weighs nothing | the whole square (`sim::lead_weight`). As long as every lead is below 256 the draws are the same. Who counts less than the empire that is left out (a person on the two easiest levels, for the invaders) keeps the original's weight. Not recommended in Classic: it changes play | original-bugs R180 |
 | `fix.events.finished_stays_finished` | the 1-in-20 roll of kinds 2 and 16 writes "running" over "over" | only while the event runs; the draw stays. Recommended | original-bugs 146 |
 | `fix.events.flux_test` | kind 2 is thrown away unless slot 9 runs; kinds 19 to 23 may come before their turn while it runs (0x2230A) | both are thrown away while it runs, the monsters also before their turn. Not recommended: it changes play | original-bugs 147 |
 | `fix.events.monster_news` | the slot written by the battles is ended or changed by the event step of the same turn, before the news; result 0 of a battle writes nothing | `Events::monster_slot` keeps an attack until the news told it; the last value of the slot marks it. Each story more draws the number of its opening line, as every story does. Recommended | original-bugs 148 |

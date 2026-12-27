@@ -1,7 +1,7 @@
 # How turns are calculated (#1102, src/sim/include/openmoo2/sim/turn_calculation.hpp, docs/design/replay.md).
 # Written by openmoo2_tests "[.write-turn-calculation]", read by tests/app/same_game_test.cpp. Three made-up
 # games of 50 turns: the options they were begun with, their beginnings, and a check number after every tenth turn.
-number 8
+number 10
 rules b2052e7528bd2e65784e1a8bd25ed4353ae23f0f9b8e3d29cea4e24f15482b4a
 recommended fix.ai.character_picks
 recommended fix.ai.colony_worth_flags
@@ -78,6 +78,7 @@ recommended fix.economy.scrap_count
 recommended fix.events.diplomatic_events
 recommended fix.events.finished_stays_finished
 recommended fix.events.flux_test
+recommended fix.events.large_empires
 recommended fix.events.monster_end_told
 recommended fix.events.monster_news
 recommended fix.events.no_research_field
@@ -244,6 +245,7 @@ none -fix.economy.scrap_count
 none -fix.events.diplomatic_events
 none -fix.events.finished_stays_finished
 none -fix.events.flux_test
+none -fix.events.large_empires
 none -fix.events.monster_end_told
 none -fix.events.monster_news
 none -fix.events.no_research_field

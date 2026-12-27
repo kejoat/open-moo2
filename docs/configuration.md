@@ -360,6 +360,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.events.diplomatic_events: Diplomatic events change relations
 ##  * fix.events.finished_stays_finished: What is over stays over
 ##    fix.events.flux_test: Comets really come
+##    fix.events.large_empires: Large empires are not spared
 ##    fix.events.monster_end_told: News of the hydra's end
 ##  - fix.events.monster_leaves_once: Monsters stay and wander on
 ##  * fix.events.monster_news: Every deed of a monster is told

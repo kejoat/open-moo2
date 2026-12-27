@@ -103,6 +103,7 @@ constexpr auto kMarks = std::to_array<Marked>({
     {"fix.events.diplomatic_events", M::open},
     {"fix.events.finished_stays_finished", M::open},
     {"fix.events.flux_test", M::open},
+    {"fix.events.large_empires", M::open},
     {"fix.events.monster_end_told", M::open},
     {"fix.events.monster_leaves_once", M::open},
     {"fix.events.monster_news", M::open},

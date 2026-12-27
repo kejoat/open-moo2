@@ -293,7 +293,8 @@ void collect_turn_reports(Session& session, sim::TurnState& state, std::span<con
     const bool broadcast = session.options.event_news;
     const bool drawn = broadcast || (session.game_is_remake() && !session.news_drawn_as_shown);
     const bool every_end = rule_option_on(session, "fix.events.monster_end_told");
-    std::vector<sim::NewsItem> items = sim::collect_news(state.events, state.planets, state.rng, drawn, every_end);
+    std::vector<sim::NewsItem> items =
+        sim::collect_news(state.events, state.planets, state.rng, drawn, every_end, session.program_is_remake());
     if (session.program_is_remake()) {  // tells more, draws nothing
         sim::add_empire_ends(items, ended, drawn);
     }

@@ -1490,7 +1490,8 @@ std::pair<int, int> TacticalBattle::planet_damage(int dmg, int mods, int wflags)
             return {0, 0};
         }
         s_.bio_flag = 1;
-        s_.bio_count = s16(s_.bio_count + 1);
+        // 32,767 hits are far more than a colony has people; one more is below zero in the original (#1790).
+        s_.bio_count = r_.whole_numbers ? std::min(s_.bio_count + 1, 0x7FFF) : s16(s_.bio_count + 1);
         if (s_.effects != 0 && s16(s_.combat.colony_slot) != -1) {
             (void)strike_colony(0, 1);
         }

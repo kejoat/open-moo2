@@ -167,6 +167,13 @@ struct RemakeSave {
         friend bool operator==(const MapSize&, const MapSize&) = default;
     };
     std::optional<MapSize> map_size{};
+    // `WIDE`: numbers above what the original's fields hold (#1777). The records say them as well; the section is there
+    // because a program from before it would read them wrong and has to refuse the game.
+    struct WideNumbers {
+        std::uint32_t supernova = 0;  // research a star about to explode still needs (sim::work_left, #1791)
+        friend bool operator==(const WideNumbers&, const WideNumbers&) = default;
+    };
+    std::optional<WideNumbers> wide_numbers{};
     // `RULE`: the numbers of the rule tables this game has changed (docs/design/mods.md section 7), empty = none. A
     // program that does not know the section refuses the save: it would play the game by other rules.
     RuleChangeLines rule_changes{};
