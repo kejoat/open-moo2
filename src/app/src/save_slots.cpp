@@ -184,7 +184,9 @@ struct RunningGame {
           new_ships(s.new_ships_unread),
           remembered_jobs(s.remembered_jobs),
           windows_held(s.windows_held),
-          shown_star(s.shown_star) {}
+          shown_star(s.shown_star),
+          colony_scroll(s.colony_scroll),
+          design_memory(s.design_memory) {}
     void restore(Session& s) && {
         s.save = std::move(save);
         s.save_name = std::move(save_name);
@@ -235,6 +237,8 @@ struct RunningGame {
         s.remembered_jobs = remembered_jobs;
         s.windows_held = windows_held;
         s.shown_star = shown_star;
+        s.colony_scroll = std::move(colony_scroll);
+        s.design_memory = std::move(design_memory);
     }
 
     decltype(Session::save) save;
@@ -286,6 +290,8 @@ struct RunningGame {
     decltype(Session::remembered_jobs) remembered_jobs;
     bool windows_held;
     decltype(Session::shown_star) shown_star;
+    decltype(Session::colony_scroll) colony_scroll;
+    decltype(Session::design_memory) design_memory;
 };
 
 // Creates the folder of a save; an error text when the program cannot or must not write there.
