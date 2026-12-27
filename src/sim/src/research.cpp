@@ -356,7 +356,38 @@ bool Research::gain_app(int player, int a) {
     return true;
 }
 
+bool Research::drop_excluded(int player) {
+    for (int f = 1; f < kUnreachableField; ++f) {
+        if (!gives_one_by_one(player, f) || field_state(player, f) == 3) {
+            continue;
+        }
+        bool dropped = false;
+        for (const std::int32_t a : r_.field_apps[static_cast<std::size_t>(f)]) {
+            if (a <= 0 || app_state(player, a) != 1 || !race_excludes(player, a)) {
+                continue;
+            }
+            OPENMOO2_LOG_DEBUG("sim", "empire {}: its race has no use for technology {} of field {}", player, a, f);
+            set_u8(player, kOffAppState + a, 0);
+            dropped = true;
+            if (u8(player, kOffTarget) == f && u8(player, kOffTargetApp) == a) {
+                set_u8(player, kOffTarget, 0);
+                set_u8(player, kOffTargetApp, 0);
+            }
+        }
+        if (dropped && u8(player, kOffRandomResearch) != 0) {
+            reveal_app(player, f);
+        }
+        if (dropped && field_state(player, f) == 2 && !advance_chain(player, f, 1)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool Research::complete_field(int player, int f, int every_in) {
+    if (r_.repeat_each_tech && f <= 0) {
+        return true;  // the breakthrough of this turn left no target: nothing to finish
+    }
     OPENMOO2_LOG_DEBUG("sim", "empire {} completes field {}", player, f);
     if (f >= kFirstRepeatField) {
         set_u8(player, kOffHyper + f, (u8(player, kOffHyper + f) + 1) & 0xFF);
@@ -394,10 +425,14 @@ bool Research::complete_field(int player, int f, int every_in) {
 }
 
 std::optional<bool> Research::check_breakthrough(int player) {
+    const bool had_target = u8(player, kOffTarget) != 0;
+    if (r_.repeat_each_tech && !drop_excluded(player)) {
+        return std::nullopt;
+    }
     const int tgt = u8(player, kOffTarget);
     if (tgt == 0) {
         // 1.31 loses the points of such a turn: the first of a new game, which asks for a field only after it.
-        if (r_.fix_first_turn_points && research_total(player) > 0) {
+        if ((r_.fix_first_turn_points || had_target) && research_total(player) > 0) {
             s_.players.w32(player, kOffAcc,
                            s32(static_cast<std::int64_t>(accumulated(player)) + research_total(player)));
         }

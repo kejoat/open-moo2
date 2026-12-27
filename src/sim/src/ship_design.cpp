@@ -12,6 +12,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/loop_guard.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/research_view.hpp"
 #include "ship_design_internal.hpp"
 
 namespace openmoo2::sim {
@@ -92,7 +93,7 @@ std::int64_t ShipDesign::mini_level(int p, int tech) const {
             return n;
         }
         if (nxt < 0x4B) {
-            if (s_.players.u8(p, kPlFieldState + nxt) != 3) {
+            if (!field_counts(s_.players, p, nxt, r_.field_apps[static_cast<std::size_t>(nxt)], r_.one_by_one)) {
                 return n;
             }
             ++n;
