@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 
 #include "openmoo2/audio/game_audio.hpp"
@@ -28,7 +29,8 @@ public:
     // Volumes in percent, applied to the running sinks.
     void set_volumes(int music_percent, int effects_percent);
 
-    // audio::AudioBackend: one music track and four effect channels.
+    // audio::AudioBackend: one music track and four effect channels. As in the original a running track goes down first
+    // and only then the next one comes up (docs/re/game-audio.md "How the music fades", #1674); nothing waits for it.
     bool start_music(audio::TrackId track, bool loop) override;
     void stop_music() override;
     [[nodiscard]] bool music_playing() const override;
@@ -39,6 +41,8 @@ public:
 
     // Whether an effect of this entry still sounds on a channel; never with silent sinks.
     [[nodiscard]] bool effect_playing(std::uint8_t entry) const;
+    // How loud the music is now, in percent: below the player's volume while it fades. 0 = none.
+    [[nodiscard]] int music_level() const noexcept { return active_ ? level_ : 0; }
 
 private:
     // A sink for one channel.
@@ -59,7 +63,26 @@ private:
     std::array<Playing, kEffectChannels> playing_{};
     std::uint64_t effects_started_ = 0;
 
-    // The running track: a view into the archive kept by files_.
+    // A track: a view into the archive kept by files_.
+    struct Track {
+        audio::TrackId id = 0;
+        std::span<const std::uint8_t> samples{};
+        audio::PcmFormat format{};
+        bool loop = false;
+    };
+    [[nodiscard]] std::optional<Track> find_track(audio::TrackId track, bool loop) const;
+    bool open_track(const Track& track);  // begins it in silence, it comes up from there
+    void close_music();
+    void feed();
+    void fade_music();  // one screen tick of a running fade
+
+    int music_percent_ = 100;  // the player's volume
+    int level_ = 0;            // that of the track now
+    int fade_step_ = 0;        // percent at every pass: below 0 on the way down, 0 = no fade
+    std::int64_t fade_clock_ = 0;
+    std::optional<Track> next_{};  // begins when the running one is silent
+
+    // The running track.
     std::span<const std::uint8_t> samples_{};
     audio::PcmFormat format_{};
     bool active_ = false;
