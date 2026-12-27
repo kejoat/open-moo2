@@ -1,6 +1,6 @@
 # Kept games: what stands in the way of a save
 
-Status 2026-12-26 (#556, #990, #1113, #1114, #1122). One rule and one mechanism for everything the program would write over (`app/kept_games.*`). It takes the
+Status 2026-12-27 (#556, #990, #1113, #1114, #1122, #1575). One rule and one mechanism for everything the program would write over (`app/kept_games.*`). It takes the
 place of the single `.backup` beside each slot (#556) and of the file `LATER` (#1122, never released). What another program holds:
 [`held-files.md`](held-files.md). The slots themselves: [`save-games.md`](save-games.md).
 
@@ -15,11 +15,26 @@ zehn Partien; kommt noch eine dazu, wird die am längsten nicht gespielte zu ein
 What a **way** is: a player lost a war at turn 200, went back to 150 on purpose and is at 190 on a better way. These are two ways that part at 150, and both ends stay. A look at
 the old save of turn 100 is no way of its own, for 100 lies on the way to 200.
 
-**The orders tell it, not the clock.** Every save of this program holds all orders of its game with their dates (the journal, [`commands.md`](commands.md)): in the
+## On the way
+
+The only place that says when a state X lies on the way to a state Y of the same game, so that X may go without a copy (`on_the_way` in `kept_games.cpp`).
+
+**1. Both are of one playing of a map.** An ordinary game has only one. In a campaign it means: the same station, reached with the same results and the same variables (so the same
+way through the chart), and the same attempt. Else **neither** lies on the way to the other, however far it is:
+- the last state of a map, when the next map has begun: he may want to end that map better;
+- a map on another branch, also when both branches have the same number of maps behind them, and the same map reached with other points (#1575);
+- an older attempt at the map. That one may have been lost, but its number does not tell it: he can load a save of the first attempt after the second one has begun and play it on for 90 turns.
+
+**2. The orders tell the rest, not the clock.** Every save of this program holds all orders of its game with their dates (the journal, [`commands.md`](commands.md)): in the
 `.omsave`, in the companion file of a `.GAM`, in both modes, and whether or not games are recorded. State X lies on the way to state Y when
 - the orders of X are the beginning of the orders of Y,
-- the next order of Y is not older than the date of X (else a way with few orders of its own would look like the beginning of another one), and
+- the next order of Y is not older than the date of X (else a way with few orders of its own would look like the beginning of another one) and is no change of the rules (#1094), and
 - Y is at least as far.
+
+**3. Without orders** (a save of the original, a journal that lost its oldest orders, which begins at about a megabyte) only the date and the time are left, and they cannot tell two
+ways apart. Then every date is a way of its own, and of the running game a file is kept when it is further, or not older than the state that was loaded.
+
+A state that is on the way to nothing is the **end of a way**. It goes only by the limits: more than five ways of its game, or an eleventh game (then it becomes a backup).
 
 Date and time of the files cannot tell it: who opens the lost war once more and ends one turn has a state that is later *and* further than the game he plays. On paper, in a
 model of an invented player's months, the real game was lost in 37 of 100 months with "the furthest and the latest state stay" and in 3 by the orders; only the comparison counts,
@@ -33,7 +48,7 @@ Before the program writes over a save it looks at what stands there. S is the sa
 |---|---|---|
 | R, and lies on the way to what is written | nothing to keep | the same |
 | R, on another way, or further | kept | written over, as the original |
-| R on another map of the campaign | kept: the last state of a map is a way of its own and one of the five (above that the furthest map stays, and of the earlier ones the one with the fewest turns goes first), for he may want to end that map better | there is no campaign |
+| R on another map, branch or attempt of the campaign | kept: it is a way of its own ("On the way") | there is no campaign |
 | **another game** | kept; when it lies on the way to a kept state of its game, it gets a backup beside the file (`.backup`), as since #556 | the same |
 | another game nobody has played yet (no name, first date: the save Classic makes with every new game, #990) | nothing to keep | the same |
 | a game that is over for every person in it | nothing to keep | the same |
@@ -52,10 +67,6 @@ state goes first. Where the orders are not whole, two states with other rules ar
 
 **The orders do not tell how a battle was fought.** Who loads the state before a battle and fights it once more has two ways with the same orders until he gives the next
 one. Until then the one written last stands for both. From the next order on they are two ways.
-
-**Without orders** (a save of the original, a journal that lost its oldest orders, which begins at about a megabyte) only the date and the time are left, and they cannot tell two
-ways apart. Then every date is a way of its own, and of the running game a file is kept when it is further, or not older than the state that was loaded. A new attempt at the
-same map of a campaign goes before an older one that got as far.
 
 **Leaving after a mere look writes nothing** (Remake). When nothing was played or ordered since a save was loaded and its file still holds the same bytes, leaving through the menu or by
 closing the window leaves slot 10 alone (`nothing_played`): everything a save holds is compared with what was loaded, so orders, notes on the map, build lists, exploring ships, names
@@ -76,7 +87,8 @@ original file. The number says nothing, it is only a free place; one where a fol
 
 - **The same game is kept already:** of the kept states and the one that comes, those go that lie on the way to another one; of equal ones the one written last stays.
   One goes only for a state that stays itself, so a mix of saves with and without orders never takes the last one of a way.
-- **More than five ways** (`kStatesOfGame`): the one goes with which the least is lost beside the others and the running game: first the maps it is ahead of them in a campaign, then the
+- **More than five ways** (`kStatesOfGame`): in a campaign an attempt goes first that a later attempt at the same map got as far as, so losing a map again and again takes no
+  place from the end of an earlier map. Else the one goes with which the least is lost beside the others and the running game: first the maps it is ahead of them in a campaign, then the
   turns since their ways parted. It is counted anew after each. The one written last stays when it is worth at least four turns; less than that is what a quick load leaves.
 - **Example.** Lost at 200, now at 190. He loads 150, saves with F5, plays to 152, loads the F5 state again and plays to 153: 200, 190, 152 and 153 are four ways. A game played straight on has one; who tries things out has four or five after a month.
 - **Ten games are kept and an eleventh comes:** first a game in its **first ten turns** makes room, else the game that was **not played for the longest time**, with all its
@@ -164,7 +176,7 @@ state of the same game** lies among the kept games, the saves of every turn, in 
 >
 > "Du warst in dieser Partie schon weiter: Sternzeit 3520.0, gespielt am 24.12. um 22:10. Dein letzter Spielstand: Sternzeit 3510.0. Mit dem späteren weiterspielen?"
 
-(In a campaign: "map 3, stardate 3500.5", for a later map begins with the first date again.) YES loads the later one, NO or Escape the last save. After a NO the program asks no more
+(In a campaign: "map 3, stardate 3500.5", for a later map begins with the first date again; and "on another way through the campaign" when the state stands on another branch, where the same number is another map, #1577.) YES loads the later one, NO or Escape the last save. After a NO the program asks no more
 for this game about anything that was written up to the time of that state, however far it is; but it remembers that only **when he has really played on** (the next turn has ended). One
 such mark for each game: the start of a hash of the game and the time of the file, not its name (`game_declined_states` in `[remembered]`, ten at most). A further state that was written later is a new
 question. Classic asks nothing, its log says it.
@@ -200,7 +212,8 @@ Classic with and without kept games.
 |---|---|
 | the end of every way stays | looks at 100, 50, 103 and 20 beside the 200; tries from old saves, a sixth way, the one written last with two turns; two ways that parted late and two too many; a way that is played on |
 | the real game stays | a dead end at 200 with the save of every turn and the game at 190; the lost war opened again and played on for a turn; an evening with quick save and quick load |
-| campaign | the last state of a map; a new attempt; the third map at turn 5 beside five tries on the first one |
+| campaign | the last state of a map; an older attempt; the third map at turn 5 beside five tries on the first one; two branches with the same number of maps, reached with other points or variables; eight lost attempts beside the end of the first map |
+| nothing beyond the limit | four players of a campaign with branches and two other games, 45 steps each (ten with 70 steps on 2026-12-27): play, order, load any file, end a map, try again, change the game, write into three slots. After every writing each state that was in a file is still there or was passed on the way to one that is, found by going back turn by turn; else its game has all five places taken, one of them as far (`tests/app/kept_ways_test.cpp`) |
 | without orders | a cut journal: older and newer than the state that was loaded; a file with a time in the future |
 | a look writes nothing | load and leave by the menu and by the window, both modes; the file gone meanwhile; one order given |
 | two ways in turn | 120 kept, 80 in slot 10: load 120, leave: 80 is kept; load 80, leave: 120 is there; 70 of the same way in another file goes, whatever its time |

@@ -288,8 +288,8 @@ TEST_CASE("kept games: in a campaign the last state of a map stays, and maps cou
     make_way(1, 1, 35001);  // the first save of the second map
     CHECK(kept_dates(g.root) == Dates{35060});
     put(ten, 1, 1, 35040, "a", 40);
-    make_way(1, 2, 35001);  // a new attempt of the same map writes over the lost one, as before
-    CHECK(kept_dates(g.root) == Dates{35060});
+    make_way(1, 2, 35001);  // a new attempt at the map: nobody knows that the older one was lost (#1575)
+    CHECK(kept_dates(g.root) == Dates{35040, 35060});
     // The third map at turn 5, and tries on the first one: these go first, although they are longer.
     put(ten, 2, 1, 35005, "a", 30);
     int hours = 20;

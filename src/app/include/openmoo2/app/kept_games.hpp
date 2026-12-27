@@ -107,7 +107,8 @@ struct FurtherState {
     GameProgress progress{};
     GameProgress chosen{};  // of the save in question
     bool campaign = false;
-    std::string mark{};  // what a NO remembers (declined_mark)
+    bool other_branch = false;  // of the campaign, seen from the save in question
+    std::string mark{};         // what a NO remembers (declined_mark)
 };
 [[nodiscard]] std::optional<FurtherState> further_state(const Session& session, const std::filesystem::path& chosen);
 // What was written after the save Continue would load by itself (`chosen`, empty = there is none) and is not on the way
