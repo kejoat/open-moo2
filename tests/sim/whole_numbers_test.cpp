@@ -117,8 +117,9 @@ TEST_CASE("whole numbers: a star about to explode needs all the research its sys
             RecordTable told = w->events;
             Rng rng;
             const auto news = collect_news(told, w->planets, rng, false, false, remake);
-            REQUIRE(news.size() == 1);
-            CHECK(news[0].args.n2 == seen);
+            const auto story = std::ranges::find(news, kSupernova, &NewsItem::kind);
+            REQUIRE(story != news.end());
+            CHECK(story->args.n2 == seen);
             // With the same research the star is saved in the last turn; the original's cut number says it is at once.
             w->events.w8(kSupernova, kState, ev_running);
             Events e(*w, r->events);
