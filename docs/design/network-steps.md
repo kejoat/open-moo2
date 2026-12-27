@@ -193,6 +193,13 @@ row 9 names what still depends on who is first.
 
 **2. One door.** Texts have to become numbers on the way: the news are finished sentences today (`Session::pending_news`), the host's list `sim::NewsItem` has the numbers. Sitting down has to be taken apart into what changes the game (`begin_seat`) and what shows the map
 (`take_seat` builds a map only to see whether it can). *Tests:* section 7, 1 and 2; every window after a turn at a guest (the cases of `seat_windows_data_test.cpp`).
+What step 1 leaves to this step ([`player-copy.md`](player-copy.md)):
+- **Numbers of his own for each person.** Planets, colonies and ships keep their numbers in the copy, and the gaps tell how many bodies an unexplored star has and about how many ships and colonies there are. The computer that decides keeps
+  one list for each person: his number for every record he knows, given in the order in which he learned of them and never used again for another one. The copy, the orders, the answers, the messages and the reports go through that list;
+  a number that is not in it is refused like one that does not exist. The list is saved with the game, so that he finds the same numbers when he comes back. *Tests:* twin games with one body, ship or colony more that he does not know
+  give the same copy byte for byte; every kind of order there and back; a freed place taken by a stranger's ship.
+- **Each order is tried on the copy first.** What the copy refuses is refused with its answer, because "belongs to somebody else" says that there is something.
+- **What the copy cannot make** comes with the answers as numbers: the lists of a talk with a computer player, the news about others, the warning of the invaders.
 
 **6. At the same time.** Decided (S98): before the game the group chooses between all at once, which is preset, and one after the other. The owner marks and the current player are no longer in the common game while people play, only in each copy. Two want the same (a leader, a free planet): who comes first at the host gets it, the other one is told in his next answer. Orders of one player change the others' copies only at the
 turn's end, except what they would see at once in hotseat today; so nobody gains by waiting. The host compares the guest's check number at every TURN: a difference is logged, the host's copy counts, and in tests it is a

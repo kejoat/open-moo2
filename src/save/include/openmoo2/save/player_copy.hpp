@@ -23,7 +23,8 @@ namespace openmoo2::save {
 // turn are not told yet (#1521). Fails like to_game_state(), and for an empire the game does not have.
 //
 // Numbers of records stay as they are, because orders name ships, colonies, planets and stars by them. So a gap tells
-// that there is a record he does not know, never what it is; the counts end behind the last record he knows.
+// that there are records he does not know, and with the planets, which are numbered star by star, how many bodies an
+// unexplored star has (docs/design/player-copy.md); the counts end behind the last record he knows.
 [[nodiscard]] Expected<SaveFile, SaveError> copy_for(const SaveFile& game, sim::PlayerId person,
                                                      const sim::ViewOptions& view,
                                                      std::span<const std::string> journal = {},

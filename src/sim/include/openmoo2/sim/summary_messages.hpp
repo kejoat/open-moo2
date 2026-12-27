@@ -55,15 +55,19 @@ struct SummaryMessage {
     friend bool operator==(const SummaryMessage&, const SummaryMessage&) = default;
 };
 
-// The records a message names, by number: what a person has to know to read it (save::copy_for, #1567).
+// What the sentence of a message tells (save::copy_for, #1567): the records it names, by number, and the message with
+// nothing but that. A message can hold more: who killed a spy although nobody knows it, which ship of a stranger was
+// lost. Two messages with the same sentence have the same `told`, but for the number of a stranger's ship.
 struct SummaryRecords {
-    std::vector<int> empires{}, stars{}, planets{}, leaders{}, ships{};
+    std::vector<int> empires{}, stars{}, planets{}, leaders{};
+    std::vector<int> ships{}, ship_classes{}, ship_prices{}, ship_owners{};  // whose name, class, price, owner it tells
+    MessageRecord told{};
 };
 
 // `spy_word_first` = the Italian word order of the message about a killed spy.
 [[nodiscard]] SummaryMessage summary_message(const TurnState& state, int viewer, const MessageRecord& record,
                                              bool spy_word_first = false);
-// The records that summary_message() reads for the message.
+// What summary_message() reads for the message. summary_message() says the same about `told`.
 [[nodiscard]] SummaryRecords summary_records(const TurnState& state, int viewer, const MessageRecord& record);
 
 }  // namespace openmoo2::sim

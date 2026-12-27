@@ -74,6 +74,12 @@ void put16(MutBytes b, std::size_t at, std::uint16_t v) {
     }
 }
 
+// The part for 13 empires holds the same masks, shares and lists as the 1.31 save, continued (tail_values.hpp). Whoever
+// puts something else there has to say here who may know it, and to copy it; until then it stays blank in a copy.
+static_assert(detail::kWideTailSize ==
+                  3 + 4 * detail::kMoreEmpires + detail::kMoreMessages * 18 + detail::kMoreSpyReports * 19,
+              "a new part of the wide tail has no rule who may know it");
+
 // ---- what he knows ----
 
 // What he knows of a star or of what lies there.
@@ -83,7 +89,8 @@ struct ShipSight {
     bool own = false;     // his ship, or a free slot kept for him
     bool listed = false;  // stands in a build list of his
     bool named = false;   // the post of an officer of his, or a message names it
-    bool seen = false;    // a ship of somebody else on his map
+    bool class_told = false, price_told = false, owner_told = false;  // a message tells of it
+    bool seen = false;                                                // a ship of somebody else on his map
     bool goal_hidden = false;
     std::uint16_t orbits = kNone16;  // seen in orbit at this star, whatever its orders say
 };
@@ -100,6 +107,7 @@ struct Knows {
     std::vector<bool> named{};             // stars
     std::vector<bool> buildings{};         // stars where he sees what stands on the colonies
     std::vector<ShipSight> ships{};
+    std::vector<sim::MessageRecord> told{};  // the messages of the turn to him, with what their sentences say
     std::array<bool, copy_rules::kLeaderSlots> leaders{}, leader_names{};  // all of the record, or its name
 };
 
@@ -324,12 +332,20 @@ std::optional<SaveError> look_at_messages(Knows& k, const SaveFile& g, std::stri
         for (const int l : named.leaders) {
             mark(k.leader_names, l, [&k](std::size_t n) { k.leader_names[n] = true; });
         }
-        for (const int s : named.ships) {
-            mark(k.ships, s, [&k](std::size_t n) { k.ships[n].named = true; });
+        for (const auto& [ships, what] :
+             {std::pair{&named.ships, &ShipSight::named}, std::pair{&named.ship_classes, &ShipSight::class_told},
+              std::pair{&named.ship_prices, &ShipSight::price_told},
+              std::pair{&named.ship_owners, &ShipSight::owner_told}}) {
+            for (const int s : *ships) {
+                mark(k.ships, s, [&k, w = what](std::size_t n) { k.ships[n].*w = true; });
+            }
         }
+        k.told.push_back(named.told);
     }
     return std::nullopt;
 }
+
+constexpr std::uint8_t kToldToSpy = 1;  // byte 0 of a report; 2 = told to the victim
 
 // The reports of the spies told to him name an empire and, for a building, its planet.
 bool told_to(const SaveFile& g, std::size_t report, std::size_t me) {
@@ -348,7 +364,8 @@ void look_at_spy_reports(Knows& k, const SaveFile& g) {
             continue;
         }
         const auto byte = [&](std::size_t b) { return detail::list_byte(g, detail::kSpyReportList, r, b); };
-        for (const std::size_t at : {std::size_t{4}, std::size_t{5}}) {
+        // Told to the spy's empire: whom it blames, and the victim. To the victim: whom the report names.
+        for (std::size_t at = 4; at <= (byte(0) == kToldToSpy ? std::size_t{5} : std::size_t{4}); ++at) {
             k.identity |= byte(at) < k.empires ? 1U << byte(at) : 0U;
         }
         if (byte(3) != 0) {
@@ -695,7 +712,7 @@ void copy_ship(const Knows& k, const SaveFile& g, std::size_t s, ConstBytes in, 
     const bool monster = sight.seen && sim::layout_for_slots(g.players.size()).special(ship.owner);
     copy_record(copy_rules::kShip, in, out,
                 [&](Who who) { return own || (who == Who::sight && sight.seen) || (who == Who::monster && monster); });
-    if (own || sight.own) {
+    if (own || sight.own || sight.owner_told) {
         out[kShipOwner] = in[kShipOwner];  // also of a free slot that the turn has kept for him
     }
     if (own || monster) {  // all of the design; the last byte is a computer player's task
@@ -708,7 +725,12 @@ void copy_ship(const Knows& k, const SaveFile& g, std::size_t s, ConstBytes in, 
         return;
     }
     if (sight.named) {
-        std::copy_n(in.begin(), 17, out.begin());  // the name and the hull, and the price below
+        std::copy_n(in.begin(), kShipHullOffset, out.begin());
+    }
+    if (sight.class_told) {
+        out[kShipHullOffset] = in[kShipHullOffset];
+    }
+    if (sight.price_told) {
         put16(out, kShipPrice, u16_at(in, kShipPrice));
     }
     if (!sight.seen) {
@@ -789,24 +811,30 @@ void copy_spy_reports(const Knows& k, const SaveFile& g, SaveFile& out) {
         for (std::size_t b = 0; b < sim::kSpyReportBytes; ++b) {
             // A report of somebody else looks like one that was read.
             const std::uint8_t blank = b == 1 || b == 2 ? kNone8 : std::uint8_t{0};
+            // Behind the values lie rests of the turn; the high part of a planet's number exists in large galaxies
+            // only.
+            const bool value =
+                b < sim::kSpyPlanetHigh || (b == sim::kSpyPlanetHigh && g.planets.size() > kPlanetSlots &&
+                                            detail::list_byte(g, detail::kSpyReportList, r, 3) != 0);
             detail::put_list_byte(out, detail::kSpyReportList, r, b,
-                                  his ? detail::list_byte(g, detail::kSpyReportList, r, b) : blank);
+                                  !his    ? blank
+                                  : value ? detail::list_byte(g, detail::kSpyReportList, r, b)
+                                          : std::uint8_t{0});
         }
     }
     put16(out.tail, kSpyReportCountOffset - kTailOffset, static_cast<std::uint16_t>(last));
 }
 
-// His share of the messages of the turn, at its place.
+// His share of the messages of the turn, at its place, each with what its sentence says and nothing more.
 void copy_messages(const Knows& k, const SaveFile& g, SaveFile& out) {
     const std::size_t first = detail::tail_entry(g, kMessageFirstOffset, k.me);
-    const std::size_t count = detail::tail_entry(g, kMessageCountOffset, k.me);
     for (const std::size_t at : {kMessageFirstOffset, kMessageCapacityOffset, kMessageCountOffset}) {
         detail::put_tail_entry(out, at, k.me, detail::tail_entry(g, at, k.me));
     }
     const std::size_t slots = kMessageSlots + (g.wide_tail.empty() ? std::size_t{0} : detail::kMoreMessages);
-    for (std::size_t m = first; m < std::min(first + count, slots); ++m) {
+    for (std::size_t m = 0; m < k.told.size() && first + m < slots; ++m) {
         for (std::size_t b = 0; b < sim::kMessageRecordBytes; ++b) {
-            detail::put_list_byte(out, detail::kMessageList, m, b, detail::list_byte(g, detail::kMessageList, m, b));
+            detail::put_list_byte(out, detail::kMessageList, first + m, b, k.told[m][b]);
         }
     }
 }
@@ -951,7 +979,8 @@ Expected<SaveFile, SaveError> copy_for(const SaveFile& game, sim::PlayerId perso
     put16(blank, l.at(kPlayerCountOffset), player_count);
     put16(blank, l.at(kPlanetCountOffset), planets_of(k, game));
     put16(blank, l.at(kShipCountOffset), end_of(std::min<std::size_t>(ship_count, ships.size()), [&](std::size_t s) {
-              return k.ships[s].own || k.ships[s].listed || k.ships[s].named || k.ships[s].seen;
+              return k.ships[s].own || k.ships[s].listed || k.ships[s].named || k.ships[s].class_told ||
+                     k.ships[s].price_told || k.ships[s].owner_told || k.ships[s].seen;
           }));
 
     auto copy = parse_save(blank, name, l);
@@ -1026,7 +1055,9 @@ Sidecar copy_sidecar_for(const Sidecar& sidecar, const SaveFile& game, sim::Play
     out.rules_hash = rules_hash;
     out.own_rules = own_rules;
     out.from_newer = from_newer;
-    const bool only_human = living_seats(game).size() < 2;
+    // Lines without a mark are the only person's; an empire that has fallen or is the computer's has none.
+    const auto seats = living_seats(game);
+    const bool only_human = seats.size() == 1 && seats.front().empire == person;
     out.message_log = lines_of(message_log, person, only_human);
     out.map_notes = lines_of(map_notes, person, only_human);
     for (const std::string& line : build_waits) {
