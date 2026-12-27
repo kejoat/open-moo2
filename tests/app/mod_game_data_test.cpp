@@ -305,6 +305,12 @@ TEST_CASE("mod details: the box with everything a mod can say is no higher than 
     for (int k = 0; k < 9; ++k) {
         std::ofstream(root / "full" / "rules" / (std::to_string(k) + std::string(70, 'n') + ".json.txt")) << "x";
     }
+    // And one that cannot be used, with more long mistakes than the box tells.
+    std::string unknown;
+    for (int k = 0; k < 9; ++k) {
+        unknown += std::string{k == 0 ? "" : ", "} + "\"" + std::string(90, 'n') + "." + std::to_string(k) + "\": 1";
+    }
+    test::write_mod(root / "bad.ommod", test::mod_files("test.bad", unknown));
     Menu game(dir, save::SidecarMode::modern);
     game.options.mods_dir = root.string();
     const auto art = ui::load_metal_art(*game.session.assets);
@@ -313,9 +319,9 @@ TEST_CASE("mod details: the box with everything a mod can say is no higher than 
     for (const Language language : {Language::english, Language::german}) {
         game.session.language = language;
         const auto rows = app::mod_rows(app::look_at_mods(game.options, game.session), game.session);
-        REQUIRE(rows.size() == 2);
+        REQUIRE(rows.size() == 3);
+        CHECK(std::ranges::count(rows, false, &ui::ModRow::usable) == 1);
         for (const ui::ModRow& row : rows) {
-            REQUIRE(row.usable);
             ui::Surface surface;
             const ui::NativePainter painter(surface, (*art)->palette, (*art)->fonts.get());
             const auto lines = ui::wrap_paragraphs(painter, ui::kHelpBoxText, row.details, ui::kHelpBoxTextWidth);

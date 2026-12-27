@@ -974,3 +974,21 @@ TEST_CASE("mod choice: the box says how its notice ends, and every deleted mod i
     CHECK(says(app::take_mods(p.options, p.session), "test.gone-e is gone"));
     CHECK(app::take_mods(p.options, p.session).empty());
 }
+
+TEST_CASE("mod choice: DETAILS says our sentence about a pair of numbers whole (#1785)", "[app][mods]") {
+    Player p;
+    p.add("short.ommod", mod_files("test.short", R"("movement.drive.0.1": 5)"));
+    p.add("long.ommod", mod_files("test.long", R"("galaxy.advanced_climate_percent.0": 1)"));
+    for (const Language language : {Language::english, Language::german}) {
+        p.session.language = language;
+        const auto shelf = app::look_at_mods(p.options, p.session);
+        const auto rows = app::mod_rows(shelf, p.session);
+        REQUIRE(rows.size() == 2);
+        for (std::size_t i = 0; i < rows.size(); ++i) {
+            const auto& problems = shelf.files[i].read.problems;
+            REQUIRE_FALSE(problems.empty());
+            INFO(rows[i].details);
+            CHECK(rows[i].details.find(problems.front().sentence(language)) != std::string::npos);
+        }
+    }
+}
