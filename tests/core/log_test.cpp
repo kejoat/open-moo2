@@ -7,10 +7,13 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <latch>
 #include <string>
+#include <thread>
 
 #include "../test_tmp.hpp"
 #include "openmoo2/core/crash.hpp"
+#include "openmoo2/core/folder_lock.hpp"
 
 namespace {
 
@@ -259,4 +262,36 @@ TEST_CASE("log: control signs of a foreign text stand there as numbers (#1063)",
     const auto lines = log::recent_lines();
     REQUIRE_FALSE(lines.empty());
     CHECK(lines.back().ends_with("name '\\x1b]0;title\\x07\n    | forged'"));
+}
+
+TEST_CASE("a second program writes its log beside that of the first (#1856)", "[core][log]") {
+    const auto dir = openmoo2::test::unique_root("log-second");
+    std::filesystem::create_directories(dir);
+    auto config = test_config("off");
+    config.file = dir / "detail.log";
+    config.small_file = dir / "small.log";
+    config.small_modules = {"start"};
+    // The first program: it holds the folder of its logs, here from another thread.
+    std::latch held{1};
+    std::latch done{1};
+    std::thread first([&] {
+        const openmoo2::FolderLock lock{dir};
+        held.count_down();
+        done.wait();
+    });
+    held.wait();
+    REQUIRE(openmoo2::log::init(config));
+    OPENMOO2_LOG_INFO("start", "the second one");
+    const auto files = openmoo2::log::log_files();
+    openmoo2::log::shutdown();
+    done.count_down();
+    first.join();
+    REQUIRE_FALSE(files.empty());
+    CHECK(files.front() == dir / "detail-2.log");
+    CHECK(read_file(dir / "small-2.log").find("the second one") != std::string::npos);
+    CHECK_FALSE(std::filesystem::exists(dir / "small.log"));
+    // Alone again, the next start takes the usual names.
+    REQUIRE(openmoo2::log::init(config));
+    CHECK(openmoo2::log::log_files().front() == dir / "detail.log");
+    openmoo2::log::shutdown();
 }

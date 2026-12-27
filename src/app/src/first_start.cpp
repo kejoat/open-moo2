@@ -345,6 +345,8 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
             const ScriptedEvent& next = script.events[next_event++];
             if (next.window.w > 0 && options.headless) {
                 window.resize_unseen(next.window);
+            } else if (next.minimise && options.headless) {
+                window.minimise_unseen(*next.minimise);
             } else {
                 deliver(next.event);
             }
@@ -373,7 +375,7 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
             }
         }
         ++frame;
-        if (options.headless) {
+        if (loop_rests(options.headless, options.vsync, frame_limit)) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
     }

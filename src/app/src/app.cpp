@@ -5369,8 +5369,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
         script = std::move(*loaded);
         if (script.resizes_window() && !options.headless && options.window_shot.empty()) {
-            report_error(std::format("{}: 'window' works in runs without a visible window only (--headless)",
-                                     options.input_script));
+            report_error(
+                std::format("{}: 'window' and 'minimise' work in runs without a visible window only (--headless)",
+                            options.input_script));
             return 1;
         }
         if (script.closes_window()) {
@@ -6571,6 +6572,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 lay_out_again();  // the next places of the script are those of the new picture
                 continue;
             }
+            if (next.minimise) {
+                window.minimise_unseen(*next.minimise);
+                continue;
+            }
             if (next.unseen()) {  // as from the keyboard: SDL reports it in the next frame
                 window.take_text(!stack.empty() && stack.top()->takes_text());
                 if (next.in_window) {
@@ -6701,6 +6706,20 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             test_bar.draw(surface);
             comforts.draw(surface);
         };
+        // A window nobody sees gets no picture at all (#1852): time, music, the sound of a film and the turns went on
+        // above. Only a picture a test run asks for is still drawn.
+        const bool wanted_as_file =
+            std::ranges::any_of(options.snap_at, [&](const auto& s) { return s.first == frame; }) ||
+            (!options.snap.empty() && frame + 1 == frame_limit);
+        if (window.unseen() && !wanted_as_file) {
+            stack.pass_unseen(surface);
+            film_stage.forget();
+            scene_stage.forget();
+            window.rest();
+            note_picture_shown();  // the program runs: what fails from now on did not fail at the start
+            ++frame;
+            continue;
+        }
         // A scene in true colours shows through where the screens leave it open (SceneStage::first_drawing).
         scene_place = wide_run() ? scene_area(p, window.output_size(), stack.picture_size()) : SceneArea{};
         scene = stack.true_scene(scene_place.frame);
@@ -6762,8 +6781,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
         }
         ++frame;
-        if (options.headless ||
-            (!options.vsync && frame_limit == 0)) {  // without the screen's pace a whole core would only draw
+        if (loop_rests(options.headless, options.vsync, frame_limit)) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
     }

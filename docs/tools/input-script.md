@@ -53,6 +53,7 @@ One command per line, `#` starts a comment, blank lines are ignored.
 | `at <tick> wheel <x> <y> <rows>` | mouse wheel at the pixel (#197): positive rows scroll up, negative down, -100..100 rows, not 0 |
 | `at <tick> window_click <x> <y>` | a click with the left button at a pixel of the window, whatever size the picture has there (#454): for screens that change their size under the pointer. It goes in as events of SDL, so it counts one tick later |
 | `at <tick> close` | close the program's window as the player does (#576), see below |
+| `at <tick> minimise on\|off` | the window counts as minimised, or no longer: no picture is worked out then (#1852). Only in runs without a visible window |
 | `at <tick> window <w> <h>` | another size of the window (320x240 or more), as if the player dragged its edge (#625). Only in runs without a visible window; the picture follows with `--canvas-width window`, and later positions are pixels of the new picture |
 
 **`close`** runs the same code as a click on the window's X: the running game is saved in slot 10 (`SAVE10.omsave`, Classic `SAVE10.GAM`; with

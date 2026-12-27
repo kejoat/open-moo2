@@ -22,6 +22,7 @@
 
 #include "log_internal.hpp"
 #include "openmoo2/core/crash.hpp"
+#include "openmoo2/core/folder_lock.hpp"
 #include "openmoo2/core/utf8.hpp"
 
 #if defined(_WIN32)
@@ -163,6 +164,7 @@ struct State {
     Level recent_level = Config{}.recent_level;
     std::vector<std::pair<std::string, Level>> recent_modules = Config{}.recent_modules;
     std::vector<LogFile> files;
+    std::unique_ptr<FolderLock> folder;  // of the log files, while this program writes them (#1856)
     bool small_on = false;
     std::vector<std::string> small_modules;
 
@@ -578,8 +580,27 @@ bool init(const Config& config, std::string* error) {
         }
     };
     std::vector<spdlog::sink_ptr> small_sinks;
-    open(config.file, config.max_file_bytes, config.max_files, sinks);
-    open(config.small_file, config.small_max_bytes, config.small_max_files, small_sinks);
+    // Two programs cannot share a rotating file: Windows renames no file the other holds open, and the library then
+    // empties it. So the one that comes second writes beside the first.
+    st.folder.reset();
+    const std::filesystem::path& own = config.small_file.empty() ? config.file : config.small_file;
+    if (!own.empty() && own.has_parent_path()) {
+        std::error_code ec;
+        std::filesystem::create_directories(own.parent_path(), ec);
+        st.folder = std::make_unique<FolderLock>(own.parent_path(), std::chrono::milliseconds{0});
+    }
+    const bool second = st.folder && !st.folder->held();
+    const auto mine = [second](const std::filesystem::path& file) {
+        if (file.empty() || !second) {
+            return file;
+        }
+        std::filesystem::path other = file.parent_path() / file.stem();
+        other += "-2";
+        other += file.extension();
+        return other;
+    };
+    open(mine(config.file), config.max_file_bytes, config.max_files, sinks);
+    open(mine(config.small_file), config.small_max_bytes, config.small_max_files, small_sinks);
     const bool small_on = !small_sinks.empty();
     st.dist->set_sinks(std::move(sinks));
     st.small->set_sinks(std::move(small_sinks));
@@ -606,6 +627,7 @@ void shutdown() noexcept {
     flush();
     state().dist->set_sinks({});
     state().small->set_sinks({});
+    state().folder.reset();
     const std::scoped_lock lock{state().mutex};
     state().files.clear();
     state().small_on = false;

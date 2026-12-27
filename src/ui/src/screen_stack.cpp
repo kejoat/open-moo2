@@ -1215,6 +1215,15 @@ void ScreenStack::draw(Surface& surface) {
     draw_inner_box(surface);
 }
 
+void ScreenStack::pass_unseen(Surface& surface) {
+    lay_out();
+    surface.set_size(picture_size());
+    if (!screens_.empty()) {
+        tell_boxes();
+        screens_.back()->pass_unseen();
+    }
+}
+
 // The message inside the top screen, enlarged like a box of its own.
 void ScreenStack::draw_inner_box(Surface& surface) {
     if (!access_look().large_boxes || plain_boxes_) {

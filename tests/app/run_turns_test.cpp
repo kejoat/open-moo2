@@ -31,7 +31,9 @@
 #include "openmoo2/sim/log_words.hpp"
 #include "openmoo2/sim/player_view.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/message_log_screen.hpp"
+#include "openmoo2/ui/run_status_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
 using namespace openmoo2;
@@ -135,6 +137,26 @@ std::vector<std::uint8_t> game_bytes(const Game& g) {
 }
 
 }  // namespace
+
+TEST_CASE("run turns: a run goes on while nobody sees the window (#1852)", "[app][run]") {
+    const auto art = std::make_shared<ui::HelpBoxArt>(
+        ui::HelpBoxArt{.box = std::make_shared<ui::NoticeBoxArt>(), .fonts = std::make_shared<render::FontSet>()});
+    int steps = 0;
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<ui::RunStatusScreen>(
+        art, "title", "text",
+        [&steps]() -> ui::Transition {
+            ++steps;
+            return ui::Transition::stay();
+        },
+        [] {}));
+    stack.tick();
+    CHECK(steps == 0);  // the box is shown first
+    ui::Surface surface;
+    stack.pass_unseen(surface);
+    stack.tick();
+    CHECK(steps == 1);
+}
 
 TEST_CASE("run turns: a run gives the game of the same number of single turns, byte for byte", "[app][run]") {
     Game run;

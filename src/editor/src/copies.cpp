@@ -13,6 +13,7 @@
 
 #include "openmoo2/campaign/script.hpp"
 #include "openmoo2/core/json_write.hpp"
+#include "openmoo2/core/local_time.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
@@ -134,12 +135,9 @@ std::string Moment::text() const {
 
 Moment now() {
     const std::time_t when = std::time(nullptr);
-    std::tm local{};
-#if defined(_WIN32)
-    const bool ok = localtime_s(&local, &when) == 0;
-#else
-    const bool ok = localtime_r(&when, &local) != nullptr;
-#endif
+    const std::optional<std::tm> read = local_time(when);
+    const bool ok = read.has_value();
+    const std::tm local = read.value_or(std::tm{});
     return ok ? Moment{.year = local.tm_year + 1900,
                        .month = local.tm_mon + 1,
                        .day = local.tm_mday,

@@ -124,6 +124,9 @@ Platform::Platform(const InitOptions& options) : headless_(options.headless) {
     set_hint(SDL_HINT_MOUSE_RELATIVE_SPEED_SCALE, "1");
     // SDL's quit event then only comes from the system, never after a click on the window's X (Event::by_system).
     set_hint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0");
+    // SDL keeps the screen awake, as for a game played with a pad. This one can stand open for hours: only a film or a
+    // scene does that (Window::show, #1850).
+    set_hint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
     if (options.headless) {
         // "dummy", not "offscreen": the offscreen driver initialises EGL, whose Mesa drivers leak at exit under
         // LeakSanitizer.

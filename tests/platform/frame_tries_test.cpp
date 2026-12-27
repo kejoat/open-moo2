@@ -172,3 +172,30 @@ TEST_CASE("the window goes on after a reset of the graphics driver, also in a fi
         CHECK(middle_red(window, [&] { window.present(red, p); }) == 200);
     }
 }
+
+TEST_CASE("the screen is left on while a film or a scene is seen, and only then (#1850)", "[platform][film]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = {640, 480}, .vsync = false, .unseen = true});
+    const render::Presentation p{.logical = {64, 48}, .dest = {0, 0, 640, 480}, .scale = 10};
+    const render::Rgba32Image picture = flat({64, 48}, 200);
+    const render::Rect place{0, 0, 640, 480};
+    CHECK_FALSE(window.keeps_screen_awake());  // the start: the window library would ask for it by itself
+    window.present(picture, p);
+    CHECK_FALSE(window.keeps_screen_awake());
+    window.present_film(&picture, place, true);
+    CHECK(window.keeps_screen_awake());
+    window.present_film(nullptr, {}, false);  // its black end
+    CHECK(window.keeps_screen_awake());
+    window.present(picture, p);
+    CHECK_FALSE(window.keeps_screen_awake());
+    window.present_scene(picture, place, true, p);
+    CHECK(window.keeps_screen_awake());
+    CHECK_FALSE(window.unseen());
+    window.minimise_unseen(true);
+    CHECK(window.unseen());
+    window.present_film(&picture, place, true);  // nobody watches it
+    CHECK_FALSE(window.keeps_screen_awake());
+    window.minimise_unseen(false);
+    window.present_film(&picture, place, false);
+    CHECK(window.keeps_screen_awake());
+}
