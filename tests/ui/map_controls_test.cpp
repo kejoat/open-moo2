@@ -955,3 +955,56 @@ TEST_CASE("galaxy map: the picture stands still while it fades out (#1453)", "[u
     CHECK(shown.viewport().x == 0);
     CHECK(shown.view().values->treasury == 9);
 }
+
+TEST_CASE("a double click on RETURN ends no turn with a box open on the map, in the Remake (#1505)",
+          "[ui][galaxy][popup][fleet-panel]") {
+    // A list that closes with a click, over a box of the map.
+    struct List final : ui::Screen {
+        [[nodiscard]] std::string_view name() const noexcept override { return "list"; }
+        ui::Transition handle(const ui::InputEvent& e) override {
+            return e.type == ui::InputEvent::Type::mouse_down ? ui::Transition::pop() : ui::Transition::stay();
+        }
+        void draw(ui::Surface& s) override { s.fill(1); }
+    };
+    constexpr render::Point kReturn{580, 455};
+    const bool panel = GENERATE(false, true);
+    const bool original = GENERATE(false, true);
+    INFO("fleet panel " << panel << ", original keys " << original);
+    auto map = screen();
+    ui::GalaxyMapScreen& m = *map;
+    int turns = 0;
+    m.set_turn_handler([&turns] {
+        ++turns;
+        return ui::Transition::stay();
+    });
+    ui::ScreenStack stack;
+    stack.set_original_keys([original] { return original; });
+    stack.push(std::move(map));
+    const auto open = [&] {
+        if (panel) {
+            sim::FleetPanelView fleet;
+            fleet.ships.resize(1);
+            ui::FleetPanelHooks h;
+            h.star_at = [&m](render::Point at) { return m.star_at(at); };
+            h.pass = [&m](const ui::InputEvent& e) { return m.pass_for(e); };
+            stack.push(std::make_unique<ui::FleetPanel>(fleet, std::make_shared<ui::FleetPanelArt>(),
+                                                        render::Point{121, 121}, std::move(h)));
+        } else {
+            auto box = std::make_unique<ui::StarSystemPopup>(std::make_shared<ui::StarSystemPopupArt>(),
+                                                             render::Point{180, 150}, nullptr);
+            box->set_map_hooks({.pass = [&m](const ui::InputEvent& e) { return m.pass_for(e); }});
+            stack.push(std::move(box));
+        }
+        stack.push(std::make_unique<List>());
+    };
+    open();
+    click(stack, press(kReturn));
+    REQUIRE(stack.size() == 2);
+    click(stack, press(kReturn));
+    CHECK(turns == (original ? 1 : 0));
+    for (int n = 0; n < 40; ++n) {
+        stack.tick();
+    }
+    click(stack, press(kReturn));  // later the click is meant
+    CHECK(turns == (original ? 2 : 1));
+}

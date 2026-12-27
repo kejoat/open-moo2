@@ -52,6 +52,7 @@ public:
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kMapLargestCanvas; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
+    [[nodiscard]] bool stops_at_any_press() const override { return true; }
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }

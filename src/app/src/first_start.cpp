@@ -305,6 +305,14 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
                     deliver(m);
                     break;
                 }
+                case platform::EventType::focus_lost: {  // a button held now is let go beside everything
+                    ui::InputEvent up;
+                    up.type = ui::InputEvent::Type::mouse_up;
+                    up.button = ui::MouseButton::left;
+                    up.pos = {-9000, -9000};
+                    deliver(up);
+                    break;
+                }
                 case platform::EventType::mouse_leave:
                 case platform::EventType::text:  // never asked for here
                 case platform::EventType::resized:

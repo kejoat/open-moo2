@@ -981,3 +981,108 @@ TEST_CASE("screen stack: with the original's keys a letter closes no help box, a
         CHECK(stack.size() == 1);
     }
 }
+
+TEST_CASE("screen stack: a button held when the window loses the focus clicks nothing later (#1507)", "[ui][screens]") {
+    for (const bool original : {false, true}) {
+        INFO("original keys " << original);
+        int clicks = 0;
+        ui::ScreenStack stack;
+        stack.set_original_keys([original] { return original; });
+        stack.push(std::make_unique<Listed>(clicks));
+        using Type = ui::InputEvent::Type;
+        const auto send = [&stack](Type type, render::Point at) { stack.handle(mouse_at(type, at)); };
+        // Held on a button, let go in the other window; the system says so when the player comes back.
+        send(Type::mouse_down, {105, 55});
+        stack.pointer_left();
+        stack.forget_press();
+        send(Type::mouse_move, {105, 55});
+        send(Type::mouse_up, {105, 55});
+        CHECK(clicks == 0);
+        send(Type::mouse_down, {105, 55});  // the next whole click counts
+        send(Type::mouse_up, {105, 55});
+        CHECK(clicks == 1);
+        // Held beside every button: the press itself has reached the screen, the release clicks no button.
+        send(Type::mouse_down, {300, 200});
+        const int pressed = clicks;
+        stack.forget_press();
+        send(Type::mouse_up, {105, 55});
+        CHECK(clicks == pressed);
+        // The release never comes: the next click counts all the same.
+        send(Type::mouse_down, {105, 55});
+        stack.forget_press();
+        send(Type::mouse_down, {105, 55});
+        send(Type::mouse_up, {105, 55});
+        CHECK(clicks == pressed + 1);
+        // Nothing held: nothing to forget.
+        stack.forget_press();
+        send(Type::mouse_down, {105, 55});
+        send(Type::mouse_up, {105, 55});
+        CHECK(clicks == pressed + 2);
+    }
+}
+
+namespace {
+// A window that any key or press closes, as many of them do in the Remake.
+class Notice final : public ui::Screen {
+public:
+    explicit Notice(int& closed) : closed_(&closed) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return "notice"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        if (e.type != ui::InputEvent::Type::key_down && e.type != ui::InputEvent::Type::mouse_down) {
+            return ui::Transition::stay();
+        }
+        ++*closed_;
+        return ui::Transition::pop();
+    }
+    void draw(ui::Surface& /*surface*/) override {}
+
+private:
+    int* closed_;
+};
+}  // namespace
+
+TEST_CASE("screen stack: the first window after a turn rests, windows clicked through do not (#1504)",
+          "[ui][screens]") {
+    bool original = false;
+    int closed = 0;
+    int below = 0;
+    ui::ScreenStack stack;
+    stack.set_original_keys([&original] { return original; });
+    stack.push(std::make_unique<Listed>(below));
+    using Type = ui::InputEvent::Type;
+    const auto click = [&stack] {
+        stack.handle(mouse_at(Type::mouse_down, {300, 200}));
+        stack.handle(mouse_at(Type::mouse_up, {300, 200}));
+    };
+    const auto ticks = [&stack](int n) {
+        for (int t = 0; t < n; ++t) {
+            stack.tick();
+        }
+    };
+    const int kRest = static_cast<int>(ui::ScreenStack::kWindowRestTicks);
+    stack.rest_window();
+    stack.push(std::make_unique<Notice>(closed));
+    ticks(kRest - 1);
+    click();
+    stack.handle(key(ui::Key::space));
+    CHECK(closed == 0);
+    ticks(1);  // the presses before do not begin the rest anew
+    click();
+    CHECK(closed == 1);
+    // Six windows one after the other, a click every eighth of a second: each click closes one.
+    for (int n = 0; n < 6; ++n) {
+        ticks(1);
+        stack.push(std::make_unique<Notice>(closed));
+        ticks(7);
+        click();
+        CHECK(closed == 2 + n);
+    }
+    // Classic has no rest.
+    original = true;
+    stack.rest_window();
+    stack.push(std::make_unique<Notice>(closed));
+    click();
+    CHECK(closed == 8);
+    CHECK(below == 0);
+}
