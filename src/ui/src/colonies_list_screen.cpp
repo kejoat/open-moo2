@@ -27,6 +27,7 @@ namespace openmoo2::ui {
 namespace {
 
 constexpr std::string_view kColsum = "COLSUM.LBX";
+constexpr std::size_t kListPointers = 1;  // the palette whose mouse pointers the list takes
 constexpr std::string_view kColony2 = "COLONY2.LBX";
 constexpr std::string_view kRaceIcons = "RACEICON.LBX";
 // The red line around a missing production icon, on its own canvas size.
@@ -425,6 +426,7 @@ Expected<std::shared_ptr<const ColoniesListArt>, std::string> load_colonies_list
     } else {
         fail(picture.error());
     }
+    art->pointer_images = pointer_of_palette(assets, kListPointers);
     if (auto blends = assets.blend_colours()) {
         art->blend_colours = *blends;
     } else {
@@ -587,6 +589,7 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
     surface.clear_clip();
     surface.fill(0);
     surface.set_blend_colours(art.blend_colours);
+    surface.set_pointer_images(art.pointer_images);
     if (art.palette) {
         surface.apply(*art.palette);
     }
@@ -597,6 +600,11 @@ void draw_colonies_list(Surface& surface, const ColoniesListArt& art, const sim:
         surface.pixels().blit(*background, {0, 0});
     } else {
         draw_sprite(surface, art.background, {0, 0});
+    }
+    if (state.hanging != nullptr && state.carried) {
+        ColoniesListState put_down = state;
+        put_down.box = ColoniesListState::Box::none;
+        draw_carried(surface, art, *state.hanging, put_down);
     }
     const std::int32_t dx = layout.extra();
     const std::int32_t boxes = layout.boxes_down();
@@ -795,16 +803,26 @@ ColoniesListScreen::ColoniesListScreen(sim::ColoniesListView view, std::shared_p
 // Takes the sort order and scroll position that the colony screen shares with the list.
 void ColoniesListScreen::share_scroll(std::shared_ptr<ColonyScroll> scroll) {
     scroll_ = std::move(scroll);
+    const std::size_t top = scroll_->top;
     // A Remake order is not taken over where the Remake's buttons are not.
     state_.sort = !extra_sorts_ && scroll_->list_sort >= kSortCount ? ColoniesSort::name
                                                                     : static_cast<ColoniesSort>(scroll_->list_sort);
     state_.more_sorts = static_cast<std::size_t>(state_.sort) >= kSortCount;
     state_.order = colonies_list_order(view_, art_->texts, state_.sort);
-    if (!state_.order.empty()) {
-        state_.selected = view_.rows[state_.order.front()].colony;
-        state_.scanned_star = view_.rows[state_.order.front()].star;
-    }
+    mark_first(original_ ? top : 0);
     state_.first = scroll_->first(state_.order.size(), layout_.rows());
+}
+
+// Lights the line the original lights when the list opens: the first of the window as either list left it (0xC4562);
+// where that window would pass the end of the list, the first of all.
+void ColoniesListScreen::mark_first(std::size_t top) {
+    if (state_.order.empty()) {
+        return;
+    }
+    const sim::ColoniesListRow& row =
+        view_.rows[state_.order[top + layout_.rows() > state_.order.size() ? std::size_t{0} : top]];
+    state_.selected = row.colony;
+    state_.scanned_star = row.star;
 }
 
 // Scrolls to `first` and keeps it in the shared position.
@@ -835,9 +853,17 @@ void ColoniesListScreen::sort_by(ColoniesSort sort) {
 // the chosen order with the numbers of now.
 void ColoniesListScreen::enter_again() {
     away_ = false;
+    const std::size_t top = scroll_->top;
     refresh();
     state_.order = colonies_list_order(view_, art_->texts, state_.sort);
+    if (original_) {
+        mark_first(top);
+    }
     state_.first = scroll_->first(state_.order.size(), layout_.rows());
+    if (const auto pointer = std::exchange(pointer_back_, std::nullopt); original_ && pointer) {
+        state_.pointer = *pointer;
+        hover(*pointer);
+    }
     list_sorted();  // the mark goes along with its colony
 }
 
@@ -856,16 +882,17 @@ void ColoniesListScreen::show(Update update) {
 }
 
 // New numbers from the game, the carried colonists staying in hand.
-void ColoniesListScreen::refresh() {
+bool ColoniesListScreen::refresh() {
     if (!refresh_) {
-        return;
+        return false;
     }
     auto update = refresh_();
     if (!update || !update->art) {
-        return;
+        return false;
     }
     real_ = std::move(*update);
     carry(state_.carried);  // the carried colonists stay in hand while BUY changes the game
+    return true;
 }
 
 // Takes colonists in hand, or none: the list shows their colony without their work.
@@ -953,13 +980,23 @@ Transition ColoniesListScreen::click_row(std::size_t row, render::Point at) {
     const auto put_down = [&](std::int8_t job) {
         OPENMOO2_LOG_DEBUG("ui", "colonies list: colonist {} carried from colony {} put down on colony {}, job {}",
                            state_.carried->pop, state_.carried->colony, colony, job);
-        return colonists_.drop(*state_.carried, colony, job, [this](std::optional<CarriedColonists> left) {
+        return colonists_.drop(*state_.carried, colony, job, [this, colony](std::optional<CarriedColonists> left) {
             if (state_.box != ColoniesListState::Box::none) {
                 state_.box = ColoniesListState::Box::message;
             }
+            if (original_ && colony != state_.carried->colony) {
+                departing_ = Departing{
+                    .before = view_, .carried = state_.carried, .asked = state_.box != ColoniesListState::Box::none};
+            }
             state_.carried = left;
-            refresh();
+            if (!refresh()) {
+                departing_.reset();  // nobody goes: the box that follows tells why
+            }
             carry(left);
+            if (departing_ &&
+                !departing_->asked) {  // the original adds the empire up only when the box is closed (0xB9E94)
+                view_.empire = departing_->before.empire;
+            }
         });
     };
     if (list_name_field(row, layout_).contains(at)) {
@@ -1295,6 +1332,11 @@ Transition ColoniesListScreen::tick() {
     if (away_) {
         enter_again();
     }
+    if (departing_) {  // the box is closed
+        departing_.reset();
+        state_.box = ColoniesListState::Box::none;
+        carry(state_.carried);
+    }
     ++ticks_;
     if (passes_.tick()) {
         ++pass_count_;
@@ -1310,7 +1352,9 @@ int ColoniesListScreen::pointer_cursor(render::Point /*at*/) const noexcept {
 
 // Draws, with the background made for a larger canvas.
 void ColoniesListScreen::draw(Surface& surface) {
-    refresh();
+    if (!departing_) {
+        refresh();
+    }
     state_.boxes = box_scale();
     state_.first = scroll_->first(state_.order.size(), layout_.rows());  // the box of a colony screen may have moved it
     const render::Size size{layout_.width, layout_.height};
@@ -1318,7 +1362,15 @@ void ColoniesListScreen::draw(Surface& surface) {
     if (wide && wide_background_.size() != size && art_->background) {
         wide_background_ = make_colonies_picture(*art_->background, layout_);
     }
-    draw_colonies_list(surface, *art_, view_, state_, overlays_, layout_, wide ? &wide_background_ : nullptr);
+    ColoniesListState shown = state_;
+    if (departing_) {  // the line on the small map stays
+        shown.carried = departing_->carried;
+        shown.box = ColoniesListState::Box::message;
+        if (!departing_->asked && state_.pointer.x >= list_job_field(0, 0, layout_).x) {
+            shown.hanging = &departing_->before;  // those put down on a name are gone already
+        }
+    }
+    draw_colonies_list(surface, *art_, view_, shown, overlays_, layout_, wide ? &wide_background_ : nullptr);
     // A figure with a column of its own is not shown twice.
     if (!state_.summary && overlays_ != nullptr && overlays_->list_net && art_->fonts &&
         layout_.column(ColonyColumn::food) == nullptr) {

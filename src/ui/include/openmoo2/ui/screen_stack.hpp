@@ -294,6 +294,7 @@ private:
     void tell_fresh();
     std::optional<render::Point> mouse_at_{};  // the last place of the mouse, none before its first event
     const Screen* fresh_ = nullptr;            // opened, no step yet
+    const Screen* looked_ = nullptr;           // the top screen that heard last where the mouse stands
     std::function<bool()> original_keys_{};
     std::function<const TextTools*()> text_tools_{};
 
