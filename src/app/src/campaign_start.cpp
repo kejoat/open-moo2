@@ -443,6 +443,9 @@ private:
             choices_.picture = -1;
             choices_.picks.reset();
         }
+        if (race != campaign::kOwnRace) {
+            sheet_of_ = -1;
+        }
         choices_.set(StartOption::race, race);
         look_at_start();
     }
@@ -463,10 +466,12 @@ private:
                 if (picture != self->choices_.picture) {
                     self->ruler_.reset();
                 }
+                if (picture != self->sheet_of_) {  // else the sheet of this picture keeps what was set on it (#1784)
+                    self->choices_.picks = data->picks[picture % sim::kRaceCount];  // the sheet closes what is closed
+                    self->race_name_.reset();
+                    self->stored_name_.clear();
+                }
                 self->choices_.picture = picture;
-                self->choices_.picks = data->picks[picture % sim::kRaceCount];  // the sheet closes what is closed
-                self->race_name_.reset();
-                self->stored_name_.clear();
                 self->look_at_start();
                 auto sheet = self->sheet();
                 return sheet ? ui::Transition::replace(std::move(*sheet)) : stay(sheet.error());
@@ -501,7 +506,12 @@ private:
             },
             race_name_);
         screen->set_language(session_.language);
-        screen->set_cancel([self = shared_from_this()]() -> ui::Transition {
+        sheet_of_ = picture;
+        // The screen owns this function, so it is alive whenever the function runs.
+        screen->set_cancel([self = shared_from_this(), window = screen.get()]() -> ui::Transition {
+            self->choices_.picks = window->state().race.to_picks();  // Escape keeps the sheet as it is (#1784)
+            self->race_name_ = window->state().name;
+            self->look_at_start();
             if (self->c().open.own.pictures.size() == 1) {
                 return self->go_back(Step::own_race);
             }
@@ -528,6 +538,16 @@ private:
                                (seed >> 7U) % content::kRulerNamesPerRace;
         return at < data->ruler_names.size() ? data->ruler_names[at] : std::string{};
     }
+    // Escape keeps what stands in the field (#1784). Nothing but blanks, or the proposed name, is nobody's own name:
+    // the proposal then follows the choices again.
+    void keep_typed_name(const std::string& typed) {
+        const auto proposed = proposed_name();
+        if (typed.find_first_not_of(' ') == std::string::npos || (proposed && typed == *proposed)) {
+            ruler_.reset();
+        } else {
+            ruler_ = typed;
+        }
+    }
     [[nodiscard]] std::uint8_t picture_race() const { return static_cast<std::uint8_t>(settled_->campaign.race); }
     Window ruler_box() {
         auto name = ruler_ ? Expected<std::string, std::string>{*ruler_} : proposed_name();
@@ -540,7 +560,11 @@ private:
                                                                 self->ruler_ = ruler;
                                                                 return self->go_on(Step::ruler);
                                                             });
-        screen->set_cancel([self = shared_from_this()] { return self->go_back(Step::ruler); });
+        // The screen owns this function, so it is alive whenever the function runs.
+        screen->set_cancel([self = shared_from_this(), window = screen.get()] {
+            self->keep_typed_name(window->state().name);
+            return self->go_back(Step::ruler);
+        });
         return std::unique_ptr<ui::Screen>{std::move(screen)};
     }
     // As many banners as a game with this number of empires has; a number left to the lot must not be told by them.
@@ -600,6 +624,7 @@ private:
     std::optional<std::string> race_name_{};  // of an own race, as its sheet shows it ...
     std::string stored_name_{};               // ... and as the game keeps it
     int banner_ = 0;
+    int sheet_of_ = -1;  // the picture whose own race stands on the sheet; -1 = no sheet yet
 };
 
 // Everything is answered: the run begins.
