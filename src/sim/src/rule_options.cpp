@@ -772,6 +772,15 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Eine Kolonie, die einen Auftrag beendet und auf Handelswaren zurückfällt, verdient damit noch im selben "
      "Spielzug, obwohl ihre Arbeit im Auftrag steckt. Behoben: Das Geld wird zuerst gebucht. Neue Gebäude, Spione und "
      "Frachter kosten und bringen im ersten Spielzug nichts. Ändert die Ergebnisse jedes Spiels."},
+    {"fix.turn.order_of_people", F, false, true, "The order of the players does not count",
+     "Die Reihenfolge der Spieler zählt nicht",
+     "1.31: with several people at one computer, whether some random events come and which star they hit depends on "
+     "what the last one knows who ended the turn or was asked something, and all later luck on who looks at the news "
+     "first. Fix: neither counts. No effect with one player.",
+     "1.31: Bei mehreren Spielern an einem Computer hängt es davon ab, was der kennt, der zuletzt den Spielzug beendet "
+     "hat oder etwas gefragt wurde, ob manche Zufallsereignisse kommen und welchen Stern sie treffen, und alles "
+     "spätere "
+     "Glück davon, wer zuerst die Nachrichten sieht. Behoben: Beides zählt nicht. Bei einem Spieler ohne Wirkung."},
     {"fix.ui.battle_report_names", F, true, true, "Monster names in the battle report", "Monsternamen im Kampfbericht",
      "1.31: the report of an automatic battle names monsters and invaders in English in every language. Fix: the names "
      "of the game's language. No effect with English game data.",

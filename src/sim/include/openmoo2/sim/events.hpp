@@ -94,6 +94,7 @@ struct EventWorld {
     int opt_events = 1;               // Random Events option
     int opt_invaders = 1;             // Race 13 attacks option
     int mode = 0;                     // 0 normal
+    bool several_people = false;      // several humans at one computer (game mode 1)
     std::int64_t last_event = 35000;  // u32 stardate of the last random event
     int delay = 5;                    // u16: evaluations since the last event
     Rng rng{};
@@ -137,6 +138,7 @@ public:
     [[nodiscard]] int pick_colony_poor(int player);
     [[nodiscard]] int pick_contact(int player);
     [[nodiscard]] int pick_star_owned(int player);
+    [[nodiscard]] bool known_to_people(int player) const;
     // Chance, tally, slot set-up and the draw of a new event.
     [[nodiscard]] int pick_ship(int player);
     [[nodiscard]] int pick_leader(int player);

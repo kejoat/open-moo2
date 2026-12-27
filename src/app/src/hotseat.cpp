@@ -155,7 +155,7 @@ Expected<std::vector<ui::SeatRow>, std::string> seat_rows(Session& session, cons
 }
 
 // What the game does when a human sits down: the stars show what he knows, the news, the wave and the summary of the
-// turn wait for him, his new ships leave. The draws from the game's generator happen here, when he looks, as in the
+// turn wait for him, his new ships leave. The news draw from the game's generator here, when he looks, as in the
 // original.
 std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
     auto state = save::to_turn_state(next, session.save_name);
@@ -166,8 +166,15 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
     const bool waiting = !first_turn && !save::reports_done(next, session.viewer);
     const bool news = waiting && !save::news_shown(next, session.viewer);
     const auto events = state->events;
+    const bool remake = session.game_mode == save::SidecarMode::modern;
     if (news) {
+        // How often the news draw depends on who looks and on the luck he finds. With the repair the game keeps its
+        // luck, so it does not matter who sits down first (#1460).
+        const sim::Rng luck = state->rng;
         collect_turn_reports(session, *state);
+        if (rule_option_on(session, "fix.turn.order_of_people")) {
+            state->rng = luck;
+        }
     }
     const auto rules = play_rules(session);
     const sim::RecordTable before = state->players;
@@ -175,7 +182,6 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
     sim::take_seat(*state, *rules, static_cast<sim::PlayerId>(session.viewer));
     // The original marks only a story as heard. In the Remake the notice about a wave of the invaders counts as well: a
     // save made after it would bring it once more (#1171).
-    const bool remake = session.game_mode == save::SidecarMode::modern;
     if (news && (!session.pending_news.empty() || (remake && session.pending_invaders))) {
         save::set_news_shown(next, session.viewer);
         // Telling a story clears its monster's target, so in the original the next human does not hear it. The Remake

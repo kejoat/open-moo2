@@ -42,6 +42,7 @@
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/events.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/research.hpp"
@@ -68,10 +69,10 @@ std::vector<std::string> recommended_rules() {
     return sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake, sim::RulePreset::recommended);
 }
 
-// A game between the humans and three computer players who are all at war, with fleets from the start and with battles
-// on the battle screen, which nobody watches: AUTO fights them. The second human knows every technology.
+// A game between the humans and computer players, five together, who are all at war, with fleets from the start and
+// with battles on the battle screen, which nobody watches: AUTO fights them. The second human knows every technology.
 save::SaveFile warlike_game(std::size_t humans) {
-    constexpr std::array<sim::HumanSetup, 2> kSeats{{{5, 0}, {2, 3}}};
+    constexpr std::array<sim::HumanSetup, 3> kSeats{{{5, 0}, {2, 3}, {7, 5}}};
     sim::NewGameSettings settings;
     settings.players = 5;
     settings.galaxy_size = 0;
@@ -167,6 +168,25 @@ public:
                 queue.items[0] = static_cast<std::int16_t>((building + roll) % 48 + 1);
                 if (give(queue)) {
                     break;
+                }
+            }
+        }
+    }
+
+    // One of the empire's ships in orbit sets out for a star.
+    void move_a_ship(std::uint16_t empire, std::uint32_t roll) {
+        auto state = save::to_turn_state(*s.save, "same game");
+        REQUIRE(state.has_value());
+        const auto stars = static_cast<std::uint32_t>(state->num_stars);
+        for (int i = 0; i < state->num_ships; ++i) {
+            if (state->ships.u8(i, kShipOwner) != empire || state->ships.u8(i, kShipMode) != 0) {
+                continue;
+            }
+            for (std::uint32_t star = 0; star < stars; ++star) {
+                const sim::MoveShips order{.ships = {static_cast<std::uint16_t>(i)},
+                                           .star = static_cast<std::uint8_t>((roll * 7 + star) % stars)};
+                if (app::issue_command(s, sim::Command{.player = empire, .order = order}).ok()) {
+                    return;
                 }
             }
         }
@@ -429,6 +449,151 @@ TEST_CASE("same game: it does not matter who of the humans ends the turn last (#
     // Without the repair it does: the computer players design by the prices of whoever sat there last.
     REQUIRE(std::erase(rules, "fix.design.own_prices") == 1);
     CHECK(play_together(data, rules, 0) != play_together(data, rules, 1));
+}
+
+namespace {
+
+// A wave of the invaders sets out for the home of the first human in the third of five turns, so that the next look at
+// the news tells of it, and is gone before it arrives. The notice draws as often as the wave concerns who looks.
+void send_wave(app::Session& s, int turn, int& slot) {
+    constexpr int kShipTurns = 0x6D, kFlies = 1, kFree = 5, kStarBase = 500;
+    if (turn % 5 != 2 && slot < 0) {
+        return;
+    }
+    auto next = std::make_shared<save::SaveFile>(*s.save);
+    auto state = save::to_turn_state(*next, "same game");
+    REQUIRE(state.has_value());
+    sim::RecordTable& ships = state->ships;
+    if (slot >= 0) {
+        ships.w8(slot, kShipMode, kFree);
+        slot = -1;
+    } else {
+        int home = -1;
+        for (int c = 0; c < state->num_colonies && home < 0; ++c) {
+            home = state->colonies.i8(c, 0) == 0 ? state->planets.u8(state->colonies.i16(c, 2), 2) : -1;
+        }
+        for (int i = 0; i < state->num_ships && slot < 0; ++i) {
+            slot = ships.u8(i, kShipMode) == kFree ? i : -1;
+        }
+        if (home < 0 || slot < 0) {
+            slot = -1;
+            return;
+        }
+        ships.w8(slot, kShipOwner, sim::layout_of(state->players).code(sim::SpecialOwner::invaders));
+        ships.w8(slot, kShipMode, kFlies);
+        ships.w16(slot, kShipStar, kStarBase + home);
+        ships.w8(slot, kShipTurns, 9);
+        state->invaders.last_attack = static_cast<std::uint32_t>(state->stardate);
+    }
+    REQUIRE_FALSE(save::apply_turn_state(*next, *state, "same game").has_value());
+    s.save = std::move(next);
+}
+
+// How three people sit down in a turn: each sits down, looks at the news, gives his orders and ends his turn before
+// the next one comes, with his own settings.
+struct Sitting {
+    std::function<std::array<std::uint16_t, 3>(int)> order{};  // of a turn
+    std::array<ComfortSettings, 3> settings{};                 // by empire
+};
+
+// What came of it: the random state after every turn, to name the first turn that differs, and the game at the end.
+struct Evening {
+    std::vector<std::uint32_t> luck{};
+    std::vector<std::uint8_t> game{};
+    int battles = 0;
+};
+
+Evening play_evening(const fs::path& data, const std::vector<std::string>& rules, const Sitting& how) {
+    Program p(data, warlike_game(3), rules, {});
+    REQUIRE(app::hotseat_game(p.s));
+    const auto sit = [&](std::uint16_t empire) {
+        app::apply_settings(p.s, effective_comfort_settings(how.settings.at(empire), false));
+        const auto map = app::take_seat(p.s, empire, "same game");
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map.has_value());
+    };
+    Evening out;
+    Fleet fleet;
+    int wave = -1;
+    for (int turn = 0; turn < kTurns && !p.s.game_end; ++turn) {
+        stir_up(p.s, turn, fleet);  // with news, whose opening lines are drawn by lot
+        send_wave(p.s, turn, wave);
+        for (const std::uint16_t empire : how.order(turn)) {
+            const auto living = save::living_seats(*p.s.save);
+            if (std::ranges::find(living, empire, &save::Seat::empire) == living.end()) {
+                continue;
+            }
+            sit(empire);
+            const auto roll = static_cast<std::uint32_t>(turn * 5 + empire * 3);
+            p.give_orders(empire, roll);
+            p.move_a_ship(empire, roll);
+            (void)app::finish_seat(p.s);
+        }
+        p.end_turn();
+        out.luck.push_back(p.s.save->header.rng_seed);
+    }
+    // Who sits there now is no part of the question.
+    for (const std::uint16_t empire : std::array<std::uint16_t, 4>{0, 1, 2, 0}) {
+        sit(empire);
+    }
+    out.game = p.bytes();
+    out.battles = p.battles;
+    return out;
+}
+
+// The first turn after which the luck of two evenings differs; -1 = none.
+int parts_after(const Evening& a, const Evening& b) {
+    const auto at = std::ranges::mismatch(a.luck, b.luck);
+    return at.in1 == a.luck.end() && at.in2 == b.luck.end() ? -1 : static_cast<int>(at.in1 - a.luck.begin());
+}
+
+}  // namespace
+
+TEST_CASE("same game: three people sit down in any order, each with his own settings (#1460)",
+          "[app][same-game][hotseat]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-same-game-three");
+    const std::vector<std::string> rules = recommended_rules();
+    std::array<std::uint16_t, 3> order{0, 1, 2};
+    const auto always = [](const std::array<std::uint16_t, 3>& o) { return [o](int) { return o; }; };
+    const Evening as = play_evening(data, rules, {.order = always(order)});
+    INFO(as.battles << " battles in " << as.luck.size() << " turns");
+    REQUIRE(as.luck.size() >= 20);
+    REQUIRE(as.battles >= 5);
+    const auto same = [&as](const Evening& now) {
+        CHECK(parts_after(as, now) == -1);
+        CHECK(now.game == as.game);
+    };
+    // Every order, for the whole game.
+    while (std::ranges::next_permutation(order).found) {
+        INFO("order " << order[0] << order[1] << order[2]);
+        same(play_evening(data, rules, {.order = always(order)}));
+    }
+    // Another order in every turn, and three people with different settings.
+    const ComfortSettings all = changed([](std::string_view) { return true; });
+    std::size_t place = 0;
+    const ComfortSettings half = changed([&place](std::string_view) { return place++ % 2 == 0; });
+    const auto turning = [](int turn) {
+        const auto first = static_cast<std::uint16_t>(turn % 3);
+        const auto step = static_cast<std::uint16_t>(turn % 2 + 1);
+        return std::array<std::uint16_t, 3>{first, static_cast<std::uint16_t>((first + step) % 3),
+                                            static_cast<std::uint16_t>((first + 2 * step) % 3)};
+    };
+    INFO("another order in every turn");
+    same(play_evening(data, rules, {.order = turning}));
+    INFO("with settings of their own");
+    same(play_evening(data, rules, {.order = turning, .settings = {ComfortSettings{}, all, half}}));
+    same(play_evening(data, rules, {.order = turning, .settings = {half, ComfortSettings{}, all}}));
+}
+
+// Without the switch, as in every game from before it and in Classic, the order goes on to count.
+TEST_CASE("same game: without the repair the order of three people counts, as in the original (#1460)",
+          "[app][same-game][hotseat]") {
+    const fs::path data = test::make_galaxy_data("openmoo2-same-game-three-before");
+    std::vector<std::string> rules = recommended_rules();
+    REQUIRE(std::erase(rules, "fix.turn.order_of_people") == 1);
+    const auto forward = [](int) { return std::array<std::uint16_t, 3>{0, 1, 2}; };
+    const auto back = [](int) { return std::array<std::uint16_t, 3>{2, 1, 0}; };
+    CHECK(parts_after(play_evening(data, rules, {.order = forward}), play_evening(data, rules, {.order = back})) >= 0);
 }
 
 TEST_CASE("same game: a game and a player from before ship initiative was a rule take the setting over once (#940)",
