@@ -532,13 +532,22 @@ void AudienceScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
     // Only when the menu is there: before that a click ends the entrance.
     const std::vector<HeldButton> entries = held_buttons();
     if (state_.level == AudienceLevel::main && !entries.empty() && entry_count() > 0) {
-        // Round the words: the fields reach much farther to the right, and the box needs the room beside them.
+        // Round the words, as far on every side (#1806): the fields reach much farther to the right.
+        constexpr std::int32_t kRound = 5;
+        const std::size_t last = entry_count() - 1;
+        give(out, TutorialMarkKind::planet, grown(entry_words(last), kRound));
+        out.field = entry_field(last);
+        out.click = middle(out.field);
+        render::Rect all = entry_field(0);  // the whole menu with the line above it
+        all.w = 0;
+        for (std::size_t i = 0; i <= last; ++i) {
+            all.w = std::max(all.w, entry_words(i).w);
+        }
+        all.h = out.field.y + out.field.h - all.y;
+        // With long words the box may find no room beside all of them (German): then it hides the ends of the longest.
         constexpr std::int32_t kWide = 180;
-        render::Rect first = entry_field(0), last = entry_field(entry_count() - 1);
-        first.w = std::min(first.w, kWide);
-        last.w = std::min(last.w, kWide);
-        give(out, TutorialMarkKind::planet, last);
-        out.keep.push_back({first.x - 10, first.y - 30, first.w + 14, last.y + last.h - first.y + 35});
+        out.rather.push_back({all.x - 10, all.y - 30, all.w + 14, all.h + 35});
+        out.keep.push_back({all.x - 10, all.y - 30, std::min(all.w, kWide) + 14, all.h + 35});
     }
 }
 
