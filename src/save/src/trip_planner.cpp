@@ -39,13 +39,13 @@ constexpr std::uint8_t kBlackHoleClass = 6;
 bool near_supply(const SaveFile& save, std::size_t star, std::size_t empire, std::int32_t range) {
     const std::int64_t limit = static_cast<std::int64_t>(range) * 900 * range;
     for (std::size_t s = save.star_count; s-- > 0;) {
-        if (!sim::empire_mask_has(save.stars[s].raw, kStarColonizedOffset, empire) ||
-            star_lane_blocked(save, s, star)) {
+        if (!sim::empire_mask_has(save.stars[s].raw, kStarColonizedOffset, empire)) {
             continue;
         }
         const std::int64_t dx = s16(save.stars[star].x) - s16(save.stars[s].x);
         const std::int64_t dy = s16(save.stars[star].y) - s16(save.stars[s].y);
-        if (dx * dx + dy * dy <= limit) {
+        // The distance first: from star 72 on the lane test asks every star of the galaxy (#1516).
+        if (dx * dx + dy * dy <= limit && !star_lane_blocked(save, s, star)) {
             return true;
         }
     }
