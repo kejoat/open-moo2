@@ -237,7 +237,8 @@ struct Campaign {
     [[nodiscard]] const Station* station(std::string_view id) const noexcept;
 };
 
-// Where the story can go on from a station, whatever its kind: the links, or the options of a fork.
+// Where the story can go on from a station, whatever its kind: the links, or the options of a fork; not one that the
+// answers at the start have closed for good (settled()).
 struct Way {
     std::string_view to{};
     std::uint32_t line = 0;
@@ -245,8 +246,9 @@ struct Way {
 };
 [[nodiscard]] std::vector<Way> ways_of(const Station& station);
 // The first maps that can come when the story stands at `from`, in the order of the ways: `from` itself when it is a
-// map, else those behind the sequences and forks.
-[[nodiscard]] std::vector<const Station*> first_maps(const Campaign& campaign, std::string_view from);
+// map, else those behind the sequences and forks. A way that is closed by what is `known` is not followed.
+[[nodiscard]] std::vector<const Station*> first_maps(const Campaign& campaign, std::string_view from,
+                                                     const KnownAnswers& known = {});
 
 // ---- reading ----
 

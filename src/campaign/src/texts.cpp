@@ -130,11 +130,13 @@ public:
     [[nodiscard]] const std::map<std::string_view, Known>& all() const noexcept { return known_; }
 
 private:
-    // The chart has no circle when the texts are looked at, so this comes to an end.
+    // Stations nobody reaches may go round in a ring (only a warning): one that is on the way already knows nothing,
+    // so this ends. It goes as deep as there are stations at most (kMaxStations).
     const Known& at(const Station& s) {
         if (const auto found = known_.find(s.id); found != known_.end()) {
             return found->second;
         }
+        known_[s.id] = {};  // on the way
         Known names;
         if (s.kind == StationKind::map) {
             names = known_on(s.map);

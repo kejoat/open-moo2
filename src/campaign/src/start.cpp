@@ -688,8 +688,9 @@ std::array<bool, kStartOptions> set_by_the_way(const Campaign& campaign) {
     const Open& races = campaign.open.at(StartOption::race);
     for (const int race : races.said() ? races.values : std::vector<int>{campaign.race}) {
         std::vector<const Station*> maps;
-        for (const std::string& id : first_stations(campaign, {.race = race})) {
-            std::ranges::copy(first_maps(campaign, id), std::back_inserter(maps));
+        const KnownAnswers known{.race = race};
+        for (const std::string& id : first_stations(campaign, known)) {
+            std::ranges::copy(first_maps(campaign, id, known), std::back_inserter(maps));
         }
         for (const Station* const s : maps) {
             const Map& m = s->map;

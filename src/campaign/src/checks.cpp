@@ -738,12 +738,15 @@ std::vector<Way> ways_of(const Station& station) {
         out.push_back({.to = l.to, .line = l.line, .when = &l.when});
     }
     for (const ForkOption& o : station.fork.options) {
+        if (std::ranges::find(o.needs, Asks::never, &Condition::asks) != o.needs.end()) {
+            continue;
+        }
         out.push_back({.to = o.to, .line = o.line, .when = &o.needs});
     }
     return out;
 }
 
-std::vector<const Station*> first_maps(const Campaign& campaign, std::string_view from) {
+std::vector<const Station*> first_maps(const Campaign& campaign, std::string_view from, const KnownAnswers& known) {
     std::vector<const Station*> out;
     std::set<std::string_view> seen{from};
     std::vector<std::string_view> open{from};
@@ -756,7 +759,7 @@ std::vector<const Station*> first_maps(const Campaign& campaign, std::string_vie
             continue;
         }
         for (const Way& way : ways_of(*s)) {
-            if (seen.insert(way.to).second) {
+            if (truth_of(campaign, *way.when, known) != Truth::no && seen.insert(way.to).second) {
                 open.push_back(way.to);
             }
         }

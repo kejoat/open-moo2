@@ -18,6 +18,7 @@
 #include "home_star.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_editor.hpp"
+#include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/app/turn_reports.hpp"
@@ -410,26 +411,41 @@ Expected<ui::Transition, std::string> start_map(const Options& options, Session&
     return ui::Transition::restart(std::move(*map)).fading(true, true);
 }
 
-// The player wants to leave at a choice: between two maps there is nothing to save.
-ui::Transition ask_to_leave(Session& session) {
+// The player wants to leave at a choice. The map behind him is saved first, as when the window is closed; what he
+// decides between two maps is not in any save.
+ui::Transition ask_to_leave(const Options& options, Session& session, const campaign::Package& package,
+                            const campaign::Run& run) {
+    const auto leave = [&options, &session] {
+        const auto then = [&session] { return leave_campaign(session); };
+        return session.campaign ? leave_saved(options, session, then) : then();
+    };
     auto art = session.assets ? ui::load_confirm_box_art(*session.assets)
                               : Unexpected<std::string>{std::string{"no data folder is open"}};
     auto fonts = session.assets ? session.assets->fonts() : Unexpected<std::string>{std::string{"no fonts"}};
     if (!art || !fonts) {
-        return leave_campaign(session);
+        return leave();
     }
-    const std::string text =
-        editor_test_runs(session) || session.editor_test
-            ? campaign_words(session, "Do you want to end the test and go back to the editor?",
-                             "Willst du den Test beenden und zum Editor zurück?")
-            : campaign_words(session,
-                             "Do you want to leave the campaign? What you decide here is only saved with the next map.",
-                             "Willst du die Kampagne verlassen? Was du hier entscheidest, wird erst mit der nächsten "
-                             "Karte gespeichert.");
+    std::string text;
+    if (session.editor_test) {
+        text = campaign_words(session, "Do you want to end the test and go back to the editor?",
+                              "Willst du den Test beenden und zum Editor zurück?");
+    } else if (package.campaign.saving == campaign::Saving::never) {
+        text = campaign_words(session, "Do you want to end this and go back to the main menu? Nothing is saved.",
+                              "Willst du aufhören und zum Hauptmenü zurück? Es wird nichts gespeichert.");
+    } else if (run.results.empty()) {
+        text = campaign_words(session, "Do you want to leave the campaign? Nothing is saved before the first map.",
+                              "Willst du die Kampagne verlassen? Vor der ersten Karte wird nichts gespeichert.");
+    } else {
+        text = campaign_words(session,
+                              "Do you want to leave the campaign? The map you have played is saved, what you have "
+                              "decided since then is not.",
+                              "Willst du die Kampagne verlassen? Die gespielte Karte wird gespeichert, was du seither "
+                              "entschieden hast, nicht.");
+    }
     auto question = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, render::utf8_to_font_text(text), nullptr,
                                                            ui::box_text_base(ui::kQuestionKindBase, 0));
     question->set_beside_game();
-    question->set_follow_up([&session](bool yes) { return yes ? leave_campaign(session) : ui::Transition::pop(); });
+    question->set_follow_up([leave](bool yes) { return yes ? leave() : ui::Transition::pop(); });
     return ui::Transition::push(std::move(question));
 }
 
@@ -445,6 +461,9 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
         return start_map(options, session, package, run, seat);
     }
     session.campaign_start.reset();
+    if (run.results.empty()) {
+        session.campaign.reset();  // of a game that was left for a new one: nobody plays a map here yet
+    }
     const auto go_on = [&options, &session, package, seat](const campaign::Run& next) {
         auto entered = enter_station(options, session, package, next, seat);
         return entered ? std::move(*entered) : stop_campaign_with(session, entered.error());
@@ -460,7 +479,7 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
             session, *package, run, seat,
             {.choose = [package, run, go_on](
                            std::size_t option) { return go_on(campaign::after_fork(package->campaign, run, option)); },
-             .leave = [&session] { return ask_to_leave(session); }});
+             .leave = [&options, &session, package, run] { return ask_to_leave(options, session, *package, run); }});
     }
     OPENMOO2_LOG_INFO("app", "campaign {}: the ending {} is reached", package->campaign.id, run.station);
     return show_campaign_boxes(
