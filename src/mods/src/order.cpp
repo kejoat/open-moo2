@@ -7,6 +7,7 @@
 #include <format>
 #include <map>
 #include <optional>
+#include <ranges>
 #include <tuple>
 #include <utility>
 
@@ -208,6 +209,36 @@ private:
     LoadOrder out_{};
 };
 
+// Whether a number is the one a message names: "combat.weapons.2.3", with N for every row or column.
+bool is_named(std::string_view place, std::string_view named) {
+    while (true) {
+        const std::size_t end = place.find('.'), named_end = named.find('.');
+        const std::string_view wanted = named.substr(0, named_end);
+        if (wanted != "N" && wanted != place.substr(0, end)) {
+            return false;
+        }
+        if (end == std::string_view::npos || named_end == std::string_view::npos) {
+            return end == named_end;
+        }
+        place.remove_prefix(end + 1);
+        named.remove_prefix(named_end + 1);
+    }
+}
+
+// The names between the signs ' of a message.
+std::vector<std::string_view> names_in(std::string_view text) {
+    std::vector<std::string_view> out;
+    for (std::size_t begin = text.find('\''); begin != std::string_view::npos;) {
+        const std::size_t end = text.find('\'', begin + 1);
+        if (end == std::string_view::npos) {
+            break;
+        }
+        out.push_back(text.substr(begin + 1, end - begin - 1));
+        begin = text.find('\'', end + 1);
+    }
+    return out;
+}
+
 }  // namespace
 
 LoadOrder load_order(const std::vector<std::shared_ptr<const Mod>>& wish) {
@@ -237,6 +268,30 @@ ChangedRules apply_mods(const RuleFile& base, const std::vector<std::shared_ptr<
                 who->second = m;
             }
             value = n.value;
+        }
+    }
+    return out;
+}
+
+Clash clash_of(std::string_view fault, const std::vector<std::shared_ptr<const Mod>>& wish,
+               const std::vector<std::size_t>& order, const sim::RuleLimits& limits) {
+    // In front stands the program's own file, which is not the one to look into.
+    const std::size_t own = fault.find(": '");
+    const std::string_view why = own == std::string_view::npos ? fault : fault.substr(own + 2);
+    Clash out{.problem = {.text = {std::format("these numbers do not go together: {}", why),
+                                   std::format("diese Zahlen passen nicht zusammen (auf Englisch: {})", why)}}};
+    const std::vector<std::string_view> named = names_in(why);
+    for (const std::size_t m : order | std::views::reverse) {
+        for (const Number& n : wish[m]->numbers) {
+            const auto limit = limits.find(n.table);
+            const std::string place =
+                limit == limits.end() ? n.table : place_name(n.table, limit->second, n.row, n.col);
+            if (std::ranges::any_of(named, [&](std::string_view name) { return is_named(place, name); })) {
+                out.mod = m;
+                out.problem.file = n.file;
+                out.problem.line = n.line;
+                return out;
+            }
         }
     }
     return out;

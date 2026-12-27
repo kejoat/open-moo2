@@ -244,6 +244,17 @@ TEST_CASE("package: an author's folder is read, what does not belong into it is 
     CHECK((*folder)->files().size() == 4);
     CHECK((*folder)->read("rules/a.json").value() == "numbers");
     CHECK((*folder)->sha256().empty());
+    // He hears of what is left alone, but for what belongs to other programs (#1659).
+    write("rules/b.json.txt", "x");
+    write("Music/1.wav", "x");
+    CHECK(Archive::open(kFormat, root).value()->passed_over() ==
+          std::vector<std::string>{"Music/", "notes.txt", "rules/b.json.txt", "rules/deep/"});
+    // A main file whose real ending nobody sees is named.
+    fs::rename(root / "mod.json", root / "Mod.json.txt");
+    const auto hidden = Archive::open(kFormat, root);
+    REQUIRE_FALSE(hidden.has_value());
+    CHECK(hidden.error().text.en == "the file is missing; here lies \"Mod.json.txt\", which must be called mod.json");
+    fs::rename(root / "Mod.json.txt", root / "mod.json");
     // The same as a file.
     const auto bytes = test::build_zip(with({}));
     std::ofstream(root / "x.omtest", std::ios::binary)

@@ -28,6 +28,7 @@ inline constexpr std::uint64_t kMostContentBytes = std::uint64_t{256} << 20;  //
 inline constexpr std::uint64_t kMostEntryBytes = std::uint64_t{32} << 20;     // one sound or picture
 inline constexpr std::uint64_t kMostTextBytes = std::uint64_t{1} << 20;       // one file of words or numbers
 inline constexpr std::size_t kMostEntries = 500;
+inline constexpr std::size_t kMostPassedOver = 50;  // names of files without a place that are kept
 // An entry may be so many times larger than its packed bytes; small ones may be more.
 inline constexpr std::uint64_t kMostGrowth = 100, kFreeGrowth = std::uint64_t{64} << 10;
 
@@ -78,6 +79,10 @@ public:
     // One file; its size is that of files() or it is an error.
     [[nodiscard]] Expected<std::string, Problem> read(std::string_view name) const;
 
+    // What lies in an author's folder and has no place in the format, by name ("rules/council.json.txt", "Rules/"):
+    // left alone, but he must hear of it. Empty for an archive, where such a file is a mistake.
+    [[nodiscard]] const std::vector<std::string>& passed_over() const noexcept { return passed_over_; }
+
     // SHA-256 of the file as it lies on the disk; empty = a folder, which may change at any time.
     [[nodiscard]] const std::string& sha256() const noexcept { return sha256_; }
 
@@ -86,6 +91,7 @@ private:
     std::filesystem::path folder_{};
     std::unique_ptr<const formats::ZipArchive> zip_;
     std::vector<PackedFile> files_{};
+    std::vector<std::string> passed_over_{};
     std::string sha256_{};
 };
 

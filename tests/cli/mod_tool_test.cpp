@@ -95,3 +95,81 @@ TEST_CASE("mod tool: rules lists every number with its limits", "[cli][mods]") {
     CHECK(has(all.out, "{\"name\": \"council.interval\", \"rows\": 1, \"columns\": 1, "));
     CHECK(run({"mod", "rules", "nothing"}).code == 1);
 }
+
+namespace {
+
+// An author's folder with one table file of his, called `rules`.
+fs::path made_folder(const fs::path& root, const std::string& rules, const std::string& text,
+                     const std::string& head = {}) {
+    fs::create_directories(root / "rules");
+    fs::create_directories(root / "text");
+    std::ofstream(root / "mod.json") << R"({"format": "openmoo2-mod", "format_version": "1.0", "package": {
+"id": "test.made", "version": "1.0.0", "title": "title", "authors": [{"name": "Test"}], "licence": "CC0-1.0",
+"languages": ["en"], "default_language": "en")"
+                                     << head << "}}";
+    std::ofstream(root / "text" / "en.json") << R"({"title": "Made"})";
+    std::ofstream(root / "rules" / rules) << text;
+    return root;
+}
+
+}  // namespace
+
+TEST_CASE("mod tool: a file with a wrong name in the folder is told (#1659)", "[cli][mods]") {
+    const fs::path root = test::unique_root("openmoo2-mod-names");
+    const std::string folder =
+        made_folder(root / "mod", "council.json.txt", R"({"set": {"council.interval": 10}})").string();
+    fs::create_directories(root / "mod" / "Rule");
+    const Run check = run({"mod", "check", folder});
+    CHECK(check.code == 0);
+    CHECK(has(check.out, "note: rules/council.json.txt is left out"));
+    CHECK(has(check.out, "note: Rule/ is left out"));
+    CHECK(has(check.out, "note: this mod changes nothing"));
+    CHECK(has(run({"--json", "mod", "check", folder}).out, R"("left_out": ["Rule/", "rules/council.json.txt"])"));
+    const Run pack = run({"mod", "pack", folder, (root / "a.ommod").string()});
+    CHECK(pack.code == 0);
+    CHECK(has(pack.out, "note: rules/council.json.txt is left out"));
+    CHECK(has(pack.out, "note: this mod changes nothing"));
+    // Beside a mistake, too.
+    made_folder(root / "mod", "other.json", R"({"set": {"council.nothing": 10}})");
+    const Run failed = run({"mod", "check", folder});
+    CHECK(failed.code == 1);
+    CHECK(has(failed.err, "there is no rule"));
+    CHECK(has(failed.err, "note: rules/council.json.txt is left out"));
+    CHECK_FALSE(has(run({"mod", "check", kExample}).out, "changes nothing"));
+    fs::remove_all(root);
+}
+
+TEST_CASE("mod tool: numbers that do not go together are told with the author's line (#1658)", "[cli][mods]") {
+    const fs::path root = test::unique_root("openmoo2-mod-pairs");
+    const std::string numbers = "{\"set\": {\n\"council.interval\": 10,\n\"combat.weapons.2.3\": 30000}}";
+    const std::string alone = made_folder(root / "alone", "weapons.json", numbers).string();
+    const Run check = run({"mod", "check", alone});
+    CHECK(check.code == 1);
+    CHECK(has(check.err, "  rules/weapons.json, line 3: these numbers do not go together: 'combat.weapons.2.3': "));
+    CHECK(has(check.err, "'combat.weapons.2.4'"));
+    CHECK_FALSE(has(check.err, "combat.rules"));
+    // One that needs another mod may be right together with it: only a note (#1666).
+    const std::string needy = made_folder(root / "needy", "weapons.json", numbers,
+                                          R"(, "needs_mods": [{"id": "test.other", "version": "1.0.0"}])")
+                                  .string();
+    const Run note = run({"mod", "check", needy});
+    CHECK(note.code == 0);
+    CHECK(has(note.out, "note: rules/weapons.json, line 3: these numbers do not go together"));
+    CHECK(has(note.out, "(without the mods it needs)"));
+    CHECK(run({"mod", "pack", needy, (root / "needy.ommod").string()}).code == 0);
+    fs::remove_all(root);
+}
+
+TEST_CASE("mod tool: files with the mark of some Windows editors in front are read (#1661)", "[cli][mods]") {
+    const fs::path root = test::unique_root("openmoo2-mod-mark");
+    made_folder(root, "council.json", R"({"set": {"council.interval": 10}})");
+    for (const char* name : {"mod.json", "text/en.json", "rules/council.json"}) {
+        const std::string text = bytes(root / name);
+        std::ofstream(root / name, std::ios::binary) << "\xEF\xBB\xBF" << text;
+    }
+    const Run check = run({"mod", "check", root.string()});
+    CHECK(check.code == 0);
+    CHECK(has(check.out, "council.interval: 10 instead of"));
+    CHECK(has(check.out, "title: Made"));
+    fs::remove_all(root);
+}
