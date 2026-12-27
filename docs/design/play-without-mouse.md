@@ -62,6 +62,7 @@ window: twice as large in an enlarged box and on a large screen.
   to it. Is the entry gone, the mark stays at its line. After the wheel of the mouse it comes back at a line in sight.
 - **Shift + Enter** is a right click at the marked place: the help text, the window of a ship, where a leader is. It does nothing where a
   right click would leave the window (`left_by_right_click`: build screen, message log), Escape does that.
+  While a note is typed it begins a new line instead, as fast as any letter (`Screen::takes_lines`, [`text-fields.md`](text-fields.md)).
 - **The galaxy map:** stars and fleets in sight are the places. The way to the nearest one in a direction is tested with scattered points:
   every star can be reached. The map moves along when the mark comes near the edge. The arrows move the map today
   ([`widescreen.md`](widescreen.md)); which of the two they do is a question for the owner, with pictures, at step 11.
