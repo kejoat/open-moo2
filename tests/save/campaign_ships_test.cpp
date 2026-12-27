@@ -410,7 +410,9 @@ TEST_CASE("campaign ships: a locked treaty stays, whoever wants to change it (#6
         order({.kind = Order::set_treaty, .who = 1, .whom = 2, .treaty = sim::TreatyKind::alliance});
         order({.kind = Order::set_treaty, .who = 1, .whom = 3, .treaty = sim::TreatyKind::trade});
         CHECK(s.players.u8_of(3, kTrade, 1) == 1);
+        s.players.w8_of(1, 0x657, 0, 0x39);  // "this is war", still to be told: the lock takes it back (#1536)
         order({.kind = Order::lock_treaty, .who = 1, .whom = 0, .amount = 40});
+        CHECK(s.players.u8_of(1, 0x657, 0) == 0);
         order({.kind = Order::lock_treaty, .who = 2, .whom = 0, .amount = 40});
         for (int turn = 0; turn < 40; ++turn) {
             INFO("turn " << turn);

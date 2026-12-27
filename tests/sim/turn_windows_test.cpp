@@ -11,6 +11,7 @@
 #include <memory>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -438,6 +439,47 @@ TEST_CASE("empire requests: an offered pact is signed or not", "[sim][reports][d
     CHECK(t->players.u8(1, 0x657) == 0);
     CHECK(!next_empire_message(*t, kMe));
     CHECK(t->reports_done == 1);
+}
+
+TEST_CASE("empire requests: a wish that a campaign's lock overtook is void, nobody pays (#1536)",
+          "[sim][reports][diplomacy][campaign]") {
+    const TurnRules rules = classic_rules();
+    constexpr int kThirdOne = 2;
+    for (const int message : {0x53, 0x54, 0x55, 0x56, 0x61, 0x62, 0x66, 0x67, 0x68}) {
+        const bool about_third = message == 0x56 || message >= 0x66;
+        for (const bool kept : {false, true}) {
+            CAPTURE(message, kept);
+            auto t = quiet_state();
+            const int war = message <= 0x55 ? 5 : 0;
+            t->players.w8(kMe, 0x627 + 1, war);
+            t->players.w8(1, 0x627 + kMe, war);
+            t->players.w8(kMe, 0x627 + kThirdOne, message == 0x68 ? 1 : 0);
+            t->players.w8(kThirdOne, 0x627 + kMe, message == 0x68 ? 1 : 0);
+            t->players.w8(1, 0x787 + kMe, kThirdOne);
+            for (const int p : {static_cast<int>(kMe), 1}) {
+                t->players.w32(p, 0x32, 100);
+                t->players.w16(p, 0x777 + 2 * (1 - p), 60);  // the price of either side
+            }
+            t->players.w8(1, 0x657, message);
+            if (kept) {
+                lock_treaty(t->players, kMe, about_third ? kThirdOne : 1, 0x7FFFFFFFU);
+            }
+            const CommandResult r =
+                apply_command(*t, rules, {.player = kMe, .order = AnswerEmpire{.empire = 1, .accept = true}});
+            REQUIRE(r.ok());
+            CHECK(r.treaty_kept == kept);
+            CHECK_FALSE(next_empire_message(*t, kMe));  // the next window follows
+            if (kept) {
+                CHECK(r.answer == 0);
+                CHECK(t->players.u32(kMe, 0x32) == 100);
+                CHECK(t->players.u32(1, 0x32) == 100);
+                CHECK(t->players.u8(kMe, 0x627 + 1) == war);
+            } else if (message == 0x54) {
+                CHECK(t->players.u32(kMe, 0x32) == 40);
+                CHECK(t->players.u8(kMe, 0x627 + 1) == 3);
+            }
+        }
+    }
 }
 
 TEST_CASE("empire requests: a demand is paid or refused", "[sim][reports][diplomacy]") {
