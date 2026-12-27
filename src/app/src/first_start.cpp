@@ -223,7 +223,8 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
         host.warning = settings_unread_import_text(content::from_utf8(options.settings_file), language);
     }
     if (state == content::DataState::incomplete) {
-        host.warning = needed_files_text(content::needed_files_missing(content::DataFiles(data_dir)), language, true);
+        host.warning += (host.warning.empty() ? "" : "\n") +
+                        needed_files_text(content::needed_files_missing(content::DataFiles(data_dir)), language, true);
     }
     if (access != nullptr) {
         host.access = *access;

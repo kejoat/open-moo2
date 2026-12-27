@@ -68,7 +68,9 @@ picture and rules, and before the import there is none; the Classic flag only de
 - **Needed files** (#1442): a copy that lacks a file nobody can play without is refused like a damaged one (`DamagedFile` with the code `missing`, sentence `needed-files-missing`), and a second
   source that has it supplies it. The list, `content::needed_files()`, was found on 2026-12-26/27 with the English 1.31 data by leaving out each of the 373 archives and starting the program: main menu, a new game to
   its map and first turn, a saved game with its lists, colony, build screen, race relations, research, GAME menu and two turns, the ship design, an audience, a battle by hand and a turn with one. 68 files stop one of
-  these. The pictures of the research advisor exist once for each of the 13 races; one was tried, all 13 are in the list, and `COUNCIL` was only read in the code: 81 files. `needed_files_missing()` knows the
+  these. The pictures of the research advisor exist once for each of the 13 races; one was tried, all 13 are in the list, and `COUNCIL` was only read in the code: 81 files.
+  **Only 56 of them (another language has its own in place of the English ones) make a copy refused**, those the start or every game needs. The other 25, `late_files_missing()`, are read late or in some games only (the advisor of a race, talks,
+  battles by hand, ship design, the council): such a copy is imported, a game imported before starts, and a notice at each start names the files and what will fail. `needed_files_missing()` knows the
   versions before 1.3 and the languages: the German files were tried with the German data (there the English texts are not needed), the French, Spanish and Italian ones are the same files of their languages and were not tried.
   Three files (`INFO`, `APP_PICS`, `BILLTEX2`) only close the information screen, and without the others a picture, a sound or a film is missing: such a copy is
   imported as before and says what is missing. A file counts only when the edition has it.
