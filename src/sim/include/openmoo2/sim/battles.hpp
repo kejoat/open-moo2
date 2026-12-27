@@ -137,6 +137,8 @@ public:
     // A human who attacks the extra star, which needs no question, becomes the current player too, so his ships stand
     // on the left like in every other attack (TurnState::people_equal). The original leaves the one who sat there last.
     bool attacker_in_front = false;
+    // fix.combat.lost_colony_retreat: a colony that a battle destroyed counts no more for its side's retreat.
+    bool fix_lost_colony_retreat = false;
 
     // ---- the parts, public for tests ----
     void build_presence();

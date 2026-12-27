@@ -26,6 +26,14 @@ public:
           wide_(wide::is_record(static_cast<std::size_t>(record_size))),
           data_(static_cast<std::size_t>(record_size) * static_cast<std::size_t>(count), 0) {}
 
+    // Makes room for at least `count` records; the new ones are empty, the others stay.
+    void grow(int count) {
+        if (count > count_) {
+            count_ = count;
+            data_.resize(static_cast<std::size_t>(size_) * static_cast<std::size_t>(count), 0);
+        }
+    }
+
     // Shape, the fault count and the raw bytes.
     [[nodiscard]] int record_size() const noexcept { return size_; }
     [[nodiscard]] int count() const noexcept { return count_; }

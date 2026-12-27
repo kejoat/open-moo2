@@ -3,9 +3,11 @@
 // The battle at the extra star (docs/re/tactical-ai.md 17, issue #187): who defends it, what a lost ship does to the
 // counters, and the rules found with it. Parity with the original: battles_played_test.cpp and
 // tactical_setup_played_test.cpp (data-gated).
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -364,4 +366,144 @@ TEST_CASE("screen texts outside the lists are empty", "[sim][tactical]") {
     CHECK(hooks.base_name(8) == "z");
     CHECK(hooks.base_name(9).empty());
     CHECK(hooks.base_name(5).empty());
+}
+
+// ---- many ships (#1633, #1621) -------------------------------------------------------------------------------------
+namespace {
+
+// The defenders of a colony with an orbital base: hull class, column and row of each, sorted.
+std::vector<std::array<int, 3>> defenders_at_a_base(const std::vector<int>& hulls, bool attacker_looks, int size) {
+    EconomyState s = world();
+    s.ships.w16(0, 0x65, 3);
+    s.ships.w8(0, 0x10, 0);
+    s.colonies.w8(0, 0, 1);
+    s.colonies.w16(0, 2, 7);
+    s.colonies.w8(0, 0x136 + 40, 1);
+    s.planets.w8(7, 5, size);
+    s.num_colonies = 1;
+    BattleFight f;
+    f.attacker = 0;
+    f.defender = 1;
+    f.star = 3;
+    f.colony = 0;
+    f.fa = {0};
+    for (const int hull : hulls) {
+        const int ship = s.num_ships++;
+        for (int k = 0; k < s.ships.record_size(); ++k) {
+            s.ships.w8(ship, k, s.ships.u8(0, k));
+        }
+        s.ships.w8(ship, 0x10, hull);
+        s.ships.w8(ship, 0x63, 1);
+        f.fd.push_back(ship);
+    }
+    TacticalCampaign tc;
+    tc.combat = &rules().combat;
+    tc.tactical = &rules().tactical;
+    tc.design = &rules().design;
+    tc.setup = &rules().tactical_setup;
+    tc.num_stars = kStars;
+    tc.num_players = 2;
+    tc.viewer = attacker_looks ? 0 : 1;
+    const TacticalSetup t = tactical_setup(s, f, tc, TacticalCampaignEnv{});
+    const RecordTable& S = t.state.combat.ships;
+    std::vector<std::array<int, 3>> out;
+    for (int i = 1; i < t.state.combat.count; ++i) {
+        if (S.u8(i, sf::owner) == 1 && S.u8(i, sf::drive) != 0) {
+            out.push_back({S.u8(i, sf::hull_class), S.u8(i, sf::grid_x), S.u8(i, sf::grid_y)});
+        }
+    }
+    std::ranges::sort(out);
+    return out;
+}
+
+}  // namespace
+
+// The numbers come from the original's own code (0x49043), which got the same invented fleets (2026-12-27).
+TEST_CASE("many defenders at an orbital base stand where the original puts them, none inside it (#1633)",
+          "[sim][tactical]") {
+    std::vector<int> hulls(16, 3);
+    hulls.insert(hulls.end(), 21, 1);
+    const auto fleet = defenders_at_a_base(hulls, true, 2);
+    REQUIRE(fleet.size() == 37);
+    CHECK(fleet[19] == std::array<int, 3>{1, 73, 31});  // our program had them at 61, 31 and 61, 34: in the base
+    CHECK(fleet[20] == std::array<int, 3>{1, 73, 34});
+
+    constexpr std::array<std::array<std::uint32_t, 27>, 2> kSums{{
+        {0x09FC3E76U, 0xEB970843U, 0x5ACBC904U, 0xE75B0C93U, 0x11219F42U, 0x31C87274U, 0x87ECD045U,
+         0x25A2B316U, 0x59684899U, 0x8ACFC54FU, 0xDD163CC1U, 0x6F54182EU, 0x9C280E28U, 0x9C66A72BU,
+         0xD5F87546U, 0x7EF94A74U, 0x8AE2F0B0U, 0x0498FCFCU, 0x8A509480U, 0x1B40F94BU, 0x7EF43B98U,
+         0x9E29481FU, 0x0A5F66BAU, 0xE82865AEU, 0xFD6FCE04U, 0x4AA47D5DU, 0x02103121U},
+        {0xF99C4E02U, 0xD21B016DU, 0x69DB77CAU, 0xE1BD53EDU, 0x669F4F34U, 0x726E4A98U, 0x0225F1C5U,
+         0xC5A8A853U, 0xBB065E25U, 0x85FC66C9U, 0x41A16B7AU, 0x04A6861CU, 0xBC888FC9U, 0x489ADBDFU,
+         0xF754FA32U, 0xFAAF899BU, 0xCAF14EE2U, 0x697F64DCU, 0xE66E36A4U, 0x3959B736U, 0x857D01E1U,
+         0x72B314BDU, 0x2038F0FCU, 0x7DB0E427U, 0xD1A0AEE1U, 0xD57987B0U, 0x15C89402U},
+    }};
+    for (const std::size_t view : {0U, 1U}) {
+        for (int k = 0; k < 27; ++k) {  // 20 to 98 ships of all sizes, planets of all sizes
+            CAPTURE(view, k);
+            std::vector<int> mixed;
+            for (int i = 0; i < 20 + k * 3; ++i) {
+                mixed.push_back((i * 7 + k * 5) % 5);
+            }
+            std::uint32_t sum = 0x811C9DC5U;
+            for (const auto& ship : defenders_at_a_base(mixed, view == 0, k % 5)) {
+                for (const int v : ship) {
+                    sum = (sum ^ static_cast<std::uint32_t>(v)) * 0x01000193U;
+                }
+            }
+            CHECK(sum == kSums.at(view).at(static_cast<std::size_t>(k)));
+        }
+    }
+}
+
+TEST_CASE("a battle worked out at once has a record for everybody, whatever the fleet (#1621)", "[sim][battles]") {
+    constexpr int kStranger = 0, kHitPointsLost = 0x7D;
+    for (const bool at_home : {true, false}) {
+        for (const int fleet : {485, 486, 487, 488, 499}) {  // 500 places: the planet, the fleet, 12 at home, a base
+            CAPTURE(at_home, fleet);
+            EconomyState s = world();
+            for (int tech = 0; tech < 0xD4; ++tech) {
+                s.players.w8(0, 0x117 + tech, 3);  // the attacker knows everything, so he wins
+            }
+            s.ships.w16(kStranger, 0x65, 2);  // a damaged ship at another star
+            s.ships.w16(kStranger, kHitPointsLost, 7);
+            const int star = at_home ? kStars : 3;
+            BattleFight f = fight_there();
+            f.star = star;
+            f.fa.clear();
+            for (int i = 1; i <= fleet; ++i) {
+                for (int k = 0; k < s.ships.record_size(); ++k) {
+                    s.ships.w8(i, k, s.ships.u8(kStranger, k));
+                }
+                s.ships.w8(i, 0x10, 5);
+                s.ships.w16(i, 0x65, star);
+                s.ships.w16(i, kHitPointsLost, 0);
+                f.fa.push_back(i);
+            }
+            s.num_ships = fleet + 1;
+            CampaignCombatEnv hooks;
+            hooks.home_ships = [] { return std::array<int, 9>{0, 0, 3, 2, 7}; };
+            CombatSummary told;
+            hooks.summary = [&told](const CombatSummary& sum) { told = sum; };
+            std::vector<int> lost;
+            hooks.remove_ship = [&lost](int ship) { lost.push_back(ship); };
+            if (!at_home) {
+                f.defender = 1;
+                f.colony = 0;
+                s.colonies.w8(0, 0, 1);
+                s.colonies.w16(0, 2, 7);
+                s.colonies.w8(0, 10, 3);
+                s.colonies.w8(0, 0x136 + 40, 1);
+                s.num_colonies = 1;
+            }
+            const int r = campaign_strategic_combat(s, f, kStars, 1, rules().combat, rules().design, hooks);
+            CHECK(r > 0);
+            CHECK(r == fleet - static_cast<int>(lost.size()));  // nobody of the defenders is left
+            CHECK(told.extra_class == (at_home ? 8 : 6));
+            CHECK_FALSE(told.extra_alive);
+            CHECK(told.attacker_start[5] == fleet);
+            CHECK(told.defender_start == told.defender_killed);
+            CHECK(s.ships.i16(kStranger, kHitPointsLost) == 7);
+        }
+    }
 }
