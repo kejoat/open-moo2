@@ -32,6 +32,7 @@ constexpr int kPlanetColony = 0, kPlanetKind = 4, kKindPlanet = 3;
 constexpr int kColonyOwner = 0, kColonyReserved = 1, kColonyOutpost = 6, kColonyPeople = 0x0A, kColonyPops = 0x0C,
               kColonyQueue = 0x115, kColonyNotice = 0x123, kColonyBuildings = 0x136, kBuildings = 49;
 constexpr int kMood = 100;  // attitudes go from -100 to 100
+constexpr int kLeaderStatus = 0x39, kLeaderEmployer = 0x3A, kLeaderFree = 0xFF;
 
 bool plays(const TurnState& game, int empire) {
     return empire >= 0 && empire < game.num_players && game.players.u8(empire, kEliminated) == 0;
@@ -40,7 +41,31 @@ bool is_human(const TurnState& game, int empire) {
     return game.players.u8(empire, kControl) == kHuman;
 }
 
-// Works on one game; every public function gives the reason of a refusal, or nothing.
+// The planet at place `orbit` of the star, -1 none.
+int planet_of(const TurnState& game, int star, int orbit) {
+    const int planet = orbit >= 0 && orbit < kOrbits ? game.stars.i16(star, kStarOrbits + 2 * orbit) : -1;
+    return planet < game.num_planets ? planet : -1;
+}
+
+// The colony a building is given to: the largest one of the empire at the star, or the one at the named place.
+int colony_for(const TurnState& game, const CampaignOrder& o) {
+    int colony = -1;
+    for (int k = 0; k < kOrbits; ++k) {
+        const int planet = o.orbit < 0 || o.orbit == k ? planet_of(game, o.star, k) : -1;
+        const int c = planet >= 0 ? game.planets.i16(planet, kPlanetColony) : -1;
+        if (c < 0 || c >= game.colonies.count() || game.colonies.i8(c, kColonyOwner) != o.who ||
+            game.colonies.u8(c, kColonyOutpost) != 0) {
+            continue;
+        }
+        if (colony < 0 || game.colonies.u8(c, kColonyPeople) > game.colonies.u8(colony, kColonyPeople)) {
+            colony = c;
+        }
+    }
+    return colony;
+}
+
+// Works on one game; every public function gives the reason of a refusal, or nothing. What game_order_fault() has
+// looked at is not asked again.
 class Orders {
 public:
     Orders(TurnState& game, const TurnRules& rules, const Mission& mission, MissionState& state)
@@ -62,6 +87,8 @@ public:
                 return give_building(o);
             case CampaignOrderKind::create_colony:
                 return create_colony(o);
+            case CampaignOrderKind::give_leader:
+                return give_leader(o);
             case CampaignOrderKind::set_treaty:
             case CampaignOrderKind::declare_war:
             case CampaignOrderKind::lock_treaty:
@@ -278,45 +305,34 @@ private:
 
     // ---- presents ----
     std::string give_technology(const CampaignOrder& o) {
-        if (!plays(g_, o.who)) {
-            return std::format("empire {} is not in the game", o.who);
-        }
-        if (o.number < 0 || o.number >= kTechnologies) {
-            return std::format("there is no technology {}", o.number);
-        }
         if (g_.players.u8(o.who, kTechState + o.number) == kKnown) {
             return {};
         }
         return run_technology_gain(g_, r_, o.who, o.number);
     }
 
-    // The planet at place `orbit` of the star, -1 none.
-    int planet_at(int star, int orbit) const {
-        const int planet = orbit >= 0 && orbit < kOrbits ? g_.stars.i16(star, kStarOrbits + 2 * orbit) : -1;
-        return planet < g_.num_planets ? planet : -1;
+    // The leader comes as after a hire, without a price; what he brings along comes with him.
+    std::string give_leader(const CampaignOrder& o) {
+        const std::size_t effects = g_.effects.size(), notes = g_.notes.size();
+        const Rng before = g_.rng;
+        std::string error =
+            run_leader_routine(g_, r_, [&o](Leaders& leaders) { leaders.commit(o.number, o.who, true); });
+        // As every order of a campaign: no trace in the reports and the random stream of the game.
+        g_.effects.resize(effects);
+        g_.notes.resize(notes);
+        g_.rng = before;
+        if (error.empty() && g_.leaders.i8(o.number, kLeaderEmployer) != o.who) {
+            return std::format("empire {} has no place for leader {}", o.who, o.number);
+        }
+        settle(o.who);
+        return error;
     }
 
+    // The planet at place `orbit` of the star, -1 none.
+    int planet_at(int star, int orbit) const { return planet_of(g_, star, orbit); }
+
     std::string give_building(const CampaignOrder& o) {
-        if (std::string why = empire_and_star(o); !why.empty()) {
-            return why;
-        }
-        if (!building_stays(o.number)) {
-            return std::format("building {} does not stay in a colony", o.number);
-        }
-        int colony = -1;
-        for (int k = 0; k < kOrbits; ++k) {
-            const int planet = o.orbit < 0 || o.orbit == k ? planet_at(o.star, k) : -1;
-            const int c = planet >= 0 ? g_.planets.i16(planet, kPlanetColony) : -1;
-            if (c < 0 || g_.colonies.i8(c, kColonyOwner) != o.who || g_.colonies.u8(c, kColonyOutpost) != 0) {
-                continue;
-            }
-            if (colony < 0 || g_.colonies.u8(c, kColonyPeople) > g_.colonies.u8(colony, kColonyPeople)) {
-                colony = c;
-            }
-        }
-        if (colony < 0) {
-            return std::format("empire {} has no colony at star {} (orbit {})", o.who, o.star, o.orbit);
-        }
+        const int colony = colony_for(g_, o);
         if (g_.colonies.u8(colony, kColonyBuildings + o.number) != 0) {
             return {};
         }
@@ -406,13 +422,7 @@ private:
 
     // ---- treaties ----
     std::string relations(const CampaignOrder& o) {
-        if (!plays(g_, o.who) || !plays(g_, o.whom) || o.who == o.whom) {
-            return std::format("the empires {} and {} are no two empires of the game", o.who, o.whom);
-        }
         if (o.kind == CampaignOrderKind::lock_treaty) {
-            if (o.amount < 1) {
-                return std::format("a treaty cannot be locked for {} turns", o.amount);
-            }
             constexpr std::int64_t kLast = 0xFFFF'FFFFLL;
             lock_treaty(g_.players, o.who, o.whom, static_cast<std::uint32_t>(std::min(g_.stardate + o.amount, kLast)));
             // The end of the treaties or a war that one of them is about to tell the other does not come any more.
@@ -527,17 +537,67 @@ bool building_stays(int number) noexcept {
     return number >= 1 && number < kBuildings && std::ranges::find(kUsedUp, number) == kUsedUp.end();
 }
 
+std::string game_order_fault(const TurnState& game, const CampaignOrder& o) {
+    switch (o.kind) {
+        case CampaignOrderKind::give_technology:
+            if (!plays(game, o.who)) {
+                return std::format("empire {} is not in the game", o.who);
+            }
+            return o.number >= 0 && o.number < kTechnologies ? std::string{}
+                                                             : std::format("there is no technology {}", o.number);
+        case CampaignOrderKind::give_leader: {
+            if (!plays(game, o.who)) {
+                return std::format("empire {} is not in the game", o.who);
+            }
+            if (o.number < 0 || o.number >= game.leaders.count()) {
+                return std::format("there is no leader {}", o.number);
+            }
+            // Free is who is with nobody and waits nowhere: not dead, not stranded at a star, not about to offer.
+            const int status = game.leaders.u8(o.number, kLeaderStatus);
+            const int employer = game.leaders.i8(o.number, kLeaderEmployer);
+            return status == kLeaderFree && employer == -1
+                       ? std::string{}
+                       : std::format("leader {} is not free (state {}, empire {})", o.number, status, employer);
+        }
+        case CampaignOrderKind::give_building:
+            if (!plays(game, o.who)) {
+                return std::format("empire {} is not in the game", o.who);
+            }
+            if (o.star < 0 || o.star >= game.num_stars) {
+                return std::format("there is no star {}", o.star);
+            }
+            if (!building_stays(o.number)) {
+                return std::format("building {} does not stay in a colony", o.number);
+            }
+            return colony_for(game, o) >= 0
+                       ? std::string{}
+                       : std::format("empire {} has no colony at star {} (orbit {})", o.who, o.star, o.orbit);
+        case CampaignOrderKind::set_treaty:
+        case CampaignOrderKind::declare_war:
+        case CampaignOrderKind::lock_treaty:
+        case CampaignOrderKind::change_relation:
+            if (!plays(game, o.who) || !plays(game, o.whom) || o.who == o.whom) {
+                return std::format("the empires {} and {} are no two empires of the game", o.who, o.whom);
+            }
+            return o.kind == CampaignOrderKind::lock_treaty && o.amount < 1
+                       ? std::format("a treaty cannot be locked for {} turns", o.amount)
+                       : std::string{};
+        default:
+            return {};  // Orders looks itself: no script gives these
+    }
+}
+
 std::string apply_game_order(TurnState& game, const TurnRules& rules, const Mission& mission, MissionState& state,
                              const CampaignOrder& order) {
     return Orders{game, rules, mission, state}.apply(order);
 }
 
 std::string campaign_order_text(const CampaignOrder& order) {
-    static constexpr std::array<std::string_view, 19> kNames{
+    static constexpr std::array<std::string_view, 20> kNames{
         "message",     "show_goal",       "end_goal",        "set_flag",      "add",
         "end_map",     "give_money",      "reveal_star",     "create_ships",  "remove_group",
         "hold_group",  "give_technology", "give_building",   "create_colony", "set_treaty",
-        "declare_war", "lock_treaty",     "change_relation", "remove_ships"};
+        "declare_war", "lock_treaty",     "change_relation", "remove_ships",  "give_leader"};
     static constexpr std::array<std::string_view, 5> kTreaties{"non_aggression", "alliance", "trade", "research",
                                                                "none"};
     std::string out = std::format("campaign {}", kNames[static_cast<std::size_t>(order.kind) % kNames.size()]);

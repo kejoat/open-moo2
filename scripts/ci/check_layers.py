@@ -20,7 +20,7 @@ log = logging.getLogger("layers")
 
 # Keep in sync with cmake/OpenMOO2Options.cmake. ui draws into render's canvas, so it sits above render, beside platform.
 LAYERS = {
-    "core": 0, "formats": 1, "sim": 2, "package": 2, "content": 3, "save": 3, "campaign": 3, "mods": 3, "scripting": 3,
+    "core": 0, "formats": 1, "sim": 2, "package": 2, "scripting": 2, "content": 3, "save": 3, "campaign": 3, "mods": 3,
     "editor": 4, "render": 4, "audio": 4, "ui": 5, "platform": 5, "app": 6, "cli": 6, "viewer": 6,
 }
 SOURCE_SUFFIXES = {".cpp", ".hpp", ".h", ".cc", ".in"}

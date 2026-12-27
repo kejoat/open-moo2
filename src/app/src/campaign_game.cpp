@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "campaign_boxes.hpp"
+#include "campaign_script.hpp"
 #include "campaign_start.hpp"
 #include "game_inputs.hpp"
 #include "home_star.hpp"
@@ -926,6 +927,18 @@ Expected<ui::Transition, std::string> start_campaign(const Options& options, Ses
     if (const std::string error = open_data(options, session); !error.empty()) {
         return Unexpected<std::string>{error};
     }
+    if (!script_allowed(session, *package)) {
+        // Nothing of a stranger's program runs before the player has said yes to it (#159); whoever comes here from a
+        // list, a window or a tool is asked here.
+        return ask_for_script(session, *package,
+                              [&options, &session, package, level, answers = std::string{answers}](bool yes) {
+                                  if (!yes) {
+                                      return ui::Transition::stay();
+                                  }
+                                  auto started = start_campaign(options, session, package, level, answers);
+                                  return started ? std::move(*started) : stop_campaign_with(session, started.error());
+                              });
+    }
     if (std::string wide = without_room(session, *package); !wide.empty()) {
         return Unexpected<std::string>{std::format(
             "{}\n{}", campaign_words(session, "The campaign cannot be played:", "Die Kampagne ist nicht spielbar:"),
@@ -949,10 +962,11 @@ Expected<ui::Transition, std::string> start_campaign(const Options& options, Ses
     return open_campaign_windows(options, session, std::move(package), level, seed, beginning(options, session));
 }
 
-// Reads the folder and starts what is in it; `name` is what an error calls it, `answers` those of --campaign-choices.
+// Reads the folder and starts what is in it; `name` is what an error calls it, `answers` those of --campaign-choices,
+// `named` = the player gave this folder on the command line.
 Expected<ui::Transition, std::string> start_folder(const Options& options, Session& session,
                                                    const std::filesystem::path& folder, const std::string& name,
-                                                   std::string_view answers) {
+                                                   std::string_view answers, bool named) {
     session.editor_test.reset();
     const bool german = session.language == Language::german;
     auto files = campaign::read_folder(folder, german);
@@ -971,6 +985,9 @@ Expected<ui::Transition, std::string> start_folder(const Options& options, Sessi
                         campaign::sentences_of(mistakes, german))};
     }
     log_warnings(**package);
+    if (named) {
+        allow_script(session, **package, false);  // who types the name of the folder has decided: mostly its author
+    }
     return start_campaign(options, session, std::move(*package),
                           campaign::parse_level(options.campaign_level).value_or(campaign::Level::normal), answers);
 }
@@ -978,7 +995,7 @@ Expected<ui::Transition, std::string> start_folder(const Options& options, Sessi
 Expected<ui::Transition, std::string> start_campaign_folder(const Options& options, Session& session) {
     // The answers belong to this one start: the list and the tutorial ask again.
     return start_folder(options, session, content::from_utf8(options.campaign), "--campaign " + options.campaign,
-                        options.campaign_choices);
+                        options.campaign_choices, true);
 }
 
 std::filesystem::path tutorial_folder(const Options& options) {
@@ -992,7 +1009,7 @@ std::filesystem::path tutorial_folder(const Options& options) {
 }
 
 ui::Transition open_tutorial(const Options& options, Session& session) {
-    auto started = start_folder(options, session, tutorial_folder(options), "tutorial", {});
+    auto started = start_folder(options, session, tutorial_folder(options), "tutorial", {}, false);
     return started ? std::move(*started) : stop_campaign_with(session, started.error());
 }
 
@@ -1033,7 +1050,36 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
             return Unexpected<std::string>{error};
         }
     }
-    first = sim::begin_mission(*state, out->mission, out->state, new_game_rules(session).get());
+    if (campaign::script_of(*out->package) == nullptr) {
+        first = sim::begin_mission(*state, out->mission, out->state, new_game_rules(session).get());
+    } else {
+        if (!script_allowed(session, *out->package)) {
+            return Unexpected<std::string>{campaign_words(session, "The script of this campaign is not allowed yet.",
+                                                          "Das Skript dieser Kampagne ist noch nicht erlaubt.")};
+        }
+        out->script.mark = campaign::script_mark(*out->package);
+        campaign::MapScript script({.package = *out->package,
+                                    .station = out->station(),
+                                    .mission = out->mission,
+                                    .level = out->run.level,
+                                    .mode = is_classic(session) ? GameMode::classic : GameMode::remake},
+                                   out->state, out->script);
+        if (!script.start_fault().empty()) {
+            return Unexpected<std::string>{std::format(
+                "{} {}",
+                campaign_words(session, "The script of this campaign cannot be used, so the map does not begin.",
+                               "Das Skript dieser Kampagne lässt sich nicht benutzen, darum beginnt die Karte nicht."),
+                script.start_fault())};
+        }
+        first = script.begin(*state, new_game_rules(session).get());
+        if (!script.machine_fault().empty()) {
+            return Unexpected<std::string>{
+                std::format("{} {}",
+                            campaign_words(session, "This PC cannot run the script of the campaign just now.",
+                                           "Dieser PC kann das Skript der Kampagne gerade nicht ausführen."),
+                            script.machine_fault())};
+        }
+    }
     if (first.game_changed || named) {
         if (auto error = save::apply_turn_state(game, *state, "new game")) {
             return Unexpected<std::string>{error->message};
@@ -1045,7 +1091,7 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
 // ---- playing ----
 
 std::optional<CampaignTurn> campaign_turn(const Session& session, sim::TurnState& state, GameEnd& end,
-                                          const sim::TurnRules& rules) {
+                                          const sim::TurnRules& rules, ScriptedTurn* script) {
     if (!session.campaign) {
         return std::nullopt;
     }
@@ -1067,8 +1113,9 @@ std::optional<CampaignTurn> campaign_turn(const Session& session, sim::TurnState
         OPENMOO2_LOG_INFO("app", "campaign: the game's own end ({}) is left to the campaign", found.reason);
     }
     CampaignTurn out;
-    auto after = std::make_shared<CampaignGame>(*session.campaign);
-    out.step = sim::evaluate_mission(state, after->mission, after->state, usual, &rules);
+    auto after = script != nullptr ? script->after() : std::make_shared<CampaignGame>(*session.campaign);
+    out.step = script != nullptr ? script->end(state, usual, rules)
+                                 : sim::evaluate_mission(state, after->mission, after->state, usual, &rules);
     out.step.game_changed = out.step.game_changed || found.over;
     out.after = std::move(after);
     return out;
@@ -1097,6 +1144,13 @@ bool arm_loaded_briefing(Session& session, ui::Screen& map) {
         const CampaignGame& game = *session.campaign;
         sim::MissionState start = campaign::start_map(game.run, game.mission);
         news = sim::begin_mission(*state, game.mission, start, new_game_rules(session).get()).news;
+        // The script is not run once more: what it said stands in the save.
+        for (const std::string& text : game.script.first_texts) {
+            news.push_back({.kind = sim::MissionNews::Kind::message, .text = text, .script = true});
+        }
+        if (game.script.end == campaign::ScriptEnd::fault) {
+            news.push_back({.kind = sim::MissionNews::Kind::script_stopped});
+        }
     } else {
         OPENMOO2_LOG_WARN("app", "campaign: no messages after the load: {}", state.error().message);
     }
@@ -1157,6 +1211,9 @@ void write_campaign(const Session& session, const save::SaveFile* game, save::Si
         const auto marks =
             campaign::mark_lines({.ships = game->campaign_marks.ships, .players = game->campaign_marks.players});
         sidecar.campaign_map.insert(sidecar.campaign_map.end(), marks.begin(), marks.end());
+    }
+    for (std::string& line : campaign::script_lines(session.campaign->script)) {
+        sidecar.campaign_map.push_back(std::move(line));
     }
     if (session.campaign->guide_step > 0) {
         sidecar.campaign_map.push_back(campaign::guide_line(session.campaign->guide_step));
@@ -1230,6 +1287,11 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
         return damaged(step.error());
     }
     out->guide_step = *step;
+    auto script = campaign::parse_script(sidecar.campaign_map, **package);
+    if (!script) {
+        return damaged(script.error());
+    }
+    out->script = std::move(*script);
     out->package = std::move(*package);
     out->run = std::move(*run);
     return std::shared_ptr<const CampaignGame>{std::move(out)};

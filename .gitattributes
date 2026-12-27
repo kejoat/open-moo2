@@ -12,3 +12,5 @@ packaging/linux/* text eol=lf
 # Bytes for the fuzz tests, the same on every system.
 *.seed -text
 *.patch text eol=lf
+# Scripts of campaigns: the same bytes on every system, their check number is in every save.
+*.lua text eol=lf

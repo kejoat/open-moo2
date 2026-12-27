@@ -532,6 +532,9 @@ private:
     }
 
     void winnable(const Station& s, int race, const KnownAnswers& known) {
+        if (!c_.script.empty()) {
+            return;  // a script may reach the goal or end the map
+        }
         const WaysToWin ways(c_, s.map, known);
         const std::string en = race_name(race, false), de = race_name(race, true);
         if (ways.closed != nullptr) {
@@ -671,6 +674,9 @@ private:
 }  // namespace
 
 std::string lost_map(const Campaign& settled, Level level) {
+    if (!settled.script.empty()) {
+        return {};  // see winnable()
+    }
     std::set<std::string> seen;
     std::vector<std::string> open{settled.start};
     const std::vector<const Station*> first = first_maps(settled, settled.start);

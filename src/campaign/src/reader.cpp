@@ -11,6 +11,7 @@
 
 #include "checks.hpp"
 #include "openmoo2/campaign/campaign.hpp"
+#include "openmoo2/campaign/script.hpp"
 #include "openmoo2/core/json.hpp"
 #include "openmoo2/core/json_words.hpp"
 #include "openmoo2/core/log.hpp"
@@ -1977,7 +1978,7 @@ private:
         format(v);
         only(v, kFile,
              {"$schema", "format", "format_version", "package", "start", "saving", "player", "difficulty", "rules",
-              "choices", "variables", "nodes"});
+              "choices", "variables", "script", "nodes"});
         package(v, out);
         start(v, out);
         out.saving =
@@ -1987,6 +1988,13 @@ private:
         rules(v, out);
         choices(v, out);
         variables(v, out);
+        if (const JsonValue* m = v.find("script")) {
+            out.script = m->is_string() ? m->string : std::string{};
+            if (out.script != kScriptFile) {
+                both(m->line, std::format("\"script\" must be \"{}\", not {}", kScriptFile, json_excerpt(*m)),
+                     std::format("\"script\" muss \"{}\" sein, nicht {}", kScriptFile, json_excerpt(*m)));
+            }
+        }
         for (const JsonValue& s : list(v, "nodes", 1, kMaxStations)) {
             station(s, out);
         }

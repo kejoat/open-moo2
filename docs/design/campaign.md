@@ -354,6 +354,7 @@ parser exists in a4 and every tool knows it.
 two-maps.omcampaign            (a zip file; a plain folder works the same for authors)
 ├── campaign.json              everything except words and media
 ├── text/en.json, text/de.json
+├── script/main.lua            only when conditions and effects are not enough
 ├── galaxies/first.json        only for hand-made galaxies
 └── media/gate.png, opening-1.en.wav, intro.webm
 ```
@@ -398,7 +399,8 @@ and the number as text, never a stop.
 A campaign is the first kind of package of the mod system (#158): same archive rules, same reader, same folder rules, a
 manifest with the same fields (`package` in `campaign.json`). `needs_mods` names data mods with version; they are
 switched on for the run and recorded in the save as usual. **Scripts:** a campaign may carry Lua as one more
-block (decided 2026-12-23, S61), in the closed room of #159 ([`scripting.md`](scripting.md)); the player is told before the first start. Conditions and effects must be
+block (decided 2026-12-23, S61), in the closed room of #159 ([`scripting.md`](scripting.md); for authors: [`docs/modding/scripts.md`](../modding/scripts.md)). It is the file `script/main.lua`, named by
+`"script"` in `campaign.json`, built 2026-12-27; the player is asked before the first start. Conditions and effects must be
 enough for an ordinary campaign: what many authors would script becomes a new condition or effect instead.
 
 | Limit | Value |
@@ -406,6 +408,7 @@ enough for an ordinary campaign: what many authors would script becomes a new co
 | Package | 512 MiB, 2000 files, compression ratio at most 100 for files over 64 KiB. Proposed now that films are put off: 64 MiB, 500 files ([`campaign-next.md`](campaign-next.md) section 6) |
 | Paths | fixed folders and endings, lower case, no `..`, no absolute paths, no links, no names that differ only in case |
 | `campaign.json`, each text file, each galaxy | 1 MiB |
+| The script | 64 KiB, one file |
 | Stations, variables, links per station | 200, 256, 16 |
 | Goals, failures, events, places per map | 12, 12, 200, 64 |
 | Conditions | 4 levels, 16 per group, 1000 per map |
@@ -574,7 +577,7 @@ draw, no byte of a save and no pixel changes (`tests/app/campaign_game_test.cpp`
 
 ## 19. A given start, ships that come and ships that stay (steps 5 and 6, #621)
 
-The sample [`the-watch`](campaign-format/the-watch/campaign.json) uses everything of this section.
+The sample [`the-watch`](campaign-format/the-watch/campaign.json) uses everything of this section; [`the-ledger`](campaign-format/the-ledger/campaign.json) has a script (#159).
 
 **Who takes part.** An empire with `"control": "computer"` may have `race`, `banner`, `personality` (0 to 5) and `ruler` (a text
 key). What is left out is drawn from the seed, around what is given. Two empires with one race or one banner are an error. The

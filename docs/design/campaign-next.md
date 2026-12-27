@@ -428,7 +428,7 @@ head to whoever reads the rest.
 | Name on the disk | made by the program: `<id>-<version>-<first 8 digits of the number>` and the ending (6.3) | folder `campaigns` | folder `mods` |
 | Needs another package | `{ "id", "version", "sha256" }`: this id, at least this version of the same first number; with `sha256` exactly this file | | |
 | From a link, bad archives, same file in a network game | 6.4, 6.5, 6.6 | | |
-| Scripts | refused until the second check of the closed room (#159) | | |
+| Scripts | one file, `script/main.lua` (#159) | played since 2026-12-27, asked for before the first start | refused |
 
 An author works in a folder with the same content; a folder has no check number, is never official and cannot be used in a network game.
 
@@ -502,7 +502,7 @@ without a byte ends it; certificate errors end it, there is no "anyway". (The li
 | a campaign that never ends or makes the game stand still | limits per turn exist; talks go only forward; the chart has no loops |
 | a file inside that is none of the format's kinds, for example a save | refused: only the folders and endings of the format are allowed (6.1) |
 | pictures or sounds of the original game inside | **not looked for (decided, S111):** one rule for mods and campaigns. The program does not judge where pictures and sounds come from; there is no list of known files and no comparison with the player's own copy. The checks for safety above stay. Our own campaigns, examples and pages hold nothing of the original, and we host nothing of others |
-| **scripts** (S61) | a file with a folder for scripts is **refused** with "this campaign needs scripts, they come later", until the second security check of the closed room is done (#159). Then: the player is told before the first start |
+| **scripts** (S61) | they run in a closed room, only after the player has said yes to this very text ([`scripting.md`](scripting.md) section 9). A second security check by somebody else comes before a release offers scripts of others |
 | a file changed on its way | the number; official ones are known by it |
 
 **Tests:** a set of bad archives made by our own tool (each row above one), the same archives as a fuzz seed for reader, package and campaign together; a small https server in the test with redirects, endless

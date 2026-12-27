@@ -8,13 +8,16 @@
 #include <lua.h>
 
 #include <array>
+#include <cstddef>
 #include <exception>
+#include <functional>
 #include <new>
 #include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "openmoo2/core/run_on_stack.hpp"
 #include "room.hpp"
 
 namespace openmoo2::scripting {
@@ -203,9 +206,31 @@ void push_event(lua_State* lua, const EventInfo& event) {
     }
 }
 
+// The deepest script needs 228 KB (656 KB in a debug build); a question of the game comes on top. Threads of the
+// system have as little as 512 KB when nobody says a size.
+constexpr std::size_t kScriptStack = std::size_t{2} * 1024 * 1024;
+
+// Runs `work` on a stack of a stated size and throws what it threw.
+EngineResult on_own_stack(const std::function<EngineResult()>& work) {
+    EngineResult result;
+    if (const std::string why = run_on_stack(kScriptStack, [&] { result = work(); }); !why.empty()) {
+        throw MachineFault(why);
+    }
+    return result;
+}
+
 class LuaEngine final : public ScriptEngine {
 public:
     EngineResult load(std::string_view text, const Limits& limits) override {
+        return on_own_stack([&] { return load_here(text, limits); });
+    }
+    EngineResult run(std::string_view text, const EventInfo& event, ApiSession& session,
+                     const Limits& limits) override {
+        return on_own_stack([&] { return run_here(text, event, session, limits); });
+    }
+
+private:
+    static EngineResult load_here(std::string_view text, const Limits& limits) {
         Script script;
         Room room(limits);
         EngineResult result = prepare(room, script, text);
@@ -215,8 +240,8 @@ public:
         return result;
     }
 
-    EngineResult run(std::string_view text, const EventInfo& event, ApiSession& session,
-                     const Limits& limits) override {
+    static EngineResult run_here(std::string_view text, const EventInfo& event, ApiSession& session,
+                                 const Limits& limits) {
         Script script;
         Room room(limits);
         EngineResult result = prepare(room, script, text);
@@ -233,7 +258,6 @@ public:
         });
     }
 
-private:
     // Puts the functions in and runs the text, which names its functions with on().
     static EngineResult prepare(Room& room, Script& script, std::string_view text) {
         EngineResult result = room.protect([&script](lua_State* lua) { install(lua, script); });

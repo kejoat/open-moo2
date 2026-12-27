@@ -153,6 +153,7 @@ struct Map {
     std::vector<Effect> at_start{};
     std::vector<Page> briefing{};
     std::vector<Goal> goals{};
+    std::vector<std::string> left_out_goals{};  // those that the answers at the start took away (settled())
     std::vector<Failure> failures{};
     std::vector<Trigger> triggers{};
     Guide guide{};  // empty = none
@@ -232,6 +233,7 @@ struct Campaign {
     std::vector<std::string> options_on{};    // what the file names itself on top of the preset
     std::vector<std::string> options_off{};   // and what it takes away
     std::vector<Variable> variables{};
+    std::string script{};  // the file of the script, "" = none (script.hpp)
     std::vector<Station> stations{};
 
     [[nodiscard]] const Station* station(std::string_view id) const noexcept;

@@ -321,7 +321,7 @@ int Room::run_block(lua_State* lua) {
 Room::Room(const Limits& limits, PrintSink print) : limits_(limits), print_(std::move(print)) {
     // Checked for every room, because a library may change these things at any time.
     if (const char* fault = number_fault(); fault != nullptr) {
-        throw std::runtime_error(std::format("{}, scripts would calculate differently", fault));
+        throw MachineFault(std::format("{}, scripts would calculate differently", fault));
     }
     // The library is not the script's work: it is put in with a count of its own, and the first blocks of the state
     // belong to it.
@@ -334,7 +334,7 @@ Room::Room(const Limits& limits, PrintSink print) : limits_(limits), print_(std:
     state_.reset(openmoo2_lua_newstate(allocate, this));
     lua_ = state_.get();
     if (lua_ == nullptr) {
-        throw std::runtime_error(std::format("no Lua state within {} bytes", limits_.memory));
+        throw MachineFault(std::format("no Lua state within {} bytes", limits_.memory));
     }
     *static_cast<Room**>(lua_getextraspace(lua_)) = this;
     lua_atpanic(lua_, on_panic);
@@ -349,7 +349,7 @@ Room::Room(const Limits& limits, PrintSink print) : limits_(limits), print_(std:
         open_room_library(lua);
     });
     if (setup.fault != Fault::none) {
-        throw std::runtime_error(std::format("the room for scripts could not be made: {}", setup.message));
+        throw MachineFault(std::format("the room for scripts could not be made: {}", setup.message));
     }
     limits_.instructions = limits.instructions;
     executed_ = 0;
@@ -395,6 +395,7 @@ EngineResult Room::protect(const Block& block) {
     } else if (abort_ == Fault::memory || status == LUA_ERRMEM) {
         result.fault = Fault::memory;
         if (system_refused_) {
+            result.fault = Fault::machine;
             result.message = "this PC has no memory left";
         } else if (refused_string_ != 0) {
             result.message =

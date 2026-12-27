@@ -1,0 +1,7 @@
+local kinds = {'alliance', 'trade', 'research', 'non_aggression', 'none'}
+on('turn_start', function(e)
+  act.set_treaty('player', 'rival', kinds[e.turn])
+  act.lock_treaty('rival', 'third', e.turn)
+  act.change_relation('player', 'third', -30)
+  if game.treaty('player', 'rival') == 'trade' then act.declare_war('player', 'third') end
+end)

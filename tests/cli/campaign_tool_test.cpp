@@ -161,6 +161,41 @@ TEST_CASE("campaign check: playable or every mistake, in both languages, and not
     CHECK(has(run({"campaign", "check", name, "--language", "de"}).err, "Fehler: campaign.json, Zeile 13"));
 }
 
+TEST_CASE("campaign check: the script is tried, its mistakes are told with file and line (#159)", "[cli][script]") {
+    const fs::path folder = test::unique_root("campaign-tool") / "scripted";
+    fs::create_directories(folder / "text");
+    fs::create_directories(folder / "script");
+    const std::string name = folder.generic_string();
+    const auto write = [&](const std::string& script) {
+        std::ofstream(folder / "campaign.json", std::ios::binary)
+            << test::with(test::small_campaign(), "\"nodes\": [", "\"script\": \"script/main.lua\",\n\"nodes\": [");
+        std::ofstream(folder / "text" / "en.json", std::ios::binary) << test::small_texts();
+        std::ofstream(folder / "script" / "main.lua", std::ios::binary | std::ios::trunc) << script;
+    };
+    write("on('turn_end', function()\n  act.message('hello')\nend)");
+    const Run good = run({"campaign", "check", name});
+    INFO(good.out << good.err);
+    CHECK(good.code == 0);
+    CHECK(has(good.out, "listens to turn_end."));
+    CHECK(has(good.out, "6 calls"));
+    CHECK(has(run({"campaign", "check", name, "--language", "de"}).out, "hört auf turn_end."));
+    CHECK(has(run({"--json", "campaign", "check", name}).out, "\"events\": [\"turn_end\"], \"trials\": 6"));
+
+    write("on('turn_end', function()\n  act.message('helo')\n  act.show_goal('hold')\nend)");
+    const Run bad = run({"campaign", "check", name});
+    CHECK(bad.code == 1);
+    CHECK(has(bad.err, "mistake: script/main.lua, line 2, station first: there is no text helo in text/en.json"));
+    CHECK(has(run({"campaign", "check", name, "--language", "de"}).err,
+              "Fehler: script/main.lua, Zeile 2, Station first: in text/en.json gibt es keinen Text helo"));
+
+    // It lies at a wrong place: said, and where it belongs.
+    fs::rename(folder / "script" / "main.lua", folder / "main.lua");
+    const Run lost = run({"campaign", "check", name});
+    CHECK(lost.code == 1);
+    CHECK(has(lost.err, "script/main.lua: campaign.json names it, but the file is missing"));
+    CHECK(has(lost.err, "warning: main.lua: The file main.lua is not used."));
+}
+
 TEST_CASE("campaign numbers: the kinds are listed without game data, the names need it (#1750)", "[cli]") {
     const Run kinds = run({"campaign", "numbers"});
     CHECK(kinds.code == 0);

@@ -11,7 +11,6 @@
 #include <string>
 #include <vector>
 
-#include "../../stack_depth.hpp"
 #include "../attack_scripts.hpp"
 #include "../fake_campaign.hpp"
 #include "compile_attacks.hpp"
@@ -87,9 +86,6 @@ TEST_CASE("script room: how long the attacks take", "[.][measure]") {
         measure("hidden: " + std::string(work.name), scripting::test::with_rounds(work, 100'000'000));
     });
     print_slowest("slowest events:", times, 20);
-    std::size_t reserved = 0;
-    const std::size_t used = openmoo2::test::stack_used(&reserved);
-    std::printf("deepest stack of the program: %zu of %zu bytes\n", used, reserved);
 }
 
 // Scripts that stay just below the limit of an event, and texts that are hard to compile, called until the limit of the
