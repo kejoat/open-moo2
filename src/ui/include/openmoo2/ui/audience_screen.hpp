@@ -371,6 +371,7 @@ private:
     void track_message();
     // The shown menu: where entry i is, how many there are, which can be chosen.
     [[nodiscard]] render::Rect entry_field(std::size_t i) const;
+    [[nodiscard]] render::Rect entry_words(std::size_t i) const;  // only the letters
     [[nodiscard]] std::int32_t entry_at(render::Point at) const;  // the entry under a point, usable or not, -1 none
     [[nodiscard]] std::size_t entry_count() const;
     [[nodiscard]] bool entry_enabled(std::size_t i) const;
