@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+#include "../campaign/campaign_support.hpp"
 #include "../held_file.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
@@ -27,6 +28,7 @@
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/save_shelf.hpp"
 #include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/campaign/run.hpp"
 #include "openmoo2/content/computer_places.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
@@ -396,4 +398,128 @@ TEST_CASE("errand: work that stands still holds up nobody and changes nothing an
     const app::Errand<int> fails([](app::Errand<int>::Room& /*room*/) { throw std::runtime_error("broken"); });
     fails.wait();
     CHECK(app::wait_for_errands(10s));
+}
+
+TEST_CASE("playthroughs: saves are grouped by their game, the one played last first (#1802)", "[app][load-page]") {
+    Game g = quiet_game("openmoo2-games");
+    // Two games, one of them in both formats; a damaged file.
+    put(g.root / "SAVE1.GAM", 7, 35002, 9, "one");
+    put(g.root / "SAVE2.GAM", 7, 35050, 4, "one later");
+    put(g.root / "SAVE3.GAM", 8, 35200, 2, "two");
+    put(g.root / "SAVE7.GAM", 7, 35030, 1, "one again");
+    std::ofstream(g.root / "SAVE5.GAM") << "damaged";
+    const auto before = state_of_folder(g.root);
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    REQUIRE(host->first_page() == ui::LoadPage::games);
+    const ui::LoadGames games = host->games();
+    REQUIRE(games.games.size() == 3);
+    CHECK(games.note == "2 playthroughs found");
+    CHECK(games.games[0].saves == 3);
+    CHECK(games.games[1].saves == 1);
+    CHECK(games.games[2].title == "Other files");
+    CHECK(games.games[2].stars.empty());
+    CHECK_FALSE(games.games[0].stars.empty());
+    // The list of a game has the slots in their order and with their numbers.
+    host->take_game(0);
+    CHECK(tags_of(host->saves()) == std::vector<std::string>{"Slot 1", "Slot 2", "Slot 7"});
+    CHECK(bright_tag(host->saves()) == "Slot 7");
+    g.session.options.last_slot = 3;  // of the other game
+    CHECK(bright_tag(host->saves()) == "Slot 7");
+    host->take_game(1);
+    CHECK(tags_of(host->saves()) == std::vector<std::string>{"Slot 3"});
+    host->take_game(2);
+    CHECK(tags_of(host->saves()) == std::vector<std::string>{"Slot 5"});
+    CHECK(state_of_folder(g.root) == before);
+    host->take_game(1);
+    REQUIRE(host->load(0).kind == ui::Transition::Kind::restart);
+    CHECK(g.session.save->header.stardate_x10 == 35200);
+}
+
+TEST_CASE("playthroughs: only one, and the page is passed over; nothing stays out of reach (#1802)",
+          "[app][load-page]") {
+    Game g = quiet_game("openmoo2-games-one");
+    put(g.root / "SAVE1.GAM", 7, 35002, 9);
+    put(g.root / "SAVE2.GAM", 7, 35050, 4);
+    std::ofstream(g.root / "SAVE5.GAM") << "damaged";
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    CHECK(host->first_page() == ui::LoadPage::saves);
+    CHECK(tags_of(host->saves()) == std::vector<std::string>{"Slot 1", "Slot 2", "Slot 5"});
+    // Another place begins anew, with its own games.
+    put(g.root / "KEPT1.GAM", 21, 35010, 3);
+    put(g.root / "KEPT2.GAM", 22, 35010, 2);
+    CHECK(host->take_place(place_named(*host, "Backups")) == ui::LoadPage::games);
+    CHECK(host->games().games.size() == 2);
+    CHECK(host->take_place(place_named(*host, "Current Saves")) == ui::LoadPage::saves);
+}
+
+TEST_CASE("playthroughs: a campaign is one over all its maps and has its name (#1802)", "[app][load-page][campaign]") {
+    Game g = quiet_game("openmoo2-games-campaign");
+    const auto package = campaign::open_package(test::small_files());
+    REQUIRE(package.has_value());
+    campaign::Run run = campaign::start_run(**package, campaign::Level::normal, 5);
+    save::Sidecar settings;
+    settings.mode = kRemake;
+    settings.campaign_files = campaign::pack_files((*package)->files);
+    for (int map = 1; map <= 2; ++map) {
+        settings.campaign_run = campaign::run_lines(run);
+        const fs::path file = g.root / ("SAVE" + std::to_string(map) + ".omsave");
+        REQUIRE(save::write_remake_game(file, synthetic_game(static_cast<std::uint32_t>(30 + map), 35040), settings,
+                                        save::kOriginNewGame, {})
+                    .empty());
+        run.results.push_back({.station = "before", .result = "won", .turns = 9});
+    }
+    put(g.root / "SAVE3.GAM", 7, 35002, 9);
+    const auto host = app::make_load_host(g.options, g.session, false, true);
+    REQUIRE(host->games().games.size() == 2);
+    const ui::LoadGame game = host->games().games[0];
+    CHECK(game.saves == 2);
+    CHECK_FALSE(game.title.empty());
+    CHECK(game.lines.at(0).starts_with("Campaign, map "));
+}
+
+// Everybody at this computer reads the page (#572, #705).
+TEST_CASE("playthroughs: a game of several people tells nothing about one of them (#1802)",
+          "[app][load-page][hotseat]") {
+    Game g = quiet_game("openmoo2-games-several");
+    const auto write = [&g](const char* name, std::uint32_t seed, bool several, bool colony) {
+        auto game = synthetic_game(seed, 35002);
+        game.players[0].leader = "Secretname";
+        save::set_game_mode(game, several ? save::GameMode::hotseat : save::GameMode::single);
+        for (std::size_t i = 0; i < 2; ++i) {
+            game.players[i].raw[save::kSeatEliminatedOffset] = 0;
+            game.players[i].raw[save::kSeatControlOffset] = i == 0 || several ? save::kHumanControl : 0;
+        }
+        if (colony) {
+            game.colonies[0].owner = 0;
+            game.colonies[0].raw[0] = 0;
+            game.colonies[0].raw[6] = 0;
+            game.colonies[0].planet = 0;
+        }
+        REQUIRE(save::write_original_save_file(g.root / name, game).has_value());
+        fs::last_write_time(g.root / name, fs::file_time_type::clock::now() - 5h);
+    };
+    write("SAVE1.GAM", 7, true, true);
+    write("SAVE2.GAM", 7, true, false);
+    write("SAVE3.GAM", 8, false, true);
+    for (const Language language : {Language::english, Language::german}) {
+        g.session.language = language;
+        const auto host = app::make_load_host(g.options, g.session, false, true);
+        const auto games = host->games().games;
+        REQUIRE(games.size() == 2);
+        const auto several = std::ranges::find(games, std::size_t{2}, &ui::LoadGame::saves);
+        const auto alone = std::ranges::find(games, std::size_t{1}, &ui::LoadGame::saves);
+        REQUIRE(several != games.end());
+        REQUIRE(alone != games.end());
+        CHECK(several->title.starts_with("2 "));
+        CHECK(std::ranges::none_of(several->stars, &ui::LoadGame::Star::own));
+        for (const std::string& line : several->lines) {
+            INFO(line);
+            CHECK(line.find("Secretname") == std::string::npos);
+            CHECK(line.find("olon") == std::string::npos);  // colonies, Kolonien
+            CHECK(line.find("ystem") == std::string::npos);
+            CHECK(line.find("met") == std::string::npos);
+        }
+        CHECK(alone->title.starts_with("Secretname"));
+        CHECK(alone->lines.back().starts_with("1 "));
+    }
 }

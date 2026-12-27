@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The Remake's page LOAD (#1800, docs/design/load-page.md): connects ui::LoadScreen with the saves of save_shelf.hpp.
-// Everything here only reads; a chosen save goes the way of every load (load_chosen).
+// The Remake's page LOAD (#1800, #1802, docs/design/load-page.md): connects ui::LoadScreen with the saves of
+// save_shelf.hpp. Everything here only reads; a chosen save goes the way of every load (load_chosen).
 #include "openmoo2/app/load_page.hpp"
 
 #include <algorithm>
@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "load_saved.hpp"
+#include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/save_shelf.hpp"
 #include "openmoo2/content/computer_places.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -66,11 +67,46 @@ public:
         return more;
     }
 
+    [[nodiscard]] ui::LoadPage first_page() override {
+        take_saves();
+        return !done_ || games_.size() > 1 ? ui::LoadPage::games : ui::LoadPage::saves;
+    }
+
+    [[nodiscard]] ui::LoadGames games() override {
+        take_saves();
+        ui::LoadGames out;
+        for (const Playthrough& game : games_) {
+            out.games.push_back(game_entry(game));
+        }
+        if (done_ && !others_.empty()) {  // last, and not before the last game has its place
+            ui::LoadGame& rest = out.games.emplace_back();
+            rest.title = codes(words("Other files", "Andere Dateien"));
+            rest.lines = {codes(words("Damaged, held by another program,", "Beschädigt, gerade in Gebrauch")),
+                          codes(words("or of another version.", "oder von einer anderen Version.")),
+                          codes(count_words(others_.size()))};
+            rest.saves = others_.size();
+        }
+        out.note = !done_ || trouble_ != Shelf::Trouble::none
+                       ? saves_note()
+                       : std::format("{} {}", games_.size(), words("playthroughs found", "Partien gefunden"));
+        return out;
+    }
+
+    void take_game(std::size_t game) override {
+        filter_ = game < games_.size() ? Filter::game : Filter::others;
+        chosen_game_ = game < games_.size() ? games_[game].game : GameIdentity{};
+        sorted_ = done_;
+        pick_lines();
+    }
+
     [[nodiscard]] ui::LoadLines saves() override {
         take_saves();
+        pick_lines();
         ui::LoadLines out;
         out.title = place_name(place_);
-        out.lines = lines_;
+        for (const std::size_t i : shown_) {
+            out.lines.push_back(lines_[i]);
+        }
         if (const auto bright = bright_line()) {
             out.lines[*bright].bright = true;
         }
@@ -79,11 +115,12 @@ public:
     }
 
     [[nodiscard]] ui::Transition load(std::size_t line) override {
-        if (line >= found_.size()) {
+        if (line >= shown_.size()) {
             return ui::Transition::stay();
         }
-        const SaveSlot slot = found_[line].slot;
-        ui::Transition next = load_chosen(options_, session_, slot, found_[line].kind == SaveListKind::own, several_);
+        const ReadSave& save = found_[shown_[line]];
+        const SaveSlot slot = save.slot;
+        ui::Transition next = load_chosen(options_, session_, slot, save.kind == SaveListKind::own, several_);
         if (next.kind == ui::Transition::Kind::push) {
             read_saves();  // the running game may have been saved before
         }
@@ -126,9 +163,10 @@ public:
         if (place < places_.size()) {
             place_ = *places_[place];
             chosen_ = content::from_utf8(session_.options.load_folder);
+            filter_ = Filter::none;
             read_saves();
         }
-        return ui::LoadPage::saves;
+        return first_page();
     }
 
     [[nodiscard]] ui::FolderLines folder() override {
@@ -177,6 +215,7 @@ public:
     void take_folder() override {
         place_ = SavePlace::folder;
         chosen_ = browsed_;
+        filter_ = Filter::none;
         std::string name = content::to_utf8(browsed_);
         // A name with a line break or a blank at its end would come back from the settings as another one.
         const bool plain = std::ranges::none_of(name, [](char c) { return static_cast<unsigned char>(c) < ' '; }) &&
@@ -191,6 +230,13 @@ public:
     }
 
 private:
+    // A game with all its saves of this place, the newest first (places in found_).
+    struct Playthrough {
+        GameIdentity game{};
+        std::vector<std::size_t> saves{};
+    };
+    enum class Filter : std::uint8_t { none, game, others };
+
     [[nodiscard]] bool german() const { return session_.language == Language::german; }
     [[nodiscard]] std::string words(std::string_view en, std::string_view de) const {
         return std::string{german() ? de : en};
@@ -233,6 +279,9 @@ private:
     void read_saves() {
         found_.clear();
         lines_.clear();
+        games_.clear();
+        others_.clear();
+        shown_.clear();
         shelf_ = read_shelf(place_,
                             {.own = session_.save_dir,
                              .automatic = session_.auto_save_dir,
@@ -242,6 +291,8 @@ private:
         settle(shelf_);
         shelf_seen_ = shelf_.steps();
         take_saves();
+        sorted_ = done_;
+        pick_lines();
     }
 
     // A run by a machine has no hurry and must come out the same every time.
@@ -266,8 +317,108 @@ private:
             done_ = done;
         });
         while (lines_.size() < found_.size()) {
-            lines_.push_back(line_of(found_[lines_.size()]));
+            const std::size_t i = lines_.size();
+            lines_.push_back(line_of(found_[i]));
+            const GameIdentity& game = found_[i].head.game;
+            if (game == GameIdentity{}) {
+                others_.push_back(i);
+                continue;
+            }
+            auto known = std::ranges::find(games_, game, &Playthrough::game);
+            if (known == games_.end()) {
+                known = games_.insert(games_.end(), Playthrough{.game = game});
+            }
+            known->saves.push_back(i);
         }
+    }
+
+    // The saves of the list: those of the chosen game, or all. A list that was opened while it was still being read
+    // only grows at its end; else it has the order of the place, with the slots first.
+    void pick_lines() {
+        shown_.clear();
+        for (std::size_t i = 0; i < found_.size(); ++i) {
+            const GameIdentity& game = found_[i].head.game;
+            if (filter_ == Filter::none || (filter_ == Filter::game && game == chosen_game_) ||
+                (filter_ == Filter::others && game == GameIdentity{})) {
+                shown_.push_back(i);
+            }
+        }
+        if (sorted_) {
+            std::ranges::sort(shown_, {}, [this](std::size_t i) { return found_[i].place; });
+        }
+    }
+
+    [[nodiscard]] static std::string codes(const std::string& utf8) { return render::utf8_to_font_text(utf8); }
+
+    [[nodiscard]] std::string count_words(std::size_t saves) const {
+        return saves == 1 ? words("1 saved game", "1 Spielstand")
+                          : std::format("{} {}", saves, words("saved games", "Spielstände"));
+    }
+
+    // The words of the player's data for the level of a game, in the codes of its fonts.
+    [[nodiscard]] std::string level_word(std::uint8_t difficulty) const {
+        constexpr std::array<std::size_t, 5> kWords{545, 280, 190, 318, 328};  // as on the page of a new game
+        if (difficulty < kWords.size() && session_.assets) {
+            if (const auto strings = session_.assets->e_strings()) {
+                if (const auto word = (*strings)->at(kWords.at(difficulty))) {
+                    return std::string{*word};
+                }
+            }
+        }
+        return {};
+    }
+
+    // What a playthrough looks like, as its newest save tells it. Of a game of several people nothing that one of them
+    // must not know about another (#572), and never how many empires there are: that may be a secret (#705).
+    [[nodiscard]] ui::LoadGame game_entry(const Playthrough& game) const {
+        const std::size_t newest = game.saves.front();
+        const ReadSave& save = found_[newest];
+        const GameHead& head = save.head;
+        const ui::SaveRow& row = lines_[newest].row;
+        const auto language = static_cast<std::size_t>(session_.language);
+        const bool several = head.people > 1 || save.slot.game_mode != 0;
+        ui::LoadGame out;
+        out.saves = game.saves.size();
+        const std::string owner = shown_text(session_, save.slot.owner, false);
+        const std::string stars = std::format("{} {}", head.stars.size(), words("stars", "Sterne"));
+        std::string date = row.stardate;
+        if (save.slot.campaign) {
+            out.title = codes(head.campaign.at(language));
+            if (out.title.empty()) {
+                out.title = codes(words("Campaign", "Kampagne"));
+            }
+            out.lines = {codes(words("Campaign", "Kampagne") + ", " + save.map_words.at(language)), owner};
+        } else if (several) {
+            out.title = codes(std::format("{} {}", head.people, words("people", "Personen")));
+            out.lines = {codes(save.slot.game_mode > 1 ? words("Over a network", "Über ein Netzwerk")
+                                                       : words("At one computer", "An einem Computer")),
+                         codes(stars)};
+        } else {
+            out.title = owner;
+            out.lines = {codes(words("Single game", "Einzelspiel") + ", " + stars),
+                         codes(head.met == 0 ? words("No empire met yet", "Noch kein Reich getroffen")
+                                             : std::format("{} {}", head.met,
+                                                           head.met == 1 ? words("empire met", "Reich getroffen")
+                                                                         : words("empires met", "Reiche getroffen")))};
+        }
+        if (const std::string level = level_word(head.difficulty); !save.slot.campaign && !level.empty()) {
+            date += ", " + level;
+        }
+        out.lines.push_back(std::move(date));
+        out.lines.push_back(row.date + codes(" (" + lines_[newest].tag + ")"));
+        std::string last = count_words(game.saves.size());
+        if (!several) {
+            last =
+                std::format("{} {}, {} {}", head.colonies,
+                            head.colonies == 1 ? words("colony", "Kolonie") : words("colonies", "Kolonien"),
+                            head.systems, head.systems == 1 ? words("system", "System") : words("systems", "Systeme")) +
+                ", " + last;
+        }
+        out.lines.push_back(codes(last));
+        for (const GameHead::Star& star : head.stars) {
+            out.stars.push_back({.x = star.x, .y = star.y, .colour = star.colour, .own = star.own});
+        }
+        return out;
     }
 
     [[nodiscard]] ui::LoadLine line_of(const ReadSave& save) const {
@@ -309,29 +460,23 @@ private:
     }
 
     // Whether LOAD could open this one here.
-    [[nodiscard]] bool opens(std::size_t line) const {
-        return lines_[line].row.state == ui::SaveRow::State::ready && (!several_ || found_[line].slot.game_mode != 0);
+    [[nodiscard]] bool opens(std::size_t i) const {
+        return lines_[i].row.state == ui::SaveRow::State::ready && (!several_ || found_[i].slot.game_mode != 0);
     }
 
-    // The slot used last, else the save written last. While the list is read only the first one can be told.
+    // The slot used last when it is in the list, else the save written last, once all of them are known.
     [[nodiscard]] std::optional<std::size_t> bright_line() const {
         std::optional<std::size_t> newest;
-        const auto newer = [this](std::size_t a, std::size_t b) {
-            const auto key = [this](std::size_t i) {
-                const SaveTime t = found_[i].slot.time.value_or(SaveTime{});
-                return std::array{t.year, t.month, t.day, t.hour, t.minute};
-            };
-            return key(a) > key(b);
-        };
-        for (std::size_t i = 0; i < found_.size(); ++i) {
+        for (std::size_t line = 0; line < shown_.size(); ++line) {
+            const std::size_t i = shown_[line];
             if (!opens(i)) {
                 continue;
             }
             if (found_[i].kind == SaveListKind::own && found_[i].slot.number == session_.options.last_slot) {
-                return i;
+                return line;
             }
-            if (!newest || newer(i, *newest)) {
-                newest = i;
+            if (!newest || i < shown_[*newest]) {  // found_ has the newest first
+                newest = line;
             }
         }
         return done_ ? newest : std::nullopt;
@@ -345,7 +490,7 @@ private:
             return std::format("{} {} / {}", words("Reading the saved games:", "Spielstände werden gelesen:"),
                                found_.size(), files_);
         }
-        if (found_.empty()) {
+        if (shown_.empty() && games_.empty()) {
             return words("There are no saved games here. FOLDER leads to other places.",
                          "Hier sind keine Spielstände. ORDNER führt zu anderen Orten.");
         }
@@ -354,6 +499,10 @@ private:
                                           found_.size() + left_out_)
                             : std::format("The newest {} of {} saved games of this folder.", found_.size(),
                                           found_.size() + left_out_);
+        }
+        if (filter_ == Filter::game && !shown_.empty()) {  // whose saves these are
+            const auto game = std::ranges::find(games_, chosen_game_, &Playthrough::game);
+            return game == games_.end() ? std::string{} : data_name(session_, game_entry(*game).title);
         }
         return place_ == SavePlace::folder ? content::to_utf8(chosen_) : std::string{};
     }
@@ -399,8 +548,14 @@ private:
     std::vector<std::optional<SavePlace>> places_{};  // of the page with the places; none = choose a folder
     Errand<Shelf> shelf_{};
     std::uint32_t shelf_seen_ = 0;
-    std::vector<ReadSave> found_{};
+    std::vector<ReadSave> found_{};      // the newest first
     std::vector<ui::LoadLine> lines_{};  // the same, as they are shown
+    std::vector<Playthrough> games_{};
+    std::vector<std::size_t> others_{};  // no game: damaged, held, of another version
+    Filter filter_ = Filter::none;       // which of them the list shows
+    GameIdentity chosen_game_{};
+    bool sorted_ = false;               // all were read when the list was opened
+    std::vector<std::size_t> shown_{};  // the lines of the list, places in found_
     std::size_t files_ = 0, left_out_ = 0;
     Shelf::Trouble trouble_ = Shelf::Trouble::none;
     bool done_ = false;

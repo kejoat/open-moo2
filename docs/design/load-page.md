@@ -1,6 +1,6 @@
 # The page LOAD of the Remake
 
-Status 2026-12-27 (#1800). Classic keeps the original's list ([`../re/game-menu.md`](../re/game-menu.md)) with its switch between several lists;
+Status 2026-12-27 (#1800, #1802). Classic keeps the original's list ([`../re/game-menu.md`](../re/game-menu.md)) with its switch between several lists;
 nothing here is in it. What the files are: [`save-games.md`](save-games.md), [`kept-games.md`](kept-games.md).
 
 ## What the player sees
@@ -11,16 +11,34 @@ three buttons.
 
 | Page | Lines | Buttons |
 |---|---|---|
+| playthroughs | three in sight: a small map, whose game it is, what is known of it | LOAD, FOLDER, CANCEL |
 | saves | name, star date, time, one or several players; at the right which file it is ("Slot 3", "Quick", "KEPT2", a file's name) | LOAD, FOLDER, CANCEL |
 | places | where the saves come from, see below | CANCEL |
 | folders | the folders and saves of a folder, nothing else | CHOOSE, UP, CANCEL |
 
 - A click on a save loads it, as in the original's list. LOAD takes the bright one: the slot used last, else the save written last.
 - Empty slots have no line; the slot's number stands at the right.
-- CANCEL, Escape and the right button go one page back, and from the saves back to the menu.
+- CANCEL, Escape and the right button go one page back; from the first page, playthroughs or saves, back to the menu.
 - LOAD GAME of the main menu is never dark: the first game may lie on a stick.
 - Keys as everywhere ([`play-without-mouse.md`](play-without-mouse.md)); the first letter of a button presses it, Backspace is UP.
 - The second half of a double click that opened a page counts on no line of it.
+
+## The playthroughs (#1802)
+
+A place with the saves of two or more games begins with them, the one played last first; with one game its saves come at once, together with files that are no game.
+
+- **Which saves are one game** tells `game_identity` ([`kept-games.md`](kept-games.md) "Which saves are the same game"): nothing new stands in a save. The original's file and the
+  Remake's of one game are one playthrough here. A campaign is one over all its maps and attempts.
+- A click chooses, LOAD, a double click or Enter opens. The list of saves then shows this game alone, with the real numbers of its slots; CANCEL comes back.
+- **Lines:** ruler and race, single game and number of stars, empires met, star date and level, time and kind of the newest save, colonies, systems and saves. A campaign has its
+  title and the map instead, a game of several people how many they are and where they play.
+- **Not told:** how many empires there are, for the player may have had the number drawn (#705): only those he has met. The size of the galaxy as a word: a save does not hold it, larger
+  galaxies have none; so the number of stars. Of a game of several people no colony, no system, no ruler and no mark on the map (#572).
+- **The small map** is drawn from the star table: places and colours of the stars, which everybody sees on the big map from the first turn, and a green frame round the stars with an own
+  colony. No picture of the game is loaded for it.
+- **Other files** come last: damaged ones, those another program holds, those of another version. So no file is out of reach.
+- While the saves are still read the playthroughs come in their final order, for the newest file is read first; LOAD works on those that are there. A list of saves opened meanwhile
+  only grows at its end. When all is read and there is only one playthrough, its saves open by themselves.
 
 ## The places
 

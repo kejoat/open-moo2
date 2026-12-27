@@ -22,6 +22,8 @@ namespace {
 // What the page asked for, and what it is told.
 struct Told {
     std::vector<std::string> calls{};
+    std::size_t games = 0;  // two or more: the page with the playthroughs comes first
+    bool reading = false;
     std::size_t count = 3;
     std::optional<std::size_t> bright = 1;
     std::size_t folders = 2;
@@ -34,6 +36,9 @@ class Host final : public LoadHost {
 public:
     explicit Host(Told& told) : told_(told) {}
     bool changed() override { return std::exchange(told_.more, false); }
+    LoadPage first_page() override { return told_.games > 1 || told_.reading ? LoadPage::games : LoadPage::saves; }
+    LoadGames games() override { return {.games = std::vector<LoadGame>(told_.games)}; }
+    void take_game(std::size_t game) override { told_.calls.push_back("game " + std::to_string(game)); }
     LoadLines saves() override {
         LoadLines out;
         for (std::size_t i = 0; i < told_.count; ++i) {
@@ -48,7 +53,7 @@ public:
     std::vector<LoadPlace> places() override { return {{"own", ""}, {"backups", ""}, {"choose", ""}}; }
     LoadPage take_place(std::size_t place) override {
         told_.calls.push_back("place " + std::to_string(place));
-        return place == 2 ? LoadPage::folders : LoadPage::saves;
+        return place == 2 ? LoadPage::folders : first_page();
     }
     FolderLines folder() override {
         FolderLines out;
@@ -252,6 +257,88 @@ TEST_CASE("load page: everything can be done with keys alone, and Classic knows 
 
 TEST_CASE("lost press: page LOAD (#1507)", "[ui][lost-press]") {
     Told told{.count = 40, .bright = 0};
+    lost_press::check<LoadScreen>([&told] { return make(told); },
+                                  {.acts = [&told] { return static_cast<int>(told.calls.size()); }});
+}
+
+TEST_CASE("playthroughs: a click chooses, LOAD or a double click opens, CANCEL comes back (#1802)", "[ui][load-page]") {
+    Told told{.games = 5};
+    const auto page = make(told);
+    REQUIRE(page->page() == LoadPage::games);
+    CHECK(page->chosen_game() == 0);
+    CHECK(click(*page, load_row_rect(LoadPage::games, 1)).kind == Transition::Kind::stay);
+    CHECK(page->chosen_game() == 1);
+    CHECK(page->page() == LoadPage::games);
+    CHECK(told.calls.empty());
+    click(*page, load_button_rect(0));
+    CHECK(told.last() == "game 1");
+    REQUIRE(page->page() == LoadPage::saves);
+    CHECK(click(*page, load_button_rect(2)).kind == Transition::Kind::stay);  // back to the playthroughs
+    REQUIRE(page->page() == LoadPage::games);
+    CHECK(page->chosen_game() == 1);
+    // A double click on another one; the second click must be on the same.
+    click(*page, load_row_rect(LoadPage::games, 2));
+    click(*page, load_row_rect(LoadPage::games, 0), 2);
+    CHECK(page->page() == LoadPage::games);
+    click(*page, load_row_rect(LoadPage::games, 0), 2);
+    CHECK(told.last() == "game 0");
+    CHECK(page->page() == LoadPage::saves);
+    CHECK(click(*page, load_row_rect(LoadPage::saves, 0), 3).kind == Transition::Kind::stay);  // one click too many
+    page->handle(key(Key::escape));
+    CHECK(page->handle(key(Key::escape)).kind == Transition::Kind::pop);
+}
+
+TEST_CASE("playthroughs: another place begins with its own ones (#1802)", "[ui][load-page]") {
+    Told told{.games = 2};
+    const auto page = make(told);
+    click(*page, load_row_rect(LoadPage::games, 1));
+    click(*page, load_button_rect(1));
+    REQUIRE(page->page() == LoadPage::places);
+    page->handle(key(Key::escape));
+    CHECK(page->page() == LoadPage::games);  // where FOLDER was pressed
+    click(*page, load_button_rect(1));
+    click(*page, load_row_rect(LoadPage::places, 1));
+    CHECK(page->page() == LoadPage::games);
+    CHECK(page->chosen_game() == 0);
+    told.games = 1;  // a place with one playthrough goes straight to its saves
+    click(*page, load_button_rect(1));
+    click(*page, load_row_rect(LoadPage::places, 0));
+    CHECK(page->page() == LoadPage::saves);
+    CHECK(page->handle(key(Key::escape)).kind == Transition::Kind::pop);
+}
+
+TEST_CASE("playthroughs: when all is read and there is only one its saves open by themselves (#1802)",
+          "[ui][load-page]") {
+    Told told{.games = 1, .reading = true};
+    const auto page = make(told);
+    CHECK(page->page() == LoadPage::games);
+    told.more = true;
+    page->tick();
+    CHECK(page->page() == LoadPage::games);
+    told.reading = false;
+    told.more = true;
+    page->tick();
+    CHECK(page->page() == LoadPage::saves);
+}
+
+TEST_CASE("playthroughs: with keys alone (#1802)", "[ui][load-page][marks]") {
+    Told told{.games = 7};
+    auto made = make(told);
+    LoadScreen& page = *made;
+    test::KeyWalk walk(std::move(made));
+    CHECK(test::arrows_reach_all(page.mark_fields()));
+    walk.press({Key::down, Key::down, Key::down, Key::down, Key::enter});  // the first one shows the mark
+    CHECK(told.last() == "game 3");
+    CHECK(page.page() == LoadPage::saves);
+    walk.press({Key::escape});
+    REQUIRE(page.page() == LoadPage::games);
+    CHECK(page.mark_fields().names.at(page.mark_fields().first) == 3);
+    walk.letter('l');
+    CHECK(told.last() == "game 3");
+}
+
+TEST_CASE("lost press: playthroughs (#1507, #1802)", "[ui][lost-press]") {
+    Told told{.games = 9};
     lost_press::check<LoadScreen>([&told] { return make(told); },
                                   {.acts = [&told] { return static_cast<int>(told.calls.size()); }});
 }
