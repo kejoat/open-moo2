@@ -182,6 +182,7 @@ struct FleetPanelHooks {
                                              const std::function<bool(render::Point)>& free)>
         next_star{};
     std::function<void(std::optional<std::size_t> star)> light_star{};
+    std::function<bool()> map_dragged{};  // the drag passed to `navigate` has moved the map
     // Input outside the box that belongs to the map below (GalaxyMapScreen::pass_for, canvas pixels).
     std::function<BoxPass(const InputEvent& event)> pass{};
     std::function<Transition(std::size_t star)> open_star{};  // a star clicked while no ship can be sent there
@@ -242,7 +243,10 @@ public:
         return strip && strip->second.contains(at);
     }
     [[nodiscard]] bool holds_map() const noexcept override { return drag_.held(); }
-    [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return bar_hold_.held(); }
+    // The scroll bar, or the map panned from the ground beside the box.
+    [[nodiscard]] bool drag_from(render::Point /*press*/) const override {
+        return bar_hold_.held() || (map_press_ && hooks_.map_dragged && hooks_.map_dragged());
+    }
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
 
@@ -290,6 +294,7 @@ private:
     FleetPanelLayout layout_{};
     PanelState state_{};
     BarHold bar_hold_{};
+    bool map_press_ = false;  // the last left press went to the map's navigation
     BoxDrag drag_{};
     std::optional<render::Point> place_{};
     bool all_marked_ = false;  // what ALL did last: it marks and unmarks in turn

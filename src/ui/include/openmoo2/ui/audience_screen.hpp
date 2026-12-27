@@ -286,6 +286,7 @@ public:
     // The lines of the menu that can be chosen and the stars of the small map. Where an answer binds (war, a trade, a
     // request) the mark begins on the refusal, the last line.
     [[nodiscard]] MarkFields mark_fields() const override;
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override;  // the lines that answer or offer
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return original_letters(key, "", false);
@@ -371,6 +372,7 @@ private:
     Transition react(const InputEvent& event);
     // The scene of an empire that asks something (audience_request.cpp).
     [[nodiscard]] bool question_open() const noexcept;  // the lines of a request wait for an answer
+    [[nodiscard]] bool lines_act() const noexcept;      // a click on a line of the screen does something
     Transition request_event(const InputEvent& event);
     // Shows the request's answers; `answer_request` sends one (`take`: the technology it wants).
     void open_request();

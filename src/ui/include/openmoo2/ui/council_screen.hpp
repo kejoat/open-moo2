@@ -192,6 +192,10 @@ public:
     // key is its way out: it abstains, or leaves the ruling without an answer (seen in the original 2026-12-27, #1560).
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    // The vote and the answer to the ruling; a message only reads on.
+    [[nodiscard]] std::optional<std::int64_t> binding_question() const override {
+        return reads_on() ? std::nullopt : std::optional<std::int64_t>{shown_page()};
+    }
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] bool framed() const noexcept override { return true; }
