@@ -155,6 +155,10 @@ private:
     [[nodiscard]] bool gives_one_by_one(int player, int f) const;
     // An app the player's race never gets at the start of a game (its government, no pollution, no food).
     [[nodiscard]] bool race_excludes(int player, int a) const;
+    // New race picks in the middle of a game: with ResearchRules::repeat_each_tech takes what the race has no use for
+    // any more out of the open fields, or they would stay open until it is paid for. A target among it is given up, the
+    // points stay. false = the original would not terminate.
+    [[nodiscard]] bool drop_excluded(int player);
     void effect(ResearchEffectKind kind, int player, int value) {
         s_.effects.push_back({kind, player, value});
         if (kind == ResearchEffectKind::recalc_design_lists && s_.on_design_lists) {
