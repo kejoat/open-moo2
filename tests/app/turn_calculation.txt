@@ -1,7 +1,7 @@
 # How turns are calculated (#1102, src/sim/include/openmoo2/sim/turn_calculation.hpp, docs/design/replay.md).
 # Written by openmoo2_tests "[.write-turn-calculation]", read by tests/app/same_game_test.cpp. Three made-up
 # games of 50 turns: the options they were begun with, their beginnings, and a check number after every tenth turn.
-number 6
+number 7
 rules b2052e7528bd2e65784e1a8bd25ed4353ae23f0f9b8e3d29cea4e24f15482b4a
 recommended fix.ai.character_picks
 recommended fix.ai.colony_worth_flags
@@ -158,6 +158,7 @@ recommended fix.ui.trip_report
 recommended fix.ui.troop_numbers
 recommended fix.ui.unexplored_star_name
 recommended fix.ui.unseen_guard
+recommended fix.ui.values_in_sentences
 recommended opt.combat.special_destroys_with_initiative
 recommended opt.council.as_early_as_usual
 recommended opt.events.come_again
@@ -318,6 +319,7 @@ none -fix.ui.trip_report
 none -fix.ui.troop_numbers
 none -fix.ui.unexplored_star_name
 none -fix.ui.unseen_guard
+none -fix.ui.values_in_sentences
 none -opt.combat.special_destroys_with_initiative
 none -opt.council.as_early_as_usual
 none -opt.events.come_again
