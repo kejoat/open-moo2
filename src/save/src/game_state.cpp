@@ -17,6 +17,7 @@
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/galaxy_rules.hpp"
 
 namespace openmoo2::save {
 namespace {
@@ -42,15 +43,8 @@ std::uint16_t u16_at(const SaveFile& s, std::size_t file_offset) {
     return static_cast<std::uint16_t>(u8_at(s, file_offset) | (u8_at(s, file_offset + 1) << 8));
 }
 
-// Largest galaxy of the original (72 stars): 1518 x 1200 galaxy units; the larger Remake galaxies (#163, more star
-// slots than the original's) reach 1.8 times that, the widest 32:9 one with 254 stars 5220 x 1347 at scale 104 (#1430).
 constexpr std::uint8_t kTreatyAlliance = 2;      // player +0x627 + other empire
 constexpr std::size_t kColonyOutpostOffset = 6;  // colony byte +6: non-zero = an outpost
-constexpr std::uint16_t kMaxGalaxyWidth = 1518;
-constexpr std::uint16_t kMaxGalaxyHeight = 1200;
-constexpr std::uint16_t kMaxLargeGalaxyWidth = 5400;
-constexpr std::uint16_t kMaxLargeGalaxyHeight = 1200 * 18 / 10;
-constexpr std::uint16_t kMaxLargeGalaxyScale = 107;
 
 // "value V outside A..B" text for a range error.
 std::string outside(std::int64_t value, std::int64_t lo, std::int64_t hi) {
@@ -104,8 +98,8 @@ Expected<GalaxyBlock, SaveError> read_galaxy_block(const SaveFile& save, std::st
     }
     // Read the block, then refuse values the map cannot work with.
     const bool larger = !SaveLayout::of(save).original_galaxy();
-    const std::uint16_t max_width = larger ? kMaxLargeGalaxyWidth : kMaxGalaxyWidth;
-    const std::uint16_t max_height = larger ? kMaxLargeGalaxyHeight : kMaxGalaxyHeight;
+    const std::int32_t max_width = larger ? sim::kLargerWidth : sim::kOriginalWidth;
+    const std::int32_t max_height = larger ? sim::kLargerHeight : sim::kOriginalHeight;
     GalaxyBlock b;
     b.current_player = u16_at(save, kCurrentPlayerOffset);
     b.whole_galaxy_scale = u16_at(save, kWholeGalaxyScaleOffset);
@@ -121,11 +115,8 @@ Expected<GalaxyBlock, SaveError> read_galaxy_block(const SaveFile& save, std::st
     b.view_x = static_cast<std::int16_t>(u16_at(save, kViewScaleOffset + 2));
     b.view_y = static_cast<std::int16_t>(u16_at(save, kViewScaleOffset + 4));
     const std::uint16_t scale = b.whole_galaxy_scale;
-    const bool original_scale = scale == 10 || scale == 15 || scale == 20 || scale == 30;
-    const bool larger_scale = scale >= 10 && scale <= kMaxLargeGalaxyScale;
-    // A small or medium Remake galaxy with more stars, but not more than the original's 72 slots (#496).
-    const bool step_scale = scale == 12 || scale == 14 || scale == 18;
-    if (!original_scale && !step_scale && !(larger && larger_scale)) {
+    // 12, 14 and 18: a small or medium Remake galaxy with more stars, but not more than the original's 72 slots (#496).
+    if (!(larger ? sim::fits_larger_tables(1, 1, scale) : sim::fits_original_tables(1, 1, scale))) {
         return Unexpected{error(SaveErrorCode::count_out_of_range, name, kWholeGalaxyScaleOffset,
                                 std::format("galaxy map scale value {} is not one of 10, 15, 20, 30 (the original's "
                                             "sizes; a 1.31 save?), 12, 14, 18 (more stars){}",

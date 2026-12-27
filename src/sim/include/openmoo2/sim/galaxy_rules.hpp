@@ -26,15 +26,23 @@ inline constexpr std::size_t kSpecialKinds = 12;
 inline constexpr std::size_t kDifficulties = 5;
 
 // Numbers of the galaxy generator (galaxy.*).
+// What a save can hold; the rule tables, the generator and the reader of saves all ask here (#1563, #1619).
 // The largest galaxy of the original in galaxy units, and the scales its whole map can have.
 inline constexpr std::int32_t kOriginalWidth = 1518, kOriginalHeight = 1200;
 inline constexpr std::int32_t kLeastMapScale = 10, kOriginalMapScale = 30;
+// The same with a larger star table than the original's (#163): 1.8 times the sides, and the widest 32:9 galaxy with
+// 254 stars has 5220 x 1347 at scale 104 (#1430).
+inline constexpr std::int32_t kLargerWidth = 5400, kLargerHeight = 2160, kLargerMapScale = 107;
 // Whether a galaxy of this size can stand in a save with the original's tables (save::read_galaxy_block): the
 // original's four scales and those of the steps with more stars. Any other needs a larger star table (#1430).
 [[nodiscard]] constexpr bool fits_original_tables(int width, int height, int scale) noexcept {
     const bool known =
         scale == 10 || scale == 12 || scale == 14 || scale == 15 || scale == 18 || scale == 20 || scale == 30;
     return known && width <= kOriginalWidth && height <= kOriginalHeight;
+}
+// The same for a save with a larger star table.
+[[nodiscard]] constexpr bool fits_larger_tables(int width, int height, int scale) noexcept {
+    return scale >= kLeastMapScale && scale <= kLargerMapScale && width <= kLargerWidth && height <= kLargerHeight;
 }
 
 struct GalaxyRules {

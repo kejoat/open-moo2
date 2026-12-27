@@ -5,6 +5,7 @@
 // games is shown by tests/content/new_game_digest_test.cpp over thousands of seeds.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <filesystem>
 #include <functional>
@@ -205,14 +206,14 @@ TEST_CASE("galaxy generator: a small planet limit leaves every empire on its hom
     CHECK(smaller > 0);
 }
 
-TEST_CASE("galaxy generator: a map too large for the places of its stars is refused with the table (#1563)",
-          "[galaxy][rules]") {
+TEST_CASE("galaxy generator: a map that no save can hold is refused with the table (#1563)", "[galaxy][rules]") {
     RuleFile file = shipped();
     auto rules = sim::GalaxyRules::from_rule_file(file);
     REQUIRE(rules.has_value());
     // A table with such a map is refused when it is read (#1468); the generator does not rely on that.
-    rules->size.at(0).at(3) = 100'000;  // width of the smallest map
-    numbers(file, "galaxy.size").at(3) = 100'000;
+    const int width = GENERATE(5401, 32'767, 100'000);  // of the smallest map
+    rules->size.at(0).at(3) = width;
+    numbers(file, "galaxy.size").at(3) = width;
     CHECK_FALSE(sim::GalaxyRules::from_rule_file(file).has_value());
     sim::GalaxySettings s;
     s.seed = 1;
@@ -223,7 +224,7 @@ TEST_CASE("galaxy generator: a map too large for the places of its stars is refu
     REQUIRE_FALSE(g.has_value());
     INFO(g.error());
     CHECK(g.error().find("galaxy.size") != std::string::npos);
-    CHECK(g.error().find("32767") != std::string::npos);
+    CHECK(g.error().find("at most 5400 x 2160") != std::string::npos);
 }
 
 TEST_CASE("new game rules: changed picks that no race has are refused (#1261)", "[newgame][rules]") {

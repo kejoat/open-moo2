@@ -3438,10 +3438,12 @@ Expected<GeneratedGalaxy, std::string> generate_galaxy(const GalaxyRules& rules,
         return Unexpected{"the galaxy would have " + std::to_string(stars) + " stars, at most " +
                           std::to_string(kMostStars) + " are possible"};
     }
-    // The place of a star is a signed 16-bit number in its record.
-    if (constexpr int kMostUnits = 32767; dims.extent_x > kMostUnits || dims.extent_y > kMostUnits) {
+    // What the reader of saves would refuse is never made. A map beyond the original's tables has got larger ones.
+    if (!fits_larger_tables(dims.extent_x, dims.extent_y, dims.whole_scale)) {
         return Unexpected{"the map would have " + std::to_string(dims.extent_x) + " x " +
-                          std::to_string(dims.extent_y) + " units, at most " + std::to_string(kMostUnits) +
+                          std::to_string(dims.extent_y) + " units at scale " + std::to_string(dims.whole_scale) +
+                          ", at most " + std::to_string(kLargerWidth) + " x " + std::to_string(kLargerHeight) + " at " +
+                          std::to_string(kLeastMapScale) + " to " + std::to_string(kLargerMapScale) +
                           " are possible (galaxy.size)"};
     }
     if (inputs.star_names.size() < static_cast<std::size_t>(stars) || inputs.star_names.size() > 4096) {
