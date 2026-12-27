@@ -288,7 +288,7 @@ public:
     Transition handle(const InputEvent& event) override;
     void press_lost() override { bar_hold_.let_go(); }
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
+        return original_letters(key, "scphdx,.+-");
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;

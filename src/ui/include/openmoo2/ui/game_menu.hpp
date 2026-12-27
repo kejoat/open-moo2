@@ -190,7 +190,11 @@ public:
     void press_lost() override;
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return key.key == Key::enter && !state_.edit ? KeyUse::click : KeyUse::own;
+        if (state_.edit) {
+            return KeyUse::own;
+        }
+        const bool pages = key.key == Key::page_up || key.key == Key::page_down;  // between several lists: not there
+        return key.key == Key::enter ? KeyUse::click : pages ? KeyUse::nothing : KeyUse::own;
     }
     [[nodiscard]] bool drag_from(render::Point press) const override {
         return slider_.has_value() || name_field().contains(press);

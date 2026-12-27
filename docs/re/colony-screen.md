@@ -329,7 +329,8 @@ are exact (all pixels of rows and pops equal in six captures).
   283 / n, ordered by kind, conquest and job; one row is every own colony in the order of the records, the open colony included. It shares
   its scroll position with the colonies list ([`colonies-list.md`](colonies-list.md) "Scroll position"), so it opens at the end of the list until one
   of the two was scrolled; its bar takes clicks and dragging as described there. While it is open CHANGE and BUY are not drawn. A click on a row sends
-  the colonists, CANCEL or Escape keeps them in hand (*verified*). CANCEL lights up while it is held, under the colonists at the pointer, and
+  the colonists, CANCEL keeps them in hand. **The box has no key:** Escape, Up, Down, Page Up, `+`, `-` and the space bar do nothing (*verified* 2026-12-27, #1560, by
+  the field table and by pressing them). CANCEL lights up while it is held, under the colonists at the pointer, and
   counts where the button is let go, after a slide onto it too (*verified*, six captures equal, 2026-12-23).
 - **Picture under the boxes** (*verified*): under a refusal after a part of the colonists has left: the numbers from before, the population
   rows and the planets from after. Under the report of a trip: everything new, except that the button of the box with

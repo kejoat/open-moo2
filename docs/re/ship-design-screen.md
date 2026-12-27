@@ -160,6 +160,9 @@ with the screen's working copy of the design, and the remake gives the same pict
 | BUILD (only when the hull holds it all) | stores the design in its slot (99 bytes, cost, speed and stardate new) and goes back to the build screen; **designing costs nothing** |
 | CANCEL, Escape | leaves without storing |
 
+**Keys** (*verified* 2026-12-27 by the field table of the running game, #1560): the page has Escape, `L` (CLEAR) and `B` (BUILD); the weapons' box `-` and `+` (its arrows), `B` `M` `O` `S`
+(the four filters), `A` (ACCEPT) and Escape (CANCEL); the box of the special systems `-`, `+` and Escape; those of shield and computer Escape alone. No digit and no cursor key does anything.
+
 **The free line.** The empty line under the last weapon (special system) shows a text only while the pointer is on it: bright when
 something known still fits (H 383, 24, 26 for weapons, 384, 25, 27 for systems), dim otherwise. A hovered line or name pulses: its light
 colours move by -2..3.

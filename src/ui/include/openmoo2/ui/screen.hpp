@@ -252,11 +252,26 @@ public:
     [[nodiscard]] static KeyUse one_field_key(const InputEvent& key) noexcept {
         return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::own : KeyUse::nothing;
     }
-    // The same for a screen with a list: its cursor and page keys are the remake's, the original has none (#1482).
-    [[nodiscard]] static KeyUse list_key(const InputEvent& key) noexcept {
-        const bool moves =
-            key.key == Key::up || key.key == Key::down || key.key == Key::page_up || key.key == Key::page_down;
-        return key.key == Key::enter ? KeyUse::click : moves ? KeyUse::nothing : KeyUse::own;
+    // The same for a screen of the original whose fields have these keys (small letters, digits, signs): no other key
+    // reaches it, neither the cursor and page keys nor Tab or a letter of the Remake's. The function keys pass.
+    [[nodiscard]] static KeyUse original_letters(const InputEvent& key, std::string_view letters,
+                                                 bool escape = true) noexcept {
+        switch (key.key) {
+            case Key::enter:
+                return KeyUse::click;
+            case Key::escape:
+                return escape ? KeyUse::own : KeyUse::nothing;
+            case Key::character:
+                return letters.find(key.character >= 'A' && key.character <= 'Z'
+                                        ? static_cast<char>(key.character - 'A' + 'a')
+                                        : key.character) != std::string_view::npos
+                           ? KeyUse::own
+                           : KeyUse::nothing;
+            case Key::function:
+                return KeyUse::own;
+            default:
+                return KeyUse::nothing;
+        }
     }
     // The buttons that can be pressed now. The stack holds a click on one back until the mouse button is let go:
     // handle() gets the press and the release then. The first one that has the point wins. Screens that follow the

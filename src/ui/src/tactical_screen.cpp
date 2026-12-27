@@ -1865,9 +1865,12 @@ Screen::KeyUse TacticalScreen::original_key_use(const InputEvent& key) const {
     if (key.key == Key::enter) {
         return KeyUse::click;
     }
+    if (box_waiting()) {
+        return one_field_key(key);  // letters close no box
+    }
     // While the computer plays there is one field without a key; the open options panel leaves C and Escape.
     if (key.key == Key::character && playable() &&
-        ((battle_ && !waiting() && !box_waiting()) || (options_.shown() && key.character != 'c'))) {
+        ((battle_ && !waiting()) || (options_.shown() && key.character != 'c'))) {
         return KeyUse::nothing;
     }
     return KeyUse::own;

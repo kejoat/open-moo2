@@ -58,6 +58,10 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     void press_lost() override { edit_.end_drag(); }
+    // The original's window has no key, not even Escape; only its name field takes some.
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return typing_ ? KeyUse::own : original_letters(key, "", false);
+    }
     // A click counts where and when the button is let go, as in the original.
     // Remake: in the open field the mouse sets the cursor and marks letters.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override {

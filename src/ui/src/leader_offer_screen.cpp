@@ -291,11 +291,12 @@ Transition LeaderOfferScreen::handle(const InputEvent& event) {
     const bool click = event.type == InputEvent::Type::mouse_down && event.button == MouseButton::left;
     const bool key = event.type == InputEvent::Type::key_down;
     // Verified in the original (2026-12-20 the offer after a turn, 2026-12-23 the leaders screen's question,
-    // #227/#235): Escape does nothing while the question stands. After a turn neither do Enter, space and letters other
-    // than R and H, and once it is answered only Enter or a click closes the box (Escape does not).
+    // #227/#235): Escape does nothing while the question stands. After a turn neither do space and letters other than R
+    // and H, and once it is answered a click, Enter, N and Y close the box (2026-12-27, #1560), Escape does not.
     const bool after_turn = mode_ == LeaderOfferMode::after_turn;
     if (state_ != LeaderOfferState::question) {
-        const bool leaves = click || (key && (!after_turn || event.key == Key::enter));
+        const bool letter = event.key == Key::character && (event.character == 'n' || event.character == 'y');
+        const bool leaves = click || (key && (!after_turn || event.key == Key::enter || letter));
         return leaves ? close(state_ == LeaderOfferState::hired) : Transition::stay();
     }
     if (click && kLeaderOfferHireField.contains(event.pos)) {
