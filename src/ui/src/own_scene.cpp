@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cmath>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/true_colour.hpp"
@@ -344,17 +345,28 @@ bool OwnScene::fit(const SceneFrame& frame, const std::function<ScenePainting()>
     // The painting has to reach the window's top and bottom, or rows would be left without a picture.
     const bool full = frame.area.w > 0 && frame.area.h > 0 && frame.top < 1 &&
                       frame.top + (kScreenSize.h * frame.scale) > frame.area.h - 1;
-    const auto chosen = pictures_ && pictures_->open && full ? choose_hall(*pictures_, frame.area) : std::nullopt;
-    if (!chosen) {
+    if (!pictures_ || !pictures_->open || !full) {
         return false;
     }
     const auto start = std::chrono::steady_clock::now();
-    const OwnHalls::Hall& picture = pictures_->halls[*chosen];
-    const auto read = pictures_->open(*chosen);
-    if (!read || static_cast<std::int32_t>(read->width) != picture.size.w ||
-        static_cast<std::int32_t>(read->height) != picture.size.h) {
-        return false;  // whoever opens it has logged why
+    // A picture that cannot be read, or no longer has the size seen in the folder, makes room for the next best one;
+    // whoever opens it has logged why.
+    std::vector<std::size_t> unusable;
+    std::optional<std::size_t> chosen;
+    std::shared_ptr<const formats::RgbImage> read;
+    while (!read && (chosen = choose_hall(*pictures_, frame.area, unusable))) {
+        const render::Size size = pictures_->halls[*chosen].size;
+        read = pictures_->open(*chosen);
+        if (!read || static_cast<std::int32_t>(read->width) != size.w ||
+            static_cast<std::int32_t>(read->height) != size.h) {
+            read.reset();
+            unusable.push_back(*chosen);
+        }
     }
+    if (!read) {
+        return false;
+    }
+    const OwnHalls::Hall& picture = pictures_->halls[*chosen];
     ScenePainting painting = about();
     holes_ = painting.holes;
     hole_ = holes_[0];
