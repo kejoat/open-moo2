@@ -41,7 +41,7 @@ program writes the file the line is back in its section.
 1. The file named with `--settings FILE`.
 2. The folder in the environment variable `OPENMOO2_CONFIG_DIR`.
 3. Portable mode (`portable.txt` beside the program): the folder `userdata` beside the program.
-4. **Next to the program**, when that folder can be written to. This is the usual place.
+4. **Next to the program**, when that folder can be written to. This is the usual place. A full disk changes nothing about that (#1528); settings of an older place that cannot be taken over for want of room count for this run and are taken over as soon as there is room.
 5. Otherwise the user's folder: `%APPDATA%\OpenMOO2` (Windows), `~/.config/OpenMOO2` (Linux),
    `~/Library/Application Support/OpenMOO2` (macOS). Examples: an installation for all users, an AppImage.
    A new player begins with the default settings there, also when somebody has started the program as administrator before and a file lies beside

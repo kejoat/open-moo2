@@ -28,7 +28,7 @@ the disk (`DiskFullAfter`, `core/safe_file.hpp`).
 | File | Held while it is read | Held, or the disk is full, while it is written |
 |---|---|---|
 | `openmoo2.ini` | the defaults count for this run, the player is told; the file stays | nothing is written; the player is told; tried again with the next change and at the end |
-| the settings of an older place (`settings.ini`, `openmoo2.ini` of the user's folder) | not taken over yet, the player is told; no new `openmoo2.ini` is written until it can be read | never written |
+| the settings of an older place (`settings.ini`, `openmoo2.ini` of the user's folder) | not taken over yet, the player is told; no new `openmoo2.ini` is written until it can be read | never written. Has the disk no room for the new `openmoo2.ini`, this run uses the older settings and takes them over later (#1528) |
 | `openmoo2-old.ini`, `-old-2` | such a copy is left alone, the next name is taken | no copy: the file itself is not changed |
 | `HOF.M2` and `HOF-REMAKE.M2`, the halls of fame of Classic and the Remake (a damaged one is kept as `HOF-old.M2`, `HOF-REMAKE-old.M2`) | the page is empty and the player is told; held while the Remake's is made as a copy of the other: the same, and tried again the next time ([`../re/hall-of-fame.md`](../re/hall-of-fame.md) section 4) | the table stays; the score of the game is not entered and the player is told after the pages of the end |
 | `window.ini`, how the window was left | the window starts as the first time; the file is written only when the player changes the window | the place of before stays; tried again after the next change and at the end |

@@ -74,8 +74,14 @@ struct ConfigCreation {
     std::vector<std::string> done{};
     std::vector<std::string> problems{};
     std::filesystem::path unread{};  // the older file that cannot be read now, so nothing is written yet
+    // The older file whose settings could not be written to the new place (no room): it counts until that works
+    // (#1528).
+    std::filesystem::path waiting{};
 };
 [[nodiscard]] ConfigCreation create_config(const ConfigLocation& at);
+
+// load_config of the file that counts for this run: `at.file` or, while that is missing, creation.waiting.
+[[nodiscard]] LoadedConfig load_config_in_use(const ConfigLocation& at, const ConfigCreation& creation);
 
 // The start of the program: writes the file anew when its explanations or defaults are not those of this version (core
 // refresh_config, #1060). A file of an older version stays as a copy beside it: openmoo2-old.ini, then
@@ -96,9 +102,10 @@ struct ConfigCreation {
 class SettingsFile {
 public:
     SettingsFile() = default;  // none: nothing is read and nothing is written
-    // `older`: a file that is still to be taken over when `file` is missing (ConfigCreation::unread).
-    explicit SettingsFile(std::filesystem::path file, std::filesystem::path older = {})
-        : file_(std::move(file)), older_(std::move(older)) {}
+    // `older`: a file that is still to be taken over when `file` is missing (ConfigCreation::unread or, with
+    // `older_counts`, ConfigCreation::waiting: this run uses its settings).
+    explicit SettingsFile(std::filesystem::path file, std::filesystem::path older = {}, bool older_counts = false)
+        : file_(std::move(file)), older_(std::move(older)), older_counts_(older_counts) {}
     [[nodiscard]] const std::filesystem::path& path() const noexcept { return file_; }
 
     // load_config; what it says is known from now on.
@@ -121,6 +128,7 @@ public:
 private:
     std::filesystem::path file_{};
     std::filesystem::path older_{};
+    bool older_counts_ = false;
     PlayerConfig known_{};
 };
 
