@@ -42,7 +42,7 @@ tutorial), and its eight letters fill the button like the words around it.
   plain rows: 124 to 136, 286 to 297 and 296 to 283 upside down, which meet where they fit best. No new drawing.
 - A new button is the face of an old one without its word ([`native-look.md`](native-look.md) "Shared parts") with a word in our lettering (below).
   Held: orange, two rows lower. Dimmed (SAVE of a game that cannot be saved): the original's own dimmed buttons of this menu.
-- Save and Load open the original's own pages, unchanged. A page of the settings stands in the place of the menu.
+- Save opens the original's own page, unchanged; Load a window of ours ([`load-page.md`](load-page.md)). A page of the settings stands in the place of the menu.
 - **Classic, or pictures of another size (a mod):** the original's first page.
 
 ## Main menu (#539, S79, S81, S85)
@@ -60,7 +60,7 @@ tutorial), and its eight letters fill the button like the words around it.
 - **The opening:** the monitor comes in from the right in 50 pictures and turns towards the player. Each picture gets the same rows. The block of
   buttons is laid in anew, turned as the painted one is: its four corners were measured on every picture (a table in `menu_pictures.cpp`), and each
   column keeps the light it has on the player's picture. The buttons have their words, also German ones, and their dimmed look from the start.
-- **The load list** stands before the same higher monitor.
+- **The page LOAD** ([`load-page.md`](load-page.md)) is a window over this menu.
 - Lettering: below. **A short word stays short** and stands in the middle: Mods is 65 columns wide, Options 101; Load Game as painted 127.
   Three states as painted: normal, under the pointer, dimmed; the original has no picture of its own for a pressed button here.
 - The mark of the tutorial (#527) and its free place move with the buttons.
@@ -345,7 +345,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | `log_detailed`, `log_level`, `log_modules`, `log_size`, `log_files`, `log_small_size`, `log_small_files` | for bug reports, explained in [`../logging.md`](../logging.md) |
 | `game_enemy_moves` | without effect, in the original too |
 | `build_list` | the player's lists, changed with their own window |
-| `game_last_slot`, `game_declined_states`, `new_game_*`, `last_rules_classic`, `moved_settings`, `tip_wait_all_told`, `tutorial_offered` | the program's memory |
+| `game_last_slot`, `game_declined_states`, `game_load_folder`, `new_game_*`, `last_rules_classic`, `moved_settings`, `tip_wait_all_told`, `tutorial_offered` | the program's memory |
 | `ship_initiative` | a rule of each game in the Remake (#940), in the row "rule changes" |
 | `battle_panel_own`, `battle_panel_target` | on the page that the row of the battle panel opens |
 | `tutorial`, `tutorial_step`, `battle_specials`, `battle_crew`, `battle_ships_to_move`, `battle_target_systems`, `battle_target_weapons`, `battle_target_crew`, `battle_window_order` | of older versions, only read |

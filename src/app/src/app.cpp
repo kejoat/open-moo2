@@ -56,6 +56,7 @@
 #include "openmoo2/app/door.hpp"
 #include "openmoo2/app/edge_scroll.hpp"
 #include "openmoo2/app/encyclopedia.hpp"
+#include "openmoo2/app/errand.hpp"
 #include "openmoo2/app/find_notes.hpp"
 #include "openmoo2/app/first_start.hpp"
 #include "openmoo2/app/game_menu.hpp"
@@ -5327,6 +5328,16 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         frame_limit = last + 1;
     }
     std::size_t next_event = 0;
+    // Behind everything else: a folder that is still being read beside the picture gets a moment to stop.
+    struct LastErrands {
+        LastErrands() = default;
+        LastErrands(const LastErrands&) = delete;
+        LastErrands& operator=(const LastErrands&) = delete;
+        LastErrands(LastErrands&&) = delete;
+        LastErrands& operator=(LastErrands&&) = delete;
+        ~LastErrands() { wait_for_errands(std::chrono::seconds(1)); }
+    };
+    const LastErrands last_errands;
     // The session: paths, mode, settings and the callbacks the screens use to remember things.
     Session session;
     if (!settings_file.empty()) {

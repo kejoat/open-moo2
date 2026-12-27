@@ -79,6 +79,7 @@ struct GameOptions {
     BattleSwitches battle{};        // not on the settings page: switched in the battle itself
     LastNewGame new_game{};         // nor these: the page before a new game writes them
     std::string declined_states{};  // nor this: the further states "Continue" is not to offer again (#1122)
+    std::string load_folder{};      // the folder chosen last on the page LOAD, UTF-8 (#1800, Remake)
 
     friend bool operator==(const GameOptions&, const GameOptions&) = default;
 };

@@ -1256,6 +1256,10 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## 0123456789abcdef:133795812000000000
 #game_declined_states =
 
+## The folder the page Load was led to last, to look for saved games there; empty = none.
+## Values: a folder, or empty. Default: empty. Example: game_load_folder = D:\Games\OpenMOO2
+#game_load_folder =
+
 ## The last new game: its level, from the easiest (0) to the hardest (4).
 ## Values: a whole number 0 to 4. Default: 0. Example: new_game_difficulty = 2
 #new_game_difficulty = 0

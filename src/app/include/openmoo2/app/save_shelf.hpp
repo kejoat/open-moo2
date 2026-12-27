@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// The saves of one place for the Remake's page LOAD (#1800, docs/design/load-page.md): which files belong to it, in
+// what order, and what is in them; and what a folder of the computer holds. All of it runs beside the picture (Errand),
+// reads only and remembers what was read, so the page opens at once with hundreds of saves, too.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <map>
+#include <mutex>
+#include <string>
+#include <vector>
+
+#include "openmoo2/app/errand.hpp"
+#include "openmoo2/app/save_slots.hpp"
+
+namespace openmoo2::app {
+
+// Where saves can come from.
+enum class SavePlace : std::uint8_t {
+    current,   // the player's own folder: slots, quick and automatic saves
+    backups,   // there, too: what the program has kept (kept_games.hpp), then the .backup files
+    original,  // the slots of the original game
+    folder,    // any folder the player has chosen
+};
+// The folders behind the places, copied so that a thread can hold them.
+struct SaveFolders {
+    std::filesystem::path own{};
+    std::filesystem::path automatic{};  // --auto-save-dir, else empty
+    std::vector<std::filesystem::path> original{};
+    std::filesystem::path chosen{};
+};
+
+// What is known of a save.
+struct ReadSave {
+    SaveSlot slot{};
+    SaveListKind kind = SaveListKind::others;
+    std::array<std::string, 2> map_words{};  // of a campaign, by Language: "map 2, <title>", UTF-8
+};
+
+// What was read since the program started. A file is read again when its size or its time is another one, or those of
+// its companion file; one that another program holds, or that was written a moment ago, is never remembered.
+class SaveHeads {
+public:
+    [[nodiscard]] ReadSave read(const std::filesystem::path& file);
+    [[nodiscard]] std::size_t files_read() const;  // for tests: how many were really opened
+
+private:
+    struct Stamp {
+        std::uintmax_t size = 0, companion_size = 0;
+        std::filesystem::file_time_type time{}, companion_time{};
+        friend bool operator==(const Stamp&, const Stamp&) = default;
+    };
+    [[nodiscard]] static Stamp stamp_of(const std::filesystem::path& file);
+    mutable std::mutex mutex_{};
+    std::map<std::filesystem::path, std::pair<Stamp, ReadSave>> known_{};
+    std::size_t read_ = 0;
+};
+
+// The saves of a place as they are read.
+struct Shelf {
+    enum class Trouble : std::uint8_t { none, unreadable, missing };
+    std::vector<ReadSave> saves{};
+    std::size_t files = 0;     // so many there are to read
+    std::size_t left_out = 0;  // of a folder with very many saves: older ones that are not shown
+    Trouble trouble = Trouble::none;
+};
+inline constexpr std::size_t kMostShelfSaves = 1000;
+// current: the slots 1 to 10, the older files of slots with both formats, the others, the newest first. backups: as
+// kept_files. original: its slots. folder: the newest first.
+[[nodiscard]] Errand<Shelf> read_shelf(SavePlace place, SaveFolders folders, std::shared_ptr<SaveHeads> heads);
+
+// What a folder holds: its folders and its saves by name, nothing else.
+struct FolderContent {
+    std::filesystem::path path{};  // the one that was read: when the wanted one is gone, the next above it
+    std::vector<std::filesystem::path> folders{};
+    std::vector<std::filesystem::path> saves{};
+    std::size_t seen = 0;   // entries looked at so far
+    bool left_out = false;  // there is more than a list can show
+    Shelf::Trouble trouble = Shelf::Trouble::none;
+};
+inline constexpr std::size_t kMostFolderLines = 5000;  // folders, and as many saves
+// `nearest`: a folder that is not there gives way to the nearest one above it that is.
+[[nodiscard]] Errand<FolderContent> read_folder(std::filesystem::path folder, bool nearest);
+
+// Whether a name is that of a save, or of a copy of one the program has kept beside it.
+[[nodiscard]] bool named_like_a_save(const std::filesystem::path& file);
+
+}  // namespace openmoo2::app
