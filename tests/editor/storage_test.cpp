@@ -12,6 +12,7 @@
 #include <string>
 
 #include "../campaign/campaign_support.hpp"
+#include "../held_file.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/core/safe_file.hpp"
 
@@ -111,9 +112,9 @@ TEST_CASE("editor storage: a full disk leaves the campaign as it was", "[editor]
     const PackageFiles before = place.files();
     auto [storage, document] = place.open();
     change_both(document, 4);
-    const std::size_t all = 20'000;
+    constexpr std::size_t kAll = 20'000, kStep = 100;
     bool saved = false;
-    for (std::size_t room = 0; room <= all && !saved; room += 100) {
+    for (std::size_t room = 0; room <= kAll && !saved; room += kStep) {
         const DiskFullAfter full{room};
         const auto result = storage.save(document, kMorning);
         saved = result.state == State::saved;
@@ -132,16 +133,42 @@ TEST_CASE("editor storage: a full disk leaves the campaign as it was", "[editor]
 TEST_CASE("editor storage: a fault at the second file takes the first one back", "[editor]") {
     const Place place{"second"};
     const PackageFiles before = place.files();
+    Storage::Opened opened = place.open();
+    change_both(opened.document, 4);
+    const std::string by_hand = test::with(test::small_campaign(), "CC0", "CC1");
+    {
+        // Another program writes campaign.json in the very moment between the two files.
+        const BeforeEachStep watch{[&] {
+            if (*place.files().find("text/en.json") != *before.find("text/en.json")) {
+                write(place.folder / "campaign.json", by_hand);
+            }
+        }};
+        CHECK(opened.storage.save(opened.document, kMorning).state == State::failed);
+    }
+    CHECK(*place.files().find("text/en.json") == *before.find("text/en.json"));
+    CHECK(*place.files().find("campaign.json") == by_hand);
+    CHECK_FALSE(opened.storage.copies()->unfinished());
+    CHECK(opened.storage.save(opened.document, kMorning).state == State::changed);
+    for (const auto& e : fs::recursive_directory_iterator(place.folder)) {
+        CHECK(e.path().extension().string() != ".tmp");
+    }
+}
+
+#if defined(_WIN32)
+TEST_CASE("editor storage: a file that another program holds is waited for, then nothing is written", "[editor]") {
+    const Place place{"held"};
+    const PackageFiles before = place.files();
     auto [storage, document] = place.open();
     change_both(document, 4);
     {
-        const DiskFullAfter full{0, place.folder / "campaign.json"};
+        const test::HeldFile held{place.folder / "campaign.json"};
         CHECK(storage.save(document, kMorning).state == State::failed);
     }
     CHECK(place.files().files == before.files);
     CHECK(storage.save(document, kMorning).state == State::saved);
     CHECK(place.files().files == document.files().files);
 }
+#endif
 
 TEST_CASE("editor storage: stopped at any moment the campaign is the old or the new one", "[editor]") {
     std::size_t old_ones = 0, new_ones = 0;
@@ -163,9 +190,10 @@ TEST_CASE("editor storage: stopped at any moment the campaign is the old or the 
                 }
             }};
             try {
-                CHECK(storage.save(document, kMorning).state == State::saved);
-                through = true;
+                through = storage.save(document, kMorning).state == State::saved;
+                CHECK(through);
             } catch (const Stopped&) {
+                through = false;
             }
         }
         // The next start finds one of the two, never a mixture, and its copy is good.

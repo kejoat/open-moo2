@@ -63,7 +63,7 @@ private:
     // Finishes a writing that a stop has cut in two, when nobody else has touched the files since.
     // Why it could not be, empty = there is none any more.
     [[nodiscard]] Words finish_writing();
-    // Makes the folder hold `after`; after a fault it holds `known_` again.
+    // Makes the folder hold `after`; after a fault it holds what it had before.
     struct Replaced {
         std::optional<Words> fault{};
         bool half = false;  // a second fault: some files are new, some old
@@ -72,7 +72,7 @@ private:
 
     std::filesystem::path folder_;
     std::optional<Copies> copies_;
-    campaign::PackageFiles known_{};  // what the folder holds
+    campaign::PackageFiles known_{};  // what the folder holds, always as it is after the last thing done there
     std::string copied_day_{};        // the day of work that has its copy
 };
 
