@@ -744,7 +744,7 @@ TEST_CASE("campaign: what loses a map is written as a fact, not as a task (#1205
     CHECK(say(is(Kind::war, "rival")) == "Das Reich Rivals führt einen Krieg mit dem Reich Thirds");
     CHECK(say(is(Kind::treaty, "player")) == "Zwischen dir und dem Reich Thirds besteht ein Nichtangriffspakt");
     CHECK(say(of(Kind::negation, {is(Kind::owns_star, "player")})) == "Du hältst das System Sol nicht");
-    CHECK(say(of(Kind::negation, {is(Kind::colonies, "player", 1)})) == "Du hast keine Kolonie");
+    CHECK(say(of(Kind::negation, {is(Kind::colonies, "player", 1)})) == "Du hast keine Kolonie im System Sol");
     CHECK(say(of(Kind::any, two)) ==
           "Du bist dem Reich Thirds begegnet oder das Reich Rivals besitzt die Technologie N7");
     // Every kind has a sentence, both ways and in both languages.
