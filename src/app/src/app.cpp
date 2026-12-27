@@ -66,6 +66,7 @@
 #include "openmoo2/app/menus.hpp"
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/app/moved_settings.hpp"
+#include "openmoo2/app/one_button.hpp"
 #include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/app/reimport.hpp"
 #include "openmoo2/app/replay_screen.hpp"
@@ -5688,7 +5689,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         store_settings();
     });
     bool script_shift = false;  // Shift is held down in an input script
-    EdgeScroll edge_scroll;     // the map at the window's edge (#437, Remake)
+    bool script_ctrl = false;   // and Ctrl
+    OneButton one_button;
+    EdgeScroll edge_scroll;  // the map at the window's edge (#437, Remake)
     // The question of the first start (#306, #1068); its answer goes to the settings file.
     TutorialOffer tutorial(session, stack,
                            tutorial_may_offer(options, classic_mode) && !settings_file.empty() &&
@@ -6079,7 +6082,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     mouse = render::window_to_logical(p, e.pos);
                     edge_scroll.pointer(e.pos, window.output_size(), kEdgeWindowMargin);
                     m.pos = on_picture(*mouse);
-                    const auto b = mouse_button(e.button);
+                    const auto b = mouse_button(one_button.button(
+                        e.button, e.type == platform::EventType::mouse_down, script_ctrl || window.ctrl_held(),
+                        session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic));
                     if (e.type != platform::EventType::mouse_move && !b) {
                         break;  // extra mouse buttons: no meaning yet
                     }
@@ -6145,6 +6150,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             if (next.shift) {
                 script_shift = *next.shift;
                 look();
+                continue;
+            }
+            if (next.ctrl) {
+                script_ctrl = *next.ctrl;
                 continue;
             }
             if (next.window.w > 0) {

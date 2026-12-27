@@ -348,3 +348,13 @@ TEST_CASE("input script: Shift held down and let go (#1053)", "[app][input-scrip
     CHECK_FALSE(r->events[1].shift.has_value());
     CHECK(r->events[4].shift == false);
 }
+
+TEST_CASE("input script: Ctrl held down and let go (#1601)", "[app][input-script]") {
+    const auto r = app::parse_input_script("at 1 ctrl on\nat 2 window_click 5 6\nat 3 ctrl off\n", "s.txt");
+    REQUIRE(r);
+    REQUIRE(r->events.size() == 3);
+    CHECK(r->events[0].ctrl == true);
+    CHECK_FALSE(r->events[0].shift.has_value());
+    CHECK(r->events[2].ctrl == false);
+    CHECK_FALSE(app::parse_input_script("at 1 ctrl down\n", "s.txt"));
+}
