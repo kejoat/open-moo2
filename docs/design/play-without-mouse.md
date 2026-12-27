@@ -120,7 +120,7 @@ What step 10 leaves to later steps: the ways to the boxes of the map. The search
 command points are opened with the mouse until the numbers of the map are places (step 11), and the fleet panel behind a fleet's
 icon is step 11, too. In the freighter box Page Up and Page Down click the bar ten further up or down.
 
-What the windows of step 9 leave to later steps: colonists in the colonies list are picked up in step 12, the small maps are chosen from only
+What the windows of step 9 leave to later steps: the small maps are chosen from only
 where a click does something (fleets: stars once ships are marked; leaders: own colonies where no list of them stands beside). On the
 races screen a press on a spy takes it with all to its right, as a click does; the next press puts them down in the marked row.
 On the fleets screen Enter presses the mark now; it closed the screen before, as Escape still does.
@@ -139,14 +139,24 @@ go on beside the light. A new window with a list gets its line there.
 | 5 to 8 | new game (galaxy, race, banner, several people), own race and race picks again, GAME menu with load and save, the lists of keys | built (#1420) |
 | 9 | lists: scrolling with the mark, the mark that follows its entry, the key that explains. With them colonies, planets, fleets, leaders, races, turn summary, message log | built (#1441) |
 | 10 | talks: audience, requests, demand of a monster; choice of a battle's target; the boxes of the map (star, planet choice, tax, freighters, command); with them the beaten colony and the offer of a leader | built (#1786, #1783) |
-| 11 | the map: stars and fleets as places, the fleet panel (single ships, destination, the orders of its buttons) | question to the owner first: arrows |
-| 12 | a colony and what is built: colonists, the build screen, build lists, the box to send colonists | |
+| 11 | the map: stars and fleets as places, the fleet panel (single ships, destination, the orders of its buttons) | question to the owner first: arrows (#1801) |
+| 12 | a colony and what is built: colonists, the build screen, the box to send colonists (the build lists had their keys) | built (#1788) |
 | 13 | ship design, refit; information, encyclopedia and technology tree; then the battle map | the battle needs a design of its own |
 | 14 | from the main menu to the end of a game without a mouse: a test, and the page for players | |
 | 15 | the controller (#308) | |
 
 Colonists are dragged with the mouse. Without one: press takes them up, a direction goes to the other jobs, press lets them go, back puts
 them back. The same for everything else that is dragged (an item of a build list, a ship in a fleet).
+
+**A colony** (step 12): every colonist is a place; Enter takes him up with the same ones after him, as a click does. Then only the three rows, the own
+colonies of the system and the button for another colony are places, and the mark begins on the row he came from. Escape puts the colonists
+back in the Remake, also for somebody with a mouse, and only the next one leaves. Without colonists in hand the numbers, buttons, planets, the
+garrison and everything that can be sold or described are places; for a building it is a point where the pointer finds it and nothing before it
+(`ColonyScreen::find_buildings`). Enter presses the mark now; it closed the screen before, as Escape still does.
+**The colonies list:** the same with the colonists of a line, between its name and its building. While some are carried only names and job cells
+are places; Escape puts them back first there, too.
+**The build screen:** the lines of both lists, the queue (its empty places only while an item is picked up) and the buttons. The build lists keep
+the arrow keys they had.
 
 ## What a controller needs on top (#308), nothing of it is built
 

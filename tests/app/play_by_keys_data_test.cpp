@@ -37,12 +37,12 @@ void mark(ui::ScreenStack& stack, std::size_t place) {
     REQUIRE(stack.top()->marked() == place);
 }
 
-// Enter through whatever comes up, until the map is there.
+// Enter through whatever comes up, until the map is there; Escape leaves a colony, where Enter takes a colonist up.
 void enter_to_map(ui::ScreenStack& stack, std::vector<std::string>& met) {
     for (int n = 0; n < 60 && stack.top()->name() != "galaxy-map"; ++n) {
         met.emplace_back(stack.top()->name());
         const bool shown = stack.top()->mark_fields().places.empty() || stack.marked_place();
-        press(stack, shown ? Key::enter : Key::tab);
+        press(stack, met.back() == "colony" ? Key::escape : shown ? Key::enter : Key::tab);
     }
     INFO("stopped at " << stack.top()->name());
     REQUIRE(stack.top()->name() == "galaxy-map");

@@ -223,6 +223,8 @@ public:
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLandscapeLargest; }
     [[nodiscard]] const BuildLayout& layout() const noexcept { return layout_; }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    // The items of both lists, the build queue and the buttons; in DESIGN mode only what can be designed anew.
+    [[nodiscard]] MarkFields mark_fields() const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition handle(const InputEvent& event) override;
     void press_lost() override { held_ = state_.pressed = BuildButton::none; }

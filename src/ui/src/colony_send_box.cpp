@@ -188,6 +188,47 @@ std::vector<HeldButton> ColonySendBox::held_buttons() const {
             held_button(art_->down_pressed, {kSendDownAt.x + dx, kSendDownAt.y})};
 }
 
+MarkFields ColonySendBox::mark_fields() const {
+    MarkFields out;
+    if (!art_) {
+        return out;
+    }
+    const std::int32_t dx = left();
+    const auto line = [dx](std::size_t r) {
+        return render::Rect{kSendRowField.x + dx, kSendRowField.y + kSendRowPitch * static_cast<std::int32_t>(r),
+                            kSendRowField.w, kSendRowField.h};
+    };
+    for (std::size_t r = 0; r < kSendRows && first_ + r < rows_.size(); ++r) {
+        out.add(line(r), rows_[first_ + r].colony);
+        out.lit_rows.push_back(line(r));
+    }
+    const render::Rect top = line(0);
+    out.list = render::Rect{top.x, top.y, top.w, line(kSendRows - 1).y + top.h - top.y};
+    out.lines = static_cast<std::int32_t>(kSendRows);
+    if (art_->cancel) {
+        out.add_button({kSendCancelAt.x + dx, kSendCancelAt.y, art_->cancel->size.w, art_->cancel->size.h});
+    }
+    return out;
+}
+
+std::int32_t ColonySendBox::scroll_list(std::int32_t lines) {
+    const std::size_t before = first_;
+    scroll(lines);
+    return static_cast<std::int32_t>(first_) - static_cast<std::int32_t>(before);
+}
+
+bool ColonySendBox::show_entry(std::int64_t name) {
+    const auto it = std::ranges::find_if(rows_, [name](const SendRow& r) { return r.colony == name; });
+    if (it == rows_.end()) {
+        return false;
+    }
+    const auto row = static_cast<std::int64_t>(it - rows_.begin());
+    const auto first = static_cast<std::int64_t>(first_);
+    const auto seen = static_cast<std::int64_t>(kSendRows);
+    scroll(row < first ? row - first : row >= first + seen ? row - first - seen + 1 : 0);
+    return true;
+}
+
 // Escape and CANCEL close; a row picks its colony; keys, wheel and bar scroll.
 Transition ColonySendBox::handle(const InputEvent& input) {
     InputEvent event = input;  // in the box's own columns

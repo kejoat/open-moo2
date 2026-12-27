@@ -202,6 +202,9 @@ public:
     // RETURN (the button, Escape, or Enter unless set_enter_clicks) goes back; BUY calls `buy`.
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    // Whatever a click does something with. While colonists are carried only where they can go: the three rows, the own
+    // colonies of the system and the button that asks for another one.
+    [[nodiscard]] MarkFields mark_fields() const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] HeldButton change_button() const;                   // CHANGE with its pressed picture
     [[nodiscard]] std::vector<render::Rect> colonist_places() const;  // of everyone who works, within the rows
@@ -280,6 +283,10 @@ private:
     Transition key(const InputEvent& event);
     // The screen lies under a box until its next tick: nothing is under the pointer and no colonist hangs at it.
     Transition covered(Transition next);
+    // Notes where the pointer finds each building and satellite, for the mark (after every change of the art).
+    void find_buildings();
+    // The mark goes to the last colonist of a job, where those that were carried stand now.
+    void mark_row(std::uint8_t job);
     // True while a colonist is out of work, that is in hand.
     [[nodiscard]] bool idle() const noexcept;
     sim::ColonyView view_;
@@ -304,6 +311,13 @@ private:
     bool enter_clicks_ = false;
     Change change_;
     ColonyFrameState frame_{};
+    // A building or satellite with a help text, and a point where the pointer is on it and on nothing else.
+    struct Standing {
+        ColonyHover what{};
+        render::Point at{};
+    };
+    std::vector<Standing> standing_{};
+    std::uint8_t carried_from_ = 0;  // the job of the colonists in hand
     std::uint64_t ticks_ = 0;
 };
 

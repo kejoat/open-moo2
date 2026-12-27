@@ -922,7 +922,7 @@ TEST_CASE("colony send box: Classic's has no key, the Remake scrolls and leaves 
         const auto& send = *made;
         test::KeyWalk walk(std::move(made), classic);
         const std::size_t first = send.first();
-        walk.press({Key::up});
+        walk.press({Key::up, Key::up});  // the first key only shows the mark
         CHECK(send.first() == (classic ? first : first - 1));
         walk.press({Key::escape});
         CHECK(walk.stack.finished() == !classic);
@@ -950,4 +950,163 @@ TEST_CASE("colony screen: AUTO BUILD has another letter in Classic with Spanish 
         walk.letter('u');
         CHECK(pressed == 1);
     }
+}
+
+namespace {
+
+// Every place of the window as the mouse would press it: what each of them does.
+std::set<std::string> pressed_everywhere(Clicked& t, const ui::MarkFields& fields) {
+    std::set<std::string> out;
+    for (const render::Rect& r : fields.places) {
+        INFO("place " << r.x << "," << r.y << " " << r.w << " x " << r.h);
+        const render::Point middle{r.x + r.w / 2, r.y + r.h / 2};
+        (void)t.click(middle);
+        std::string did = t.logged();
+        if (t.screen->carrying()) {
+            (void)t.click(kScientistRow);
+            (void)t.logged();
+            for (sim::PopSight& p : t.view.pops) {
+                p.employed = true;
+            }
+            t.show();
+        }
+        CHECK_FALSE(did.empty());  // a place without an effect is none
+        out.insert(did);
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("colony with keys: every place does something, everything a click does has a place (#1788)",
+          "[ui][colony][mark]") {
+    Clicked t("openmoo2-colony-key-places");
+    ui::Surface s;
+    t.screen->draw(s);  // takes the pictures
+    const ui::MarkFields fields = t.screen->mark_fields();
+    CHECK(test::arrows_reach_all(fields));
+    CHECK(pressed_everywhere(t, fields) ==
+          std::set<std::string>{"leave go7 ", "number0 ", "number1 ", "number2 ", "number3 ", "number4 ", "pick0 ",
+                                "pick1 ", "pick2 ", "pick3 ", "auto ", "change ", "buy ", "satellite41 ", "sell1 ",
+                                "sell5 ", "garrison ", "leave leaders ", "leave "});
+}
+
+TEST_CASE("colony with keys: a colonist is taken up, carried to another job, put down or put back (#1788)",
+          "[ui][colony][mark]") {
+    using ui::Key;
+    Clicked t("openmoo2-colony-keys");
+    const ui::ColonyScreen& colony = *t.screen;
+    test::KeyWalk walk(std::move(t.screen));
+    ui::Surface s;
+    walk.stack.draw(s);
+    walk.press({Key::down});  // shows the mark on the first colonist
+    CHECK(t.logged().empty());
+    walk.press({Key::enter});
+    CHECK(t.logged() == "pick0 ");
+    REQUIRE(colony.carrying());
+    const ui::MarkFields rows = colony.mark_fields();
+    CHECK(test::arrows_reach_all(rows));
+    CHECK(walk.stack.marked_place() == rows.places.at(0));  // the row he came from
+    SECTION("to the scientists") {
+        walk.press({Key::down, Key::down, Key::enter});
+        CHECK(t.logged() == "drop2 ");
+        CHECK_FALSE(colony.carrying());
+        CHECK(walk.stack.marked_place());
+    }
+    SECTION("a quick second press does not put him down") {
+        walk.press_quickly(Key::enter);
+        CHECK(t.logged().empty());
+        CHECK(colony.carrying());
+    }
+    SECTION("Escape puts him back, the next one leaves") {
+        walk.press({Key::escape});
+        CHECK(t.logged() == "drop-1 ");
+        CHECK_FALSE(colony.carrying());
+        CHECK(walk.stack.size() == 1);
+        walk.press({Key::escape});
+        CHECK(t.logged() == "leave ");
+        CHECK(walk.stack.finished());
+    }
+    SECTION("to the other colony of the system") {
+        walk.choose(3);
+        CHECK(t.logged() == "send7 ");
+    }
+}
+
+TEST_CASE("colony with keys: Shift + Enter describes a building, Classic knows none of it (#1788)",
+          "[ui][colony][mark][classic]") {
+    using ui::Key;
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        Clicked t("openmoo2-colony-key-classic");
+        t.screen->set_enter_clicks(classic);
+        const ui::ColonyScreen& colony = *t.screen;
+        test::KeyWalk walk(std::move(t.screen), classic);
+        ui::Surface s;
+        walk.stack.draw(s);
+        if (classic) {
+            walk.point({5, 470});
+            for (const Key k : {Key::tab, Key::down, Key::right, Key::space, Key::page_down, Key::home}) {
+                walk.press_quickly(k);
+            }
+            walk.explain();
+            CHECK_FALSE(walk.stack.marked_place());
+            CHECK(t.logged().empty());
+            CHECK_FALSE(colony.carrying());
+            continue;
+        }
+        std::set<std::string> described;
+        const std::size_t count = colony.mark_fields().places.size();
+        for (std::size_t i = 0; i < count; ++i) {
+            walk.go_to(i);
+            walk.explain();
+            described.insert(t.logged());
+            if (walk.stack.size() > 1) {
+                walk.press({Key::escape});
+            }
+        }
+        CHECK(described == std::set<std::string>{"", "describe1 ", "describe5 ", "describe41 "});
+    }
+}
+
+TEST_CASE("box that sends colonists with keys: the list scrolls with the mark (#1788)", "[ui][colony][mark]") {
+    using ui::Key;
+    Clicked t("openmoo2-colony-send-mark");
+    std::vector<ui::SendRow> rows;
+    for (std::uint16_t c = 0; c < 9; ++c) {
+        rows.push_back({.colony = c, .name = "C", .pops = {pop(0, 1)}});
+    }
+    const auto art = ui::load_colony_send_art(t.assets, rows, t.art->panel);
+    REQUIRE(art);
+    std::optional<std::uint16_t> chosen;
+    const auto open = [&](bool classic) {
+        return std::make_unique<test::KeyWalk>(std::make_unique<ui::ColonySendBox>(*art, rows,
+                                                                                   [&chosen](std::uint16_t c) {
+                                                                                       chosen = c;
+                                                                                       return ui::Transition::stay();
+                                                                                   }),
+                                               classic);
+    };
+    auto walk = open(false);
+    const auto& send = dynamic_cast<const ui::ColonySendBox&>(*walk->stack.top());
+    walk->press({Key::home});
+    CHECK(send.first() == 0);
+    CHECK(send.marked_name() == std::int64_t{0});
+    CHECK(test::arrows_reach_all(send.mark_fields()));
+    for (int n = 0; n < 7; ++n) {
+        walk->press({Key::down});
+    }
+    CHECK(send.first() == 2);
+    CHECK(send.marked_name() == std::int64_t{7});
+    walk->press({Key::end});
+    CHECK(send.marked_name() == std::int64_t{8});
+    walk->press({Key::up, Key::enter});
+    CHECK(chosen == 7);
+    CHECK(walk->stack.finished());
+    chosen.reset();
+    walk = open(true);
+    walk->press_quickly(Key::down);
+    walk->press_quickly(Key::space);
+    CHECK_FALSE(walk->stack.marked_place());
+    CHECK_FALSE(chosen);
 }
