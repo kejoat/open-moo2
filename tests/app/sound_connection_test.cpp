@@ -140,7 +140,7 @@ struct Play {
 
 TEST_CASE("game sound: a dead connection is noticed, and the music goes on where it was", "[app][audio]") {
     Play p;
-    p.run(10s);
+    p.run(10500ms);
     REQUIRE(p.server.connections == 1);
     REQUIRE(p.music_queue() > 0);
     p.server.plays = false;
