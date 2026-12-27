@@ -170,7 +170,8 @@ reason code is `missing`, and the message says that files are missing, not that 
 
 ## Older data (1.1, 1.2, 1.30) (#39)
 
-All official versions are recognised (ADR 0001). Data older than 1.31 (`cd-1.1`, `cd-1.30`, `installed-1.2-en`) is
+All official versions are recognised (ADR 0001). **Versions 1.1 and 1.2 cannot be played without the official patch** (#1799): the files that came with 1.3
+are missing; the import takes them, says so (`note-unplayable`), and the program says it at every start until the patch is added. Data older than 1.31 (`cd-1.1`, `cd-1.30`, `installed-1.2-en`) is
 **imported, with a warning**: `detect` shows `pre_1_31: yes`, `differs_from_1_31` (files whose hash differs from the
 official 1.31 CD data) and `missing_for_1_31` (files an English 1.31 game has that the source lacks); `run` repeats it
 in `notes` (with the first differing names). The remake's Classic mode is built for 1.31 data, so such an import is a
