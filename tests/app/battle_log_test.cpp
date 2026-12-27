@@ -52,6 +52,7 @@ struct Battle {
             save->players[p].raw[save::kSeatEliminatedOffset] = p < 5 ? 0 : 1;
             save->players[p].raw[save::kSeatControlOffset] = p == 0 || (hotseat && p < 3) ? save::kHumanControl : 0;
         }
+        save->header.raw[0x2B] = save->header.raw[0x2C] = 0;  // the upper half of the date
         session.save = save;
         session.comforts = ComfortFeatures{};
         session.viewer = 0;

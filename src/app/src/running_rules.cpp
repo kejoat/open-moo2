@@ -57,7 +57,7 @@ void tell_in_log(Session& session, const sim::RuleChanges& changes, const std::s
     const bool german = session.language == Language::german;
     const auto tell = [&](std::string text) {
         TurnEvent event{.kind = EventKind::event, .text = std::move(text)};
-        event.turn = static_cast<int>(session.save->header.stardate_x10) - kFirstStardate;
+        event.turn = static_cast<int>(save::full_stardate(*session.save)) - kFirstStardate;
         session.log.add(event);
         if (session.seats && hotseat_game(session)) {
             for (std::size_t e = 0; e < session.seats->views.size(); ++e) {
@@ -78,7 +78,7 @@ void tell_in_log(Session& session, const sim::RuleChanges& changes, const std::s
 }
 
 // The journal's line of a change (kRulesOrder).
-std::string journal_line(std::uint16_t stardate, const std::vector<std::string>& rules,
+std::string journal_line(std::uint32_t stardate, const std::vector<std::string>& rules,
                          const sim::RuleChanges& changes) {
     Sha256 sha;
     for (const std::string& id : rules) {
@@ -174,7 +174,7 @@ std::string change_running_rules(Session& session, const std::vector<std::string
     session.sidecar->newer_options.clear();
     session.save = std::move(next);
     ++session.revision;
-    session.journal.push_back(journal_line(session.save->header.stardate_x10, *valid, changes));
+    session.journal.push_back(journal_line(save::full_stardate(*session.save), *valid, changes));
     // What the program remembers was made with the old rules.
     session.remembered_jobs = {};
     session.command_count = {};

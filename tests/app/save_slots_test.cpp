@@ -1130,7 +1130,7 @@ TEST_CASE("a script closes the window as the player does: the game goes to slot 
         const app::SaveSlot slot = app::read_save_slot(g.root / file, app::kAutoSaveSlot);
         CHECK(slot.state == app::SlotState::ready);
         CHECK(slot.name == "(Auto Save)");
-        CHECK(slot.stardate_x10 == (classic ? 35001 : 35002));
+        CHECK(slot.stardate_x10 == (classic ? 35001U : 35002U));
     }
     SECTION("--auto-save-dir takes slot 10") {
         const fs::path other = g.root.parent_path() / "auto";

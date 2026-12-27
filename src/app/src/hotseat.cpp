@@ -165,7 +165,7 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
     if (std::string error = fill_nebulae(session, *state); !error.empty()) {
         return error;
     }
-    const bool first_turn = next.header.stardate_x10 == kFirstStardate;
+    const bool first_turn = save::full_stardate(next) == kFirstStardate;
     const bool waiting = !first_turn && !save::reports_done(next, session.viewer);
     const bool news = waiting && !save::news_shown(next, session.viewer);
     const auto events = state->events;
@@ -217,7 +217,7 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
 }  // namespace
 
 bool first_look_open(const save::SaveFile& game, std::uint16_t empire) {
-    return game.header.stardate_x10 != kFirstStardate && !save::reports_done(game, empire) &&
+    return save::full_stardate(game) != kFirstStardate && !save::reports_done(game, empire) &&
            !save::news_shown(game, empire);
 }
 

@@ -209,7 +209,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
     sim::GameState g;
     g.layout = sim::layout_for_slots(save.players.size());
     const auto slots = static_cast<std::size_t>(g.layout.slots);
-    g.stardate_x10 = save.header.stardate_x10;
+    g.stardate_x10 = full_stardate(save);
     // Event slot 9 is the hyperspace flux; states 2, 4 and 6 mean it is running.
     g.current_player = block->current_player;
     constexpr std::size_t kFluxState = kEventOffset - kTailOffset + std::size_t{9} * 9 + 1;  // event slot 9, its state
@@ -425,7 +425,7 @@ std::optional<SaveError> apply_game_state(SaveFile& save, const sim::GameState& 
         sim::set_empire_mask(rec.raw, kStarExploredOffset, s.explored_by);
     }
     out.star_count = static_cast<std::uint16_t>(g.stars.size());
-    out.header.stardate_x10 = state.stardate_x10;
+    out.header.stardate_x10 = static_cast<std::uint16_t>(state.stardate_x10 & 0xFFFFU);  // raw keeps the rest
     const auto slots = static_cast<std::size_t>(sim::layout_for_slots(save.players.size()).slots);
     for (std::size_t i = 0; i < state.empires.size(); ++i) {
         auto& raw = out.players[i].raw;

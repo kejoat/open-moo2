@@ -159,7 +159,7 @@ std::string utf8(std::string_view latin1) {
 }
 
 // The stardate as printed.
-std::string stardate(std::uint16_t x10) {
+std::string stardate(std::uint32_t x10) {
     return std::format("{}.{}", x10 / 10, x10 % 10);
 }
 
@@ -268,7 +268,7 @@ CommandResult run_info(const CommandContext& ctx) {
               {"size_bytes", std::to_string(s.file_size())},
               {"standard_size", s.file_size() == save::kStandardSize ? "true" : "false"},
               {"description", utf8(s.header.description)},
-              {"stardate", stardate(s.header.stardate_x10)},
+              {"stardate", stardate(save::full_stardate(s))},
               {"save_slot", std::to_string(s.header.save_counter)},
               {"rng_seed", rng},
               {"stars", std::to_string(s.star_count)},
@@ -291,7 +291,7 @@ CommandResult run_info(const CommandContext& ctx) {
         "\"colonies\": {}, \"players\": [{}], \"ships\": {}, \"tail_bytes\": {}",
         json_quote(file_name(args.file)), format, s.file_size(),
         s.file_size() == save::kStandardSize ? "true" : "false", json_quote(utf8(s.header.description)),
-        json_quote(stardate(s.header.stardate_x10)), s.header.stardate_x10, s.header.save_counter, s.header.rng_seed,
+        json_quote(stardate(save::full_stardate(s))), save::full_stardate(s), s.header.save_counter, s.header.rng_seed,
         s.star_count, s.planet_count, used_colonies, players_json, used_ships, s.tail.size());
     if (any.remake) {
         remake_info(*any.remake, any.fit_error, r, json);
