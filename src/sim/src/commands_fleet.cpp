@@ -515,7 +515,8 @@ ScrapFacts scrap_facts(const TurnState& ts, PlayerId player, const std::vector<s
             out.officers_on.push_back(ship);
         }
     }
-    out.value = mov::s16(value);  // the original adds the low word
+    // The original adds the low word, enough for its 500 ships in play; in a longer table the whole sum counts (#1382).
+    out.value = ts.ships.count() > kShipSlotCount ? value : mov::s16(value);
     return out;
 }
 
