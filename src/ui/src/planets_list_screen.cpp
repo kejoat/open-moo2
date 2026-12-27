@@ -1235,6 +1235,81 @@ std::vector<HeldButton> PlanetsListScreen::held_buttons() const {
     return out;
 }
 
+namespace {
+constexpr std::int64_t kPlacesPerPlanet = 4;  // MarkFields::names: the planet times this, and 0 line, 1 and 2 its icons
+}  // namespace
+
+MarkFields PlanetsListScreen::mark_fields() const {
+    MarkFields out;
+    if (state_.warning_open) {
+        return out;  // every key closes it
+    }
+    const auto& icon = art_->ship_icons[std::min<std::size_t>(view_.viewer_colour, art_->ship_icons.size() - 1)];
+    for (std::size_t r = 0; r < layout_.rows() && state_.first + r < state_.list.order.size(); ++r) {
+        const sim::PlanetsListPlanet& planet = view_.planets[state_.list.order[state_.first + r]];
+        const std::int64_t name = planet.planet * kPlacesPerPlanet;
+        const std::int32_t top = kPlanetFieldTop + layout_.row_delta(r);
+        out.add({kPlanetFieldLeft, top, kPlanetFieldRight + layout_.extra() - kPlanetFieldLeft + 1,
+                 kPlanetFieldBottom - kPlanetFieldTop + layout_.row_growth(r) + 1},
+                name);
+        for (const std::uint8_t kind : {std::uint8_t{1}, std::uint8_t{4}}) {
+            if (undo_ && icon && !original_orders_ && ship_for_planet(view_, planet, kind) >= 0) {
+                out.add(ship_icon_rect(icon->size, kind, r, layout_), name + (kind == 1 ? 1 : 2));
+            }
+        }
+    }
+    out.lines = static_cast<std::int32_t>(layout_.rows());
+    if (!out.places.empty()) {
+        out.list =
+            render::Rect{kPlanetFieldLeft, kPlanetFieldTop, kPlanetFieldRight + layout_.extra() - kPlanetFieldLeft + 1,
+                         layout_.row_delta(layout_.rows() - 1) + layout_.row_growth(layout_.rows() - 1) +
+                             kPlanetFieldBottom - kPlanetFieldTop + 1};
+    }
+    const auto add = [&](const std::shared_ptr<const render::Sprite>& picture, render::Point at) {
+        if (picture) {
+            out.add_button({at.x, at.y, picture->size.w, picture->size.h});
+        }
+    };
+    const std::int32_t dx = layout_.extra();
+    for (std::size_t i = 0; i < sim::kPlanetsSortCount; ++i) {
+        add(art_->sort_normal[i], {kPlanetSortX[i] + dx, kPlanetSortY + layout_.down()});
+    }
+    for (std::size_t i = 0; i < kPlanetFilterCount; ++i) {
+        add(art_->filter_off[i], {kPlanetFilterX + dx, kPlanetFilterY[i] + layout_.down()});
+    }
+    if (state_.colony_button != 0 && state_.colony_field) {
+        add(art_->colony_button[1], placed(kPlanetColonyButtonAt, layout_));
+    }
+    if (state_.outpost_button != 0 && state_.outpost_field) {
+        add(art_->outpost_button[1], placed(kPlanetOutpostButtonAt, layout_));
+    }
+    add(art_->return_button, placed(kPlanetReturnAt, layout_));
+    return out;
+}
+
+std::int32_t PlanetsListScreen::scroll_list(std::int32_t lines) {
+    const auto before = static_cast<std::int32_t>(state_.first);
+    planets_list_scroll(state_, lines);
+    planets_list_bar_frame(state_);
+    return static_cast<std::int32_t>(state_.first) - before;
+}
+
+bool PlanetsListScreen::show_entry(std::int64_t name) {
+    const auto place = std::ranges::find(state_.list.order, name / kPlacesPerPlanet, [&](std::size_t i) {
+        return static_cast<std::int64_t>(view_.planets[i].planet);
+    });
+    if (name < 0 || place == state_.list.order.end()) {
+        return false;
+    }
+    const auto at = static_cast<std::int32_t>(place - state_.list.order.begin());
+    const auto first = static_cast<std::int32_t>(state_.first);
+    const auto rows = static_cast<std::int32_t>(layout_.rows());
+    if (at < first || at >= first + rows) {
+        scroll_list(at - rows / 2 - first);
+    }
+    return true;
+}
+
 Transition PlanetsListScreen::handle(const InputEvent& event) {
     Transition next = handle_input(event);
     if (!state_.warning_open) {
@@ -1396,6 +1471,7 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
         if (event.key == Key::character && event.character >= '1' && event.character <= '5') {
             planets_list_toggle_filter(state_, view_,
                                        static_cast<PlanetsFilter>(static_cast<std::size_t>(event.character - '1')));
+            list_sorted();
             store_choices();
         }
         if (event.key == Key::character && (event.character == '-' || event.character == '+')) {

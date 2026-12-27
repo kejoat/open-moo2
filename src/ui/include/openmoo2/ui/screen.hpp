@@ -260,7 +260,20 @@ public:
     // By the screen stack: the place the mark stood on last; it is there again when a box over this screen has
     // closed.
     [[nodiscard]] std::optional<std::size_t> marked() const noexcept { return marked_; }
-    void set_marked(std::size_t place) noexcept { marked_ = place; }
+    [[nodiscard]] std::optional<std::int64_t> marked_name() const noexcept { return marked_name_; }
+    void set_marked(std::size_t place, std::optional<std::int64_t> name = {}) noexcept {
+        marked_ = place;
+        marked_name_ = name;
+    }
+    // A list longer than its window (MarkFields::list): moves it by `lines`, down when positive, and says by how many
+    // it has moved; 0 at its end.
+    virtual std::int32_t scroll_list(std::int32_t /*lines*/) { return 0; }
+    // Scrolls until the entry with this name is in sight; false when the list does not have it.
+    virtual bool show_entry(std::int64_t /*name*/) { return false; }
+    // Whether the list has got another order since the last question (list_sorted).
+    [[nodiscard]] bool take_sorted() noexcept { return std::exchange(sorted_, false); }
+    // Where a right click explains a place whose middle is `at`: on a leader only his portrait does.
+    [[nodiscard]] virtual render::Point explained_at(render::Point at) const { return at; }
     // A button that opens nothing but lets time pass lies here (the map's TURN, under the RETURN of the screens): in
     // the Remake a second click right after a screen closed does not reach it (ScreenStack).
     [[nodiscard]] virtual bool ends_turn_at(render::Point /*at*/) const { return false; }
@@ -447,7 +460,12 @@ protected:
     void share_canvas(Screen& inner) const { inner.set_canvas(wide() ? canvas_ : whole_, boxes_, chosen_); }
 
     // Another page of this window opens: the mark begins at its first place, not where it stood on the page before.
-    void forget_mark() noexcept { marked_.reset(); }
+    void forget_mark() noexcept {
+        marked_.reset();
+        marked_name_.reset();
+    }
+    // The list has another order now: the mark stays with its entry, and the list scrolls to it.
+    void list_sorted() noexcept { sorted_ = true; }
 
     [[nodiscard]] const std::optional<LiveBox>& box_above() const noexcept { return box_above_; }
 
@@ -460,6 +478,8 @@ protected:
 private:
     const TextTools* text_tools_ = nullptr;
     std::optional<std::size_t> marked_{};
+    std::optional<std::int64_t> marked_name_{};  // MarkFields::names
+    bool sorted_ = false;
     bool system_pointer_ = false;
     bool fading_out_ = false;
     std::optional<LiveBox> box_above_{};

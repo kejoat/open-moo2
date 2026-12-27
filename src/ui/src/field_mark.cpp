@@ -60,8 +60,80 @@ std::optional<MarkStep> mark_step(const InputEvent& event) noexcept {
 }
 
 bool mark_presses(const InputEvent& event) noexcept {
-    return event.type == InputEvent::Type::key_down && !event.ctrl && !event.alt &&
+    return event.type == InputEvent::Type::key_down && !event.ctrl && !event.alt && !mark_explains(event) &&
            (event.key == Key::enter || event.key == Key::space);
+}
+
+bool mark_explains(const InputEvent& event) noexcept {
+    return event.type == InputEvent::Type::key_down && !event.ctrl && !event.alt && event.shift &&
+           event.key == Key::enter;
+}
+
+void MarkFields::add(const render::Rect& place, std::int64_t name) {
+    places.push_back(place);
+    names.push_back(name);
+}
+
+void MarkFields::add_button(const render::Rect& place) {
+    if (place.w <= 0 || place.h <= 0) {
+        return;  // a button without a picture
+    }
+    add(place, -1 - (std::int64_t{place.y} * 65536 + place.x));
+}
+
+bool MarkFields::in_list(std::size_t place) const noexcept {
+    const render::Rect& r = places[place];
+    return list && list->contains(render::Point{r.x + r.w / 2, r.y + r.h / 2});
+}
+
+std::optional<std::size_t> MarkFields::named(std::int64_t name) const noexcept {
+    const auto it = std::ranges::find(names, name);
+    return it == names.end() ? std::nullopt : std::optional{static_cast<std::size_t>(it - names.begin())};
+}
+
+bool MarkFields::last_line(std::size_t place, MarkStep step) const noexcept {
+    for (std::size_t i = 0; i < places.size(); ++i) {
+        if (i == place || !in_list(i)) {
+            continue;
+        }
+        const bool farther = step == MarkStep::next       ? i > place
+                             : step == MarkStep::previous ? i < place
+                             : step == MarkStep::down     ? places[i].y >= places[place].y + places[place].h
+                                                          : places[i].y + places[i].h <= places[place].y;
+        if (farther) {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::size_t MarkFields::end_of_list(const render::Rect& from, bool down) const noexcept {
+    std::size_t best = 0;
+    std::int64_t least = std::numeric_limits<std::int64_t>::max();
+    for (std::size_t i = 0; i < places.size(); ++i) {
+        // The column counts first, then how far down or up the line is.
+        const std::int64_t cost =
+            std::int64_t{gap(columns(places[i]), columns(from))} * 65536 + (down ? -places[i].y : places[i].y);
+        if (in_list(i) && cost < least) {
+            least = cost;
+            best = i;
+        }
+    }
+    return best;
+}
+
+std::size_t MarkFields::nearest_in_list(const render::Rect& from) const noexcept {
+    std::size_t best = 0;
+    std::int32_t least = std::numeric_limits<std::int32_t>::max();
+    for (std::size_t i = 0; i < places.size(); ++i) {
+        const std::int32_t cost = distance(columns(places[i]).twice_middle(), columns(from).twice_middle()) +
+                                  distance(rows(places[i]).twice_middle(), rows(from).twice_middle());
+        if (in_list(i) && cost < least) {
+            least = cost;
+            best = i;
+        }
+    }
+    return best;
 }
 
 std::size_t next_place(std::span<const render::Rect> places, std::size_t from, MarkStep step) noexcept {

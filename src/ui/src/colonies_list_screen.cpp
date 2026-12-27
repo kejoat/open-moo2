@@ -827,6 +827,7 @@ void ColoniesListScreen::sort_by(ColoniesSort sort) {
     OPENMOO2_LOG_DEBUG("ui", "colonies list: sorted by column {}", static_cast<int>(sort));
     colonies_list_sort(state_.order, view_, art_->texts, sort);
     show_from(0);  // the original scrolls back to the top when the order changes
+    list_sorted();
 }
 
 // Back from a screen that was opened here: the original runs the whole screen anew, so the list is built and sorted by
@@ -1062,6 +1063,66 @@ ClickSound ColoniesListScreen::click_sound(render::Point at) const {
         }
     }
     return ClickSound::none;
+}
+
+namespace {
+constexpr std::int64_t kPlacesPerColony = 4;  // MarkFields::names: the colony times this, and 0 name, 1 building, 2 BUY
+}  // namespace
+
+MarkFields ColoniesListScreen::mark_fields() const {
+    MarkFields out;
+    if (state_.summary) {
+        return out;  // every key closes it
+    }
+    for (std::size_t row = 0; row < layout_.rows() && row_at(row) != nullptr; ++row) {
+        const std::int64_t name = row_at(row)->colony * kPlacesPerColony;
+        out.add(list_name_field(row, layout_), name);
+        if (open_build_) {
+            out.add(list_queue_field(row, layout_), name + 1);
+        }
+        if (const auto& buy = art_->buy[layout_.buy_picture(row)]; buy_ && buy) {
+            out.add({kListBuyX + layout_.extra(), layout_.buy_y(row), buy->size.w, buy->size.h}, name + 2);
+        }
+    }
+    for (std::size_t i = 0; i < kAllSortCount; ++i) {
+        const auto picture =
+            sort_shown(i, layout_, state_.more_sorts) ? sort_picture(*art_, i, layout_, false) : nullptr;
+        if (picture != nullptr) {
+            out.add_button({layout_.sort_x(i), kListSortY + layout_.down(), picture->size.w, picture->size.h});
+        }
+    }
+    if (layout_.extra_sorts && !layout_.sorts_in_one_row()) {
+        out.add_button(sort_plate(layout_));
+    }
+    if (art_->return_button) {
+        const render::Point at = return_at(layout_);
+        out.add_button({at.x, at.y, art_->return_button->size.w, art_->return_button->size.h});
+    }
+    out.lines = static_cast<std::int32_t>(layout_.rows());
+    out.list = render::Rect{0, kListFieldTop - 2, layout_.width, kListRowPitch * out.lines};
+    return out;
+}
+
+std::int32_t ColoniesListScreen::scroll_list(std::int32_t lines) {
+    const auto before = static_cast<std::int32_t>(state_.first);
+    scroll(lines);
+    return static_cast<std::int32_t>(state_.first) - before;
+}
+
+bool ColoniesListScreen::show_entry(std::int64_t name) {
+    const auto place = std::ranges::find(state_.order, name / kPlacesPerColony, [&](std::size_t row) {
+        return static_cast<std::int64_t>(view_.rows[row].colony);
+    });
+    if (name < 0 || place == state_.order.end()) {
+        return false;
+    }
+    const auto at = static_cast<std::size_t>(place - state_.order.begin());
+    if (at < state_.first || at >= state_.first + layout_.rows()) {
+        const std::size_t half = layout_.rows() / 2;
+        show_from(
+            std::min(at - std::min(at, half), state_.order.size() - std::min(state_.order.size(), layout_.rows())));
+    }
+    return true;
 }
 
 // A left click: return, scroll arrows, sort buttons, a star of the small map, else a row.

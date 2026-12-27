@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "held_walk.hpp"
+#include "key_walk.hpp"
 #include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/races_screen.hpp"
 
@@ -382,4 +383,48 @@ TEST_CASE("races screen: without a handler the spies are shown and stay (#935)",
     CHECK(ui::races_pulse(2) == formats::Vga6{26, 42, 7});
     CHECK(ui::races_pulse(6) == formats::Vga6{34, 52, 9});
     CHECK(ui::races_pulse(12) == ui::races_pulse(0));
+}
+
+TEST_CASE(
+    "races screen: spies are sent, get their task and reports are asked for with keys alone in the Remake (#1441)",
+    "[ui][races][mark]") {
+    using ui::Key;
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        Asked asked;
+        auto made = open(with_spies(), asked);
+        const auto& screen = *made;
+        openmoo2::test::KeyWalk walk(std::move(made), classic);
+        if (classic) {
+            walk.press({Key::tab, Key::down, Key::space, Key::home});
+            walk.explain();
+            CHECK_FALSE(walk.stack.marked_place());
+            CHECK(asked.all.empty());
+            continue;
+        }
+        const auto place_at = [&](render::Rect r) {
+            const auto places = screen.mark_fields().places;
+            const auto it = std::ranges::find_if(
+                places, [&](const render::Rect& p) { return r.contains(render::Point{p.x + p.w / 2, p.y + p.h / 2}); });
+            REQUIRE(it != places.end());
+            return static_cast<std::size_t>(it - places.begin());
+        };
+        CHECK(openmoo2::test::arrows_reach_all(screen.mark_fields()));
+        // The third of the five spies at the first empire: it goes with the two to its right.
+        walk.choose(place_at(ui::races_spy_row(0)) + 2);
+        REQUIRE(screen.state().carried);
+        CHECK(screen.state().carried->count == 3);
+        CHECK(ui::races_spy_row(0).contains(render::Point{walk.stack.marked_place()->x, walk.stack.marked_place()->y}));
+        CHECK(openmoo2::test::arrows_reach_all(screen.mark_fields()));
+        walk.choose(place_at(ui::races_spy_row(1)));
+        CHECK_FALSE(screen.state().carried);
+        CHECK(asked.take() == Words{"send 1 2 3"});
+        // A task: the first button is the first place.
+        walk.choose(1);
+        CHECK(asked.take() == Words{"task 1 1"});
+        // A lit button makes the panels places.
+        walk.letter('r');
+        walk.choose(place_at(ui::races_lit_field(2)));
+        CHECK(asked.take() == Words{"report 3"});
+    }
 }
