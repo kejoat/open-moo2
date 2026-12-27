@@ -13,19 +13,18 @@
 
 namespace openmoo2::ui {
 
-enum class QuietAlign : unsigned char { left, centre };
-
 // How it is written in a place: the font and the lines, in the codes of the fonts. No lines = it has no room.
 struct QuietText {
     std::size_t font = 1;
     std::int32_t pitch = 0;
     std::vector<std::string> lines{};
 };
-// `large`: begin with the largest letters. In the smallest font a word may be wider than the place: then none.
+// Several lines are about equally long. `large`: begin with the largest letters. In the smallest font a word may be
+// wider than the place: then none.
 [[nodiscard]] QuietText quiet_text(const render::FontSet& fonts, std::string_view utf8, render::Size room, bool large);
 
-// Draws it in `room`: the lines end at its lower edge.
+// Draws it in the middle of `room`: the lines end `lift` rows above its lower edge, fewer when they need the rows.
 void draw_quiet_line(Surface& surface, const render::FontSet& fonts, std::string_view utf8, render::Rect room,
-                     QuietAlign align);
+                     std::int32_t lift = 0);
 
 }  // namespace openmoo2::ui

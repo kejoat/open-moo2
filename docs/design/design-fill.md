@@ -6,7 +6,7 @@ Status 2026-12-26. A comfort of the Remake ([`comfort-features.md`](comfort-feat
 | Where | What it fills | How |
 |---|---|---|
 | ship design screen | the rest of **the ship one is looking at** | **F**; the button **FILL** left of CLEAR (pictures from 800 columns on); the first line of the weapon window and of the system window, at every size |
-| build screen of a colony | **all free designs** | **Shift + D**; Shift + click on DESIGN, which shows FILL while Shift is held; a quiet line below the ship list names the key while the pointer is on the button |
+| build screen of a colony | **all free designs** | **Shift + D**; Shift + click on DESIGN, which shows FILL while Shift is held; a quiet line below the ship list, in the middle of its panel and a little above the frame, names the key while the pointer is on the button |
 
 Until S142 the key F on the ship design screen filled all free designs. A key of the player's own for it (`key_design_fill`) stays on the
 ship design screen; the one for all designs is `key_fill_designs`.

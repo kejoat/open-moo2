@@ -859,20 +859,25 @@ void draw_buttons(Surface& surface, const BuildScreenArt& art, const sim::BuildS
     }
 }
 
-// The quiet line under the ship list, down to the rail below it, as far as the list leaves room (#1053, Remake).
+// The quiet line under the ship list, in the middle of its panel and a little above the rail below it, as far as the
+// list leaves room (#1053, Remake).
 void draw_fill_line(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
                     const BuildQueueEditor& editor, const BuildScreenState& state, const BuildLayout& layout) {
     if (state.fill_line.empty() || state.popup_open || !art.fonts) {
         return;
     }
-    const std::size_t rows = build_ship_list(view, editor).size();
-    const BuildListPlace place = layout.ships(rows);
-    const std::int32_t top = place.at(0).y + place.pitch * static_cast<std::int32_t>(rows);
-    const std::int32_t bottom = kBuildShipListBottom + layout.rows;
-    draw_quiet_line(surface, *art.fonts, state.fill_line, {place.x, top, place.width, bottom - top}, QuietAlign::left);
+    draw_quiet_line(surface, *art.fonts, state.fill_line, fill_line_place(layout, build_ship_list(view, editor).size()),
+                    kFillLineLift);
 }
 
 }  // namespace
+
+render::Rect fill_line_place(const BuildLayout& layout, std::size_t rows) noexcept {
+    constexpr std::int32_t kInset = 2;  // the list stands that much left of the panel's middle
+    const BuildListPlace place = layout.ships(rows);
+    const std::int32_t top = place.at(0).y + place.pitch * static_cast<std::int32_t>(rows);
+    return {place.x + kInset, top, place.width, kBuildShipListBottom + layout.rows - top};
+}
 
 // The whole screen: the colony's landscape in gray under the frame, then lists, queue, panel and buttons.
 void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::BuildScreenView& view,
