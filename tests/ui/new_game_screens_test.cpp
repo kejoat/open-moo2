@@ -10,6 +10,7 @@
 #include <set>
 #include <vector>
 
+#include "field_stack.hpp"
 #include "held_walk.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/empire_room.hpp"
@@ -1304,4 +1305,109 @@ TEST_CASE("name fields: Ctrl and Backspace empty the field, at any time (#1398)"
         field.backspace(name, true);  // nothing left
         CHECK(name.empty());
     }
+}
+
+// ---- the text field of the Remake (#1459) ------------------------------------------------------------------------
+
+TEST_CASE("ruler's and star's name: cursor, marking and clipboard in the Remake, none of it in Classic",
+          "[ui][newgame][text-edit]") {
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        std::vector<std::string> taken;
+        const auto take = [&](const std::string& name) {
+            taken.push_back(name);
+            return ui::Transition::stay();
+        };
+        // `left`: where the first letter stands; the font has 8 pixels a letter.
+        const auto check = [&](test::FieldStack& f, auto& screen, render::Point left) {
+            screen.set_original_field(classic);
+            f.key(ui::Key::left);
+            f.type("x");
+            CHECK(screen.state().name == (classic ? "Abcx" : "Abxc"));
+            f.key(ui::Key::home);
+            f.key(ui::Key::right, true);
+            f.ctrl('c');
+            CHECK(f.clipboard == (classic ? "" : "A"));
+            if (classic) {
+                f.click({left.x + 1, left.y + 5});                  // takes the name, as in the original
+                CHECK(taken == std::vector<std::string>{"Abcxc"});  // and Ctrl + C was a C to the box itself
+                return;
+            }
+            f.clipboard = "„O’B“\n";
+            f.ctrl('v');
+            CHECK(screen.state().name == "\"O'B\"bxc");
+            f.click({left.x + 3 * 8, left.y + 5});
+            CHECK(taken.empty());
+            f.type("-");
+            CHECK(screen.state().name == "\"O'-B\"bxc");
+            f.drag({left.x, left.y + 5}, {left.x + 200, left.y + 90});  // ends on nothing, or on ACCEPT: no click there
+            CHECK(taken.empty());
+            f.key(ui::Key::del);
+            CHECK(screen.state().name.empty());
+            f.clipboard = std::string(5000, 'w');
+            f.ctrl('v');
+            CHECK(screen.state().name.size() <= 14);
+            f.key(ui::Key::enter);
+            CHECK(taken.size() == 1);
+        };
+        test::FieldStack ruler(classic);
+        check(ruler, ruler.open<ui::RulerNameScreen>(ruler_art(), "Abc", take), ui::kRulerNameAt);
+        taken.clear();
+        test::FieldStack star(classic);
+        check(star, star.open<ui::HomeStarPromptScreen>(prompt_art(), "Abc", take), ui::kHomePromptNameAt);
+    }
+}
+
+TEST_CASE("name of an own race: Enter and Escape end the typing in the Remake, the sheet stays",
+          "[ui][newgame][text-edit]") {
+    int left = 0;
+    int accepted = 0;
+    test::FieldStack f(false);
+    auto& sheet = f.open<ui::CustomRaceScreen>(custom_art(), sim::CustomRace{}, [&](const auto&, const std::string&) {
+        ++accepted;
+        return ui::Transition::stay();
+    });
+    sheet.set_cancel([&] {
+        ++left;
+        return ui::Transition::stay();
+    });
+    const std::string before = sheet.state().name;
+    const render::Point at{ui::kCustomNameAt.x + 100, ui::kCustomNameField.y + 5};
+    f.click(at);
+    REQUIRE(sheet.state().editing_name);
+    f.ctrl('a');
+    f.type("Ab?");
+    f.key(ui::Key::left);
+    f.type("ca");  // letters that are keys of the sheet
+    CHECK(sheet.state().name == "Abca?");
+    CHECK(accepted == 0);
+    f.key(ui::Key::escape);
+    CHECK_FALSE(sheet.state().editing_name);
+    CHECK(sheet.state().name == before);
+    CHECK(left == 0);
+    f.click(at);
+    f.type("x");
+    f.key(ui::Key::enter);
+    CHECK(sheet.state().name == before + "x");
+    CHECK(accepted == 0);
+    f.key(ui::Key::escape);
+    CHECK(left == 1);
+}
+
+TEST_CASE("name of an own race: Classic types at the end only", "[ui][newgame][text-edit]") {
+    test::FieldStack f(true);
+    auto& sheet = f.open<ui::CustomRaceScreen>(custom_art(), sim::CustomRace{},
+                                               [](const auto&, const std::string&) { return ui::Transition::stay(); });
+    const std::string before = sheet.state().name;
+    f.click({300, 20});
+    REQUIRE(sheet.state().editing_name);
+    f.key(ui::Key::left);
+    f.key(ui::Key::home, true);
+    f.type("x");
+    CHECK(sheet.state().name == before + "x");
+    f.clipboard = "yy";
+    f.ctrl('v');
+    CHECK(sheet.state().name.find("yy") == std::string::npos);
+    f.stack.tick();
+    CHECK_FALSE(sheet.state().cursor_on);  // the original shows none
 }

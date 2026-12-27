@@ -19,6 +19,7 @@
 #include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/text_edit.hpp"
 
 namespace openmoo2::ui {
 
@@ -134,6 +135,7 @@ private:
     ButtonRow buttons_;
     std::optional<std::size_t> picked_{};  // an item picked up: the next click says where it goes
     enum class Part : std::uint8_t { name, all, items };
+    TextEdit edit_{};            // of the name
     Part part_ = Part::name;     // what the arrows and Space work on, chosen with Tab
     std::size_t all_focus_ = 0;  // the marked row of each side while the keyboard is there
     std::size_t item_focus_ = 0;

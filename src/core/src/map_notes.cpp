@@ -42,15 +42,46 @@ std::string tidy(std::string_view text) {
     }
     std::string out{text.substr(0, end)};
     for (char& c : out) {
-        if (static_cast<unsigned char>(c) < 0x20 || c == 0x7F) {
+        if ((static_cast<unsigned char>(c) < 0x20 && c != '\n') || c == 0x7F) {
             c = ' ';
         }
     }
-    const std::size_t first = out.find_first_not_of(' ');
+    const std::size_t first = out.find_first_not_of(" \n");
     if (first == std::string::npos) {
         return {};
     }
-    return out.substr(first, out.find_last_not_of(' ') - first + 1);
+    return out.substr(first, out.find_last_not_of(" \n") - first + 1);
+}
+
+// A text as a line of the save: a line break is written "\n", and a backslash that would be read as one is doubled.
+std::string on_one_line(std::string_view text) {
+    std::string out;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char next = i + 1 < text.size() ? text[i + 1] : ' ';
+        if (text[i] == '\n') {
+            out += "\\n";
+        } else if (text[i] == '\\' && (next == 'n' || next == '\\' || next == '\n')) {
+            out += "\\\\";
+        } else {
+            out += text[i];
+        }
+    }
+    return out;
+}
+
+// The way back; other backslashes stay what they are.
+std::string from_one_line(std::string_view line) {
+    std::string out;
+    for (std::size_t i = 0; i < line.size(); ++i) {
+        const char next = i + 1 < line.size() ? line[i + 1] : ' ';
+        if (line[i] == '\\' && (next == 'n' || next == '\\')) {
+            out += next == 'n' ? '\n' : '\\';
+            ++i;
+        } else {
+            out += line[i];
+        }
+    }
+    return out;
 }
 
 }  // namespace
@@ -106,7 +137,7 @@ std::vector<std::string> MapNotes::to_lines() const {
     lines.reserve(notes_.size());
     for (const MapNote& n : notes_) {
         lines.push_back(n.text.empty() ? std::format("{} {}", n.star, note_sign_key(n.sign))
-                                       : std::format("{} {} {}", n.star, note_sign_key(n.sign), n.text));
+                                       : std::format("{} {} {}", n.star, note_sign_key(n.sign), on_one_line(n.text)));
     }
     return lines;
 }
@@ -125,7 +156,7 @@ bool MapNotes::add_line(std::string_view line) {
     }
     set({.star = star,
          .sign = *sign,
-         .text = blank == std::string_view::npos ? std::string{} : std::string{rest.substr(blank + 1)}});
+         .text = blank == std::string_view::npos ? std::string{} : from_one_line(rest.substr(blank + 1))});
     return true;
 }
 

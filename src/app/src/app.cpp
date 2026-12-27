@@ -739,45 +739,39 @@ ui::InputEvent key_event(std::uint32_t keycode, std::uint8_t modifiers, std::uin
 }
 
 std::optional<ui::InputEvent> typed_event(std::uint32_t character, FieldText field) noexcept {
+    const std::string sign = ui::text_sign(character, field);
+    if (sign.empty()) {
+        return std::nullopt;
+    }
     ui::InputEvent e;
     e.type = ui::InputEvent::Type::key_down;
-    if (character == ' ') {
-        e.key = ui::Key::space;
+    if (sign.size() == 1) {
+        e.key = sign == " " ? ui::Key::space : ui::Key::character;
+        e.character = sign == " " ? '\0' : sign.front();
         return e;
     }
-    const std::uint32_t last = field == FieldText::original ? 0x7E : 0x7D;
-    if (character > ' ' && character <= last && (character != '_' || field == FieldText::own)) {
-        e.key = ui::Key::character;
-        e.character = static_cast<char>(character);
-        return e;
+    // An umlaut as the German keys come (key_event): the small letter, with Shift.
+    e.shift = character < 0xDF;
+    e.character = static_cast<char>(character + (e.shift ? 0x20U : 0U));
+    return e;
+}
+
+bool is_field_key(const ui::InputEvent& key) noexcept {
+    switch (key.key) {
+        case ui::Key::character:
+        case ui::Key::space:
+        case ui::Key::backspace:
+        case ui::Key::del:
+        case ui::Key::left:
+        case ui::Key::right:
+        case ui::Key::up:
+        case ui::Key::down:
+        case ui::Key::home:
+        case ui::Key::end:
+            return true;
+        default:
+            return key.key == ui::Key::other && key.character != 0;
     }
-    // The umlauts and the sharp s: capital, small, and the character the German fonts draw them with
-    // (docs/re/formats/lbx-text.md "Letters beyond ASCII").
-    struct Letter {
-        std::uint32_t capital;
-        std::uint32_t small;
-        char capital_code;
-        char small_code;
-    };
-    static constexpr Letter kLetters[] = {
-        {0xC4, 0xE4, ']', '['}, {0xD6, 0xF6, '{', '}'}, {0xDC, 0xFC, '$', '#'}, {0xDF, 0xDF, '|', '|'}};
-    for (const Letter& l : kLetters) {
-        if (character != l.capital && character != l.small) {
-            continue;
-        }
-        const bool capital = character == l.capital && l.capital != l.small;
-        if (field == FieldText::german) {
-            e.key = ui::Key::character;
-            e.character = capital ? l.capital_code : l.small_code;
-            return e;
-        }
-        if (field == FieldText::own) {  // as the German keys come (key_event): the small letter, with Shift
-            e.character = static_cast<char>(l.small);
-            e.shift = capital;
-            return e;
-        }
-    }
-    return std::nullopt;
 }
 
 ui::InputEvent as_key(ui::InputEvent typed) noexcept {
@@ -5261,6 +5255,15 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     });
     stack.set_original_keys(
         [&session] { return session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic; });
+    // What the text fields of the Remake work with (#1459): the signs the data's fonts have, and the clipboard.
+    ui::TextTools text_tools{.paste = [&window] { return window.copied_text(ui::kPasteMax); },
+                             .copy = [&window](const std::string& text) { window.copy_text(text); }};
+    stack.set_text_tools([&session, &text_tools] {
+        const bool german = session.assets && session.assets->language() == 1;
+        text_tools.names = german ? ui::TextSigns::german : ui::TextSigns::game;
+        text_tools.own = german ? ui::TextSigns::own_german : ui::TextSigns::own;
+        return &text_tools;
+    });
     // Order on the stack: base, end of game, research, colony or list, rule choice, start videos.
     if (session.files && base->name() != "no-menu") {
         // A game that goes, but not everywhere: said once at every start, until a complete copy is imported (#1442).
@@ -5535,6 +5538,16 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             open_settings()) {
             return;
         }
+        const bool typing = !stack.empty() && stack.top()->takes_text() &&
+                            session.program_mode.value_or(session.game_mode) != save::SidecarMode::classic;
+        if (typing && is_field_key(ev)) {
+            stack.handle(ev);
+            session.undo.observe(session);
+            return;
+        }
+        if (typing && ev.key == ui::Key::function && ev.number != 1) {
+            return;  // saving and loading wait until the text is finished; F1 and F10 stay
+        }
         // The player's own keys (#299): from here on the press is the program's own key for that action.
         ui::InputEvent meant = ev;
         const bool letter = ev.key == ui::Key::character || ev.key == ui::Key::space;
@@ -5556,10 +5569,13 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     const auto deliver_text = [&](std::uint32_t character) {
         const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
         const bool field = !stack.empty() && stack.top()->takes_text();
-        const FieldText takes = classic                                                      ? FieldText::original
-                                : field && stack.top()->takes_umlauts()                      ? FieldText::own
-                                : session.assets && session.assets->language() == 1 && field ? FieldText::german
-                                                                                             : FieldText::game;
+        const bool german = session.assets && session.assets->language() == 1;
+        const bool own = field && stack.top()->takes_umlauts();
+        const FieldText takes = classic           ? FieldText::original
+                                : own && german   ? FieldText::own_german
+                                : own             ? FieldText::own
+                                : field && german ? FieldText::german
+                                                  : FieldText::game;
         const auto typed = typed_event(character, takes);
         if (!typed) {
             return;
@@ -5805,8 +5821,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     }
                     if (const ui::InputEvent pressed = key_event(e.key, e.modifiers, e.sign);
                         !(pressed.key == ui::Key::character && (pressed.ctrl || pressed.alt) && !stack.empty() &&
-                          stack.top()->takes_text() && !stack.top()->takes_umlauts())) {
-                        deliver_key(pressed);  // a name of the game takes no letter pressed with Ctrl or Alt (#874)
+                          stack.top()->takes_text() &&
+                          session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic)) {
+                        deliver_key(pressed);  // the original's fields take no letter pressed with Ctrl or Alt (#874)
                     }
                     break;
                 case platform::EventType::mouse_move:

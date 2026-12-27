@@ -28,14 +28,15 @@ always one that is seen (after the wheel the one under the pointer, #1346).
 
 ## Own notes on the map (#304)
 
-One note per star and empire: a sign (attack, defend, settle, avoid, note) and a text of at most 60 bytes (switch
+One note per star and empire: a sign (attack, defend, settle, avoid, note) and a text of at most 240 bytes, also in several lines (switch
 `map_notes`, default on).
 
 - **In the star's box** a strip below it (above it when there is no room) shows the note; **B** (or the player's own key, which the strip names) or a click on the strip
-  opens the editor. Up / Down or a click choose the sign, typing writes the text, Enter or OK keeps, Del or DELETE
-  removes, Escape, CANCEL or a right click leave it as it was. A long text goes on in up to three lines.
-- A line being typed (here, in find, build list names and the encyclopedia's search) never leaves its window: the end
-  with the cursor stays, "..." stands for the beginning (`tail_fitting`).
+  opens the editor. Tab or a click choose the sign (Up / Down too while the text has one line), typing writes the text,
+  Shift + Enter begins a new line, Enter or OK keeps, DELETE (or Del in an empty text) removes, Escape, CANCEL or a right click leave it as it
+  was. Four lines are seen, more scroll. On the map, in the star's box and in the list a note stands in one line.
+- A line being typed (find, build list names, the encyclopedia's search) never leaves its window: the part with the
+  cursor is shown, "..." stands for a hidden beginning (`line_view`).
 - **On the map** each note is a small plate with its letter (A, D, S, X, N; German A, V, B, X, N) in the sign's colour
   at the lower right of the star. With the pointer on the star or the plate the words are shown.
 - **B on the map** lists all notes: a click or Enter goes to the star, a right click or E changes a note, Del removes it,
@@ -52,16 +53,15 @@ the original's format, so a game given back to the original has none (as the mes
 
 ## Typing
 
-The windows get key events, no system text input: letters (Shift for capitals), digits, space, `- + , . /`, and the
-German keys of the umlauts and the sharp s (*hypothesis*: seen as their Latin-1 key codes; not tried with a German
-keyboard).
+One field for all windows, with cursor, marking, copy and paste: [`text-fields.md`](text-fields.md).
 
 ## Code
 
 | Part | Where |
 |---|---|
 | notes and their lines | `core/map_notes.*` |
-| matching, typing | `ui/text_input.*` |
+| matching | `ui/text_input.*` |
+| typing | `ui/text_edit.*`, `ui/text_edit_draw.*` |
 | windows | `ui/find_screen.*`, `ui/note_screens.*` |
 | marks, strip, the list of what can be found, the jump | `app/find_notes.*`; hooks `GalaxyMapScreen::set_decoration`, `StarSystemPopup::set_footer` |
 | save | `save/remake_save.*` (`note`), `Sidecar::map_notes` |

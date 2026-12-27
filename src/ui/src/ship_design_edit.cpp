@@ -12,6 +12,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/wide_columns.hpp"
+#include "text_edit_draw.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -32,6 +33,7 @@ constexpr std::size_t kHNoComputer = 80, kHNoShield = 82;
 // The name field: 14 typed characters at most (names of the lists may have 15), and the text stays inside the field.
 constexpr std::size_t kTypedNameMax = 14;
 constexpr int kNameWidth = 134;
+constexpr int kNameTextX = 28;  // of its first letter
 // The screen's loop makes a pass every two timer ticks (measured against the PC's timer, #277). A held count button
 // acts at the 5th pass of the press (plus) or the 6th (minus) and then in every pass; the name cursor is lit for two
 // passes and dark for two; the lights and the pulse step once a pass (the pulse is read from the pass counter).
@@ -260,8 +262,41 @@ bool ShipDesignScreen::shows_slot() const {
     return open_ && !design_.is_refit() && !typing_ && !box_open() && notice_.empty() && warning_.empty();
 }
 
+bool ShipDesignScreen::drag_from(Point press) const {
+    return text_tools() != nullptr && typing_ && kNameField.contains(press);
+}
+
+// Remake: a key or the mouse in the open name field.
+bool ShipDesignScreen::edit_name(const InputEvent& e) {
+    if (!typing_ || text_tools() == nullptr || !art_->fonts) {
+        return false;
+    }
+    render::TextStyle field;
+    field.font = 4;
+    field.hspace = 2;
+    const TextWidth width = name_width(*art_->fonts, field);
+    bool mine = false;
+    if (e.type == InputEvent::Type::key_down) {
+        const TextRule rule{.signs = text_tools()->names,
+                            .room = [&width](const std::string& name, std::size_t, std::string_view) {
+                                return name.size() < kTypedNameMax && width(name) <= kNameWidth;
+                            }};
+        mine = edit_.key(*typing_, e, rule, text_tools()) != TextEdit::Did::nothing;
+    } else {
+        mine =
+            edit_.mouse(e, kNameField, *typing_, [&](Point at) { return sign_at(*typing_, at.x - kNameTextX, width); });
+    }
+    if (mine) {
+        ticks_ = 0;  // the cursor is seen where it goes
+    }
+    return mine;
+}
+
 // Keys: typing the name, then an open box, then the screen.
 Transition ShipDesignScreen::key(const InputEvent& e) {
+    if (edit_name(e)) {
+        return Transition::stay();
+    }
     if (typing_) {
         char c = 0;
         if (e.key == Key::enter) {
@@ -345,6 +380,7 @@ Transition ShipDesignScreen::click(Point at) {
             if (!typing_) {
                 typing_ = design_.name();
                 typing_fresh_ = true;
+                edit_ = TextEdit{true};
             }
             return Transition::stay();
         case Part::plus:
@@ -442,6 +478,9 @@ Transition ShipDesignScreen::handle(const InputEvent& event) {
     }
     if (event.type == Type::key_down) {
         return key(event);
+    }
+    if (edit_name(event)) {
+        return Transition::stay();
     }
     if (event.type == Type::mouse_wheel) {
         for (int n = std::abs(event.wheel); n > 0 && box_open(); --n) {
@@ -826,6 +865,7 @@ void ShipDesignScreen::draw(Surface& surface) {
         look.places = places_;
         look.wide_background = wide_background_.get();
         look.typing = typing_;
+        look.edit = edit_;
         look.cursor = (ticks_ / kCursorTicks) % 2 == 0;
         look.hover_weapon = h.part == Part::weapon ? h.index : -1;
         look.hover_special = h.part == Part::special ? h.index : -1;
