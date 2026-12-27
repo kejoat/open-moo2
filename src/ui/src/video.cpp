@@ -160,6 +160,9 @@ void VideoPlayer::advance(std::uint64_t micros) {
     if (finished_) {
         return;
     }
+    if (!begun_) {
+        begin();
+    }
     screen_elapsed_ += micros;
     bool from_sound = false;
     std::uint64_t played = 0;
@@ -345,7 +348,9 @@ Transition VideoSequenceScreen::handle(const InputEvent& event) {
     const bool click = event.type == InputEvent::Type::mouse_down &&
                        (event.button == MouseButton::left || event.button == MouseButton::right);
     if (key || click) {
-        if (phase_ == Phase::down) {  // it is ending already
+        if (phase_ == Phase::down) {
+            // It is ending already. In a logo the key ends what follows, too: the original keeps it and finds it there.
+            rest_too_ = rest_too_ || skip_rest_current_;
             if (pace_.quick) {
                 end_current(rest_too_);
             }

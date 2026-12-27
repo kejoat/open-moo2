@@ -530,6 +530,61 @@ TEST_CASE("video sequence: a film with fades comes up out of black, stands meanw
     CHECK(run({.quick = true}, in_b).levels.size() == static_cast<std::size_t>(in_b));
 }
 
+TEST_CASE("video sequence: a film with fades has its whole sound, from its first picture on (#1676)", "[ui][video]") {
+    constexpr std::uint32_t kFrames = 30;
+    constexpr std::size_t kBytes = 848;
+    const Bytes clip = make_clip(kFrames, true, kBytes);
+    for (const auto fade : {ui::VideoFade::none, ui::VideoFade::quick, ui::VideoFade::slow, ui::VideoFade::out}) {
+        for (const ui::VideoPace pace :
+             {ui::VideoPace{}, ui::VideoPace{.quick = true}, ui::VideoPace{.fade_speed = 0}}) {
+            for (const bool clock : {false, true}) {
+                CAPTURE(static_cast<int>(fade), pace.quick, pace.fade_speed, clock);
+                FakeSink sink;
+                sink.clock = clock;
+                ui::VideoSequenceScreen screen({{.clip = "B", .fade = fade}}, loader_for({{"B", clip}}, sink),
+                                               ui::VideoFit::native, pace);
+                const bool rises =
+                    pace.fade_speed != 0 && (fade == ui::VideoFade::quick || fade == ui::VideoFade::slow);
+                CHECK(sink.opens == (rises ? 0 : 1));
+                int before = 0;  // ticks until the film moves
+                while (rises && screen.brightness() < 100) {
+                    REQUIRE(screen.tick().kind == ui::Transition::Kind::stay);
+                    CHECK(sink.queued_total == 0);
+                    ++before;
+                }
+                CHECK((before > 10) == rises);
+                int ticks = 0;
+                while (screen.tick().kind == ui::Transition::Kind::stay && ++ticks < 2000) {
+                    if (clock) {  // the device plays what it has, 11025 samples a second
+                        sink.played = std::min(sink.queued_total, sink.played + 184);
+                    }
+                }
+                CHECK(ticks < 2000);
+                CHECK(sink.opens == 1);  // once, and nothing is lost: also the frame that stood there meanwhile
+                CHECK(sink.queued_total == std::uint64_t{kFrames} * kBytes);
+                CHECK(sink.closes == 1);
+            }
+        }
+    }
+    // Ended while it comes up it was never heard; without a device the picture goes on all the same.
+    FakeSink sink;
+    {
+        ui::VideoSequenceScreen screen({{.clip = "B", .fade = ui::VideoFade::quick}}, loader_for({{"B", clip}}, sink),
+                                       ui::VideoFit::native, {.quick = true});
+        CHECK(screen.handle(key()).kind == ui::Transition::Kind::pop);
+    }
+    CHECK(sink.opens == 0);
+    sink.open_ok = false;
+    ui::VideoSequenceScreen mute({{.clip = "B", .fade = ui::VideoFade::quick}}, loader_for({{"B", clip}}, sink),
+                                 ui::VideoFit::native);
+    int ticks = 0;
+    while (mute.tick().kind == ui::Transition::Kind::stay && ++ticks < 2000) {
+    }
+    CHECK(ticks > 130);
+    CHECK(ticks < 2000);
+    CHECK(sink.queued_total == 0);
+}
+
 TEST_CASE("video sequence: the logos before the intro (#1675)", "[ui][video]") {
     audio::NullSink sink;
     const auto dot = [](std::uint8_t colour) {
@@ -579,6 +634,34 @@ TEST_CASE("video sequence: the logos before the intro (#1675)", "[ui][video]") {
         CHECK(classic[logo] > 61);
         CHECK(classic[logo] <= 61 + 20);
         CHECK(classic[2] == 0);
+    }
+    // Also when the logo is on its way to black already: nothing of the rest comes, in either mode.
+    for (const bool quick : {true, false}) {
+        for (const std::size_t logo : {0U, 1U}) {
+            CAPTURE(quick, logo);
+            std::vector<std::string> opened;
+            ui::VideoSequenceScreen screen(ui::startup_steps(false),
+                                           loader_for({{"INTRO", make_clip(30)}}, sink, &opened), ui::VideoFit::native,
+                                           {.quick = quick}, logos);
+            bool lit = false;
+            for (int t = 0; t < 1000; ++t) {
+                if (screen.finished_clips() == logo) {
+                    lit = lit || screen.brightness() == 100;
+                    if (lit && screen.brightness() < 60) {
+                        break;
+                    }
+                }
+                REQUIRE(screen.tick().kind == ui::Transition::Kind::stay);
+            }
+            REQUIRE(screen.finished_clips() == logo);
+            bool over = screen.handle(key()).kind == ui::Transition::Kind::pop;
+            CHECK(over == quick);
+            for (int t = 0; t < 20 && !over; ++t) {
+                over = screen.tick().kind == ui::Transition::Kind::pop;
+            }
+            CHECK(over);
+            CHECK(opened.empty());
+        }
     }
     // They fill the window like a film; the picture has the brightness of the fade.
     ui::VideoSequenceScreen wide(ui::startup_steps(false), loader, ui::VideoFit::letterbox, {}, logos);
