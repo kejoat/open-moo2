@@ -156,3 +156,36 @@ TEST_CASE("message log: the settings have the switches, Classic has none of them
     CHECK(bad.settings.comforts.run_limit == kRunLimitDefault);
     CHECK(bad.settings.comforts.log_keep == kLogKeepDefault);
 }
+
+TEST_CASE("message log: a long message stands whole, in parts that each fit (#1843)", "[core][log]") {
+    std::string names;
+    for (int i = 0; i < 90; ++i) {
+        names += (i == 0 ? "Switched on: " : ", ") + std::string{"rule number "} + std::to_string(i);
+    }
+    MessageLog log;
+    log.add(event(EventKind::event, 4, names, EventPlace::star, 3));
+    REQUIRE(log.size() > 1);
+    std::string read;  // as the window shows them: the newest first
+    for (const TurnEvent& e : log.newest_first()) {
+        CHECK(e.text.size() <= kEventTextMax);
+        CHECK(e.turn == 4);
+        CHECK(e.number == 3);
+        CHECK((read.empty() || e.text.starts_with("... ")));
+        read += read.empty() ? e.text : " " + e.text.substr(4);
+    }
+    CHECK(read == names);
+    CHECK(MessageLog::from_lines(log.to_lines(), 500) == log);
+    // A word longer than a line is cut on a character border, and nothing is lost.
+    std::string word;
+    while (word.size() < 2 * kEventTextMax) {
+        word += "\xC3\xA4";
+    }
+    std::string joined;
+    for (const std::string& part : message_parts(word)) {
+        CHECK(part.size() <= kEventTextMax);
+        joined += part.starts_with("... ") ? part.substr(4) : part;
+    }
+    CHECK(joined == word);
+    CHECK(message_parts("short") == std::vector<std::string>{"short"});
+    CHECK(message_parts(std::string(kEventTextMax, 'a')).size() == 1);
+}

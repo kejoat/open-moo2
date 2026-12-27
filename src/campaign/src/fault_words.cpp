@@ -122,6 +122,11 @@ constexpr std::array kWords{
           "the place %2", "der Ort %2"},
     Words{Fault::name_cut, "The name \"%k1\" is too long: only the first %3 letters are shown.",
           "Der Name \"%k1\" ist zu lang: Nur die ersten %3 Buchstaben sind zu sehen."},
+    Words{Fault::summary_long,
+          "The text \"%k1\" has %2 letters: the list of campaigns shows about %3 of them at once, and the player must "
+          "open a box for the rest.",
+          "Der Text \"%k1\" hat %2 Zeichen: Die Liste der Kampagnen zeigt davon etwa %3 auf einmal, für den Rest muss "
+          "man ein Fenster öffnen."},
     Words{Fault::unknown_placeholder, "The text \"%k1\" names something that is not there: the player would see {%k2}.",
           "Der Text \"%k1\" nennt etwas, das es nicht gibt: Zu lesen wäre {%k2}."},
     Words{Fault::letters_not_shown,

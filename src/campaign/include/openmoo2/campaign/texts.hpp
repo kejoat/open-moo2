@@ -54,6 +54,9 @@ inline constexpr std::size_t kStarNameLetters = 14;
 // Letters of a ruler's name that fit the game's boxes; the rest is cut (as of a design's name after
 // sim::kDesignNameMax), which check_texts() tells.
 inline constexpr std::size_t kRulerLetters = 14;
+// About the letters of a campaign's description that the list of campaigns shows at once; the player opens a box for
+// a longer one, which check_texts() tells (#1843).
+inline constexpr std::size_t kSummaryLetters = 380;
 
 // Names of the player's own data and of the running map, UTF-8. A function that is not set, or gives an empty text,
 // makes the number (or id) appear instead.

@@ -9,6 +9,9 @@
 #include <vector>
 
 #include "lost_press.hpp"
+#include "openmoo2/content/data_files.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/ui/assets.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::ui;
@@ -144,4 +147,45 @@ TEST_CASE("campaign list: D and a click on the short check number open the whole
     CHECK(asked.size() == 3);
     CHECK(list.click_sound({number.x + 1, number.y + 1}) == ClickSound::none);
     CHECK(list.handle(mouse(InputEvent::Type::mouse_down, number, MouseButton::right)).kind == Transition::Kind::pop);
+}
+
+TEST_CASE("campaign list: a long description ends in dots and opens whole (needs MOO2_LBX_DIR)",
+          "[ui][campaign][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files(content::from_utf8(dir));
+    Assets assets(files);
+    const auto art = load_metal_art(assets);
+    REQUIRE(art);
+    std::string words;
+    while (words.size() < 3900) {
+        words += "another word ";
+    }
+    for (const Language language : {Language::english, Language::german}) {
+        std::vector<CampaignRow> rows{{.title = "Long", .summary = words}, {.title = "Short", .summary = "Short."}};
+        CampaignListScreen list{*art, std::move(rows), "nothing", language, {}};
+        std::string read;
+        list.offer_read([&read](const std::string&, const std::string& text) {
+            read = text;
+            return Transition::stay();
+        });
+        Surface surface;
+        surface.set_palette((*art)->palette);
+        list.draw(surface);
+        CHECK(list.cut());
+        (void)list.handle(key(Key::character, 'r'));
+        CHECK(read == words);
+        read.clear();
+        (void)list.handle(mouse(InputEvent::Type::mouse_down, campaign_summary_rect()));
+        CHECK(read == words);
+        read.clear();
+        (void)list.handle(key(Key::down));
+        list.draw(surface);
+        CHECK_FALSE(list.cut());
+        (void)list.handle(key(Key::character, 'r'));
+        (void)list.handle(mouse(InputEvent::Type::mouse_down, campaign_summary_rect()));
+        CHECK(read.empty());
+    }
 }

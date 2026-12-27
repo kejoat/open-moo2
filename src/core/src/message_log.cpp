@@ -147,9 +147,40 @@ std::string anchor_to_line(const TurnEvent& event) {
     return {};
 }
 
+std::vector<std::string> message_parts(std::string_view text) {
+    constexpr std::string_view kGoesOn = "... ";
+    std::vector<std::string> parts;
+    std::string rest{text};
+    std::string_view lead{};
+    while (lead.size() + rest.size() > kEventTextMax) {
+        const std::size_t room = kEventTextMax - lead.size();
+        // After the last comma that still fits, else at the last blank, if that leaves no tiny part; else mid-word.
+        std::size_t end = rest.rfind(", ", room - 1);
+        if (end != std::string::npos) {
+            ++end;
+        }
+        if (end == std::string::npos || end < room / 2) {
+            end = rest.rfind(' ', room);
+        }
+        std::string part = end == std::string::npos || end < room / 2 ? cut(rest, room) : rest.substr(0, end);
+        rest.erase(0, part.size());
+        rest.erase(0, std::min(rest.find_first_not_of(' '), rest.size()));
+        parts.push_back(std::string{lead} + part);
+        lead = kGoesOn;
+    }
+    if (parts.empty() || !rest.empty()) {
+        parts.push_back(std::string{lead} + rest);
+    }
+    return parts;
+}
+
 void MessageLog::add(TurnEvent event) {
-    event.text = cut(event.text, kEventTextMax);
-    events_.push_back(std::move(event));
+    std::vector<std::string> parts = message_parts(event.text);
+    // The last part first: the window shows the newest first, so the parts read from the top down.
+    for (auto part = parts.rbegin(); part != parts.rend(); ++part) {
+        event.text = std::move(*part);
+        events_.push_back(event);
+    }
     if (events_.size() > limit_) {
         events_.erase(events_.begin(), events_.begin() + static_cast<std::ptrdiff_t>(events_.size() - limit_));
     }

@@ -68,6 +68,11 @@ render::Rect campaign_check_rect() noexcept {
             kCheckWide, kSummaryDown - kAboutDown - 2};
 }
 
+render::Rect campaign_summary_rect() noexcept {
+    return {kCampaignPanel.at.x + kTextLeft, kCampaignPanel.at.y + kSummaryDown, kSummaryWidth,
+            static_cast<std::int32_t>(kSummaryLines) * kSummaryPitch};
+}
+
 std::string grouped_check_number(std::string_view number, std::size_t digits) {
     constexpr std::size_t kGroup = 4;
     number = number.substr(0, digits);
@@ -153,6 +158,13 @@ bool CampaignListScreen::has_check() const noexcept {
     return details_ && chosen_ && !rows_[*chosen_].check.empty();
 }
 
+Transition CampaignListScreen::read_all() const {
+    if (!cut_ || !read_) {
+        return Transition::stay();
+    }
+    return chosen_ ? read_(rows_[*chosen_].title, rows_[*chosen_].summary) : read_({}, nothing_);
+}
+
 Transition CampaignListScreen::press(std::size_t button) const {
     switch (button) {
         case 0:
@@ -181,8 +193,8 @@ std::optional<std::size_t> CampaignListScreen::row_at(render::Point at) const no
     return std::nullopt;
 }
 
-// Keys: arrows choose, 1 to 3 the difficulty, D the check number, Enter starts, Escape goes back. Tab goes round the
-// buttons, and Enter presses the one it is at.
+// Keys: arrows choose, 1 to 3 the difficulty, D the check number, R the whole description, Enter starts, Escape goes
+// back. Tab goes round the buttons, and Enter presses the one it is at.
 Transition CampaignListScreen::key(const InputEvent& e) {
     switch (e.key) {
         case Key::escape:
@@ -219,6 +231,8 @@ Transition CampaignListScreen::key(const InputEvent& e) {
                 take_level(static_cast<std::size_t>(e.character - '1'));
             } else if (e.character == 'd' && has_check()) {
                 return details_(*chosen_);
+            } else if (e.character == 'r') {
+                return read_all();
             }
             break;
         default:
@@ -246,6 +260,9 @@ Transition CampaignListScreen::handle(const InputEvent& e) {
         campaign_check_rect().contains(e.pos)) {
         return details_(*chosen_);
     }
+    if (e.button == MouseButton::left && cut_ && campaign_summary_rect().contains(e.pos)) {
+        return read_all();
+    }
     if (e.button == MouseButton::right) {
         return Transition::pop();
     }
@@ -269,7 +286,7 @@ ClickSound CampaignListScreen::click_sound(render::Point at) const {
         return buttons_.enabled(*b) ? ClickSound::button : ClickSound::none;
     }
     bool field = row_at(at).has_value() || (scroller_.scrolls() && scroller_.bar().contains(at)) ||
-                 (has_check() && campaign_check_rect().contains(at));
+                 (has_check() && campaign_check_rect().contains(at)) || (cut_ && campaign_summary_rect().contains(at));
     for (std::size_t l = 0; l < kCampaignLevels; ++l) {
         field = field || campaign_level_rect(l).contains(at);
     }
@@ -310,10 +327,24 @@ void CampaignListScreen::draw(Surface& surface) {
 
     // The chosen one: who made it, what it is about.
     const auto paragraph = [&](std::string_view text) {
-        const auto lines = painter.wrap(kLabel, text, kSummaryWidth);
-        for (std::size_t i = 0; i < lines.size() && i < kSummaryLines; ++i) {
-            painter.line(kLabel, {left, panel.at.y + kSummaryDown + static_cast<std::int32_t>(i) * kSummaryPitch},
-                         lines[i]);
+        auto lines = wrap_paragraphs(painter, kLabel, text, kSummaryWidth);
+        const auto row = [&](std::size_t i) {
+            return render::Point{left, panel.at.y + kSummaryDown + static_cast<std::int32_t>(i) * kSummaryPitch};
+        };
+        cut_ = lines.size() > kSummaryLines;
+        if (cut_) {  // the last row says that there is more, and how to read it (#1843)
+            lines.resize(kSummaryLines - 1);
+            std::string& last = lines.back();
+            while (!last.empty() && painter.line_width(kLabel, last + " ...") > kSummaryWidth) {
+                last.pop_back();
+            }
+            last += " ...";
+            constexpr Bilingual kMore{"Click here or press R to read all of it.",
+                                      "Ein Klick hier oder die Taste R zeigt alles."};
+            painter.text(kChosen, row(kSummaryLines - 1), kMore.in(language_));
+        }
+        for (std::size_t i = 0; i < lines.size(); ++i) {
+            painter.line(kLabel, row(i), lines[i]);
         }
     };
     if (chosen_) {

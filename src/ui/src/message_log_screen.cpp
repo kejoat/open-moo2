@@ -23,6 +23,9 @@ constexpr std::int32_t kHelpLeft = 32;
 constexpr std::int32_t kHelpWidth = 318 + (kWide - 106);
 constexpr std::int32_t kHelpPitch = 13;
 constexpr std::size_t kHelpLines = 3;
+constexpr std::int32_t kHelpClosePitch = 12;  // a long one: four lines still end inside the field
+constexpr std::size_t kHelpCloseLines = 4;
+constexpr std::int32_t kHelpSmallFont = 1;
 constexpr std::int32_t kSignX = 34, kTurnRight = 92, kTextX = 100;  // from the panel's left
 constexpr std::int32_t kSignDown = -1;  // the letter is a row taller than the text: both stand on the same row
 constexpr std::int32_t kMarkRight = kScrollLeft - 6;  // the arrow of a message with a place
@@ -85,6 +88,30 @@ std::string log_message_help(const TurnEvent& event, Language language) {
         text += std::string_view{".!?:"}.find(text.back()) == std::string_view::npos ? ". " : " ";
     }
     return text.append(hint);
+}
+
+LogHelp log_help(const NativePainter& painter, std::string_view text, std::string_view message) {
+    LogHelp out{.lines = painter.wrap(kHelp, text, kHelpWidth), .look = kHelp, .pitch = kHelpPitch};
+    if (out.lines.size() <= kHelpLines) {
+        return out;
+    }
+    out.pitch = kHelpClosePitch;
+    if (out.lines.size() > kHelpCloseLines) {
+        out.look.font = kHelpSmallFont;
+        out.lines = painter.wrap(out.look, text, kHelpWidth);
+    }
+    if (out.lines.size() > kHelpCloseLines && !message.empty()) {  // the message counts more than the hint
+        out.lines = painter.wrap(out.look, message, kHelpWidth);
+    }
+    if (out.lines.size() > kHelpCloseLines) {
+        out.lines.resize(kHelpCloseLines);
+        std::string& last = out.lines.back();
+        while (!last.empty() && painter.line_width(out.look, last + " ...") > kHelpWidth) {
+            last.pop_back();
+        }
+        last += " ...";
+    }
+    return out;
 }
 
 render::Rect log_row_rect(std::size_t visible_row) noexcept {
@@ -472,12 +499,14 @@ void MessageLogScreen::draw(Surface& surface) {
     // Below: what is pointed at, or how the log works.
     {
         std::string text;
+        std::string_view message;
         if (chip_focus_) {
             const auto kind = static_cast<EventKind>(*chip_focus_);
             text = std::format("{}. {}", event_kind_name(kind, german),
                                german ? "Klick schaltet diese Art ein oder aus." : "A click shows or hides this kind.");
         } else if (focus_ && *focus_ < shown_.size()) {
             text = log_message_help(shown_[*focus_], language_);
+            message = shown_[*focus_].text;
         } else {
             constexpr Bilingual kHint{
                 "Point at a message to read all of it. The keys 1 to 7 and the switches show or hide a kind.",
@@ -485,11 +514,11 @@ void MessageLogScreen::draw(Surface& surface) {
                 "ein oder aus."};
             text = std::string{kHint.in(language_)};
         }
-        const auto lines = painter.wrap(kHelp, text, kHelpWidth);
-        for (std::size_t i = 0; i < lines.size() && i < kHelpLines; ++i) {
-            painter.line(kHelp,
-                         {panel.at.x + kHelpLeft, panel.at.y + kHelpDown + static_cast<std::int32_t>(i) * kHelpPitch},
-                         lines[i]);
+        const LogHelp help = log_help(painter, text, message);
+        for (std::size_t i = 0; i < help.lines.size(); ++i) {
+            painter.line(help.look,
+                         {panel.at.x + kHelpLeft, panel.at.y + kHelpDown + static_cast<std::int32_t>(i) * help.pitch},
+                         help.lines[i]);
         }
     }
 

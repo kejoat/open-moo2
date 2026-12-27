@@ -35,6 +35,15 @@ inline constexpr std::size_t kLogRowsVisible = kLogLinesVisible - kLogSwitchRows
 // What stands below the list for a message that is pointed at: all of it, and what a click does.
 [[nodiscard]] std::string log_message_help(const TurnEvent& event, Language language);
 
+// The explanation below the list as it is drawn (#1843): all of `text` if any way holds it. Three lines; four lines
+// closer together for a long one; else the small letters; else without `message`'s click hint; else it ends in "...".
+struct LogHelp {
+    std::vector<std::string> lines{};  // in the font's own characters, for NativePainter::line
+    TextLook look{};
+    std::int32_t pitch = 0;
+};
+[[nodiscard]] LogHelp log_help(const NativePainter& painter, std::string_view text, std::string_view message);
+
 // The list of this turn's messages with a switch per kind.
 class MessageLogScreen final : public Screen {
 public:

@@ -216,7 +216,9 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
         std::ranges::replace_if(event.text, [](char c) { return static_cast<unsigned char>(c) < 0x20; }, ' ');
         set_place(q, reader, event);
         // A colony bombed again in the same turn is told once.
-        const auto told = [&event](const TurnEvent& e) { return e.turn == event.turn && e.text == event.text; };
+        const auto told = [&event, first = message_parts(event.text).front()](const TurnEvent& e) {
+            return e.turn == event.turn && e.text == first;
+        };
         if (q.kind == Kind::bombed && std::ranges::any_of(log.events(), told)) {
             return;
         }

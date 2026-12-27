@@ -453,6 +453,15 @@ void check_texts(const Campaign& campaign, const Texts& texts, std::vector<Probl
             }
         }
     };
+    for (const std::string& language : campaign.languages) {
+        const std::size_t letters =
+            texts.has(campaign.summary, language) ? utf8_length(texts.find(campaign.summary, language)) : 0;
+        if (letters > kSummaryLetters) {
+            problem(numbered(Fault::summary_long,
+                             {campaign.summary, std::to_string(letters), std::to_string(kSummaryLetters)},
+                             std::format("text/{}.json", language), texts.line(campaign.summary, language), {}, true));
+        }
+    }
     long_name(campaign.ruler, kRulerLetters, {});
     for (const Station& s : campaign.stations) {
         for (const Empire& e : s.map.empires) {
