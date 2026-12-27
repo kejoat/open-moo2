@@ -135,6 +135,11 @@ public:
     }
     Transition tick() override;
     void draw(Surface& surface) override;
+    void other_opens() override {
+        if (overlay_) {
+            overlay_->other_opens();
+        }
+    }
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
 
     [[nodiscard]] std::size_t frame() const noexcept { return frame_; }

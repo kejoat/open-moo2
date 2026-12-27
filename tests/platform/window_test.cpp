@@ -317,6 +317,11 @@ TEST_CASE("a character counts once: as text while a field is open, else as a key
     down(SDLK_RETURN);
     down(SDLK_ESCAPE);
     CHECK(got() == Events{{'k', 0x08}, {'k', 0x08}, {'k', platform::keys::left}, {'k', 0x0D}, {'k', 0x1B}});
+    // Up and Down do not repeat: they go through lists and pages (#1459).
+    down(SDLK_DOWN);
+    down(SDLK_DOWN, SDL_KMOD_NONE, true);
+    down(SDLK_LEFT, SDL_KMOD_NONE, true);
+    CHECK(got() == Events{{'k', platform::keys::down}, {'k', platform::keys::left}});
     // A shortcut is a key, even when the system sends a character with it.
     down(SDLK_A, SDL_KMOD_LALT);
     text("a");

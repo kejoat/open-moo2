@@ -50,6 +50,7 @@ public:
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;
+    void other_opens() override { edit_.end_drag(); }
     // Letters are marked with the mouse: a button at the end of it is not clicked.
     [[nodiscard]] bool drag_from(render::Point press) const override;
     [[nodiscard]] const MapNote& note() const noexcept { return note_; }

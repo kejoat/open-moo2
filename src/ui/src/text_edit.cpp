@@ -308,6 +308,11 @@ std::vector<TextLine> text_lines(std::string_view text, std::int32_t room, const
     }
 }
 
+std::size_t last_place(std::string_view text, const TextLine& line) noexcept {
+    const bool cut = line.to < text.size() && text[line.to] != ' ' && text[line.to] != '\n';
+    return cut ? std::max(line.from, previous_sign(text, line.to)) : line.to;
+}
+
 std::size_t line_of(const std::vector<TextLine>& lines, std::size_t cursor) noexcept {
     std::size_t out = 0;
     for (std::size_t i = 0; i < lines.size() && lines[i].from <= cursor; ++i) {

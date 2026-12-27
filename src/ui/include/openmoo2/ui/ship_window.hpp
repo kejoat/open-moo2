@@ -70,6 +70,7 @@ public:
     Transition tick() override;
     void draw(Surface& surface) override;
 
+    void other_opens() override { edit_.end_drag(); }
     [[nodiscard]] const sim::ShipWindowView& view() const noexcept { return view_; }
     [[nodiscard]] const std::optional<std::string>& typing() const noexcept { return typing_; }
 

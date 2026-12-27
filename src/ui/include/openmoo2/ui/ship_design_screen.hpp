@@ -178,6 +178,7 @@ public:
     }
     void draw(Surface& surface) override;
 
+    void other_opens() override { edit_.end_drag(); }
     [[nodiscard]] const sim::DesignEditor& design() const noexcept { return design_; }
     [[nodiscard]] const std::string& warning() const noexcept { return warning_; }
     [[nodiscard]] const std::string& notice() const noexcept { return notice_; }

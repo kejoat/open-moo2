@@ -13,6 +13,17 @@
 
 namespace openmoo2::test {
 
+// Another window: Escape closes it.
+class Above final : public ui::Screen {
+public:
+    [[nodiscard]] std::string_view name() const noexcept override { return "above"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    ui::Transition handle(const ui::InputEvent& event) override {
+        return event.type == ui::InputEvent::Type::key_down ? ui::Transition::pop() : ui::Transition::stay();
+    }
+    void draw(ui::Surface& /*surface*/) override {}
+};
+
 struct FieldStack {
     std::string clipboard{};
     ui::TextTools tools{};
@@ -69,6 +80,15 @@ struct FieldStack {
         mouse(ui::InputEvent::Type::mouse_move, at);
         mouse(ui::InputEvent::Type::mouse_down, at, clicks);
         mouse(ui::InputEvent::Type::mouse_up, at, clicks);
+    }
+    // The button goes down in the field, another window opens by a key, gets the release and closes; then the pointer
+    // moves without a button. Nothing may be marked by that: the next letter goes in between.
+    void lose_release(render::Point from, render::Point to) {
+        mouse(ui::InputEvent::Type::mouse_down, from);
+        stack.push(std::make_unique<Above>());
+        mouse(ui::InputEvent::Type::mouse_up, to);
+        key(ui::Key::escape);
+        mouse(ui::InputEvent::Type::mouse_move, to);
     }
     void drag(render::Point from, render::Point to) {
         mouse(ui::InputEvent::Type::mouse_down, from);
