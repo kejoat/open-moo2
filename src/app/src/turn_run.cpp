@@ -177,6 +177,8 @@ public:
     [[nodiscard]] const std::string& lost() const noexcept { return lost_; }
     // The waiting question (valid while wait() says `question`).
     [[nodiscard]] const BattleQuestion& question() const { return question_; }
+    // The attacks on treaty partners that got a YES in this turn (used while a question waits).
+    [[nodiscard]] const std::shared_ptr<ConfirmedAttacks>& confirmed() const noexcept { return confirmed_; }
     // The waiting council and its rules (valid while wait() says `council`).
     [[nodiscard]] const sim::CouncilState& meeting() const { return *meeting_; }
     [[nodiscard]] const sim::CouncilRules& council_rules() const { return *council_rules_; }
@@ -584,6 +586,14 @@ private:
                                    std::format("step {} is not question {}", next_, static_cast<int>(question.kind))};
             }
             ++next_;
+            if (question.kind == BattleQuestion::Kind::target) {
+                // An attack on a treaty partner is recorded only after a YES: he is not asked again (#1467).
+                const auto [side, colony] = step->answer;
+                const int defender = colony >= 0 ? question.tables->colonies.i8(colony, 0) : side;
+                if (defender >= 0) {
+                    confirmed_->insert({question.human, defender});
+                }
+            }
             return step->answer;
         }
         if (again_) {
@@ -611,6 +621,7 @@ private:
     const sim::CouncilRules* council_rules_ = nullptr;
     sim::CouncilPlan plan_ = sim::kCouncilNobody;
     BattleQuestion question_{};
+    std::shared_ptr<ConfirmedAttacks> confirmed_ = std::make_shared<ConfirmedAttacks>();
     bool attacked_seen_ = false;  // the window "attacked" was shown for the battle whose report comes next
     BattleAnswer reply_ = kNoBattleAnswer;
     bool answered_ = false;
@@ -942,7 +953,7 @@ private:
             }
         }
         auto screen =
-            snapshot ? battle_question_screen(session_, q, *snapshot, confirmed_,
+            snapshot ? battle_question_screen(session_, q, *snapshot, worker_->confirmed(),
                                               [w = worker_](BattleAnswer a) { w->reply(a); })
                      : Expected<std::unique_ptr<ui::Screen>, std::string>{Unexpected<std::string>{snapshot.error()}};
         if (!screen) {
@@ -1068,7 +1079,6 @@ private:
     bool private_seats_;      // nothing of one human's game may be seen by another (Remake)
     ui::MapCamera camera_{};  // of the map in `backdrop_` when its human does not sit in the session
     std::unique_ptr<ui::Screen> backdrop_{};
-    std::shared_ptr<ConfirmedAttacks> confirmed_ = std::make_shared<ConfirmedAttacks>();
 };
 
 }  // namespace
