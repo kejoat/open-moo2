@@ -154,6 +154,8 @@ jobs:
       VCPKG_DISABLE_METRICS: "1"
       # self-hosted: sccache's local disk cache on the runner instead of the GitHub Actions cache
       SCCACHE_GHA_ENABLED: ${{ vars.USE_SELF_HOSTED == 'true' && 'false' || 'true' }}
+      # main fills the cache (build-branch.yml); what the batches wrote would push it out (10 GB for the repository)
+      SCCACHE_GHA_RW_MODE: READ_ONLY
       SCCACHE_IDLE_TIMEOUT: "0" # keep the server (and its statistics) alive through the long test step
       CMAKE_C_COMPILER_LAUNCHER: sccache
       CMAKE_CXX_COMPILER_LAUNCHER: sccache
@@ -222,6 +224,7 @@ jobs:
     env:
       VCPKG_DISABLE_METRICS: "1"
       SCCACHE_GHA_ENABLED: ${{ vars.USE_SELF_HOSTED_WINDOWS == 'true' && 'false' || 'true' }}
+      SCCACHE_GHA_RW_MODE: READ_ONLY # as in the job linux
       SCCACHE_IDLE_TIMEOUT: "0"
       CMAKE_C_COMPILER_LAUNCHER: sccache
       CMAKE_CXX_COMPILER_LAUNCHER: sccache

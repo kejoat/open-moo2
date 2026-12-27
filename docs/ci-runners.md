@@ -35,6 +35,10 @@ repository (<https://github.com/kejoat/open-atrain4>), installed on the VMs unde
 
 ## Switch on / off
 
+**Now off** (both variables `false` since 2026-12-27, a4 too): CI runs on GitHub-hosted runners, so that the VMs are free for the
+builds of the branches, which stood still during every CI run. All jobs passed there without a filled cache, side by side:
+linux-clang-sanitize 81 min, windows-debug 80, linux-gcc-debug 61, linux-gcc-release 49.
+
 - **On:** `open-moo2` → Settings → Secrets and variables → Actions → Variables: `USE_SELF_HOSTED` = `true` (set
   2026-12-13).
 - **Off:** delete the variable `USE_SELF_HOSTED` first (otherwise new runs wait for a self-hosted runner); the jobs
