@@ -234,7 +234,7 @@ bool hotseat_game(const Session& session) {
 
 // See hotseat.hpp. The orders of this turn are the last lines of the journal, each begins with its stardate.
 std::uint8_t spies_before_orders(const Session& session, std::size_t empire, std::uint8_t now) {
-    if (session.game_mode != save::SidecarMode::modern || !hotseat_game(session) || empire == session.viewer) {
+    if (session.program_is_classic() || !hotseat_game(session) || empire == session.viewer) {
         return now;
     }
     const std::string today = std::format("{} ", session.save->header.stardate_x10);
