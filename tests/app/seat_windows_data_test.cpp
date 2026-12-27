@@ -19,6 +19,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/last_save.hpp"
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -1153,5 +1154,68 @@ TEST_CASE(
         const End loaded = play(way, true);
         CHECK(loaded.asked == through.asked);
         CHECK((loaded.game == through.game));
+    }
+}
+
+// The file has the order, the game no longer has it: leaving has to write it down (#1451).
+TEST_CASE("hotseat: the Remake writes a game whose saved order was taken back (#1451, needs MOO2_LBX_DIR)",
+          "[app][hotseat][undo][data]") {
+    const Given given;
+    enum class Way : std::uint8_t { slot, quick, note };
+    for (const int humans : {1, 2}) {
+        for (const Way way : {Way::slot, Way::quick, Way::note}) {
+            INFO(humans << " humans, way " << static_cast<int>(way));
+            const auto start = given.open(given.made([humans](save::SaveFile& g) {
+                if (humans == 1) {
+                    take_all(g, 1);
+                    g.players[1].raw[save::kSeatEliminatedOffset] = 1;
+                    save::set_game_mode(g, save::GameMode::single);
+                }
+            }));
+            const fs::path dir = start->session.save_dir;
+            const fs::path file =
+                way == Way::quick ? app::quick_save_path(start->options, start->session) : dir / "SAVE3.omsave";
+            const auto save_over = [&](Table& t) {
+                REQUIRE((way == Way::quick ? app::write_quick_save(t.session, file)
+                                           : app::save_to_slot(t.session, 3, "old")) == "");
+            };
+            save_over(*start);
+            const auto t = given.just_loaded(file);
+            app::Session& s = t->session;
+            if (humans == 2) {
+                t->sit(0);
+            }
+            s.comforts.map_notes = true;
+            s.undo.observe(s);
+            save_over(*t);  // the very state that was loaded: still a mere look
+            CHECK(app::nothing_played(s));
+            const auto before = s.save;
+            if (way == Way::note) {
+                s.notes[0].set({.star = 3, .text = "a note"});
+            } else {
+                const auto tax = static_cast<std::uint8_t>(s.save->players[0].raw[kTaxRate] == 10 ? 20 : 10);
+                REQUIRE(app::issue_command(s, {.player = 0, .order = sim::SetTaxRate{.percent = tax}}).ok());
+                s.undo.observe(s);
+            }
+            save_over(*t);
+            if (way == Way::note) {
+                s.notes[0].erase(3);
+            } else {
+                REQUIRE(s.undo.take_back(s).has_value());
+            }
+            REQUIRE(s.save == before);
+            CHECK_FALSE(app::nothing_played(s));
+            const fs::path ten = dir / "SAVE10.omsave";
+            fs::remove(ten);
+            CHECK(app::close_program(t->options, s, true) == nullptr);
+            CHECK(fs::exists(ten));
+            fs::remove(ten);
+            CHECK(app::leave_program(t->options, s).kind == ui::Transition::Kind::quit);
+            CHECK(fs::exists(ten));
+            app::LastSave net(s, app::write_error_save);
+            net.save_now();
+            CHECK(app::after_error().game == app::AfterError::Game::saved);
+            fs::remove_all(dir);
+        }
     }
 }
