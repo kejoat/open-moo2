@@ -272,6 +272,15 @@ struct SaveFile {
     [[nodiscard]] std::uint64_t original_end() const noexcept { return kTailOffset + tail.size(); }
 };
 
+// The whole date (stardate x 10) of a save. It has 32 bits; the header's field holds the low 16, the two bytes behind
+// it in the record the rest (#1464).
+[[nodiscard]] inline std::uint32_t full_stardate(const SaveFile& save) noexcept {
+    constexpr std::size_t kHighAt = 0x2B;
+    const std::uint32_t high =
+        std::uint32_t{save.header.raw[kHighAt]} | (std::uint32_t{save.header.raw[kHighAt + 1]} << 8U);
+    return (high << 16U) | save.header.stardate_x10;
+}
+
 // One named field of a record, for dumps: a number (all integers, signed ones as such) or a text.
 struct FieldValue {
     std::string name{};  // array elements get their index appended: "queue3"

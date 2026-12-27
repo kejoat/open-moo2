@@ -58,7 +58,7 @@ struct SaveSlot {
     std::filesystem::path file{};  // empty for an empty slot
     std::string name{};            // the name the player gave it, in the codes of the game's fonts
     std::string owner{};           // ruler and race of the player, in the same codes
-    std::uint16_t stardate_x10 = 0;
+    std::uint32_t stardate_x10 = 0;
     std::optional<SaveTime> time{};
     std::uint8_t game_mode = 0;  // 0 one player, 1 at one computer, 2 and 3 network and modem
     bool remake = false;         // the Remake's own format (else an original save)

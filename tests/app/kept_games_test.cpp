@@ -87,8 +87,8 @@ void played(const fs::path& file, int hours_ago) {
     fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours(hours_ago));
 }
 
-std::uint16_t date_of(const fs::path& file) {
-    return app::read_save_slot(file, 1).stardate_x10;
+int date_of(const fs::path& file) {
+    return static_cast<int>(app::read_save_slot(file, 1).stardate_x10);
 }
 
 // The dates of the kept games in a folder, in order; not the backups.

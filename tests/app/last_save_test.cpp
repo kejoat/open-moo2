@@ -101,7 +101,7 @@ TEST_CASE("an error ends the program: the last whole game goes to a file of its 
         CHECK(app::after_error().file == rescued);
         const app::SaveSlot slot = app::read_save_slot(rescued, 1);
         CHECK(slot.state == app::SlotState::ready);
-        CHECK(slot.stardate_x10 == stardate);
+        CHECK(slot.stardate_x10 == std::uint32_t{stardate});
         CHECK(slot.name == "Saved after an error");
         CHECK(others_in(g) == good);
     };

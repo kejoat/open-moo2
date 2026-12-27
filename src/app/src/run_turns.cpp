@@ -82,7 +82,7 @@ ui::Transition status_box(Session& session, ui::GalaxyMapScreen& map) {
             OPENMOO2_LOG_WARN("app", "run turns: {}", metal.error());
         }
     }
-    const std::uint32_t stardate = session.save ? session.save->header.stardate_x10 : 35000;
+    const std::uint32_t stardate = session.save ? save::full_stardate(*session.save) : 35000;
     const int turn = session.run.done + 1;
     const std::string date = stardate_text(session, stardate);
     const std::string title = de(session) ? "Spielzüge laufen" : "Running turns";

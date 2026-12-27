@@ -483,7 +483,7 @@ CollectedTurn collect_turn_events(Session& session) {
         return {};
     }
     const auto viewer = static_cast<sim::PlayerId>(session.viewer);
-    sink.turn = static_cast<int>(static_cast<std::int64_t>(session.save->header.stardate_x10) - kFirstStardate);
+    sink.turn = static_cast<int>(static_cast<std::int64_t>(save::full_stardate(*session.save)) - kFirstStardate);
     // What the program itself tells.
     if (session.pending_invaders) {
         sink.add(EventKind::event, EventPlace::none, 0,
@@ -790,7 +790,7 @@ void tell_second_place(Session& session) {
     if (!session.comforts.message_log || !session.save || human_empires(session) != 1) {
         return;
     }
-    session.log.add({.turn = static_cast<std::int32_t>(session.save->header.stardate_x10 + 1 - kFirstStardate),
+    session.log.add({.turn = static_cast<std::int32_t>(save::full_stardate(*session.save) + 1 - kFirstStardate),
                      .text = tr(session,
                                 "The automatic save is in the file CLOSED: slot 10 was not free. CONTINUE in the main "
                                 "menu finds it.",
