@@ -145,7 +145,8 @@ struct SaveList {
 // `confirmed`: the player has said yes to kept_question.
 [[nodiscard]] std::string save_to_slot(Session& session, int number, std::string_view name, bool confirmed = false);
 // After save_to_slot did not work: the question whether to write all the same, UTF-8, when another game stands there
-// that would be lost (kept-games.md "When it cannot be kept"). Empty = nothing to ask; so always in Classic.
+// that would be lost (kept-games.md "When it cannot be kept"). Empty = nothing to ask; so always for a game of
+// Classic.
 [[nodiscard]] std::string kept_question(const Session& session, int number);
 
 // The auto-save of the original (slot 10, before a turn end and when the player leaves): the folder it goes to, empty
@@ -180,8 +181,8 @@ inline constexpr std::string_view kErrorSaveName = "RESCUED";
 [[nodiscard]] std::filesystem::path error_save_path(const Session& session);  // empty = there is no folder
 // Returns why it could not be written, empty = it is.
 [[nodiscard]] std::string write_error_save(const Session& session);
-// The Remake: whether the game stands as it was loaded, and its file is still there. Then leaving writes nothing: a
-// look at an old save takes the place of none.
+// A game of the Remake, in Classic too: whether it stands as it was loaded, and its file is still there. Then leaving
+// writes nothing: a look at an old save takes the place of none.
 [[nodiscard]] bool nothing_played(const Session& session);
 // Called when a load is through.
 void remember_loaded_state(Session& session, const std::filesystem::path& file);
