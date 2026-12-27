@@ -19,6 +19,7 @@
 #include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/own_pictures.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
+#include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/core/log.hpp"
@@ -569,6 +570,7 @@ ui::Transition next_turn_summary(Session& session) {
         colonies.push_back(row.colony);
     }
     session.undo.observe(session);
+    const bool look = only_looked(session) && save::messages_shown(*session.save, session.viewer);  // once more
     auto shown = std::make_shared<save::SaveFile>(*session.save);
     save::set_messages_shown(*shown, session.viewer);
     const auto before_mark = session.save;
@@ -579,6 +581,9 @@ ui::Transition next_turn_summary(Session& session) {
         save::set_messages_shown(*again, s.viewer);
         s.save = std::move(again);
     });
+    if (look) {
+        note_look(session);
+    }
     OPENMOO2_LOG_INFO("app", "turn summary: {} records", rows.size());
     return ui::Transition::push(std::make_unique<ui::TurnSummaryScreen>(
         *art, std::move(rows), [&session, colonies = std::move(colonies)](std::size_t row) -> ui::Transition {

@@ -187,6 +187,11 @@ inline constexpr std::string_view kErrorSaveName = "RESCUED";
 // A game of the Remake, in Classic too: whether it stands as it was loaded, and its file is still there. Then leaving
 // writes nothing: a look at an old save takes the place of none.
 [[nodiscard]] bool nothing_played(const Session& session);
+// Some screens write into the game when they are only opened: a page to remember, a colony worked out anew. That is no
+// playing (#1684). Whoever changes the game so asks before whether it was untouched, and says afterwards that it still
+// is.
+[[nodiscard]] bool only_looked(const Session& session);
+void note_look(Session& session);
 // Called when a load is through.
 void remember_loaded_state(Session& session, const std::filesystem::path& file);
 // What "Continue" loads: `slot` (slot 10 of the lists), in the Remake the second place when that is newer. An older
