@@ -85,7 +85,7 @@ Rounds repeat until no empire is left. Each round:
    before), the whole round is undone for the flags, with the quirk that the **list index is used as the planet number**
    (so other planets' flags are cleared), and the step ends.
 
-**Best listed planet** of an empire: none if it chose `L` already; reach `r` = the larger of `far x 40 / 10` (integer) and
+**Best listed planet** of an empire: none if it chose `L` already; reach `r` = the larger of `far x 40 / 100` (integer) and
 `galaxy size + 9`; the first listed record (in sorted order) whose planet is not chosen, whose star has no colony of another
 empire, and whose star is at most `r` parsecs from the empire's home star.
 
