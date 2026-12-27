@@ -354,7 +354,7 @@ const std::map<std::string, save::SaveFile>& games() {
             play_turn(large, turn);
         }
         out["the most stars"] = large;
-        save::SaveFile roomy = new_game({.humans = 2, .players = 8, .size = 3, .room = true});
+        save::SaveFile roomy = new_game({.players = 8, .size = 3, .galaxy = {"opt.galaxy.triple_stars"}, .room = true});
         REQUIRE(save::SaveLayout::of(roomy).more_room());
         for (int turn = 0; turn < 6; ++turn) {
             play_turn(roomy, turn);
