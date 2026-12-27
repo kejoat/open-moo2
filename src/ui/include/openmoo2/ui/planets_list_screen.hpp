@@ -246,6 +246,7 @@ public:
     Transition tick() override;
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return bar_hold_.held(); }
     void draw(Surface& surface) override;
+    [[nodiscard]] std::function<void(Surface&)> inner_box() const override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
 
     [[nodiscard]] const PlanetsListState& state() const noexcept { return state_; }

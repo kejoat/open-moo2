@@ -10,6 +10,7 @@
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/wide_columns.hpp"
 
@@ -45,8 +46,11 @@ Rect corners(int x0, int y0, int x1, int y1) {
     return {x0, y0, x1 - x0 + 1, y1 - y0 + 1};
 }
 
-// The pulse of the original's highlighted lines: -2 up to 3 and back.
+// The pulse of the original's highlighted lines: -2 up to 3 and back; held at its brightest in the calm look.
 int pulse_of(int ticks) {
+    if (access_look().calm) {
+        return 3;
+    }
     const int step = (ticks / kPulseTicks) % 10;
     return step <= 5 ? step - 2 : 8 - step;
 }
@@ -797,6 +801,27 @@ void ShipDesignScreen::box_release(const DesignBoxHit& h) {
     }
 }
 
+// The open message, for "Larger boxes".
+std::function<void(Surface&)> ShipDesignScreen::inner_box() const {
+    if (!art_->fonts) {
+        return {};
+    }
+    if (!warning_.empty() && art_->warning) {
+        return [this](Surface& to) { draw_warning_box(to, *art_->warning, *art_->fonts, warning_, light_frame()); };
+    }
+    if (!notice_.empty() && art_->notice) {
+        return [this](Surface& to) { draw_notice_box(to, *art_->notice, *art_->fonts, notice_, kNoticeTextBaseMap); };
+    }
+    return {};
+}
+
+// The frame of the warning's lights: 0..6 and back.
+std::size_t ShipDesignScreen::light_frame() const noexcept {
+    constexpr int kLast = static_cast<int>(kWarningBoxFrames) - 1;
+    const int step = (warning_tick_ / kWarningFrameTicks) % (2 * kLast);
+    return static_cast<std::size_t>(step <= kLast ? step : 2 * kLast - step);
+}
+
 // The screen, an open box over its darkened picture, then the message boxes.
 void ShipDesignScreen::draw(Surface& surface) {
     if (box_open()) {
@@ -826,7 +851,7 @@ void ShipDesignScreen::draw(Surface& surface) {
         look.places = places_;
         look.wide_background = wide_background_.get();
         look.typing = typing_;
-        look.cursor = (ticks_ / kCursorTicks) % 2 == 0;
+        look.cursor = access_look().calm || (ticks_ / kCursorTicks) % 2 == 0;
         look.hover_weapon = h.part == Part::weapon ? h.index : -1;
         look.hover_special = h.part == Part::special ? h.index : -1;
         look.hover_shield = h.part == Part::shield;
@@ -893,11 +918,8 @@ void ShipDesignScreen::draw(Surface& surface) {
         });
     }
     if (!warning_.empty() && art_->warning && art_->fonts) {
-        constexpr int kLast = static_cast<int>(kWarningBoxFrames) - 1;  // the lights run 0..6 and back
-        const int step = (warning_tick_ / kWarningFrameTicks) % (2 * kLast);
         in_middle(surface, [&](Surface& frame) {
-            draw_warning_box(frame, *art_->warning, *art_->fonts, warning_,
-                             static_cast<std::size_t>(step <= kLast ? step : 2 * kLast - step));
+            draw_warning_box(frame, *art_->warning, *art_->fonts, warning_, light_frame());
         });
     }
 }

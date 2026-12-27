@@ -86,19 +86,7 @@ bool radar_cross_pixel(std::int32_t size, std::int32_t x, std::int32_t y) noexce
 
 // With `calm`: white corners round the moving ship instead of the pulse.
 void draw_radar_current(Surface& surface, render::Point at, std::int32_t size) {
-    if (!access_look().calm) {
-        return;
-    }
-    const std::uint8_t white = render::closest_colour(surface.palette(), 63, 63, 63);
-    const std::int32_t far = size + 1;
-    for (const std::int32_t x : {-2, far}) {
-        for (const std::int32_t y : {-2, far}) {
-            const std::int32_t in_x = x < 0 ? 1 : -1, in_y = y < 0 ? 1 : -1;
-            put_clipped(surface, {at.x + x, at.y + y}, white);
-            put_clipped(surface, {at.x + x + in_x, at.y + y}, white);
-            put_clipped(surface, {at.x + x, at.y + y + in_y}, white);
-        }
-    }
+    draw_held_mark(surface, {at.x - 1, at.y - 1, size + 2, size + 2});
 }
 
 // With `signs`: marks beside the panel's list lines.

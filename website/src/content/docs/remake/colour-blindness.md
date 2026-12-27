@@ -44,7 +44,9 @@ pointing left, one pointing right, an hourglass, the letter H and four dots.
 - **Lists and boxes:** the shape marks the colonies of others in the planets list, flags and ships in the box of a star
   system, portraits, curves and headings.
 - **Report on another race:** `(-)` behind a technology means that you do not have it.
-- **Ships:** a cross marks a damaged system; the lost part of a damage bar is a thin line.
+- **Ships:** a cross marks a damaged system; the lost part of a damage bar is a thin line; a torpedo tube that still loads
+  shows empty squares.
+- **Sending colonists:** `!` before the name of a colony that is blockaded or has the plague.
 - **Information screen:** numbers tie the columns of your expenses to the lines below them.
 - **Battles:** shapes at ships, fighters and portraits; on the radar the ships of the others are crosses.
 

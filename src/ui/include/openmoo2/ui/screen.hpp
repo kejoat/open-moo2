@@ -9,6 +9,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -245,6 +246,10 @@ public:
     [[nodiscard]] static KeyUse one_field_key(const InputEvent& key) noexcept {
         return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::own : KeyUse::nothing;
     }
+    // A message that the screen shows as a part of its own picture and that any click closes: draws it once more, onto
+    // a picture of 640x480 in the middle; empty = none is open. The stack lays it enlarged over the one the screen has
+    // drawn, with the switch "Larger boxes" (#1603).
+    [[nodiscard]] virtual std::function<void(Surface&)> inner_box() const { return {}; }
     // The buttons that can be pressed now. The stack holds a click on one back until the mouse button is let go:
     // handle() gets the press and the release then. The first one that has the point wins. Screens that follow the
     // mouse button themselves have none here.

@@ -8,6 +8,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/frame_sides.hpp"
+#include "openmoo2/ui/wide_columns.hpp"
 
 namespace openmoo2::ui {
 
@@ -505,6 +506,20 @@ void ScreenStack::draw(Surface& surface) {
         } else {
             draw_over(surface, box_scale(), [&](Surface& boxes) { draw_box(s, boxes); });
         }
+    }
+    draw_inner_box(surface);
+}
+
+// The message inside the top screen, enlarged like a box of its own.
+void ScreenStack::draw_inner_box(Surface& surface) {
+    if (!access_look().large_boxes || plain_boxes_) {
+        return;
+    }
+    if (const auto box = screens_.back()->inner_box()) {
+        surface.clear_clip();
+        draw_over(surface, box_scale(), [&](Surface& boxes) {
+            static_cast<void>(draw_zoomed_box(boxes, [&](Surface& target) { in_middle(target, box); }));
+        });
     }
 }
 

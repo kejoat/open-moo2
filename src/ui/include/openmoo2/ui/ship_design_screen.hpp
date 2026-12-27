@@ -174,6 +174,7 @@ public:
         return key.key == Key::enter && !typing_ ? KeyUse::click : KeyUse::own;
     }
     void draw(Surface& surface) override;
+    [[nodiscard]] std::function<void(Surface&)> inner_box() const override;
 
     [[nodiscard]] const sim::DesignEditor& design() const noexcept { return design_; }
     [[nodiscard]] const std::string& warning() const noexcept { return warning_; }
@@ -203,6 +204,7 @@ protected:
     void canvas_changed() override;
 
 private:
+    [[nodiscard]] std::size_t light_frame() const noexcept;
     // The things on the main screen a click can hit.
     enum class Part : std::uint8_t {
         none,

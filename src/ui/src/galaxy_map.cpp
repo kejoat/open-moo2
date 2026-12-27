@@ -377,6 +377,9 @@ void draw_fleets(Surface& surface, render::SmoothPainter* painter, const GalaxyM
             } else {
                 surface.draw(picture(step), {icon.x, icon.y});
             }
+            if (marked && !viewport.first_icons) {
+                draw_held_mark(surface, icon);
+            }
             // Whole inside the map's window when the icon is in it (#549).
             render::Point sign = fleet_sign_at(f.spot, icon);
             const render::ClipRect area = MapLayout::for_canvas(surface.pixels().size()).area();
@@ -2060,7 +2063,7 @@ void GalaxyMapScreen::mark_pointer(std::optional<render::Point> pointer) {
     MapMarks& marks = viewport_.marks;
     marks.box_star = box_above() ? box_above()->star : std::nullopt;
     marks.hover_star = pointed_star_;
-    marks.hover_fleet = access_look().calm ? std::nullopt : pointed_fleet_;
+    marks.hover_fleet = pointed_fleet_;
     if (visit_) {
         marks.hover_star = visit_->star();  // its name glows
         return;

@@ -250,13 +250,17 @@ std::string mods_text(const TacticalTexts& texts, int mods) {
     return out;
 }
 
-// The rounds a torpedo tube loads: one square each, red while it waits.
+// The rounds a torpedo tube loads: one square each, red while it waits, with `signs` an
+// empty frame then.
 void draw_reload(const Canvas& c, int reload, int left, std::int32_t y) {
     for (int k = 0; k < reload; ++k) {
         const bool waits = k < left;
         const std::int32_t x = kX + 158 + 9 * k;
         c.surface.pixels().fill_rect({x, kY + y, 7, 7}, waits ? std::uint8_t{0x49} : std::uint8_t{0x51});
         c.surface.pixels().fill_rect({x + 1, kY + y + 1, 5, 5}, waits ? std::uint8_t{0x4B} : std::uint8_t{0x54});
+        if (waits && access_signs()) {
+            c.surface.pixels().fill_rect({x + 1, kY + y + 1, 5, 5}, 0);
+        }
     }
 }
 
@@ -703,7 +707,7 @@ Transition ShipWindowScreen::tick() {
 
 void ShipWindowScreen::draw(Surface& surface) {
     constexpr int kCursorTicks = 16;
-    draw_ship_window(surface, *art_, view_, typing_, (ticks_ / kCursorTicks) % 2 == 0);
+    draw_ship_window(surface, *art_, view_, typing_, access_look().calm || (ticks_ / kCursorTicks) % 2 == 0);
 }
 
 }  // namespace openmoo2::ui

@@ -45,6 +45,7 @@
 #include "openmoo2/sim/colony_attack.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/tactical_boarding.hpp"
 #include "openmoo2/ui/tactical_panel.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
@@ -1343,6 +1344,36 @@ TEST_CASE("tactical screen: a monster that takes a ship says so in a box (#252)"
     REQUIRE(player.size() == 1);
     REQUIRE(player.front().boarding != nullptr);
     CHECK(player.front().boarding->control);
+}
+
+// A fight without orders shows the original's box for three seconds only (#1600).
+TEST_CASE("tactical screen: with messages that wait the result of a boarding stays for a click",
+          "[ui][tactical][access]") {
+    using Kind = sim::TacticalEvent::Kind;
+    const auto file = sim::parse_tactical_state(sim::tactical_cases::kBattles[0].state);
+    REQUIRE(file.has_value());
+    sim::TacticalEvent event{.kind = Kind::boarding, .ship = 2, .target = 1};
+    event.boarding.wait = false;
+    const auto boxes = [&](ui::TacticalPlayer& player) {
+        player.enable(true);
+        player.record(event, file->state);
+        REQUIRE(player.size() == 1);
+        return player.open_boxes();
+    };
+    const auto setup = [](const sim::TacticalState& state) { return ui::tactical_setup_at(state, 0, {}); };
+    ui::TacticalPlayer original(setup);
+    CHECK(boxes(original) == 0);
+    CHECK(original.front().wait > 0);
+    // Saved with the switch on (one box waits), loaded with it off: no box, and the battle goes on.
+    original.keep_boxes(1);
+    CHECK(original.empty());
+    ui::set_access_look({.messages_stay = true});
+    ui::TacticalPlayer waits(setup);
+    CHECK(boxes(waits) == 1);
+    CHECK(waits.front().wait == 0);
+    waits.keep_boxes(0);  // saved with it off, loaded with it on: the box had gone already
+    CHECK(waits.empty());
+    ui::set_access_look({});
 }
 
 // 0x33f60: a picture for every 6 pixels of the way, then the explosion with the number over it.

@@ -1441,7 +1441,7 @@ Transition RulerNameScreen::handle(const InputEvent& e) {
 
 Transition RulerNameScreen::tick() {
     ++ticks_;
-    state_.cursor_on = field_.typing && (ticks_ / kRulerCursorBlinkTicks) % 2 == 1;
+    state_.cursor_on = field_.typing && (access_look().calm || (ticks_ / kRulerCursorBlinkTicks) % 2 == 1);
     return Transition::stay();
 }
 
@@ -1603,7 +1603,7 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
 
 Transition HomeStarPromptScreen::tick() {
     ++ticks_;
-    state_.cursor_on = field_.typing && (ticks_ / kRulerCursorBlinkTicks) % 2 == 1;
+    state_.cursor_on = field_.typing && (access_look().calm || (ticks_ / kRulerCursorBlinkTicks) % 2 == 1);
     return Transition::stay();
 }
 
@@ -2220,6 +2220,17 @@ Transition CustomRaceScreen::tick() {
         state_.warning_frame += state_.warning_step;
     }
     return Transition::stay();
+}
+
+// The open refusal, for "Larger boxes".
+std::function<void(Surface&)> CustomRaceScreen::inner_box() const {
+    if (state_.warning.empty() || !art_->warning_box) {
+        return {};
+    }
+    return [this](Surface& to) {
+        draw_warning_box(to, *art_->warning_box, *art_->fonts, state_.warning,
+                         static_cast<std::size_t>(state_.warning_frame));
+    };
 }
 
 void CustomRaceScreen::draw(Surface& surface) {

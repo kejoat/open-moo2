@@ -87,7 +87,7 @@ public:
     HallGlow() = default;
     HallGlow(std::size_t place, int phase) noexcept : place_(place), phase_(phase) {}  // `place` in HallOfFame::entries
     void pass() noexcept;
-    [[nodiscard]] int phase_of(std::size_t place) const noexcept { return place_ == place ? phase_ : 0; }
+    [[nodiscard]] int phase_of(std::size_t place) const noexcept;  // held near its top with "calm pictures"
 
 private:
     std::optional<std::size_t> place_{};  // none = no row glows
@@ -116,6 +116,7 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     Transition tick() override;
     void draw(Surface& surface) override;
+    [[nodiscard]] std::function<void(Surface&)> inner_box() const override;
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kScoreLargestCanvas; }
     [[nodiscard]] bool message_open() const noexcept { return message_open_; }
@@ -124,6 +125,7 @@ protected:
     void canvas_changed() override;
 
 private:
+    [[nodiscard]] std::size_t light_frame() const noexcept;
     sim::ScoreView view_;
     std::shared_ptr<const ScoreArt> art_;
     ScorePlaces places_{};

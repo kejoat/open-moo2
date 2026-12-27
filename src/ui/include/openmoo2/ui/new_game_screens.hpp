@@ -786,6 +786,7 @@ public:
         return key.key == Key::enter && !state_.editing_name ? KeyUse::click : KeyUse::own;
     }
     void draw(Surface& surface) override;
+    [[nodiscard]] std::function<void(Surface&)> inner_box() const override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
     // The name plate stays on the upper rail, the buttons on the lower one.

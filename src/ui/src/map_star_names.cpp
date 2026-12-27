@@ -241,6 +241,9 @@ std::uint8_t MapMarks::take_icon(std::uint8_t picture, bool marked) noexcept {
     if (picture >= icon_frame.size()) {
         return 0;
     }
+    if (access_look().calm) {
+        return 0;  // draw_fleets marks it
+    }
     const std::uint8_t frame = marked ? icon_frame[picture] : std::uint8_t{0};
     icon_frame[picture] = static_cast<std::uint8_t>((frame + 1U) % kIconFrames);
     return frame;

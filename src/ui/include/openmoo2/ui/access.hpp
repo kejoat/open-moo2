@@ -47,6 +47,12 @@ void draw_star_sign(Surface& surface, render::Point star, std::size_t marker);
 // White letters with a black outline, for words and figures that only `signs` adds.
 [[nodiscard]] render::TextStyle access_label(const Surface& surface, std::size_t font);
 
+// ---- calm pictures ----------------------------------------------------------------------------------------------
+
+// With the switch `calm`, where a blinking picture said which one is meant: four white corners just outside `box`.
+// Nothing without it.
+void draw_held_mark(Surface& surface, const render::Rect& box);
+
 // ---- colours ----------------------------------------------------------------------------------------------------
 
 // The pattern of a line that means "yours / possible" (`good`) or "foreign / impossible". With `line_colours` in blue

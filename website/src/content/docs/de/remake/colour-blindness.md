@@ -46,7 +46,9 @@ Braun ein Kreuz, Violett ein Dreieck auf der Spitze, Orange zwei Balken. In eine
 - **Listen und Fenster:** Die Form kennzeichnet fremde Kolonien in der Planetenliste, Flaggen und Schiffe im Fenster eines
   Sternsystems, Porträts, Kurven und Überschriften.
 - **Bericht über ein anderes Volk:** `(-)` hinter einer Technologie heißt, dass du sie nicht hast.
-- **Schiffe:** Ein Kreuz kennzeichnet ein beschädigtes System; der verlorene Teil eines Schadensbalkens ist eine dünne Linie.
+- **Schiffe:** Ein Kreuz kennzeichnet ein beschädigtes System; der verlorene Teil eines Schadensbalkens ist eine dünne
+  Linie; ein Torpedorohr, das noch lädt, zeigt leere Quadrate.
+- **Kolonisten schicken:** `!` vor dem Namen einer Kolonie, die blockiert ist oder die Seuche hat.
 - **Informationsschirm:** Zahlen verbinden die Säulen deiner Ausgaben mit den Zeilen darunter.
 - **Kämpfe:** Formen an Schiffen, Jägern und Porträts; auf dem Radar sind die Schiffe der anderen Kreuze.
 

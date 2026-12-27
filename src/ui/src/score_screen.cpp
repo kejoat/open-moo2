@@ -9,6 +9,7 @@
 
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/pop_icons.hpp"
 
@@ -455,6 +456,11 @@ void HallGlow::pass() noexcept {
     }
 }
 
+int HallGlow::phase_of(std::size_t place) const noexcept {
+    constexpr int kHeld = 5;
+    return place_ != place ? 0 : access_look().calm ? kHeld : phase_;
+}
+
 void draw_hall(Surface& surface, const HallArt& art, const sim::HallOfFame& hall, const ScorePlaces& places,
                const render::Framebuffer8* wide, const HallGlow& glow) {
     surface.clear_clip();
@@ -576,16 +582,27 @@ void ScoreScreen::canvas_changed() {
     background_ = {};
 }
 
+// The frame of the message's lights: 0..6 and back, one a pass of the box's loop (two timer ticks, 9.1 a second).
+std::size_t ScoreScreen::light_frame() const noexcept {
+    const std::size_t phase = light_passes_ % (2 * (kWarningBoxFrames - 1));
+    return phase < kWarningBoxFrames ? phase : 2 * (kWarningBoxFrames - 1) - phase;
+}
+
+// The open message, for "Larger boxes".
+std::function<void(Surface&)> ScoreScreen::inner_box() const {
+    if (!message_open_ || !art_->warning_box || !art_->fonts) {
+        return {};
+    }
+    return [this](Surface& to) { draw_warning_box(to, *art_->warning_box, *art_->fonts, message_, light_frame()); };
+}
+
 void ScoreScreen::draw(Surface& surface) {
     draw_score(surface, *art_, view_, places_, wide_background(background_, surface, art_->background, places_, false));
     if (message_open_ && art_->warning_box && art_->fonts) {
-        // The lights step 0..6 and back, one frame per pass of the box's loop (two timer ticks, 9.1 a second).
-        const std::size_t phase = light_passes_ % (2 * (kWarningBoxFrames - 1));
-        const std::size_t frame = phase < kWarningBoxFrames ? phase : 2 * (kWarningBoxFrames - 1) - phase;
         Surface middle;  // the box stands in the middle in its own size
         const render::Point corner{places_.extra() / 2, places_.down() / 2};
         middle.take_frame(surface, corner);
-        draw_warning_box(middle, *art_->warning_box, *art_->fonts, message_, frame);
+        draw_warning_box(middle, *art_->warning_box, *art_->fonts, message_, light_frame());
         middle.give_frame(surface, corner);
     }
 }

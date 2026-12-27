@@ -277,6 +277,17 @@
    }
   },
   {
+   "id": "calm-pictures",
+   "why": "with the switch for calm pictures nothing blinks or pulses on any screen of a game (#1596, #1597)",
+   "tests": [
+    "calm pictures: *"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "MOO2_SAVE_DIR": "refs:saves"
+   }
+  },
+  {
    "id": "attack-speech",
    "why": "the leader's scene before an attack planned in secret: played, saved, an older save, Classic, a missing file (#870)",
    "tests": [
