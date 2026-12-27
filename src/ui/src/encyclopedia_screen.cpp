@@ -11,6 +11,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/text_input.hpp"
+#include "text_edit_draw.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -305,6 +306,10 @@ Transition EncyclopediaScreen::key(const InputEvent& e) {
             OPENMOO2_LOG_DEBUG("ui", "encyclopedia closes: escape");
             return Transition::pop();
         case Key::left:
+            if (!query_.empty()) {  // in a search it moves the cursor
+                edit_.key(query_, e, own_text_rule(text_tools(), kQueryMax), text_tools());
+                return Transition::stay();
+            }
             return back();
         case Key::tab: {
             const auto n = static_cast<std::size_t>(area_) + (e.shift ? kBookAreaCount - 1 : 1);
@@ -340,7 +345,7 @@ Transition EncyclopediaScreen::key(const InputEvent& e) {
             if (e.key == Key::backspace && query_.empty()) {
                 return back();
             }
-            if (type_into(query_, e, kQueryMax)) {
+            if (edit_.key(query_, e, own_text_rule(text_tools(), kQueryMax), text_tools()) == TextEdit::Did::changed) {
                 if (query_.empty() && page_) {
                     area_ = book_->pages[*page_].area;  // the search may have opened a page of another area
                 }
@@ -402,6 +407,13 @@ Transition EncyclopediaScreen::handle(const InputEvent& e) {
     look_at_language();
     if (e.type == InputEvent::Type::key_down) {
         return key(e);
+    }
+    const FieldPlace line{query_at_, layout_.search.x + layout_.search.w - query_at_.x};
+    if (edit_.mouse(e, search_field(), query_, [&](render::Point at) {
+            return typed_line_at(line, query_, edit_, look_width(art_ ? art_->fonts.get() : nullptr, metal_list::kLit),
+                                 at);
+        })) {
+        return Transition::stay();
     }
     const bool held = buttons_.active();
     if (const auto button = buttons_.handle(e)) {
@@ -561,9 +573,9 @@ void EncyclopediaScreen::draw(Surface& surface) {
     constexpr Bilingual kFind{"Search: ", "Suche: "};
     const std::int32_t typed =
         layout_.search.x + painter.text(metal_list::kDim, {layout_.search.x, layout_.search.y}, kFind.in(language_));
-    painter.text(
-        metal_list::kLit, {typed + 4, layout_.search.y},
-        tail_fitting(painter, metal_list::kLit, query_ + "_", layout_.search.x + layout_.search.w - typed - 4));
+    query_at_ = {typed + 4, layout_.search.y};
+    draw_typed_line(painter, metal_list::kLit, {query_at_, layout_.search.x + layout_.search.w - query_at_.x}, query_,
+                    edit_);
     for (std::size_t a = 0; a < kBookAreaCount; ++a) {
         const bool chosen = query_.empty() && a == static_cast<std::size_t>(area_);
         painter.text(chosen ? metal_list::kLit : metal_list::kLabel,

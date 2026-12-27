@@ -281,6 +281,7 @@ Transition LandingScreen::pass_on(Transition t) {
 
 Transition LandingScreen::handle(const InputEvent& event) {
     if (overlay_) {
+        overlay_->set_text_tools(text_tools());
         // The end of the click that closed the scene is no click beside the name: Classic would take no letter then.
         if (event.type != InputEvent::Type::mouse_move && std::exchange(scene_click_, false) &&
             event.type == InputEvent::Type::mouse_up) {

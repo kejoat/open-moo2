@@ -37,13 +37,14 @@ the others, which Classic needs, and Shift would not count.
 
 While a text field is open (`Screen::takes_text`), characters come from the system's text input, so every keyboard language types what is printed on its keys
 (#874); `Window::take_text` switches it on and off. A press that writes a character is no key then, so it counts once; Backspace, Enter, Escape, the arrows and
-everything with Ctrl or Alt stay keys. Everywhere else keys stay keys. `app::typed_event` decides what a field takes:
+everything with Ctrl or Alt stay keys. Everywhere else keys stay keys. In the Remake an open field has these keys for itself: no key of the player's own and
+no shortcut of the program sees them (#1459). What the keys do and every place with a field: [`text-fields.md`](text-fields.md). `app::typed_event` decides what a field takes:
 
 | Field | Characters |
 |---|---|
 | Classic | 0x20 to 0x7E without `_`, as the original |
-| names of the game | 0x20 to 0x7D without `_`; with German data also the umlauts and the sharp s, stored as the characters the German fonts draw them with |
-| the Remake's own (search, notes, build lists, encyclopedia) | 0x20 to 0x7D, umlauts, sharp s |
+| names of the game | 0x20 to 0x7D without `_` and `\|`; with German data without `[ ] { } # $ \|`, but with the umlauts and the sharp s, stored as those seven characters |
+| the Remake's own (search, notes, build lists, encyclopedia) | 0x20 to 0x7D, umlauts, sharp s; with German data without those seven |
 
 The characters of a name are the original's own codes, so saves stay readable for it and for older versions of this program. No file is named after a name.
 

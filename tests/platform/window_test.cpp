@@ -402,3 +402,12 @@ TEST_CASE("the wheel: a notch is a row at once, the small steps of a touch pad a
     CHECK(scroll({0.5F, 0.0F, 0.5F}) == Rows{{0, 60}, {1, 60}});
     CHECK(scroll({-0.5F, 0.0F, -0.5F}) == Rows{{0, -60}, {-1, -60}});
 }
+
+TEST_CASE("the clipboard goes both ways, a long text is cut (#1459)", "[platform][keys]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});  // SDL's own, not the player's
+    platform::Window window({.title = "test", .size = {640, 480}, .vsync = false});
+    CHECK(window.copied_text(100).empty());
+    window.copy_text("Wer? \xC3\xA4\n");
+    CHECK(window.copied_text(100) == "Wer? \xC3\xA4\n");
+    CHECK(window.copied_text(3) == "Wer");
+}

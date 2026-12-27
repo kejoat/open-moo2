@@ -32,6 +32,7 @@
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/surface.hpp"
+#include "openmoo2/ui/text_edit.hpp"
 
 namespace openmoo2::ui {
 
@@ -119,8 +120,9 @@ struct SaveNameEdit {
     std::size_t row = 0;
     std::string text{};
     std::size_t cursor = 0;
-    bool touched = false;     // a key was pressed: the first one, backspace, clears the old name
-    bool cursor_lit = false;  // the blinking line under the cursor's place
+    bool touched = false;             // a key was pressed: the first one, backspace, clears the old name
+    bool cursor_lit = false;          // the blinking line under the cursor's place
+    std::optional<TextEdit> field{};  // Remake: cursor and marking, in the place of `cursor`
 };
 
 // What changes while the menu is open.
@@ -189,7 +191,9 @@ public:
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter && !state_.edit ? KeyUse::click : KeyUse::own;
     }
-    [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return slider_.has_value(); }
+    [[nodiscard]] bool drag_from(render::Point press) const override {
+        return slider_.has_value() || name_field().contains(press);
+    }
     void draw(Surface& surface) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] const GameMenuState& state() const noexcept { return state_; }
@@ -226,6 +230,9 @@ private:
     [[nodiscard]] bool nameless(const SaveRow& row) const noexcept;
     void start_edit(std::size_t row);
     void type(char c);
+    // Remake: the place of the name being typed, empty when there is none; an event for it, false = not the field's.
+    [[nodiscard]] render::Rect name_field() const;
+    bool edit_name(const InputEvent& event);
     void drag(render::Point at, bool released);
     void end_drag();  // where the slider stands: something else begins
     [[nodiscard]] std::optional<int> slider_at(render::Point at) const;

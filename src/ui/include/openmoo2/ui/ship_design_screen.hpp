@@ -29,6 +29,7 @@
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/text_edit.hpp"
 #include "openmoo2/ui/wide_design.hpp"
 
 namespace openmoo2::ui {
@@ -103,6 +104,7 @@ struct ShipDesignLook {
     bool behind_box = false;              // under a box: no chosen size, an empty name field
     std::optional<std::string> typing{};  // the text in the name field while it has the keyboard
     bool cursor = true;
+    TextEdit edit{};        // Remake: where the cursor stands, and what is marked
     int hover_weapon = -1;  // row under the pointer: a filled one pulses, an empty one shows the "add" line
     int hover_special = -1;
     bool hover_shield = false;  // the names of shield and computer pulse, too
@@ -168,6 +170,7 @@ public:
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
         return warning_.empty() && notice_.empty() ? std::vector<HeldButton>{} : std::vector{held_everywhere()};
     }
+    [[nodiscard]] bool drag_from(render::Point press) const override;  // marking letters of the name
     Transition tick() override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
@@ -234,6 +237,7 @@ private:
     void stop_typing(bool keep);
     bool show_slot(int slot);
     Transition key(const InputEvent& event);
+    bool edit_name(const InputEvent& event);  // Remake: false = not the field's
     Transition click(render::Point at);
     Transition act(const Hit& hit);
     Transition build();
@@ -268,6 +272,7 @@ private:
     std::shared_ptr<DesignScreenMemory> memory_ = std::make_shared<DesignScreenMemory>();
 
     std::optional<std::string> typing_{};
+    TextEdit edit_{};            // Remake: its cursor and marking
     bool typing_fresh_ = false;  // nothing typed yet: the first Backspace empties the field
     std::string notice_{};       // the message box with CLOSE
     std::string warning_{};

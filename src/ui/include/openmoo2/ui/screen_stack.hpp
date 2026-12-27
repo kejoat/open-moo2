@@ -75,6 +75,8 @@ public:
 
     // Asked at every key: do the keys work as in the original (Classic)? Screen::original_key_use then decides.
     void set_original_keys(std::function<bool()> asked) { original_keys_ = std::move(asked); }
+    // Asked at every input: what text fields work with (Screen::set_text_tools); null = Classic, or none was set.
+    void set_text_tools(std::function<const TextTools*()> asked) { text_tools_ = std::move(asked); }
 
     void handle(const InputEvent& event);
     void tick();
@@ -191,6 +193,7 @@ private:
     render::Point held_from_{-1, -1};    // where the left button went down
     render::Point raw_pointer_{-1, -1};  // the same as handle() got it
     std::function<bool()> original_keys_{};
+    std::function<const TextTools*()> text_tools_{};
 
     // The fade between two screens.
     enum class Phase : std::uint8_t { none, out, in };

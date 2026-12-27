@@ -120,6 +120,13 @@ public:
                   Sound sound = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "landing"; }
+    [[nodiscard]] bool takes_text() const noexcept override { return overlay_ && overlay_->takes_text(); }
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return overlay_ ? overlay_->original_key_use(key) : KeyUse::own;
+    }
+    [[nodiscard]] bool drag_from(render::Point press) const override {
+        return overlay_ && overlay_->drag_from(overlay_->in_frame(press));
+    }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLandscapeLargest; }
     Transition handle(const InputEvent& event) override;
