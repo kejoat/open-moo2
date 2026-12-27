@@ -113,6 +113,7 @@ void ReplayScreen::look_at_language() {
 // Builds the map of the shown turn, for one empire or with everything known.
 void ReplayScreen::refresh() {
     Session& s = player_->session();
+    s.new_ships_unread = {};  // no windows of a turn are read here: its new ships count at once (#1450)
     auto map = build_galaxy_map(s, s.save_name);
     if (!map) {
         OPENMOO2_LOG_WARN("app", "replay: {}", map.error());
