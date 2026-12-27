@@ -6,6 +6,7 @@
 // into a save and back. A session without a campaign (Session::campaign is null) never comes here, and Classic refuses
 // to start or load one.
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -76,6 +77,15 @@ void install_campaigns(const Options& options, Session& session);
 [[nodiscard]] Expected<std::shared_ptr<const CampaignGame>, std::string> prepare_campaign_map(
     const Session& session, std::shared_ptr<const campaign::Package> package, campaign::Run run, save::SaveFile& game,
     sim::MissionStep& first);
+
+// Makes the first map of a campaign as its start would, shows it to `look`, and forgets it: the running program stays
+// as it is. The result says what is wrong, `look`'s own sentence among it; empty = all went well.
+[[nodiscard]] std::string look_at_campaign_map(
+    const Options& options, Session& session, const campaign::Package& package,
+    const std::function<std::string(const save::SaveFile&, const sim::TurnState&)>& look);
+
+// A campaign ends, or its windows are left: to the main menu, from a test to its editor.
+[[nodiscard]] ui::Transition leave_running_campaign(Session& session);
 
 // ---- playing ----
 

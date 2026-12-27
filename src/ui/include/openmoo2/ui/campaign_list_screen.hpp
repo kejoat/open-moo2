@@ -29,6 +29,7 @@ struct CampaignRow {
     bool playable = true;
     std::array<bool, 3> levels{true, true, true};  // easy, normal, hard: those that can be chosen (#994)
     bool level_later = false;                      // the difficulty is chosen in the windows behind the list
+    bool own = false;                              // the player has made it with the editor (#1638)
 };
 
 inline constexpr MetalPanel kCampaignPanel{{62, 22}, {236, 58}};
@@ -38,7 +39,8 @@ inline constexpr std::size_t kCampaignLevels = 3;  // easy, normal, hard
 // Where the parts are (screen pixels).
 [[nodiscard]] render::Rect campaign_row_rect(std::size_t visible_row) noexcept;
 [[nodiscard]] render::Rect campaign_level_rect(std::size_t level) noexcept;
-[[nodiscard]] render::Rect campaign_button_rect(std::size_t index) noexcept;  // 0 start, 1 back
+// 0 start, 1 back, 2 make an own one, 3 change an own one.
+[[nodiscard]] render::Rect campaign_button_rect(std::size_t index) noexcept;
 
 class CampaignListScreen final : public Screen {
 public:
@@ -48,9 +50,16 @@ public:
     CampaignListScreen(std::shared_ptr<const MetalArt> art, std::vector<CampaignRow> rows, std::string nothing,
                        Language language, Start start);
 
+    // The editor of campaigns (#1638): two more buttons. `change` gets the number of an own campaign.
+    struct Editor {
+        std::function<Transition()> make{};
+        std::function<Transition(std::size_t campaign)> change{};
+    };
+    void offer_editor(Editor editor);
     [[nodiscard]] std::string_view name() const noexcept override { return "campaign-list"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    Transition tick() override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_, scroller_); }
     [[nodiscard]] bool drag_from(render::Point press) const override { return scroller_.track().contains(press); }
@@ -62,6 +71,7 @@ public:
 private:
     Transition key(const InputEvent& event);
     [[nodiscard]] Transition start() const;
+    [[nodiscard]] Transition press(std::size_t button) const;
     void choose(std::size_t row);
     void take_level(std::size_t level);
     [[nodiscard]] bool level_open(std::size_t level) const noexcept;
@@ -72,6 +82,9 @@ private:
     std::string nothing_;
     LiveLanguage language_;
     Start start_;
+    Editor editor_{};
+    std::optional<std::size_t> tab_button_{};  // Tab is at this button; Enter presses it
+    std::uint32_t ticks_ = 0;
     ListScroller scroller_;
     ButtonRow buttons_;
     std::optional<std::size_t> chosen_{};

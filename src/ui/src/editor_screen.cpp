@@ -1,0 +1,1174 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The pages of the campaign editor's guide: where everything is, and what a click or a key does. The drawing is in
+// editor_draw.cpp.
+#include "openmoo2/ui/editor_screen.hpp"
+
+#include <algorithm>
+#include <cstdlib>
+#include <exception>
+#include <format>
+#include <limits>
+#include <utility>
+
+#include "editor_places.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/tutorial_layer.hpp"
+#include "text_edit_draw.hpp"
+
+namespace openmoo2::ui {
+
+using namespace editor_spot;
+using namespace editor_places;
+using editor::Card;
+using editor::FieldKind;
+using editor::Strength;
+using Lamp = editor::Work::Lamp;
+
+namespace {
+
+constexpr int kNoteTicks = 4 * ScreenStack::kTicksPerSecond;
+constexpr int kLookOutsideTicks = 2 * ScreenStack::kTicksPerSecond;
+constexpr std::size_t kLongestTitle = 60, kLongestText = 1500;  // bytes
+
+// Letters of a text, whatever their bytes.
+std::size_t letters(std::string_view text) {
+    return static_cast<std::size_t>(
+        std::ranges::count_if(text, [](char c) { return (static_cast<unsigned char>(c) & 0xC0U) != 0x80U; }));
+}
+
+render::Point middle(render::Rect r) {
+    return {r.x + r.w / 2, r.y + r.h / 2};
+}
+
+}  // namespace
+
+EditorScreen::EditorScreen(std::shared_ptr<const EditorArt> art, std::shared_ptr<const EditorNames> names,
+                           std::shared_ptr<EditorDesk> desk, Language language, Host host)
+    : art_(std::move(art)),
+      names_(std::move(names)),
+      desk_(std::move(desk)),
+      place_(&desk_->place),
+      language_(language),
+      host_(std::move(host)) {
+    if (place_->focus == 0) {
+        go(place_->page);
+    }
+    OPENMOO2_LOG_DEBUG("ui", "campaign editor: page {}", static_cast<int>(place_->page));
+}
+
+// The program ends or another screen comes: what was changed a moment ago is written first.
+EditorScreen::~EditorScreen() {
+    try {
+        if (desk_ && desk_->work && desk_->work->lamp() == Lamp::saving) {
+            (void)desk_->work->save_now();
+        }
+    } catch (const std::exception& e) {
+        OPENMOO2_LOG_ERROR("ui", "campaign editor: not saved at the end: {}", e.what());
+    }
+}
+
+// The money of the player's data: the texts are written with BC.
+std::string EditorScreen::say(Bilingual words) const {
+    return in_money_of_data(std::string{words.in(language_)});
+}
+
+std::string EditorScreen::in_money_of_data(std::string text) const {
+    constexpr std::string_view kUnit = " BC";
+    if (names_ != nullptr) {
+        for (std::size_t at = text.find(kUnit); at != std::string::npos; at = text.find(kUnit, at + 1)) {
+            text.replace(at + 1, kUnit.size() - 1, names_->money);
+        }
+    }
+    return text;
+}
+
+// ---- where everything is ----------------------------------------------------------------------------------------
+
+std::string EditorScreen::race_name(int race) const {
+    if (names_ == nullptr || race < 0 || static_cast<std::size_t>(race) >= kEditorRaces) {
+        return say({"by lot", "ausgelost"});
+    }
+    const std::string& name = names_->races[static_cast<std::size_t>(race)];
+    return name.empty() ? std::format("{}", race) : name;
+}
+
+std::vector<std::string> EditorScreen::rival_names() const {
+    std::vector<std::string> out;
+    for (const editor::Rival& r : plan().rivals) {
+        out.push_back(race_name(r.race));
+    }
+    return out;
+}
+
+const editor::Task* EditorScreen::chosen_task() const {
+    const auto found = std::ranges::find(plan().tasks, place_->task, &editor::Task::id);
+    return found != plan().tasks.end() ? &*found : nullptr;
+}
+
+std::vector<EditorScreen::Spot> EditorScreen::spots() const {
+    std::vector<Spot> out;
+    switch (place_->page) {
+        case EditorPage::name:
+            name_spots(out);
+            break;
+        case EditorPage::who:
+            who_spots(out);
+            break;
+        case EditorPage::galaxy:
+            galaxy_spots(out);
+            break;
+        case EditorPage::tasks:
+            task_spots(out);
+            break;
+        case EditorPage::words:
+            words_spots(out);
+            break;
+    }
+    status_spots(out);
+    const bool last = place_->page == EditorPage::words, first = place_->page == EditorPage::name;
+    out.push_back({.id = kBack,
+                   .rect = kFooter[0],
+                   .label = first ? say({"To the list", "Zur Liste"}) : say({"Back", "Zurück"})});
+    out.push_back({.id = kUndo,
+                   .rect = kFooter[1],
+                   .label = say({"Undo", "Rückgängig"}),
+                   .enabled = !work().undo_name().empty()});
+    out.push_back({.id = kPlay,
+                   .rect = kFooter[2],
+                   .label = say({"Play it", "Spielen"}),
+                   .enabled = work().advice().kind != editor::Advice::Kind::stop});
+    out.push_back({.id = kNext, .rect = kFooter[3], .label = last ? say({"Done", "Fertig"}) : say({"Next", "Weiter"})});
+    return out;
+}
+
+void EditorScreen::name_spots(std::vector<Spot>& out) const {
+    out.push_back({.id = kTitle, .kind = Spot::Kind::text, .rect = kTitleField});
+}
+
+void EditorScreen::who_spots(std::vector<Spot>& out) const {
+    const std::vector<editor::Rival>& rivals = plan().rivals;
+    const std::size_t seat = std::min(place_->seat, rivals.size());
+    for (std::size_t i = 0; i <= std::min(rivals.size() + 1, editor::kMostRivals); ++i) {
+        const bool there = i <= rivals.size();
+        const int race = i == 0 ? plan().race : there ? rivals[i - 1].race : -1;
+        out.push_back({.id = kSeat + static_cast<int>(i),
+                       .kind = Spot::Kind::lamp,
+                       .rect = seat_rect(i),
+                       .label = there ? race_name(race) : say({"add another one", "noch einer dazu"}),
+                       .on = there && i == seat});
+    }
+    const int own = seat == 0 ? plan().race : rivals[seat - 1].race;
+    for (int r = 0; r < static_cast<int>(kEditorRaces); ++r) {
+        const bool taken =
+            r != own && (r == plan().race || std::ranges::find(rivals, r, &editor::Rival::race) != rivals.end());
+        out.push_back({.id = kRace + r,
+                       .kind = Spot::Kind::lamp,
+                       .rect = race_rect(static_cast<std::size_t>(r)),
+                       .label = race_name(r),
+                       .on = r == own,
+                       .enabled = !taken});
+    }
+    if (seat == 0) {
+        return;
+    }
+    constexpr std::array<Bilingual, editor::kStrengths> kNames{
+        {{"weak", "schwach"}, {"equal", "gleich stark"}, {"strong", "stark"}}};
+    for (std::size_t s = 0; s < kNames.size(); ++s) {
+        out.push_back({.id = kStrength + static_cast<int>(s),
+                       .kind = Spot::Kind::lamp,
+                       .rect = strength_rect(s),
+                       .label = say(kNames[s]),
+                       .on = static_cast<std::size_t>(rivals[seat - 1].strength) == s});
+    }
+    out.push_back({.id = kRemoveRival,
+                   .rect = kRemoveRivalButton,
+                   .label = say({"Without him", "Ohne ihn"}),
+                   .enabled = rivals.size() > 1});
+}
+
+void EditorScreen::galaxy_spots(std::vector<Spot>& out) const {
+    constexpr std::array<Bilingual, 4> kNames{
+        {{"small", "klein"}, {"medium", "mittel"}, {"large", "groß"}, {"huge", "riesig"}}};
+    for (std::size_t s = 0; s < kNames.size(); ++s) {
+        out.push_back({.id = kSize + static_cast<int>(s),
+                       .kind = Spot::Kind::lamp,
+                       .rect = size_rect(s),
+                       .label = say(kNames[s]),
+                       .on = static_cast<std::size_t>(plan().size) == s});
+    }
+    out.push_back({.id = kNewGalaxy, .rect = kNewGalaxyButton, .label = say({"New galaxy", "Neue Galaxie"})});
+    out.push_back({.id = kGalaxyBefore,
+                   .rect = kGalaxyBeforeButton,
+                   .label = say({"The one before", "Die davor"}),
+                   .enabled = work().has_galaxy_before()});
+}
+
+// The goals as sentences: plain words and fields one after the other, broken at the right edge.
+EditorScreen::Sentences EditorScreen::sentences() const {
+    Sentences out;
+    const TextWidth width = editor_places::measure(art_ ? art_->metal.get() : nullptr);
+    const std::vector<std::string> rivals = rival_names();
+    constexpr std::int32_t kSpace = 4, kInField = 3;
+    std::int32_t y = kSentences.y;
+    for (const editor::Task& t : plan().tasks) {
+        std::int32_t x = kSentences.x;
+        const auto put = [&](std::int32_t w) {
+            if (x > kSentences.x && x + w > kSentences.x + kSentences.w) {
+                x = kSentences.x;
+                y += kSentencePitch;
+            }
+            const render::Point at{x, y};
+            x += w + kSpace;
+            return at;
+        };
+        for (editor::Piece& piece : editor::sentence_of(t, plan(), rivals, german())) {
+            piece.text = in_money_of_data(std::move(piece.text));
+            if (piece.field != FieldKind::none) {
+                const std::int32_t w = width(piece.text) + 2 * kInField;
+                const render::Point at = put(w);
+                out.fields.push_back({t.id, piece.field, {at.x, at.y - 2, w, kSentencePitch - 1}, piece.text});
+                continue;
+            }
+            if (piece.text.size() == 1) {  // a comma or a full stop stands close to what is before it
+                x -= kSpace - 1;
+                out.words.push_back({{x, y}, piece.text});
+                x += width(piece.text) + kSpace;
+                continue;
+            }
+            for (std::size_t from = 0; from < piece.text.size();) {
+                const std::size_t to = std::min(piece.text.find(' ', from), piece.text.size());
+                const std::string word = piece.text.substr(from, to - from);
+                const std::int32_t w = width(word);
+                out.words.push_back({put(w), word});
+                from = to + 1;
+            }
+        }
+        y += kSentencePitch + kSentenceGap;
+    }
+    out.bottom = y;
+    return out;
+}
+
+void EditorScreen::task_spots(std::vector<Spot>& out) const {
+    const Sentences all = sentences();
+    int task = -1, number = 0;
+    std::string last;
+    for (const Field& f : all.fields) {
+        if (task < 0 || f.task != last) {
+            last = f.task;
+            const auto at = std::ranges::find(plan().tasks, f.task, &editor::Task::id);
+            task = static_cast<int>(at - plan().tasks.begin());
+            number = 0;
+        }
+        out.push_back({.id = kFieldOfTask + 10 * task + number++,
+                       .kind = Spot::Kind::field,
+                       .rect = f.rect,
+                       .label = f.text,
+                       .on = f.task == place_->task && f.kind == place_->field});
+        if (out.back().on && f.kind == FieldKind::star) {  // Tab goes from the star to its name
+            out.push_back({.id = kStarName, .kind = Spot::Kind::text, .rect = kStarNameField});
+        }
+    }
+    if (const editor::Task* t = chosen_task()) {
+        if (place_->field != FieldKind::star && place_->field != FieldKind::none) {
+            const auto n = editor::number_of(*t, place_->field);
+            out.push_back({.id = kLess, .rect = kLessButton, .label = "-", .enabled = !n || n->value > n->least});
+            out.push_back({.id = kMore, .rect = kMoreButton, .label = "+", .enabled = !n || n->value < n->most});
+        }
+        out.push_back(
+            {.id = kRemoveTask, .rect = kRemoveTaskButton, .label = say({"Remove this goal", "Ziel entfernen"})});
+    }
+    out.push_back({.id = kMap, .kind = Spot::Kind::map, .rect = kTaskMap});
+    constexpr std::array<Bilingual, editor::kCards> kNames{{{"Hold", "Halten"},
+                                                            {"Settle", "Siedeln"},
+                                                            {"Destroy", "Vernichten"},
+                                                            {"Ally", "Vertrag"},
+                                                            {"Survive", "Ausharren"},
+                                                            {"Save", "Sparen"}}};
+    for (std::size_t c = 0; c < kNames.size(); ++c) {
+        out.push_back({.id = kCard + static_cast<int>(c),
+                       .rect = card_rect(c),
+                       .label = say(kNames[c]),
+                       .enabled = plan().tasks.size() < editor::kMostTasks});
+    }
+}
+
+void EditorScreen::words_spots(std::vector<Spot>& out) const {
+    constexpr std::array<Bilingual, 2> kNames{{{"At the start", "Am Anfang"}, {"After the victory", "Nach dem Sieg"}}};
+    for (std::size_t i = 0; i < kNames.size(); ++i) {
+        out.push_back({.id = kWhich + static_cast<int>(i),
+                       .kind = Spot::Kind::lamp,
+                       .rect = which_rect(i),
+                       .label = say(kNames[i]),
+                       .on = place_->after_victory == (i == 1)});
+    }
+    out.push_back({.id = kArea, .kind = Spot::Kind::area, .rect = kWordsField});
+    out.push_back({.id = kShow, .rect = kShowButton, .label = say({"Show it", "Zeigen"})});
+}
+
+// The buttons of the line at the bottom.
+void EditorScreen::status_spots(std::vector<Spot>& out) const {
+    if (work().lamp() == Lamp::outside) {
+        out.push_back({.id = kTakeIt, .rect = kTakeItButton, .label = say({"Take it", "Übernehmen"})});
+        out.push_back({.id = kRepair, .rect = kRepairButton, .label = say({"Keep mine", "Meine behalten"})});
+    } else if (note_.empty() && work().advice().repaired) {
+        const editor::Words& button = work().advice().button;
+        out.push_back({.id = kRepair, .rect = kRepairButton, .label = german() ? button.de : button.en});
+    }
+}
+
+std::string EditorScreen::status() const {
+    const auto words = [&](const editor::Words& w) { return german() ? w.de : w.en; };
+    if (work().lamp() == Lamp::outside) {
+        return say({"Another program has changed the files of this campaign.",
+                    "Ein anderes Programm hat die Dateien dieser Kampagne geändert."});
+    }
+    if (!note_.empty()) {
+        return note_;
+    }
+    return work().lamp() == Lamp::not_saved ? words(work().why()) : words(work().advice().text);
+}
+
+bool EditorScreen::takes_text() const noexcept {
+    const int f = place_->focus;
+    return f == kTitle || f == kArea || (f == kStarName && place_->field == FieldKind::star);
+}
+
+// ---- going round --------------------------------------------------------------------------------------------------
+
+void EditorScreen::go(EditorPage page) {
+    desk_->work->finish_typing();
+    place_->page = page;
+    first_line_ = 0;
+    digits_ = 0;
+    switch (page) {
+        case EditorPage::name:
+            put_focus(kTitle);
+            break;
+        case EditorPage::who:
+            place_->seat = std::min<std::size_t>(1, plan().rivals.size());
+            put_focus(kSeat + static_cast<int>(place_->seat));
+            break;
+        case EditorPage::galaxy:
+            put_focus(kNewGalaxy);
+            break;
+        case EditorPage::tasks:
+            if (chosen_task() == nullptr) {
+                place_->task = plan().tasks.empty() ? std::string{} : plan().tasks.front().id;
+                place_->field = FieldKind::none;
+            }
+            put_focus(plan().tasks.empty() ? kCard : kFieldOfTask);
+            break;
+        case EditorPage::words:
+            put_focus(kArea);
+            break;
+    }
+    OPENMOO2_LOG_DEBUG("ui", "campaign editor: page {}", static_cast<int>(page));
+}
+
+// The keys are at another spot. A field of a sentence is the chosen one with it; a text begins with everything marked
+// (a name) or with the cursor at its end.
+void EditorScreen::put_focus(int id) {
+    const int before = std::exchange(place_->focus, id);
+    focus_ticks_ = 0;
+    digits_ = 0;
+    if (before != id) {
+        desk_->work->finish_typing();
+    }
+    if (id >= kFieldOfTask) {
+        const Sentences all = sentences();
+        const std::vector<Spot> now = spots();
+        const auto spot = std::ranges::find(now, id, &Spot::id);
+        const auto field = std::ranges::find_if(all.fields, [&](const Field& f) {
+            return spot != now.end() && f.rect.x == spot->rect.x && f.rect.y == spot->rect.y;
+        });
+        if (field != all.fields.end()) {
+            place_->task = field->task;
+            place_->field = field->kind;
+        }
+        return;
+    }
+    if (before == id && takes_text()) {
+        return;
+    }
+    place_->edit = TextEdit{};
+    if (const auto t = typed(); t && id != kArea) {
+        place_->edit.put(t->text, 0, false);
+        place_->edit.put(t->text, t->text.size(), true);
+    }
+    if (id == kArea) {
+        show_cursor();
+    }
+    if (id == kMap) {
+        const editor::Task* t = chosen_task();
+        cursor_star_ = t != nullptr && t->card == Card::settle ? t->star : editor::home_of(work().galaxy(), 0);
+    }
+}
+
+void EditorScreen::step_focus(int by) {
+    const std::vector<Spot> all = spots();
+    const auto count = static_cast<int>(all.size());
+    int at = static_cast<int>(std::ranges::find(all, place_->focus, &Spot::id) - all.begin());
+    if (at == count) {
+        at = by > 0 ? -1 : 0;
+    }
+    for (int n = 0; n < count; ++n) {
+        at = (at + by + count) % count;
+        if (all[static_cast<std::size_t>(at)].enabled) {
+            put_focus(all[static_cast<std::size_t>(at)].id);
+            return;
+        }
+    }
+}
+
+// The nearest spot in the direction of an arrow; what lies beside the way counts three times.
+bool EditorScreen::move_focus(int right, int down) {
+    const std::vector<Spot> all = spots();
+    const auto from = std::ranges::find(all, place_->focus, &Spot::id);
+    if (from == all.end()) {
+        step_focus(1);
+        return true;
+    }
+    const render::Point a = middle(from->rect);
+    std::int32_t least = std::numeric_limits<std::int32_t>::max();
+    int best = 0;
+    for (const Spot& s : all) {
+        const render::Point b = middle(s.rect);
+        const std::int32_t along = (b.x - a.x) * right + (b.y - a.y) * down;
+        const std::int32_t beside = std::abs((b.x - a.x) * down) + std::abs((b.y - a.y) * right);
+        if (s.id != from->id && s.enabled && along > 2 && along + 3 * beside < least) {
+            least = along + 3 * beside;
+            best = s.id;
+        }
+    }
+    if (best != 0) {
+        put_focus(best);
+    }
+    return best != 0;
+}
+
+void EditorScreen::tell(std::string text) {
+    note_ = std::move(text);
+    note_ticks_ = note_.empty() ? 0 : kNoteTicks;
+}
+
+void EditorScreen::change(Bilingual step, editor::Plan to) {
+    tell({});
+    if (std::string fault = desk_->work->change(say(step), std::move(to)); !fault.empty()) {
+        tell(std::move(fault));
+    }
+}
+
+// ---- texts --------------------------------------------------------------------------------------------------------
+
+std::optional<EditorScreen::Typed> EditorScreen::typed() const {
+    using Text = editor::Work::Text;
+    if (place_->focus == kTitle) {
+        return Typed{Text::title, plan().title, kLongestTitle};
+    }
+    if (place_->focus == kArea) {
+        return place_->after_victory ? Typed{Text::end, plan().end, kLongestText}
+                                     : Typed{Text::begin, plan().begin, kLongestText};
+    }
+    const editor::Task* t = chosen_task();
+    if (place_->focus == kStarName && t != nullptr && t->card == Card::settle) {
+        return Typed{Text::place, t->name, campaign::kStarNameLetters};
+    }
+    return std::nullopt;
+}
+
+TextRule EditorScreen::rule(const Typed& typed) const {
+    TextRule out = own_text_rule(text_tools(), typed.most,
+                                 typed.what == editor::Work::Text::begin || typed.what == editor::Work::Text::end);
+    if (typed.what == editor::Work::Text::place) {  // counted in letters, and only what a star's name can hold
+        // The game's own box takes a letter while the text before it is at most this wide (app/campaign_game).
+        constexpr std::int32_t kWidest = 112;
+        out.room = [most = typed.most, width = measure(art_ ? art_->metal.get() : nullptr, TextLook{.font = 3})](
+                       const std::string& text, std::size_t, std::string_view sign) {
+            constexpr std::string_view kNot = "[]{}$#|";
+            return letters(text) + letters(sign) <= most && kNot.find(sign) == std::string_view::npos &&
+                   width(text) <= kWidest;
+        };
+    }
+    return out;
+}
+
+void EditorScreen::store(const Typed& t) {
+    tell({});  // what is wrong now is more important than what was said before
+    using Text = editor::Work::Text;
+    const Bilingual step = t.what == Text::title   ? Bilingual{"the name", "der Name"}
+                           : t.what == Text::place ? Bilingual{"the name of a star", "der Name eines Sterns"}
+                                                   : Bilingual{"the words", "der Text"};
+    const editor::Task* task = chosen_task();
+    if (std::string fault = desk_->work->type(t.what, say(step), t.text, task != nullptr ? task->place : std::string{});
+        !fault.empty()) {
+        tell(std::move(fault));
+    }
+}
+
+std::vector<TextLine> EditorScreen::area_lines() const {
+    return text_lines(place_->after_victory ? plan().end : plan().begin, kWordsField.w - 8,
+                      measure(art_ ? art_->metal.get() : nullptr, kWordsLook));
+}
+
+void EditorScreen::show_cursor() {
+    const std::string& text = place_->after_victory ? plan().end : plan().begin;
+    const std::vector<TextLine> all = area_lines();
+    const std::size_t at = line_of(all, place_->edit.cursor(text));
+    const std::size_t lowest = all.size() > kEditorLines ? all.size() - kEditorLines : 0;
+    first_line_ = std::min({first_line_, at, lowest});
+    if (at >= first_line_ + kEditorLines) {
+        first_line_ = at + 1 - kEditorLines;
+    }
+}
+
+std::size_t EditorScreen::area_place(render::Point at) const {
+    const std::string& text = place_->after_victory ? plan().end : plan().begin;
+    const std::vector<TextLine> all = area_lines();
+    const std::int64_t row = at.y < kWordsField.y ? -1 : (at.y - kWordsField.y) / kWordsPitch;
+    const std::int64_t line =
+        std::clamp<std::int64_t>(static_cast<std::int64_t>(first_line_) + row, 0, std::ssize(all) - 1);
+    const TextLine& on = all[static_cast<std::size_t>(line)];
+    const std::size_t place =
+        on.from + sign_at(std::string_view{text}.substr(on.from, on.to - on.from), at.x - kWordsField.x - 4,
+                          measure(art_ ? art_->metal.get() : nullptr, kWordsLook));
+    return std::min(place, last_place(text, on));
+}
+
+std::size_t EditorScreen::line_place(render::Point at) const {
+    const auto t = typed();
+    const render::Rect field = place_->focus == kTitle ? kTitleField : kStarNameField;
+    return t ? typed_line_at({{field.x + 4, field.y + 4}, field.w - 8}, t->text, place_->edit,
+                             measure(art_ ? art_->metal.get() : nullptr), at)
+             : 0;
+}
+
+// Keys inside a text; false = the key is not the text's.
+bool EditorScreen::text_key(const InputEvent& e) {
+    auto t = typed();
+    if (!t) {
+        return false;
+    }
+    const TextRule limits = rule(*t);
+    const bool area = place_->focus == kArea;
+    if (area && e.key == Key::enter) {
+        if (place_->edit.insert(t->text, "\n", limits)) {
+            store(*t);
+            show_cursor();
+        }
+        return true;
+    }
+    if (area && (e.key == Key::up || e.key == Key::down || ((e.key == Key::home || e.key == Key::end) && !e.ctrl))) {
+        const std::vector<TextLine> all = area_lines();
+        const std::size_t cursor = place_->edit.cursor(t->text);
+        const std::size_t at = line_of(all, cursor);
+        if (e.key == Key::home || e.key == Key::end) {
+            place_->edit.put(t->text, e.key == Key::home ? all[at].from : last_place(t->text, all[at]), e.shift);
+        } else if (e.key == Key::down ? at + 1 < all.size() : at > 0) {
+            const TextLine& to = all[e.key == Key::down ? at + 1 : at - 1];
+            const TextWidth width = measure(art_ ? art_->metal.get() : nullptr, kWordsLook);
+            const std::string_view text = t->text;
+            const std::int32_t x = width(text.substr(all[at].from, cursor - all[at].from));
+            place_->edit.put(
+                t->text,
+                std::min(to.from + sign_at(text.substr(to.from, to.to - to.from), x, width), last_place(text, to)),
+                e.shift);
+        }
+        show_cursor();
+        return true;
+    }
+    const TextEdit::Did did = place_->edit.key(t->text, e, limits, text_tools());
+    if (did == TextEdit::Did::changed) {
+        store(*t);
+    }
+    if (area && did != TextEdit::Did::nothing) {
+        show_cursor();
+    }
+    return did != TextEdit::Did::nothing;
+}
+
+// ---- goals --------------------------------------------------------------------------------------------------------
+
+void EditorScreen::set_field(const editor::Task& value, FieldKind field) {
+    tell({});
+    if (std::string fault = desk_->work->set_field(say({"a goal", "ein Ziel"}), value, field); !fault.empty()) {
+        tell(std::move(fault));
+    }
+}
+
+void EditorScreen::typed_digit(int digit) {
+    const editor::Task* t = chosen_task();
+    const auto number = t != nullptr ? editor::number_of(*t, place_->field) : std::nullopt;
+    if (!number) {
+        return;
+    }
+    const std::int64_t value = std::int64_t{digits_} * 10 + digit;
+    digits_ = static_cast<int>(std::min<std::int64_t>(value, number->most));
+    set_field(editor::with_number(*t, place_->field, digits_), place_->field);
+}
+
+// Left and Right change the field, digits write its number, Delete takes the goal away.
+bool EditorScreen::field_key(const InputEvent& e) {
+    const editor::Task* t = chosen_task();
+    if (place_->focus < kFieldOfTask || t == nullptr) {
+        return false;
+    }
+    if (e.key == Key::character && e.character >= '0' && e.character <= '9' && !e.ctrl) {
+        typed_digit(e.character - '0');
+        return true;
+    }
+    const bool minus = e.key == Key::character && e.character == '-',
+               plus = e.key == Key::character && e.character == '+';
+    if (e.key == Key::left || e.key == Key::right || minus || plus) {
+        digits_ = 0;
+        if (place_->field == FieldKind::star) {
+            return false;
+        }
+        set_field(editor::stepped(*t, place_->field, e.key == Key::left || minus ? -1 : 1, e.shift, plan()),
+                  place_->field);
+        return true;
+    }
+    if (e.key == Key::del) {
+        (void)press(kRemoveTask);
+        return true;
+    }
+    return false;
+}
+
+bool EditorScreen::map_key(const InputEvent& e) {
+    if (place_->focus != kMap) {
+        return false;
+    }
+    const int right = e.key == Key::right ? 1 : e.key == Key::left ? -1 : 0;
+    const int down = e.key == Key::down ? 1 : e.key == Key::up ? -1 : 0;
+    if (right != 0 || down != 0) {
+        cursor_star_ = editor::star_beside(work().galaxy(), cursor_star_, right, down);
+        return true;
+    }
+    if (e.key == Key::enter || e.key == Key::space) {
+        take_star(cursor_star_);
+        return true;
+    }
+    return false;
+}
+
+// A star is chosen: the place of the goal that is open, else the goal that has this star.
+void EditorScreen::take_star(int star) {
+    const editor::GalaxyFacts& galaxy = work().galaxy();
+    if (star < 0 || static_cast<std::size_t>(star) >= galaxy.stars.size()) {
+        return;
+    }
+    const auto there = std::ranges::find_if(
+        plan().tasks, [&](const editor::Task& t) { return t.card == Card::settle && t.star == star; });
+    const editor::Task* t = chosen_task();
+    if (there != plan().tasks.end()) {
+        place_->task = there->id;
+        place_->field = FieldKind::star;
+        return;
+    }
+    if (t == nullptr || t->card != Card::settle) {
+        tell(say({"A star is chosen for the goal SETTLE. Take that card first.",
+                  "Einen Stern braucht das Ziel SIEDELN. Nimm zuerst diese Karte."}));
+        return;
+    }
+    const editor::StarFact& fact = galaxy.stars[static_cast<std::size_t>(star)];
+    if (fact.home >= 0) {
+        tell(say({"Somebody lives there already. Choose another star.",
+                  "Dort wohnt schon jemand. Wähle einen anderen Stern."}));
+        return;
+    }
+    if (!fact.can_be_settled()) {
+        tell(say({"There is nothing to settle at this star. Choose another one.",
+                  "An diesem Stern gibt es nichts zu besiedeln. Wähle einen anderen."}));
+        return;
+    }
+    editor::Task moved = *t;
+    moved.star = star;
+    set_field(moved, FieldKind::star);
+    place_->field = FieldKind::star;
+}
+
+// ---- what a spot does -----------------------------------------------------------------------------------------------
+
+Transition EditorScreen::play() {
+    desk_->work->finish_typing();
+    if (work().advice().kind == editor::Advice::Kind::stop) {
+        tell({});
+        return Transition::stay();
+    }
+    (void)desk_->work->save_now();
+    return host_.play ? host_.play() : Transition::stay();
+}
+
+Transition EditorScreen::back() {
+    if (place_->page != EditorPage::name) {
+        go(static_cast<EditorPage>(static_cast<int>(place_->page) - 1));
+        return Transition::stay();
+    }
+    desk_->work->finish_typing();
+    if (!desk_->work->save_now() && !std::exchange(leave_anyway_, true)) {
+        tell(say({"Not saved yet. Once more leaves all the same, and the last changes are lost.",
+                  "Noch nicht gespeichert. Noch einmal verlässt den Editor trotzdem, die letzten Änderungen gehen "
+                  "verloren."}));
+        return Transition::stay();
+    }
+    return host_.leave ? host_.leave() : Transition::pop();
+}
+
+Transition EditorScreen::press(int id) {
+    editor::Work& desk = *desk_->work;
+    leave_anyway_ = leave_anyway_ && id == kBack;
+    if (id != kBack && id != kNext) {
+        tell({});
+    }
+    switch (id) {
+        case kBack:
+            return back();
+        case kUndo:
+            if (const std::string name = desk.undo_name(); desk.undo()) {
+                tell(std::format("{} {}", say({"Taken back:", "Zurückgenommen:"}), name));
+                place_->edit = TextEdit{};
+            }
+            return Transition::stay();
+        case kPlay:
+            return play();
+        case kNext:
+            if (place_->page == EditorPage::words) {
+                desk.finish_typing();
+                place_->page = EditorPage::name;  // as Escape on the first page: everything is saved
+                return back();
+            }
+            go(static_cast<EditorPage>(static_cast<int>(place_->page) + 1));
+            return Transition::stay();
+        case kTakeIt:
+            tell(desk.take_outside());
+            return Transition::stay();
+        case kRepair:
+            if (desk.lamp() == Lamp::outside) {
+                tell(desk.keep_mine());
+            } else if (const auto repaired = desk.advice().repaired) {
+                change({"a repair", "eine Reparatur"}, *repaired);
+            }
+            return Transition::stay();
+        case kNewGalaxy:
+            tell(desk.another_galaxy(say({"another galaxy", "eine andere Galaxie"}),
+                                     host_.new_seed ? host_.new_seed() : plan().seed + 1));
+            return Transition::stay();
+        case kGalaxyBefore:
+            tell(desk.galaxy_before(say({"the galaxy before", "die Galaxie davor"})));
+            return Transition::stay();
+        case kShow:
+            desk.finish_typing();
+            return host_.show_box ? host_.show_box(place_->after_victory ? say({"The end", "Das Ende"}) : plan().title,
+                                                   place_->after_victory ? plan().end : plan().begin)
+                                  : Transition::stay();
+        case kWhich:
+        case kWhich + 1:
+            desk.finish_typing();
+            place_->after_victory = id != kWhich;
+            first_line_ = 0;
+            return Transition::stay();
+        case kLess:
+        case kMore:
+            if (const editor::Task* t = chosen_task()) {
+                set_field(editor::stepped(*t, place_->field, id == kLess ? -1 : 1, false, plan()), place_->field);
+            }
+            return Transition::stay();
+        case kRemoveTask: {
+            editor::Plan to = plan();
+            const auto at = std::ranges::find(to.tasks, place_->task, &editor::Task::id);
+            if (at == to.tasks.end()) {
+                return Transition::stay();
+            }
+            const auto next = to.tasks.erase(at);
+            const std::string beside = to.tasks.empty()         ? std::string{}
+                                       : next == to.tasks.end() ? to.tasks.back().id
+                                                                : next->id;
+            change({"a goal removed", "ein Ziel entfernt"}, to);
+            place_->task = beside;
+            place_->field = FieldKind::none;
+            put_focus(kCard);
+            return Transition::stay();
+        }
+        case kRemoveRival: {
+            editor::Plan to = plan();
+            if (to.rivals.size() > 1 && place_->seat >= 1 && place_->seat <= to.rivals.size()) {
+                to.rivals.erase(to.rivals.begin() + static_cast<std::ptrdiff_t>(place_->seat - 1));
+                place_->seat = std::min(place_->seat, to.rivals.size());
+                change({"one opponent less", "ein Gegner weniger"}, std::move(to));
+                put_focus(kSeat + static_cast<int>(place_->seat));
+            }
+            return Transition::stay();
+        }
+        default:
+            break;
+    }
+    if (id >= kSeat && id <= kSeat + static_cast<int>(editor::kMostRivals)) {
+        const auto seat = static_cast<std::size_t>(id - kSeat);
+        if (seat == plan().rivals.size() + 1) {  // a new one, with a race that is still free
+            editor::Plan to = plan();
+            std::vector<std::string> ids;
+            std::vector<int> races{to.race};
+            for (const editor::Rival& r : to.rivals) {
+                ids.push_back(r.id);
+                races.push_back(r.race);
+            }
+            int race = 0;
+            while (std::ranges::find(races, race) != races.end()) {
+                ++race;
+            }
+            to.rivals.push_back({.id = editor::free_id("rival", ids), .race = race});
+            change({"one opponent more", "ein Gegner mehr"}, std::move(to));
+        }
+        place_->seat = std::min(seat, plan().rivals.size());
+    } else if (id >= kRace && id < kRace + static_cast<int>(kEditorRaces)) {
+        editor::Plan to = plan();
+        (place_->seat == 0 ? to.race : to.rivals[std::min(place_->seat, to.rivals.size()) - 1].race) = id - kRace;
+        change({"another people", "ein anderes Volk"}, std::move(to));
+    } else if (id >= kStrength && id < kStrength + static_cast<int>(editor::kStrengths) && place_->seat > 0) {
+        editor::Plan to = plan();
+        to.rivals[std::min(place_->seat, to.rivals.size()) - 1].strength = static_cast<Strength>(id - kStrength);
+        change({"the strength of an opponent", "die Stärke eines Gegners"}, std::move(to));
+    } else if (id >= kSize && id < kSize + 4) {
+        editor::Plan to = plan();
+        to.size = id - kSize;
+        change({"the size of the galaxy", "die Größe der Galaxie"}, std::move(to));
+    } else if (id >= kCard && id < kCard + static_cast<int>(editor::kCards)) {
+        const auto task = editor::new_task(static_cast<Card>(id - kCard), plan(), work().galaxy(), german());
+        if (!task) {
+            tell(say({"There is no free star left for that.", "Dafür ist kein Stern mehr frei."}));
+            return Transition::stay();
+        }
+        editor::Plan to = plan();
+        to.tasks.push_back(*task);
+        change({"a new goal", "ein neues Ziel"}, std::move(to));
+        place_->task = task->id;
+        place_->field = task->card == Card::settle ? FieldKind::star : FieldKind::none;
+    }
+    return Transition::stay();
+}
+
+// ---- input --------------------------------------------------------------------------------------------------------
+
+Transition EditorScreen::key(const InputEvent& e) {
+    keys_ = true;
+    const bool letter = e.key == Key::character && e.ctrl && !e.alt;
+    if (letter && (e.character == 'z' || e.character == 'y')) {
+        const bool again = e.character == 'y' || e.shift;
+        if (!again) {
+            return press(kUndo);
+        }
+        if (const std::string name = desk_->work->redo_name(); desk_->work->redo()) {
+            tell(std::format("{} {}", say({"Done again:", "Wiederholt:"}), name));
+            place_->edit = TextEdit{};
+        }
+        return Transition::stay();
+    }
+    switch (e.key) {
+        case Key::escape:
+            return back();
+        case Key::tab:
+            step_focus(e.shift ? -1 : 1);
+            return Transition::stay();
+        case Key::page_up:
+            return place_->page == EditorPage::name ? Transition::stay() : press(kBack);
+        case Key::page_down:
+            return place_->page == EditorPage::words ? Transition::stay() : press(kNext);
+        default:
+            break;
+    }
+    if (takes_text()) {
+        if (e.key == Key::enter && place_->focus == kTitle) {
+            return press(kNext);
+        }
+        if (e.key == Key::enter && place_->focus == kStarName) {
+            step_focus(1);
+            return Transition::stay();
+        }
+        if (text_key(e) || (e.key != Key::up && e.key != Key::down)) {
+            return Transition::stay();
+        }
+    }
+    if (map_key(e) || field_key(e)) {
+        return Transition::stay();
+    }
+    switch (e.key) {
+        case Key::left:
+        case Key::right:
+            (void)move_focus(e.key == Key::right ? 1 : -1, 0);
+            break;
+        case Key::up:
+        case Key::down:
+            (void)move_focus(0, e.key == Key::down ? 1 : -1);
+            break;
+        case Key::enter:
+        case Key::space: {
+            const std::vector<Spot> all = spots();
+            const auto at = std::ranges::find(all, place_->focus, &Spot::id);
+            if (at == all.end() || !at->enabled) {
+                return Transition::stay();
+            }
+            if (at->kind == Spot::Kind::field) {  // to its text, its star or its number
+                if (place_->field == FieldKind::star) {
+                    put_focus(kStarName);
+                } else if (const editor::Task* t = chosen_task();
+                           t != nullptr && editor::number_of(*t, place_->field)) {
+                    put_focus(kMore);
+                } else if (t != nullptr) {
+                    set_field(editor::stepped(*t, place_->field, 1, false, plan()), place_->field);
+                }
+                return Transition::stay();
+            }
+            Transition next = press(at->id);
+            // What a press has taken away cannot hold the keys.
+            const std::vector<Spot> now = spots();
+            const auto still = std::ranges::find(now, place_->focus, &Spot::id);
+            if (still == now.end() || !still->enabled) {
+                step_focus(1);
+            }
+            return next;
+        }
+        default:
+            break;
+    }
+    return Transition::stay();
+}
+
+Transition EditorScreen::handle(const InputEvent& e) {
+    if (e.type == InputEvent::Type::key_down) {
+        return key(e);
+    }
+    if (e.type == InputEvent::Type::mouse_move) {
+        keys_ = false;
+        const auto star =
+            place_->page == EditorPage::tasks ? star_map_under(work().galaxy(), kTaskMap, e.pos) : std::nullopt;
+        seen_star_ = star.value_or(-1);
+    }
+    // A text that is being marked, then the button that is held.
+    if (const auto t = typed()) {
+        const bool area = place_->focus == kArea;
+        const render::Rect field = area ? kWordsField : place_->focus == kTitle ? kTitleField : kStarNameField;
+        if (place_->edit.mouse(e, field, t->text,
+                               [&](render::Point at) { return area ? area_place(at) : line_place(at); })) {
+            if (area) {
+                show_cursor();
+            }
+            return Transition::stay();
+        }
+    }
+    const std::vector<Spot> all = spots();
+    const auto under = std::ranges::find_if(all, [&](const Spot& s) { return s.rect.contains(e.pos); });
+    if (held_) {
+        if (e.type == InputEvent::Type::mouse_move) {
+            inside_ = under != all.end() && under->id == *held_;
+        } else if (e.type == InputEvent::Type::mouse_up && e.button == MouseButton::left) {
+            const int id = *std::exchange(held_, std::nullopt);
+            inside_ = false;
+            if (under != all.end() && under->id == id && under->enabled) {
+                return press(id);
+            }
+        }
+        return Transition::stay();
+    }
+    if (e.type == InputEvent::Type::mouse_wheel && place_->page == EditorPage::words) {
+        const std::size_t count = area_lines().size();
+        const std::int64_t lowest = count > kEditorLines ? static_cast<std::int64_t>(count - kEditorLines) : 0;
+        first_line_ = static_cast<std::size_t>(
+            std::clamp<std::int64_t>(static_cast<std::int64_t>(first_line_) - e.wheel, 0, lowest));
+        return Transition::stay();
+    }
+    if (e.type != InputEvent::Type::mouse_down) {
+        return Transition::stay();
+    }
+    keys_ = false;
+    if (e.button == MouseButton::right) {  // an explanation, and beside everything one page back
+        if (const auto help = under != all.end() ? help_of(under->id) : std::nullopt;
+            help && art_ && art_->metal && art_->metal->help) {
+            return Transition::push(std::make_unique<HelpBoxScreen>(art_->metal->help, help->first, help->second));
+        }
+        return under == all.end() ? back() : Transition::stay();
+    }
+    if (e.button != MouseButton::left || under == all.end() || !under->enabled) {
+        return Transition::stay();
+    }
+    switch (under->kind) {
+        case Spot::Kind::button:
+            held_ = under->id;
+            inside_ = true;
+            return Transition::stay();
+        case Spot::Kind::text:
+        case Spot::Kind::area: {
+            put_focus(under->id);
+            if (const auto t = typed()) {
+                (void)place_->edit.mouse(e, under->rect, t->text, [&](render::Point at) {
+                    return place_->focus == kArea ? area_place(at) : line_place(at);
+                });
+            }
+            return Transition::stay();
+        }
+        case Spot::Kind::map:
+            put_focus(kMap);
+            if (const auto star = star_map_under(work().galaxy(), kTaskMap, e.pos)) {
+                cursor_star_ = *star;
+                take_star(*star);
+            }
+            return Transition::stay();
+        case Spot::Kind::field: {
+            const bool again = under->on;
+            put_focus(under->id);
+            // A second click on a field with a few values takes the next one; a number has its buttons.
+            const editor::Task* t = chosen_task();
+            const bool few = place_->field == FieldKind::must || place_->field == FieldKind::rival ||
+                             place_->field == FieldKind::treaty;
+            if (t != nullptr && few && again) {
+                set_field(editor::stepped(*t, place_->field, 1, false, plan()), place_->field);
+            }
+            return Transition::stay();
+        }
+        case Spot::Kind::lamp: {
+            const int id = under->id;
+            put_focus(id);
+            return press(id);
+        }
+    }
+    return Transition::stay();
+}
+
+Transition EditorScreen::tick() {
+    ++ticks_;
+    ++focus_ticks_;
+    if (note_ticks_ > 0 && --note_ticks_ == 0) {
+        note_.clear();
+    }
+    desk_->work->tick(1000 / ScreenStack::kTicksPerSecond);
+    if (ticks_ % static_cast<std::uint32_t>(kLookOutsideTicks) == 0) {
+        desk_->work->look_outside();
+    }
+    return Transition::stay();
+}
+
+ClickSound EditorScreen::click_sound(render::Point at) const {
+    const std::vector<Spot> all = spots();
+    const auto under = std::ranges::find_if(all, [&](const Spot& s) { return s.rect.contains(at); });
+    return under == all.end() || !under->enabled ? ClickSound::none
+           : under->kind == Spot::Kind::button   ? ClickSound::button
+                                                 : ClickSound::field;
+}
+
+bool EditorScreen::drag_from(render::Point press) const {
+    const std::vector<Spot> all = spots();
+    return std::ranges::any_of(all, [&](const Spot& s) {
+        return (s.kind == Spot::Kind::text || s.kind == Spot::Kind::area) && s.rect.contains(press);
+    });
+}
+
+void EditorScreen::other_opens() {
+    place_->edit.end_drag();
+    held_.reset();
+    inside_ = false;
+}
+
+// ---- explanations ---------------------------------------------------------------------------------------------------
+
+std::optional<std::pair<std::string, std::string>> EditorScreen::help_of(int id) const {
+    struct Help {
+        int from, to;
+        Bilingual title, text;
+    };
+    constexpr std::array kHelp{
+        Help{kStrength,
+             kStrength + 2,
+             {"How strong?", "Wie stark?"},
+             {"Weak: this opponent begins without ships and settles later. Equal: as in every new game. Strong: it "
+              "has 300 BC and a colony ship more.",
+              "Schwach: Dieser Gegner beginnt ohne Schiffe und siedelt später. Gleich stark: wie in jedem neuen "
+              "Spiel. Stark: Er hat 300 BC und ein Kolonieschiff mehr."}},
+        Help{kSeat,
+             kSeat + 3,
+             {"Who plays?", "Wer spielt?"},
+             {"You choose the people of the player and one to three opponents. Each people can be there once.",
+              "Du wählst das Volk des Spielers und einen bis drei Gegner. Jedes Volk kann nur einmal dabei sein."}},
+        Help{kNewGalaxy,
+             kGalaxyBefore,
+             {"Another galaxy", "Eine andere Galaxie"},
+             {"Every galaxy is a new one. The player finds exactly the one you see here. Goals and numbers follow it, "
+              "as long as you have not changed them.",
+              "Jede Galaxie ist neu. Der Spieler findet genau die, die du hier siehst. Ziele und Zahlen folgen ihr, "
+              "solange du sie nicht geändert hast."}},
+        Help{kSize,
+             kSize + 3,
+             {"Size", "Größe"},
+             {"A small galaxy is played in an evening, a huge one takes many.",
+              "Eine kleine Galaxie ist an einem Abend gespielt, eine riesige braucht viele."}},
+        Help{kCard,
+             kCard,
+             {"Hold", "Halten"},
+             {"The player needs so many star systems, and has to keep them for some turns.",
+              "Der Spieler braucht so viele Sternsysteme und muss sie einige Spielzüge lang behalten."}},
+        Help{kCard + 1,
+             kCard + 1,
+             {"Settle", "Siedeln"},
+             {"The player needs a colony or an outpost at a star that you choose on the map and give a name.",
+              "Der Spieler braucht eine Kolonie oder einen Außenposten an einem Stern, den du auf der Karte aussuchst "
+              "und benennst."}},
+        Help{kCard + 2,
+             kCard + 2,
+             {"Destroy", "Vernichten"},
+             {"An opponent must be gone from the galaxy.", "Ein Gegner muss aus der Galaxie verschwunden sein."}},
+        Help{kCard + 3,
+             kCard + 3,
+             {"Treaty", "Vertrag"},
+             {"The player needs a treaty with an opponent: an alliance, peace, trade or research.",
+              "Der Spieler braucht einen Vertrag mit einem Gegner: Bündnis, Nichtangriff, Handel oder Forschung."}},
+        Help{kCard + 4,
+             kCard + 4,
+             {"Survive", "Ausharren"},
+             {"The player's empire must still be there after so many turns.",
+              "Das Reich des Spielers muss nach so vielen Spielzügen noch bestehen."}},
+        Help{kCard + 5,
+             kCard + 5,
+             {"Save", "Sparen"},
+             {"The player needs so much money in the treasury at the same time.",
+              "Der Spieler braucht so viel Geld auf einmal in der Schatzkammer."}},
+        Help{
+            kFieldOfTask,
+            kFieldOfTask + 99,
+            {"A goal", "Ein Ziel"},
+            {"The bright words can be changed: click one, then use - and +, or type a number. Without a limit the goal "
+             "can be reached at any time.",
+             "Die hellen Wörter lassen sich ändern: Klicke eines an, dann nimm - und + oder tippe eine Zahl. Ohne "
+             "Grenze lässt sich das Ziel jederzeit erreichen."}},
+        Help{kUndo,
+             kUndo,
+             {"Undo", "Rückgängig"},
+             {"Takes back what you did last, step by step, up to a thousand times. Ctrl + Z does the same, Ctrl + Y "
+              "does "
+              "it again.",
+              "Nimmt zurück, was du zuletzt getan hast, Schritt für Schritt, bis zu tausendmal. Strg + Z tut dasselbe, "
+              "Strg + Y macht es wieder."}},
+        Help{
+            kPlay,
+            kPlay,
+            {"Play it", "Spielen"},
+            {"Starts your campaign as it is now. A bar over the map leads back here. Nothing of it is saved, and there "
+             "are no points.",
+             "Startet deine Kampagne, wie sie jetzt ist. Eine Leiste über der Karte führt hierher zurück. Davon wird "
+             "nichts gespeichert, und es gibt keine Punkte."}},
+        Help{kArea,
+             kArea,
+             {"The words", "Der Text"},
+             {"As long as you change nothing, the program writes this text from your goals. An empty text gets it "
+              "back.",
+              "Solange du nichts änderst, schreibt das Programm diesen Text nach deinen Zielen. Ein leerer Text "
+              "bekommt ihn wieder."}},
+    };
+    const auto found = std::ranges::find_if(kHelp, [id](const Help& h) { return id >= h.from && id <= h.to; });
+    if (found == kHelp.end()) {
+        return std::nullopt;
+    }
+    return std::pair{say(found->title), say(found->text)};
+}
+
+}  // namespace openmoo2::ui

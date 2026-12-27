@@ -410,10 +410,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
     actions.quit = [&options, &session] {
         // A campaign that keeps nothing ends in the main menu (S78).
         if (campaign_forbids_saving(session) && session.main_menu) {
-            return question(session, campaign_leave_text(session), [&session] {
-                session.campaign.reset();
-                return session.main_menu();
-            });
+            return question(session, campaign_leave_text(session),
+                            [&session] { return leave_running_campaign(session); });
         }
         return question(session, h_text(session, kHLeave),
                         [&options, &session] { return leave_program(options, session); });

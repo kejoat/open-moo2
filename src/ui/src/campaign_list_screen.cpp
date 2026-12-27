@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/tutorial_marks.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -54,7 +55,12 @@ render::Rect campaign_level_rect(std::size_t level) noexcept {
 }
 
 render::Rect campaign_button_rect(std::size_t index) noexcept {
-    return kCampaignPanel.button(index == 0 ? 160 : 340, 144);
+    struct Place {
+        std::int32_t centre, width;
+    };
+    constexpr std::array<Place, 4> kPlaces{{{72, 100}, {443, 100}, {317, 132}, {186, 108}}};
+    const Place& p = kPlaces[std::min<std::size_t>(index, kPlaces.size() - 1)];
+    return kCampaignPanel.button(p.centre, p.width);
 }
 
 CampaignListScreen::CampaignListScreen(std::shared_ptr<const MetalArt> art, std::vector<CampaignRow> rows,
@@ -77,10 +83,24 @@ CampaignListScreen::CampaignListScreen(std::shared_ptr<const MetalArt> art, std:
     OPENMOO2_LOG_DEBUG("ui", "campaign list: opened with {} campaigns", rows_.size());
 }
 
+void CampaignListScreen::offer_editor(Editor editor) {
+    editor_ = std::move(editor);
+    buttons_ =
+        ButtonRow({campaign_button_rect(0), campaign_button_rect(1), campaign_button_rect(2), campaign_button_rect(3)});
+    buttons_.enable(0, chosen_ && rows_[*chosen_].playable);
+    buttons_.enable(3, chosen_ && rows_[*chosen_].own);
+}
+
 void CampaignListScreen::choose(std::size_t row) {
     chosen_ = row;
     scroller_.show(row);
     buttons_.enable(0, rows_[row].playable);
+    if (buttons_.count() > 3) {
+        buttons_.enable(3, rows_[row].own);
+    }
+    if (tab_button_ && !buttons_.enabled(*tab_button_)) {
+        tab_button_.reset();
+    }
     // A level this campaign does not have gives way to the next one it has.
     for (std::size_t n = 0; n < kCampaignLevels && !level_open(level_); ++n) {
         level_ = (level_ + 1) % kCampaignLevels;
@@ -105,6 +125,24 @@ Transition CampaignListScreen::start() const {
     return start_(*chosen_, level_);
 }
 
+Transition CampaignListScreen::press(std::size_t button) const {
+    switch (button) {
+        case 0:
+            return start();
+        case 2:
+            return editor_.make ? editor_.make() : Transition::stay();
+        case 3:
+            return editor_.change && chosen_ && rows_[*chosen_].own ? editor_.change(*chosen_) : Transition::stay();
+        default:
+            return Transition::pop();
+    }
+}
+
+Transition CampaignListScreen::tick() {
+    ++ticks_;
+    return Transition::stay();
+}
+
 std::optional<std::size_t> CampaignListScreen::row_at(render::Point at) const noexcept {
     for (std::size_t v = 0; v < kCampaignRowsVisible; ++v) {
         const std::size_t i = scroller_.first() + v;
@@ -115,13 +153,29 @@ std::optional<std::size_t> CampaignListScreen::row_at(render::Point at) const no
     return std::nullopt;
 }
 
-// Keys: arrows choose, 1 to 3 the difficulty, Enter starts, Escape goes back.
+// Keys: arrows choose, 1 to 3 the difficulty, Enter starts, Escape goes back. Tab goes round the buttons, and Enter
+// presses the one it is at.
 Transition CampaignListScreen::key(const InputEvent& e) {
     switch (e.key) {
         case Key::escape:
             return Transition::pop();
         case Key::enter:
-            return start();
+            return press(tab_button_.value_or(0));
+        case Key::tab: {
+            // In the order they stand in: start, change, make, back.
+            constexpr std::array<std::size_t, 4> kOrder{0, 3, 2, 1};
+            const std::size_t count = kOrder.size();
+            auto at = static_cast<std::size_t>(std::ranges::find(kOrder, tab_button_.value_or(e.shift ? 0 : 1)) -
+                                               kOrder.begin());
+            for (std::size_t n = 0; n < count; ++n) {
+                at = (at + (e.shift ? count - 1 : std::size_t{1})) % count;
+                if (kOrder[at] < buttons_.count() && buttons_.enabled(kOrder[at])) {
+                    tab_button_ = kOrder[at];
+                    break;
+                }
+            }
+            return Transition::stay();
+        }
         case Key::up:
             if (chosen_ && *chosen_ > 0) {
                 choose(*chosen_ - 1);
@@ -149,7 +203,7 @@ Transition CampaignListScreen::handle(const InputEvent& e) {
     }
     const bool button_held = buttons_.active();
     if (const auto clicked = buttons_.handle(e)) {
-        return *clicked == 0 ? start() : Transition::pop();
+        return press(*clicked);
     }
     if (button_held || buttons_.active() || scroller_.handle(e)) {
         return Transition::stay();
@@ -241,11 +295,15 @@ void CampaignListScreen::draw(Surface& surface) {
         painter.text(l == level_ ? kLabel : kDim, {r.x + kLevelText, r.y + kTextDown}, kLevelNames[l].in(language_));
     }
 
-    constexpr std::array<Bilingual, 2> kButtons{{{"Start", "Starten"}, {"Back", "Zurück"}}};
-    for (std::size_t i = 0; i < kButtons.size(); ++i) {
+    constexpr std::array<Bilingual, 4> kButtons{
+        {{"Start", "Starten"}, {"Back", "Zurück"}, {"Make your own", "Selbst bauen"}, {"Change", "Ändern"}}};
+    for (std::size_t i = 0; i < buttons_.count(); ++i) {
         draw_socket(painter, art, buttons_.rect(i));
         draw_button(painter, art.button, buttons_.rect(i), kButtons[i].in(language_), buttons_.held() == i,
                     buttons_.enabled(i));
+        if (tab_button_ == i) {  // Tab is here: the button gets brighter and darker
+            draw_tutorial_mark(painter, nullptr, {.kind = TutorialMarkKind::button, .place = buttons_.rect(i)}, ticks_);
+        }
     }
 }
 

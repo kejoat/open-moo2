@@ -148,6 +148,9 @@ openmoo2_add_module(ui
         src/rules_change_screen.cpp
         src/screen_stack.cpp
         src/campaign_list_screen.cpp
+        src/editor_draw.cpp
+        src/editor_screen.cpp
+        src/star_map.cpp
         src/message_log_screen.cpp
         src/run_status_screen.cpp
         src/page_buttons.cpp
@@ -178,4 +181,4 @@ openmoo2_add_module(ui
         src/wide_races.cpp
         src/wide_scenes.cpp
         src/wide_tactical.cpp
-    DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::render openmoo2::audio)
+    DEPS openmoo2::core openmoo2::formats openmoo2::sim openmoo2::content openmoo2::editor openmoo2::render openmoo2::audio)
