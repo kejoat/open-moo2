@@ -9,6 +9,7 @@
 #include <fstream>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
@@ -16,6 +17,7 @@
 #include "../ui/wait_battle.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/turn_record.hpp"
+#include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
@@ -508,4 +510,65 @@ TEST_CASE("app: the tip of a battle comes once and is not closed by the key that
         CHECK_FALSE(f.tip_open());
         CHECK(f.told == 0);
     }
+}
+
+TEST_CASE("app: Shift + Tab begins with the first fleet again after another game is loaded (#1452)",
+          "[app][comforts][saves]") {
+    Game g;
+    setup(g, "openmoo2-jump-other-game");
+    g.session.game_mode = save::SidecarMode::modern;
+    g.session.program_mode = save::SidecarMode::modern;
+    ComfortSettings settings;
+    settings.comforts = ComfortFeatures{};
+    std::vector<std::uint16_t> opened;  // the stars whose fleets the key opened
+    ui::ScreenStack stack;
+    app::Comforts comforts(g.options, g.session, stack, settings);
+    // The map as the program opens it, with three fleets of the player, and one tick of the clock.
+    const auto show = [&](std::unique_ptr<ui::Screen> screen) {
+        auto* map = dynamic_cast<ui::GalaxyMapScreen*>(screen.get());
+        REQUIRE(map != nullptr);
+        sim::GalaxyView view = map->view();
+        REQUIRE(view.stars.size() > 5);
+        view.fleets.clear();
+        for (const std::uint16_t star : {std::uint16_t{1}, std::uint16_t{3}, std::uint16_t{5}}) {
+            sim::FleetSight f{};
+            f.owner = static_cast<std::uint8_t>(g.session.viewer);
+            f.spot = sim::FleetSpot::star_primary;
+            f.star = star;
+            view.fleets.push_back(f);
+        }
+        map->set_view(std::move(view));
+        map->set_fleet_handler([&opened](ui::GalaxyMapScreen& self, std::size_t icon, render::Point /*anchor*/) {
+            opened.push_back(self.view().fleets[icon].star);
+            return ui::Transition::stay();
+        });
+        stack.reset(std::move(screen));
+        comforts.tick();
+    };
+    const auto shift_tab = [&comforts] {
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::key_down;
+        e.key = ui::Key::tab;
+        e.shift = true;
+        CHECK(comforts.key(e));
+    };
+    const auto load = [&] {
+        auto map = app::load_into_session(g.options, g.session, content::from_utf8(g.options.load));
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map.has_value());
+        return std::move(*map);
+    };
+    show(load());
+    shift_tab();
+    shift_tab();
+    CHECK(opened == std::vector<std::uint16_t>{1, 3});
+    // An order is no other game: the key goes on.
+    g.session.save = std::make_shared<const save::SaveFile>(*g.session.save);
+    comforts.tick();
+    shift_tab();
+    CHECK(opened == std::vector<std::uint16_t>{1, 3, 5});
+    shift_tab();
+    show(load());
+    shift_tab();
+    CHECK(opened == std::vector<std::uint16_t>{1, 3, 5, 1, 1});
 }
