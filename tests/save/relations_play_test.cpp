@@ -528,9 +528,9 @@ TEST_CASE("relations: such games find what 1.31 lets happen (#1714, #1715, #1718
             Play play(plan, rules_of(false));
             play.run();
             for (const std::string& f : play.faults()) {
-                goods += tells(f, "out of nothing") || tells(f, "does not know") ? 1 : 0;
-                war += tells(f, "in a war") || tells(f, "does not fit") ? 1 : 0;
-                counters += tells(f, "protection") || tells(f, "opinion") ? 1 : 0;
+                goods += tells(f, "out of nothing") || tells(f, "does not know") ? std::size_t{1} : std::size_t{0};
+                war += tells(f, "in a war") || tells(f, "does not fit") ? std::size_t{1} : std::size_t{0};
+                counters += tells(f, "protection") || tells(f, "opinion") ? std::size_t{1} : std::size_t{0};
                 // Both sides of a pair agree in the original, too.
                 CHECK_FALSE(tells(f, ": treaty"));
             }
