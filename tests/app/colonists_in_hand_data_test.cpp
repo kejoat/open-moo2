@@ -216,8 +216,8 @@ int last_number(const std::string& text) {
 std::shared_ptr<const ui::ColonyScreenArt> colony_art(Game& game) {
     const auto view = save::to_colony_view(*game.session.save, game.home, 0);
     REQUIRE(view);
-    const auto panel =
-        save::to_colony_panel_view(*game.session.save, app::play_rules(game.session)->economy, game.home, 0);
+    const auto panel = save::to_colony_panel_view(*game.session.save, app::play_rules(game.session)->economy, game.home,
+                                                  0, "test", {});
     REQUIRE(panel);
     auto art = ui::load_colony_screen_art(*game.session.assets, *view, &*panel);
     INFO((art ? std::string{} : art.error()));

@@ -17,6 +17,8 @@
 #include "codec.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/colony_state.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/sim/colony_view.hpp"
 
 namespace openmoo2::save {
@@ -57,21 +59,61 @@ bool fits(const SaveFile& save, const Ship& ship) {
     return star >= 0 && star < int{save.star_count} + (ship.mode == 0 ? 0 : 1);
 }
 
-// What the window of a star tells of a colony.
-ColonyBefore sight_of(const SaveFile& save, std::size_t slot) {
-    const Colony& colony = save.colonies[slot];
-    ColonyBefore out{.slot = static_cast<std::uint16_t>(slot), .population = colony.raw[kColonyPopulationOffset]};
-    for (std::size_t n = 0; n < sim::kSpecialBuildingOrder.size(); ++n) {
-        if (colony.raw[kColonyBuildingFlagsOffset + sim::kSpecialBuildingOrder[n]] != 0) {
-            out.buildings = static_cast<std::uint8_t>(out.buildings | (1U << n));
-        }
+constexpr std::size_t kMostPeople = 42;  // places of a colony's list
+constexpr unsigned kRaceBits = 0xF;      // of an inhabitant's word
+
+std::uint32_t word_of(const Colony& colony, std::size_t place) {
+    const std::size_t at = kColonyPopOffset + 4 * place;
+    std::uint32_t out = 0;
+    for (std::size_t i = 0; i < 4; ++i) {
+        out |= std::uint32_t{colony.raw[at + i]} << (8 * i);
     }
     return out;
 }
 
+// What others can see of a colony or have worked out from it.
+ColonyBefore sight_of(const SaveFile& save, std::size_t slot) {
+    const Colony& colony = save.colonies[slot];
+    ColonyBefore out{.slot = static_cast<std::uint16_t>(slot)};
+    const std::size_t people = std::min<std::size_t>(colony.raw[kColonyPopulationOffset], kMostPeople);
+    for (std::size_t k = 0; k < people; ++k) {
+        out.people.push_back(word_of(colony, k));
+    }
+    for (std::size_t id = 0; id < sim::kBuildingFlagCount; ++id) {
+        out.buildings |= std::uint64_t{colony.raw[kColonyBuildingFlagsOffset + id] != 0 ? 1U : 0U} << id;
+    }
+    return out;
+}
+
+// The races in the list; their jobs are nobody else's business and nobody sees them.
+unsigned races_in(const ColonyBefore& c) {
+    unsigned out = 0;
+    for (const std::uint32_t word : c.people) {
+        out |= 1U << (word & kRaceBits);
+    }
+    return out;
+}
+
+// Puts the people and the buildings of a note into the record of the colony.
+void put_back(Colony& colony, const ColonyBefore& was) {
+    Bytes record = detail::encode_record(colony);
+    record[kColonyPopulationOffset] = static_cast<std::uint8_t>(was.people.size());
+    for (std::size_t k = 0; k < was.people.size(); ++k) {
+        for (std::size_t i = 0; i < 4; ++i) {
+            record[kColonyPopOffset + 4 * k + i] = static_cast<std::uint8_t>((was.people[k] >> (8 * i)) & 0xFF);
+        }
+    }
+    for (std::size_t id = 0; id < sim::kBuildingFlagCount; ++id) {
+        std::uint8_t& flag = record[kColonyBuildingFlagsOffset + id];
+        const bool stood = ((was.buildings >> id) & 1U) != 0;
+        flag = !stood ? std::uint8_t{0} : flag != 0 ? flag : std::uint8_t{1};
+    }
+    detail::decode_record(record, colony);
+}
+
 // The next number of a line and the blank behind it; nothing when there is none.
-std::optional<unsigned> take_number(std::string_view& rest, unsigned most) {
-    unsigned value = 0;
+std::optional<std::uint64_t> take_number(std::string_view& rest, std::uint64_t most) {
+    std::uint64_t value = 0;
     const auto [end, bad] = std::from_chars(rest.data(), rest.data() + rest.size(), value);
     if (bad != std::errc{} || value > most) {
         return std::nullopt;
@@ -102,18 +144,42 @@ bool read_ship(SaveFile& save, std::string_view rest) {
     save.before_orders.ships.push_back({.slot = static_cast<std::uint16_t>(*slot), .record = std::move(ship)});
     return true;
 }
-bool read_colony(SaveFile& save, std::string_view rest) {
-    constexpr unsigned kMostPeople = 42;
+bool may_note(const SaveFile& save, std::uint64_t slot) {
+    return slot < save.colonies.size() && save.colonies[slot].used() && colony_before(save, slot) == nullptr;
+}
+bool read_people(SaveFile& save, std::string_view rest) {
     const auto slot = take_number(rest, 0xFFFF);
-    const auto population = slot ? take_number(rest, kMostPeople) : std::nullopt;
-    const auto buildings = population ? take_number(rest, 0x7F) : std::nullopt;
-    if (!buildings || !rest.empty() || *slot >= save.colonies.size() || !save.colonies[*slot].used() ||
-        colony_before(save, *slot) != nullptr) {
+    const auto buildings = slot ? take_number(rest, (std::uint64_t{1} << sim::kBuildingFlagCount) - 1) : std::nullopt;
+    if (!buildings || !may_note(save, *slot)) {
         return false;
     }
-    save.before_orders.colonies.push_back({.slot = static_cast<std::uint16_t>(*slot),
-                                           .population = static_cast<std::uint8_t>(*population),
-                                           .buildings = static_cast<std::uint8_t>(*buildings)});
+    ColonyBefore out{.slot = static_cast<std::uint16_t>(*slot), .buildings = *buildings};
+    while (!rest.empty()) {
+        const auto word = take_number(rest, 0xFFFFFFFFU);
+        if (!word || out.people.size() == kMostPeople) {
+            return false;
+        }
+        out.people.push_back(static_cast<std::uint32_t>(*word));
+    }
+    save.before_orders.colonies.push_back(std::move(out));
+    return true;
+}
+// The line of the first version (batch 151): only the number of people and the bases. The rest is taken from the colony
+// as it is now; whoever left counts as one like the first.
+bool read_colony(SaveFile& save, std::string_view rest) {
+    const auto slot = take_number(rest, 0xFFFF);
+    const auto population = slot ? take_number(rest, kMostPeople) : std::nullopt;
+    const auto bases = population ? take_number(rest, 0x7F) : std::nullopt;
+    if (!bases || !rest.empty() || !may_note(save, *slot)) {
+        return false;
+    }
+    ColonyBefore out = sight_of(save, *slot);
+    out.people.resize(*population, out.people.empty() ? 0U : out.people.front());
+    for (std::size_t n = 0; n < sim::kSpecialBuildingOrder.size(); ++n) {
+        const std::uint64_t bit = std::uint64_t{1} << sim::kSpecialBuildingOrder[n];
+        out.buildings = ((*bases >> n) & 1U) != 0 ? out.buildings | bit : out.buildings & ~bit;
+    }
+    save.before_orders.colonies.push_back(std::move(out));
     return true;
 }
 
@@ -139,9 +205,11 @@ void note_before_orders(SaveFile& next, const SaveFile& before, const sim::Comma
             colony_before(next, slot) != nullptr) {
             continue;  // what the turn began with is noted already
         }
-        const ColonyBefore was = sight_of(before, slot), now = sight_of(next, slot);
-        if (was.population != now.population || was.buildings != now.buildings) {
-            next.before_orders.colonies.push_back(was);
+        ColonyBefore was = sight_of(before, slot);
+        const ColonyBefore now = sight_of(next, slot);
+        if (was.people.size() != now.people.size() || races_in(was) != races_in(now) ||
+            was.buildings != now.buildings) {
+            next.before_orders.colonies.push_back(std::move(was));
         }
     }
 }
@@ -160,7 +228,22 @@ std::vector<std::string> before_orders_lines(const SaveFile& save) {
         out.push_back(std::move(line));
     }
     for (const ColonyBefore& c : save.before_orders.colonies) {
-        out.push_back(std::format("{} colony {} {} {}", today, c.slot, c.population, c.buildings));
+        std::string line = std::format("{} people {} {}", today, c.slot, c.buildings);
+        for (const std::uint32_t word : c.people) {
+            line += std::format(" {}", word);
+        }
+        out.push_back(std::move(line));
+    }
+    // More than a section of a save holds: the game stays savable, and the last notes are left out.
+    std::size_t bytes = 0;
+    const auto over = std::ranges::find_if(out, [&bytes](const std::string& line) {
+        bytes += line.size() + 1;
+        return bytes > kRemakeMaxTextSection;
+    });
+    if (over != out.end()) {
+        OPENMOO2_LOG_WARN("save", "{} of {} notes about the orders of this turn do not fit the save", out.end() - over,
+                          out.size());
+        out.erase(over, out.end());
     }
     return out;
 }
@@ -173,8 +256,9 @@ void read_before_orders(SaveFile& save, const std::vector<std::string>& lines) {
             continue;  // of an earlier turn
         }
         const std::string_view rest = std::string_view{line}.substr(today.size());
-        constexpr std::string_view kShip = "ship ", kColony = "colony ";
+        constexpr std::string_view kShip = "ship ", kPeople = "people ", kColony = "colony ";
         const bool fitted = rest.starts_with(kShip)     ? read_ship(save, rest.substr(kShip.size()))
+                            : rest.starts_with(kPeople) ? read_people(save, rest.substr(kPeople.size()))
                             : rest.starts_with(kColony) ? read_colony(save, rest.substr(kColony.size()))
                                                         : false;
         if (!fitted) {
@@ -220,6 +304,35 @@ const ColonyBefore* colony_before(const SaveFile& save, std::size_t slot) {
     return found != notes.end() ? &*found : nullptr;
 }
 
+std::uint8_t shown_population(const SaveFile& save, std::size_t slot, sim::PlayerId viewer,
+                              const sim::ViewOptions& options) {
+    const Colony& colony = save.colonies.at(slot);
+    const ColonyBefore* was =
+        options.orders_of_others_hidden && colony.owner != viewer ? colony_before(save, slot) : nullptr;
+    return was != nullptr ? static_cast<std::uint8_t>(was->people.size()) : colony.raw[kColonyPopulationOffset];
+}
+
+Expected<sim::EconomyState, SaveError> to_economy_state_for(const SaveFile& save, sim::PlayerId viewer,
+                                                            const sim::ViewOptions& options, std::string_view name) {
+    auto state = to_economy_state(save, name);
+    if (!state || !options.orders_of_others_hidden) {
+        return state;
+    }
+    for (const ColonyBefore& c : save.before_orders.colonies) {
+        if (c.slot >= save.colonies.size() || c.slot >= state->colonies.count() ||
+            save.colonies[c.slot].owner == viewer) {
+            continue;
+        }
+        Colony shown = save.colonies[c.slot];
+        put_back(shown, c);
+        const Bytes record = detail::encode_record(shown);
+        for (std::size_t i = 0; i < record.size(); ++i) {
+            state->colonies.w8(c.slot, static_cast<int>(i), record[i]);
+        }
+    }
+    return state;
+}
+
 SaveFile as_seen_by(SaveFile save, int viewer) {
     std::vector<GoneShip> ships;
     for (const GoneShip& g : save.before_orders.ships) {
@@ -231,13 +344,8 @@ SaveFile as_seen_by(SaveFile save, int viewer) {
         save.ships[g.slot] = std::move(g.record);
     }
     for (const ColonyBefore& c : save.before_orders.colonies) {
-        if (c.slot >= save.colonies.size() || save.colonies[c.slot].owner == viewer) {
-            continue;
-        }
-        for (std::size_t n = 0; n < sim::kSpecialBuildingOrder.size(); ++n) {
-            if (((c.buildings >> n) & 1U) != 0) {
-                save.colonies[c.slot].raw[kColonyBuildingFlagsOffset + sim::kSpecialBuildingOrder[n]] = 1;
-            }
+        if (c.slot < save.colonies.size() && save.colonies[c.slot].owner != viewer) {
+            put_back(save.colonies[c.slot], c);
         }
     }
     save.before_orders = {};

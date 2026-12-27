@@ -137,7 +137,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
                                                       const sim::LeaderRules& leader_rules, std::string_view name,
                                                       std::int16_t shown_star, WaitingHeroes waiting,
                                                       const sim::ViewOptions& options) {
-    auto state = to_economy_state(save, name);
+    auto state = to_economy_state_for(save, viewer, options, name);
     if (!state) {
         return Unexpected<SaveError>{state.error()};
     }

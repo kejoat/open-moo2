@@ -47,7 +47,7 @@ inline constexpr std::size_t kStarOfficerOffset = 0x42;     // u8 per player; 0x
                                                                            const sim::ViewOptions& options);
 
 // Replaces the maximum populations of the slots (the planets' base values) by the viewer's, with traits and
-// technologies, as the original's box shows them.
+// technologies, as the original's box shows them. `economy` works with the state of to_economy_state_for.
 void fill_viewer_populations(sim::StarSystemView& view, const SaveFile& save, const sim::Economy& economy);
 
 }  // namespace openmoo2::save

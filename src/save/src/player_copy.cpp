@@ -935,13 +935,7 @@ Expected<SaveFile, SaveError> copy_for(const SaveFile& game, sim::PlayerId perso
     }
     // What another person's orders have changed in this turn he gets as it was before, and no word about it (#1617).
     if (view.orders_of_others_hidden && !(before_orders.ships.empty() && before_orders.colonies.empty())) {
-        SaveFile before = as_seen_by(game, person);
-        for (const ColonyBefore& c : before_orders.colonies) {
-            if (c.slot < before.colonies.size() && before.colonies[c.slot].owner != person) {
-                before.colonies[c.slot].population = before.colonies[c.slot].raw[kColonyPopulationOffset] =
-                    c.population;
-            }
-        }
+        const SaveFile before = as_seen_by(game, person);
         return copy_for(before, person, view, journal, name);
     }
     Knows k;

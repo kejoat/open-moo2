@@ -7,6 +7,7 @@
 #include <format>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/fleets.hpp"
@@ -220,7 +221,7 @@ int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravit
 Expected<PlanetFactsBox, SaveError> to_planet_facts(const SaveFile& save, sim::PlayerId viewer, std::uint16_t planet,
                                                     const sim::EconomyRules& rules, std::string_view name,
                                                     const sim::ViewOptions& options) {
-    auto state = to_economy_state(save, name);
+    auto state = to_economy_state_for(save, viewer, options, name);
     if (!state) {
         return Unexpected{state.error()};
     }
@@ -256,7 +257,7 @@ Expected<PlanetFactsBox, SaveError> to_planet_facts(const SaveFile& save, sim::P
 Expected<sim::PlanetsListView, SaveError> to_planets_list_view(const SaveFile& save, sim::PlayerId viewer,
                                                                const sim::EconomyRules& rules, std::string_view name,
                                                                const sim::ViewOptions& options) {
-    auto state = to_economy_state(save, name);
+    auto state = to_economy_state_for(save, viewer, options, name);
     if (!state) {
         return Unexpected{state.error()};
     }
