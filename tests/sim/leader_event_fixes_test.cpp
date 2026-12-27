@@ -96,6 +96,7 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         {"fix.diplomacy.spy_truce_pair", [](const TurnRules& r) { return r.diplomacy.fix_spy_truce_pair; }},
         {"fix.diplomacy.joint_war_price", [](const TurnRules& r) { return r.diplomacy.fix_joint_war_price; }},
         {"fix.diplomacy.treaty_end_penalty", [](const TurnRules& r) { return r.diplomacy.fix_treaty_end_penalty; }},
+        {"opt.council.as_early_as_usual", [](const TurnRules& r) { return r.council.as_early_as_usual; }},
         {"opt.combat.computer_destroys_planets", [](const TurnRules& r) { return r.combat.computer_destroys_planets; }},
         {"fix.ui.settlers_lost", [](const TurnRules& r) { return r.small.fix_settlers_lost; }},
         {"fix.diplomacy.demand_dear_tech", [](const TurnRules& r) { return r.diplomacy.fix_demand_dear_tech; }},

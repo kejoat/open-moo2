@@ -1236,6 +1236,17 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "on the third turn, as without ship initiative.",
      "1.31: Mit Schiffsinitiative hält eine schiffszerstörende Spezialwaffe das Ziel nur fest. Option: Sie zerstört "
      "es in der dritten Runde, wie ohne Schiffsinitiative."},
+    {"opt.council.as_early_as_usual", O, true, true, "The council meets as early as usual",
+     "Der Rat tagt so früh wie sonst",
+     "1.31: the council meets when half of all stars are settled. In a galaxy with more stars than the original's that "
+     "takes very long. Option: as many are enough as in the original's galaxy of the same size (10, 18, 27 or 35), "
+     "however wide it is and however many stars were chosen. With the original's number of stars or fewer nothing "
+     "changes.",
+     "1.31: Der Rat tagt, wenn die Hälfte aller Sterne besiedelt ist. In einer Galaxie mit mehr Sternen als im "
+     "Original "
+     "dauert das sehr lange. Option: Es genügen so viele wie in der gleich großen Galaxie des Originals (10, 18, 27 "
+     "oder 35), egal wie breit sie ist und wie viele Sterne gewählt wurden. Mit der Sternzahl des Originals oder "
+     "weniger ändert sich nichts."},
     {"opt.events.come_again", O, true, true, "Events can come again", "Ereignisse kommen wieder",
      "1.31: every kind of random event comes at most once in a game. So long games grow quiet, and a lucky race runs "
      "out of gifts. Option: a kind can come again 20 turns after it is over, a kind of monster only when none of it "

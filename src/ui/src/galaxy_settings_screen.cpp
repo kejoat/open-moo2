@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/council.hpp"
 #include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
 
@@ -193,6 +194,30 @@ std::string GalaxySettingsScreen::full_note() const {
                     "A galaxy holds at most {} stars. So this one has {} instead of {} and is smaller; the "
                     "distances stay.",
                     sim::kMostStars, full->stars, full->stars_wanted);
+}
+
+// With more stars than the original's it depends on opt.council.as_early_as_usual, which stands in the same list of
+// rules; with the original's number both ways are the same.
+std::string GalaxySettingsScreen::council_note() const {
+    const std::vector<sim::GalaxyDimensions> all = galaxies();
+    // Three living empires are needed; a random number is told nowhere, so then the sentence stays.
+    constexpr int kFewestEmpires = 3;
+    if (!council_ || all.empty() || (room_ && !room_->random && room_->players() < kFewestEmpires)) {
+        return {};
+    }
+    const bool early = std::ranges::find(enabled_, "opt.council.as_early_as_usual") != enabled_.end();
+    const bool de = language_ == Language::german;
+    if (all.size() > 1) {
+        if (early) {
+            return de ? "Der Rat tagt so früh wie bei den Sternen des Originals."
+                      : "The council meets as early as with the original's stars.";
+        }
+        return de ? "Der Rat tagt, wenn die Hälfte aller Sterne besiedelt ist."
+                  : "The council meets when half of all stars are settled.";
+    }
+    const int needed = sim::council_stars_needed(all.front().stars, size_, early);
+    return de ? std::format("Der Rat tagt, wenn {} Sterne besiedelt sind.", needed)
+              : std::format("The council meets when {} stars are settled.", needed);
 }
 
 // Back to the original's values.
@@ -408,8 +433,8 @@ void GalaxySettingsScreen::draw(Surface& surface) {
     std::string words{empires ? kEmpireHelp.in(language_) : (de ? shown.help_de : shown.help_en)};
     const bool shape = !empires && &shown == sim::galaxy_setting_of(sim::shape_option(sim::GalaxyShape::wide_16_9));
     const bool stars = !empires && &shown == sim::galaxy_setting_of("opt.galaxy.double_stars");
-    for (const std::string& about :
-         {shape ? shape_note() : std::string{}, shape || stars ? full_note() : std::string{}}) {
+    for (const std::string& about : {shape ? shape_note() : std::string{}, shape || stars ? full_note() : std::string{},
+                                     shape || stars ? council_note() : std::string{}}) {
         words += about.empty() ? about : ' ' + about;
     }
     const auto lines = painter.wrap(text, words, kHelpWidth);

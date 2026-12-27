@@ -366,6 +366,34 @@ TEST_CASE("council rules: a damaged value is an error that names the entry", "[c
     CHECK(bad_rules.error().find("endgame.") != std::string::npos);
 }
 
+TEST_CASE("council: a galaxy with more stars waits for no more settled ones than usual (#1430)", "[council]") {
+    CouncilRules rules = classic_council_rules();
+    // Does it meet with so many settled stars in turn 60, four empires alive?
+    const auto meets = [&rules](int stars, int size, int settled) {
+        CouncilState s;
+        s.num_players = 4;
+        s.stardate = 35060;
+        s.star_count = stars;
+        s.galaxy_size = size;
+        s.marked_stars = settled;
+        return Council(s, rules).trigger();
+    };
+    for (const auto& [stars, size, off, on] :
+         {std::array{20, 0, 10, 10}, std::array{36, 1, 18, 18}, std::array{54, 2, 27, 27}, std::array{71, 3, 35, 35},
+          std::array{61, 0, 30, 10}, std::array{108, 1, 54, 18}, std::array{165, 2, 82, 27},
+          std::array{217, 3, 108, 35}, std::array{254, 3, 127, 35}, std::array{12, 3, 6, 6}, std::array{10, 0, 5, 5},
+          std::array{18, 1, 9, 9}, std::array{27, 2, 13, 13}, std::array{35, 3, 17, 17}, std::array{71, 4, 35, 35}}) {
+        INFO(stars << " stars, size " << size);
+        for (const bool early : {false, true}) {
+            rules.as_early_as_usual = early;
+            const int needed = early ? on : off;
+            CHECK(council_stars_needed(stars, size, early) == needed);
+            CHECK_FALSE(meets(stars, size, needed - 1));
+            CHECK(meets(stars, size, needed));
+        }
+    }
+}
+
 TEST_CASE("council: the port reproduces the model on the generated cases", "[council]") {
     const CouncilRules rules = classic_council_rules();
     CHECK(!council_cases::all().empty());

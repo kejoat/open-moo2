@@ -419,7 +419,13 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
             shapes.offer_empires(sim::EmpireRoom{}, 3, [](const sim::EmpireRoom&) {});
             const sim::GalaxySetting& shape = *sim::galaxy_setting_of("opt.galaxy.shape_32_9");
             const std::string help{lang == Language::german ? shape.help_de : shape.help_en};
-            CHECK(painter.wrap(body, help + ' ' + shapes.shape_note() + ' ' + shapes.full_note(), 528).size() <= 5);
+            const sim::GalaxySetting& number = *sim::galaxy_setting_of("opt.galaxy.double_stars");
+            const std::string stars{lang == Language::german ? number.help_de : number.help_en};
+            for (const std::string& words : {help + ' ' + shapes.shape_note(), stars}) {
+                const std::string whole = words + ' ' + shapes.full_note() + ' ' + shapes.council_note();
+                INFO(whole);
+                CHECK(painter.wrap(body, whole, 528).size() <= 5);
+            }
         }
         // The titles of the help boxes (#514): at most two lines, each inside the box.
         const bool german = lang == Language::german;

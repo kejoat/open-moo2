@@ -572,6 +572,9 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
     window->offer_galaxy_settings(empires, accepted.galaxy_size);  // Remake only (#169)
     window->follow_language([&session] { return session.language; });
     window->follow_dimensions(dimensions_of(session));
+    if (humans) {
+        window->no_council();  // several people at one computer
+    }
     return ui::Transition::push(std::move(window));
 }
 

@@ -20,6 +20,7 @@
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/research_state.hpp"
+#include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/help_window.hpp"
@@ -126,6 +127,65 @@ TEST_CASE("encyclopedia: the page about the breakthrough follows the rule for su
     }
 }
 
+// Our page about the council names the stars the running game needs, with both ways of the rule (#1430).
+TEST_CASE("encyclopedia: the page about the council follows the rule for galaxies with more stars",
+          "[app][book][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    const auto tables = std::make_shared<const content::GameRules>(std::move(*rules));
+    for (const bool wide : {true, false}) {
+        app::Options options;
+        options.data_dir = dir;
+        options.seed = 7;
+        app::Session session;
+        session.files = std::make_unique<content::DataFiles>(content::from_utf8(dir));
+        app::open_assets(session);
+        session.rules = tables;
+        session.game_mode = save::SidecarMode::modern;
+        session.program_mode = save::SidecarMode::modern;
+        if (wide) {
+            session.new_game_rule_options = {"opt.galaxy.shape_32_9"};
+        }
+        sim::NewGameSettings settings;
+        settings.players = 5;
+        settings.galaxy_size = 3;
+        const auto map = app::start_new_game(options, session, settings, app::NewGameChoices{0, "RULER", 0, {}, {}});
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map);
+        REQUIRE(session.sidecar);
+        const auto page = [&session](Language language) {
+            session.language = language;
+            const auto book = app::make_book(session);
+            REQUIRE(book.has_value());
+            for (const ui::BookPage& p : (*book)->pages) {
+                if (p.name.find(language == Language::german ? "Wann der Rat" : "When the council") !=
+                    std::string::npos) {
+                    REQUIRE(p.facts.size() == 1);
+                    return p.facts[0].value + "|" + p.text;
+                }
+            }
+            return std::string{};
+        };
+        const auto has = [](const std::string& text, std::string_view part) {
+            INFO(text);
+            CHECK(text.find(part) != std::string::npos);
+        };
+        const std::vector<std::string> begun = session.sidecar->options;
+        has(page(Language::english), wide ? "108 of 217|" : "35 of 71|");
+        has(page(Language::english), "at half of all stars.");
+        has(page(Language::german), "An der ");
+        session.sidecar->options.insert(session.sidecar->options.begin(), "opt.council.as_early_as_usual");
+        has(page(Language::english), wide ? "35 of 217|" : "35 of 71|");
+        has(page(Language::english), wide ? "at 35 stars. That is half" : "at half of all stars. Outposts");
+        has(page(Language::german), wide ? "An 35 Sternen" : "An der ");
+        session.sidecar->options = begun;
+    }
+}
+
 // H over a box with a text of our own put the encyclopedia on top of it, and the box was there again afterwards.
 TEST_CASE("encyclopedia: every kind of help box gives way to it (#1330, needs MOO2_LBX_DIR)", "[app][book][data]") {
     const std::string dir = content::environment_variable("MOO2_LBX_DIR");
@@ -229,7 +289,7 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
         CHECK(b.in_area(ui::BookArea::races).size() == 13);
         CHECK(b.in_area(ui::BookArea::abilities).size() == 35);
         CHECK(b.in_area(ui::BookArea::how_to).size() == 16);
-        CHECK(b.in_area(ui::BookArea::rules).size() == 6);
+        CHECK(b.in_area(ui::BookArea::rules).size() == 7);
         if (language == Language::german) {  // our own pages are found by their umlauts too
             CHECK(std::ranges::any_of(b.pages, [](const ui::BookPage& p) {
                 return ui::text_matches(p.key,
