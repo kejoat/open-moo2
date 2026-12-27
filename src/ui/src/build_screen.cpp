@@ -1328,10 +1328,22 @@ void BuildScreen::queue_changed(sim::BuildScreenView view) {
 
 // OK: asks about endless orders before other items, else commits.
 Transition BuildScreen::on_ok() {
+    auto question = settle_markers([this] { finish(true); });
+    return question ? open_over(std::move(question)) : Transition::stay();
+}
+
+// See the header.
+Transition BuildScreen::settle_endless(std::function<void()> done) {
+    auto question = settle_markers(std::move(done));
+    return question ? placed(Transition::replace(std::move(question))) : Transition::pop();
+}
+
+// See the header.
+std::unique_ptr<Screen> BuildScreen::settle_markers(std::function<void()> done) {
     const int marker = editor_.first_marker_before_item();
     if (marker < 0 || !art_ || !art_->confirm) {
-        finish(true);
-        return Transition::stay();
+        done();
+        return nullptr;
     }
     if (drop_endless_) {
         OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: endless orders before items are deleted without a question",
@@ -1339,29 +1351,29 @@ Transition BuildScreen::on_ok() {
         while (editor_.first_marker_before_item() >= 0) {
             editor_.delete_markers_before_items();
         }
-        finish(true);
-        return Transition::stay();
+        done();
+        return nullptr;
     }
     OPENMOO2_LOG_DEBUG("ui", "build screen: colony {}: asks about the endless order in slot {}", view_.colony, marker);
-    return open_over(marker_question(marker));
+    return marker_question(marker, std::move(done));
 }
 
-// YES deletes markers and asks about the next one that still stands before an item; NO keeps the queue. The screen
-// closes with the queue either way.
-std::unique_ptr<Screen> BuildScreen::marker_question(int marker) {
+// YES deletes markers and asks about the next one that still stands before an item; NO keeps the queue. `done` follows
+// either way.
+std::unique_ptr<Screen> BuildScreen::marker_question(int marker, std::function<void()> done) {
     const std::int16_t code = editor_.queue()[static_cast<std::size_t>(marker)];
     const std::string name = art_->texts.item_name(view_, code);
     const std::string text = format_game_text(art_->texts.e_string(0x3B),
                                               std::array<FormatArg, 2>{std::string_view{name}, std::string_view{name}});
     auto box = std::make_unique<ConfirmBoxScreen>(art_->confirm, art_->fonts, text, nullptr);
-    box->set_follow_up([this](bool yes) {
+    box->set_follow_up([this, done = std::move(done)](bool yes) {
         if (yes) {
             editor_.delete_markers_before_items();
             if (const int next = editor_.first_marker_before_item(); next >= 0) {
-                return placed(Transition::push(marker_question(next)));
+                return placed(Transition::push(marker_question(next, done)));
             }
         }
-        finish(true);
+        done();
         return Transition::stay();
     });
     return box;

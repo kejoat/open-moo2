@@ -296,15 +296,18 @@ ui::Transition open_build_lists(Session& session, ui::Screen& top,
     if (colony) {
         hooks.forget = [&session, c = *colony] { forget_waiting(session, c); };
         hooks.use = [&session, build, put, c = *colony](const BuildList& list) -> ui::Transition {
-            // The edits of the build screen count as if OK had been pressed; it then shows the new queue.
-            if (build != nullptr && !store_build_edits(session, *build)) {
+            if (build == nullptr) {
+                put(list, {c});
                 return ui::Transition::pop();
             }
-            put(list, {c});
-            if (build != nullptr) {
-                show_build_queue(session, *build);
-            }
-            return ui::Transition::pop();
+            // The edits of the build screen count as if OK had been pressed, with its question about endless orders
+            // (#1711); it then shows the new queue.
+            return build->settle_endless([&session, build, put, c, list] {
+                if (store_build_edits(session, *build)) {
+                    put(list, {c});
+                    show_build_queue(session, *build);
+                }
+            });
         };
     } else if (!view->rows.empty()) {
         std::vector<ui::BuildTargetsScreen::Colony> rows;

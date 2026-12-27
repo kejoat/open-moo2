@@ -254,6 +254,12 @@ public:
     void bought(sim::BuildScreenView view, std::shared_ptr<const BuildScreenArt> art);
     // The game has another queue for the colony now (a build list was put on it, #295): the edits start again from it.
     void queue_changed(sim::BuildScreenView view);
+    // For a window over this screen that takes the edits over as OK does (USE of a build list, #1711): endless orders
+    // before other items are asked about, or deleted by the setting; then `done` sends them. The answer closes the
+    // window, or puts the question in its place.
+    [[nodiscard]] Transition settle_endless(std::function<void()> done);
+    // The number of the E string that says why the edits were refused: its box opens once the screen is on top again.
+    void tell_refused(std::size_t e_string) noexcept { pending_notice_ = e_string; }
 
     [[nodiscard]] const BuildQueueEditor& editor() const noexcept { return editor_; }
     [[nodiscard]] const sim::BuildScreenView& view() const noexcept { return view_; }
@@ -265,7 +271,9 @@ private:
     // Input: OK and its question, button releases, list and queue clicks, the pointer.
     void canvas_changed() override;
     Transition on_ok();
-    [[nodiscard]] std::unique_ptr<Screen> marker_question(int marker);
+    // Settles the endless orders before other items, then calls `done`; the question to show first, null = done.
+    [[nodiscard]] std::unique_ptr<Screen> settle_markers(std::function<void()> done);
+    [[nodiscard]] std::unique_ptr<Screen> marker_question(int marker, std::function<void()> done);
     Transition release_button(BuildButton button);
     Transition click_ship_list(const sim::BuildListEntry& entry);
     Transition click_queue(int slot);
