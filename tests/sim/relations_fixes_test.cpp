@@ -1,0 +1,527 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// What lies between two empires over many turns (#1709): demands and goods nobody has (#1714), requests that are out of
+// date (#1715), very many allies (#1716), growth after 350 turns (#1717), counters that run over (#1718), officers in
+// the list of the exchange (#1719) and a truce that a campaign keeps (#1721). Every repair of the original with its
+// switch off, too: Classic stays as 1.31.
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/council.hpp"
+#include "openmoo2/sim/diplomacy.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/rule_fixes.hpp"
+#include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_windows.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::sim;
+
+namespace {
+
+constexpr const char* kOverflow = "fix.diplomacy.counter_overflow";
+constexpr const char* kGrowth = "fix.diplomacy.growth_after_350";
+constexpr const char* kOwnGoods = "fix.diplomacy.only_own_goods";
+constexpr const char* kOutdated = "fix.diplomacy.outdated_requests";
+
+constexpr int kKnown = 3, kHumanControl = 100, kMessage = 0x657, kThird = 0x787;
+constexpr int kGoodsTech = 0x767, kGoodsMoney = 0x777;
+
+// The classic rules with these switches on.
+std::unique_ptr<TurnRules> with(const std::vector<std::string>& ids) {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    auto rules = TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    auto out = std::make_unique<TurnRules>(*rules);
+    apply_rule_fixes(*out, ids);
+    return out;
+}
+
+// Empires that know each other, at peace, none with a colony; the numbers in `people` are human.
+void set_up(RecordTable& p, int empires, const std::vector<int>& people) {
+    for (int a = 0; a < empires; ++a) {
+        p.w8(a, dip::kCtl, std::ranges::find(people, a) != people.end() ? kHumanControl : 1);
+        p.w8(a, dip::kPers, 2);
+        p.w16(a, dip::kPop, 100);
+        p.w32(a, dip::kUpkeep, 10);
+        p.w16(a, dip::kPlan, 0xFFFF);
+        p.w8(a, dip::kCouncilVote, 0xFF);
+        p.w8(a, 0x5A1, 0xFF);
+        for (int b = 0; b < empires; ++b) {
+            p.w8_of(a, dip::kContact, b, 1);
+            p.w8_of(a, dip::kOwn, b, 1);
+            p.w8_of(a, dip::kPending, b, 0xFF);
+            p.w8_of(a, dip::kV7E4, b, 0xFF);
+            p.w8_of(a, dip::kV7F6, b, 0xFF);
+            p.w16_of(a, dip::kMemTarget, b, 0xFFFF);
+            p.w32_of(a, dip::kPower, b, 100);
+        }
+    }
+}
+
+// The same for the diplomacy alone; more than eight empires get the wide records.
+std::unique_ptr<DiplomacyState> talks(int empires, const std::vector<int>& people) {
+    auto s = std::make_unique<DiplomacyState>();
+    if (empires > wide::kOld) {
+        s->core.players = RecordTable(wide::kPlayer, wide::kSlots);
+    }
+    s->core.num_players = empires;
+    s->core.options.stardate_x10 = 35060;
+    set_up(s->core.players, empires, people);
+    return s;
+}
+
+// A whole state of the turn loop with three empires, empire 0 is the human.
+std::unique_ptr<TurnState> game() {
+    auto t = std::make_unique<TurnState>();
+    t->rng.set_seed(1709);
+    t->stardate = 35060;
+    t->num_players = 3;
+    set_up(t->players, 3, {0});
+    for (int c = 0; c < kColonySlotCount; ++c) {
+        t->colonies.w8(c, 0, 0xFF);
+    }
+    for (int l = 0; l < kLeaderSlotCount; ++l) {
+        t->leaders.w8(l, 0x3A, 0xFF);
+        t->leaders.w8(l, 0x39, 0xFF);
+    }
+    return t;
+}
+
+// The treaty of two empires in both records.
+void treaty(RecordTable& p, int a, int b, int kind) {
+    p.w8_of(a, dip::kTreaty, b, kind);
+    p.w8_of(b, dip::kTreaty, a, kind);
+}
+
+CommandResult answer(TurnState& t, const TurnRules& rules, int empire, bool accept) {
+    return apply_command(
+        t, rules, {.player = 0, .order = AnswerEmpire{.empire = static_cast<std::uint8_t>(empire), .accept = accept}});
+}
+
+}  // namespace
+
+TEST_CASE("relations: a computer empire asks every person for what that person has (#1714)", "[diplomacy][fixes]") {
+    const auto off = with({}), on = with({kOwnGoods});
+    // Two people who know different technologies and have no money; empire 2 is the computer.
+    const std::array<std::array<int, 4>, 2> known{{{20, 44, 71, 90}, {25, 50, 77, 101}}};
+    const auto play = [&](const TurnRules& rules, std::uint32_t seed) {
+        auto s = talks(3, {0, 1});
+        for (int h = 0; h < 2; ++h) {
+            for (const int tech : known[static_cast<std::size_t>(h)]) {
+                s->core.players.w8(h, dip::kAppState + tech, kKnown);
+            }
+            s->core.players.w8_of(2, dip::kV88F, h, 200);
+            s->core.players.w8_of(2, dip::kAtt, h, 0xD8);
+        }
+        s->core.rng.set_seed(seed);
+        s->hooks.store_offers = true;
+        Diplomacy(*s, rules.diplomacy, rules.research).ai_ask_human();
+        return s;
+    };
+    std::array<int, 2> asked{}, foreign{};  // without and with the repair
+    for (std::uint32_t seed = 1; seed <= 600; ++seed) {
+        std::array<std::uint32_t, 2> after{};
+        for (const bool repaired : {false, true}) {
+            const auto s = play(repaired ? *on : *off, seed * 2654435761U);
+            const std::size_t k = repaired ? 1 : 0;
+            after[k] = s->core.rng.seed();
+            for (int h = 0; h < 2; ++h) {
+                const int message = s->core.players.u8_of(2, kMessage, h);
+                const int tech = s->core.players.u8_of(h, kGoodsTech, 2);
+                CHECK(tech == s->core.players.u8_of(2, kGoodsTech, h));
+                if ((message == 0x69 || message == 0x6A) && tech != 0) {
+                    ++asked[k];
+                    foreign[k] += s->core.players.u8(h, dip::kAppState + tech) == kKnown ? 0 : 1;
+                }
+            }
+        }
+        CHECK(after[0] == after[1]);  // not one draw more or less
+    }
+    CHECK(asked[1] > 100);
+    CHECK(foreign[1] == 0);
+    CHECK(foreign[0] > asked[0] / 4);  // the original: about half of them
+}
+
+TEST_CASE("relations: only what the giver has changes hands (#1714)", "[diplomacy][commands][fixes]") {
+    const auto off = with({}), on = with({kOwnGoods});
+    constexpr int kTech = 44;
+    const auto money = [](const TurnState& t, int p) { return static_cast<std::int32_t>(t.players.u32(p, 0x32)); };
+    // Empire 1 has asked for 500 BC when there were so many; now there are `left`.
+    const auto demand = [&](int left, int message) {
+        auto t = game();
+        t->players.w32(0, dip::kTreasury, left);
+        t->players.w32(1, dip::kTreasury, 1000);
+        treaty(t->players, 0, 1, message == 0x54 ? 5 : 0);
+        for (const auto& [a, b] : {std::pair{0, 1}, std::pair{1, 0}}) {
+            t->players.w16_of(a, kGoodsMoney, b, 500);
+        }
+        t->players.w8_of(1, kMessage, 0, message);
+        return t;
+    };
+    {
+        auto t = demand(80, 0x69);
+        REQUIRE(answer(*t, *off, 1, true).ok());
+        CHECK(money(*t, 0) == 0);
+        CHECK(money(*t, 1) == 1500);  // 420 BC out of nothing
+    }
+    {
+        auto t = demand(80, 0x69);
+        settle_requests(*t, *on);
+        CHECK(t->players.i16_of(1, kGoodsMoney, 0) == 80);  // the sum the window names
+        CHECK(t->players.i16_of(0, kGoodsMoney, 1) == 80);
+        const CommandResult r = answer(*t, *on, 1, true);
+        CHECK(r.reply == 0x26);
+        CHECK(money(*t, 0) == 0);
+        CHECK(money(*t, 1) == 1080);
+    }
+    for (const int left : {0, -30}) {  // nothing is left: nobody asks
+        auto t = demand(left, 0x69);
+        settle_requests(*t, *on);
+        CHECK_FALSE(next_empire_message(*t, 0));
+        CHECK(money(*t, 0) == left);
+    }
+    {  // peace for money that is gone: a plain peace, as the empire wants it to end
+        auto t = demand(0, 0x54);
+        settle_requests(*t, *on);
+        CHECK(t->players.u8_of(1, kMessage, 0) == 0x53);
+        REQUIRE(answer(*t, *on, 1, true).ok());
+        CHECK(t->players.u8_of(0, dip::kTreaty, 1) == 3);
+        CHECK(money(*t, 1) == 1000);
+    }
+    // A technology the giver never had.
+    for (const bool repaired : {false, true}) {
+        const TurnRules& rules = repaired ? *on : *off;
+        for (const bool has : {false, true}) {
+            CAPTURE(repaired, has);
+            auto t = game();
+            t->players.w8(1, dip::kAppState + kTech, has ? kKnown : 0);
+            t->players.w8_of(1, kGoodsTech, 0, kTech);
+            t->players.w8_of(1, kMessage, 0, 0x60);  // a present
+            settle_requests(*t, rules);
+            const int message = t->players.u8_of(1, kMessage, 0);
+            CHECK(message == (repaired && !has ? 0x5F : 0x60));
+            REQUIRE(apply_command(*t, rules,
+                                  {.player = 0, .order = ReadReport{.kind = ReadReport::Kind::message, .number = 1}})
+                        .ok());
+            CHECK((t->players.u8(0, dip::kAppState + kTech) == kKnown) == (has || !repaired));
+        }
+    }
+}
+
+TEST_CASE("relations: a request that no longer fits is taken back (#1715)", "[diplomacy][commands][fixes]") {
+    const auto off = with({}), on = with({kOutdated});
+    constexpr int kWar = 5, kTech = 44;
+    struct Case {
+        int message;
+        int treaty;      // with the empire that asks
+        int with_third;  // of the person with the third empire
+        int its_third;   // of the asking empire with the third
+        bool fits;
+        const char* what;
+    };
+    const std::vector<Case> cases{
+        {0x1C, 1, 0, 0, true, "an ultimatum in a pact"},
+        {0x1C, kWar, 0, 0, false, "an ultimatum in a war"},
+        {0x53, kWar, 0, 0, true, "peace in a war"},
+        {0x53, 2, 0, 0, false, "peace with an ally"},
+        {0x55, 6, 0, 0, true, "peace in the war of the hard levels"},
+        {0x55, 0, 0, 0, false, "peace without a war"},
+        {0x56, 2, 0, kWar, true, "help for an ally"},
+        {0x56, 2, kWar, kWar, false, "help in a war one is in"},
+        {0x56, 0, 0, kWar, false, "help for somebody who is no ally any more"},
+        {0x56, 2, 0, 3, false, "help in a war that is over"},
+        {0x61, 3, 0, 0, true, "a pact in a truce"},
+        {0x61, kWar, 0, 0, false, "a pact with an enemy"},
+        {0x61, 2, 0, 0, false, "a pact with an ally"},
+        {0x62, 1, 0, 0, true, "an alliance after a pact"},
+        {0x62, 0, 0, 0, false, "an alliance after nothing"},
+        {0x62, kWar, 0, 0, false, "an alliance with an enemy"},
+        {0x63, 0, 0, 0, true, "trade"},
+        {0x63, kWar, 0, 0, false, "trade with an enemy"},
+        {0x64, 6, 0, 0, false, "research with an enemy"},
+        {0x65, 0, 0, 0, true, "an exchange"},
+        {0x65, kWar, 0, 0, false, "an exchange with an enemy"},
+        {0x66, 0, 1, 0, true, "a war against a third empire"},
+        {0x66, 0, kWar, 0, false, "a war one is in"},
+        {0x68, 0, 1, 0, true, "the end of a pact with a third empire"},
+        {0x68, 0, 0, 0, false, "the end of nothing"},
+        {0x69, 0, 0, 0, true, "a demand"},
+        {0x69, kWar, 0, 0, false, "a demand of an enemy"},
+        {0x6A, 4, 0, 0, false, "a demand or war, in a war"},
+    };
+    const auto make = [&](const Case& c) {
+        auto t = game();
+        treaty(t->players, 0, 1, c.treaty);
+        treaty(t->players, 0, 2, c.with_third);
+        treaty(t->players, 1, 2, c.its_third);
+        t->players.w8(0, dip::kAppState + kTech, kKnown);
+        t->players.w8_of(1, 0x7AF, 0, kTech);
+        t->players.w8_of(1, kThird, 0, 2);
+        t->players.w8_of(1, kMessage, 0, c.message);
+        return t;
+    };
+    for (const Case& c : cases) {
+        INFO(c.what << ", message " << c.message);
+        auto t = make(c);
+        const auto before = t->players.bytes();
+        settle_requests(*t, *off);
+        CHECK(t->players.bytes() == before);  // Classic keeps it
+        settle_requests(*t, *on);
+        CHECK(next_empire_message(*t, 0).has_value() == c.fits);
+        if (!c.fits) {
+            t->players.w8_of(1, kMessage, 0, c.message);
+            CHECK(t->players.bytes() == before);  // nothing else changed: nobody is offended
+            // An old game holds it when the answer comes: a yes does nothing then, either.
+            const CommandResult r = answer(*t, *on, 1, true);
+            CHECK(r.ok());
+            CHECK(r.answer != 1);
+            CHECK(r.reply == 0);
+            CHECK(t->players.u8_of(0, dip::kTreaty, 1) == c.treaty);
+            CHECK(t->players.i16_of(1, 0x827, 0) == 0);  // its memory of a yes or no
+        }
+    }
+    // A fallen third empire.
+    auto t = make({0x56, 2, 0, kWar, true, ""});
+    t->players.w8(2, dip::kElim, 1);
+    settle_requests(*t, *on);
+    CHECK_FALSE(next_empire_message(*t, 0));
+}
+
+TEST_CASE("relations: help an ally in a war, then its enemy's offer of the same turn (#1715)",
+          "[diplomacy][commands][fixes]") {
+    const auto off = with({}), on = with({kOutdated});
+    for (const int offer : {0x61, 0x63, 0x64}) {
+        for (const bool repaired : {false, true}) {
+            CAPTURE(offer, repaired);
+            const TurnRules& rules = repaired ? *on : *off;
+            auto t = game();
+            treaty(t->players, 0, 1, 2);
+            treaty(t->players, 1, 2, 4);
+            t->players.w8_of(1, kMessage, 0, 0x56);
+            t->players.w8_of(1, kThird, 0, 2);
+            t->players.w8_of(2, kMessage, 0, offer);
+            CHECK(answer(*t, rules, 1, true).reply == 0x58);
+            CHECK(t->players.u8_of(0, dip::kTreaty, 2) == 5);
+            const auto next = next_empire_message(*t, 0);
+            CHECK(next.has_value() != repaired);
+            if (next) {  // 1.31: the war is a pact at once, or there is trade in the middle of it
+                REQUIRE(answer(*t, rules, 2, true).ok());
+                CHECK((t->players.u8_of(0, dip::kTreaty, 2) < 4 || t->players.u8_of(0, dip::kTrade, 2) == 1 ||
+                       t->players.u8_of(0, dip::kResearch, 2) == 1));
+            }
+            // The other order: the offer first, then the help. Both stand, and the war ends what was signed.
+            t = game();
+            treaty(t->players, 0, 2, 2);
+            treaty(t->players, 1, 2, 4);
+            t->players.w8_of(1, kMessage, 0, offer);
+            t->players.w8_of(2, kMessage, 0, 0x56);
+            t->players.w8_of(2, kThird, 0, 1);
+            REQUIRE(answer(*t, rules, 1, true).ok());
+            REQUIRE(answer(*t, rules, 2, true).ok());
+            CHECK(t->players.u8_of(0, dip::kTreaty, 1) == 5);
+            CHECK(t->players.u8_of(0, dip::kTrade, 1) == 0);
+            CHECK(t->players.u8_of(1, dip::kResearch, 0) == 0);
+        }
+    }
+}
+
+TEST_CASE("relations: very many allies never turn a hostile empire into a friend (#1716)", "[diplomacy][wide]") {
+    const auto rules = with({});
+    for (const int allies : {5, 9, 10, 11}) {
+        for (int attitude = -100; attitude <= -60; ++attitude) {
+            for (const std::uint32_t seed : {1U, 77U, 4711U}) {
+                CAPTURE(allies, attitude);
+                const int empires = allies + 2;
+                const int stranger = empires - 1;
+                auto s = talks(empires, {0});
+                s->core.options.difficulty = 4;
+                s->core.rng.set_seed(seed);
+                RecordTable& p = s->core.players;
+                for (int a = 1; a <= allies; ++a) {
+                    treaty(p, 0, a, 2);
+                    p.w8_of(0, dip::kTrade, a, 1);
+                    p.w8_of(0, dip::kResearch, a, 1);
+                }
+                p.w8_of(0, dip::kAtt, stranger, attitude);
+                p.w8_of(stranger, dip::kAtt, 0, attitude);
+                Diplomacy(*s, rules->diplomacy, rules->research).pressure_on_humans();
+                CHECK(p.i8_of(0, dip::kAtt, stranger) == std::max(attitude - 3 * allies, -100));
+                CHECK(p.i8_of(stranger, dip::kAtt, 0) == p.i8_of(0, dip::kAtt, stranger));
+            }
+        }
+    }
+}
+
+TEST_CASE("relations: a people's growth over the last 40 turns counts in every turn of a game (#1717)",
+          "[diplomacy][fixes]") {
+    const auto off = with({}), on = with({kGrowth});
+    constexpr int kPlaces = 350, kBuildings = 0xCF9, kSpies = 0xE57;
+    // How often empire 1 turns to the human in 300 games that differ only in the draws. `grown`: his people did.
+    const auto asked = [&](const TurnRules& rules, int turn, bool grown, bool others) {
+        int count = 0;
+        for (std::uint32_t seed = 1; seed <= 300; ++seed) {
+            auto s = talks(2, {0});
+            RecordTable& p = s->core.players;
+            s->core.options.stardate_x10 = 35001 + turn;
+            p.w32(0, dip::kTreasury, 1000);
+            p.w8_of(1, dip::kV88F, 0, 12);
+            for (int back = 0; back < 40 && grown; ++back) {  // the last 40 places of the ring
+                p.w8(0, dip::kHist + (turn - back) % kPlaces, 80);
+            }
+            for (int k = 0; k < kPlaces && others; ++k) {
+                p.w8(0, kBuildings + k, 200);
+            }
+            for (int k = 0; k < 8 && others; ++k) {
+                p.w8(0, kSpies + k, 200);
+            }
+            s->core.rng.set_seed(seed * 2654435761U);
+            Diplomacy d(*s, rules.diplomacy, rules.research);
+            count += d.ask_choice(1, 0).has_limit ? 1 : 0;
+        }
+        return count;
+    };
+    for (const int turn : {140, 300, 349, 350, 351, 389, 390, 420, 699, 700, 709, 1100}) {
+        CAPTURE(turn);
+        const int calm = asked(*on, turn, false, false);
+        CHECK(asked(*on, turn, false, true) == calm);       // buildings and spies are not looked at
+        CHECK(asked(*on, turn, true, false) > calm + 100);  // the growth is
+        if (turn < kPlaces) {
+            CHECK(asked(*off, turn, true, false) == asked(*on, turn, true, false));
+        }
+    }
+    CHECK(asked(*off, 351, false, true) > asked(*off, 351, false, false) + 100);  // 1.31 takes buildings for people
+}
+
+TEST_CASE("relations: a truce ends whatever was signed on top of it (#1718)", "[diplomacy][fixes]") {
+    const auto off = with({}), on = with({kOverflow});
+    constexpr int kLongProtection = 4;  // the character with the longest protection: 50 turns
+    const auto truce = [&](const TurnRules& rules, int saved) {
+        auto s = talks(2, {0, 1});
+        s->core.players.w8(0, dip::kPers, kLongProtection);
+        treaty(s->core.players, 0, 1, 5);
+        Diplomacy d(*s, rules.diplomacy, rules.research);
+        d.make_peace(0, 1);
+        d.set_tribute(0, 1, 1);
+        if (saved != 0) {
+            s->core.players.w8_of(0, dip::kBond, 1, saved);
+        }
+        for (int turn = 1; turn <= 400; ++turn) {
+            d.turn_begin();
+            CHECK(s->core.players.u8_of(0, dip::kTreaty, 1) == s->core.players.u8_of(1, dip::kTreaty, 0));
+            if (s->core.players.u8_of(0, dip::kTreaty, 1) != 3) {
+                return turn;
+            }
+        }
+        return 0;
+    };
+    CHECK(truce(*off, 0) == 0);  // 30 + 100 read as -126: it never ends
+    CHECK(truce(*on, 0) == 127);
+    CHECK(truce(*on, 130) == 127);  // a game in which it had run over already
+    // Pact, trade, research and alliance on top of each other keep the protection, and it runs out.
+    for (const bool repaired : {false, true}) {
+        const TurnRules& rules = repaired ? *on : *off;
+        auto s = talks(2, {0});
+        s->core.players.w8(1, dip::kPers, kLongProtection);
+        Diplomacy d(*s, rules.diplomacy, rules.research);
+        d.set_treaty(0, 1, 1);
+        d.add_treaty_bond(0, 1);
+        CHECK(s->core.players.i8_of(1, dip::kBond, 0) == 125);
+        d.add_treaty_bond(0, 1);
+        d.set_treaty(0, 1, 2);
+        CHECK((s->core.players.i8_of(1, dip::kBond, 0) == 127) == repaired);
+    }
+}
+
+TEST_CASE("relations: trust never jumps up after many broken treaties (#1718)", "[diplomacy][fixes]") {
+    const auto off = with({}), on = with({kOverflow});
+    const auto opinions = [&](const TurnRules& rules) {
+        auto s = talks(3, {0});
+        s->core.players.w8(2, dip::kPers, 4);  // one character minds twice as much
+        Diplomacy d(*s, rules.diplomacy, rules.research);
+        std::vector<int> out;
+        for (int k = 0; k < 16; ++k) {
+            d.set_treaty(0, 1, 1);
+            d.break_treaty(0, 1);
+            out.push_back(s->core.players.i8_of(1, dip::kV7EE, 0));
+        }
+        CHECK((s->core.players.i8_of(2, dip::kV7EE, 0) == -128) == rules.diplomacy.fix_counter_overflow);
+        return out;
+    };
+    const std::vector<int> old = opinions(*off), repaired = opinions(*on);
+    CHECK(old[11] == -120);
+    CHECK(old[12] == 126);  // as measured in the original
+    CHECK(std::ranges::is_sorted(repaired, std::ranges::greater{}));
+    CHECK(repaired[11] == -120);  // the same as long as nothing runs over
+    CHECK(repaired[12] == -128);
+}
+
+TEST_CASE("relations: an officer counts in the exchange from the opening of the audience on (#1719)",
+          "[diplomacy][commands]") {
+    const auto rules = with({});
+    constexpr int kEmployer = 0x3A, kStatus = 0x39, kExperience = 0x24, kDiplomat = 0x20;
+    int longer = 0;
+    for (std::uint32_t seed = 1; seed <= 40; ++seed) {
+        const auto open = [&](int employer, bool on_duty) {
+            auto t = game();
+            t->rng.set_seed(seed * 2654435761U);
+            for (int tech = 1; tech < 200; ++tech) {
+                t->players.w8(tech % 7 == 0 ? 0 : 1, dip::kAppState + tech,
+                              tech % 3 == 0 || tech % 7 == 0 ? kKnown : 1);
+            }
+            for (int tech = 1; tech < 200; ++tech) {  // both may learn what they do not know
+                for (int p = 0; p < 2; ++p) {
+                    if (t->players.u8(p, dip::kAppState + tech) == 0) {
+                        t->players.w8(p, dip::kAppState + tech, 1);
+                    }
+                }
+            }
+            t->leaders.w8(0, 0x26, kDiplomat);
+            t->leaders.w16(0, kExperience, 1000);
+            t->leaders.w8(0, kStatus, on_duty ? 0 : 0xFF);
+            t->leaders.w8(0, kEmployer, employer);
+            const auto draws = t->rng.seed();
+            auto lines = audience_offers(*t, *rules, 0, 1).exchange;
+            CHECK(t->rng.seed() == draws);
+            return lines;
+        };
+        const auto none = open(0, false), mine = open(0, true), his = open(2, true);
+        CHECK(his == none);  // somebody else's officer has no part in it
+        longer += mine != none ? 1 : 0;
+    }
+    CHECK(longer > 5);
+}
+
+TEST_CASE("relations: a truce the campaign keeps lasts as long as the lock (#1721)", "[diplomacy][campaign]") {
+    const auto rules = with({});
+    auto s = talks(3, {0});
+    RecordTable& p = s->core.players;
+    for (const int other : {1, 2}) {
+        treaty(p, 0, other, 3);
+        p.w8_of(0, dip::kBond, other, 1);
+        p.w8_of(other, dip::kBond, 0, 1);
+    }
+    lock_treaty(p, 0, 1, 35060 + 40);
+    Diplomacy d(*s, rules->diplomacy, rules->research);
+    for (int turn = 0; turn <= 41; ++turn) {
+        CAPTURE(turn);
+        s->core.options.stardate_x10 = 35060 + turn;
+        d.turn_begin();
+        const int kept = turn < 40 ? 3 : 0;
+        CHECK(p.u8_of(0, dip::kTreaty, 1) == kept);
+        CHECK(p.u8_of(1, dip::kTreaty, 0) == kept);
+        CHECK(p.u8_of(0, dip::kTreaty, 2) == 0);  // nobody keeps this one
+    }
+}

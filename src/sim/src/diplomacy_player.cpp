@@ -20,8 +20,15 @@ using namespace dip;
 
 // A new treaty raises the bond of both sides.
 void Diplomacy::add_treaty_bond(int a, int b) {
-    set8(a, kBond, b, u8(a, kBond, b) + bond_unit(a, b));
-    set8(b, kBond, a, u8(b, kBond, a) + bond_unit(b, a));
+    count8(a, kBond, b, bond_unit(a, b));
+    count8(b, kBond, a, bond_unit(b, a));
+}
+
+void Diplomacy::set_offer(const Offer& offer) {
+    s_.offer_bc = offer.bc;
+    s_.offer_tech = offer.tech;
+    s_.offer_star = offer.star;
+    s_.offer_treaty = offer.treaty;
 }
 
 // Puts the current offer (treaty, tech, money, star) into both records.
@@ -160,8 +167,8 @@ DemandAnswer Diplomacy::demand_answer(int h, int a, int kind, int third, I star_
     bool accepted = false;
     const bool pact = u8(h, kTreaty, a) == 1 || u8(h, kTreaty, a) == 2;
     const auto bad_mood = [&]() {  // refusal counters up, the human's attitude about the AI -10 (mirrored)
-        set8(h, kRefusals, a, u8(h, kRefusals, a) + 1);
-        set8(a, kRefusals, h, u8(a, kRefusals, h) + 1);
+        count8(h, kRefusals, a, 1);
+        count8(a, kRefusals, h, 1);
         set8(h, kAttTarget, a, u8(h, kAttTarget, a) - 10);
         if (i8(h, kAttTarget, a) < -100) {
             set8(h, kAttTarget, a, 0x9C);
@@ -184,8 +191,8 @@ DemandAnswer Diplomacy::demand_answer(int h, int a, int kind, int third, I star_
         if (s < -100 || temper(a, h) == 6) {
             mood_war();
         } else if (s < -50 && !kept) {
-            set8(h, kRefusals, a, u8(h, kRefusals, a) + 1);
-            set8(a, kRefusals, h, u8(a, kRefusals, h) + 1);
+            count8(h, kRefusals, a, 1);
+            count8(a, kRefusals, h, 1);
             out.message = 0xA6;
             break_treaty(h, a, EndedBy::second);
             end_research(h, a);

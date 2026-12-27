@@ -50,9 +50,10 @@ inline constexpr std::size_t kLeaderNameFieldLength = 20;
 // The audience with `other` (an empire index) of the viewer: which entries of the menu are usable, whether the empire
 // talks at all, the greeting's kind and the names (docs/re/diplomacy-audience.md). Only reads. `options`: whether the
 // orders of other humans are hidden.
-[[nodiscard]] Expected<sim::AudienceView, SaveError> to_audience_view(
-    const SaveFile& save, sim::PlayerId viewer, std::size_t other, const sim::DiplomacyRules& diplomacy,
-    const sim::ResearchRules& research, std::string_view name, const sim::ViewOptions& options);
+[[nodiscard]] Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, sim::PlayerId viewer,
+                                                                      std::size_t other, const sim::TurnRules& rules,
+                                                                      std::string_view name,
+                                                                      const sim::ViewOptions& options);
 
 // What `command` would do to the save (on a copy: the save is not changed): the result with the answer, the reply and a
 // counter-offer. The audience scene asks for it before it shows a counter-offer. Only reads.
