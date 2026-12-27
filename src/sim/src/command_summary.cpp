@@ -75,7 +75,7 @@ CommandSummary Economy::command_summary(int player) const {
         out.used += static_cast<int>(hull) + 1;
     }
     out.rate = pl.u8(player, pKind) == 100 ? 10 : 12 - s_.difficulty;
-    out.maintenance = s16(static_cast<std::int64_t>(out.rate) * out.missing());
+    out.maintenance = s16(sum_held(s_.ships, static_cast<std::int64_t>(out.rate) * out.missing()));
     return out;
 }
 

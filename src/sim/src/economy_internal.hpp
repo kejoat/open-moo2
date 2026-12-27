@@ -2,9 +2,12 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // Small helpers shared by the economy sources (not part of the public interface).
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+
+#include "openmoo2/sim/economy.hpp"
 
 namespace openmoo2::sim::econ {
 
@@ -69,6 +72,16 @@ inline constexpr int eventPlague = 16, eventBoom = 17, eventBlackout = 25, event
 [[nodiscard]] constexpr int s16(int v) noexcept {
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(v));
 }
+// A game with room for more ships and colonies than the original (#1382).
+inline bool longer_table(const RecordTable& ships) {
+    return ships.count() > kShipSlotCount;
+}
+// A sum for a field of 16 bits. 500 ships and 250 colonies stay within it, so the original just cuts; four times as
+// many could turn a debt into money, so there the sum stops at the end of the field.
+inline std::int64_t sum_held(const RecordTable& ships, std::int64_t sum) {
+    return longer_table(ships) ? std::clamp<std::int64_t>(sum, -0x8000, 0x7FFF) : sum;
+}
+
 // Level from experience: < 60 -> 0, < 150 -> 1, < 300 -> 2, < 500 -> 3, else 4; 5 from 1000 with the famous pick.
 [[nodiscard]] inline int leader_level(int experience, bool famous) {
     const int e = s16(experience);
