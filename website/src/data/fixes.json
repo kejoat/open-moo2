@@ -11248,6 +11248,73 @@
 			]
 		},
 		{
+			"id": "opt.combat.computer_destroys_planets",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "Computer players destroy planets, too",
+				"de": "Auch Computergegner zerstören Planeten"
+			},
+			"sees": {
+				"en": "A computer player uses the weapon that destroys planets on your colony. The colony is gone, but the planet is still there and can be settled again, and no film is shown.",
+				"de": "Ein Computergegner setzt die Waffe, die Planeten zerstört, gegen deine Kolonie ein. Die Kolonie ist weg, aber der Planet ist noch da und lässt sich neu besiedeln, und kein Film ist zu sehen."
+			},
+			"when": {
+				"en": "Late in a game, when a computer player has the weapon and beats a colony it does not want to take.",
+				"de": "Spät in einer Partie, wenn ein Computergegner die Waffe hat und eine Kolonie besiegt, die er nicht nehmen will."
+			},
+			"right": {
+				"en": "Open to argument: when you use the same weapon, only an asteroid field is left. But the original spares the planets of a long game that way, perhaps on purpose.",
+				"de": "Darüber lässt sich streiten: Setzt du dieselbe Waffe ein, bleibt nur ein Asteroidenfeld. Das Original schont so aber die Planeten einer langen Partie, vielleicht mit Absicht."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "The planet becomes an asteroid field, as when you do it. When it was yours, you see the film, and a message names the empire.",
+				"de": "Der Planet wird zum Asteroidenfeld, wie bei dir. Gehörte er dir, siehst du den Film, und eine Meldung nennt das Reich."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "off",
+				"classic": "none"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"played",
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R151"
+			},
+			"issue": 1499,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1499
+				},
+				{
+					"date": "2026-12-27",
+					"event": "decided",
+					"issue": 1499,
+					"decision": "S161",
+					"note": {
+						"en": "A gameplay rule of the Remake, off at first and in no recommended set.",
+						"de": "Eine Spielregel des Remakes, am Anfang aus und in keiner empfohlenen Auswahl."
+					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1499,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "none.combat.point_defence_off",
 			"state": "kept",
 			"group": "combat",

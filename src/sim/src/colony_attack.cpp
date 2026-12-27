@@ -379,6 +379,15 @@ void ColonyAttack::run(const std::vector<int>& fleet, int n, int colony, BattleP
     }
 }
 
+// A destroyed planet: an asteroid field is left; a find on it is gone, with its mark at the star.
+void ColonyAttack::break_up(int planet) {
+    s_.planets.w8(planet, kPlKind, 1);
+    if (s_.planets.u8(planet, kPlSpecial) != 0) {
+        s_.planets.w8(planet, kPlSpecial, 0);
+        s_.stars.w8(s_.planets.u8(planet, kPlStar), kStSpecial, 0);
+    }
+}
+
 // The player decides in the popup until the colony is left, gone or taken.
 void ColonyAttack::human_attacker(const std::vector<int>& fleet, int n, int colony, std::uint8_t* row) {
     const int attacker = s_.ships.i8(fleet.front(), kShOwner);
@@ -421,11 +430,7 @@ void ColonyAttack::human_attacker(const std::vector<int>& fleet, int n, int colo
                 destroy_colony(colony, 2);
                 env_.screen("planet_destroyed_clip", colony, attacker);
                 colony_count_add(row, defender, -1);
-                s_.planets.w8(planet, kPlKind, 1);
-                if (s_.planets.u8(planet, kPlSpecial) != 0) {
-                    s_.planets.w8(planet, kPlSpecial, 0);
-                    s_.stars.w8(s_.planets.u8(planet, kPlStar), kStSpecial, 0);
-                }
+                break_up(planet);
                 env_.relations(kRelationsBattle, attacker, defender, kRelationsKind, colony_star, pop);
                 done = true;
                 break;
@@ -581,7 +586,17 @@ void ColonyAttack::computer_attacker(const std::vector<int>& fleet, int n, int c
                 if (converter) {
                     OPENMOO2_LOG_DEBUG("sim", "colony {}: empire {} destroys the planet", colony, attacker);
                     destroyed = true;
+                    const int planet = col_planet(colony);
                     destroy_colony(colony, 2);
+                    // The original leaves the planet and shows a human victim nothing (0xE9084); with the rule the
+                    // weapon does what it does for a human (#1499).
+                    if (r_.combat->computer_destroys_planets) {
+                        break_up(planet);
+                        if (human(defender)) {
+                            env_.screen("planet_destroyed_clip", colony, defender);
+                        }
+                        env_.planet_destroyed(planet, defender, attacker);
+                    }
                 } else {
                     apply_bomb_hits(rec_);
                 }

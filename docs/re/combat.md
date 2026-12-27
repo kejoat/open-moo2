@@ -656,7 +656,8 @@ result too; with `--bombard real` the original's own routine runs (2026-12-18, s
   seven must be won; with transports arriving next turn the troops grow by four for each of them less two in all, and the fight starts with the infantry) - a last pop
   of the own race is spared when the attacker's personality (+0x27) is not 1 and it has transports, or the mind-control pick while the owner has not; without own pops, when the attacker reaches two of the defender's stars or the
   defender has only this one, the planet-destroying weapon destroys the colony (cause 2; only the colony: the planet stays and can be settled again, and a
-  human victim sees no film, unlike a human's use, which makes it an asteroid field; *static*, 0xE9084) or all hits fall at once; else the
+  human victim sees no film, unlike a human's use, which makes it an asteroid field; 0xE9084, *verified (oracle)*: the 717 cases above hold such attacks and compare every byte of the planets; *verified live* 2026-12-27, English,
+  battles computed: the report of the battle, then the next window at once, no film; in the save the colony is gone with cause 2 and the planet keeps kind 3; the Remake has a rule for it, `opt.combat.computer_destroys_planets`, #1499) or all hits fall at once; else the
   same hit-by-hit bombing (which stops at the last pop). Then the biological weapons penalty (every other computer empire
   -rnd(10), kind 6), the bombing results for a human defender, relations -10000 (kind 10, the killed pops as value), an empty
   colony is destroyed. Last, with troops in orbit and the colony neither destroyed nor surrendered, the **invasion**.

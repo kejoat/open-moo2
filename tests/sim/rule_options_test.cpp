@@ -329,6 +329,10 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK(find_rule_option(reg, "opt.research.dearer_late_fields")->recommended == false);
     // Random events can come again (#1284): Remake only, on in new games.
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.events.come_again"}));
+    // Planets that computer players destroy (S161): Remake only, off.
+    CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.combat.computer_destroys_planets"}));
+    CHECK(validate_rule_options(reg, RuleMode::remake, {"opt.combat.computer_destroys_planets"}));
+    CHECK_FALSE(find_rule_option(reg, "opt.combat.computer_destroys_planets")->recommended);
     CHECK(sanitize_rule_options(reg, RuleMode::classic, {"opt.events.come_again"}).empty());
     // Ship initiative (#940): the player's choice for each Remake game, off unless he takes it; in Classic a setting.
     REQUIRE(find_rule_option(reg, "opt.combat.ship_initiative") != nullptr);

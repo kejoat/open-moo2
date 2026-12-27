@@ -1961,6 +1961,9 @@ ColonyAttackEnv colony_env(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st, Colon
     e.mind_taken = [&c, &st](int colony, int before, int after) {
         c.effect(kMindTaken, {st.colonies.i16(colony, 2), before, after});
     };
+    e.planet_destroyed = [&c](int planet, int owner, int attacker) {
+        c.effect(kPlanetDestroyed, {planet, owner, attacker});
+    };
     e.monster_update = [&c, &st](int side, int x, int other) {
         c.effect("battles", {6, side, x, other});
         battle_monster_event(c, st, side, x, other);
