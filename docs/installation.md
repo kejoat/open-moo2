@@ -44,8 +44,10 @@ nothing is published yet.
 
 **What the system needs.** Windows 10 version 1903 or later, or Windows 11, 64 bit; the Visual C++ runtime is inside
 the package, nothing else has to be installed. Linux: 64-bit x86 with a desktop (X11 or Wayland) and a C library at
-least as new as the one of the system the package was built on (the CI builds on Ubuntu 24.04). On a current GNOME
-the window has no title bar: play in full screen (F11), or start the game with `SDL_VIDEO_DRIVER=x11` (#1578). The package's own
+least as new as the one of the system the package was built on (the CI builds on Ubuntu 24.04). On GNOME
+the title bar of the window comes from the library libdecor of the system (Debian and Ubuntu: `libdecor-0-0` with
+`libdecor-0-plugin-1-gtk`). Without it the game runs, but its window is
+bare: full screen (F11) works, or start it with `SDL_VIDEO_DRIVER=x11` (#1578). The package's own
 short readme (`docs\README.txt`, in the AppImage `usr/share/doc/OpenMOO2/README.txt`) says the same in English and
 German.
 

@@ -66,6 +66,8 @@ nearest to the old place. Without a name the place and size must be the same.
 
 For three seconds after a change a moved window counts as moved by the system, not by the player.
 Wayland does not tell a program where its window is: the monitor and the size are remembered there, the place is not.
+GNOME draws no title bar for a program on Wayland. SDL asks the system's library libdecor for one; it is loaded when the game runs, and
+our build brings only its header (`cmake/vcpkg-ports/wayland`, #1578). Without the library the window is bare.
 Limit: two monitors of the same kind that both change their place can be taken for one another.
 
 ## Why a smaller resolution does not switch the monitor
