@@ -316,6 +316,7 @@ private:
     int shield_state_ = 0;
     int shield_frame_ = 0;
     bool shield_sounds_ = false;
+    audio::Effect shield_sound_ = audio::Effect::beam_hit_shield;  // the one that sounds, for its end
     std::vector<Number> numbers_{};
     TacticalBeamFrame now_{};
     std::array<int, kSlots> palettes_{};  // whose colours a slot has
@@ -645,10 +646,13 @@ void Plan::shield() {
     const int count = art_ != nullptr ? std::max(1, art_->frames(op.entry)) : kUsual;
     if (shield_frame_ == 0 && !shield_sounds_) {
         constexpr int kDeeper = -2500;  // for every hull class; a planet sounds like the largest
-        play(audio::Effect::beam_hit_shield, Order::Kind::play, kDeeper * (e_.target == 0 ? 6 : v_.to.hull));
+        // A sound of its own while a beam is thrown back or waits for it (docs/re/game-audio.md, #1678).
+        const bool back = thrown_back_ || (field_ == Field::target && field_state_ != 0);
+        shield_sound_ = back ? audio::Effect::beam_back_at_shield : audio::Effect::beam_hit_shield;
+        play(shield_sound_, Order::Kind::play, kDeeper * (e_.target == 0 ? 6 : v_.to.hull));
         shield_sounds_ = true;
     } else if (shield_frame_ >= count - 1 && shield_sounds_) {
-        play(audio::Effect::beam_hit_shield, Order::Kind::fade);
+        play(shield_sound_, Order::Kind::fade);
         shield_sounds_ = false;
     }
     op.frame = shield_frame_ % count;
@@ -750,6 +754,9 @@ std::vector<TacticalBeamFrame> Plan::run_thrown_back(Plan& outer) {
     field_ = Field::source;
     field_state_ = outer.field_state_;
     field_picture_ = outer.field_picture_;
+    // The first hit on a shield may still sound: then no second one starts, and it ends with this shield.
+    shield_sounds_ = outer.shield_sounds_;
+    shield_sound_ = outer.shield_sound_;
     // What was drawn of the outer picture is never seen, its sounds are heard.
     std::vector<Order> sounds = std::exchange(outer.now_.effects, {});
     auto frames = run();
