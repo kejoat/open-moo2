@@ -158,7 +158,8 @@ only the column, single values nothing):
 - Unknown name, a place outside the table, no whole number, outside the limits: the mod is refused with file, line, name, value and what is allowed. Nothing is half used.
 - **Order:** base set, then each mod in its order, number by number; the last one wins. Two different values for one number are named in the list.
 - **Pairs:** a list of columns that belong together (2.8, `kTwins` in `src/mods/src/mod.cpp`). The reader warns when only one of them is changed.
-- All numbers together go through the readers of the tables once more: weights may each be 0, but not all of them.
+- All numbers together go through the readers of the tables once more: weights may each be 0, but not all of them. Their sentences name every number as a mod
+  writes it (`'combat.weapons.2.3'`), so that `mods::clash_of` finds the mod, the file and the line (#1658).
 - `openmoo2-tool mod rules` lists every name with its shape, its limits and today's values, taken from the readers themselves, so the list is never out of date.
 
 **Names** use the words that campaigns use as placeholders: `{ "technology:40": "...", "building:7": "..." }`. Order of search: the player's language, the mod's default language, the
@@ -194,7 +195,8 @@ The rest of B1 stays: order by dependencies, then hints, then the player's order
 5. Two files with one id: the list shows both, and only the one that the player has switched on is used, known by its number. A newer version never takes its place by itself.
 
 The choice stands in `openmoo2.ini` under `[remembered]`, line `mods`: ids in order, each with the first eight digits of its number (`folder` for an author's folder), a minus in front of those that are
-switched off. A file with other digits has changed and does not count until it is switched on again; the new game says so.
+switched off. A file with other digits has changed and does not count until it is switched on again; the new game says so, also after a click in the window, and it stands
+where the old one stood (#1662). A mod with a mistake stays switched on and is told before every new game until it is repaired or switched off (#1657).
 
 ## 7. Saves
 
