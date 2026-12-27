@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "event_support.hpp"
@@ -1180,8 +1181,8 @@ TEST_CASE("diplomacy fixes: whoever ends trade, research, tribute or a pact is d
     const auto off = with({});
     const auto on = with({"fix.diplomacy.treaty_end_penalty"});
     constexpr int kEmpires = 4, kNeighbour = 2, kStranger = 3;  // the last one knows neither of the two
-    enum class What : std::uint8_t { trade, research, tribute, pact, war };
-    // Empire 0 is named as the one who ends it, as in the original; 0 pays the tribute.
+    enum class What : std::uint8_t { trade, research, tribute, tribute_of_other, pact, war };
+    // Empire 0 is named as the one who ends it, as in the original; 0 pays the tribute, or the other one does.
     const auto ended = [&](const TurnRules& r, What what, const std::array<bool, 2>& people, By by, int character = 2) {
         auto s = std::make_unique<DiplomacyState>();
         s->core.num_players = kEmpires;
@@ -1200,6 +1201,7 @@ TEST_CASE("diplomacy fixes: whoever ends trade, research, tribute or a pact is d
             p.w8_of(a, dip::kTreaty, b, what == What::pact || what == What::war ? 1 : 0);
         }
         p.w16_of(0, dip::kTribute, 1, what == What::tribute || what == What::war ? 1 : 0);
+        p.w16_of(1, dip::kTribute, 0, what == What::tribute_of_other ? 1 : 0);
         Diplomacy d(*s, r.diplomacy, r.research);
         switch (what) {
             case What::trade:
@@ -1209,6 +1211,7 @@ TEST_CASE("diplomacy fixes: whoever ends trade, research, tribute or a pact is d
                 d.end_research(0, 1, by);
                 break;
             case What::tribute:
+            case What::tribute_of_other:
                 d.end_tribute(0, 1, by);
                 break;
             case What::pact:
@@ -1225,7 +1228,8 @@ TEST_CASE("diplomacy fixes: whoever ends trade, research, tribute or a pact is d
         return int{s.core.players.i8_of(a, dip::kV7EE, b)};
     };
     for (const auto& people : {kPersonFirst, kPersonSecond, kComputers, std::array<bool, 2>{true, true}}) {
-        for (const What what : {What::trade, What::research, What::tribute, What::pact, What::war}) {
+        for (const What what :
+             {What::trade, What::research, What::tribute, What::tribute_of_other, What::pact, What::war}) {
             for (const By by : {By::first, By::second}) {
                 CAPTURE(people, static_cast<int>(what), static_cast<int>(by));
                 const int breaker = by == By::first ? 0 : 1, left = 1 - breaker;
@@ -1235,9 +1239,7 @@ TEST_CASE("diplomacy fixes: whoever ends trade, research, tribute or a pact is d
                 const auto now = ended(*on, what, people, by);
                 CHECK(now->core.rng.seed() == old->core.rng.seed());  // not one draw more or less
                 const bool deal = what == What::trade || what == What::research;
-                const int partner = what == What::war    ? 5 + 5 + 10 + 20
-                                    : what == What::pact ? 20
-                                                         : (what == What::tribute ? 10 : 5);
+                const int partner = what == What::war ? 5 + 5 + 10 + 20 : what == What::pact ? 20 : (deal ? 5 : 10);
                 const int others = what == What::war ? 10 : (deal ? 5 : 0);
                 CHECK(rep(*now, left, breaker) == -partner);
                 CHECK(rep(*now, breaker, left) == 0);
@@ -1254,6 +1256,16 @@ TEST_CASE("diplomacy fixes: whoever ends trade, research, tribute or a pact is d
                     CHECK(rep(*now, breaker, other) == 0);
                     CHECK(rep(*now, kStranger, other) == 0);
                 }
+                // The grudge of one character, the reason named in a refusal and the counter of refusals: the empire
+                // named second remembers them only when the first one really ended it. The original always does.
+                for (const int memory : {dip::kV727, dip::kV6DF, dip::kRefusals}) {
+                    CAPTURE(memory);
+                    CHECK(int{now->core.players.u8_of(1, memory, 0)} ==
+                          (by == By::first ? int{old->core.players.u8_of(1, memory, 0)} : 0));
+                    CHECK(now->core.players.u8_of(0, memory, 1) == 0);
+                }
+                CHECK((old->core.players.u8_of(1, dip::kV727, 0) == 1) == pact);
+                CHECK((old->core.players.u8_of(1, dip::kV6DF, 0) != 0) == (pact || deal));
                 // In the original the one named first holds it against all the others.
                 CHECK(rep(*old, 1, 0) == 0);
                 CHECK(rep(*old, kNeighbour, 0) == 0);
@@ -1262,10 +1274,12 @@ TEST_CASE("diplomacy fixes: whoever ends trade, research, tribute or a pact is d
                     CHECK(rep(*old, 0, kStranger) == -5);
                 }
                 // The mood of both falls only when a person leaves a computer empire.
-                if (deal || what == What::tribute) {
+                if (!pact) {
                     const int mood = now->core.players.i8_of(0, dip::kAtt, 1);
-                    const bool person_leaves =
-                        people.at(static_cast<std::size_t>(breaker)) && !people.at(static_cast<std::size_t>(left));
+                    // The original draws nothing for the tribute of the other one, so it changes no mood.
+                    const bool person_leaves = what != What::tribute_of_other &&
+                                               people.at(static_cast<std::size_t>(breaker)) &&
+                                               !people.at(static_cast<std::size_t>(left));
                     CHECK((mood < 0) == person_leaves);
                     CHECK(mood == (person_leaves ? old->core.players.i8_of(0, dip::kAtt, 1) : 0));
                     CHECK(now->core.players.i8_of(1, dip::kAtt, 0) == mood);
@@ -1310,6 +1324,98 @@ TEST_CASE("diplomacy fixes: the audience and a refused ultimatum tell who ended 
         CHECK(int{t->players.i8_of(1, dip::kRep, 0)} == (person_ends ? -5 : 0));
         CHECK(int{t->players.i8_of(2, dip::kRep, 0)} == (person_ends ? -5 : 0));
         CHECK(int{t->players.i8_of(2, dip::kRep, 1)} == (person_ends ? 0 : -5));
+    }
+}
+
+TEST_CASE("diplomacy fixes: an empire bears no grudge for an alliance it has ended itself (#1759)",
+          "[sim][fixes][commands]") {
+    constexpr int kTouchy = 4;  // the character that never forgets a broken treaty
+    int wars = 0;
+    for (const bool repaired : {false, true}) {
+        const auto rules = repaired ? with({"fix.diplomacy.treaty_end_penalty"}) : with({});
+        int angry = 0;
+        for (std::uint32_t seed = 1; seed <= 60; ++seed) {
+            auto t = std::make_unique<TurnState>();
+            t->rng.set_seed(seed * 2654435761U);
+            t->num_players = 3;
+            for (int c = 0; c < kColonySlotCount; ++c) {
+                t->colonies.w8(c, 0, 0xFF);
+            }
+            for (int a = 0; a < 3; ++a) {
+                t->players.w8(a, dip::kCtl, a == 0 ? 100 : 1);
+                t->players.w8(a, dip::kPers, kTouchy);
+                t->players.w16(a, dip::kPop, 100);
+                for (int b = 0; b < 3; ++b) {
+                    t->players.w8_of(a, dip::kContact, b, 1);
+                }
+            }
+            for (const auto& [a, b, kind] : {std::tuple{0, 1, 2}, std::tuple{1, 2, 4}}) {
+                t->players.w8_of(a, dip::kTreaty, b, kind);
+                t->players.w8_of(b, dip::kTreaty, a, kind);
+            }
+            t->players.w8_of(1, 0x787, 0, 2);
+            t->players.w8_of(1, 0x657, 0, 0x56);  // the ally asks for help; he does not give it
+            REQUIRE(apply_command(*t, *rules, {.player = 0, .order = AnswerEmpire{.empire = 1, .accept = false}}).ok());
+            REQUIRE(t->players.u8_of(0, dip::kTreaty, 1) == 0);
+            CHECK((t->players.u8_of(1, dip::kV727, 0) == 1) != repaired);
+            CHECK((t->players.u8_of(1, dip::kV6DF, 0) != 0) != repaired);
+            for (int part = 0; part < 4; ++part) {  // the first anger is over
+                t->players.w16_of(0, dip::kRel0 + dip::kRelStep * part, 1, 0);
+                t->players.w16_of(1, dip::kRel0 + dip::kRelStep * part, 0, 0);
+            }
+            REQUIRE(apply_command(*t, *rules, {.player = 0, .order = Demand{.other = 1, .kind = 3}}).ok());
+            angry += t->players.u8_of(0, dip::kTreaty, 1) >= 4 ? 1 : 0;
+        }
+        if (!repaired) {
+            CHECK(angry == 60);  // 1.31: every demand means war, for the rest of the game
+            wars = angry;
+        } else {
+            CHECK(angry < wars / 2);
+        }
+    }
+}
+
+TEST_CASE("diplomacy fixes: a statement still names the treaty the empire has ended, then it is forgotten (#1759)",
+          "[sim][fixes][reports]") {
+    for (const bool repaired : {false, true}) {
+        const auto rules = repaired ? with({"fix.diplomacy.treaty_end_penalty"}) : with({});
+        for (const int named : {7, 8, 1}) {  // trade, research, a pact
+            int told = 0;
+            for (std::uint32_t seed = 1; seed <= 40; ++seed) {
+                CAPTURE(repaired, named, seed);
+                TreatyPair pair(named == 1 ? 1 : 0, 0, kPersonFirst);
+                RecordTable& p = pair.s->core.players;
+                pair.s->core.rng.set_seed(seed * 2654435761U);
+                for (const auto& [a, b] : {std::pair{0, 1}, std::pair{1, 0}}) {
+                    p.w8_of(a, dip::kTrade, b, named == 7 ? 1 : 0);
+                    p.w8_of(a, dip::kResearch, b, named >= 7 ? 1 : 0);
+                }
+                p.w8_of(1, dip::kRefusals, 0, 2);
+                p.w8_of(1, dip::kEvKind, 0, 1);  // a small bad deed
+                p.w16_of(1, dip::kEvAmt, 0, -1);
+                Diplomacy d(*pair.s, rules->diplomacy, rules->research);
+                d.react_to_event(1, 0);
+                if (!Diplomacy::names_ended_treaty(p.u8_of(1, dip::kEvPool, 0))) {
+                    continue;  // it asks for something instead
+                }
+                ++told;
+                CHECK(int{p.u8_of(1, dip::kV6DF, 0)} == named);
+                d.turn_begin();  // nobody has heard it
+                CHECK((p.u8_of(1, dip::kV6DF, 0) == 0) == repaired);
+            }
+            CHECK(told > 5);
+        }
+        // Heard in the window of the turn.
+        auto t = std::make_unique<TurnState>();
+        t->num_players = 2;
+        t->players.w8(0, dip::kCtl, 100);
+        t->players.w8(1, dip::kCtl, 1);
+        t->players.w8_of(1, dip::kV6DF, 0, 7);
+        t->players.w8_of(1, 0x657, 0, 0x30);
+        REQUIRE(apply_command(*t, *rules,
+                              {.player = 0, .order = ReadReport{.kind = ReadReport::Kind::message, .number = 1}})
+                    .ok());
+        CHECK((t->players.u8_of(1, dip::kV6DF, 0) == 0) == repaired);
     }
 }
 

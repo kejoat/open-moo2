@@ -548,8 +548,10 @@ void Diplomacy::react_to_event(int a, int b) {
     }
     I ref = s8(u8(a, kRefusals, b));
     if (ref > 0 && temper(a, b) == 4 && has_deal) {
-        set8(a, kV727, b, 1);
-        set8(b, kV727, a, 1);
+        if (counts_against_first(EndedBy::second)) {  // with the repair no grudge against whom it leaves itself
+            set8(a, kV727, b, 1);
+            set8(b, kV727, a, 1);
+        }
         declare_war(b, a, EndedBy::second);
         set8(a, kEvPool, b, 0x42);
         return;
@@ -572,9 +574,14 @@ void Diplomacy::react_to_event(int a, int b) {
                 return;
             }
         }
+        // The statement names the last of them; with the repair the routines themselves do not write it down.
+        const I named = u8(a, kTrade, b) != 0 ? 7 : (u8(a, kResearch, b) != 0 ? 8 : treaty);
         break_treaty(b, a, EndedBy::second);
         end_research(b, a, EndedBy::second);
         end_trade(b, a, EndedBy::second);
+        if (!counts_against_first(EndedBy::second)) {
+            set8(a, kV6DF, b, named);
+        }
         set8(a, kEvPool, b, kind + 0x2F);
     }
 }
