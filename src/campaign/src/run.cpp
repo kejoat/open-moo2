@@ -142,8 +142,8 @@ MapResult judge_map(const Run& run, const Station& station, const sim::Mission& 
         out.points += reached ? mission.goals[i].points : 0;
         optional_done = optional_done && (mission.goals[i].required || reached || !state.goals[i].shown);
     }
-    if (state.result == sim::kMissionLost) {
-        return out;
+    if (state.result != sim::kMissionWon) {
+        return out;  // also an end of the author's own, as "fled" (#1576)
     }
     const std::int64_t silver = station.map.silver_turns.at(run.level), gold = station.map.gold_turns.at(run.level);
     out.medal = gold > 0 && turns <= gold && optional_done ? Medal::gold

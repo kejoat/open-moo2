@@ -267,12 +267,13 @@ and lost, ships built, lost and destroyed, battles won and lost, colonies founde
 leaders, playing time. Turns, systems, people and technologies are known today; ships and battles need the counters of
 section 4; playing time is measured by the program, outside the simulation, and is never compared or scored.
 
-**Points** = points of the reached goals + 2 for every turn below the silver mark of the map (at most 100) + the points
+**Points** = points of the reached goals + for a map that was won 2 for every turn below its silver mark (at most 100) + the points
 of the ending; then easy x 80 %, normal x 100 %, hard x 130 % of the **lowest** difficulty used, whole numbers. Attempts
 cost nothing: trying again is not a fault, but the card shows them.
 
-**Medals** per map: bronze = won, silver = within `silver_turns`, gold = within `gold_turns` **and** all optional goals
-that were shown. **The card**: title and ending; the way through the chart; a table with one row per map; the sums; the
+**Medals** per map, only for the result `won`: bronze = won, silver = within `silver_turns`, gold = within `gold_turns` **and** all
+optional goals that were shown. A result of the author's own ("peace", "fled") gives neither a medal nor points for speed, else fleeing early would pay (#1576);
+an end that is to count as a victory is `won`, and a flag or a goal tells which one it was. **The card**: title and ending; the way through the chart; a table with one row per map; the sums; the
 rank (one of five names the author may change); fleet and leaders that made the whole way; the unseen stations as a
 number. Buttons: save as a picture, best list, again.
 
