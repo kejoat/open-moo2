@@ -29,9 +29,10 @@ namespace openmoo2::app {
 
 // The words of the question (UTF-8): what becomes of the running game.
 [[nodiscard]] std::string reimport_question(const Session& session);
-// The question, the save and then the screen above. `restart` as above.
+// The question, the save and then the screen above. `restart` as above; `texts` = the choice for the language of the
+// game's texts that counts after it.
 [[nodiscard]] ui::Transition ask_reimport(Session& session, const Options& options, platform::Window& window,
-                                          std::function<void()> restart,
+                                          std::function<void()> restart, DataLanguage texts = DataLanguage::automatic,
                                           std::function<void(DataLanguage)> keep_texts = {});
 
 }  // namespace openmoo2::app

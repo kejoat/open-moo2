@@ -4987,7 +4987,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         if (other_texts) {
             options.data_language = stored.data_language = texts;
         }
-        if (!(stored.access == before) || other_texts) {  // chosen on the first start (#297, #1565)
+        const bool page_told = started == FirstStart::imported && !stored.data_language_told;
+        stored.data_language_told = stored.data_language_told || page_told;  // by the page after the import
+        if (!(stored.access == before) || other_texts || page_told) {        // chosen on the first start (#297, #1565)
             comfort = effective_comfort_settings(stored, classic_mode);
             if (const std::string err = settings.save(stored); !err.empty()) {
                 OPENMOO2_LOG_WARN("app", "{}", err);
@@ -5577,8 +5579,11 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
         return ask_reimport(
             session, options, window, [&restart_after_import] { restart_after_import = true; },
+            texts_of_next_start(cli_options, options, stored),
             [&](DataLanguage chosen) {
+                options.data_language = chosen;
                 stored.data_language = comfort.data_language = chosen;
+                stored.data_language_told = comfort.data_language_told = true;
                 store_settings();
             });
     };
@@ -5964,6 +5969,16 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             OPENMOO2_LOG_DEBUG("app", "no notice about the texts: {}", e.what());
         }
     }
+    // An update may have changed the language of the game's texts: told once (#1588).
+    std::string texts_changed;
+    if (!run_by_machine(options) && session.assets && !stored.data_language_told) {
+        texts_changed = changed_texts_notice(*session.files, session.data_language, classic_mode, session.language)
+                            .value_or(std::string{});
+        if (texts_changed.empty()) {  // nothing to tell, also later
+            stored.data_language_told = comfort.data_language_told = true;
+            store_settings();
+        }
+    }
     // An error leaves the loop: the last whole game is saved to a file of its own (#1179).
     // A test run does it only when it makes up the error and names a folder.
     const bool saves_on_error = saves_on_close || (options.test_error && !options.save_dir.empty());
@@ -6229,6 +6244,14 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             session.file_notices.add(FileNotice::Kind::picture_refused, refused->file, refused->fault);
         }
         show_file_notice(session, stack, !classic_mode && !run_by_machine(options));
+        if (!texts_changed.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
+            const std::string words = render::utf8_to_font_text(std::exchange(texts_changed, {}));
+            if (auto told = note_box(session, words); told.next) {
+                stack.push(std::move(told.next));
+                stored.data_language_told = comfort.data_language_told = true;
+                store_settings();
+            }
+        }
         // The notice about older English texts waits for the start videos.
         if (!texts_notice_dir.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {
             const std::filesystem::path dir = std::exchange(texts_notice_dir, {});

@@ -50,6 +50,9 @@ struct LanguageAnswer {
 [[nodiscard]] LanguageAnswer language_of_data(const HasFile& there, DataLanguage chosen,
                                               std::optional<DataLanguage> original, std::string_view computer);
 
+// The language of the same files before 2026-12-27 (#1588): the first one in the old order, whatever the copy is.
+[[nodiscard]] DataLanguage language_before_the_choice(const HasFile& there);
+
 // What an installed copy of the original starts in: its program carries the number in its code; one that does not reads
 // the file the installer writes after its question. Nothing when neither is there or can be read.
 [[nodiscard]] std::optional<DataLanguage> language_of_installed_copy(const std::filesystem::path& folder);

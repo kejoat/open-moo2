@@ -133,7 +133,8 @@ std::string reimport_question(const Session& session) {
 
 // Asks whether to import another copy of the game; saves a running game first.
 ui::Transition ask_reimport(Session& session, const Options& options, platform::Window& window,
-                            std::function<void()> restart, std::function<void(DataLanguage)> keep_texts) {
+                            std::function<void()> restart, DataLanguage texts,
+                            std::function<void(DataLanguage)> keep_texts) {
     const bool de = session.language == Language::german;
     if (!session.assets) {
         return ui::Transition::stay();
@@ -147,7 +148,7 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
     FlowConfig config;
     config.data_dir = first_start_data_dir(options);
     config.language = session.language;
-    config.data_language = session.data_language;
+    config.data_language = texts;
     const std::string text = render::utf8_to_font_text(reimport_question(session));
     auto open = [config, restart, keep_texts, &window](bool saved) mutable {
         return ui::Transition::push(
