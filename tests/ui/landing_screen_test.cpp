@@ -116,6 +116,33 @@ TEST_CASE("landing scene: a click ends it; a pushed prompt stays over the still 
     CHECK(screen.overlay() == nullptr);
 }
 
+TEST_CASE("landing scene: the end of the click that opens the prompt is no click on it", "[ui][landing]") {
+    struct Prompt final : ui::Screen {
+        explicit Prompt(int& count) : ups(count) {}
+        [[nodiscard]] std::string_view name() const noexcept override { return "prompt"; }
+        ui::Transition handle(const ui::InputEvent& e) override {
+            ups += e.type == ui::InputEvent::Type::mouse_up ? 1 : 0;
+            return ui::Transition::stay();
+        }
+        void draw(ui::Surface& /*surface*/) override {}
+        int& ups;
+    };
+    int ups = 0;
+    ui::LandingScreen screen(std::make_shared<ui::LandingArt>(), {},
+                             [&ups] { return ui::Transition::push(std::make_unique<Prompt>(ups)); });
+    ui::InputEvent e;
+    e.pos = {320, 300};
+    e.button = ui::MouseButton::left;
+    for (int click = 0; click < 2; ++click) {
+        CHECK(ups == 0);
+        e.type = ui::InputEvent::Type::mouse_down;
+        (void)screen.handle(e);
+        e.type = ui::InputEvent::Type::mouse_up;
+        (void)screen.handle(e);
+    }
+    CHECK(ups == 1);  // the second click is the prompt's own
+}
+
 TEST_CASE("landing scene: without a prompt the transition of `done` is passed on", "[ui][landing]") {
     LandingScreen screen(art_with_frames(73), {}, [] { return Transition::replace(std::make_unique<Closing>()); });
     CHECK(screen.handle(key()).kind == Transition::Kind::stay);  // a key does not end the scene (#219)
