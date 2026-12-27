@@ -5,6 +5,7 @@
 #include "openmoo2/ui/races_screen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <optional>
 
 #include "held_walk.hpp"
 #include "lost_press.hpp"
@@ -153,4 +154,42 @@ TEST_CASE("races screen: a draw never moves anything, the picture follows the sc
 TEST_CASE("lost press: races screen (#1507)", "[ui][lost-press]") {
     lost_press::check<ui::RacesScreen>(
         [] { return std::make_unique<ui::RacesScreen>(two_empires(), std::make_shared<ui::RacesArt>()); });
+}
+
+// The original clicks what is under the pointer; in the Remake a held spy mode is a drag and clicks nothing.
+TEST_CASE("races screen: a held spy mode slid onto RETURN does not leave the screen", "[ui][races]") {
+    auto picture = std::make_shared<render::Sprite>();
+    picture->size = {40, 16};
+    picture->coding = render::Sprite::Coding::raw;
+    picture->bytes.assign(40 * 16, 33);
+    auto art = std::make_shared<ui::RacesArt>();
+    for (auto& panel : art->mode_buttons) {
+        for (auto& mode : panel) {
+            mode = {picture, picture};
+        }
+    }
+    int ordered = 0;
+    auto screen = std::make_unique<ui::RacesScreen>(two_empires(), art);
+    screen->set_spy_mode_handler([&ordered](std::uint8_t, std::uint8_t) {
+        ++ordered;
+        return true;
+    });
+    std::optional<render::Point> on;
+    for (std::int32_t y = 0; y < 440 && !on; y += 4) {
+        for (std::int32_t x = 0; x < 640 && !on; x += 4) {
+            (void)screen->handle(mouse(ui::InputEvent::Type::mouse_down, x, y));
+            if (ordered > 0) {
+                on = render::Point{x, y};
+            }
+            (void)screen->handle(mouse(ui::InputEvent::Type::mouse_up, x, y));
+        }
+    }
+    REQUIRE(on);
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<ui::RacesScreen>(two_empires(), std::make_shared<ui::RacesArt>()));
+    stack.push(std::move(screen));
+    stack.handle(mouse(ui::InputEvent::Type::mouse_down, on->x, on->y));
+    stack.handle(mouse(ui::InputEvent::Type::mouse_move, 570, 442));
+    stack.handle(mouse(ui::InputEvent::Type::mouse_up, 570, 442));
+    CHECK(stack.size() == 2);
 }

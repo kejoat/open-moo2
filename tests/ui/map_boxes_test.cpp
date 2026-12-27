@@ -5,6 +5,7 @@
 #include "openmoo2/ui/map_boxes.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -256,4 +257,33 @@ TEST_CASE("lost press: tax and freighter boxes (#1507)", "[ui][lost-press]") {
             });
         },
         more);
+}
+
+TEST_CASE("freighter box: letting the slider go over ACCEPT scraps nothing in the Remake", "[ui][map-boxes]") {
+    const bool original = GENERATE(false, true);
+    CAPTURE(original);
+    auto picture = std::make_shared<render::Sprite>();
+    picture->size = {60, 18};
+    picture->coding = render::Sprite::Coding::raw;
+    picture->bytes.assign(60 * 18, 33);
+    auto art = std::make_shared<ui::FreighterBoxArt>();
+    for (auto& button : art->buttons) {
+        button = {picture, picture};
+    }
+    std::vector<int> accepted;
+    ui::FreighterBoxScreen::Options options;
+    options.most = 40;
+    auto box = std::make_unique<ui::FreighterBoxScreen>(art, options, [&accepted](int count) {
+        accepted.push_back(count);
+        return ui::Transition::stay();
+    });
+    const ui::FreighterBoxScreen& shown = *box;
+    ui::ScreenStack stack;
+    stack.set_original_keys([original] { return original; });
+    stack.push(std::move(box));
+    stack.handle(mouse(kDown, {300, 290}));
+    stack.handle(mouse(kMove, {400, 320}));
+    stack.handle(mouse(kUp, {400, 320}));
+    CHECK(accepted.size() == (original ? 1U : 0U));
+    CHECK(shown.value() > 0);
 }
