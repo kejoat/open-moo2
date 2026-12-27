@@ -24,6 +24,22 @@ Programmdatei des Spiels, damit das Spiel nicht davon abhängt, welche unterstü
 CD-Abbilder lassen sich direkt angeben: ISO, BIN/CUE, IMG/CCD und MDF/MDS. Eine Kopie, die zu keiner dieser Versionen
 gut genug passt, wird nur importiert, wenn du es mit `--allow-unknown` ausdrücklich verlangst.
 
+## Sprachen der Texte
+
+Eine Box-CD und die deutschen Versionen von GOG und Steam haben die Texte auf Englisch, Deutsch, Französisch, Spanisch
+und Italienisch. OpenMOO2 startet in der Sprache, in der das Original deiner Kopie startet: die französische Box auf
+Französisch, die deutschen Kopien auf Deutsch.
+
+- **So änderst du sie:** Die letzte Seite des Imports hat einen Knopf „Texte des Spiels“ (Taste T). Später: Einstellungen (F10),
+  Seite „Anzeige“, Zeile „Texte des Spiels“. Das gilt ab dem nächsten Start. In Classic öffnest du den Import noch
+  einmal mit `--import-screen` oder schreibst `data_language = fr` (oder `en`, `de`, `es`, `it`) in die Konfigurationsdatei.
+- **Deine Spielstände bleiben gut.** Namen, die darin stehen, behalten ihre Sprache. Aufgezeichnete Spielzüge kannst du nur
+  in der Sprache ansehen, in der sie gespielt wurden.
+- **Nur eine Sprache auf deiner Kopie:** Dann gibt es nichts zu wählen, so bei den englischen Versionen von GOG und Steam.
+- **Polnisch:** Das Original gab es nie auf Polnisch. Wähle Englisch oder eine andere Sprache deiner Kopie.
+- Die Fenster, die OpenMOO2 hinzufügt, sprechen Deutsch bei deutschen Texten und sonst Englisch. Die Zeile „Sprache“ auf
+  derselben Seite ändert das.
+
 ## Ältere Kopien und der offizielle Patch 1.31
 
 OpenMOO2 ist für Version 1.31 gemacht, die letzte offizielle. Ist deine Kopie älter, gib dem Import zwei Dinge: deine
@@ -52,8 +68,8 @@ Geprüft durch einen Vergleich der Dateien beider Versionen (2026-12-13):
 - **Die Versionswahl „1.31“ bei GOG hat dieselben Spieldateien wie die Wahl „1.40b“.** Nur das DOSBox-Paket ist
   anders. Für den Import macht die Wahl daher keinen Unterschied, nur die Sprache.
 - Die englischen Versionen starten ein Community-Update des DOS-Programms (1.40b23), die deutschen das offizielle
-  deutsche Programm 1.31. OpenMOO2 nutzt nie die Programmdatei des Spiels, nur seine Datendateien; das Spiel, das
-  OpenMOO2 spielt, ändert sich dadurch also nicht.
+  deutsche Programm 1.31. OpenMOO2 spielt nur mit den Datendateien; das Spiel ändert sich dadurch also nicht. Aus der
+  Programmdatei liest es eine einzige Zahl: die Sprache, in der das Original startet.
 
 ## Wie deine Kopie gefunden wird
 
