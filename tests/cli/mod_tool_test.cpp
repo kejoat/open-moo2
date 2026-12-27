@@ -68,6 +68,12 @@ TEST_CASE("mod tool: a folder becomes one file, always the same, and a bad one d
     CHECK_FALSE(bytes(one).empty());
     CHECK(bytes(one) == bytes(two));
     CHECK(run({"mod", "check", one}).code == 0);
+    CHECK_FALSE(has(run({"mod", "check", one}).out, "takes only files"));
+    // The game does not take it under this name, so the tool says it (#1659).
+    fs::copy_file(one, root / "one.ommod.zip");
+    const Run zipped = run({"mod", "check", (root / "one.ommod.zip").string()});
+    CHECK(zipped.code == 0);
+    CHECK(has(zipped.out, "note: in its folder mods the game takes only files whose name ends in .ommod"));
     CHECK(run({"mod", "pack", kExample, one}).code == 1);  // it is there already
     CHECK(run({"mod", "pack", kExample, one, "--force"}).code == 0);
     CHECK(run({"mod", "pack", one, two}).code == 2);

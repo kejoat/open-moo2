@@ -21,6 +21,7 @@ namespace fs = std::filesystem;
 namespace {
 
 constexpr std::size_t kLongestName = 100;
+constexpr std::string_view kLink = " (link)";  // behind the name of a passed-over link
 
 // The bytes of the file, taken over and not copied: it may have 64 MiB.
 class OwnedBytes final : public formats::ByteSource {
@@ -76,9 +77,15 @@ Unexpected<Problem> too_many(std::size_t count) {
 // `beside` = what lies in an author's folder and has no place there: "mod.json.txt" looks like the right name while
 // Windows hides the endings.
 Unexpected<Problem> no_main_file(const Format& format, std::span<const std::string> beside = {}) {
+    if (std::ranges::find(beside, std::string{format.main_file} + std::string{kLink}) != beside.end()) {
+        return refuse(std::string{format.main_file},
+                      "the file is a link, and links are not followed: put the file itself here",
+                      "die Datei ist eine Verknüpfung, der nicht gefolgt wird: Lege die Datei selbst hierher");
+    }
     const std::string_view stem = format.main_file.substr(0, format.main_file.find('.') + 1);
     const auto close = std::ranges::find_if(beside, [&](const std::string& name) {
-        return name.size() > stem.size() && std::ranges::equal(name.substr(0, stem.size()), stem, {}, small_letter);
+        return !name.ends_with(kLink) && !name.ends_with('/') && name.size() > stem.size() &&
+               std::ranges::equal(name.substr(0, stem.size()), stem, {}, small_letter);
     });
     if (close != beside.end()) {
         return refuse(
@@ -142,7 +149,11 @@ void list_folder(const Format& format, const fs::path& folder, const std::string
             out.files.push_back({.name = name, .size = size_error ? kMostPackageBytes : std::uint64_t{size}});
         } else if (!name.substr(inside.size()).starts_with('.') && out.others.size() < kMostPassedOver) {
             // Names with a dot in front belong to the system or to other programs (.git).
-            out.others.push_back(shown(name) + (kind == fs::file_type::directory ? "/" : ""));
+            const bool no_text = name.size() == inside.size();  // a name with signs that are no letters
+            out.others.push_back(shown(no_text ? inside + "?" : name) + (kind == fs::file_type::directory ? "/"
+                                                                         : kind == fs::file_type::regular
+                                                                             ? std::string{}
+                                                                             : std::string{kLink}));
         }
     }
 }
