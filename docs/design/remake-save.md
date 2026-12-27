@@ -84,6 +84,7 @@ decimal. Keys a reader does not know are kept in file order and written back unc
 | `mod` | `<id> <version> <sha256>` of one active mod (ADR 0009), whose numbers stand in `RULE`: id (at most 80 characters), version, number of its content ([`mods.md`](mods.md) section 7). Without `RULE` the file is refused ("Other rules") | repeatable |
 | `moved-settings` | how many of the settings that became rules `option` speaks for (as the sidecar, #940) | optional: an older game takes them over when it is loaded |
 | `rules-hash` | SHA-256 of the resolved rule set (as the sidecar) | optional: an import without a sidecar does not know it; the program writes it with the next save |
+| `turns` (section `GAME`) | number of the turn's calculation of the program that wrote the file ([`replay.md`](replay.md)). A game with a lower number than 9, or none, gets its invaders back once when it is loaded: no size counts more ships as sent out than are on the map (#1766) | written by the program |
 | `own-rules` | `yes`: the game was saved while the program ran with the player's own rule tables (#936); see "Other rules" | optional; left out with the tables of the program |
 | `origin` | where the game came from: `new-game` (started in the remake), `original-1.31` (imported from an original save of the 1.31 layout, which 1.40b23 shares) | required |
 | `origin-sha256` | SHA-256 of the imported file | only for imports |

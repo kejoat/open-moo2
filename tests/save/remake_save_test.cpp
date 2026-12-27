@@ -170,6 +170,49 @@ TEST_CASE("remake save: the settings that became rules are counted (#940)", "[sa
     CHECK(again->meta.moved_settings == 1);
 }
 
+TEST_CASE("remake save: invaders that left before the update are home after a load, once (#1766)", "[save][remake]") {
+    constexpr std::size_t kShip = 2;
+    SaveFile game = original_save(7);
+    auto state = to_turn_state(game);
+    REQUIRE(state.has_value());
+    // Two ships of size 2 counted as sent out, one of them still on the map.
+    state->invaders.built = {};
+    state->invaders.deployed = {};  // the made-up save holds noise there
+    state->invaders.built[2] = 3;
+    state->invaders.deployed[2] = 3;
+    state->num_ships = std::max(state->num_ships, static_cast<int>(kShip) + 1);
+    for (int i = 0; i < state->num_ships; ++i) {
+        state->ships.w8(i, 0x64, 5);
+    }
+    state->ships.w8(kShip, 0x63, 8);
+    state->ships.w8(kShip, 0x64, 0);
+    state->ships.w8(kShip, 0x10, 2);
+    REQUIRE_FALSE(apply_turn_state(game, *state).has_value());
+
+    const auto after_load = [&game](std::uint32_t turns) {
+        Sidecar beside = settings();
+        beside.turn_calculation = turns;
+        const auto saved = from_original_save(game, beside, kOriginOriginal131, std::string(64, 'c'), "s.gam");
+        REQUIRE(saved.has_value());
+        const auto dir = test::unique_root("openmoo2-invaders-home");
+        std::filesystem::create_directories(dir);
+        const auto file = dir / "a.omsave";
+        const Bytes bytes = serialized(*saved);
+        std::ofstream(file, std::ios::binary)
+            .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        auto loaded = load_save_with_sidecar(file);
+        REQUIRE(loaded.has_value());
+        CHECK(loaded->sidecar->turn_calculation == turns);
+        const int back = recount_invaders_home(*loaded);
+        const auto now = to_turn_state(loaded->save);
+        REQUIRE(now.has_value());
+        return std::pair<int, int>{back, now->invaders.deployed[2]};
+    };
+    CHECK(after_load(0) == std::pair<int, int>{2, 1});
+    CHECK(after_load(8) == std::pair<int, int>{2, 1});
+    CHECK(after_load(9) == std::pair<int, int>{0, 3});  // of this version: left alone
+}
+
 TEST_CASE("remake save: the lines of a newer sidecar stay when the Remake takes the game over (#1220)",
           "[save][remake][sidecar]") {
     Sidecar beside = settings();

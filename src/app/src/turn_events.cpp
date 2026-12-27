@@ -74,7 +74,7 @@ std::string race_name(const Session& s, int empire) {
     if (empire >= 0 && static_cast<std::size_t>(empire) < s.save->players.size()) {
         return data_name(s, s.save->players[static_cast<std::size_t>(empire)].race);
     }
-    // Beside the empires: the invaders, or a monster (#1761).
+    // Beside the empires: the invaders, or a monster (#1768).
     const sim::EmpireLayout& layout = sim::layout_for_slots(s.save->players.size());
     return layout.is(sim::SpecialOwner::invaders, empire) ? tr(s, "Invaders", "Invasoren")
                                                           : tr(s, "Monster", "Monster");

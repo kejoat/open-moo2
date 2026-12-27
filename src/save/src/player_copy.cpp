@@ -1049,8 +1049,8 @@ Sidecar copy_sidecar_for(const Sidecar& sidecar, const SaveFile& game, sim::Play
     [[maybe_unused]] const auto& [format_version, remake_version, mode, ruleset, overlays, options, newer_options,
                                   moved_settings, rules_hash, rule_changes, mods, save_sha256, journal, message_log,
                                   map_notes, build_waits, scouts, turn, windows, before_orders, replay, campaign_run,
-                                  campaign_map, campaign_files, invader_prices, own_rules, kept, unknown, from_newer] =
-        sidecar;
+                                  campaign_map, campaign_files, invader_prices, own_rules, turn_calculation, kept,
+                                  unknown, from_newer] = sidecar;
     Sidecar out;
     out.format_version = format_version;
     out.remake_version = remake_version;
@@ -1064,6 +1064,7 @@ Sidecar copy_sidecar_for(const Sidecar& sidecar, const SaveFile& game, sim::Play
     out.rule_changes = rule_changes;  // the numbers of mods are rules of the game: everybody plays by them
     out.mods = mods;
     out.own_rules = own_rules;
+    out.turn_calculation = turn_calculation;
     out.from_newer = from_newer;
     // Lines without a mark are the only person's; an empire that has fallen or is the computer's has none.
     const auto seats = living_seats(game);
