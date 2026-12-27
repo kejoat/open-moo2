@@ -20,8 +20,11 @@
 #include "openmoo2/core/expected.hpp"
 #include "openmoo2/formats/palette.hpp"
 #include "openmoo2/formats/smk.hpp"
+#include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/geometry.hpp"
+#include "openmoo2/render/sprite.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/surface.hpp"
 
 namespace openmoo2::ui {
 
@@ -40,9 +43,11 @@ enum class VideoFit : std::uint8_t { native, letterbox };
 class VideoPlayer {
 public:
     // Takes the bytes of the clip file. Errors name the clip and the problem (not Smacker, unsupported feature ...).
+    // `waits`: the first picture stands there at once, the sound waits for the first advance() (a film that fades in).
     [[nodiscard]] static Expected<std::unique_ptr<VideoPlayer>, std::string> open(std::vector<std::uint8_t> file,
                                                                                   std::string name,
-                                                                                  audio::AudioSink& sink);
+                                                                                  audio::AudioSink& sink,
+                                                                                  bool waits = false);
     ~VideoPlayer();
     VideoPlayer(const VideoPlayer&) = delete;
     VideoPlayer& operator=(const VideoPlayer&) = delete;
@@ -70,18 +75,22 @@ public:
 private:
     VideoPlayer(std::vector<std::uint8_t> file, std::string name, audio::AudioSink& sink);
     void decode_ahead(std::uint32_t due);
+    void begin();                      // opens the sound and queues what is decoded already
+    void show_due(std::uint32_t due);  // the newest decoded frame that is due becomes the picture
 
     // A decoded frame waiting for its time.
     struct Pending {
         std::uint32_t index = 0;
         std::vector<std::uint8_t> pixels;
         formats::Palette palette;
+        std::vector<std::uint8_t> sound{};  // while the film waits
     };
 
     std::vector<std::uint8_t> file_;  // before decoder_: the decoder points into it
     std::string name_;
     std::optional<formats::SmkDecoder> decoder_;
     audio::AudioSink& sink_;
+    bool begun_ = false;
     bool sound_ = false;
     audio::PcmFormat format_{};
     std::uint64_t queued_total_ = 0;  // bytes given to the sink
@@ -92,6 +101,7 @@ private:
     std::uint64_t stalled_micros_ = 0;  // screen time since the sound position last moved
     bool clock_lost_ = false;           // the device stopped being a usable clock: screen clock from now on
     std::deque<Pending> pending_;
+    std::vector<std::uint8_t> first_sound_;  // of the frames shown while the film waits
     std::vector<std::uint8_t> picture_;
     formats::Palette palette_{};
     std::uint32_t shown_ = 0;
@@ -99,22 +109,49 @@ private:
     std::string error_;
 };
 
-// One clip of a sequence.
+// How a picture of a sequence comes up out of black. Whatever fades also goes to black at its end, in ten steps.
+enum class VideoFade : std::uint8_t {
+    none,   // it is there at once and gone at once
+    out,    // it is there at once: the second logo
+    quick,  // ten steps, as between two screens (docs/re/new-game.md "Fades between screens")
+    slow,   // a hundred steps of the same length: the first logo
+};
+
+// One clip of a sequence, or a picture with its frames from the archive of the logos.
 struct VideoStep {
     std::string clip;        // file name without extension, e.g. the start-up clip's name
     bool optional = false;   // absent in some editions: a clip that cannot be opened is skipped quietly
-    bool skip_rest = false;  // a key or click ends this clip and every later one (the original's first logo)
+    bool skip_rest = false;  // a key or click ends this clip and every later one (the original's logos)
+    VideoFade fade = VideoFade::none;
+    std::optional<std::size_t> picture{};  // the entry of the archive `clip` that is shown instead of a film
+    int stays = 0;                         // of a picture: so many frame times after its last frame
 };
 
-// Opens a clip by name (reads the file from the player's data); an error skips the step.
-using VideoLoader = std::function<Expected<std::unique_ptr<VideoPlayer>, std::string>(std::string_view clip)>;
+// Opens a clip by name (reads the file from the player's data); an error skips the step. `waits`: VideoPlayer::open.
+using VideoLoader =
+    std::function<Expected<std::unique_ptr<VideoPlayer>, std::string>(std::string_view clip, bool waits)>;
+
+// A picture entry with all its frames, each drawn over the one before.
+struct LogoPicture {
+    formats::Vga6Palette palette{};
+    std::vector<std::shared_ptr<const render::Sprite>> frames{};
+};
+using LogoLoader = std::function<Expected<LogoPicture, std::string>(std::string_view archive, std::size_t entry)>;
+
+// What the player's settings say about the fades of a sequence.
+struct VideoPace {
+    int fade_speed = 100;  // percent of the original's, 0 = no fades
+    bool quick = false;    // Remake: a key or click ends what is shown at once, without going to black first
+    friend bool operator==(const VideoPace&, const VideoPace&) = default;
+};
 
 // Shows clips one after the other on a black screen. A key or a mouse button ends the current clip (and, with
 // skip_rest, all later ones); a clip that cannot be opened or decoded is logged and skipped. When no clip is left the
 // screen pops itself, with letterbox after a short moment of black: the next screen may have another scale.
 class VideoSequenceScreen final : public Screen {
 public:
-    VideoSequenceScreen(std::vector<VideoStep> steps, VideoLoader loader, VideoFit fit);
+    VideoSequenceScreen(std::vector<VideoStep> steps, VideoLoader loader, VideoFit fit, VideoPace pace = {},
+                        LogoLoader logos = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "video"; }
     // The next clip begins by itself.
@@ -132,11 +169,24 @@ public:
 
     [[nodiscard]] const VideoPlayer* current() const noexcept { return player_.get(); }
     [[nodiscard]] std::size_t finished_clips() const noexcept { return finished_; }
+    // The frame of the logo that is shown; none while a film plays.
+    [[nodiscard]] std::optional<std::size_t> logo_frame() const noexcept {
+        return logo_ ? std::optional{logo_at_} : std::nullopt;
+    }
+    [[nodiscard]] int brightness() const noexcept { return level_; }  // percent of the picture's own
 
 private:
+    enum class Phase : std::uint8_t { up, play, down };
     void start_next();
     void end_current(bool skip_rest);
     [[nodiscard]] Transition leave();
+    [[nodiscard]] bool showing() const noexcept { return player_ != nullptr || logo_.has_value(); }
+    [[nodiscard]] bool open_step(const VideoStep& step);
+    void step_fade();           // the running fade, one tick further
+    void finish(bool skipped);  // the picture is over: to black first where it fades
+    void next_logo_frame();
+    [[nodiscard]] bool goes_to_black() const noexcept;
+    [[nodiscard]] formats::Palette shown_palette() const;
 
     std::vector<VideoStep> steps_;
     VideoLoader loader_;
@@ -144,13 +194,28 @@ private:
     std::size_t next_ = 0;
     std::size_t finished_ = 0;
     std::unique_ptr<VideoPlayer> player_;
+    VideoPace pace_{};
+    LogoLoader logos_;
+    std::optional<LogoPicture> logo_{};
+    render::Framebuffer8 logo_pixels_{kScreenSize};
+    std::size_t logo_at_ = 0;
+    int logo_stays_ = 0;           // frame times still to go after the last frame
+    std::int64_t logo_clock_ = 0;  // towards the next frame
+    Phase phase_ = Phase::play;
+    int level_ = 100;       // brightness in percent
+    int level_from_ = 100;  // where the way to black began
+    std::int64_t fade_ticks_ = 0;
+    bool rest_too_ = false;  // the way to black ends every later step as well
+    mutable formats::Palette film_palette_{};
     bool skip_rest_current_ = false;
     int black_ticks_ = 0;  // still to show before the screen closes
 };
 
-// The start-up sequence (docs/re/videos.md): the Simtex clip (only in some editions), then the intro. The animated
-// logo pictures that the original shows first are not part of it yet.
-[[nodiscard]] std::vector<VideoStep> startup_steps();
+// The start-up sequence (docs/re/videos.md): the Simtex clip where the data has it, else the first logo; the second
+// logo; the intro.
+inline constexpr std::string_view kStartClip = "SIMTEX";
+inline constexpr std::string_view kLogoArchive = "LOGO";
+[[nodiscard]] std::vector<VideoStep> startup_steps(bool start_clip);
 
 // Why the game ends for a player (docs/re/videos.md "Endings"); the clips follow from the case alone.
 enum class EndingCase : std::uint8_t {

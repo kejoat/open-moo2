@@ -354,12 +354,12 @@ TEST_CASE("window chain: a film that cannot be played names its file (#1611)", "
     Game g = played_game("openmoo2-chain-film", save::SidecarMode::modern, 35005);
     audio::NullSink silent;
     const auto load = app::make_video_loader(*g.session.files, silent);
-    const auto missing = load("ANATKFIN");
+    const auto missing = load("ANATKFIN", false);
     REQUIRE_FALSE(missing);
     CHECK(app::data_file_of(missing.error()) == "ANATKFIN.LBX");
     std::ofstream(g.data / "ANATKFIN.LBX", std::ios::binary) << "no film at all";
     content::DataFiles files(g.data);
-    const auto damaged = app::make_video_loader(files, silent)("ANATKFIN");
+    const auto damaged = app::make_video_loader(files, silent)("ANATKFIN", false);
     REQUIRE_FALSE(damaged);
     CHECK(app::data_file_of(damaged.error()) == "ANATKFIN.LBX");
 }
