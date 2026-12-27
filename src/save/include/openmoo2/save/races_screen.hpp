@@ -52,7 +52,7 @@ inline constexpr std::size_t kLeaderNameFieldLength = 20;
 // orders of other humans are hidden.
 [[nodiscard]] Expected<sim::AudienceView, SaveError> to_audience_view(
     const SaveFile& save, sim::PlayerId viewer, std::size_t other, const sim::DiplomacyRules& diplomacy,
-    const sim::ResearchRules& research, std::string_view name = "<save>", const sim::ViewOptions& options = {});
+    const sim::ResearchRules& research, std::string_view name, const sim::ViewOptions& options);
 
 // What `command` would do to the save (on a copy: the save is not changed): the result with the answer, the reply and a
 // counter-offer. The audience scene asks for it before it shows a counter-offer. Only reads.
