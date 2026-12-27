@@ -503,6 +503,14 @@ void dump(const JsonValue& v, std::string& out, std::size_t limit) {
 }  // namespace
 
 JsonParseResult parse_json(std::string_view text) {
+    // Some Windows editors write a mark in front that nobody sees, or save the whole file in another way.
+    constexpr std::string_view kByteOrderMark = "\xEF\xBB\xBF";
+    if (text.starts_with("\xFF\xFE") || text.starts_with("\xFE\xFF")) {
+        return {.error = "the file is saved as UTF-16 (\"Unicode\"); save it as UTF-8", .error_line = 1};
+    }
+    if (text.starts_with(kByteOrderMark)) {
+        text.remove_prefix(kByteOrderMark.size());
+    }
     return Parser(text).run();
 }
 
