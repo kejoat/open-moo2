@@ -60,6 +60,10 @@ public:
     // One step of the screen clock: the campaign behind the test is saved, when that has not worked yet, and whoever
     // leaves the windows before its first map comes back to the editor.
     void tick();
+    void press_lost() noexcept {  // the window has lost the focus (#1507)
+        held_.reset();
+        inside_ = false;
+    }
     void draw(ui::Surface& surface);
 
     // The bar's buttons on a picture of this size, and the little one at the left that folds it.

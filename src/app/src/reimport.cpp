@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "game_inputs.hpp"
+#include "openmoo2/app/campaign_editor.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/first_start.hpp"
 #include "openmoo2/app/import_screen.hpp"
@@ -158,11 +159,7 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
                                                            ui::box_text_base(ui::kQuestionKindBase, 0));
     question->set_beside_game();
     // The answer comes through the follow-up: it replaces the box by the next one (or the screen), without a gap.
-    question->set_follow_up([&session, de, art = *art, fonts = *fonts, open](bool yes) mutable -> ui::Transition {
-        OPENMOO2_LOG_DEBUG("app", "another copy of the game: yes={}", yes);
-        if (!yes) {
-            return ui::Transition::stay();
-        }
+    auto save_game = [&session, de, art = *art, fonts = *fonts, open]() mutable -> ui::Transition {
         if (session.in_game && !campaign_forbids_saving(session) && !rules_are_asked(session)) {
             if (const std::string err = write_auto_save(session); !err.empty()) {
                 OPENMOO2_LOG_WARN("app", "the game could not be saved before another copy is chosen: {}", err);
@@ -181,6 +178,21 @@ ui::Transition ask_reimport(Session& session, const Options& options, platform::
             return open(true);
         }
         return open(false);
+    };
+    question->set_follow_up([&session, art = *art, fonts = *fonts, save_game](bool yes) mutable -> ui::Transition {
+        OPENMOO2_LOG_DEBUG("app", "another copy of the game: yes={}", yes);
+        if (!yes) {
+            return ui::Transition::stay();
+        }
+        // The program begins anew: what the campaign editor could not save would be gone without a word (#1638).
+        if (const std::string lost = save_open_editor(session); !lost.empty()) {
+            auto editor = std::make_unique<ui::ConfirmBoxScreen>(art, fonts, render::utf8_to_font_text(lost), nullptr,
+                                                                 ui::box_text_base(ui::kQuestionKindBase, 0));
+            editor->set_beside_game();
+            editor->set_follow_up([save_game](bool go) mutable { return go ? save_game() : ui::Transition::stay(); });
+            return ui::Transition::push(std::move(editor));
+        }
+        return save_game();
     });
     return ui::Transition::push(std::move(question));
 }
