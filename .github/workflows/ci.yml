@@ -115,6 +115,7 @@ jobs:
         run: |
           python3 -I -m unittest discover scripts/ci
           python3 -I scripts/ci/check_layers.py --verbose
+          python3 -I scripts/ci/check_mode_questions.py --verbose
           python3 -I scripts/ci/check_empire_codes.py --verbose
           python3 -I scripts/ci/check_game_rules.py --verbose
       # Every fix switch has its entry in the register, and nothing that stands on main was lost (#661).
