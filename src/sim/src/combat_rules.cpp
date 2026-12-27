@@ -17,7 +17,17 @@ Expected<CombatRules, std::string> CombatRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(row(f, "combat.range_to_hit", r.range_to_hit, -200, 200));
     OPENMOO2_TRY(row(f, "combat.range_damage", r.range_damage, -200, 200));
     OPENMOO2_TRY(matrix(f, "combat.crew", r.crew, 0, 30000));
-    OPENMOO2_TRY(matrix(f, "combat.weapons", r.weapons, -32768, 65535));
+    OPENMOO2_TRY(matrix(f, "combat.weapons", r.weapons, 0, 65535));
+    // The damage is drawn between columns 4 and 5 and kept in 16 bits with a sign (#1468).
+    constexpr std::int32_t kKinds = 5, kMostReload = 255, kMostDamage = 30000;
+    for (std::size_t i = 0; i < r.weapons.size(); ++i) {
+        const auto& w = r.weapons[i];
+        if (w[0] > kKinds || w[1] > kMostReload || w[4] > kMostDamage || w[3] > w[4]) {
+            return Unexpected{at(*f.find("combat.weapons"), "combat.weapons") + " row " + std::to_string(i + 1) +
+                              ": the kind is 0..5, the reload 0..255, and the damage goes from column 4 (" +
+                              std::to_string(w[3]) + ") up to column 5 (" + std::to_string(w[4]) + "), at most 30000"};
+        }
+    }
     OPENMOO2_TRY(row(f, "combat.shield_level", r.shield_level, 0, 1000));
     OPENMOO2_TRY(row(f, "combat.net_chance", r.net_chance, -32768, 32767));
     OPENMOO2_TRY(row(f, "combat.computer_attack", r.computer_attack, -1000, 1000));
