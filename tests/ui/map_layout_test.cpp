@@ -4,6 +4,7 @@
 #include "openmoo2/ui/map_layout.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <cstdlib>
@@ -13,6 +14,7 @@
 
 #include "galaxy_fixture.hpp"
 #include "openmoo2/content/data_files.hpp"
+#include "openmoo2/sim/galaxy_generator.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/map_camera.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -145,6 +147,22 @@ TEST_CASE("map camera: a wide galaxy fills a wide window and fits into a narrow 
     // Every other galaxy keeps the scale of its save in every window.
     const ui::MapExtent normal{.width = 1518, .height = 1200, .whole_scale = 30};
     CHECK(ui::whole_scale_for(normal, MapLayout::for_width(1280)) == 30);
+}
+
+// The generator makes a wide galaxy for the map window of its shape (#1683): both must mean the same window.
+TEST_CASE("map camera: a wide galaxy fills the window its shape is made for", "[ui][galaxy][wide]") {
+    constexpr std::array<std::int32_t, 4> kCanvas{640, 854, 1148, 1280};
+    for (std::size_t k = 0; k < kCanvas.size(); ++k) {
+        CAPTURE(kCanvas[k]);
+        const MapLayout l = MapLayout::for_width(kCanvas[k]);
+        const render::ClipRect a = l.area();
+        CHECK(a.x2 - a.x1 + 1 == sim::kShapeColumns[k]);
+        CHECK(a.y2 - a.y1 + 1 == sim::kShapeLines);
+        const int scale = 17;
+        const ui::MapExtent made{
+            .width = sim::kShapeColumns[k] * scale / 10, .height = sim::kShapeLines * scale / 10, .whole_scale = 60};
+        CHECK((k == 0 || ui::whole_scale_for(made, l) == scale));
+    }
 }
 
 TEST_CASE("map camera: wheel, drag and arrow keys", "[ui][galaxy][wide]") {

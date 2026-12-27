@@ -100,10 +100,11 @@ TEST_CASE("game with a mod: a new game nobody could open again does not begin (n
     };
     const auto written = files();
     RuleFile numbers = s.rules.base();
-    numbers.tables.at("galaxy.size").values[3 * 6] = 45;  // the stars of the largest size
+    numbers.tables.at("galaxy.size").values[3 * 6] = 45;           // the stars of the largest size
+    numbers.tables.at("galaxy.lane_join_parsecs").values[0] = 20;  // so that stars so far apart are in reach
     s.new_game_mods.changes = RuleChangeLines{rule_change_lines(s.rules.base(), numbers)};
-    REQUIRE(s.new_game_mods.changes.lines().size() == 1);
-    s.new_game_rule_options = {"opt.galaxy.half_more_stars", "opt.galaxy.shape_32_9"};
+    REQUIRE(s.new_game_mods.changes.lines().size() == 2);
+    s.new_game_rule_options = {"opt.galaxy.triple_stars", "opt.galaxy.shape_32_9"};
     for (const std::size_t count : {std::size_t{1}, std::size_t{2}}) {
         CAPTURE(count);
         s.data_notice.clear();
