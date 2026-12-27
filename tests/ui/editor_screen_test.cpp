@@ -338,6 +338,43 @@ TEST_CASE("editor: leaving waits for the saving, and a second time leaves all th
     CHECK(d.left == 1);
 }
 
+TEST_CASE("editor: light shows where the keys are, after Tab as well as after an arrow (#1420)", "[ui][editor][mark]") {
+    // What the stack lights up: the place the window names, while the player goes by keys.
+    const auto lit = [](const Desk& d) {
+        return d.fields.stack.by_keys() ? d.screen->mark_fields().chosen : std::nullopt;
+    };
+    Desk d;
+    CHECK(d.screen->takes_text());
+    CHECK_FALSE(lit(d));  // in a text the cursor shows it
+    d.fields.key(Key::tab);
+    REQUIRE_FALSE(d.screen->takes_text());
+    CHECK(lit(d) == d.spot(d.screen->focus()).rect);
+    CHECK(d.screen->mark_fields().places.empty());  // the arrows stay the window's own
+    d.fields.mouse(InputEvent::Type::mouse_move, {5, 5});
+    CHECK_FALSE(lit(d));  // the mouse takes it away
+    Desk by_arrow;
+    by_arrow.fields.key(Key::down);
+    REQUIRE_FALSE(by_arrow.screen->takes_text());
+    CHECK(lit(by_arrow) == by_arrow.spot(by_arrow.screen->focus()).rect);
+}
+
+TEST_CASE("editor: another galaxy comes as fast as the keys, NEXT and PLAY IT wait (#1420)", "[ui][editor][mark]") {
+    Desk d;
+    d.tab_to(kNext);
+    CHECK_FALSE(d.screen->stepped_line().has_value());
+    d.tab_to(kPlay);
+    CHECK_FALSE(d.screen->stepped_line().has_value());
+    d.press(kNext);
+    d.press(kNext);
+    REQUIRE(d.screen->page() == EditorPage::galaxy);
+    d.press(kNewGalaxy);
+    const std::uint32_t before = d.seed;
+    InputEvent again;  // at once, without the time in which a window rests
+    again.key = Key::enter;
+    d.fields.stack.handle(again);
+    CHECK(d.seed == before + 1);
+}
+
 TEST_CASE("editor: a button held when the window loses the focus is forgotten (#1507)", "[ui][editor][lost-press]") {
     Desk d;
     d.press(kNext);  // the page with buttons, lamps and lists

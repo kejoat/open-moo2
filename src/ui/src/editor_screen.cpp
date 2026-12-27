@@ -383,7 +383,6 @@ void EditorScreen::go(EditorPage page) {
 // (a name) or with the cursor at its end.
 void EditorScreen::put_focus(int id) {
     const int before = std::exchange(place_->focus, id);
-    focus_ticks_ = 0;
     digits_ = 0;
     if (before != id) {
         desk_->work->finish_typing();
@@ -1081,9 +1080,26 @@ Transition EditorScreen::handle(const InputEvent& e) {
     return Transition::stay();
 }
 
+MarkFields EditorScreen::mark_fields() const {
+    MarkFields out;
+    const std::vector<Spot> all = spots();
+    const auto at = std::ranges::find(all, place_->focus, &Spot::id);
+    if (at != all.end() && at->kind != Spot::Kind::text && at->kind != Spot::Kind::area &&
+        at->kind != Spot::Kind::map) {
+        out.chosen = at->rect;
+        out.light = at->kind == Spot::Kind::button ? MarkLight::metal : MarkLight::orange;  // as the lettering
+    }
+    return out;
+}
+
+std::optional<std::size_t> EditorScreen::stepped_line() const {
+    const int at = place_->focus;
+    const bool steps = at == kLess || at == kMore || at == kUndo || at == kNewGalaxy || at >= kFieldOfTask;
+    return steps ? std::optional{static_cast<std::size_t>(at)} : std::nullopt;
+}
+
 Transition EditorScreen::tick() {
     ++ticks_;
-    ++focus_ticks_;
     if (note_ticks_ > 0 && --note_ticks_ == 0) {
         note_.clear();
     }

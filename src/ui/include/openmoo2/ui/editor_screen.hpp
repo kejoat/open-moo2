@@ -33,7 +33,7 @@ inline constexpr std::size_t kEditorRaces = 13;
 // Pictures of the pages, all from the player's data.
 struct EditorArt {
     std::shared_ptr<const MetalArt> metal{};
-    std::shared_ptr<const TutorialMarkArt> marks{};  // the brackets round what the keys are at
+    std::shared_ptr<const TutorialMarkArt> marks{};  // the brackets round a star of the map
     std::shared_ptr<const NoticeBoxArt> box{};       // the box the player of the campaign will see
     StarMapArt stars{};
     formats::Vga6Palette portrait_colours{};
@@ -113,6 +113,11 @@ public:
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] bool drag_from(render::Point press) const override;
     void other_opens() override;
+    // The spot the keys are at, as light (#1420). In a text the cursor shows it, on the map the star.
+    [[nodiscard]] MarkFields mark_fields() const override;
+    [[nodiscard]] std::int64_t shown_page() const override { return static_cast<std::int64_t>(place_->page); }
+    // What is pressed several times in a row: a number, a value of a sentence, undo, another galaxy.
+    [[nodiscard]] std::optional<std::size_t> stepped_line() const override;
     void draw(Surface& surface) override;
 
     // For tests and the drawing: the spots of the page in the order of Tab, the one the keys are at, and the line at
@@ -216,7 +221,7 @@ private:
     LiveLanguage language_;
     Host host_;
     Heard heard_{};
-    bool keys_ = false;          // the last input was a key: the brackets show where it is
+    bool keys_ = false;          // the last input was a key: the map shows the star it is at
     std::optional<int> held_{};  // the button that is held down
     bool inside_ = false;        // and the pointer is on it
     bool leave_anyway_ = false;  // Escape was pressed though nothing could be saved
@@ -227,7 +232,6 @@ private:
     std::size_t first_line_ = 0;
     std::string note_{};
     int note_ticks_ = 0;
-    int focus_ticks_ = 0;
     std::uint32_t ticks_ = 0;
 };
 
