@@ -1,6 +1,6 @@
 # The player's copy: what one person may know of a game (issue #1567, network play step 1)
 
-Status 2026-12-27: **built and tested, used by nothing yet.** `save::copy_for(game, person, view, journal)` (`src/save/include/openmoo2/save/player_copy.hpp`) makes from a whole game a game of the same form in which everything
+Status 2026-12-27: **built and tested; used by the door of step 2 ([`one-door.md`](one-door.md)), which no player meets yet.** `save::copy_for(game, person, view, journal)` (`src/save/include/openmoo2/save/player_copy.hpp`) makes from a whole game a game of the same form in which everything
 this person may not know is blank. Every screen reads it as it reads a game. It is step 1 of [`network-steps.md`](network-steps.md): the computer that decides will send exactly this and nothing else, and whatever
 is in it can be read by a changed program. Scripts of mods can take the same copy (S17). Remake only; a game at one computer goes on with the whole game, so nothing changes there or in Classic.
 
@@ -51,27 +51,27 @@ number of the save (a guess could be tested with it), a campaign's files, and li
 
 ## What still can be read from it
 
-Orders name ships, colonies, planets and leaders by number, so the numbers stay, and they tell something:
+`copy_for` keeps the numbers of the game, and they tell something:
 
 - **Planets** are numbered star by star. The gap between the known planets of two stars gives the number of bodies at the unexplored stars between them, exactly when there is only one such star.
 - **Colonies and ships** get the next free number. The number of his newest one hints at how many all empires have together, and a gap says that there is one he does not know.
 - A message about the lost ship of a stranger holds the number of that ship.
 - The counts end behind the last record he knows. The scale of the history graph is made of the largest values of all empires.
 
-**The cure is numbers of his own for each person.** It belongs to step 2, because every order and answer has to be translated ([`network-steps.md`](network-steps.md), section 8). Until it is there no copy may go to another computer.
+**The cure is numbers of his own for each person** (#1722, [`one-door.md`](one-door.md)): what goes to another computer is `numbered_copy_for`, never `copy_for` alone. The scale of the history graph is the only point of this list that is left there.
 
 ## What the copy cannot do
 
 | What | Why | Who does it |
 |---|---|---|
-| talks with a computer player: the systems to demand and to give, the pairs of an exchange, every answer | they weigh the other side's supply range, research and feelings, and draw luck | the computer that decides; the lists come with its answer (step 2). The rest of the menu is right in the copy, and all of it between two people |
+| talks with a computer player: the systems to demand and to give, the pairs of an exchange, every answer | they weigh the other side's supply range, research and feelings, and draw luck | the computer that decides; the lists come with its answer. The rest of the menu is right in the copy, and all of it between two people |
 | founding, reading a message, a leader's offer, scrapping a captured ship | draws luck, or tells something new | the computer that decides |
-| the news about others (events, monsters, the ranking) | the events of others are blank in the copy | the computer that decides sends each story as numbers (`sim::NewsItem`, step 2) |
-| the warning of a wave of the invaders | their ships and dates are blank | the computer that decides sends the notice (`sim::InvaderNotice`, step 2) |
+| the news about others (events, monsters, the ranking) | the events of others are blank in the copy | the computer that decides sends each story as numbers (`app::TurnNews`) |
+| the warning of a wave of the invaders | their ships and dates are blank | the computer that decides sends the notice (`sim::InvaderNotice`) |
 | turns to a star with a foreign field that stops ships | no screen tells of the field; the planner of the whole game does, by its number of turns | the computer that decides; its number counts |
 
 **The answer of a refused order can tell a secret:** "that colony belongs to somebody else" says that there is one. So the computer that decides tries every order on the copy first; what the copy refuses is refused with the
-copy's answer. Rule for step 2.
+copy's answer.
 
 All orders that can be taken back (`app/src/undo.cpp`) give on the copy the same answer, and afterwards the same copy, as on the whole game. New ships of a build list too: the turn keeps free slots for each empire, and he knows
 his own.
