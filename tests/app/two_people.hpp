@@ -135,7 +135,7 @@ struct Game {
     }
     // The second person's first ship takes the design of a slot with the same hull.
     [[nodiscard]] sim::SetBuildQueue refit() {
-        edit([this](sim::TurnState& t) {
+        edit([](sim::TurnState& t) {
             for (int app = 0; app < 0xD4; ++app) {  // he knows everything, so also how to refit
                 t.players.w8(1, 0x117 + app, 3);
             }

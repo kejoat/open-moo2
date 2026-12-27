@@ -131,15 +131,17 @@ std::string first_difference(const std::string& a, const std::string& b) {
     return row(a) + "\n  now: " + row(b);
 }
 
-// A second colony of the second person, so that people can be sent there: the best planet of his star, or any.
+// A free planet at the star of the second person, for a second colony of his.
 std::uint16_t free_planet(const Game& g) {
-    for (std::size_t p = 0; p < g.s.save->planet_count; ++p) {
-        const save::Planet& planet = g.s.save->planets[p];
-        if (planet.star == g.own && planet.kind == 3 && planet.colony == 0xFFFF) {
-            return static_cast<std::uint16_t>(p);
-        }
+    std::size_t p = 0;
+    const auto fits = [&g](const save::Planet& planet) {
+        return planet.star == g.own && planet.kind == 3 && planet.colony == 0xFFFF;
+    };
+    while (p < g.s.save->planet_count && !fits(g.s.save->planets[p])) {
+        ++p;
     }
-    FAIL("no free planet at the star of the second person");
+    REQUIRE(p < g.s.save->planet_count);
+    return static_cast<std::uint16_t>(p);
 }
 
 std::vector<Line> table() {
