@@ -249,9 +249,10 @@ such a story fits into one file, too, as long as it stays within the limits ([`c
 | the race of a computer player | the same effect (36 starts, the same three races) |
 | galaxies that are the same for **all** races tried in them, but for the home planets | 20 of 60 |
 
-*Why (read in the code):* these three traits make the generator draw once more, or leave out a draw, while it makes the homes, and everything after that gets other numbers. *Hypotheses, not measured:* an own race with a poor home does the same as one with a rich home;
-an advanced start depends on the races more strongly, because each empire settles planets by its own taste; other versions of the data behave alike. Size, age, number of players, technology level and the galaxy options of the rules change
-everything; the three switches (battles by hand, events, invaders) do not go into it, and the difficulty is settled already (#958).
+*Why (read in the code):* these three traits make the generator draw once more, or leave out a draw, while it makes the homes, and everything after that gets other numbers. An own race with a poor home changes far less than one with a rich home (1 and 9 of 20 galaxies, step 0 of [`campaign-next.md`](campaign-next.md)). *Hypothesis, not measured:*
+an advanced start depends on the races more strongly, because each empire settles planets by its own taste. Measured there too: other versions and languages of the
+data make the same galaxy; size, age, number of players, an advanced technology level and nearly every galaxy option of the rules change it; no technology instead of average and
+the three switches (battles by hand, events, invaders) do not; the difficulty is settled already (#958).
 
 So for a map with a seed of its own:
 
