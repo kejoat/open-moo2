@@ -1003,3 +1003,64 @@ TEST_CASE("hotseat: Classic's zoomed map stands still while it fades out after T
     CHECK(t->session.map_zoom == ui::MapZoomView{});  // his own
     CHECK(t->session.seats->views[0].map_zoom == zoom);
 }
+
+// The panel stays open under the page of the settings, so the strip has to follow.
+TEST_CASE("hotseat: the Remake's forecast on the fleet panel follows the language (#1455, needs MOO2_LBX_DIR)",
+          "[app][hotseat][forecast][data]") {
+    const Given given;
+    const auto t = given.open(given.made([](save::SaveFile& g) {
+        war(g, 0, 2);
+        add_ships(g, kWarship, star_of(g, 0), 0, 6);
+    }));
+    t->sit(0);
+    app::Session& s = t->session;
+    s.comforts.battle_forecast = true;
+    const std::uint16_t home = star_of(*s.save, 0);
+    const auto ship = std::ranges::find_if(s.save->ships, [home](const save::Ship& one) {
+        return one.used() && one.owner == 0 && one.mode == 0 && one.star_or_trip == home;
+    });
+    REQUIRE(ship != s.save->ships.end());
+    const auto view = save::fleet_panel_of_ship(*s.save, 0, static_cast<std::uint16_t>(ship - s.save->ships.begin()),
+                                                "forecast", app::session_view_options(s));
+    REQUIRE(view.has_value());
+    REQUIRE(view->has_value());
+    const auto art = ui::load_fleet_panel_art(*s.assets, **view, 0);
+    REQUIRE(art.has_value());
+    const ui::FleetPanel panel(**view, *art, {100, 100}, {});
+    REQUIRE_FALSE(panel.marked_slots().empty());
+    const auto opened = [&s] {
+        ui::FleetPanelHooks hooks;
+        app::add_panel_extras(s, hooks);
+        REQUIRE(hooks.footer);
+        return hooks;
+    };
+    // What the strip shows for a star; empty without a forecast.
+    const auto strip = [&](const ui::FleetPanelHooks& hooks, std::size_t star) {
+        const auto footer = hooks.footer(panel, star);
+        std::vector<std::uint8_t> out;
+        if (footer) {
+            ui::Surface surface;
+            t->stack.draw(surface);  // for the colours
+            surface.clear_clip();
+            footer->draw(surface, {0, 0, footer->size.w, footer->size.h});
+            const auto pixels = surface.pixels().pixels();
+            out.assign(pixels.begin(), pixels.end());
+        }
+        return out;
+    };
+    const ui::FleetPanelHooks open = opened();
+    int seen = 0;
+    for (std::size_t star = 0; star < s.save->stars.size(); ++star) {
+        s.language = Language::english;
+        const auto english = strip(open, star);
+        if (english.empty()) {
+            continue;
+        }
+        ++seen;
+        s.language = Language::german;  // F10, with the panel open and the pointer where it was
+        const auto now = strip(open, star);
+        CHECK((now != english));
+        CHECK((now == strip(opened(), star)));  // as on a panel opened now
+    }
+    CHECK(seen > 0);
+}
