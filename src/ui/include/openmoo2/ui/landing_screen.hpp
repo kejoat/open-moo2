@@ -121,8 +121,10 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "landing"; }
     [[nodiscard]] bool takes_text() const noexcept override { return overlay_ && overlay_->takes_text(); }
+    // Enter and the function keys end it as a click does (seen in the original 2026-12-27, #1560); what lies over the
+    // scene has its own keys.
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return overlay_ ? overlay_->original_key_use(key) : KeyUse::own;
+        return overlay_ ? overlay_->original_key_use(key) : original_letters(key, "", false, KeyUse::click);
     }
     [[nodiscard]] bool drag_from(render::Point press) const override {
         return overlay_ && overlay_->drag_from(overlay_->in_frame(press));

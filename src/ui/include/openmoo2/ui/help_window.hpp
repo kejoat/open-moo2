@@ -50,7 +50,7 @@ struct HelpWindowArt {
 
 void draw_help_window(Surface& surface, const HelpWindowArt& art, HelpLook look);
 
-// Any click or key closes it; with the original's keys only Escape does, and Enter as a click.
+// Any click or key closes it; with the original's keys only Escape and the function keys do, and Enter as a click.
 class HelpWindow final : public Screen {
 public:
     HelpWindow(std::shared_ptr<const HelpWindowArt> art, HelpLook look) : art_(std::move(art)), look_(look) {}
@@ -59,7 +59,7 @@ public:
     Transition handle(const InputEvent& event) override;
     // A click counts where and when the button is let go, as in the original.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
-    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return one_field_key(key); }
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return one_field_key(key, true); }
     void draw(Surface& surface) override;
     [[nodiscard]] render::Rect box() const;  // where the box stands in the 640x480 frame
 

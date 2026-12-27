@@ -187,6 +187,9 @@ public:
     // The meeting goes on by itself as well.
     [[nodiscard]] std::int64_t shown_page() const override { return static_cast<std::int64_t>(state_.stage); }
     Transition handle(const InputEvent& event) override;
+    // A message goes on with Enter wherever the pointer is; in a menu Enter clicks the line under it, and a function
+    // key is its way out: it abstains, or leaves the ruling without an answer (seen in the original 2026-12-27, #1560).
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     Transition tick() override;
     void draw(Surface& surface) override;

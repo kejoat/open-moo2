@@ -538,7 +538,8 @@ bool goes_on(const InputEvent& event, EndPageKeys keys, bool box) {
     if (event.type != InputEvent::Type::key_down) {
         return false;
     }
-    return keys == EndPageKeys::any_key || event.key == Key::enter || (!box && event.key == Key::escape);
+    // The original's page has Escape, its box the function keys (seen 2026-12-27, #1560).
+    return keys == EndPageKeys::any_key || event.key == Key::enter || event.key == (box ? Key::function : Key::escape);
 }
 
 }  // namespace

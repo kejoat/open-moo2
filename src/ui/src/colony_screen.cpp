@@ -216,6 +216,9 @@ Expected<std::shared_ptr<const ColonyScreenArt>, std::string> load_colony_screen
                                                                                      const sim::ColonyPanelView* panel,
                                                                                      const ColonyLayout* layout) {
     auto art = std::make_shared<ColonyScreenArt>();
+    // Read from the field tables of the five language programs (2026-12-27, #1560).
+    const auto language = static_cast<formats::Language>(assets.language());
+    art->auto_build_key = language == formats::Language::spanish || language == formats::Language::italian ? 'u' : 'a';
     std::string error;
     const auto fail = [&](const std::string& what) {
         if (error.empty()) {
@@ -855,7 +858,7 @@ Transition ColonyScreen::key(const InputEvent& event) {
         OPENMOO2_LOG_DEBUG("ui", "colony screen: colony {}: key 'b': BUY", view_.colony);
         return covered(buy_(view_.colony));
     }
-    if (event.character == 'a') {
+    if (event.character == (enter_clicks_ && art_ ? art_->auto_build_key : 'a')) {
         return click({kAutobuildField.x + places_.right_x(), kAutobuildField.y});
     }
     if (leaders.size() == 1 && event.character == leaders[0]) {
