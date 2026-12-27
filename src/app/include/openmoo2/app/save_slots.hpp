@@ -63,13 +63,15 @@ struct SaveSlot {
     std::uint8_t game_mode = 0;  // 0 one player, 1 at one computer, 2 and 3 network and modem
     bool remake = false;         // the Remake's own format (else an original save)
     bool mods = false;           // it goes by numbers of mods (#158)
+    bool campaign = false;       // a map of a campaign
     std::string problem{};       // `damaged`: the technical reason, for the log only (#1057)
     SaveTrouble trouble = SaveTrouble::damaged;
     bool newer = false;  // damaged only for this program: a newer one wrote it
     // Not loadable here either (`damaged`, with its name and date): it needs a mod or rule set this program does not
     // have (#936). The sentence for the player, by Language; empty = it needs none.
     std::array<std::string, 2> needs{};
-    bool kept = false;  // on the page "kept" (kept_games.hpp)
+    bool kept = false;        // on the page "kept" (kept_games.hpp)
+    std::string map_words{};  // there, of a campaign: "map 2, <title>", in the codes of the fonts (#1688)
 };
 
 // The sentence for a file of a newer OpenMOO2, in the player's language (UTF-8).

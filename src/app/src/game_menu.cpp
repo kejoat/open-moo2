@@ -109,6 +109,17 @@ bool needs_rules(const Session& session, const SaveSlot& slot) {
     return !slot.needs[0].empty() && session.program_mode != save::SidecarMode::classic;
 }
 
+// Takes letters off the end of a row's name until it fits the width of a name the player may type.
+void cut_to_row(const Session& session, std::string& name) {
+    const auto fonts = session.assets ? session.assets->fonts() : Unexpected<std::string>{std::string{"no data"}};
+    constexpr std::size_t kNameFont = 2;  // of the list
+    render::TextStyle style;
+    style.font = kNameFont;
+    while (fonts && !name.empty() && render::text_width(**fonts, style, name) > ui::kSaveNameWidth) {
+        name.pop_back();
+    }
+}
+
 // A slot as the list draws it.
 ui::SaveRow row_of(const Session& session, const SaveSlot& slot) {
     ui::SaveRow row;
@@ -127,9 +138,18 @@ ui::SaveRow row_of(const Session& session, const SaveSlot& slot) {
         row.state = slot.state == SlotState::network ? ui::SaveRow::State::network : ui::SaveRow::State::ready;
         row.name = slot.name.empty() ? h_text(session, kHUnnamed, slot.number) : slot.name;
         if (slot.kept) {  // which file it is, and whose game (kept-games.md)
-            row.name = std::format("{}: {}", render::utf8_to_font_text(content::to_utf8(slot.file.filename())),
-                                   shown_text(session, slot.owner, false))
+            // Of a campaign the map, for all its states have one ruler; the name without its ending leaves more room.
+            std::string file = content::to_utf8(slot.file.filename());
+            if (const std::size_t at = file.find(save::kRemakeSuffix);
+                !slot.map_words.empty() && at != std::string::npos) {
+                file.erase(at, save::kRemakeSuffix.size());
+            }
+            row.name = std::format("{}: {}", render::utf8_to_font_text(file),
+                                   slot.map_words.empty() ? shown_text(session, slot.owner, false) : slot.map_words)
                            .substr(0, kNameLength);
+            if (!slot.map_words.empty()) {
+                cut_to_row(session, row.name);
+            }
         }
         // A point in every language: the original's own list writes it so, unlike its map (seen with German data,
         // #873).

@@ -19,6 +19,7 @@
 #include <utility>
 
 #include "battle_questions.hpp"
+#include "campaign_boxes.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -603,6 +604,7 @@ SaveSlot read_save_slot(const fs::path& file, int number) {
     const save::SaveFile& s = loaded->save;
     slot.remake = loaded->format == save::SaveFormat::remake;
     slot.mods = loaded->sidecar && !loaded->sidecar->rule_changes.empty();
+    slot.campaign = loaded->sidecar && !loaded->sidecar->campaign_run.empty();
     slot.name = s.header.description;
     if (const auto seats = save::living_seats(s); (seats.empty() ? 0 : seats.front().empire) < s.players.size()) {
         const save::Player& player = s.players[seats.empty() ? 0 : seats.front().empire];
@@ -707,6 +709,12 @@ std::vector<SaveList> list_saves(const Session& session) {
             for (const fs::path& file : dir.empty() ? std::vector<fs::path>{} : kept_files(dir)) {
                 SaveSlot slot = read_save_slot(file, static_cast<int>(kept.size()) % kSaveSlots + 1);
                 slot.kept = true;
+                if (slot.state == SlotState::ready && slot.campaign) {  // which of two branches it is
+                    const log::Quiet quiet;
+                    if (const auto save = save::load_save_with_sidecar(file)) {
+                        slot.map_words = render::utf8_to_font_text(saved_map_words(session, *save));
+                    }
+                }
                 if (is_kept_game(file) || slot.state == SlotState::ready || slot.state == SlotState::network) {
                     kept.push_back(std::move(slot));
                 }

@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "openmoo2/app/data_names.hpp"
+#include "openmoo2/campaign/start.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/galaxy_inputs.hpp"
 #include "openmoo2/content/new_game_data.hpp"
@@ -32,8 +33,8 @@ std::string_view language_of(const Session& session) {
     return session.language == Language::german ? "de" : "en";
 }
 
-// The names of the game's data and of the running map. Only read while the boxes are made.
-campaign::NameSource names_of(const Session& session) {
+// The names of the game's data and of the map of `saved`, null = there is none. Only read while the texts are made.
+campaign::NameSource names_of(const Session& session, const save::SaveFile* saved) {
     campaign::NameSource names;
     const auto from_list = [&session](std::size_t first) {
         return [&session, first](int n) -> std::string {
@@ -86,8 +87,8 @@ campaign::NameSource names_of(const Session& session) {
         const auto at = static_cast<std::size_t>(std::max(n, 0));
         return at < kept->size() ? data_name(session, (*kept)[at]) : std::string{};
     };
-    if (session.save) {
-        const save::SaveFile& game = *session.save;
+    if (saved != nullptr) {
+        const save::SaveFile& game = *saved;
         names.empire = [&session, &game](int n) {
             const auto at = static_cast<std::size_t>(std::max(n, 0));
             return at < game.players.size() ? data_name(session, shown_race(session, game.players[at])) : std::string{};
@@ -108,7 +109,10 @@ campaign::NameSource names_of(const Session& session) {
 struct Words {
     Words(const Session& session, const campaign::Package& package, const campaign::Run& run,
           const std::vector<std::int64_t>& variables)
-        : texts(package.texts), names(names_of(session)) {
+        : Words(session, package, run, variables, session.save.get()) {}
+    Words(const Session& session, const campaign::Package& package, const campaign::Run& run,
+          const std::vector<std::int64_t>& variables, const save::SaveFile* saved)
+        : texts(package.texts), names(names_of(session, saved)) {
         const campaign::Station* station = package.campaign.station(run.station);
         // An ending speaks of the map before it, whose game is still open and has the names.
         if (station != nullptr && station->kind == campaign::StationKind::ending && !run.results.empty()) {
@@ -328,6 +332,33 @@ ui::Transition show_campaign_boxes(Session& session, const std::vector<CampaignB
     }
     OPENMOO2_LOG_DEBUG("app", "campaign: {} boxes open", pages->size());
     return ui::Transition::push(box_at(*art, *fonts, pages, 0, then));
+}
+
+std::string saved_map_words(const Session& session, const save::LoadedSave& save) {
+    if (!save.sidecar || save.sidecar->campaign_run.empty()) {
+        return {};
+    }
+    const auto run = campaign::parse_run(save.sidecar->campaign_run);
+    if (!run) {
+        return {};
+    }
+    std::string out = std::format("{} {}", campaign_words(session, "map", "Karte"), run->results.size() + 1);
+    auto files = campaign::unpack_files(save.sidecar->campaign_files);
+    if (!files) {
+        return out;
+    }
+    const auto package = campaign::open_package(std::move(*files), campaign::FilesFrom::save);
+    if (!package || !campaign::check_run(**package, *run).empty()) {
+        return out;
+    }
+    const auto played = campaign::settled(*package, *run);
+    if (const campaign::Station* station = played->campaign.station(run->station); station != nullptr) {
+        if (const std::string title = Words{session, *played, *run, run->variables, &save.save}.say(station->title);
+            !title.empty()) {
+            out += ", " + title;
+        }
+    }
+    return out;
 }
 
 // Whether O on the map still shows the goals: the player may have given it to another action (#892).

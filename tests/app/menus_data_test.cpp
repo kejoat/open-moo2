@@ -6,12 +6,14 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "../campaign/campaign_support.hpp"
 #include "../held_file.hpp"
 #include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
@@ -24,6 +26,7 @@
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_host.hpp"
 #include "openmoo2/app/settings_notice.hpp"
+#include "openmoo2/campaign/run.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/safe_file.hpp"
@@ -461,6 +464,31 @@ TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_
                 fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours(hours_ago));
             };
             put("KEPT1", 3, 35200, 30);
+            if (!classic) {  // two branches of a campaign, played longest ago
+                for (const int branch : {1, 2}) {
+                    campaign::PackageFiles files = test::small_files();
+                    if (branch == 2) {  // a title far too long for a row
+                        files.files[1].second =
+                            test::with(files.files[1].second, "\"First\"", "\"" + std::string(40, 'W') + "\"");
+                    }
+                    const auto package = campaign::open_package(std::move(files));
+                    REQUIRE(package.has_value());
+                    campaign::Run run = campaign::start_run(**package, campaign::Level::normal, 5);
+                    save::Sidecar settings;
+                    settings.mode = save::SidecarMode::modern;
+                    settings.campaign_files = campaign::pack_files((*package)->files);
+                    if (branch == 2) {
+                        run.results.push_back({.station = "before", .result = "won", .turns = 9});
+                    }
+                    settings.campaign_run = campaign::run_lines(run);
+                    const fs::path file = dir / std::format("KEPT{}.omsave", branch + 2);
+                    const std::string error = save::write_remake_game(file, test::saves::synthetic_game(9, 35040),
+                                                                      settings, save::kOriginNewGame, {});
+                    INFO(error);
+                    REQUIRE(error.empty());
+                    fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours(100 * branch));
+                }
+            }
             put("KEPT2", 5, 35150, 20);
             put("SAVE10", 3, 35101, 2);
             put("SAVE3", 5, 35120, 50);
@@ -475,6 +503,13 @@ TEST_CASE("menus: the kept games and their two questions (#1122, needs MOO2_LBX_
                 CHECK(menu->state().lists[1].label == (language == Language::german ? "aufgehoben" : "kept"));
                 CHECK(menu->state().lists[1].rows[0].name.starts_with("KEPT2.omsave: "));  // played last
                 CHECK(menu->state().lists[1].rows[1].name.starts_with("KEPT1.omsave: "));
+                const std::string map = language == Language::german ? "Karte" : "map";
+                CHECK(menu->state().lists[1].rows[2].name == "KEPT3: " + map + " 1, First");
+                const std::string& cut = menu->state().lists[1].rows[3].name;
+                CHECK(cut.starts_with("KEPT4: " + map + " 2, WWW"));
+                render::TextStyle style;
+                style.font = 2;  // of the rows
+                CHECK(render::text_width(**p.session.assets->fonts(), style, cut) <= ui::kSaveNameWidth);
                 p.stack.handle(press(ui::Key::page_down));
                 REQUIRE(menu->state().list == 1);
                 ui::Surface page;
