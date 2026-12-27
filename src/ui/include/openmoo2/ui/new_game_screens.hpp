@@ -331,7 +331,7 @@ inline constexpr std::int32_t kRaceButtonTop = 90;
 inline constexpr std::int32_t kRaceButtonPitch = 48;
 inline constexpr std::int32_t kRaceButtonWidth = 123;
 inline constexpr std::int32_t kRaceButtonHeight = 45;
-inline constexpr std::size_t kDefaultRaceHighlight = 6;      // hypothesis: the first highlight of a fresh game
+inline constexpr std::size_t kDefaultRaceHighlight = 3;      // at first, with the pointer beside the buttons (#1654)
 inline constexpr render::Point kRaceDescriptionAt{50, 391};  // first line of the description under the portrait
 inline constexpr std::int32_t kRaceDescriptionWidth = 295;   // the width the original gives its printer (0x5C190)
 
@@ -401,6 +401,12 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "race-select"; }
     [[nodiscard]] ScreenHelp help() const override { return help::race_select(); }
     Transition handle(const InputEvent& event) override;
+    // The pointer may stand on a button already (#1654). A race that was given stays lit until the hand moves.
+    void first_look(render::Point pointer) override {
+        if (!race_given_) {
+            point(pointer);
+        }
+    }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
@@ -413,7 +419,10 @@ public:
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
     [[nodiscard]] const RaceSelectState& state() const noexcept { return state_; }
     // The race whose portrait shows at first (a campaign that names one).
-    void set_highlight(std::size_t race) noexcept { state_.highlight = race < kRaceButtons ? race : state_.highlight; }
+    void set_highlight(std::size_t race) noexcept {
+        state_.highlight = race < kRaceButtons ? race : state_.highlight;
+        race_given_ = true;
+    }
     // Opens the screen as the original does after the options: the portrait appears with the first tick (after the
     // fade-in, which does not tick the screen).
     void hide_portrait_until_tick() noexcept {
@@ -432,6 +441,7 @@ public:
 
 private:
     [[nodiscard]] std::optional<std::size_t> button_at(render::Point p) const;
+    void point(render::Point p);  // the button under the pointer lights up, beside them the last one stays
     // The buttons shown: the picture choice has the last one only for the custom race used last.
     [[nodiscard]] std::size_t buttons() const noexcept {
         return kRaceButtons - (state_.picture_mode && !art_->last_race_button[0] ? 1 : 0);
@@ -441,6 +451,7 @@ private:
     std::function<Transition()> cancel_{};
     RaceSelectState state_{};
     bool portrait_pending_ = false;
+    bool race_given_ = false;
     FrameSides sides_;
 };
 

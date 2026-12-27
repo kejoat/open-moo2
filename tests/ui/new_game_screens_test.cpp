@@ -429,6 +429,55 @@ TEST_CASE("race selection: a held button is dark", "[ui][newgame]") {
     CHECK(ui::RaceSelectScreen(art, nullptr, true).held_buttons().size() == ui::kRaceButtons - 1);
 }
 
+TEST_CASE("race selection: opens with the fourth race lit, or with the one the pointer stands on (#1654)",
+          "[ui][newgame]") {
+    struct Case {
+        render::Point clicked;
+        std::size_t lit;
+    };
+    // As seen in the original after a click on ACCEPT: between two buttons, and on the last one. The hand rests.
+    for (const Case& c : {Case{{475, 403}, 3}, Case{{500, 403}, 13}}) {
+        for (const std::int32_t fades : {0, 100}) {
+            CAPTURE(c.clicked.x, fades);
+            ui::ScreenStack stack;
+            stack.set_fade_speed(fades);
+            const ui::RaceSelectScreen* opened = nullptr;
+            stack.push(std::make_unique<ui::NewGameOptionsScreen>(options_art(), [&](const sim::NewGameSettings&) {
+                auto next = std::make_unique<ui::RaceSelectScreen>(race_art(), nullptr);
+                opened = next.get();
+                return ui::Transition::replace(std::move(next)).fading(true, true);
+            }));
+            stack.tick();
+            stack.handle(click_down(c.clicked));
+            stack.handle(click_up(c.clicked));
+            for (int n = 0; n < 200 && (opened == nullptr || stack.fading()); ++n) {
+                stack.tick();
+            }
+            REQUIRE(opened != nullptr);
+            stack.tick();
+            CHECK(opened->state().highlight == c.lit);
+            // Only the first step asks: a hand that goes beside the buttons leaves the light where it is.
+            stack.handle(mouse(ui::InputEvent::Type::mouse_move, {410, 140}));
+            stack.handle(mouse(ui::InputEvent::Type::mouse_move, {200, 200}));
+            stack.tick();
+            CHECK(opened->state().highlight == 1);
+        }
+    }
+    CHECK(ui::RaceSelectScreen(race_art(), nullptr).state().highlight == 3);
+    // A campaign names the race: it stays lit under a hand that rests on another one, until the hand moves.
+    ui::ScreenStack stack;
+    auto given = std::make_unique<ui::RaceSelectScreen>(race_art(), nullptr);
+    given->set_highlight(5);
+    const ui::RaceSelectScreen& screen = *given;
+    stack.push(std::make_unique<ui::RaceSelectScreen>(race_art(), nullptr));
+    stack.handle(mouse(ui::InputEvent::Type::mouse_move, {410, 140}));
+    stack.push(std::move(given));
+    stack.tick();
+    CHECK(screen.state().highlight == 5);
+    stack.handle(mouse(ui::InputEvent::Type::mouse_move, {411, 140}));
+    CHECK(screen.state().highlight == 1);
+}
+
 TEST_CASE("race selection: the highlight follows the pointer, a click chooses", "[ui][newgame]") {
     std::vector<int> chosen;
     ui::RaceSelectScreen screen(race_art(), [&](std::uint8_t race) {

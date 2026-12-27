@@ -135,7 +135,7 @@ description lines.
   0). Buttons 0..12 are the 13 premade races in the data's order (alphabetical by race name), button 13 is the custom race.
 - **Highlight:** the button the pointer **entered last** is highlighted and its portrait shown; moving the pointer off the
   buttons keeps it (verified by a path through other buttons). **At first button 3** is lit, unless the pointer already stands on another one, which it often does after the click on ACCEPT
-  (*verified* 2026-12-24: clicked at (475, 403), between two buttons: 3; at (500, 403): 13).
+  (*verified* 2026-12-24 and 2026-12-27: clicked at (475, 403), between two buttons: 3; at (500, 403): 13). The remake looks at the pointer with the first step after the fade (`Screen::first_look`, #1654).
 - **Choosing:** one click on a button (verified with the click helper = press and release) selects the race and opens the ruler
   name screen at once. The custom button opens the picture choice and the custom race screen (below).
 - **Description lines** (issue #144, made; pixel equal for all 13 premade races, 2026-12-15): under the portrait, font 2 with a
