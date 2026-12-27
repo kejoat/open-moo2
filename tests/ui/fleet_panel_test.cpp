@@ -113,6 +113,9 @@ TEST_CASE("fleet panel: the strip of our own sits beside the box and takes its c
     click.pos = {strip->second.x + 5, strip->second.y + 5};
     (void)panel.handle(click);
     CHECK(pressed == 1);
+    CHECK(panel.takes_beside(click.pos));
+    CHECK(panel.click_sound(click.pos) == ui::ClickSound::field);
+    CHECK_FALSE(panel.takes_beside({strip->second.x + 5, strip->second.y + strip->second.h + 5}));
     // A box at the lower border of the map window has its strip above it.
     ui::FleetPanel low(view_with(3), test_art(), {100, 100}, hooks);
     CHECK(low.footer()->second.y + 40 == low.layout().box.y);

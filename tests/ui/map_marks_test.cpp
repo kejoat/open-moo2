@@ -41,13 +41,20 @@ sim::GalaxyView small_view(std::vector<sim::StarSight> stars) {
 // A box over the map that keeps it going (or not).
 class Box final : public ui::Screen {
 public:
-    Box(std::optional<LiveBox> live, bool disables) : live_(live), disables_(disables) {}
+    Box(std::optional<LiveBox> live, bool disables, int* pressed = nullptr)
+        : live_(live), disables_(disables), pressed_(pressed) {}
     [[nodiscard]] std::string_view name() const noexcept override { return "box"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] std::optional<LiveBox> live_box() const override { return live_; }
+    [[nodiscard]] bool takes_beside(render::Point at) const override {
+        return render::Rect{400, 100, 50, 20}.contains(at);  // its strip
+    }
     [[nodiscard]] bool disables_map() const noexcept override { return disables_; }
     [[nodiscard]] ui::ClickSound click_sound(render::Point /*at*/) const override { return ui::ClickSound::field; }
     ui::Transition handle(const ui::InputEvent& event) override {
+        if (pressed_ != nullptr && event.type == ui::InputEvent::Type::mouse_down) {
+            ++*pressed_;
+        }
         return event.type == ui::InputEvent::Type::key_down
                    ? ui::Transition::replace(std::make_unique<Box>(std::nullopt, false))
                    : ui::Transition::stay();
@@ -57,6 +64,7 @@ public:
 private:
     std::optional<LiveBox> live_;
     bool disables_;
+    int* pressed_;  // counts the presses it gets
 };
 
 // The screen below: counts what it is told.
@@ -73,6 +81,7 @@ public:
     [[nodiscard]] ui::ClickSound click_sound(render::Point at) const override {
         return at.x < 300 ? ui::ClickSound::none : ui::ClickSound::button;
     }
+    [[nodiscard]] std::vector<ui::HeldButton> held_buttons() const override { return {{.field = {380, 90, 100, 100}}}; }
     ui::Transition handle(const ui::InputEvent& /*event*/) override { return ui::Transition::stay(); }
     void tick_below(std::optional<render::Point> pointer) override {
         ++seen_->ticks;
@@ -283,12 +292,22 @@ TEST_CASE("screen stack: under any other box the screen below stands still and h
 TEST_CASE("map box: beside a live box a click sounds like the screen below, under any other box like the box",
           "[ui][galaxy]") {
     Below::Seen seen;
+    int pressed = 0;
     ui::ScreenStack live;
     live.push(std::make_unique<Below>(seen));
-    live.push(std::make_unique<Box>(Box::LiveBox{.box = {100, 100, 50, 50}}, false));
+    live.push(std::make_unique<Box>(Box::LiveBox{.box = {100, 100, 50, 50}}, false, &pressed));
     CHECK(live.click_sound({120, 120}) == ui::ClickSound::field);
     CHECK(live.click_sound({400, 400}) == ui::ClickSound::button);
     CHECK(live.click_sound({20, 20}) == ui::ClickSound::none);
+    // The strip of the box lies outside of it, but the click there is its own (#1559).
+    CHECK(live.click_sound({410, 110}) == ui::ClickSound::field);
+    // The press goes to it at once: a button of the screen below, on which the strip lies, does not hold it back.
+    ui::InputEvent press;
+    press.type = ui::InputEvent::Type::mouse_down;
+    press.button = ui::MouseButton::left;
+    press.pos = {410, 110};
+    live.handle(press);
+    CHECK(pressed == 1);
     ui::ScreenStack still;
     still.push(std::make_unique<Below>(seen));
     still.push(std::make_unique<Box>(std::nullopt, false));

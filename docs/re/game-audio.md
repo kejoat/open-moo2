@@ -108,7 +108,7 @@ installs hold the same 68 entries.
 ### The fields of the main screens and their sounds
 
 *Verified* 2026-12-26 (English 1.31, five saves): read from the table of the click fields ([`input-fields.md`](input-fields.md)), whose records hold the key at +0x34 and the sound at +0x35. Many clicks recorded the same
-day agree. Our program plays the same (`Screen::click_sound`), in both modes; `tests/app/clicks_data_test.cpp` compares field by field (#1419, #1422). What only the Remake has sounds like its neighbours.
+day agree. Our program plays the same (`Screen::click_sound`), in both modes; `tests/app/clicks_data_test.cpp` compares field by field (#1419, #1422). What only the Remake has sounds like its neighbours, also the strip that hangs on the fleet panel or the star box (#1559).
 
 | Screen | 40 (button) | 41 (field) | none |
 |---|---|---|---|
