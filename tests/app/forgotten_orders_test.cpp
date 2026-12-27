@@ -93,17 +93,21 @@ TEST_CASE("question before the turn: a colony without a project and no research 
     INFO(both);
     CHECK(has(both, " builds nothing."));
     CHECK(has(both, "No research is chosen."));
+    CHECK(has(both, "microscope"));  // where to click (#1525)
     CHECK(both.ends_with("End the turn anyway?"));
     const std::string german = asked({}, Language::german);
     INFO(german);
     CHECK(has(german, " baut nichts."));
     CHECK(has(german, "Es wird nichts erforscht."));
+    CHECK(has(german, "Mikroskop"));
+    CHECK_FALSE(has(german, "\xC3"));  // no letter of UTF-8: the box draws the letters of the font
     CHECK(german.ends_with("Spielzug trotzdem beenden?"));
 
     const std::string two = asked({.research = true, .colonies = 2}, Language::english);
     INFO(two);
     CHECK(has(two, "2 colonies build nothing."));
     CHECK_FALSE(has(two, "research"));
+    CHECK_FALSE(has(two, "microscope"));
     const std::string research = asked({.item = kSpy}, Language::english);
     INFO(research);
     CHECK(has(research, "No research is chosen."));

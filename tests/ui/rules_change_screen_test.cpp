@@ -123,6 +123,31 @@ TEST_CASE("rules screen: the Remake has one line at the bottom, Classic its expl
     CHECK(screen->explained_text().find(ui::running_mark_text(RunningMark::game_made).en) == 0);
 }
 
+TEST_CASE("rules screen: before a new game a first player reads that he may go on (#1526)", "[ui][rules][classic]") {
+    const auto notes = [](RuleMode mode, ui::RulesUse use, bool changed, bool newer) {
+        ui::RulesScreen screen(nullptr, kReg, mode, {}, nullptr);
+        screen.set_preset(RulePreset::recommended);
+        screen.offer_galaxy_settings(mode == RuleMode::remake ? std::make_shared<EmpireRoom>() : nullptr, 0);
+        if (newer) {
+            screen.set_newer({"fix.area.a"});
+        }
+        if (changed) {
+            screen.toggle(kA);
+        }
+        screen.set_use(use);
+        return screen.side_notes();
+    };
+    const auto fresh = notes(RuleMode::remake, ui::RulesUse::new_game, false, false);
+    REQUIRE(fresh.size() == 1);
+    CHECK(fresh.front().find("need not change") != std::string::npos);
+    CHECK(notes(RuleMode::remake, ui::RulesUse::new_game, true, false).empty());
+    CHECK(notes(RuleMode::remake, ui::RulesUse::settings, false, false).empty());
+    CHECK(notes(RuleMode::classic, ui::RulesUse::new_game, false, false).empty());
+    const auto news = notes(RuleMode::remake, ui::RulesUse::new_game, true, true);
+    REQUIRE(news.size() == 1);
+    CHECK(news.front().find("new since") != std::string::npos);
+}
+
 TEST_CASE("rules screen: the answer to a click goes when something else is pointed at (#1094)",
           "[ui][rules][running]") {
     ui::RulesScreen screen(nullptr, kReg, RuleMode::remake, {"fix.area.b"}, nullptr);
@@ -335,17 +360,23 @@ TEST_CASE("rules change: the texts fit the windows in both languages (needs MOO2
         room->wanted = 13;
         reading.offer_galaxy_settings(room, 0);
         reading.set_newer(preset_options(rule_option_registry(), RuleMode::remake, RulePreset::recommended));
-        const std::vector<std::string> notes = reading.side_notes();
-        CHECK(notes.size() == 2);
-        std::int32_t y = 232;
-        for (const std::string& note : notes) {
-            for (const std::string& part : painter.wrap(text, note, kNotesWidth)) {
-                CHECK(painter.width(text, part) <= kNotesWidth);
-                y += kLinePitch;
+        // The same with the sentence for a first player.
+        ui::RulesScreen first(*art, rule_option_registry(), RuleMode::remake, {}, nullptr, language);
+        first.set_preset(RulePreset::recommended);
+        first.offer_galaxy_settings(room, 0);
+        for (const ui::RulesScreen* const with_notes : {&reading, &first}) {
+            const std::vector<std::string> notes = with_notes->side_notes();
+            CHECK(notes.size() == 2);
+            std::int32_t y = 232;
+            for (const std::string& note : notes) {
+                for (const std::string& part : painter.wrap(text, note, kNotesWidth)) {
+                    CHECK(painter.width(text, part) <= kNotesWidth);
+                    y += kLinePitch;
+                }
+                y += 7;
             }
-            y += 7;
+            CHECK(y < ui::rules_bottom_line_y(ui::kScreenSize.h));
         }
-        CHECK(y < ui::rules_bottom_line_y(ui::kScreenSize.h));
     }
 }
 
