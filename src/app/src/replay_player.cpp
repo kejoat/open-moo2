@@ -18,6 +18,7 @@
 #include "openmoo2/core/version.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/links.hpp"
+#include "openmoo2/save/wide_save.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/turn_calculation.hpp"
@@ -97,6 +98,7 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
     Foreign left_out = Foreign::no;
     std::uint32_t begins = 0;
     std::vector<std::string> options = record.options;  // the rules at that place (#1094)
+    ReplayTables tables = record.tables;                // and the tables (#1789)
     for (std::size_t i = 0; i < record.entries.size() && why != Foreign::no; ++i) {
         const auto part = record.entries[i].kind == ReplayEntry::Kind::program
                               ? parse_replay_part(record.entries[i].data)
@@ -107,6 +109,7 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
         if (part->options) {
             options = *part->options;
         }
+        tables = part->tables.value_or(tables);
         const Foreign now = foreign(read_replay_program(part->version), part->rules_hash, part->language, s);
         if (now != Foreign::no || part->start.empty()) {
             why = now != Foreign::no ? now : why;
@@ -120,6 +123,7 @@ Expected<std::unique_ptr<ReplayPlayer>, std::string> ReplayPlayer::open(const Se
         record.invader_prices = part->invader_prices;
         record.start = part->start;
         record.options = options;
+        record.tables = tables;
         record.entries.erase(record.entries.begin(), record.entries.begin() + static_cast<std::ptrdiff_t>(i) + 1);
     }
     switch (why) {
@@ -200,6 +204,7 @@ void ReplayPlayer::find_parts() {
         return sim::read_saved_options(sim::rule_option_registry(), options);
     };
     parts_.front().options = rules_in(record_.options);
+    parts_.front().tables = record_.tables;
     bool ordered = false;  // in the turn that runs
     for (std::size_t i = 0; i < record_.entries.size(); ++i) {
         const ReplayEntry& entry = record_.entries[i];
@@ -221,7 +226,8 @@ void ReplayPlayer::find_parts() {
                               .stardate = entry.stardate,
                               .by = by,
                               .foreign = foreign(by, part->rules_hash, part->language, shadow_),
-                              .options = std::move(options)});
+                              .options = std::move(options),
+                              .tables = part->tables.value_or(parts_.back().tables)});
         }
     }
 }
@@ -247,7 +253,7 @@ std::optional<std::size_t> ReplayPlayer::goes_on_at() const {
 
 // The game a part begins with; nothing when its patch does not fit.
 std::optional<ReplayPlayer::Kept> ReplayPlayer::start_of(const Part& part) const {
-    Kept out{.entry = part.entry, .image = ReplayBytes(record_.image_size, 0)};
+    Kept out{.entry = part.entry, .image = ReplayBytes(part.tables.image_size, 0)};
     if (part.entry == 0) {
         out.prices = parse_invader_prices(record_.invader_prices);
         return apply_replay_patch(out.image, record_.start) ? std::optional{std::move(out)} : std::nullopt;
@@ -264,13 +270,8 @@ std::optional<ReplayPlayer::Kept> ReplayPlayer::start_of(const Part& part) const
 // ----------------------------------------------------------------------------------------------
 
 // Puts a recorded image into the shadow session.
-bool ReplayPlayer::load(const ReplayBytes& image) {
-    const save::SaveLayout layout{.planet_slots = record_.planet_slots,
-                                  .star_slots = record_.star_slots,
-                                  .wide = record_.wide,
-                                  .colony_slots = record_.colony_slots,
-                                  .ship_slots = record_.ship_slots};
-    auto parsed = save::parse_save(image, "replay", layout);
+bool ReplayPlayer::load(const ReplayBytes& image, const ReplayTables& tables) {
+    auto parsed = save::parse_save(image, "replay", tables.layout());
     if (!parsed) {
         OPENMOO2_LOG_WARN("app", "replay: {}", parsed.error().message);
         return false;
@@ -295,7 +296,7 @@ bool ReplayPlayer::load(const ReplayBytes& image) {
 
 // Goes on from a kept game.
 bool ReplayPlayer::take(const Kept& kept) {
-    if (!load(kept.image)) {
+    if (!load(kept.image, part_of(kept.entry).tables)) {
         return false;
     }
     shadow_.invader_prices = kept.prices;
@@ -492,7 +493,7 @@ bool ReplayPlayer::play(const ReplayEntry& entry) {
         case ReplayEntry::Kind::taken:
         case ReplayEntry::Kind::change: {
             ReplayBytes image = replay_image(*shadow_.save);
-            if (!apply_replay_patch(image, entry.data) || !load(image)) {
+            if (!apply_replay_patch(image, entry.data) || !load(image, part.tables)) {
                 return fail(entry, shadow_.save->header.rng_seed, entry.after);
             }
             if (entry.kind == ReplayEntry::Kind::taken) {
@@ -522,7 +523,13 @@ bool ReplayPlayer::play(const ReplayEntry& entry) {
             if (!start) {
                 return fail(entry, shadow_.save->header.rng_seed, entry.after);
             }
-            if (start->image != replay_image(*shadow_.save)) {
+            ReplayBytes now = replay_image(*shadow_.save);
+            if (next.tables != part.tables) {  // the same game in longer tables (#1789)
+                save::SaveFile longer = *shadow_.save;
+                (void)save::give_planets_room(longer);
+                now = replay_image(longer);
+            }
+            if (start->image != now) {
                 if (part.by.turns == sim::kTurnCalculation) {
                     return fail(entry, shadow_.save->header.rng_seed, replay_digest(start->image));
                 }

@@ -583,6 +583,7 @@ CommandResult run_convert(const CommandContext& ctx) {
                                        "cannot read yet",
                                        files[0], size, save::kStandardSize));
         }
+        save::drop_false_wide_marks(loaded->save);
         auto remake = save::from_original_save(loaded->save, loaded->sidecar, save::kOriginOriginal131,
                                                loaded->file_sha256, files[0]);
         if (!remake) {

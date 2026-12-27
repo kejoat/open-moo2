@@ -794,16 +794,17 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Die zwei größten Schiffe, die die Invasoren schicken, können ihre Bomben nur nach vorn abwerfen, ihre "
      "kleineren in alle Richtungen. Behoben: Alle in alle Richtungen. Gilt für Schiffe, die ab dann gebaut werden. "
      "Ändert solche Kämpfe."},
-    {"fix.invaders.counts_less", F, false, true, "Easy levels: the invaders go for others first",
-     "Leichte Stufen: Die Invasoren greifen erst andere an",
-     "1.31: on the two easiest levels your people count only a tenth or a fifth when the invaders choose a victim, and "
-     "with the gift of luck a third, so that they come more seldom. But whoever then counts less than the smallest "
-     "empire is chosen more often than others. Fix: he is spared as long as somebody else counts more.",
-     "1.31: Auf den zwei leichtesten Stufen zählen deine Einwohner nur ein Zehntel oder ein Fünftel, wenn die "
-     "Invasoren "
-     "ein Opfer wählen, mit der Gabe des Glücks ein Drittel, damit sie seltener kommen. Wer dann aber weniger zählt "
-     "als das kleinste Reich, wird öfter gewählt als andere. Behoben: Er wird verschont, solange ein anderer mehr "
-     "zählt."},
+    {"fix.invaders.counts_less", F, false, true, "Invaders choose who counts less more seldom",
+     "Invasoren: Wer weniger zählt, kommt seltener dran",
+     "1.31: when the invaders choose a victim, your people count only a tenth or a fifth on the two easiest levels. An "
+     "empire with the gift of luck counts a third on every level. But whoever then counts less than the smallest "
+     "empire "
+     "is chosen more often than others. Fix: it is spared as long as somebody else counts more, computer players too.",
+     "1.31: Wenn die Invasoren ein Opfer wählen, zählen deine Einwohner auf den zwei leichtesten Stufen nur ein "
+     "Zehntel "
+     "oder ein Fünftel. Ein Reich mit der Gabe des Glücks zählt auf jeder Stufe ein Drittel. Wer dann aber weniger "
+     "zählt als das kleinste Reich, wird öfter gewählt als andere. Behoben: Es wird verschont, solange ein anderes "
+     "mehr zählt, auch bei Computergegnern."},
     {"fix.invaders.home_fighters", F, false, true, "Fighters at the invaders' home",
      "Jäger in der Heimat der Invasoren",
      "1.31: the invaders' medium ships carry fighters when they attack, but none when they defend their home. Fix: "
@@ -1631,11 +1632,13 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"opt.newgame.room_for_ships", O, true, true, "Room for more ships in large games",
      "Platz für mehr Schiffe in großen Spielen",
      "1.31: all empires together have at most 500 ships and 250 colonies, and the last free places go to you first. "
-     "Option: a new game with 72 stars or more, a wide galaxy or more than 8 empires has room for 2000 ships and a "
+     "Option: a new game with 72 stars or more, more than 256 planets, a wide galaxy or more than 8 empires has room "
+     "for 2000 ships and a "
      "colony on every planet, and the last places go to all empires in turn. Smaller games stay as they are. Remake "
      "saves only.",
      "1.31: Alle Reiche zusammen haben höchstens 500 Schiffe und 250 Kolonien, und die letzten freien Plätze bekommst "
-     "zuerst du. Option: Ein neues Spiel ab 72 Sternen, mit breiter Galaxie oder mehr als 8 Reichen hat Platz "
+     "zuerst du. Option: Ein neues Spiel ab 72 Sternen, mit mehr als 256 Planeten, mit breiter Galaxie oder mehr als 8 "
+     "Reichen hat Platz "
      "für 2000 Schiffe und eine Kolonie auf jedem Planeten, und die letzten Plätze gehen reihum an alle Reiche. "
      "Kleinere Spiele bleiben, wie sie sind. Nur Remake-Spielstände."},
     {"opt.research.dearer_late_fields", O, false, true, "Dearer late technologies", "Teurere späte Technologien",

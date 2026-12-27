@@ -150,7 +150,8 @@ TEST_CASE("rules of the game: the switches of the running game are in them, neve
     s.rules = other.rules;
     CHECK(app::play_rules(other)->leaders.fix_navigator_text);
     CHECK_FALSE(app::play_rules(s)->leaders.fix_navigator_text);
-    CHECK(app::rules_of_file(s, std::vector<std::string>{"fix.combat.capture_crew"}, {})->combat.fix_capture_crew);
+    CHECK(
+        app::rules_of_file(s, std::vector<std::string>{"fix.combat.capture_crew"}, {}, true)->combat.fix_capture_crew);
     CHECK_FALSE(app::play_rules(s)->combat.fix_capture_crew);
     // The tables themselves have not changed.
     CHECK_FALSE(raw->economy.fix_food_from_production);
@@ -190,7 +191,22 @@ TEST_CASE("rules of the game: whole numbers are in every game of the Remake and 
             s.new_game_rule_options = ids;
             CHECK(has(*app::play_rules(s)) == std::vector<bool>(5, !classic));
             CHECK(has(*app::new_game_rules(s)) == std::vector<bool>(5, !classic));
-            CHECK(has(*app::rules_of_file(s, ids, {})) == std::vector<bool>(5, !classic));
+            CHECK(has(*app::rules_of_file(s, ids, {}, !classic)) == std::vector<bool>(5, !classic));
+        }
+    }
+}
+
+TEST_CASE("rules of the game: the mode of the game decides about whole numbers, not that of the program (#1777)",
+          "[app][rules][mode][classic]") {
+    constexpr auto kClassic = save::SidecarMode::classic, kRemake = save::SidecarMode::modern;
+    app::Session s = playing(tables(), {});
+    for (const auto program : {kClassic, kRemake}) {
+        for (const auto game : {kClassic, kRemake}) {
+            INFO("program Classic " << (program == kClassic) << ", game of Classic " << (game == kClassic));
+            s.program_mode = program;
+            s.game_mode = game;
+            CHECK(app::play_rules(s)->events.whole_numbers == (game == kRemake));
+            CHECK(app::new_game_rules(s)->events.whole_numbers == (program == kRemake));  // a new game: the program's
         }
     }
 }
@@ -224,7 +240,7 @@ TEST_CASE("rules of the game: no tables, and two threads that ask at once", "[ap
         for (int k = 0; k < 200; ++k) {
             const std::vector<std::string> none;
             right = right && app::play_rules(s)->economy.fix_garrison_limit &&
-                    !app::rules_of_file(s, none, {})->economy.fix_garrison_limit;
+                    !app::rules_of_file(s, none, {}, true)->economy.fix_garrison_limit;
         }
         return right;
     };
