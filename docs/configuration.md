@@ -294,18 +294,21 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.colony.spy_without_room: Spy without room
 ##  * fix.combat.battle_signs: Signs in battle tell the truth
 ##    fix.combat.black_hole_retreat: No retreat out of a black hole
+##    fix.combat.board_once: One boarding a turn
 ##  - fix.combat.bombing_loads: Bombing drops every bomb
 ##    fix.combat.broken_cloak: A broken cloak hides no ship
 ##    fix.combat.broken_weapon_fires: Broken weapons do not fire
 ##    fix.combat.capture_crew: Crew experience counts in a capture
 ##    fix.combat.captured_carrier_fighters: Fighters of a captured ship stay loyal
 ##    fix.combat.captured_retreat: A captured ship does not retreat
+##    fix.combat.captured_ship_rests: A captured ship takes no orders
 ##    fix.combat.damage_quirks: Combat damage slips
 ##    fix.combat.defence_range_at_moment: Defensive fire at the real distance
 ##    fix.combat.explosion_draws: Combat effects use no random numbers
 ##    fix.combat.fast_ships_without_drive: Fast ships fight without a drive
 ##    fix.combat.fighter_aim_point: Fighters strike alike from every side
 ##    fix.combat.fighter_beam_maximum: Fighter beams keep their maximum
+##    fix.combat.fighters_own_target: Fighters stay with their missiles
 ##    fix.combat.fighters_reload: Every fighter that comes home counts
 ##    fix.combat.fled_ship_saved: A ship that got away is not lost
 ##    fix.combat.frozen_ship_out: Frozen ships are out of the battle
@@ -314,8 +317,11 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.combat.initiative_fraction: Ship initiative counts all of the attack
 ##    fix.combat.jump_breaks_beam: A jump ends a holding beam
 ##    fix.combat.jump_reach: Jump reaches 20 squares
+##    fix.combat.last_ship_ends_turn: T ends the last ship's turn, too
+##    fix.combat.lost_colony_retreat: Ships leave a colony that is gone
 ##    fix.combat.minefield_winner: Who is left after a minefield wins
 ##    fix.combat.missile_field_share: The missile field stops half
+##    fix.combat.modes_hold_fire: No shot with SCAN or BOARD
 ##  * fix.combat.out_of_range_reads: Ground battery shots are not lost
 ##    fix.combat.planet_range: Same distance to a planet on all sides
 ##    fix.combat.point_defence_off: Point defence can be switched off

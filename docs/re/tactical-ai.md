@@ -475,7 +475,8 @@ against the original's whole routine in the routine oracle (method at the end of
   (viewer) or 0x37, the defender's at the other: alternately downwards from row 0x22 and upwards, by their size in cells
   (1, 2, 3 for hull classes 0, 1..2, 3..5) + 1, a new column 3 cells further out (towards the own edge) when a column is
   full; a defender cell is taken only where it does not overlap the planet's square (3, 4, 6, 7, 8 cells by planet size)
-  or the base (0x48F49). Facing 0 for the viewer's side, 8 for the other. So the deployment depends on the viewer.
+  or the base (0x48F49). For a ship above the middle the test asks with the row of the next ship below (*verified (oracle)*
+  2026-12-27, 56 invented fleets of 20 to 98 ships; our program asked with the ship's own row until then, #1633). Facing 0 for the viewer's side, 8 for the other. So the deployment depends on the viewer.
 - AUTO words 0, scan 0, the winner check (a defender without ships or defences loses at once).
 
 **End** (after the loop): the population lost (start - now), then `tactical_end_of_combat` (0x4B184) with the star, that
@@ -686,7 +687,15 @@ must work (+0xb8 + slot). Only special 0x21 makes the far cells legal for the po
 movement points on each axis, and holding beams stay on after a jump (*verified* 2026-12-24, oracle; M56, M57 in [`original-bugs.md`](original-bugs.md)).
 
 **Differences kept out of the port:** selecting a ship that is not in the turn order while no entry is free makes the original
-read the word before the list; the port refuses.
+read the word before the list, or take an entry behind the end mark and crash (*verified (oracle)* 2026-12-27, a frozen ship; L15 in
+[`original-bugs.md`](original-bugs.md)); the port refuses.
+
+**Fighters that wait beside their ship** can keep the flight of the stacks (0x44ea4) from ever ending (*verified (oracle)* 2026-12-27, L17 in
+[`original-bugs.md`](original-bugs.md)); the port goes on.
+
+**What the checks of an order leave out** (*verified (oracle)* 2026-12-27, scripted clicks; M78 to M81): a ship taken in this battle can be selected and
+fires; raid and capture do not ask whether the ship has boarded already, only the button does; a click on a stack fires in scan and boarding
+mode too; with ship initiative the end of the turn leaves the last ship of the round where it is. Each has a switch in the Remake.
 
 **Verified** against the original's own code (reference executor with a scripted input poll,
 `original/tools/tactical_order_cases.py`): 91 battles on seven captures with ships of either side moved, changed and equipped at

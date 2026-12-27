@@ -475,7 +475,7 @@ int TacticalBattle::overkill(int t) {
     std::int64_t total = 0;
     for (int k = 0; k < kTacticalStacks; ++k) {
         const RecordTable& K = stacks();
-        if (K.i16(k, mf::target) == t && K.i16(k, mf::ship) != t && K.i16(k, mf::weapon) > 0) {
+        if (stack_aims_at(k, t) && K.i16(k, mf::ship) != t) {
             const int owner = c_.stack_side(k);
             total += expected_stack_damage(t, K.i16(k, mf::weapon), K.i16(k, mf::count), K.i16(k, mf::mods), owner);
         }

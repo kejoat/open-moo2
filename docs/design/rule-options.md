@@ -698,4 +698,10 @@ number of random draws by itself; after a repaired result a battle goes on diffe
 | `fix.combat.broken_weapon_fires` | a hit that breaks units of a weapon takes their loaded shots along | - |
 | `fix.combat.ship_without_shots` | after its last step a ship waits when it has no weapon that could ever fire again, or can board somebody now. Ships that have only fired this turn end by themselves as before | - |
 | `fix.combat.turn_missile_warning` | with the player's missile warning on, an ordered turn stops one step before a missile hits; a click on the warning lets the next turn go all the way | turns of the computer and of AUTO are not stopped |
+| `fix.combat.captured_ship_rests` | a ship taken in this battle cannot be chosen, unless its new empire can use it at once (#1624) | - |
+| `fix.combat.board_once` | a raid or capture asks as the button does whether the ship has boarded in this turn; the same message (#1625) | it asks already in 1.31 |
+| `fix.combat.last_ship_ends_turn` | with ship initiative the end of a side's turn ends the round's turn when no ship of another side can act; WAIT still comes back to the last ship (#1626) | - |
+| `fix.combat.modes_hold_fire` | while SCAN or BOARD is lit a stack under the pointer is passed over: pointer, target and click mean the ship below, and the order to fire at a stack is refused (#1628) | - |
+| `fix.combat.fighters_own_target` | only stacks aimed at the ship itself follow it when it turns, flies or leaves, and look for a new target when it hides; the trial flight of the missile warning runs on a copy when a stack flies at another one; the rest of a volley is kept when its beams have shot the stack down (#1630, #1631) | the same; it counts only such stacks for what is already on its way to a ship |
+| `fix.combat.lost_colony_retreat` | a colony that is gone after a battle of step 25 counts no more for its side at the star: its ships withdraw, or are lost in a hyperspace flux, and do not attack again (`BattleSearch::one_battle`, #1629) | the same |
 | `fix.invaders.bomb_arc` | the bombs of the invaders' two largest ships get every arc; ships that a save holds keep theirs | - |
