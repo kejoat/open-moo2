@@ -395,6 +395,10 @@ struct Session {
         remembered_jobs = {};
         if (program_mode.value_or(game_mode) == save::SidecarMode::modern) {
             shown_star = -1;  // a star of another game
+            // Its list of colonies and its design name (#1454); the order of the list and the weapon filter are taste.
+            colony_scroll = std::make_shared<ui::ColonyScroll>(ui::ColonyScroll{.list_sort = colony_scroll->list_sort});
+            design_memory =
+                std::make_shared<ui::DesignScreenMemory>(ui::DesignScreenMemory{.filter = design_memory->filter});
         }
     }
     // The mode the program runs in (the start parameter): every game starts or is loaded in it, whatever the last one

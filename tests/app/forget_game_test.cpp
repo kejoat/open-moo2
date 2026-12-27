@@ -62,6 +62,9 @@ TEST_CASE("another game: nothing of the last one stays in the program", "[app][s
         s.new_ships_unread.command_points = 3;
         s.new_ships_unread.leaving.emplace_back();
         s.shown_star = 7;
+        *s.colony_scroll = {.below = 5, .list_sort = 2};
+        s.design_memory->name_changed = true;
+        s.design_memory->filter.bombs = false;
 
         s.forget_game();
 
@@ -107,5 +110,10 @@ TEST_CASE("another game: nothing of the last one stays in the program", "[app][s
         CHECK(s.undo.size() == 0);
         CHECK_FALSE(s.replay.recording());
         CHECK(s.shown_star == (classic ? 7 : -1));  // the original keeps the star (#571)
+        // As the place in the list of colonies and the note about a design's name (#1454); what is taste stays.
+        CHECK(s.colony_scroll->below == (classic ? 5U : 0U));
+        CHECK(s.colony_scroll->list_sort == 2);
+        CHECK(s.design_memory->name_changed == classic);
+        CHECK_FALSE(s.design_memory->filter.bombs);
     }
 }
