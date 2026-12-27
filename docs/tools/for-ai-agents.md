@@ -222,6 +222,16 @@ Files for pictures of the player's own. Page: [`picture.md`](picture.md). Error 
 `size`, `windows` (how many), with `--out` also `written`. Without `--json` and `--out` the text file is printed.
 `FILE`: PNG, JPEG, WebP, BMP, TGA or GIF.
 
+## campaign
+
+Campaigns that somebody writes by hand; no game data. Page: [`campaign.md`](campaign.md). Error codes: `file-not-found`, `bad-campaign`, `not-tidy`, `io`.
+
+### campaign format
+
+`openmoo2-tool --json campaign format FILE [--check]`. `FILE`: the folder or its `campaign.json`. **Changes the files in place**, only their layout; `--check`
+writes nothing and answers `not-tidy` (exit 1). `data`: `campaign`, `files` and `changed` (lists of names), `problems` (list of objects: `warning`, `file`, `line`,
+`station`, `place`, `text`), what the game finds wrong. Problems do not change the exit code.
+
 ## import
 
 Finds the player's game, recognises its edition and copies the data files into the data folder of OpenMOO2.

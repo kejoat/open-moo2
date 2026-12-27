@@ -372,8 +372,8 @@ losing condition, a choice, a second map that takes ships and leaders along, and
   editor; a newer major version is refused with a sentence. Old versions are converted step by step, as for saves.
 - **Strict:** an unknown key or id, a duplicate key, a link to nowhere or a missing required field is an error with
   file, line and station.
-- Order in the file is the order of evaluation; the editor writes keys in a fixed order, so a change is a small
-  difference.
+- Order in the file is the order of evaluation; the editor keeps the order of the author and has one layout, so a change is a small
+  difference (#1498; by hand: [`openmoo2-tool campaign format`](../tools/campaign.md)).
 
 **How a map is defined**
 
@@ -433,7 +433,7 @@ enough for an ordinary campaign: what many authors would script becomes a new co
 | `save` | sections `CAMP`, `MISN`, `CDEF`, the `.omrun` file |
 | `ui` | campaign list, briefing box, goals window and tracker, choice, picture and text steps, result, score card, chart of the run; entry points for scenes with foreign texts |
 | `app` | the flow from station to station, the place in `end_turn` (after `sim::run_turn`, before `check_game_end`), map end |
-| `cli` | `openmoo2-tool campaign check|pack|info|video-help` with `--json`; `check` is the same code as in the editor |
+| `cli` | `openmoo2-tool campaign format` (built, #1498), `check|pack|info|video-help` with `--json`; `check` is the same code as in the editor |
 | `editor`, `editor_ui` (new) | [`campaign-editor.md`](campaign-editor.md) |
 
 **What the simulation lacked when this was written:** built since then are the state of a map and its evaluation, the end of a map
@@ -493,7 +493,7 @@ one at once (with `--campaign-choices "race=9,size=1"` also without the windows 
 
 | Part | Where |
 |---|---|
-| Strict JSON reader (whole numbers only, line of every value) | `core/json` |
+| Strict JSON reader (whole numbers only, line of every value); the writer | `core/json`, `core/json_write` |
 | Conditions, orders, evaluation, state of a map | `sim/mission`; `apply_campaign_order()` is the only place through which a campaign changes a game, scripts (#159) use it too |
 | Model, reader, checks, texts, sentences, files, run | `src/campaign` |
 | Sections `CAMP`, `MISN`, `CDEF` | `save/remake_save`, [`remake-save.md`](remake-save.md) |
