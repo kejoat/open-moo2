@@ -186,7 +186,7 @@ cost and upkeep come from the C++ leader and economy rules); the 54-row skill ta
 `load_leaders_art`, free draw function `draw_leaders` with the presentation state `LeadersState` (page, shown star, hovered panel,
 flash value). Opening: the galaxy map's LEADERS button (`set_leaders_handler`) or `--leaders`; it opens on the colony page; the colony
 screen's LEADERS button opens it on the colony's star (`open_at_star`). Keys: `s`
-ship officers page, `c` colony page, Escape and the RETURN button leave (Enter does nothing, as in the original); a click on a tab switches the page.
+ship officers page, `c` colony page, Escape and the RETURN button leave (in Classic Enter clicks at the pointer, as in the original); a click on a tab switches the page.
 **Orders (#247):** the clicks are in `leaders_input.cpp`; the app gives the screen a `LeadersHost` (`preview`: the view after the steps so
 far, `commit`: send them as one `LeaderOrders` when the screen is left, `assets` for the boxes); without a host the screen only shows.
 What the Remake adds on a wide window (names on the map, list of posts, card, #469) is in `leaders_wide.cpp`, its switches come through

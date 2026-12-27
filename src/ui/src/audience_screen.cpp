@@ -1826,6 +1826,10 @@ Transition AudienceScreen::react(const InputEvent& event) {
             skip_entrance();  // a key skips the entrance
             return Transition::stay();
         }
+        if (event.key == Key::function && !escape_leaves_ && state_.level == AudienceLevel::main) {
+            OPENMOO2_LOG_DEBUG("ui", "audience closes: function key, as Good Bye in the original");
+            return Transition::pop();
+        }
         if (event.key == Key::escape && escape_leaves_) {
             if (state_.level == AudienceLevel::counter && pending_ && handlers_.send) {
                 choose(1);  // "forget it": the empire was asked, so the proposal counts

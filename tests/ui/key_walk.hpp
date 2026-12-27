@@ -4,6 +4,7 @@
 // For tests that use a window with keys alone (docs/design/play-without-mouse.md).
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
 #include <initializer_list>
 #include <memory>
 #include <utility>
@@ -56,6 +57,12 @@ struct KeyWalk {
         ui::InputEvent e;
         e.key = ui::Key::character;
         e.character = c;
+        stack.handle(e);
+    }
+    void function(std::uint8_t number) {
+        ui::InputEvent e;
+        e.key = ui::Key::function;
+        e.number = number;
         stack.handle(e);
     }
     // The pointer of somebody with a mouse.

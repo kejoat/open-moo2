@@ -80,17 +80,23 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return original_letters(key, state_ == LeaderOfferState::question ? "rh" : "ny", false);
+        const bool asks = state_ == LeaderOfferState::question;
+        return original_letters(key, asks ? "rh" : "ny", asks && reject_help_ != nullptr);
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;
     [[nodiscard]] LeaderOfferState state() const noexcept { return state_; }
     void set_brings(GiftWords brings) { brings_ = std::move(brings); }
+    // Classic: Escape at the question opens the help of REJECT, a text with the leader's name and price (seen in the
+    // original 2026-12-27, #1560). `open` makes the box.
+    using RejectHelp = std::function<std::unique_ptr<Screen>(std::string title, std::string text)>;
+    void set_reject_help(RejectHelp open) { reject_help_ = std::move(open); }
 
 private:
     Transition decide(bool hire);
     Transition close(bool hire);
+    Transition explain_reject() const;
     std::shared_ptr<const LeaderOfferArt> art_;
     sim::LeaderRow row_;
     std::size_t kind_;
@@ -99,6 +105,7 @@ private:
     GiftWords brings_{};
     Answer answer_;
     LeaderOfferState state_ = LeaderOfferState::question;
+    RejectHelp reject_help_{};
     // HIRE and REJECT held down, in the colours of the screen below (made by draw()).
     std::array<std::shared_ptr<const render::Sprite>, 2> pressed_{};
 };
