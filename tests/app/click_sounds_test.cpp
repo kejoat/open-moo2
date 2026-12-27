@@ -10,6 +10,7 @@
 #include <string_view>
 #include <utility>
 
+#include "openmoo2/ui/key_sounds.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 using namespace openmoo2;
@@ -105,4 +106,25 @@ TEST_CASE("click sounds: silent are a film, the right button and a press the win
     play.stack.forget_press();
     play.sounds.forget_press();
     CHECK(play.send(Type::mouse_up, kOnButton) == ClickSound::none);
+}
+
+TEST_CASE("click sounds: the keys of the GAME menu, its lists and a question as in the original (#1827)",
+          "[app][audio]") {
+    const auto sound = [](std::string_view screen, char c, bool ctrl = false) {
+        ui::InputEvent e;
+        e.key = c == '\x1b' ? ui::Key::escape : ui::Key::character;
+        e.character = c == '\x1b' ? '\0' : c;
+        e.ctrl = ctrl;
+        return ui::original_key_sound(screen, e);
+    };
+    for (const char c : std::string{"slnqoS\x1b"}) {
+        INFO(static_cast<int>(c));
+        CHECK(sound("game-menu", c) == ClickSound::button);
+    }
+    CHECK(sound("game-menu", 'x') == ClickSound::none);
+    CHECK(sound("game-menu", 's', true) == ClickSound::none);  // no letter with Ctrl
+    CHECK(sound("game-menu-list", 'c') == ClickSound::button);
+    CHECK(sound("game-menu-list", '\x1b') == ClickSound::field);
+    CHECK(sound("confirm-box", 'y') == ClickSound::field);
+    CHECK(sound("a screen nobody has read", 'y') == ClickSound::none);
 }
