@@ -923,8 +923,16 @@ void ScreenStack::note_closed() {
 // Before its first step a new screen hears where the mouse stands; with keys alone the mark says it (follow_mark).
 void ScreenStack::tell_fresh() {
     Screen& top = *screens_.back();
-    if (std::exchange(fresh_, nullptr) == &top && mouse_at_ && !by_keys_) {
-        top.first_look(top.in_frame(unzoomed(*mouse_at_)));
+    const bool fresh = std::exchange(fresh_, nullptr) == &top;
+    const bool told = std::exchange(looked_, &top) == &top && !fresh;
+    if (told || !mouse_at_ || by_keys_) {
+        return;
+    }
+    const render::Point pointer = top.in_frame(unzoomed(*mouse_at_));
+    if (fresh) {
+        top.first_look(pointer);
+    } else {
+        top.look_back(pointer);
     }
 }
 

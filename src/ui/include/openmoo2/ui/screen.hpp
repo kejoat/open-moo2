@@ -242,6 +242,8 @@ public:
     // By the screen stack, before the first step of a new screen (after its fade): where the mouse stands, also when it
     // has not moved since the click that opened the screen. For a screen that shows at once what is under the pointer.
     virtual void first_look(render::Point /*pointer*/) {}
+    // The same when everything that lay over this screen is gone, before its next step.
+    virtual void look_back(render::Point /*pointer*/) {}
     // The pointer is no longer over the window; the next mouse event brings it back. A screen that does something for
     // as long as the pointer stays at a place (the battle scrolls at its edge) stops then.
     virtual void pointer_left() {}

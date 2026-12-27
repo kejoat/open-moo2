@@ -662,6 +662,85 @@ TEST_CASE("colonies list screen: colonists are picked up in a job cell and put d
     CHECK(back[0] == ui::CarriedColonists{.colony = 104, .pop = 1});
 }
 
+TEST_CASE("colonies list screen: Classic opens with the first line in sight lit, or the one under the pointer (#1754)",
+          "[ui][colonies][classic]") {
+    const auto scroll = std::make_shared<ui::ColonyScroll>();
+    const auto opened = [&scroll](bool classic) {
+        auto list = std::make_unique<ui::ColoniesListScreen>(twelve_colonies(), test_art(),
+                                                             [](std::uint16_t) { return ui::Transition::stay(); });
+        list->set_original(classic);
+        list->share_scroll(scroll);
+        return list;
+    };
+    // The third line is opened (colony 104) and closed again; the pointer rests on no line.
+    const auto visit = [](ui::ColoniesListScreen& list, render::Point pointer) {
+        list.handle(mouse(ui::InputEvent::Type::mouse_down, 50, 50 + 2 * 31));
+        list.look_back(pointer);
+        list.tick();
+        return list.state().selected;
+    };
+    auto classic = opened(true);
+    CHECK(classic->state().selected == 100);  // the first time the first of all, which is not in sight
+    CHECK(classic->state().first == 2);
+    CHECK(visit(*classic, {600, 400}) == 102);
+    CHECK(visit(*classic, {50, 50 + 4 * 31}) == 106);
+    CHECK(opened(true)->state().selected == 102);  // and when it opens the next time
+    // The other list was left further down: its line does not fit here, so the first of all is lit.
+    scroll->top = 6;
+    CHECK(opened(true)->state().selected == 100);
+    // The Remake keeps the colony that was visited.
+    auto remake = opened(false);
+    CHECK(remake->state().selected == 100);
+    CHECK(visit(*remake, {600, 400}) == 104);
+    CHECK(visit(*remake, {50, 50 + 4 * 31}) == 104);
+}
+
+TEST_CASE("colonies list screen: under the box of a departure Classic keeps the empire's figures of before (#1755)",
+          "[ui][colonies][classic]") {
+    const auto art = test_art();
+    const auto with_income = [](std::int16_t income) {
+        sim::ColoniesListView view = colonies_with_people();
+        view.empire.income = income;
+        return view;
+    };
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        bool sent = false;
+        ui::ColoniesListScreen screen(with_income(-18), art, nullptr, nullptr,
+                                      [&]() -> std::optional<ui::ColoniesListScreen::Update> {
+                                          if (!std::exchange(sent, false)) {
+                                              return std::nullopt;
+                                          }
+                                          return ui::ColoniesListScreen::Update{.view = with_income(-19), .art = art};
+                                      });
+        screen.set_original(classic);
+        screen.set_colonist_handlers(
+            {.pick_up = [&](ui::CarriedColonists) { return ui::ColoniesListScreen::Update{with_income(-18), art}; },
+             .drop =
+                 [&](ui::CarriedColonists, std::uint16_t, std::int8_t,
+                     const ui::ColoniesListScreen::ColonistHandlers::Done& done) {
+                     sent = true;
+                     done(std::nullopt);
+                     return ui::Transition::push(
+                         std::make_unique<ui::ColoniesListScreen>(with_income(0), art, nullptr));
+                 }});
+        ui::Surface surface;
+        screen.handle(mouse(ui::InputEvent::Type::mouse_down, 135, 110));  // colony 104
+        REQUIRE(screen.state().carried);
+        CHECK(screen.handle(mouse(ui::InputEvent::Type::mouse_down, 400, 50)).kind == ui::Transition::Kind::push);
+        CHECK_FALSE(screen.state().carried);
+        screen.draw(surface);
+        CHECK(screen.view().empire.income == (classic ? -18 : -19));
+        screen.tick();  // the box is closed
+        CHECK(screen.view().empire.income == -19);
+        // On the own colony the figures are new at once.
+        screen.handle(mouse(ui::InputEvent::Type::mouse_down, 135, 110));
+        REQUIRE(screen.state().carried);
+        screen.handle(mouse(ui::InputEvent::Type::mouse_down, 300, 110));
+        CHECK(screen.view().empire.income == -19);
+    }
+}
+
 TEST_CASE("colonies list screen: the help of every place; the Remake keeps the names for the planet (#251, #258)",
           "[ui][colonies]") {
     ui::ColoniesListScreen screen(twelve_colonies(), test_art(), nullptr);

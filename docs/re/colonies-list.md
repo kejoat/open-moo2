@@ -99,8 +99,11 @@ Which colony is *selected* (below) is independent of `first`.
 
 ## Selected colony
 
-A variable holds the **selected colony** (`selected`). On entry it is the first colony of the sorted list
-(*verified*: the scan text and the map box showed the colony that is not visible with the list scrolled to its end).
+A variable holds the **selected colony** (`selected`). On entry (0xC4562) it is the row at which the window began when a list with colonies was left last. The first time
+since the program started that is the first of the sorted list, which a list scrolled to its end does not show; when a window from there would pass the end of the
+list, it is the first of all, too. That holds every time the screen opens, also when the build screen or a colony's screen closes (*verified* 2026-12-27 with 13 colonies,
+selected colony and window read from memory, #1754): **the first line in sight is lit, not the colony one comes from**. Then the pointer counts at once: when it rests on a
+row, that one is lit. Classic does the same; the Remake comes back with the colony that was visited.
 Moving the pointer over a row's name, pop icons, queue text or BUY button selects that row's colony (*verified*).
 
 | Click in row `r` | Field | What happens |
@@ -132,6 +135,9 @@ map, which react to neither hover nor click. Classic does the same as the origin
   the colours 0xE8 0xE9 0xEA 0xEB 0xEA 0xE9 run along it. The original's table has two more entries that it never sets
   (two bytes of the stack); the remake repeats the six.
 - **Under a box** the icons in hand stay drawn when the colonists were put on a job cell, not when they were put on a name.
+- **Under the box about the departure** (*verified* 2026-12-27, four cases, #1755): the rows are new already, but the empire's six figures are the old ones until the box is
+  closed (0xB9E94 adds the empire up only then), and colonists put on a job cell still hang where they were let go. After a question (a journey, no room) the screen
+  was drawn anew: new figures, no icons. The line on the small map stays in both cases. Classic does the same; in the Remake all is new at once.
 - **Leaving with colonists in hand** (*verified* by saves, 2026-12-23, #235): RETURN, Escape and a click on a building
   entry put the colonists back to work, but **do not calculate the colony again** (0xB9A8C only sets the "employed" bits). The
   colony's stored sums and the empire's (food, research, income) stay without their work until the next calculation; a

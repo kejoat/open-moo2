@@ -116,8 +116,9 @@ void colonies_list_sort(std::vector<std::size_t>& order, const sim::ColoniesList
 
 // Everything the list draws with, loaded once.
 struct ColoniesListArt {
-    std::optional<formats::PalettePart> palette{};  // part of the background picture: all 256 colours
-    bool new_colours = false;                       // shows an empire beyond the eighth: the palette gets its colours
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the mouse pointer in this screen's colours
+    std::optional<formats::PalettePart> palette{};                  // part of the background picture: all 256 colours
+    bool new_colours = false;  // shows an empire beyond the eighth: the palette gets its colours
     std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};
     std::shared_ptr<const render::Sprite> background{};  // COLSUM.LBX 0
     std::shared_ptr<const render::Sprite> return_button{};
@@ -177,6 +178,9 @@ struct ColoniesListState {
     Box box = Box::none;
     render::Point pointer{};  // where the carried colonists are drawn
     std::uint32_t pass = 0;   // drawing passes: the scanned star and the line to it move with them
+    // Classic under the box about a departure: the list in which `carried` are still in hand. They hang where they were
+    // put down, with the arrow, and the lines are drawn over them. Null = nobody hangs.
+    const sim::ColoniesListView* hanging = nullptr;
 };
 
 // Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
@@ -219,9 +223,14 @@ public:
     // Remake only: two things the original holds but never reaches (docs/re/colonies-list.md "Never reached"): a right
     // click on a name shows the planet's facts instead of the help page, and the stars of the small map react.
     void set_hidden_features(bool on) { hidden_features_ = on; }
+    // Classic: every time the list opens, also when a screen opened here closes, the first line in sight is lit, or the
+    // one under the pointer (#1754), and under the box that tells of the settlers' departure the empire's figures are
+    // still the old ones (#1755). Else the list comes back with the colony it was left with, and all is new at once.
+    void set_original(bool on) { original_ = on; }
     // Remake only (#436, #466): sorting by morale, growth, distance and people as well.
     void set_extra_sorts(bool on);
-    // The scroll position shared with the colony screen's box; without it the list keeps its own.
+    // The scroll position shared with the colony screen's box; without it the list keeps its own. Once, after
+    // set_original() and set_extra_sorts(): it also lights the line the list opens with.
     void share_scroll(std::shared_ptr<ColonyScroll> scroll);
     ColoniesListScreen(sim::ColoniesListView view, std::shared_ptr<const ColoniesListArt> art, OpenColony open_colony,
                        Buy buy = {}, Refresh refresh = {}, OpenBuild open_build = {});
@@ -239,6 +248,7 @@ public:
     [[nodiscard]] MarkFields mark_fields() const override;
     std::int32_t scroll_list(std::int32_t lines) override;
     bool show_entry(std::int64_t name) override;
+    void look_back(render::Point pointer) override { pointer_back_ = pointer; }
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override {
         return bar_hold_.held() || state_.carried.has_value();
     }
@@ -264,13 +274,14 @@ protected:
     void canvas_changed() override;
 
 private:
+    void mark_first(std::size_t top);
     OpeningCount entries_{};
     // Sorting, scrolling and taking new numbers from the game.
     void sort_by(ColoniesSort sort);
     void enter_again();
     void show_from(std::size_t first);
     void scroll(std::int32_t rows);
-    void refresh();
+    bool refresh();  // true when the game had something new
     void show(Update update);
     // Colonists in hand: put back, or taken and dropped.
     void leave_carried();
@@ -296,6 +307,17 @@ private:
     BarHold bar_hold_{};
     ColoniesListState state_{};
     bool away_ = false;  // another screen was opened from here
+    bool original_ = false;
+    std::optional<render::Point> pointer_back_{};  // where the mouse stood when that screen closed
+    // While the box about the departure stands over the list (Classic): the list before it, for the empire's old
+    // figures and the colonists who still hang where they were put down. After a question the original has drawn all
+    // of that anew, and only their way on the small map stays.
+    struct Departing {
+        sim::ColoniesListView before{};
+        std::optional<CarriedColonists> carried{};
+        bool asked = false;
+    };
+    std::optional<Departing> departing_{};
     std::uint32_t ticks_ = 0;
     PassClock passes_{};  // the loop of the original runs one pass a timer tick (measured, #277)
     std::uint32_t pass_count_ = 0;
