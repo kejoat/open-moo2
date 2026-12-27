@@ -79,7 +79,7 @@ struct World {
             put32(fd.reach, first * 0xA00 + 1 * 0x140 + 0 * 0x28 + t * 4, reach_value);
         }
     }
-    static void put32(std::vector<std::uint8_t>& v, int off, std::uint32_t x) {
+    static void put32(ByteTable& v, int off, std::uint32_t x) {
         for (int k = 0; k < 4; ++k) {
             v[static_cast<std::size_t>(off + k)] = static_cast<std::uint8_t>(x >> (8 * k));
         }

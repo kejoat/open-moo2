@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "openmoo2/sim/ai.hpp"
+#include "openmoo2/sim/checked_table.hpp"
 #include "openmoo2/sim/combat_rules.hpp"
 #include "openmoo2/sim/design_rules.hpp"
 #include "openmoo2/sim/leader_rules.hpp"
@@ -35,28 +36,28 @@ inline constexpr std::size_t kRatingRecord = 21;  // bytes per empire of the rat
 // (#434) resizes the empire dimensions the same way; `rows` knows the places. The ship dimension follows the ship
 // table.
 struct AiFleetData {
-    int stars = 72;                                                              // star slots of the game
-    int planets = 360;                                                           // planet slots of the game
-    int ships = kShipSlotCount;                                                  // ship slots of the game
-    AiRows rows{};                                                               // empire slots of the game
-    std::vector<std::uint8_t> strength_neb = std::vector<std::uint8_t>(8000);    // [ship][empire] u16, no shields
-    std::vector<std::uint8_t> bomb = std::vector<std::uint8_t>(4000);            // [ship][level 0..3] u16
-    std::vector<std::uint8_t> colony_worth = std::vector<std::uint8_t>(0x1680);  // [planet][owner] u16
-    std::vector<std::uint8_t> star_value = std::vector<std::uint8_t>(0x900);     // [star][empire] i32
-    std::vector<std::uint8_t> star_threat = std::vector<std::uint8_t>(0x900);    // [star][empire] u32
-    std::vector<std::uint8_t> turns = std::vector<std::uint8_t>(0xA200);         // [a][b][empire] u8
-    std::vector<std::uint8_t> stop_cache = std::vector<std::uint8_t>(0x28800);   // [a][b][empire] 4 bytes
-    std::vector<std::uint8_t> ship_turns = std::vector<std::uint8_t>(36000);     // [ship][star] u8
-    std::vector<std::uint8_t> ship_turns2 = std::vector<std::uint8_t>(72000);    // [ship][star] 2 bytes
-    std::vector<std::uint8_t> reach = std::vector<std::uint8_t>(0x2D000);        // [star][empire][foe][turn] u32
-    std::vector<std::uint8_t> at_star = std::vector<std::uint8_t>(0x2D000);      // [star][empire][foe][turn] u32
-    std::vector<std::uint8_t> visible = std::vector<std::uint8_t>(0x240);        // [star][empire] u8
-    std::vector<std::uint8_t> ship_list = std::vector<std::uint8_t>(1000);       // [k] s16
-    std::vector<std::uint8_t> fleet = std::vector<std::uint8_t>(0x490);          // [empire][star 0..72] s16
-    std::vector<std::uint8_t> tech = std::vector<std::uint8_t>(0xA8);            // [empire] 21 bytes
-    std::vector<std::uint8_t> refit_list = std::vector<std::uint8_t>(0x5DD0);    // [empire] 0xBBA bytes
-    std::vector<std::uint8_t> refit_gain = std::vector<std::uint8_t>(2000);      // [ship] u32
-    std::vector<std::uint8_t> base_worth = std::vector<std::uint8_t>(0x1680);    // [empire][planet] u16 (0x17B554)
+    int stars = 72;                  // star slots of the game
+    int planets = 360;               // planet slots of the game
+    int ships = kShipSlotCount;      // ship slots of the game
+    AiRows rows{};                   // empire slots of the game
+    ByteTable strength_neb{8000};    // [ship][empire] u16, no shields
+    ByteTable bomb{4000};            // [ship][level 0..3] u16
+    ByteTable colony_worth{0x1680};  // [planet][owner] u16
+    ByteTable star_value{0x900};     // [star][empire] i32
+    ByteTable star_threat{0x900};    // [star][empire] u32
+    ByteTable turns{0xA200};         // [a][b][empire] u8
+    ByteTable stop_cache{0x28800};   // [a][b][empire] 4 bytes
+    ByteTable ship_turns{36000};     // [ship][star] u8
+    ByteTable ship_turns2{72000};    // [ship][star] 2 bytes
+    ByteTable reach{0x2D000};        // [star][empire][foe][turn] u32
+    ByteTable at_star{0x2D000};      // [star][empire][foe][turn] u32
+    ByteTable visible{0x240};        // [star][empire] u8
+    ByteTable ship_list{1000};       // [k] s16
+    ByteTable fleet{0x490};          // [empire][star 0..72] s16
+    ByteTable tech{0xA8};            // [empire] 21 bytes
+    ByteTable refit_list{0x5DD0};    // [empire] 0xBBA bytes
+    ByteTable refit_gain{2000};      // [ship] u32
+    ByteTable base_worth{0x1680};    // [empire][planet] u16 (0x17B554)
     int ship_list_count = 0;
     friend bool operator==(const AiFleetData&, const AiFleetData&) = default;
 
@@ -177,7 +178,7 @@ public:
     void set_defence_stale_bytes(std::span<const std::uint8_t> b) { copy_padded(defence_stale_, b, 0xFF); }
     // The planner's empire and star marks, for running one part alone (tests, case comparisons).
     void set_empire(int p) { p_ = p; }
-    [[nodiscard]] std::vector<std::uint8_t>& star_marks() { return star_marks_; }
+    [[nodiscard]] ByteTable& star_marks() { return star_marks_; }
 
     // ---- the rest (ai_fleet_misc.py) ----
     void mark_enemy_stars();
@@ -192,7 +193,7 @@ public:
 
     // ---- state for tests and the case comparison ----
     [[nodiscard]] std::vector<Colonisable>& colonisable() { return colonisable_; }
-    [[nodiscard]] std::vector<std::uint8_t>& monster_at() { return monster_at_; }
+    [[nodiscard]] ByteTable& monster_at() { return monster_at_; }
     // attack part: one fleet's target choice (0xD94B3); `target` = the invasion plan's 10-byte structure or null
     void attack_from(int star, std::array<std::uint8_t, 10>* target, int kind, int x);
     // Stars with colonies of `o` within p's range of `star` whose lane to it is not blocked by a black hole.
@@ -227,7 +228,7 @@ public:
         copy_padded(star_marks_, marks, 0);
         copy_padded(monster_at_, monsters, 0);
     }
-    [[nodiscard]] const std::vector<std::uint8_t>& star_marks() const { return star_marks_; }
+    [[nodiscard]] const ByteTable& star_marks() const { return star_marks_; }
 
 private:
     FlightLoss flight_loss_{};
@@ -241,14 +242,14 @@ private:
     [[nodiscard]] int fleet(int p, int star) const;
     void set_fleet(int p, int star, int v);
     [[nodiscard]] int ship_at(int k) const;
-    [[nodiscard]] static std::uint32_t rd32(const std::vector<std::uint8_t>& t, std::size_t off);
-    static void wr32(std::vector<std::uint8_t>& t, std::size_t off, std::uint32_t v);
-    [[nodiscard]] static int rd16(const std::vector<std::uint8_t>& t, std::size_t off);  // signed
-    static void wr16(std::vector<std::uint8_t>& t, std::size_t off, int v);
+    [[nodiscard]] static std::uint32_t rd32(const ByteTable& t, std::size_t off);
+    static void wr32(ByteTable& t, std::size_t off, std::uint32_t v);
+    [[nodiscard]] static int rd16(const ByteTable& t, std::size_t off);  // signed
+    static void wr16(ByteTable& t, std::size_t off, int v);
 
     // ---- data pass part (ai_fleet_data.cpp) ----
-    [[nodiscard]] static std::uint16_t u16_at(const std::vector<std::uint8_t>& t, std::size_t off);
-    static void add32(std::vector<std::uint8_t>& t, std::size_t off, std::uint32_t v);
+    [[nodiscard]] static std::uint16_t u16_at(const ByteTable& t, std::size_t off);
+    static void add32(ByteTable& t, std::size_t off, std::uint32_t v);
     [[nodiscard]] int travel_turns(const Movement& mv, int p, int a, int b, int& lane);  // 0xFFBD6, -1 none
     [[nodiscard]] int turns_with_stop(int p, int a, int b, bool any_star);               // 0xD3576
     [[nodiscard]] bool range_ok(int star, int p, int range);                             // 0xFF5F8
@@ -302,7 +303,7 @@ private:
         std::array<std::uint8_t, wide::kSlots> foe_flag{};
         std::array<std::uint8_t, wide::kSlots> foe_turn{};
     };
-    using StarIndex = std::vector<std::uint8_t>;  // star -> record (0xFF none), one per star slot
+    using StarIndex = ByteTable;  // star -> record (0xFF none), one per star slot
     [[nodiscard]] std::vector<Threat> defence_threats(StarIndex& index);
     [[nodiscard]] std::vector<int> defence_ships(const StarIndex& index);
     void drop_hopeless(std::vector<Threat>& recs, bool weak);
@@ -331,12 +332,12 @@ private:
     void move_to(const std::vector<int>& ships, int dest);
     [[nodiscard]] int infantry_limit(int c) const;
     int land_troops(int c, int ship);
-    [[nodiscard]] int monster_target(int ship, const std::vector<std::uint8_t>& marked);
+    [[nodiscard]] int monster_target(int ship, const ByteTable& marked);
     [[nodiscard]] std::array<std::uint8_t, 0x63> monster_design(int type) const;
     int create_ship(int owner, const std::array<std::uint8_t, 0x63>& design, int x, int y);
     int create_ship_near(int owner, const std::array<std::uint8_t, 0x63>& design, int star);  // 0xA1762
     void idle_one(int dest, std::vector<int>& free, bool slowed);
-    void transport_order(int ship, std::vector<std::uint8_t>& buf);
+    void transport_order(int ship, ByteTable& buf);
     int misc_faults_ = 0;
 
     Ai& ai_;
@@ -348,11 +349,11 @@ private:
     int p_ = 0;
     std::vector<Colonisable> colonisable_{};
     // Per star slot (sized in the constructor from the game's star table).
-    std::vector<std::uint8_t> star_marks_{};  // 10 per star
-    std::vector<std::uint8_t> monster_at_{};
-    std::vector<std::uint8_t> defence_stale_{};
+    ByteTable star_marks_{};  // 10 per star
+    ByteTable monster_at_{};
+    ByteTable defence_stale_{};
     // Copies `from` into `to` (keeping to's size) and fills the rest with `fill`.
-    static void copy_padded(std::vector<std::uint8_t>& to, std::span<const std::uint8_t> from, std::uint8_t fill) {
+    static void copy_padded(ByteTable& to, std::span<const std::uint8_t> from, std::uint8_t fill) {
         for (std::size_t i = 0; i < to.size(); ++i) {
             to[i] = i < from.size() ? from[i] : fill;
         }
