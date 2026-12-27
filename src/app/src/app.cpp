@@ -2078,6 +2078,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
     }
     hooks.whole_status = session.program_is_remake();  // no text over the box's frame
     hooks.movable = session.program_is_classic();
+    hooks.whole_bar = session.program_is_remake();
     for (const sim::StarSight& s : map.view().stars) {
         hooks.stars.push_back({s.name, s.explored, s.spectral == sim::StarClass::black_hole});
     }

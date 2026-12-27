@@ -485,6 +485,7 @@ FleetPanel::FleetPanel(sim::FleetPanelView view, std::shared_ptr<const FleetPane
     : view_(std::move(view)), art_(std::move(art)), anchor_(anchor), hooks_(std::move(hooks)) {
     OPENMOO2_LOG_DEBUG("ui", "fleet box opens: owner {}, {} ships, star {}, takes orders {}", view_.owner,
                        view_.ships.size(), view_.star, takes_orders());
+    state_.bar.whole = hooks_.whole_bar;
     set_view(std::move(view_));
 }
 

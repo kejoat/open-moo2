@@ -190,6 +190,10 @@ first row, `L` = 407 track length. Rules (*verified* for the thumb picture; the 
   buttons (see "Buttons" for when) and Escape to RETURN (*verified* 2026-12-24, #920, in the table of the click fields of the running game). The sort buttons have no key. The remake accepts the digits, up / down /
   page up / page down (the script format of `--input-script` has no `+` or `-`) and Escape.
 
+**More rows than pixels (Remake, #1796):** the original's bar moves by whole pixels a row, so by none when the list has more rows than the track pixels (fleet panel from 307 ships on, planets list from 408
+planets on), and its height ends at 0. Such a list has a bar of at least 8 pixels with places and rows in proportion (`ui::ScrollBar::long_list`). Shorter lists are as in the original, and so is the fleet
+panel of Classic, the only one that can come so far there.
+
 ## Star map
 
 The box x 443..622, y 17..132 shows every star: the 5 x 5 marker `15 + class` centred on `(cx, cy)`,
