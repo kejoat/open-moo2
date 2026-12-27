@@ -35,7 +35,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
 #include <filesystem>
+#include <utility>
 
+#include "../../src/sim/src/diplomacy_galaxy.hpp"
 #include "ai_support.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/endgame.hpp"
@@ -158,7 +160,7 @@ TEST_CASE("large sums: the strength of many large ships stays positive (#1764)",
 TEST_CASE("large sums: a computer empire counts all of its upkeep before it buys (#1764)", "[ai][limits]") {
     const EconomyRules er = classic_economy_rules();
     const AiRules rules = classic_ai_rules();
-    // With 100 BC upkeep the purchase is made; with 40,000 BC there is no money for it.
+    // Without upkeep the purchase is made; with 40,000 BC of it there is no money for it.
     for (const std::int64_t upkeep : {0, 40000}) {
         CAPTURE(upkeep);
         EconomyState s = make_ai_state(ai_cases::all().front());
@@ -190,6 +192,110 @@ TEST_CASE("large sums: a computer empire counts all of its upkeep before it buys
         ai.buy_outright(p);
         CHECK((s.players.u32(p, 0x32) == before) == (upkeep != 0));
     }
+}
+
+TEST_CASE("large sums: the tribute an empire pays to many stops at 32,767 (#1764)", "[economy][limits]") {
+    const EconomyRules rules = classic_economy_rules();
+    EconomyState s = state_of(true);
+    s.num_players = 8;
+    s.num_colonies = 0;
+    s.players.w16(0, 0xAE, 32767);  // what it takes in, a fifth of it to each of seven: 45,871
+    s.players.w32(0, 0xE78, 0);
+    for (int r = 1; r < 8; ++r) {
+        s.players.w16(0, 0x63F + 2 * r, 4);
+    }
+    Economy(s, rules).player_upkeep(0);
+    CHECK(s.players.i16(0, 0xC0) == 32767);
+}
+
+TEST_CASE("large sums: the freighters a computer empire is given stop at their end (#1764)", "[ai][limits]") {
+    const EconomyRules er = classic_economy_rules();
+    const AiRules rules = classic_ai_rules();
+    // The gift before the jobs.
+    EconomyState s = make_ai_state(ai_cases::all().front());
+    s.ships = RecordTable(kShipRecord, kMostShipSlots);
+    s.num_ships = 0;
+    s.players.w16(0, 0x36, 32765);
+    s.players.w16(0, 0x38, -100);
+    Ai ai(s, er, rules);
+    ai.freighter_hint[0] = 1;
+    ai.freighter_cheat(0);
+    CHECK(s.players.i16(0, 0x36) == 32767);
+
+    // The gift after the farmers, to an empire that stays short of food.
+    int given = 0;
+    for (const auto& c : ai_cases::all()) {
+        EconomyState f = make_ai_state(c);
+        f.ships = RecordTable(kShipRecord, kMostShipSlots);
+        for (int i = 0; i < kMostShipSlots; ++i) {
+            f.ships.w8(i, 0x63, 0xFF);
+            f.ships.w8(i, 0x64, 5);
+        }
+        f.num_ships = 0;
+        f.difficulty = 10;  // the draw of 1 to 10 always gives them
+        Ai planner(f, er, rules);
+        planner.economy().all_colony_calculations();
+        for (int p = f.num_players - 1; p >= 0; --p) {
+            if (f.players.u8(p, 0x28) == 100) {
+                continue;
+            }
+            f.players.w16(p, 0x36, 32765);
+            f.players.w16(p, 0x38, -100);
+            f.players.w16(p, 0x40, 6553);  // all of them busy with colonists: a hungry colony stays hungry
+            planner.collect(p);
+            planner.jobs(p, false);
+            CHECK(f.players.i16(p, 0x36) > 0);
+            given += f.players.i16(p, 0x36) == 32767 ? 1 : 0;
+        }
+    }
+    CHECK(given > 0);
+}
+
+TEST_CASE("large sums: a computer empire asks for freighters for a very large shortfall (#1764)", "[ai][limits]") {
+    const EconomyRules er = classic_economy_rules();
+    const AiRules rules = classic_ai_rules();
+    for (const int shortfall : {1300, 32768}) {
+        CAPTURE(shortfall);
+        EconomyState s = make_ai_state(ai_cases::all().front());
+        s.ships = RecordTable(kShipRecord, kMostShipSlots);
+        for (int i = 0; i < kMostShipSlots; ++i) {
+            s.ships.w8(i, 0x63, 0xFF);
+            s.ships.w8(i, 0x64, 5);
+        }
+        s.num_ships = 0;
+        int p = 0;
+        while (s.players.u8(p, 0x28) == 100) {
+            ++p;
+        }
+        s.players.w16(p, 0x38, -shortfall);
+        Ai ai(s, er, rules);
+        ai.economy().all_colony_calculations();
+        s.players.w16(p, 0x38, -shortfall);
+        ai.data_pass(ai_cases::all().front().stars, kLaneRadius);
+        ai.strengths() = ai.strength_pass();
+        const AiNeeds needs = ai.compute_empire_needs(ai.strengths());
+        CHECK(needs.u8(AiNeeds::wanted_freight(p)) == 255);
+    }
+}
+
+TEST_CASE("large sums: the room of the colonies that diplomacy reads stops at 32,767 (#1764)", "[sim][limits]") {
+    const auto file =
+        content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules", content::kClassicRuleSet);
+    REQUIRE(file.has_value());
+    const auto rules = TurnRules::from_rule_file(*file);
+    REQUIRE(rules.has_value());
+    TurnState t;
+    t.num_players = 1;
+    t.colonies = RecordTable(kColonyRecord, 1100);
+    t.num_colonies = 1100;
+    t.planets.w8(0, 5, 4);          // every colony on the largest, best planet
+    t.players.w8(0, 0x117 + 3, 3);  // with the technology and the building for more people: 32 each
+    for (int c = 0; c < t.num_colonies; ++c) {
+        t.colonies.w8(c, 0xE2, 9);
+        t.colonies.w8(c, kBuildings + 15, 1);
+    }
+    RecordTable players = t.players;
+    CHECK(colony_capacity(t, players, *rules, 0) == 32767);
 }
 
 TEST_CASE("large sums: the citizens that treaties are counted from stop at 32,767 (#1764)", "[sim][turn][limits]") {

@@ -113,7 +113,8 @@ std::string production_line(const sim::ColonyView& view, std::size_t kind, Langu
     switch (kind) {
         case 0:
             // What is neither made nor shipped in is not eaten: say that it is missing (#1764).
-            if (const int missing = used - made - row.net; missing > 0) {
+            // At a blackout the record keeps what was given away the turn before: only food that came in counts.
+            if (const int missing = used - made - std::max<int>(row.net, 0); missing > 0) {
                 text = de ? std::format("Nahrung: {} erzeugt, {} benötigt, {} {}", made, used, missing,
                                         missing == 1 ? "fehlt" : "fehlen")
                           : std::format("Food: {} made, {} needed, {} missing", made, used, missing);

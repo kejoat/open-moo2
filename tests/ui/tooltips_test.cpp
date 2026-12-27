@@ -138,6 +138,8 @@ TEST_CASE("tooltips: food and freighters that are missing are called missing (#1
     CHECK(ui::production_line(v, 0, Language::german, 1) == "Nahrung: 1 erzeugt, 4 benötigt, 1 fehlt, 2 geliefert");
     v.production[0] = {.total = 9, .spent = 4, .net = -5};  // what an exporter does not eat it gives away
     CHECK(ui::production_line(v, 0, Language::english, 0) == "Food: 9 made, 4 eaten");
+    v.production[0] = {.total = 0, .spent = 0, .net = -5};  // a blackout: what was given away the turn before
+    CHECK(ui::production_line(v, 0, Language::english, 0) == "Food: 0 made, 0 eaten");
     sim::MapValues m;
     m.freighters = 5;
     m.freighters_free = -3;
