@@ -16,7 +16,7 @@ constexpr std::uint64_t kMicrosPerSecond = 1'000'000;
 constexpr std::uint32_t kLeadFrames = 6;  // frames (and their sound) decoded ahead of the picture that is due
 constexpr std::uint64_t kFallbackFrameMicros = 76'923;  // 13 frames per second, the rate of all clips
 // Screen time without any progress of the device's sound position after which the device is not trusted as a clock any
-// more (a device that does not consume, e.g. the dummy driver, or a paused one); #97.
+// more (a device that does not consume, or a paused one); #97.
 constexpr std::uint64_t kStallMicros = 1'000'000;
 // A clip is cut off this long after its nominal length in screen time, whatever the sound clock does.
 constexpr std::uint64_t kOverrunMicros = 2 * kMicrosPerSecond;

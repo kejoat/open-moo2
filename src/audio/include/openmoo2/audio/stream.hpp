@@ -32,7 +32,8 @@ public:
     [[nodiscard]] virtual bool open(const PcmFormat& format) = 0;
     // Appends samples to the stream (only after a successful open).
     virtual void queue(std::span<const std::uint8_t> samples) = 0;
-    // Bytes queued but not yet played; the difference to what was queued is the playback position.
+    // Bytes queued but not yet played; the difference to what was queued is the playback position. 0 when everything
+    // has been played: who waits for the end of a sound waits for that.
     [[nodiscard]] virtual std::size_t queued_bytes() const = 0;
     // True when the sink plays to a real device whose consumption can serve as the clock of a video.
     [[nodiscard]] virtual bool is_clock() const noexcept = 0;
