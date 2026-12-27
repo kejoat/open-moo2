@@ -5,6 +5,7 @@
 // No game data; the parity with the original is in battles_played_test.cpp (data-gated).
 #include "openmoo2/sim/battles.hpp"
 
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <string>
@@ -232,6 +233,67 @@ TEST_CASE("battles: ships without a warship are lost when the battle destroys th
         CHECK(removed == (destroyed ? std::vector<int>{1} : std::vector<int>{}));
         CHECK(told == (destroyed ? std::vector<int>{1} : std::vector<int>{}));
         CHECK(s.ships.u8(1, 0x64) == (destroyed ? 0 : 9));  // else it withdraws
+    }
+}
+
+// The colony goes in the battle and its last warship gets away: 1.31 still counts the colony (#1629).
+TEST_CASE("battles: ships leave the star when the battle has destroyed their last colony there", "[sim][battles]") {
+    for (const bool fix : {false, true}) {
+        for (const bool second : {false, true}) {    // the side has another colony at this star
+            for (const bool flux : {false, true}) {  // the ways between the stars are closed
+                for (const int result : {1, -1}) {
+                    CAPTURE(fix, second, flux, result);
+                    EconomyState s = two_empires(true);
+                    s.players.w8(0, 0x28, 0);
+                    s.players.w8(1, 0x28, 0);
+                    warship(s, 0, 0, kStar);
+                    warship(s, 1, 1, kStar);
+                    int colony = -1;
+                    for (int c = 0; c < s.num_colonies; ++c) {
+                        colony = s.colonies.i8(c, 0) == 1 ? c : colony;
+                    }
+                    REQUIRE(colony >= 0);
+                    const int planet = s.colonies.i16(colony, 2);
+                    if (second) {
+                        s.colonies.w8(s.num_colonies, 0, 1);
+                        s.colonies.w16(s.num_colonies, 2, 30);
+                        s.planets.w8(30, 2, kStar);
+                        s.planets.w16(30, 0, s.num_colonies++);
+                    }
+                    std::vector<int> removed;
+                    int fights = 0;
+                    BattleEnv env;
+                    env.strength = [](int, int) { return 100; };
+                    env.bomb_strengths = [](int) { return std::array<int, 4>{50, 50, 50, 50}; };
+                    env.colony_value = [](int, int) { return 10; };
+                    env.flux_running = [flux] { return flux; };
+                    env.strategic = [&](const BattleFight& f) {
+                        ++fights;
+                        CHECK(f.colony == colony);
+                        s.planets.w16(planet, 0, 0xFFFF);  // as ColonyLoss::destroy_colony leaves them
+                        s.colonies.w8(colony, 0, 0xFF);
+                        return result;
+                    };
+                    env.remove_ship = [&](int ship) {
+                        removed.push_back(ship);
+                        s.ships.w8(ship, 0x64, 5);
+                    };
+                    BattleSearch bs(s, 8, 1, 0, env);
+                    bs.fix_lost_colony_retreat = fix;
+                    bs.build_presence();
+                    const int before = bs.presence.at(kStar, 1, 7);
+                    REQUIRE(before == (second ? 2 : 1));
+                    bs.one_battle(kStar, 0, -1, planet, 0);
+                    CHECK(fights == 1);
+                    CHECK(bs.presence.at(kStar, 1, 7) == before - (fix ? 1 : 0));
+                    // The loser of a star without a colony there leaves it, or is lost in the flux.
+                    const bool leaves = result > 0 && fix && !second;
+                    CHECK((s.ships.u8(1, 0x64) == 9) == (leaves && !flux));
+                    CHECK((std::ranges::count(removed, 1) == 1) == (leaves && flux));
+                    CHECK((bs.presence.at(kStar, 1, 6) == 0) == leaves);
+                }
+            }
+        }
     }
 }
 

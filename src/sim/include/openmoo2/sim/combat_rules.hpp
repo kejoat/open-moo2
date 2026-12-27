@@ -63,6 +63,7 @@ struct CombatRules {
     bool fix_ship_numbers = false;                   // fix.ui.ship_numbers: screens show what the battle counts with
     bool fix_bombing_loads = false;                  // fix.combat.bombing_loads (#835)
     bool fix_minefield_winner = false;               // fix.combat.minefield_winner (#833)
+    bool fix_lost_colony_retreat = false;            // fix.combat.lost_colony_retreat (#1629)
     bool fix_captured_on_the_way = false;            // fix.leaders.captured_on_the_way (#816)
     bool fix_monster_news = false;                   // fix.events.monster_news: also when nobody is left (#825)
     bool fix_waste_for_all = false;                  // fix.events.waste_for_all (#826)

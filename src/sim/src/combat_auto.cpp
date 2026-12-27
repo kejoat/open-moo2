@@ -359,6 +359,11 @@ void Combat::q_load_home(const std::array<int, 9>& ships) {
     const int side = layout_of(s_.players).code(SpecialOwner::invaders);
     constexpr int kFortress = 8;  // hull class of the fortress record
     const int arm = s16(rule_at(r_.armour_bonus.data(), r_.armour_bonus.size(), hooks.best_armour(side)));
+    int records = s_.count + 1;  // with the fortress
+    for (int hull = 0; hull < 5; ++hull) {
+        records += ships[static_cast<std::size_t>(hull)];
+    }
+    s_.q.grow(records);
     const auto load = [&](int hull) {
         RecordTable& Q = s_.q;
         const auto& h = r_.hull[static_cast<std::size_t>(hull)];
@@ -399,6 +404,9 @@ void Combat::q_load_side(const std::vector<int>& ships, int n, int bonus_a, int 
     RecordTable& Q = s_.q;
     const RecordTable& T = s_.ship_tab;
     const RecordTable& CT = s_.colony_tab;
+    // The original has 500 places and writes behind them; the planet, a base and the ships at home come on top of the
+    // game's ships. A record without a place would read as a living ship of empire 0.
+    Q.grow(s_.count + n + 1);  // with the base
     const int b0 = n == 0 ? CT.u8(s16(s_.colony_slot), 0) : T.u8(ships.at(0), 0x63);
     const int p = s8(b0);
     int att_a = 0, att_b = 0, att_c = 0, att_d = 0, att_e = 0;
