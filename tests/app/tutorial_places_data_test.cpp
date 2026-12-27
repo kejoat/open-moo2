@@ -1,0 +1,460 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// What the owner saw while playing the tutorial (#1805 to #1811), measured in its pictures: every frame stands exactly
+// round what it marks, a glow lies on the letters of its button, the box hides nothing it speaks of, and its words are
+// true and name the button. Needs MOO2_LBX_DIR.
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <cmath>
+#include <cstdlib>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "../test_tmp.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/ground_screen.hpp"
+#include "openmoo2/ui/landing_screen.hpp"
+#include "openmoo2/ui/planets_list_screen.hpp"
+#include "openmoo2/ui/tutorial_layer.hpp"
+#include "openmoo2/ui/tutorial_marks.hpp"
+#include "tutorial_play.hpp"
+
+using namespace openmoo2;
+using namespace openmoo2::test::tutorial;
+using Kind = ui::TutorialMarkKind;
+
+namespace {
+
+std::string data_dir() {
+    return content::environment_variable("MOO2_LBX_DIR");
+}
+
+// A new folder for one play.
+fs::path folder(const std::string& name) {
+    const fs::path root = test::unique_root(name);
+    fs::remove_all(root);
+    fs::create_directories(root / "saves");
+    return root;
+}
+
+// The picture of the screens alone, without the box and the marks.
+ui::Surface plain(Play& play) {
+    ui::Surface s;
+    s.set_size(play.stack.picture_size());
+    play.stack.draw(s);
+    return s;
+}
+
+// How light a pixel is, 0 .. 63.
+double light(const ui::Surface& s, render::Point at) {
+    const formats::Vga6& c = s.palette()[s.pixels().at(at)];
+    return (c.r * 3 + c.g * 6 + c.b) / 10.0;
+}
+
+bool in_picture(const ui::Surface& s, render::Point at) {
+    return render::Rect{0, 0, s.width(), s.height()}.contains(at);
+}
+
+// The smallest rectangle round all pixels of `area` in which two pictures differ.
+render::Rect changed(const ui::Surface& a, const ui::Surface& b, render::Rect area) {
+    std::int32_t x1 = 1 << 20, y1 = x1, x2 = -1, y2 = -1;
+    for (std::int32_t y = area.y; y < area.y + area.h; ++y) {
+        for (std::int32_t x = area.x; x < area.x + area.w; ++x) {
+            if (in_picture(a, {x, y}) && a.pixels().at({x, y}) != b.pixels().at({x, y})) {
+                x1 = std::min(x1, x);
+                y1 = std::min(y1, y);
+                x2 = std::max(x2, x);
+                y2 = std::max(y2, y);
+            }
+        }
+    }
+    return x2 < 0 ? render::Rect{} : render::Rect{x1, y1, x2 - x1 + 1, y2 - y1 + 1};
+}
+
+render::Rect grown(render::Rect r, std::int32_t by) {
+    return {r.x - by, r.y - by, r.w + 2 * by, r.h + 2 * by};
+}
+
+// Plays the tutorial by its guide; `look` sees every page once, a moment after its box was drawn.
+void play_all(Play& play, const std::function<void(const ui::TutorialBox&, const ui::Screen&)>& look) {
+    std::string last;
+    int stands = 0;
+    while (!play.over() && play.ticks < kMostTicks) {
+        play.step();
+        if (!play.guide->running() && play.stack.top()->name() == "titled-box") {
+            play.stack.next_key_counts();  // no player: the test does not wait
+            play.stack.handle({.type = ui::InputEvent::Type::key_down, .key = ui::Key::enter});
+            continue;
+        }
+        const auto& box = play.guide->layer().shown();
+        if (!box || play.ticks % 4 != 0 || box->screen != play.stack.top()->name()) {
+            continue;
+        }
+        // A mark may come later than the words: the menu of an audience, after the entrance.
+        const std::string now = box->title + box->text + box->screen + (box->mark ? " marked" : "");
+        stands = now == last ? stands + 1 : 0;
+        last = now;
+        if (stands == 2) {
+            const ui::TutorialBox seen = *box;
+            look(seen, *play.stack.top());
+        }
+    }
+    INFO("stopped at step " << play.guide->step() + 1);
+    CHECK(play.over());
+}
+
+struct Size {
+    std::string_view name;
+    render::Size canvas;
+    bool german;
+};
+constexpr std::array<Size, 3> kSizes{
+    {{"640x480", {640, 480}, false}, {"1280x720", {1280, 720}, true}, {"1720x720", {1720, 720}, false}}};
+
+}  // namespace
+
+TEST_CASE("tutorial places: every frame stands exactly round what it marks (#1805, #1806, #1807, needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const Size& size : kSizes) {
+        CAPTURE(size.name);
+        Play play(data_dir(), folder("tutorial-frames"), 0, 60);
+        play.session.language = size.german ? Language::german : Language::english;
+        play.stack.set_canvas(size.canvas);
+        int stars = 0, planets = 0, exact = 0, words = 0;
+        play_all(play, [&](const ui::TutorialBox& box, const ui::Screen& top) {
+            if (!box.mark) {
+                return;
+            }
+            const render::Rect frame = box.mark->place;
+            INFO(box.title << " on '" << top.name() << "'");
+            if (box.mark->kind == Kind::star) {
+                const auto* map = dynamic_cast<const ui::GalaxyMapScreen*>(&top);
+                map = map != nullptr ? map : dynamic_cast<const ui::GalaxyMapScreen*>(play.stack.under());
+                REQUIRE(map != nullptr);
+                double nearest = 1e9;
+                for (const sim::StarSight& star : map->view().stars) {
+                    const render::Point at = map->viewport().to_screen(star.x, star.y);
+                    nearest = std::min(nearest, std::max(std::abs(frame.x + (frame.w - 1) / 2.0 - at.x),
+                                                         std::abs(frame.y + (frame.h - 1) / 2.0 - at.y)));
+                }
+                CHECK(nearest == 0.0);  // before #1805 it stood some pixels too high
+                ++stars;
+            } else if (top.name() == "battle-target" || top.name() == "audience") {
+                // The game lights the same thing when the pointer is on it: its brackets, or the words of the menu.
+                play.stack.handle(mouse(ui::InputEvent::Type::mouse_move, {1, 1}));
+                const ui::Surface without = plain(play);
+                play.stack.handle(
+                    mouse(ui::InputEvent::Type::mouse_move, {frame.x + frame.w / 2, frame.y + frame.h / 2}));
+                const ui::Surface with = plain(play);
+                const render::Rect area = grown(frame, 4);
+                const render::Rect own = changed(without, with, area);
+                CAPTURE(frame.x, frame.y, frame.w, frame.h, own.x, own.y, own.w, own.h);
+                REQUIRE_FALSE(own.empty());
+                if (top.name() == "battle-target") {
+                    // With the German data the game's words about the planet reach over its left and upper corners.
+                    CHECK(own.x + own.w == frame.x + frame.w);
+                    CHECK(own.y + own.h == frame.y + frame.h);
+                    exact += own == frame ? 1 : 0;
+                    ++planets;
+                } else {
+                    const std::int32_t left = own.x - frame.x, high = own.y - frame.y;
+                    CHECK(left > 0);
+                    CHECK(left == high);
+                    CHECK(frame.x + frame.w - own.x - own.w == left);
+                    CHECK(frame.y + frame.h - own.y - own.h == left);
+                    ++words;
+                }
+            }
+        });
+        CHECK(stars == 3);  // the home star, the scout's and the fleet's
+        CHECK(planets == 1);
+        CHECK((exact == 1 || data_dir().ends_with("-de")));
+        CHECK(words == 1);
+    }
+}
+
+TEST_CASE("tutorial places: the home star is in the middle of its frame at every distance (#1805, needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    constexpr std::size_t kLook = 6;  // the step that shows the home star
+    constexpr std::uint16_t kHome = 4;
+    for (const bool seamless : {false, true}) {
+        for (const Size& size : kSizes) {
+            CAPTURE(seamless, size.name);
+            Play play(data_dir(), folder("tutorial-star"), 0, 60);
+            play.session.comforts.seamless_zoom = seamless;
+            play.stack.set_canvas(size.canvas);
+            while (!(play.guide->step() == kLook && play.guide->layer().shown() &&
+                     play.stack.top()->name() == "galaxy-map") &&
+                   play.ticks < kMostTicks) {
+                play.step();
+            }
+            const auto* map = dynamic_cast<const ui::GalaxyMapScreen*>(play.stack.top());
+            REQUIRE(map != nullptr);
+            int measured = 0;
+            for (int turn = 0; turn < 5; ++turn) {
+                const sim::StarSight& star = map->view().stars[kHome];
+                if (turn > 0) {  // past the guide: the wheel brings the map closer to the star
+                    ui::InputEvent wheel =
+                        mouse(ui::InputEvent::Type::mouse_wheel, map->viewport().to_screen(star.x, star.y));
+                    wheel.wheel = 1;
+                    play.stack.handle(wheel);
+                }
+                for (int i = 0; i < 24; ++i) {
+                    play.stack.tick();
+                }
+                play.stack.draw(play.surface);
+                play.guide->draw(play.surface);
+                const auto& box = play.guide->layer().shown();
+                REQUIRE(box);
+                if (!box->mark) {
+                    continue;
+                }
+                const auto exact = map->viewport().to_screen_exactly(star.x, star.y);
+                const render::Rect frame = box->mark->place;
+                CAPTURE(turn, exact.x, exact.y, frame.x, frame.y, frame.w, frame.h);
+                CHECK(std::abs(frame.x + (frame.w - 1) / 2.0 - exact.x) <= 1.0);
+                CHECK(std::abs(frame.y + (frame.h - 1) / 2.0 - exact.y) <= 1.0);
+                CHECK(frame.w == frame.h);
+                ++measured;
+            }
+            CHECK(measured > 0);
+        }
+    }
+}
+
+TEST_CASE("tutorial places: a glow lies on the letters of its button (#1810, needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const Size& size : kSizes) {
+        CAPTURE(size.name);
+        Play play(data_dir(), folder("tutorial-glow"), 0, 60);
+        play.stack.set_canvas(size.canvas);
+        int buttons = 0;
+        play_all(play, [&](const ui::TutorialBox& /*seen*/, const ui::Screen& top) {
+            // Drawing a box may make its held pictures anew: the marks are asked after it, as in the program.
+            const ui::Surface before = plain(play);
+            ui::Surface again = before;
+            play.guide->draw(again);
+            const ui::TutorialBox box = play.guide->layer().shown().value();
+            std::vector<ui::TutorialMark> marks = box.more_marks;
+            if (box.mark) {
+                marks.push_back(*box.mark);
+            }
+            for (const ui::TutorialMark& mark : marks) {
+                if (mark.kind != Kind::button || mark.lit == nullptr || mark.sinks) {
+                    continue;
+                }
+                ui::Surface after = before;
+                const formats::Vga6Palette palette = before.palette();
+                ui::NativePainter painter(after, palette, nullptr);
+                ui::draw_tutorial_mark(painter, nullptr, mark, 0);
+                // Every pixel that glows is a letter of the button: darker than the metal beside the word, or lighter.
+                const auto glows = [&](render::Point p) {
+                    return in_picture(before, p) && before.pixels().at(p) != after.pixels().at(p);
+                };
+                double metal = 0.0;
+                int beside = 0, glowing = 0, darker = 0, lighter = 0;
+                for (const bool count : {false, true}) {
+                    for (std::int32_t y = mark.place.y; y < mark.place.y + mark.place.h; ++y) {
+                        for (std::int32_t x = mark.place.x; x < mark.place.x + mark.place.w; ++x) {
+                            const bool is = glows({x, y});
+                            if (!count && !is && (glows({x - 1, y}) || glows({x + 1, y}))) {
+                                metal += light(before, {x, y});
+                                ++beside;
+                            } else if (count && is) {
+                                ++glowing;
+                                darker += light(before, {x, y}) < metal / beside ? 1 : 0;
+                                lighter += light(before, {x, y}) > metal / beside ? 1 : 0;
+                            }
+                        }
+                    }
+                }
+                INFO(box.title << " on '" << top.name() << "': " << glowing << " pixels glow, " << darker
+                               << " of them are darker than the metal, " << lighter << " lighter");
+                if (glowing == 0) {
+                    continue;  // the pointer is on it: the game itself shows it lit
+                }
+                CHECK(glowing > 50);
+                CHECK(std::max(darker, lighter) * 100 >= glowing * 85);
+                ++buttons;
+            }
+        });
+        CHECK(buttons > 15);
+    }
+}
+
+TEST_CASE("tutorial places: the box leaves the ground combat in sight (#1811, needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const Size& size : kSizes) {
+        CAPTURE(size.name);
+        Play play(data_dir(), folder("tutorial-ground"), 0, 400);  // the fight goes on for a while
+        play.session.language = size.german ? Language::german : Language::english;
+        play.stack.set_canvas(size.canvas);
+        int seen = 0, hidden = 0;
+        while (!play.over() && play.ticks < kMostTicks) {
+            play.step();
+            if (!play.guide->running() && play.guide->step() > 0) {
+                break;  // the last step is done
+            }
+            const auto* ground = dynamic_cast<const ui::GroundScreen*>(play.stack.top());
+            const auto& box = play.guide->layer().shown();
+            if (ground == nullptr || !box || box->screen != "ground-combat") {
+                continue;
+            }
+            const auto at = play.guide->layer().layout();
+            REQUIRE(at);
+            CHECK_FALSE(play.guide->layer().crowded());
+            const ui::ScenePlaces places = ui::ScenePlaces::for_canvas(play.stack.picture_size());
+            for (const ui::GroundDraw& d : ground->model().picture()) {
+                if (d.kind != ui::GroundDraw::Kind::unit || d.state == ui::UnitState::none) {
+                    continue;
+                }
+                const ui::GroundAnim a = ui::ground_anim(d.side, d.state, d.cls, false);
+                const render::Rect troop{d.at.x + places.side_x(d.side), d.at.y + places.rows, a.w, a.h};
+                ++seen;
+                hidden += render::intersect(troop, at->box).empty() ? 0 : 1;
+            }
+            for (const std::size_t side : {std::size_t{0}, std::size_t{1}}) {  // who is left
+                const render::Rect numbers{ui::kGroundBoxX.at(side) + places.side_x(side), ui::kGroundBoxY,
+                                           ui::kGroundBoxW, ui::kGroundBoxH};
+                CHECK(render::intersect(numbers, at->box).empty());
+            }
+        }
+        CHECK(seen > 100);
+        CHECK(hidden == 0);
+    }
+}
+
+TEST_CASE("tutorial places: the box leaves the landing in sight (#1811, needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const Size& size : kSizes) {
+        CAPTURE(size.name);
+        Play play(data_dir(), folder("tutorial-landing"), 0, 400);  // the landers come down in four seconds
+        play.session.language = size.german ? Language::german : Language::english;
+        play.stack.set_canvas(size.canvas);
+        std::optional<ui::Surface> first;
+        int pictures = 0, seen = 0;
+        while (!play.over() && play.guide->step() < 17 && play.ticks < kMostTicks) {
+            play.step();
+            const auto* landing = dynamic_cast<const ui::LandingScreen*>(play.stack.top());
+            const auto& box = play.guide->layer().shown();
+            if (landing == nullptr || landing->overlay() != nullptr || !box || box->screen != "landing" ||
+                play.ticks % 20 != 0) {
+                continue;
+            }
+            const auto at = play.guide->layer().layout();
+            REQUIRE(at);
+            CHECK_FALSE(play.guide->layer().crowded());
+            // What is new in the landscape after four seconds are the two landers.
+            const ui::Surface now = plain(play);
+            first = first ? first : now;
+            if (++pictures <= 13) {
+                continue;
+            }
+            const render::Rect landers = changed(*first, now, {0, now.height() - 180, now.width(), 180});
+            CAPTURE(landers.x, landers.y, landers.w, landers.h, at->box.x, at->box.y, at->box.w);
+            CHECK(landers.w > 100);  // both of them
+            CHECK(render::intersect(landers, at->box).empty());
+            seen += landers.empty() ? 0 : 1;
+        }
+        CHECK(seen > 3);
+    }
+}
+
+TEST_CASE("tutorial places: the words about the best planet are true for the list (#1809, needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const bool german : {false, true}) {
+        CAPTURE(german);
+        Play play(data_dir(), folder("tutorial-best"), 0, 60);
+        play.session.language = german ? Language::german : Language::english;
+        bool found = false;
+        play_all(play, [&](const ui::TutorialBox& box, const ui::Screen& top) {
+            const auto* list = dynamic_cast<const ui::PlanetsListScreen*>(&top);
+            if (list == nullptr || !box.mark || box.mark->kind != Kind::planet) {
+                return;
+            }
+            found = true;
+            constexpr std::int32_t kPitch = 55;  // about a line of the list
+            const auto& order = list->state().list.order;
+            const render::Rect frame = box.mark->place;
+            const auto line = static_cast<std::size_t>((frame.y + frame.h / 2 - ui::kPlanetFieldTop) / kPitch);
+            REQUIRE(line < order.size());
+            const auto most = [&](std::size_t at) {
+                return static_cast<int>(list->view().planets.at(order[at]).max_population);
+            };
+            int others = 0;
+            bool three = false;
+            for (std::size_t p = 0; p < order.size(); ++p) {
+                others = p == line ? others : std::max(others, most(p));
+                three = three || most(p) == 3;
+            }
+            CAPTURE(box.text, most(line), others);
+            CHECK(most(line) > others);  // room for more people than anywhere else
+            CHECK(box.text.find(std::to_string(most(line)) + (german ? " Leute" : " people")) != std::string::npos);
+            CHECK(three);  // the planet the text compares it with
+            // The planet is in the middle of its frame (#1812): its disc reaches as far to the left as to the right,
+            // and its upper edge lies half its width above the middle.
+            const ui::Surface s = plain(play);
+            const render::Point centre{frame.x + frame.w / 2, frame.y + frame.h / 2};
+            const auto ink = [&](render::Point p) { return light(s, p) >= 6.0; };
+            std::int32_t left = 0, right = 0, up = 0;
+            for (std::int32_t d = 1; d <= 16; ++d) {
+                left = ink({centre.x - d, centre.y}) ? d : left;
+                right = ink({centre.x + d, centre.y}) ? d : right;
+                up = ink({centre.x, centre.y - d}) ? d : up;
+            }
+            CAPTURE(left, right, up);
+            CHECK(left > 5);
+            CHECK(std::abs(left - right) <= 1);
+            CHECK(std::abs(up - left) <= 1);
+        });
+        CHECK(found);
+    }
+}
+
+TEST_CASE("tutorial places: a way back is called by the word on its button (#1808, needs MOO2_LBX_DIR)",
+          "[app][campaign][tutorial][data]") {
+    if (data_dir().empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const bool german : {false, true}) {
+        CAPTURE(german);
+        Play play(data_dir(), folder("tutorial-back"), 0, 60);
+        play.session.language = german ? Language::german : Language::english;
+        int backs = 0;
+        play_all(play, [&](const ui::TutorialBox& box, const ui::Screen& top) {
+            INFO(box.title << " on '" << top.name() << "': " << box.text);
+            CHECK(box.text.find("glowing") == std::string::npos);
+            CHECK(box.text.find("leuchtende") == std::string::npos);
+            if (box.text.find(german ? "Hier ist alles getan" : "All is done here") == std::string::npos) {
+                return;
+            }
+            const std::string_view word = top.name() == "fleet-panel" ? "CLOSE" : "RETURN";
+            CHECK(box.text.find(word) != std::string::npos);
+            ++backs;
+        });
+        CHECK(backs >= 5);  // the colony, both fleets, the planets and the races
+    }
+}
