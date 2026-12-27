@@ -80,6 +80,9 @@ public:
         return original_letters(key, "", false);
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] MarkFields mark_fields() const override;  // the colonies in sight, then CANCEL
+    std::int32_t scroll_list(std::int32_t lines) override;
+    bool show_entry(std::int64_t name) override;
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return bar_hold_.held(); }
     void draw(Surface& surface) override;
     void draw_over_held(Surface& surface) override;

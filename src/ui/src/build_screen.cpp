@@ -1630,6 +1630,57 @@ std::vector<HeldButton> BuildScreen::held_buttons() const {
     return out;
 }
 
+// Names of the marked places: an item of a list by its code, so the mark stays with it when the list changes.
+MarkFields BuildScreen::mark_fields() const {
+    constexpr std::int64_t kBuildingName = 1000, kSlotName = 2000, kShipName = 1'000'000;
+    MarkFields out;
+    if (!art_) {
+        return out;
+    }
+    out.light = MarkLight::orange;
+    const auto line = [&out](const render::Rect& field, std::int64_t name) {
+        out.add(field, name);
+        out.lit_rows.push_back(field);
+    };
+    const auto buildings = build_building_list(art_->texts, view_);
+    const auto building_list = layout_.buildings(buildings.size());
+    for (std::size_t i = 0; i < buildings.size() && !state_.design_mode; ++i) {
+        line(building_list.field(i), kBuildingName + buildings[i]);
+    }
+    const auto ships = build_ship_list(view_, editor_);
+    const auto ship_list = layout_.ships(ships.size());
+    for (std::size_t i = 0; i < ships.size(); ++i) {
+        const std::int16_t code = ships[i].code;
+        const bool design = code <= kDesignSlotFirst && code > kDesignSlotFirst - 50;
+        if (code != sim::kQueueGap && (design || !state_.design_mode)) {
+            line(ship_list.field(i), kShipName + code);
+        }
+    }
+    for (std::size_t i = 0; i < sim::kQueueSlots; ++i) {
+        if (editor_.queue()[i] != sim::kQueueEmpty || editor_.picked() >= 0) {
+            line({kBuildQueueSlotX + layout_.panel_x(),
+                  kBuildQueueSlotTop + layout_.bottom_y() + static_cast<std::int32_t>(i) * kBuildQueueSlotPitch,
+                  kBuildQueueSlotWidth + layout_.middle, kBuildQueueSlotPitch},
+                 kSlotName + static_cast<std::int64_t>(i));
+        }
+    }
+    const auto button = [&](const std::shared_ptr<const render::Sprite>& picture, render::Point at) {
+        if (picture) {
+            at = moved(at, layout_.buttons());
+            out.add_button({at.x, at.y, picture->size.w, picture->size.h});
+        }
+    };
+    button(art_->auto_build, kBuildAutoAt);
+    button(art_->repeat, kBuildRepeatAt);
+    if (view_.design_buttons) {
+        button(art_->refit, kBuildRefitAt);
+        button(state_.fill ? art_->fill : art_->design, kBuildDesignAt);
+    }
+    button(art_->cancel, kBuildCancelAt);
+    button(art_->ok, kBuildOkAt);
+    return out;
+}
+
 // The sounds of the original's fields (docs/re/game-audio.md "The fields of the main screens and their sounds", #1422):
 // CANCEL, OK, REFIT, DESIGN and REPEAT are buttons, the auto build, the lines of the lists and the queue fields.
 ClickSound BuildScreen::click_sound(render::Point at) const {

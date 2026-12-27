@@ -879,6 +879,14 @@ void ColoniesListScreen::carry(std::optional<CarriedColonists> colonists) {
     show(state_.carried ? std::move(*without) : real_);
 }
 
+namespace {
+// MarkFields::names: the colony times this, and 0 its name, 1 the building, 2 BUY, a job cell while colonists are
+// carried, else a colonist of a job.
+constexpr std::int64_t kPlacesPerColony = 256;
+constexpr std::int64_t kCellName = 3, kColonistName = 10, kMostColonists = 64;
+constexpr render::Rect kListLine{11, 37, 607, 25};  // the first line between its rails, on 640 columns
+}  // namespace
+
 // The list is left with colonists in hand: they go back to their work.
 void ColoniesListScreen::leave_carried() {
     if (state_.carried && colonists_.leave) {
@@ -953,13 +961,16 @@ Transition ColoniesListScreen::click_row(std::size_t row, render::Point at) {
     const auto put_down = [&](std::int8_t job) {
         OPENMOO2_LOG_DEBUG("ui", "colonies list: colonist {} carried from colony {} put down on colony {}, job {}",
                            state_.carried->pop, state_.carried->colony, colony, job);
-        return colonists_.drop(*state_.carried, colony, job, [this](std::optional<CarriedColonists> left) {
+        return colonists_.drop(*state_.carried, colony, job, [this, colony, job](std::optional<CarriedColonists> left) {
             if (state_.box != ColoniesListState::Box::none) {
                 state_.box = ColoniesListState::Box::message;
             }
             state_.carried = left;
             refresh();
             carry(left);
+            if (!state_.carried) {
+                mark_colonists(colony, job);
+            }
         });
     };
     if (list_name_field(row, layout_).contains(at)) {
@@ -1004,6 +1015,10 @@ Transition ColoniesListScreen::click_row(std::size_t row, render::Point at) {
         }
         OPENMOO2_LOG_DEBUG("ui", "colonies list: colonist {} of colony {} picked up", *pop, colony);
         carry(CarriedColonists{.colony = colony, .pop = *pop});
+        if (state_.carried) {
+            forget_mark();  // the places are others now
+            set_marked(0, colony * kPlacesPerColony + kCellName + job);
+        }
         break;
     }
     return Transition::stay();
@@ -1067,10 +1082,14 @@ ClickSound ColoniesListScreen::click_sound(render::Point at) const {
     return ClickSound::none;
 }
 
-namespace {
-constexpr std::int64_t kPlacesPerColony = 4;  // MarkFields::names: the colony times this, and 0 name, 1 building, 2 BUY
-constexpr render::Rect kListLine{11, 37, 607, 25};  // the first line between its rails, on 640 columns
-}  // namespace
+void ColoniesListScreen::mark_colonists(std::uint16_t colony, std::int8_t job) {
+    const auto row = std::ranges::find(view_.rows, colony, &sim::ColoniesListRow::colony);
+    const std::size_t count =
+        job < 0 || row == view_.rows.end() ? 0 : pops_in_row(row->view.pops, static_cast<std::uint8_t>(job)).size();
+    forget_mark();
+    set_marked(0, colony * kPlacesPerColony +
+                      (count > 0 ? kColonistName + kMostColonists * job + static_cast<std::int64_t>(count) - 1 : 0));
+}
 
 MarkFields ColoniesListScreen::mark_fields() const {
     MarkFields out;
@@ -1079,9 +1098,27 @@ MarkFields ColoniesListScreen::mark_fields() const {
     }
     for (std::size_t row = 0; row < layout_.rows() && row_at(row) != nullptr; ++row) {
         const std::int64_t name = row_at(row)->colony * kPlacesPerColony;
-        out.add(list_name_field(row, layout_), name);
+        render::Rect name_place = list_name_field(row, layout_);
+        name_place.w = std::min(name_place.w, layout_.pop_x[0] - name_place.x);  // it reaches under the first colonist
+        out.add(name_place, name);
         out.lit_rows.push_back({kListLine.x, kListLine.y + kListRowPitch * static_cast<std::int32_t>(row),
                                 kListLine.w + layout_.extra(), kListLine.h});
+        for (std::uint8_t job = 0; job < sim::kJobCount && colonists_.pick_up; ++job) {
+            const render::Rect cell = list_job_field(row, job, layout_);
+            if (state_.carried) {
+                out.add(cell, name + kCellName + job);
+                continue;
+            }
+            const std::size_t count = pops_in_row(row_at(row)->view.pops, job).size();
+            const std::int32_t pitch = pop_pitch(layout_, job, count);
+            for (std::size_t k = 0; k < count; ++k) {
+                out.add({cell.x + pitch * static_cast<std::int32_t>(k), cell.y, pitch, cell.h},
+                        name + kColonistName + kMostColonists * job + static_cast<std::int64_t>(k));
+            }
+        }
+        if (state_.carried) {
+            continue;  // they can only be put down
+        }
         if (open_build_) {
             out.add(list_queue_field(row, layout_), name + 1);
         }
@@ -1204,6 +1241,13 @@ Transition ColoniesListScreen::handle(const InputEvent& event) {
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::key_down) {
+        if (event.key == Key::escape && state_.carried && hidden_features_) {  // the Remake puts them back first
+            const std::uint16_t home = state_.carried->colony;
+            leave_carried();
+            carry(std::nullopt);
+            mark_colonists(home, sim::kKeepJob);
+            return Transition::stay();
+        }
         if (event.key == Key::escape) {
             leave_carried();
             OPENMOO2_LOG_DEBUG("ui", "colonies list closes: escape");

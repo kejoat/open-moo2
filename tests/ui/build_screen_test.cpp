@@ -14,6 +14,7 @@
 
 #include "../sim/economy_support.hpp"
 #include "held_walk.hpp"
+#include "key_walk.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/text.hpp"
@@ -1219,4 +1220,61 @@ TEST_CASE("lost press: build screen and the ships to refit (#1507)", "[ui][lost-
             });
         },
         more);
+}
+
+TEST_CASE("build screen with keys: items, the queue and OK (#1788)", "[ui][build][mark]") {
+    using ui::Key;
+    std::vector<sim::SetBuildQueue> sent;
+    const auto open = [&sent](bool classic) {
+        return std::make_unique<test::KeyWalk>(
+            std::make_unique<ui::BuildScreen>(view(), synthetic_art(),
+                                              [&sent](const sim::SetBuildQueue& c) -> std::optional<std::size_t> {
+                                                  sent.push_back(c);
+                                                  return std::nullopt;
+                                              }),
+            classic);
+    };
+    auto walk = open(false);
+    const auto& screen = dynamic_cast<const ui::BuildScreen&>(*walk->stack.top());
+    walk->press({Key::tab});
+    CHECK(screen.state().hover_code == sim::kQueueTradeGoods);  // the panel tells about the marked item
+    CHECK(test::arrows_reach_all(screen.mark_fields()));
+    walk->press({Key::down, Key::down, Key::enter});
+    CHECK(screen.editor().in_queue(5));
+    CHECK(screen.state().hover_code == 5);
+    const std::vector<render::Rect> places = screen.mark_fields().places;
+    const auto place_at = [&places](std::int32_t x, std::int32_t y) {
+        const auto it =
+            std::ranges::find_if(places, [x, y](const render::Rect& r) { return r.contains(render::Point{x, y}); });
+        return static_cast<std::size_t>(it - places.begin());
+    };
+    CHECK(place_at(490, 20 + 19 + 5) == places.size());  // the gap between the ships is no place
+    walk->choose(place_at(490, 25));
+    CHECK(screen.editor().in_queue(sim::kQueueFreighters));
+    // The empty places of the queue are none until something is picked up.
+    const std::size_t before = screen.mark_fields().places.size();
+    walk->choose(place_at(300, 345));
+    CHECK(screen.editor().picked() == 0);
+    CHECK(screen.mark_fields().places.size() > before);
+    walk->press({Key::escape});
+    CHECK(screen.editor().picked() == -1);
+    CHECK(walk->stack.size() == 1);
+    walk->explain();  // a right click leaves the screen: this key does not
+    CHECK(walk->stack.size() == 1);
+    walk->choose(screen.mark_fields().places.size() - 1);  // OK
+    walk->wait(1);
+    REQUIRE(sent.size() == 1);
+    CHECK(std::ranges::find(sent[0].items, std::int16_t{5}) != sent[0].items.end());
+    CHECK(walk->stack.finished());
+
+    walk = open(true);
+    walk->point({300, 100});
+    const auto& old = dynamic_cast<const ui::BuildScreen&>(*walk->stack.top());
+    for (const Key k : {Key::tab, Key::down, Key::right, Key::space, Key::page_down, Key::home}) {
+        walk->press_quickly(k);
+    }
+    CHECK_FALSE(walk->stack.marked_place());
+    CHECK(old.state().hover_code == ui::BuildScreenState::kNoHover);
+    CHECK_FALSE(old.editor().in_queue(5));
+    CHECK(sent.size() == 1);
 }
