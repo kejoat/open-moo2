@@ -1,0 +1,1101 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The copy of a game for one person (#1567, docs/design/player-copy.md) without data of the original: what his views
+// show is the same from the copy as from the game, nothing he may not know changes a byte of it, and the orders that
+// can be taken back do the same to both. The screens themselves are compared in tests/app/player_copy_data_test.cpp.
+#include "openmoo2/save/player_copy.hpp"
+
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <chrono>
+#include <cstdint>
+#include <filesystem>
+#include <format>
+#include <functional>
+#include <iostream>
+#include <map>
+#include <span>
+#include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+#include "../../src/save/src/player_copy_rules.hpp"
+#include "../new_game_input.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/save/build_screen.hpp"
+#include "openmoo2/save/colonies_list.hpp"
+#include "openmoo2/save/colony_panel.hpp"
+#include "openmoo2/save/colony_state.hpp"
+#include "openmoo2/save/fleets.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/leaders_screen.hpp"
+#include "openmoo2/save/links.hpp"
+#include "openmoo2/save/map_values.hpp"
+#include "openmoo2/save/message_queue.hpp"
+#include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/planets_list.hpp"
+#include "openmoo2/save/races_screen.hpp"
+#include "openmoo2/save/seats.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/fleet_details.hpp"
+#include "openmoo2/sim/galaxy_settings.hpp"
+#include "openmoo2/sim/info_view.hpp"
+#include "openmoo2/sim/map_overlay.hpp"
+#include "openmoo2/sim/player_view.hpp"
+#include "openmoo2/sim/turn.hpp"
+#include "wide_game.hpp"
+
+using namespace openmoo2;
+
+namespace {
+
+constexpr std::size_t kMet = 0x584, kTreaty = 0x627, kLore = 0xE75, kSeesAll = 0x8BA;
+constexpr std::size_t kShipKind = 0x11, kShipOwner = 0x63, kShipMode = 0x64;
+constexpr std::uint32_t kSeed = 0x0515'6700;
+
+const sim::TurnRules& rules() {
+    static const sim::TurnRules r = test::turn_rules();
+    return r;
+}
+// The value of a view, or a failure that says why there is none.
+template <class T>
+T must(Expected<T, save::SaveError> value) {
+    INFO((value ? std::string{} : value.error().message));
+    REQUIRE(value.has_value());
+    return std::move(*value);
+}
+sim::ViewOptions options() {
+    return {.cloaked_ships_stay_hidden = true, .count_seen_ships = true, .orders_of_others_hidden = true};
+}
+
+save::Bytes bytes_of(const save::SaveFile& game) {
+    auto bytes = save::serialize_save(game);
+    REQUIRE(bytes.has_value());
+    return std::move(*bytes);
+}
+save::SaveFile copy_of(const save::SaveFile& game, sim::PlayerId person) {
+    auto copy = save::copy_for(game, person, options());
+    INFO((copy ? std::string{} : copy.error().message));
+    REQUIRE(copy.has_value());
+    return std::move(*copy);
+}
+
+// The first places in which two images of the same layout differ, with the record they lie in.
+std::string differences(const save::SaveFile& like, const save::Bytes& a, const save::Bytes& b) {
+    const save::SaveLayout l = save::SaveLayout::of(like);
+    struct Part {
+        const char* name;
+        std::size_t at, size;
+    };
+    const std::array<Part, 8> parts{{{"header", 0, save::kHeaderSize},
+                                     {"colony", save::kColonyOffset, l.colony_size()},
+                                     {"planet", l.at(save::kPlanetOffset), save::kPlanetSize},
+                                     {"star", l.star_offset(), l.star_size()},
+                                     {"leader", l.star_gap_offset(), save::copy_rules::kLeaderBytes},
+                                     {"empire", l.at(save::kPlayerOffset), l.player_size()},
+                                     {"ship", l.at(save::kShipOffset), save::kShipSize},
+                                     {"tail", l.tail_offset(), a.size()}}};
+    std::string out = a.size() == b.size() ? "" : "other sizes";
+    int found = 0;
+    for (std::size_t i = 0; i < std::min(a.size(), b.size()) && found < 12; ++i) {
+        if (a[i] == b[i]) {
+            continue;
+        }
+        ++found;
+        const auto part = std::ranges::find_if(parts.rbegin(), parts.rend(), [i](const Part& p) { return p.at <= i; });
+        out += std::format("\n  {} {} +0x{:X}: {} / {}", part->name, (i - part->at) / part->size,
+                           (i - part->at) % part->size, a[i], b[i]);
+    }
+    return out;
+}
+
+// ---- games ----
+
+struct Setup {
+    std::size_t humans = 2;
+    std::uint8_t players = 5, size = 1, level = 1;
+    std::vector<std::string> galaxy{};
+};
+
+save::SaveFile new_game(const Setup& with) {
+    constexpr std::array<sim::HumanSetup, 4> kHumans{{{5, 0}, {2, 3}, {7, 1}, {11, 6}}};
+    sim::NewGameSettings s;
+    s.players = with.players;
+    s.galaxy_size = with.size;
+    s.tech_level = with.level;
+    const auto humans = std::span{kHumans}.first(with.humans);
+    auto input = test::make_input(s, kSeed, test::plain_picks(), humans);
+    if (!with.galaxy.empty()) {
+        static const sim::GalaxyInputs inputs = test::synthetic_inputs();
+        auto gs = sim::new_game_galaxy_settings(s, input.start, test::rules().leaders, kSeed);
+        gs.options = sim::galaxy_options_from(with.galaxy);
+        const auto galaxy = sim::generate_galaxy(test::rules().galaxy, inputs, gs);
+        REQUIRE(galaxy.has_value());
+        input.galaxy = *galaxy;
+    }
+    auto built = save::build_new_game_save(input, "copy");
+    INFO((built ? std::string{} : built.error().message));
+    REQUIRE(built.has_value());
+    return std::move(*built);
+}
+
+sim::TurnState state_of(const save::SaveFile& game) {
+    auto state = save::to_turn_state(game, "copy");
+    INFO((state ? std::string{} : state.error().message));
+    REQUIRE(state.has_value());
+    return std::move(*state);
+}
+void store(save::SaveFile& game, const sim::TurnState& state) {
+    const auto error = save::apply_turn_state(game, state, "copy");
+    INFO((error ? error->message : std::string{}));
+    REQUIRE_FALSE(error.has_value());
+}
+
+// Every order of this list can be taken back (app/src/undo.cpp), so a guest's program may carry it out on its copy.
+std::vector<sim::Command> orders_for(const sim::TurnState& state, std::uint16_t me, std::uint32_t roll) {
+    std::vector<sim::Command> out;
+    const auto add = [&](auto order) { out.push_back({.player = me, .order = std::move(order)}); };
+    add(sim::SetTaxRate{.percent = static_cast<std::uint8_t>(10 * (roll % 6))});
+    for (int field = 1; field < 83; field += 7) {
+        for (int app = 1 + static_cast<int>(roll % 5); app < 212; app += 5) {
+            add(sim::ChooseResearch{.field = static_cast<std::uint8_t>(field), .app = static_cast<std::uint16_t>(app)});
+        }
+    }
+    for (int c = 0; c < state.num_colonies; ++c) {
+        const auto colony = static_cast<std::uint16_t>(c);
+        const bool his = state.colonies.i8(c, 0) == static_cast<int>(me);
+        if (!his && c % 3 != 0) {
+            continue;  // also some that are not his: refused, with the same reason
+        }
+        for (const int item : {-50, -51, 1 + static_cast<int>(roll % 48), 7, 20, -2, -15, -7}) {
+            sim::SetBuildQueue queue{.colony = colony};
+            queue.items[0] = static_cast<std::int16_t>(item);
+            queue.items[1] = item == -2 ? std::int16_t{-1} : std::int16_t{-2};
+            add(queue);
+        }
+        add(sim::BuyProduction{.colony = colony});
+        for (std::uint8_t job = 0; job < 3; ++job) {
+            add(sim::MoveColonists{.colony = colony, .pop = static_cast<std::uint8_t>(roll % 4), .job = job});
+        }
+        add(sim::SellBuilding{.colony = colony, .building = static_cast<std::uint8_t>(1 + roll % 48)});
+    }
+    for (int s = 0; s < state.num_ships; ++s) {
+        if (state.ships.i8(s, kShipOwner) != static_cast<int>(me) || state.ships.u8(s, kShipMode) > 2) {
+            continue;
+        }
+        const auto ship = static_cast<std::uint16_t>(s);
+        for (std::uint32_t k = 0; k < 6; ++k) {
+            const auto star = (roll * 7 + k * 11 + ship) % static_cast<std::uint32_t>(state.num_stars);
+            add(sim::MoveShips{.ships = {ship}, .star = static_cast<std::uint8_t>(star)});
+        }
+        add(sim::RenameShip{.ship = ship, .name = std::format("Name {}", s % 50)});
+        if (s % 5 == 0) {
+            add(sim::ScrapShips{.ships = {ship}});
+        }
+    }
+    for (int star = 0; star < state.num_stars; star += 3) {
+        add(sim::RelocateShips{.from = static_cast<std::int16_t>(star),
+                               .to = static_cast<std::int16_t>((star + static_cast<int>(roll)) % state.num_stars)});
+        add(sim::EngageStar{.star = static_cast<std::uint8_t>(star)});
+    }
+    for (int e = 0; e < state.num_players; ++e) {
+        const auto other = static_cast<std::uint8_t>(e);
+        add(sim::ToggleIgnore{.other = other});
+        add(sim::SetSpyMode{.other = other, .mode = static_cast<std::uint8_t>(roll % 3)});
+        add(sim::SendSpies{.from = static_cast<std::uint8_t>(me), .to = other, .count = 1});
+    }
+    add(sim::ScrapFreighters{.count = 1});
+    return out;
+}
+
+// One turn: every human does what he can, then the turn runs.
+void play_turn(save::SaveFile& game, int turn) {
+    for (const save::Seat& seat : save::living_seats(game)) {
+        sim::TurnState state = state_of(game);
+        sim::take_seat(state, rules(), seat.empire);
+        for (const sim::Command& order :
+             orders_for(state, seat.empire, static_cast<std::uint32_t>(turn * 5 + seat.empire * 3))) {
+            if (!std::holds_alternative<sim::ScrapShips>(order.order)) {
+                (void)sim::apply_command(state, rules(), order);
+            }
+        }
+        store(game, state);
+    }
+    sim::TurnState state = state_of(game);
+    const sim::TurnReport report = sim::run_turn(state, rules());
+    INFO("turn " << turn << ": " << report.error);
+    REQUIRE(report.ok);
+    store(game, state);
+    save::clear_turn_done(game);
+    save::clear_news_shown(game);
+}
+
+void meet(save::SaveFile& game, std::size_t a, std::size_t b, std::uint8_t treaty) {
+    for (const auto& [p, q] : {std::pair{a, b}, std::pair{b, a}}) {
+        sim::set_empire_u8(game.players[p].raw, kMet, q, 1);
+        sim::set_empire_u8(game.players[p].raw, kTreaty, q, treaty);
+    }
+}
+
+// Ships of the others over the capital of the first human: one damaged, one with orders, one between two stars; and a
+// colony of another empire at a star he has explored, with buildings, and one at a star he has not seen.
+void visitors(save::SaveFile& game) {
+    sim::TurnState s = state_of(game);
+    const int home = s.planets.u8(s.players.u16(0, 0x29), 2);
+    const int x = s.stars.u16(home, 0x0F), y = s.stars.u16(home, 0x11);
+    int moved = 0;
+    for (int i = 0; i < s.num_ships && moved < 6; ++i) {
+        const int owner = s.ships.i8(i, kShipOwner);
+        if (owner < 1 || owner > 3 || s.ships.u8(i, kShipMode) != 0) {
+            continue;
+        }
+        ++moved;
+        s.ships.w16(i, 0x65, home);
+        s.ships.w16(i, 0x67, x);
+        s.ships.w16(i, 0x69, y);
+        if (moved % 3 == 1) {
+            s.ships.w8(i, kShipKind, 0);
+            s.ships.w8(i, 0x16, 2);
+            s.ships.w16(i, 0x1C, 3);
+            s.ships.w8(i, 0x1E, 4);
+            s.ships.w16(i, 0x7B, 1);
+        } else if (moved % 3 == 2) {
+            s.ships.w8(i, kShipMode, 2);
+            s.ships.w16(i, 0x65, 1000 + (home + 1) % s.num_stars);
+            s.ships.w8(i, 0x6D, 3);
+        } else {
+            s.ships.w8(i, kShipMode, 1);
+            s.ships.w16(i, 0x65, 500 + home);
+            s.ships.w16(i, 0x67, x > 40 ? x - 25 : x + 25);
+            s.ships.w8(i, 0x6D, 2);
+        }
+    }
+    REQUIRE(moved > 3);
+    int settled = 0;
+    for (int p = 0; p < s.num_planets && settled < 4; ++p) {
+        const int star = s.planets.u8(p, 2);
+        const bool seen = s.stars.mask_has(star, 0x33, 0);
+        if (s.planets.u16(p, 0) != 0xFFFF || s.planets.u8(p, 4) != 3 || s.stars.mask(star, 0x38) != 0 ||
+            seen != (settled % 2 == 0)) {
+            continue;
+        }
+        const int owner = 2 + settled / 2, like = s.planets.u16(s.players.u16(owner, 0x29), 0), slot = s.num_colonies++;
+        for (int b = 0; b < s.colonies.record_size(); ++b) {
+            s.colonies.w8(slot, b, s.colonies.u8(like, b));
+        }
+        s.colonies.w16(slot, 2, p);
+        s.colonies.w8(slot, 0x136 + 8, 1);
+        s.colonies.w8(slot, 0x136 + 3, 1);
+        s.planets.w16(p, 0, slot);
+        s.stars.add_to_mask(star, 0x38, 1 << owner);
+        s.stars.add_to_mask(star, 0x33, 1 << owner);
+        ++settled;
+    }
+    REQUIRE(settled == 4);
+    store(game, s);
+}
+
+// He sits down: what the program does before his screens open.
+save::SaveFile seated(const save::SaveFile& game, std::uint16_t person) {
+    save::SaveFile out = game;
+    sim::TurnState state = state_of(out);
+    sim::take_seat(state, rules(), person);
+    store(out, state);
+    save::show_whole_galaxy(out);
+    return out;
+}
+
+// The games the tests look at, by name. Played, so that there are explored stars, new colonies and ships on their way.
+const std::map<std::string, save::SaveFile>& games() {
+    static const std::map<std::string, save::SaveFile> kGames = [] {
+        std::map<std::string, save::SaveFile> out;
+        save::SaveFile game = new_game({});
+        for (int turn = 0; turn < 12; ++turn) {
+            play_turn(game, turn);
+        }
+        out["twelve turns"] = game;
+        for (int turn = 12; turn < 45; ++turn) {
+            play_turn(game, turn);
+        }
+        out["forty-five turns"] = game;
+        out["ships and colonies of strangers"] = game;
+        visitors(out["ships and colonies of strangers"]);
+        save::SaveFile friends = game;
+        meet(friends, 0, 1, 2);
+        meet(friends, 0, 2, 4);
+        meet(friends, 1, 2, 1);
+        meet(friends, 2, 3, 5);
+        friends.players[2].raw[0x63F] = 1;  // empire 2 pays the first human
+        friends.players[2].raw[0x31] = 40;
+        out["allies, a war, a tribute"] = friends;
+        visitors(friends);
+        save::SaveFile lore = friends;
+        lore.players[0].raw[kLore] = 1;
+        lore.players[1].raw[kSeesAll] = 1;
+        out["an officer who knows the galaxy, a race that sees all"] = lore;
+        out["13 empires"] = test::many_empires(game);
+        for (std::size_t e = 8; e < 13; ++e) {
+            meet(out["13 empires"], 0, e, e == 9 ? 2 : 0);
+        }
+        save::SaveFile large = new_game({.humans = 4, .players = 8, .size = 3, .galaxy = {"opt.galaxy.triple_stars"}});
+        for (int turn = 0; turn < 6; ++turn) {
+            play_turn(large, turn);
+        }
+        out["the most stars"] = large;
+        return out;
+    }();
+    return kGames;
+}
+
+// ---- what he sees, as text ----
+
+class Text {
+public:
+    template <class... T>
+    void line(std::string_view what, const T&... values) {
+        out_ += what;
+        (add(values), ...);
+        out_ += '\n';
+    }
+    [[nodiscard]] const std::string& str() const { return out_; }
+
+private:
+    void add(const std::string& s) { out_ += " '" + s + "'"; }
+    template <class T>
+        requires(std::is_arithmetic_v<T> || std::is_enum_v<T>)
+    void add(T v) {
+        out_ += ' ' + std::to_string(static_cast<long long>(v));
+    }
+    template <class T>
+    void add(const std::vector<T>& list) {
+        for (const auto& v : list) {
+            add(static_cast<T>(v));
+        }
+        out_ += " |";
+    }
+    template <class T, std::size_t N>
+    void add(const std::array<T, N>& list) {
+        for (const T& v : list) {
+            add(v);
+        }
+    }
+    std::string out_{};
+};
+
+void add_counts(Text& t, const sim::FleetCounts& c) {
+    t.line("   ships", c.by_hull, c.colony_ships, c.transports, c.outpost_ships);
+}
+
+// Whether the empire has a colony at the star, or knows of one there.
+bool knows_colony_at(const save::SaveFile& game, std::size_t me, std::uint16_t star) {
+    return star < game.star_count &&
+           std::ranges::any_of(
+               game.stars[star].orbit,
+               [&](std::uint16_t p) {
+                   const std::uint16_t c = p < game.planets.size() ? game.planets[p].colony : std::uint16_t{0xFFFF};
+                   const auto& raw = game.players[me].raw;
+                   return c < game.colonies.size() && game.colonies[c].used() &&
+                          (game.colonies[c].owner == me || sim::empire_u8(raw, kMet, game.colonies[c].owner) != 0 ||
+                           sim::empire_mask_has(game.stars[star].raw, save::kStarExploredOffset, me));
+               });
+}
+
+// The map, the star boxes, the small maps and the lists. Names the player does not know stand in a view of the whole
+// game beside the sign that hides them, so they are left out here.
+std::string seen_by(const save::SaveFile& game, sim::PlayerId me) {
+    Text t;
+    const auto state = save::to_game_state(game, "copy");
+    INFO((state ? std::string{} : state.error().message));
+    REQUIRE(state.has_value());
+    const sim::GalaxyView map = sim::galaxy_view(*state, me, options());
+    t.line("map", map.width, map.height, map.stardate_x10, map.hyperspace_flux, map.nebulae.size());
+    for (std::size_t s = 0; s < map.stars.size(); ++s) {
+        const sim::StarSight& v = map.stars[s];
+        t.line("star", s, v.name_tone == sim::NameTone::hidden ? std::string{"?"} : v.name, v.x, v.y, v.size,
+               v.spectral, v.name_tone, v.owner_colour, v.explored, v.wormhole_to, v.relocation_to,
+               v.foreign_unexplored, v.promised_to_colour, v.gate_first, v.gate_second);
+        for (const sim::StarShare& share : v.shares) {
+            t.line("  share", share.colour, share.colonies);
+        }
+        auto box = save::to_star_system_view(game, static_cast<std::uint16_t>(s), me, "copy");
+        REQUIRE(box.has_value());
+        sim::fill_system_fleets(*box, map);
+        t.line("  box", box->explored, box->monster_guard, box->owner_known, box->star_class);
+        if (!box->explored) {
+            continue;
+        }
+        t.line("  explored", box->gate_first_empires, box->gate_second_empires, box->wormhole,
+               box->wormhole_end_explored, box->wormhole_end_explored ? box->wormhole_end_name : std::string{});
+        for (const sim::SystemSlot& p : box->slots) {
+            t.line("  planet", p.present, p.planet_type, p.kind, p.size, p.colony, p.owner, p.owner_colour, p.own,
+                   p.outpost, p.gravity, p.richness, p.special, p.population, p.max_population, p.owner_race,
+                   sim::sees_buildings(*box) ? p.special_buildings : std::vector<std::uint8_t>{});
+        }
+        for (const sim::SystemFleet& f : box->fleets) {
+            t.line("  fleet", f.owner, f.picture, f.head_name);
+            add_counts(t, f.counts);
+        }
+    }
+    // The order of two fleets at one place can depend on a hidden ship of the first one, which the copy does not have.
+    std::vector<std::string> fleets_seen;
+    for (const sim::FleetSight& f : map.fleets) {
+        // An outpost nobody told him of makes the line of a foreign ship visible (#1615); the copy has no such outpost.
+        const bool line = f.owner == me || knows_colony_at(game, me, f.route_to);
+        Text one;
+        one.line("fleet", f.owner, f.picture, f.spot, f.star, f.x, f.y, f.ships, f.head_name,
+                 line ? f.line_to : sim::kNoStar, line ? f.eta : std::int16_t{-1}, f.route_to, f.route_eta, f.order_eta,
+                 f.goal_hidden, f.range);
+        add_counts(one, f.counts);
+        fleets_seen.push_back(one.str());
+    }
+    std::ranges::sort(fleets_seen);
+    for (const std::string& fleet : fleets_seen) {
+        t.line(fleet);
+    }
+    const sim::MapOverlayView overlay = sim::map_overlay_view(*state, map);
+    t.line("overlay", overlay.supply, overlay.ship_range, overlay.viewer_colour);
+
+    const auto fleets = save::to_fleets_view(game, me, "copy", options());
+    REQUIRE(fleets.has_value());
+    auto with_details = *fleets;
+    sim::TurnState turn = state_of(game);
+    sim::fill_fleet_details(with_details, turn, rules());
+    std::vector<std::string> ships_seen;
+    for (const auto& ships : with_details.ships) {
+        for (const sim::FleetsShip& ship : ships) {
+            Text one;
+            // The damage bar shows a share, not the points.
+            one.line("ship", ship.slot, ship.owner, ship.colour, ship.picture, ship.hull, ship.name, ship.kind,
+                     ship.armed, ship.max_hits > 0 ? ship.hits * 1000 / ship.max_hits : 0);
+            ships_seen.push_back(one.str());
+        }
+    }
+    std::ranges::sort(ships_seen);
+    for (const std::string& ship : ships_seen) {
+        t.line(ship);
+    }
+    const auto planets = save::to_planets_list_view(game, me, rules().economy, "copy", options());
+    REQUIRE(planets.has_value());
+    for (const sim::PlanetsListPlanet& p : planets->planets) {
+        t.line("row", p.planet, p.star, p.name, p.climate, p.size, p.gravity, p.richness, p.food, p.max_population,
+               p.minerals, p.special, p.colony_owner, p.colony_colour, p.colony_label, p.guarded, p.guard_owner,
+               p.enemy_present, p.in_range);
+    }
+    for (const sim::PlanetsMapStar& s : planets->stars) {
+        t.line("small", s.x, s.y, s.marker, s.home_colour, s.explored,
+               s.explored || s.home_colour >= 0 ? s.name : std::string{});
+    }
+    for (const sim::PlanetsListShip& s : planets->ships) {
+        t.line("settler", s.slot, s.kind, s.star, s.colonise_planet, s.free, s.name, s.eta, s.blocked);
+    }
+    const auto colonies = save::to_colonies_list_view(game, me, rules().economy, "copy", options());
+    REQUIRE(colonies.has_value());
+    for (const sim::ColoniesListRow& r : colonies->rows) {
+        t.line("colony", r.colony, r.planet_name, r.max_population, r.growth, r.blockaded, r.item, r.item_label,
+               r.turns, r.buyable, r.food, r.industry, r.science, r.bc, r.morale, r.event, r.distance);
+        for (const sim::PopSight& p : r.view.pops) {
+            t.line("  one", p.race, p.job, p.empire, p.kind);
+        }
+    }
+    // His colonies: what can be built, how long it takes, the numbers of the panel; and the facts of every known
+    // planet.
+    for (std::uint16_t c = 0; c < game.colonies.size(); ++c) {
+        if (!game.colonies[c].used() || game.colonies[c].owner != me) {
+            continue;
+        }
+        const auto p = must(save::to_colony_panel_view(game, rules().economy, c, me, "copy"));
+        t.line("panel", c, p.star_name, p.planet_numeral, p.focus, p.settled, p.blockaded, p.plague, p.boom, p.growth,
+               p.employed, p.morale, p.grows_food, p.marines, p.armour, p.officer_name, p.officer_turns, p.autobuild,
+               p.head.item, p.head.label, p.head.cost, p.head.progress, p.head.turns, p.buyable);
+        for (const sim::PanelPlanet& planet : p.planets) {
+            t.line("  planet", planet.present, planet.planet, planet.kind, planet.planet_type, planet.size,
+                   planet.gravity, planet.richness, planet.max_population, planet.colony, planet.owner, planet.outpost,
+                   planet.population, planet.owner_race, planet.owner_colour);
+        }
+        if (game.colonies[c].raw[6] != 0) {
+            continue;
+        }
+        const auto b = must(save::to_build_screen_view(game, rules(), me, c, "copy"));
+        t.line("build", b.star_name, b.planet_numeral, b.bought, b.treasury, b.max_population, b.industry,
+               b.industry_upkeep, b.progress, b.building_ids, b.building11_listed, b.free_planets, b.free_ship_records,
+               b.refit_known, b.titan_known, b.largest_hull_known);
+        for (const std::string& design : b.design_names) {
+            t.line("  design", design);
+        }
+        for (const auto& [code, ship] : b.ship_names) {
+            t.line("  ship", code, ship);
+        }
+    }
+    for (std::uint16_t p = 0; p < game.planet_count; ++p) {
+        const bool known = p < game.planets.size() && game.planets[p].star < map.stars.size() &&
+                           (map.stars[game.planets[p].star].explored || game.players[me].raw[kLore] != 0 ||
+                            game.players[me].raw[kSeesAll] != 0);
+        if (known && game.planets[p].kind == 3) {
+            const auto facts = must(save::to_planet_facts(game, me, p, rules().economy, "copy", options()));
+            t.line("facts", p, facts.max_population);
+        }
+    }
+    const auto leaders = save::to_leaders_view_after(game, me, rules(), {}, "copy", sim::kNoLeaderStar,
+                                                     save::WaitingHeroes::hidden, options());
+    REQUIRE(leaders.has_value());
+    for (const auto& kind : leaders->rows) {
+        for (const sim::LeaderRow& r : kind) {
+            t.line("leader", r.record, r.status, r.timer, r.level, r.cost, r.upkeep, r.name, r.title, r.place);
+        }
+    }
+    for (std::size_t s = 0; s < leaders->stars.size(); ++s) {
+        t.line("leaders star", s, leaders->stars[s].map.marker, leaders->stars[s].leader, leaders->stars[s].leader_eta);
+    }
+    for (const sim::MessageRecord& m : save::queued_messages(game, static_cast<int>(me))) {
+        t.line("message", m);
+    }
+    return t.str();
+}
+
+// The races screen; of an empire he has not met it shows who it is and nothing else.
+std::string races_text(const sim::RacesView& v) {
+    Text t;
+    t.line("me", v.viewer_race, v.spies_home, v.difficulty, v.sees_all, v.spy_attack, v.spy_defence);
+    for (const sim::RaceRow& r : v.rows) {
+        t.line("race", r.empire, r.race, r.colour, r.eliminated, r.contact, r.leader);
+        if (r.contact && !r.eliminated) {
+            t.line("  met", r.attitude, r.treaty, r.trade, r.trade_bc, r.research, r.research_rp, r.tribute_paid,
+                   r.tribute_taken, r.spies, r.spy_mode, r.ignored);
+        }
+    }
+    return t.str();
+}
+
+// The screen INFO: the graph draws the history alone, the statistics print the traits alone.
+sim::InfoView info_of(const save::SaveFile& game, sim::PlayerId me) {
+    sim::InfoView v = sim::make_info_view(state_of(game), me, save::queued_messages(game, static_cast<int>(me)));
+    for (sim::InfoEmpire& e : v.graph_empires) {
+        e.picks = {};
+    }
+    for (sim::InfoEmpire& e : v.stat_empires) {
+        e.history = {};
+    }
+    return v;
+}
+
+// A talk without what only the computer that decides can list: the systems and the pairs of an exchange, which hang on
+// the supply range and the research of the other side (docs/design/player-copy.md).
+// Of the empires a demand can be about, those he has met and who are still there: contact is mutual in a played game,
+// not in every save made by hand.
+std::string talk_text(const save::SaveFile& game, sim::PlayerId me, sim::AudienceView v) {
+    std::ranges::sort(v.offers.demand_techs);
+    std::ranges::sort(v.offers.gift_techs);
+    v.enabled[static_cast<std::size_t>(sim::AudienceEntry::exchange_tech)] = false;
+    v.offers.gift[3] = false;
+    for (const std::size_t open : {std::size_t{0}, std::size_t{1}, std::size_t{2}, std::size_t{7}}) {
+        v.offers.demand[open] = false;
+    }
+    Text t;
+    t.line("talk", v.empire, v.race, v.colour, v.race_name, v.leader, v.talks, v.dislikes, v.refusal_message, v.enabled,
+           v.treaty_enabled, v.break_enabled, v.entry_count);
+    t.line("demand", v.offers.demand, v.offers.demand_techs);
+    for (auto& empires : v.offers.demand_empires) {
+        std::erase_if(empires, [&](std::uint8_t e) {
+            return sim::empire_u8(game.players[me].raw, kMet, e) == 0 || game.players[e].raw[0x24] != 0;
+        });
+        t.line("  about", empires);
+    }
+    t.line("gift", v.offers.gift, v.offers.gift_money);
+    return t.str();
+}
+
+// The first lines in which two texts differ.
+std::string first_differences(const std::string& a, const std::string& b) {
+    std::string out;
+    std::size_t i = 0, j = 0;
+    for (int found = 0; (i < a.size() || j < b.size()) && found < 6;) {
+        const std::string left = a.substr(i, a.find('\n', i) - i), right = b.substr(j, b.find('\n', j) - j);
+        if (left != right) {
+            out += "\n  game: " + left + "\n  copy: " + right;
+            ++found;
+        }
+        i = std::min(a.size(), i + left.size() + 1);
+        j = std::min(b.size(), j + right.size() + 1);
+    }
+    return out;
+}
+
+template <class Do>
+void for_everybody(Do what) {
+    for (const auto& [name, game] : games()) {
+        for (const save::Seat& seat : save::living_seats(game)) {
+            DYNAMIC_SECTION(name << ", empire " << seat.empire) {
+                what(game, seat.empire);
+            }
+        }
+    }
+}
+
+}  // namespace
+
+TEST_CASE("player copy: every rule has a name and a reason", "[save][copy]") {
+    for (const save::copy_rules::List& list : save::copy_rules::kLists) {
+        for (const save::copy_rules::Field& f : list.fields) {
+            INFO(list.record << " +0x" << std::hex << f.at);
+            CHECK_FALSE(std::string_view{f.name}.empty());
+            CHECK_FALSE(std::string_view{f.why}.empty());
+        }
+    }
+}
+
+namespace {
+
+// Everybody sees the same from his copy as from the game.
+void sees_the_same(const save::SaveFile& game, std::uint16_t me) {
+    const save::SaveFile whole = seated(game, me);
+    const save::SaveFile copy = copy_of(whole, me);
+    CHECK(first_differences(seen_by(whole, me), seen_by(copy, me)) == "");
+
+    const auto& r = rules();
+    CHECK(must(save::to_map_values(whole, me, r.research)) == must(save::to_map_values(copy, me, r.research)));
+    const auto races = must(save::to_races_view(whole, me, r.economy, r.research, r.diplomacy, r.espionage));
+    const auto races_copy = must(save::to_races_view(copy, me, r.economy, r.research, r.diplomacy, r.espionage));
+    CHECK(first_differences(races_text(races), races_text(races_copy)) == "");
+    for (const sim::RaceRow& row : races.rows) {
+        INFO("report about empire " << static_cast<int>(row.empire));
+        if (row.contact && !row.eliminated) {
+            CHECK(must(save::to_report_view(whole, row.empire)) == must(save::to_report_view(copy, row.empire)));
+        }
+    }
+    // The menus of a talk, with the luck of the game, which picks their words.
+    save::SaveFile lucky = copy;
+    lucky.header.rng_seed = whole.header.rng_seed;
+    for (const sim::RaceRow& row : races.rows) {
+        INFO("talk with empire " << static_cast<int>(row.empire));
+        if (row.contact && !row.eliminated) {
+            const auto a = must(save::to_audience_view(whole, me, row.empire, r.diplomacy, r.research));
+            const auto b = must(save::to_audience_view(lucky, me, row.empire, r.diplomacy, r.research));
+            CHECK(first_differences(talk_text(whole, me, a), talk_text(whole, me, b)) == "");
+        }
+    }
+    CHECK(info_of(whole, me) == info_of(copy, me));
+    const auto offer = must(save::to_leader_offer_view(whole, me, r.economy, r.leaders));
+    CHECK(offer.has_value() == must(save::to_leader_offer_view(copy, me, r.economy, r.leaders)).has_value());
+}
+
+// It does not matter who sat there last, a copy of a copy is the same, and a copy is a sound game.
+void is_sound(const save::SaveFile& game, std::uint16_t me) {
+    const save::Bytes copy = bytes_of(copy_of(seated(game, me), me));
+    const auto other = static_cast<std::uint16_t>((me + 1) % game.player_count);
+    // Only the marks "the reports are through" may move when somebody sits down; they are not compared here.
+    save::SaveFile elsewhere = game;
+    save::set_current_player(elsewhere, other);
+    save::SaveFile here = game;
+    save::set_current_player(here, me);
+    const save::Bytes one = bytes_of(copy_of(elsewhere, me)), two = bytes_of(copy_of(here, me));
+    CHECK(differences(game, one, two) == "");
+    const save::SaveFile first = copy_of(game, me);
+    CHECK(differences(game, bytes_of(copy_of(first, me)), bytes_of(first)) == "");
+    // A copy is a sound game: it can be read again.
+    CHECK(save::parse_save(copy, "copy", save::SaveLayout::of(game)).has_value());
+    // The only odd number a copy may have: the goal 1500 of a ship whose order is open and hidden.
+    const auto broken = save::broken_link(first);
+    CHECK((!broken || save::broken_link(game) || (broken->kind == save::RecordKind::ship && broken->number == 1000)));
+}
+
+// Orders that can be taken back do the same to the copy as to the game. Returns how many of them were carried out.
+std::size_t obeys_the_same(const save::SaveFile& game, std::uint16_t me) {
+    const save::SaveFile whole = seated(game, me);
+    const save::SaveFile copy = copy_of(whole, me);
+    const sim::TurnState from_game = state_of(whole), from_copy = state_of(copy);
+    std::size_t taken = 0, refused = 0, compared = 0;
+    const auto orders = orders_for(from_game, me, 17);
+    for (const sim::Command& order : orders) {
+        sim::TurnState a = from_game, b = from_copy;
+        const sim::CommandResult at_host = sim::apply_command(a, rules(), order);
+        const sim::CommandResult at_home = sim::apply_command(b, rules(), order);
+        INFO(sim::to_text(order) << "\n  game: " << at_host.message << "\n  copy: " << at_home.message);
+        CHECK(at_host.ok() == at_home.ok());
+        // About a colony of others the reasons may differ: the copy does not know that there is one. So the
+        // computer that decides answers what the copy says (docs/design/player-copy.md).
+        if (at_host.refusal != sim::CommandRefusal::not_owner) {
+            CHECK(sim::to_string(at_host.refusal) == sim::to_string(at_home.refusal));
+        }
+        CHECK(at_host.bc == at_home.bc);
+        CHECK(at_host.production == at_home.production);
+        ++(at_host.ok() ? taken : refused);
+        // The whole comparison costs more: for some orders of every kind.
+        if (at_host.ok() && at_home.ok() && (taken % 5 == 1 || taken < 20)) {
+            save::SaveFile after = whole, home = copy;
+            store(after, a);
+            store(home, b);
+            ++compared;
+            CHECK(differences(game, bytes_of(copy_of(after, me)), bytes_of(copy_of(home, me))) == "");
+        }
+    }
+    CHECK(refused > 10);
+    CHECK(compared > 5);
+    return taken;
+}
+
+}  // namespace
+
+TEST_CASE("player copy: everybody sees the same from his copy as from the game", "[save][copy]") {
+    for_everybody(sees_the_same);
+}
+
+TEST_CASE("player copy: it does not matter who sat there last, and a copy of a copy is the same", "[save][copy]") {
+    for_everybody(is_sound);
+}
+
+TEST_CASE("player copy: orders that can be taken back do the same to the copy as to the game", "[save][copy]") {
+    std::size_t taken = 0;
+    for_everybody([&taken](const save::SaveFile& game, std::uint16_t me) { taken += obeys_the_same(game, me); });
+    CHECK(taken > 5);
+}
+
+// Real games: every living empire looks and orders, also the computer players, as if a person played them.
+TEST_CASE("player copy: the same with real saves (needs MOO2_SAVE_DIR)", "[save][copy][data]") {
+    const std::string dir = content::environment_variable("MOO2_SAVE_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_SAVE_DIR is not set");
+    }
+    int looked = 0, files = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(content::from_utf8(dir))) {
+        if (entry.path().extension() != ".GAM") {
+            continue;
+        }
+        auto game = save::read_save_file(entry.path());
+        if (!game || !save::to_turn_state(*game).has_value() || !save::to_game_state(*game).has_value()) {
+            continue;  // a damaged one of another test
+        }
+        INFO(content::to_utf8(entry.path().filename()));
+        ++files;
+        for (std::uint16_t e = 0; e < game->player_count; ++e) {
+            const bool human = game->players[e].raw[save::kSeatControlOffset] == save::kHumanControl;
+            if (game->players[e].raw[0x24] != 0 || (!human && (files + e) % 4 != 0)) {
+                continue;
+            }
+            INFO("empire " << e);
+            ++looked;
+            sees_the_same(*game, e);
+            is_sound(*game, e);
+            if ((files + e) % 5 == 0) {
+                (void)obeys_the_same(*game, e);
+            }
+        }
+    }
+    CHECK(looked > 0);
+}
+
+namespace {
+
+// Whether the copy for `me` stays the same, byte for byte, when `change` is made to the game.
+void check_secret(const save::SaveFile& game, sim::PlayerId me, std::string_view what,
+                  const std::function<void(save::SaveFile&)>& change) {
+    save::SaveFile other = game;
+    change(other);
+    INFO(what);
+    CHECK(bytes_of(other) != bytes_of(game));  // else nothing was tried
+    CHECK(differences(game, bytes_of(copy_of(game, me)), bytes_of(copy_of(other, me))) == "");
+}
+
+// Changes the fields of a record for which `secret` holds, all together.
+template <class Raw>
+void scramble(Raw& raw, std::span<const save::copy_rules::Field> fields,
+              const std::function<bool(const save::copy_rules::Field&)>& secret) {
+    for (const save::copy_rules::Field& f : fields) {
+        for (std::size_t b = 0; secret(f) && b < f.size; ++b) {
+            raw[f.at + b] = static_cast<std::uint8_t>(raw[f.at + b] ^ (1U + b % 3));
+        }
+    }
+}
+// The same game with the changed bytes also in its named values.
+void read_again(save::SaveFile& game, std::size_t offset, std::span<const std::uint8_t> record) {
+    save::Bytes image = bytes_of(game);
+    std::ranges::copy(record, image.begin() + static_cast<std::ptrdiff_t>(offset));
+    auto again = save::parse_save(image, "scrambled", save::SaveLayout::of(game));
+    REQUIRE(again.has_value());
+    game = std::move(*again);
+}
+
+}  // namespace
+
+TEST_CASE("player copy: two games that differ in a secret give the same copy", "[save][copy]") {
+    using save::copy_rules::Field;
+    using save::copy_rules::Who;
+    const save::SaveFile game = games().at("ships and colonies of strangers");
+    constexpr sim::PlayerId kMe = 0;
+    const save::SaveLayout l = save::SaveLayout::of(game);
+    const auto met = [&](std::size_t e) { return sim::empire_u8(game.players[kMe].raw, kMet, e) != 0; };
+
+    SECTION("the luck, the galaxy's seed, what is to come") {
+        check_secret(game, kMe, "luck", [](save::SaveFile& g) { g.header.rng_seed ^= 0x1234567; });
+        check_secret(game, kMe, "seed of the galaxy", [](save::SaveFile& g) { g.header.raw[0x109] ^= 0x55; });
+        check_secret(game, kMe, "name of the save", [](save::SaveFile& g) { g.header.description = "Nobody"; });
+        for (const std::size_t at : {std::size_t{0x32842}, std::size_t{0x32844}, std::size_t{0x3284A},
+                                     std::size_t{0x3284E}, std::size_t{0x32852}, std::size_t{0x32868}}) {
+            check_secret(game, kMe, std::format("tail 0x{:X}", at),
+                         [at](save::SaveFile& g) { g.tail[at - save::kTailOffset] ^= 0x11; });
+        }
+        check_secret(game, kMe, "an event at another empire", [](save::SaveFile& g) {
+            constexpr std::array<std::uint8_t, 9> kStrike{1, 2, 5, 3, 0, 9, 0, 9, 0};
+            std::ranges::copy(
+                kStrike, g.tail.begin() + static_cast<std::ptrdiff_t>(save::kEventOffset + 7 * 9 - save::kTailOffset));
+        });
+        check_secret(game, kMe, "where a monster roams", [](save::SaveFile& g) {
+            constexpr std::array<std::uint8_t, 9> kMonster{0, 2, 0, 4, 0, 50, 0, 60, 0};
+            std::ranges::copy(kMonster, g.tail.begin() + static_cast<std::ptrdiff_t>(save::kEventOffset + 20 * 9 -
+                                                                                     save::kTailOffset));
+        });
+    }
+    SECTION("empires he has not met, and what no report tells of the others") {
+        int strangers = 0;
+        const save::SaveFile known = copy_of(game, kMe);
+        for (std::size_t e = 1; e < game.player_count; ++e) {
+            strangers += met(e) ? 0 : 1;
+            const bool human = game.players[e].raw[save::kSeatControlOffset] == save::kHumanControl;
+            const auto secret = [&](const Field& f) {
+                if (f.who == Who::never || f.who == Who::owner) {
+                    return true;
+                }
+                const bool by_contact = f.who == Who::contact || f.who == Who::statistics || f.who == Who::graph ||
+                                        (f.who == Who::identity && !human) || f.at == 0x117;
+                // Who has a colony or a ship before his eyes has a name, too, and people who need room.
+                const bool seen = !known.players[e].race.empty();
+                return by_contact && !met(e) &&
+                       (!seen || (f.who != Who::identity && f.who != Who::statistics && f.at != 0x117));
+            };
+            check_secret(game, kMe, std::format("empire {}", e), [&](save::SaveFile& g) {
+                auto raw = g.players[e].raw;
+                scramble(raw, save::copy_rules::kPlayer, secret);
+                read_again(g, l.at(save::kPlayerOffset) + e * l.player_size(), {raw.data(), raw.size()});
+            });
+        }
+        CHECK(strangers > 0);
+        CHECK(game.player_count > 2);
+    }
+    SECTION("the thoughts of computer players about him") {
+        check_secret(game, kMe, "his own record", [&](save::SaveFile& g) {
+            auto raw = g.players[kMe].raw;
+            scramble(raw, save::copy_rules::kPlayer, [](const Field& f) { return f.who == Who::never; });
+            read_again(g, l.at(save::kPlayerOffset), {raw.data(), raw.size()});
+        });
+    }
+    SECTION("colonies, planets and stars he does not know") {
+        int colonies = 0, stars = 0;
+        for (std::size_t c = 0; c < game.colonies.size(); ++c) {
+            const save::Colony& colony = game.colonies[c];
+            if (!colony.used() || colony.owner == kMe || colonies >= 12) {
+                continue;
+            }
+            const save::Star& star = game.stars[game.planets[colony.planet].star];
+            const bool been = sim::empire_mask_has(star.raw, save::kStarExploredOffset, kMe);
+            const bool known = been || met(colony.owner);
+            ++colonies;
+            check_secret(game, kMe, std::format("colony {}", c), [&](save::SaveFile& g) {
+                auto raw = g.colonies[c].raw;
+                scramble(raw, save::copy_rules::kColony, [&](const Field& f) {
+                    return f.who == Who::owner || ((f.who == Who::explored || f.at == 0x0C) && !been) ||
+                           (f.at == 6 && !known);
+                });
+                read_again(g, save::kColonyOffset + c * l.colony_size(), {raw.data(), raw.size()});
+            });
+        }
+        for (std::size_t s = 0; s < game.star_count; ++s) {
+            if (sim::empire_mask_has(game.stars[s].raw, save::kStarExploredOffset, kMe) || game.stars[s].color == 6) {
+                continue;
+            }
+            const bool settled = std::ranges::any_of(game.stars[s].orbit, [&](std::uint16_t p) {
+                return p < game.planets.size() && game.planets[p].colony < game.colonies.size();
+            });
+            if (settled || stars >= 12) {
+                continue;
+            }
+            ++stars;
+            check_secret(game, kMe, std::format("star {}", s), [&](save::SaveFile& g) {
+                g.stars[s].name = "Secret";
+                g.stars[s].raw[0x28] = 5;
+                g.stars[s].raw[0x70] ^= 1;
+                sim::set_empire_mask(g.stars[s].raw, 0x41, 4);
+                sim::set_empire_mask(g.stars[s].raw, save::kStarExploredOffset, 2);
+                for (const std::uint16_t p : g.stars[s].orbit) {
+                    if (p < g.planet_count) {
+                        g.planets[p].type ^= 1;
+                        g.planets[p].richness ^= 1;
+                        g.planets[p].special = 7;
+                    }
+                }
+            });
+        }
+        CHECK(colonies > 1);
+        CHECK(stars > 3);
+    }
+    SECTION("ships out of sight, and what a ship in sight carries") {
+        const save::SaveFile copy = copy_of(game, kMe);
+        int hidden = 0;
+        for (std::size_t s = 0; s < game.ship_count; ++s) {
+            const save::Ship& ship = game.ships[s];
+            if (!ship.used() || ship.owner == kMe || (s < copy.ship_count && copy.ships[s].used())) {
+                continue;
+            }
+            ++hidden;
+            check_secret(game, kMe, std::format("ship {}", s), [&](save::SaveFile& g) {
+                g.ships[s].name = "Ghost";
+                g.ships[s].raw[0x10] ^= 1;
+                g.ships[s].raw[0x7F] ^= 1;
+            });
+        }
+        CHECK(hidden > 0);
+        // One of another empire over his capital: seen, but not what is in it, nor whom it obeys.
+        save::SaveFile near = game;
+        const auto theirs = std::ranges::find_if(
+            near.ships, [](const save::Ship& s) { return s.used() && s.owner >= 1 && s.owner < 5 && s.mode == 0; });
+        REQUIRE(theirs != near.ships.end());
+        const std::size_t slot = static_cast<std::size_t>(theirs - near.ships.begin());
+        const std::uint16_t capital =
+            static_cast<std::uint16_t>(near.players[kMe].raw[0x29] | (near.players[kMe].raw[0x2A] << 8));
+        const std::uint16_t home = near.planets[capital].star;
+        near.ships[slot].star_or_trip = home;
+        near.ships[slot].x = near.stars[home].x;
+        near.ships[slot].y = near.stars[home].y;
+        near.ships[slot].raw[kShipKind] = 0;
+        near.ships[slot].raw[0x1C] = 3;
+        near.ships[slot].raw[0x1D] = 0;
+        near.ships[slot].raw[0x1E] = 4;
+        const save::SaveFile seen = copy_of(near, kMe);
+        REQUIRE(seen.ships[slot].used());
+        CHECK(seen.ships[slot].raw[0x1C] == 0);
+        CHECK(seen.ships[slot].raw[0x1E] == 1);
+        check_secret(near, kMe, "its weapons, devices, crew, officer", [&](save::SaveFile& g) {
+            auto& raw = g.ships[slot].raw;
+            raw[0x13] ^= 1;
+            raw[0x16] ^= 1;
+            raw[0x17] ^= 2;
+            raw[0x1C] ^= 7;
+            raw[0x1E] = 9;
+            raw[0x71] ^= 1;
+            raw[0x74] = 3;
+            raw[0x75] = 0;
+        });
+        check_secret(near, kMe, "that it leaves with the turn", [&](save::SaveFile& g) {
+            g.ships[slot].mode = 2;
+            g.ships[slot].star_or_trip = static_cast<std::uint16_t>(1000 + (home + 1) % g.star_count);
+            g.ships[slot].trip_turns = 4;
+            g.ships[slot].trip_turns_left = 4;
+        });
+    }
+    SECTION("leaders of others, messages and spies' reports to others") {
+        check_secret(game, kMe, "a leader in the service of another empire", [](save::SaveFile& g) {
+            constexpr std::size_t kRecord = 5 * save::copy_rules::kLeaderBytes;
+            g.star_gap[kRecord] = 'X';
+            g.star_gap[kRecord + 0x39] = 1;
+            g.star_gap[kRecord + 0x3A] = 1;
+        });
+        check_secret(game, kMe, "a message to another human", [](save::SaveFile& g) {
+            const std::size_t share = g.tail[save::kMessageFirstOffset + 1 - save::kTailOffset];
+            g.tail[save::kMessageQueueOffset + share * 18 - save::kTailOffset] ^= 1;
+            g.tail[save::kMessageCountOffset + 1 - save::kTailOffset] ^= 1;
+        });
+        check_secret(game, kMe, "a report of the spies to another human", [](save::SaveFile& g) {
+            const std::size_t at = save::kSpyReportsOffset - save::kTailOffset;
+            g.tail[save::kSpyReportCountOffset - save::kTailOffset] = 1;
+            constexpr std::array<std::uint8_t, 8> kDeed{1, 1, 0, 0, 0xFF, 2, 9, 0};
+            std::ranges::copy(kDeed, g.tail.begin() + static_cast<std::ptrdiff_t>(at));
+        });
+    }
+}
+
+TEST_CASE("player copy: the spies another person sends in this turn are not told before it ends (#1521)",
+          "[save][copy]") {
+    save::SaveFile game = games().at("allies, a war, a tribute");
+    constexpr std::size_t kSpiesAtFirst = 0xE57;
+    game.players[1].raw[kSpiesAtFirst] = 0x40 | 5;  // five, with a task
+    const std::string today = std::format("{} ", game.header.stardate_x10);
+    const std::vector<std::string> journal{
+        "35000 send-spies 1 1 0 4", today + "tax 1 30",
+        today + sim::to_text({.player = 1, .order = sim::SendSpies{.from = 1, .to = 0, .count = 2}})};
+    const auto told = [&](std::span<const std::string> orders) {
+        const auto copy = save::copy_for(game, 0, options(), orders);
+        REQUIRE(copy.has_value());
+        return static_cast<int>(copy->players[1].raw[kSpiesAtFirst]);
+    };
+    CHECK(told({}) == 5);
+    CHECK(told(journal) == 3);
+}
+
+TEST_CASE("player copy: the number for the wordings tells nothing about the luck", "[save][copy]") {
+    CHECK(save::luck_for_show(35010, 0) != save::luck_for_show(35011, 0));
+    CHECK(save::luck_for_show(35010, 0) != save::luck_for_show(35010, 1));
+    const save::SaveFile copy = copy_of(games().at("twelve turns"), 1);
+    CHECK(copy.header.rng_seed == save::luck_for_show(copy.header.stardate_x10, 1));
+}
+
+TEST_CASE("player copy: beside the game stand the rules and only his own things", "[save][copy]") {
+    const save::SaveFile game = games().at("twelve turns");
+    save::Sidecar all;
+    all.mode = save::SidecarMode::modern;
+    all.options = {"opt.view.cloaked_ships_stay_hidden"};
+    all.rules_hash = std::string(64, 'a');
+    all.save_sha256 = std::string(64, 'b');
+    all.journal = {"35010 tax 1 30"};
+    all.message_log = {"@0", "1 colony none 0 mine", "@1", "1 colony none 0 yours"};
+    all.map_notes = {"@1", "4 attack here", "@0", "5 settle there"};
+    all.build_waits = {"0 3 7", "1 4 8"};
+    all.scouts = {"1 9 77", "0 8 66"};
+    all.turn = {"secret"};
+    all.windows = {"secret"};
+    all.replay = {1, 2, 3};
+    all.campaign_files = {1};
+    all.invader_prices = "1";
+    all.unknown = {{"later", "secret"}};
+    const save::Sidecar his = save::copy_sidecar_for(all, game, 1);
+    save::Sidecar want;
+    want.mode = all.mode;
+    want.options = all.options;
+    want.rules_hash = all.rules_hash;
+    want.message_log = {"@1", "1 colony none 0 yours"};
+    want.map_notes = {"@1", "4 attack here"};
+    want.build_waits = {"1 4 8"};
+    want.scouts = {"1 9 77"};
+    CHECK(his == want);
+}
+
+TEST_CASE("player copy: an empire that is not in the game has none", "[save][copy]") {
+    const save::SaveFile& game = games().at("twelve turns");
+    const auto none = save::copy_for(game, 7, options());
+    REQUIRE_FALSE(none.has_value());
+    CHECK(none.error().message.find("empire 7 is not one of the 5") != std::string::npos);
+}
+
+// Time and size in the largest game, by hand: openmoo2_tests "[.copy-perf]".
+TEST_CASE("player copy: time and size in the largest game", "[.copy-perf]") {
+    for (const std::string name : {"twelve turns", "13 empires", "the most stars"}) {
+        save::SaveFile game = games().at(name);
+        if (name == "the most stars") {
+            game = test::many_empires(game);
+            // Every free slot becomes a ship over the capital of the second human, in sight of everybody there.
+            for (std::size_t s = 0; s < game.ships.size(); ++s) {
+                if (s >= game.ship_count || !game.ships[s].used()) {
+                    game.ships[s] = *std::ranges::find_if(game.ships, [](const save::Ship& x) { return x.used(); });
+                }
+            }
+            game.ship_count = static_cast<std::uint16_t>(game.ships.size());
+        }
+        constexpr int kTimes = 50;
+        std::size_t filled = 0, size = 0;
+        const auto begin = std::chrono::steady_clock::now();
+        for (int n = 0; n < kTimes; ++n) {
+            const save::SaveFile copy = copy_of(game, 0);
+            if (n == 0) {
+                const save::Bytes bytes = bytes_of(copy);
+                size = bytes.size();
+                filled = static_cast<std::size_t>(
+                    std::ranges::count_if(bytes, [](std::uint8_t b) { return b != 0 && b != 0xFF; }));
+            }
+        }
+        const std::chrono::duration<double, std::milli> ms = std::chrono::steady_clock::now() - begin;
+        std::cout << std::format(
+            "{}: {} stars, {} ships, {} empires: {:.2f} ms a copy, {} bytes, {} of them not empty\n", name,
+            game.star_count, game.ship_count, game.player_count, ms.count() / kTimes, size, filled);
+        CHECK(size > 0);
+    }
+}
