@@ -328,6 +328,8 @@ constexpr auto kLines = std::to_array<RuleLine>({
      "Planetenliste und Monsterkarte verraten keine Namen unbekannter Sterne."},
     {"fix.ui.unseen_guard", "The planets list names a guard you know of, also at unvisited stars.",
      "Die Planetenliste nennt bekannte Wächter auch bei Sternen, die du nicht besucht hast."},
+    {"fix.ui.values_in_sentences", "Spanish and Italian sentences name the right ship, officer, number and star.",
+     "Spanische und italienische Sätze nennen das richtige Schiff, den Offizier und die Zahl."},
     {"opt.combat.auto_may_retreat", "Your ships on AUTO leave a hopeless battle, as computer players do.",
      "Deine Schiffe auf AUTO verlassen einen aussichtslosen Kampf, wie Computergegner es tun."},
     {"opt.combat.black_holes_all_lost",

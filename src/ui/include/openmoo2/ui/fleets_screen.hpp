@@ -197,6 +197,9 @@ struct FleetsHooks {
     std::function<Transition()> leaders{};
     std::function<Transition(std::uint16_t ship)> ship_window{};  // a right click on an own ship
     std::function<void(bool support, bool combat)> filters{};     // the player changed the filters
+    // fix.ui.values_in_sentences: the question about the officer of a scrapped ship names him and the ship where the
+    // Spanish and Italian sentences want them.
+    bool fix_values_in_sentences = true;
     bool fix_scrap_message = true;   // fix.ui.scrap_message: no message without a technology, each named once
     bool fix_scroll_bar = true;      // fix.ui.fleet_scroll_bar: right after another fleet, too
     bool original_fields = false;    // Classic: of two stars close together the first of the table takes the pointer

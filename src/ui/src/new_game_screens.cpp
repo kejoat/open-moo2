@@ -697,6 +697,14 @@ std::string OptionTexts::value_text(const sim::NewGameSettings& s, sim::OptionKi
         case sim::OptionKind::difficulty:
             return text(kDifficultyStrings[s.difficulty % kDifficultyStrings.size()]);
         case sim::OptionKind::galaxy_size:
+            if (small_reads_medium && s.galaxy_size % kSizeStrings.size() == 0) {
+                // The program of the original has the word for medium with its other ending.
+                std::string word = text(kSizeStrings[1]);
+                if (word.ends_with('o')) {
+                    word.back() = 'a';
+                }
+                return word;
+            }
             return text(kSizeStrings[s.galaxy_size % kSizeStrings.size()]);
         case sim::OptionKind::galaxy_age:
             return text(kAgeStrings[s.galaxy_age % kAgeStrings.size()]);
@@ -710,7 +718,8 @@ std::string OptionTexts::value_text(const sim::NewGameSettings& s, sim::OptionKi
     return {};
 }
 
-Expected<std::shared_ptr<const NewGameOptionsArt>, std::string> load_new_game_options_art(Assets& assets) {
+Expected<std::shared_ptr<const NewGameOptionsArt>, std::string> load_new_game_options_art(Assets& assets,
+                                                                                          bool small_reads_medium) {
     auto art = std::make_shared<NewGameOptionsArt>();
     Loader l(assets, "new game options");
     if (auto pal = palette_entry(l, assets, kNewGamePalette)) {
@@ -745,6 +754,7 @@ Expected<std::shared_ptr<const NewGameOptionsArt>, std::string> load_new_game_op
     auto e = assets.e_strings();
     if (e) {
         art->texts.e = *e;
+        art->texts.small_reads_medium = small_reads_medium;
     } else {
         l.note(e.error());
     }

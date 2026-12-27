@@ -48,6 +48,7 @@
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
 #include "shown_names.hpp"
+#include "translated_sentences.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -917,7 +918,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_new_game_options(const O
 
 Expected<std::unique_ptr<ui::Screen>, std::string> open_new_game_options(const Options& options, Session& session,
                                                                          std::shared_ptr<HotseatHumans> humans) {
-    auto options_art = ui::load_new_game_options_art(*session.assets);
+    auto options_art = ui::load_new_game_options_art(*session.assets, smallest_galaxy_reads_medium(session));
     if (!options_art) {
         return Unexpected<std::string>{options_art.error()};
     }

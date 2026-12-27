@@ -1104,6 +1104,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Mit einem Anführer, der die Galaxie kennt, zeigt die Planetenliste Welten unbesuchter Sterne ohne ihren "
      "Wächter. Behoben: Der Wächter wird genannt, auch in den Fragen vor dem Losschicken eines Schiffs und beim "
      "Umleiten neuer Schiffe."},
+    {"fix.ui.values_in_sentences", F, true, true, "Values in translated sentences", "Werte in übersetzten Sätzen",
+     "1.31, Spanish and Italian: some sentences name other things than the English ones but get the same values, so a "
+     "ship stands where its officer belongs, turns where settlers belong, and the smallest galaxy is called medium. "
+     "Fix: every place gets what it names. Other languages look the same with and without it.",
+     "1.31, Spanisch und Italienisch: Manche Sätze nennen anderes als die englischen, bekommen aber dieselben Werte. "
+     "So "
+     "steht ein Schiff, wo sein Offizier hingehört, Spielzüge stehen, wo Siedler hingehören, und die kleinste Galaxie "
+     "heißt mittelgroß. Behoben: Jede Stelle bekommt, was sie nennt. In anderen Sprachen ändert sich nichts."},
     {"opt.combat.auto_may_retreat", O, false, true, "Ships on AUTO may retreat", "Schiffe auf AUTO dürfen fliehen",
      "1.31: when AUTO plays your ships, they fight a hopeless battle to the end; those of the computer players "
      "retreat. "
