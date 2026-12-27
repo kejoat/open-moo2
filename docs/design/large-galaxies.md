@@ -220,11 +220,11 @@ recordings, the program and the screens, for 254 stars, 1275 planet slots, 250 c
 | Battle search (list of stars with a battle) | star, also the free point and one more | none | free: at most 255 |
 | Message of a ship lost in flight, of retreats, anomalies, monsters | star | none | free, read unsigned |
 | Colony message, colonists under way, spies' report | low 8 bits of a planet | none in the byte | free: three more bits hold the rest, up to 2047 (above) |
-| Damage request, colony attack | colony | none | free with 250 colony slots; **more slots (#1382) need another look here** |
+| Damage request, colony attack | colony | none | free with 250 colony slots; in a game with more a second byte holds the rest (#1382, `bomb_record.hpp`) |
 | Leader in a star or empire record | leader (67) | 0xFF none, 0xFE dead (state) | does not grow |
 | Battle: who holds a ship (three bytes) | ship of this battle | 0xFF none | free: a battle has at most 210 ship records |
 | Offers and gifts of a star, events, orders of ships (star, 500 + star, 1000 + star), home and target planets, rally stars | words | -1 none | free |
-| Orders as text (journal, recordings) | star 0 to 254, planet to 1274, ship to 499 | -1 for "no planet" and "no rally star" | free, the game checks the number |
+| Orders as text (journal, recordings) | star 0 to 254, planet to 1274, ship to 499, or 1999 with room for more (#1382) | -1 for "no planet" and "no rally star" | free, the game checks the number |
 | Recording (head) | star and planet slots | none | up to 255 and 1275 |
 | Remake save, sidecar (notes on stars, scouts, build lists) | slot counts, star numbers to 999 | none | free; a save with more than 255 star slots is refused |
 | Screens (map, lists, trip planner) | star, colony | 0xFFFF none, in words | free; the time of a trip is cut at 254, 255 means "cannot fly there" |
