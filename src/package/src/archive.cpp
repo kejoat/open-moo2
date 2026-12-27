@@ -149,7 +149,8 @@ void list_folder(const Format& format, const fs::path& folder, const std::string
             out.files.push_back({.name = name, .size = size_error ? kMostPackageBytes : std::uint64_t{size}});
         } else if (!name.substr(inside.size()).starts_with('.') && out.others.size() < kMostPassedOver) {
             // Names with a dot in front belong to the system or to other programs (.git).
-            const bool no_text = name.size() == inside.size();  // a name with signs that are no letters
+            // A name with signs that are no letters; Linux hands out its bytes.
+            const bool no_text = name.size() == inside.size() || !is_utf8(name);
             out.others.push_back(shown(no_text ? inside + "?" : name) + (kind == fs::file_type::directory ? "/"
                                                                          : kind == fs::file_type::regular
                                                                              ? std::string{}
