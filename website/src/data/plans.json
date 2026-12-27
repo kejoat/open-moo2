@@ -11,11 +11,11 @@
 {"id": "import", "en": "Installing and importing", "de": "Installation und Import"}
 ],
 "reviewed": 636,
-"left_out": [227, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646, 875, 898, 899, 934, 1016, 1022, 1023, 1024, 1037, 1038, 1039, 1040, 1054, 1056, 1059, 1077, 1105, 1106, 1112, 1158, 1241, 1262, 1664],
+"left_out": [227, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646, 875, 898, 899, 934, 1016, 1022, 1023, 1024, 1037, 1038, 1039, 1040, 1054, 1056, 1059, 1077, 1105, 1106, 1112, 1158, 1241, 1262, 1664, 1748, 1749],
 "plans": [
 {"theme": "campaign", "issues": [287, 620, 621], "en": "Campaigns: linked maps with goals and a final score", "de": "Kampagnen: verbundene Karten mit Zielen und einer Schlusswertung"},
 {"theme": "campaign", "issues": [289], "en": "A first campaign with a story of its own", "de": "Eine erste Kampagne mit eigener Geschichte"},
-{"theme": "campaign", "issues": [288, 1498, 1638], "en": "A campaign editor that everybody can use", "de": "Ein Kampagnen-Editor, den jeder bedienen kann"},
+{"theme": "campaign", "issues": [288, 1498, 1638, 1726], "en": "A campaign editor that everybody can use", "de": "Ein Kampagnen-Editor, den jeder bedienen kann"},
 {"theme": "campaign", "issues": [465, 464], "en": "A list of your campaigns, and adding one by a link", "de": "Eine Liste deiner Kampagnen, und neue über einen Link hinzufügen"},
 {"theme": "campaign", "issues": [290], "en": "Own videos in a campaign", "de": "Eigene Videos in einer Kampagne"},
 {"theme": "campaign", "issues": [532, 529, 531, 533], "en": "The tutorial as a prepared first game that explains every step, with a battle at the end", "de": "Die Einführung als vorbereitete erste Partie, die jeden Schritt erklärt, mit einem Kampf am Ende"},
@@ -60,7 +60,7 @@
 {"theme": "comfort", "issues": [704], "en": "See which technology a leader brings before you hire them", "de": "Vor dem Anheuern sehen, welche Technologie ein Anführer mitbringt"},
 {"theme": "players", "issues": [291, 566, 579], "en": "Several people play at one computer", "de": "Mehrere Personen spielen an einem Computer"},
 {"theme": "players", "issues": [605], "en": "Continue a saved network game at one computer", "de": "Ein gespeichertes Netzwerkspiel an einem Computer fortsetzen"},
-{"theme": "players", "issues": [23, 1460, 1567], "en": "Playing over the network", "de": "Spielen über das Netzwerk"},
+{"theme": "players", "issues": [23, 1460, 1567, 1722], "en": "Playing over the network", "de": "Spielen über das Netzwerk"},
 {"theme": "players", "issues": [440], "en": "Battle settings agreed before a network game", "de": "Kampfeinstellungen, die vor einem Netzwerkspiel vereinbart werden"},
 {"theme": "rules", "issues": [1686], "en": "Your own choice of rules is kept when you try a preset", "de": "Deine eigene Regelauswahl bleibt, wenn du eine Vorauswahl ausprobierst"},
 {"theme": "rules", "issues": [1094], "en": "Change many rules in a running game", "de": "Viele Regeln in einem laufenden Spiel ändern"},
@@ -111,6 +111,7 @@
 {"theme": "empires", "issues": [1693, 1694, 1695, 1696, 1697, 1698], "en": "The galaxy in finer steps: stars, planets, special finds and monsters from very few to many, and the shape in one row", "de": "Die Galaxie in feineren Stufen: Sterne, Planeten, besondere Funde und Monster von sehr wenig bis viel, und die Form in einer Zeile"},
 {"theme": "rules", "issues": [1699], "en": "If you like: choose how much distance lowers the chance to hit, in five steps", "de": "Auf Wunsch: in fünf Stufen wählen, wie stark die Entfernung die Trefferchance senkt"},
 {"theme": "mods", "issues": [1682], "en": "German race choice: softer letters and shorter words on the buttons", "de": "Deutsche Wahl des Volkes: weichere Schrift und kürzere Wörter auf den Knöpfen"},
-{"theme": "empires", "issues": [1683], "en": "Wide galaxies: the stars reach nearer to the top and bottom edge", "de": "Breite Galaxien: Die Sterne reichen näher an den oberen und unteren Rand"}
+{"theme": "empires", "issues": [1683], "en": "Wide galaxies: the stars reach nearer to the top and bottom edge", "de": "Breite Galaxien: Die Sterne reichen näher an den oberen und unteren Rand"},
+{"theme": "campaign", "issues": [1713], "en": "The list of campaigns shows a check number, so that two players can compare their files", "de": "Die Liste der Kampagnen zeigt eine Prüfzahl, damit zwei ihre Dateien vergleichen können"}
 ]
 }
