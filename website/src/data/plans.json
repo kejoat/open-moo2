@@ -95,7 +95,7 @@
 {"theme": "comfort", "issues": [1387, 1412, 1420, 1441], "en": "Play without a mouse: every window, a new game and the lists with the keyboard", "de": "Ohne Maus spielen: jedes Fenster, ein neues Spiel und die Listen mit der Tastatur"},
 {"theme": "rules", "issues": [1062], "en": "Settling on a foreign outpost has a rule of its own", "de": "Das Siedeln auf fremden Außenposten hat eine eigene Regel"},
 {"theme": "mods", "issues": [1051], "en": "More natural German names for three peoples", "de": "Natürlichere deutsche Namen für drei Völker"},
-{"theme": "mods", "issues": [1439], "en": "German game data: German words on the buttons of the race choice", "de": "Deutsche Spieldaten: deutsche Wörter auf den Knöpfen der Rassenwahl"},
+{"theme": "mods", "issues": [1439], "en": "German game data: German words on the buttons of the race choice", "de": "Deutsche Spieldaten: deutsche Wörter auf den Knöpfen bei der Wahl des Volkes"},
 {"theme": "import", "issues": [1093], "en": "When the game cannot start, it tells you why", "de": "Wenn das Spiel nicht starten kann, sagt es dir, warum"}
 ]
 }
