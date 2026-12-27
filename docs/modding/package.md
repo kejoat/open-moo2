@@ -68,7 +68,7 @@ Each names the file and the line. The most common:
 | `mod.json: the file is missing; it must lie at the top and not in a folder` | pack the content of the folder, not the folder |
 | `mod.json: the file is missing; here lies "mod.json.txt"` | Windows hides the real ending: let it be shown and take `.txt` away |
 | `this file does not belong into the package` | wrong folder or ending, a capital letter or a space in the name |
-| `note: ... is left out` | the same in a folder, where it is no mistake |
+| `note: ... is left out` | the same in a folder, where it is no mistake; also a link, which is not followed |
 | `the file is saved as UTF-16`, `invalid UTF-8 byte` | save the file as UTF-8, with or without BOM |
 | `this is not valid JSON (line 3, column 5: ...)` | often a comma too many or missing at the end of the line before |
 | `there is no rule "..."` | `openmoo2-tool mod rules` lists all names |

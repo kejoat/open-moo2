@@ -77,6 +77,15 @@ Expected<Checked, CommandResult> check(const Args& args) {
     }
     out.archive = std::move(*archive);
     out.read = mods::read_mod(*out.archive, *out.rules.numbers, limits);
+    std::string name = content::to_utf8(path.filename());
+    std::ranges::transform(name, name.begin(),
+                           [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; });
+    if (!fs::is_directory(path, ec) && !name.ends_with(mods::mod_format().ending)) {
+        package::tell(out.read.problems,
+                      {.warning = true,
+                       .text = {"in its folder mods the game takes only files whose name ends in .ommod",
+                                "in seinem Ordner mods nimmt das Spiel nur Dateien, deren Name auf .ommod endet"}});
+    }
     if (out.read.mod) {
         // Each number is allowed; whether all of them together are, the readers of the tables say.
         const auto changed = mods::apply_mods(*out.rules.numbers, {out.read.mod}, {0}, limits);
@@ -100,8 +109,8 @@ std::string left_out_text(const Checked& checked) {
     if (checked.archive) {
         for (const std::string& name : checked.archive->passed_over()) {
             out += std::format(
-                "note: {} is left out: it is no file of a mod (wrong folder, ending or name; names have small letters, "
-                "digits, _ and - only)\n",
+                "note: {} is left out: it is no file of a mod (a link, or a wrong folder, ending or name; names have "
+                "small letters, digits, _ and - only)\n",
                 name);
         }
     }
