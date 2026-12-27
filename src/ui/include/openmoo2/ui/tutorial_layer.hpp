@@ -136,6 +136,11 @@ public:
     bool second_click(const InputEvent& event);
     // Mouse events. A click on a button answers with it, a click on the box's body moves the box.
     Answer handle(const InputEvent& event);
+    // The window has lost the focus: a button held on the box clicks nothing.
+    void press_lost() noexcept {
+        pressed_.reset();
+        holds_ = swallowed_ = false;
+    }
     // Keys, as on the screens (field_mark.hpp): the first one marks the first button, Left, Right and Tab go to the
     // other one, Enter and Space press it. The mouse takes the mark away.
     Answer key(const InputEvent& event);

@@ -61,6 +61,7 @@ public:
     MultiplayerSetupScreen(std::shared_ptr<const MultiplayerSetupArt> art, MultiplayerMode mode, Action action);
     [[nodiscard]] std::string_view name() const noexcept override { return "multiplayer-setup"; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { pressed_.reset(); }
     // The kinds of game and the buttons that can be pressed for the chosen one.
     [[nodiscard]] MarkFields mark_fields() const override;
     void draw(Surface& surface) override;
@@ -114,6 +115,7 @@ public:
     MultiplayerLoadScreen(std::shared_ptr<const MultiplayerLoadArt> art, Rows rows, Choose choose, Cancel cancel);
     [[nodiscard]] std::string_view name() const noexcept override { return "multiplayer-load"; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { pressed_ = false; }
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
@@ -157,6 +159,7 @@ public:
                        bool random = false);
     [[nodiscard]] std::string_view name() const noexcept override { return "hotseat-setup"; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { pressed_.reset(); }
     // Its three buttons.
     [[nodiscard]] MarkFields mark_fields() const override;
     void draw(Surface& surface) override;
@@ -217,6 +220,7 @@ public:
     // Its moment without input is for the people, not a picture that moves.
     [[nodiscard]] bool scales_with_animation_speed() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { pressed_ = false; }
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
@@ -245,6 +249,7 @@ public:
     NextPlayerScreen(std::shared_ptr<const NextPlayerArt> art, std::vector<SeatRow> rows, Choose choose);
     [[nodiscard]] std::string_view name() const noexcept override { return "next-player"; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { pressed_.reset(); }
     Transition tick() override;
     void draw(Surface& surface) override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }

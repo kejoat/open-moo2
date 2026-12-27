@@ -1060,7 +1060,7 @@ TEST_CASE("screen stack: the first window after a turn rests, windows clicked th
             stack.tick();
         }
     };
-    const int kRest = static_cast<int>(ui::ScreenStack::kWindowRestTicks);
+    const int kRest = ui::kMarkRestTicks;
     stack.rest_window();
     stack.push(std::make_unique<Notice>(closed));
     ticks(kRest - 1);
@@ -1085,4 +1085,71 @@ TEST_CASE("screen stack: the first window after a turn rests, windows clicked th
     click();
     CHECK(closed == 8);
     CHECK(below == 0);
+}
+
+TEST_CASE("screen stack: TURN rests by the clock, whatever lies over the map and however fast things move (#1504)",
+          "[ui][screens]") {
+    for (const int speed : {50, 100, 200}) {
+        INFO("animation speed " << speed);
+        bool original = false;
+        int clicks = 0;
+        ui::ScreenStack stack;
+        stack.set_animation_speed(speed);
+        stack.set_original_keys([&original] { return original; });
+        stack.push(std::make_unique<Listed>(clicks));
+        using Type = ui::InputEvent::Type;
+        const auto click = [&stack](render::Point at) {
+            stack.handle(mouse_at(Type::mouse_down, at));
+            stack.handle(mouse_at(Type::mouse_up, at));
+        };
+        stack.rest_turn();
+        CHECK(stack.turn_rests());
+        click({300, 200});  // everything beside TURN counts
+        CHECK(clicks == 1);
+        int closed = 0;
+        stack.push(std::make_unique<Notice>(closed));
+        for (int t = 0; t < ui::kMarkRestTicks - 1; ++t) {
+            stack.tick();
+        }
+        stack.handle(key(ui::Key::space));
+        stack.next_key_counts();
+        stack.handle(key(ui::Key::space));
+        REQUIRE(stack.size() == 1);
+        click({550, 450});
+        CHECK(clicks == 1);
+        stack.tick();  // the rest went on under the window
+        CHECK_FALSE(stack.turn_rests());
+        click({550, 450});
+        CHECK(clicks == 2);
+        stack.rest_turn();
+        original = true;
+        click({550, 450});
+        CHECK(clicks == 3);
+    }
+}
+
+TEST_CASE("screen stack: what the player opens on the map right after a turn takes his clicks at once (#1504)",
+          "[ui][screens]") {
+    // A map: a click opens a window.
+    struct Map final : ui::Screen {
+        explicit Map(int& count) : closed(&count) {}
+        [[nodiscard]] std::string_view name() const noexcept override { return "map"; }
+        [[nodiscard]] bool known_before() const override { return true; }
+        ui::Transition handle(const ui::InputEvent& e) override {
+            return e.type == ui::InputEvent::Type::mouse_down ? ui::Transition::push(std::make_unique<Notice>(*closed))
+                                                              : ui::Transition::stay();
+        }
+        void draw(ui::Surface& s) override { s.fill(1); }
+        int* closed;
+    };
+    int closed = 0;
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<Map>(closed));
+    stack.rest_window();
+    for (int n = 0; n < 2; ++n) {
+        stack.handle(mouse_at(ui::InputEvent::Type::mouse_down, {300, 200}));
+        stack.handle(mouse_at(ui::InputEvent::Type::mouse_up, {300, 200}));
+        stack.tick();
+    }
+    CHECK(closed == 1);
 }

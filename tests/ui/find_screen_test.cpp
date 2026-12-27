@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "field_stack.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/text_input.hpp"
 
@@ -170,4 +171,20 @@ TEST_CASE("find window: the line is a text field, Home and End stay with the lis
     f.ctrl('v');
     CHECK(find.query() == "Alnor");
     CHECK(find.shown().size() == 2);
+}
+
+TEST_CASE("lost press: search window (#1507)", "[ui][lost-press]") {
+    int acts = 0;
+    lost_press::check<ui::FindScreen>(
+        [&] {
+            std::vector<ui::FindEntry> many(40, ui::FindEntry{.kind = ui::FindKind::star, .name = "Aa"});
+            auto out = std::make_unique<ui::FindScreen>(nullptr, std::move(many), Language::english, "Find",
+                                                        [&acts](const ui::FindEntry&) {
+                                                            ++acts;
+                                                            return ui::Transition::stay();
+                                                        });
+            (void)out->handle(letter('a'));
+            return out;
+        },
+        {.acts = [&acts] { return acts; }});
 }

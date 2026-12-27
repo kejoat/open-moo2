@@ -286,6 +286,10 @@ public:
     }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override {
+        drag_.let_go();
+        close_held_ = close_lit_ = false;
+    }
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }

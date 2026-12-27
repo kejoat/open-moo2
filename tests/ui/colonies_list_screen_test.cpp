@@ -9,6 +9,7 @@
 
 #include "held_walk.hpp"
 #include "key_walk.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/colony_marks.hpp"
@@ -1169,4 +1170,9 @@ TEST_CASE("colonies list: opened, built, bought and sorted with keys alone in th
         walk.press({Key::escape});
         CHECK(walk.stack.finished());
     }
+}
+
+TEST_CASE("lost press: colonies list (#1507)", "[ui][lost-press]") {
+    lost_press::check<ui::ColoniesListScreen>(
+        [] { return std::make_unique<ui::ColoniesListScreen>(twelve_colonies(), test_art(), nullptr); });
 }

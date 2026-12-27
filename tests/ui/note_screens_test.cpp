@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "field_stack.hpp"
+#include "lost_press.hpp"
 
 using namespace openmoo2;
 using Kind = ui::Transition::Kind;
@@ -311,4 +312,35 @@ TEST_CASE("note editor: a word longer than a line, and a marking that lost its r
     f.lose_release(first, {first.x + 70, first.y});
     f.type("x");
     CHECK(note.note().text == "x" + std::string(200, 'a'));
+}
+
+TEST_CASE("lost press: notes (#1507)", "[ui][lost-press]") {
+    int acts = 0;
+    const lost_press::More more{.acts = [&acts] { return acts; }};
+    lost_press::check<ui::NoteEditScreen>(
+        [&] {
+            return std::make_unique<ui::NoteEditScreen>(nullptr, Language::english, "Alnor",
+                                                        MapNote{.star = 3, .text = "some words"}, true,
+                                                        [&acts](const std::optional<MapNote>&) { ++acts; });
+        },
+        more);
+    const auto act = [&acts](std::uint16_t) {
+        ++acts;
+        return ui::Transition::stay();
+    };
+    lost_press::check<ui::NotesScreen>(
+        [&] {
+            return std::make_unique<ui::NotesScreen>(
+                nullptr, Language::english, LongList::made(60),
+                ui::NotesScreen::Hooks{.go = act,
+                                       .edit = act,
+                                       .add = [&act] { return act(0); },
+                                       .erase =
+                                           [&act](std::uint16_t s) {
+                                               (void)act(s);
+                                               return std::vector<ui::NotesScreen::Row>{};
+                                           },
+                                       .rows = [] { return LongList::made(60); }});
+        },
+        more);
 }

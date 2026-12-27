@@ -11,6 +11,7 @@
 
 #include "held_walk.hpp"
 #include "key_walk.hpp"
+#include "lost_press.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -913,4 +914,10 @@ TEST_CASE("planets list: every planet and button with keys alone in the Remake (
         walk.press({Key::escape});
         CHECK(walk.stack.finished());
     }
+}
+
+TEST_CASE("lost press: planets list (#1507)", "[ui][lost-press]") {
+    lost_press::check<ui::PlanetsListScreen>([] {
+        return std::make_unique<ui::PlanetsListScreen>(crowd(40), std::make_shared<const ui::PlanetsListArt>());
+    });
 }

@@ -1825,17 +1825,10 @@ Transition GalaxyMapScreen::original_key(const InputEvent& event) {
         case 'i':
             return open(info_handler_);
         case 't':
-            return turn_too_soon() ? Transition::stay() : open(turn_handler_);
+            return open(turn_handler_);
         default:
             return Transition::stay();
     }
-}
-
-bool GalaxyMapScreen::turn_too_soon() const {
-    if (turn_rests_ > 0) {
-        OPENMOO2_LOG_DEBUG("ui", "galaxy map: TURN again {} ticks too soon, does nothing", turn_rests_);
-    }
-    return turn_rests_ > 0;
 }
 
 // Zoom first, then everything else; notes what another screen forgets.
@@ -1925,9 +1918,6 @@ Transition GalaxyMapScreen::respond(const InputEvent& event) {
         }
         if (turn_handler_ && hit(kTurnButton)) {
             OPENMOO2_LOG_DEBUG("ui", "galaxy map: TURN button, shows RUN {}", shows_run());
-            if (turn_too_soon()) {
-                return Transition::stay();
-            }
             return run_handler_ ? run_handler_() : turn_handler_();
         }
         if (planets_handler_ && hit(kPlanetsButton)) {
@@ -2051,11 +2041,8 @@ Transition GalaxyMapScreen::tick() {
         OPENMOO2_LOG_DEBUG("ui", "galaxy map: start prompt opens");
         const StartPrompt prompt = std::move(start_prompt_);
         start_prompt_ = nullptr;
-        Transition next = prompt(*this);
-        turn_rests_ = next.kind == Transition::Kind::stay ? turn_rests_ : 0;
-        return next;
+        return prompt(*this);
     }
-    turn_rests_ = std::max(turn_rests_ - 1, 0);
     turn_picture_ = true;
     if (turn_demand_ && turn_demand_()) {
         OPENMOO2_LOG_DEBUG("ui", "galaxy map: the turn is demanded");

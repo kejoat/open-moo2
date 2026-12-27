@@ -10,6 +10,7 @@
 
 #include "field_stack.hpp"
 #include "held_walk.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -264,4 +265,9 @@ TEST_CASE("ship window: marking letters of the name ends when another window ope
     f.lose_release({272, kOnName.y}, {272 + 15, kOnName.y});
     f.type("x");
     CHECK(*window.typing() == "xOlde");
+}
+
+TEST_CASE("lost press: ship window (#1507)", "[ui][lost-press]") {
+    lost_press::check<ui::ShipWindowScreen>(
+        [] { return std::make_unique<ui::ShipWindowScreen>(ship("Old"), art_with(5)); });
 }

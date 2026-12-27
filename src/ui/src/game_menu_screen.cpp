@@ -709,6 +709,16 @@ Transition GameMenuScreen::release(render::Point at) {
     return Transition::stay();
 }
 
+// The left button is not held any more, and nothing was clicked.
+void GameMenuScreen::press_lost() {
+    end_drag();
+    holding_ = held_pager_ = held_outside_ = false;
+    held_row_.reset();
+    state_.pressed.reset();
+    state_.active.reset();
+    other_opens();  // the marking of a name
+}
+
 // Input; nothing while the panel moves.
 Transition GameMenuScreen::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::mouse_down && event.button == MouseButton::right && state_.save_shut &&

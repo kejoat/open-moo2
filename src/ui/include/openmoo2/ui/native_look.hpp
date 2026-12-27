@@ -199,6 +199,10 @@ public:
     [[nodiscard]] bool active() const noexcept { return pressed_.has_value(); }
     // The button that was clicked by this event.
     std::optional<std::size_t> handle(const InputEvent& event);
+    void let_go() noexcept {  // without a click
+        pressed_.reset();
+        inside_ = false;
+    }
 
 private:
     std::vector<render::Rect> rects_;

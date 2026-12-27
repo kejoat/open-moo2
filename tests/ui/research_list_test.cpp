@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 
+#include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/ui/research_screen.hpp"
 #include "research_fixture.hpp"
@@ -238,4 +239,21 @@ TEST_CASE("research box: a draw never moves anything, the picture follows the sc
           "[ui][research][speed]") {
     const Dialog d("research-speed", ui::ResearchMode::box);
     speed_test::check_screen_speed([&d] { return std::make_unique<ui::ResearchBoxScreen>(d.art, d.view); });
+}
+
+TEST_CASE("lost press: research box, its list and the advisor (#1507)", "[ui][lost-press]") {
+    const Dialog box("research-lost-box", ui::ResearchMode::box);
+    for (const bool list : {false, true}) {
+        INFO("list open " << list);
+        lost_press::check<ui::ResearchBoxScreen>(
+            [&] {
+                auto out = std::make_unique<ui::ResearchBoxScreen>(box.art, box.view);
+                if (list) {
+                    click(*out, {102, 31});
+                    REQUIRE(out->state().list.has_value());
+                }
+                return out;
+            },
+            {.points = {{102, 31}}});
+    }
 }

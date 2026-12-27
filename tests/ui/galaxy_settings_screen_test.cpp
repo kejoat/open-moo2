@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 
+#include "lost_press.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/empire_room.hpp"
@@ -305,4 +306,17 @@ TEST_CASE("rules screen: the wide galaxy of before stands only in a game that ha
         CHECK(listed("opt.galaxy.wide") == 0);
         CHECK(listed("opt.galaxy.shape_32_9") == 1);
     }
+}
+
+TEST_CASE("lost press: settings of the galaxy (#1507)", "[ui][lost-press]") {
+    int acts = 0;
+    lost_press::check<ui::GalaxySettingsScreen>(
+        [&] {
+            return std::make_unique<ui::GalaxySettingsScreen>(nullptr, std::vector<std::string>{},
+                                                              [&acts](const std::vector<std::string>&) {
+                                                                  ++acts;
+                                                                  return ui::Transition::pop();
+                                                              });
+        },
+        {.acts = [&acts] { return acts; }});
 }

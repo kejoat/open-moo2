@@ -30,6 +30,9 @@ public:
     // True when the screens must not get the event.
     [[nodiscard]] bool key(const ui::InputEvent& event);
     [[nodiscard]] bool mouse(const ui::InputEvent& event);
+    void press_lost() noexcept {  // the window has lost the focus
+        layer_.press_lost();
+    }
     // Puts the box over the finished picture.
     void draw(ui::Surface& surface);
 

@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "field_stack.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "speed_fixture.hpp"
 #include "width_change.hpp"
@@ -843,4 +844,23 @@ TEST_CASE("ship design screen: marking letters of the name ends when another win
     f.lose_release({28, 25}, {28 + 24, 25});
     f.type("x");
     CHECK(*s.typing() == "xAbc");
+}
+
+TEST_CASE("lost press: ship design (#1507)", "[ui][lost-press]") {
+    lost_press::check<ui::ShipDesignScreen>(
+        [] { return std::make_unique<ui::ShipDesignScreen>(editor(), std::make_shared<ui::ShipDesignArt>()); },
+        {.points = {{24, 174}, {60, 174}, {150, 60}, {100, 180}}});
+    // A count button held does not go on counting.
+    ui::ShipDesignScreen counts = make();
+    ui::ShipDesignScreen once = make();
+    for (ui::ShipDesignScreen* s : {&counts, &once}) {
+        (void)s->handle(lost_press::mouse(ui::InputEvent::Type::mouse_down, {24, 174}, ui::MouseButton::left));
+    }
+    (void)once.handle(lost_press::mouse(ui::InputEvent::Type::mouse_up, {24, 174}, ui::MouseButton::left));
+    counts.press_lost();
+    for (int t = 0; t < 200; ++t) {
+        (void)counts.tick();
+        (void)once.tick();
+    }
+    CHECK(lost_press::picture(counts) == lost_press::picture(once));
 }

@@ -279,6 +279,13 @@ Transition LandingScreen::pass_on(Transition t) {
     return t;
 }
 
+// The left button is not held any more, and nothing was clicked.
+void LandingScreen::press_lost() {
+    if (overlay_) {
+        overlay_->press_lost();
+    }
+}
+
 Transition LandingScreen::handle(const InputEvent& event) {
     if (overlay_) {
         overlay_->set_text_tools(text_tools());

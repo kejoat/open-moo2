@@ -61,6 +61,11 @@ public:
     [[nodiscard]] bool takes_umlauts() const noexcept override { return true; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override {
+        scroller_.let_go();
+        buttons_.let_go();
+        edit_.end_drag();
+    }
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     // A row or line counts where the button is let go (docs/re/input-fields.md): the whole screen is one field.
     // In the line of the name the mouse sets the cursor and marks letters.

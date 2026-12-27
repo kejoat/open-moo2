@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "field_stack.hpp"
+#include "lost_press.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/key_map.hpp"
@@ -387,4 +388,26 @@ TEST_CASE("encyclopedia: the search is a text field; Left goes back only while i
     f.ctrl('x');
     CHECK(s.query().empty());
     CHECK(f.clipboard == "abc");
+}
+
+TEST_CASE("lost press: encyclopedia and the tree of technologies (#1507)", "[ui][lost-press]") {
+    auto many = std::make_shared<ui::Book>();
+    for (int i = 0; i < 60; ++i) {
+        many->pages.push_back({.area = Area::technologies, .name = "Page " + std::to_string(i), .key = "x"});
+    }
+    lost_press::check<ui::EncyclopediaScreen>(
+        [&] { return std::make_unique<ui::EncyclopediaScreen>(nullptr, many, Language::english); });
+    std::vector<ui::TreeBranch> branches(8);
+    for (ui::TreeBranch& branch : branches) {
+        branch.lines.resize(60);
+    }
+    int acts = 0;
+    lost_press::check<ui::TechTreeScreen>(
+        [&] {
+            return std::make_unique<ui::TechTreeScreen>(nullptr, branches, Language::english, [&acts](std::size_t) {
+                ++acts;
+                return ui::Transition::stay();
+            });
+        },
+        {.acts = [&acts] { return acts; }});
 }

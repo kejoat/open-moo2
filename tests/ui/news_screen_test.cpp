@@ -19,6 +19,7 @@
 #include <memory>
 #include <sstream>
 
+#include "lost_press.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/formats/png.hpp"
@@ -310,7 +311,7 @@ TEST_CASE("news: quick clicks after a turn turn a page each, only those before t
         ui::InputEvent up = click();
         up.type = ui::InputEvent::Type::mouse_up;
         int lost = 0;
-        for (int at = 0; at < ui::ScreenStack::kWindowRestTicks; at += pause) {
+        for (int at = 0; at < ui::kMarkRestTicks; at += pause) {
             stack.handle(click());
             stack.handle(up);
             ++lost;
@@ -328,5 +329,16 @@ TEST_CASE("news: quick clicks after a turn turn a page each, only those before t
                 stack.tick();
             }
         }
+    }
+}
+
+TEST_CASE("lost press: news (#1507)", "[ui][lost-press]") {
+    for (const bool original : {false, true}) {
+        INFO("original clicks " << original);
+        lost_press::check<ui::NewsScreen>([original] {
+            auto out = std::make_unique<ui::NewsScreen>(two_stories(), true);
+            out->set_original_clicks(original);
+            return out;
+        });
     }
 }

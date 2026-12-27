@@ -148,6 +148,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "main-menu"; }
     [[nodiscard]] ScreenHelp help() const override;
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { held_ = false; }
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
@@ -534,6 +535,10 @@ public:
     }
     [[nodiscard]] bool drag_from(render::Point press) const override;  // marking letters
     Transition handle(const InputEvent& event) override;
+    void press_lost() override {
+        pressed_ = false;
+        state_.edit.end_drag();
+    }
     Transition tick() override;
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
@@ -619,6 +624,10 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kNamePrompt, HelpLook::map); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override {
+        pressed_ = false;
+        state_.edit.end_drag();
+    }
     Transition tick() override;
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
@@ -684,6 +693,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "banner-select"; }
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kBannerChoice); }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { held_ = false; }
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
@@ -818,6 +828,7 @@ public:
         return state_.warning.empty() ? help::custom_race() : ScreenHelp{};
     }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override { state_.edit.end_drag(); }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] bool drag_from(render::Point press) const override {
         return text_tools() != nullptr && state_.editing_name && kCustomNameField.contains(press);
