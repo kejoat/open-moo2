@@ -11,7 +11,7 @@ same random draws.
 | Part of the generator | Numbers it works with | Setting |
 |---|---|---|
 | star colours | weights per galaxy age | none: the age on the new game screen already chooses them |
-| bodies per star | a 10-row table per colour | Planets per star |
+| bodies per star | a 10-row table per colour | Planets |
 | planet size | a d10 against fixed limits | Planet size |
 | minerals (and gravity from them) | a 10-row table per colour | Minerals |
 | climate | weights per orbit zone | Climates |
@@ -98,8 +98,12 @@ home" are the systems within 6 parsecs that can be settled at once.
 | lots | 184 | 110 | 3.9 | 19.9 | 12.6 | 9.1 | 23.5 % | 2.8 |
 | abundant | 212 | 125 | 3.9 | 23.9 | 10.1 | 12.6 | 31.8 % | 2.6 |
 
-- Every galaxy was made, every home had its planets, a world with food within 6 parsecs and at least one open neighbour, also with the lowest and the highest steps of all
-  settings together (1000 galaxies of each size: half the stars with very few planets and monsters in abundance; three times the stars with everything in abundance).
+- **What a home is promised** holds with these steps whatever repairs are on, also with none ("scarce" steps: fewer stars, planets rare or very rare, more monsters;
+  `scarce()` in `galaxy_generator.cpp`): a neighbour within 4 parsecs that nobody guards and no black hole cuts off, a planet with food within 6 parsecs, with "Stronger neighbour
+  planet" a strong one, and with rare or very rare planets at least two planets at home. Counted: 520,000 homes with the repairs and as many without, none without its
+  promises. Before 2026-12-27, evening, that was so with the repairs only; without them up to one home of five had no open neighbour with monsters in abundance. In a corner of the map the
+  neighbour may stand a little closer to another star than usual.
+- "Normal" and all other steps leave these things to the original's steps and the repairs, as before.
 - On the highest difficulty "abundant" guards 39 % (small) to 50 % (huge) of the systems: the most there is.
 - Wormholes end at 4, 8, 12 or 16 systems by size, as in the original, and need a system without another find: so "abundant" has a few less than "lots".
 - Even with planets in abundance the limit of 250 bodies besides gas giants, which is what the table of the colonies holds, is reached in the hugest galaxies only.
@@ -114,8 +118,8 @@ difficulty Impossible; means per galaxy; size 0..4, minerals 0..4; "Monster ship
 | Step | Made | Without home | Bodies (max) | Planets | Mean size | Mean minerals | With food | Specials | Monster ships | Planets at a home | Nearest home (parsecs) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | original | 200 | 0 | 115.7 (max 198) | 73.3 | 2.14 | 2.01 | 31.6 | 20.5 | 5.31 | 2.82 | 14.47 |
-| Planets per star: Fewer | 200 | 0 | 74.4 (max 137) | 50.9 | 2.16 | 2.04 | 24.4 | 16.9 | 4.63 | 2.62 | 14.46 |
-| Planets per star: More | 200 | 0 | 157.2 (max 269) | 96.9 | 2.11 | 1.98 | 38.0 | 21.4 | 5.76 | 3.09 | 14.42 |
+| Planets: Fewer | 200 | 0 | 74.4 (max 137) | 50.9 | 2.16 | 2.04 | 24.4 | 16.9 | 4.63 | 2.62 | 14.46 |
+| Planets: More | 200 | 0 | 157.2 (max 269) | 96.9 | 2.11 | 1.98 | 38.0 | 21.4 | 5.76 | 3.09 | 14.42 |
 | Planet size: Smaller | 200 | 0 | 115.7 (max 200) | 73.3 | 1.53 | 2.00 | 31.5 | 20.4 | 5.22 | 2.84 | 14.44 |
 | Planet size: Larger | 200 | 0 | 116.0 (max 198) | 73.5 | 2.74 | 2.00 | 31.8 | 20.3 | 5.27 | 2.84 | 14.47 |
 | Minerals: Poorer | 200 | 0 | 115.7 (max 198) | 73.3 | 2.14 | 1.47 | 31.6 | 20.4 | 5.34 | 2.82 | 14.47 |

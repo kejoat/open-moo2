@@ -1584,6 +1584,14 @@ std::string_view RulesScreen::tag_of(const sim::RuleOptionDef& d) const {
     return state_.mode == sim::RuleMode::classic && !d.recommended ? tx.changes_gameplay : std::string_view{};
 }
 
+std::string RulesScreen::remark(const sim::RuleOptionDef& d) const {
+    const std::string_view tag = tag_of(d);
+    const std::string_view mine = kYourChoice.in(language_);
+    const bool value = setting_of(d) != nullptr || sim::rule_choice_of(d.id) != nullptr;
+    return value && open_ && few_open_ && row_is_open(d) && !tag.empty() ? std::format("{}: {}", mine, tag)
+                                                                         : std::string{tag};
+}
+
 // How many recommended options the player's own choice does not know, and how to get them; empty when all are on.
 std::string RulesScreen::newer_note() const {
     const bool running = use_ == RulesUse::running;
@@ -1641,7 +1649,7 @@ void RulesScreen::draw_list(NativePainter& painter) const {
                                       : choice != nullptr ? (de ? choice->name_de : choice->name_en)
                                                           : (de ? d.name_de : d.name_en);
         const bool pointed = state_.cursor == line->row && !at_choice();
-        const std::string_view tag = tag_of(d);
+        const std::string tag = remark(d);
         std::string shown{name};
         if (whole_height()) {  // the remark is always there, no text below tells it
             const TextLook used = option_look(art.palette, look, pointed);
