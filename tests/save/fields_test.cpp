@@ -153,6 +153,19 @@ TEST_CASE("save fields: typed members and fields by name agree", "[save][fields]
     CHECK(region->size() == fields.size());
 }
 
+TEST_CASE("save fields: shield and parsecs of a ship and of a design have their own names (#1679)", "[save][fields]") {
+    SaveFile s = parse_ok(test::synthetic_save_bytes(3));
+    // docs/re/ship-design.md: +0x12 the shield, +0x14 the parsecs a turn; the designs begin at +0x326 of a player.
+    REQUIRE_FALSE(set_field(s, "ship", 3, "shield", 2).has_value());
+    REQUIRE_FALSE(set_field(s, "ship", 3, "parsecs", 5).has_value());
+    CHECK(s.ships[3].raw[0x12] == 2);
+    CHECK(s.ships[3].raw[0x14] == 5);
+    REQUIRE_FALSE(set_field(s, "player", 1, "design2_shield", 4).has_value());
+    REQUIRE_FALSE(set_field(s, "player", 1, "design2_parsecs", 6).has_value());
+    CHECK(s.players[1].raw[0x326 + 2 * 99 + 0x12] == 4);
+    CHECK(s.players[1].raw[0x326 + 2 * 99 + 0x14] == 6);
+}
+
 TEST_CASE("save fields: the tail tables are named too", "[save][fields]") {
     SaveFile s = parse_ok(test::synthetic_save_bytes(4));
     CHECK_FALSE(set_field(s, "turn_counter", 0, "turn_number", 33).has_value());

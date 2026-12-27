@@ -1408,7 +1408,7 @@
      "count": 1
     },
     {
-     "name": "design0_range_level",
+     "name": "design0_shield",
      "offset": 824,
      "size": 1,
      "kind": "u",
@@ -1422,7 +1422,7 @@
      "count": 1
     },
     {
-     "name": "design0_shield",
+     "name": "design0_parsecs",
      "offset": 826,
      "size": 1,
      "kind": "u",
@@ -1891,7 +1891,7 @@
      "count": 1
     },
     {
-     "name": "design1_range_level",
+     "name": "design1_shield",
      "offset": 923,
      "size": 1,
      "kind": "u",
@@ -1905,7 +1905,7 @@
      "count": 1
     },
     {
-     "name": "design1_shield",
+     "name": "design1_parsecs",
      "offset": 925,
      "size": 1,
      "kind": "u",
@@ -2374,7 +2374,7 @@
      "count": 1
     },
     {
-     "name": "design2_range_level",
+     "name": "design2_shield",
      "offset": 1022,
      "size": 1,
      "kind": "u",
@@ -2388,7 +2388,7 @@
      "count": 1
     },
     {
-     "name": "design2_shield",
+     "name": "design2_parsecs",
      "offset": 1024,
      "size": 1,
      "kind": "u",
@@ -2857,7 +2857,7 @@
      "count": 1
     },
     {
-     "name": "design3_range_level",
+     "name": "design3_shield",
      "offset": 1121,
      "size": 1,
      "kind": "u",
@@ -2871,7 +2871,7 @@
      "count": 1
     },
     {
-     "name": "design3_shield",
+     "name": "design3_parsecs",
      "offset": 1123,
      "size": 1,
      "kind": "u",
@@ -3340,7 +3340,7 @@
      "count": 1
     },
     {
-     "name": "design4_range_level",
+     "name": "design4_shield",
      "offset": 1220,
      "size": 1,
      "kind": "u",
@@ -3354,7 +3354,7 @@
      "count": 1
     },
     {
-     "name": "design4_shield",
+     "name": "design4_parsecs",
      "offset": 1222,
      "size": 1,
      "kind": "u",
@@ -3823,7 +3823,7 @@
      "count": 1
     },
     {
-     "name": "design5_range_level",
+     "name": "design5_shield",
      "offset": 1319,
      "size": 1,
      "kind": "u",
@@ -3837,7 +3837,7 @@
      "count": 1
     },
     {
-     "name": "design5_shield",
+     "name": "design5_parsecs",
      "offset": 1321,
      "size": 1,
      "kind": "u",
@@ -5167,7 +5167,7 @@
      "count": 1
     },
     {
-     "name": "range_level",
+     "name": "shield",
      "offset": 18,
      "size": 1,
      "kind": "u",
@@ -5181,7 +5181,7 @@
      "count": 1
     },
     {
-     "name": "shield",
+     "name": "parsecs",
      "offset": 20,
      "size": 1,
      "kind": "u",

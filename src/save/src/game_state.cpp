@@ -314,7 +314,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
         ship.hull = s.raw[kShipHullOffset];
         ship.kind = s.raw[kShipKindOffset];
         ship.name = s.name;
-        ship.shield = s.raw[kShipShieldOffset];
+        ship.parsecs = s.raw[kShipParsecsOffset];
         for (std::size_t k = 0; k < sim::kSpecialBytes; ++k) {
             ship.specials[k] = s.raw[kShipSpecialsOffset + k];
             ship.damaged[k] = s.raw[kShipDamagedSpecialsOffset + k];

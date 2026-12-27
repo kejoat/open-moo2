@@ -102,7 +102,7 @@ GameState drawn_state(std::uint32_t seed) {
                   .trip_turns_left = static_cast<std::uint8_t>(1 + below(5)),
                   .hull = static_cast<std::uint8_t>(below(6)),
                   .name = "ship " + std::to_string(i)};
-        ship.shield = static_cast<std::uint8_t>(below(2));
+        ship.parsecs = static_cast<std::uint8_t>(below(2));
         g.ships.push_back(ship);
     }
     return g;

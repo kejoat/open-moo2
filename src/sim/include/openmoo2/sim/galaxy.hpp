@@ -108,10 +108,10 @@ struct Ship {
     // Its owner, one of several people at the computer, has scrapped or unloaded it in this turn: only the others see
     // it, where they do not see each other's orders (ViewOptions::orders_of_others_hidden, #1617).
     bool gone = false;
-    std::uint8_t hull = 0;    // hull class
-    std::uint8_t kind = 0;    // ship +0x11: 0 ordinary, 1 colony ship, 2 transport, 4 outpost
-    std::string name{};       // ship name (monster fleets are labelled with it)
-    std::uint8_t shield = 0;  // shield level of the design (decides how monsters are seen)
+    std::uint8_t hull = 0;     // hull class
+    std::uint8_t kind = 0;     // ship +0x11: 0 ordinary, 1 colony ship, 2 transport, 4 outpost
+    std::string name{};        // ship name (monster fleets are labelled with it)
+    std::uint8_t parsecs = 0;  // a turn, of the design: 0 = it stands still (decides how monsters are seen)
     std::array<std::uint8_t, kSpecialBytes> specials{};  // installed (ship +0x17)
     std::array<std::uint8_t, kSpecialBytes> damaged{};   // damaged (ship +0x76)
 };
