@@ -142,7 +142,7 @@ menus may stand at another scale than the map, so the start asks `app::map_canva
 scale that goes with it.
 
 **Slots**: the star table has `max(72, stars + 1)` slots (73 at least with the wide shape), the planet table five per star slot. Colonies (250), ships
-(500) and leaders (67) keep the original's tables, unless the rule of step 3 gives the first two more ("More colonies and ships" below).
+(500) and leaders (67) keep the original's tables, unless the rule of step 3 gives the first two more ("More colonies and ships" below); players too up to 8 empires ([`more-empires.md`](more-empires.md) for more).
 
 **Simulation** (all of it behind the slot counts; with 72 slots every value is the original's):
 - The slot counts are read from the tables (`RecordTable::count()`), not from constants: turn step 35's claims, the
@@ -197,7 +197,7 @@ games, in the registry like every rule. Such a game has **2000 ship records, a c
 
 ### Where the rule counts, and why there
 
-**Only in new games that no save of the original can hold anyway:** more than 72 stars, another shape than the original's, or more than eight
+**Only in new games that no save of the original can hold anyway:** 72 stars or more (the free map point needs a record of its own), another shape than the original's, or more than eight
 empires (`!SaveLayout::original()`). In every other game the switch does nothing.
 
 - **It costs nothing there.** A game of the original's size can be given back to the original (`openmoo2-tool save convert`), and longer tables would
@@ -276,11 +276,11 @@ Other programs ran on the PC at the same time, so these times only serve to comp
 | `src/sim`: loops over all records; the computer players' tables per ship and colony; the tables of a calculated battle | asks the table (`RecordTable::count()`) |
 | the bombing record (`openmoo2/sim/bomb_record.hpp`) | the original keeps the colony in one byte; a byte of ours behind its 0x49 holds the rest of a number above 255 |
 | the journey of an officer (`Leaders::ship_travel`) | in a longer table a post is a ship number as it stands; the original takes one from 500 on for a star |
-| text of the orders, `--colony` | allows the most there can be (`kMostShipSlots` 2000, `kMostColonySlots` 1275); the order asks the game. A text has at most 16384 characters: a move of 2000 ships has 10,000 |
+| text of the orders, `--colony` | allows the most there can be (`kMostShipSlots` 2000, `kMostColonySlots` 1275); the order asks the game. A text has at most 16384 characters: a move of 2000 ships has 10,000. In the journal of a save it goes on in further lines (`save::journal_lines`, #1332) |
 | `SaveLayout` | `colony_slots`, `ship_slots`; every offset behind the two tables moves |
 | the Remake's save | the section `ROOM` ([`remake-save.md`](remake-save.md)): a program from before the rule refuses the file with "was saved by a newer version of OpenMOO2" (tried with one) |
 | recordings | the mark `RPL3` with both numbers ([`replay.md`](replay.md)) |
-| campaigns | ships of a group up to number 1999. A map gets the longer tables by the same rule as every new game |
+| campaigns | ships of a group up to number 1999, and a map's lines in a save have room for all of them (`kMostMapLines`). A map gets the longer tables by the same rule as every new game |
 | access to single fields of a save (`fields.cpp`) | as many colony and ship records as the save has |
 | build lists (a ship is -100 minus its number), 500 + star and 1000 + star in a ship's place, messages (name planets), events (16 bits) | room enough, or no ship number at all: unchanged |
 
@@ -300,6 +300,8 @@ nothing, as before.
   recorded and played again; sections and tables that do not agree are refused; Classic and the export refuse.
 - Three games of 13 computer players, 400 turns, with saving and loading after every 25th turn, equal after every turn (hidden test `[.long-game]`); 13 empires always
   have the longer tables now.
+- One order for all 2000 ships (sent off, scrapped, unloaded, through a portal): taken back, saved, saved by itself, loaded, played on and watched again
+  (`tests/app/many_ships_test.cpp`, once through the fleet panel); every kind of order that lists something in the journal of both kinds of saves (`tests/save/save_limits_test.cpp`).
 - The map, the fleets, the colonies list and the planets list opened in a game with 1998 ships; the first three looked at.
 
 ## Decided by the owner (2026-12-23, Remake only)
