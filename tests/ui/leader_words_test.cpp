@@ -122,7 +122,7 @@ TEST_CASE("leader words: the skill for more damage names every weapon it counts 
         return ui::skill_words(rules, kMoreDamage, {.kind = 0, .level = 1, .at_post = true}, language);
     };
     CHECK(words({}, Language::english) == "The weapons of the ships do 10% more damage.");
-    CHECK(words({}, Language::german).starts_with("Die Waffen der Schiffe wirken 10% "));
+    CHECK(words({}, Language::german).starts_with("Die Waffen der Schiffe wirken 10 % "));
     const std::vector<std::string> on{"opt.combat.officers_help_fighters"};
     CHECK(words(on, Language::english) == "The weapons of the fleet and its fighters do 10% more damage.");
 }
@@ -136,7 +136,7 @@ TEST_CASE("leader words: what works at the post only says so", "[ui][leaders]") 
     CHECK(ui::skill_words(rules, 12, idle, Language::english) ==
           "Raises food output by 10%. Takes effect at a colony.");
     CHECK(ui::skill_words(rules, 12, idle, Language::german) ==
-          "Bringt 10% mehr Nahrung. Wirkt erst bei einer Kolonie.");
+          "Bringt 10 % mehr Nahrung. Wirkt erst bei einer Kolonie.");
     CHECK(ui::skill_words(rules, 52, officer, Language::english) ==
           "The beam weapons of the fleet hit better (+5). Works once aboard.");
     CHECK(ui::skill_words(rules, 52, {.kind = 0, .level = 0, .at_post = true}, Language::english) ==

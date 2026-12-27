@@ -264,10 +264,11 @@ TEST_CASE("map values: tax rate and chance of a breakthrough have room (needs MO
     const auto texts = ui::load_map_value_texts(assets);
     REQUIRE(texts);
     CHECK(texts->tax == (assets.language() == 1 ? "Steuer" : "Tax"));
+    CHECK(texts->percent == (assets.language() == 1 ? " %" : "%"));
     const auto width = [&](std::size_t font, std::int32_t spacing, const std::string& text) {
         return render::text_width(**fonts, {.font = font, .hspace = spacing}, text);
     };
-    CHECK(width(1, 1, "Steuer 50%") < 62);
+    CHECK(width(1, 1, "Steuer 50 %") < 62);
     CHECK(width(1, 1, "Tax 50%") < 62);
     // The chance stands at the left edge of the dark field beside the plate with the branch's name, the points at the
     // right: the usual ones as they are, beside many points the chance is squeezed; the two never touch.

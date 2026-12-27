@@ -46,7 +46,8 @@ TEST_CASE("minefield help: the numbers are those of the rules, in both languages
     for (const Language language : {Language::english, Language::german}) {
         const std::string text = ui::minefield_help(rules, kHulls, language);
         CAPTURE(text);
-        CHECK(has(text, "Qa 20%, Qb 30%, Qc 40%, Qd 50%, Qe 80%, Qf 100%."));
+        CHECK(has(text, language == Language::german ? "Qa 20 %, Qb 30 %, Qc 40 %, Qd 50 %, Qe 80 %, Qf 100 %."
+                                                     : "Qa 20%, Qb 30%, Qc 40%, Qd 50%, Qe 80%, Qf 100%."));
         for (const char* number : {"160", "560", "20", "75", "275"}) {
             CHECK(has(text, number));
         }

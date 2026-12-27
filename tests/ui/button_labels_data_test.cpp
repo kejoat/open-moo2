@@ -6,6 +6,7 @@
 #include <format>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "openmoo2/content/data_files.hpp"
@@ -20,6 +21,7 @@
 #include "openmoo2/ui/message_log_screen.hpp"
 #include "openmoo2/ui/mods_screen.hpp"
 #include "openmoo2/ui/note_screens.hpp"
+#include "openmoo2/ui/rules_screen.hpp"
 #include "openmoo2/ui/settings_screen.hpp"
 #include "openmoo2/ui/surface.hpp"
 #include "openmoo2/ui/tech_tree_screen.hpp"
@@ -78,6 +80,54 @@ TEST_CASE("button labels: every label of the own windows fits its button (needs 
         box->draw(surface);
     }
     CHECK(labels >= 40);
+    INFO(wide);
+    CHECK(wide.empty());
+}
+
+// The same action has the same German word in every window (#1519); Classic's rules window keeps its own.
+TEST_CASE("button labels: one German word for closing, cancelling and accepting (needs MOO2_LBX_DIR)",
+          "[ui][data][buttons]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files(content::from_utf8(dir));
+    ui::Assets assets(files);
+    const auto metal = ui::load_metal_art(assets);
+    REQUIRE(metal.has_value());
+    const auto console = ui::load_console_art(assets);
+    REQUIRE(console.has_value());
+    auto metal_art = std::make_shared<ui::MetalArt>(**metal);
+    auto console_art = std::make_shared<ui::ConsoleArt>(**console);
+    std::vector<std::string> seen;
+    std::string wide;
+    const auto hear = [&](std::string_view label, render::Rect button, std::int32_t width) {
+        seen.emplace_back(label);
+        if (width > button.w - 2 * kBevel) {
+            wide += std::format("'{}' is {} wide, its button {}; ", label, width, button.w);
+        }
+    };
+    metal_art->button.drawn = hear;
+    console_art->button.drawn = hear;
+    ui::Surface surface;
+    const ui::BuildListsArt lists{.metal = metal_art, .names = {}, .language = Language::german};
+    ui::BuildListsScreen(lists, {}, {}, {}).draw(surface);
+    CHECK(seen == std::vector<std::string>{"Zuweisen", "Neu", "Ändern", "Löschen", "Schließen"});
+    seen.clear();
+    ui::BuildListEditScreen(lists, {}, {}, {}).draw(surface);
+    CHECK(seen == std::vector<std::string>{"Aufträge", "Leeren", "Übernehmen", "Abbrechen"});
+    seen.clear();
+    ui::BuildTargetsScreen(lists, "x", {}, {}).draw(surface);
+    CHECK(seen == std::vector<std::string>{"Alle", "Keine", "Zuweisen", "Abbrechen"});
+    for (const auto& [mode, accept] :
+         {std::pair{sim::RuleMode::remake, "Übernehmen"}, std::pair{sim::RuleMode::classic, "Weiter"}}) {
+        seen.clear();
+        ui::RulesScreen(console_art, sim::rule_option_registry(), mode, {}, nullptr, Language::german).draw(surface);
+        CAPTURE(accept);
+        REQUIRE(seen.size() >= 2);
+        CHECK(seen[0] == "Zurück");
+        CHECK(seen[1] == accept);
+    }
     INFO(wide);
     CHECK(wide.empty());
 }
