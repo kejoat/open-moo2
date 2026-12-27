@@ -66,6 +66,18 @@ struct ReplayProgram {
 [[nodiscard]] ReplayProgram read_replay_program(std::string_view text);
 [[nodiscard]] std::string this_replay_program();  // of the running program
 
+// The tables of a recorded game and the bytes of its image.
+struct ReplayTables {
+    std::uint32_t planet_slots = 0;
+    std::uint32_t star_slots = 0;
+    bool wide = false;  // a game for 13 empires (save::SaveLayout)
+    std::uint32_t colony_slots = save::kColonySlots;
+    std::uint32_t ship_slots = save::kShipSlots;
+    std::uint32_t image_size = 0;
+    [[nodiscard]] save::SaveLayout layout() const noexcept;
+    friend bool operator==(const ReplayTables&, const ReplayTables&) = default;
+};
+
 // Where another program went on with a recorded game (#1102). One that calculates turns differently, with other rule
 // tables or with game data in another language writes the whole game down once more, so that the recording can be
 // watched from there on. Another build that calculates alike only leaves its name: `start` is empty.
@@ -78,6 +90,10 @@ struct ReplayPart {
     // The rules of the game changed here (#1094): those it has from here on, as ReplayRecord::options. Nothing = they
     // are the same as before. A program that does not know this field takes such a recording for damaged.
     std::optional<std::vector<std::string>> options{};
+    // The game got longer tables here (save::give_planets_room, #1789): those it has from here on; `start` is the game
+    // in them, and `options` are written as well. Nothing = the same as before. The same holds for a program that does
+    // not know this field.
+    std::optional<ReplayTables> tables{};
 };
 [[nodiscard]] ReplayBytes encode_replay_part(const ReplayPart& part);
 [[nodiscard]] std::optional<ReplayPart> parse_replay_part(std::span<const std::uint8_t> data);
@@ -88,16 +104,13 @@ struct ReplayRecord {
     std::string rules_hash{};
     std::uint32_t language = 0;  // of the game data: a turn takes names from them
     std::vector<std::string> options{};
-    std::uint32_t planet_slots = 0;
-    std::uint32_t star_slots = 0;
-    bool wide = false;  // a game for 13 empires (save::SaveLayout)
-    std::uint32_t colony_slots = save::kColonySlots;
-    std::uint32_t ship_slots = save::kShipSlots;
-    std::uint32_t image_size = 0;
-    ReplayBytes start{};  // a patch from an empty image
+    ReplayTables tables{};  // at the beginning; a part may bring others (ReplayPart::tables)
+    ReplayBytes start{};    // a patch from an empty image
     std::string invader_prices{};
     std::vector<ReplayEntry> entries{};
 };
+// The tables the recorded game has at its end.
+[[nodiscard]] ReplayTables last_tables(const ReplayRecord& record);
 
 // The recording as bytes of a file, and back.
 [[nodiscard]] ReplayBytes encode_replay(const ReplayRecord& record, const Sha256Digest& end);
@@ -162,6 +175,10 @@ private:
     // Writes the whole game down once more into `here`.
     void begin_anew(const Session& session, ReplayPart& here);
     void add_part(const Session& session, const ReplayPart& here);
+    // The game after the last entry in the longer tables `session.save` has by now, with the part that says so added to
+    // `record`; null when the two games differ in another way.
+    [[nodiscard]] std::shared_ptr<const save::SaveFile> lengthen(const Session& session, ReplayRecord& record,
+                                                                 std::size_t image_size) const;
 
     std::optional<ReplayRecord> record_{};
     std::shared_ptr<const save::SaveFile> anchor_{};  // the game after the last entry

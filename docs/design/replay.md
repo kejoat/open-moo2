@@ -36,6 +36,10 @@ program from before 2026-12-25 takes a recording with such an entry for damaged 
 **When the rules of a running game change** (#1094, [`rule-options.md`](rule-options.md)), the recorder writes the same kind of entry with the new rules in it (`ReplayPart::options`) and the whole
 game. A replay goes on over it and jumps back over it: every part is played with its own rules. A program from before #1094 takes such a recording for damaged.
 
+**When a loaded game gets longer tables** (more than 256 planets, #1789, [`large-galaxies.md`](large-galaxies.md)), the recorder writes the same kind of entry with the new sizes in it
+(`ReplayPart::tables`) and the whole game in them. Every part is read and played in its own tables, and at the border the replay makes the game longer itself and compares. A game saved right after such a load has the entry, too.
+A program from before 2026-12-27 takes such a recording for damaged, says so in its log and starts a new one; the game itself loads there.
+
 | A part of | What happens |
 |---|---|
 | another build, the same number, the same tables | played as always. Should a turn differ, that is a fault, and the sentence names both builds |
@@ -91,7 +95,7 @@ after every step. It keeps the game every 25 turns for going back.
 A recording is at most 128 MiB, 1 000 000 entries, 1024 options and a game of 4 MiB with 1275 planet, 255 star, 1275 colony and 2000 ship slots. It
 begins with `RPL1`, for 13 empires with `RPL2`, and with more colony or ship records than the original's with `RPL3`: then these two numbers and whether
 it has 13 empires follow the star slots (#1382). An order has at most 16384 characters (a move of 2000 ships has up to 10 000); between two ends of a turn there are at most 20 000 entries. Size and shape of the recorded game
-are those of the game it belongs to. A recorded game is looked at like a save that is loaded: when its records name others that do not exist (#689), or
+at its end are those of the game it belongs to. A recorded game is looked at like a save that is loaded: when its records name others that do not exist (#689), or
 it is refused for another reason, it is not played. A long way is played in slices, so that the window answers (`aim`, `play_on`).
 Anything damaged, cut off, from another program or past a limit is left aside with a line in the log: the save loads,
 and a new recording starts. In the Remake save the section is plain bytes, so reading the save never depends on it.

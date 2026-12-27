@@ -15,6 +15,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
+#include "openmoo2/save/wide_save.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/turn_calculation.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -116,6 +117,18 @@ public:
         std::ranges::copy(span, out.begin());
         return out;
     }
+    // Tables as a part has them: every number, whatever they are.
+    ReplayTables tables() {
+        ReplayTables t{.planet_slots = upto(kMaxPlanets),
+                       .star_slots = upto(kMaxStars),
+                       .wide = upto(1) != 0,
+                       .colony_slots = upto(sim::kMostColonySlots),
+                       .ship_slots = upto(sim::kMostShipSlots),
+                       .image_size = upto(kMaxImage)};
+        ok_ = ok_ && t.planet_slots >= save::kPlanetSlots && t.star_slots >= save::kStarSlots &&
+              t.colony_slots >= save::kColonySlots && t.ship_slots >= save::kShipSlots;
+        return t;
+    }
 
 private:
     std::span<const std::uint8_t> data_;
@@ -123,12 +136,15 @@ private:
     bool ok_ = true;
 };
 
-// The size and the tables of a game never change while it is recorded, so a recording has those of its game.
-bool same_shape(const ReplayRecord& record, const save::SaveFile& game, std::size_t image_size) {
+// The tables of a game whose image has so many bytes.
+ReplayTables tables_of(const save::SaveFile& game, std::size_t image_size) {
     const save::SaveLayout layout = save::SaveLayout::of(game);
-    return record.image_size == image_size && record.planet_slots == layout.planet_slots &&
-           record.star_slots == layout.star_slots && record.wide == layout.wide &&
-           record.colony_slots == layout.colony_slots && record.ship_slots == layout.ship_slots;
+    return {.planet_slots = static_cast<std::uint32_t>(layout.planet_slots),
+            .star_slots = static_cast<std::uint32_t>(layout.star_slots),
+            .wide = layout.wide,
+            .colony_slots = static_cast<std::uint32_t>(layout.colony_slots),
+            .ship_slots = static_cast<std::uint32_t>(layout.ship_slots),
+            .image_size = static_cast<std::uint32_t>(image_size)};
 }
 
 // A turn that waits in the save brings the invaders' tables it began with, but only after the recording has begun.
@@ -142,6 +158,26 @@ bool can_record(const Session& session) {
 }
 
 }  // namespace
+
+save::SaveLayout ReplayTables::layout() const noexcept {
+    return {.planet_slots = planet_slots,
+            .star_slots = star_slots,
+            .wide = wide,
+            .colony_slots = colony_slots,
+            .ship_slots = ship_slots};
+}
+
+ReplayTables last_tables(const ReplayRecord& record) {
+    ReplayTables out = record.tables;
+    for (const ReplayEntry& e : record.entries) {
+        if (e.kind == ReplayEntry::Kind::program) {
+            if (const auto part = parse_replay_part(e.data)) {
+                out = part->tables.value_or(out);
+            }
+        }
+    }
+    return out;
+}
 
 // The differences of two images of one size as runs of (bytes skipped, bytes).
 ReplayBytes replay_patch(std::span<const std::uint8_t> from, std::span<const std::uint8_t> to) {
@@ -232,10 +268,18 @@ ReplayBytes encode_replay_part(const ReplayPart& part) {
     put_number(out, part.language);
     put_text(out, part.invader_prices);
     put_bytes(out, part.start);
-    if (part.options) {
-        put_number(out, part.options->size());
-        for (const std::string& o : *part.options) {
+    if (part.options || part.tables) {
+        const std::vector<std::string> options = part.options.value_or(std::vector<std::string>{});
+        put_number(out, options.size());
+        for (const std::string& o : options) {
             put_text(out, o);
+        }
+    }
+    if (part.tables) {
+        const ReplayTables& t = *part.tables;
+        for (const std::uint32_t n :
+             {t.planet_slots, t.star_slots, t.wide ? 1U : 0U, t.colony_slots, t.ship_slots, t.image_size}) {
+            put_number(out, n);
         }
     }
     return out;
@@ -256,13 +300,19 @@ std::optional<ReplayPart> parse_replay_part(std::span<const std::uint8_t> data) 
             part.options->push_back(in.text());
         }
     }
+    if (in.ok() && !in.at_end()) {
+        part.tables = in.tables();
+        if (part.start.empty()) {
+            return std::nullopt;  // other tables without the game in them
+        }
+    }
     return in.ok() && in.at_end() ? std::optional{std::move(part)} : std::nullopt;
 }
 
 // The record as bytes, with the digest of the last state.
 ReplayBytes encode_replay(const ReplayRecord& r, const Sha256Digest& end) {
-    const bool room = r.colony_slots != save::kColonySlots || r.ship_slots != save::kShipSlots;
-    const std::string_view magic = room ? kRoomMagic : r.wide ? kWideMagic : kMagic;
+    const bool room = r.tables.colony_slots != save::kColonySlots || r.tables.ship_slots != save::kShipSlots;
+    const std::string_view magic = room ? kRoomMagic : r.tables.wide ? kWideMagic : kMagic;
     ReplayBytes out(magic.begin(), magic.end());
     put_text(out, r.version);
     put_text(out, r.rules_hash);
@@ -271,14 +321,14 @@ ReplayBytes encode_replay(const ReplayRecord& r, const Sha256Digest& end) {
     for (const std::string& o : r.options) {
         put_text(out, o);
     }
-    put_number(out, r.planet_slots);
-    put_number(out, r.star_slots);
+    put_number(out, r.tables.planet_slots);
+    put_number(out, r.tables.star_slots);
     if (room) {
-        put_number(out, r.colony_slots);
-        put_number(out, r.ship_slots);
-        out.push_back(r.wide ? 1 : 0);
+        put_number(out, r.tables.colony_slots);
+        put_number(out, r.tables.ship_slots);
+        out.push_back(r.tables.wide ? 1 : 0);
     }
-    put_number(out, r.image_size);
+    put_number(out, r.tables.image_size);
     put_bytes(out, r.start);
     put_text(out, r.invader_prices);
     put_number(out, r.entries.size());
@@ -314,7 +364,7 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
         return damaged("start");
     }
     ReadReplay out;
-    out.record.wide = wide;
+    out.record.tables.wide = wide;
     ReplayRecord& r = out.record;
     r.version = in.text();
     r.rules_hash = in.text();
@@ -326,17 +376,17 @@ Expected<ReadReplay, std::string> parse_replay(std::span<const std::uint8_t> byt
     for (std::uint64_t n = 0; n < options && in.ok(); ++n) {
         r.options.push_back(in.text());
     }
-    r.planet_slots = in.upto(kMaxPlanets);
-    r.star_slots = in.upto(kMaxStars);
+    r.tables.planet_slots = in.upto(kMaxPlanets);
+    r.tables.star_slots = in.upto(kMaxStars);
     if (room) {
-        r.colony_slots = in.upto(sim::kMostColonySlots);
-        r.ship_slots = in.upto(sim::kMostShipSlots);
-        r.wide = in.byte() != 0;
-        if (r.colony_slots < save::kColonySlots || r.ship_slots < save::kShipSlots) {
+        r.tables.colony_slots = in.upto(sim::kMostColonySlots);
+        r.tables.ship_slots = in.upto(sim::kMostShipSlots);
+        r.tables.wide = in.byte() != 0;
+        if (r.tables.colony_slots < save::kColonySlots || r.tables.ship_slots < save::kShipSlots) {
             return damaged("tables");
         }
     }
-    r.image_size = in.upto(kMaxImage);
+    r.tables.image_size = in.upto(kMaxImage);
     r.start = in.bytes();
     r.invader_prices = in.text(kMaxPrices);
     const std::uint64_t count = in.number();
@@ -398,7 +448,6 @@ void ReplayRecorder::start(const Session& session) {
         OPENMOO2_LOG_DEBUG("app", "replay: no image of the game, nothing is recorded");
         return;
     }
-    const save::SaveLayout layout = save::SaveLayout::of(*session.save);
     ReplayRecord r;
     r.version = this_replay_program();
     r.rules_hash = rules_identity(session).rules_hash;
@@ -407,19 +456,14 @@ void ReplayRecorder::start(const Session& session) {
     }
     r.options = sim::saved_options(sim::rule_option_registry(),
                                    session.sidecar ? session.sidecar->options : std::vector<std::string>{});
-    r.planet_slots = static_cast<std::uint32_t>(layout.planet_slots);
-    r.star_slots = static_cast<std::uint32_t>(layout.star_slots);
-    r.colony_slots = static_cast<std::uint32_t>(layout.colony_slots);
-    r.ship_slots = static_cast<std::uint32_t>(layout.ship_slots);
-    r.wide = layout.wide;
-    r.image_size = static_cast<std::uint32_t>(image.size());
+    r.tables = tables_of(*session.save, image.size());
     r.start = replay_patch(ReplayBytes(image.size(), 0), image);
     if (session.invader_prices) {
         r.invader_prices = format_invader_prices(*session.invader_prices);
     }
     record_ = std::move(r);
     player_fresh_ = true;
-    OPENMOO2_LOG_DEBUG("app", "replay: a recording starts, image {} bytes", r.image_size);
+    OPENMOO2_LOG_DEBUG("app", "replay: a recording starts, image {} bytes", r.tables.image_size);
     anchor_ = session.save;
 }
 
@@ -434,7 +478,8 @@ void ReplayRecorder::load(const Session& session, std::span<const std::uint8_t> 
         if (!read) {
             OPENMOO2_LOG_WARN("app", "replay: {}; the recording is given up", read.error());
         } else if (const ReplayBytes image = replay_image(*session.save);
-                   replay_digest(image) != read->end || !same_shape(read->record, *session.save, image.size())) {
+                   replay_digest(image) != read->end ||
+                   last_tables(read->record) != tables_of(*session.save, image.size())) {
             OPENMOO2_LOG_WARN("app", "replay: the recording ends with another game; it is given up");
         } else {
             OPENMOO2_LOG_DEBUG("app", "replay: the save's recording goes on, {} entries", read->record.entries.size());
@@ -515,6 +560,37 @@ void ReplayRecorder::rules_changed(const Session& session) {
                        record_->entries.size());
 }
 
+// A loaded game may get longer tables (#1789). The recording goes on with them: a part of its own holds the game in
+// them, so everything before it can still be watched.
+std::shared_ptr<const save::SaveFile> ReplayRecorder::lengthen(const Session& session, ReplayRecord& record,
+                                                               std::size_t image_size) const {
+    auto longer = std::make_shared<save::SaveFile>(*anchor_);
+    if (!save::give_planets_room(*longer)) {
+        return nullptr;
+    }
+    const ReplayBytes image = replay_image(*longer);
+    if (image.empty() || image.size() != image_size) {
+        return nullptr;
+    }
+    ReplayPart here{
+        .version = this_replay_program(),
+        .rules_hash = rules_identity(session).rules_hash,
+        .language = session.assets ? static_cast<std::uint32_t>(session.assets->language()) : 0,
+        .options = sim::saved_options(sim::rule_option_registry(),
+                                      session.sidecar ? session.sidecar->options : std::vector<std::string>{}),
+        .tables = tables_of(*longer, image.size())};
+    here.start = replay_patch(ReplayBytes(image.size(), 0), image);
+    if (session.invader_prices) {
+        here.invader_prices = format_invader_prices(*session.invader_prices);
+    }
+    record.entries.push_back({.kind = ReplayEntry::Kind::program,
+                              .stardate = save::full_stardate(*longer),
+                              .rng = longer->header.rng_seed,
+                              .data = encode_replay_part(here)});
+    OPENMOO2_LOG_DEBUG("app", "replay: the game has longer tables from entry {} on", record.entries.size());
+    return longer;
+}
+
 // Records changes made outside of orders and turns since the last entry.
 void ReplayRecorder::catch_up(const Session& session) {
     if (!can_record(session)) {
@@ -530,8 +606,17 @@ void ReplayRecorder::catch_up(const Session& session) {
     if (anchor_ == session.save) {
         return;
     }
-    const ReplayBytes from = replay_image(*anchor_);
+    ReplayBytes from = replay_image(*anchor_);
     const ReplayBytes to = replay_image(*session.save);
+    if (from.size() != to.size() && !to.empty()) {
+        if (auto longer = lengthen(session, *record_, to.size())) {
+            anchor_ = std::move(longer);
+            from = replay_image(*anchor_);
+            player_fresh_ = true;  // whoever plays it takes that image and its invaders' tables
+            own_tables_ = false;
+            player_jobs_.reset();
+        }
+    }
     if (from.size() != to.size() || to.empty()) {
         start(session);
         return;
@@ -622,11 +707,16 @@ ReplayBytes ReplayRecorder::encode(const Session& session, const save::SaveFile&
     }
     const ReplayBytes to = replay_image(written);
     // Marks made since the last step and the name of the save go with it, without changing the recorder.
-    const ReplayBytes from = replay_image(*anchor_);
+    ReplayRecord r = *record_;
+    ReplayBytes from = replay_image(*anchor_);
+    if (from.size() != to.size() && !to.empty()) {  // loaded, and saved before anything was done
+        if (const auto longer = lengthen(session, r, to.size())) {
+            from = replay_image(*longer);
+        }
+    }
     if (from.size() != to.size() || to.empty()) {
         return {};
     }
-    ReplayRecord r = *record_;
     if (ReplayBytes patch = replay_patch(from, to); !patch.empty()) {
         r.entries.push_back({.kind = ReplayEntry::Kind::change,
                              .stardate = save::full_stardate(written),

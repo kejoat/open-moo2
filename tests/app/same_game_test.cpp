@@ -701,8 +701,8 @@ TEST_CASE("same game: a game with room for more ships is recorded, saved and loa
     CHECK(p.s.save->ships.size() == 2000);
     REQUIRE(p.s.replay.record() != nullptr);
     const app::ReplayRecord record = *p.s.replay.record();
-    CHECK(record.ship_slots == 2000);
-    CHECK(record.colony_slots == 360);
+    CHECK(record.tables.ship_slots == 2000);
+    CHECK(record.tables.colony_slots == 360);
     auto player = app::ReplayPlayer::open(p.s, record);
     INFO((player ? std::string{} : player.error()));
     REQUIRE(player.has_value());
@@ -1164,7 +1164,7 @@ TEST_CASE("replay: another program goes on with a recorded game (#1102)", "[app]
             if (e.kind == Kind::program) {
                 auto part = app::parse_replay_part(e.data);
                 REQUIRE(part.has_value());
-                app::ReplayBytes image(wrong.image_size, 0);
+                app::ReplayBytes image(wrong.tables.image_size, 0);
                 REQUIRE(app::apply_replay_patch(image, part->start));
                 image[0x25D + 0x20] =
                     static_cast<std::uint8_t>(image[0x25D + 0x20] ^ 1U);  // a byte of the first colony
@@ -1310,8 +1310,9 @@ TEST_CASE("replay: a recording is held to the game it belongs to (#1116)", "[app
     CHECK(entries_after_load(good->record) == good->record.entries.size());
     // Another size or shape than the game's: a new recording starts.
     for (const auto& change : std::vector<std::function<void(app::ReplayRecord&)>>{
-             [](app::ReplayRecord& r) { ++r.image_size; }, [](app::ReplayRecord& r) { --r.star_slots; },
-             [](app::ReplayRecord& r) { ++r.planet_slots; }, [](app::ReplayRecord& r) { r.wide = !r.wide; }}) {
+             [](app::ReplayRecord& r) { ++r.tables.image_size; }, [](app::ReplayRecord& r) { --r.tables.star_slots; },
+             [](app::ReplayRecord& r) { ++r.tables.planet_slots; },
+             [](app::ReplayRecord& r) { r.tables.wide = !r.tables.wide; }}) {
         app::ReplayRecord other = good->record;
         change(other);
         CHECK(entries_after_load(other) == 0);

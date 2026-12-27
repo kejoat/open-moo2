@@ -315,6 +315,19 @@ TEST_CASE("large numbers: a supernova that needs more than 32,767 is saved, and 
         const sim::TurnState t = state_of(*read);
         CHECK(sim::work_left(t.events.i16(sim::kSupernova, 5), t.events.i16(sim::kSupernova, 7)) == 38935 - 65536);
     }
+    SECTION("a save of the original that looks as if it had the mark") {
+        // 2,521 research in 13 turns: the original writes 32,773 into both values.
+        save::SaveFile original = game_with(2521 * 13, 2521 * 13);
+        save::drop_false_wide_marks(original);
+        CHECK_FALSE(remake_of(original).wide_numbers.has_value());
+        const sim::TurnState t = state_of(original);
+        CHECK(t.events.i16(sim::kSupernova, 5) == 2521 * 13 - 65536);
+        // Nothing else is touched.
+        save::SaveFile other = game_with(1200, 1300);
+        const auto before = bytes_of(other);
+        save::drop_false_wide_marks(other);
+        CHECK((bytes_of(other) == before));
+    }
     SECTION("the original counts on from the most its field holds") {
         const auto original = save::to_original_save(made, "planets");
         REQUIRE(original.has_value());

@@ -53,9 +53,9 @@ app::ReplayRecord sample_record() {
     r.rules_hash = "abc";
     r.language = 1;
     r.options = {"fix.one"};
-    r.planet_slots = 360;
-    r.star_slots = 72;
-    r.image_size = 16;
+    r.tables.planet_slots = 360;
+    r.tables.star_slots = 72;
+    r.tables.image_size = 16;
     r.start = app::replay_patch(app::ReplayBytes(16, 0), app::ReplayBytes(16, 7));
     r.entries.push_back({.kind = app::ReplayEntry::Kind::order, .stardate = 35000, .rng = 5, .data = {'a'}});
     const std::string jobs = "1 7 2 1 3 -1 0 0 -1 0 0";
@@ -123,26 +123,77 @@ TEST_CASE("replay: a recording of a game with more colony and ship slots keeps t
         return std::string(bytes.begin(), bytes.begin() + 4);
     };
     CHECK(begin() == old);
-    r.wide = true;
+    r.tables.wide = true;
     CHECK(begin() == wide);
-    r.colony_slots = 1070;
-    r.ship_slots = 2000;
+    r.tables.colony_slots = 1070;
+    r.tables.ship_slots = 2000;
     for (const bool thirteen : {false, true}) {
         INFO("13 empires " << thirteen);
-        r.wide = thirteen;
+        r.tables.wide = thirteen;
         CHECK(begin() == room);
         const auto read = app::parse_replay(app::encode_replay(r, {}));
         REQUIRE(read.has_value());
-        CHECK(read->record.colony_slots == 1070);
-        CHECK(read->record.ship_slots == 2000);
-        CHECK(read->record.wide == thirteen);
-        CHECK(read->record.star_slots == r.star_slots);
-        CHECK(read->record.image_size == r.image_size);
+        CHECK(read->record.tables.colony_slots == 1070);
+        CHECK(read->record.tables.ship_slots == 2000);
+        CHECK(read->record.tables.wide == thirteen);
+        CHECK(read->record.tables.star_slots == r.tables.star_slots);
+        CHECK(read->record.tables.image_size == r.tables.image_size);
     }
-    r.ship_slots = 499;
+    r.tables.ship_slots = 499;
     CHECK_FALSE(app::parse_replay(app::encode_replay(r, {})).has_value());
-    r.ship_slots = 2001;
+    r.tables.ship_slots = 2001;
     CHECK_FALSE(app::parse_replay(app::encode_replay(r, {})).has_value());
+}
+
+TEST_CASE("replay: a part of a recording can have tables of its own (#1789)", "[app][replay][limits]") {
+    app::ReplayPart part{
+        .version = "0.1.0 turns 1", .rules_hash = "abc", .language = 1, .invader_prices = "", .start = {0, 1, 7}};
+    // As it was written before, with and without rules: the same bytes and nothing about tables.
+    const app::ReplayBytes plain = app::encode_replay_part(part);
+    REQUIRE(app::parse_replay_part(plain).has_value());
+    CHECK_FALSE(app::parse_replay_part(plain)->options.has_value());
+    CHECK_FALSE(app::parse_replay_part(plain)->tables.has_value());
+    part.options = {"fix.ui.lone_repeat"};
+    const app::ReplayBytes with_rules = app::encode_replay_part(part);
+    REQUIRE(app::parse_replay_part(with_rules).has_value());
+    CHECK_FALSE(app::parse_replay_part(with_rules)->tables.has_value());
+
+    part.tables = app::ReplayTables{.planet_slots = 365,
+                                    .star_slots = 73,
+                                    .wide = true,
+                                    .colony_slots = 360,
+                                    .ship_slots = 2000,
+                                    .image_size = 300000};
+    const app::ReplayBytes bytes = app::encode_replay_part(part);
+    CHECK(std::equal(with_rules.begin(), with_rules.end(), bytes.begin()));
+    const auto read = app::parse_replay_part(bytes);
+    REQUIRE(read.has_value());
+    CHECK(read->tables == part.tables);
+    CHECK(read->options == part.options);
+    CHECK(app::encode_replay_part(*read) == bytes);
+    for (std::size_t n = with_rules.size() + 1; n < bytes.size(); ++n) {
+        CHECK_FALSE(app::parse_replay_part(std::span(bytes).first(n)).has_value());
+    }
+    // The last tables of a recording are those of the last part that has some.
+    app::ReplayRecord r = sample_record();
+    CHECK(app::last_tables(r) == r.tables);
+    r.entries.push_back({.kind = app::ReplayEntry::Kind::program, .data = bytes});
+    r.entries.push_back({.kind = app::ReplayEntry::Kind::program, .data = plain});
+    CHECK(app::last_tables(r) == *part.tables);
+    CHECK(app::parse_replay(app::encode_replay(r, {})).has_value());
+    // Damage: smaller than the original's, larger than there can be, or without the game in them.
+    const auto refused = [&part](const auto& change) {
+        app::ReplayPart other = part;
+        change(other);
+        return !app::parse_replay_part(app::encode_replay_part(other)).has_value();
+    };
+    CHECK(refused([](app::ReplayPart& p) { p.tables->planet_slots = 359; }));
+    CHECK(refused([](app::ReplayPart& p) { p.tables->star_slots = 71; }));
+    CHECK(refused([](app::ReplayPart& p) { p.tables->star_slots = 256; }));
+    CHECK(refused([](app::ReplayPart& p) { p.tables->colony_slots = 249; }));
+    CHECK(refused([](app::ReplayPart& p) { p.tables->ship_slots = 2001; }));
+    CHECK(refused([](app::ReplayPart& p) { p.tables->image_size = (4U << 20U) + 1; }));
+    CHECK(refused([](app::ReplayPart& p) { p.start.clear(); }));
 }
 
 TEST_CASE("replay: a field larger than it can be is damage (found by fuzz_replay)", "[app][replay]") {
@@ -153,7 +204,7 @@ TEST_CASE("replay: a field larger than it can be is damage (found by fuzz_replay
     r.entries[1].data = {'1', ' ', 'x'};  // no job values (#1028)
     CHECK_FALSE(app::parse_replay(app::encode_replay(r, Sha256Digest{})).has_value());
     r = sample_record();
-    r.planet_slots = 1U << 30U;
+    r.tables.planet_slots = 1U << 30U;
     CHECK_FALSE(app::parse_replay(app::encode_replay(r, Sha256Digest{})).has_value());
 }
 
@@ -176,10 +227,10 @@ TEST_CASE("replay: the fields of a recording have a largest size (#942)", "[app]
     r.options.front().assign(257, 'x');
     CHECK_FALSE(reads(r));
     r = sample_record();
-    r.star_slots = static_cast<std::uint32_t>(save::kMaxGameStarSlots);
-    r.planet_slots = 5 * r.star_slots;
+    r.tables.star_slots = static_cast<std::uint32_t>(save::kMaxGameStarSlots);
+    r.tables.planet_slots = 5 * r.tables.star_slots;
     CHECK(reads(r));
-    ++r.star_slots;
+    ++r.tables.star_slots;
     CHECK_FALSE(reads(r));
 }
 
@@ -212,7 +263,7 @@ TEST_CASE("replay: changed recordings are read or refused (#942)", "[app][replay
         }
         if (const auto back = app::parse_replay(bytes)) {
             ++read;
-            REQUIRE(back->record.image_size <= std::uint32_t{4} << 20U);
+            REQUIRE(back->record.tables.image_size <= std::uint32_t{4} << 20U);
             for (const app::ReplayEntry& e : back->record.entries) {
                 if (e.kind == app::ReplayEntry::Kind::order) {
                     (void)sim::parse_command(std::string(e.data.begin(), e.data.end()));

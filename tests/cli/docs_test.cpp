@@ -217,6 +217,24 @@ TEST_CASE("tool save: convert keeps an existing sidecar and tells a script its w
     INFO(imported.err);
     REQUIRE(imported.code == 0);
 
+    // The second value of a supernova is the original's own number, also when it looks like the Remake's mark (#1791).
+    {
+        auto parsed = save::parse_save(importable_save(), "nova.gam");
+        REQUIRE(parsed);
+        constexpr std::size_t kSlot = 0x31FDA + 9 * 24 - save::kTailOffset;
+        parsed->tail[kSlot + 1] = 3;
+        parsed->tail[kSlot + 5] = parsed->tail[kSlot + 7] = 0x05;
+        parsed->tail[kSlot + 6] = parsed->tail[kSlot + 8] = 0x80;
+        const auto nova = save::serialize_save(*parsed, "nova.gam");
+        REQUIRE(nova);
+        write_bytes(dir / "NOVA.GAM", *nova);
+        const std::string to = (dir / "NOVA.omsave").generic_string();
+        REQUIRE(run({"save", "convert", (dir / "NOVA.GAM").generic_string(), to}).code == 0);
+        const auto taken = save::read_remake_save_file(to);
+        REQUIRE(taken);
+        CHECK_FALSE(taken->wide_numbers.has_value());
+    }
+
     // an import the program never saved: exported without a sidecar, and the JSON says so
     const Run plain = run({"--json", "save", "convert", mid, (dir / "A.GAM").generic_string()});
     CHECK(plain.code == 0);
