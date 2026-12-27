@@ -122,7 +122,14 @@ private:
 };
 
 // The page over the studio's picture (the surface holds it already): the monitor picture and the text; `cut_names`: as
-// in draw_ranking.
-void draw_news_page(Surface& surface, const NewsArt& art, std::size_t page, bool cut_names = false);
+// in draw_ranking. `whole_outline`: the outline above the text on every page (Remake); the original draws it on the
+// first page alone, and there it stays (draw_news_rest).
+void draw_news_page(Surface& surface, const NewsArt& art, std::size_t page, bool cut_names = false,
+                    bool whole_outline = true);
+
+// What Classic still shows of the first page while `pages` pages have been drawn: the pixel row above its text. A page
+// whose text begins higher draws over it as far to the right as it reaches (docs/re/turn-reports.md "Look of the
+// pages", #1653).
+void draw_news_rest(Surface& surface, const NewsArt& art, std::size_t pages);
 
 }  // namespace openmoo2::ui
