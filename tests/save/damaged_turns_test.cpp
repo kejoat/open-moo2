@@ -242,8 +242,9 @@ std::vector<Damage> damages(const Game& game, std::size_t each, std::size_t draw
     return out;
 }
 
-// Loads the damaged game as the program does and plays it on. Returns whether it was let in.
-bool load_and_play(const Game& game, const Damage& damage, int turns) {
+// Loads the damaged game as the program does and plays it on. Returns whether it was let in. With `strays` the colonies
+// afterwards that belong to no empire of the game are counted there.
+bool load_and_play(const Game& game, const Damage& damage, int turns, int* strays = nullptr) {
     save::Bytes image = game.image;
     for (const auto& [at, value] : damage.bytes) {
         image[at] = value;
@@ -268,6 +269,10 @@ bool load_and_play(const Game& game, const Damage& damage, int turns) {
             break;  // the program tells the reason, and the game stays as it was
         }
     }
+    for (int c = 0; strays != nullptr && c < state->num_colonies; ++c) {
+        const int owner = state->colonies.i8(c, 0);  // -1: a free record
+        *strays += owner < -1 || owner >= state->num_players ? 1 : 0;
+    }
     if (!save::apply_turn_state(*read, *state, "damaged").has_value()) {
         (void)save::to_game_state(*read, "damaged");
     }
@@ -289,7 +294,10 @@ TEST_CASE("damaged turns: a game with one wrong byte is refused or played on (#1
         // What it once ended at: an empire that gives itself up to number 128.
         constexpr std::size_t kMaster = 0xE72;
         const std::size_t second = game.layout.at(save::kPlayerOffset) + game.layout.player_size();
-        CHECK(load_and_play(game, {.bytes = {{second + kMaster, std::uint8_t{128}}}, .place = "its master"}, 2));
+        int strays = 0;
+        CHECK(
+            load_and_play(game, {.bytes = {{second + kMaster, std::uint8_t{128}}}, .place = "its master"}, 1, &strays));
+        CHECK(strays == 0);
     }
     // And stars that go to empire 13 of 13, the first number behind the last.
     const Game wide = thirteen(0);
@@ -301,7 +309,9 @@ TEST_CASE("damaged turns: a game with one wrong byte is refused or played on (#1
         claims.bytes.emplace_back(wide.layout.star_offset() + s * wide.layout.star_size() + kClaims + 1,
                                   std::uint8_t{13});
     }
-    CHECK(load_and_play(wide, claims, 2));
+    int strays = 0;
+    CHECK(load_and_play(wide, claims, 1, &strays));
+    CHECK(strays == 0);
 }
 
 // The player's own games in the folder OPENMOO2_DAMAGED_GAMES (never part of the repository), without one the made-up
