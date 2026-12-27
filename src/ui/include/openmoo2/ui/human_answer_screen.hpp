@@ -32,6 +32,10 @@ public:
     // Something of the program that lives as long as this screen (who sits at the computer, #596).
     void hold(std::shared_ptr<void> kept) { held_ = std::move(kept); }
     Transition handle(const InputEvent& event) override;
+    // The original's menus have no key.
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
+        return original_letters(key, "", false);
+    }
     // A click counts where and when the button is let go, as in the original.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     Transition tick() override;

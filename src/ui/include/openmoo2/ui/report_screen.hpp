@@ -157,9 +157,7 @@ public:
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kInfoLargest; }
     Transition handle(const InputEvent& event) override;
-    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return key.key == Key::enter ? KeyUse::click : KeyUse::own;
-    }
+    [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override { return original_letters(key, ""); }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;

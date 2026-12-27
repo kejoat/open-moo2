@@ -87,6 +87,13 @@ Rectangles as x, y, width x height.
 | Battle | the map 0,0 640x360 (kind 12, it goes on under the panel's upper edge); AUTO 273,364 (key A), SCAN 337,364 (S), BOARD 273,392 (B), RETREAT 337,392 (R), WAIT 273,420 (W), DONE 337,420 (D), 56x20 each; OPTIONS 298,448 68x19 (O); tabs 114,361 74x14 and 187,361 76x14 (radio buttons); eight weapon rows 120,379 136x11, 11 apart; radar 500,364 121x102 (kind 12), in its place while the missile warning stands one field 505,370 118x95; the portrait 15,379 86x82 (C) shows the current ship on the map; keys T end of the side's turn, Z AUTO without pauses. See "Battle" below |
 | Information | RETURN 535,434 91x30; the five pages at x 21, 164 wide, y 50, 77, 102, 128, 154 (radio buttons) |
 
+**The other keys** (*verified* 2026-12-27, English, #1560: the byte +0x34 of every record of the open screen; a key without a record does nothing, and no record has a
+cursor key, a page key or Tab): colony `<` `>` `C` (hidden, before CHANGE) `L` `A` `B` Escape; box that sends colonists none; build screen `<` `>` `B` `R` `D` `E` Escape;
+choice of the ship to refit `+` `-`, no Escape; information, race report and turn summary Escape, their arrows none; tax rate `0` to `5` Escape; freighters `+` `-` Escape; command summary and research
+Escape; star box and fleet panel Escape beside the keys of the map; GAME menu `S` `L` `N` `Q` `O` Escape, load page `L` `C` Escape and a hidden `D`, save page `S` `C` Escape; battle also a hidden `[`; audience none;
+new technology Escape; new game and race Escape; own race `A` `C` Escape. The colonies list and the races screen have a last field over the whole screen with the space bar: pressed in the colonies list,
+nothing is seen.
+
 ## Boxes
 
 | Box | Fields |

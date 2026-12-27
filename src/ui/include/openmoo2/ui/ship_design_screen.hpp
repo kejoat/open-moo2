@@ -176,8 +176,16 @@ public:
     [[nodiscard]] bool drag_from(render::Point press) const override;  // marking letters of the name
     Transition tick() override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    // The page has L (CLEAR) and B (BUILD); the weapons' box its four filters, A (ACCEPT) and the arrows, that of the
+    // special systems the arrows alone.
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return key.key == Key::enter && !typing_ ? KeyUse::click : KeyUse::own;
+        if (typing_) {
+            return KeyUse::own;
+        }
+        if (!warning_.empty() || !notice_.empty()) {
+            return one_field_key(key);
+        }
+        return original_letters(key, weapon_ ? "bmosa+-" : special_ ? "+-" : box_open() ? "" : "lb");
     }
     void draw(Surface& surface) override;
 

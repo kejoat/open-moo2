@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "held_walk.hpp"
+#include "key_walk.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -1128,5 +1129,28 @@ TEST_CASE("audience scene: only Classic wants the pointer on the star itself in 
             REQUIRE(sent.size() == 1);
         }
         CHECK(sent[0] == "demand 0 2 7 1");
+    }
+}
+
+// Seen in the original (2026-12-27, #1560): letters, the space bar and Escape do nothing, Enter is a click.
+TEST_CASE("audience scene: Classic knows no key but Enter", "[ui][audience][classic]") {
+    using ui::Key;
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        auto made = std::make_unique<ui::AudienceScreen>(view(), art());
+        made->set_escape_leaves(!classic);
+        const auto& state = made->state();
+        openmoo2::test::KeyWalk walk(std::move(made), classic);
+        walk.point({300, 300});
+        walk.letter('x');
+        CHECK(state.cut == !classic);
+        if (classic) {
+            walk.press_quickly(Key::space);
+            walk.press_quickly(Key::escape);
+            CHECK_FALSE(state.cut);
+            walk.press_quickly(Key::enter);
+            CHECK(state.cut);
+            CHECK(walk.stack.size() == 1);
+        }
     }
 }
