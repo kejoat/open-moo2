@@ -33,6 +33,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/replay_record.hpp"
+#include "openmoo2/app/running_rules.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -699,6 +700,40 @@ TEST_CASE("new game: a random number of empires is a game like any other (#705)"
         CHECK(told == (random ? 0 : 2));
         CHECK(secret == (random ? 2 : 0));
         CHECK(marked == (random ? 1 : 0));
+    }
+    fs::remove_all(folder);
+}
+
+// A game begun without any rule has the place for them from its first turn on, not only after a load (#1508).
+TEST_CASE("new game: begun without rules it can get some at once, in the Remake only (#1508)",
+          "[app][rules][running][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const Rules rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    const fs::path folder = test::unique_root("openmoo2-new-without-rules");
+    fs::create_directories(folder);
+    for (const save::SidecarMode mode : {kModern, save::SidecarMode::classic}) {
+        const bool remake = mode == kModern;
+        INFO((remake ? "Remake" : "Classic"));
+        auto g = at_menu(data, rules, folder, mode);
+        app::Session& s = g->session;
+        g->options.seed = 1508U;
+        s.new_game_rule_options.clear();
+        const auto map =
+            app::start_new_game(g->options, s, sim::NewGameSettings{}, app::NewGameChoices{0, "RULER", 0, {}});
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map);
+        CHECK(app::active_rule_options(s).empty());
+        CHECK(s.sidecar.has_value() == remake);
+        const std::vector<std::string> wanted{"fix.ui.spy_points"};
+        const std::string why = app::change_running_rules(s, wanted);
+        INFO(why);
+        CHECK(why.empty() == remake);
+        CHECK(app::rule_option_on(s, wanted.front()) == remake);
     }
     fs::remove_all(folder);
 }
