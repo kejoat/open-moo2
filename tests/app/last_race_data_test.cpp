@@ -123,6 +123,7 @@ TEST_CASE("last custom race: the picture choice offers it with its picks and nam
             Menu game(dir, mode);
             game.session.last_race_file = file;
             to_races(game, 'n');
+            click(game.stack, kCustomButton);  // to the pictures, where the button of the last race would be
             const auto told = game.session.file_notices.take();
             REQUIRE(told);
             CHECK(told->kind == app::FileNotice::Kind::race_damaged);
