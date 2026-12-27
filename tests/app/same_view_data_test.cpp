@@ -2,23 +2,23 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // Data-gated (#1470): what one person must not know about the others is nowhere to be seen, in the Remake and with
 // several people at one computer. Two games that differ only in the secret are looked at with the pointer and clicks
-// all over every screen (same_view.hpp, same_view_places.hpp). Covered: the map with the boxes of the stars and fleets,
-// colonies, planets, fleets, its relocation, leaders, races, reports, the audience and its demands, research, ship
-// design, the five pages of INFO, the search, the notes, the message log and an own colony. Runs when MOO2_LBX_DIR
-// names the data folder and OPENMOO2_HOTSEAT_BATTLE_SAVE the save of seat_table.hpp.
+// all over every screen (same_view.hpp, same_view_places.hpp). The short comparison looks at the places that showed a
+// leak once and runs with every reference suite; the whole one looks at all and is for the slow runs of the suite
+// (docs/tools/reference-suite.md). Runs when MOO2_LBX_DIR names the data folder and OPENMOO2_HOTSEAT_BATTLE_SAVE the
+// save of seat_table.hpp.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
+#include <iostream>
 #include <iterator>
 #include <memory>
-#include <numeric>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/rule_options.hpp"
 #include "same_view_places.hpp"
 #include "secrets.hpp"
 
@@ -29,97 +29,107 @@ using secrets::Secret;
 
 namespace {
 
-// Human 0 looks at both games, every place.
-void compare(const Given& given, const Edit& base, const std::vector<Secret>& changes) {
-    const auto open = [&](const Edit& change) {
-        auto t = given.open(given.made([&](save::SaveFile& g) {
-            base(g);
-            if (change) {
-                change(g);
-            }
-        }));
-        t->sit(0);
-        for (int n = 0; n < 20 && t->shown() != "galaxy-map"; ++n) {
-            same_view::press(*t, ui::Key::escape);
+enum class Rules : std::uint8_t { original, remake };  // those of 1.31, or what the Remake switches on by itself
+
+// Human 0 sits at the computer in the game after `change`.
+std::unique_ptr<Table> open(const Given& given, Rules rules, const Edit& base, const std::vector<Secret>& changes) {
+    auto t = given.open(given.made([&](save::SaveFile& g) {
+        base(g);
+        for (const Secret& secret : changes) {
+            secret.change(g);
         }
-        REQUIRE(t->shown() == "galaxy-map");
-        return t;
-    };
-    auto first = open({});
-    const auto first_game = first->session.save;
-    const auto own = secrets::colonies_of(*first_game, 0);
-    REQUIRE_FALSE(own.empty());
-    const std::vector<Place> all =
-        same_view::places(own.front(), static_cast<std::int16_t>(secrets::unknown_star(*first_game, 0)));
-    std::vector<std::vector<same_view::Seen>> seen;
-    for (const Place& place : all) {
-        const auto start = std::chrono::steady_clock::now();
-        seen.push_back(same_view::look_around(*first, first_game, place));
-        INFO(place.name << ": " << seen.back().size() << " looks, "
-                        << std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() << " s");
-        CHECK(seen.back().size() > 1);  // else it did not open, and nothing would be compared
+    }));
+    REQUIRE(t->session.sidecar.has_value());
+    if (rules == Rules::remake) {
+        t->session.sidecar->options =
+            sim::preset_options(sim::rule_option_registry(), sim::RuleMode::remake, sim::RulePreset::recommended);
+        REQUIRE_FALSE(t->session.sidecar->options.empty());
     }
-    first.reset();
-    // The places at which the game with these changes looks different.
-    const auto told = [&](const std::string& name, const Edit& change, const std::vector<std::size_t>& where) {
-        std::vector<std::size_t> out;
-        auto second = open(change);
-        const auto game = second->session.save;
-        // Every place, in the same order: the clocks of the moving pictures go on from one to the next.
-        for (std::size_t k = 0; k < all.size(); ++k) {
-            const auto now = same_view::look_around(*second, game, all[k]);
-            if (std::ranges::find(where, k) == where.end()) {
-                continue;
-            }
-            const std::string found = same_view::differences(seen[k], now);
-            INFO("secret: " << name << ", place: " << all[k].name << ", " << found);
-            CHECK(found.empty());
-            if (!found.empty()) {
-                out.push_back(k);
-            }
-        }
-        return out;
-    };
-    std::vector<std::size_t> everywhere(all.size());
-    std::iota(everywhere.begin(), everywhere.end(), std::size_t{0});
-    // All secrets at once, but for those with spared places; only what is told then is looked for one by one.
-    std::vector<Secret> together;
     for (const Secret& secret : changes) {
-        if (secret.spared.empty()) {
-            together.push_back(secret);
+        std::ranges::move(secrets::journal_of(secret, *t->session.save), std::back_inserter(t->session.journal));
+    }
+    t->sit(0);
+    for (int n = 0; n < 20 && t->shown() != "galaxy-map"; ++n) {
+        same_view::press(*t, ui::Key::escape);
+    }
+    REQUIRE(t->shown() == "galaxy-map");
+    return t;
+}
+
+// Human 0 looks at both games. Every place gets a program of its own, so nothing of one is left at the next.
+void compare(Rules rules, const Edit& base, const std::vector<Secret>& changes, bool all_places) {
+    const Given given;
+    const auto look = [&](const Place& place, const std::vector<Secret>& with) {
+        auto t = open(given, rules, base, with);
+        const auto game = t->session.save;
+        return same_view::look_around(*t, game, place);
+    };
+    std::vector<Place> places;
+    {
+        const auto first = open(given, rules, base, {});
+        const auto own = secrets::colonies_of(*first->session.save, 0);
+        REQUIRE_FALSE(own.empty());
+        const auto unknown = static_cast<std::int16_t>(secrets::unknown_star(*first->session.save, 0));
+        places = same_view::places(own.front(), unknown);
+    }
+    std::erase_if(places, [all_places](const Place& p) { return !all_places && !p.in_short; });
+    REQUIRE_FALSE(places.empty());
+    for (const Place& place : places) {
+        std::vector<Secret> kept;
+        std::ranges::copy_if(changes, std::back_inserter(kept), [&place](const Secret& s) {
+            return std::ranges::find(s.spared, place.name) == s.spared.end();
+        });
+        const auto plain = look(place, {});
+        INFO(place.name);
+        CHECK(plain.size() > 1);  // else it did not open, and nothing would be compared
+        const std::string found = same_view::differences(plain, look(place, kept));
+        if (found.empty()) {
             continue;
         }
-        std::vector<std::size_t> where;
-        std::ranges::copy_if(everywhere, std::back_inserter(where), [&](std::size_t k) {
-            return std::ranges::find(secret.spared, all[k].name) == secret.spared.end();
-        });
-        (void)told(secret.name, secret.change, where);
-    }
-    const auto places_told = told(
-        "all together",
-        [&together](save::SaveFile& g) {
-            for (const Secret& secret : together) {
-                secret.change(g);
+        // Which of them it is. Told at once, too: a run that is stopped for its time has no report
+        // (reference_suite.py).
+        std::string which;
+        for (const Secret& secret : kept) {
+            if (!same_view::differences(plain, look(place, {secret})).empty()) {
+                which += (which.empty() ? "" : ", ") + secret.name;
             }
-        },
-        everywhere);
-    if (!places_told.empty()) {
-        (void)told("nothing (the comparison itself)", {}, places_told);
-        for (const Secret& secret : together) {
-            (void)told(secret.name, secret.change, places_told);
         }
+        const std::string told =
+            "place: " + place.name + ", secret: " + (which.empty() ? "only together" : which) + ", " + found;
+        std::cerr << told << std::endl;
+        FAIL_CHECK(told);
     }
+}
+
+// The secrets with the program's rule tables, which the orders need.
+std::vector<Secret> of_the_others() {
+    auto read = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(read.has_value());
+    return secrets::of_the_others(std::make_shared<const content::GameRules>(std::move(*read)));
 }
 
 }  // namespace
 
-TEST_CASE("same view: nothing a person sees tells the orders and secrets of the others", "[app][hotseat][data]") {
-    const Given given;
-    compare(given, secrets::prepare, secrets::of_the_others(given.rules));
+TEST_CASE("same view in short: the places that told a secret once tell none", "[app][hotseat][data]") {
+    compare(Rules::original, secrets::prepare, of_the_others(), false);
 }
 
-TEST_CASE("same view: a monster the player does not see is not told, also to who knows the galaxy",
+TEST_CASE("same view in short: a monster the player does not see is not told with the rules of 1.31",
           "[app][hotseat][data]") {
-    const Given given;
-    compare(given, secrets::prepare_for_one_who_knows, secrets::of_monsters());
+    compare(Rules::original, secrets::prepare_for_one_who_knows, secrets::of_monsters(), false);
+}
+
+TEST_CASE("same view everywhere: nothing a person sees tells the orders and secrets of the others",
+          "[.slow][hotseat][data]") {
+    compare(Rules::original, secrets::prepare, of_the_others(), true);
+}
+
+TEST_CASE("same view everywhere: the same with the rules the Remake switches on", "[.slow][hotseat][data]") {
+    compare(Rules::remake, secrets::prepare, of_the_others(), true);
+}
+
+// With fix.ui.unseen_guard, which the Remake switches on, who knows the galaxy is told of the guard on purpose.
+TEST_CASE("same view everywhere: a monster the player does not see is not told with the rules of 1.31",
+          "[.slow][hotseat][data]") {
+    compare(Rules::original, secrets::prepare_for_one_who_knows, secrets::of_monsters(), true);
 }

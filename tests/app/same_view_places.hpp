@@ -7,6 +7,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -55,6 +56,21 @@ inline bool open_talk(seat_test::Table& t) {
     return open;
 }
 
+// The fleets screen with every ship of an own fleet marked: each star is a goal now.
+inline bool open_marked(seat_test::Table& t) {
+    if (!show(t, app::open_fleets_screen(t.session))) {
+        return false;
+    }
+    const auto* fleets = dynamic_cast<const ui::FleetsScreen*>(t.stack.top());
+    for (int n = 0; n < 20 && fleets != nullptr && fleets->selected_slots().empty(); ++n) {
+        press(t, ui::Key::character, 'a');
+        if (fleets->selected_slots().empty()) {
+            press(t, ui::Key::character, '.');
+        }
+    }
+    return fleets != nullptr && !fleets->selected_slots().empty();
+}
+
 // RELOCATE on the fleets screen and a click on an own star: every star is a goal now.
 inline bool open_relocation(seat_test::Table& t) {
     if (!show(t, app::open_fleets_screen(t.session))) {
@@ -96,7 +112,10 @@ inline std::vector<Place> places(std::uint16_t own_colony, std::int16_t unknown)
     out.push_back(screen("colonies", [](app::Session& s) { return app::open_colonies_list(s); }));
     out.push_back(screen("planets", [](app::Session& s) { return app::open_planets_list(s); }));
     out.push_back(screen("fleets", [](app::Session& s) { return app::open_fleets_screen(s); }));
-    out.push_back({.name = "relocation", .open = open_relocation, .click = 10, .clicked = {15, 52, 305, 182}});
+    constexpr render::Rect kMap{15, 52, 305, 182};
+    out.push_back(
+        {.name = "fleets, all ships marked", .open = open_marked, .click = 10, .clicked = kMap, .in_short = true});
+    out.push_back({.name = "relocation", .open = open_relocation, .click = 10, .clicked = kMap, .in_short = true});
     out.push_back(screen("leaders", [](app::Session& s) { return app::open_leaders_screen(s); }));
     out.push_back(screen("leaders, a star looked at before",
                          [unknown](app::Session& s) { return app::open_leaders_screen(s, unknown); }));
@@ -130,6 +149,11 @@ inline std::vector<Place> places(std::uint16_t own_colony, std::int16_t unknown)
                    .open = [](seat_test::Table& t) { return follow(t, app::open_notes(t.session, map_of(t))); }});
     out.push_back({.name = "message log",
                    .open = [](seat_test::Table& t) { return follow(t, app::open_message_log(t.session, map_of(t))); }});
+    for (Place& place : out) {
+        for (const std::string_view leaked : {"leaders, a star looked at before", "report", "audience, demand"}) {
+            place.in_short = place.in_short || place.name == leaked;
+        }
+    }
     return out;
 }
 

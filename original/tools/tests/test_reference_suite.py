@@ -134,6 +134,33 @@ class Counts(unittest.TestCase):
                     self.assertEqual(S.main(call), code)
                 self.assertIn(words, out.getvalue())
 
+    def test_slow_runs_only_when_asked_for(self):
+        table = {"runs": [{"id": "one", "tests": ["a*"]}, {"id": "two", "tests": ["b*"], "slow": True}], "excluded": {}, "allowed_skips": []}
+        ran = []
+
+        def passed(run, *_):
+            ran.append(run["id"])
+            return S.RunResult(run["id"], tests=[S.TestResult("t", "passed", "", run["id"])])
+        call = ["--build-dir", str(self.refs), "--refs", str(self.refs), "--game", str(self.refs)]
+        with mock.patch.multiple(S, load_table=lambda: table, run_one=passed, MAIN=self.refs.parent, find_test_program=lambda d: d,
+                                 load_counts=dict):
+            for more, want, code in (([], ["one"], S.EXIT_OK), (["--slow"], ["one", "two"], S.EXIT_OK), (["--only", "two"], [], S.EXIT_SETUP),
+                                     (["--slow", "--only", "two"], ["two"], S.EXIT_OK)):
+                ran.clear()
+                said = io.StringIO()
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(said):
+                    self.assertEqual(S.main(call + more), code, said.getvalue())
+                self.assertEqual(sorted(ran), want)
+                self.assertEqual("two" in said.getvalue(), "--slow" not in more)
+
+    def test_a_run_stopped_for_its_time_shows_what_it_said(self):
+        late = S.subprocess.TimeoutExpired("x", 7, stderr=b"place: report, secret: spies\n")
+        with mock.patch.object(S.subprocess, "run", side_effect=late) as run:
+            result = S.run_one({"id": "r", "tests": ["a*"], "timeout": 7}, self.refs, self.refs, self.refs, self.refs, 1500)
+        self.assertEqual(run.call_args.kwargs["timeout"], 7)
+        self.assertIn("timeout after 7 s", result.problem)
+        self.assertIn("place: report, secret: spies", result.problem)
+
 
 class Helpers(unittest.TestCase):
     def test_filter_escapes_names_and_keeps_tags(self):
