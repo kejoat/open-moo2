@@ -108,6 +108,8 @@
 {"theme": "comfort", "issues": [1690, 1691], "en": "Go back and forth between the rules and the galaxy window, and open the galaxy window from the settings", "de": "Zwischen dem Fenster der Regeln und dem der Galaxie hin- und herwechseln, und die Galaxie aus den Einstellungen öffnen"},
 {"theme": "rules", "issues": [1692], "en": "If you like: every race gets all technologies of a research field, one after the other", "de": "Auf Wunsch: Jedes Volk bekommt nach und nach alle Technologien eines Forschungsfelds"},
 {"theme": "empires", "issues": [1693, 1694, 1695, 1696, 1697, 1698], "en": "The galaxy in finer steps: stars, planets, special finds and monsters from very few to many, and the shape in one row", "de": "Die Galaxie in feineren Stufen: Sterne, Planeten, besondere Funde und Monster von sehr wenig bis viel, und die Form in einer Zeile"},
-{"theme": "rules", "issues": [1699], "en": "If you like: choose how much distance lowers the chance to hit, in five steps", "de": "Auf Wunsch: in fünf Stufen wählen, wie stark die Entfernung die Trefferchance senkt"}
+{"theme": "rules", "issues": [1699], "en": "If you like: choose how much distance lowers the chance to hit, in five steps", "de": "Auf Wunsch: in fünf Stufen wählen, wie stark die Entfernung die Trefferchance senkt"},
+{"theme": "mods", "issues": [1682], "en": "German race choice: softer letters and shorter words on the buttons", "de": "Deutsche Wahl des Volkes: weichere Schrift und kürzere Wörter auf den Knöpfen"},
+{"theme": "empires", "issues": [1683], "en": "Wide galaxies: the stars reach nearer to the top and bottom edge", "de": "Breite Galaxien: Die Sterne reichen näher an den oberen und unteren Rand"}
 ]
 }
