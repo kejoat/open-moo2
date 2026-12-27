@@ -470,13 +470,15 @@ struct Session {
     DataLanguage data_language = DataLanguage::automatic;  // the player's choice for the texts of the data (#1565)
     std::optional<std::vector<std::string>> last_rules_classic{};
     std::optional<std::vector<std::string>> last_rules_remake{};
-    int moved_settings = 0;  // the player's ComfortSettings::moved_settings (moved_settings.hpp)
+    OwnRuleSets own_rules{};  // of the Rules window of the Remake (#1686, #1687)
+    int moved_settings = 0;   // the player's ComfortSettings::moved_settings (moved_settings.hpp)
     // Only while a recorded turn from before #939 is played: its news were drawn only when they were shown.
     bool news_drawn_as_shown = false;
     // One turn has a message of its own when the computer's date is 1 April, as in the original (#941). Not set: the
     // date is asked. A replay and the tests say no, so that a turn does not depend on the day it is calculated on.
     std::optional<bool> first_of_april{};
     std::function<void(bool classic, const std::vector<std::string>&)> remember_rules{};
+    std::function<void(const OwnRuleSets&)> remember_own_rules{};  // the same for own_rules
     // The command journal of the game (docs/design/commands.md): "<stardate x 10> <command text>" per applied command,
     // continued from the loaded sidecar and written into every sidecar of this session.
     std::vector<std::string> journal{};
@@ -739,6 +741,8 @@ void apply_settings(Session& session, const ComfortSettings& effective);
 [[nodiscard]] std::vector<std::string> remembered_rules(const Session& session, sim::RuleMode mode);
 // The same with the recommended ones that an own choice does not know yet (#1027).
 [[nodiscard]] sim::RememberedRules remembered_choice(const Session& session, sim::RuleMode mode);
+// Keeps the player's own sets of an accepted Rules window, for RulesScreen::offer_own_sets.
+[[nodiscard]] std::function<void(const OwnRuleSets&)> keep_own_rules(Session& session);
 
 // Loader of video clips from the data folder: reads the file `NAME.LBX` (any letter case) whole and opens it as a clip
 // that plays its sound into `sink`. A clip that is not there or not a supported Smacker file is an error naming it.

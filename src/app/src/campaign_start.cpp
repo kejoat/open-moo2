@@ -352,6 +352,7 @@ private:
                 screen->offer_galaxy_settings();
                 screen->follow_dimensions(dimensions_of(session_));
             }
+            screen->offer_own_sets(session_.own_rules, false, keep_own_rules(session_));
         }
         return std::unique_ptr<ui::Screen>{std::move(screen)};
     }
