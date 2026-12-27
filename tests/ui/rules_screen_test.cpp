@@ -426,6 +426,15 @@ TEST_CASE("rules screen: a window that nobody tells follows another language, to
     CHECK(galaxy->language() == Language::english);
 }
 
+TEST_CASE("rules screen: the mods of the new game are named at the left (#1671)", "[ui][rules]") {
+    Fixture f(RuleMode::remake, {"fix.area.b"});
+    CHECK(f.screen->side_notes().empty());
+    f.screen->set_mods("Busy Yards 1.0.0");
+    CHECK(f.screen->side_notes() == std::vector<std::string>{"Mods: Busy Yards 1.0.0"});
+    f.screen->set_mods(std::string(500, 'x'));
+    CHECK(f.screen->side_notes().front().size() < 100);
+}
+
 TEST_CASE("rules screen: a line tells what is new since the player's own choice until it is on (#1027)",
           "[ui][rules]") {
     Fixture f(RuleMode::remake, {"fix.area.b"});
