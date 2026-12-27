@@ -57,7 +57,7 @@ struct Run {
 // Where the result of the map leads: the station of the first link that fits; empty = the player tries again. A link
 // without "on" fits every result but a defeat.
 [[nodiscard]] std::string next_station(const Station& station, std::string_view result);
-// The points and the medal of a map that ended after `turns` turns.
+// The points and the medal of a map that ended after `turns` turns. Without a victory only the points of its goals.
 [[nodiscard]] MapResult judge_map(const Run& run, const Station& station, const sim::Mission& mission,
                                   const sim::MissionState& state, std::int64_t turns);
 // The run after the map: at the next station with the variables as they are now, or at the same map with one attempt

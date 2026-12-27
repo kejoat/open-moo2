@@ -407,8 +407,10 @@ std::vector<CampaignBox> result_boxes(const Session& session, const CampaignGame
         const std::string medal = result.medal == campaign::Medal::gold     ? say("gold", "Gold")
                                   : result.medal == campaign::Medal::silver ? say("silver", "Silber")
                                                                             : say("bronze", "Bronze");
-        text +=
-            std::format("\n{}: {}\n{}: {}", say("Medal", "Medaille"), medal, say("Points", "Punkte"), result.points);
+        if (result.medal != campaign::Medal::none) {
+            text += std::format("\n{}: {}", say("Medal", "Medaille"), medal);
+        }
+        text += std::format("\n{}: {}", say("Points", "Punkte"), result.points);
     }
     const std::string title = result.result == sim::kMissionWon    ? say("Victory", "Sieg")
                               : result.result == sim::kMissionLost ? say("Defeat", "Niederlage")
