@@ -717,6 +717,7 @@ void Comforts::take_back_order() {
 
 // The build screen of the next idle colony.
 void Comforts::jump_to_colony() {
+    look_who_plays();
     if (!session_.save || !session_.rules) {
         return;
     }
@@ -741,6 +742,7 @@ void Comforts::jump_to_colony() {
 
 // The panel of the next fleet in orbit.
 void Comforts::jump_to_fleet() {
+    look_who_plays();
     auto* map = dynamic_cast<ui::GalaxyMapScreen*>(back_to_map());
     if (map == nullptr) {
         return;
@@ -847,12 +849,19 @@ void Comforts::show_tip() {
     }
 }
 
-void Comforts::tick() {
+void Comforts::look_who_plays() {
     const std::optional<std::uint16_t> here = human_at_computer(session_);
-    if (std::exchange(seat_, here) != here) {  // another human at the same computer, or nobody
+    const bool other_human = std::exchange(seat_, here) != here;  // at the same computer, or nobody
+    const bool other_game = game_ != session_.own_files;
+    game_ = session_.own_files;
+    if (other_human || other_game) {
         last_colony_.reset();
         last_fleet_star_.reset();
     }
+}
+
+void Comforts::tick() {
+    look_who_plays();
     refresh_star_marks();
     show_run_note();
     ++since_input_;
@@ -870,9 +879,7 @@ void Comforts::tick() {
             message("quick load failed", map.error(), map.error());  // the player's language already
             return;
         }
-        last_colony_.reset();
         OPENMOO2_LOG_INFO("app", "quick load of {} done", log::path_str(path));
-        last_fleet_star_.reset();
         stack_.reset(std::move(*map));
         message("game loaded", "Game loaded", "Spiel geladen");
     }
