@@ -1,6 +1,6 @@
 # Parity testing: how the remake is compared with the original
 
-Every rule the remake ports is checked against the running original, in four ways. All three need the player's own data
+Every rule the remake ports is checked against the running original, in four ways. All four need the player's own data
 and reference cases made from it, so the tests are **data-gated** (tag `[data]`): without the environment variables they
 skip themselves, and no CI machine has the data. The owner's PC runs them all with
 [`original/tools/reference_suite.py`](../tools/reference-suite.md) before every merge to `main` (issue #230).
