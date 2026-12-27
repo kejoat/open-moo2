@@ -8,7 +8,9 @@
 #include <format>
 #include <iterator>
 #include <memory>
+#include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "game_inputs.hpp"
@@ -28,6 +30,7 @@
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/fleet_orders.hpp"
 #include "openmoo2/sim/score_view.hpp"
@@ -227,6 +230,28 @@ bool first_look_open(const save::SaveFile& game, std::uint16_t empire) {
 // Whether the game is a hot seat.
 bool hotseat_game(const Session& session) {
     return session.save && save::game_mode(*session.save) == save::GameMode::hotseat;
+}
+
+// See hotseat.hpp. The orders of this turn are the last lines of the journal, each begins with its stardate.
+std::uint8_t spies_before_orders(const Session& session, std::size_t empire, std::uint8_t now) {
+    if (session.game_mode != save::SidecarMode::modern || !hotseat_game(session) || empire == session.viewer) {
+        return now;
+    }
+    const std::string today = std::format("{} ", session.save->header.stardate_x10);
+    int spies = now;
+    for (auto line = session.journal.rbegin(); line != session.journal.rend() && line->starts_with(today); ++line) {
+        const auto command = sim::parse_command(std::string_view{*line}.substr(today.size()));
+        const auto* sent = command ? std::get_if<sim::SendSpies>(&command->order) : nullptr;
+        if (sent == nullptr || command->player != empire) {
+            continue;
+        }
+        if (sent->to == session.viewer) {
+            spies -= sent->count;
+        } else if (sent->from == session.viewer) {
+            spies += sent->count;
+        }
+    }
+    return static_cast<std::uint8_t>(std::clamp(spies, 0, sim::kMostSpies));
 }
 
 // The other human answers now; the last screen that says so gives the computer back.
