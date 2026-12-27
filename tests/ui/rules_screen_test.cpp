@@ -7,13 +7,16 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
+#include "openmoo2/ui/guide_places.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
+#include "openmoo2/ui/tutorial_layer.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -240,7 +243,7 @@ TEST_CASE("rules screen: the scroll bar belongs to the list and toggles nothing"
     f.screen->handle(mouse(ui::InputEvent::Type::mouse_up, {track.x + 5, track.y}));
     CHECK_FALSE(s.dragging());
     CHECK(f.screen->state().enabled.empty());
-    CHECK(render::intersect(ui::rules_line_rect(3), ui::rules_scroll_rect(480, RuleMode::classic)).empty());
+    CHECK(render::intersect(ui::rules_line_rect(3), ui::rules_scroll_rect({640, 480}, RuleMode::classic)).empty());
 }
 
 TEST_CASE("rules screen: headings group the options and take no click", "[ui][rules]") {
@@ -337,31 +340,31 @@ TEST_CASE("rules screen: more rows show more lines, the buttons stay on the lowe
         CAPTURE(rows);
         const auto visible = static_cast<std::size_t>(lines);
         ui::ScreenStack stack;
-        stack.set_canvas({960, rows});
+        const render::Size canvas{800, rows};
+        stack.set_canvas(canvas);
         auto owned =
             std::make_unique<ui::RulesScreen>(nullptr, registry, RuleMode::remake, std::vector<std::string>{},
                                               [](const std::vector<std::string>&) { return ui::Transition::quit(); });
         const ui::RulesScreen& screen = *owned;
         stack.push(std::move(owned));
-        REQUIRE(stack.picture_size() == render::Size{960, rows});
+        REQUIRE(stack.picture_size() == canvas);
         CHECK(screen.scroller().visible() == visible);
         CHECK(screen.scroller().scrolls() == (visible < 41));
         // The list, its bar and the line below them do not overlap.
-        const render::Rect last = ui::rules_line_rect(visible - 1);
+        const render::Rect last = ui::rules_line_rect(visible - 1, canvas);
         CHECK(last.y + last.h < ui::rules_bottom_line_y(rows));
-        const render::Rect bar = ui::rules_scroll_rect(rows, RuleMode::remake);
+        const render::Rect bar = ui::rules_scroll_rect(canvas, RuleMode::remake);
         CHECK(bar.y + bar.h <= last.y + last.h);
         CHECK(ui::rules_bottom_line_y(rows) + 14 <= 433 + rows - 480);
         const auto press = [&](render::Rect r) {
             ui::InputEvent e = click(r);
-            e.pos.x += 160;
             stack.handle(e);
             e.type = ui::InputEvent::Type::mouse_up;
             stack.handle(e);
         };
         const ui::RulesLine* line = screen.line_at(std::min<std::size_t>(visible, 41) - 1);
         REQUIRE(line != nullptr);
-        press(ui::rules_line_rect(std::min<std::size_t>(visible, 41) - 1));
+        press(ui::rules_line_rect(std::min<std::size_t>(visible, 41) - 1, canvas));
         CHECK(screen.state().enabled == std::vector<std::string>{ids[line->row]});
         // A page goes on by the lines shown less one; the end shows the last line.
         stack.handle(key(ui::Key::page_down));
@@ -369,10 +372,10 @@ TEST_CASE("rules screen: more rows show more lines, the buttons stay on the lowe
         stack.handle(key(ui::Key::end));
         CHECK(screen.scroller().first() == (visible < 41 ? 41 - visible : 0));
         // A smaller window keeps the list in range.
-        stack.set_canvas({960, 1080});
+        stack.set_canvas({800, 1080});
         CHECK(screen.scroller().first() == 0);
-        stack.set_canvas({960, rows});
-        press(ui::rules_button_rect(1, rows));
+        stack.set_canvas(canvas);
+        press(ui::rules_button_rect(1, canvas));
         CHECK(stack.finished());
     }
 }
@@ -511,4 +514,278 @@ TEST_CASE("rules screen: after a page of scrolling Space switches an option in s
     f.screen->handle(mouse(ui::InputEvent::Type::mouse_up, {track.x + 5, track.y}));
     REQUIRE(f.screen->scroller().first() == 0);
     CHECK(f.screen->state().cursor == f.screen->line_at(ui::kRulesLinesVisible - 1)->row);
+}
+
+TEST_CASE("rules screen: the Remake uses the whole width, in two columns where both have room (#1448)",
+          "[ui][rules][wide]") {
+    // The real rules: many groups, so headings stand everywhere.
+    const auto registry = rule_option_registry();
+    constexpr std::int32_t kEdge = 48;  // from the frame's edge to the scroll bar
+    for (const auto& [canvas, columns] : {std::pair{render::Size{640, 480}, 1U},
+                                          {render::Size{800, 600}, 1U},
+                                          {render::Size{940, 540}, 1U},
+                                          {render::Size{942, 540}, 2U},
+                                          {render::Size{960, 540}, 2U},
+                                          {render::Size{1260, 540}, 2U},
+                                          {render::Size{1280, 720}, 2U}}) {
+        CAPTURE(canvas.w, canvas.h);
+        ui::ScreenStack stack;
+        stack.set_canvas(canvas);
+        auto owned =
+            std::make_unique<ui::RulesScreen>(nullptr, registry, RuleMode::remake, std::vector<std::string>{}, nullptr);
+        ui::RulesScreen& screen = *owned;
+        stack.push(std::move(owned));
+        REQUIRE(screen.frame_size() == canvas);
+        const std::size_t half = ui::rules_lines_visible(canvas.h, RuleMode::remake);
+        const std::size_t visible = screen.scroller().visible();
+        REQUIRE(ui::rules_list_columns(canvas.w) == columns);
+        REQUIRE(visible == columns * half);
+        // The places: the presets at the left edge, the bar at the right one, the list between them.
+        const render::Rect bar = screen.scroller().bar();
+        CHECK(bar.x + bar.w == canvas.w - kEdge);
+        const render::Rect preset = ui::rules_preset_rect(0, RuleMode::remake, canvas.w);
+        CHECK(preset.x == (canvas.w == 640 ? 58 : 48));
+        const render::Rect first = ui::rules_line_rect(0, canvas);
+        const render::Rect last = ui::rules_line_rect(visible - 1, canvas);
+        CHECK(preset.x + preset.w < first.x);
+        CHECK(last.x + last.w <= bar.x);
+        CHECK(last.y + last.h < ui::rules_bottom_line_y(canvas.h));
+        CHECK(screen.button_places().at(0) == ui::rules_button_rect(0, canvas));
+        CHECK(screen.button_places().at(1).x + 640 == 484 + canvas.w);
+        CHECK(screen.button_places().at(2).x * 2 + screen.button_places().at(2).w == canvas.w);
+        if (columns == 2) {
+            CHECK(ui::rules_line_rect(half, canvas).y == first.y);
+            CHECK(ui::rules_line_rect(half, canvas).x >= first.x + first.w);
+        }
+        // Down goes through every rule, each is seen when it is marked; a click there finds the same one.
+        const auto place_of = [&](std::size_t row) {
+            std::optional<std::size_t> at;
+            for (std::size_t v = 0; v < visible; ++v) {
+                if (const ui::RulesLine* line = screen.line_at(v);
+                    line != nullptr && !line->heading && line->row == row) {
+                    at = v;
+                }
+            }
+            return at;
+        };
+        const auto no_heading_alone = [&] {
+            const ui::RulesLine* const end = columns == 2 ? screen.line_at(half - 1) : nullptr;
+            return end == nullptr || !end->heading;
+        };
+        const std::size_t rules = screen.page_rows().size();
+        for (std::size_t row = 0; row < rules; ++row) {
+            CAPTURE(row);
+            stack.handle(key(ui::Key::down));
+            REQUIRE(screen.state().cursor == row);
+            const auto at = place_of(row);
+            REQUIRE(at);
+            CHECK(no_heading_alone());
+            const std::string before = screen.bottom_line();
+            ui::InputEvent over = click(ui::rules_line_rect(*at, canvas));
+            over.type = ui::InputEvent::Type::mouse_move;
+            stack.handle(over);
+            CHECK(screen.state().cursor == row);
+            CHECK(screen.bottom_line() == before);
+        }
+        for (std::size_t row = rules; row-- > 0;) {
+            CAPTURE(row);
+            REQUIRE(screen.state().cursor == row);
+            CHECK(place_of(row));
+            stack.handle(key(ui::Key::up));
+        }
+        // By pages no line is passed over, down and up.
+        std::vector<bool> seen(rules);
+        const auto look = [&] {
+            for (std::size_t row = 0; row < rules; ++row) {
+                seen[row] = seen[row] || place_of(row).has_value();
+            }
+            CHECK(no_heading_alone());
+            CHECK(place_of(*screen.state().cursor));
+        };
+        const auto by_pages = [&](ui::Key page) {
+            seen.assign(rules, false);
+            look();
+            for (std::size_t n = 0; n < rules; ++n) {
+                stack.handle(key(page));
+                look();
+            }
+            CHECK(std::ranges::count(seen, false) == 0);
+        };
+        by_pages(ui::Key::page_down);
+        by_pages(ui::Key::page_up);
+        stack.handle(key(ui::Key::end));
+        CHECK(place_of(rules - 1));
+        // The end is the end of the bar, too; a last place is empty only where a heading has moved.
+        const std::size_t bottom = screen.scroller().first();
+        ui::InputEvent notch;
+        notch.type = ui::InputEvent::Type::mouse_wheel;
+        notch.pos = {first.x + 9, first.y + 9};
+        notch.wheel = -1;
+        stack.handle(notch);
+        CHECK(screen.scroller().first() == bottom);
+        if (screen.line_at(visible - 1) == nullptr) {
+            const render::Rect up = screen.scroller().arrow(0);
+            stack.handle(click(up));
+            stack.handle(release(up));
+            CHECK(screen.scroller().first() + 1 == bottom);
+            CHECK_FALSE(place_of(rules - 1));
+        }
+        // The wheel: line by line, whatever place a heading takes.
+        for (std::size_t n = 0; n < rules; ++n) {
+            ui::InputEvent wheel;
+            wheel.type = ui::InputEvent::Type::mouse_wheel;
+            wheel.pos = {first.x + 9, first.y + 9};
+            wheel.wheel = 1;
+            stack.handle(wheel);
+            CHECK(no_heading_alone());
+        }
+        CHECK(place_of(0));
+    }
+}
+
+TEST_CASE("rules screen: Left and Right go to the other column (#1448)", "[ui][rules][wide]") {
+    const render::Size canvas{960, 540};
+    ui::ScreenStack stack;
+    stack.set_canvas(canvas);
+    auto owned = std::make_unique<ui::RulesScreen>(nullptr, rule_option_registry(), RuleMode::remake,
+                                                   std::vector<std::string>{}, nullptr);
+    const ui::RulesScreen& screen = *owned;
+    stack.push(std::move(owned));
+    stack.handle(key(ui::Key::right));
+    CHECK_FALSE(screen.state().cursor);  // nothing is marked
+    const std::size_t half = ui::rules_lines_visible(canvas.h, RuleMode::remake);
+    std::size_t line = 0;
+    for (std::size_t n = 0; n < 5; ++n) {
+        stack.handle(key(ui::Key::down));
+    }
+    while (screen.line_at(line)->heading || screen.line_at(line)->row != screen.state().cursor) {
+        ++line;
+    }
+    const auto marked = screen.state().cursor;
+    stack.handle(key(ui::Key::right));
+    const ui::RulesLine* const beside = screen.line_at(half + line);
+    REQUIRE(beside != nullptr);
+    CHECK(screen.state().cursor > marked);
+    CHECK((beside->heading || screen.state().cursor == beside->row));
+    const auto there = screen.state().cursor;
+    stack.handle(key(ui::Key::right));
+    CHECK(screen.state().cursor == there);  // there is no third one
+    stack.handle(key(ui::Key::left));
+    CHECK(*screen.state().cursor + 1 >= *marked);
+    CHECK(screen.state().cursor < there);
+    // One column: the keys do nothing.
+    stack.set_canvas({800, 600});
+    const auto now = screen.state().cursor;
+    stack.handle(key(ui::Key::right));
+    CHECK(screen.state().cursor == now);
+}
+
+TEST_CASE("rules screen: Classic keeps its 640 columns in a wide window (#1448)", "[ui][rules][wide][classic]") {
+    ui::ScreenStack stack;
+    stack.set_canvas({1280, 720});
+    auto owned = std::make_unique<ui::RulesScreen>(nullptr, rule_option_registry(), RuleMode::classic,
+                                                   std::vector<std::string>{}, nullptr);
+    const ui::RulesScreen& screen = *owned;
+    stack.push(std::move(owned));
+    CHECK_FALSE(screen.wide());
+    CHECK(screen.sides() != nullptr);
+    CHECK(screen.frame_size().w == 640);
+    CHECK(screen.scroller().bar() == ui::rules_scroll_rect({640, 720}, RuleMode::classic));
+    CHECK(screen.button_places().at(1) == ui::rules_button_rect(1, {640, 720}));
+}
+
+TEST_CASE("rules screen: two columns that hold every line need no bar, but a heading that moves takes a place (#1448)",
+          "[ui][rules][wide]") {
+    const render::Size canvas{960, 540};
+    const std::size_t half = ui::rules_lines_visible(canvas.h, RuleMode::remake);
+    // As many lines as places, with a heading on top; the second one at the end of the first column, or elsewhere.
+    for (const bool at_the_end : {false, true}) {
+        CAPTURE(at_the_end);
+        const std::size_t before = at_the_end ? half - 2 : half - 6;
+        std::vector<std::string> ids;
+        for (std::size_t n = 0; n < 2 * half - 2; ++n) {
+            ids.push_back((n < before ? "fix.galaxy.n" : "fix.ui.n") + std::to_string(100 + n));
+        }
+        std::vector<RuleOptionDef> registry;
+        for (const std::string& id : ids) {
+            registry.push_back({id, RuleOptionKind::fix, true, true, "N", "N-de", "help", "Hilfe"});
+        }
+        ui::ScreenStack stack;
+        stack.set_canvas(canvas);
+        auto owned =
+            std::make_unique<ui::RulesScreen>(nullptr, registry, RuleMode::remake, std::vector<std::string>{}, nullptr);
+        const ui::RulesScreen& screen = *owned;
+        stack.push(std::move(owned));
+        CHECK(screen.scroller().scrolls() == at_the_end);
+        CHECK((screen.line_at(half - 1) == nullptr) == at_the_end);
+        stack.handle(key(ui::Key::end));
+        bool last = false;
+        for (std::size_t v = 0; v < 2 * half; ++v) {
+            const ui::RulesLine* const line = screen.line_at(v);
+            last = last || (line != nullptr && !line->heading && line->row + 1 == ids.size());
+        }
+        CHECK(last);
+    }
+}
+
+TEST_CASE("rules screen: the marked rule stays in sight when the window gets smaller (#1448)", "[ui][rules][wide]") {
+    ui::ScreenStack stack;
+    stack.set_canvas({960, 540});
+    auto owned = std::make_unique<ui::RulesScreen>(nullptr, rule_option_registry(), RuleMode::remake,
+                                                   std::vector<std::string>{}, nullptr);
+    const ui::RulesScreen& screen = *owned;
+    stack.push(std::move(owned));
+    for (int n = 0; n < 40; ++n) {
+        stack.handle(key(ui::Key::down));
+    }
+    const auto marked = screen.state().cursor;
+    REQUIRE(screen.scroller().first() == 0);  // in the second column
+    for (const render::Size canvas : {render::Size{900, 540}, {640, 480}, {1280, 480}, {1280, 720}, {700, 480}}) {
+        CAPTURE(canvas.w, canvas.h);
+        stack.set_canvas(canvas);
+        CHECK(screen.state().cursor == marked);
+        bool seen = false;
+        for (std::size_t v = 0; v < screen.scroller().visible(); ++v) {
+            const ui::RulesLine* const line = screen.line_at(v);
+            seen = seen || (line != nullptr && !line->heading && line->row == marked);
+        }
+        CHECK(seen);
+    }
+}
+
+TEST_CASE("rules screen: a guide's box leaves the presets, the first column and the bar in sight (#1448)",
+          "[ui][rules][wide][tutorial]") {
+    for (const render::Size canvas :
+         {render::Size{640, 480}, {800, 600}, {854, 480}, {960, 540}, {1280, 540}, {1280, 720}}) {
+        CAPTURE(canvas.w, canvas.h);
+        ui::RulesScreen screen(nullptr, rule_option_registry(), RuleMode::remake, {}, nullptr);
+        screen.set_canvas(canvas);
+        for (const ui::GuideButton button : {ui::GuideButton::accept, ui::GuideButton::back}) {
+            ui::GuideAnswer answer;
+            screen.guide_place({.part = ui::GuidePart::button, .button = button}, answer);
+            REQUIRE(answer.mark);
+            CHECK(answer.mark->place == ui::rules_button_rect(button == ui::GuideButton::accept ? 1 : 0, canvas));
+            if (canvas.w == 640) {  // no room beside the list: as it was
+                CHECK_FALSE(answer.inside);
+                CHECK(answer.rather.empty());
+                continue;
+            }
+            REQUIRE(answer.inside);
+            ui::TutorialKeep keep{.box = answer.rather, .inside = *answer.inside};
+            const auto at = ui::tutorial_layout(answer.mark->place, keep, canvas, 2, 0);
+            REQUIRE(at);
+            const auto free = [&](const render::Rect& r) { return render::intersect(at->box, r).empty(); };
+            CHECK(free(screen.scroller().bar()));
+            CHECK(at->box.y + at->box.h < ui::rules_bottom_line_y(canvas.h));
+            for (const std::size_t n : {0U, 1U}) {
+                CHECK(free(ui::rules_page_rect(n, canvas.w)));
+            }
+            CHECK(free(ui::rules_preset_rect(0, RuleMode::remake, canvas.w)));
+            if (ui::rules_list_columns(canvas.w) == 2) {
+                for (std::size_t v = 0; v < ui::rules_lines_visible(canvas.h, RuleMode::remake); ++v) {
+                    CHECK(free(ui::rules_line_rect(v, canvas)));
+                }
+            }
+        }
+    }
 }

@@ -108,8 +108,18 @@ void NewGameOptionsScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) co
 
 void RulesScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
     if (asks(ask, GuideButton::accept) || asks(ask, GuideButton::back)) {
-        give(out, TutorialMarkKind::button,
-             rules_button_rect(ask.button == GuideButton::accept ? 1 : 0, canvas_height()));
+        give(out, TutorialMarkKind::button, rules_button_rect(ask.button == GuideButton::accept ? 1 : 0, place()));
+        const render::Size canvas = place();
+        if (canvas.w <= kScreenSize.w) {
+            return;
+        }
+        // The list reaches up to the frame, so there is no empty place: the box lies over the lower end of the list at
+        // the right. The scroll bar, the line at the bottom, the presets and the first of two columns stay in sight.
+        constexpr std::int32_t kPipe = 36;
+        out.inside = {kPipe, kPipe, scroller_.bar().x - kPipe, rules_bottom_line_y(canvas.h) - kPipe};
+        const render::Rect first = rules_line_rect(0, canvas);
+        const std::int32_t end = rules_list_columns(canvas.w) == 2 ? first.x + first.w : first.x;
+        out.rather.push_back({0, first.y, end, canvas.h - first.y});
     }
 }
 
