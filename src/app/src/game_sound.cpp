@@ -21,7 +21,14 @@ namespace {
 constexpr std::size_t kLeadSeconds = 60;
 constexpr std::size_t kShortLeadSeconds = 1;
 constexpr std::uint64_t kFadesPerSecond = 2;  // a fading effect takes ten ticks of the 18.2 Hz timer in the original
+// The steps of the original's music in percent at each pass of its sound routine, about one for every picture. How long
+// a pass lasts is not measured; here it is a tick of the 18.2 Hz timer. Its background and battle music goes down in
+// steps of 1 while the game stands still and does nothing else, so those passes are short: the same step here.
+constexpr int kMusicStep = 30;
+constexpr int kStopStep = 25;                 // before a film
 constexpr audio::PcmFormat kTrial{22050, 1};  // to see whether a server answers
+constexpr std::chrono::microseconds kPass{54'925};
+constexpr std::chrono::microseconds kScreenTick{1'000'000 / ui::ScreenStack::kTicksPerSecond};
 
 // The devices of the player's computer. Only the servers of Linux come and go under a running program.
 SoundSystem system_of_player(bool silent) {
@@ -43,7 +50,7 @@ GameSound::GameSound(content::DataFiles* files, bool silent, int music_percent, 
     : GameSound(files, system_of_player(silent), music_percent, effects_percent) {}
 
 GameSound::GameSound(content::DataFiles* files, SoundSystem system, int music_percent, int effects_percent)
-    : files_(files), system_(std::move(system)), music_sink_(make_sink(music_percent)) {
+    : files_(files), system_(std::move(system)), music_sink_(make_sink(music_percent)), music_percent_(music_percent) {
     for (auto& sink : effect_sinks_) {
         sink = make_sink(effects_percent);
     }
@@ -55,50 +62,96 @@ std::unique_ptr<audio::VolumeSink> GameSound::make_sink(int percent) const {
 }
 
 void GameSound::set_volumes(int music_percent, int effects_percent) {
-    music_sink_->set_volume(music_percent);
+    music_percent_ = music_percent;
+    if (fade_step_ >= 0) {  // on the way down the old track goes on to silence
+        level_ = fade_step_ > 0 ? std::min(level_, music_percent) : music_percent;
+        music_sink_->set_volume(level_);
+    }
     for (auto& sink : effect_sinks_) {
         sink->set_volume(effects_percent);
     }
 }
 
-// Starts a track of the stream archives; false leaves silence.
-bool GameSound::start_music(audio::TrackId track, bool loop) {
-    stop_music();
-    if (files_ == nullptr || dead_) {
-        return false;
+// Finds a track of the stream archives that can be played.
+std::optional<GameSound::Track> GameSound::find_track(audio::TrackId track, bool loop) const {
+    if (files_ == nullptr) {
+        return std::nullopt;
     }
     const char* archive = audio::is_hd_track(track) ? "STREAMHD.LBX" : "STREAM.LBX";
     auto entry = files_->entry(archive, audio::track_entry(track));
     if (!entry) {
         OPENMOO2_LOG_DEBUG("audio", "music track {}: {}", track, entry.error());
-        return false;
+        return std::nullopt;
     }
     auto clip = audio::pcm_from_wav(*entry, std::format("{} {}", archive, audio::track_entry(track)));
     if (!clip) {
         OPENMOO2_LOG_WARN("audio", "music track {}: {}", track, clip.error());
-        return false;
+        return std::nullopt;
     }
     if (clip->bits != 8 || clip->data.empty()) {
         OPENMOO2_LOG_WARN("audio", "music track {}: {} bit samples are not supported", track, clip->bits);
+        return std::nullopt;
+    }
+    return Track{.id = track, .samples = clip->data, .format = {clip->rate, clip->channels}, .loop = loop};
+}
+
+// Starts a track, after the running one has gone down; false leaves silence.
+bool GameSound::start_music(audio::TrackId track, bool loop) {
+    if (dead_) {  // no fade: the new connection would play the old track on
+        next_.reset();
+        close_music();
         return false;
     }
-    format_ = {clip->rate, clip->channels};
-    if (!music_sink_->open(format_)) {
+    const auto found = find_track(track, loop);
+    if (!found) {
+        stop_music();
+        return false;
+    }
+    if (active_ && !(finished_ && !loop_) && level_ > 0) {
+        OPENMOO2_LOG_DEBUG("audio", "music track {} waits until the one before has gone down", track);
+        next_ = *found;
+        fade_step_ = -kMusicStep;
+        return true;
+    }
+    close_music();
+    return open_track(*found);
+}
+
+bool GameSound::open_track(const Track& track) {
+    if (dead_) {
+        return false;
+    }
+    level_ = 0;
+    music_sink_->set_volume(level_);
+    if (!music_sink_->open(track.format)) {
         return false;  // no sound device: the game goes on silently
     }
-    samples_ = clip->data;
-    loop_ = loop;
+    format_ = track.format;
+    samples_ = track.samples;
+    loop_ = track.loop;
     fed_ = 0;
     clock_pos_ = 0.0;
     finished_ = false;
     active_ = true;
-    OPENMOO2_LOG_DEBUG("audio", "music track {} starts, loop={}, {} Hz, {} channels", track, loop, format_.rate,
+    fade_step_ = kMusicStep;
+    fade_clock_ = {};
+    OPENMOO2_LOG_DEBUG("audio", "music track {} starts, loop={}, {} Hz, {} channels", track.id, loop_, format_.rate,
                        format_.channels);
-    tick();  // fill the first chunk now
+    feed();  // fill the first chunk now
     return true;
 }
 
+// The music goes down and ends; at once when nobody hears it.
 void GameSound::stop_music() {
+    next_.reset();
+    if (active_ && level_ > 0 && music_percent_ > 0) {
+        fade_step_ = -kStopStep;
+        return;
+    }
+    close_music();
+}
+
+void GameSound::close_music() {
     if (active_) {
         OPENMOO2_LOG_DEBUG("audio", "music stops");
         music_sink_->close();
@@ -106,18 +159,56 @@ void GameSound::stop_music() {
     active_ = false;
     finished_ = false;
     samples_ = {};
+    level_ = 0;
+    fade_step_ = 0;
 }
 
 bool GameSound::music_playing() const {
-    return active_ && (loop_ || !finished_);
+    return next_ || (active_ && fade_step_ >= 0 && (loop_ || !finished_));
 }
 
-// Once per screen tick.
+void GameSound::fade_music(std::chrono::microseconds passed) {
+    fade_clock_ += passed;
+    while (fade_step_ != 0 && fade_clock_ >= kPass) {
+        fade_clock_ -= kPass;
+        level_ = std::clamp(level_ + fade_step_, 0, std::max(music_percent_, 0));
+        if (fade_step_ > 0 && level_ == music_percent_) {
+            fade_step_ = 0;
+        } else if (fade_step_ < 0 && level_ == 0) {
+            const std::optional<Track> next = std::exchange(next_, std::nullopt);
+            close_music();
+            if (next && !open_track(*next)) {
+                OPENMOO2_LOG_DEBUG("audio", "no sound device for music track {}: it waits for one", next->id);
+            }
+            return;
+        }
+        music_sink_->set_volume(level_);
+    }
+}
+
 void GameSound::tick() {
+    std::chrono::microseconds passed = kScreenTick;
+    if (music_sink_->is_clock()) {
+        const auto now = system_.now ? system_.now() : std::chrono::steady_clock::now();
+        const auto before = std::exchange(last_tick_, now);
+        passed = before ? std::chrono::duration_cast<std::chrono::microseconds>(now - *before) : kScreenTick;
+    } else {
+        last_tick_.reset();
+    }
+    pass(passed);
+}
+
+// The connection, a fade, and the running track.
+void GameSound::pass(std::chrono::microseconds time) {
     if (system_.drop) {
         look_after_connection();
     }
-    feed_music();
+    if (active_ && fade_step_ != 0) {
+        fade_music(time);
+    } else {
+        fade_clock_ = {};  // the next fade begins with a whole step
+    }
+    feed();
     left_.back() = active_ ? music_sink_->queued_bytes() : 0;
 }
 
@@ -210,7 +301,7 @@ void GameSound::device_gone() {
 }
 
 // Feeds the device, or advances the silent clock.
-void GameSound::feed_music() {
+void GameSound::feed() {
     if (!active_ || samples_.empty()) {
         return;
     }
