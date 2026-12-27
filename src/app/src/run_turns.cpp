@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/app/run_turns.hpp"
 
+#include <algorithm>
 #include <format>
 #include <memory>
 #include <set>
@@ -112,9 +113,10 @@ ui::Transition status_box(Session& session, ui::GalaxyMapScreen& map) {
 }
 
 // Starts the run itself: nothing refuses it any more.
-ui::Transition begin_run(Session& session, ui::GalaxyMapScreen& map) {
+ui::Transition begin_run(Session& session, ui::GalaxyMapScreen& map, int turns_of_test = 0) {
     session.run.active = true;
-    session.run.limit = session.comforts.run_limit;
+    session.run.test = turns_of_test > 0;
+    session.run.limit = session.run.test ? turns_of_test : session.comforts.run_limit;
     session.run.done = 0;
     session.run.note_english.clear();
     session.run.note_german.clear();
@@ -161,6 +163,13 @@ void stop_run(Session& session, std::string_view what, std::string_view english,
     // The texts may name a star or a leader: the log gets the reason in our own words only (#517).
     OPENMOO2_LOG_INFO("app", "run of turns ends after {} turns: {}", session.run.done, what);
     session.run.stop(std::string{english}, std::string{german});
+}
+
+ui::Transition start_test_run(Session& session, ui::GalaxyMapScreen& map, int turns) {
+    if (!session.save || map.has_start_prompt() || session.game_end || campaign_map_ended(session)) {
+        return ui::Transition::stay();
+    }
+    return begin_run(session, map, turns);
 }
 
 // Which of a turn's events is named as the reason to stop.
@@ -217,11 +226,16 @@ bool run_after_turn(Session& session, bool turn_ok) {
         return false;
     }
     const std::string count = std::to_string(run.done);
-    if (!session.comforts.run_turns) {
+    if (!session.comforts.run_turns && !run.test) {
         stop_run(session, "running turns is switched off", "Run stopped.", "Durchlauf angehalten.");
         return false;
     }
-    if (const PendingStop* stop = main_stop(run.pending, session.comforts)) {
+    // A test goes on over everything that only tells something.
+    const auto waits = [](const PendingStop& s) {
+        return s.cause == StopCause::question || s.cause == StopCause::game_end;
+    };
+    const bool stops = !run.test || std::ranges::any_of(run.pending, waits);
+    if (const PendingStop* stop = stops ? main_stop(run.pending, session.comforts) : nullptr) {
         const bool summary = stop->text.empty() && stop->cause == StopCause::summary;
         const std::string why = !stop->text.empty() ? ": " + shown_text(session, stop->text) : std::string{};
         const std::string en = summary ? ": the turn summary" : why,

@@ -18,6 +18,9 @@ namespace openmoo2::app {
 // more than one human, the game is over) a stay, and a note for the player.
 [[nodiscard]] ui::Transition start_run(Session& session, ui::GalaxyMapScreen& map);
 
+// The same for the campaign editor's test game (#1638): `turns` turns, stopped only by what needs an answer.
+[[nodiscard]] ui::Transition start_test_run(Session& session, ui::GalaxyMapScreen& map, int turns);
+
 // Called when a turn has ended, before the map is made: decides whether the run goes on. With nothing that wants the
 // player (the turn's `session.run.pending` against the settings) the windows of the turn are read as a click on each of
 // them would do, and true comes back; otherwise the run ends with a note and the windows open as after a single turn.
