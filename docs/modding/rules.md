@@ -14,7 +14,7 @@ A name is the table and the place in it, counted from 0:
 
 **Which there are:** `openmoo2-tool mod rules` lists every table with its lowest and highest allowed value and the numbers of today; `mod rules design`
 only those that begin so. What rows and columns mean stands above each table in the files of
-[`data/rules/classic-1.31`](../../data/rules/classic-1.31). Buildings, technologies, weapons and hulls are numbers there.
+[`data/rules/classic-1.31`](../../data/rules/classic-1.31); they also lie beside the installed program, in the folder `data`. Buildings, technologies, weapons and hulls are numbers there.
 
 The numbers are those of the original (version 1.31). Rules that are no number (in which order something happens, which building gives which bonus) are
 part of the program and cannot be changed.
@@ -28,8 +28,8 @@ Two things stand in tables but belong to the program: the date a game begins at 
 (`leaders.skill.N.2` and `.3`) changes only what the window shows, but for the two skills that train crews. `mod check` says both.
 
 Some numbers stand in two tables, one for a screen and one for the battle: the top damage of the weapons (`combat.weapons.N.4` and `design.weapon.N.5`),
-the hit points of the hulls (`design.hull.N.2` and `combat.hull_tactical.N.0`), the speed of the drives, the food of the climates and some more. Change
-both. The check tells you the other name.
+the hit points of the hulls (`design.hull.N.2` and `combat.hull_tactical.N.0`), the speed of the drives, the range of the fuel cells, the
+food and the upkeep of the climates and some more. Change both. The check tells you the other name.
 
 ## What to think of
 
