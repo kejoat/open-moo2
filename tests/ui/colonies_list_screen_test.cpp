@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "held_walk.hpp"
+#include "key_walk.hpp"
 #include "openmoo2/sim/building_rules.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/colony_marks.hpp"
@@ -1120,5 +1121,52 @@ TEST_CASE("colonies list sorts: in one row every button reacts over its whole wi
                 CHECK(screen.state().sort == static_cast<ui::ColoniesSort>(button));
             }
         }
+    }
+}
+
+TEST_CASE("colonies list: opened, built, bought and sorted with keys alone in the Remake (#1441)",
+          "[ui][colonies][mark]") {
+    using ui::Key;
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        std::vector<std::string> asked;
+        const auto note = [&](const char* what) {
+            return [&asked, what](std::uint16_t colony) {
+                asked.push_back(what + std::to_string(colony));
+                return ui::Transition::stay();
+            };
+        };
+        auto made = std::make_unique<ui::ColoniesListScreen>(twelve_colonies(), test_art(), note("open "), note("buy "),
+                                                             nullptr, note("build "));
+        const auto& screen = *made;
+        openmoo2::test::KeyWalk walk(std::move(made), classic);
+        if (classic) {  // the arrows scroll as before, Enter is a click where the pointer is
+            const std::size_t first = screen.state().first;
+            walk.press({Key::tab, Key::home, Key::end, Key::space, Key::right, Key::enter});
+            walk.explain();
+            CHECK_FALSE(walk.stack.marked_place());
+            CHECK(screen.state().first == first);
+            CHECK(asked.empty());
+            continue;
+        }
+        CHECK(openmoo2::test::arrows_reach_all(screen.mark_fields()));
+        walk.press({Key::home});
+        CHECK(screen.state().first == 0);
+        CHECK(screen.state().selected == 100);
+        walk.press({Key::down, Key::down});
+        CHECK(screen.state().selected == 102);
+        walk.wait(ui::kMarkRestTicks);
+        walk.press({Key::enter, Key::right, Key::enter, Key::right, Key::enter});
+        CHECK(asked == std::vector<std::string>{"open 102", "build 102", "buy 102"});
+        // Sorted by people: the marked colony is looked for, also when it is out of sight.
+        walk.press({Key::left, Key::left, Key::end});
+        CHECK(screen.state().selected == 111);
+        walk.letter('p');  // the biggest one goes to the top
+        walk.wait(1);
+        CHECK(screen.state().order.front() == 11);
+        CHECK(screen.state().selected == 111);
+        CHECK(walk.stack.marked_place()->y == ui::list_name_field(0).y);
+        walk.press({Key::escape});
+        CHECK(walk.stack.finished());
     }
 }

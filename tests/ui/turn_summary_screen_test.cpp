@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "held_walk.hpp"
+#include "key_walk.hpp"
 
 using namespace openmoo2;
 
@@ -101,4 +102,40 @@ TEST_CASE("turn summary: a row opens its subject, the arrows turn pages, a click
     escape.type = ui::InputEvent::Type::key_down;
     escape.key = ui::Key::escape;
     CHECK(screen.handle(escape).kind == ui::Transition::Kind::pop);
+}
+
+TEST_CASE("turn summary: rows, pages and CLOSE with keys alone in the Remake (#1441)", "[ui][messages][mark]") {
+    using ui::Key;
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        std::vector<std::size_t> opened;
+        auto made =
+            std::make_unique<ui::TurnSummaryScreen>(std::make_shared<const ui::TurnSummaryArt>(),
+                                                    std::vector<std::string>(20, "row"), [&opened](std::size_t row) {
+                                                        opened.push_back(row);
+                                                        return ui::Transition::stay();
+                                                    });
+        const auto& screen = *made;
+        openmoo2::test::KeyWalk walk(std::move(made), classic);
+        if (classic) {
+            walk.press({Key::tab, Key::space, Key::enter, Key::home});
+            walk.explain();
+            CHECK_FALSE(walk.stack.marked_place());
+            CHECK(opened.empty());
+            CHECK(screen.page() == 0);
+            continue;
+        }
+        CHECK(openmoo2::test::arrows_reach_all(screen.mark_fields()));
+        walk.press({Key::down, Key::down, Key::down, Key::enter});
+        CHECK(opened == std::vector<std::size_t>{2});
+        walk.press({Key::page_down});
+        CHECK(screen.page() == 1);
+        CHECK(openmoo2::test::arrows_reach_all(screen.mark_fields()));
+        walk.choose(1);
+        CHECK(opened == std::vector<std::size_t>{2, 16});
+        walk.press({Key::page_up});
+        CHECK(screen.page() == 0);
+        walk.choose(screen.mark_fields().places.size() - 1);
+        CHECK(walk.stack.finished());
+    }
 }

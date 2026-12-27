@@ -2,14 +2,34 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
 // For tests that use a window with keys alone (docs/design/play-without-mouse.md).
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <initializer_list>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/ui/screen_stack.hpp"
 
 namespace openmoo2::test {
+
+// With the arrows alone every place can be reached from the first one.
+inline bool arrows_reach_all(const ui::MarkFields& fields) {
+    std::vector<bool> seen(fields.places.size());
+    std::vector<std::size_t> open{fields.first};
+    seen.at(fields.first) = true;
+    while (!open.empty()) {
+        const std::size_t at = open.back();
+        open.pop_back();
+        for (const auto step : {ui::MarkStep::left, ui::MarkStep::right, ui::MarkStep::up, ui::MarkStep::down}) {
+            if (const std::size_t to = ui::next_place(fields.places, at, step); !seen[to]) {
+                seen[to] = true;
+                open.push_back(to);
+            }
+        }
+    }
+    return std::ranges::count(seen, false) == 0;
+}
 
 // One window in a stack of the Remake or of Classic.
 struct KeyWalk {
@@ -47,6 +67,13 @@ struct KeyWalk {
             press({ui::Key::tab});
         }
         REQUIRE(stack.top()->marked() == place);
+    }
+    // Shift + Enter.
+    void explain() {
+        ui::InputEvent e;
+        e.key = ui::Key::enter;
+        e.shift = true;
+        stack.handle(e);
     }
     // Presses the place, whatever came before.
     void choose(std::size_t place) {
