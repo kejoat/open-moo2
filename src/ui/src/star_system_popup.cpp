@@ -14,6 +14,7 @@
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/arrival_report_screen.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/empire_look.hpp"
 
@@ -1588,6 +1589,12 @@ PopupHover popup_hover_at(const StarSystemPopupArt& art, render::Point origin, r
     return hover;
 }
 
+PopupHover popup_hover_kept(const StarSystemPopupArt& art, render::Point origin, render::Point pos,
+                            const PopupHover& previous) {
+    PopupHover now = popup_hover_at(art, origin, pos, previous);
+    return now.planet || now.ship || now.gate ? now : previous;
+}
+
 bool popup_planet_has_field(const StarSystemPopupArt& art, const PopupHover& on) noexcept {
     constexpr std::uint8_t kBelt = 1;
     return on.planet && *on.planet < art.planets.size() && art.planets[*on.planet].kind != kBelt;
@@ -1804,8 +1811,21 @@ Transition PlanetChoiceScreen::handle(const InputEvent& event) {
     if (next_.kind != Transition::Kind::stay) {
         return Transition::stay();  // a planet is settled already, the box goes with the next tick
     }
+    if (first_) {
+        if (first_->handle(event).kind == Transition::Kind::pop) {
+            first_.reset();
+            OPENMOO2_LOG_DEBUG("ui", "planet choice: notice about the leader closed");
+        }
+        return Transition::stay();
+    }
+    if (find_ && (event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down)) {
+        find_.reset();  // the click or key does nothing else, as over the report of an arrival
+        OPENMOO2_LOG_DEBUG("ui", "planet choice: find box closed");
+        return Transition::stay();
+    }
     if (event.type == InputEvent::Type::mouse_move) {
-        hover_ = popup_hover_at(*art_, origin_, event.pos, hover_);
+        hover_ = original_ ? popup_hover_kept(*art_, origin_, event.pos, hover_)
+                           : popup_hover_at(*art_, origin_, event.pos, hover_);
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
@@ -1819,16 +1839,23 @@ Transition PlanetChoiceScreen::handle(const InputEvent& event) {
             OPENMOO2_LOG_DEBUG("ui", "planet choice: given up with CLOSE");
             return close_();
         }
-        hover_ = popup_hover_at(*art_, origin_, event.pos, hover_);
-        if (hover_.planet) {
-            OPENMOO2_LOG_DEBUG("ui", "planet choice: orbit {} picked", art_->planets[*hover_.planet].orbit);
-            return pick_(*this, art_->planets[*hover_.planet].orbit);
+        const PopupHover on = popup_hover_at(*art_, origin_, event.pos, hover_);
+        hover_ = original_ ? popup_hover_kept(*art_, origin_, event.pos, hover_) : on;
+        if (on.planet) {
+            OPENMOO2_LOG_DEBUG("ui", "planet choice: orbit {} picked", art_->planets[*on.planet].orbit);
+            return pick_(*this, art_->planets[*on.planet].orbit);
         }
     }
     return Transition::stay();
 }
 
 Transition PlanetChoiceScreen::tick() {
+    if (first_) {
+        if (first_->tick().kind == Transition::Kind::pop) {
+            first_.reset();
+        }
+        return Transition::stay();
+    }
     if (passes_.tick()) {
         art_->running->next_system();
         popup_advance_animation(*art_, hover_);
@@ -1838,6 +1865,12 @@ Transition PlanetChoiceScreen::tick() {
 
 void PlanetChoiceScreen::draw(Surface& surface) {
     draw_star_system_popup(surface, *art_, origin_, art_->running->system, hover_);
+    if (first_) {
+        first_->draw(surface);
+    }
+    if (find_) {
+        draw_find_box(surface, *find_, origin_);
+    }
 }
 
 }  // namespace openmoo2::ui

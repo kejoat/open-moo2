@@ -221,6 +221,9 @@ void fit_ship_strip(std::vector<PopupIcon>& ships, std::int32_t end);
 // `previous`. `belt_shift`: how far the place where a belt answers lies beside its picture (kLeadersBeltShift).
 [[nodiscard]] PopupHover popup_hover_at(const StarSystemPopupArt& art, render::Point origin, render::Point pos,
                                         const PopupHover& previous, render::Point belt_shift = {});
+// The same in a window that keeps on showing what the pointer was on last, while it is on nothing (Classic, #1775).
+[[nodiscard]] PopupHover popup_hover_kept(const StarSystemPopupArt& art, render::Point origin, render::Point pos,
+                                          const PopupHover& previous);
 // The original's leaders screen looks for belts round (477, 151), the middle of the star box at its place there, not
 // round the sun it draws at (467, 107).
 inline constexpr render::Point kLeadersBeltShift{10, 44};
@@ -329,10 +332,19 @@ private:
     std::optional<render::Point> opened_at_{};       // the pointer while the belt named at the opening is shown
 };
 
+struct FindBoxArt;  // arrival_report_screen.hpp
+
 // The choice of a planet for a new colony or outpost (docs/re/colonise-question.md "The planet choice"): the same box
 // with a title of its own; a click on any body of the star picks it.
 class PlanetChoiceScreen final : public Screen {
 public:
+    // Classic: the facts and the corners of a planet stay when the pointer goes on to an empty place (#1775).
+    void set_original(bool on) { original_ = on; }
+    // What the ship found there, over the box at first (#1753): the notice about a leader, or the box of a find.
+    void set_find(std::shared_ptr<const FindBoxArt> box, std::unique_ptr<Screen> leader) {
+        find_ = std::move(box);
+        first_ = std::move(leader);
+    }
     using Pick = std::function<Transition(PlanetChoiceScreen& self, std::uint8_t orbit)>;
     using Close = std::function<Transition()>;
     PlanetChoiceScreen(std::shared_ptr<const StarSystemPopupArt> art, render::Point origin, Pick pick, Close close);
@@ -341,6 +353,11 @@ public:
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kPlanetChoice, HelpLook::map); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
+    void press_lost() override {
+        if (first_) {
+            first_->press_lost();
+        }
+    }
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
@@ -352,6 +369,9 @@ public:
 
 private:
     std::shared_ptr<const StarSystemPopupArt> art_;
+    std::shared_ptr<const FindBoxArt> find_{};
+    bool original_ = false;
+    std::unique_ptr<Screen> first_{};
     render::Point origin_;
     Pick pick_;
     Close close_;

@@ -283,6 +283,41 @@ Expected<std::unique_ptr<ui::Screen>, std::string> leader_notice(
         *art, view->row, ui::leader_full_name((*art)->texts, view->row, view->kind), sentence(rank))};
 }
 
+// The box over a star's display that tells what the first ship found there; none for a leader, who has a notice.
+std::shared_ptr<const ui::FindBoxArt> find_box(Session& session, const sim::ArrivalReport& report) {
+    if (report.special == 0 || report.leader >= 0) {
+        return nullptr;
+    }
+    auto art = ui::load_find_box_art(*session.assets, report.special);
+    if (!art) {
+        tell_lost_window(session, "find of an arrival report", art.error());
+        return nullptr;
+    }
+    return *art;
+}
+
+// The notice about the leader who waited there, once the report is read: he joined, or left because the empire has
+// enough of his kind.
+std::unique_ptr<ui::Screen> found_leader(Session& session, const sim::ArrivalReport& report) {
+    if (report.leader < 0) {
+        return nullptr;
+    }
+    auto notice = leader_notice(session, static_cast<std::uint8_t>(report.leader), [&](const std::string& name) {
+        const auto now = save::to_turn_state(*session.save, session.save_name);
+        const bool joined = now && now->leaders.u8(report.leader, 0x3A) == session.viewer;
+        auto e = session.assets->e_strings();
+        auto format = e ? (*e)->at(joined ? kEStringLeaderJoins : kEStringLeaderLeaves)
+                        : decltype((*e)->at(0)){Unexpected{formats::TextError{}}};
+        return format_game_text(format ? std::string{*format} : std::string{},
+                                std::array<FormatArg, 1>{std::string_view{name}});
+    });
+    if (!notice) {
+        tell_lost_window(session, "leader found at a star", notice.error());
+        return nullptr;
+    }
+    return std::move(*notice);
+}
+
 constexpr render::Size kLeaderNoticeSize{309, 223};  // its picture (MAINPUPS.LBX 0x33)
 
 // The star the original shows with the notice of a new level (0x949A7): the leader's post, for a ship under way or
@@ -386,14 +421,7 @@ Window arrival_window(Session& session) {
     };
     auto popup = system_box_art(session, *session.save, report->star, session.viewer,
                                 {.title_override = text(kEStringArrival, session.save->stars[report->star].name)});
-    std::shared_ptr<const ui::FindBoxArt> find;
-    if (report->special != 0 && report->leader < 0) {
-        if (auto art = ui::load_find_box_art(*session.assets, report->special)) {
-            find = *art;
-        } else {
-            tell_lost_window(session, "find of an arrival report", art.error());
-        }
-    }
+    auto find = find_box(session, *report);
     // Read first: a report that cannot be shown must not come back.
     if (!read(session, Read::arrival, report->star)) {
         return skip(kWhat, std::format("star {}", report->star));
@@ -409,20 +437,23 @@ Window arrival_window(Session& session) {
     screen->set_original(session.program_is_classic());
     screen->set_planet_facts(
         [&session, star = report->star](std::uint8_t orbit) { return planet_facts_box(session, star, orbit); });
-    if (report->leader >= 0) {
-        // The leader who waited there joined, or left because the empire has enough of his kind.
-        auto notice = leader_notice(session, static_cast<std::uint8_t>(report->leader), [&](const std::string& name) {
-            auto now = save::to_turn_state(*session.save, session.save_name);
-            const bool joined = now && now->leaders.u8(report->leader, 0x3A) == session.viewer;
-            return text(joined ? kEStringLeaderJoins : kEStringLeaderLeaves, name);
-        });
-        if (notice) {
-            screen->set_first(std::move(*notice));
-        } else {
-            tell_lost_window(session, "leader found at a star", notice.error());
-        }
+    if (auto notice = found_leader(session, *report)) {
+        screen->set_first(std::move(notice));
     }
     return open_at_star(session, report->star, ui::kPopupSize, ui::Transition::push(std::move(screen)));
+}
+
+ArrivalFind read_arrival_at(Session& session, std::uint16_t star) {
+    if (!session.save || !session.assets || !session.rules || star >= session.save->stars.size()) {
+        return {};
+    }
+    const auto state = save::to_turn_state(*session.save, session.save_name);
+    const auto report = state ? sim::arrival_at(*state, session.viewer, star) : std::nullopt;
+    if (!report || !read(session, Read::arrival, report->star)) {
+        return {};
+    }
+    OPENMOO2_LOG_DEBUG("app", "star {}: the arrival is told by the choice of a planet, find {}", star, report->special);
+    return {.box = find_box(session, *report), .leader = found_leader(session, *report)};
 }
 
 // Check 11. A request needs its scene; without it the program refuses it so that the other windows follow.

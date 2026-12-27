@@ -132,6 +132,8 @@ public:
     using Pick = std::function<Transition(const TargetPick&)>;
     TargetDialog(std::shared_ptr<const StarSystemPopupArt> art, Pick pick);
     void set_footer(TargetFooter footer) { footer_ = std::move(footer); }
+    // Classic: the facts and the corners of a planet stay when the pointer goes on to an empty place (#1775).
+    void set_original(bool on) { original_ = on; }
     // The tooltip of the footer at a point of the screen, "" elsewhere.
     [[nodiscard]] std::string tooltip(render::Point at) const;
 
@@ -151,6 +153,7 @@ private:
     Pick pick_;
     TargetFooter footer_{};
     PassClock passes_{};
+    bool original_ = false;
     PopupHover hover_{};
 };
 

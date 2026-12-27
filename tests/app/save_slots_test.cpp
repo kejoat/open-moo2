@@ -125,6 +125,24 @@ TEST_CASE("saves: both modes save to a slot and load it again", "[app][saves]") 
     }
 }
 
+TEST_CASE("saves: Classic keeps the width of the last fleet panel in the file and takes it back (#1758)",
+          "[app][saves][classic]") {
+    Game g = running_game("openmoo2-slots-panel", save::SidecarMode::classic);
+    const auto saved = [&g](std::int32_t width) {
+        *g.session.panel_width = width;
+        REQUIRE(app::save_to_slot(g.session, 3, "panel").empty());
+        return app::list_saves(g.session).front().slots[2].file;
+    };
+    const auto file = saved(217);  // after a large one
+    *g.session.panel_width = 200;  // a fresh start of the program
+    REQUIRE(app::load_game(g.options, g.session, file).has_value());
+    CHECK(*g.session.panel_width == 217);
+    REQUIRE(app::load_game(g.options, g.session, saved(198)).has_value());
+    CHECK(*g.session.panel_width == 198);
+    CHECK_FALSE(app::load_game(g.options, g.session, g.root / "none.GAM").has_value());
+    CHECK(*g.session.panel_width == 198);  // a file that cannot be loaded leaves it alone
+}
+
 TEST_CASE("saves: the name defaults to ruler, race and colonies and is cut to the field", "[app][saves]") {
     Game g = running_game("openmoo2-slots-name", save::SidecarMode::modern);
     auto changed = std::make_shared<save::SaveFile>(*g.session.save);

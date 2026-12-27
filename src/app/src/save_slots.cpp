@@ -190,7 +190,8 @@ struct RunningGame {
           windows_held(s.windows_held),
           shown_star(s.shown_star),
           colony_scroll(s.colony_scroll),
-          design_memory(s.design_memory) {}
+          design_memory(s.design_memory),
+          panel_width(*s.panel_width) {}
     void restore(Session& s) && {
         s.save = std::move(save);
         s.save_name = std::move(save_name);
@@ -246,6 +247,7 @@ struct RunningGame {
         s.shown_star = shown_star;
         s.colony_scroll = std::move(colony_scroll);
         s.design_memory = std::move(design_memory);
+        *s.panel_width = panel_width;
     }
 
     decltype(Session::save) save;
@@ -302,6 +304,7 @@ struct RunningGame {
     decltype(Session::shown_star) shown_star;
     decltype(Session::colony_scroll) colony_scroll;
     decltype(Session::design_memory) design_memory;
+    std::int32_t panel_width;
 };
 
 // Creates the folder of a save; an error text when the program cannot or must not write there.
