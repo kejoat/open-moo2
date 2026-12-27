@@ -204,6 +204,7 @@ public:
     [[nodiscard]] MarkFields mark_fields() const override;
     void draw(Surface& surface) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    [[nodiscard]] ClickSound key_sound(const InputEvent& event) const override;
     void other_opens() override {
         if (state_.edit && state_.edit->field) {
             state_.edit->field->end_drag();

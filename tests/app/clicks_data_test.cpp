@@ -241,6 +241,54 @@ TEST_CASE("clicks: the screens of a game sound as the original's fields do (#142
     fs::remove_all(folder);
 }
 
+TEST_CASE("clicks: in Classic a key sounds as the original's field it presses, in the Remake it is silent (#1827)",
+          "[app][audio][data]") {
+    const fs::path folder = unique_root("openmoo2-key-sounds");
+    struct Keys {
+        std::vector<render::Point> way;  // clicks from the map
+        std::string buttons, fields, silent;
+    };
+    const std::vector<Keys> screens{{{}, "tcpflri+-", "g", "xz1"},           {{{46, 452}}, "+-", "npfisrb", "\x1bx"},
+                                    {{{114, 452}}, "+-\x1b", "12345c", "x"}, {{{196, 452}}, ",.al\x1b", "ruc", "x"},
+                                    {{{356, 452}}, ",.\x1b", "scpd", "z"},   {{{420, 452}}, "ardi\x1b", "", "x"},
+                                    {{{496, 452}}, "\x1b", "", "x"},         {{{374, 38}}, "t\x1b", "g", "x"},
+                                    {{{270, 14}}, "slnqo\x1b", "", "x"}};
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        const bool classic = mode == save::SidecarMode::classic;
+        for (const Keys& screen : screens) {
+            auto g = recorded_game(mode, folder);
+            g->stack.set_original_keys([classic] { return classic; });
+            for (const render::Point at : screen.way) {
+                g->click(at);
+                g->run(90);
+            }
+            const auto check = [&](const std::string& keys, ui::ClickSound sound) {
+                for (const char c : keys) {
+                    INFO("mode " << static_cast<int>(mode) << ", " << g->shown() << ", key " << static_cast<int>(c));
+                    ui::InputEvent e;
+                    e.key = c == '\x1b' ? ui::Key::escape : ui::Key::character;
+                    e.character = c == '\x1b' ? '\0' : c;
+                    CHECK(g->stack.key_sound(e) == (classic ? sound : kNone));
+                }
+            };
+            check(screen.buttons, kButton);
+            check(screen.fields, kField);
+            check(screen.silent, kNone);
+        }
+        // Enter clicks at the pointer and sounds as what lies there.
+        auto g = recorded_game(mode, folder);
+        g->stack.set_original_keys([classic] { return classic; });
+        ui::InputEvent e;
+        e.type = ui::InputEvent::Type::mouse_move;
+        e.pos = {46, 452};
+        g->stack.handle(e);
+        ui::InputEvent enter;
+        enter.key = ui::Key::enter;
+        CHECK(g->stack.key_sound(enter) == (classic ? kButton : kNone));
+    }
+    fs::remove_all(folder);
+}
+
 TEST_CASE("clicks: the panel of a split fleet comes back over another screen with the ships it showed (#1250)",
           "[app][fleet][data]") {
     const fs::path folder = unique_root("openmoo2-split-fleet");

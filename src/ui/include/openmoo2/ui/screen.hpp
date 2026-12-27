@@ -247,6 +247,8 @@ public:
     virtual void pointer_left() {}
     // The sound of a left click at a screen pixel; when it is heard: app/click_sounds.hpp.
     [[nodiscard]] virtual ClickSound click_sound(render::Point /*at*/) const { return ClickSound::field; }
+    // Classic: the sound of a key that presses a field here (key_sounds.cpp).
+    [[nodiscard]] virtual ClickSound key_sound(const InputEvent& event) const;
     // What a key does in the original where the remake's own use of it is a convenience (Classic,
     // ScreenStack::set_original_keys, docs/re/input-fields.md): Enter clicks at the pointer on every screen of the
     // original, and a question has no key but its letters.

@@ -8,6 +8,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/game_menu.hpp"
+#include "openmoo2/ui/key_sounds.hpp"
 #include "openmoo2/ui/menu_space.hpp"
 #include "openmoo2/ui/options_screen.hpp"
 #include "openmoo2/ui/wide_paintings.hpp"
@@ -652,6 +653,14 @@ ClickSound GameMenuScreen::click_sound(render::Point at) const {
     }
     const bool leaves = !art_->main_menu && !game_menu_panel(*art_, state_.page).contains(at);
     return leaves || row_at(at) || on_pager(at) ? ClickSound::field : ClickSound::none;
+}
+
+// The lists of LOAD and SAVE have other buttons than the first page; the page of the settings was not read.
+ClickSound GameMenuScreen::key_sound(const InputEvent& event) const {
+    if (closing_ || state_.slide || state_.page == GameMenuPage::settings) {
+        return ClickSound::none;
+    }
+    return original_key_sound(state_.page == GameMenuPage::main ? "game-menu" : "game-menu-list", event);
 }
 
 // What the pointer holds down.
