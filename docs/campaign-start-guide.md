@@ -214,6 +214,6 @@ A goal, a failure or an event can ask for what has happened **since the start of
 | lost colony | invaded, taken by mind control or a rising, bombed out, destroyed. Not: given away in a treaty, left by its own people. An outpost is none |
 | theft | the true thief, also when another empire is blamed. A sabotage is none. So a goal about thefts of a rival may tell the player more than the reports do |
 | spies | caught by guards or by a leader; also guards that foreign spies have killed. Not: spies that come home |
-| hungry turn | the turn's report says that a colony starves for want of food. Two hungry colonies are one turn |
+| hungry turn | the turn's report says that a colony starves for want of food. Two hungry colonies are one turn. Where so little is missing that the people still grow, the game reports nothing, and nothing is counted |
 
 Several people at one computer: every empire has its own counts, `who` names it.
