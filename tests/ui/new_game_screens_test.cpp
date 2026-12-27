@@ -1377,6 +1377,27 @@ TEST_CASE("ruler's and star's name: cursor, marking and clipboard in the Remake,
     }
 }
 
+TEST_CASE("name of an own race: with calm pictures the cursor does not blink (#1597)", "[ui][newgame][access]") {
+    test::FieldStack f(false);
+    auto& sheet = f.open<ui::CustomRaceScreen>(custom_art(), sim::CustomRace{}, nullptr);
+    f.click({ui::kCustomNameAt.x + 100, ui::kCustomNameField.y + 5});
+    REQUIRE(sheet.state().editing_name);
+    const auto dark_ticks = [&] {
+        int dark = 0;
+        for (int i = 0; i < 200; ++i) {
+            f.stack.tick();
+            dark += sheet.state().cursor_on ? 0 : 1;
+        }
+        return dark;
+    };
+    CHECK(dark_ticks() > 0);
+    AccessSettings calm;
+    calm.calm = true;
+    ui::set_access_look(calm, Language::english);
+    CHECK(dark_ticks() == 0);
+    ui::set_access_look({}, Language::english);
+}
+
 TEST_CASE("name of an own race: Enter and Escape end the typing in the Remake, the sheet stays",
           "[ui][newgame][text-edit]") {
     int left = 0;

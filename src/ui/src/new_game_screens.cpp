@@ -2679,7 +2679,7 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
 }
 
 Transition CustomRaceScreen::tick() {
-    state_.cursor_on = text_tools() != nullptr && (blink_++ / kRulerCursorBlinkTicks) % 2 == 0;
+    state_.cursor_on = text_tools() != nullptr && (access_look().calm || (blink_++ / kRulerCursorBlinkTicks) % 2 == 0);
     if (passes_.tick() && !state_.warning.empty()) {
         // The lights step 0..6 and back, one step per pass (as the planets list's box).
         if (state_.warning_frame == 0) {
