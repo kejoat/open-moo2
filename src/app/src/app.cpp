@@ -5882,7 +5882,23 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         const std::vector<platform::Event> events = window.poll_events();
         const auto look = [&] { comforts.look(script_shift || window.shift_held(), guide.locks()); };
         look();
+        // What was pressed while a turn was worked out or a game was loaded was meant for the picture before (Remake,
+        // #1504). A run of turns and the note between two quiet turns wait for any press to stop: they get it.
+        const bool stood_still = std::exchange(session.stood_still, false);
+        const auto too_early = [&](const platform::Event& e) {
+            const bool press = e.type == platform::EventType::key_down || e.type == platform::EventType::text ||
+                               e.type == platform::EventType::mouse_down || e.type == platform::EventType::mouse_wheel;
+            return press && (stood_still || session.stood_still) && !stack.original() && !session.run.active &&
+                   !stack.empty() && !stack.top()->stops_at_any_press();
+        };
         for (const platform::Event& e : events) {
+            if (too_early(e)) {
+                OPENMOO2_LOG_DEBUG("app", "pressed while the program stood still: dropped");
+                if (e.type == platform::EventType::mouse_down) {
+                    stack.skip_release(e.button == 3 ? ui::MouseButton::right : ui::MouseButton::left);
+                }
+                continue;
+            }
             switch (e.type) {
                 case platform::EventType::quit:
                     if (e.by_system) {
@@ -5959,6 +5975,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     edge_scroll.left();
                     stack.pointer_left();
                     break;
+                case platform::EventType::focus_lost:
+                    stack.forget_press();
+                    break;
                 case platform::EventType::resized:
                     break;
                 case platform::EventType::sound_device:
@@ -6021,6 +6040,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
         if (stack.finished()) {
             break;
+        }
+        if (std::exchange(session.window_rests, false)) {
+            stack.rest_window();
         }
         // Screen clock: fixed ticks of real time; headless runs take one tick per frame (reproducible snapshots).
         if (options.headless) {

@@ -27,6 +27,7 @@ public:
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
+    [[nodiscard]] bool stops_at_any_press() const override { return true; }
     void draw(Surface& surface) override;
 
     [[nodiscard]] const std::string& title() const noexcept { return title_; }

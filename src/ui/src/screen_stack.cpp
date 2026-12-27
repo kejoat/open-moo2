@@ -142,6 +142,50 @@ void ScreenStack::pointer_left() {
     }
 }
 
+// The screen hears that the button was let go beside everything; the real release, if it still comes, does nothing.
+void ScreenStack::forget_press() {
+    swallow_right_ = std::exchange(right_down_, false) || swallow_right_;
+    if (!std::exchange(left_down_, false)) {
+        return;
+    }
+    OPENMOO2_LOG_DEBUG("ui", "the window lost the focus with the mouse button held: nothing is clicked");
+    holding_ = false;
+    kept_.reset();
+    slide_.reset();
+    if (std::exchange(swallow_release_, true) || finished() || phase_ != Phase::none) {
+        return;
+    }
+    InputEvent up;
+    up.type = InputEvent::Type::mouse_up;
+    up.button = MouseButton::left;
+    up.pos = kFarOff;
+    by_mouse_ = true;
+    apply(screens_.back()->handle(up));
+}
+
+void ScreenStack::skip_release(MouseButton button) noexcept {
+    if (button == MouseButton::left) {
+        swallow_release_ = true;
+    } else {
+        swallow_right_ = true;
+    }
+}
+
+// Whether the event comes before the player can have seen the window: the first one after a turn or a loaded game.
+bool ScreenStack::too_soon(const InputEvent& event) {
+    const bool press = event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down ||
+                       event.type == InputEvent::Type::mouse_wheel;
+    if (!press || ticks_ >= rests_until_ || original() || screens_.back()->known_before()) {
+        return false;
+    }
+    OPENMOO2_LOG_DEBUG("ui", "screen '{}': pressed before anybody can have read it, does nothing",
+                       screens_.back()->name());
+    if (event.type == InputEvent::Type::mouse_down) {
+        skip_release(event.button);
+    }
+    return true;
+}
+
 // Every screen gets the size of the picture it belongs to, and which pointer is shown. Where each may have a size of
 // its own, a hidden one keeps its canvas until it is seen again: a list keeps its line, the map its place.
 void ScreenStack::lay_out() {
@@ -201,7 +245,22 @@ std::int32_t ScreenStack::fade_level() const noexcept {
 
 // One input. In the Remake Enter and Space must be meant for what stands there now.
 void ScreenStack::handle(const InputEvent& event) {
+    if (event.type == InputEvent::Type::mouse_down || event.type == InputEvent::Type::mouse_up) {
+        const bool down = event.type == InputEvent::Type::mouse_down;
+        if (event.button == MouseButton::left) {
+            left_down_ = down;
+        } else if (event.button == MouseButton::right) {
+            right_down_ = down;
+            const bool swallowed = std::exchange(swallow_right_, false);
+            if (!down && swallowed) {
+                return;
+            }
+        }
+    }
     if (finished() || phase_ != Phase::none) {
+        return;
+    }
+    if (too_soon(event)) {
         return;
     }
     if (clicking_ || original()) {
@@ -412,7 +471,7 @@ void ScreenStack::pass_on(const InputEvent& event) {
     // A double click on a RETURN that lies over TURN would end the turn, as in the original: not in the Remake.
     if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
         swallow_release_ = !original() && !clicking_ && ticks_ - closed_at_ < kSecondClickTicks &&
-                           screens_.back()->ends_turn_at(e.pos);
+                           turn_ends_at(pointer_);
         if (swallow_release_) {
             OPENMOO2_LOG_DEBUG("ui", "screen '{}': second click after a close is ignored, it would end the turn",
                                screens_.back()->name());
@@ -718,6 +777,20 @@ std::optional<ScreenStack::Held> ScreenStack::button_at(render::Point at) const 
         return search(*screens_[screens_.size() - 2]);
     }
     return std::nullopt;
+}
+
+// Whether a click there ends the turn: on the top screen, or beside a live box, which passes the click on.
+bool ScreenStack::turn_ends_at(render::Point at) const {
+    const Screen& top = *screens_.back();
+    if (top.ends_turn_at(top.in_frame(at))) {
+        return true;
+    }
+    const auto live = top.live_box();
+    if (!live || screens_.size() < 2 || live->box.contains(top.in_frame(at))) {
+        return false;
+    }
+    const Screen& below = *screens_[screens_.size() - 2];
+    return below.ends_turn_at(below.in_frame(at));
 }
 
 // Remembers the last place over a button that stays chosen.

@@ -144,6 +144,7 @@ public:
     // screen, or the turn is over.
     State wait() {
         if (!thread_.joinable()) {
+            session_.window_rests = true;  // not at a later pause: whoever clicks through its windows loses no click
             take_rules();
             record_->kept = false;  // from here on it is the running turn's
             thread_ = std::thread([this] { run(); });
@@ -158,6 +159,7 @@ public:
             state_ = State::running;
             cv_.notify_all();
         }
+        session_.stood_still = session_.stood_still || state_ == State::running;
         cv_.wait(lock, [this] { return state_ != State::running; });
         if (state_ == State::done) {
             forget_record();
@@ -721,6 +723,11 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
             return ui::Transition::replace(std::move(*flow));
         }
         OPENMOO2_LOG_ERROR("app", "{}", flow.error());
+    }
+    if (err.empty() && session.program_mode.value_or(session.game_mode) == save::SidecarMode::modern) {
+        if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(next->get())) {
+            map->rest_turn();
+        }
     }
     return ui::Transition::replace(std::move(*next));
 }

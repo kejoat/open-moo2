@@ -159,6 +159,14 @@ constexpr bool edits_text(std::uint32_t key) noexcept {
     return key == keys::backspace || key == keys::del || key == keys::left || key == keys::right;
 }
 
+// Keys that are no press of their own: Shift, Ctrl, Alt, the Windows key, the locks, Print Screen, the volume and the
+// player of music. Alt + Tab or a louder sound must not close a message that any key closes, nor end a film.
+constexpr bool is_side_key(std::uint32_t key) noexcept {
+    return (key >= SDLK_LCTRL && key <= SDLK_RGUI) || (key >= SDLK_MEDIA_PLAY && key <= SDLK_MEDIA_SELECT) ||
+           key == SDLK_MODE || key == SDLK_CAPSLOCK || key == SDLK_NUMLOCKCLEAR || key == SDLK_SCROLLLOCK ||
+           key == SDLK_PRINTSCREEN || key == SDLK_MUTE || key == SDLK_VOLUMEUP || key == SDLK_VOLUMEDOWN;
+}
+
 // What stands between a pressed key and the character the system makes of it.
 struct TextKeys {
     bool on = false;       // a text field is open
@@ -517,6 +525,8 @@ std::vector<Event> Window::poll_events() {
                     }
                 } else if (impl_->text.press(pad, mods, e.key.repeat)) {
                     break;  // its character follows
+                } else if (is_side_key(e.key.key)) {
+                    break;  // the modifiers of the next key tell of it
                 } else if (!e.key.repeat || impl_->key_repeat || (impl_->text.on && edits_text(pad.key))) {
                     const SDL_Keycode written = SDL_GetKeyFromScancode(
                         e.key.scancode, static_cast<SDL_Keymod>(e.key.mod & SDL_KMOD_SHIFT), false);
@@ -593,6 +603,9 @@ std::vector<Event> Window::poll_events() {
             case SDL_EVENT_WINDOW_MOUSE_LEAVE:
             case SDL_EVENT_WINDOW_FOCUS_LOST:
                 events.push_back({.type = EventType::mouse_leave});
+                if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+                    events.push_back({.type = EventType::focus_lost});
+                }
                 break;
             case SDL_EVENT_RENDER_DEVICE_RESET:
                 // The driver came back, but every texture is an empty shell now.

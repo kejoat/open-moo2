@@ -416,3 +416,49 @@ TEST_CASE("the clipboard goes both ways, a long text is cut (#1459)", "[platform
     CHECK(window.copied_text(100) == "Wer? \xC3\xA4\n");
     CHECK(window.copied_text(3) == "Wer");
 }
+
+TEST_CASE("keys that mean nothing alone are no press, and the loss of the focus is told (#1506, #1507)",
+          "[platform][keys]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = {640, 480}, .vsync = false});
+    (void)window.poll_events();
+    const auto send = [](SDL_Keycode key, SDL_Keymod mod = SDL_KMOD_NONE) {
+        SDL_Event e{};
+        e.type = SDL_EVENT_KEY_DOWN;
+        e.key.key = key;
+        e.key.mod = mod;
+        REQUIRE(SDL_PushEvent(&e));
+    };
+    const auto types = [&window] {
+        std::vector<platform::EventType> out;
+        for (const platform::Event& e : window.poll_events()) {
+            out.push_back(e.type);
+        }
+        return out;
+    };
+    for (const SDL_Keycode key :
+         {SDLK_LALT, SDLK_RALT, SDLK_LSHIFT, SDLK_RSHIFT, SDLK_LCTRL, SDLK_RCTRL, SDLK_LGUI, SDLK_RGUI, SDLK_MODE,
+          SDLK_CAPSLOCK, SDLK_NUMLOCKCLEAR, SDLK_SCROLLLOCK, SDLK_PRINTSCREEN, SDLK_MUTE, SDLK_VOLUMEUP,
+          SDLK_VOLUMEDOWN, SDLK_MEDIA_PLAY, SDLK_MEDIA_PLAY_PAUSE, SDLK_MEDIA_NEXT_TRACK}) {
+        INFO("key " << SDL_GetKeyName(key));
+        send(key);
+        CHECK(types().empty());
+    }
+    // Every other key still arrives, with what is held beside it.
+    for (const SDL_Keycode key : {SDLK_A, SDLK_ESCAPE, SDLK_SPACE, SDLK_F5, SDLK_TAB, SDLK_KP_ENTER}) {
+        INFO("key " << SDL_GetKeyName(key));
+        send(key, SDL_KMOD_LSHIFT);
+        const std::vector<platform::Event> events = window.poll_events();
+        REQUIRE(events.size() == 1);
+        CHECK(events[0].type == platform::EventType::key_down);
+        CHECK(events[0].modifiers == platform::kModShift);
+    }
+    // The pointer that only leaves the window comes back with its button held; the focus may not.
+    SDL_Event e{};
+    e.type = SDL_EVENT_WINDOW_MOUSE_LEAVE;
+    REQUIRE(SDL_PushEvent(&e));
+    CHECK(types() == std::vector{platform::EventType::mouse_leave});
+    e.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+    REQUIRE(SDL_PushEvent(&e));
+    CHECK(types() == std::vector{platform::EventType::mouse_leave, platform::EventType::focus_lost});
+}
