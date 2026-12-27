@@ -89,8 +89,8 @@ TEST_CASE("import screen: an older copy asks for the patch, and with it becomes 
         settle(flow, screen);
         CHECK(shows(screen, app::ImportButton::patch));
         CHECK(shows(screen, app::ImportButton::import_now));  // it works without the patch too
-        CHECK(words(screen).find(german ? "älter (1.1) als Version 1.31" : "older (1.1) than version 1.31") !=
-              std::string::npos);
+        CHECK(words(screen).find(german ? "Version 1.1: Daraus lässt sich kein Spiel"
+                                        : "version 1.1: no game can be") != std::string::npos);
         CHECK(words(screen).find("Patch 1.31...") != std::string::npos);
         // 1.1 has no language files: its texts are English, not "none".
         CHECK(words(screen).find(german ? "Sprachen der Texte: Englisch." : "texts: English.") != std::string::npos);

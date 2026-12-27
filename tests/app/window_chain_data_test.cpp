@@ -30,6 +30,7 @@
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_windows.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "save_differences.hpp"
@@ -237,7 +238,10 @@ Read read_windows(Game& g, const fs::path& away, const fs::path& file) {
     }
     CHECK(s.save->header.stardate_x10 == date);  // no turn has run
     CHECK_FALSE(app::waiting_windows(s));
-    CHECK(save::reports_done(*s.save, s.viewer));
+    // A colony that was left without a project (#1803) keeps the reports open: it is asked for again after a load.
+    const auto state = save::to_turn_state(*s.save, "chain");
+    REQUIRE(state);
+    CHECK((save::reports_done(*s.save, s.viewer) || sim::next_idle_colony(*state, s.viewer).has_value()));
     auto bytes = save::serialize_save(*s.save, "chain");
     REQUIRE(bytes);
     out.game = *bytes;
@@ -510,6 +514,44 @@ TEST_CASE("window chain: the research choice opens without its scientist, Classi
         CHECK(s.windows_held == classic);
         CHECK((s.data_notice.find("key S") != std::string::npos) == classic);
     }
+    fs::remove_all(folder);
+}
+
+TEST_CASE("window chain: a colony that builds nothing and cannot be shown does not hold the turn (#1803)",
+          "[app][reports][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    if (dir.empty() || cases.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_BATTLE_SAVE_CASES is not set");
+    }
+    const fs::path folder = test::unique_root("openmoo2-idle", fs::path(OPENMOO2_SOURCE_DIR) / "local" / "tmp");
+    const fs::path data = folder / "data";
+    (void)copy_data(dir, data);
+    fs::remove(data / "COLONY2.LBX");
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    auto g = first_game(cases, data, rules, folder);
+    REQUIRE(put_windows(*g, false));
+    const auto date = g->session.save->header.stardate_x10;
+    const Read r = read_windows(*g, data / "none.away", data / "none");
+    CHECK(r.of("colony") == 0);
+    CHECK(r.told);
+    CHECK_FALSE(g->session.windows_held);
+    // TURN, and whatever it asks first is read: the turn runs.
+    for (int n = 0; n < 20 && g->session.save->header.stardate_x10 == date; ++n) {
+        if (auto* map = dynamic_cast<ui::GalaxyMapScreen*>(g->stack.top()); map != nullptr) {
+            g->stack.request(map->press_turn());
+        } else {
+            close_window(*g);
+        }
+        for (int t = 0; t < 100; ++t) {
+            g->stack.tick();
+        }
+    }
+    INFO("top " << g->stack.top()->name() << " notice " << g->session.data_notice);
+    CHECK_FALSE(g->session.windows_held);
+    CHECK(g->session.save->header.stardate_x10 == date + 1);
     fs::remove_all(folder);
 }
 

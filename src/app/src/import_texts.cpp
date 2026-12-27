@@ -292,26 +292,16 @@ std::string describe_upgrade(const content::Detection& d, const EntryUpgrade& up
         }
         return out;
     }
-    const auto in_copy = [&d](std::string_view name) {
-        return std::ranges::find(d.files, name, &content::SourceFile::name) != d.files.end();
-    };
-    if (d.pre_131 && content::lacks_version_13_files(in_copy)) {
-        std::string out =
-            de(l) ? std::format(
-                        " Diese Kopie ist Version {}, und OpenMOO2 kann sie noch nicht spielen: Kein Spiel lässt sich "
-                        "beginnen oder laden. Es hilft der offizielle Patch 1.31: Füge ihn hier hinzu, mit \"Patch "
-                        "1.31...\" als Archiv, mit \"Ordner...\" entpackt.",
-                        d.english_texts)
-                  : std::format(
-                        " This copy is version {}, and OpenMOO2 cannot play it yet: no game can be started or loaded. "
-                        "What helps is the official patch 1.31: add it here, with \"Patch 1.31...\" as an archive, "
-                        "with \"Folder...\" when it is unpacked.",
-                        d.english_texts);
-        if (!imported) {
-            out += de(l) ? " Du kannst auch zuerst importieren und den Patch danach hinzufügen."
-                         : " You may also import first and add the patch afterwards.";
-        }
-        return out;
+    if (content::unplayable_version(d)) {
+        return de(l)
+                   ? std::format(
+                         " Diese Kopie ist Version {}: Daraus lässt sich kein Spiel beginnen oder laden. Es hilft der "
+                         "offizielle Patch 1.31: mit \"Patch 1.31...\" oder \"Ordner...\" hinzufügen.",
+                         d.english_texts)
+                   : std::format(
+                         " This copy is version {}: no game can be started or loaded from it. What helps is the "
+                         "official patch 1.31: add it with \"Patch 1.31...\" or \"Folder...\".",
+                         d.english_texts);
     }
     if (d.pre_131) {
         const std::string version = d.english_texts.empty() ? std::string{} : " (" + d.english_texts + ")";
@@ -351,11 +341,7 @@ std::string upgrade_status(const content::SourceCheck& check, const EntryUpgrade
     if (!up.given.empty()) {
         return de(l) ? "bereit, wird Version 1.31" : "ready, becomes version 1.31";
     }
-    const auto in_copy = [&check](std::string_view name) {
-        return std::ranges::find(check.detection.files, name, &content::SourceFile::name) !=
-               check.detection.files.end();
-    };
-    if (check.detection.pre_131 && content::lacks_version_13_files(in_copy)) {
+    if (content::unplayable_version(check.detection)) {
         return de(l) ? "braucht den Patch 1.31" : "needs the 1.31 patch";
     }
     if (check.source.kind == content::SourceKind::imported) {

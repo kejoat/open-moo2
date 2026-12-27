@@ -1195,9 +1195,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             differ += (differ.empty() ? "" : ", ") + r.detection.differs_from_131[i];
         }
         // First of the notes: it is what the player should know about this copy.
-        const bool unplayable = lacks_version_13_files([&r](std::string_view name) {
-            return std::ranges::find(r.detection.files, name, &SourceFile::name) != r.detection.files.end();
-        });
+        const bool unplayable = unplayable_version(r.detection);
         Message older{
             differ.empty() ? "note-pre131" : "note-pre131-eg",
             {r.detection.edition_label, std::to_string(r.detection.differs_from_131.size()),

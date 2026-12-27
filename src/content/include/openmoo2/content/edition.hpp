@@ -226,6 +226,9 @@ struct PatchCheck {
 // its files. Empty for anything else, also for a whole game (which holds the same files).
 [[nodiscard]] std::vector<PatchCheck> check_patches(const EditionTable& table, const Detection& source);
 
+// Whether a recognised copy is of version 1.1 or 1.2 without the official patch: it cannot be played (#1799).
+[[nodiscard]] bool unplayable_version(const Detection& detection);
+
 // The languages of the official patches that would bring this copy to (or further towards) 1.31: the English one
 // always, another one only when the copy has that language. Empty for data that is 1.31 of itself, a patch, an unknown
 // copy.
