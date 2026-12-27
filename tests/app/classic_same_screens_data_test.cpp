@@ -723,6 +723,10 @@ TEST_CASE("classic screens: the word to a fallen player waits for the Remake (ne
         writer.viewer = seats.front().empire;
         auto game = std::make_shared<save::SaveFile>(*writer.save);
         if (one_left) {
+            constexpr std::size_t kEliminated = 0x24;
+            for (std::size_t n = 1; n < seats.size(); ++n) {
+                game->players[seats[n].empire].raw[kEliminated] = 1;
+            }
             save::set_game_mode(*game, save::GameMode::single);
         }
         writer.save = game;
@@ -749,10 +753,8 @@ TEST_CASE("classic screens: the word to a fallen player waits for the Remake (ne
         REQUIRE(remake.session.seats);
         CHECK(remake.session.seats->fallen.empty());
         if (one_left) {
-            // The other one is called; his news was collected with the turn and does not come once more.
-            remake.run(2 * kLongest);
-            REQUIRE(remake.stack->top()->name() == "hand-over");
-            remake.click({320, 240});
+            // The other one plays on; his news was collected with the turn and does not come once more.
+            CHECK(remake.stack->top()->name() != "hand-over");
             CHECK(save::news_shown(*remake.session.save, writer.viewer));
             CHECK(remake.session.pending_news.empty());
         }
