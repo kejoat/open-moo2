@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "field_stack.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/text_input.hpp"
 
@@ -58,19 +59,17 @@ TEST_CASE("find: upper and lower case and umlauts do not matter", "[ui][find]") 
 }
 
 TEST_CASE("find: typing makes a line, with capitals, umlauts and whole characters removed", "[ui][find]") {
-    std::string text;
-    CHECK(ui::type_into(text, letter('a', true), 10));
-    CHECK(ui::type_into(text, key(ui::Key::other, static_cast<char>(0xFC)), 10));
-    CHECK(ui::type_into(text, key(ui::Key::other, static_cast<char>(0xC4 + 0x20), true), 10));
-    CHECK(ui::type_into(text, key(ui::Key::space), 10));
-    CHECK(text == "AüÄ ");
-    CHECK(ui::type_into(text, key(ui::Key::backspace), 10));
-    CHECK(ui::type_into(text, key(ui::Key::backspace), 10));
-    CHECK(text == "Aü");
-    CHECK_FALSE(ui::type_into(text, key(ui::Key::other), 10));
-    CHECK_FALSE(ui::type_into(text, key(ui::Key::enter), 10));
-    CHECK(ui::type_into(text, letter('b'), 3));  // full: typed, not added
-    CHECK(text == "Aü");
+    ui::FindScreen screen(nullptr, entries(), Language::english, "Find", {});
+    screen.handle(letter('a', true));
+    screen.handle(key(ui::Key::other, static_cast<char>(0xFC)));
+    screen.handle(key(ui::Key::other, static_cast<char>(0xC4 + 0x20), true));
+    screen.handle(key(ui::Key::space));
+    CHECK(screen.query() == "AüÄ ");
+    screen.handle(key(ui::Key::backspace));
+    screen.handle(key(ui::Key::backspace));
+    CHECK(screen.query() == "Aü");
+    screen.handle(key(ui::Key::other));
+    CHECK(screen.query() == "Aü");
 }
 
 TEST_CASE("find: names that begin with the text come first, then by kind and name", "[ui][find]") {
@@ -152,4 +151,23 @@ TEST_CASE("find window: after the wheel Enter goes to the entry under the pointe
     screen.handle(wheel);
     screen.handle(key(ui::Key::enter));
     CHECK(chosen == std::vector<std::int32_t>{9, 12});  // the mark went to the first row that is seen
+}
+
+TEST_CASE("find window: the line is a text field, Home and End stay with the list (#1459)", "[ui][find][text-edit]") {
+    test::FieldStack f(false);
+    auto& find = f.open<ui::FindScreen>(nullptr, entries(), Language::english, "Find", ui::FindScreen::Pick{});
+    f.type("lnor");
+    f.key(ui::Key::left, false, true);  // to the beginning of the word
+    f.type("A");
+    CHECK(find.query() == "Alnor");
+    REQUIRE(find.shown().size() == 2);
+    f.key(ui::Key::end);
+    CHECK(find.focus() == 1);
+    f.key(ui::Key::end, true);  // with Shift it marks
+    f.ctrl('x');
+    CHECK(find.query() == "A");
+    CHECK(f.clipboard == "lnor");
+    f.ctrl('v');
+    CHECK(find.query() == "Alnor");
+    CHECK(find.shown().size() == 2);
 }

@@ -17,6 +17,7 @@
 #include "openmoo2/ui/picture_remap.hpp"
 #include "openmoo2/ui/ship_design_screen.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
+#include "text_edit_draw.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -497,7 +498,7 @@ Expected<std::shared_ptr<const ShipWindowArt>, std::string> load_ship_window_art
 }
 
 void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::ShipWindowView& view,
-                      const std::optional<std::string>& typing, bool cursor) {
+                      const std::optional<std::string>& typing, bool cursor, const TextEdit& edit) {
     surface.clear_clip();
     const sim::RecordTable& r = view.record;
     const int owner = r.u8(0, sf::owner);
@@ -557,8 +558,8 @@ void draw_ship_window(Surface& surface, const ShipWindowArt& art, const sim::Shi
     if (!view.battle) {
         render::TextStyle field = c.heading(4);
         field.outline_style = 0;
-        const std::string text = typing ? *typing + (cursor ? "_" : "") : name_of(r);
-        render::draw_text(surface.pixels(), *art.fonts, field, kNameAt, text, nullptr);
+        draw_edited_name(surface, *art.fonts, field, kNameAt, typing ? *typing : name_of(r), typing ? edit : TextEdit{},
+                         typing && cursor);
     }
 }
 
@@ -668,8 +669,36 @@ void ShipWindowScreen::type(const InputEvent& e) {
     }
 }
 
+// Remake: a key or the mouse in the open name field.
+bool ShipWindowScreen::edit_name(const InputEvent& e) {
+    if (!typing_ || text_tools() == nullptr) {
+        return false;
+    }
+    render::TextStyle field;
+    field.font = 4;
+    const TextWidth width = name_width(*art_->fonts, field);
+    bool mine = false;
+    if (e.type == InputEvent::Type::key_down) {
+        const TextRule rule{.signs = text_tools()->names,
+                            .room = [&width](const std::string& name, std::size_t, std::string_view) {
+                                return name.size() < kTypedMax && width(name) <= kShipNameField.w;
+                            }};
+        mine = edit_.key(*typing_, e, rule, text_tools()) != TextEdit::Did::nothing;
+    } else {
+        mine = edit_.mouse(e, kShipNameField, *typing_,
+                           [&](render::Point at) { return sign_at(*typing_, at.x - kNameAt.x, width); });
+    }
+    if (mine) {
+        ticks_ = 0;  // the cursor is seen where it goes
+    }
+    return mine;
+}
+
 // Keys and clicks: typing, the name field, closing.
 Transition ShipWindowScreen::handle(const InputEvent& event) {
+    if (edit_name(event)) {
+        return Transition::stay();
+    }
     if (event.type == InputEvent::Type::key_down) {
         if (typing_) {
             type(event);
@@ -685,6 +714,7 @@ Transition ShipWindowScreen::handle(const InputEvent& event) {
         if (!typing_) {
             typing_ = name_of(view_.record);
             fresh_ = true;
+            edit_ = TextEdit{true};
             OPENMOO2_LOG_DEBUG("ui", "ship window: typing the name started");
             ticks_ = 0;
         }
@@ -703,7 +733,7 @@ Transition ShipWindowScreen::tick() {
 
 void ShipWindowScreen::draw(Surface& surface) {
     constexpr int kCursorTicks = 16;
-    draw_ship_window(surface, *art_, view_, typing_, (ticks_ / kCursorTicks) % 2 == 0);
+    draw_ship_window(surface, *art_, view_, typing_, (ticks_ / kCursorTicks) % 2 == 0, edit_);
 }
 
 }  // namespace openmoo2::ui

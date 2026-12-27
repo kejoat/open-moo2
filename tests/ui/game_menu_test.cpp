@@ -9,6 +9,7 @@
 #include <string>
 #include <utility>
 
+#include "field_stack.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -627,4 +628,48 @@ TEST_CASE("game menu: no help box opens while the left button drags a slider (#9
     stack.handle(e);
     stack.handle(right);
     CHECK(boxes == 1);
+}
+
+TEST_CASE("game menu: the name of a save is a text field in the Remake, in Classic as before (#1459)",
+          "[ui][game-menu][text-edit]") {
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        Log log;
+        ui::GameMenuState start = still();
+        start.fresh_names = !classic;
+        test::FieldStack f(classic);
+        auto& menu = f.open<ui::GameMenuScreen>(blank_art(false), start, actions(log));
+        f.type("s");
+        f.click(row_at(0));
+        REQUIRE(menu.state().edit);
+        CHECK(menu.state().edit->field.has_value() == !classic);
+        f.key(ui::Key::left);
+        f.type("x");
+        CHECK(menu.state().edit->text == "firsxt");  // both know Left
+        f.key(ui::Key::home, true);
+        f.type("y");
+        CHECK(menu.state().edit->text == (classic ? "firsxyt" : "yt"));
+        f.clipboard = "Who? „Me“";
+        f.ctrl('v');
+        CHECK((menu.state().edit->text == "yWho? \"Me\"t") == !classic);
+        CHECK(menu.state().page == ui::GameMenuPage::save);
+        f.key(ui::Key::enter);
+        CHECK(log.calls.size() == 1);
+    }
+}
+
+TEST_CASE("game menu: Backspace as the first key empties the name in the Remake too, a click in it does not start anew",
+          "[ui][game-menu][text-edit]") {
+    Log log;
+    test::FieldStack f(false);
+    auto& menu = f.open<ui::GameMenuScreen>(blank_art(false), still(), actions(log));
+    f.type("s");
+    f.click(row_at(0));
+    f.key(ui::Key::backspace);
+    CHECK(menu.state().edit->text.empty());
+    f.type("ab");
+    f.click(row_at(0));
+    CHECK(menu.state().edit->text == "ab");
+    f.key(ui::Key::enter);
+    CHECK(log.last() == "save 0 'ab'");
 }

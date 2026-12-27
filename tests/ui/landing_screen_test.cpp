@@ -9,8 +9,10 @@
 #include <memory>
 #include <vector>
 
+#include "field_stack.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/message_box.hpp"
+#include "openmoo2/ui/new_game_screens.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::ui;
@@ -160,4 +162,33 @@ TEST_CASE("boxes: the text ramp by box kind and screen group", "[ui][colour]") {
     CHECK(kNoticeTextBaseMap == 0xA0);  // planets list, galaxy map (#205: shades 0xDC / 0x34 there)
     CHECK(kConfirmTextBase == 0xE6);
     CHECK(box_text_base(kQuestionKindBase, 0) == 0xE0);
+}
+
+TEST_CASE("landing scene: the name of the star is typed as in every other box (#1459)", "[ui][landing][text-edit]") {
+    auto fonts = std::make_shared<render::FontSet>();
+    fonts->faces[3].advance.fill(8);
+    auto box = std::make_shared<ui::HomePromptArt>();
+    box->fonts = fonts;
+    auto picture = std::make_shared<render::Sprite>();
+    picture->size = {98, 28};
+    box->accept = picture;
+    std::string named;
+    test::FieldStack f(false);
+    auto& scene = f.open<LandingScreen>(art_with_frames(73), ui::LandingTexts{}, [&] {
+        return Transition::push(std::make_unique<ui::HomeStarPromptScreen>(
+            box, "ol",
+            [&](const std::string& name) {
+                named = name;
+                return Transition::pop();
+            },
+            ui::kLandingPromptPlace));
+    });
+    CHECK_FALSE(scene.takes_text());
+    f.click({10, 10});
+    REQUIRE(scene.overlay() != nullptr);
+    CHECK(scene.takes_text());  // the program sends characters now, not keys
+    f.key(ui::Key::home);
+    f.type("S");
+    f.key(ui::Key::enter);
+    CHECK(named == "Sol");
 }

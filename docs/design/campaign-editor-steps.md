@@ -1,6 +1,6 @@
 # From the editor's design to its first line of code (issue #288)
 
-Status 2026-12-27: **released with low priority (S154). Built: step E2, the document (#1498), section 3.10; step E1, typing, is in work (#1459).** What it is, looks like and offers is decided and written in
+Status 2026-12-27: **released with low priority (S154). Built: step E1, typing (#1459, [`text-fields.md`](text-fields.md)), and step E2, the document (#1498), section 3.10; nothing else.** What it is, looks like and offers is decided and written in
 [`campaign-editor.md`](campaign-editor.md) (S30, S54, S58, S61, S63). **Decided with this page (2026-12-24):** the font (S101), the guide first (S100), the frame (S99); see section 9. This page fills only the gap to the first line of code: the first ten minutes of
 somebody who has never done this, what is missing in the program, the steps with size and order, and the risks. The campaign itself:
 [`campaign.md`](campaign.md), its next steps: [`campaign-next.md`](campaign-next.md).
@@ -9,8 +9,8 @@ In short:
 
 - **The first small version is the guide** (decided, S100; design section 2 A), five pages in the size and look the game's dialogs have today. It makes a campaign of one map
   and one ending, and needs nothing of the campaign that is not built. The large console with the chart comes after it and keeps the guide.
-- **The largest gap is not the chart, it is typing.** The program has no real text input: no cursor, no marking, no copying, no line breaks, and no
-  sign beyond letters, digits and `- + , . /`. Whoever writes a question mark into a story gets nothing.
+- **The largest gap was not the chart, it was typing.** Closed with step E1: cursor, marking, copying, line breaks, and every sign the game's
+  fonts have. Letters of other languages wait for Inter (E4).
 - **The document is the file.** The editor keeps the same JSON tree the game reads, writes it after every change and lets the game's own reader judge it. Nothing is
   stored beside it but backups.
 - A long story that exists as text already **is not typed in here** (section 6).
@@ -23,7 +23,7 @@ measured.
 | Minute | What he does | Where he would get stuck | What the editor does about it |
 |---|---|---|---|
 | 0:00 | Main menu, CAMPAIGN. The list shows the tutorial and an example | He does not know that an editor exists | a third button in the list, MAKE YOUR OWN, and the same words in the text of an empty list |
-| 0:20 | Page 1, **Name**. The cursor stands in the field, "My campaign" is marked | He types "Who stole the sun?" and the question mark does not come. Today's typing | step 1. Nothing else on this page: author, licence, id and language are not asked, the program fills them in |
+| 0:20 | Page 1, **Name**. The cursor stands in the field, "My campaign" is marked | He types "Who stole the sun?" and wonders which signs a name may have | every sign the fonts can draw (E1). Nothing else on this page: author, licence, id and language are not asked, the program fills them in |
 | 0:50 | Page 2, **Who**. His people (portraits), one, two or three others, each *weak*, *equal* or *strong* | "What is the difference between them?" - "How many are good?" | the line about each people that the new game shows; one opponent, equal, is chosen already: NEXT works at once |
 | 1:50 | Page 3, **Galaxy**. A small galaxy is there. NEW GALAXY makes another one | He presses it thirty times, because he cannot tell a good one | one sentence below the map judges it: "Your neighbour is 5 turns away. 9 good planets are nearer to you than to him. Suits a quick map." BACK shows the one before |
 | | | He waits for each galaxy | must be there within a third of a second; step 3 measures it first |
@@ -51,7 +51,7 @@ Checked in the code of batch 135 and in the documents of its parts.
 | Reading and judging a campaign | strict reader with line and station, 90 places that report a mistake (#620) | the sentences are English and speak of the file ("a map has one empire with `control`: `human`"); see section 3.3 |
 | Writing a campaign | `core/json_write` and `src/editor` (#1498) | nothing |
 | A galaxy as a picture, without a game | `sim::new_game_galaxy_view` gives the map view of a galaxy that has just been made | a small star map that takes a click; the judgement in one sentence |
-| Typing | `ui/text_input`: one line, adds and removes at the end; letters, digits, five signs, German umlauts | text events of SDL with any character, cursor, marking, copy and paste, several lines ([SDL_StartTextInput](https://wiki.libsdl.org/SDL3/SDL_StartTextInput), read 2026-12-24: text comes as events only after this call) |
+| Typing | `ui/text_edit` (E1): text events of SDL, cursor, marking, copy and paste, several lines | letters the game's fonts do not have (E4) ([SDL_StartTextInput](https://wiki.libsdl.org/SDL3/SDL_StartTextInput), read 2026-12-24: text comes as events only after this call) |
 | Parts in the look of the game | frames of any size, buttons with own letters, switches, lists, scroll bars, help boxes (`native_look`, `lettering`) | the console frame of the drafts, sentence fields, the chart, a strip of steps, a table |
 | Window resolution | the surface the screens draw on may have any size from 640 x 480 up, at most 1280 columns today; the step of enlargement is chosen by the program, and the visible screen already has a say in it (`fills_height`, for the painted scenes) | a screen that asks for a **step of its own** (1 = one dot of the window) and may be wider than 1280 columns; the chosen step for the whole game is #454. No new way of drawing: this is much less than ADR 0004 "level 4" sounds |
 | Many colours on one page | one palette of 256 for the surface, pictures are matched to it (`NativePainter`) | judged on the chart: if portraits and planets look poor beside each other, the stage lays them over with their own colours. It works in true colours already |
@@ -215,7 +215,7 @@ S = up to a day, M = a few days, L = a week or more of agent work. In brackets: 
 
 | # | Step | What somebody can do then | Size | Needs from the campaign |
 |---|---|---|---|---|
-| E1 | **Typing**: text events, cursor, marking, copy and paste, several lines | write a name or a note with any sign, everywhere in the Remake | M | nothing |
+| E1 | **Typing** (built 2026-12-27, #1459): text events, cursor, marking, copy and paste, several lines | write a name or a note with any sign, everywhere in the Remake | M | nothing |
 | E2 | **The document**: tree, writer, commands, undo, copies, plain words for mistakes; `openmoo2-tool campaign format FILE` | authors who write by hand get a tidy file and undo nothing; the base is proved without a window | M | nothing |
 | E3 | **The guide**: five pages, numbers that fit, texts by themselves, PLAY IT, the way back, the bar (9) | **the ten minutes: one map, built and played** | M to L | nothing: what is built today is enough |
 | E4 | **The size**: a step of its own, the console frame, three widths, the text font | see one page of the later editor in the right size | M | nothing; font and frame are decided (3.9) |

@@ -38,6 +38,7 @@
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/pass_clock.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/text_edit.hpp"
 #include "openmoo2/ui/wide_paintings.hpp"
 
 namespace openmoo2::ui {
@@ -496,6 +497,7 @@ struct RulerNameArt {
 struct RulerNameState {
     std::string name{};
     bool cursor_on = false;
+    TextEdit edit{};  // Remake: cursor and marking; in Classic the cursor is always at the end
 };
 
 void draw_ruler_name(Surface& surface, const RulerNameArt& art, const RulerNameState& state,
@@ -519,6 +521,7 @@ public:
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter && !field_.typing ? KeyUse::click : KeyUse::own;
     }
+    [[nodiscard]] bool drag_from(render::Point press) const override;  // marking letters
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     void draw(Surface& surface) override;
@@ -600,6 +603,7 @@ public:
         return key.key == Key::enter && !field_.typing ? KeyUse::click : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] bool drag_from(render::Point press) const override;  // marking letters
     [[nodiscard]] ScreenHelp help() const override { return help::whole_screen(help::kNamePrompt, HelpLook::map); }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     Transition handle(const InputEvent& event) override;
@@ -750,6 +754,9 @@ struct CustomRaceState {
     sim::CustomRace race{};  // what the screen shows (while a refusal box is open: the refused click applied)
     std::string name{};
     bool editing_name = false;
+    // Remake: cursor and marking, and whether the cursor is lit (the original shows none here).
+    TextEdit edit{};
+    bool cursor_on = false;
     // The refusal box: empty text = closed. The lights step 0..6 and back, one step per drawn pass.
     std::string warning{};
     std::int32_t warning_frame = 0;
@@ -797,6 +804,9 @@ public:
     }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] bool drag_from(render::Point press) const override {
+        return text_tools() != nullptr && state_.editing_name && kCustomNameField.contains(press);
+    }
     Transition tick() override;
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
         return key.key == Key::enter && !state_.editing_name ? KeyUse::click : KeyUse::own;
@@ -809,6 +819,9 @@ public:
     [[nodiscard]] const CustomRaceState& state() const noexcept { return state_; }
 
 private:
+    bool edit_name(const InputEvent& event);  // Remake: true when the event was the name field's
+    std::string old_name_{};                  // Remake: before the typing, for Escape
+    std::int32_t blink_ = 0;
     Transition accept();
     [[nodiscard]] render::Rect field(std::size_t button) const;  // 0 clear, 1 accept
     void refuse(std::size_t message, const sim::CustomRace& shown);

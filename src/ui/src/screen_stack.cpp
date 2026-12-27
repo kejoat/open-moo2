@@ -187,6 +187,7 @@ void ScreenStack::handle(const InputEvent& event) {
     if (finished() || phase_ != Phase::none) {
         return;
     }
+    screens_.back()->set_text_tools(text_tools_ && !original() ? text_tools_() : nullptr);
     InputEvent e = event;
     // Pointer places become the top screen's pixels; a key may count as a click of the original.
     by_mouse_ = e.type != InputEvent::Type::key_down;

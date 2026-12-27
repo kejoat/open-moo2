@@ -18,6 +18,7 @@
 #include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/text_edit.hpp"
 
 namespace openmoo2::ui {
 
@@ -30,6 +31,9 @@ inline constexpr std::size_t kNotesRowsVisible = 17;
 [[nodiscard]] render::Rect notes_row_rect(std::size_t visible_row) noexcept;
 [[nodiscard]] render::Rect notes_button_rect(std::size_t index) noexcept;  // new, close
 [[nodiscard]] render::Rect notes_scroll_rect() noexcept;
+
+// The line below the text of a note that names the keys.
+[[nodiscard]] std::string_view note_edit_hint(Language language) noexcept;
 
 // Editor of one star's note: sign and text.
 class NoteEditScreen final : public Screen {
@@ -46,15 +50,24 @@ public:
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;
+    // Letters are marked with the mouse: a button at the end of it is not clicked.
+    [[nodiscard]] bool drag_from(render::Point press) const override;
     [[nodiscard]] const MapNote& note() const noexcept { return note_; }
 
 private:
     Transition press(std::size_t button);
+    [[nodiscard]] std::vector<TextLine> lines() const;
+    void show_cursor();                    // scrolls the text until its line is seen
+    bool move_line(bool down, bool mark);  // the cursor to the next line; false when there is none
+    [[nodiscard]] std::size_t place_at(render::Point at) const;
 
     std::shared_ptr<const MetalArt> art_;
     LiveLanguage language_;
     std::string star_name_;
     MapNote note_;
+    TextEdit edit_{};
+    std::size_t first_line_ = 0;
+    bool erasing_ = false;  // Delete was the last key and took letters: held down it does not delete the note
     Done done_;
     ButtonRow buttons_;
 };

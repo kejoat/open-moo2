@@ -158,11 +158,13 @@ TEST_CASE("keys: no text of the program holds the letter of an action", "[ui][ke
     constexpr std::array<std::string_view, 6> kOther{"comfort_keys.cpp",   "options.cpp",      "input_script.cpp",
                                                      "campaign_boxes.cpp", "score_screen.cpp", "crash.cpp"};
     // Keys that belong to one screen alone and cannot be changed: the whole words, so no other letter slips through.
-    constexpr std::array<std::string_view, 15> kOfOneScreen{
+    constexpr std::array<std::string_view, 17> kOfOneScreen{
         "With keys: Tab, arrows, Space.",
         "Mit Tasten: Tab, Pfeile, Leertaste.",
         "Del: remove the note. N: new note.",
         "Entf: Notiz löschen. N: neue Notiz.",
+        "Tab: sign. Shift + Enter: new line. Enter: keep.",
+        "Tab: Zeichen. Umschalt + Enter: neue Zeile. Enter: speichern.",
         "Right click or E: change",
         "Rechtsklick oder E: ändern",
         "A right click or E explains all of it.",

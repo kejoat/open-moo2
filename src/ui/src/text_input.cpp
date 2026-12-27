@@ -26,51 +26,6 @@ void append_utf8(std::string& out, std::uint32_t cp) {
 
 }  // namespace
 
-// Edits a typed text with a key event; true when the key was the field's.
-bool type_into(std::string& text, const InputEvent& event, std::size_t max) {
-    if (event.type != InputEvent::Type::key_down || event.ctrl || event.alt) {
-        return false;
-    }
-    std::uint32_t cp = 0;
-    switch (event.key) {
-        case Key::backspace:
-            while (!text.empty()) {  // whole characters
-                const auto last = static_cast<unsigned char>(text.back());
-                text.pop_back();
-                if ((last & 0xC0U) != 0x80U) {
-                    break;
-                }
-            }
-            return true;
-        case Key::space:
-            cp = ' ';
-            break;
-        case Key::character:
-            cp = static_cast<unsigned char>(event.character);
-            if (event.shift && cp >= 'a' && cp <= 'z') {
-                cp -= 'a' - 'A';
-            }
-            break;
-        case Key::other:
-            cp = static_cast<unsigned char>(event.character);
-            if (cp != 0xDF && cp != 0xE4 && cp != 0xF6 && cp != 0xFC) {
-                return false;
-            }
-            if (event.shift && cp != 0xDF) {
-                cp -= 0x20;
-            }
-            break;
-        default:
-            return false;
-    }
-    std::string next;
-    append_utf8(next, cp);
-    if (text.size() + next.size() <= max) {
-        text += next;
-    }
-    return true;
-}
-
 // Text lower case without accents; umlauts optionally as two letters.
 std::string fold_for_search(std::string_view utf8, bool two_letters) {
     std::string out;

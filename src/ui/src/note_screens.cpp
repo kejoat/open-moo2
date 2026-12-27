@@ -10,7 +10,7 @@
 #include "metal_list.hpp"
 #include "openmoo2/core/key_texts.hpp"
 #include "openmoo2/core/log.hpp"
-#include "openmoo2/ui/text_input.hpp"
+#include "text_edit_draw.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -22,10 +22,27 @@ constexpr std::int32_t kRuleDown = kMetalFirstRow + static_cast<std::int32_t>(kN
 constexpr std::int32_t kSignX = 36, kStarX = 56, kTextX = 190, kTextRight = kScrollLeft - 8;
 constexpr std::int32_t kEditSignRow = 1;  // the first sign's row in the editor
 constexpr std::int32_t kEditTextRow = 7;
+constexpr std::size_t kEditLines = 4;  // of the text that are seen at once
+constexpr std::int32_t kEditTextX = 96;
 
 // Top of a row of the editor.
 std::int32_t edit_row_top(std::int32_t row) noexcept {
     return kNotePanel.at.y + kMetalFirstRow + row * kMetalRowPitch;
+}
+
+// Pixels for a line of the text, and the whole field.
+std::int32_t edit_text_room() noexcept {
+    return kNotePanel.rect().w - 130;
+}
+render::Rect edit_text_rect() noexcept {
+    return {kNotePanel.at.x + kEditTextX - 4, edit_row_top(kEditTextRow), edit_text_room() + 8,
+            static_cast<std::int32_t>(kEditLines) * kMetalRowPitch};
+}
+
+// A note in one line: its line breaks as blanks.
+std::string in_one_line(std::string text) {
+    std::ranges::replace(text, '\n', ' ');
+    return text;
 }
 
 }  // namespace
@@ -54,7 +71,7 @@ void draw_note_words(NativePainter& painter, render::Point near, const render::C
                      Language language) {
     std::string words{note_sign_name(note.sign, language == Language::german)};
     if (!note.text.empty()) {
-        words += ": " + note.text;
+        words += ": " + in_one_line(note.text);
     }
     const TextLook look = note_sign_look(note.sign);
     words = shortened(painter, look, words, area.x2 - area.x1 - 8);
@@ -89,7 +106,7 @@ void draw_note_strip(NativePainter& painter, const MetalArt& art, render::Rect s
     draw_note_mark(painter, {strip.x + 4, strip.y + (strip.h - kNoteMarkSize.h) / 2}, note->sign, language);
     std::string words{note_sign_name(note->sign, language == Language::german)};
     if (!note->text.empty()) {
-        words += ": " + note->text;
+        words += ": " + in_one_line(note->text);
     }
     const TextLook look = note_sign_look(note->sign);
     painter.text(look, {strip.x + 20, y}, shortened(painter, look, words, strip.w - 24));
@@ -144,28 +161,110 @@ Transition NoteEditScreen::press(std::size_t button) {
     return Transition::pop();
 }
 
-// Keys choose the sign and type the text; clicks choose the sign.
+std::string_view note_edit_hint(Language language) noexcept {
+    constexpr Bilingual kHint{"Tab: sign. Shift + Enter: new line. Enter: keep.",
+                              "Tab: Zeichen. Umschalt + Enter: neue Zeile. Enter: speichern."};
+    return kHint.in(language);
+}
+
+std::vector<TextLine> NoteEditScreen::lines() const {
+    return text_lines(note_.text, edit_text_room(), look_width(art_ ? art_->fonts.get() : nullptr, metal_list::kLit));
+}
+
+void NoteEditScreen::show_cursor() {
+    const std::vector<TextLine> all = lines();
+    const std::size_t at = line_of(all, edit_.cursor(note_.text));
+    const std::size_t lowest = all.size() > kEditLines ? all.size() - kEditLines : 0;
+    first_line_ = std::min({first_line_, at, lowest});
+    if (at >= first_line_ + kEditLines) {
+        first_line_ = at + 1 - kEditLines;
+    }
+}
+
+bool NoteEditScreen::move_line(bool down, bool mark) {
+    const std::vector<TextLine> all = lines();
+    const std::size_t cursor = edit_.cursor(note_.text);
+    const std::size_t at = line_of(all, cursor);
+    if (down ? at + 1 >= all.size() : at == 0) {
+        return false;
+    }
+    const TextLine& to = all[down ? at + 1 : at - 1];
+    const TextWidth width = look_width(art_ ? art_->fonts.get() : nullptr, metal_list::kLit);
+    const std::string_view text = note_.text;
+    const std::int32_t x = width(text.substr(all[at].from, cursor - all[at].from));
+    edit_.put(note_.text, to.from + sign_at(text.substr(to.from, to.to - to.from), x, width), mark);
+    return true;
+}
+
+std::size_t NoteEditScreen::place_at(render::Point at) const {
+    const std::vector<TextLine> all = lines();
+    const std::int32_t row = (at.y - edit_text_rect().y) / kMetalRowPitch;
+    const std::int64_t line = static_cast<std::int64_t>(first_line_) + (at.y < edit_text_rect().y ? -1 : row);
+    const TextLine& on =
+        all[static_cast<std::size_t>(std::clamp(line, std::int64_t{0}, static_cast<std::int64_t>(all.size()) - 1))];
+    return on.from + sign_at(std::string_view{note_.text}.substr(on.from, on.to - on.from),
+                             at.x - kNotePanel.at.x - kEditTextX,
+                             look_width(art_ ? art_->fonts.get() : nullptr, metal_list::kLit));
+}
+
+bool NoteEditScreen::drag_from(render::Point press) const {
+    return edit_text_rect().contains(press);
+}
+
+// Keys choose the sign and type the text; clicks choose the sign or set the cursor.
 Transition NoteEditScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down) {
         const auto sign = static_cast<std::size_t>(note_.sign);
+        const bool several = lines().size() > 1;
+        const bool erasing = std::exchange(erasing_, false);
         switch (e.key) {
             case Key::escape:
                 return Transition::pop();
             case Key::enter:
-                return press(0);
-            case Key::del:
-                return buttons_.enabled(1) ? press(1) : Transition::stay();
-            case Key::up:
-                note_.sign = static_cast<NoteSign>((sign + kNoteSignCount - 1) % kNoteSignCount);
+                if (!e.shift) {
+                    return press(0);
+                }
                 break;
+            case Key::del:
+                if (note_.text.empty()) {  // no letter to take away: the note itself, as its button
+                    erasing_ = erasing;
+                    return buttons_.enabled(1) && !erasing ? press(1) : Transition::stay();
+                }
+                erasing_ = true;
+                break;
+            case Key::up:
             case Key::down:
-            case Key::tab:
-                note_.sign = static_cast<NoteSign>((sign + 1) % kNoteSignCount);
+                if (several) {
+                    move_line(e.key == Key::down, e.shift);
+                    show_cursor();
+                    return Transition::stay();
+                }
+                [[fallthrough]];
+            case Key::tab: {
+                const bool back = e.key == Key::up || (e.key == Key::tab && e.shift);
+                note_.sign = static_cast<NoteSign>((sign + (back ? kNoteSignCount - 1 : 1)) % kNoteSignCount);
+                return Transition::stay();
+            }
+            case Key::home:
+            case Key::end:
+                if (several && !e.ctrl) {  // of the line; with Ctrl of the whole text
+                    const std::vector<TextLine> all = lines();
+                    const TextLine& on = all[line_of(all, edit_.cursor(note_.text))];
+                    const bool cut = on.to < note_.text.size() && note_.text[on.to] != ' ' && note_.text[on.to] != '\n';
+                    const std::size_t last = cut ? previous_sign(note_.text, on.to) : on.to;
+                    edit_.put(note_.text, e.key == Key::home ? on.from : last, e.shift);
+                    return Transition::stay();
+                }
                 break;
             default:
-                type_into(note_.text, e, kNoteTextMax);
                 break;
         }
+        edit_.key(note_.text, e, own_text_rule(text_tools(), kNoteTextMax, true), text_tools());
+        show_cursor();
+        return Transition::stay();
+    }
+    if (edit_.mouse(e, edit_text_rect(), note_.text, [this](render::Point at) { return place_at(at); })) {
+        show_cursor();
         return Transition::stay();
     }
     const bool held = buttons_.active();
@@ -221,16 +320,16 @@ void NoteEditScreen::draw(Surface& surface) {
                      note_sign_name(sign, german));
     }
     painter.text(metal_list::kLabel, {left, edit_row_top(kEditTextRow) + 4}, "Text:");
-    // A long text goes on in a second and third line; the end with the cursor is always shown.
-    const auto lines = painter.wrap(metal_list::kLit, note_.text + "_", panel.rect().w - 130);
-    const std::size_t first = lines.size() > 3 ? lines.size() - 3 : 0;
-    for (std::size_t i = first; i < lines.size(); ++i) {
-        painter.line(metal_list::kLit,
-                     {left + 56, edit_row_top(kEditTextRow + static_cast<std::int32_t>(i - first)) + 4}, lines[i]);
+    // A long text has several lines; the one with the cursor is always seen.
+    const std::vector<TextLine> all = lines();
+    const std::size_t with_cursor = line_of(all, edit_.cursor(note_.text));
+    for (std::size_t i = first_line_; i < std::min(all.size(), first_line_ + kEditLines); ++i) {
+        const std::int32_t row = kEditTextRow + static_cast<std::int32_t>(i - first_line_);
+        draw_typed_part(painter, metal_list::kLit, {panel.at.x + kEditTextX, edit_row_top(row) + 4}, note_.text, edit_,
+                        all[i], i == with_cursor);
     }
-    constexpr Bilingual kHint{"Type the text. Up / Down: sign. Enter: keep.",
-                              "Text tippen. Auf / Ab: Zeichen. Enter: speichern."};
-    painter.text(metal_list::kDim, {left, edit_row_top(kEditTextRow + 4) + 4}, kHint.in(language_));
+    painter.text(metal_list::kDim, {left, edit_row_top(kEditTextRow + static_cast<std::int32_t>(kEditLines)) + 4},
+                 note_edit_hint(language_));
     constexpr std::array<Bilingual, 3> kButtons{{{"OK", "OK"}, {"Delete", "Löschen"}, {"Cancel", "Abbrechen"}}};
     for (std::size_t i = 0; i < kButtons.size(); ++i) {
         draw_socket(painter, art, buttons_.rect(i));
@@ -432,7 +531,7 @@ void NotesScreen::draw(Surface& surface) {
         painter.text(look, {panel.at.x + kStarX, y}, shortened(painter, look, row.star, kTextX - kStarX - 8));
         const std::string text = row.note.text.empty()
                                      ? std::string{note_sign_name(row.note.sign, language_ == Language::german)}
-                                     : row.note.text;
+                                     : in_one_line(row.note.text);
         painter.text(look, {panel.at.x + kTextX, y}, shortened(painter, look, text, kTextRight - kTextX));
     }
     if (rows_.empty()) {

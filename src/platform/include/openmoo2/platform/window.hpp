@@ -151,6 +151,10 @@ public:
     // While a text field is open: characters come as EventType::text, in the system's keyboard language, and the keys
     // that write them no longer as key_down, so no press counts twice (#874). Everything else stays a key.
     void take_text(bool on);
+    // The text other programs have copied, at most `most` bytes of UTF-8 ("" when there is none), and text for them.
+    // Without a window that is seen (tests) SDL keeps it for itself and the player's own stays.
+    [[nodiscard]] std::string copied_text(std::size_t most) const;
+    void copy_text(const std::string& utf8);
 
     // All events queued since the last call: quit, key presses, resizes, mouse motion and buttons (window pixels). F11
     // and Alt+Enter switch full screen here and are not reported, so no screen sees them.
