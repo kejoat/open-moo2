@@ -44,6 +44,7 @@
 #include "leader_offers.hpp"
 #include "map_boxes.hpp"
 #include "openmoo2/app/build_lists.hpp"
+#include "openmoo2/app/campaign_editor.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/campaign_guide.hpp"
 #include "openmoo2/app/colonist_orders.hpp"
@@ -5824,12 +5825,16 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             session.undo.observe(session);
         },
         options.headless ? options.guide_play : 0, options.guide_choice);
+    EditorTestBar test_bar(session, stack);  // over the map while a campaign of the editor is tested (#1638)
     // Keys go through here: F10 opens the menu of the settings (also from an input script), the comforts take their
     // keys (Remake only), everything else goes to the stack.
     const auto deliver_key = [&](const ui::InputEvent& ev) {
         log_input(ev, stack);
         if (ev.type == ui::InputEvent::Type::key_down && comforts.interrupt_run()) {
             return;  // a key stops a run of turns and does nothing else
+        }
+        if (test_bar.key(ev)) {
+            return;
         }
         if (guide.key(ev)) {
             return;
@@ -6203,8 +6208,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     m.button = b.value_or(ui::MouseButton::left);
                     m.clicks = e.clicks;
                     log_input(m, stack);
-                    click_sound(m, guide.covers(m.pos));
-                    if (!guide.mouse(m) && !tutorial.mouse(m) && !comforts.mouse(m)) {
+                    click_sound(m, guide.covers(m.pos) || test_bar.covers(m.pos));
+                    if (!guide.mouse(m) && !tutorial.mouse(m) && !test_bar.mouse(m) && !comforts.mouse(m)) {
                         stack.handle(m);
                         session.undo.observe(session);
                     }
@@ -6302,8 +6307,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 deliver_key(scripted);
             } else {
                 log_input(scripted, stack);
-                click_sound(scripted, guide.covers(scripted.pos));
-                if (!guide.mouse(scripted) && !tutorial.mouse(scripted) && !comforts.mouse(scripted)) {
+                click_sound(scripted, guide.covers(scripted.pos) || test_bar.covers(scripted.pos));
+                if (!guide.mouse(scripted) && !tutorial.mouse(scripted) && !test_bar.mouse(scripted) &&
+                    !comforts.mouse(scripted)) {
                     stack.handle(scripted);
                     session.undo.observe(session);
                 }
@@ -6399,6 +6405,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             stack.draw(surface);
             tutorial.draw(surface);
             guide.draw(surface);
+            test_bar.draw(surface);
             comforts.draw(surface);
         };
         // A scene in true colours shows through where the screens leave it open (SceneStage::first_drawing).

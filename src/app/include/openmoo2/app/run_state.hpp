@@ -37,8 +37,9 @@ struct PendingStop {
 // The state of "run turns" (#294).
 struct RunState {
     bool active = false;
-    int limit = 0;  // turns the run may take at most
-    int done = 0;   // turns the run has ended
+    int limit = 0;      // turns the run may take at most
+    int done = 0;       // turns the run has ended
+    bool test = false;  // of the campaign editor: only a question or the end stops it, whatever the settings say
     // What wants the player after the turn that just ended, in the order the windows come (set by record_turn_events).
     std::vector<PendingStop> pending{};
     // The stars own ships reached in the turn that just ended (set by note_arrivals, only while a run is active).
