@@ -94,7 +94,7 @@ if r <= chance: pending = 1; acc = 0; give the field (3.2)
   the start of the next turn; the AI re-selects at the start of the next turn (verified (run): new target one turn later, flag
   cleared).
 - Remake option `opt.research.repeat_each_tech` (#1692, [`design/rule-options.md`](../design/rule-options.md)): the field stays
-  open while it has other apps, and a breakthrough gives only the chosen app. 1.31 has no such rule.
+  open while it has other apps, a breakthrough gives only the chosen one and clears the target. 1.31 has no such rule.
 
 **3.3 Gaining an app (`gain_app`, verified (oracle)).** The routine for research, trade, theft, capture, gifts, leaders, events:
 1. App state 3, `tech_gained_flag` 1. App effects: apps 0x2A / 0x41 / 0x4D / 0x5C set the government byte to 1 / 5 / 7 / 3;

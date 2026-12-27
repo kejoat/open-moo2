@@ -12,6 +12,7 @@
 
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/sim/research.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -169,6 +170,45 @@ TEST_CASE("turn windows: a breakthrough names the known applications of the fiel
     REQUIRE(apply_command(*t, rules, read(ReadReport::Kind::breakthrough)).ok());
     CHECK(!next_breakthrough(*t, rules.research, kMe));
     CHECK(t->reports_done == 1);
+}
+
+// The person's way through a field with opt.research.repeat_each_tech: breakthrough, what the scientist shows, choice.
+TEST_CASE("turn windows: every breakthrough of a field names the one new technology (#1692)", "[sim][reports]") {
+    TurnRules rules = classic_rules();
+    rules.research.repeat_each_tech = true;
+    auto t = quiet_state();
+    const int field = 5;  // an ordinary one with three technologies
+    const auto& apps = rules.research.field_apps[field];
+    REQUIRE(apps[2] > 0);
+    t->players.w8(kMe, 0xC4 + field, 2);
+    for (std::size_t i = 0; i < 3; ++i) {
+        t->players.w8(kMe, 0x117 + apps[i], 1);
+    }
+    for (const std::size_t i : {std::size_t{1}, std::size_t{0}, std::size_t{2}}) {
+        CAPTURE(i);
+        const Command choose{.player = kMe,
+                             .order = ChooseResearch{.field = field, .app = static_cast<std::uint16_t>(apps[i])}};
+        const CommandResult chosen = apply_command(*t, rules, choose);
+        INFO(chosen.message);
+        REQUIRE(chosen.ok());
+        CHECK(!next_breakthrough(*t, rules.research, kMe));
+        ResearchState& rs = t->research_shell;
+        std::swap(rs.players, t->players);
+        rs.num_players = t->num_players;
+        rs.players.w32(kMe, 0x1EB, 1'000'000);
+        const auto found = Research(rs, rules.research).check_breakthrough(kMe);
+        std::swap(rs.players, t->players);
+        REQUIRE(found == true);
+        const auto report = next_breakthrough(*t, rules.research, kMe);
+        REQUIRE(report);
+        CHECK(report->field == field);
+        CHECK(report->apps == std::vector<std::uint16_t>{static_cast<std::uint16_t>(apps[i])});
+        CHECK(report->one_by_one);
+        CHECK(turn_window_waits(*t, kMe));
+        REQUIRE(apply_command(*t, rules, read(ReadReport::Kind::breakthrough)).ok());
+        CHECK(!next_breakthrough(*t, rules.research, kMe));
+    }
+    CHECK(t->players.u8(kMe, 0xC4 + field) == 3);
 }
 
 TEST_CASE("turn windows: messages of the empires in order, those of ignored empires not", "[sim][reports]") {
