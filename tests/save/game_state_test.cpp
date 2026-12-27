@@ -75,7 +75,7 @@ TEST_CASE("save: to_game_state copies stars and nebulae in table order", "[save]
     CHECK(g->galaxy.width == 759);
     REQUIRE(g->galaxy.nebulae.size() == 1);
     CHECK(g->galaxy.nebulae[0].kind == 6);
-    CHECK(g->stardate_x10 == s.header.stardate_x10);
+    CHECK(g->stardate_x10 == save::full_stardate(s));  // all 32 bits of the date (#1464)
 }
 
 TEST_CASE("save: values the original could not draw are errors with the record and value", "[save][galaxy]") {

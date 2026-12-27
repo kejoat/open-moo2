@@ -416,7 +416,7 @@ Expected<ui::Transition, std::string> enter_station(const Options& options, Sess
 // The result of the map, then the next station; after a defeat without one the player may try again.
 ui::Transition map_result(Session& session) {
     const std::shared_ptr<const CampaignGame> game = session.campaign;
-    const std::int64_t turns = session.save ? std::int64_t{session.save->header.stardate_x10} - kStartStardate : 0;
+    const std::int64_t turns = session.save ? std::int64_t{save::full_stardate(*session.save)} - kStartStardate : 0;
     const campaign::MapResult result =
         campaign::judge_map(game->run, game->station(), game->mission, game->state, turns);
     const campaign::Run next = campaign::after_map(game->run, game->station(), game->state, result);
@@ -825,7 +825,7 @@ std::optional<CampaignTurn> campaign_turn(const Session& session, sim::TurnState
 
 void store_campaign_turn(Session& session, CampaignTurn turn) {
     session.campaign = std::move(turn.after);
-    note_orders(session, session.save ? std::int64_t{session.save->header.stardate_x10} : kStartStardate, turn.step);
+    note_orders(session, session.save ? std::int64_t{save::full_stardate(*session.save)} : kStartStardate, turn.step);
     for (std::string& report : news_reports(session, *session.campaign, turn.step.news)) {
         session.pending_reports.push_back(std::move(report));
     }

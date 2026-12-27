@@ -32,6 +32,7 @@
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/app/settings_host.hpp"
+#include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -938,4 +939,39 @@ TEST_CASE("running rules: every open switch in the middle of the player's games 
         INFO(fault);
         CHECK(fault.empty());
     }
+}
+
+TEST_CASE("running rules: after turn 30,535 the map, the list of saves and the log count on (#1464)",
+          "[app][saves][date]") {
+    constexpr std::uint32_t kDate = 65536;  // turn 30,537: the header's 16 bits have run over
+    const auto run_over = [](app::Session& s) {
+        auto late = std::make_shared<save::SaveFile>(*s.save);
+        late->header.stardate_x10 = 0;
+        late->header.raw[save::kStardateHighOffset] = 1;
+        s.save = late;
+    };
+    Game g = remake_game("date-beyond");
+    app::Session& s = g.session;
+    run_over(s);
+    auto view = app::session_galaxy_view(s);
+    REQUIRE(view);
+    CHECK(view->stardate_x10 == kDate);
+    REQUIRE(app::save_to_slot(s, 3, "late").empty());
+    const app::SaveSlot slot = app::list_saves(s).front().slots[2];
+    CHECK(slot.stardate_x10 == kDate);
+    auto back = loaded(slot.file, g.options.data_dir, tables());
+    view = app::session_galaxy_view(*back);
+    REQUIRE(view);
+    CHECK(view->stardate_x10 == kDate);
+    // A new line of the message log and of the journal.
+    REQUIRE(app::change_running_rules(s, turned(s.sidecar->options, "fix.ui.spy_points")).empty());
+    REQUIRE_FALSE(s.log.events().empty());
+    CHECK(s.log.events().back().turn == static_cast<std::int32_t>(kDate) - 35000);
+    CHECK(s.journal.back().starts_with("65536 "));
+    // Classic keeps to the header's field, as before.
+    Game classic = running_game("date-beyond-classic", save::SidecarMode::classic);
+    run_over(classic.session);
+    view = app::session_galaxy_view(classic.session);
+    REQUIRE(view);
+    CHECK(view->stardate_x10 == 0);
 }
