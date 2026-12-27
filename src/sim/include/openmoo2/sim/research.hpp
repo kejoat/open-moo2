@@ -109,6 +109,8 @@ public:
     // ordinary field gives the target app, stays open while another app of it is left, and the player has no target
     // then.
     [[nodiscard]] bool complete_field(int player, int f, int every);
+    // What stays of `points` when field `f` is done: with ResearchRules::keep_surplus those beyond its cost, else 0.
+    [[nodiscard]] std::int32_t surplus_after(int player, int f, std::int32_t points) const;
     // One turn of research of one player: collects the points and draws once when a target is set. nullopt = the
     // original would not terminate; otherwise true on a breakthrough, which takes all points; with
     // ResearchRules::keep_surplus only the cost of the field, the rest counts for the next one. With

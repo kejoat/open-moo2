@@ -1731,3 +1731,41 @@ TEST_CASE("design fixes: the largest class follows the simple rule in simple bat
     CHECK(slot(*off, 1) != simple);
     CHECK(slot(*on, 0) == slot(*off, 0));  // tactical battles: no change
 }
+
+TEST_CASE("event fixes: no diplomatic event names two people (#1836)", "[sim][fixes]") {
+    constexpr int kControl = 0x28, kHuman = 100;
+    const auto on = with({"fix.events.diplomatic_events"});
+    int told = 0;
+    for (std::uint32_t seed = 1; seed <= 3000; ++seed) {
+        auto w = galaxy(seed * 104729U, 400);
+        w->players.w8(0, kControl, kHuman);
+        w->players.w8(1, kControl, kHuman);
+        Events(*w, on->events).determine_event();
+        for (const int k : {4, 5}) {
+            if (w->events.u8(k, kState) == ev_new) {
+                ++told;
+                const int subject = w->events.u8(k, 0), other = w->events.i16(k, kTarget);
+                CHECK_FALSE((w->players.u8(subject, kControl) == kHuman && w->players.u8(other, kControl) == kHuman));
+            }
+        }
+    }
+    CHECK(told > 0);
+}
+
+TEST_CASE("event fixes: the lucky research event keeps what is told to stay (#1837)", "[sim][fixes]") {
+    constexpr int kResearch = 18, kPoints = 0x1EB, kResearchTarget = 0x321;
+    const auto rules = with({});
+    for (const bool asked : {false, true}) {
+        CAPTURE(asked);
+        auto w = galaxy(1837, 400);
+        w->events.w8(kResearch, 0, 0);
+        w->events.w8(kResearch, kState, ev_new);
+        w->players.w32(0, kPoints, 100);
+        w->players.w8(0, kResearchTarget, 7);
+        if (asked) {
+            w->hooks.kept_research = [](int, int, std::int32_t points) { return points - 80; };
+        }
+        Events(*w, rules->events).turn_effects();
+        CHECK(w->players.u32(0, kPoints) == (asked ? 20U : 0U));
+    }
+}

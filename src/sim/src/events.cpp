@@ -215,7 +215,12 @@ int Events::pick_contact(int player) {
                 layout_of(w_.players).slots == kLayout8.slots && !r_.fix_diplomatic_events  // not an empire's
                     ? ((w_.players.u8(player, pContact) >> p) & 1) != 0                     // not an empire's entry
                     : w_.players.u8_of(player, pContact, p) != 0;
-            if (met && p != player) {
+            // Nobody counts feelings between two people (Diplomacy::relation_event): with the repair the news never
+            // name two of them, or they would tell of nothing (#1826).
+            constexpr int kControl = 0x28, kHuman = 100;
+            const bool two_people = r_.fix_diplomatic_events && w_.players.u8(player, kControl) == kHuman &&
+                                    w_.players.u8(p, kControl) == kHuman;
+            if (met && p != player && !two_people) {
                 ++cnt;
                 if (rnd(cnt) == 1) {
                     res = p;
@@ -1319,9 +1324,15 @@ void Events::effect_of(int k) {
             tick_end();
         }
     } else if (k == 18) {
-        ev.w16(k, 3, pl.u8(subject, pResearchTarget));
-        push(EventEffectKind::research_complete, {subject, pl.u8(subject, pResearchTarget), 1});
-        pl.w32(subject, pResearchAcc, 0);
+        const int field = pl.u8(subject, pResearchTarget);
+        ev.w16(k, 3, field);
+        // opt.research.keep_surplus: asked before the field is complete, for a repeated field gets dearer then.
+        const std::int32_t kept =
+            w_.hooks.kept_research
+                ? w_.hooks.kept_research(subject, field, static_cast<std::int32_t>(pl.u32(subject, pResearchAcc)))
+                : 0;
+        push(EventEffectKind::research_complete, {subject, field, 1});
+        pl.w32(subject, pResearchAcc, kept);
         pl.w8(subject, pResearchTarget, 0);
         done();
     } else if (k >= 19 && k <= 23) {

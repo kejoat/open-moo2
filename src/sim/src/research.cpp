@@ -34,6 +34,10 @@ bool left_out_of_game(const ResearchOptions& options, const ResearchRules& rules
                               : options.tactical_combat_off != 0 && rules.app_flag[static_cast<std::size_t>(app)] == 0;
 }
 
+std::int32_t Research::surplus_after(int player, int f, std::int32_t points) const {
+    return r_.keep_surplus ? std::max(points - field_cost(player, f), 0) : 0;
+}
+
 int Research::field_cost(int player, int field) const {
     const int f = econ::s16(field);
     if (f <= 0 || f >= kResearchFields) {
