@@ -86,6 +86,27 @@ TEST_CASE("tactical beams: the shield takes a shot", "[ui][tactical]") {
     }
 }
 
+TEST_CASE("tactical beams: a beam that is thrown back has a sound of its own at the shield (#1678)", "[ui][tactical]") {
+    using Order = audio::EffectOrder::Kind;
+    constexpr auto kUsual = audio::Effect::beam_hit_shield, kBack = audio::Effect::beam_back_at_shield;
+    CHECK(audio::effect_entry(kUsual) == 38);
+    CHECK(audio::effect_entry(kBack) == 42);
+    const sim::TacticalShot back{
+        .weapon = 3, .count = 1, .damage = 9, .absorbed = 5, .shield_hit = true, .hull_hit = true, .reflected = true};
+    // As recorded from the original's own code: the target takes nothing, so only the way back meets a shield.
+    const auto alone = ui::plan_beams(volley({{.weapon = 3, .count = 1}, back}), nullptr);
+    CHECK(sounds(alone, kBack) == 1);
+    CHECK(sounds(alone, kBack, Order::fade) == 1);
+    CHECK(sounds(alone, kUsual) == 0);
+    // The first hit on the target's shield still sounds: no second sound, and that one ends with the way back.
+    const sim::TacticalShot first{
+        .weapon = 3, .count = 1, .damage = 9, .absorbed = 5, .shield_hit = true, .hull_hit = true};
+    const auto both = ui::plan_beams(volley({first, back}), nullptr);
+    CHECK(sounds(both, kUsual) == 1);
+    CHECK(sounds(both, kUsual, Order::fade) == 1);
+    CHECK(sounds(both, kBack) == 0);
+}
+
 TEST_CASE("tactical beams: a miss goes past without a number", "[ui][tactical]") {
     const auto frames = ui::plan_beams(volley({{.weapon = 3, .count = 1}}), nullptr);
     CHECK(count(frames, Kind::line) > 0);

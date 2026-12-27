@@ -98,6 +98,8 @@ enum class Effect : std::uint8_t {
     // the opening of the main menu (#473): the monitor moves in, and comes to rest
     menu_monitor_moves,
     menu_monitor_stops,
+    // tactical battle: a beam meets a shield while it is thrown back
+    beam_back_at_shield,
 };
 // What a screen asks for: an effect starts, the one started before fades, or every effect stops.
 struct EffectOrder {
