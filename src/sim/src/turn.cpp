@@ -2347,11 +2347,11 @@ void battle_step(Ctx& c) {
     // What an empire finds at a star it reaches: natives that join, technologies.
     DiscoveryEffects fx;
     fx.join = [&c](int star, int empire) {
-        bool ok = false;
-        with_ai(c, [&](Ai& ai) { ok = ai.join_colony(star, empire); });
+        auto joined = NativesJoin::no_planet;
+        with_ai(c, [&](Ai& ai) { joined = ai.join_colony(star, empire); });
         OPENMOO2_LOG_DEBUG("sim", "turn {}: the natives at star {} join empire {}: {}", turn_text(c.ts.stardate), star,
-                           empire, ok);
-        return ok;
+                           empire, joined == NativesJoin::yes);
+        return joined;
     };
     fx.artifacts = [&c](int star, int empire) {
         // The original updates the empire's ship designs inside every gain (an AI's designing draws numbers there),
