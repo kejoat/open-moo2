@@ -504,7 +504,7 @@ void Diplomacy::war_counter_message(int a, int b, I kind) {
     const I num = s32((i32(a, kPower, b) + 1) * 100);
     const I den = i32(b, kPower, a) + 1;
     if (cdiv(num, den) > 0x42) {
-        declare_war(b, a);
+        declare_war(b, a, EndedBy::second);
         set8(a, kEvPool, b, kind + 0x38);
         OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} answers {} with war (event {})", b, a, kind);
     }
@@ -551,7 +551,7 @@ void Diplomacy::react_to_event(int a, int b) {
     if (ref > 0 && temper(a, b) == 4 && has_deal) {
         set8(a, kV727, b, 1);
         set8(b, kV727, a, 1);
-        declare_war(b, a);
+        declare_war(b, a, EndedBy::second);
         set8(a, kEvPool, b, 0x42);
         return;
     }
@@ -573,7 +573,7 @@ void Diplomacy::react_to_event(int a, int b) {
                 return;
             }
         }
-        break_treaty(b, a);
+        break_treaty(b, a, EndedBy::second);
         end_research(b, a);
         end_trade(b, a);
         set8(a, kEvPool, b, kind + 0x2F);

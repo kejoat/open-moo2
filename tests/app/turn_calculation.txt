@@ -67,6 +67,7 @@ recommended fix.diplomacy.joint_war_price
 recommended fix.diplomacy.relation_overflow
 recommended fix.diplomacy.spy_truce_pair
 recommended fix.diplomacy.surrender_technologies
+recommended fix.diplomacy.treaty_end_penalty
 recommended fix.economy.food_from_production
 recommended fix.economy.job_memory
 recommended fix.economy.scrap_count
@@ -225,6 +226,7 @@ none -fix.diplomacy.joint_war_price
 none -fix.diplomacy.relation_overflow
 none -fix.diplomacy.spy_truce_pair
 none -fix.diplomacy.surrender_technologies
+none -fix.diplomacy.treaty_end_penalty
 none -fix.economy.food_from_production
 none -fix.economy.job_memory
 none -fix.economy.scrap_count

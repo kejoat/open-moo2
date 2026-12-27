@@ -156,6 +156,8 @@ constexpr auto kLines = std::to_array<RuleLine>({
     {"fix.diplomacy.surrender_technologies",
      "An empire that surrenders hands over all its technologies, not only some.",
      "Ein kapitulierendes Reich übergibt alle Technologien, nicht nur einen Teil."},
+    {"fix.diplomacy.treaty_end_penalty", "Whoever breaks an alliance is disliked for it, for the rest of the game.",
+     "Wer ein Bündnis bricht, macht sich damit unbeliebt, bis zum Ende des Spiels."},
     {"fix.economy.food_from_production", "Making food can no longer push a colony's production below zero.",
      "Nahrung aus Produktion drückt die Produktion einer Kolonie nicht mehr unter null."},
     {"fix.economy.job_memory", "A colony works with its new values as soon as something changes there.",
