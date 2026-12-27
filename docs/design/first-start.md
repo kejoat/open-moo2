@@ -77,7 +77,7 @@ picture and rules, and before the import there is none; the Classic flag only de
   Three files (`INFO`, `APP_PICS`, `BILLTEX2`) only close the information screen, and without the others a picture, a sound or a film is missing: such a copy is
   imported as before and says what is missing. A file counts only when the edition has it.
 - **Imported, but a needed file is gone** (or an older program imported such a copy): `DataState::incomplete` opens the import screen for a person, and its sentence names the files. Where that screen never opens by itself (a named data
-  folder, scripts), a screen in the program's own letters stands in place of the main menu (`no-menu`), also when the menu itself could be shown (#1685); a start with a save or a campaign goes on and says it in a box; the test picture is left for a start without any data.
+  folder, scripts), a screen in the program's own letters stands in place of the main menu (`no-menu`), also when the menu itself could be shown, after a stopped import and in a folder that lacks most files (#1685); a start with a save or a campaign goes on and says it in a box; the test picture is left for a start without any data.
 - **Language of the importer's own sentences**: `ImportError` and the notes carry a `key` and the `args` next to the
   English text (`content::Message`); `content/message_text.*` turns them into German (`localized_text`), the screen asks
   for that. A key it does not know gives the English text. English stays the text the tool prints.

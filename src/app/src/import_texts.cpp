@@ -160,6 +160,15 @@ std::string needed_files_text(const std::vector<std::string>& missing, Language 
                        names);
 }
 
+std::string folder_files_text(const std::vector<std::string>& missing, Language l) {
+    const std::string names = file_list(missing, 3, l);
+    return de(l)
+               ? std::format("Im Ordner mit den Spieldaten fehlen Dateien: {}. Teile des Spiels werden nicht gehen.",
+                             names)
+               : std::format("Files are missing in the folder with the game data: {}. Parts of the game will not work.",
+                             names);
+}
+
 std::string late_files_text(const std::vector<content::LateFile>& missing, Language l) {
     if (missing.empty()) {
         return {};

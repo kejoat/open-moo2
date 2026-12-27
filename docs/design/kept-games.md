@@ -62,8 +62,9 @@ same map of a campaign goes before an older one that got as far.
 closing the window leaves slot 10 alone (`nothing_played`): everything a save holds is compared with what was loaded, so orders, notes on the map, build lists, exploring ships, names
 and answers in a waiting window count as played, and a loaded turn that waits in the middle and has not run again yet does not (#1118).
 **Screens that write into the game when they are only opened do not count** (#1684): the page the information screen
-remembers, the colony opened last, a notice that was read on the colony screen, a colony worked out anew by the build screen, a visit of the leaders without a step, and any order after which the
-game is the same to the byte. They are kept when he plays on (`note_look`); `tests/app/look_only_data_test.cpp` has the table and tries every key.
+remembers, the colony opened last, a notice that was read on the colony screen, a colony worked out anew by the build screen, and a visit of the leaders without a step. All of it is kept when he plays on (`note_look`).
+**Every order the player gives counts**, also one that changes nothing: BUILD on an unchanged design makes it his own, and only the journal knows that. So do the graphs he switches on or off on the
+information screen. The name of the home star, asked after every load on the first turn, counts when it is another one. `tests/app/look_only_data_test.cpp` has the table and tries every key.
 With several people at one computer to sit down and to go on alone as the last one are no moves either (#1451): the file brings the news again. Whoever has closed one of these windows has played.
 Once another state was saved over the loaded file, nothing is a mere look any more, also when the order is taken back afterwards. While
 the Rules window of an imported save stands, nothing is written either, also with several people at one computer (#1216): slot 10 keeps its game, and the save that is loaded again

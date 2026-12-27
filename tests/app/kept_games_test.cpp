@@ -15,6 +15,7 @@
 #include <string>
 #include <thread>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "../held_file.hpp"
@@ -26,6 +27,7 @@
 #include "openmoo2/campaign/run.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/menu_letters.hpp"
 #include "running_game.hpp"
 
@@ -1413,4 +1415,34 @@ TEST_CASE("kept games: the save that is loaded next is neither written over nor 
         CHECK(bytes_of(g.root / "SAVE10.omsave.backup-2") == "no save 2");
         CHECK(bytes_of(g.root / "SAVE10.omsave.backup-3") == "no save 11");
     }
+}
+
+namespace {
+
+// Every kind of order, empty as it is made: only the ones named here are given by a screen that opens.
+template <std::size_t... N>
+std::vector<sim::Command> every_order(std::index_sequence<N...> /*all*/) {
+    using Order = decltype(sim::Command::order);
+    return {sim::Command{.player = 0, .order = Order{std::in_place_index<N>}}...};
+}
+
+}  // namespace
+
+TEST_CASE("a look at a save: every order counts as playing but those a screen gives when it opens (#1684)",
+          "[app][saves][kept][look]") {
+    using Order = decltype(sim::Command::order);
+    static_assert(std::variant_size_v<Order> == 38, "a new order: does a screen give it by itself (given_by_opening)?");
+    const auto all = every_order(std::make_index_sequence<std::variant_size_v<Order>>{});
+    int by_opening = 0;
+    for (const sim::Command& command : all) {
+        INFO(sim::to_text(command));
+        const bool screen = std::holds_alternative<sim::OpenBuildScreen>(command.order) ||
+                            std::holds_alternative<sim::LeaderOrders>(command.order);
+        CHECK(app::given_by_opening(command) == screen);
+        by_opening += screen ? 1 : 0;
+    }
+    CHECK(by_opening == 2);
+    // With a step it is the player's visit.
+    CHECK_FALSE(app::given_by_opening(
+        {.player = 0, .order = sim::LeaderOrders{.steps = {{.action = sim::LeaderAction::pool, .leader = 3}}}}));
 }

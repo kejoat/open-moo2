@@ -94,7 +94,7 @@ TEST_CASE("information screen: the page buttons, RETURN and Escape", "[ui][info]
     std::optional<ui::InfoPage> kept;
     ui::InfoScreen screen(view_on(ui::InfoPage::history), hand_made_art());
     openmoo2::test::walk_held(screen);
-    screen.set_keep({.graphs = [&graphs](const std::array<bool, 4>& now) { graphs = now; },
+    screen.set_keep({.graphs = [&graphs](const std::array<bool, 4>& now, bool /*clicked*/) { graphs = now; },
                      .page = [&kept](ui::InfoPage page) { kept = page; }});
     for (const auto& [y, page] : {std::pair{90, ui::InfoPage::technology}, std::pair{115, ui::InfoPage::races},
                                   std::pair{141, ui::InfoPage::summary}, std::pair{167, ui::InfoPage::reference},

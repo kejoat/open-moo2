@@ -80,6 +80,8 @@ enum class Tone : unsigned char { good, caution, bad };
 // Instead of the main menu, when files of the imported game are not there that nobody can play without (#1442): on the
 // import screen, or (`here` false) on a screen of its own.
 [[nodiscard]] std::string needed_files_text(const std::vector<std::string>& missing, Language language, bool here);
+// The same in a box over a game that was named at the start and runs without them (#1685).
+[[nodiscard]] std::string folder_files_text(const std::vector<std::string>& missing, Language language);
 // The game goes, but files are missing that it reads late or in some games only: which, and what will fail; empty for
 // none (#1442).
 [[nodiscard]] std::string late_files_text(const std::vector<content::LateFile>& missing, Language language);

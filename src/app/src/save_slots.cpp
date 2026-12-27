@@ -1074,6 +1074,11 @@ void note_look(Session& session) {
     session.own_files->looked_journal = session.journal.size();
 }
 
+bool given_by_opening(const sim::Command& command) {
+    const auto* visit = std::get_if<sim::LeaderOrders>(&command.order);
+    return (visit != nullptr && visit->steps.empty()) || std::holds_alternative<sim::OpenBuildScreen>(command.order);
+}
+
 bool nothing_played(const Session& session) {
     const OwnFiles& own = *session.own_files;
     // The question for the rules stands over the game, so nothing could be played, also by several people at one

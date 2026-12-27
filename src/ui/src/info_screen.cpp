@@ -407,7 +407,7 @@ InfoScreen::InfoScreen(sim::InfoView view, std::shared_ptr<const InfoArt> art)
 void InfoScreen::set_keep(Keep keep) {
     keep_ = std::move(keep);
     if (keep_.graphs && state_.graphs != view_.graphs) {
-        keep_.graphs(state_.graphs);
+        keep_.graphs(state_.graphs, false);
     }
 }
 
@@ -418,7 +418,7 @@ void InfoScreen::turn_to(InfoPage page) {
     const auto before = state_.graphs;
     switch_graphs_on(state_);
     if (keep_.graphs && state_.graphs != before) {
-        keep_.graphs(state_.graphs);
+        keep_.graphs(state_.graphs, false);
     }
 }
 
@@ -528,7 +528,7 @@ Transition InfoScreen::click(render::Point at) {
                 OPENMOO2_LOG_DEBUG("ui", "info screen: graph {} {}", g, state_.graphs[g] ? "off" : "on");
                 state_.graphs[g] = !state_.graphs[g];
                 if (keep_.graphs) {
-                    keep_.graphs(state_.graphs);
+                    keep_.graphs(state_.graphs, true);
                 }
             }
         }
