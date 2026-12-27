@@ -245,6 +245,23 @@ TEST_CASE("mods: two that do not go together, and one mod twice", "[mods]") {
     CHECK(ids(both, mods::load_order(both)) == std::vector<std::string>{"t.b", "t.c"});
 }
 
+TEST_CASE("mods: a number that only a window shows is told, and the first date cannot be changed", "[mods]") {
+    const auto warnings = [](const std::string& set) {
+        const mods::ReadMod read = test::read_mod(test::mod_files("t.a", set));
+        CHECK(read.mod != nullptr);
+        return std::ranges::count_if(read.problems, [](const package::Problem& p) {
+            return p.sentence(Language::english).find("only what the window of the leaders shows") != std::string::npos;
+        });
+    };
+    CHECK(warnings(R"("leaders.skill.4.2": 300)") == 1);
+    CHECK(warnings(R"("leaders.skill.22.2": 200)") == 0);  // it trains the crews
+    CHECK(warnings(R"("leaders.skill.4.5": 1)") == 0);
+    for (const char* date : {"council.start_stardate", "events.start_stardate", "newgame.start_stardate_x10"}) {
+        INFO(date);
+        CHECK(test::read_mod(test::mod_files("t.a", std::string{"\""} + date + "\": 36000")).mod == nullptr);
+    }
+}
+
 TEST_CASE("mods: the reason for not going together is one short line", "[mods]") {
     const auto with_reason = [](const std::string& reason) {
         test::ModFiles files =

@@ -40,7 +40,7 @@ int Economy::tribute(int to, int from) const {
 }
 
 // Hire cost reduction from the player's best famous-hero leader (employed, state 0 or 1): the larger of
-// (level + 1) x 60 / x 90 over such leaders.
+// (level + 1) x 60 / x 90 over such leaders (leaders.hero_value_a, .hero_value_b, .hero_divisor).
 int Economy::famous_bonus(int player) const {
     const auto& ld = s_.leaders;
     int best = 0;
@@ -50,9 +50,9 @@ int Economy::famous_bonus(int player) const {
         }
         const std::uint32_t skills = ld.u32(lid, 0x26);
         if ((skills & kFamousA) != 0) {
-            best = std::max(best, s16(td((officer_level(lid) + 1) * 600, 10)));
+            best = std::max(best, s16(td((officer_level(lid) + 1) * r_.hero_value_a, r_.hero_divisor)));
         } else if ((skills & kFamousB) != 0) {
-            best = std::max(best, s16(td((officer_level(lid) + 1) * 900, 10)));
+            best = std::max(best, s16(td((officer_level(lid) + 1) * r_.hero_value_b, r_.hero_divisor)));
         }
     }
     return best;
@@ -62,7 +62,7 @@ int Economy::famous_bonus(int player) const {
 // option off), doubled with the cost-double or no-upkeep skill, minus the famous-hero bonus, at least 0.
 int Economy::officer_cost(int player, int leader) const {
     const auto& ld = s_.leaders;
-    const int level = std::min(leader_level(ld.u16(leader, 0x24), false), 5);
+    const int level = leader_level(r_, ld.u16(leader, 0x24), false);
     int cost = s16(ld.i16(leader, 0x32) * ((level + 1) * 10));
     const int bonus = famous_bonus(player);
     const std::uint32_t skills = ld.u32(leader, 0x26);

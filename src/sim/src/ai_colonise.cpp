@@ -389,7 +389,7 @@ std::vector<int> Ai::colonise_pass(int num_stars) {
                 if (best == -1) {
                     while (base >= 0) {
                         const std::int64_t t = std::int64_t{static_cast<std::int32_t>(s_.players.u32(e, 0x32))} +
-                                               std::int64_t{kBuildingRules[kColonyBaseBuilding].cost / 2};
+                                               std::int64_t{er_.base_refund()};
                         s_.players.w32(e, 0x32, static_cast<std::uint32_t>(t));
                         col.w8(base, kColonyFlagBase + kColonyBaseBuilding, 0);
                         base = flagged_colony(e, star);

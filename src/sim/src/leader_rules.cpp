@@ -13,7 +13,7 @@ using namespace rule_read;
 // All leaders.* values; the level thresholds must rise.
 Expected<LeaderRules, std::string> LeaderRules::from_rule_file(const RuleFile& f) {
     LeaderRules r;
-    OPENMOO2_TRY(scalar(f, "leaders.start_stardate", r.start_stardate, 0, 1'000'000));
+    OPENMOO2_TRY(scalar(f, "leaders.start_stardate", r.start_stardate, kFirstStardate, kFirstStardate));
     OPENMOO2_TRY(row(f, "leaders.level_start", r.level_start, 0, 32767));
     for (std::size_t i = 1; i < r.level_start.size(); ++i) {
         if (r.level_start[i] <= r.level_start[i - 1]) {

@@ -12,7 +12,7 @@ using namespace rule_read;
 
 Expected<EventRules, std::string> EventRules::from_rule_file(const RuleFile& f) {
     EventRules r;
-    OPENMOO2_TRY(scalar(f, "events.start_stardate", r.start_stardate, 0, 1'000'000));
+    OPENMOO2_TRY(scalar(f, "events.start_stardate", r.start_stardate, kFirstStardate, kFirstStardate));
     OPENMOO2_TRY(row(f, "events.good", r.good, 0, 1));
     OPENMOO2_TRY(row(f, "events.planet_food", r.planet_food, -20, 20));
     OPENMOO2_TRY(row(f, "events.event_luck_divisor", r.event_luck_divisor, 1, 1000));
