@@ -48,7 +48,6 @@ constexpr std::size_t kFirstApplicationName = 83, kFirstBuildingName = 295;
 constexpr std::size_t kEStringArrival = 456, kEStringLeaderLevel = 1;
 constexpr std::size_t kRStringOwnTheft = 169, kRStringOwnSabotage = 170, kRStringFramed = 171, kRStringTheft = 172,
                       kRStringSabotage = 173, kRStringColonise = 175, kRStringOutpost = 176;
-constexpr int kMaxLoop = 64;  // no window list is longer; a guard against a read that does nothing
 
 // German or English for the program's own texts.
 bool de(const Session& s) {
@@ -586,6 +585,7 @@ CollectedTurn collect_turn_events(Session& session) {
         sink.add(EventKind::fleet, EventPlace::star, q->star, text, StopCause::question);
     }
     // The windows that only tell: read on a copy, as a player who clicks every one away would.
+    // Each loop ends at the length of its table: a guard against a read that does nothing.
     const log::Mark mark{"[read for the message log, on a copy] "};
     sim::TurnState ts = *state;
     const auto read = [&](sim::ReadReport::Kind kind, int number, std::uint8_t wordings = 0) {
@@ -596,7 +596,7 @@ CollectedTurn collect_turn_events(Session& session) {
                                                                         .wordings = wordings}})
             .ok();
     };
-    for (int n = 0; n < kMaxLoop; ++n) {
+    for (int n = 0; n < ts.num_stars; ++n) {
         const auto report = sim::next_arrival_report(ts, viewer);
         if (!report) {
             break;
@@ -615,7 +615,7 @@ CollectedTurn collect_turn_events(Session& session) {
             break;
         }
     }
-    for (int n = 0; n < kMaxLoop; ++n) {
+    for (int n = 0; n < ts.leaders.count(); ++n) {
         const auto leader = sim::next_leader_level(ts, viewer);
         if (!leader) {
             break;
@@ -636,7 +636,7 @@ CollectedTurn collect_turn_events(Session& session) {
             break;
         }
     }
-    for (int n = 0; n < kMaxLoop; ++n) {
+    for (int n = 0; n < static_cast<int>(ts.spy_reports.size()); ++n) {
         const auto deed = sim::next_spy_deed(ts, viewer);
         if (!deed) {
             break;
@@ -675,7 +675,7 @@ CollectedTurn collect_turn_events(Session& session) {
             break;
         }
     }
-    for (int n = 0; n < kMaxLoop; ++n) {
+    for (int n = 0; n < ts.num_players; ++n) {
         const auto message = sim::next_empire_message(ts, viewer);
         if (!message) {
             break;
@@ -697,7 +697,7 @@ CollectedTurn collect_turn_events(Session& session) {
             break;
         }
     }
-    for (int n = 0; n < kMaxLoop; ++n) {
+    for (int n = 0; n < ts.num_colonies; ++n) {
         const auto colony = sim::next_idle_colony(ts, viewer);
         if (!colony) {
             break;
@@ -712,7 +712,7 @@ CollectedTurn collect_turn_events(Session& session) {
             break;
         }
     }
-    for (int n = 0; n < kMaxLoop; ++n) {
+    for (int n = 0; n < ts.num_colonies; ++n) {
         const auto colony = sim::next_conquered_colony(ts, viewer);
         if (!colony) {
             break;
