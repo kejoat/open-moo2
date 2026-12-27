@@ -16,7 +16,9 @@ its source code, which is meant for developers.
 - **Your own copy of Master of Orion II.** OpenMOO2 contains nothing of the original game. It reads the game's data
   files (graphics, sounds, music, texts) from your installation. Which copies work: [Supported
   versions](/open-moo2/start/versions/).
-- **Windows or Linux.** These are the two platforms OpenMOO2 is built and tested for.
+- **Windows or Linux.** These are the two platforms OpenMOO2 is built and tested for. On a Linux desktop with GNOME the title
+  bar of the window comes from the library libdecor of your system. If it is missing, the window has no title bar; then play
+  in full screen (F11) or install it (Debian, Ubuntu: `libdecor-0-0` and `libdecor-0-plugin-1-gtk`).
 
 ## What the current build can do
 
@@ -66,7 +68,7 @@ If you put it into a **new folder**, take along what stands next to the old prog
 | You use | Take along | If you forget it |
 | --- | --- | --- |
 | the program as usual | the file `openmoo2.ini` | settings, your own keys and your build lists begin anew. If the file names a folder of your own for saves (`save_dir`) or for the imported game (`data_dir`), the program does not find those either. If it is only a name without a full path, the folder usually lies beside the old program: take it along, too |
-| portable mode (a file `portable.txt` stands next to the program) | `portable.txt` and the folder `userdata` | the program looks in the usual folders: saves, settings and the imported game seem to be gone |
+| portable mode (a file `portable.txt` stands next to the program, on Linux next to the AppImage) | `portable.txt` and the folder `userdata` | the program looks in the usual folders: saves, settings and the imported game seem to be gone |
 
 **Nothing is lost** if you have started already: your files are still where they were. Close the game, copy them into the new
 folder over the new ones and start again. Saves in the [usual folder](/open-moo2/play/saving/#where-the-files-are) and the

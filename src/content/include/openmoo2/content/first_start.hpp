@@ -23,7 +23,11 @@ namespace openmoo2::content {
 // Portable mode (ADR 0010): a file `portable.txt` next to the program makes everything the program keeps (imported
 // game, saves, settings) live in the folder `userdata` beside it. Empty when the program is not portable.
 [[nodiscard]] std::filesystem::path portable_root(const std::filesystem::path& program_dir);
-// The same for the running program (executable_dir()).
+// The folder in which the player has put the program: that of the AppImage (the variables APPIMAGE and APPDIR), when
+// the program runs out of one, else its own (#1580).
+[[nodiscard]] std::filesystem::path placed_dir(const std::filesystem::path& program_dir, const std::string& appimage,
+                                               const std::string& appdir);
+// Portable mode of the running program (executable_dir()).
 [[nodiscard]] std::filesystem::path portable_root();
 
 // What the data folder holds.

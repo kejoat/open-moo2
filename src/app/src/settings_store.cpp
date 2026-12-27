@@ -32,8 +32,8 @@ fs::path user_config_dir() {
         return fs::path(appdata) / "OpenMOO2";
     }
 #else
-    if (const std::string xdg = content::environment_variable("XDG_CONFIG_HOME"); !xdg.empty()) {
-        return fs::path(xdg) / "OpenMOO2";
+    if (const fs::path xdg = content::xdg_folder("XDG_CONFIG_HOME"); !xdg.empty()) {
+        return xdg / "OpenMOO2";
     }
     if (const std::string home = content::environment_variable("HOME"); !home.empty()) {
 #if defined(__APPLE__)
@@ -49,7 +49,7 @@ fs::path user_config_dir() {
 // The program's folder, unless files there would be lost or break the package.
 fs::path own_folder() {
     const fs::path dir = content::executable_dir();
-    if (!content::environment_variable("APPIMAGE").empty() || !content::environment_variable("APPDIR").empty()) {
+    if (content::runs_in_appimage(dir, content::environment_variable("APPDIR"))) {
         return {};  // an AppImage runs from a folder that goes away
     }
     if (dir.filename() == "MacOS" && dir.parent_path().filename() == "Contents") {
@@ -81,6 +81,25 @@ std::optional<std::string> read_text(const fs::path& file, std::chrono::millisec
     return text ? std::optional{std::move(*text)} : std::nullopt;
 }
 
+// The file that is written for `file`: what a link names, so that the link stays one (#1582). A link that leads nowhere
+// useful (a circle, a folder that is gone) is itself replaced.
+fs::path behind_links(const fs::path& file) {
+    constexpr int kMostLinks = 40;  // as many as Linux follows
+    fs::path at = file;
+    std::error_code ec;
+    for (int i = 0; i < kMostLinks; ++i) {
+        if (!fs::is_symlink(fs::symlink_status(at, ec))) {
+            return at == file || fs::is_directory(at.parent_path(), ec) ? at : file;
+        }
+        const fs::path next = fs::read_symlink(at, ec);
+        if (ec) {
+            return file;
+        }
+        at = at.parent_path() / next;  // an absolute one stands for itself
+    }
+    return file;
+}
+
 // Replaces `file` through a temporary file; the error text, empty on success.
 std::string write_text(const fs::path& file, const std::string& text) {
     std::error_code ec;
@@ -90,7 +109,7 @@ std::string write_text(const fs::path& file, const std::string& text) {
             return std::format("cannot create the folder of '{}': {}", content::to_utf8(file), ec.message());
         }
     }
-    if (const auto problem = openmoo2::replace_file(file, bytes_of(text))) {
+    if (const auto problem = openmoo2::replace_file(behind_links(file), bytes_of(text))) {
         return std::format("'{}': {}", content::to_utf8(file), file_problem_text(*problem, text.size()));
     }
     return {};
