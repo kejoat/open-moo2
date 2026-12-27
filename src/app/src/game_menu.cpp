@@ -108,7 +108,7 @@ std::string leave_words(const Session& session) {
 
 // Whether the menu behaves as the original's: the program's mode decides, not that of the save (rule 0, #1522).
 bool as_the_original(const Session& session) {
-    return session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+    return session.program_is_classic();
 }
 
 // The same before a new game (#1522).

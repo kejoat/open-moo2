@@ -2296,7 +2296,7 @@ void settlers_refused(Session& session, ui::GalaxyMapScreen& map, std::uint8_t s
         return;  // a file is missing: they ask again when it is there
     }
     session.settlers_wait.insert(star);
-    if (session.game_mode == save::SidecarMode::modern) {
+    if (session.program_is_remake()) {
         session.pending_reports.push_back(render::utf8_to_font_text(
             session.language == Language::german ? "Dort lässt sich jetzt nichts gründen. Die Siedler warten."
                                                  : "Nothing can be founded there now. The settlers wait."));
@@ -2799,7 +2799,7 @@ ui::Transition unload_from_panel(Session& session, const std::string& name, ui::
         const auto stay = std::ranges::count_if(
             ships, [&](std::uint16_t slot) { return session.save->ships[slot].mode <= kLastMapMode; });
         // Remake: the original lands as many as the barracks take and says nothing about the others.
-        if (r.ok() && stay > 0 && session.game_mode == save::SidecarMode::modern) {
+        if (r.ok() && stay > 0 && session.program_is_remake()) {
             if (const auto boxes = map_boxes(session)) {
                 const std::string words =
                     session.language == Language::german
