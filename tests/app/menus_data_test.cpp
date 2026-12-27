@@ -521,6 +521,7 @@ TEST_CASE("menus: LOAD saves the game that is left in the Remake alone (#1605, n
         CHECK(running() == "35001 order 10");
         CHECK(bytes(slot(10)) == own_ten);
         CHECK(last_order_in(second) == "35001 the last order");
+        CHECK(app::read_save_slot(second, 1).name == "Saved before slot 10 was loaded");
         // The load of the slot used last goes back on purpose: it has asked already and saves nothing.
         load(slot(1));
         p.session.journal.emplace_back("35001 the last order");
@@ -557,6 +558,104 @@ TEST_CASE("menus: LOAD saves the game that is left in the Remake alone (#1605, n
         CHECK(running() == "35001 order 10");
         CHECK(bytes(slot(10)) == own_ten);
     }
+}
+
+// Two finds of the review of #1605: the list after a load that failed, and a mission that must not be saved.
+TEST_CASE("menus: LOAD that fails shows slot 10 anew, and a mission without saving is asked about (#1605, needs data)",
+          "[app][menus][data][saves]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path dir = test::unique_root("menus-load-fails");
+    fs::remove_all(dir);
+    fs::create_directories(dir / "start");
+    const auto slot = [&](int n) { return dir / ("SAVE" + std::to_string(n) + ".omsave"); };
+    const fs::path start = dir / "start" / "START.GAM";
+    REQUIRE(save::write_original_save_file(start, test::saves::synthetic_game(7, 35001)).has_value());
+    Program p(data, false);
+    p.session.save_dir = dir;
+    const auto load = [&](const fs::path& file) {
+        auto loaded = app::load_game(p.options, p.session, file);
+        REQUIRE(loaded.has_value());
+        loaded->rules_window.reset();
+        p.session.options.animations = false;
+    };
+    load(start);
+    for (const int n : {1, 2, 10}) {
+        p.session.journal.emplace_back("35001 order " + std::to_string(n));
+        REQUIRE(app::save_to_slot(p.session, n, "state " + std::to_string(n)).empty());
+    }
+    // A planet of a star that does not exist: only the load finds it.
+    auto broken = *p.session.save;
+    broken.planets[0].star = 250;
+    broken.planets[0].raw[2] = 250;
+    REQUIRE(app::write_game_save(p.session, broken, slot(3)).empty());
+    REQUIRE(app::read_save_slot(slot(3), 3).state == app::SlotState::ready);
+    const auto open_list = [&] {
+        auto menu = app::open_game_menu(p.options, p.session, p.game);
+        REQUIRE(menu.has_value());
+        p.stack.push(std::move(*menu));
+        for (int n = 0; n < 60; ++n) {
+            p.stack.tick();
+        }
+        p.key('l');
+    };
+    const auto click_row = [&](int n) {
+        ui::InputEvent click;
+        click.button = ui::MouseButton::left;
+        click.pos = {200, 59 + 31 * (n - 1)};
+        click.type = ui::InputEvent::Type::mouse_down;
+        p.stack.handle(click);
+        click.type = ui::InputEvent::Type::mouse_up;
+        p.stack.handle(click);
+    };
+    const auto row_name = [&](std::size_t n) {
+        const auto* menu = dynamic_cast<const ui::GameMenuScreen*>(p.stack.top());
+        REQUIRE(menu != nullptr);
+        REQUIRE_FALSE(menu->state().lists.empty());
+        return menu->state().lists[0].rows[n - 1].name;
+    };
+
+    load(slot(1));
+    p.session.journal.emplace_back("35001 the last order");
+    open_list();
+    REQUIRE(row_name(10) == "state 10");
+    click_row(3);
+    REQUIRE(p.top() == "notice-box");
+    p.escape();
+    REQUIRE(p.top() == "game-menu");
+    CHECK(p.session.journal.back() == "35001 the last order");  // he is still in his game
+    CHECK(row_name(10) == "(Auto Save)");                       // which slot 10 holds now
+    CHECK(row_name(3) == app::read_save_slot(slot(3), 3).name);
+
+    // The save is held while the list is made and free when it is clicked.
+    load(slot(1));
+    auto package = std::make_shared<campaign::Package>();
+    package->campaign.saving = campaign::Saving::never;
+    auto mission = std::make_shared<app::CampaignGame>();
+    mission->package = package;
+    p.session.campaign = mission;
+    p.session.journal.emplace_back("35001 the last order");
+    const std::string ten = test::saves::bytes_of(slot(10));
+    {
+        const test::HeldFile held(slot(2));
+        if (!held.holds()) {
+            SKIP("this user may read everything");
+        }
+        open_list();
+    }
+    click_row(2);
+    REQUIRE(p.top() == "confirm-box");
+    CHECK(p.session.journal.back() == "35001 the last order");
+    p.key('n');
+    CHECK(p.session.campaign == mission);
+    click_row(2);  // now the list has it as ready: the same question, once
+    REQUIRE(p.top() == "confirm-box");
+    p.key('y');
+    CHECK(p.session.journal.back() == "35001 order 2");
+    CHECK(p.session.campaign == nullptr);
+    CHECK(test::saves::bytes_of(slot(10)) == ten);
 }
 
 // A save of the original asks for its rules in the Remake. Who closes the program there has answered nothing: slot 10
