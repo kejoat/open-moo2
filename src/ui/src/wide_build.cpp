@@ -80,8 +80,13 @@ render::Point BuildListPlace::at(std::size_t entry) const noexcept {
             kBuildListTop + pitch * static_cast<std::int32_t>(entry % in_column)};
 }
 
+render::Rect BuildListPlace::field(std::size_t entry) const noexcept {
+    const render::Point p = at(entry);
+    return {p.x, p.y, width + kBuildFieldMore, pitch};
+}
+
 std::optional<std::size_t> BuildListPlace::entry_at(render::Point p) const noexcept {
-    if (p.x < x || p.x >= x + step * (columns - 1) + width || p.y < kBuildListTop) {
+    if (p.x < x || p.x >= x + step * (columns - 1) + width + kBuildFieldMore || p.y < kBuildListTop) {
         return std::nullopt;
     }
     const auto row = static_cast<std::size_t>((p.y - kBuildListTop) / pitch);
