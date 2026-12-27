@@ -365,7 +365,7 @@ TEST_CASE("campaign authors: the pages for a first campaign can be followed as t
             std::erase(shipped, '\r');
             CHECK(shipped == blocks[4] + "\n");
         }
-        for (const std::string& key : {"greeting", "siege.briefing", "alone.text"}) {
+        for (const char* const key : {"greeting", "siege.briefing", "alone.text"}) {
             CHECK((*parts)->texts.find(key, language) == (*finished)->texts.find(key, language));
         }
         // The way the page tells: peace ends the story, a victory leads to the second map.
