@@ -90,6 +90,9 @@ std::string write_copy(const fs::path& folder, const PackageFiles& files, const 
     BeforeEachStep::now();
     if (fs::exists(folder, ec)) {
         drop(folder);  // an older one, or what a stop has left of one
+        if (fs::exists(folder / kMain, ec)) {
+            return "an older copy cannot be taken away; another program holds it";  // never two states in one
+        }
     }
     fs::create_directories(folder / "text", ec);
     const auto put = [&](std::string_view name, std::string_view text) {
@@ -228,6 +231,9 @@ void Copies::finished() {
     std::error_code ec;
     if (fs::exists(folder_ / kUnfinished, ec)) {
         drop(folder_ / kUnfinished);
+        if (fs::exists(folder_ / kUnfinished / kMain, ec)) {
+            fs::remove(folder_ / kUnfinished / kAbout, ec);  // held: without this it is no note any more
+        }
     }
 }
 

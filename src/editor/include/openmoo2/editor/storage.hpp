@@ -72,7 +72,11 @@ private:
 
     std::filesystem::path folder_;
     std::optional<Copies> copies_;
+    // The files with the last campaign.json that was here when it is missing: a copy is a whole campaign.
+    [[nodiscard]] campaign::PackageFiles complete(campaign::PackageFiles files) const;
+
     campaign::PackageFiles known_{};  // what the folder holds, always as it is after the last thing done there
+    std::string main_{};              // the campaign.json that keep_mine() did not find any more
     std::string copied_day_{};        // the day of work that has its copy
 };
 
