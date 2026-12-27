@@ -575,7 +575,7 @@ private:
         // Whether the other technologies are lost depends on the rules of the game, too (#1692).
         const bool all = rule_option_on(session_, "opt.research.repeat_each_tech");
         rule(all ? "Every technology of a field" : "One technology of a field",
-             all ? "Ganze Gebiete erforschen" : "Eine Technologie je Gebiet",
+             all ? "Alle Technologien" : "Eine Technologie je Gebiet",
              std::format("{} The last field of each branch can be researched again and again, each time at a higher "
                          "cost.",
                          all ? "In this game a field stays open until you have all its technologies, as its rules say. "

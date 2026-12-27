@@ -71,6 +71,13 @@ struct ResearchBoxView {
     return field == 0x16 || field == 0x17 || field == 0x1C || field == 0x1D || field == 0x37 || field == 0x39;
 }
 
+// Whether field `field` counts as researched where the original asks for a closed field: the level that makes weapons
+// smaller and the comparison of two empires' research. With opt.research.repeat_each_tech (`one_by_one`, #1692) an
+// ordinary field stays open for the rest of its technologies `apps`; there it counts from the first known one on, which
+// is when 1.31 closes it.
+[[nodiscard]] bool field_counts(const RecordTable& players, int player, int field,
+                                const std::array<std::int32_t, 4>& apps, bool one_by_one);
+
 // Builds the box's list for player `player` of `state`. `box_mode` true = the box opened from the galaxy map (the
 // current target is listed in its column); false = the advisor dialog (the current target field is skipped, unless it
 // is a repeatable one). In both the completion counters count one higher, as the original bumps them meanwhile. The

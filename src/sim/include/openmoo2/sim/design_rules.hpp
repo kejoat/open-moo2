@@ -36,6 +36,7 @@ struct DesignRules {
     bool fix_miniaturization_loop = false;  // fix.design.miniaturization_loop (set per game, not read from files)
     bool fix_tech_of_player_zero = false;   // fix.design.tech_of_player_zero (likewise)
     bool fix_own_prices = false;            // fix.design.own_prices (likewise)
+    bool one_by_one = false;                // opt.research.repeat_each_tech (#1692; set per game, likewise)
     // columns: cost, space, hit points, combat scale, beam / missile / special / bomb counts, auto-resolve hit points
     RuleMatrix<kDesignHulls, 9> hull{};
     // columns: technology, kind, base space, base cost, rank, top damage
@@ -67,6 +68,7 @@ struct DesignRules {
     std::array<std::int32_t, kResearchFields> field_cost{};  // the weapon box sorts its list by it
     std::array<std::int32_t, kResearchApps> app_field{};
     std::array<std::int32_t, kResearchApps> app_kind{};
+    std::array<std::array<std::int32_t, 4>, kResearchFields> field_apps{};  // only `one_by_one` asks for them
 
     // Reads and validates every design.* entry; the error names the entry, file and line.
     [[nodiscard]] static Expected<DesignRules, std::string> from_rule_file(const RuleFile& file);

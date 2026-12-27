@@ -17,6 +17,19 @@ constexpr int kOffFieldState = 0xC4, kOffAppState = 0x117, kOffCompletions = 0x1
               kOffTargetField = 0x321, kOffTargetApp = 0x322, kOffFreeResearch = 0x8B5;
 }  // namespace
 
+bool field_counts(const RecordTable& players, int player, int field, const std::array<std::int32_t, 4>& apps,
+                  bool one_by_one) {
+    constexpr int kDone = 3, kKnown = 3;
+    const int state = players.u8(player, kOffFieldState + field);
+    if (state == kDone || !one_by_one) {
+        return state == kDone;
+    }
+    return state == kResearchable && field > 0 && field < kUnreachableField && !is_special_research_field(field) &&
+           players.u8(player, kOffFreeResearch) == 0 &&
+           std::ranges::any_of(
+               apps, [&](std::int32_t app) { return app > 0 && players.u8(player, kOffAppState + app) == kKnown; });
+}
+
 // One slot per branch in the screen's column order; an error when the record or the rule table does not fit.
 Expected<ResearchBoxView, std::string> research_box_view(const ResearchState& state, int player,
                                                          const ResearchRules& rules, bool box_mode) {
