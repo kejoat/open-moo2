@@ -128,6 +128,11 @@ bool same_shape(const ReplayRecord& record, const save::SaveFile& game, std::siz
            record.star_slots == layout.star_slots && record.wide == layout.wide;
 }
 
+// A turn that waits in the save brings the invaders' tables it began with, but only after the recording has begun.
+bool turn_waits(const Session& session) {
+    return session.sidecar && !session.sidecar->turn.empty();
+}
+
 // Only a Remake game can be recorded.
 bool can_record(const Session& session) {
     return session.game_mode == save::SidecarMode::modern && session.save && session.rules;
@@ -415,13 +420,16 @@ void ReplayRecorder::load(const Session& session, std::span<const std::uint8_t> 
             OPENMOO2_LOG_DEBUG("app", "replay: the save's recording goes on, {} entries", read->record.entries.size());
             record_ = std::move(read->record);
             anchor_ = session.save;
-            own_tables_ = !rule_option_on(session, "fix.invaders.tables_in_save");
+            const bool unsaved = !rule_option_on(session, "fix.invaders.tables_in_save");
+            own_tables_ = unsaved;
             take_over(session);
+            own_tables_ = own_tables_ || (unsaved && turn_waits(session));
             return;
         }
     }
     if (session.comforts.replays) {
         start(session);
+        own_tables_ = turn_waits(session) && !rule_option_on(session, "fix.invaders.tables_in_save");
     }
 }
 
