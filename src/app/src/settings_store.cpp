@@ -4,6 +4,7 @@
 #include "openmoo2/app/settings_store.hpp"
 
 #include <algorithm>
+#include <cerrno>
 #include <format>
 #include <fstream>
 #include <optional>
@@ -57,15 +58,16 @@ fs::path own_folder() {
     return dir;
 }
 
-// Tries it out: rights, read-only drives and the like cannot be told in a portable way.
+// Tries it out: rights, read-only drives and the like cannot be told in a portable way. A full disk is no reason to
+// look for the settings elsewhere (#1528): it is enough that a file can be made, or that only the room for it is
+// missing.
 bool can_write_in(const fs::path& dir) {
     const fs::path probe = dir / "openmoo2-write-test.tmp";
     bool ok = false;
     {
-        std::ofstream out(probe, std::ios::binary | std::ios::trunc);
-        out << 'x';
-        out.flush();
-        ok = out.good();
+        errno = 0;
+        const std::ofstream out(probe, std::ios::binary | std::ios::trunc);
+        ok = out.is_open() || errno == ENOSPC;
     }
     std::error_code ec;
     fs::remove(probe, ec);
@@ -277,6 +279,7 @@ ConfigCreation create_config(const ConfigLocation& at) {
     std::error_code ec;
     std::string fresh = format_config({}, rule_names());
     std::string from = "with the defaults";
+    fs::path taken_from;
     for (const fs::path& older : at.older) {
         if (!fs::exists(older, ec)) {
             continue;
@@ -314,16 +317,27 @@ ConfigCreation create_config(const ConfigLocation& at) {
         for (const std::string& w : parsed.warnings) {
             out.problems.push_back(std::format("'{}' {}", content::to_utf8(older), w));
         }
+        taken_from = older;
         from = std::format("with the settings of '{}' (that file stays as it is and is not used any more)",
                            content::to_utf8(older));
         break;
     }
     if (const std::string error = write_text(at.file, fresh); !error.empty()) {
         out.problems.push_back(error);
+        if (!taken_from.empty()) {
+            out.waiting = taken_from;
+            out.problems.push_back(std::format("the settings of '{}' count until '{}' can be written",
+                                               content::to_utf8(taken_from), content::to_utf8(at.file)));
+        }
     } else {
         out.done.push_back(std::format("'{}' written {}", content::to_utf8(at.file), from));
     }
     return out;
+}
+
+LoadedConfig load_config_in_use(const ConfigLocation& at, const ConfigCreation& creation) {
+    LoadedConfig loaded = load_config(at.file);
+    return loaded.found || creation.waiting.empty() ? loaded : load_config(creation.waiting);
 }
 
 // Brings the file up to date; one of an older version is kept beside it.
@@ -442,10 +456,14 @@ std::vector<std::string> SettingsFile::typed_defaults() const {
 
 LoadedConfig SettingsFile::load() {
     LoadedConfig loaded = load_config(file_);
-    known_ = loaded.config;
     if (!older_.empty() && !loaded.found) {
-        loaded.unread = older_;
+        if (older_counts_) {
+            loaded = load_config(older_);
+        } else {
+            loaded.unread = older_;
+        }
     }
+    known_ = loaded.config;
     return loaded;
 }
 
@@ -464,6 +482,9 @@ std::string SettingsFile::save(const ComfortSettings& settings, std::chrono::mil
         const ConfigCreation taken = create_config({.file = file_, .older = {older_}});
         if (!taken.unread.empty()) {
             return refused(older_, ReadError{});
+        }
+        if (!taken.waiting.empty()) {  // still no room: a small new file would hide the older one for good
+            return taken.problems.back();
         }
         for (const std::string& line : taken.done) {
             OPENMOO2_LOG_INFO("config", "{}", line);

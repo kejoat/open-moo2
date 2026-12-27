@@ -289,14 +289,15 @@ int start(std::span<const std::string_view> args, Start& known) {
     ConfigCreation today = refresh_file(at.file);  // of an older version, or with older defaults
     std::ranges::move(today.done, std::back_inserter(creation.done));
     std::ranges::move(today.problems, std::back_inserter(creation.problems));
-    LoadedConfig loaded = load_config(at.file);  // its warnings come from run(), which reads it again
+    LoadedConfig loaded = load_config_in_use(at, creation);  // its warnings come from run(), which reads it again
     PlayerConfig config = std::move(loaded.config);
     if (!known.language && config.comfort.language_chosen) {
         known.language = config.comfort.language;
     }
     apply_program_settings(o, config.program, !content::environment_variable("OPENMOO2_DATA_DIR").empty());
     o.settings_file = content::to_utf8(at.file);
-    o.settings_older = content::to_utf8(creation.unread);
+    o.settings_older_counts = !creation.waiting.empty();
+    o.settings_older = content::to_utf8(o.settings_older_counts ? creation.waiting : creation.unread);
     o.keep_dir = content::to_utf8(at.keep_dir);
 
     const fs::path logs = log_folder(o, at);
@@ -320,7 +321,7 @@ int start(std::span<const std::string_view> args, Start& known) {
     }
     if (!loaded.unread
              .empty()) {  // held by another program: once more, for the mode and the folders stand in it (#1113)
-        loaded = load_config(at.file);
+        loaded = load_config_in_use(at, creation);
         o.settings_unread = !loaded.unread.empty();
         if (!o.settings_unread) {
             config = std::move(loaded.config);
