@@ -163,17 +163,39 @@ TEST_CASE("before orders: lines that do not fit the game are left out", "[app][h
     CHECK(kept({good}) == 1);
     CHECK(kept({good, good}) == 1);
     CHECK(kept({date + "colony " + std::to_string(g.colony) + " 8 127"}) == 1);
+    CHECK(kept({date + "people " + std::to_string(g.colony) + " 5 1 1 2"}) == 1);
+    std::string crowd = date + "people " + std::to_string(g.colony) + " 5";
+    for (int k = 0; k < 43; ++k) {
+        crowd += " 1";
+    }
     std::string nowhere = record;
     nowhere.replace(2 * kShipStar, 4, "ff01");  // star 511
     std::string nobody = record;
     nobody.replace(2 * kShipOwner, 2, "0f");
     for (const std::string& bad :
-         {date, date + "ship", date + "ship 3", date + "ship x " + record, date + "ship 60000 " + record,
+         {date,
+          date + "ship",
+          date + "ship 3",
+          date + "ship x " + record,
+          date + "ship 60000 " + record,
           date + "ship " + std::to_string(g.ships[1]) + " " + record,  // a ship on the map stands there
-          date + "ship " + std::to_string(g.ships[0]) + " " + record.substr(2), good + "0",
+          date + "ship " + std::to_string(g.ships[0]) + " " + record.substr(2),
+          good + "0",
           date + "ship " + std::to_string(g.ships[0]) + " " + nowhere,
-          date + "ship " + std::to_string(g.ships[0]) + " " + nobody, date + "colony 9999 8 1", date + "colony 0 200 1",
-          date + "colony 0 8 128", date + "colony 0 8", date + "colony 0 8 1 1", date + "moon 1 2"}) {
+          date + "ship " + std::to_string(g.ships[0]) + " " + nobody,
+          date + "colony 9999 8 1",
+          date + "colony 0 200 1",
+          date + "colony 0 8 128",
+          date + "colony 0 8",
+          date + "colony 0 8 1 1",
+          date + "moon 1 2",
+          crowd,
+          date + "people",
+          date + "people 9999 5 1",
+          date + "people 0",
+          date + "people 0 5 x",
+          date + "people 0 5 4294967296",
+          date + "people 0 562949953421312 1"}) {
         INFO(bad);
         CHECK(kept({bad}) == 0);
     }

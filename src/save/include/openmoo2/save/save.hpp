@@ -255,11 +255,12 @@ struct GoneShip {
     std::uint16_t slot = 0;
     Ship record{};
 };
-// What the window of a star tells others about a colony, as it was before an order of its owner in this turn.
+// What others can see of a colony, or what the program works out for them from it (the limit of its people), as it was
+// before an order of its owner in this turn.
 struct ColonyBefore {
     std::uint16_t slot = 0;
-    std::uint8_t population = 0;
-    std::uint8_t buildings = 0;  // bit n = the building n of sim::kSpecialBuildingOrder stands
+    std::vector<std::uint32_t> people{};  // the words of the colony's list, one per inhabitant
+    std::uint64_t buildings = 0;          // bit n = the building with the number n stands
 };
 // Several people at one computer: what the orders of this turn have changed at once and the others must not see yet.
 // Empty again when the turn has run.

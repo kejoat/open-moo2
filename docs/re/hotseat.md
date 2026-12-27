@@ -286,7 +286,7 @@ computer. The **Remake** differs so that nobody sees anything of another empire:
   in a talk the demand to remove a fleet counts them as well, so neither the menu nor a refusal tells of the order (#1509);
 - the report about another person names their spies here without those sent or called back in this turn (`spies_before_orders`, taken from the journal; #1521);
 - ships that another person scraps, unloads or sends to be refitted stay as they were for the others until the turn runs, also in the demand of a talk, the damage bars and the
-  battle forecast; a sold base and colonists who were sent away stay in the window of the star in the same way (`SaveFile::before_orders`, `save/before_orders.hpp`; the Remake save
+  battle forecast; a sold building and colonists who were sent away stay in the same way wherever others see that colony or something is worked out from it: the window of the star, the planets beside an own colony, the planets list and its boxes, the officers' screen (people, their limit, bases; #1765) (`SaveFile::before_orders`, `save/before_orders.hpp`; the Remake save
   keeps it in the section `gone`; #1617). `tests/app/orders_seen_test.cpp` has a line for every kind of order. **Seen at once** are what changes the world for everybody: a founded
   colony (and the ship it used up), the name of a star or a ship, a hired leader, treaties, gifts and technologies that were agreed on, also a technology learnt from a scrapped ship;
 - the switches of the command line open no screen and give no order before somebody has sat down (#1510);

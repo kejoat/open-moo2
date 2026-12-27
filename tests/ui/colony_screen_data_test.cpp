@@ -100,7 +100,7 @@ TEST_CASE("colony screen: the picture equals DOSBox captures of the original (ne
         const auto slot = static_cast<std::uint16_t>(colony);
         auto view = save::to_colony_view(*save, slot, block->current_player, save_path);
         REQUIRE(view);
-        auto panel = save::to_colony_panel_view(*save, rules->economy, slot, block->current_player, save_path);
+        auto panel = save::to_colony_panel_view(*save, rules->economy, slot, block->current_player, save_path, {});
         REQUIRE(panel);
         auto art = ui::load_colony_screen_art(assets, *view, &*panel);
         INFO((art ? std::string{} : art.error()));

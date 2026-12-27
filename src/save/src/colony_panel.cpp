@@ -7,6 +7,7 @@
 #include <format>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/colonies_list.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
@@ -129,7 +130,7 @@ sim::QueueHead queue_head(const SaveFile& save, const sim::Economy& economy, std
 
 Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& save, const sim::EconomyRules& rules,
                                                                std::uint16_t colony, sim::PlayerId viewer,
-                                                               std::string_view name, bool left_over_counts) {
+                                                               std::string_view name, const sim::ViewOptions& options) {
     // The same checks of the record (owner, planet, population) as for the rest of the screen.
     if (auto base = to_colony_view(save, colony, viewer, name); !base) {
         return Unexpected{base.error()};
@@ -141,7 +142,7 @@ Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& s
                       .offset = kPlayerCountOffset,
                       .message = std::format("{}: viewer {} outside the {} players", name, viewer, save.player_count)}};
     }
-    auto state = to_economy_state(save, name);
+    auto state = to_economy_state_for(save, viewer, options, name);
     if (!state) {
         return Unexpected{state.error()};
     }
@@ -200,7 +201,7 @@ Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& s
         v.officer_turns = static_cast<std::uint8_t>(turns < 128 ? turns : 0);
     }
     v.autobuild = c.raw[kAutobuild] != 0;
-    v.head = queue_head(save, economy, colony, left_over_counts);
+    v.head = queue_head(save, economy, colony, options.left_over_production);
     const int to_buy = economy.cost_to_buy(colony, v.head.item, v.head.progress);
     const int treasury = static_cast<std::int32_t>(state->players.u32(viewer, static_cast<int>(kPlayerReserveOffset)));
     v.buyable = !v.head.bought && !v.blockaded && to_buy > 0 && to_buy <= treasury;
@@ -233,7 +234,7 @@ Expected<sim::ColonyPanelView, SaveError> to_colony_panel_view(const SaveFile& s
             line.owner = other.owner;
             line.own = other.owner == viewer;
             line.outpost = other.raw[kOutpost] != 0;
-            line.population = other.raw[kColonyPopulationOffset];
+            line.population = shown_population(save, p.colony, viewer, options);
             if (other.owner < save.players.size()) {
                 line.owner_race = save.players[other.owner].race;
                 line.owner_colour = save.players[other.owner].raw[kPlayerColourOffset];

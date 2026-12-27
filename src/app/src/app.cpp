@@ -2140,7 +2140,7 @@ Expected<std::shared_ptr<const ui::StarSystemPopupArt>, std::string> system_box_
         return Unexpected<std::string>{system.error().message};
     }
     if (session.rules) {
-        if (auto state = save::to_economy_state(game, session.save_name)) {
+        if (auto state = save::to_economy_state_for(game, viewer, session_view_options(session), session.save_name)) {
             save::fill_viewer_populations(*system, game, sim::Economy(*state, play_rules(session)->economy));
         }
     }
