@@ -192,7 +192,7 @@ render::Rect build_lists_start_rect(std::size_t visible_row) noexcept {
 }
 render::Rect build_lists_button_rect(std::size_t index) noexcept {
     // Wider ones for the words that are longer in German.
-    return button_of(index, std::array<std::int32_t, 5>{80, 68, 96, 96, 84});
+    return button_of(index, std::array<std::int32_t, 5>{80, 68, 96, 96, 96});
 }
 render::Rect build_edit_all_rect(std::size_t visible_row) noexcept {
     return span_rect(visible_row + 2, kTextLeft - 6, kAllBarLeft - 2);
@@ -485,7 +485,7 @@ void BuildListsScreen::draw(Surface& surface) {
     draw_scroll_bar(surface, art.scroll, scroller_);
     draw_help(painter, help_text());
     const std::array<Bilingual, 5> words{
-        {{"Assign", "Zuweisen"}, {"New", "Neu"}, {"Edit", "Ändern"}, {"Delete", "Löschen"}, {"Close", "Zu"}}};
+        {{"Assign", "Zuweisen"}, {"New", "Neu"}, {"Edit", "Ändern"}, {"Delete", "Löschen"}, {"Close", "Schließen"}}};
     draw_buttons(painter, art, buttons_, words, art_.language);
 }
 
@@ -743,7 +743,7 @@ void BuildListEditScreen::draw(Surface& surface) {
                    : "In the left list a click adds or removes a building, in the right list it picks an entry to "
                      "move. Just type the name. What cannot be built yet waits. With keys: Tab, arrows, Space."));
     constexpr std::array<Bilingual, 4> kWords{
-        {{"From queue", "Aufträge"}, {"Clear", "Leeren"}, {"Accept", "Übernehmen"}, {"Cancel", "Abbruch"}}};
+        {{"From queue", "Aufträge"}, {"Clear", "Leeren"}, {"Accept", "Übernehmen"}, {"Cancel", "Abbrechen"}}};
     draw_buttons(painter, art, buttons_, kWords, art_.language);
 }
 
@@ -900,7 +900,7 @@ void BuildTargetsScreen::draw(Surface& surface) {
                               : "The list goes behind what is already ordered there. What is built or ordered there "
                                 "already is left out. Arrows and Space choose a colony.");
     constexpr std::array<Bilingual, 4> kWords{
-        {{"All", "Alle"}, {"None", "Keine"}, {"Assign", "Zuweisen"}, {"Cancel", "Abbruch"}}};
+        {{"All", "Alle"}, {"None", "Keine"}, {"Assign", "Zuweisen"}, {"Cancel", "Abbrechen"}}};
     draw_buttons(painter, art, buttons_, kWords, art_.language);
 }
 

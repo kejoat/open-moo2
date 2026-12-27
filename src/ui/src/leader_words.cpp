@@ -59,11 +59,11 @@ std::string words(const sim::LeaderRules& rules, std::uint8_t skill, const Skill
                                   : (de ? "Im Spiel ist keine Wirkung bekannt" : "No effect in the game is known");
                 }
                 if (guards) {
-                    return de ? std::format("Hält Telepathen fern; {}% je Spielzug für einen Spion", value)
+                    return de ? std::format("Hält Telepathen fern; {} % je Spielzug für einen Spion", value)
                               : std::format("Keeps telepaths off; {}% a turn to catch a spy", value);
                 }
             }
-            return de ? std::format("In jedem Spielzug {}% Aussicht, einen Spion zu fassen", value)
+            return de ? std::format("In jedem Spielzug {} % Aussicht, einen Spion zu fassen", value)
                       : std::format("{}% chance each turn to catch a spy", value);
         case commando:
             if (holder.kind == 0) {
@@ -77,21 +77,22 @@ std::string words(const sim::LeaderRules& rules, std::uint8_t skill, const Skill
             return de ? std::format("Andere Reiche stimmen leichter zu (+{})", value)
                       : std::format("Other empires agree more easily (+{})", value);
         case engineer:
-            return de ? std::format("Repariert jede Kampfrunde {}% an jedem Schiff der Flotte", value)
+            return de ? std::format("Repariert jede Kampfrunde {} % an jedem Schiff der Flotte", value)
                       : std::format("Repairs {}% of each ship of the fleet every combat turn", value);
         case environment:
-            return de ? std::format("Die Verschmutzung sinkt um {}%", value)
+            return de ? std::format("Die Verschmutzung sinkt um {} %", value)
                       : std::format("Pollution is {}% lower", value);
         case famous:
             return de ? std::format("Neue Anführer kosten {} {} weniger und kommen öfter", value, holder.unit)
                       : std::format("New leaders cost {} {} less and come more often", value, holder.unit);
         case farming:
-            return de ? std::format("Bringt {}% mehr Nahrung", value) : std::format("Raises food output by {}%", value);
+            return de ? std::format("Bringt {} % mehr Nahrung", value)
+                      : std::format("Raises food output by {}%", value);
         case fighters:
             return de ? std::format("Jäger der Flotte erhalten +{} auf Angriff und Abwehr", value)
                       : std::format("Fighters of the fleet attack and defend with +{}", value);
         case finance:
-            return de ? std::format("Bringt {}% mehr Steuern", value) : std::format("Raises {}% more taxes", value);
+            return de ? std::format("Bringt {} % mehr Steuern", value) : std::format("Raises {}% more taxes", value);
         case lore:
             return de ? std::format("Zeigt die ganze Galaxis; Strahlen treffen Monster besser (+{})", value)
                       : std::format("Shows the whole galaxy; beams hit monsters better (+{})", value);
@@ -102,10 +103,10 @@ std::string words(const sim::LeaderRules& rules, std::uint8_t skill, const Skill
             return de ? std::format("Jedes Schiff gewinnt je Spielzug {} Erfahrung mehr", value)
                       : std::format("Every ship gains {} more experience each turn", value);
         case industry:
-            return de ? std::format("Die Industrie steigt um {}%", value)
+            return de ? std::format("Die Industrie steigt um {} %", value)
                       : std::format("Raises industry by {}%", value);
         case growth:
-            return de ? std::format("Die Bevölkerung wächst {}% schneller", value)
+            return de ? std::format("Die Bevölkerung wächst {} % schneller", value)
                       : std::format("The population grows {}% faster", value);
         case wealth:
             return de ? std::format("Bringt je Spielzug {} {} und kostet keinen Unterhalt", improved ? 15 : 10,
@@ -121,23 +122,23 @@ std::string words(const sim::LeaderRules& rules, std::uint8_t skill, const Skill
                       : std::format("Adds {} command points", value);
         case ordnance:
             if (rules.words_fighters) {
-                return de ? std::format("Die Waffen der Flotte und ihrer Jäger wirken {}% stärker", value)
+                return de ? std::format("Die Waffen der Flotte und ihrer Jäger wirken {} % stärker", value)
                           : std::format("The weapons of the fleet and its fighters do {}% more damage", value);
             }
-            return de ? std::format("Die Waffen der Schiffe wirken {}% stärker", value)
+            return de ? std::format("Die Waffen der Schiffe wirken {} % stärker", value)
                       : std::format("The weapons of the ships do {}% more damage", value);
         case research_points:
             return de ? std::format("Bringt je Spielzug {} Forschungspunkte", value)
                       : std::format("Adds {} research points every turn", value);
         case science:
-            return de ? std::format("Die Forschung steigt um {}%", value)
+            return de ? std::format("Die Forschung steigt um {} %", value)
                       : std::format("Raises research by {}%", value);
         case security:
             return de ? std::format("Verteidigt geenterte Schiffe mit +{}", value)
                       : std::format("Defends boarded ships with +{}", value);
         case morale: {
             const std::int32_t percent = (improved ? (level * 3 + 4) / 2 : level + 1) * 5;
-            return de ? std::format("Die Moral steigt um {}%", percent) : std::format("Morale is {}% higher", percent);
+            return de ? std::format("Die Moral steigt um {} %", percent) : std::format("Morale is {}% higher", percent);
         }
         case spies:
             return de ? std::format("Die eigenen Spione erhalten +{}", value)
@@ -168,7 +169,7 @@ std::string words(const sim::LeaderRules& rules, std::uint8_t skill, const Skill
                       : std::format("Defends against foreign spies with +{}", defence);
         }
         case trade:
-            return de ? std::format("Handelsverträge bringen {}% mehr ein", value)
+            return de ? std::format("Handelsverträge bringen {} % mehr ein", value)
                       : std::format("Trade treaties bring {}% more", value);
         case unknown:  // no rule that uses it was found (docs/re/leaders.md)
             return de ? "Im Spiel ist keine Wirkung bekannt" : "No effect in the game is known";
@@ -228,7 +229,10 @@ std::vector<std::string> card_lines(const render::FontSet& fonts, const render::
                                     std::int32_t width) {
     std::vector<std::string> lines;
     while (!text.empty()) {
-        const std::size_t end = std::min(text.find(' '), text.size());
+        std::size_t end = std::min(text.find(' '), text.size());
+        if (text.substr(end).starts_with(" %")) {  // German writes "40 %": never broken apart
+            end = std::min(text.find(' ', end + 1), text.size());
+        }
         const std::string word{text.substr(0, end)};
         text.remove_prefix(std::min(end + 1, text.size()));
         if (!lines.empty() && render::text_width(fonts, style, lines.back() + " " + word) <= width) {

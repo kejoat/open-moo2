@@ -159,6 +159,7 @@ TEST_CASE("tooltips: no morale under a government without it, as in the column",
     REQUIRE(column != nullptr);
     const render::Point at{column->x + 5, 40};
     CHECK(ui::colonies_list_tooltip(at, state, list, Language::english, 0, layout) == "Morale: +20%");
+    CHECK(ui::colonies_list_tooltip(at, state, list, Language::german, 0, layout) == "Moral: +20 %");
     list.government = 6;
     CHECK(ui::colonies_list_tooltip(at, state, list, Language::english, 0, layout) == "Morale: -");
     CHECK(ui::colonies_list_tooltip(at, state, list, Language::german, 0, layout) == "Moral: -");
