@@ -321,7 +321,8 @@ struct Session {
     // A notice about a file of the game data that could not be read (game_inputs.hpp, #541): the main loop shows it
     // over the screen and clears it. `windows_held`: a window after the turn waits for that file; TURN shows it.
     std::string data_notice{};
-    std::string data_missing{};  // the file it names, looked for at the next try
+    std::string data_missing{};         // the file it names, looked for at the next try
+    std::set<std::string> lost_told{};  // files the player heard of because a window of this turn could not be shown
     // What a loaded game says about its rules (saved_rules.hpp, #936), shown by the main loop as the notice above. A
     // text of its own, since a data notice holds the windows after a turn back.
     std::array<std::string, 2> rules_notice{};  // UTF-8, by Language: which one is known only when the data are open
@@ -378,6 +379,7 @@ struct Session {
         loaded_windows.clear();
         data_notice.clear();
         data_missing.clear();
+        lost_told.clear();
         rules_notice = {};
         surplus_gone.clear();
         windows_held = false;

@@ -66,6 +66,28 @@ TEST_CASE("open windows: a save names the humans still to be told that they fell
     CHECK(app::waiting_window_lines(session).empty());
 }
 
+TEST_CASE("open windows: a save keeps every report and every notice of the program (#1543)",
+          "[app][reports][open-windows][hotseat]") {
+    for (const std::size_t many : {99U, 100U, 101U, 256U}) {
+        app::WaitingWindows w;
+        for (std::size_t n = 0; n < many; ++n) {
+            w.reports.push_back("Report " + std::to_string(n) + " 100 % | \x81");
+        }
+        const auto back = app::parse_waiting_windows(app::format_waiting_windows({&w, 1}));
+        REQUIRE(back.size() == 1);
+        CHECK(back[0].reports == w.reports);
+    }
+    app::Session session;
+    session.game_mode = save::SidecarMode::modern;
+    session.save = std::make_shared<const save::SaveFile>();
+    session.seats = std::make_shared<app::SeatMemory>();
+    session.seats->notices = {"one | %", "two"};
+    const auto back = app::parse_waiting_windows(app::waiting_window_lines(session));
+    REQUIRE(back.size() == 1);
+    CHECK(back[0].notices == session.seats->notices);
+    CHECK(back[0].reports.empty());
+}
+
 TEST_CASE("open windows: damaged lines are left out, long texts still fit a line", "[app][reports][open-windows]") {
     const std::vector<std::string> bad{"news",       "news x a|b", "news 1 %4|b", "news 999 a|b", "invaders 2 0",
                                        "empire 200", "what",       "report %zz",  "report good"};
