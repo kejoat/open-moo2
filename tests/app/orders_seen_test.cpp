@@ -373,3 +373,19 @@ TEST_CASE("orders seen: what the other person at the computer sees of each order
     }
     CHECK(named.size() == std::variant_size_v<Order>);  // every kind of order has a line
 }
+
+// The exception (docs/re/hotseat.md): who is offered a star system is told how many people live there now.
+TEST_CASE("orders seen: the offer of a star system names the colonists who are there now", "[app][hotseat]") {
+    Game g;
+    const std::uint16_t colony = neighbour(g);
+    const auto offered = [&g] { return app::offered_colonists(*g.s.save, 1, static_cast<std::size_t>(g.theirs)); };
+    const auto shown = [&g, colony] {
+        return int{save::shown_population(*g.s.save, colony, 0, app::session_view_options(g.s))};
+    };
+    CHECK(offered() == 8);
+    g.order(sim::SendColonists{.from = colony, .pop = 7, .to = g.colony});
+    CHECK(offered() == 7);
+    CHECK(shown() == 8);  // everywhere else he learns it with the turn
+    CHECK(app::offered_colonists(*g.s.save, 2, static_cast<std::size_t>(g.theirs)) == 0);
+    CHECK(app::offered_colonists(*g.s.save, 1, 9999) == 0);
+}
