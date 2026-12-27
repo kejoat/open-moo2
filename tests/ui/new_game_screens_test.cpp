@@ -1670,6 +1670,14 @@ TEST_CASE("picks again: chosen and accepted with keys alone in the Remake (#1420
         walk.press({Key::escape});
         const std::size_t places = screen.mark_fields().places.size();
         CHECK(places == ui::custom_options().size() - 4 + 1);
+        const auto lines = screen.mark_fields().lit_rows;  // each line lights up alone and whole
+        REQUIRE(lines.size() == places - 1);
+        for (std::size_t i = 0; i < lines.size(); ++i) {
+            CHECK(screen.mark_fields().row_of(screen.mark_fields().places[i]) == lines[i]);
+            for (std::size_t k = 0; k < i; ++k) {
+                CHECK(render::intersect(lines[i], lines[k]).empty());
+            }
+        }
         if (classic) {
             walk.press({Key::down, Key::tab, Key::enter, Key::space});
             CHECK(accepted == 0);
