@@ -1,0 +1,509 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// Data-gated proof that nothing of the Remake reaches Classic with a save (#1515, docs/design/modes.md; owner's PC
+// only). One game is written once as Classic and once as the Remake does. Two Classic programs load one file each. In
+// every window both get the same keys, clicks, wheel turns and drags, and after each the same screen has to be open
+// with the same picture, pointer, fades and sounds. MOO2_LBX_DIR names the data folder, OPENMOO2_SPEECH_SAVE a save of
+// one human, OPENMOO2_HOTSEAT_BATTLE_SAVE one of several at one computer.
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <filesystem>
+#include <format>
+#include <functional>
+#include <iostream>
+#include <iterator>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../test_tmp.hpp"
+#include "../ui/diff_dump.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/content/paths.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/comfort_settings.hpp"
+#include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/help_window.hpp"
+#include "openmoo2/ui/hotseat_screens.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+
+using Type = ui::InputEvent::Type;
+using Rules = std::shared_ptr<const content::GameRules>;
+constexpr int kLongest = 45;  // ticks: longer than a fade out and in
+
+// Input events.
+ui::InputEvent key_event(ui::Key k, char c = '\0', std::uint8_t number = 0) {
+    ui::InputEvent e;
+    e.type = Type::key_down;
+    e.key = k;
+    e.character = c;
+    e.number = number;
+    return e;
+}
+
+ui::InputEvent mouse_event(Type type, render::Point at, ui::MouseButton button = ui::MouseButton::left) {
+    ui::InputEvent e;
+    e.type = type;
+    e.pos = at;
+    e.button = button;
+    return e;
+}
+
+// A Classic program with one save, without its window.
+struct Program {
+    app::Options options{};
+    app::Session session{};
+    app::GameMenuHost host{};
+    std::unique_ptr<ui::ScreenStack> stack{};
+
+    Program(const std::string& data, const fs::path& file, const Rules& rules, const fs::path& saves) {
+        options.headless = true;
+        options.data_dir = data;
+        options.load = content::to_utf8(file);
+        session.rules = rules;
+        session.language_chosen = true;
+        session.program_mode = save::SidecarMode::classic;
+        session.save_dir = saves;
+        session.game_menu = [this]() -> ui::Transition {
+            auto menu = app::open_game_menu(options, session, host);
+            return menu ? ui::Transition::push(std::move(*menu)) : ui::Transition::stay();
+        };
+        session.last_slot_question = [this](bool load) { return app::ask_about_last_slot(options, session, load); };
+    }
+    // Loads the save and forgets what the last steps have changed in the program.
+    void start() {
+        app::apply_settings(session, effective_comfort_settings(ComfortSettings{}, true));
+        session.game_mode = save::SidecarMode::classic;
+        *session.leaders_page = 1;
+        *session.star_box_corner = {};
+        auto map = app::open_galaxy_map(options, session);
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map);
+        stack = std::make_unique<ui::ScreenStack>();
+        stack->set_original_keys([] { return true; });
+        stack->set_help_opener([this](std::size_t record, ui::HelpLook look) {
+            return ui::open_help_window(*session.assets, record, look, false);
+        });
+        stack->push(std::move(*map));
+        session.pending_effects.clear();
+    }
+    void run(int ticks) {
+        for (int n = 0; n < ticks && !stack->finished(); ++n) {
+            stack->tick();
+        }
+    }
+    void press(char c) {
+        stack->handle(key_event(ui::Key::character, c));
+        run(kLongest);
+    }
+    void click(render::Point at) {
+        for (const Type t : {Type::mouse_move, Type::mouse_down, Type::mouse_up}) {
+            stack->handle(mouse_event(t, at));
+        }
+        run(kLongest);
+    }
+    void open(Expected<std::unique_ptr<ui::Screen>, std::string> screen) {
+        INFO((screen ? std::string{} : screen.error()));
+        REQUIRE(screen);
+        stack->push(std::move(*screen));
+        run(kLongest);
+    }
+    [[nodiscard]] ui::GalaxyMapScreen& map() { return dynamic_cast<ui::GalaxyMapScreen&>(*stack->top()); }
+    // The first colony of the viewer.
+    [[nodiscard]] std::uint16_t own_colony() const {
+        const auto& all = session.save->colonies;
+        const auto at = std::ranges::find_if(all, [this](const save::Colony& c) { return c.owner == session.viewer; });
+        REQUIRE(at != all.end());
+        return static_cast<std::uint16_t>(at - all.begin());
+    }
+};
+
+// One thing a player does.
+struct Probe {
+    std::string name;
+    std::vector<ui::InputEvent> events;
+};
+
+std::vector<Probe> all_probes() {
+    std::vector<Probe> out;
+    const auto add_key = [&out](const std::string& name, ui::InputEvent e) {
+        out.push_back({name, {e}});
+        e.alt = true;
+        out.push_back({"alt+" + name, {e}});
+        e.alt = false;
+        e.shift = true;
+        out.push_back({"shift+" + name, {e}});
+        e.shift = false;
+        e.ctrl = true;
+        out.push_back({"ctrl+" + name, {e}});
+    };
+    for (const char c : std::string{"abcdefghijklmnopqrstuvwxyz0123456789+-,./*"}) {
+        add_key(std::string{c}, key_event(ui::Key::character, c));
+    }
+    for (std::uint8_t n = 1; n <= 12; ++n) {
+        add_key("F" + std::to_string(n), key_event(ui::Key::function, '\0', n));
+    }
+    using K = ui::Key;
+    const std::vector<std::pair<std::string, K>> named{{"escape", K::escape},
+                                                       {"enter", K::enter},
+                                                       {"backspace", K::backspace},
+                                                       {"tab", K::tab},
+                                                       {"space", K::space},
+                                                       {"left", K::left},
+                                                       {"right", K::right},
+                                                       {"up", K::up},
+                                                       {"down", K::down},
+                                                       {"home", K::home},
+                                                       {"end", K::end},
+                                                       {"page up", K::page_up},
+                                                       {"delete", K::del},
+                                                       {"page down", K::page_down}};
+    for (const auto& [name, k] : named) {
+        add_key(name, key_event(k));
+    }
+    // The left button on a grid, the right one on a coarser one.
+    const auto click = [](const std::string& name, render::Point at, ui::MouseButton button) {
+        Probe p{std::format("{} {},{}", name, at.x, at.y), {}};
+        for (const Type t : {Type::mouse_move, Type::mouse_down, Type::mouse_up}) {
+            p.events.push_back(mouse_event(t, at, button));
+        }
+        return p;
+    };
+    for (std::int32_t y = 12; y < 480; y += 24) {
+        for (std::int32_t x = 16; x < 640; x += 32) {
+            out.push_back(click("click", {x, y}, ui::MouseButton::left));
+            if (x % 96 == 16 && y % 72 == 12) {
+                out.push_back(click("right click", {x, y}, ui::MouseButton::right));
+            }
+        }
+    }
+    for (const render::Point at : {render::Point{120, 100}, {320, 240}, {580, 120}, {580, 380}}) {
+        for (const std::int32_t rows : {1, -1}) {
+            ui::InputEvent turned = mouse_event(Type::mouse_wheel, at, ui::MouseButton::middle);
+            turned.wheel = rows;
+            out.push_back(
+                {std::format("wheel {} at {},{}", rows, at.x, at.y), {mouse_event(Type::mouse_move, at), turned}});
+        }
+    }
+    const std::vector<std::pair<render::Point, render::Point>> ways{{{250, 60}, {300, 200}},  {{320, 100}, {200, 160}},
+                                                                    {{130, 60}, {300, 300}},  {{400, 40}, {100, 300}},
+                                                                    {{320, 200}, {420, 260}}, {{540, 40}, {300, 100}}};
+    for (const auto& [from, to] : ways) {
+        Probe p{std::format("drag {},{} to {},{}", from.x, from.y, to.x, to.y), {}};
+        p.events.push_back(mouse_event(Type::mouse_move, from));
+        p.events.push_back(mouse_event(Type::mouse_down, from));
+        for (int n = 1; n <= 4; ++n) {
+            p.events.push_back(
+                mouse_event(Type::mouse_move, {from.x + (to.x - from.x) * n / 4, from.y + (to.y - from.y) * n / 4}));
+        }
+        p.events.push_back(mouse_event(Type::mouse_up, to));
+        out.push_back(std::move(p));
+    }
+    return out;
+}
+
+// What one sees now.
+struct Look {
+    std::string screens;
+    std::int32_t width = 0;
+    std::vector<std::uint8_t> dots;
+    std::vector<std::array<std::uint8_t, 3>> colours;
+    friend bool operator==(const Look&, const Look&) = default;
+};
+
+Look look_at(Program& p) {
+    Look out;
+    if (p.stack->finished()) {
+        out.screens = "(closed)";
+        return out;
+    }
+    out.screens = std::format("{} ({} open)", p.stack->top()->name(), p.stack->size());
+    out.width = p.stack->picture_width();
+    ui::Surface surface;
+    p.stack->draw(surface);
+    const auto dots = surface.pixels().pixels();
+    out.dots.assign(dots.begin(), dots.end());
+    for (const auto& c : surface.rgb_palette().colors) {
+        out.colours.push_back({c.r, c.g, c.b});
+    }
+    return out;
+}
+
+// Two different pictures, with OPENMOO2_SCREEN_DUMP=<folder>: the one with the save of Classic, and the difference.
+void dump(const std::string& name, Program& classic, const Look& remake) {
+    if (classic.stack->finished() || remake.dots.size() != 640U * 480U) {
+        return;
+    }
+    formats::RgbImage other;
+    other.width = 640;
+    other.height = 480;
+    for (const std::uint8_t dot : remake.dots) {
+        const auto& c = remake.colours.at(dot);
+        other.rgb.insert(other.rgb.end(), c.begin(), c.end());
+    }
+    ui::Surface surface;
+    classic.stack->draw(surface);
+    if (surface.width() == 640 && surface.height() == 480) {
+        test::dump_screen_case(name, surface, surface.rgb_palette(), other);
+    }
+}
+
+// Runs both for a while; the first difference in what is heard, in the fades or in the picture.
+std::string compare(Program& a, Program& b, render::Point pointer) {
+    for (int n = 0; n < kLongest; ++n) {
+        a.run(1);
+        b.run(1);
+        if (a.stack->finished() != b.stack->finished()) {
+            return "only one program goes on";
+        }
+        const auto one = std::exchange(a.session.pending_effects, {});
+        const auto two = std::exchange(b.session.pending_effects, {});
+        if (one != two) {
+            return std::format("other sounds, {} against {} (tick {})", one.size(), two.size(), n);
+        }
+        if (!a.stack->finished() && a.stack->fade_level() != b.stack->fade_level()) {
+            return std::format("another fade (tick {})", n);
+        }
+    }
+    const Look one = look_at(a);
+    const Look two = look_at(b);
+    if (one.screens != two.screens) {
+        return std::format("{} against {}", one.screens, two.screens);
+    }
+    if (one != two) {
+        return "another picture of " + one.screens;
+    }
+    if (!a.stack->finished() && a.stack->pointer_cursor(pointer) != b.stack->pointer_cursor(pointer)) {
+        return "another pointer on " + one.screens;
+    }
+    return {};
+}
+
+// A window and the way there from the loaded game.
+struct Window {
+    std::string name;
+    std::function<void(Program&)> open;
+    std::string shows;  // the screen that has to be on top then; empty = whichever the turn brings
+};
+
+// Tells what is different between both programs in every window.
+struct Walk {
+    Program& classic;  // with the save of Classic
+    Program& remake;   // with that of the Remake
+    std::vector<std::string> faults{};
+    int steps = 0;
+
+    void go(const Window& w) {
+        for (Program* p : {&classic, &remake}) {
+            p->start();
+            w.open(*p);
+            INFO(w.name);
+            REQUIRE((w.shows.empty() || p->stack->top()->name() == w.shows));
+            p->session.pending_effects.clear();
+        }
+    }
+    void window(const Window& w, const std::vector<Probe>& probes) {
+        go(w);
+        if (const std::string bad = compare(classic, remake, {320, 240}); !bad.empty()) {
+            faults.push_back(std::format("{}, opened: {}", w.name, bad));
+        }
+        const std::string open = look_at(classic).screens;
+        // The way to a window of the turn is a whole turn: there every seventh step has to do.
+        const std::size_t stride = w.shows.empty() ? 7 : 1;
+        for (std::size_t n = 0; n < probes.size(); n += stride) {
+            const Probe& probe = probes[n];
+            ++steps;
+            const auto game = classic.session.save;
+            render::Point at{320, 240};
+            for (const ui::InputEvent& e : probe.events) {
+                classic.stack->handle(e);
+                remake.stack->handle(e);
+                at = e.type == Type::key_down ? at : e.pos;
+            }
+            const std::string bad = compare(classic, remake, at);
+            if (!bad.empty()) {
+                faults.push_back(std::format("{}, {}: {}", w.name, probe.name, bad));
+                dump(std::format("{}-{}", w.name, steps), classic, look_at(remake));
+            }
+            // Back to the start whenever something has happened.
+            if (!bad.empty() || classic.session.save != game || look_at(classic).screens != open) {
+                go(w);
+            }
+        }
+    }
+};
+
+// Everything that belongs to one game: both files, both programs, all windows.
+void walk_through(const std::string& data, const fs::path& original, const std::vector<Window>& windows,
+                  const std::string& name) {
+    auto tables = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(tables);
+    const Rules rules = std::make_shared<content::GameRules>(std::move(*tables));
+    const fs::path root = test::unique_root(name);
+    fs::remove_all(root);
+    // The same game as each mode writes it. The Remake takes a save of the original over with the bug fixes it has
+    // always had; these are rules of the game, so the one of Classic gets the same.
+    std::vector<std::string> fixes;
+    const auto written = [&](save::SidecarMode mode, const char* folder) {
+        app::Options options;
+        options.data_dir = data;
+        options.load = content::to_utf8(original);
+        app::Session session;
+        session.rules = rules;
+        session.program_mode = session.game_mode = mode;
+        const auto map = app::open_galaxy_map(options, session);
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map);
+        if (mode == save::SidecarMode::modern) {
+            fixes = session.sidecar->options;
+        } else {
+            session.sidecar = save::Sidecar{.mode = mode, .options = fixes};
+        }
+        fs::create_directories(root / folder);
+        const fs::path file = app::game_save_path(session, root / folder, "START");
+        REQUIRE(app::write_game_save(session, *session.save, file).empty());
+        return file;
+    };
+    const fs::path of_remake = written(save::SidecarMode::modern, "r");
+    Program classic(data, written(save::SidecarMode::classic, "c"), rules, root / "c-saves");
+    Program remake(data, of_remake, rules, root / "r-saves");
+    classic.start();
+    REQUIRE(classic.session.game_mode == save::SidecarMode::classic);
+    REQUIRE(classic.session.sidecar.has_value());
+    CHECK(classic.session.sidecar->options == fixes);
+    remake.start();
+    REQUIRE(remake.session.game_mode == save::SidecarMode::modern);  // else nothing is compared
+    Walk walk{.classic = classic, .remake = remake};
+    const std::vector<Probe> probes = all_probes();
+    for (const Window& w : windows) {
+        const std::size_t before = walk.faults.size();
+        walk.window(w, probes);
+        walk.go(w);
+        std::cout << name << ": " << w.name << " (" << classic.stack->top()->name() << "), "
+                  << walk.faults.size() - before << " differences" << std::endl;
+    }
+    std::string list;
+    for (std::size_t n = 0; n < std::min<std::size_t>(walk.faults.size(), 400); ++n) {
+        list += walk.faults[n] + "\n";
+    }
+    INFO(walk.steps << " steps, " << walk.faults.size() << " differences:\n" << list);
+    CHECK(walk.faults.empty());
+    CHECK(walk.steps > 0);
+}
+
+// Closes what a loaded game shows first, so that the map is on top.
+void to_map(Program& p) {
+    p.run(kLongest);
+    for (int n = 0; n < 20 && p.stack->top()->name() != "galaxy-map"; ++n) {
+        p.stack->handle(key_event(ui::Key::escape));
+        p.run(kLongest);
+    }
+    REQUIRE(p.stack->top()->name() == "galaxy-map");
+}
+
+// The map and every window that opens from it.
+std::vector<Window> windows_of_map(const std::function<void(Program&)>& map) {
+    const auto then = [map](std::function<void(Program&)> next) {
+        return [map, next = std::move(next)](Program& p) {
+            map(p);
+            next(p);
+        };
+    };
+    const auto own_star = [](Program& p) {
+        const auto planet = p.session.save->colonies[p.own_colony()].planet;
+        const auto star = static_cast<std::size_t>(p.session.save->planets.at(static_cast<std::size_t>(planet)).star);
+        const auto& seen = p.map().view().stars.at(star);
+        p.click(p.map().viewport().to_screen(seen.x, seen.y));
+    };
+    const auto own_fleet = [](Program& p) {
+        for (std::size_t n = 0; n < p.map().view().fleets.size(); ++n) {
+            const auto at = p.map().icon_position(n);
+            if (at && p.map().view().fleets[n].owner == p.session.viewer) {
+                p.click({at->x + 3, at->y + 3});
+                return;
+            }
+        }
+    };
+    return {
+        {"map", map, "galaxy-map"},
+        {"zoom frame", then([](Program& p) { p.press('+'); }), "map-zoom"},
+        {"zoomed map", then([](Program& p) {
+             p.press('+');
+             p.click({250, 200});
+         }),
+         "galaxy-map"},
+        {"star box", then(own_star), "star-system-popup"},
+        {"fleet panel", then(own_fleet), "fleet-panel"},
+        {"colonies", then([](Program& p) { p.open(app::open_colonies_list(p.session)); }), "colonies-list"},
+        {"planets", then([](Program& p) { p.open(app::open_planets_list(p.session)); }), "planets-list"},
+        {"fleets", then([](Program& p) { p.open(app::open_fleets_screen(p.session)); }), "fleets"},
+        {"leaders", then([](Program& p) { p.open(app::open_leaders_screen(p.session)); }), "leaders"},
+        {"races", then([](Program& p) { p.press('r'); }), "races"},
+        {"information", then([](Program& p) { p.open(app::open_info_screen(p.session)); }), "info"},
+        {"research", then([](Program& p) { p.open(app::open_research_screen(p.session)); }), "research-box"},
+        {"game menu", then([](Program& p) { p.press('g'); }), "game-menu"},
+        {"colony", then([](Program& p) { p.open(app::open_colony_screen(p.session, p.own_colony())); }), "colony"},
+        {"build", then([](Program& p) { p.open(app::open_build_screen(p.session, p.own_colony())); }), "build"},
+        {"ship design", then([](Program& p) { p.open(app::open_ship_design_screen(p.session)); }), "ship-design"},
+    };
+}
+
+}  // namespace
+
+TEST_CASE("classic screens: a save of the Remake looks and sounds like one of Classic (needs MOO2_LBX_DIR)",
+          "[app][mode][classic][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    const std::string file = content::environment_variable("OPENMOO2_SPEECH_SAVE");
+    if (data.empty() || file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_SPEECH_SAVE is not set");
+    }
+    // The windows of a turn as well: each answer leads to the next one.
+    std::vector<Window> windows = windows_of_map(to_map);
+    for (const int answers : {0, 1, 2, 3}) {
+        windows.push_back({std::format("turn, {} windows read", answers),
+                           [answers](Program& p) {
+                               to_map(p);
+                               p.press('t');
+                               for (int n = 0; n < answers; ++n) {
+                                   p.stack->handle(key_event(ui::Key::enter));
+                                   p.run(3 * kLongest);
+                               }
+                           },
+                           {}});
+    }
+    walk_through(data, content::from_utf8(file), windows, "openmoo2-classic-screens");
+}
+
+TEST_CASE("classic screens: the same with several people at one computer (needs MOO2_LBX_DIR)",
+          "[app][mode][classic][hotseat][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    const std::string file = content::environment_variable("OPENMOO2_HOTSEAT_BATTLE_SAVE");
+    if (data.empty() || file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_HOTSEAT_BATTLE_SAVE is not set");
+    }
+    // The first one in the list who has not ended the turn sits down.
+    const auto sit = [](Program& p) {
+        p.run(kLongest);
+        if (p.stack->top()->name() == "next-player") {
+            const std::vector<ui::SeatRow> rows = dynamic_cast<const ui::NextPlayerScreen&>(*p.stack->top()).rows();
+            const auto at = std::ranges::find(rows, false, &ui::SeatRow::done);
+            REQUIRE(at != rows.end());
+            const int top = (480 - 81 - 36 * static_cast<int>(rows.size()) - 38) / 2;
+            p.click({250, top + 78 + 36 * static_cast<int>(at - rows.begin())});
+        }
+        to_map(p);
+    };
+    std::vector<Window> windows{{"next player", [](Program& p) { p.run(kLongest); }, "next-player"}};
+    std::ranges::move(windows_of_map(sit), std::back_inserter(windows));
+    walk_through(data, content::from_utf8(file), windows, "openmoo2-classic-screens-seats");
+}
