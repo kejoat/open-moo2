@@ -40,7 +40,7 @@ Braun ein Kreuz, Violett ein Dreieck auf der Spitze, Orange zwei Balken. In eine
 
 - **Neues Spiel:** An jedem Banner stehen die Form und der Name der Farbe.
 - **Sternenkarte:** Die Form steht neben Sternnamen und Flotten, ein Buchstabe an jedem Stern nennt seine Klasse, und Linien
-  von anderen oder zu unerreichbaren Zielen sind gestrichelt.
+  von anderen oder zu unerreichbaren Zielen sind gestrichelt. Hast du die Gebiete der Reiche eingeschaltet, ist jedes mit der Form seines Reichs bestreut.
 - **Kleine Sternkarten** (Planeten, Kolonien, Flotten, Anführer): Ein Stern mit Besitzer ist dessen Form; Sterne ohne
   Besitzer bleiben kleine Kreuze.
 - **Listen und Fenster:** Die Form kennzeichnet fremde Kolonien in der Planetenliste, Flaggen und Schiffe im Fenster eines

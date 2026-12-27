@@ -38,7 +38,7 @@ pointing left, one pointing right, an hourglass, the letter H and four dots.
 
 - **New game:** the shape and the name of the colour stand at each banner.
 - **Galaxy map:** the shape stands beside star names and fleets, a letter at each star names its class, and lines of others
-  or to places you cannot reach are dashed.
+  or to places you cannot reach are dashed. If you have the areas of the empires switched on, each area is strewn with its empire's shape.
 - **Small star maps** (planets, colonies, fleets, leaders): an owned star is its owner's shape; stars without an owner stay
   small crosses.
 - **Lists and boxes:** the shape marks the colonies of others in the planets list, flags and ships in the box of a star
