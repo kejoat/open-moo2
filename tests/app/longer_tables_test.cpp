@@ -20,6 +20,7 @@
 #include "openmoo2/app/rules_of_game.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
@@ -197,6 +198,73 @@ TEST_CASE("longer tables: a loaded game keeps its recording and is watched from 
     }
 }
 
+// Two things at the same load: a number that leads nowhere is put right (#1386), and another program goes on (#1102).
+TEST_CASE("longer tables: a game that is mended or comes from an older program is watched to its end (#1789, #1386)",
+          "[app][replay][limits][saves]") {
+    constexpr int kOfficer = 0x74, kShipMode = 0x64;
+    for (const bool broken : {false, true}) {
+        for (const bool older : {false, true}) {
+            INFO("a ship with officer 200 " << broken << ", an older program " << older);
+            test::saves::Game g = folders("openmoo2-longer-mended");
+            begin(g.session, crowded_game());
+            end_turns(g.session, 2);
+            const fs::path first = g.root / "SAVE1.omsave", second = g.root / "SAVE2.omsave";
+            if (broken) {
+                auto t = save::to_turn_state(*g.session.save, "mended");
+                REQUIRE(t.has_value());
+                int ship = 0;
+                while (ship < t->num_ships && t->ships.u8(ship, kShipMode) != 0) {
+                    ++ship;
+                }
+                REQUIRE(ship < t->num_ships);
+                t->ships.w16(ship, kOfficer, 200);
+                auto next = std::make_shared<save::SaveFile>(*g.session.save);
+                REQUIRE_FALSE(save::apply_turn_state(*next, *t, "mended").has_value());
+                g.session.save = std::move(next);
+            }
+            save_as(g.session, first);
+            if (older) {
+                auto read = save::load_save_with_sidecar(first);
+                REQUIRE(read.has_value());
+                REQUIRE(read->sidecar.has_value());
+                auto replay = app::parse_replay(read->sidecar->replay);
+                REQUIRE(replay.has_value());
+                replay->record.version = "0.1.0 build 0123456789 turns 1";
+                read->sidecar->replay = app::encode_replay(replay->record, replay->end);
+                const auto file = save::from_original_save(read->save, read->sidecar, save::kOriginNewGame, "");
+                REQUIRE(file.has_value());
+                REQUIRE(save::write_remake_save_file(first, *file).has_value());
+            }
+            const auto s = program(g, kRemake);
+            load(g, *s, first);
+            CHECK(s->save->planets.size() == kMore);
+            s->first_of_april = false;
+            end_turns(*s, 2);
+            save_as(*s, second);
+            const auto again = program(g, kRemake);
+            load(g, *again, second);
+            auto opened = app::ReplayPlayer::open(*again);
+            INFO((opened ? std::string{} : opened.error()));
+            REQUIRE(opened.has_value());
+            app::ReplayPlayer& player = **opened;
+            CHECK(player.notice().empty() != older);  // it says that another version recorded the beginning
+            REQUIRE(player.turns() == 5);
+            CHECK(player.go_to(2));
+            if (broken) {  // the broken number cannot be played; the replay stops there and goes on behind it
+                CHECK_FALSE(player.go_to(3));
+                CHECK(player.goes_on_at() == 2U);
+            }
+            const bool there = player.go_to(4);
+            INFO(player.problem());
+            REQUIRE(there);
+            while (player.step()) {
+            }
+            CHECK(player.problem().empty());
+            CHECK((*save::serialize_save(*player.session().save, "a") == *save::serialize_save(*again->save, "b")));
+        }
+    }
+}
+
 TEST_CASE("longer tables: a game of the Remake counts in full when Classic plays it (#1791)",
           "[app][mode][classic][limits]") {
     constexpr int kLeft = 5, kSecond = 7;
@@ -271,7 +339,19 @@ TEST_CASE("longer tables: an original save with a supernova is taken over with t
     const auto remake = program(g, kRemake);
     load(g, *remake, file);
     CHECK_FALSE(sim::long_work(second_of(*remake)));
-    // Classic changes nothing in it.
+    // The same file with the companion of a game of the Remake, as an older program exported it: in Classic, too, it
+    // is calculated by the numbers of the Remake.
+    const fs::path exported = g.root / "SAVE2.GAM";
+    save::Sidecar companion = app::make_sidecar(g.session);
+    companion.mode = kRemake;
+    const std::string error = save::write_save_with_sidecar(exported, *g.session.save, companion);
+    INFO(error);
+    REQUIRE(error.empty());
+    const auto in_classic = program(g, kClassic);
+    load(g, *in_classic, exported);
+    REQUIRE(in_classic->game_is_remake());
+    CHECK_FALSE(sim::long_work(second_of(*in_classic)));
+    // Classic changes nothing in a game of its own.
     const auto classic = program(g, kClassic);
     load(g, *classic, file);
     CHECK(second_of(*classic) == kWritten);

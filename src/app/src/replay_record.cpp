@@ -15,6 +15,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/version.hpp"
+#include "openmoo2/save/links.hpp"
 #include "openmoo2/save/wide_save.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/turn_calculation.hpp"
@@ -526,7 +527,9 @@ void ReplayRecorder::take_over(const Session& session) {
 }
 
 void ReplayRecorder::begin_anew(const Session& session, ReplayPart& here) {
-    const ReplayBytes image = replay_image(*session.save);
+    save::SaveFile game = *session.save;
+    (void)save::mend_links(game, false);  // the file as it was read may name what is not there; nobody plays that
+    const ReplayBytes image = replay_image(game);
     here.start = replay_patch(ReplayBytes(image.size(), 0), image);
     if (session.invader_prices) {
         here.invader_prices = format_invader_prices(*session.invader_prices);
@@ -568,6 +571,7 @@ std::shared_ptr<const save::SaveFile> ReplayRecorder::lengthen(const Session& se
     if (!save::give_planets_room(*longer)) {
         return nullptr;
     }
+    (void)save::mend_links(*longer, false);  // as the loaded game: nobody plays an image that names what is not there
     const ReplayBytes image = replay_image(*longer);
     if (image.empty() || image.size() != image_size) {
         return nullptr;
