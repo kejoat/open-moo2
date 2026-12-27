@@ -16,6 +16,7 @@
 #include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/file_notices.hpp"
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hotseat.hpp"
@@ -250,6 +251,150 @@ TEST_CASE("menus: a held save can be loaded from the same list later (#1111, nee
     first_row();
     CHECK(p.session.in_game);
     CHECK_FALSE(p.stack.has(page));
+}
+
+// NEW GAME in the menu of a running game: the Remake saves the game that is left, as QUIT does; the original does not.
+TEST_CASE("menus: NEW GAME saves the game that is left in the Remake alone (#1522, needs MOO2_LBX_DIR)",
+          "[app][menus][data][saves][classic]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const bool classic : {false, true}) {
+        INFO((classic ? "Classic" : "Remake"));
+        const fs::path dir = test::unique_root("menus-new-game-saves");
+        fs::remove_all(dir);
+        fs::create_directories(dir);
+        const fs::path ten = dir / (classic ? "SAVE10.GAM" : "SAVE10.omsave");
+        const fs::path second = dir / "CLOSED.omsave";
+        REQUIRE(save::write_original_save_file(dir / "SAVE1.GAM", test::saves::synthetic_game(7, 35001)).has_value());
+        Program p(data, classic);
+        p.session.save_dir = dir;
+        // The game is loaded, the player answers the question for the rules, and the GAME menu is opened over it.
+        const auto play = [&](bool ordered) {
+            auto loaded = app::load_game(p.options, p.session, dir / "SAVE1.GAM");
+            INFO((loaded ? std::string{} : loaded.error()));
+            REQUIRE(loaded.has_value());
+            loaded->rules_window.reset();
+            REQUIRE(p.session.in_game);
+            p.session.options.animations = false;
+            if (ordered) {
+                p.session.journal.emplace_back("35001 something");
+            }
+            auto menu = app::open_game_menu(p.options, p.session, p.game);
+            REQUIRE(menu.has_value());
+            p.stack.push(std::move(*menu));
+        };
+        const auto wait = [&p] {
+            for (int n = 0; n < 60; ++n) {
+                p.stack.tick();
+            }
+        };
+        const auto new_game = [&] {
+            wait();
+            p.key('n');
+            REQUIRE(p.top() == "confirm-box");
+            p.key('y');
+            wait();
+        };
+        if (!classic) {  // only looked at: nothing to save
+            play(false);
+            new_game();
+            CHECK(p.top() == "new-game-options");
+            CHECK_FALSE(fs::exists(ten));
+        }
+        play(true);
+        new_game();
+        CHECK(p.top() == "new-game-options");
+        CHECK_FALSE(p.session.in_game);
+        CHECK(fs::exists(ten) == !classic);
+        CHECK_FALSE(fs::exists(second));
+        if (classic) {  // also with a save of the Remake: the program's mode decides
+            const fs::path remake = dir / "SAVE2.omsave";
+            p.session.game_mode = save::SidecarMode::modern;
+            REQUIRE(app::write_game_save(p.session, *p.session.save, remake).empty());
+            auto loaded = app::load_game(p.options, p.session, remake);
+            REQUIRE(loaded.has_value());
+            loaded->rules_window.reset();
+            REQUIRE(p.session.game_mode == save::SidecarMode::modern);
+            p.session.journal.emplace_back("35001 something");
+            auto menu = app::open_game_menu(p.options, p.session, p.game);
+            REQUIRE(menu.has_value());
+            p.stack.push(std::move(*menu));
+            new_game();
+            CHECK(p.top() == "new-game-options");
+            for (const char* name : {"SAVE10.GAM", "SAVE10.omsave", "CLOSED.GAM", "CLOSED.omsave"}) {
+                CHECK_FALSE(fs::exists(dir / name));
+            }
+            continue;
+        }
+        CHECK(app::main_menu_saves(p.session).can_continue);
+        // The question promises what happens; the original's asks whether to give the game up.
+        play(true);
+        wait();
+        p.key('n');
+        const auto* asked = dynamic_cast<const ui::ConfirmBoxScreen*>(p.stack.top());
+        REQUIRE(asked != nullptr);
+        CHECK(asked->text() == "Save this game and start a new one?");
+        p.key('n');
+        // Neither place can be written: the player is asked, and NO leaves him in his game.
+        fs::remove_all(ten);
+        fs::create_directories(ten / "in the way");
+        fs::create_directories(second / "in the way");
+        play(true);
+        for (const Language language : {Language::english, Language::german}) {
+            p.session.language = language;
+            new_game();
+            const auto* box = dynamic_cast<const ui::ConfirmBoxScreen*>(p.stack.top());
+            REQUIRE(box != nullptr);
+            INFO(box->text());
+            CHECK(box->text().ends_with(language == Language::german ? "Trotzdem ein neues Spiel beginnen?"
+                                                                     : "Start a new game anyway?"));
+            CHECK(p.session.in_game);
+            ui::Surface picture;
+            p.stack.draw(picture);
+            dump(picture, language == Language::german ? "new-game-not-saved-de" : "new-game-not-saved-en");
+            p.key('n');
+            CHECK(p.top() == "game-menu");
+        }
+        new_game();
+        p.key('y');
+        wait();
+        CHECK(p.top() == "new-game-options");
+    }
+}
+
+// The question before the turn in the letters of the game (#1525); its pictures with OPENMOO2_SCREEN_DUMP.
+TEST_CASE("menus: the question before the turn is drawn with its umlauts (#1525, needs MOO2_LBX_DIR)",
+          "[app][menus][data][native]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path dir = test::unique_root("menus-turn-question");
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    REQUIRE(save::write_original_save_file(dir / "SAVE1.GAM", test::saves::synthetic_game(7, 35001)).has_value());
+    Program p(data, false);
+    p.session.save_dir = dir;
+    auto loaded = app::load_game(p.options, p.session, dir / "SAVE1.GAM");
+    REQUIRE(loaded.has_value());
+    const auto art = ui::load_confirm_box_art(*p.session.assets);
+    const auto fonts = p.session.assets->fonts();
+    REQUIRE(art.has_value());
+    REQUIRE(fonts.has_value());
+    for (const Language language : {Language::english, Language::german}) {
+        p.session.language = language;
+        const std::string text = app::forgotten_orders(p.session);
+        INFO(text);
+        REQUIRE(text.find(language == Language::german ? "Mikroskop" : "microscope") != std::string::npos);
+        CHECK(text.find('\xC3') == std::string::npos);
+        p.stack.push(std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, text, nullptr));
+        ui::Surface picture;
+        p.stack.draw(picture);
+        dump(picture, language == Language::german ? "turn-question-de" : "turn-question-en");
+        p.key('n');
+    }
 }
 
 // A save of the original asks for its rules in the Remake. Who closes the program there has answered nothing: slot 10

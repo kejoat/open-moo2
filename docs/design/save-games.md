@@ -27,7 +27,7 @@ the data was imported from.
 | File | Written by |
 |---|---|
 | `SAVE1` .. `SAVE9` | the player, in the GAME menu |
-| `SAVE10` | the original's automatic save (every 4th turn, switch "auto save" in the GAME menu, on by default), and leaving the program from inside a game; in Classic also at once when a new game is made, without a name, as the original does (#990) |
+| `SAVE10` | the original's automatic save (every 4th turn, switch "auto save" in the GAME menu, on by default), and leaving the program from inside a game; in the Remake also NEW GAME in the GAME menu (#1522); in Classic also at once when a new game is made, without a name, as the original does (#990) |
 | `QUICKSAVE` | F5 ([`comfort-features.md`](comfort-features.md)) |
 | `AUTOSAVE`, `AUTOSAVE2` .. | the comfort setting `auto_save_every_turn`; the new one is written to `AUTOSAVE0`, then the older ones move on, then it takes its place (#1110) |
 | `KEPT1`, `KEPT2` .. | the program itself, before it writes over another game or a further state of the running one ([`kept-games.md`](kept-games.md)) |
