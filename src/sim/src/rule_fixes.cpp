@@ -25,6 +25,7 @@ void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) 
     rules.fix_captured_on_the_way = on("fix.leaders.captured_on_the_way");
     rules.fix_bombing_loads = on("fix.combat.bombing_loads");
     rules.fix_minefield_winner = on("fix.combat.minefield_winner");
+    rules.fix_lost_colony_retreat = on("fix.combat.lost_colony_retreat");
     rules.fix_monster_news = on("fix.events.monster_news");
     rules.fix_waste_for_all = on("fix.events.waste_for_all");
     rules.distance_counts_more = on("opt.combat.distance_counts_more");
