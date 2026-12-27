@@ -2,6 +2,20 @@
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
 		{
+			"id": "Q117",
+			"when": "later",
+			"issue": 1499,
+			"title": "The weapon that destroys planets, in the hands of the computer",
+			"asked": "2026-12-27",
+			"about": "When you use the weapon that destroys planets, the planet becomes an asteroid field and you see a film. When a computer player uses it on a colony, the original only removes the colony: the planet stays and can be settled again, and you see no film. We read this in the original's program; it has not been seen in a game yet. Most likely it was forgotten.",
+			"options": [
+				{ "key": "a", "name": "The same for everybody, as a repair to choose", "means": "The computer's weapon destroys the planet, too, and you see what happened. A switch in the bug fixes: on in the Remake, off in Classic. Losing a planet this way is then final." },
+				{ "key": "b", "name": "As in the original", "means": "The planet stays when the computer does it, and can be settled again. It is only noted in the list of the original's faults." }
+			],
+			"recommend": "a",
+			"why": "One weapon should do one thing. The computer has it only late in a game, so it is rare, and whoever does not like it switches it off."
+		},
+		{
 			"id": "Q116",
 			"when": "later",
 			"issue": 1430,
