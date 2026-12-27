@@ -226,9 +226,11 @@ public:
         for (Station& s : out.stations) {
             if (s.kind == StationKind::map) {
                 map(out, s.map);
-            } else {
-                pages(s.ending.epilogue);
             }
+            settle_all(s.ending.epilogue);
+            settle_all(s.sequence.steps);
+            fork(s.fork);
+            settle_all(s.links);
         }
         out.start_ways.clear();
         out.open = {};
@@ -252,10 +254,37 @@ private:
         out.rule_options = chosen_rules(c_, choices_);
     }
 
-    void pages(std::vector<Page>& list) const {
-        std::erase_if(list, [&](const Page& p) { return truth_of(c_, p.when, known_) != Truth::yes; });
-        for (Page& p : list) {
-            p.when.clear();
+    // Decides what the answers say about a "when" and leaves what asks for the story; false = it is never true.
+    bool settle(std::vector<Condition>& when) const {
+        if (const Truth all = truth_of(c_, when, known_); all != Truth::unknown) {
+            when.clear();
+            return all == Truth::yes;
+        }
+        for (Condition& c : when) {
+            decide(c_, c, known_);
+        }
+        std::erase_if(when, [](const Condition& c) { return c.asks == Asks::always; });
+        return std::ranges::find(when, Asks::never, &Condition::asks) == when.end();
+    }
+
+    // Pages or links: what is never true is taken away.
+    template <class T>
+    void settle_all(std::vector<T>& list) const {
+        std::vector<T> kept;
+        for (T& e : list) {
+            if (settle(e.when)) {
+                kept.push_back(std::move(e));
+            }
+        }
+        list = std::move(kept);
+    }
+
+    // An option that is not for this race stays, closed: the player sees that there is another way.
+    void fork(Fork& f) const {
+        for (ForkOption& o : f.options) {
+            if (!settle(o.needs)) {
+                o.needs = {Condition{.asks = Asks::never, .line = o.line}};
+            }
         }
     }
 
@@ -308,11 +337,7 @@ private:
                 decide(c_, when, known_);
             }
         }
-        pages(m.briefing);
-        std::erase_if(m.links, [&](const Link& l) { return truth_of(c_, l.when, known_) != Truth::yes; });
-        for (Link& l : m.links) {
-            l.when.clear();
-        }
+        settle_all(m.briefing);
     }
 
     // A goal that is not for this race is not there: nobody asks for it, no effect touches it.
@@ -424,7 +449,9 @@ bool asks_picks(const Campaign& campaign) noexcept {
     return std::ranges::any_of(campaign.stations, [&](const Station& s) {
         const auto rule = [](const auto& e) { return asks_pick(e.when) || any_asks_pick(e.only_if); };
         const auto step = [](const GuideStep& g) { return any_asks_pick(g.when); };
-        return std::ranges::any_of(s.map.links, when) || std::ranges::any_of(s.map.briefing, when) ||
+        const auto option = [](const ForkOption& o) { return any_asks_pick(o.needs); };
+        return std::ranges::any_of(s.links, when) || std::ranges::any_of(s.sequence.steps, when) ||
+               std::ranges::any_of(s.fork.options, option) || std::ranges::any_of(s.map.briefing, when) ||
                std::ranges::any_of(s.ending.epilogue, when) || std::ranges::any_of(s.map.goals, rule) ||
                std::ranges::any_of(s.map.failures, rule) || std::ranges::any_of(s.map.triggers, rule) ||
                std::ranges::any_of(s.map.guide.steps, step);
@@ -558,6 +585,14 @@ std::string check_run(const Package& package, const Run& run) {
     if (run.sha256 != package.sha256 || run.variables.size() != package.campaign.variables.size()) {
         return "the run does not belong to the files";
     }
+    for (const Decision& d : run.decisions) {
+        const Station* const fork = package.campaign.station(d.station);
+        if (fork == nullptr || fork->kind != StationKind::fork ||
+            std::ranges::find(fork->fork.options, d.option, &ForkOption::id) == fork->fork.options.end()) {
+            return std::format("the campaign has no choice {} with an option {}", log::untrusted(d.station, 80),
+                               log::untrusted(d.option, 80));
+        }
+    }
     if (std::string error = check_choices(package.campaign, run.choices); !error.empty()) {
         return error;
     }
@@ -632,13 +667,15 @@ int fewest_players(const Campaign& campaign) noexcept {
 
 int room_at_start(const Campaign& campaign, const Choices& choices, Level level) {
     const Campaign now = settled(campaign, choices, level);
-    const Station* const written = campaign.station(now.start);
-    const Station* const first = now.station(now.start);
-    if (written == nullptr || first == nullptr || written->map.others != kOthersAsChosen) {
-        return sim::kMostPlayers;
+    int out = sim::kMostPlayers;
+    for (const Station* const first : first_maps(now, now.start)) {  // a story before it may lead to several
+        const Station* const written = campaign.station(first->id);
+        if (written != nullptr && written->map.others == kOthersAsChosen) {
+            out = std::min(out, sim::most_empires(static_cast<std::uint8_t>(first->map.size),
+                                                  sim::galaxy_options_from(options_for(now, first->map))));
+        }
     }
-    return sim::most_empires(static_cast<std::uint8_t>(first->map.size),
-                             sim::galaxy_options_from(options_for(now, first->map)));
+    return out;
 }
 
 Level level_of(const Choices& choices, Level list) noexcept {
@@ -650,11 +687,11 @@ std::array<bool, kStartOptions> set_by_the_way(const Campaign& campaign) {
     std::array<std::vector<int>, kStartOptions> seen{};
     const Open& races = campaign.open.at(StartOption::race);
     for (const int race : races.said() ? races.values : std::vector<int>{campaign.race}) {
+        std::vector<const Station*> maps;
         for (const std::string& id : first_stations(campaign, {.race = race})) {
-            const Station* const s = campaign.station(id);
-            if (s == nullptr || s->kind != StationKind::map) {
-                continue;
-            }
+            std::ranges::copy(first_maps(campaign, id), std::back_inserter(maps));
+        }
+        for (const Station* const s : maps) {
             const Map& m = s->map;
             const auto note = [&](StartOption option, bool as_chosen, int own) {
                 std::vector<int>& values = seen[static_cast<std::size_t>(option)];
@@ -879,6 +916,17 @@ Truth truth_of(const Campaign& campaign, const Condition& condition, const Known
     }
     if (condition.kind == Kind::negation) {
         return condition.parts.empty() ? Truth::no : opposite(truth_of(campaign, condition.parts.front(), known));
+    }
+    if ((condition.kind == Kind::flag || condition.kind == Kind::counter) && known.variables != nullptr) {
+        const auto found = std::ranges::find(campaign.variables, condition.ref, &Variable::id);
+        const auto at = static_cast<std::size_t>(found - campaign.variables.begin());
+        if (at >= known.variables->size()) {
+            return Truth::no;
+        }
+        const std::int64_t value = (*known.variables)[at];
+        const std::int64_t least =
+            condition.kind == Kind::flag ? 1 : condition.amount.at(known.level.value_or(Level::normal));
+        return value >= least ? Truth::yes : Truth::no;
     }
     if (condition.kind == Kind::difficulty && known.level) {
         return condition.amount.at(*known.level) == static_cast<std::int64_t>(*known.level) ? Truth::yes : Truth::no;

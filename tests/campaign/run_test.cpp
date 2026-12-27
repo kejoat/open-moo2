@@ -52,7 +52,7 @@ TEST_CASE("campaign run: a victory leads on with the variables, points and a med
     // Gold needs the optional goals that were shown.
     CHECK(judge_map(run, first, mission, ended(run, mission, "won", false), 5).medal == Medal::silver);
 
-    const Run next = after_map(run, first, won, gold);
+    const Run next = after_map(package->campaign, run, first, won, gold);
     CHECK(next.station == "good");
     CHECK(next.variables == std::vector<std::int64_t>{1, 9});
     REQUIRE(next.results.size() == 1);
@@ -68,7 +68,7 @@ TEST_CASE("campaign run: a defeat follows its link, or the map starts again with
     sim::MissionState lost = ended(run, mission, "lost", true);
     MapResult result = judge_map(run, *package->campaign.station("first"), mission, lost, 3);
     CHECK(result.medal == Medal::none);
-    CHECK(after_map(run, *package->campaign.station("first"), lost, result).station == "bad");
+    CHECK(after_map(package->campaign, run, *package->campaign.station("first"), lost, result).station == "bad");
 
     // The link for everything is not for a defeat.
     package = small_package(test::with(test::small_campaign(),
@@ -76,12 +76,12 @@ TEST_CASE("campaign run: a defeat follows its link, or the map starts again with
                                        "{ \"to\": \"good\" }"));
     const Station& first = *package->campaign.station("first");
     run = start_run(*package, Level::easy, 1);
-    const Run again = after_map(run, first, lost, judge_map(run, first, mission, lost, 3));
+    const Run again = after_map(package->campaign, run, first, lost, judge_map(run, first, mission, lost, 3));
     CHECK(again.station == "first");
     CHECK(again.attempts == 2);
     CHECK(again.variables == run.variables);
     CHECK(again.results.empty());
-    CHECK(next_station(first, "won") == "good");
+    CHECK(next_station(package->campaign, first, "won", run.variables, run.level) == "good");
 }
 
 TEST_CASE("campaign run: the lowest level that was played decides the percentage", "[campaign][run]") {

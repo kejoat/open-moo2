@@ -1,6 +1,6 @@
 # The next steps of the campaign (issues #287, #464, #465)
 
-Status 2026-12-24: **a plan; nothing in this document is built** unless a line says so. Everything not marked "decided" is a proposal until the
+Status 2026-12-27: **a plan; nothing in this document is built** unless a line says so. **Built: step 1 (#1778) and step 1b (#994).** Everything not marked "decided" is a proposal until the
 owner has said yes. **Decided 2026-12-24:** the entry in the list, the page of the peoples and the start (S105; step 1b, step 13); all thirteen peoples at once (S108; step 13);
 loading from a link with what the system has (S107; section 6.4). It goes on where [`campaign.md`](campaign.md) stops: that document stays the reference of the model, this one says in which
 order the rest is built, what the format still lacks, and what can go wrong. Starting point: the code of batch 135 (#620, #621, #807), read together with
@@ -27,7 +27,8 @@ In short:
 | Strict reader, checks, texts, sentences, the run, list, boxes, sections `CAMP`, `MISN`, `CDEF` | built (#620) |
 | Given empires, ships that come, stay or go, colonies, buildings, technologies, treaties, locks | built (#621) |
 | Names of places written into the stars | built (#807) |
-| Stations `sequence` and `choice`, links and epilogues with a condition, `map_of`, `bring`, own pictures, own galaxies | in the format, refused with a sentence |
+| Stations `choice` and `sequence` (steps `text`), links and epilogues with a condition | built (step 1, #1778) |
+| Other steps of a sequence, `map_of`, `bring`, own pictures, own galaxies | in the format, refused with a sentence |
 | Conditions `fleet_strength`, `battle_won`, `ships_lost`, `ships_destroyed`, `chance`; effects `scene`, `give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow`, `forbid`; orders `move`, `attack_star` | in the format, refused |
 | A packed file, a run between two maps, "play on", a new difficulty between maps, medals on a card, a best list | not there |
 | A guide on a map, the effect `remove_ships`, the screens of a new game at the start | built (#532) |
@@ -53,8 +54,8 @@ written today, but a story of that kind cannot be played yet. These abilities ar
 
 | Ability | Today | Step |
 |---|---|---|
-| choices, links and endings by condition | refused | 1 |
-| what is open at the start, and another way for each people | the player's race is one fixed number | 1b |
+| choices, links and endings by condition | built (#1778) | 1 |
+| what is open at the start, and another way for each people | built (#994) | 1b |
 | rooms of the game in which somebody speaks | refused | 3 |
 | a talk with answers, replies and effects in the middle of a map; an answer that leads back to the question; a talk some turns after another one | nothing | 4 |
 | a date of its own for each map; playing on after the last required goal | nothing | 4 |
@@ -185,7 +186,7 @@ or more of agent work, as in `campaign.md` section 15; its steps are named in br
 | # | Step | Size | Needs |
 |---|---|---|---|
 | 0 | Measure: is the galaxy of a seed equal in every version of the data we have? | S | - |
-| 1 | A story that branches (3) | S to M | - |
+| 1 (built, #1778) | A story that branches (3) | S to M | - |
 | 1b | The start through the windows of a new game, ways by race (#994, **decided**) | L, in two hand-ins | 1; the repairs of #898 on main |
 | 2 | Between two maps: go on, save, start again from a station (3) | S to M | 1 |
 | 3 | Rooms: somebody speaks (4) | M | 1 |
@@ -257,7 +258,9 @@ seeds, medium, mineral rich), compared by the fingerprint the program writes int
 [`campaign-start.md`](campaign-start.md) section 5 says: size, age, number of empires, technology level, the rules of the galaxy, and a seed that fits every race that can be chosen.
 A newer program may still make another galaxy (step 10).
 
-### Step 1. A story that branches
+### Step 1. A story that branches (built, #1778)
+
+How it came out stands in [`campaign.md`](campaign.md) section 21.
 
 - **Player:** decides between maps, reaches different endings; a lost map can lead on. **Author:** stations `choice` and `sequence` (steps `text` only), `when` in links and
   epilogues, `then` of a sequence and an option.

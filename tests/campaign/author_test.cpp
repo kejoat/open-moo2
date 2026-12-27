@@ -309,7 +309,7 @@ TEST_CASE("campaign authors: a link behind one that fits everything is told", "[
         read_campaign(with(json, R"([{ "on": "won", "to": "good" }, { "on": "lost", "to": "bad" }])",
                            R"([{ "to": "good" }, { "on": "traitor", "to": "bad" }])"));
     REQUIRE(read.campaign);
-    CHECK(next_station(*read.campaign->station("first"), "traitor") == "good");
+    CHECK(next_station(*read.campaign, *read.campaign->station("first"), "traitor", {0, 0}, Level::normal) == "good");
 }
 
 TEST_CASE("campaign authors: a file with a wrong name is told, and a whole language that is missing in one sentence",
@@ -403,9 +403,9 @@ TEST_CASE("campaign authors: the pages for a first campaign can be followed as t
         }
         // The way the page tells: peace ends the story, a victory leads to the second map.
         const Station& valley = *(*parts)->campaign.station("valley");
-        CHECK(next_station(valley, "peace") == "together");
-        CHECK(next_station(valley, "won") == "siege");
-        CHECK(next_station(valley, "lost").empty());
+        CHECK(next_station((*parts)->campaign, valley, "peace", {}, Level::normal) == "together");
+        CHECK(next_station((*parts)->campaign, valley, "won", {}, Level::normal) == "siege");
+        CHECK(next_station((*parts)->campaign, valley, "lost", {}, Level::normal).empty());
         // The hint for trying the second map at once gives a warning, no mistake.
         const auto second = opened(with(blocks[4], "\"start\": \"valley\"", "\"start\": \"siege\""),
                                    with(more, "\n}", ",\n" + blocks[5] + "\n}"));

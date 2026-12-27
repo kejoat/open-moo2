@@ -322,8 +322,8 @@ sein [Protokoll](logging.md).
 
 ## Weiter
 
-- Was der Spieler am Anfang wählen darf, und andere Wege für andere Völker: [`campaign-start-guide.md`](campaign-start-guide.md) (englisch).
-- Das ganze Format: [`design/campaign.md`](design/campaign.md) (englisch); Abschnitt 18 sagt, was diese Version spielt und was später kommt (Szenen, Fragen mit Antworten, Bilder).
+- Was der Spieler am Anfang wählen darf, andere Wege für andere Völker, und eine Geschichte mit Entscheidungen und mehreren Enden: [`campaign-start-guide.md`](campaign-start-guide.md) (englisch).
+- Das ganze Format: [`design/campaign.md`](design/campaign.md) (englisch); Abschnitt 18 sagt, was diese Version spielt und was später kommt (Szenen, Gespräche mitten auf einer Karte, Bilder).
   Ein Editor, der JSON Schema kennt, hilft beim Tippen: Schreib oben `"$schema": "campaign.schema.json"` und leg
   [diese Datei](design/campaign-format/campaign.schema.json) neben deine.
 - Das Werkzeug: [`tools/campaign.md`](tools/campaign.md) (englisch).

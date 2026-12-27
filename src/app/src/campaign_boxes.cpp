@@ -110,12 +110,21 @@ struct Words {
     Words(const Session& session, const campaign::Package& package, const campaign::Run& run,
           const std::vector<std::int64_t>& variables)
         : Words(session, package, run, variables, session.save.get()) {}
+    // Between two maps: the map before is still open and has the names. Before the first one nobody has a game.
+    Words(const Session& session, const campaign::Package& package, const campaign::Run& run, const CampaignSeat& seat)
+        : Words(session, package, run, run.variables, run.results.empty() ? nullptr : session.save.get()) {
+        if (run.results.empty()) {
+            names.ruler = data_name(session, seat.ruler);
+            names.player_race =
+                seat.race_name.empty() ? names.race(package.campaign.race) : data_name(session, seat.race_name);
+        }
+    }
     Words(const Session& session, const campaign::Package& package, const campaign::Run& run,
           const std::vector<std::int64_t>& variables, const save::SaveFile* saved)
         : texts(package.texts), names(names_of(session, saved)) {
         const campaign::Station* station = package.campaign.station(run.station);
-        // An ending speaks of the map before it, whose game is still open and has the names.
-        if (station != nullptr && station->kind == campaign::StationKind::ending && !run.results.empty()) {
+        // Everything between two maps, and an ending, speaks of the map before it.
+        if (station != nullptr && station->kind != campaign::StationKind::map && !run.results.empty()) {
             station = package.campaign.station(run.results.back().station);
         }
         context = {.campaign = &package.campaign,
@@ -277,7 +286,8 @@ std::string message_text(const Words& words, const sim::MissionNews& news) {
 
 std::vector<CampaignBox> briefing_pages(const CampaignGame& game, const Words& words) {
     std::vector<CampaignBox> out;
-    for (const campaign::Page& page : game.station().map.briefing) {
+    for (const campaign::Page& page :
+         campaign::pages_now(game.package->campaign, game.run, game.station().map.briefing)) {
         out.push_back({words.say(game.station().title), words.say(page.text)});
     }
     return out;
@@ -287,13 +297,12 @@ std::vector<CampaignBox> briefing_pages(const CampaignGame& game, const Words& w
 std::unique_ptr<ui::Screen> box_at(const std::shared_ptr<const ui::NoticeBoxArt>& art,
                                    const std::shared_ptr<const render::FontSet>& fonts,
                                    const std::shared_ptr<const std::vector<CampaignBox>>& pages, std::size_t index,
-                                   const std::function<ui::Transition()>& then) {
+                                   const std::function<ui::Transition()>& then, ui::BoxPlace place) {
     const CampaignBox& page = (*pages)[index];
-    auto box = std::make_unique<ui::TitledBoxScreen>(art, fonts, page.title, page.text, ui::kNoticeTextBaseMap,
-                                                     ui::BoxPlace::map);
-    box->set_follow_up([art, fonts, pages, index, then]() -> ui::Transition {
+    auto box = std::make_unique<ui::TitledBoxScreen>(art, fonts, page.title, page.text, ui::kNoticeTextBaseMap, place);
+    box->set_follow_up([art, fonts, pages, index, then, place]() -> ui::Transition {
         if (index + 1 < pages->size()) {
-            return ui::Transition::push(box_at(art, fonts, pages, index + 1, then));
+            return ui::Transition::push(box_at(art, fonts, pages, index + 1, then, place));
         }
         return then ? then() : ui::Transition::stay();
     });
@@ -312,7 +321,7 @@ std::string campaign_say(const Session& session, const campaign::Package& packag
 }
 
 ui::Transition show_campaign_boxes(Session& session, const std::vector<CampaignBox>& boxes,
-                                   std::function<ui::Transition()> then) {
+                                   std::function<ui::Transition()> then, ui::BoxPlace place) {
     auto art = session.assets ? ui::load_notice_box_art(*session.assets)
                               : Unexpected<std::string>{std::string{"no data folder is open"}};
     auto fonts = session.assets ? session.assets->fonts() : Unexpected<std::string>{std::string{"no fonts"}};
@@ -331,7 +340,11 @@ ui::Transition show_campaign_boxes(Session& session, const std::vector<CampaignB
         }
     }
     OPENMOO2_LOG_DEBUG("app", "campaign: {} boxes open", pages->size());
-    return ui::Transition::push(box_at(*art, *fonts, pages, 0, then));
+    return ui::Transition::push(box_at(*art, *fonts, pages, 0, then, place));
+}
+
+ui::BoxPlace story_place(const campaign::Run& run) noexcept {
+    return run.results.empty() ? ui::BoxPlace::screen : ui::BoxPlace::map;
 }
 
 std::string saved_map_words(const Session& session, const save::LoadedSave& save) {
@@ -450,12 +463,12 @@ std::vector<CampaignBox> result_boxes(const Session& session, const CampaignGame
 }
 
 std::vector<CampaignBox> ending_boxes(const Session& session, const campaign::Package& package,
-                                      const campaign::Run& run) {
-    const Words words{session, package, run, run.variables};
+                                      const campaign::Run& run, const CampaignSeat& seat) {
+    const Words words{session, package, run, seat};
     const campaign::Station& station = *package.campaign.station(run.station);
     const auto say = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
     std::vector<CampaignBox> out;
-    for (const campaign::Page& page : station.ending.epilogue) {
+    for (const campaign::Page& page : campaign::pages_now(package.campaign, run, station.ending.epilogue)) {
         out.push_back({words.say(station.title), words.say(page.text)});
     }
     if (package.campaign.saving == campaign::Saving::never) {
@@ -500,6 +513,56 @@ std::vector<CampaignBox> ending_boxes(const Session& session, const campaign::Pa
                         score.total, score.percent);
     out.push_back({say("The campaign is over", "Die Kampagne ist zu Ende"), std::move(text)});
     return out;
+}
+
+std::vector<CampaignBox> sequence_boxes(const Session& session, const campaign::Package& package,
+                                        const campaign::Run& run, const CampaignSeat& seat) {
+    const Words words{session, package, run, seat};
+    const campaign::Station& station = *package.campaign.station(run.station);
+    std::vector<CampaignBox> out;
+    for (const campaign::Page& page : campaign::pages_now(package.campaign, run, station.sequence.steps)) {
+        out.push_back({words.say(station.title), words.say(page.text)});
+    }
+    return out;
+}
+
+ui::Transition show_campaign_fork(Session& session, const campaign::Package& package, const campaign::Run& run,
+                                  const CampaignSeat& seat, ui::ChoiceBoxScreen::Hooks hooks) {
+    const Words words{session, package, run, seat};
+    const campaign::Station& station = *package.campaign.station(run.station);
+    std::vector<ui::ChoiceOption> options;
+    std::size_t first = station.fork.options.size();  // the first that is open
+    for (const campaign::ForkOption& o : station.fork.options) {
+        ui::ChoiceOption out{.text = render::utf8_to_font_text(words.say(o.text)),
+                             .open = campaign::holds(package.campaign, o.needs, run.variables, run.level)};
+        if (!out.open) {
+            out.reason = render::utf8_to_font_text(
+                o.needs_text.empty() ? campaign_words(session, "Not possible now", "Jetzt nicht möglich")
+                                     : words.say(o.needs_text));
+        } else {
+            first = std::min(first, options.size());
+        }
+        options.push_back(std::move(out));
+    }
+    auto art = session.assets ? ui::load_notice_box_art(*session.assets)
+                              : Unexpected<std::string>{std::string{"no data folder is open"}};
+    auto fonts = session.assets ? session.assets->fonts() : Unexpected<std::string>{std::string{"no fonts"}};
+    if (!art || !fonts) {
+        OPENMOO2_LOG_WARN("app", "campaign: the choice {} is not shown, option {} is taken: {}", station.id, first + 1,
+                          !art ? art.error() : fonts.error());
+        return hooks.choose(first);
+    }
+    const auto field = [&](std::string_view en, std::string_view de) {
+        return render::utf8_to_font_text(campaign_words(session, en, de));
+    };
+    return ui::Transition::push(std::make_unique<ui::ChoiceBoxScreen>(
+        *art, *fonts,
+        ui::ChoiceBoxScreen::Words{
+            .title = render::utf8_to_font_text(words.say(station.title)),
+            .text = station.fork.text.empty() ? std::string{} : render::utf8_to_font_text(words.say(station.fork.text)),
+            .back = field("Back", "Zurück"),
+            .next = field("Next", "Weiter")},
+        std::move(options), std::move(hooks), story_place(run)));
 }
 
 std::vector<std::string> news_reports(const Session& session, const CampaignGame& game,

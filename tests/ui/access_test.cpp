@@ -667,9 +667,9 @@ TEST_CASE("access: a colony in trouble has a sign in the list of the colonists' 
     }
 }
 
-TEST_CASE("access: every message box that a click anywhere closes can be larger", "[ui][access]") {
+TEST_CASE("access: every message box and the choice of a campaign can be larger", "[ui][access]") {
     for (const char* name : {"titled-box", "summary-box", "scrap-report", "bombing-report", "run-turns", "garrison-box",
-                             "leader-offer", "monster-demand"}) {
+                             "leader-offer", "monster-demand", "choice-box"}) {
         INFO(name);
         CHECK(ui::is_zoomable_box(name));
     }

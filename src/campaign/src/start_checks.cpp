@@ -153,8 +153,13 @@ public:
         own_race();
         for (const Station& s : c_.stations) {
             station_ = s.id;
-            for (const Page& p : s.ending.epilogue) {
-                asked(p.when);
+            for (const auto* pages : {&s.ending.epilogue, &s.sequence.steps, &s.map.briefing}) {
+                for (const Page& p : *pages) {
+                    asked(p.when);
+                }
+            }
+            for (const Way& way : ways_of(s)) {
+                asked(*way.when);
             }
             if (s.kind == StationKind::map) {
                 map(s);
@@ -260,12 +265,6 @@ private:
         for (const Trigger& t : m.triggers) {
             asked(t.only_if);
             asked(t.when);
-        }
-        for (const Link& l : m.links) {
-            asked(l.when);
-        }
-        for (const Page& p : m.briefing) {
-            asked(p.when);
         }
         for (const GuideStep& step : m.guide.steps) {
             asked(step.when);
@@ -535,6 +534,62 @@ private:
         }
     }
 
+    // Whether a condition asks for a flag or a counter.
+    static bool asks_story(const std::vector<Condition>& list) {
+        return std::ranges::any_of(list, [](const Condition& c) {
+            return (c.asks == Asks::game &&
+                    (c.kind == sim::ConditionKind::flag || c.kind == sim::ConditionKind::counter)) ||
+                   asks_story(c.parts);
+        });
+    }
+
+    // From a map or a sequence a link must lead on whatever happened, for each result that has links at all.
+    void leads_on(const Station& s, int race, const KnownAnswers& known) {
+        std::set<std::string> results;
+        if (s.kind == StationKind::map) {
+            results.insert(std::string{sim::kMissionWon});
+            for (const Link& l : s.links) {
+                if (!l.on.empty() && l.on != sim::kMissionLost) {
+                    results.insert(l.on);
+                }
+            }
+        } else {
+            results.insert(std::string{});
+        }
+        for (const std::string& result : results) {
+            const Link* open = nullptr;  // the last one that hangs on the story
+            bool led = false;
+            for (const Link& l : s.links) {
+                if (!l.on.empty() && l.on != result) {
+                    continue;
+                }
+                const Truth t = truth_of(c_, l.when, known);
+                led = led || t == Truth::yes;
+                open = t == Truth::unknown && asks_story(l.when) ? &l : open;
+            }
+            if (led) {
+                continue;
+            }
+            if (open != nullptr) {
+                if (stops_.insert(open).second) {  // not once more for every race
+                    tell(open->line,
+                         "when no \"when\" of these links is true, the story stops here: put a last link without "
+                         "\"when\" behind them",
+                         "trifft kein \"when\" dieser Wege zu, hört die Geschichte hier auf: Setze einen letzten Weg "
+                         "ohne \"when\" dahinter");
+                }
+            } else if (result.empty()) {
+                tell(s.line, std::format("no link leads on for {}", race_name(race, false)),
+                     std::format("für {} führt kein Weg weiter", race_name(race, true)));
+            } else {
+                tell(s.line,
+                     std::format("no link leads on for {} after the result \"{}\"", race_name(race, false), result),
+                     std::format("für {} führt nach dem Ergebnis \"{}\" kein Weg weiter", race_name(race, true),
+                                 result));
+            }
+        }
+    }
+
     // The way of one race through the chart: on every map something wins, and from there it goes on.
     void walk(int race) {
         const KnownAnswers known{.race = race};
@@ -544,32 +599,19 @@ private:
             const std::string at = std::move(open.back());
             open.pop_back();
             const Station* const s = c_.station(at);
-            if (!seen.insert(at).second || s == nullptr || s->kind != StationKind::map) {
+            if (!seen.insert(at).second || s == nullptr || s->kind == StationKind::ending) {
                 continue;
             }
             station_ = s->id;
-            winnable(*s, race, known);
-            std::set<std::string> results{std::string{sim::kMissionWon}};
-            for (const Link& l : s->map.links) {
-                if (l.on.empty() || l.on == sim::kMissionLost) {
-                    continue;
-                }
-                results.insert(l.on);
+            if (s->kind == StationKind::map) {
+                winnable(*s, race, known);
             }
-            for (const std::string& result : results) {
-                const bool led = std::ranges::any_of(s->map.links, [&](const Link& l) {
-                    return (l.on.empty() || l.on == result) && truth_of(c_, l.when, known) == Truth::yes;
-                });
-                if (!led) {
-                    tell(s->line,
-                         std::format("no link leads on for {} after the result \"{}\"", race_name(race, false), result),
-                         std::format("für {} führt nach dem Ergebnis \"{}\" kein Weg weiter", race_name(race, true),
-                                     result));
-                }
+            if (s->kind != StationKind::fork) {
+                leads_on(*s, race, known);
             }
-            for (const Link& l : s->map.links) {
-                if (truth_of(c_, l.when, known) != Truth::no) {
-                    open.push_back(l.to);
+            for (const Way& way : ways_of(*s)) {
+                if (truth_of(c_, *way.when, known) != Truth::no) {
+                    open.emplace_back(way.to);
                 }
             }
         }
@@ -582,6 +624,7 @@ private:
     bool saved_;  // the files of a saved game
     std::string station_{};
     std::set<StartOption> used_{};
+    std::set<const Link*> stops_{};             // those told as the end of the story
     std::optional<sim::GalaxyOptions> room_{};  // with the open rules that leave the least room
 };
 
@@ -590,19 +633,21 @@ private:
 std::string lost_map(const Campaign& settled, Level level) {
     std::set<std::string> seen;
     std::vector<std::string> open{settled.start};
+    const std::vector<const Station*> first = first_maps(settled, settled.start);
     while (!open.empty()) {
         const Station* const s = settled.station(open.back());
         open.pop_back();
-        if (s == nullptr || s->kind != StationKind::map || !seen.insert(s->id).second) {
+        if (s == nullptr || !seen.insert(s->id).second) {
             continue;
         }
         // The difficulty may be another one on a later map.
-        const bool same_level = s->id == settled.start || !settled.level_changes;
-        if (WaysToWin(settled, s->map, {.level = same_level ? std::optional{level} : std::nullopt}).lost()) {
+        const bool same_level = std::ranges::find(first, s) != first.end() || !settled.level_changes;
+        if (s->kind == StationKind::map &&
+            WaysToWin(settled, s->map, {.level = same_level ? std::optional{level} : std::nullopt}).lost()) {
             return s->id;
         }
-        for (const Link& l : s->map.links) {
-            open.push_back(l.to);
+        for (const Way& way : ways_of(*s)) {
+            open.emplace_back(way.to);
         }
     }
     return {};
