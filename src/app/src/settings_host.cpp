@@ -166,7 +166,8 @@ std::optional<ui::Bilingual> monitor_note(const ui::SettingRow& row, platform::M
     return std::nullopt;
 }
 
-// Everything the program has to say about a row in place of its explanation.
+}  // namespace
+
 std::optional<ui::Bilingual> note_on(const ui::SettingRow& row, const SettingsHost& host, const DisplayRows* display) {
     if (row.topic == kProgramTopic) {
         return ui::Bilingual{"Counts only until you quit: at the start the command line decides.",
@@ -182,8 +183,20 @@ std::optional<ui::Bilingual> note_on(const ui::SettingRow& row, const SettingsHo
             return note;
         }
     }
-    return host.monitor_state ? monitor_note(row, host.monitor_state()) : std::nullopt;
+    if (host.monitor_state) {
+        if (const auto note = monitor_note(row, host.monitor_state())) {
+            return note;
+        }
+    }
+    if (row.key == "monitor_look" && host.look_given && host.look_given()) {  // the row shows the file's value (#1555)
+        return ui::Bilingual{
+            "The command line sets the look for now. Choose another one here, then Off, to switch it off.",
+            "Das Aussehen kommt gerade von der Befehlszeile. Wähle hier ein anderes und dann Aus, um es abzuschalten."};
+    }
+    return std::nullopt;
 }
+
+namespace {
 
 // What stands behind the explanation of a row: tiles of a battle that have no room now (#891).
 std::optional<ui::Bilingual> remark_on(const ui::SettingRow& row, const SettingsHost& host) {
