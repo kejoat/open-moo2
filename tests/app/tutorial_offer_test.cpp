@@ -9,12 +9,16 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "../test_tmp.hpp"
 #include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/config_file.hpp"
+#include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/tutorial_layer.hpp"
 
 using namespace openmoo2;
 
@@ -50,6 +54,30 @@ TEST_CASE("tutorial offer: only a start by a person in the Remake is asked", "[a
     o.tutorial_offer = true;
     CHECK(app::tutorial_may_offer(o, false));
     CHECK_FALSE(app::tutorial_may_offer(o, true));
+}
+
+TEST_CASE("tutorial offer: it names the right click and F1, for who says no (#1524)", "[app][tutorial]") {
+    for (const bool german : {false, true}) {
+        const std::string text = app::tutorial_offer_text(german);
+        INFO(text);
+        CHECK(text.find("F1") != std::string::npos);
+        CHECK(text.find(german ? "Rechtsklick" : "right click") != std::string::npos);
+    }
+}
+
+TEST_CASE("tutorial offer: its text fits the box in both languages (needs MOO2_LBX_DIR)",
+          "[app][ui][native][tutorial][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    content::DataFiles files{content::from_utf8(dir)};
+    ui::Assets assets(files);
+    const auto art = ui::load_metal_art(assets);
+    REQUIRE(art);
+    for (const bool german : {false, true}) {
+        CHECK(ui::tutorial_text_fits(**art, app::tutorial_offer_text(german)));
+    }
 }
 
 TEST_CASE("tutorial offer: without the question nothing is drawn and no event is taken", "[app][tutorial]") {

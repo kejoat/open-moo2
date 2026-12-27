@@ -14,6 +14,7 @@
 #include "openmoo2/app/import_texts.hpp"
 #include "openmoo2/content/importer.hpp"
 #include "openmoo2/render/plain_font.hpp"
+#include "openmoo2/ui/settings_pages.hpp"
 
 namespace fs = std::filesystem;
 namespace app = openmoo2::app;
@@ -142,6 +143,10 @@ TEST_CASE("import screen: the game imported earlier takes the patch later", "[ap
             CHECK(words(screen).find(german ? "Hast du den offiziellen 1.31-Patch" : "if you have the official 1.31") !=
                   std::string::npos);
             CHECK(words(screen).find("(F10)") != std::string::npos);
+            // The page as the menu behind F10 names it (#1527).
+            const std::string settings_page{
+                openmoo2::ui::settings_page_info(openmoo2::ui::SettingsPage::interface_page).title.in(language)};
+            CHECK(words(screen).find('"' + settings_page + '"') != std::string::npos);
             // It fits above the accessibility switches of the first start, also with the longest real names.
             app::FlowSnapshot s = flow.snapshot();
             s.result->data_dir = "C:\\Users\\Somebody\\AppData\\Roaming\\OpenMOO2\\data";
