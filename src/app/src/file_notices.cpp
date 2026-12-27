@@ -115,12 +115,12 @@ std::string file_notice_text(const FileNotice& notice, Language language) {
             return de ? std::format(
                             "{} ist leer, beschädigt oder keine Textdatei. Deshalb gelten die Standardwerte und der "
                             "übliche Ordner für Spielstände. Eine beschädigte Datei überschreibt OpenMOO2 nie, ohne "
-                            "sie mit dem Zusatz -old aufzuheben.",
+                            "sie mit dem Zusatz -old aufzuheben. Ändere eine Einstellung, dann schreibt es eine neue.",
                             name)
                       : std::format(
                             "{} is empty, damaged or no text file. So the default settings and the usual folder of "
                             "the saves count. OpenMOO2 never writes over a damaged file without keeping it, with -old "
-                            "in its name.",
+                            "in its name. Change any setting, and it writes a new one.",
                             name);
         case FileNotice::Kind::hall_damaged:
             return de ? std::format(

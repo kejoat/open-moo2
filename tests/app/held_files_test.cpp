@@ -356,6 +356,13 @@ void data_row(const fs::path& dir) {
         CHECK(app::cannot_open(g.session, error).kind == ui::Transition::Kind::stay);
         CHECK(says(g.session.data_notice, "SCIENCE.LBX") == (mode == save::SidecarMode::modern));
         g.session.data_notice.clear();
+        // The file is put back and the button clicked again: from then on the data have it, as "try again" says.
+        CHECK_FALSE(g.session.files->file_path("SCIENCE.LBX"));
+        fs::copy_file(g.data / "FONTS.LBX", g.data / "SCIENCE.LBX", fs::copy_options::overwrite_existing);
+        CHECK(app::cannot_open(g.session, error).kind == ui::Transition::Kind::stay);
+        CHECK(g.session.files->file_path("SCIENCE.LBX").has_value() == (mode == save::SidecarMode::modern));
+        fs::remove(g.data / "SCIENCE.LBX");
+        g.session.data_notice.clear();
         CHECK(app::cannot_open(g.session, "no field is left").kind == ui::Transition::Kind::stay);
         CHECK(g.session.data_notice.empty());
         // The map's buttons: the made-up data have none of the pictures those screens need.
@@ -461,6 +468,11 @@ TEST_CASE("held files: the notices are whole sentences that name the file, and C
             CHECK(text.ends_with('.'));
         }
     }
+    // It comes at every start, so it says how that ends.
+    CHECK(says(app::file_notice_text({.kind = Kind::settings_refused, .file = file}, Language::english),
+               "Change any setting, and it writes a new one."));
+    CHECK(says(app::file_notice_text({.kind = Kind::settings_refused, .file = file}, Language::german),
+               "Ändere eine Einstellung, dann schreibt es eine neue."));
     app::Session session;
     session.file_notices.add(Kind::settings_refused, file);
     session.file_notices.add(Kind::hall_damaged, file);

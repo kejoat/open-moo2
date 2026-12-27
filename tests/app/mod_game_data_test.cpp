@@ -19,9 +19,12 @@
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/running_rules.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/formats/png.hpp"
+#include "openmoo2/render/text.hpp"
 #include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/sim/running_rules.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/mods_screen.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "through_the_windows.hpp"
@@ -322,6 +325,59 @@ TEST_CASE("mod details: the box with everything a mod can say is no higher than 
             constexpr std::int32_t kFrame = 20;  // of the box above its title and below its text
             CHECK(first.y >= kFrame);
             CHECK(first.y + static_cast<std::int32_t>(lines.size()) * ui::kHelpBoxPitch <= ui::kScreenSize.h - kFrame);
+        }
+    }
+    fs::remove_all(root);
+}
+
+// OPENMOO2_SCREEN_DUMP: a folder for the pictures.
+TEST_CASE("mod choice: the longest box before a new game fits the screen (#1728, needs MOO2_LBX_DIR)",
+          "[app][mods][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("openmoo2-mod-box");
+    // One of each kind, with the longest ids: a changed one, a changed one with a mistake, one with a mistake, others
+    // that are not to be found.
+    const std::string tail = "." + std::string(70, 'm');
+    test::write_mod(root / "a.ommod", test::mod_files("test" + tail + "a", R"("council.interval": 20)"));
+    test::write_mod(root / "b.ommod", test::mod_files("test" + tail + "b", R"("council.interval.of.nothing": 20)"));
+    Menu game(dir, save::SidecarMode::modern);
+    game.options.mods_dir = root.string();
+    for (const char* name : {"a", "b", "c", "d"}) {
+        game.session.mods.push_back("test" + tail + name + ":12345678");
+    }
+    const auto art = ui::load_notice_box_art(*game.session.assets);
+    const auto fonts = game.session.assets->fonts();
+    REQUIRE(art.has_value());
+    REQUIRE(fonts.has_value());
+    const std::vector<std::string> wished = game.session.mods;
+    for (const Language language : {Language::english, Language::german}) {
+        game.session.language = language;
+        game.session.mods = wished;
+        const std::string told = app::take_mods(game.options, game.session);
+        INFO(told);
+        ui::Surface surface;
+        ui::NoticeBoxScreen(*art, *fonts, render::utf8_to_font_text(told)).draw(surface);
+        const auto pixels = surface.pixels().pixels();
+        const auto empty = [&](std::size_t line) {
+            const auto row = pixels.subspan(line * 640, 640);
+            return std::ranges::all_of(row, [&](std::uint8_t p) { return p == pixels[0]; });
+        };
+        CHECK(empty(4));
+        CHECK(empty(475));
+        CHECK_FALSE(empty(240));
+        if (const std::string shots = content::environment_variable("OPENMOO2_SCREEN_DUMP"); !shots.empty()) {
+            const formats::Palette pal = surface.rgb_palette();
+            std::vector<std::uint8_t> rgb;
+            for (const std::uint8_t i : pixels) {
+                rgb.insert(rgb.end(), {pal.colors[i].r, pal.colors[i].g, pal.colors[i].b});
+            }
+            const auto png = formats::encode_png_rgb(640, 480, rgb);
+            std::ofstream(fs::path{shots} / (language == Language::german ? "mods-box-de.png" : "mods-box-en.png"),
+                          std::ios::binary)
+                .write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
         }
     }
     fs::remove_all(root);

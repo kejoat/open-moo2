@@ -65,6 +65,7 @@ struct ModShelf {
     bool fixed = false;                     // chosen with --mod for this run
     std::vector<bool> on{};                 // by file: switched on, and it can be read
     std::vector<ModWish> gone{};            // switched on, but not in the folder any more; not told yet
+    std::vector<ModWish> unseen{};          // switched off and not found, but a damaged file may be it: only remembered
     std::vector<ModWish> changed{};         // switched on, but the folder has another file of it: told until he decides
     std::vector<std::size_t> order{};       // files that count for a new game, the first one first
     std::vector<package::Said> left_out{};  // by file: why it does not count although it is on
@@ -87,6 +88,8 @@ std::string take_mods(const Options& options, Session& session);
 [[nodiscard]] std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session);
 // What its switches and arrows do with the shelf; every change is remembered at once.
 [[nodiscard]] ui::ModsScreen::Actions mod_actions(Session& session, const std::shared_ptr<ModShelf>& shelf);
+// Makes the folder the window sends the player to, but not in the place of one that is away while mods are remembered.
+void make_mods_folder(const ModShelf& shelf, const Session& session);
 // The window Mods, from the main menu or the menu of a running game.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_mods(const Options& options, Session& session);
 
