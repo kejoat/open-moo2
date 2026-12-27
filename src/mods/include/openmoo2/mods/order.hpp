@@ -5,7 +5,9 @@
 // section 6). The same files and the same wish always give the same result.
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "openmoo2/core/rule_file.hpp"
@@ -40,5 +42,14 @@ struct ChangedRules {
 // The base set with the numbers of the mods in this order; the last one wins.
 [[nodiscard]] ChangedRules apply_mods(const RuleFile& base, const std::vector<std::shared_ptr<const Mod>>& wish,
                                       const std::vector<std::size_t>& order, const sim::RuleLimits& limits);
+
+// Why no game can go by the numbers of these mods, although each one alone is allowed. `fault` is the sentence of the
+// readers of the tables, which names every number it is about ("combat.rules:29: 'combat.weapons.2.3': ...").
+struct Clash {
+    std::optional<std::size_t> mod{};  // place in the wish of the last mod that changes one of these numbers
+    package::Problem problem{};        // with its file and line
+};
+[[nodiscard]] Clash clash_of(std::string_view fault, const std::vector<std::shared_ptr<const Mod>>& wish,
+                             const std::vector<std::size_t>& order, const sim::RuleLimits& limits);
 
 }  // namespace openmoo2::mods
