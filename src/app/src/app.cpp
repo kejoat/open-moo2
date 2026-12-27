@@ -3752,6 +3752,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_report_screen(Session& s
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
+    view->active_spies = spies_before_orders(session, empire, view->active_spies);
     show_names(session, *view);
     auto art = ui::load_report_art(*session.assets, *view);
     if (!art) {
