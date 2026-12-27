@@ -26,6 +26,9 @@ go on in another language. Files of a language that is not played do not matter.
 - **After an import** a button **Texts of the game** (key T) goes round the languages of the copy; a sentence says which one it is and why. Only when nobody can tell (an unknown
   copy; an older one with an official patch, whose program is that of the patch) the sentence asks. The answer goes into the configuration file.
 - **Settings, page Interface, "Texts of the game"** (Remake): automatic with the language it finds, and those of the data. With one language the row is dimmed and says so.
+- **After an update** whoever gets another language than before without having chosen one is told once, at the first start: which language now, why, and where to change it
+  (`changed_texts_notice`, `data_language_told` in the configuration file; also in Classic). A new player learns it from the page after the import.
+- **A language the new copy has only in part** cannot stay the choice: the page after the import says so and goes back to automatic.
 - **Classic** has no page of ours: the import screen (`--import-screen`) and the configuration file, as the original has its installer.
 
 It counts **from the next start on**: names, pictures and fonts are read once.
@@ -40,6 +43,11 @@ It counts **from the next start on**: names, pictures and fonts are read once.
 
 The data have a file for Polish, but its sentences are English: the original was never translated. A player whose computer speaks Polish is told so after the import
 and on the settings page, and chooses another language there. `--data-language pl` says the same.
+
+## Sentences the original gets wrong
+
+Some Spanish and Italian sentences name other things than the English ones, but the original gives them the same values. That is a fault of the original, so it stays in Classic without
+`fix.ui.values_in_sentences` ([`rule-options.md`](rule-options.md)); what only our program did wrong needed no switch.
 
 ## Letters
 

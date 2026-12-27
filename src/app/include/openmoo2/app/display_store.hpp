@@ -40,6 +40,11 @@ struct DisplayStart {
 };
 [[nodiscard]] DisplayStart start_display(const Options& options);
 
+// The choice for the language of the game's texts that the next start of the program goes by (#1588): the command line,
+// or what the player picked over it in this run, else the settings, which he may have changed since this start.
+[[nodiscard]] DataLanguage texts_of_next_start(const Options& command_line, const Options& now,
+                                               const ComfortSettings& stored);
+
 // The options for the start over again after an import from the settings: what the player has changed in them since the
 // program started counts as in the file, which only a real start reads.
 [[nodiscard]] Options options_of_restart(Options start, const Options& now, const DisplayStart& told,

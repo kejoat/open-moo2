@@ -8,8 +8,10 @@
 #include <filesystem>
 
 #include "../content/older_copy_fixture.hpp"
+#include "openmoo2/content/data_language.hpp"
 #include "openmoo2/content/importer.hpp"
 #include "openmoo2/content/warnings.hpp"
+#include "openmoo2/core/config_file.hpp"
 
 namespace fs = std::filesystem;
 namespace app = openmoo2::app;
@@ -85,4 +87,51 @@ TEST_CASE("texts notice: a game in another language than English never needs it 
         CHECK_FALSE(c::take_classic_texts_warning(data, c::UiLanguage::en, played).has_value());
     }
     CHECK(start_shows(data, true, DataLanguage::english));  // nothing was marked as shown
+}
+
+TEST_CASE("texts notice: who gets another language without having chosen is told once (#1588)",
+          "[app][classic][language]") {
+    const fs::path root = o::scratch("notice-changed");
+    const auto folder = [&root](const std::string& name, std::initializer_list<DataLanguage> languages,
+                                const std::string& starts_in) {
+        for (const DataLanguage language : languages) {
+            const c::LanguageFiles& f = c::language_files(language);
+            for (const std::string_view file :
+                 {f.e_strings, f.fonts, f.h_strings, f.others[0], f.others[1], f.others[2]}) {
+                o::write_file(root / name / file, "x");
+            }
+        }
+        o::write_file(root / name / "LANGUAGE.INI", starts_in);
+        return c::DataFiles(root / name);
+    };
+    const auto notice = [](const c::DataFiles& files, bool classic = false, Language words = Language::english) {
+        return app::changed_texts_notice(files, DataLanguage::automatic, classic, words).value_or("");
+    };
+    const auto all = {DataLanguage::english, DataLanguage::german, DataLanguage::french, DataLanguage::spanish,
+                      DataLanguage::italian};
+    const c::DataFiles french = folder("french", all, "2");
+    const std::string text = notice(french);
+    CHECK(text.find("now in French instead of German") != std::string::npos);
+    CHECK(text.find("original") != std::string::npos);
+    CHECK(text.find("F10") != std::string::npos);
+    CHECK(notice(french, true).find("--import-screen") != std::string::npos);  // Classic has no page of ours
+    CHECK(notice(french, false, Language::german).find("Französisch statt auf Deutsch") != std::string::npos);
+    // English data with German files added by hand.
+    CHECK(notice(folder("added", {DataLanguage::english, DataLanguage::german}, "0")).find("in English instead") !=
+          std::string::npos);
+    // A German edition, English data alone, and whoever has chosen: nothing.
+    CHECK(notice(folder("german", all, "1")).empty());
+    CHECK(notice(folder("english", {DataLanguage::english}, "0")).empty());
+    c::DataFiles chosen = folder("chosen", all, "2");
+    chosen.choose_language(DataLanguage::spanish);
+    CHECK_FALSE(app::changed_texts_notice(chosen, DataLanguage::spanish, false, Language::english));
+}
+
+TEST_CASE("texts notice: a settings file from before the choice does not know of it, a new player's does (#1588)",
+          "[app][settings][language]") {
+    CHECK_FALSE(openmoo2::parse_comfort_settings("music_volume = 30\n").settings.data_language_told);
+    CHECK(openmoo2::default_comfort_settings().data_language_told);
+    openmoo2::ComfortSettings told = openmoo2::silent_file_config().comfort;
+    told.data_language_told = true;
+    CHECK(openmoo2::parse_comfort_settings(openmoo2::format_comfort_settings(told)).settings.data_language_told);
 }

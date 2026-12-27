@@ -749,3 +749,51 @@ TEST_CASE("import screen: a copy with several languages has a button for the tex
         CHECK_FALSE(has_button(screen, app::ImportButton::texts));
     }
 }
+
+TEST_CASE("import screen: a chosen language that the copy has only in part is given up, and the page says so (#1588)",
+          "[app][first-start][language]") {
+    using openmoo2::DataLanguage;
+    const fs::path root = fx::scratch("screen-in-part");
+    // German whole, French without one file every game needs.
+    c::EditionTable table;
+    table.profiles = {{"fake-a", "Fake edition A", "en"}};
+    for (const DataLanguage language : {DataLanguage::german, DataLanguage::french}) {
+        const c::LanguageFiles& f = c::language_files(language);
+        for (const std::string_view name :
+             {f.e_strings, f.fonts, f.h_strings, f.audience, f.others[0], f.others[1], f.others[2]}) {
+            if (name == "RSTRING2.LBX") {
+                continue;
+            }
+            const std::string file{name};
+            fx::write_file(root / "game" / file, fx::dummy(file));
+            table.files.push_back({file, fx::dummy(file).size(), openmoo2::sha256_hex(fx::dummy(file)), 1U});
+        }
+    }
+    for (const Language language : kLanguages) {
+        app::FlowConfig config = config_for(root, table, {{c::SourceKind::folder, root / "game", "test"}}, language);
+        config.data_language = DataLanguage::french;
+        app::ImportFlow flow(std::move(config));
+        std::vector<DataLanguage> kept;
+        app::ImportScreenHost host;
+        host.data_language = DataLanguage::french;
+        host.keep_data_language = [&kept](DataLanguage chosen) { kept.push_back(chosen); };
+        app::ImportScreen screen(flow, language, host);
+        flow.search();
+        settle(flow, screen);
+        (void)screen.handle(key(ui::Key::enter));
+        settle(flow, screen);
+        REQUIRE(flow.snapshot().phase == app::FlowPhase::done);
+        CHECK(kept == std::vector<DataLanguage>{DataLanguage::automatic});
+        CHECK(screen.texts_language() == DataLanguage::german);
+        CHECK_FALSE(has_button(screen, app::ImportButton::texts));  // nothing to choose
+        std::string page;
+        for (const std::string& line : screen.detail_lines()) {
+            page += line + " ";
+        }
+        INFO(page);
+        CHECK(page.find(language == Language::german ? "Französisch nur zum Teil"
+                                                     : "only a part of the texts in French") != std::string::npos);
+        (void)screen.tick();
+        CHECK(kept.size() == 1);  // told once
+    }
+}
