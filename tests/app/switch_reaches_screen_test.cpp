@@ -14,16 +14,20 @@
 #include <utility>
 #include <vector>
 
+#include "../../src/app/src/build_screen_parts.hpp"
 #include "../../src/app/src/fleet_handlers.hpp"
 #include "../new_game_input.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/save/colonies_list.hpp"
+#include "openmoo2/save/colony_panel.hpp"
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/sim/turn_reports.hpp"
+#include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/info_screen.hpp"
 #include "openmoo2/ui/planets_list_screen.hpp"
 #include "openmoo2/ui/races_screen.hpp"
@@ -37,11 +41,11 @@ constexpr std::size_t kSpySkill = 44, kFormat = 5;  // how the value of a skill 
 // The switches this file asks for. Each is turned on alone, so a screen that listens to the wrong one is found.
 const std::vector<std::string>& switches() {
     static const std::vector<std::string> kIds{
-        "fix.ui.spy_points",         "fix.ui.serious_reports",     "fix.ui.scrap_message",
-        "fix.ui.fleet_scroll_bar",   "fix.ui.relocate_unexplored", "fix.ui.race_traits_all",
-        "fix.ui.message_to_colony",  "fix.ui.planets_both_ships",  "fix.ui.planet_numbers",
-        "fix.ui.hidden_ship_counts", "fix.ui.unseen_guard",        "fix.ui.star_and_planet_icons",
-        "fix.ui.values_in_sentences"};
+        "fix.ui.spy_points",          "fix.ui.serious_reports",     "fix.ui.scrap_message",
+        "fix.ui.fleet_scroll_bar",    "fix.ui.relocate_unexplored", "fix.ui.race_traits_all",
+        "fix.ui.message_to_colony",   "fix.ui.planets_both_ships",  "fix.ui.planet_numbers",
+        "fix.ui.hidden_ship_counts",  "fix.ui.unseen_guard",        "fix.ui.star_and_planet_icons",
+        "fix.ui.values_in_sentences", "fix.ui.build_time"};
     return kIds;
 }
 
@@ -84,6 +88,22 @@ void choose(app::Session& s, std::vector<std::string> ids) {
     s.sidecar = std::move(settings);
 }
 
+// The first colony of the viewer, and what the build screen shows of it.
+std::uint16_t own_colony(const app::Session& s) {
+    const auto& colonies = s.save->colonies;
+    const auto own = std::ranges::find_if(
+        colonies, [&](const save::Colony& c) { return c.used() && c.owner == s.viewer && c.raw[6] == 0; });
+    REQUIRE(own != colonies.end());
+    return static_cast<std::uint16_t>(own - colonies.begin());
+}
+
+sim::BuildScreenView build_view(const app::Session& s) {
+    auto view = app::read_build_view(s, own_colony(s));
+    INFO((view ? std::string{} : view.error()));
+    REQUIRE(view.has_value());
+    return std::move(*view);
+}
+
 using Asked = std::map<std::string, std::function<bool(app::Session&)>>;
 
 // Every screen is repaired with its own switch and with no other one.
@@ -122,7 +142,54 @@ TEST_CASE("switches of screens: spies in points, serious reports, fleets, what t
          {"fix.ui.hidden_ship_counts", [](app::Session& g) { return app::session_view_options(g).count_seen_ships; }},
          {"fix.ui.unseen_guard", [](app::Session& g) { return app::session_view_options(g).name_unseen_guards; }},
          {"fix.ui.star_and_planet_icons",
-          [](app::Session& g) { return app::session_view_options(g).owners_at_brown_stars; }}});
+          [](app::Session& g) { return app::session_view_options(g).owners_at_brown_stars; }},
+         {"fix.ui.build_time", [](app::Session& g) { return build_view(g).real_build_time; }}});
+}
+
+TEST_CASE("build time: the build screen says the turns of the colonies list and the colony screen (#1706)",
+          "[app][rules]") {
+    constexpr std::size_t kIndustry = 0xE9, kUpkeep = 0xF0, kQueue = 0x115, kProgress = 0x125, kBought = 0x12C;
+    app::Session s = made_up_game();
+    choose(s, {"fix.ui.build_time"});
+    const std::uint16_t colony = own_colony(s);
+    const auto rules = app::play_rules(s);
+    int even = 0;
+    for (const std::uint8_t building : {std::uint8_t{2}, std::uint8_t{4}, std::uint8_t{7}, std::uint8_t{35}}) {
+        for (int industry = 0; industry <= 60; ++industry) {
+            for (const int upkeep : {0, 3}) {
+                auto game = std::make_shared<save::SaveFile>(*s.save);
+                auto& raw = game->colonies[colony].raw;
+                const auto word = [&raw](std::size_t at, int value) {
+                    raw[at] = static_cast<std::uint8_t>(value & 0xFF);
+                    raw[at + 1] = static_cast<std::uint8_t>((value >> 8) & 0xFF);
+                };
+                word(kIndustry, industry);
+                raw[kUpkeep] = static_cast<std::uint8_t>(upkeep);
+                word(kQueue, building);
+                word(kProgress, 0);
+                word(kBought, 0);
+                s.save = game;
+                const sim::BuildScreenView view = build_view(s);
+                const sim::BuildItemFacts* facts = view.find_facts(building);
+                REQUIRE(facts != nullptr);
+                const std::int32_t told = ui::shown_build_time(view, facts->cost);
+                INFO("building " << int{building} << ", cost " << facts->cost << ", industry " << industry
+                                 << ", upkeep " << upkeep);
+                CHECK(told == ui::shown_turns_left(view, facts->cost));
+                const auto list = save::to_colonies_list_view(*s.save, s.viewer, rules->economy, "test",
+                                                              app::session_view_options(s));
+                REQUIRE(list.has_value());
+                const auto row = std::ranges::find(list->rows, colony, &sim::ColoniesListRow::colony);
+                REQUIRE(row != list->rows.end());
+                CHECK(told == row->turns);
+                const auto panel = save::to_colony_panel_view(*s.save, rules->economy, colony, s.viewer, "test");
+                REQUIRE(panel.has_value());
+                CHECK(told == panel->head.turns);
+                even += industry > upkeep && facts->cost % (industry - upkeep) == 0 ? 1 : 0;
+            }
+        }
+    }
+    CHECK(even > 10);
 }
 
 TEST_CASE("switches of screens: information, races and planets (needs MOO2_LBX_DIR)", "[app][rules][data]") {

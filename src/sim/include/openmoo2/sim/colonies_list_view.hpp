@@ -10,12 +10,12 @@
 #include <string>
 #include <vector>
 
+#include "openmoo2/sim/build_time.hpp"
 #include "openmoo2/sim/colony_view.hpp"
 
 namespace openmoo2::sim {
 
 inline constexpr std::int16_t kNoQueueItem = -1;  // queue slot 0 empty
-inline constexpr std::int16_t kNoTurns = 10000;   // "never" (no industry): the row shows no turn count
 
 // The planet facts of the scan text (indices into the game's size, climate, gravity and mineral word lists).
 struct PlanetFacts {
@@ -25,9 +25,11 @@ struct PlanetFacts {
     std::uint8_t mineral = 0;  // 0 ultra poor .. 4 ultra rich
 };
 
-// What the box of a right click on a colony's name adds to the row (docs/re/colonies-list.md "Planet summary").
+// What the box of a right click on a colony's name adds to the row (docs/re/colonies-list.md "Never reached in the
+// original"). The colony's bytes +0xDD to +0xDF know no race; with fix.ui.planet_numbers the viewer's race counts, as
+// in the facts box of a planet (#1705).
 struct PlanetNote {
-    std::uint8_t food_x2 = 0;  // per farmer, in halves (colony +0xDD)
+    std::uint8_t food_x2 = 0;  // per farmer, in halves
     std::uint8_t industry = 0;
     std::uint8_t research = 0;
     std::uint8_t special = 0;  // planet +0x0F, 0 none
