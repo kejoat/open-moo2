@@ -13930,6 +13930,462 @@
 			]
 		},
 		{
+			"id": "fix.ai.better_shield",
+			"state": "switch",
+			"group": "ai",
+			"title": {
+				"en": "An old shield counts less, not a better one",
+				"de": "Alter Schild zählt weniger, nicht ein besserer"
+			},
+			"sees": {
+				"en": "Little directly. A ship that a computer player has captured counts up to half less in its plans when the shield is better than it can build, and an old shield counts in full.",
+				"de": "Direkt wenig. Ein Schiff, das ein Computergegner erobert hat, zählt in seinen Plänen bis zur Hälfte weniger, wenn der Schild besser ist, als er ihn bauen kann, und ein alter Schild zählt voll."
+			},
+			"when": {
+				"en": "With Tactical Combat, whenever computer players compare fleets and somebody has captured or outdated ships.",
+				"de": "Mit taktischen Kämpfen immer, wenn Computergegner Flotten vergleichen und jemand eroberte oder veraltete Schiffe hat."
+			},
+			"right": {
+				"en": "A better shield makes no ship weaker; the program compares the two values the wrong way round.",
+				"de": "Ein besserer Schild macht kein Schiff schwächer; das Programm vergleicht die beiden Werte verkehrt herum."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "An old shield takes off 10 per cent for each level, a better one nothing.",
+				"de": "Ein alter Schild kostet 10 Prozent je Stufe, ein besserer nichts."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q37"
+			},
+			"issue": 1743,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1725
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1743,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.ai.design_rival",
+			"state": "switch",
+			"group": "ai",
+			"title": {
+				"en": "Computer players arm against whom they know",
+				"de": "Computergegner rüsten gegen die, die sie kennen"
+			},
+			"sees": {
+				"en": "A computer player at war with a neighbour arms against you, also when you have never met it. It may even do without its only missile because of your shields.",
+				"de": "Ein Computergegner im Krieg mit einem Nachbarn rüstet gegen dich, auch wenn ihr euch nie begegnet seid. Er verzichtet dann womöglich sogar wegen deiner Schilde auf seine einzige Rakete."
+			},
+			"when": {
+				"en": "With Tactical Combat, at every new ship design of a computer player.",
+				"de": "Mit taktischen Kämpfen bei jedem neuen Schiffsentwurf eines Computergegners."
+			},
+			"right": {
+				"en": "Nobody can arm against an empire he does not know, and the ships are meant for the enemies one has.",
+				"de": "Niemand kann gegen ein Reich rüsten, das er nicht kennt, und die Schiffe sind für die Feinde da, die man hat."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The designs aim at an empire it has met, the worst conflict first and among equals the first of the list; as long as it knows nobody, its own technologies are the measure.",
+				"de": "Die Entwürfe zielen auf ein bekanntes Reich, den schlimmsten Streit zuerst, bei gleichem Stand das erste der Liste; solange er niemanden kennt, gelten die eigenen Technologien."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q36"
+			},
+			"issue": 1742,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1725
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1742,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.ai.heavy_mount",
+			"state": "switch",
+			"group": "ai",
+			"title": {
+				"en": "Heavy mounts only where they are allowed",
+				"de": "Schwere Lafette nur, wo sie erlaubt ist"
+			},
+			"sees": {
+				"en": "A computer player's ship has a beam weapon with the heavy mount that your design screen never offers for this weapon.",
+				"de": "Ein Schiff eines Computergegners hat eine Strahlenwaffe mit schwerer Lafette, die dir der Entwurfsbildschirm für diese Waffe nie anbietet."
+			},
+			"when": {
+				"en": "With Tactical Combat, from the third difficulty level on, when it knows that weapon and another beam, and the shields of the rival stop the other one.",
+				"de": "Mit taktischen Kämpfen ab der dritten Schwierigkeitsstufe, wenn er diese Waffe und eine andere Strahlenwaffe kennt und die Schilde des Gegners die andere aufhalten."
+			},
+			"right": {
+				"en": "The same limits as for you; on the two easiest levels and with a single beam the program asks for them itself.",
+				"de": "Dieselben Grenzen wie für dich; auf den beiden leichtesten Stufen und mit nur einer Strahlenwaffe fragt das Programm selbst danach."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Only weapons that take the mount are compared. When none of them gets through the shield, the space goes to the ship's other weapons.",
+				"de": "Verglichen werden nur Waffen, die diese Lafette haben dürfen. Kommt keine davon durch den Schild, geht der Platz an die anderen Waffen des Schiffs."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q34"
+			},
+			"issue": 1740,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1725
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1740,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.ai.settlers_when_behind",
+			"state": "switch",
+			"group": "ai",
+			"title": {
+				"en": "Small computer empires go on settling",
+				"de": "Kleine Computerreiche siedeln weiter"
+			},
+			"sees": {
+				"en": "A small computer empire stops settling for good, although free planets lie in its reach.",
+				"de": "Ein kleines Computerreich hört für immer auf zu siedeln, obwohl freie Planeten in seiner Reichweite liegen."
+			},
+			"when": {
+				"en": "When any empire, also one it has never met, has 50 colonies more. In large galaxies of the Remake often, in those of the original seldom.",
+				"de": "Wenn irgendein Reich, auch ein unbekanntes, 50 Kolonien mehr hat. In großen Galaxien des Remakes oft, in denen des Originals selten."
+			},
+			"right": {
+				"en": "The program wants more colonies the farther an empire is behind, but no yard may build the ship. A small chance has to remain.",
+				"de": "Das Programm will umso mehr Kolonien, je weiter ein Reich zurückliegt, aber keine Werft darf das Schiff bauen. Eine kleine Chance muss bleiben."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The chance falls as before, but never below 5 in 100 for each shipyard and turn. The number is our choice.",
+				"de": "Die Chance sinkt wie bisher, aber nie unter 5 zu 100 je Werft und Spielzug. Die Zahl haben wir gewählt."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q31"
+			},
+			"issue": 1736,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1725
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1736,
+					"commit": null,
+					"note": {
+						"en": "The 5 in 100 are our number. In 21 test games over 300 turns nobody was that far behind.",
+						"de": "Die 5 zu 100 sind unsere Zahl. In 21 Testpartien über 300 Spielzüge lag niemand so weit zurück."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.ai.ships_on_order",
+			"state": "switch",
+			"group": "ai",
+			"title": {
+				"en": "Ships on order count for the plan",
+				"de": "Bestellte Schiffe zählen im Plan mit"
+			},
+			"sees": {
+				"en": "Computer players put warships into many shipyards at once for a need that one of them would fill.",
+				"de": "Computergegner geben in vielen Werften zugleich Kriegsschiffe in Auftrag, obwohl eines davon den Bedarf deckt."
+			},
+			"when": {
+				"en": "Whenever a computer player wants warships and has several free shipyards.",
+				"de": "Immer, wenn ein Computergegner Kriegsschiffe will und mehrere freie Werften hat."
+			},
+			"right": {
+				"en": "The program adds the ships in the yards to the fleet and keeps the sum without them apart, but their strength was never worked out and is 0.",
+				"de": "Das Programm rechnet die Schiffe in den Werften zur Flotte und führt die Summe ohne sie getrennt, aber ihre Stärke wurde nie ausgerechnet und ist 0."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Each ordered ship counts with the strength of its design, only in the plan of its owner. Nobody else learns of it, and it defends nothing before it is finished.",
+				"de": "Jedes bestellte Schiff zählt mit der Stärke seines Entwurfs, aber nur im Plan seines Besitzers. Niemand sonst erfährt davon, und es verteidigt nichts, bevor es fertig ist."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "off",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q32"
+			},
+			"issue": 1737,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1725
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1737,
+					"commit": null,
+					"note": {
+						"en": "Off in the Remake for now: in 71 pairs of test games over 300 turns the computer players ended with 31 % fewer warships and 15 % more technologies.",
+						"de": "Im Remake vorerst aus: In 71 Paaren von Testpartien über 300 Spielzüge hatten die Computergegner am Ende 31 % weniger Kriegsschiffe und 15 % mehr Technologien."
+					}
+				}
+			]
+		},
+		{
+			"id": "fix.ai.shortage_as_wealth",
+			"state": "switch",
+			"group": "ai",
+			"title": {
+				"en": "A shortage does not count as wealth",
+				"de": "Mangel zählt nicht als Reichtum"
+			},
+			"sees": {
+				"en": "Weak colonies of the computer players, and your own when they build automatically, first build the training of ship crews. A computer player that loses much money goes on spending it as if it earned the most.",
+				"de": "Schwache Kolonien der Computergegner, und deine eigenen, wenn sie automatisch bauen, bauen zuerst die Ausbildung der Schiffsbesatzungen. Ein Computergegner, der viel Geld verliert, gibt es weiter aus, als verdiente er am meisten."
+			},
+			"when": {
+				"en": "For colonies with at least 5 people and less than 15 industry once the building is known, and for empires with 1500 BC that lose 64 or more a turn.",
+				"de": "Bei Kolonien mit mindestens 5 Einwohnern und weniger als 15 Industrie, sobald das Gebäude bekannt ist, und bei Reichen mit 1500 BC, die 64 oder mehr je Spielzug verlieren."
+			},
+			"right": {
+				"en": "More industry and more income are to give more weight; below zero there is nothing to give.",
+				"de": "Mehr Industrie und mehr Einkommen sollen mehr Gewicht geben; unter null gibt es nichts zu geben."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The root of a number below zero is 0 in the three places that take one.",
+				"de": "Die Wurzel einer Zahl unter null ist 0, an den drei Stellen, die eine ziehen."
+			},
+			"play": "yes",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q35"
+			},
+			"issue": 1741,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1725
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1741,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.ai.spy_groups",
+			"state": "switch",
+			"group": "ai",
+			"title": {
+				"en": "No group of spies is lost on the way",
+				"de": "Keine Gruppe Spione geht unterwegs verloren"
+			},
+			"sees": {
+				"en": "The spies of a computer player in your empire fall from 63 to a handful in one turn although nobody caught them.",
+				"de": "Die Spione eines Computergegners in deinem Reich gehen in einem Spielzug von 63 auf eine Handvoll zurück, obwohl niemand sie gefangen hat."
+			},
+			"when": {
+				"en": "When a computer player has more than 63 spies and few empires to send them to.",
+				"de": "Wenn ein Computergegner mehr als 63 Spione hat und wenige Reiche, zu denen er sie schicken kann."
+			},
+			"right": {
+				"en": "Dividing spies loses none of them.",
+				"de": "Beim Verteilen geht kein Spion verloren."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "An empire that has its 63 is left out for the next group; what fits nowhere stays home, there 63 is the most, too. The number of all spies no longer begins again at 0 after 255.",
+				"de": "Ein Reich mit 63 bleibt bei der nächsten Gruppe außen vor; was nirgends hinpasst, bleibt zu Hause, auch dort höchstens 63. Die Zahl aller Spione beginnt nach 255 nicht mehr bei 0."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q33"
+			},
+			"issue": 1738,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1725
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1738,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.ai.strong_ships",
+			"state": "switch",
+			"group": "ai",
+			"title": {
+				"en": "Very strong ships count in full",
+				"de": "Sehr starke Schiffe zählen voll"
+			},
+			"sees": {
+				"en": "The stronger your largest ships get, the less a computer player with weak shields builds against them, until it stops. Settlers fly into a guarded system with one strong ship as escort.",
+				"de": "Je stärker deine größten Schiffe werden, desto weniger baut ein Computergegner mit schwachen Schilden dagegen, bis er aufhört. Siedler fliegen mit einem einzigen starken Schiff als Geleit in ein bewachtes System."
+			},
+			"when": {
+				"en": "Late in the game, when a single ship is stronger than 32767 against that empire.",
+				"de": "Spät in der Partie, wenn ein einzelnes Schiff gegen dieses Reich stärker ist als 32767."
+			},
+			"right": {
+				"en": "The program itself lets a strength go up to 64000; other places read it in full.",
+				"de": "Das Programm lässt selbst Stärken bis 64000 zu; andere Stellen lesen sie voll."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The wish for warships, the escort of settlers and the choice of a target take the whole number.",
+				"de": "Der Wunsch nach Kriegsschiffen, das Geleit der Siedler und die Wahl eines Ziels nehmen die ganze Zahl."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "Q30"
+			},
+			"issue": 1735,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1725
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1735,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.ai.fighter_space",
 			"state": "switch",
 			"group": "ai",

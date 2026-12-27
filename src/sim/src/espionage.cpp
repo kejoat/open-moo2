@@ -585,6 +585,10 @@ void Espionage::ai_spies(int p) {
         } else {
             set_spies(p, static_cast<int>(t), kMaxSpies);
             rest -= kMaxSpies;
+            if (r_.fix_spy_groups) {
+                weights[static_cast<std::size_t>(t)] =
+                    0;  // full: another group would take the place of this one (#1738)
+            }
         }
         if (u8(p, kPers) == 3 && rnd(8) == 1) {
             set_mode(p, static_cast<int>(t), 1);

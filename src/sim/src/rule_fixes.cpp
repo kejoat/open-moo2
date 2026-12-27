@@ -45,6 +45,8 @@ void apply_rule_fixes(DesignRules& rules, std::span<const std::string> enabled) 
     rules.fix_miniaturization_loop = on("fix.design.miniaturization_loop");
     rules.fix_tech_of_player_zero = on("fix.design.tech_of_player_zero");
     rules.fix_fighter_space = on("fix.ai.fighter_space");
+    rules.fix_heavy_mount = on("fix.ai.heavy_mount");
+    rules.fix_design_rival = on("fix.ai.design_rival");
     rules.fix_largest_class_simple = on("fix.design.largest_class_simple");
     rules.fix_own_prices = on("fix.design.own_prices");
 }
@@ -68,6 +70,7 @@ void apply_rule_fixes(NewGameRules& rules, std::span<const std::string> enabled)
 
 void apply_rule_fixes(EspionageRules& rules, std::span<const std::string> enabled) noexcept {
     const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
+    rules.fix_spy_groups = on("fix.ai.spy_groups");
     rules.fix_spy_hunter = on("fix.leaders.spy_hunter");
     rules.fix_mind_reader_level = on("fix.leaders.mind_reader_level");
 }
@@ -105,6 +108,12 @@ void apply_rule_fixes(TurnRules& rules, std::span<const std::string> enabled) no
     apply_rule_fixes(rules.design, enabled);
     rules.ai.fix_colony_worth_flags = on("fix.ai.colony_worth_flags");
     rules.ai.fix_secret_attacks = on("fix.ai.secret_attacks");
+    rules.ai.fix_strong_ships = on("fix.ai.strong_ships");
+    rules.ai.fix_settlers_when_behind = on("fix.ai.settlers_when_behind");
+    rules.ai.fix_ships_on_order = on("fix.ai.ships_on_order");
+    rules.ai.fix_spy_groups = on("fix.ai.spy_groups");
+    rules.ai.fix_shortage_as_wealth = on("fix.ai.shortage_as_wealth");
+    rules.ai.fix_better_shield = on("fix.ai.better_shield");
     apply_rule_fixes(rules.combat, enabled);
     rules.small.fix_claimed_system_keeps_planets = on("fix.specials.claimed_system_keeps_planets");
     rules.small.fix_repeat_cancel_after_purchase = on("fix.colony.repeat_cancel_after_purchase");

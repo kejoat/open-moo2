@@ -280,10 +280,18 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Of the opt.galaxy. ids some exclude each other (more or fewer planets); the window of the galaxy settings
 ## shows which.
 ## The list is that of the version that wrote it; openmoo2 --print-config prints the newest.
+##    fix.ai.better_shield: An old shield counts less, not a better one
 ##    fix.ai.character_picks: Characters fit the race picks
 ##    fix.ai.colony_worth_flags: Computer players rate colonies by their own race
+##    fix.ai.design_rival: Computer players arm against whom they know
 ##    fix.ai.fighter_space: Fighters take the space they need
+##    fix.ai.heavy_mount: Heavy mounts only where they are allowed
 ##    fix.ai.secret_attacks: Secret attacks also after the first
+##    fix.ai.settlers_when_behind: Small computer empires go on settling
+##  - fix.ai.ships_on_order: Ships on order count for the plan
+##    fix.ai.shortage_as_wealth: A shortage does not count as wealth
+##    fix.ai.spy_groups: No group of spies is lost on the way
+##    fix.ai.strong_ships: Very strong ships count in full
 ##  * fix.colony.base_needs_place: Settlement base only with a free planet
 ##  * fix.colony.bought_item_locked: Nothing goes before a bought item
 ##  - fix.colony.foreign_outpost_safe: No settling on a foreign outpost

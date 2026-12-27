@@ -239,6 +239,13 @@ AiFleets::Score AiFleets::target_score(int c, const std::vector<int>& group, int
     std::uint32_t score = 0;
     int cat = 0;
     const auto hu = static_cast<std::uint32_t>(h);
+    // a * b / c; the original's product ends at 32 bits, which the worth of a rich colony and strong fleets on both
+    // sides can pass (fix.ai.strong_ships, #1735).
+    const auto portion = [whole = ai_.rules().fix_strong_ships](std::uint32_t a, std::uint32_t b, std::uint32_t d) {
+        const std::uint64_t v = std::uint64_t{a} * b;
+        return whole ? static_cast<std::uint32_t>(std::min<std::uint64_t>(v / d, 0xFFFFFFFFU))
+                     : static_cast<std::uint32_t>(v & 0xFFFFFFFFU) / d;
+    };
     // Ships and bombs win: score by both odds and the rival's stars near by.
     if (ecx < fs + hu && gd < bombs + hu) {
         cat = 1;
@@ -268,11 +275,11 @@ AiFleets::Score AiFleets::target_score(int c, const std::vector<int>& group, int
             bombs >>= 8;
             edi >>= 8;
         }
-        score = base * fs / ecx;
-        score = score * bombs / edi;
+        score = portion(base, fs, ecx);
+        score = portion(score, bombs, edi);
         const auto r =
             static_cast<std::uint32_t>(isqrt(u32c(static_cast<std::int64_t>(rival_stars_near(p_, o, star)) * 100)));
-        score = r * score / 10U;
+        score = portion(r, score, 10U);
         if (target != nullptr) {
             const std::uint32_t v = (fs * 100U / ecx) * bombs / edi;
             put16(*target, 8, static_cast<int>(v));
@@ -293,7 +300,7 @@ AiFleets::Score AiFleets::target_score(int c, const std::vector<int>& group, int
             fs = 1;
             reach = 1;
         }
-        score = base * fs / (reach * 2U);
+        score = portion(base, fs, reach * 2U);
         if (e.stars.mask_has(star, 0x2A, o)) {
             const int m = e.stars.star_mask_of(star, o);
             if ((m & ~(1 << p_)) != 0 || ((m >> p_) & 1) == 0) {

@@ -32,6 +32,13 @@ struct AiQueueRow {
 struct AiRules {
     bool fix_colony_worth_flags = false;  // fix.ai.colony_worth_flags (set per game, not read from files)
     bool fix_secret_attacks = false;      // fix.ai.secret_attacks: no war on a number that is no empire (#1256)
+    // Set per game as well: the ways a computer player's plans went wrong (#1735, #1736, #1737, #1738, #1741, #1743).
+    bool fix_strong_ships = false;          // fix.ai.strong_ships: a strength above 32,767 is not below zero
+    bool fix_settlers_when_behind = false;  // fix.ai.settlers_when_behind: the chance of a settler ship never ends
+    bool fix_ships_on_order = false;        // fix.ai.ships_on_order: own ships in the yards count for the plan
+    bool fix_spy_groups = false;            // fix.ai.spy_groups: the number of spies does not begin again at 0
+    bool fix_shortage_as_wealth = false;    // fix.ai.shortage_as_wealth: the root of a number below zero is 0
+    bool fix_better_shield = false;         // fix.ai.better_shield: an old shield counts less, not a better one
     std::array<std::int32_t, kAiBuildingIds> building_tech{};  // enabling technology by building id
     std::array<std::int32_t, 9> hull_weight{};                 // fleet weight of a warship by hull class
     std::array<std::int32_t, 5> strength_bias{};               // by difficulty

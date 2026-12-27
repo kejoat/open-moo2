@@ -24,10 +24,18 @@ struct Marked {
 // Sorted by id. `open` only when every place that reads the switch was looked at: what it stores, what counts from an
 // earlier moment, computer players with a plan, saves and recordings. In doubt it stays locked.
 constexpr auto kMarks = std::to_array<Marked>({
+    {"fix.ai.better_shield", M::open},
     {"fix.ai.character_picks", M::game_made},
     {"fix.ai.colony_worth_flags", M::open},
+    {"fix.ai.design_rival", M::open},
     {"fix.ai.fighter_space", M::open},
+    {"fix.ai.heavy_mount", M::open},
     {"fix.ai.secret_attacks", M::open},
+    {"fix.ai.settlers_when_behind", M::open},
+    {"fix.ai.ships_on_order", M::open},
+    {"fix.ai.shortage_as_wealth", M::open},
+    {"fix.ai.spy_groups", M::open},
+    {"fix.ai.strong_ships", M::open},
     {"fix.colony.base_needs_place", M::open},
     {"fix.colony.bought_item_locked", M::open},
     {"fix.colony.foreign_outpost_safe", M::open},

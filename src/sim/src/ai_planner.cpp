@@ -86,7 +86,7 @@ void Ai::plan_empire(int p) {
     const int net = pl.i16(p, kPNet);
     const std::int64_t upkeep = static_cast<std::int32_t>(pl.u32(p, kPUpkeep));
     const bool poor = treasury + net < upkeep;
-    int reserve = (poor || treasury < 0x5DC) ? 0 : isqrt(tdiv(net, 64));
+    int reserve = (poor || treasury < 0x5DC) ? 0 : isqrt_of_balance(tdiv(net, 64), r_.fix_shortage_as_wealth);
     reserve = std::min(reserve, 10);
     if (pl.u8(p, 0x816) != 0 && war == 0) {
         war = (kind == 1 ? 1 : 0) + 1;
@@ -225,6 +225,11 @@ void Ai::plan_empire(int p) {
     if (want && pl.u8(p, kTColonyShip) == 3) {
         const int flag = (kind2 && s_.rng.rnd(5) == 1) ? 1 : 0;
         if (flag >= nm.u8(AiNeeds::colony_ships(p))) {
+            // The chance falls by the lead of the largest empire. The original ends at none, the fix at 5 in 100
+            // (#1736).
+            constexpr int kChanceEven = 0x32, kLeastChance = 5;
+            const int no_order = data_.empire_s16(p, 2) + kChanceEven;
+            const int above = r_.fix_settlers_when_behind ? std::min(no_order, 100 - kLeastChance) : no_order;
             auto idx = static_cast<std::ptrdiff_t>(lst.size());
             while (want) {
                 const std::ptrdiff_t e = idx;
@@ -236,7 +241,7 @@ void Ai::plan_empire(int p) {
                 if (econ_.blockaded(c) || s16(industry_worth(col, c)) < 0x14) {
                     continue;
                 }
-                if (static_cast<int>(s_.rng.rnd(100)) > data_.empire_s16(p, 2) + 0x32) {
+                if (static_cast<int>(s_.rng.rnd(100)) > above) {
                     load_support_design(p, 1);
                     const int s = create_ship(p, 5, c);
                     if (s == -1) {
@@ -485,7 +490,9 @@ bool Ai::build_ship_item(int p, std::vector<int>& lst, int c, int idx, int war, 
             ships.w8(s, 0x64, kShipModeQueued);
             col.w16(c, kQueue, -(s + 100));
             lst.erase(lst.begin() + idx);
-            nm.w32(wanted, static_cast<std::int64_t>(nm.i32(wanted)) - s16(mean_ship_strength(strengths_, s)));
+            // The new ship has no strength in the table, so the original takes off 0 (#1737).
+            const int covered = r_.fix_ships_on_order ? ordered_ship_strength(s) : mean_ship_strength(strengths_, s);
+            nm.w32(wanted, static_cast<std::int64_t>(nm.i32(wanted)) - planned_strength(covered));
             OPENMOO2_LOG_DEBUG("sim", "ai planner: empire {}: colony {} builds warship {} from design {}", p, c, s, ch);
         }
     } else if (ch >= 6 && ch <= 8) {

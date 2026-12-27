@@ -1,12 +1,19 @@
 # How turns are calculated (#1102, src/sim/include/openmoo2/sim/turn_calculation.hpp, docs/design/replay.md).
 # Written by openmoo2_tests "[.write-turn-calculation]", read by tests/app/same_game_test.cpp. Three made-up
 # games of 50 turns: the options they were begun with, their beginnings, and a check number after every tenth turn.
-number 7
+number 8
 rules b2052e7528bd2e65784e1a8bd25ed4353ae23f0f9b8e3d29cea4e24f15482b4a
+recommended fix.ai.better_shield
 recommended fix.ai.character_picks
 recommended fix.ai.colony_worth_flags
+recommended fix.ai.design_rival
 recommended fix.ai.fighter_space
+recommended fix.ai.heavy_mount
 recommended fix.ai.secret_attacks
+recommended fix.ai.settlers_when_behind
+recommended fix.ai.shortage_as_wealth
+recommended fix.ai.spy_groups
+recommended fix.ai.strong_ships
 recommended fix.colony.base_needs_place
 recommended fix.colony.bought_item_locked
 recommended fix.colony.lost_refit_officer
@@ -164,10 +171,17 @@ recommended opt.council.as_early_as_usual
 recommended opt.events.come_again
 recommended opt.newgame.room_for_ships
 recommended opt.ui.refit_price_shown
+none -fix.ai.better_shield
 none -fix.ai.character_picks
 none -fix.ai.colony_worth_flags
+none -fix.ai.design_rival
 none -fix.ai.fighter_space
+none -fix.ai.heavy_mount
 none -fix.ai.secret_attacks
+none -fix.ai.settlers_when_behind
+none -fix.ai.shortage_as_wealth
+none -fix.ai.spy_groups
+none -fix.ai.strong_ships
 none -fix.colony.base_needs_place
 none -fix.colony.bought_item_locked
 none -fix.colony.lost_refit_officer
@@ -327,18 +341,18 @@ none -opt.newgame.room_for_ships
 none -opt.ui.refit_price_shown
 start-one 244e9ed440ca03e9e2b1a5f723f8e5f4c3a7450eba9d7a4eaafa6deb2812631f
 start-two 84a1e55c36f040e8c7bac1b4fbc7371cc5fb6f6aa8ad70c4415f31faac4cb858
-alone-recommended-10 cfa145d49ed11c509016f3555b7d48e0d8c7187d5d84bf874e5cd4fab0620007
-alone-recommended-20 0e99dddadd376372f87146d1e4b4750f533e993929af791232b879fd15481ab9
-alone-recommended-30 edbf820b598590b5342c0255549035fe24533aaa24e546907165432d0c7784cb
-alone-recommended-40 a64ba581cde08b4c276a2751f4e407bee920965f53b41b435546d53a8531518c
-alone-recommended-50 44732210f09ba528bde83fc5a9ddf194a8b4a1abee6096d4e289329702c9638c
+alone-recommended-10 07b0c43012c0ee31763c565e8e5199623cd1f739598fc66622381dbdc2fac265
+alone-recommended-20 1e58c22a5f8bfe1c345a596bc4b0be92dac5a04d39351105839eab5fe768fbf4
+alone-recommended-30 0ecc78a0a6b713d4dcf649c18ae8889f20e6e983c1ad759fb45210d293d000f3
+alone-recommended-40 d58746e649076c0c0d13d5726ae13555a1e3f65d6e1ed1d419981890943f872a
+alone-recommended-50 ec064467146aedc424ae941fdee8469fd438918027850c25b810fac8deb84493
 alone-none-10 3ca7789d9c1370a81c5999bfa1949f22c6b01f3bf82d2b5b866f1db2d2326469
 alone-none-20 d20cedf62954567f3d323b8b86f5688ffe5adbeab40a66cfaff481855aad4b85
 alone-none-30 91e554f481200c0e162c4302644314157e0f62efd6f39460c8dae15f10958875
 alone-none-40 71a1cb32732b7d2c52c9e3e0521aa0def6df78e6fbf0608c36793a636710b444
 alone-none-50 14d890cf7e82bba21bcdd3e3e44f4650c3fdb9caee4daa1ce857f840f3b4cbb3
-two-humans-10 7b4801c893289936bba0963cb69a7279806dc3011b64cd3051045fafd9697a31
-two-humans-20 495975f8eacfd32c6934623557edcbb4a18867feb7210971d0bfaae3ba9029b3
-two-humans-30 23a3b3c5777a41dabcbed6d86ca407dee489183bcd448c5072d068c9b903b1c4
-two-humans-40 4f4de16847158791334ae69f8f7706a59aac65a256b2d32d42ed6276786c0ced
-two-humans-50 1a66c44abb8e9792d941913f111734def2b605f55d4616b7f358e1a6d7150fed
+two-humans-10 eaa9ae3278f9067bf4d1dd913d525761523a29c650b2183547e1c786052cce77
+two-humans-20 396e57cf41881e706b2689072187ea694bc7116e72d070db3d5b2f814036c26e
+two-humans-30 87289e1e0e4028c8f5203163cfa9daf9fdeb6a09cff997d77ad2f074c7a7009b
+two-humans-40 bb77ca0a9903ee556b3b118210975affd28f967e03383841f64f2f2d352e1b30
+two-humans-50 19993f3becc890c6236004094700f233432bfa352cbe1a2509f25c8b91ec7037

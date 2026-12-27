@@ -170,6 +170,7 @@ per-empire byte, a coin flip for personality 0; limited to 0x3F minus own spies)
 Every formula is in `compute_needs`. `mean_ship_strength` is the mean strength against the human empires (no contact) or against the contacted ones, blended
 with the weaker side by a per-difficulty weight when both humans and AIs are met. Verified on 1,604 random cases (the whole table and the generator state
 equal; five planted model errors detected). The ship strengths come from the ship design routines (#131) and are an input of both sides in the check.
+**Faults of these two passes** ([`original-bugs.md`](original-bugs.md) Q30 to Q33, Q35): a strength above 32767 counts as below zero, ships in the yards count 0, all spies of an empire are added up in a byte.
 
 ## 6c. The empire building planner (verified (oracle), verified live)
 
@@ -294,7 +295,7 @@ count (also id 0x1C, which counts as id 0x1B, and id 0x24); modifier bit 1 adds 
 least 0) times the count; ids 0x22 / 0x0D and modifier bit 6 skip the shield and the attack scaling. Then by weapon kind: beam (0) times clamp(attack + 50 - foe
 defence (+25 with any modifier), 10, 100) / 100; missile (1) three quarters only with ammo 2; torpedo (2) three quarters; bomb (3) nothing;
 every slot then goes through the modifier table (percent per modifier bit 1, 2, 5, 7..14, at most 64000). The sum is scaled by 100 minus 10 per shield level
-the ship's shield lacks to the empire's best (at least 10 percent) and, with Tactical Combat on, by the structure left: percent = (100 - h) / 10 + h up to 100, (h - 100) / 4 + 100
+the ship's shield is **above** the empire's best (at least 10 percent; an older shield costs nothing: until 2026-12-27 this page said it the other way round, original-bugs Q37) and, with Tactical Combat on, by the structure left: percent = (100 - h) / 10 + h up to 100, (h - 100) / 4 + 100
 above (h = maximum - damage), but at least 1 for a ship with any strength; capped at 64000. *Attack* = computer attack of the design (+50 with special
 bit 5) + the officer's weaponry bonus ((level + 1) x 5, or x 7.5 for the improved skill) + the crew level attack + the empire bonus (+0x8A6); with Tactical Combat
 off the owner's best computer and the empire bonus instead, after the ship has been brought up to the best equipment. *Foe defence* = 5 x the defence term of the foe's best

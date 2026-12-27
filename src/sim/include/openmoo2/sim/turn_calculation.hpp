@@ -27,10 +27,11 @@
 //     order after many captures (#1622), fighters that wait beside their ship (#1670);
 //     in a battle by hand: the trial of the missile warning for a turn draws and moves nothing (#1632, under the
 //     switch fix.combat.turn_missile_warning, which older recordings may hold), the click on a frozen ship (#1620)
+//  8  2026-12-27, an empire with more than 255 colonies in reach of a star (#1739)
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 7;
+inline constexpr std::uint32_t kTurnCalculation = 8;
 
 }  // namespace openmoo2::sim

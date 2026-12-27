@@ -3,6 +3,7 @@
 // The AI's empire needs (docs/re/ai-colonies.md section 6b, model original/tools/ai_needs.py): from the ships of every
 // empire and the data pass tables, how many warships, transports, spies, colony ships and freight groups it wants.
 #include <algorithm>
+#include <array>
 
 #include "ai_internal.hpp"
 #include "openmoo2/core/log.hpp"
@@ -60,12 +61,41 @@ int Ai::war_level(int p) const {
 
 // A ship's strength averaged over the foes it may meet, pulled towards the weakest human.
 int Ai::mean_ship_strength(const WordTable& strengths, int ship) const {
-    const auto& pl = s_.players;
-    const int owner = s_.ships.i8(ship, 0x63);
-    const auto st = [&strengths, ship, rows = AiRows{layout_of(s_.players).slots}](int k) -> std::int64_t {
+    PerSlot by_foe{};
+    const AiRows rows{layout_of(s_.players).slots};
+    for (int k = 0; k < rows.slots; ++k) {
         const std::size_t i = rows.at(ship, k);
-        return i < strengths.size() ? strengths[i] : 0;
-    };
+        by_foe[static_cast<std::size_t>(k)] = i < strengths.size() ? strengths[i] : 0;
+    }
+    return mean_strength(by_foe, s_.ships.i8(ship, 0x63));
+}
+
+// The same for a ship that is still in the yard: its strength is not in the table of the data pass, so it is worked out
+// here from its design (#1737). The ships' table stays as it is.
+int Ai::ordered_ship_strength(int ship) {
+    if (env_ == nullptr || env_->design == nullptr || env_->crew == nullptr) {
+        return 0;
+    }
+    sync_design(true);
+    PerSlot by_foe{};
+    const int owner = s_.ships.i8(ship, 0x63);
+    for (int k = 0; k < s_.num_players; ++k) {
+        if (k != owner && s_.players.u8(k, 0x24) == 0) {
+            by_foe[static_cast<std::size_t>(k)] = strength_vs_ships(ship, k) & 0xFFFF;
+        }
+    }
+    return mean_strength(by_foe, owner);
+}
+
+// The strength of a ship as the plans add it up: the original cuts it to a signed word, so above 32,767 it is below
+// zero (#1735).
+int Ai::planned_strength(int strength) const {
+    return r_.fix_strong_ships ? strength & 0xFFFF : s16(strength & 0xFFFF);
+}
+
+int Ai::mean_strength(const PerSlot& by_foe, int owner) const {
+    const auto& pl = s_.players;
+    const auto st = [&by_foe](int k) -> std::int64_t { return by_foe[static_cast<std::size_t>(k)]; };
     if (data_.empire_s16(owner, 0xC) == 0) {
         std::int64_t n = 0;
         std::int64_t tot = 0;
@@ -269,6 +299,8 @@ void Ai::compute_needs(AiNeeds& nm, int p) {
 // Counts every empire's ships and spies, then the needs of each.
 AiNeeds Ai::compute_empire_needs(const WordTable& strengths) {
     AiNeeds nm;
+    // The strength in the yards by owner, for the owner's own plan only: nobody else can know it (#1737).
+    std::array<std::int64_t, wide::kSlots> on_order{};
     const auto& sh = s_.ships;
     const auto& pl = s_.players;
     for (int i = s_.num_ships - 1; i >= 0; --i) {
@@ -280,7 +312,11 @@ AiNeeds Ai::compute_empire_needs(const WordTable& strengths) {
         const int kind = sh.u8(i, 0x11);
         const int hull = sh.u8(i, 0x10);
         if (kind == 0) {
-            const int s = s16(mean_ship_strength(strengths, i) & 0xFFFF);
+            const bool ordered = mode == 6 && r_.fix_ships_on_order;
+            const int s = ordered ? 0 : planned_strength(mean_ship_strength(strengths, i));
+            if (ordered) {
+                on_order[static_cast<std::size_t>(owner)] += planned_strength(ordered_ship_strength(i));
+            }
             nm.add32(AiNeeds::strength(owner), s);
             if (mode != 6) {
                 nm.add32(AiNeeds::strength(owner) + 4, s);
@@ -303,11 +339,17 @@ AiNeeds Ai::compute_empire_needs(const WordTable& strengths) {
     }
     for (int p = s_.num_players - 1; p >= 0; --p) {
         for (int k = s_.num_players - 1; k >= 0; --k) {
-            nm.w8(AiNeeds::spies(p), nm.u8(AiNeeds::spies(p)) + (pl.u8_of(p, 0xE57, k) & 0x3F));
+            const int spies = nm.u8(AiNeeds::spies(p)) + (pl.u8_of(p, 0xE57, k) & 0x3F);
+            nm.w8(AiNeeds::spies(p), r_.fix_spy_groups ? std::min(spies, 0xFF) : spies);
         }
     }
     for (int p = s_.num_players - 1; p >= 0; --p) {
+        nm.add32(AiNeeds::strength(p), on_order[static_cast<std::size_t>(p)]);
         compute_needs(nm, p);
+        nm.add32(AiNeeds::strength(p), -on_order[static_cast<std::size_t>(p)]);
+    }
+    for (int p = s_.num_players - 1; p >= 0; --p) {
+        nm.add32(AiNeeds::strength(p), on_order[static_cast<std::size_t>(p)]);  // the planner reads the whole
     }
     return nm;
 }

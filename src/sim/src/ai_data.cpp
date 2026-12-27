@@ -283,7 +283,9 @@ void Ai::data_pass(int num_stars, int black_hole_radius) {
                 continue;
             }
             if (star_in_range(s, star_of(c), pl.i16(o, pRange))) {
-                bump(info[rows.counter(s, o, 4)]);
+                // The original has 250 colonies; a large galaxy of the Remake can hold more than a byte counts (#1739).
+                auto& near_ones = info[rows.counter(s, o, 4)];
+                near_ones = near_ones == 0xFF ? near_ones : static_cast<std::uint8_t>(near_ones + 1);
             }
         }
         // empires with a colony within 30 x range (near) or 45 x range (extended) of the star

@@ -239,7 +239,7 @@ struct DesignAdapter {
                 out.result = sd.tier_known(a, b);
                 break;
             case 41:
-                out.result = sd.rival();
+                out.result = sd.rival(1);
                 break;
             case 42:
                 out.result = sd.shield_space(a, b, c);
