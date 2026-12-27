@@ -21,6 +21,7 @@
 #include "../new_game_input.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/open_windows.hpp"
+#include "openmoo2/app/run_turns.hpp"
 #include "openmoo2/app/save_slots.hpp"
 #include "openmoo2/audio/stream.hpp"
 #include "openmoo2/content/data_files.hpp"
@@ -246,6 +247,29 @@ TEST_CASE("window chain: a map that cannot be shown keeps the windows of the tur
         CHECK(map_of(*t.next).has_start_prompt());
         CHECK(g.session.save->header.stardate_x10 == 35006);
         CHECK_FALSE(g.session.windows_held);
+    }
+    SECTION("a run of turns brings the new map and ends") {
+        Game g = played_game("openmoo2-chain-map-run", save::SidecarMode::modern, 35005);
+        g.session.comforts.run_turns = true;
+        g.session.comforts.turn_warning = false;
+        auto old = app::build_galaxy_map(g.session, "game");
+        REQUIRE(old);
+        ui::ScreenStack stack;
+        stack.push(std::move(*old));
+        lose(g, file);
+        CHECK(map_of(*stack.top()).press_turn().kind == ui::Transition::Kind::stay);
+        run(stack, 3);
+        g.session.data_notice.clear();
+        find_again(g, file);
+        stack.request(app::start_run(g.session, map_of(*stack.top())));
+        REQUIRE(g.session.run.active);
+        for (int n = 0; n < 200 && g.session.map_owed; ++n) {
+            stack.tick();
+        }
+        CHECK_FALSE(g.session.map_owed);
+        CHECK_FALSE(g.session.run.active);
+        CHECK(g.session.run.done == 0);
+        CHECK(g.session.save->header.stardate_x10 == 35006);
     }
     SECTION("behind a turn with questions there is no old map: it is tried again after each notice") {
         Game g = played_game("openmoo2-chain-map-2", save::SidecarMode::modern, 35005);
