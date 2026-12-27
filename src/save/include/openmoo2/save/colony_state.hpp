@@ -41,9 +41,8 @@ inline constexpr std::size_t kStarOfficerOffset = 0x42;     // u8 per player; 0x
 // empty (the popup only needs what it can open). Fails for a star number outside the star table. `options`: whether the
 // orders of other humans are hidden.
 [[nodiscard]] Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& save, std::uint16_t star,
-                                                                           sim::PlayerId viewer,
-                                                                           std::string_view name = "<save>",
-                                                                           const sim::ViewOptions& options = {});
+                                                                           sim::PlayerId viewer, std::string_view name,
+                                                                           const sim::ViewOptions& options);
 
 // Replaces the maximum populations of the slots (the planets' base values) by the viewer's, with traits and
 // technologies, as the original's box shows them.

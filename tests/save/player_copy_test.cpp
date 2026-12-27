@@ -421,7 +421,7 @@ std::string seen_by(const save::SaveFile& game, sim::PlayerId me) {
         for (const sim::StarShare& share : v.shares) {
             t.line("  share", share.colour, share.colonies);
         }
-        auto box = save::to_star_system_view(game, static_cast<std::uint16_t>(s), me, "copy");
+        auto box = save::to_star_system_view(game, static_cast<std::uint16_t>(s), me, "copy", options());
         REQUIRE(box.has_value());
         sim::fill_system_fleets(*box, map);
         t.line("  box", box->explored, box->monster_guard, box->owner_known, box->star_class);

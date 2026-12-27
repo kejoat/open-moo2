@@ -21,7 +21,8 @@ Where your files are
   Windows: %APPDATA%\OpenMOO2 (data, saves)
   Linux:   ~/.local/share/OpenMOO2 (data, saves) and ~/.config/OpenMOO2 (openmoo2.ini, logs)
   Portable mode (a file portable.txt next to the program, on Linux next to the AppImage): the folder "userdata"
-           beside it.
+           beside it. In earlier versions the file did nothing beside an AppImage. If yours has been there already,
+           copy the contents of the two Linux folders above into "userdata" to keep your saves and settings.
 Updating or removing the program keeps these files and folders; delete them by hand if you do not want them any more.
 
 System
@@ -55,7 +56,9 @@ Wo die eigenen Dateien liegen
   Windows: %APPDATA%\OpenMOO2 (data, saves)
   Linux:   ~/.local/share/OpenMOO2 (data, saves) und ~/.config/OpenMOO2 (openmoo2.ini, logs)
   Portabler Modus (eine Datei portable.txt neben dem Programm, unter Linux neben dem AppImage): der Ordner
-           "userdata" daneben.
+           "userdata" daneben. In früheren Versionen bewirkte die Datei neben einem AppImage nichts. Lag sie bei dir
+           schon dort, kopiere den Inhalt der beiden Linux-Ordner von oben nach "userdata"; dann bleiben deine
+           Spielstände und Einstellungen.
 Beim Aktualisieren oder Entfernen des Programms bleiben diese Dateien und Ordner erhalten; wer sie nicht mehr braucht, löscht sie selbst.
 
 System

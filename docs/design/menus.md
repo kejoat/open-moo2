@@ -173,8 +173,8 @@ The letters are the same in both languages.
 
 ## Every setting
 
-114 rows on six pages: 107 settings of `openmoo2.ini`, six lines that open a window and one that shows the tips again. The player's own keys stand behind "change the keys",
-34 keys have no row of their own (`new_game_*` counted as one). No key, value or effect changed. The one table is `core/setting_places.hpp`; the tests in `tests/app/settings_host_test.cpp` prove that every key of the file stands on
+115 rows on six pages: 108 settings of `openmoo2.ini`, six lines that open a window and one that shows the tips again. The player's own keys stand behind "change the keys",
+35 keys have no row of their own (`new_game_*` counted as one). No key, value or effect changed. The one table is `core/setting_places.hpp`; the tests in `tests/app/settings_host_test.cpp` prove that every key of the file stands on
 exactly one page or has a reason not to, and that a row writes the line that bears its name.
 
 Before: F = F10 dialog, O = the original's own settings page, B = switches of a battle (they stay there too), K = page of the keys, R = Rules window,
@@ -279,42 +279,43 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | Heading | Order | Setting | Key | Before |
 |---|---|---|---|---|
 | Language | 1 | language of our windows | `language` | F |
-|  | 2 | other copy of the game: reads in another copy; its texts come with it | (opens a window) | F |
-| Help and search | 3 | explanations at the pointer | `tooltips` | F |
-|  | 4 | encyclopedia | `encyclopedia` | F |
-|  | 5 | find by name | `find_by_name` | F |
-|  | 6 | own notes on the map | `map_notes` | F |
-| Galaxy map | 7 | scanner range | `overlay_scan_range` | F |
-|  | 8 | range of the ships | `overlay_ship_range` | F |
-|  | 9 | area each empire controls (#698) | `overlay_areas` | new |
-|  | 10 | unexplored stars | `overlay_unexplored` | F |
-|  | 11 | colonies per star | `overlay_colony_badges` | F |
-|  | 12 | colonies that shrink, are full, grow | `overlay_colony_state` | F |
-|  | 13 | turns still to build | `overlay_production` | F |
-|  | 14 | ships per fleet | `overlay_fleet_ships` | F |
-|  | 15 | arrival of fleets | `overlay_arrivals` | F |
-|  | 16 | travel time of a fleet with an order | `overlay_order_turns` | F |
-|  | 17 | where new ships go | `game_relocation_lines` | O |
-| Lists and boxes | 18 | growth in the colonies list | `overlay_list_growth` | F |
-|  | 19 | output in the colonies list | `overlay_list_net` | F |
-|  | 20 | distances in the planets list | `overlay_distances` | F |
-|  | 21 | figures of a fleet | `overlay_fleet_figures` | F |
-|  | 22 | turns per research project | `overlay_research_turns` | F |
-| Messages | 23 | message log | `message_log` | F |
-|  | 24 | how many messages it keeps | `log_keep` | F |
-|  | 25 | turn summary | `game_turn_summary` | O |
-|  | 26 | only for serious messages | `game_serious_reports` | O |
-|  | 27 | events as news | `game_event_news` | O |
-| Leaders | 28 | technology a leader brings (#704) | `leaders_gifts` | - |
-|  | 29 | names on their map | `leaders_map_names` | F |
-|  | 30 | one leader in full | `leaders_card` | F |
-| Battle | 31 | where a ship can move | `battle_moves` | B |
-|  | 32 | shield sides | `battle_shields` | B |
-|  | 33 | grid | `battle_grid` | B |
-|  | 34 | the view follows the turn | `battle_follow` | new (#1096) |
-|  | 35 | battle panel in tiles | `battle_tiles` | new (#1015) |
-|  | 36 | weapons with numbers | `battle_numbers` | F |
-|  | 37 | tiles of the battle panel: opens a page with the tiles of both sides, each own tile, tab or hidden, arrows for the order, and a small picture of the panel as it is now (#1099) | (opens a window) | new (#1015) |
+|  | 2 | language of the game's own texts, where the copy has several (#1588) | `data_language` | new |
+|  | 3 | other copy of the game: reads in another copy; its texts come with it | (opens a window) | F |
+| Help and search | 4 | explanations at the pointer | `tooltips` | F |
+|  | 5 | encyclopedia | `encyclopedia` | F |
+|  | 6 | find by name | `find_by_name` | F |
+|  | 7 | own notes on the map | `map_notes` | F |
+| Galaxy map | 8 | scanner range | `overlay_scan_range` | F |
+|  | 9 | range of the ships | `overlay_ship_range` | F |
+|  | 10 | area each empire controls (#698) | `overlay_areas` | new |
+|  | 11 | unexplored stars | `overlay_unexplored` | F |
+|  | 12 | colonies per star | `overlay_colony_badges` | F |
+|  | 13 | colonies that shrink, are full, grow | `overlay_colony_state` | F |
+|  | 14 | turns still to build | `overlay_production` | F |
+|  | 15 | ships per fleet | `overlay_fleet_ships` | F |
+|  | 16 | arrival of fleets | `overlay_arrivals` | F |
+|  | 17 | travel time of a fleet with an order | `overlay_order_turns` | F |
+|  | 18 | where new ships go | `game_relocation_lines` | O |
+| Lists and boxes | 19 | growth in the colonies list | `overlay_list_growth` | F |
+|  | 20 | output in the colonies list | `overlay_list_net` | F |
+|  | 21 | distances in the planets list | `overlay_distances` | F |
+|  | 22 | figures of a fleet | `overlay_fleet_figures` | F |
+|  | 23 | turns per research project | `overlay_research_turns` | F |
+| Messages | 24 | message log | `message_log` | F |
+|  | 25 | how many messages it keeps | `log_keep` | F |
+|  | 26 | turn summary | `game_turn_summary` | O |
+|  | 27 | only for serious messages | `game_serious_reports` | O |
+|  | 28 | events as news | `game_event_news` | O |
+| Leaders | 29 | technology a leader brings (#704) | `leaders_gifts` | - |
+|  | 30 | names on their map | `leaders_map_names` | F |
+|  | 31 | one leader in full | `leaders_card` | F |
+| Battle | 32 | where a ship can move | `battle_moves` | B |
+|  | 33 | shield sides | `battle_shields` | B |
+|  | 34 | grid | `battle_grid` | B |
+|  | 35 | the view follows the turn | `battle_follow` | new (#1096) |
+|  | 36 | battle panel in tiles | `battle_tiles` | new (#1015) |
+|  | 37 | weapons with numbers | `battle_numbers` | F |
+|  | 38 | tiles of the battle panel: opens a page with the tiles of both sides, each own tile, tab or hidden, arrows for the order, and a small picture of the panel as it is now (#1099) | (opens a window) | new (#1015) |
 
 41 rows, 7 headings: these 37, `natural_names`, and `map_tax_rate`, `research_chance` and `summary_settlers` ("Where a new setting goes").
 

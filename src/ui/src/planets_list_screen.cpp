@@ -1713,7 +1713,6 @@ void PlanetsListScreen::canvas_changed() {
     OPENMOO2_LOG_DEBUG("ui", "planets list: canvas {}x{}, {} rows", layout_.width, layout_.height, layout_.rows());
 }
 
-// Draws, on a larger canvas with the background made for it and distance labels.
 // The open warning, for "Larger boxes".
 std::function<void(Surface&)> PlanetsListScreen::inner_box() const {
     if (!state_.warning_open || !art_->warning_box || !art_->fonts) {
@@ -1725,6 +1724,7 @@ std::function<void(Surface&)> PlanetsListScreen::inner_box() const {
     };
 }
 
+// Draws, on a larger canvas with the background made for it and distance labels.
 void PlanetsListScreen::draw(Surface& surface) {
     state_.boxes = box_scale();
     const render::Size size{layout_.width, layout_.height};
