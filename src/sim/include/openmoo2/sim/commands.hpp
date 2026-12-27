@@ -455,6 +455,7 @@ struct CommandResult {
     // The technologies a demand has just brought (one can bring a second): their lines leave the list of the exchange.
     // Only with fix.diplomacy.exchange_demanded_tech; the original keeps the lines (#1227).
     std::vector<std::uint16_t> exchange_lines_gone{};
+    bool treaty_kept = false;  // AnswerEmpire: the wish was void, because a campaign keeps the treaty as it is
     [[nodiscard]] bool ok() const noexcept { return refusal == CommandRefusal::none; }
 };
 

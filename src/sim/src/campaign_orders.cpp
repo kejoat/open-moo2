@@ -415,6 +415,14 @@ private:
             }
             constexpr std::int64_t kLast = 0xFFFF'FFFFLL;
             lock_treaty(g_.players, o.who, o.whom, static_cast<std::uint32_t>(std::min(g_.stardate + o.amount, kLast)));
+            // The end of the treaties or a war that one of them is about to tell the other does not come any more.
+            constexpr int kMessage = 0x657;
+            for (const auto& [a, b] : {std::pair{o.who, o.whom}, std::pair{o.whom, o.who}}) {
+                const int message = g_.players.u8_of(a, kMessage, b);
+                if ((message >= 0x30 && message <= 0x33) || message == 0x39 || message == 0x3A) {
+                    g_.players.w8_of(a, kMessage, b, 0);
+                }
+            }
             return {};
         }
         if (o.kind == CampaignOrderKind::change_relation) {
