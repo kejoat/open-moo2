@@ -128,6 +128,8 @@ public:
     [[nodiscard]] bool original() const { return original_keys_ && original_keys_(); }
     // The sound a left click at `at` makes on the top screen.
     [[nodiscard]] ClickSound click_sound(render::Point at) const;
+    // Classic: the sound of a key, asked before it is handled: that of the field it presses. The Remake's are silent.
+    [[nodiscard]] ClickSound key_sound(const InputEvent& event) const;
     // Whether the screen that fills the picture wants the whole height of the window (Screen::fills_height).
     [[nodiscard]] bool fills_height() const noexcept;
     // The size of its own that this screen asks for (Screen::own_size), and what the window leaves it.

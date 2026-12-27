@@ -146,7 +146,9 @@ and let go beside it: silent; the other way round: 40. The same for a sort butto
 panel by its title is silent. Classic does the same, the Remake sounds at the press (`app::ClickSounds`).
 
 **A key that presses a field sounds as the field** (*verified* 2026-12-27): N in the main menu 41; on the map G 41 and T, C, P, F, L, R, I, `+`, `-` 40; the letters of the GAME menu and of the race sheet 40. Escape sounds where it is the key
-of a button (RETURN, CLOSE, CANCEL: 40; the banners and the GAME menu's pages: 41) and is silent on the colonies list and in the options and the choice of the race. Enter sounds as the field under the pointer. Ours is silent with every key.
+of a button (RETURN, CLOSE, CANCEL: 40; the banners and the GAME menu's pages: 41) and is silent on the colonies list and in the options and the choice of the race. Enter sounds as the field under the pointer. The letters with 41 are those of the fields with 41 above (sort buttons, filters,
+tabs, the switch of the auto build), YES and NO of a question and the tax rates. Classic does the same (`ui::original_key_sound`), the Remake's keys are silent. Not read, so silent in Classic: the keys of the build screen,
+the ship design, the settings page, the offer of a leader and a battle.
 
 ## Voices
 
@@ -184,6 +186,6 @@ source exists.
   (`app::tick_screens`, `GameAudio::pass_screen`): the window that opens right after a battle, a landing, a talk or the invaders' room has the background music, as in the original. The diplomacy screen
   gives the other empire's theme through `ui::Screen::music_theme`. A left click on any screen except a video plays the
   field click (entry 41) unless the screen says otherwise (`Screen::click_sound`: silent and button fields); ending a turn plays entry 51 in the Remake only.
-- Classic and Remake alike but for the moment of a click (above). Not done yet: the sounds of keys, the sounds of single fields on the screens without an own `click_sound`, the combat effects of
+- Classic and Remake alike but for the moment of a click (above). Not done yet: the sounds of single fields on the screens without an own `click_sound`, the combat effects of
   missiles, fighters, explosions and boarding, loading the archives lazily by entry (an archive is read whole on first use: about
   29 MB for the first music, 22 MB for the HD tracks).
