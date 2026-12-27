@@ -83,6 +83,12 @@ std::size_t AudioStream::queued_bytes() const {
     if (impl_->stream == nullptr) {
         return 0;
     }
+    // While it converts the rate, SDL keeps the last seven frames back: it needs what comes after them. When nothing
+    // more comes they are never played, and the sound would count as playing for ever (SDL_GetAudioStreamQueued stays
+    // at them). So a stream that has nothing to give any more is empty.
+    if (SDL_GetAudioStreamAvailable(impl_->stream) == 0) {
+        return 0;
+    }
     const int n = SDL_GetAudioStreamQueued(impl_->stream);
     return n > 0 ? static_cast<std::size_t>(n) : 0;
 }
