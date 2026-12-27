@@ -192,6 +192,10 @@ inline constexpr std::string_view kErrorSaveName = "RESCUED";
 // is.
 [[nodiscard]] bool only_looked(const Session& session);
 void note_look(Session& session);
+// Whether a screen gives this order by itself because it was opened: a visit of the leaders without a step, the design
+// the build screen of Classic makes. Every other order is the player's and counts as playing, also when nothing in the
+// game changes: the journal may be the only place that knows it (whose design it is, design_fill.cpp).
+[[nodiscard]] bool given_by_opening(const sim::Command& command);
 // Called when a load is through.
 void remember_loaded_state(Session& session, const std::filesystem::path& file);
 // What "Continue" loads: `slot` (slot 10 of the lists), in the Remake the second place when that is newer. An older
