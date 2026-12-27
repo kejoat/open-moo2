@@ -584,24 +584,16 @@ void TargetDialog::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
     if (ask.part != GuidePart::planet) {
         return;
     }
-    // Where the box itself finds the planet under the pointer.
-    std::int32_t x1 = std::numeric_limits<std::int32_t>::max(), y1 = x1, x2 = -1, y2 = -1;
-    for (std::int32_t y = kArrivalReportOrigin.y; y < kArrivalReportOrigin.y + kPopupSize.h; ++y) {
-        for (std::int32_t x = kArrivalReportOrigin.x; x < kArrivalReportOrigin.x + kPopupSize.w; ++x) {
-            const PopupHover under = popup_hover_at(*art_, kArrivalReportOrigin, {x, y}, {});
-            if (under.planet && !under.ship && static_cast<int>(art_->planets.at(*under.planet).orbit) == ask.orbit) {
-                x1 = std::min(x1, x);
-                y1 = std::min(y1, y);
-                x2 = std::max(x2, x);
-                y2 = std::max(y2, y);
-            }
+    for (const PopupPlanet& planet : art_->planets) {
+        if (static_cast<int>(planet.orbit) != ask.orbit) {
+            continue;
         }
-    }
-    if (x2 >= 0) {
-        const render::Rect planet{x1, y1, x2 - x1 + 1, y2 - y1 + 1};
-        give(out, TutorialMarkKind::planet, grown(planet, 3));
-        out.field = planet;
-        out.click = middle(planet);
+        // The brackets lie on those the box itself draws under the pointer (#1807); its field is what reacts.
+        give(out, TutorialMarkKind::planet, popup_planet_brackets(planet, kArrivalReportOrigin));
+        const render::Rect field = popup_planet_field(*art_, planet);
+        out.field = {kArrivalReportOrigin.x + field.x, kArrivalReportOrigin.y + field.y, field.w, field.h};
+        out.click = middle(out.field);
+        return;
     }
 }
 

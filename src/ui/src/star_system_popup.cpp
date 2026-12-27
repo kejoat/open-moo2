@@ -626,8 +626,9 @@ void draw_brackets(Surface& surface, const StarSystemPopupArt& art, const PopupP
     const EmpireInk ink(surface.palette(), kMapEmpires, p.bracket_colour);
     const std::int32_t w = sprite.size.w;
     const std::int32_t h = sprite.size.h;
-    const std::int32_t x0 = origin.x + kPopupPlanetBase.x + p.place.dx - w / 2;
-    const std::int32_t y0 = origin.y + kPopupPlanetBase.y + p.place.dy - h / 2;
+    const render::Rect place = popup_planet_brackets(p, origin, sprite.size);
+    const std::int32_t x0 = place.x;
+    const std::int32_t y0 = place.y;
     for (std::int32_t y = 0; y < h; ++y) {
         for (std::int32_t x = 0; x < w; ++x) {
             std::uint8_t v = pic[static_cast<std::size_t>(y * w + x)];
@@ -1487,6 +1488,11 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
 render::Rect popup_planet_field(const StarSystemPopupArt& art, const PopupPlanet& planet) noexcept {
     const std::int32_t shift = art.layout == PopupLayout::leaders ? -1 : 2;
     return {planet.corner.x + shift, planet.corner.y + shift, planet.dim + 1, planet.dim + 1};
+}
+
+render::Rect popup_planet_brackets(const PopupPlanet& planet, render::Point origin, render::Size picture) noexcept {
+    return {origin.x + kPopupPlanetBase.x + planet.place.dx - picture.w / 2,
+            origin.y + kPopupPlanetBase.y + planet.place.dy - picture.h / 2, picture.w, picture.h};
 }
 
 std::optional<std::uint8_t> popup_orbit_at(render::Point from_centre) noexcept {
