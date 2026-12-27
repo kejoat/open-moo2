@@ -9,10 +9,10 @@
 #include <format>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/fields.hpp"
-#include "openmoo2/save/gone_ships.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
@@ -179,7 +179,7 @@ void mark_open_goals(const SaveFile& save, std::string_view name, sim::GameState
             continue;
         }
         sim::Ship& ship = game.ships[at++];
-        ship.open_goal = ship.open_goal || (between(ship) && sim::ship_takes_orders(*turn, static_cast<int>(slot)));
+        ship.open_goal = between(ship) && sim::ship_takes_orders(*turn, static_cast<int>(slot));
     }
 }
 
@@ -300,16 +300,14 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
         if (!counts_on_map(save, slot)) {
             continue;  // free slots and queued ships are not on the map
         }
-        const Ship& s = save.ships[slot];
-        const GoneShip* gone = gone_ship(save, slot);
+        const Ship& s = shown_ship(save, slot);
         sim::Ship ship{.owner = s.owner,
-                       .mode = gone != nullptr ? gone->mode : s.mode,
-                       .star_or_trip = gone != nullptr ? gone->star_or_trip : s.star_or_trip,
+                       .mode = s.mode,
+                       .star_or_trip = s.star_or_trip,
                        .x = s.x,
                        .y = s.y,
                        .trip_turns_left = s.trip_turns_left};
-        ship.gone = gone != nullptr;
-        ship.open_goal = ship.gone && ship.mode == 1 && ship.star_or_trip == 0xFFFF;  // its goal is not known any more
+        ship.gone = gone_ship(save, slot) != nullptr;
         ship.hull = s.raw[kShipHullOffset];
         ship.kind = s.raw[kShipKindOffset];
         ship.name = s.name;

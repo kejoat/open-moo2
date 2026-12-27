@@ -5,9 +5,11 @@
 
 #include <algorithm>
 #include <format>
+#include <memory>
 #include <optional>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/fleets.hpp"
@@ -252,7 +254,7 @@ Expected<sim::LeadersView, SaveError> to_leaders_view(const SaveFile& save, sim:
             static_cast<std::int16_t>(s) != shown_star) {
             continue;
         }
-        auto system = to_star_system_view(save, static_cast<std::uint16_t>(s), viewer, name);
+        auto system = to_star_system_view(save, static_cast<std::uint16_t>(s), viewer, name, options);
         if (!system) {
             return Unexpected<SaveError>{system.error()};
         }
@@ -293,7 +295,14 @@ Expected<sim::LeadersView, SaveError> to_leaders_view_after(const SaveFile& open
     if (!view) {
         return view;
     }
-    sim::fill_fleet_details(view->fleets, *state, rules, options.unmet_hidden);  // the damage bars
+    {
+        // The damage bars, also of ships that an order of another person has taken off the map in this turn.
+        const auto shown = std::make_unique<sim::TurnState>(*state);
+        if (options.orders_of_others_hidden) {
+            show_gone_ships(now, shown->ships, viewer);
+        }
+        sim::fill_fleet_details(view->fleets, *shown, rules, options.unmet_hidden);
+    }
     for (std::size_t kind = 0; kind < view->rows.size(); ++kind) {
         const std::size_t posts = kind == 0 ? now.ships.size() : view->stars.size();
         for (sim::LeaderRow& row : view->rows[kind]) {
