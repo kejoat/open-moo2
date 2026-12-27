@@ -24,9 +24,10 @@ int slot_off(int k, int field) {
 int want_range(int role) {
     return role == 0 ? 3 : role == 1 ? 15 : role == 2 ? 50 : -1;
 }
-// C division (truncates toward zero), as the original's 32-bit arithmetic
+// C division (truncates toward zero), as the original's 32-bit arithmetic. By 0, which stops the original and which no
+// shipped number leads to, but sums of a mod's numbers can (#158): 0.
 std::int64_t tdiv64(std::int64_t a, std::int64_t b) {
-    return a / b;
+    return b == 0 ? 0 : a / b;
 }
 // The low 32 bits as a signed number: the original's registers.
 std::int32_t s32(std::int64_t v) {
@@ -746,7 +747,11 @@ std::pair<int, int> TacticalBattle::stack_strength(int side) {
                     left = S.u8(e, slot_off(c, sf::w_count));
                     for (;;) {
                         auto& u = units[static_cast<std::size_t>(o)];
+                        const int units_before = u, left_before = left;
                         u = s16(u - avg_kills(e, c, u, typ, left, -1));
+                        if (u == units_before && left == left_before) {
+                            break;  // a stack type that a mod made a torpedo: nothing shoots at it, for ever (#158)
+                        }
                         while (units[static_cast<std::size_t>(o)] == 0 && o <= 6) {
                             ++o;
                         }

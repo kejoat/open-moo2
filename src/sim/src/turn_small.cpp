@@ -35,7 +35,7 @@ Expected<TurnSmallRules, std::string> TurnSmallRules::from_rule_file(const RuleF
     OPENMOO2_TRY(scalar(f, "turn.crew_training_building", r.crew_training_building, 0, 48));
     OPENMOO2_TRY(row(f, "turn.crew_training_skills", r.crew_training_skills, 0, 53));
     OPENMOO2_TRY(row(f, "turn.discovery_cash", r.discovery_cash, 0, 10000));
-    OPENMOO2_TRY(row(f, "turn.discovery_marker", r.discovery_marker, 0, 200));
+    OPENMOO2_TRY(row(f, "turn.discovery_marker", r.discovery_marker, 50, 90));
     OPENMOO2_TRY(row(f, "turn.treaty_trade_pct", r.treaty_trade_pct, 0, 1000));
     OPENMOO2_TRY(row(f, "turn.treaty_research_pct", r.treaty_research_pct, 0, 1000));
     OPENMOO2_TRY(scalar(f, "turn.treaty_trade_famous_pct", r.treaty_trade_famous_pct, 0, 1000));
