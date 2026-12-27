@@ -690,7 +690,7 @@ void copy_empire(const Knows& k, const SaveFile& g, std::size_t e, ConstBytes in
         constexpr std::uint8_t kCount = 0x3F;
         const auto spies = static_cast<std::uint8_t>(sim::empire_u8(in, kPlayerSpiesOffset, k.me) & kCount);
         out[entry_at(field_at(rules, kPlayerSpiesOffset), in.size(), k.me)] =
-            spies_before_orders(k.journal, g.header.stardate_x10, e, k.me, spies);
+            spies_before_orders(k.journal, full_stardate(g), e, k.me, spies);
     }
     if (own || in[kPlayerCouncilVoteOffset] == k.me) {
         out[kPlayerCouncilVoteOffset] = in[kPlayerCouncilVoteOffset];
@@ -992,7 +992,7 @@ Expected<SaveFile, SaveError> copy_for(const SaveFile& game, sim::PlayerId perso
             return k.colonies[c] != Sight::nothing ||
                    (!game.colonies[c].used() && game.colonies[c].raw[kColonyReserved] == k.me);
         });
-    copy->header.rng_seed = luck_for_show(header.stardate_x10, person);
+    copy->header.rng_seed = luck_for_show(full_stardate(game), person);
     copy_tail(k, game, *copy);
     // The owners on the map, as they are made when he sits down.
     for (std::size_t s = 0; s < star_count && s < stars.size(); ++s) {
