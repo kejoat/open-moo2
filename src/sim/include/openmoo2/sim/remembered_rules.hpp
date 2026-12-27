@@ -4,7 +4,8 @@
 // The rules of the last new game as the settings file remembers them (#194, #1027, docs/design/rule-options.md): what
 // was chosen, not what it meant that day. A preset is kept as its word, so it takes in every repair that comes later.
 // An own choice is kept as its ids and, with a minus before them, the recommended ones it leaves out: what is in
-// neither came later. A save keeps the rules of its game in nearly the same way (#1030). Pure rules, no I/O.
+// neither came later. A save keeps the rules of its game in nearly the same way (#1030). A short list that the player
+// has written by hand says what differs from "Recommended" (#1491). Pure rules, no I/O.
 #include <cstddef>
 #include <span>
 #include <string>
@@ -19,6 +20,7 @@ struct RememberedRules {
     std::vector<std::string> enabled{};  // sorted ids that are switched on
     std::vector<std::string> newer{};    // own choice only: recommended ids it does not know yet, sorted
     std::size_t dropped = 0;             // entries that cannot be switched on any more
+    bool in_part = false;                // written by hand, not naming every rule: read as changes to "Recommended"
 
     bool operator==(const RememberedRules&) const = default;
 };
@@ -29,7 +31,10 @@ struct RememberedRules {
                                                        const std::vector<std::string>& enabled);
 
 // Reads such words back. Files from before #1027 hold every choice as a list of ids: a list that was a preset in some
-// version since #194 counts as that preset.
+// version since #194 counts as that preset. A preset's word beside ids is what they are changes to ("none, opt.x" =
+// that rule alone). A list without one that says nothing about most of the old quiet repairs, on or off, was not
+// written by the program, which names every recommended one: its changes are to "Recommended" (in_part). Only a list
+// of nothing but old quiet repairs stays complete: it may be "None" and a few ticks of a version before #1027.
 [[nodiscard]] RememberedRules read_remembered(std::span<const RuleOptionDef> registry, RuleMode mode,
                                               const std::vector<std::string>& remembered);
 

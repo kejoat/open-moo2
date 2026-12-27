@@ -134,6 +134,57 @@ std::optional<RulePreset> named_preset(RuleMode mode, const std::vector<std::str
     return old_preset(mode, remembered);
 }
 
+// Whether the program cannot have written this list as a complete choice: it names every recommended repair, on or
+// with a minus, and this one says nothing about more than half of the old quiet ones that there are (#1491). A list
+// from before #1027 had no minus: one of quiet repairs only is what "None" and a few ticks left, and stays.
+bool written_in_part(std::span<const RuleOptionDef> registry, const std::vector<std::string>& list) {
+    std::size_t quiet = 0;
+    std::size_t named = 0;
+    std::vector<std::string_view> old_quiet;
+    for (const OldStep& step : kOldSteps) {
+        each_id(step.classic, [&](std::string_view id) {
+            old_quiet.push_back(id);
+            if (find_rule_option(registry, id) != nullptr) {
+                ++quiet;
+                named += has(list, id) || has(list, kLeftOut + std::string{id}) ? 1U : 0U;
+            }
+        });
+    }
+    const bool other = std::ranges::any_of(list, [&](const std::string& entry) {
+        return std::ranges::find(old_quiet, std::string_view{entry}) == old_quiet.end();  // also one with a minus
+    });
+    return other && 2 * named < quiet;
+}
+
+// Takes the words of presets out of a list and says which stood there last.
+std::optional<RulePreset> take_preset_words(RuleMode mode, std::vector<std::string>& list) {
+    std::optional<RulePreset> out;
+    std::erase_if(list, [&](const std::string& entry) {
+        for (const RulePreset preset : {RulePreset::none, RulePreset::recommended, RulePreset::all}) {
+            if (entry == to_string(preset) && (preset != RulePreset::all || mode == RuleMode::classic)) {
+                out = preset;
+                return true;
+            }
+        }
+        return false;
+    });
+    return out;
+}
+
+// The switches of a preset, without those the list takes out with a minus and with those it adds.
+std::vector<std::string> changed_preset(std::span<const RuleOptionDef> registry, RuleMode mode, RulePreset base,
+                                        const std::vector<std::string>& changes) {
+    std::vector<std::string> out = preset_options(registry, mode, base);
+    for (const std::string& entry : changes) {
+        if (entry.starts_with(kLeftOut)) {
+            std::erase(out, entry.substr(1));
+        } else if (!has(out, entry)) {
+            out.push_back(entry);
+        }
+    }
+    return out;
+}
+
 // The ids of the table up to the newest one that `ids` has; empty when it has none. A list that does not say what it
 // leaves out knew at least these.
 std::vector<std::string> known_to_old_list(const std::vector<std::string>& ids) {
@@ -291,6 +342,20 @@ RememberedRules read_remembered(std::span<const RuleOptionDef> registry, RuleMod
     if (const auto preset = named_preset(mode, remembered)) {
         out.enabled = preset_options(registry, mode, *preset);
         OPENMOO2_LOG_DEBUG("sim", "remembered rules: preset {}, {} options on", to_string(*preset), out.enabled.size());
+        return out;
+    }
+    // Changes to a preset: with its word in the list, or written by hand and naming only a few rules.
+    std::vector<std::string> changes = remembered;
+    std::optional<RulePreset> base = take_preset_words(mode, changes);
+    if (!base && written_in_part(registry, changes)) {
+        base = RulePreset::recommended;
+        out.in_part = true;
+    }
+    if (base) {
+        out.enabled =
+            sanitize_rule_options(registry, mode, changed_preset(registry, mode, *base, changes), &out.dropped);
+        OPENMOO2_LOG_DEBUG("sim", "remembered rules: {} changes to preset {}, {} options on", changes.size(),
+                           to_string(*base), out.enabled.size());
         return out;
     }
     // An own choice. A list that knows none of the old ids does not tell when it was written: none of them is new then.
