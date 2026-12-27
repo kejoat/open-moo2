@@ -40,7 +40,8 @@ const std::vector<std::string>& switches() {
         "fix.ui.spy_points",         "fix.ui.serious_reports",     "fix.ui.scrap_message",
         "fix.ui.fleet_scroll_bar",   "fix.ui.relocate_unexplored", "fix.ui.race_traits_all",
         "fix.ui.message_to_colony",  "fix.ui.planets_both_ships",  "fix.ui.planet_numbers",
-        "fix.ui.hidden_ship_counts", "fix.ui.unseen_guard",        "fix.ui.star_and_planet_icons"};
+        "fix.ui.hidden_ship_counts", "fix.ui.unseen_guard",        "fix.ui.star_and_planet_icons",
+        "fix.ui.values_in_sentences"};
     return kIds;
 }
 
@@ -114,6 +115,7 @@ TEST_CASE("switches of screens: spies in points, serious reports, fleets, what t
           }},
          {"fix.ui.serious_reports", [](app::Session& g) { return app::summary_opens(g, *g.save); }},
          {"fix.ui.scrap_message", [](app::Session& g) { return app::fleets_hooks(g).fix_scrap_message; }},
+         {"fix.ui.values_in_sentences", [](app::Session& g) { return app::fleets_hooks(g).fix_values_in_sentences; }},
          {"fix.ui.fleet_scroll_bar", [](app::Session& g) { return app::fleets_hooks(g).fix_scroll_bar; }},
          {"fix.ui.relocate_unexplored", [](app::Session& g) { return app::fleets_hooks(g).fix_relocate_all; }},
          {"fix.ui.planet_numbers", [](app::Session& g) { return app::session_view_options(g).planet_numbers; }},

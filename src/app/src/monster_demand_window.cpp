@@ -15,12 +15,13 @@
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/monster_demand_screen.hpp"
 #include "shown_names.hpp"
+#include "translated_sentences.hpp"
 
 namespace openmoo2::app {
 namespace {
 
 // E strings: what the monster says (money, the leader's name, the star), and the notice for its own star.
-constexpr std::size_t kEDemand = 0x22B, kEChooseStar = 0x1D0, kENoMoney = 0x247, kESameStar = 0x240;
+constexpr std::size_t kEDemand = 0x22B, kEChooseStar = 0x1D0, kESameStar = 0x240;
 constexpr int kPlayerReserve = 0x32;
 
 }  // namespace
@@ -56,7 +57,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> monster_demand_screen(Session
     ui::MonsterDemandScreen::Model model;
     model.texts = {format_game_text(text(kEDemand), facts),
                    format_game_text(text(kEChooseStar), std::array<FormatArg, 1>{leader}),
-                   format_game_text(text(kENoMoney), facts)};
+                   no_money_answer(session, text, sim::kMonsterDemand, leader, game.stars[star].name)};
     model.same_star = text(kESameStar);
     model.can_pay = static_cast<std::int32_t>(q.tables->players.u32(q.human, kPlayerReserve)) >= sim::kMonsterDemand;
     model.star = star;
