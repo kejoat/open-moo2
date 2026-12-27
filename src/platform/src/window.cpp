@@ -222,6 +222,7 @@ struct Window::Impl {
     MonitorValues monitor{};
     MonitorState monitor_state = MonitorState::off;
     render::MonitorWatchdog watchdog{};
+    render::ReducedLook reduced{};  // the window's size when the look was too slow
     bool cheap = false;
     bool driver_reset = false;  // the next frame makes the textures anew
     int failing_uploads = 0;    // test runs: so many pictures still fail
@@ -235,8 +236,8 @@ struct Window::Impl {
                monitor_state != MonitorState::failed && monitor_state != MonitorState::too_slow;
     }
     [[nodiscard]] bool monitor_drawn() const noexcept { return monitor_wanted() && passes.ready(); }
-    // The time between two presents is the frame time the player sees.
-    void watch_frame_time() {
+    // The time between two presents is the frame time the player sees. `out`: the window's size in pixels.
+    void watch_frame_time(render::Size out) {
         const auto now = std::chrono::steady_clock::now();
         const auto us = std::chrono::duration_cast<std::chrono::microseconds>(now - last_present).count();
         last_present = now;
@@ -251,9 +252,11 @@ struct Window::Impl {
                     "platform", "old monitor look: frames take {} us on average, now without colour stripes and curve",
                     watchdog.last_mean_us());
                 watchdog.reset(true);
+                reduced.start(out);
                 break;
             case render::MonitorWatchdog::Action::switch_off:
                 monitor_state = MonitorState::too_slow;
+                reduced.start(out);
                 OPENMOO2_LOG_WARN("platform", "old monitor look: frames take {} us on average, switched off",
                                   watchdog.last_mean_us());
                 break;
@@ -438,7 +441,13 @@ void Window::set_monitor_look(const MonitorValues& values) {
         return;
     }
     impl_->monitor = values;
+    start_monitor_look();
+}
+
+void Window::start_monitor_look() {
+    const MonitorValues& values = impl_->monitor;
     impl_->cheap = false;
+    impl_->reduced.clear();
     impl_->watchdog.reset(false);
     impl_->last_present = std::chrono::steady_clock::now();
     if (!values.enabled()) {
@@ -458,6 +467,15 @@ void Window::set_monitor_look(const MonitorValues& values) {
     OPENMOO2_LOG_INFO(
         "platform", "old monitor look: scanlines {}, stripes {}, glow {}, corners {}, curve {} (renderer '{}')",
         values.scanlines, values.stripes, values.glow, values.corners, values.curve, impl_->renderer_name);
+}
+
+// Before a frame is drawn: the renderer may be made anew.
+void Window::try_look_again() {
+    const auto now = std::chrono::steady_clock::now().time_since_epoch();
+    if (impl_->reduced.smaller_now(output_size(), std::chrono::duration_cast<std::chrono::milliseconds>(now).count())) {
+        OPENMOO2_LOG_INFO("platform", "old monitor look: the window is smaller now, the whole look is tried again");
+        start_monitor_look();
+    }
 }
 
 bool Window::load_monitor_look() {
@@ -750,6 +768,7 @@ void Window::present(const render::Rgba32Image& picture, const render::Presentat
                            size.h, presentation.logical.w, presentation.logical.h);
         throw PlatformError("Window::present", "", "picture size does not match the presentation");
     }
+    try_look_again();
     show([&] { draw_frame(picture, presentation); });
 }
 
@@ -770,7 +789,7 @@ void Window::draw_frame(const render::Rgba32Image& picture, const render::Presen
                                  presentation.smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST)) {
         detail::warn_sdl_error("SDL_SetTextureScaleMode", presentation.smooth ? "linear" : "nearest");
     }
-    impl_->watch_frame_time();
+    impl_->watch_frame_time(output_size());
     // A curved picture is sampled between pixels: from the enlarged picture, so its pixels stay crisp.
     const bool monitor = impl_->monitor_drawn() && !presentation.dest.empty();
     const bool enlarged_first = presentation.sharp || (monitor && presentation.curve > 0);
@@ -841,8 +860,9 @@ void Window::finish_frame() {
 
 // Shows a film with the window's own pixels.
 void Window::present_film(const render::Rgba32Image* picture, render::Rect place, bool fresh) {
-    impl_->watch_frame_time();
+    try_look_again();
     const render::Size out = output_size();
+    impl_->watch_frame_time(out);
     if (picture == nullptr || place.empty() || out.w <= 0 || out.h <= 0) {
         show([this] {
             SDL_Renderer* renderer = impl_->renderer.get();
@@ -852,11 +872,25 @@ void Window::present_film(const render::Rgba32Image* picture, render::Rect place
         });
         return;
     }
-    show([&] { draw_film(*picture, place, out, fresh); });
+    show([&] { draw_film(*picture, place, out, fresh, nullptr); });
+}
+
+// A scene in true colours, bent and lined as the screens before and after it.
+void Window::present_scene(const render::Rgba32Image& picture, render::Rect place, bool fresh,
+                           const render::Presentation& on) {
+    if (place.empty() || on.dest.empty()) {
+        present_film(nullptr, {}, false);
+        return;
+    }
+    try_look_again();
+    const render::Size out = output_size();
+    impl_->watch_frame_time(out);
+    show([&] { draw_film(picture, place, out, fresh, &on); });
 }
 
 // A new texture takes the picture in any case, so a film goes on where it is.
-void Window::draw_film(const render::Rgba32Image& picture, render::Rect place, render::Size out, bool fresh) {
+void Window::draw_film(const render::Rgba32Image& picture, render::Rect place, render::Size out, bool fresh,
+                       const render::Presentation* on) {
     SDL_Renderer* renderer = impl_->renderer.get();
     const render::Size size = picture.size;
     if (!impl_->film || impl_->film_size != size) {
@@ -875,8 +909,15 @@ void Window::draw_film(const render::Rgba32Image& picture, render::Rect place, r
     if (fresh) {
         upload(impl_->film.get(), picture, "film");
     }
+    // The old monitor is the whole window for a film, the screen's own place for a scene.
+    render::Presentation tube = on != nullptr ? *on : layout({.mode = render::AspectMode::wide, .fill = true});
+    if (on == nullptr) {
+        tube.dest = {0, 0, out.w, out.h};
+    }
+    const render::Rect inside{place.x - tube.dest.x, place.y - tube.dest.y, place.w, place.h};
     // Without the old monitor the film goes straight to its place.
-    SDL_Texture* whole = impl_->monitor_drawn() ? film_in_window(place, out) : nullptr;
+    SDL_Texture* whole =
+        impl_->monitor_drawn() ? film_on_monitor(inside, {tube.dest.w, tube.dest.h}, on != nullptr) : nullptr;
     if (whole == nullptr) {
         const SDL_FRect dest{static_cast<float>(place.x), static_cast<float>(place.y), static_cast<float>(place.w),
                              static_cast<float>(place.h)};
@@ -887,33 +928,33 @@ void Window::draw_film(const render::Rgba32Image& picture, render::Rect place, r
                                     std::format("film at {},{} {}x{}", place.x, place.y, place.w, place.h));
         }
     } else {
-        render::Presentation tube = layout({.mode = render::AspectMode::wide, .fill = true});
-        tube.dest = {0, 0, out.w, out.h};
         draw_picture(whole, tube);
     }
     finish_frame();
 }
 
-// The film at its place in a picture of the window's size; null when the renderer cannot do it.
-SDL_Texture* Window::film_in_window(render::Rect place, render::Size out) {
+// The film at its place in a picture of the monitor's size; null when the renderer cannot do it. The screen a scene
+// stands for is a little larger than the window, and the curve brings some of the rest into sight: the scene goes on.
+SDL_Texture* Window::film_on_monitor(render::Rect place, render::Size monitor, bool to_edge) {
     SDL_Renderer* renderer = impl_->renderer.get();
-    if (!impl_->film_window || impl_->film_window_size != out) {
+    if (!impl_->film_window || impl_->film_window_size != monitor) {
         impl_->film_window.reset(
-            SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, out.w, out.h));
+            SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, monitor.w, monitor.h));
         if (!impl_->film_window) {
-            detail::warn_sdl_error("SDL_CreateTexture", std::format("film window {}x{}", out.w, out.h));
+            detail::warn_sdl_error("SDL_CreateTexture", std::format("film window {}x{}", monitor.w, monitor.h));
             return nullptr;
         }
-        impl_->film_window_size = out;
+        impl_->film_window_size = monitor;
         SDL_SetTextureScaleMode(impl_->film_window.get(), SDL_SCALEMODE_LINEAR);
     }
     const SDL_FRect dest{static_cast<float>(place.x), static_cast<float>(place.y), static_cast<float>(place.w),
                          static_cast<float>(place.h)};
     const bool ok = SDL_SetRenderTarget(renderer, impl_->film_window.get()) &&
                     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255) && SDL_RenderClear(renderer) &&
+                    (!to_edge || SDL_RenderTexture(renderer, impl_->film.get(), nullptr, nullptr)) &&
                     SDL_RenderTexture(renderer, impl_->film.get(), nullptr, &dest);
     if (!ok) {
-        detail::warn_sdl_error("SDL_SetRenderTarget", std::format("film window {}x{}", out.w, out.h));
+        detail::warn_sdl_error("SDL_SetRenderTarget", std::format("film window {}x{}", monitor.w, monitor.h));
     }
     SDL_SetRenderTarget(renderer, nullptr);
     return ok ? impl_->film_window.get() : nullptr;

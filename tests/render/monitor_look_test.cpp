@@ -85,6 +85,37 @@ TEST_CASE("small windows lose the scanlines and stripes, slow cards the stripes 
     CHECK(render::glow_geometry(1080, true) == render::GlowGeometry{16, 2});
 }
 
+TEST_CASE("a look reduced for a slow card is tried again in a smaller window that stands still", "[render][monitor]") {
+    constexpr render::Size kFull{3840, 2160}, kSmall{1280, 720};
+    render::ReducedLook look;
+    CHECK_FALSE(look.smaller_now(kSmall, 0));  // nothing is reduced
+    CHECK_FALSE(look.smaller_now(kSmall, 5000));
+    look.start(kFull);
+    for (std::int64_t ms = 0; ms < 5000; ms += 100) {
+        REQUIRE_FALSE(look.smaller_now(kFull, ms));  // the same size
+    }
+    for (std::int64_t ms = 0; ms < 5000; ms += 100) {
+        REQUIRE_FALSE(look.smaller_now({5120, 2160}, ms));  // larger
+    }
+    for (std::int64_t ms = 5000; ms < 9000; ms += 100) {
+        REQUIRE_FALSE(look.smaller_now({3600, 2100}, ms));  // hardly smaller
+    }
+    std::int32_t width = 2000;
+    for (std::int64_t ms = 9000; ms < 14'000; ms += 100) {
+        REQUIRE_FALSE(look.smaller_now({--width, 900}, ms));  // its edge is dragged
+    }
+    CHECK_FALSE(look.smaller_now({}, 14'000));  // minimised
+    CHECK_FALSE(look.smaller_now(kSmall, 14'100));
+    CHECK_FALSE(look.smaller_now(kSmall, 15'000));
+    CHECK(look.smaller_now(kSmall, 15'100));
+    look.clear();
+    CHECK_FALSE(look.smaller_now(kSmall, 20'000));
+    // Too slow there as well: only an even smaller window is another try.
+    look.start(kSmall);
+    CHECK_FALSE(look.smaller_now(kSmall, 21'000));
+    CHECK_FALSE(look.smaller_now(kSmall, 25'000));
+}
+
 TEST_CASE("slow frames ask for the cheap form first, then for no effect", "[render][monitor]") {
     render::MonitorWatchdog watch(40'000, 4, 2);
     using Action = render::MonitorWatchdog::Action;

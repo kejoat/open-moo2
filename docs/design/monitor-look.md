@@ -33,9 +33,14 @@ switched on; with the look off the picture is drawn as before.
   canvas. The corners outside the curved picture are black and count as outside.
 - A film that fills the window ([`videos.md`](videos.md) section 5b) gets the look over the whole window, as if the
   window were the monitor: the lines of a 480 row screen, one curve, black bars included.
+- A painted scene of the player's own ([`own-pictures.md`](own-pictures.md)) gets it over the place of the picture, as the
+  screens before and after it (`Window::present_scene`): bars stay outside, and a click hits what is seen (#1551).
 - No graphics card that can do it, or a shader that does not load: plain picture, a warning in the log and a sentence
   on the settings page. Drawing fails: the same. Frames slower than 45 ms on average (a television with 24 pictures a second needs 41.7) over 90 frames: first without
-  colour stripes and curve, then off.
+  colour stripes and curve, then off. It starts again in full with another value of the look, and once the window has
+  kept a size with at most three quarters of the pixels for a second (`render::ReducedLook`, #1553).
+- `--monitor-look` counts until the player changes the look on the settings page, whatever it is changed to (#1555);
+  Cancel makes it count again.
 - Linux needs Vulkan (`sdl3[vulkan]` in `vcpkg.json`; SDL loads the driver at run time).
 
 ## The compiled shaders
@@ -49,5 +54,6 @@ tools**, which this repository does not have: that is an owner decision.
 
 `tests/render/monitor_look_test.cpp` (mouse mapping at several window sizes, limits, watchdog),
 `tests/platform/monitor_look_test.cpp` (real graphics card, window never shown; skipped where there is none), the
-settings tests. Pictures of the running program: `openmoo2 --headless --data DIR --load SAVE --monitor-look strong
+settings tests, `tests/platform/picture_settings_test.cpp` (every pair of widescreen, picture size, resolution and look:
+a click lands on the dot one sees; with a look only by hand, `"[monitor]"`). Pictures of the running program: `openmoo2 --headless --data DIR --load SAVE --monitor-look strong
 --window 1920x1440 --window-shot 5 out.png`. Cost per picture: `openmoo2_tests "[monitor-bench]"`.
