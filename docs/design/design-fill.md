@@ -59,6 +59,10 @@ A new game starts with a scout and four warships, one per hull class, all from t
    best choice of weapons, whatever the difficulty of the game. It shares the hull out among special systems, missiles, beams and bombs.
 4. **Legal:** the routine may take arcs, shots and modifications the design screen does not offer; they are replaced by offered ones.
    What does not fit goes out; what space is left gets more of the ship's own weapons, one of each in turn, 99 of one stack at most.
+   **A weapon against ships (#1607):** bombs work against planets only, so every filled warship and scout keeps at least one other weapon when one fits.
+   A weapon that its modifications make too large is tried without them; still none, the one the drafts wanted or else the best of the box goes in
+   (a missile with its smallest rack if need be), and the other weapons come back as far as they fit. **FILL** of a single ship and the computer
+   players' own designs are not concerned.
 5. **Check:** every ship passes the check of the player's own BUILD (`sim::check_design`: known technology, space, exclusions, name)
    as if its slot were empty. A draft that fails is thrown away, the next one is tried (8 at most).
 

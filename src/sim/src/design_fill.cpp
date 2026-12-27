@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/sim/design_editor.hpp"
@@ -126,6 +127,42 @@ void make_legal(const DesignRules& rules, const DesignState& state, const ShipDe
     }
 }
 
+// Whether a weapon can be fired at ships: beams, missiles, torpedoes, fighters and the special weapons that do damage.
+// Bombs work against planets only.
+bool at_ships(const DesignRules& rules, int weapon) {
+    constexpr int kKindFighter = 4, kTopDamage = 5;
+    if (weapon <= 0 || weapon >= kDesignWeapons) {
+        return false;
+    }
+    const auto& row = rules.weapon[static_cast<std::size_t>(weapon)];
+    return row[1] != kKindBomb && (row[1] <= kKindTorpedo || row[1] == kKindFighter || row[kTopDamage] > 0);
+}
+
+// The place of a missile's ammunition in the rack list.
+int rack_of(int ammo) {
+    const auto at = std::ranges::find(kDesignRacks, ammo);
+    return at == kDesignRacks.end() ? 1 : static_cast<int>(at - kDesignRacks.begin());
+}
+
+// The weapon of a stack as the box would store it, without its modifications.
+DesignWeaponChoice plain_of(const DesignWeaponSpec& w) {
+    return {.weapon = w.weapon, .arc = w.arc, .rack = rack_of(w.ammo), .mods = 0};
+}
+
+bool overfull(const DesignEditor& ship) {
+    const ShipDesignView v = ship.view();
+    return !v.can_build || v.space_used > v.hull_space;
+}
+
+bool fires_at_ships(const DesignEditor& ship) {
+    for (int j = 0; j < kSlots; ++j) {
+        if (at_ships(ship.design_rules(), ship.weapon_at(j))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Uses the hull up: weapons out while it is too full, then one more of each weapon in turn while one fits.
 void use_space(DesignEditor& ship) {
     for (int j = kSlots - 1; j >= 0; --j) {
@@ -138,6 +175,69 @@ void use_space(DesignEditor& ship) {
         for (int j = 0; j < kSlots; ++j) {
             more = (ship.weapon_at(j) != 0 && ship.add_weapon(j)) || more;
         }
+    }
+}
+
+// A weapon whose modifications make it too large for the hull is tried without them before the ship is lost, or the
+// weapon with it: the routine counts at least one of a weapon, whether it fits or not (#1607).
+void plain_if_too_large(DesignEditor& ship) {
+    const DesignSpec spec = ship.spec();
+    for (int j = 0; j < kSlots && overfull(ship); ++j) {
+        const DesignWeaponSpec& w = spec.weapons[static_cast<std::size_t>(j)];
+        if (w.mods != 0 && at_ships(ship.design_rules(), w.weapon)) {
+            ship.store_weapon(j, plain_of(w));
+            use_space(ship);
+        }
+    }
+}
+
+// A filled ship keeps a weapon that can be fired at ships when one fits (#1607): those the drafts wanted first, without
+// modifications, then the best of the weapon box. The other weapons make room and come back as far as they fit.
+void keep_ship_weapon(DesignEditor& ship, const std::vector<DesignWeaponSpec>& wanted) {
+    if (fires_at_ships(ship) && !overfull(ship)) {
+        return;
+    }
+    DesignEditor bare = ship;
+    const DesignSpec had = ship.spec();
+    for (int k = 0; k < kSlots && bare.weapon_at(0) != 0; ++k) {
+        bare.store_weapon(0, {});
+    }
+    std::vector<DesignWeaponChoice> choices;
+    std::ranges::transform(wanted, std::back_inserter(choices), plain_of);
+    for (const DesignWeaponOption& o :
+         bare.weapon_options(0, {.beams = true, .missiles = true, .bombs = false, .specials = false})) {
+        if (o.weapon > 0 && o.fits) {
+            choices.push_back(bare.weapon_choice(0, o.weapon));
+        }
+    }
+    for (DesignWeaponChoice choice : choices) {
+        DesignEditor trial = bare;
+        trial.store_weapon(0, choice);
+        if (overfull(trial)) {  // a missile may fit with its smallest rack only
+            choice.rack = 0;
+            trial = bare;
+            trial.store_weapon(0, choice);
+        }
+        if (trial.weapon_at(0) != choice.weapon || overfull(trial)) {
+            continue;
+        }
+        for (const DesignWeaponSpec& w : had.weapons) {
+            if (w.weapon == 0 || w.weapon == choice.weapon) {
+                continue;
+            }
+            const int slot = trial.slot_for_weapon_row(kSlots - 1);
+            if (trial.weapon_at(slot) != 0) {
+                break;
+            }
+            DesignEditor with = trial;
+            with.store_weapon(slot, {.weapon = w.weapon, .arc = w.arc, .rack = rack_of(w.ammo), .mods = w.mods});
+            if (with.weapon_at(slot) == w.weapon && !overfull(with)) {
+                trial = std::move(with);
+            }
+        }
+        use_space(trial);
+        ship = std::move(trial);
+        return;
     }
 }
 
@@ -171,12 +271,20 @@ std::optional<DesignSpec> design_ship(const DesignRules& rules, const CombatRule
                                       int player, int slot, const Wish& wish) {
     const DesignState blank = with_draft_slot(rules, own, player);
     std::string why;
+    std::vector<DesignWeaponSpec> wanted;  // the weapons against ships that the drafts so far had
     for (int n = 0; n < kDrafts; ++n) {
         DesignEditor ship = draft_ship(rules, combat, blank, player, wish, n);
         if (!wish.scout) {
             ship.set_hull(wish.hull);  // the default name of the design screen
         }
+        for (const DesignWeaponSpec& w : ship.spec().weapons) {
+            if (at_ships(rules, w.weapon)) {
+                wanted.push_back(w);
+            }
+        }
         use_space(ship);
+        plain_if_too_large(ship);
+        keep_ship_weapon(ship, wanted);
         DesignSpec spec = ship.spec();
         if (spec.name.empty()) {
             spec.name = std::format("Design {}", slot + 1);  // the player's data has no name for it
@@ -202,12 +310,6 @@ bool holds(const DesignRules& rules, const DesignState& state, int player, int s
         }
     }
     return true;
-}
-
-// The place of a missile's ammunition in the rack list.
-int rack_of(int ammo) {
-    const auto at = std::ranges::find(kDesignRacks, ammo);
-    return at == kDesignRacks.end() ? 1 : static_cast<int>(at - kDesignRacks.begin());
 }
 
 // The filling of one ship: the parts are tried on a copy, so what the player chose never moves.
