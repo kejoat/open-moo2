@@ -621,6 +621,62 @@ TEST_CASE("campaign start: ACCEPT in the window of the rules always leads on (ne
     CHECK(p.top() == "race-select");
 }
 
+TEST_CASE(
+    "campaign start: a preset of the player's own is kept only when the rules are taken (#1687, needs MOO2_LBX_DIR)",
+    "[app][campaign][data][rules]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Program p{dir};
+    int written = 0;
+    p.session.remember_own_rules = [&written](const OwnRuleSets&) { ++written; };
+    Changes more = all_open();
+    more.emplace_back(R"("open": "ask" })", R"("options": ["opt.galaxy.half_more_stars"], "open": "ask" })");
+    REQUIRE(p.start_with("one-map", more).empty());
+    REQUIRE(p.top() == "new-game-options");
+    // Thirteen empires in a small galaxy: only with more stars.
+    const auto settings = [&] { return p.screen<ui::NewGameOptionsScreen>().state().settings; };
+    for (int n = 0; n < 9 && settings().galaxy_size != 0; ++n) {
+        p.click_option(sim::OptionKind::galaxy_size);
+    }
+    for (int n = 0; n < 20 && settings().players != 13; ++n) {
+        p.click_option(sim::OptionKind::players);
+    }
+    REQUIRE(settings().galaxy_size == 0);
+    REQUIRE(settings().players == 13);
+    p.click(kAcceptOptions);
+    REQUIRE(p.top() == "rules");
+    const auto rest = [&p] {
+        for (int n = 0; n < 60; ++n) {
+            p.stack.tick();
+        }
+    };
+    rest();
+    const render::Rect place = ui::rules_place_rect(0);
+    p.click({place.x + place.w / 2, place.y + place.h / 2});
+    REQUIRE(p.screen<ui::RulesScreen>().own_place(0));
+    p.press(ui::Key::character, 'g');
+    REQUIRE(p.top() == "galaxy-settings");
+    p.press(ui::Key::character, 'o');
+    p.press(ui::Key::enter);
+    REQUIRE(p.top() == "help-box");  // not enough room
+    p.press(ui::Key::escape);
+    REQUIRE(p.top() == "galaxy-settings");
+    CHECK(written == 0);
+    CHECK(p.session.own_rules == OwnRuleSets{});
+    // Taken: with the stars again.
+    p.press(ui::Key::character, 'r');
+    REQUIRE(p.top() == "rules");
+    rest();
+    p.click({place.x + place.w / 2, place.y + place.h / 2});
+    p.press(ui::Key::enter);
+    CHECK(p.top() == "race-select");
+    CHECK(written == 1);
+    CHECK(p.session.own_rules.places[0]);
+    CHECK_FALSE(p.session.own_rules.custom);  // the campaign's rules are no choice of the player's
+}
+
 TEST_CASE("campaign start: --campaign-choices answers one start only (needs MOO2_LBX_DIR)", "[app][campaign][data]") {
     const std::string dir = data_folder();
     if (dir.empty()) {

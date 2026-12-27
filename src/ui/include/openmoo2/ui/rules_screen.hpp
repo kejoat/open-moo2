@@ -117,18 +117,27 @@ struct RulesWindowParts {
     Bilingual why_reading_{};
     std::shared_ptr<sim::EmpireRoom> room_{};  // a new game of the Remake only
     std::uint8_t size_ = 0;
-    std::optional<OwnSet> custom_{};  // the last own choice (#1686)
+    std::optional<OwnSet> custom_{};         // the last own choice (#1686)
+    std::optional<OwnSet> custom_opened_{};  // what it is while neither the settings nor the player say another
     std::array<std::optional<OwnSet>, kOwnRulePlaces> places_{};
-    OwnRuleSets own_before_{};  // the words when the window opened
+    // What this window has changed itself; everything else follows the settings (F10 opens them over this window).
+    bool custom_made_ = false;
+    std::array<bool, kOwnRulePlaces> place_changed_{};
+    std::function<const OwnRuleSets*()> own_now_{};  // the settings' ones as they are now
+    OwnRuleSets own_known_{};                        // as they were at the last look
     bool keeps_custom_ = false;
     std::function<void(const OwnRuleSets&)> keep_own_{};
 
     // The player has switched something: from now on "Custom" is this.
     void own_choice_changed();
-    // Back from the Galaxy window, with everything that is on now.
+    // Something was changed in the Galaxy window: everything that is on now.
     void galaxy_chosen(const std::vector<std::string>& enabled);
-    // ACCEPT of either window.
+    // ACCEPT of either window. The player's own sets are kept when it was taken: a box or a question is no yes yet.
     Transition accepted();
+    void keep_own_sets();
+    void look_at_own_sets();
+    [[nodiscard]] std::optional<OwnSet> read_own(const std::optional<std::vector<std::string>>& words) const;
+    [[nodiscard]] bool is_own_choice(const std::vector<std::string>& enabled) const;  // no preset
 };
 
 // The rules window before a new game: presets, bug fixes and rule changes.
@@ -178,9 +187,11 @@ public:
     // Remake (#1687): a click on a place stores what is set now, or takes what it holds; empty_place() empties it.
     void use_place(std::size_t place);
     void empty_place(std::size_t place);
-    // Remake: the player's own selections as the settings have them. ACCEPT gives them to `keep` when they are others
-    // now. `keeps_custom` = "Custom" of this window is remembered, too (not that of a running game or a campaign).
-    void offer_own_sets(const OwnRuleSets& sets, bool keeps_custom, std::function<void(const OwnRuleSets&)> keep);
+    // Remake: `now` gives the player's own selections as the settings have them at any moment. ACCEPT gives them to
+    // `keep` with what this window has changed. `keeps_custom` = "Custom" of this window is remembered, too (not that
+    // of a running game or a campaign).
+    void offer_own_sets(std::function<const OwnRuleSets*()> now, bool keeps_custom,
+                        std::function<void(const OwnRuleSets&)> keep);
     [[nodiscard]] const std::optional<OwnSet>& custom() const noexcept { return custom_; }
     [[nodiscard]] const std::optional<OwnSet>& own_place(std::size_t place) const { return places_.at(place); }
     // What is lit at the left: exactly what is set now.

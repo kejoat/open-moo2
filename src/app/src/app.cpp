@@ -5109,7 +5109,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
     };
     session.remember_own_rules = [&](const OwnRuleSets& sets) {
-        stored.own_rules = comfort.own_rules = session.own_rules = sets;
+        note_own_rules(session, stored, comfort, sets);
         store_settings();
     };
     session.remember_build_lists = [&](const std::vector<BuildList>& lists) {

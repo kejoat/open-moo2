@@ -68,5 +68,7 @@ private:
 void note_options(ComfortSettings& stored, ComfortSettings& comfort, const GameOptions& values);
 void note_rules(Session& session, ComfortSettings& stored, ComfortSettings& comfort, bool classic,
                 const std::vector<std::string>& ids);
+// The same for the player's own sets of the Rules window (Session::remember_own_rules).
+void note_own_rules(Session& session, ComfortSettings& stored, ComfortSettings& comfort, const OwnRuleSets& sets);
 
 }  // namespace openmoo2::app

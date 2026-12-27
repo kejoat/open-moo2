@@ -571,7 +571,7 @@ ui::Transition open_new_game_rules(const Options& options, Session& session, con
     window->offer_galaxy_settings(empires, accepted.galaxy_size);  // Remake only (#169)
     window->follow_language([&session] { return session.language; });
     window->follow_dimensions(dimensions_of(session));
-    window->offer_own_sets(session.own_rules, true, keep_own_rules(session));
+    window->offer_own_sets([&session] { return &session.own_rules; }, true, keep_own_rules(session));
     return ui::Transition::push(std::move(window));
 }
 
@@ -995,7 +995,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_import_rules_screen(Sess
             return store_import_rules(session, chosen) ? ui::Transition::pop() : ui::Transition::stay();
         },
         session.language);
-    window->offer_own_sets(session.own_rules, false, keep_own_rules(session));
+    window->offer_own_sets([&session] { return &session.own_rules; }, false, keep_own_rules(session));
     return std::unique_ptr<ui::Screen>{std::move(window)};
 }
 

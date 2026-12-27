@@ -947,7 +947,7 @@ void add_other_keys(std::vector<Key>& t) {
     t.push_back(rules_key("last_rules_remake", "Remake", &ComfortSettings::last_rules_remake));
     t.push_back(own_rules_key("custom_rules",
                               "Your last own choice in the rules window of the Remake; \"Custom\" brings it back after "
-                              "another preset was picked.",
+                              "another preset was picked. \"none\" = you have made no choice of your own yet.",
                               [](OwnRuleSets& s) -> auto& { return s.custom; }));
     for (std::size_t n = 0; n < kOwnRulePlaces; ++n) {
         t.push_back(own_rules_key(
