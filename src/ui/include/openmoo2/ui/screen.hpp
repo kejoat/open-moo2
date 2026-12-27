@@ -285,6 +285,7 @@ public:
     // By the screen stack: the picture fades out. As in the original it stands still then, whatever the click that
     // ended the screen has changed (docs/re/new-game.md "Fades between screens").
     void set_fading_out(bool on) noexcept { fading_out_ = on; }
+    [[nodiscard]] bool fading_out() const noexcept { return fading_out_; }
     // By the screen stack: what is right above this screen.
     void set_box_above(const Screen* above) {
         covered_ = above != nullptr;
@@ -433,8 +434,6 @@ protected:
     void share_canvas(Screen& inner) const { inner.set_canvas(wide() ? canvas_ : whole_, boxes_, chosen_); }
 
     [[nodiscard]] const std::optional<LiveBox>& box_above() const noexcept { return box_above_; }
-
-    [[nodiscard]] bool fading_out() const noexcept { return fading_out_; }
 
     // True while another screen lies on this one.
     [[nodiscard]] bool covered() const noexcept { return covered_; }
