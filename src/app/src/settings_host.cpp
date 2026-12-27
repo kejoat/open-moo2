@@ -548,7 +548,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
             running->set_newer(session.sidecar->newer_options);
             rules_seen(session);  // the window shows them this once; the next save knows that he has seen them
         }
-        running->offer_own_sets(session.own_rules, false, std::move(kept_own));
+        running->offer_own_sets([&session] { return &session.own_rules; }, false, std::move(kept_own));
         running->show_page(page);
         return std::unique_ptr<ui::Screen>{std::move(running)};
     }
@@ -577,7 +577,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_rules_of_settings(
         window->follow_dimensions(dimensions_of(session));
         window->set_newer(remembered_choice(session, sim::RuleMode::remake).newer);
     }
-    window->offer_own_sets(session.own_rules, !session.in_game, std::move(kept_own));
+    window->offer_own_sets([&session] { return &session.own_rules; }, !session.in_game, std::move(kept_own));
     window->show_page(page);
     if (galaxy) {
         if (auto first = window->as_galaxy()) {

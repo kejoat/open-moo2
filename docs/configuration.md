@@ -508,7 +508,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 #last_rules_classic = recommended
 
 ## Your last own choice in the rules window of the Remake; "Custom" brings it back after another preset was
-## picked.
+## picked. "none" = you have made no choice of your own yet.
 ## Values: empty = none, else as last_rules_remake. Default: empty. Example: custom_rules =
 ## -fix.ui.panel_place, recommended
 #custom_rules =
