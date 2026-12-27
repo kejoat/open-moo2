@@ -184,7 +184,7 @@ building finished in the same turn (*verified (oracle)*, #927, 2026-12-24: 9 of 
 
 ## Food shipping (per empire)
 
-capacity = freighters (+0x36) - 5 x (+0x40). For every colony of the empire (no blackout): d = food - food upkeep;
+capacity = freighters (+0x36) - 5 x (+0x40). For every active colony of the empire (+0x06 clear, no blackout): d = food - food upkeep;
 d < 0: +0xF3 = 0, and unless blockaded it is a needy colony (need += -d); d ≥ 0: +0xF3 = -d and unless blockaded
 surplus += d. Player +0xB0 = surplus - need. If surplus ≥ need and capacity ≥ need: every needy colony gets exactly
 its deficit (+0xF3 = upkeep - food), +0x3E = need, +0x38 = capacity - need. Otherwise four rounds, each walking the

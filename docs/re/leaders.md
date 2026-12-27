@@ -172,7 +172,7 @@ pairs (plain / improved). **Role** is what the consumers do (section number of t
 | 8, 9 | colony 0x01, 0x02 | 100, 150 | 2, 4 | pollution: -10 % / -15 % per (level + 1) of the colony's pollution ([`economy.md`](economy.md)) |
 | 12, 13 | colony 0x04, 0x08 | 100, 150 | 3, 6 | food production +(level + 1) x 2 / x 3 per farmer group |
 | 16, 17 | colony 0x10, 0x20 | 100, 150 | 3, 6 | trade / tax income: +(level + 1) x 10 % / x 15 % of the colony's tax base |
-| 22, 23 | colony 0x40, 0x80 | 10, 15 | 1, 2 | ship crew training: the best value per empire (0x14915) raises the crew experience of the empire's ships each turn by the skill value (step 27, at most 500 in all, [`turn-sequence.md`](turn-sequence.md) 8, *verified* on turn pairs). It counts from every colony leader in the empire's service who is not on his way, also one without a post |
+| 22, 23 | colony 0x40, 0x80 | 10, 15 | 1, 2 | ship crew training: the best value per empire (0x14915) raises the crew experience of the empire's ships each turn by the skill value (step 27, at most 500 in all, [`turn-sequence.md`](turn-sequence.md) 8, *verified* on turn pairs). It counts from every colony leader whose record names the empire with status 0 or above and timer 0: not one on his way, but also one without a post and one whose offer (status 4) has run down to 0 |
 | 24, 25 | colony 0x100, 0x200 | 100, 150 | 3, 6 | industry: +(level + 1) x 2 / x 3 per worker group |
 | 26, 27 | colony 0x400, 0x800 | 100, 150 | 2, 4 | population growth: +(level + 1) x 10 % / x 15 % |
 | 38, 39 | colony 0x1000, 0x2000 | 100, 150 | 3, 6 | research: +(level + 1) x 2 / x 3 per scientist group |
