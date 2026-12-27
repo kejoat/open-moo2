@@ -6,7 +6,7 @@ What a person without a command line sees: [`../installation.md`](../installatio
 
 | Where | What |
 |---|---|
-| `content/first_start.*` | `portable_root()` (portable mode), `data_state()` (usable / unfinished / none), `discover_drives()` (discs in drives; Linux: mounts below `/media`, `/run/media`; macOS `/Volumes`), `check_source()` (one source, read-only: a disc image goes through the importer's scratch folder, then `detect()`; never throws, the error ends up in the result), `missing_files()` |
+| `content/first_start.*` | `portable_root()` (portable mode), `data_state()` (usable / unfinished / incomplete / none), `needed_files_missing()`, `discover_drives()` (discs in drives; Linux: mounts below `/media`, `/run/media`; macOS `/Volumes`), `check_source()` (one source, read-only: a disc image goes through the importer's scratch folder, then `detect()`; never throws, the error ends up in the result), `missing_files()` |
 | `app/import_flow.*` | `ImportFlow`: the list of copies (found by itself or added), the selected main source, the import itself. One worker thread does everything slow (hashing, extracting an image, copying); the screen takes a `snapshot()` every tick. Cancel = an exception from the importer's progress callback (code `cancelled`). Other ready copies are passed as text sources |
 | `app/import_texts.*` | all words, English and German: labels, the plain sentences about a copy (`describe_entry`), notices, progress, result, failure. No game text; edition labels and file names come from the edition table |
 | `app/import_screen.*` | `ImportScreen` (a `ui::Screen`): drawing, mouse and keys; knows nothing about SDL; dialogs and "start" come in through `ImportScreenHost` |
@@ -65,6 +65,15 @@ picture and rules, and before the import there is none; the Classic flag only de
   `ImportFlow` marks it as repairable when other entries of the list hold a good, known file for every damaged one
   (`EntryRepair`); the importer then takes those files (`ImportResult::damaged_replaced`) and refuses with
   `damaged-files` otherwise. See `docs/tools/import.md`.
+- **Needed files** (#1442): a copy that lacks a file nobody can play without is refused like a damaged one (`DamagedFile` with the code `missing`, sentence `needed-files-missing`), and a second
+  source that has it supplies it. The list, `content::needed_files()`, was found on 2026-12-26/27 with the English 1.31 data by leaving out each of the 373 archives and starting the program: main menu, a new game to
+  its map and first turn, a saved game with its lists, colony, build screen, race relations, research, GAME menu and two turns, the ship design, an audience, a battle by hand and a turn with one. 68 files stop one of
+  these. The pictures of the research advisor exist once for each of the 13 races; one was tried, all 13 are in the list, and `COUNCIL` was only read in the code: 81 files. `needed_files_missing()` knows the
+  versions before 1.3 and the languages: the German files were tried with the German data (there the English texts are not needed), the French, Spanish and Italian ones are the same files of their languages and were not tried.
+  Three files (`INFO`, `APP_PICS`, `BILLTEX2`) only close the information screen, and without the others a picture, a sound or a film is missing: such a copy is
+  imported as before and says what is missing. A file counts only when the edition has it.
+- **Imported, but a needed file is gone** (or an older program imported such a copy): `DataState::incomplete` opens the import screen for a person, and its sentence names the files. Where that screen never opens by itself (a named data
+  folder, scripts), a screen in the program's own letters stands in place of the main menu (`no-menu`); the test picture is left for a start without any data.
 - **Language of the importer's own sentences**: `ImportError` and the notes carry a `key` and the `args` next to the
   English text (`content::Message`); `content/message_text.*` turns them into German (`localized_text`), the screen asks
   for that. A key it does not know gives the English text. English stays the text the tool prints.

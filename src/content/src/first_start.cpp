@@ -39,6 +39,12 @@ fs::path portable_root() {
     return portable_root(executable_dir());
 }
 
+std::vector<std::string> needed_files_missing(const DataFiles& files) {
+    return files.error().empty()
+               ? needed_files_missing([&files](std::string_view name) { return files.file_path(name).has_value(); })
+               : std::vector<std::string>{};
+}
+
 DataState data_state(const fs::path& dir, bool require_manifest) {
     const DataFiles files(dir);
     if (!files.error().empty()) {
@@ -49,7 +55,9 @@ DataState data_state(const fs::path& dir, bool require_manifest) {
     // settings file names.
     const bool stopped = fs::exists(dir / kUnfinishedName, ec);
     if (!stopped && (!require_manifest || fs::is_regular_file(dir / kManifestName, ec))) {
-        return DataState::usable;
+        // A folder that lacks most of them is something else: the start says what it lacks instead of a menu.
+        const std::size_t missing = needed_files_missing(files).size();
+        return missing == 0 || missing * 2 > needed_files().size() ? DataState::usable : DataState::incomplete;
     }
     OPENMOO2_LOG_DEBUG("content", "{}: no manifest or the mark of a stopped import: unfinished", log::path_str(dir));
     return DataState::unfinished;

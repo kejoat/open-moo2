@@ -136,6 +136,30 @@ std::string file_list(const std::vector<std::string>& names, std::size_t most, L
 
 }  // namespace
 
+std::string needed_files_text(const std::vector<std::string>& missing, Language l, bool here) {
+    const std::string names = file_list(missing, 3, l);
+    if (here) {
+        return de(l) ? std::format(
+                           "In deinem importierten Spiel fehlen Dateien, ohne die es nicht läuft: {}. "
+                           "Importiere es noch einmal aus einer Kopie, die sie hat. Deine Spielstände bleiben.",
+                           names)
+                     : std::format(
+                           "Files are missing in your imported game, and it does not run without them: {}. "
+                           "Import it once more from a copy that has them. Your saved games stay.",
+                           names);
+    }
+    return de(l) ? std::format(
+                       "Das Spiel kann nicht starten. Im Ordner mit den Spieldaten fehlen Dateien, ohne die "
+                       "es nicht läuft: {}.\n\nImportiere dein Spiel noch einmal aus einer Kopie, die sie "
+                       "hat: Starte das Programm mit --import-screen. Deine Spielstände bleiben.",
+                       names)
+                 : std::format(
+                       "The game cannot start. Files are missing in the folder with the game data, and it "
+                       "does not run without them: {}.\n\nImport your game once more from a copy that has "
+                       "them: start the program with --import-screen. Your saved games stay.",
+                       names);
+}
+
 // The fixed labels of the screen.
 const ImportLabels& import_labels(Language language) noexcept {
     return de(language) ? kGerman : kEnglish;
@@ -261,11 +285,23 @@ Tone entry_tone(const content::SourceCheck& check, const EntryRepair& repair, co
     return check.detection.match == content::Match::incomplete ? Tone::caution : Tone::bad;
 }
 
+// Nothing is broken, but files are not there that nobody can play without (#1442).
+bool only_missing(const content::SourceCheck& check) {
+    return std::ranges::all_of(check.detection.damaged,
+                               [](const content::DamagedFile& f) { return f.code == content::kFileMissing; });
+}
+
 // The short state shown beside an entry.
 std::string entry_status(const content::SourceCheck& check, Language l, const EntryRepair& repair,
                          const EntryUpgrade& upgrade) {
     if (!check.readable) {
         return de(l) ? "nicht lesbar" : "cannot be read";
+    }
+    if (check.damaged() && only_missing(check)) {
+        if (repair.complete) {
+            return de(l) ? "bereit, fehlende Dateien kommen dazu" : "ready, missing files are added";
+        }
+        return de(l) ? "nötige Dateien fehlen" : "needed files are missing";
     }
     if (check.damaged()) {
         if (repair.complete) {
@@ -308,29 +344,42 @@ std::string describe_entry(const content::SourceCheck& check, Language l, const 
                 reasons += (reasons.empty() ? "" : "; ") + f.name + ": " + content::damage_reason(f.code, ui(l));
             }
         }
+        const bool missing = only_missing(check);
         std::string out =
-            de(l) ? std::format(
-                        "Gefunden: {}, aber {} Datei(en) sind beschädigt: {}. Das heißt: {}. Diese Kopie ist "
-                        "keine andere Version, sondern kaputt (zum Beispiel ein abgebrochener Download oder "
-                        "eine beschädigte Datei). ",
-                        d.edition_label, names.size(), file_list(names, 4, l), reasons)
-                  : std::format(
-                        "Found: {}, but {} file(s) are damaged: {}. That means: {}. This copy is not another "
-                        "version, it is broken (for example an interrupted download or a damaged file). ",
-                        d.edition_label, names.size(), file_list(names, 4, l), reasons);
+            missing
+                ? (de(l) ? std::format("Gefunden: {}, aber {} Datei(en) fehlen, ohne die das Spiel nicht läuft: {}. ",
+                                       d.edition_label, names.size(), file_list(names, 4, l))
+                         : std::format("Found: {}, but {} file(s) are missing without which the game does not run: "
+                                       "{}. ",
+                                       d.edition_label, names.size(), file_list(names, 4, l)))
+            : de(l) ? std::format(
+                          "Gefunden: {}, aber {} Datei(en) sind beschädigt: {}. Das heißt: {}. Diese Kopie ist "
+                          "keine andere Version, sondern kaputt (zum Beispiel ein abgebrochener Download oder "
+                          "eine beschädigte Datei). ",
+                          d.edition_label, names.size(), file_list(names, 4, l), reasons)
+                    : std::format(
+                          "Found: {}, but {} file(s) are damaged: {}. That means: {}. This copy is not another "
+                          "version, it is broken (for example an interrupted download or a damaged file). ",
+                          d.edition_label, names.size(), file_list(names, 4, l), reasons);
         if (repair.complete) {
             std::string from;
             for (const std::string& f : repair.from) {
                 from += (from.empty() ? "" : "; ") + f;
             }
-            out += de(l) ? std::format(
-                               "Eine heile Kopie jeder dieser Dateien liegt in der Liste ({}); der Import "
-                               "nimmt sie von dort. Die beschädigten Dateien werden nicht kopiert.",
-                               from)
-                         : std::format(
-                               "A good copy of each of these files is in the list ({}); the import takes "
-                               "them from there. The damaged files are not copied.",
-                               from);
+            out += missing ? (de(l) ? std::format("Jede davon liegt in einer anderen Kopie der Liste ({}); der Import "
+                                                  "nimmt sie von dort.",
+                                                  from)
+                                    : std::format("Each of them is in another copy of the list ({}); the import takes "
+                                                  "them from there.",
+                                                  from))
+                   : de(l) ? std::format(
+                                 "Eine heile Kopie jeder dieser Dateien liegt in der Liste ({}); der Import "
+                                 "nimmt sie von dort. Die beschädigten Dateien werden nicht kopiert.",
+                                 from)
+                           : std::format(
+                                 "A good copy of each of these files is in the list ({}); the import takes "
+                                 "them from there. The damaged files are not copied.",
+                                 from);
         } else {
             out += de(l) ? "Diese Kopie allein lässt sich nicht importieren. Füge eine zweite Quelle hinzu, die diese "
                            "Dateien heil hat (zum Beispiel die Disc oder eine andere Installation); sie werden dann "

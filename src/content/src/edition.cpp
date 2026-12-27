@@ -7,6 +7,7 @@
 #include <array>
 #include <format>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -45,6 +46,20 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 5> kLanguage
     {"HSSTRNGS.LBX", "es"},
 }};
 
+// See needed_files().
+constexpr std::array<std::string_view, 81> kNeededFiles{
+    "BEAMS.LBX",    "BILLTEXT.LBX", "BLDG0.LBX",    "BLDG1.LBX",    "BLDG2.LBX",    "BLDG3.LBX",    "BLDG4.LBX",
+    "BUFFER0.LBX",  "CMBTFGTR.LBX", "CMBTMISL.LBX", "CMBTPLNT.LBX", "CMBTSFX.LBX",  "CMBTSHP.LBX",  "COLBLDG.LBX",
+    "COLONY.LBX",   "COLONY2.LBX",  "COLPUPS.LBX",  "COLROADS.LBX", "COLSUM.LBX",   "COLSYSDI.LBX", "COLVEGGI.LBX",
+    "COMBAT.LBX",   "CONFIRM.LBX",  "COUNCIL.LBX",  "CREDITS.LBX",  "DESIGN.LBX",   "DIPLOMAT.LBX", "DIPLOMSE.LBX",
+    "ESTRINGS.LBX", "EVENTMSE.LBX", "FIREPTS.LBX",  "FLEET.LBX",    "FONTS.LBX",    "GAME.LBX",     "GSTAR.LBX",
+    "HELP.LBX",     "HERODATA.LBX", "HESTRNGS.LBX", "INBOX.LBX",    "JIMTEXT.LBX",  "JIMTEXT2.LBX", "KENTEXT.LBX",
+    "KENTEXT1.LBX", "MAINMENU.LBX", "NEWGAME.LBX",  "OFFICER.LBX",  "PATCH13.LBX",  "PLANETS.LBX",  "PLNTSUM.LBX",
+    "RACEICON.LBX", "RACENAME.LBX", "RACEOPT.LBX",  "RACES.LBX",    "RACESEL.LBX",  "RACESTUF.LBX", "REFITPUP.LBX",
+    "RSTRING0.LBX", "SCIENCE.LBX",  "SHIPNAME.LBX", "SHIPS.LBX",    "SPHERSFX.LBX", "SR_R0_SC.LBX", "SR_R1_SC.LBX",
+    "SR_R2_SC.LBX", "SR_R3_SC.LBX", "SR_R4_SC.LBX", "SR_R5_SC.LBX", "SR_R6_SC.LBX", "SR_R7_SC.LBX", "SR_R8_SC.LBX",
+    "SR_R9_SC.LBX", "SR_RA_SC.LBX", "SR_RB_SC.LBX", "SR_RC_SC.LBX", "STARBG.LBX",   "STARNAME.LBX", "TECHDESC.LBX",
+    "TECHNAME.LBX", "TECHSEL.LBX",  "TEXTBOX.LBX",  "WARNING.LBX"};
 constexpr std::array<std::string_view, 6> kEnglishTextFiles{"HESTRNGS.LBX", "HELP.LBX",    "IFONTS.LBX",
                                                             "WARNING.LBX",  "INSTALL.LBX", "FILEDATA.LBX"};
 
@@ -443,6 +458,17 @@ Detection identify(const std::filesystem::path& data_root, std::vector<SourceFil
             d.damaged.push_back({f.name, f.damage_code, f.damage, f.size});
         }
     }
+    // Files nobody can play without; a patch or an incomplete copy is no game anyway.
+    if (d.match == Match::close && !d.is_patch()) {
+        const auto there = [&d](std::string_view name) {
+            return std::ranges::find(d.files, name, &SourceFile::name) != d.files.end();
+        };
+        for (const std::string& name : needed_files_missing(there)) {
+            if (edition_has(table, d.edition_id, name)) {
+                d.damaged.push_back({name, std::string{kFileMissing}, std::format("{} is missing", name), 0});
+            }
+        }
+    }
 
     for (const auto& [table_name, lang] : kLanguageTables) {
         if (std::ranges::any_of(d.files, [&](const SourceFile& f) { return f.name == table_name; })) {
@@ -450,6 +476,64 @@ Detection identify(const std::filesystem::path& data_root, std::vector<SourceFil
         }
     }
     return d;
+}
+
+std::span<const std::string_view> needed_files() noexcept {
+    return kNeededFiles;
+}
+
+std::vector<std::string> needed_files_missing(const std::function<bool(std::string_view)>& there) {
+    // The files that came with version 1.3: an older game has none of them.
+    constexpr std::array<std::string_view, 7> kLater{"ESTRINGS.LBX", "HESTRNGS.LBX", "KENTEXT1.LBX", "JIMTEXT2.LBX",
+                                                     "RSTRING0.LBX", "BILLTEX2.LBX", "PATCH13.LBX"};
+    // The files of each language; the first one in this order whose deciding file is there is the language of the data
+    // (ui::Assets::language). English and German were tried, the others are the same files of their languages.
+    struct OfLanguage {
+        std::string_view decides, fonts;
+        std::array<std::string_view, 5> needed;
+    };
+    constexpr std::array<std::string_view, 7> kEnglish{"ESTRINGS.LBX", "HESTRNGS.LBX", "RSTRING0.LBX", "HELP.LBX",
+                                                       "HERODATA.LBX", "EVENTMSE.LBX", "DIPLOMSE.LBX"};
+    constexpr std::array<OfLanguage, 4> kLanguages{
+        {{"ESTRGERM.LBX",
+          "FONTSG.LBX",
+          {"HGSTRNGS.LBX", "RSTRING1.LBX", "HERODATG.LBX", "EVENTMSG.LBX", "DIPLOMSG.LBX"}},
+         {"ESTRFREN.LBX",
+          "FONTSF.LBX",
+          {"HFSTRNGS.LBX", "RSTRING2.LBX", "HERODATF.LBX", "EVENTMSF.LBX", "DIPLOMSF.LBX"}},
+         {"ESTRSPAN.LBX",
+          "FONTSS.LBX",
+          {"HSSTRNGS.LBX", "RSTRING3.LBX", "HERODATS.LBX", "EVENTMSS.LBX", "DIPLOMSS.LBX"}},
+         {"ESTRITAL.LBX",
+          "FONTSI.LBX",
+          {"HISTRNGS.LBX", "RSTRING4.LBX", "HERODATI.LBX", "EVENTMSI.LBX", "DIPLOMSI.LBX"}}}};
+    const auto holds = [](const auto& names, std::string_view name) {
+        return std::ranges::find(names, name) != names.end();
+    };
+    const bool later = std::ranges::any_of(kLater, there);
+    const auto language = std::ranges::find_if(kLanguages, [&there](const OfLanguage& l) { return there(l.decides); });
+    std::vector<std::string> out;
+    for (const std::string_view name : needed_files()) {
+        const bool expected =
+            (later || !holds(kLater, name)) && (language == kLanguages.end() || !holds(kEnglish, name));
+        if (expected && !there(name)) {
+            out.emplace_back(name);
+        }
+    }
+    if (language != kLanguages.end()) {
+        for (const std::string_view name : language->needed) {
+            if (!there(name)) {
+                out.emplace_back(name);
+            }
+        }
+    }
+    // Without it the game would go on in another language; it is missed where the letters and texts are there.
+    for (const OfLanguage& l : kLanguages) {
+        if (!there(l.decides) && there(l.fonts) && there(l.needed.front())) {
+            out.emplace_back(l.decides);
+        }
+    }
+    return out;
 }
 
 bool edition_has(const EditionTable& table, std::string_view id, std::string_view name) {
