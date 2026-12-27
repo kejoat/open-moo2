@@ -39,6 +39,7 @@ struct AiRules {
     bool fix_spy_groups = false;            // fix.ai.spy_groups: the number of spies does not begin again at 0
     bool fix_shortage_as_wealth = false;    // fix.ai.shortage_as_wealth: the root of a number below zero is 0
     bool fix_better_shield = false;         // fix.ai.better_shield: an old shield counts less, not a better one
+    bool whole_numbers = false;             // use_whole_numbers: the counts of the needs stop at 255
     std::array<std::int32_t, kAiBuildingIds> building_tech{};  // enabling technology by building id
     std::array<std::int32_t, 9> hull_weight{};                 // fleet weight of a warship by hull class
     std::array<std::int32_t, 5> strength_bias{};               // by difficulty
