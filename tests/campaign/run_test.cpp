@@ -185,3 +185,17 @@ TEST_CASE("campaign run: the lines of a save give the same run and map back", "[
         CHECK_FALSE(parse_mission(lines));
     }
 }
+
+TEST_CASE("campaign run: an end of the author's own gives no medal and no points for speed (#1576)",
+          "[campaign][run]") {
+    const auto package = small_package();
+    const Station& first = *package->campaign.station("first");
+    const Run run = start_run(*package, Level::normal, 99);
+    const sim::Mission mission = make_mission(package->campaign, first.map, run.level);
+    for (const std::string result : {"fled", "peace"}) {
+        const MapResult out = judge_map(run, first, mission, ended(run, mission, result, true), 3);
+        CHECK(out.medal == Medal::none);
+        CHECK(out.points == 40);  // of the goal that was reached
+        CHECK(out.turns == 3);
+    }
+}
