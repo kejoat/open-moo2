@@ -8,6 +8,7 @@
 #include <fstream>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../held_file.hpp"
@@ -47,13 +48,16 @@ std::vector<std::string> run_to_the_end(app::Session& session) {
         } else {
             seen.emplace_back(chain->name());
         }
-        const ui::Screen* const shown = chain->current();
+        // A film with fades goes to black before the next one or the next screen comes (#1676). The screen can be gone
+        // after the key, so it is looked for anew every time.
+        const auto films_over = [&chain] {
+            const auto* clips = dynamic_cast<const ui::VideoSequenceScreen*>(chain->current());
+            return std::pair{chain->stages_started(), clips != nullptr ? clips->finished_clips() : 0};
+        };
+        const bool film = dynamic_cast<const ui::VideoSequenceScreen*>(chain->current()) != nullptr;
+        const auto before = films_over();
         (void)chain->handle(enter);
-        // A film with fades goes to black before the next screen comes (#1676).
-        const auto* clips = dynamic_cast<const ui::VideoSequenceScreen*>(shown);
-        const std::size_t over = clips != nullptr ? clips->finished_clips() : 0;
-        for (int n = 0; n < 30 && clips != nullptr && chain->current() == shown && clips->finished_clips() == over;
-             ++n) {
+        for (int n = 0; n < 30 && film && films_over() == before; ++n) {
             (void)chain->tick();
         }
     }
