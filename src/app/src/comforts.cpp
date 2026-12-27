@@ -384,6 +384,13 @@ bool Comforts::mouse(const ui::InputEvent& event) {
            ui::is_wheel_list(stack_.top()->name());
 }
 
+void Comforts::picture_moved(std::optional<render::Point> at) {
+    layer_.hide_tooltip();
+    if (at && settings_.comforts.tooltips) {
+        layer_.pointer(*at);
+    }
+}
+
 // What each extra key does.
 void Comforts::run(ui::ComfortAction action) {
     stack_.asked_on_map();

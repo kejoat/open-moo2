@@ -134,6 +134,7 @@ DisplayStart start_display(const Options& o) {
 
 Options options_of_restart(Options start, const Options& now, const DisplayStart& told, Language language) {
     start.vsync = now.vsync;
+    start.monitor_look = now.monitor_look;  // gone when the player has changed the look himself
     const bool named = start.pointer && !start.pointer_from_config;  // --pointer: its row goes on saying so
     start.pointer = now.pointer;
     start.pointer_from_config = now.pointer.has_value() && !named;
