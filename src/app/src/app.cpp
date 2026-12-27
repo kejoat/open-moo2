@@ -1041,6 +1041,16 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
                 : "This game has room for more than 500 ships. Classic has 500 at most: it can only be loaded in the "
                   "Remake."};
     }
+    // Nor with the numbers of mods, which only the Remake knows (#158): an exported game brings them along.
+    if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic && save_read->sidecar &&
+        !save_read->sidecar->rule_changes.empty()) {
+        OPENMOO2_LOG_WARN("app", "{}: refused, Classic plays no game with the numbers of mods", options.load);
+        return Unexpected<std::string>{
+            session.language == Language::german
+                ? "Dieses Spiel hat geänderte Regeln aus Mods. Classic kennt keine Mods: Es lässt sich nur im Remake "
+                  "laden."
+                : "This game has rules changed by mods. Classic has no mods: it can only be loaded in the Remake."};
+    }
     // The rules of the save (#936): what this program cannot give refuses it, before the running game is given up.
     const auto rules_of_save = [&](Language language) {
         return check_saved_rules(*save_read, session.rules, language,
