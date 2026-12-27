@@ -96,8 +96,8 @@ blank: joined by blanks they are the order again. Programs before that version r
   one turn; the remake loads the same save and applies the same commands. 2026-12-16, three cases (a queue edit with
   removal and reordering; queue + BUY of the spy item; queue + BUY of freighters): the whole colony table, the treasury
   and the ship table equal the original's after the orders; after the turn the ordered colony's queue, progress, carry
-  and buildings and the treasury are equal, except two gaps of the turn port found here (the last completed item
-  +0x123, and a finished spy refunded by the turn port, whose spy routine is not ported).
+  and buildings and the treasury are equal. Since 2026-12-27 the last completed item (+0x123) is compared, too: only a
+  colony of the person may have -1 in the original's save, once its notice was seen.
 
 ## Order types 2 to 4 (2026-12-17)
 
