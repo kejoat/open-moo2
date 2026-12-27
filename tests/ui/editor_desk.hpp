@@ -48,6 +48,7 @@ struct Desk {
         };
         host.new_seed = [this] { return seed++; };
         screen = &fields.open<EditorScreen>(nullptr, nullptr, desk, language, std::move(host));
+        fields.stack.tick();  // the window is seen before the first key (#1420)
     }
     [[nodiscard]] const editor::Plan& plan() const { return desk->work->plan(); }
     [[nodiscard]] EditorScreen::Spot spot(int id) const {
