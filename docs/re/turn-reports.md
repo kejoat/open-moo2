@@ -384,7 +384,7 @@ Static (decompiled routines of the per-battle caller, the popup, the report buil
   arrive do. A dragon that arrives at a colony first asks for money (a dialog with its picture, 500 BC in the test); refusing starts the
   attack. *verified* 2026-12-19. The dialog: [`turn-sequence.md`](turn-sequence.md) section 9 (#262).
 - Order at the human's end: target dialogs -> popup -> (fight) -> report -> the other reports of the turn. The box 0x3FDAA is what
-  shows the report; it has no further visible output (*hypothesis*: the same routine only clears the screen after it).
+  shows the report: it does nothing but call the common text box 0xA5EBF (*read* 2026-12-27).
 
 ## 8. Leader, spy and conquered-people notices (#269)
 

@@ -80,8 +80,9 @@ darker orange (202,101,8). Keys as in the other question boxes: Y and N, Enter w
 * **YES, colony ship** (*verified*): the colony is founded on the planet in the empire's reserved colony slot; the landing scene
   opens (title with the planet name, the planet facts in the corner, a name prompt for the star with ACCEPT), then the colony screen
   of the new colony; RETURN leaves it for the map. The ship record is freed (mode 5, +0x1C = 0xFFFF, +0x24 = 0, star word 0xFFFF).
-  The arrival's star report popup follows when the colony screen is left (*verified* 2026-12-17; an earlier note said none
-  follows: it comes only after the colony screen). The remake founds the same colony record (checked field for field against the original's save,
+  The arrival's star report popup follows when the colony screen is left (*verified* 2026-12-17), **but only when the planet was fixed beforehand** and the yes or no
+  question came alone. The window in which the player chooses the planet (0xC8DB8, all three kinds of founders) takes the star's arrival mark (+0x34) when it opens (0xC8D56), so no report follows
+  it, whatever is answered (*verified* 2026-12-27 with Escape, CLOSE and a founded colony; #1753). The remake founds the same colony record (checked field for field against the original's save,
   data-gated parity case `colony-yes`) and shows the landing scene and the name prompt (#205, below).
 * **YES, outpost ship** (*verified* 2026-12-17): no landing scene. A bare colony record in the reserved slot: owner, reserved byte
   +1 = 0xFF, planet word +2, +4 = 0xFFFF, **outpost byte +6 = 1**, no colonists (+0x0A = 0), queue words +0x115..+0x124 = 0xFFFF,
