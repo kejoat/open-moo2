@@ -46,8 +46,10 @@ has room.
 
 ## Where it is chosen and kept
 
-A new game of the Remake: options screen, then the Rules window, which has a third button "Galaxy" (key G) for a window
+A new game of the Remake: options screen, then the Rules window, whose button "Galaxy" (key G) leads to a window
 with one row per setting and its two to five steps (mouse, or arrows / space / Home, Enter and Escape; right click explains).
+The button "Rules" (key R) leads back; both windows are two views of one choice with one Accept and one Cancel (#1690, [`rule-options.md`](rule-options.md)). The settings page
+"Gameplay" has a row "Galaxy changes..." that opens it directly (#1691).
 As long as Recommended is chosen, a note at the left of the Rules window says that nothing has to be changed (#1526).
 The last row of the window "Galaxy" is the number of empires, whose end follows the settings (#647, [`more-empires.md`](more-empires.md), section 4.6).
 The choice is the ordinary rule option ids: it is listed on the "Rule changes" page of the Rules window (where the steps
