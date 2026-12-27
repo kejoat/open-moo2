@@ -390,8 +390,8 @@ std::string fault_of(const std::filesystem::path& file, int status) {
 TEST_CASE("damaged turns: every byte of the records in use", "[.damaged-turns]") {
     constexpr unsigned kLongest = 120;  // seconds of a case; a turn takes less than one
     constexpr int kTurns = 2;
-    constexpr std::size_t kStep = 1;            // 1 = every case
-    constexpr int kRefused = 40, kPlayed = 41;  // the sanitizers end a process with 1
+    constexpr std::size_t kStep = 1;                          // 1 = every case
+    constexpr int kRefused = 40, kPlayed = 41, kNoFile = 42;  // the sanitizers end a process with 1
     const unsigned jobs = std::max(2U, std::thread::hardware_concurrency()) - 1;
     const auto dir = std::filesystem::temp_directory_path() / ("openmoo2-damaged-" + std::to_string(getpid()));
     std::filesystem::create_directories(dir);
@@ -433,7 +433,9 @@ TEST_CASE("damaged turns: every byte of the records in use", "[.damaged-turns]")
             const pid_t child = fork();
             REQUIRE(child >= 0);
             if (child == 0) {
-                (void)std::freopen((dir / std::to_string(n)).c_str(), "w", stderr);
+                if (std::freopen((dir / std::to_string(n)).c_str(), "w", stderr) == nullptr) {
+                    _exit(kNoFile);  // counted as a fault: nobody could read what went wrong
+                }
                 std::setvbuf(stderr, nullptr, _IONBF, 0);  // what an assertion says must be in the file
                 std::signal(SIGABRT, SIG_DFL);
                 std::signal(SIGSEGV, SIG_DFL);
