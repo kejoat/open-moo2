@@ -1413,6 +1413,18 @@
    }
   },
   {
+   "id": "player-copy",
+   "why": "every screen of a person looks the same from his copy of the game, and a secret of the others changes no byte of it (#1567)",
+   "tests": [
+    "player copy: every screen of a person looks the same from his copy",
+    "player copy: a secret of the others changes no byte of it"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_HOTSEAT_BATTLE_SAVE": "refs:ui-hotseat/files/late2.GAM"
+   }
+  },
+  {
    "id": "hotseat-turns",
    "why": "the turns of two humans recorded in the original, every byte of the saves (#291)",
    "tests": [

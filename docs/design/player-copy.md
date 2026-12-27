@@ -1,0 +1,96 @@
+# The player's copy: what one person may know of a game (issue #1567, network play step 1)
+
+Status 2026-12-27: **built and tested, used by nothing yet.** `save::copy_for(game, person, view, journal)` (`src/save/include/openmoo2/save/player_copy.hpp`) makes from a whole game a game of the same form in which everything
+this person may not know is blank. Every screen reads it as it reads a game. It is step 1 of [`network-steps.md`](network-steps.md): the computer that decides will send exactly this and nothing else, and whatever
+is in it can be read by a changed program. Scripts of mods can take the same copy (S17). Remake only; a game at one computer goes on with the whole game, so nothing changes there or in Classic.
+
+## The rules
+
+They stand in one place, `src/save/src/player_copy_rules.hpp`: a list for each kind of record (header, colony, planet, star, leader, empire, ship, what stands behind the ships), from its first byte to its last. Each line
+has the place, the size, who may know it, what stands there instead, a name and the reason, mostly the page of `docs/re` with the screen that shows it.
+
+**A field cannot be forgotten.** A gap or an overlap in a list does not compile. Neither does a field by empire that a record for 13 empires has and the list has not. The parts of a game and of its sidecar are taken apart by
+name in `player_copy.cpp`, so a new member does not compile either. Whoever adds one has to say who may know it.
+
+| Who | Knows |
+|---|---|
+| everybody | places, sizes and colours of the stars, nebulae, black holes, date, how the game was set up, who is gone, who has ended his turn |
+| owner | everything of his empire, colonies, ships and leaders but the lines "never" |
+| identity | ruler, race, colour: of an empire he has met, heard of or sees (a colony at an explored star, a ship, a gate, a report), of the humans, and of whom a met empire is allied or at war with |
+| statistics | traits and government: met, heard of, gone, or whose people live in his colonies |
+| graph | the history: met and alive |
+| contact | character, aim, known technologies, alliances and wars, the number of its spies at him, without those another person has sent in this turn (#1521): what the race report shows |
+| explored | planets, colonies with their people, artifacts, gates at a star he has been to |
+| outline | at any other star: that a met empire has a colony there, on which planet, and whether it is an outpost |
+| sight | a ship his map shows: name, class, kind, picture, place, goal, damage |
+| never | the state of the luck, the seed of the galaxy, all thoughts of computer players (also those in his own record about him), the invaders, the next council, dates and delays of events, plans, rests in unused records |
+
+Who sees all by his race, or by an officer who knows the galaxy, knows every star, and the statistics and graph of every empire, but no report of one he has not met, no ship his map does not show, and with the officer no
+buildings. All as his screens have it today: the copy asks the same functions (`galaxy_view`, `star_mark`), it has no second opinion.
+
+Some values decide by themselves (`special`):
+
+- **Luck:** a number for show instead, made of the date and the empire. The plan had a check number of the state (SHA-256); that is not enough: the state has 32 bits, so every possible one can be tried.
+- **A foreign ship:** of its weapons only that it is armed; armour and the one device that strengthens the hull only when it is damaged, because the damage bar counts with them. A ship with orders stands in orbit, one that can
+  still be sent elsewhere has no goal (goal number 1500, as in the view). Monsters are given whole: the battle forecast takes them as they are.
+- **Buildings** of a foreign colony: the seven the star box names, and only with a colony or ship of his there.
+- **How many people have room** on the planet of a foreign colony he can see is a number in the list of planets. It is made of which kinds of people live there, three traits of theirs, one technology and one building, so these
+  are in the copy, too. A changed program can read them apart; the screen shows only what they give together.
+- **How an empire feels** about him: only whether it still talks to him.
+- **Income** of an empire that pays him tribute: the smallest one that gives the sum he gets, else his own income would be counted wrongly after an order.
+- **A message** of another empire to him brings the values its text names; without a message they are blank. The messages of the turn summary name records by number: he gets the names of exactly those (`sim::summary_records`).
+- **A wormhole** is known to who has been at one of its ends, also to an ally, because his range goes through it.
+
+**Beside the game** (`copy_sidecar_for`) he gets the rules and options, his own log, notes, waiting items and exploring ships. Not: the journal (the orders of all), the recording, a turn in the middle, waiting windows, the check
+number of the save (a guess could be tested with it), a campaign's files, and lines this program does not know.
+
+## What still can be read from it
+
+Orders name ships, colonies, planets and leaders by number, so the numbers stay. A gap says that there is a record he does not know, never what; the counts end behind the last one he knows. The largest value of the history
+graph's scale comes from all empires.
+
+## What the copy cannot do
+
+| What | Why | Who does it |
+|---|---|---|
+| talks with a computer player: the systems to demand and to give, the pairs of an exchange, every answer | they weigh the other side's supply range, research and feelings, and draw luck | the computer that decides; the lists come with its answer (step 2). The rest of the menu is right in the copy, and all of it between two people |
+| founding, reading a message, a leader's offer, scrapping a captured ship | draws luck, or tells something new | the computer that decides |
+| turns to a star with a foreign field that stops ships | no screen tells of the field; the planner of the whole game does, by its number of turns | the computer that decides; its number counts |
+
+**The answer of a refused order can tell a secret:** "that colony belongs to somebody else" says that there is one. So the computer that decides tries every order on the copy first; what the copy refuses is refused with the
+copy's answer. Rule for step 2.
+
+All orders that can be taken back (`app/src/undo.cpp`) give on the copy the same answer, and afterwards the same copy, as on the whole game. New ships of a build list too: the turn keeps free slots for each empire, and he knows
+his own.
+
+**Where the copy shows less than the screens of today.** Three small signs of the whole game tell something the player should not know. The copy leaves them out, so there its picture differs:
+
+| Sign | Issue |
+|---|---|
+| small letters of a star with outposts, although an empire he has not met has a colony there | #1614 |
+| the line of a foreign fleet to a star with an outpost he does not know | #1615 |
+| the damage bar of a ship of an empire he has not met, without Tactical Combat | #1616 |
+
+When a hidden ship stands first in a fleet of which he sees another one, two icons at one place can lie on each other the other way round.
+
+**For the reader of step 3:** a copy holds one number that no save has, the goal 1500 of a ship whose order is hidden; `save::broken_link` names it.
+
+## Time and size
+
+Measured on 2026-12-27 on the owner's PC, optimised build:
+
+| Game | One copy takes | Size | Bytes that are not empty |
+|---|---|---|---|
+| 5 empires, 36 stars, turn 12 | 0.6 ms | 208,000 bytes | 1,489 |
+| 13 empires, 36 stars, turn 45 | 0.8 ms | 246,465 bytes | 2,889 |
+| 13 empires, 213 stars, every one of the 500 ships in use | 1.5 ms | 282,675 bytes | 3,610 |
+
+So a copy after every order costs nothing that anybody feels, and packed, or as a difference to the last one, it is a few kilobytes.
+
+## Tests
+
+| Test | Shows |
+|---|---|
+| `tests/save/player_copy_test.cpp`, no data; with `MOO2_SAVE_DIR` the same over real saves, every empire as if a person played it | seven games made by the program, six of them played on (2 and 4 humans, alliances, war, tribute, an officer who knows the galaxy, a race that sees all, 13 empires, the most stars): the views behind the screens equal; a copy of a copy is the same; who sat there last does not matter; orders on both; twin games that differ in a secret |
+| `tests/app/player_copy_data_test.cpp`, player's data | every screen drawn from both, with pointer and clicks all over it; the secrets of `tests/app/secrets.hpp` (#1470) change no byte |
+| `openmoo2_tests "[.copy-perf]"` | time and size |

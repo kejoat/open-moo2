@@ -1,6 +1,6 @@
 # Network play: what our turn needs now, the steps, the first playable one (issue #23)
 
-Status 2026-12-27: **a plan; only step 0 is built (#1460), which needs no network.** What is decided stands in [`network-play.md`](network-play.md) (S16, S46 to S48, S50 to S53, S66, S96 to S98) and is not
+Status 2026-12-27: **a plan; steps 0 (#1460) and 1 (#1567, [`player-copy.md`](player-copy.md)) are built, which need no network.** What is decided stands in [`network-play.md`](network-play.md) (S16, S46 to S48, S50 to S53, S66, S96 to S98) and is not
 repeated or changed here. This page fills the gap between those decisions and the first line of code. Everything not marked "decided" is a proposal until the owner has said yes.
 It was made on 2026-12-24 by reading the code (commit 70d4a337b, line numbers are of that state); rows 1, 2, 3 and 9 of section 2 were checked again on 2026-12-27. Remake only: Classic keeps the notice it shows today.
 
@@ -63,16 +63,15 @@ The host must never send these, and today's screens read them:
 
 | What | Where it is read | Instead |
 |---|---|---|
-| **the state of the random numbers.** Whoever has it once knows every later roll of the game | the game itself (header, `rng_seed`); `sim/commands.hpp:415` to `:417`; `app/src/turn_windows.cpp:388`; `save/src/races_screen.cpp:125`; `sim/colony_attack.hpp:41`; `app/src/settings_effects.cpp:102` | a number for show, made from the state by SHA-256: the screens only pick words and places with it. One exception: the film of a ground battle fights the battle again from its number (`colony_attack.hpp:41`), so there the host has to send who hits whom |
+| **the state of the random numbers.** Whoever has it once knows every later roll of the game | the game itself (header, `rng_seed`); `sim/commands.hpp:415` to `:417`; `app/src/turn_windows.cpp:388`; `save/src/races_screen.cpp:125`; `sim/colony_attack.hpp:41`; `app/src/settings_effects.cpp:102` | a number for show, made from the date and the empire (#1567; one made from the state, also by SHA-256, gives the state away, because all of its 32 bits can be tried): the screens only pick words and places with it. One exception: the film of a ground battle fights the battle again from its number (`colony_attack.hpp:41`), so there the host has to send who hits whom |
 | **the seed of the galaxy** (header, 4 bytes at 264). With it a guest makes the same galaxy at home and sees every planet | saves | blank |
 | the sentence of a refused order: it names values, for example how much an empire dislikes the player (`sim/src/commands_diplomacy.cpp:177`) | log, notices | only the code of the refusal is sent |
 | rests in unused records (`save/links.hpp`) | nobody | only records the player may know are copied, the rest is zero |
 
 ## 3. How it works
 
-**The player's copy** (`save::copy_for(game, empire)`): a game of the same form, filled from a list of what this empire may know; everything else is zero. The list is made of the named fields
-(`save/src/field_tables.cpp`) in three classes: open to all, his own, known to him by sight or contact (the tests of `player_view.cpp` decide). What is not in the list is not sent, so a forgotten field shows as a wrong number in a test and never as a
-secret. All screens stay as they are, because they still read a game. Scripts of mods need the same copy (S17).
+**The player's copy** (built, `save::copy_for`, [`player-copy.md`](player-copy.md)): a game of the same form, filled from a list of what this empire may know; everything else is blank. The list has every byte of
+every record with who may know it and why (`save/src/player_copy_rules.hpp`); a byte without a rule does not compile. All screens stay as they are, because they still read a game. Scripts of mods need the same copy (S17).
 
 **One door.** `issue_command`, taking a seat, ending the turn, taking back, the windows after the turn and the questions of a turn go through one interface with two forms: *here* (what happens today) and *far* (send, wait for the answer).
 The two forms differ in one file, not in the more than 40 places that give orders.
@@ -140,7 +139,7 @@ S = up to a day, M = a few days, L = a week or more of agent work. Each one is o
 | # | Step | Afterwards | Size | Needs |
 |---|---|---|---|---|
 | 0 | **The turn knows no chair:** rows 1, 2 and 3 of section 2; a build number beside the version. **Done** (#938, #939, #940, #943, #999, #1460) | hotseat is fair, recordings and saves are ready; useful without any network | M | nothing |
-| 1 | **The player's copy** with its list of fields and its tests | proof that nobody sees more than he may; hotseat and scripts can use it | M | 0 |
+| 1 | **The player's copy** with its list of fields and its tests | proof that nobody sees more than he may; hotseat and scripts can use it. **Done** (#1567) | M | 0 |
 | 2 | **One door**, two programs' worth of session inside one program, no network | a hotseat game played through copies and messages ends in the same bytes | M to L | 1 |
 | 3 | **Messages:** sizes, numbers, the compared list, reader tested with random data; module `net` with the two interfaces of S52 | everything that can be tested without a line is tested | M | 2 |
 | 4 | **Trial of the library** (S66): fixed version, security check, report to the owner; two programs on one computer, with artificial loss and delay | the owner says yes or no; no line of the game depends on it yet | M | nothing, beside 0 to 3 |
@@ -154,10 +153,10 @@ S = up to a day, M = a few days, L = a week or more of agent work. Each one is o
 | 12 | **The project's server:** list of open games, then games it calculates itself | strangers find each other; no player has to stay online | L | 10, 11 |
 | 13 | Mods and campaigns in the compared list | S51 is whole | S | 3, the common file of the sister plans |
 
-**Order:** 0 is done. 1, 2, 3 one after the other, 4 beside them. After 5 two agents can work at once: 6 and 9 (live), 8, 10 and 11 (different times), so that neither kind waits for the other (S47). 7 before anything goes to players.
+**Order:** 0 and 1 are done. 2 and 3 one after the other, 4 beside them. After 5 two agents can work at once: 6 and 9 (live), 8, 10 and 11 (different times), so that neither kind waits for the other (S47). 7 before anything goes to players.
 Network play stays behind the game and its faults (S16: low priority).
 
-**The first line of code after step 0** is `save::copy_for` and its first test: a new game of two humans, 12 turns, the map of the copy equals the map of the game. No window, no line, no data of the game.
+**The next line of code** is the one door of step 2. Its first customer is the audience, because the copy cannot fill its menu ([`player-copy.md`](player-copy.md), "What the copy cannot do").
 
 ## 7. The first playable step (5)
 
@@ -190,9 +189,7 @@ automatic save, Ben's program says "the game went back to turn 33"); Windows ask
 the same bytes, with random events, news and invaders on the way. Classic and games begun before keep the original's way, because every repair is a switch of the game. For later: these switches have to be on in every network game (rows 1 and 3), and
 row 9 names what still depends on who is first.
 
-**1. The player's copy.** *Tests:* every view of `save/*.hpp` made from the copy equals the one made from the game, for every human, over long games without data and over all recorded hotseat saves; **twin worlds:** two games that differ only in what the other one did
-in secret give the same copy, byte for byte; each byte of the game changed once that is not on the list: the copy stays the same. *What can go wrong:* a number of a slot tells how many ships exist; the copy cuts the
-count behind the last one he sees, a rest of this stays and is accepted.
+**1. The player's copy.** Done: [`player-copy.md`](player-copy.md) has the rules, what still can be read from a copy, what a copy cannot do, and the tests.
 
 **2. One door.** Texts have to become numbers on the way: the news are finished sentences today (`Session::pending_news`), the host's list `sim::NewsItem` has the numbers. Sitting down has to be taken apart into what changes the game (`begin_seat`) and what shows the map
 (`take_seat` builds a map only to see whether it can). *Tests:* section 7, 1 and 2; every window after a turn at a guest (the cases of `seat_windows_data_test.cpp`).
