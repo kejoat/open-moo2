@@ -61,6 +61,8 @@ public:
     [[nodiscard]] bool drag_from(render::Point press) const override { return scroller_.track().contains(press); }
     void draw(Surface& surface) override;
 
+    // The line Enter and Space switch: they may be pressed again at once.
+    [[nodiscard]] std::optional<std::size_t> stepped_line() const override { return chosen_; }
     [[nodiscard]] std::optional<std::size_t> chosen() const noexcept { return chosen_; }
     [[nodiscard]] const std::vector<ModRow>& rows() const noexcept { return rows_; }
 

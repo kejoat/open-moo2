@@ -1646,6 +1646,38 @@ TEST_CASE("picks again: chosen and accepted with keys alone in the Remake (#1420
     }
 }
 
+// The mark presses the middle of the field, which is no letter somebody has pointed at.
+TEST_CASE("custom race: a long name opened with keys has its cursor at the end (#1420, #1459)",
+          "[ui][newgame][mark][text-edit]") {
+    test::FieldStack f(false);
+    auto art = std::make_shared<ui::CustomRaceArt>(*custom_art());
+    auto fonts = std::make_shared<render::FontSet>();
+    for (auto& face : fonts->faces) {
+        face.advance.fill(8);
+    }
+    art->fonts = fonts;
+    const auto& screen = f.open<ui::CustomRaceScreen>(
+        art, sim::CustomRace{}, [](const auto&, const std::string&) { return ui::Transition::stay(); });
+    const render::Rect field = ui::kCustomNameField;
+    f.click({field.x + 30, field.y + 5});
+    REQUIRE(screen.state().editing_name);
+    f.type("constellation");
+    f.key(ui::Key::enter);
+    REQUIRE_FALSE(screen.state().editing_name);
+    const std::string before = screen.state().name;
+    REQUIRE(before.size() > 10);
+    const auto places = screen.mark_fields().places;
+    f.key(ui::Key::tab);
+    for (std::size_t n = 0; n < places.size() && !(places[f.stack.top()->marked().value()] == field); ++n) {
+        f.key(ui::Key::tab);
+    }
+    REQUIRE(places[f.stack.top()->marked().value()] == field);
+    f.key(ui::Key::enter);
+    REQUIRE(screen.state().editing_name);
+    f.key(ui::Key::backspace);
+    CHECK(screen.state().name == before.substr(0, before.size() - 1));
+}
+
 TEST_CASE("custom race: Enter and Escape end the typing of the name in Classic and in the Remake (#1420)",
           "[ui][newgame][mark]") {
     using ui::Key;

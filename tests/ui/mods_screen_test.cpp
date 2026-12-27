@@ -8,6 +8,8 @@
 #include <utility>
 #include <vector>
 
+#include "key_walk.hpp"
+
 using namespace openmoo2;
 using namespace openmoo2::ui;
 
@@ -122,6 +124,29 @@ TEST_CASE("window Mods: one that does not work cannot be switched on, only off",
     ModsScreen again = shelf.screen();
     (void)again.handle(mouse(InputEvent::Type::mouse_down, mod_switch_rect(1)));
     CHECK(shelf.calls == Calls{"toggle 1"});
+}
+
+// Under the screen stack, where a quick second Enter counts only on a line that is switched (#1420).
+TEST_CASE("window Mods: a quick second Space switches back, D opens the details", "[ui][mods][mark]") {
+    Shelf shelf(3);
+    shelf.rows[0].details = "about it";
+    auto art = std::make_shared<MetalArt>();
+    art->help = std::make_shared<HelpBoxArt>();
+    const auto actions = [&shelf] {
+        return ModsScreen::Actions{.toggle = [&shelf](std::size_t row) {
+            shelf.rows[row].on = !shelf.rows[row].on;
+            return shelf.rows;
+        }};
+    };
+    openmoo2::test::KeyWalk walk(
+        std::make_unique<ModsScreen>(art, shelf.rows, "nothing", Language::english, actions()));
+    walk.wait(kMarkRestTicks + 1);  // the window has been seen
+    walk.press_quickly(Key::space);
+    CHECK(shelf.rows[0].on);
+    walk.press_quickly(Key::space);
+    CHECK_FALSE(shelf.rows[0].on);
+    walk.letter('d');
+    CHECK(walk.stack.size() == 2);
 }
 
 TEST_CASE("window Mods: an empty list does nothing", "[ui][mods]") {
