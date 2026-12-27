@@ -195,10 +195,14 @@ ScoutReport toggle_scouts(Session& session, const std::vector<std::uint16_t>& sh
 // The scouts' orders at the start of a turn.
 ScoutReport run_scouts(Session& session) {
     ScoutReport report;
-    if (!session.comforts.scouts || !session.save || session.scouts.empty()) {
+    if (!session.save || session.scouts.empty()) {
         return report;
     }
-    forget_lost(session);
+    forget_lost(
+        session);  // also with the switch off: the slot of a lost ship may get another one of its design (#1469)
+    if (!session.comforts.scouts) {
+        return report;
+    }
     send(session, report);
     return report;
 }
