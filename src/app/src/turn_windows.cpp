@@ -427,8 +427,8 @@ Window message_window(Session& session) {
         }
     }
     const std::uint8_t wordings = question ? std::uint8_t{0} : ui::audience_wordings(*session.assets, message->message);
-    auto view = save::to_audience_view(*session.save, session.viewer, message->empire, play_rules(session)->diplomacy,
-                                       play_rules(session)->research, session.save_name, session_view_options(session));
+    auto view = save::to_audience_view(*session.save, session.viewer, message->empire, *play_rules(session),
+                                       session.save_name, session_view_options(session));
     Expected<std::shared_ptr<const ui::AudienceArt>, std::string> art = Unexpected<std::string>{"no view"};
     if (view) {
         show_names(session, *view);
@@ -733,8 +733,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> attack_speech_screen(Session&
     }
     // Through the eyes of the game's current player: with several people the defender's, in Classic as in the original.
     auto view = save::to_audience_view(game, static_cast<sim::PlayerId>(state->current_player),
-                                       static_cast<std::size_t>(q.attacker), play_rules(session)->diplomacy,
-                                       play_rules(session)->research, session.save_name, session_view_options(session));
+                                       static_cast<std::size_t>(q.attacker), *play_rules(session), session.save_name,
+                                       session_view_options(session));
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }

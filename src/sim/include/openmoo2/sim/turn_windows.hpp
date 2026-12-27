@@ -48,6 +48,12 @@ struct EmpireMessage {
 [[nodiscard]] std::optional<EmpireMessage> next_empire_message(const TurnState& state, PlayerId player);
 // True for the messages that end with a question to the player (the original's scene then has a menu).
 [[nodiscard]] bool is_proposal_message(int message) noexcept;
+// Looks at every waiting message once more, since a request can be older than what it is about: one that no longer fits
+// (a pact with an enemy, help in a war that is over) is taken back (fix.diplomacy.outdated_requests), and nobody is
+// asked for or promised what the giver does not have by now (fix.diplomacy.only_own_goods). Nothing without the two.
+void settle_requests(TurnState& state, const TurnRules& rules);
+// Takes every waiting request back: after a refused ruling of the council nothing asked before it counts.
+void drop_requests(TurnState& state);
 
 // What the audience scene draws from the game's generator when it opens, before anything else happens (recorded in the
 // original, docs/re/turn-reports.md section 1): one of three tunes for an empire without a theme of its own, then the

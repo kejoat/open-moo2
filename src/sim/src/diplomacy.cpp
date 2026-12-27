@@ -29,6 +29,10 @@ I half16(I v) {
 }  // namespace
 
 // ---- helpers ------------------------------------------------------------------------------------------------------
+void Diplomacy::count8(int p, int off, int o, I by) {
+    set8(p, off, o, r_.fix_counter_overflow ? std::clamp<I>(i8(p, off, o) + by, -128, 127) : u8(p, off, o) + by);
+}
+
 // Attitude stays within -100..100.
 void Diplomacy::clamp_att(int a, int b) {
     if (i8(a, kAtt, b) < -100) {
@@ -460,7 +464,7 @@ void Diplomacy::end_tribute(int a, int b) {
     if (b >= n() || a >= n()) {
         return;
     }
-    set8(b, kRefusals, a, u8(b, kRefusals, a) + 1);
+    count8(b, kRefusals, a, 1);
     const I old = i16(a, kTribute, b);
     if (i8(a, kAtt, b) < -100) {
         set8(a, kAtt, b, 0x9C);
@@ -501,7 +505,7 @@ void Diplomacy::break_treaty(int a, int b, EndedBy by) {
         return;
     }
     set8(b, kV727, a, 1);
-    set8(b, kRefusals, a, u8(b, kRefusals, a) + 1);
+    count8(b, kRefusals, a, 1);
     set8(b, kV6DF, a, u8(b, kTreaty, a));
     set8(a, kBond, b, 0);
     set8(b, kBond, a, 0);
@@ -533,12 +537,12 @@ void Diplomacy::break_treaty(int a, int b, EndedBy by) {
     }
     for (int k = 0; k < n(); ++k) {
         if (k != a && k != b && u8(k, kElim) == 0 && (u8(a, kContact, k) == 1 || u8(b, kContact, k) == 1)) {
-            set8(k, kV7EE, a, u8(k, kV7EE, a) + (u8(k, kPers) == 4 ? -20 : -10));
+            count8(k, kV7EE, a, u8(k, kPers) == 4 ? -20 : -10);
             set8(k, kV7F6, a, b);
             set8(k, kV7FE, a, u8(a, kTreaty, b));
         }
     }
-    set8(b, kV7EE, a, u8(b, kV7EE, a) + (u8(b, kPers) == 4 ? -20 : -10));
+    count8(b, kV7EE, a, u8(b, kPers) == 4 ? -20 : -10);
     set8(b, kV7F6, a, b);
     set8(b, kV7FE, a, u8(a, kTreaty, b));
     // The attitude is one for both sides, so with the repair it falls only where it is the feeling of the one who was
@@ -675,8 +679,8 @@ void Diplomacy::set_tribute(int a, int b, I amount) {
     set16(a, kTribute, b, amount);
     set8(a, kRefusals, b, 0);
     set8(b, kRefusals, a, 0);
-    set8(a, kBond, b, u8(a, kBond, b) + bond_unit(a, b) * 2);
-    set8(b, kBond, a, u8(b, kBond, a) + bond_unit(b, a) * 2);
+    count8(a, kBond, b, bond_unit(a, b) * 2);
+    count8(b, kBond, a, bond_unit(b, a) * 2);
     OPENMOO2_LOG_DEBUG("sim", "diplomacy: empire {} pays empire {} a tribute of level {}", a, b, amount);
 }
 
@@ -692,11 +696,11 @@ void Diplomacy::set_treaty(int a, int b, int kind) {
     const I ua = bond_unit(a, b);
     const I ub = bond_unit(b, a);
     if (kind == 1) {
-        set8(a, kBond, b, u8(a, kBond, b) + ua + cdiv(ua, 2));
-        set8(b, kBond, a, u8(b, kBond, a) + ub + cdiv(ub, 2));
+        count8(a, kBond, b, ua + cdiv(ua, 2));
+        count8(b, kBond, a, ub + cdiv(ub, 2));
     } else if (kind == 2) {
-        set8(a, kBond, b, u8(a, kBond, b) + ua * 2);
-        set8(b, kBond, a, u8(b, kBond, a) + ub * 2);
+        count8(a, kBond, b, ua * 2);
+        count8(b, kBond, a, ub * 2);
     }
     OPENMOO2_LOG_DEBUG("sim", "diplomacy: treaty {} between empires {} and {}", kind, a, b);
 }
@@ -768,7 +772,8 @@ void Diplomacy::pressure_on_humans() {
             }
             if (u8(h, kContact, i) != 0 && u8(h, kTreaty, i) == 0 && u8(h, kResearch, i) == 0 &&
                 u8(h, kTrade, i) == 0 && u8(i, kPers) != 5) {
-                set8(h, kAtt, i, i8(h, kAtt, i) - cdiv(sums, 100));
+                // More than eight empires can take so much in one turn that the byte would run over (#1716).
+                set8(h, kAtt, i, std::max<I>(i8(h, kAtt, i) - cdiv(sums, 100), -100));
                 if (rnd(100) <= sums % 100) {
                     set8(h, kAtt, i, u8(h, kAtt, i) - 1);
                 }
@@ -824,13 +829,19 @@ void Diplomacy::turn_begin() {
     }
     for (int a = 0; a < n(); ++a) {
         for (int b = a + 1; b < n(); ++b) {
+            for (const auto& [x, y] : {std::pair{a, b}, std::pair{b, a}}) {
+                if (r_.fix_counter_overflow && i8(x, kBond, y) < 0) {
+                    set8(x, kBond, y, 127);  // it ran over in a game without the repair
+                }
+            }
             if (i8(a, kBond, b) > 0) {
                 set8(a, kBond, b, u8(a, kBond, b) - 1);
             }
             if (i8(b, kBond, a) > 0) {
                 set8(b, kBond, a, u8(b, kBond, a) - 1);
             }
-            if (u8(a, kBond, b) == 0 && u8(a, kTreaty, b) == 3) {
+            // A truce that a campaign keeps waits for the end of the lock (#1721).
+            if (u8(a, kBond, b) == 0 && u8(a, kTreaty, b) == 3 && !locked(a, b)) {
                 set8(a, kTreaty, b, 0);
                 set8(b, kTreaty, a, 0);
             }
@@ -870,8 +881,8 @@ void Diplomacy::first_contact() {
                 }
                 set8(p, kTreaty, o, 0);
                 set8(o, kTreaty, p, 0);
-                set8(p, kBond, o, u8(p, kBond, o) + bond_unit(p, o) * 2);
-                set8(o, kBond, p, u8(o, kBond, p) + bond_unit(o, p) * 2);
+                count8(p, kBond, o, bond_unit(p, o) * 2);
+                count8(o, kBond, p, bond_unit(o, p) * 2);
                 if (both_human) {
                     if (s_.mode != 3) {
                         set8(o, kEvPool, p, u8(o, kPers) + 1);

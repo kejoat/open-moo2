@@ -340,10 +340,14 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##  * fix.design.refit_condition: Refit as soon as warships can be built
 ##    fix.design.refit_value: Value of a finished refit
 ##    fix.design.tech_of_player_zero: Computer players design with their own technologies
+##    fix.diplomacy.counter_overflow: Trust and protection stop at their limits
 ##    fix.diplomacy.demand_dear_tech: No dear technology for a mere demand
 ##    fix.diplomacy.exchange_demanded_tech: No exchange for what you already got
+##    fix.diplomacy.growth_after_350: Growth is still judged right after 350 turns
 ##    fix.diplomacy.human_exchange_list: Humans may trade every technology
 ##    fix.diplomacy.joint_war_price: Price for a joint war
+##    fix.diplomacy.only_own_goods: Demands only for what you have
+##    fix.diplomacy.outdated_requests: Requests that are out of date are dropped
 ##    fix.diplomacy.relation_overflow: Relations stop at their limits
 ##  * fix.diplomacy.spy_truce_pair: A promise not to spy goes to who asked
 ##    fix.diplomacy.surrender_technologies: All technologies of a surrendered empire

@@ -142,7 +142,9 @@ chance `sum % 100` percent). Meaning: at the high levels a human who signs many 
 - **`set_treaty(a, b, kind)` 5232E** (kind 1 or 2): both sides' `bond` grows by 1.5 x (kind 1) or 2 x (kind 2) the personality's unit from
   `temper_peace_turns` (personality value from section 5.2); `set_tribute` 52049: 2 x the unit. A peace treaty gets 30 turns.
 - Pacts end by **turn count only for peace** (3): a peace treaty ends by itself when its `bond` runs out; non-aggression pacts and alliances
-  stay until broken.
+  stay until broken. `bond` is a byte with a sign and nothing stops it at 127: peace and a tribute with personality 4 (30 + 100) read as -126. `turn_begin` counts only values
+  above 0 down and ends the peace only at 0, so it stays for ever; the war planner takes the pair for unprotected. `opinion` runs over the same way after 13 broken treaties (-120,
+  then +126). Both *verified (oracle)* 2026-12-27 (400 turns; 16 broken pacts). Repair: `fix.diplomacy.counter_overflow` (#1718), on in the Remake.
 
 ## 5. Answers to proposals
 
@@ -338,12 +340,14 @@ control fails). Stand-ins: the colony value sum of an empire (0xE5B17), the star
   human's colony sum; personality 3 with rnd(200) <= difficulty + 1; rnd(100) below the food-deficit counter +0x7EC; personality 0 with rnd(400) <= star overlap),
   personality 1 with a stored war memory (+0x857 >= 200, target +0x837 set, strength ratio >= 100): -memory / 20, byte +0x7EE x 3 / 5, -ratio / 40 when the **AI** is far
   stronger than the human (its strength ratio over the human >= 300) or has no population itself (not personality 5; until 2026-12-27 this named the human as the stronger one, #1558), -10 when the AI is the largest of at most two AIs (or the only one), a turn-statistics comparison from turn 100
-  (the human's growth over the last 40 turns above the AI's: -(difference) / 2), +10 / +20 for a non-aggression pact / alliance, a personality column (data 0x179080: -10 -5
+  (the human's growth over the last 40 turns above the AI's: -(difference) / 2; the turn is the place in a list of 350 that starts anew when full, so from place 350 on the routine reads the building list behind it, later the spies, against place 309: *verified (oracle)* 2026-12-27, repair `fix.diplomacy.growth_after_350`, #1717), +10 / +20 for a non-aggression pact / alliance, a personality column (data 0x179080: -10 -5
   -3 0 20 20 -10), +5 / +10 for the human's technology #200 / race pick +0x8B3, the human's best officer, +15, minus difficulty. The chance to speak is `counter / sqrt(s^3 + 5)`
   (s >= 0; counter +0x88F = turns since the last exchange) or `counter x -s` (16 bit), 0 with a treaty and personality value 4; a level is drawn (rnd(3) + ratio / 40 - 1, at least 1)
   and checked with the offer assembly (all four parts allowed, treaty flag 1; level 0 when it builds nothing). Returns 0 when `rnd(100)` exceeds the chance or the counter is below 10; with
   `rnd(16)` + difficulty < 16, level > 0 and the score not at the -150 floor: kind 4 (the AI has the largest population, mode word 1, level > 3, rnd(4) <= 3), else (0 when either side has
   race pick +0x8B2) kind 1 when `rnd(4)` <= sqrt(level + 4), else 3; otherwise kind 2. It also gives a limit (200, 100 for the personality-3 mood, 150) and a reason code.
+- **Several humans:** `ai_ask_human` calls `ask_choice` for all of them first, and each call builds an offer in the same four globals; the messages and offers are written afterwards, so every
+  human gets the offer built for the last one (*verified (oracle)* 2026-12-27: of 2,295 technologies demanded of two humans 1,147 were unknown to the one asked; repair `fix.diplomacy.only_own_goods`, #1714).
 - `ai_ask_human` (0x53EDB): for each living AI without a plan (+0x7C7 = -1) and at war with no human: clears the empty war memories, then asks `ask_choice` about every human it has met,
   is not at war with, and with no treaty state 1..3 in the previous turn. Per human: with a bond (+0x72F) the AI only goes on with the chance of table 0x179070 (7 10 1 1 0 0 5),
   else it waits 20 + rnd(20) turns (+0x816). Kind 2 (not personality value 4): clears both exchange counters; with no memory or memory value <= limit the AI waits and, when at war with other AIs,

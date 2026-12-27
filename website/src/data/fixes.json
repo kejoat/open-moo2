@@ -13647,6 +13647,266 @@
 			]
 		},
 		{
+			"id": "fix.diplomacy.counter_overflow",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Trust and protection stop at their limits",
+				"de": "Vertrauen und Schutz enden an ihrer Grenze"
+			},
+			"sees": {
+				"en": "A truce never ends. The protection of a treaty is gone although you have just signed another one. After your thirteenth broken treaty the others trust you more than anybody.",
+				"de": "Ein Waffenstillstand endet nie. Der Schutz eines Vertrags ist weg, obwohl du gerade noch einen unterschrieben hast. Nach dem dreizehnten gebrochenen Vertrag trauen dir die anderen mehr als jedem sonst."
+			},
+			"when": {
+				"en": "Protection: with empires of one certain character, when a tribute follows a peace or an alliance follows a pact. Trust: after 13 broken pacts, alliances or truces, whoever broke them.",
+				"de": "Schutz: bei Reichen mit einem bestimmten Charakter, wenn auf einen Frieden ein Tribut folgt oder auf einen Pakt ein Bündnis. Vertrauen: nach 13 gebrochenen Pakten, Bündnissen oder Waffenstillständen."
+			},
+			"right": {
+				"en": "More treaties mean longer protection and more broken ones less trust: that is how the program reckons, until the number gets too large for its place.",
+				"de": "Mehr Verträge bedeuten längeren Schutz und mehr gebrochene weniger Vertrauen: So rechnet das Programm, bis die Zahl für ihren Platz zu groß wird."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Protection stops at 127 turns, trust at its lowest value. A number that has jumped in a running game counts as 127 turns.",
+				"de": "Der Schutz endet bei 127 Spielzügen, das Vertrauen an seinem kleinsten Wert. Eine Zahl, die in einem laufenden Spiel schon gesprungen ist, gilt als 127 Spielzüge."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R170"
+			},
+			"issue": 1718,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1718
+				},
+				{
+					"date": "2026-12-27",
+					"event": "checked",
+					"issue": 1718,
+					"note": {
+						"en": "The original's own routines: peace and a tribute give 130 turns, read as -126, and the truce still stood after 400 turns; the trust went -100, -110, -120, +126.",
+						"de": "Die Routinen des Originals: Frieden und Tribut ergeben 130 Spielzüge, gelesen als -126, und der Waffenstillstand stand nach 400 Spielzügen noch; das Vertrauen ging -100, -110, -120, +126."
+					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1718,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.diplomacy.growth_after_350",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Growth is still judged right after 350 turns",
+				"de": "Wachstum auch nach 350 Spielzügen richtig"
+			},
+			"sees": {
+				"en": "Late in a game a computer player makes demands and threatens because of your growth, although your people do not grow faster than its own.",
+				"de": "Spät im Spiel fordert und droht ein Computergegner wegen deines Wachstums, obwohl dein Volk nicht schneller wächst als seines."
+			},
+			"when": {
+				"en": "From turn 351 on.",
+				"de": "Ab dem 351. Spielzug."
+			},
+			"right": {
+				"en": "Up to turn 350 the program compares the people of today with those of 40 turns ago.",
+				"de": "Bis zum 350. Spielzug vergleicht das Programm die Bewohner von heute mit denen vor 40 Spielzügen."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Does so in every turn.",
+				"de": "Macht das in jedem Spielzug."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R171"
+			},
+			"issue": 1717,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1717
+				},
+				{
+					"date": "2026-12-27",
+					"event": "checked",
+					"issue": 1717,
+					"note": {
+						"en": "The original's own routine: at turn 300 only the numbers of the people count, at turn 351 those of the buildings, in 300 of 300 states.",
+						"de": "Die Routine des Originals: Im Spielzug 300 zählen nur die Zahlen der Bewohner, im Spielzug 351 die der Gebäude, in 300 von 300 Fällen."
+					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1717,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.diplomacy.only_own_goods",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Demands only for what you have",
+				"de": "Nur fordern, was da ist"
+			},
+			"sees": {
+				"en": "A computer player demands a technology you do not know. You agree, lose nothing, and it has the technology. Or you pay 100 of the 500 BC you agreed to, and it gets 500.",
+				"de": "Ein Computergegner fordert eine Technologie, die du nicht kennst. Du sagst zu, verlierst nichts, und er hat sie. Oder du zahlst 100 der zugesagten 500 MC, und er bekommt 500."
+			},
+			"when": {
+				"en": "The technology: with several people at one computer, when a computer player deals with two of them in one turn. The money: in every game, when the treasury is emptier than at the demand.",
+				"de": "Die Technologie: bei mehreren Spielern an einem Computer, wenn ein Computergegner in einem Spielzug mit zweien zu tun hat. Das Geld: in jedem Spiel, wenn die Kasse leerer ist als bei der Forderung."
+			},
+			"right": {
+				"en": "The program works out for each person what that person has to give, and then writes down the last one's for everybody.",
+				"de": "Das Programm berechnet für jeden, was er zu geben hat, und schreibt dann für alle das des Letzten auf."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Each person gets the demand worked out for them. Money is cut to what is left, and a demand for what is gone is dropped.",
+				"de": "Jeder bekommt die Forderung, die für ihn berechnet wurde. Geld wird auf den Rest gekürzt, und eine Forderung nach etwas, das weg ist, entfällt."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R172"
+			},
+			"issue": 1714,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1714
+				},
+				{
+					"date": "2026-12-27",
+					"event": "checked",
+					"issue": 1714,
+					"note": {
+						"en": "The original's own routines: with two people 1,147 of 2,295 demanded technologies were ones the person asked did not know, and money and technologies nobody had changed hands.",
+						"de": "Die Routinen des Originals: Bei zwei Personen kannte der Gefragte 1.147 von 2.295 geforderten Technologien gar nicht, und Geld und Technologien, die keiner hatte, wechselten den Besitzer."
+					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1714,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.diplomacy.outdated_requests",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "Requests that are out of date are dropped",
+				"de": "Überholte Anfragen entfallen"
+			},
+			"sees": {
+				"en": "You have just gone to war for an ally, and the enemy still offers you a pact or trade. A yes ends the war or signs trade in the middle of it. After a refused ruling of the council an old offer of peace ends the last war.",
+				"de": "Du bist gerade für einen Verbündeten in den Krieg gezogen, und der Feind bietet dir noch einen Pakt oder Handel an. Ein Ja beendet den Krieg oder vereinbart Handel mitten darin. Nach einem abgelehnten Ratsbeschluss beendet ein altes Friedensangebot den letzten Krieg."
+			},
+			"when": {
+				"en": "When two messages of one turn contradict each other, or something has changed since the request: a war, a peace or the council.",
+				"de": "Wenn sich zwei Nachrichten eines Spielzugs widersprechen oder sich seit der Anfrage etwas geändert hat: ein Krieg, ein Frieden oder der Rat."
+			},
+			"right": {
+				"en": "In an audience the same program refuses a pact or trade with an enemy.",
+				"de": "In einer Audienz lehnt dasselbe Programm einen Pakt oder Handel mit einem Feind ab."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Looks at every waiting request once more after each answer and drops what no longer fits. Your refusals are not counted for it.",
+				"de": "Sieht sich nach jeder Antwort alle wartenden Anfragen noch einmal an und lässt weg, was nicht mehr passt. Das zählt nicht als Ablehnung."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R173"
+			},
+			"issue": 1715,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1715
+				},
+				{
+					"date": "2026-12-27",
+					"event": "checked",
+					"issue": 1715,
+					"note": {
+						"en": "The original's own routine, 300 answers to requests that were out of date: pacts and alliances made out of wars, trade and research signed in a war, alliances turned into a truce.",
+						"de": "Die Routine des Originals, 300 Antworten auf überholte Anfragen: Pakte und Bündnisse wurden aus Kriegen, Handel und Forschung wurden im Krieg vereinbart, aus Bündnissen wurde ein Waffenstillstand."
+					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1715,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.ai.character_picks",
 			"state": "switch",
 			"group": "ai",

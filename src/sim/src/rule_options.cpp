@@ -457,6 +457,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: In einigen Schritten entwerfen Computergegner ihre Schiffe nach den Technologien des ersten Spielers. "
      "Behoben: nach ihren eigenen, oder nach denen des Rivalen, wo es um ihn geht. Computergegner bauen dadurch andere "
      "Schiffe."},
+    {"fix.diplomacy.counter_overflow", F, false, true, "Trust and protection stop at their limits",
+     "Vertrauen und Schutz enden an ihrer Grenze",
+     "1.31: when treaties with some empires add up, their protection jumps to its other end: it is gone, and a truce "
+     "never ends. After many broken treaties the others suddenly trust you more than ever. Fix: these numbers stop at "
+     "their limits.",
+     "1.31: Kommen mit manchen Reichen mehrere Verträge zusammen, springt ihr Schutz ans andere Ende: Er ist weg, und "
+     "ein Waffenstillstand endet nie. Nach vielen gebrochenen Verträgen trauen dir die anderen plötzlich mehr als je "
+     "zuvor. Behoben: Diese Zahlen bleiben an ihrer Grenze stehen."},
     {"fix.diplomacy.demand_dear_tech", F, false, true, "No dear technology for a mere demand",
      "Wertvolle Technologie nicht auf bloße Forderung",
      "1.31: demand a very valuable technology from a computer player and he may hand it over although he hates you, "
@@ -472,6 +480,13 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Ein Computergegner gibt dir eine Technologie, weil du sie gefordert hast. In derselben Audienz steht sie "
      "noch in der Tauschliste. Stimmst du zu, bekommt er deine Technologie und du nichts. Behoben: Die Zeile ist weg.",
      true},
+    {"fix.diplomacy.growth_after_350", F, false, true, "Growth is still judged right after 350 turns",
+     "Wachstum auch nach 350 Spielzügen richtig",
+     "1.31: computer players make demands of a people that grows faster than theirs. After 350 turns they take the "
+     "numbers of the buildings for people, later those of the spies. Fix: always the people of the last 40 turns.",
+     "1.31: Computergegner stellen einem Volk Forderungen, das schneller wächst als ihres. Nach 350 Spielzügen halten "
+     "sie die Zahlen der Gebäude für die der Bewohner, später die der Spione. Behoben: Immer zählen die Bewohner der "
+     "letzten 40 Spielzüge."},
     {"fix.diplomacy.human_exchange_list", F, false, true, "Humans may trade every technology",
      "Tausch unter Mitspielern vollständig",
      "1.31: the lists for gifts and exchanges between two humans leave out what a computer player would have no use "
@@ -485,6 +500,21 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Spielen genau acht Reiche und ein Computergegner will dich für einen Krieg gewinnen, kommt der "
      "Preis, den er nennt, aus einer Zahl, die nichts damit zu tun hat. Behoben: Er richtet sich danach, wie "
      "stark er gegen diesen Feind ist."},
+    {"fix.diplomacy.only_own_goods", F, false, true, "Demands only for what you have", "Nur fordern, was da ist",
+     "1.31: with several people at one computer a computer player can demand of you what only another one has, and "
+     "gets it. If you agree to pay more than you have left, it still gets all of it. Fix: everybody is asked for what "
+     "they have, and only that changes hands.",
+     "1.31: Bei mehreren Spielern an einem Computer kann ein Computergegner von dir fordern, was nur ein anderer hat, "
+     "und bekommt es. Sagst du mehr zu, als dir geblieben ist, erhält er trotzdem alles. Behoben: Von jedem wird nur "
+     "gefordert, was er hat, und nur das wechselt den Besitzer."},
+    {"fix.diplomacy.outdated_requests", F, false, true, "Requests that are out of date are dropped",
+     "Überholte Anfragen entfallen",
+     "1.31: help an ally in a war and then accept the pact that same enemy offered in the same turn: the new war is "
+     "over at once. Trade can even be agreed on in the middle of a war. Fix: a request that no longer fits is dropped, "
+     "and nobody minds.",
+     "1.31: Hilf einem Verbündeten in einem Krieg und nimm dann den Pakt an, den genau dieser Feind im selben Spielzug "
+     "angeboten hat: Der neue Krieg ist sofort vorbei. Selbst Handel lässt sich mitten im Krieg vereinbaren. Behoben: "
+     "Eine Anfrage, die nicht mehr passt, entfällt, und niemand nimmt es übel."},
     {"fix.diplomacy.relation_overflow", F, false, true, "Relations stop at their limits",
      "Beziehungen enden an ihrer Grenze",
      "1.31: attack a friendly empire without a declaration of war and destroy many of its ships, and it still stays "
