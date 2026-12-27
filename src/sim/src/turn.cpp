@@ -168,6 +168,7 @@ struct Ctx {
     }
     // Something the map of a campaign counts; without one nothing is reported (map_counts.hpp).
     void count(MapCountKind kind, int who, int whom = -1, int detail = -1) {
+        // Battles and events run while the economy shell has the tables.
         const EmpireLayout& lay = layout_of(ts.players.count() > 0 ? ts.players : ts.economy_shell.players);
         if (ts.counts_for_campaign && (lay.empire(who) || lay.empire(whom))) {
             effect(kMapCountEffect, {static_cast<std::int64_t>(kind), who, whom, detail});
@@ -2231,8 +2232,7 @@ std::optional<int> tactical_auto(Ctx& c, Ai& ai, AiFleets& fl, EconomyState& st,
 // A pass that sends ships home (step 25 after the battles, the recall of step 29). The move order of a withdrawing
 // group with a colony or outpost ship (kind 1 or 4) also clears their target planet (0xA1C0D; the movement port only
 // reports it), as AiFleets::set_destination does.
-// Ships that have no place to go are lost: to the side that has beaten them, by `beaten_by` (ship, side), else to
-// nobody.
+// A ship without a place to go is lost: to the side in `beaten_by` (ship, side), else to nobody.
 template <class Pass>
 void withdraw(Ctx& c, Pass pass, const std::map<int, int>& beaten_by = {}) {
     RecordTable& ships = c.ts.ships;
@@ -2288,7 +2288,8 @@ public:
             }
         }
         const bool home = f.star == c_.ts.num_stars;
-        const std::array<int, kWarships> guards = home ? home_guards() : std::array<int, kWarships>{};
+        std::array<int, kWarships> guards = home ? home_guards() : std::array<int, kWarships>{};
+        guards[4] = home ? std::max(guards[4], 1) : 0;  // there is always one of this class (home_fleet)
         const bool defended = home || can_defend(f);
         const int result = fight();
         for (const Ship& s : before) {
@@ -2332,13 +2333,12 @@ private:
     static constexpr std::size_t kWarships = 6;  // hull classes of ships
 
     static int other(const BattleFight& f, int side) { return side == f.attacker ? f.defender : f.attacker; }
-    // The invaders' ships at their home; there is always one of class 4 (home_fleet).
+    // The invaders' ships at their home, which have no records.
     [[nodiscard]] std::array<int, kWarships> home_guards() const {
         std::array<int, kWarships> n{};
         for (std::size_t k = 0; k < n.size(); ++k) {
             n[k] = c_.ts.invaders.defense[k];
         }
-        n[4] = std::max(n[4], 1);
         return n;
     }
     // Whether the attacked side has a warship there, or the colony a building that fights: the rule by which the
