@@ -612,6 +612,8 @@ MarkFields NextPlayerScreen::mark_fields() const {
     for (std::size_t r = 0; r < rows_.size(); ++r) {
         if (!rows_[r].done) {
             out.places.push_back(line_of(r));
+            constexpr std::int32_t kFieldLeft = 184, kFieldWidth = 337;  // of the dark field between the rails
+            out.lit_rows.push_back({kFieldLeft, out.places.back().y, kFieldWidth, out.places.back().h});
         }
     }
     return out;

@@ -717,6 +717,14 @@ render::Rect MetalPanel::list() const noexcept {
     return {at.x + kListLeft, at.y + kListTop, kListRight - kListLeft + extra.w, kListBottom - kListTop + extra.h};
 }
 
+render::Rect metal_line(const MetalPanel& panel, const render::Rect& line, const ListScroller* bar,
+                        std::int32_t column) noexcept {
+    const render::Rect field = panel.list();
+    const std::int32_t left = field.x + column;
+    const std::int32_t right = bar != nullptr && bar->scrolls() ? bar->bar().x : field.x + field.w;
+    return {left, line.y, right - left, line.h};
+}
+
 render::Rect MetalPanel::button(std::int32_t centre_x, std::int32_t width) const noexcept {
     return {at.x + centre_x - width / 2, at.y + extra.h + kSocketButton.y, width, kMetalButtonHeight};
 }

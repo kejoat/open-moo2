@@ -781,6 +781,12 @@ MarkFields RacesScreen::mark_fields() const {
         if (state_.mode != RacesMode::none) {
             if (r != kHomeRow) {
                 out.add(races_lit_field(r, state_.places), name);
+                // The panel without the frame round it: from the portrait to the end of the text, or the other way.
+                const PanelPlace p = panel_place(r, state_.places);
+                const bool left = r < 4;
+                constexpr std::int32_t kLeftWidth = 291, kRightWidth = 290, kPanelHeight = 90;
+                out.lit_rows.push_back({(left ? p.portrait_x : p.box_x) - 2, p.portrait_y - 1,
+                                        (left ? kLeftWidth : kRightWidth) + state_.places.half(), kPanelHeight});
             }
             continue;
         }

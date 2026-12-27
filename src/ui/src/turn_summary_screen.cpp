@@ -184,12 +184,23 @@ std::vector<HeldButton> TurnSummaryScreen::held_buttons() const {
 MarkFields TurnSummaryScreen::mark_fields() const {
     // As wide as the text, which is wider than the field of its row; the middle lies in the field.
     constexpr std::int32_t kLeft = kBulletX - 5;
+    // The line in the dark field of the window, with half of the space to its neighbours; beside an arrow it ends
+    // there.
+    constexpr std::int32_t kFieldLeft = 92, kFieldRight = 456, kRoom = 3;
+    const auto line = [&](const SummaryRowPlace& row) {
+        render::Rect r{kFieldLeft, row.y - kRoom, kFieldRight - kFieldLeft, row.height + 2 * kRoom};
+        const bool arrow = (page_ > 0 && !render::intersect(r, kUpField).empty()) ||
+                           (page_ + 1 < pages() && !render::intersect(r, kDownField).empty());
+        r.w = arrow ? kUpField.x - kFieldLeft : r.w;
+        return r;
+    };
     MarkFields out;
     out.light = MarkLight::green;
     for (std::size_t i = 0; i < rows_.size(); ++i) {
         if (places_[i].page == page_) {
             out.add({kLeft, places_[i].y, kTextX + kTextWidth + 2 - kLeft, places_[i].height},
                     static_cast<std::int64_t>(i));
+            out.lit_rows.push_back(line(places_[i]));
         }
     }
     if (page_ > 0) {

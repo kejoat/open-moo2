@@ -389,6 +389,14 @@ void GalaxySettingsScreen::draw_empires(NativePainter& painter) const {
                  empire_room_words(*room_, language_));
 }
 
+// The line the keys stand on, for the mark's light.
+MarkFields GalaxySettingsScreen::mark_fields() const {
+    MarkFields out;
+    out.light = MarkLight::green;
+    out.chosen = galaxy_row_rect(cursor_);
+    return out;
+}
+
 // Draws the rows, the help of the marked one and the buttons.
 void GalaxySettingsScreen::draw(Surface& surface) {
     look_at_language();

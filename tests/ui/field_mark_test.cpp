@@ -13,7 +13,9 @@
 #include <string>
 #include <vector>
 
+#include "colour_sight.hpp"
 #include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
 
@@ -446,33 +448,167 @@ TEST_CASE("mark: a sound for the press, at the place that is clicked", "[ui][mar
     CHECK(heard == std::vector<render::Point>{{175, 110}});
 }
 
-TEST_CASE("mark: drawn round the place, only while the player goes by keys", "[ui][mark]") {
-    Play play;
-    ui::Surface surface;
-    formats::Vga6Palette colours{};
-    colours[5] = {20, 20, 20};
-    colours[6] = {30, 30, 32};  // the same lit
-    colours[200] = {50, 55, 63};
-    colours[201] = {63, 44, 14};
-    surface.set_palette(colours);
-    const auto drawn = [&](std::int32_t x, std::int32_t y) {
+namespace {
+
+// How bright an eye sees a colour of the palette, 0 to 63.
+double brightness(const formats::Vga6& c) {
+    return 0.30 * c.r + 0.59 * c.g + 0.11 * c.b;
+}
+
+// Greys, and the colours of the game's letterings from dark to bright.
+formats::Vga6Palette lettering_colours() {
+    formats::Vga6Palette out{};
+    for (std::size_t i = 0; i < 64; ++i) {
+        const auto v = static_cast<std::uint8_t>(i);
+        out[i] = {v, v, v};
+        out[64 + i] = {v, static_cast<std::uint8_t>(i * 34 / 63), 0};
+        out[128 + i] = {static_cast<std::uint8_t>(i / 3), v, static_cast<std::uint8_t>(i / 4)};
+    }
+    return out;
+}
+
+// What changed between two pictures: the smallest rectangle round it, and how many pixels.
+struct Changed {
+    render::Rect area{};
+    std::int32_t count = 0;
+};
+Changed changed(const render::Framebuffer8& before, const render::Framebuffer8& after) {
+    std::int32_t x0 = before.width(), y0 = before.height(), x1 = -1, y1 = -1;
+    Changed out;
+    for (std::int32_t y = 0; y < before.height(); ++y) {
+        for (std::int32_t x = 0; x < before.width(); ++x) {
+            if (before.at({x, y}) != after.at({x, y})) {
+                x0 = std::min(x0, x);
+                y0 = std::min(y0, y);
+                x1 = std::max(x1, x);
+                y1 = std::max(y1, y);
+                ++out.count;
+            }
+        }
+    }
+    out.area = out.count > 0 ? render::Rect{x0, y0, x1 - x0 + 1, y1 - y0 + 1} : render::Rect{};
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("mark: the place alone lights up, only while the player goes by keys", "[ui][mark]") {
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        Play play(Window::Acts::at_release, classic);
+        ui::Surface surface;
+        surface.set_palette(lettering_colours());
         play.stack.draw(surface);
-        return int{surface.pixels().at({x, y})};
-    };
-    CHECK(drawn(98, 98) == 5);
-    play.press(Key::down);
-    CHECK(drawn(98, 98) == 200);  // the corners, outside of the place
-    CHECK(drawn(251, 121) == 200);
-    CHECK(drawn(97, 98) != 5);  // with a shadow
-    CHECK(drawn(96, 98) == 5);
-    CHECK(drawn(175, 98) == 5);   // open between them
-    CHECK(drawn(175, 110) == 6);  // the place itself is lit
-    play.window->fields_.light = ui::MarkLight::orange;
-    play.window->fields_.own_light = true;
-    CHECK(drawn(98, 98) == 201);
-    CHECK(drawn(175, 110) == 5);
-    play.stack.handle(mouse(ui::InputEvent::Type::mouse_move, {5, 5}));
-    CHECK(drawn(98, 98) == 5);
+        const render::Framebuffer8 plain = surface.pixels();
+        const auto now = [&] {
+            play.stack.draw(surface);
+            return changed(plain, surface.pixels());
+        };
+        play.press(Key::down);
+        if (classic) {  // Classic has no mark, whatever is pressed
+            CHECK(now().count == 0);
+            continue;
+        }
+        const render::Rect place = play.window->fields_.places[0];
+        CHECK(now().area == place);  // no corner, no frame, no shine outside of it
+        CHECK(now().count == place.w * place.h);
+        play.press(Key::down);
+        CHECK(now().area == play.window->fields_.places[2]);
+        play.window->fields_.own_light = true;  // the window does it itself
+        CHECK(now().count == 0);
+        play.window->fields_.own_light = false;
+        play.stack.allow_mark(false);  // a guide holds the keys
+        CHECK(now().count == 0);
+        play.stack.allow_mark(true);
+        play.stack.handle(mouse(ui::InputEvent::Type::mouse_move, {5, 5}));
+        CHECK(now().count == 0);
+    }
+}
+
+TEST_CASE("mark: the light is seen on every ground and by every eye", "[ui][mark][access]") {
+    formats::Vga6Palette few{};  // a picture with hardly a colour near the wanted one
+    few[1] = {2, 3, 2};
+    few[2] = {40, 8, 8};
+    few[3] = {63, 63, 63};
+    for (const auto& palette : {lettering_colours(), few}) {
+        for (const auto light : {ui::MarkLight::metal, ui::MarkLight::green, ui::MarkLight::orange}) {
+            for (std::size_t ground = 0; ground < 192; ++ground) {
+                const formats::Vga6 old = palette[ground];
+                ui::Surface surface;
+                surface.set_palette(palette);
+                surface.fill(static_cast<std::uint8_t>(ground));
+                ui::draw_field_mark(surface, {100, 100, 40, 20}, light);
+                const formats::Vga6 lit = palette[surface.pixels().at({120, 110})];
+                CAPTURE(static_cast<int>(light), ground, int{old.r}, int{old.g}, int{old.b}, int{lit.r}, int{lit.g},
+                        int{lit.b});
+                CHECK(brightness(lit) >= brightness(old));
+                if (brightness(old) > 15) {
+                    continue;  // letters and pictures: the ground round them changes
+                }
+                CHECK(brightness(lit) >= brightness(old) + 8);
+                for (const auto eye :
+                     {test::Eye::normal, test::Eye::protan, test::Eye::deutan, test::Eye::tritan, test::Eye::mono}) {
+                    CHECK(test::distance(old, lit, eye) > 10);
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("mark: in a list the whole line lights up to both edges, a part of it once more", "[ui][mark]") {
+    Play play;
+    auto& fields = play.window->fields_;
+    fields.places = {{100, 100, 150, 12}, {300, 100, 20, 12}, {100, 120, 300, 12}};
+    fields.lit_rows = {{80, 98, 400, 16}, {80, 118, 400, 16}};
+    ui::Surface surface;
+    surface.set_palette(lettering_colours());
+    play.stack.draw(surface);
+    const render::Framebuffer8 plain = surface.pixels();
+    const auto pixel = [&](std::int32_t x, std::int32_t y) { return int{surface.pixels().at({x, y})}; };
+    play.press(Key::tab);
+    play.stack.draw(surface);
+    CHECK(changed(plain, surface.pixels()).area == fields.lit_rows[0]);
+    CHECK(changed(plain, surface.pixels()).count == 400 * 16);
+    CHECK(pixel(80, 98) == pixel(479, 113));   // alike up to its corners
+    CHECK(pixel(150, 105) > pixel(270, 105));  // brighter where Enter presses
+    play.press(Key::tab);
+    play.stack.draw(surface);
+    CHECK(changed(plain, surface.pixels()).area == fields.lit_rows[0]);
+    CHECK(pixel(310, 105) > pixel(150, 105));
+    play.press(Key::tab);  // a place that is nearly the line: one even light
+    play.stack.draw(surface);
+    CHECK(changed(plain, surface.pixels()).area == fields.lit_rows[1]);
+    CHECK(pixel(150, 125) == pixel(470, 125));
+}
+
+TEST_CASE("mark: a window that takes the arrows itself has its line lit in the same way", "[ui][mark]") {
+    for (const bool text : {false, true}) {  // also under a text field, as in the search
+        for (const bool classic : {false, true}) {
+            CAPTURE(text, classic);
+            Play play(Window::Acts::at_release, classic);
+            play.window->text_ = text;
+            play.window->fields_.places.clear();
+            play.window->fields_.chosen = render::Rect{100, 100, 300, 17};
+            ui::Surface surface;
+            surface.set_palette(lettering_colours());
+            play.stack.draw(surface);
+            const render::Framebuffer8 plain = surface.pixels();
+            const auto now = [&] {
+                play.stack.draw(surface);
+                return changed(plain, surface.pixels()).area;
+            };
+            CHECK(now().empty());  // as long as the mouse is used
+            const std::size_t keys = play.seen.keys;
+            play.press(Key::down);
+            CHECK(play.seen.keys == keys + 1);  // the key is still the window's
+            CHECK(now() == (classic ? render::Rect{} : *play.window->fields_.chosen));
+            play.stack.handle(mouse(ui::InputEvent::Type::mouse_move, {5, 5}));
+            CHECK(now().empty());
+            play.press(Key::page_down);
+            CHECK(play.seen.keys == keys + 2);
+            CHECK(now().empty() == classic);
+        }
+    }
 }
 
 TEST_CASE("mark: the click reaches a box with larger dots and an enlarged one", "[ui][mark]") {
@@ -896,4 +1032,19 @@ TEST_CASE("mark: a press during a fade and right after it does nothing in the ne
     play.wait();
     play.press(Key::enter);
     CHECK(second.keys == 1);
+}
+
+TEST_CASE("mark: a line of a list in the metal look is lit from edge to edge of its field", "[ui][mark]") {
+    const ui::MetalPanel panel{{62, 22}, {236, 58}};
+    const render::Rect field = panel.list();
+    const render::Rect line{field.x + 6, 100, 200, ui::kMetalRowPitch};
+    CHECK(ui::metal_line(panel, line) == render::Rect{field.x, 100, field.w, ui::kMetalRowPitch});
+    ui::ListScroller scroller({500, 60, 14, 300}, 10);
+    scroller.set_total(10);  // no bar is drawn
+    CHECK(ui::metal_line(panel, line, &scroller).w == field.w);
+    scroller.set_total(11);
+    CHECK(ui::metal_line(panel, line, &scroller) == render::Rect{field.x, 100, 500 - field.x, ui::kMetalRowPitch});
+    // Beside the column of the switches.
+    CHECK(ui::metal_line(panel, line, &scroller, 24).x == field.x + 24);
+    CHECK(ui::metal_line(panel, line, &scroller, 24).w == 500 - field.x - 24);
 }

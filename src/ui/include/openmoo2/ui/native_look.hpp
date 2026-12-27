@@ -287,6 +287,10 @@ struct MetalPanel {
     // The place of a button of `width` pixels in the strip below the list; `centre_x` counts from the panel's left.
     [[nodiscard]] render::Rect button(std::int32_t centre_x, std::int32_t width) const noexcept;
 };
+// A line of a list in such a panel as it lights up under the mark: from the left edge of the dark field (`column`
+// pixels further right: a switch column) to the scroll bar, or to the right edge while the list has none.
+[[nodiscard]] render::Rect metal_line(const MetalPanel& panel, const render::Rect& line,
+                                      const ListScroller* bar = nullptr, std::int32_t column = 0) noexcept;
 inline constexpr render::Size kMetalPanelSize{279, 378};  // the original's
 inline constexpr std::int32_t kMetalPieceHeight = 58;  // the side pipes repeat after so many rows: a dialog grows by it
 inline constexpr std::int32_t kMetalPieceWidth = 79;   // and so many columns of its rails fit to themselves

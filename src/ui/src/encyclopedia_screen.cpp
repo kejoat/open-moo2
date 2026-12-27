@@ -549,6 +549,20 @@ std::vector<std::vector<std::string>> EncyclopediaScreen::fact_lines() const {
     return out;
 }
 
+// The line the keys stand on, for the mark's light.
+MarkFields EncyclopediaScreen::mark_fields() const {
+    MarkFields out;
+    out.light = MarkLight::orange;
+    if (focus_ < shown_.size() && focus_ >= list_scroll_.first() && focus_ - list_scroll_.first() < layout_.list_rows) {
+        const render::Rect& bar = layout_.entry_bar;
+        const std::int32_t left = layout_.panel.list().x;
+        out.chosen =
+            render::Rect{left, layout_.list.y + static_cast<std::int32_t>(focus_ - list_scroll_.first()) * kBookRow,
+                         (list_scroll_.scrolls() ? bar.x : bar.x + bar.w) - left, kBookRow};
+    }
+    return out;
+}
+
 // Draws the window.
 void EncyclopediaScreen::draw(Surface& surface) {
     if (!art_) {

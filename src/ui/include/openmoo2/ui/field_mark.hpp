@@ -32,7 +32,8 @@ struct MarkFields {
     std::optional<render::Rect> page_up{};
     std::optional<render::Rect> page_down{};
     MarkLight light = MarkLight::metal;
-    bool own_light = false;  // the window lights the pointed place itself: only the corners are added
+    // The window lights the pointed place itself, a dark word becomes a bright one: more light would swallow the word.
+    bool own_light = false;
     // What each place stands for, for windows whose lines move: the mark stays with its name when the list is sorted or
     // scrolled. Empty = the number of the place counts.
     std::vector<std::int64_t> names{};
@@ -40,6 +41,11 @@ struct MarkFields {
     std::optional<render::Rect> list{};
     std::int32_t lines = 0;  // so many lines are in sight, a page
     bool anywhere = false;   // no places, a click wherever it is goes on: Enter, Space and Escape do that
+
+    // The lines of the window's lists, each from edge to edge of its list: a marked place in one lights all of it.
+    std::vector<render::Rect> lit_rows{};
+    // A window that takes the arrows itself has no places: what its keys stand on now, which lights up in the same way.
+    std::optional<render::Rect> chosen{};
 
     // Places a player presses several times in a row (an arrow that turns pages, a value that goes round): the only
     // ones where a second press counts at once. After every other press the stack lets the keys rest.
@@ -53,6 +59,8 @@ struct MarkFields {
     }
     void add_step(const render::Rect& place);  // such a button that is one of `steps`
     [[nodiscard]] bool in_list(std::size_t place) const noexcept;
+    // The line of `lit_rows` in which the place lies, else the place itself.
+    [[nodiscard]] render::Rect row_of(const render::Rect& place) const noexcept;
     // The place with this name.
     [[nodiscard]] std::optional<std::size_t> named(std::int64_t name) const noexcept;
     // No line of the list in sight lies farther that way (Tab: in the order of the places).
@@ -106,11 +114,10 @@ private:
     bool same_ = false;
 };
 
-inline constexpr std::int32_t kMarkReach = 3;  // so many pixels the mark takes outside of its place
-
-// Draws the mark: the place as if its lamp were on, and four corners round it that fade towards their ends, as the
-// original draws them round the planet under the pointer (docs/re/star-system-popup.md "Brackets").
-void draw_field_mark(Surface& surface, const render::Rect& place, MarkLight light = MarkLight::metal,
-                     bool own_light = false);
+// Draws the mark: the place as if its lamp were on, and nothing outside of it (S159). Every pixel gets brighter, as far
+// as the palette goes, so it is seen on black ground and without telling colours apart.
+void draw_field_mark(Surface& surface, const render::Rect& place, MarkLight light = MarkLight::metal);
+// The same for a place of a window: in a list the whole line, and in it the place once more when it is only a part.
+void draw_field_mark(Surface& surface, const MarkFields& fields, const render::Rect& place);
 
 }  // namespace openmoo2::ui

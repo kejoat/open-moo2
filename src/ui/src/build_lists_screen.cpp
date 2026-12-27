@@ -444,6 +444,16 @@ std::string BuildListsScreen::help_text() const {
                          : item_names(art_, items);
 }
 
+// The line the keys stand on, for the mark's light.
+MarkFields BuildListsScreen::mark_fields() const {
+    MarkFields out;
+    out.light = MarkLight::orange;
+    if (selected_ && *selected_ >= scroller_.first() && *selected_ - scroller_.first() < scroller_.visible()) {
+        out.chosen = metal_line(kPanel, build_lists_row_rect(*selected_ - scroller_.first()), &scroller_);
+    }
+    return out;
+}
+
 // The window with its rows, help and buttons.
 void BuildListsScreen::draw(Surface& surface) {
     if (!art_.metal) {
@@ -693,6 +703,28 @@ ClickSound BuildListEditScreen::click_sound(render::Point at) const {
     return on_bar(all_scroller_) || on_bar(item_scroller_) ? ClickSound::field : ClickSound::none;
 }
 
+// The line the keys stand on, for the mark's light.
+MarkFields BuildListEditScreen::mark_fields() const {
+    MarkFields out;
+    out.light = MarkLight::orange;
+    const bool left = part_ == Part::all;
+    const ListScroller& scroller = left ? all_scroller_ : item_scroller_;
+    const std::size_t focus = left ? all_focus_ : item_focus_;
+    if (part_ == Part::name || focus >= (left ? all_.size() : list_.items.size()) || focus < scroller.first() ||
+        focus - scroller.first() >= scroller.visible()) {
+        return out;
+    }
+    // Two lists side by side: the left one begins at the panel's edge, the right one ends there or at its bar.
+    const std::size_t seen = focus - scroller.first();
+    const render::Rect own = left ? build_edit_all_rect(seen) : build_edit_item_rect(seen);
+    const render::Rect whole = metal_line(kPanel, own, &scroller);
+    const render::Rect bar = all_scroller_.bar();
+    const std::int32_t start = all_scroller_.scrolls() ? bar.x + bar.w : own.x;
+    out.chosen = left ? render::Rect{whole.x, own.y, bar.x - whole.x, own.h}
+                      : render::Rect{start, own.y, whole.x + whole.w - start, own.h};
+    return out;
+}
+
 // The editor with both lists and the help line.
 void BuildListEditScreen::draw(Surface& surface) {
     if (!art_.metal) {
@@ -864,6 +896,16 @@ ClickSound BuildTargetsScreen::click_sound(render::Point at) const {
     }
     const bool scrolls = scroller_.scrolls() && scroller_.bar().contains(at);
     return row_at(at) || scrolls || !kPanel.rect().contains(at) ? ClickSound::field : ClickSound::none;
+}
+
+// The line the keys stand on, for the mark's light.
+MarkFields BuildTargetsScreen::mark_fields() const {
+    MarkFields out;
+    out.light = MarkLight::orange;
+    if (focus_ && *focus_ >= scroller_.first() && *focus_ - scroller_.first() < scroller_.visible()) {
+        out.chosen = metal_line(kPanel, build_lists_row_rect(*focus_ - scroller_.first()), &scroller_);
+    }
+    return out;
 }
 
 // The colonies with their switches and what they build now.
