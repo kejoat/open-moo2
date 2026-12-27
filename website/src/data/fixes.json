@@ -13652,8 +13652,8 @@
 				"de": "Vertragsbruch kostet Ansehen"
 			},
 			"sees": {
-				"en": "You break an alliance, and in the long run the empire you left likes you better than before. End a trade treaty, and nobody minds; if a computer player ends it, it holds that against you.",
-				"de": "Du brichst ein Bündnis, und auf lange Sicht mag dich das verlassene Reich lieber als vorher. Beendest du einen Handelsvertrag, stört es niemanden; beendet ihn ein Computergegner, trägt er es dir nach."
+				"en": "You break an alliance, and in the long run the empire you left likes you better than before. When a trade treaty ends, the mood falls the same way whether you or the computer player ended it, and nobody's lasting trust in whoever did it falls.",
+				"de": "Du brichst ein Bündnis, und auf lange Sicht mag dich das verlassene Reich lieber als vorher. Endet ein Handelsvertrag, sinkt die Stimmung gleich, ob du ihn beendest oder der Computergegner, und niemand traut dem, der es war, auf Dauer weniger."
 			},
 			"when": {
 				"en": "Whenever an alliance ends because somebody breaks it or declares war. The same mix-up counts for non-aggression pacts, peace, trade, research and tributes, and for what all other empires think of it.",
@@ -13665,8 +13665,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "The empire that was left thinks less of whoever really broke the treaty: 40 points for an alliance or a peace, 20 for a pact, for the rest of the game. If a person broke an alliance, its mood falls by as much, too. For trade and research it is 5 points with all who hear of it, for a tribute 10 with the partner. Nobody is punished for being left.",
-				"de": "Das verlassene Reich hält weniger von dem, der den Vertrag wirklich gebrochen hat: 40 Punkte bei Bündnis oder Frieden, 20 beim Pakt, bis zum Ende des Spiels. Hat ein Mensch ein Bündnis gebrochen, sinkt auch die Stimmung um so viel. Bei Handel und Forschung sind es 5 Punkte bei allen, die davon hören, bei einem Tribut 10 beim Partner. Niemand wird dafür bestraft, dass er verlassen wurde."
+				"en": "The empire that was left thinks less of whoever really broke the treaty: 40 points for an alliance or a peace, 20 for a pact, for the rest of the game. If a person broke an alliance, its mood falls by as much, too. For trade and research it is 5 points with all who hear of it, for a tribute 10 with the partner. Nobody is punished for being left: an empire that ends the agreement itself bears no grudge and does not name it as a reason later.",
+				"de": "Das verlassene Reich hält weniger von dem, der den Vertrag wirklich gebrochen hat: 40 Punkte bei Bündnis oder Frieden, 20 beim Pakt, bis zum Ende des Spiels. Hat ein Mensch ein Bündnis gebrochen, sinkt auch die Stimmung um so viel. Bei Handel und Forschung sind es 5 Punkte bei allen, die davon hören, bei einem Tribut 10 beim Partner. Niemand wird dafür bestraft, dass er verlassen wurde: Ein Reich, das die Abmachung selbst beendet, trägt es nicht nach und nennt es später nicht als Grund."
 			},
 			"play": "only_then",
 			"default": {

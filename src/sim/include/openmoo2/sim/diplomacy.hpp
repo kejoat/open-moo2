@@ -159,6 +159,9 @@ public:
     // when a computer empire ends it because of something he did; only fix.diplomacy.treaty_end_penalty asks (#1568,
     // #1759).
     enum class EndedBy : std::uint8_t { first, second };
+    // The statements in which an empire names the treaty it has just ended (+0x6DF of its record). A treaty it ended
+    // itself is no reason to hold something against the other one afterwards.
+    [[nodiscard]] static constexpr bool names_ended_treaty(I message) { return message >= 0x30 && message <= 0x38; }
     // End one agreement, with the penalty for the side that ends it.
     void end_research(int a, int b, EndedBy by = EndedBy::first);
     void end_trade(int a, int b, EndedBy by = EndedBy::first);
@@ -332,6 +335,11 @@ private:
     // fix.diplomacy.treaty_end_penalty it falls only where it is the feeling of the one who was left alone: a computer
     // empire that a person has left. Else the one who was left would be disliked for it, too.
     [[nodiscard]] bool mood_falls(int a, int b, EndedBy by) const;
+    // Whether the empire named second remembers the end as a deed of the first one: the original always does, the
+    // repair only when it was one.
+    [[nodiscard]] bool counts_against_first(EndedBy by) const {
+        return !r_.fix_treaty_end_penalty || by == EndedBy::first;
+    }
     [[nodiscard]] I bond_unit(int a, int b) const;
     void mark_strong_neighbours(int i, PerEmpire<int>& kind, PerEmpire<int>& why);
     void peace_all(int a);
