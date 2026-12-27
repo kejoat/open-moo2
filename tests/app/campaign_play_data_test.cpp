@@ -309,8 +309,11 @@ TEST_CASE("campaign: the example with held ships is won twice in the same way (n
         const auto refused = app::start_campaign(options, other, *broad, campaign::Level::normal);
         REQUIRE_FALSE(refused.has_value());
         INFO(refused.error());
-        CHECK(refused.error().find("text/en.json, line ") != std::string::npos);
-        CHECK(refused.error().find("station watch: the name of the place gate") != std::string::npos);
+        // In the language of the game, which follows its data here (#1744).
+        const bool german = other.language == Language::german;
+        CHECK(refused.error().find(german ? "text/en.json, Zeile " : "text/en.json, line ") != std::string::npos);
+        CHECK(refused.error().find(german ? "Station watch: der Name des Ortes gate"
+                                          : "station watch: the name of the place gate") != std::string::npos);
 
         sim::TurnHooks hooks;
         hooks.battle_target = [](sim::TurnState&, sim::EconomyState&, int, int) { return std::pair{1, -1}; };
