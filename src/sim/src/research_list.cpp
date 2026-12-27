@@ -61,9 +61,8 @@ Expected<std::vector<ResearchListGroup>, std::string> research_field_list(const 
         if (group.repeatable) {
             group.repeat_number = static_cast<std::uint32_t>(t.u8(player, kOffCompletions + field)) + 1U;
         }
-        const int done = group.repeatable ? static_cast<int>(group.repeat_number) - 1 : 0;
-        group.cost =
-            static_cast<std::int32_t>(rules.cost_of(field, done)) + (group.repeatable ? rules.shown_too_much() : 0);
+        group.cost = static_cast<std::int32_t>(next_field_cost(t, player, field, rules)) +
+                     (group.repeatable ? rules.shown_too_much() : 0);
         const std::vector<std::int32_t> apps = apps_of(rules, field);
         const int field_state = t.u8(player, kOffFieldState + field);
         if (field == target) {
