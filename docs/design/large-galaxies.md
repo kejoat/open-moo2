@@ -93,8 +93,9 @@ The steps of 2026-12-27 (#1693); the grid follows the stars, the slots are the o
 
 - **Empires:** at least 2.5 stars for each, as in the original's smallest galaxy with eight; 3 instead of 4 in the smallest with half the stars, because with 4 one home of 700 had no
   neighbour it could settle. A wide shape brings more stars, and room with them. The number goes down in the windows as with every smaller galaxy.
-- **Every home keeps what it needs:** the original moves the nearest star next to a home that has none, and with few stars that one could be all another home had. It takes another one then, and a
-  home whose world with food is missing gets one when its neighbour is settled (`feed_homes`). Only with fewer stars; no other galaxy changes.
+- **Every home keeps what it needs**, whatever repairs are on ([`map-generator-options.md`](map-generator-options.md), "What a home is promised"). The original moves the nearest star next to a
+  home that has none, and with few stars that one could be all another home had: it takes another one then. A home whose world with food is missing gets one (`feed_homes`).
+- **The council meets earlier**, because half of all stars is a smaller number: 5 settled stars in a small galaxy with half the stars instead of 10.
 - **Every star can be reached:** the original asks for ways of at most 8 parsecs and makes the map anew until that is so. Half the stars of the hugest galaxy need 24 maps on average and one
   galaxy of 500 did not end within the limit of 1000. So after every hundred maps in vain a way may be one parsec longer, only with fewer stars.
 - **With a wide shape** on top (#1683's form) every galaxy was made and every home had its neighbour and its world with food: 2000 of each small, medium and large one, 1000 of each huge one. The hugest at 32:9

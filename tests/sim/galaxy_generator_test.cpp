@@ -1076,31 +1076,88 @@ TEST_CASE("galaxy settings: more space monsters in the maps of campaigns that ex
     CHECK(today > 2 * before);
 }
 
-TEST_CASE("galaxy settings: the extremes together keep a valid galaxy", "[galaxy][options]") {
-    for (const bool last : {false, true}) {
-        std::vector<std::string> enabled{"fix.galaxy.generator_quirks", "fix.galaxy.neighbour_promise"};
-        for (const sim::GalaxySetting& s : sim::galaxy_settings()) {
-            sim::set_galaxy_setting(enabled, s, last && !s.is_switch() ? s.count - 1 : 0);
-        }
-        for (const auto seed : kOptionSeeds) {
-            for (std::uint8_t size = 0; size < 4; ++size) {
-                const sim::GalaxyOptions options = sim::galaxy_options_from(enabled);
-                const auto players = static_cast<std::uint8_t>(std::min(sim::most_empires(size, options), 8));
-                const auto g = make(seed, options, size, players);
-                CHECK(g.home_planets.size() == players);
-                // Every home has its planets, food in reach and a neighbour nobody guards.
-                for (const std::int32_t home : g.home_planets) {
-                    REQUIRE(home >= 0);
-                    const auto& at = g.stars[g.planets[static_cast<std::size_t>(home)].star];
-                    CHECK(planets_at(g, at) >= 1);
-                    CHECK(std::ranges::any_of(g.stars, [&](const sim::GeneratedStar& star) {
-                        const std::int64_t dx = star.x - at.x, dy = star.y - at.y;
-                        const auto number = static_cast<int>(&star - g.stars.data());
-                        return &star != &at && dx * dx + dy * dy <= 120 * 120 && planets_at(g, star) > 0 &&
-                               std::ranges::none_of(g.monster_list, [&](const auto& m) { return m.first == number; });
-                    }));
+TEST_CASE("galaxy settings: the scarce steps keep what a home is promised, whatever repairs are on (#1693)",
+          "[galaxy][options]") {
+    // Fewer stars, few planets and many monsters, alone and together, with every combination of the switches that have
+    // a say in it: a neighbour nobody guards and no black hole cuts off, a world with food, and the strong neighbour.
+    using Ids = std::vector<std::string>;
+    const std::vector<Ids> scarce{
+        {"opt.galaxy.half_stars"},
+        {"opt.galaxy.three_quarter_stars", "opt.galaxy.shape_16_9"},
+        {"opt.galaxy.very_rare_planets"},
+        {"opt.galaxy.abundant_space_monsters"},
+        {"opt.galaxy.half_stars", "opt.galaxy.very_rare_planets", "opt.galaxy.abundant_space_monsters",
+         "opt.galaxy.closer_homes", "opt.galaxy.very_rare_specials"},
+        {"opt.galaxy.triple_stars", "opt.galaxy.abundant_planets", "opt.galaxy.abundant_specials",
+         "opt.galaxy.abundant_space_monsters", "opt.galaxy.farther_homes"}};
+    constexpr std::array<std::string_view, 5> kSwitches{
+        "fix.galaxy.generator_quirks", "fix.galaxy.home_planet_minimum", "fix.galaxy.neighbour_promise",
+        "fix.newgame.advanced_start_lists", "opt.galaxy.rich_neighbour_planet"};
+    const auto rules = classic_rules();
+    const auto in = synthetic_inputs();
+    for (const Ids& steps : scarce) {
+        for (unsigned on = 0; on < 32; ++on) {
+            Ids enabled = steps;
+            for (std::size_t k = 0; k < kSwitches.size(); ++k) {
+                if ((on >> k & 1U) != 0) {
+                    enabled.emplace_back(kSwitches[k]);
                 }
-                CHECK(std::ranges::none_of(g.food_worlds, [](const auto star) { return star < 0; }));
+            }
+            const sim::GalaxyOptions options = sim::galaxy_options_from(enabled);
+            for (std::uint8_t size = 0; size < 4; ++size) {
+                for (std::uint32_t n = 0; n < 4; ++n) {
+                    auto set = settings((on * 16U + size * 4U + n + 1U) * 2654435761U, size,
+                                        static_cast<std::uint8_t>(std::min(sim::most_empires(size, options), 8)));
+                    set.age = static_cast<std::uint8_t>(n % 3);
+                    set.tech = static_cast<std::uint8_t>((n + on) % 3);
+                    set.difficulty = 4;
+                    set.options = options;
+                    INFO(steps.front() << " and " << steps.size() - 1 << " more, switches " << on << ", size "
+                                       << int{size} << ", seed " << set.seed);
+                    const auto made = sim::generate_galaxy(rules, in, set);
+                    INFO((made ? std::string{} : made.error()));
+                    REQUIRE(made.has_value());
+                    const sim::GeneratedGalaxy& g = *made;
+                    REQUIRE(g.home_planets.size() == set.players);
+                    std::set<int> closed;  // homes and guarded systems
+                    for (const std::int32_t home : g.home_planets) {
+                        REQUIRE(home >= 0);
+                        closed.insert(g.planets[static_cast<std::size_t>(home)].star);
+                    }
+                    for (const auto& [star, guard] : g.monster_list) {
+                        closed.insert(star);
+                    }
+                    for (const std::int32_t home : g.home_planets) {
+                        const int from = g.planets[static_cast<std::size_t>(home)].star;
+                        const auto& at = g.stars[static_cast<std::size_t>(from)];
+                        CHECK(planets_at(g, at) >= (options.planets < 0 || (on & 2U) != 0 ? 2 : 1));
+                        bool neighbour = false, food = false, strong = false;
+                        for (int b = 0; b < static_cast<int>(g.stars.size()); ++b) {
+                            const auto& star = g.stars[static_cast<std::size_t>(b)];
+                            const std::int64_t dx = star.x - at.x, dy = star.y - at.y, away = dx * dx + dy * dy;
+                            const bool cut = b < sim::kOriginalStarSlots &&
+                                             (at.blocked_lanes[static_cast<std::size_t>(b >> 3)] >> (b & 7) & 1) != 0;
+                            if (closed.contains(b) || cut || away > 180 * 180) {
+                                continue;
+                            }
+                            bool first = true;
+                            for (const std::int16_t o : star.orbits) {
+                                if (o < 0 || g.planets[static_cast<std::size_t>(o)].kind != 3) {
+                                    continue;
+                                }
+                                const auto& planet = g.planets[static_cast<std::size_t>(o)];
+                                food = food || planet.food > 0;
+                                neighbour = neighbour || away <= 120 * 120;
+                                strong =
+                                    strong || (first && away <= 120 * 120 && planet.size >= 3 && planet.minerals >= 3);
+                                first = false;
+                            }
+                        }
+                        CHECK(neighbour);
+                        CHECK(food);
+                        CHECK((strong || !options.rich_neighbour_planet));
+                    }
+                }
             }
         }
     }
