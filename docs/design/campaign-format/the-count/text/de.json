@@ -1,0 +1,15 @@
+{
+  "title": "Die Zählung",
+  "summary": "Zwei kleine Karten, auf denen alles gezählt wird: Mahlzeiten, Schlachten, Schiffe und Spione. Für Autoren und für ein schnelles Spiel.",
+  "harvest.title": "Die Ernte",
+  "harvest.briefing": "Der Schreiber setzt sich neben dich, {ruler}, und schlägt ein leeres Buch auf.\n\n\"Ich schreibe jeden Mund auf und jede Mahlzeit. Lass das Volk wachsen und mach es dabei satt. Ein paar magere Spielzüge kann ich verzeihen.\"",
+  "border.title": "Die Grenze",
+  "border.briefing": "Das Buch ist voll, und der Schreiber hat ein neues mitgebracht.\n\n\"Jetzt kommen Plünderer. Eine Schlacht, ein Wrack, ein Spion im Keller, eine neue Idee: Bring mir zwei von meinen fünf Einträgen. Und zähl deine Schiffe, denn ich tue es auch.\"",
+  "border.first_loss": "Der Schreiber zieht einen dünnen Strich: das erste Schiff, das nicht heimkommt.",
+  "closed.title": "Das Buch ist zu",
+  "closed.text": "Der Schreiber rechnet alles zweimal zusammen, nickt und klappt das Buch zu.",
+  "closed.nobody_hungry": "Auf der ersten Seite steht nur ein Wort: \"Satt.\"",
+  "closed.all_ships_home": "Die Spalte der verlorenen Schiffe ist leer. Der Schreiber hat diese Seite eingerahmt.",
+  "open.title": "Das Buch bleibt offen",
+  "open.text": "Zu viele Striche, und alle in Rot. Der Schreiber lässt das Buch offen auf deinem Tisch liegen."
+}

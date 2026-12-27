@@ -42,8 +42,11 @@ struct Condition {
     std::string who{}, whom{}, place{};
     std::string ref{};  // the variable, the goal or the ship group
     int number = -1;
+    std::vector<int> also{};  // building: one of these does as well
     int hull = -1;
     Number amount = same_number(1);
+    bool of_start = false;     // `amount` is per cent of what there was at the start of the map
+    bool since_start = false;  // only what has come since the start of the map
     sim::GoalState state = sim::GoalState::reached;
     sim::TreatyKind treaty = sim::TreatyKind::non_aggression;
     std::vector<Condition> parts{};

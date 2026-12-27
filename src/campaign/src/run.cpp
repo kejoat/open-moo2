@@ -8,6 +8,7 @@
 #include <charconv>
 #include <format>
 #include <iterator>
+#include <limits>
 #include <optional>
 #include <utility>
 
@@ -22,8 +23,11 @@ constexpr std::array<std::string_view, 4> kMedals{"none", "bronze", "silver", "g
 constexpr std::array<std::string_view, 3> kGoalStates{"open", "reached", "failed"};
 constexpr std::int64_t kHighest = 1'000'000'000'000;
 constexpr std::size_t kMostLines = 2000;
-// A map also has a line for every ship of its groups (mark_lines).
-constexpr std::size_t kMostMapLines = kMostLines + sim::kMostShipSlots;
+// A map also has a line for every ship of its groups (mark_lines) and for every row of its counts.
+constexpr std::size_t kMostMapLines = kMostLines + sim::kMostShipSlots + sim::kMostMapCounts + sim::kSpareMapCounts;
+// The counts of a map in a line of the save, in the order of sim::MapCountKind.
+constexpr std::array<std::string_view, sim::kMapCountKinds> kCounts{
+    "battle_won", "battle_drawn", "ship_lost", "colony_lost", "theft", "spy_lost", "spy_caught", "hungry_turn"};
 
 // The words of a line when it has exactly `count` of them, else nothing.
 std::vector<std::string_view> words_of(std::string_view line, std::size_t count) {
@@ -54,6 +58,27 @@ std::string_view key_of(std::string_view line) {
 
 Unexpected<std::string> bad(std::string_view section, std::size_t line, std::string_view text) {
     return Unexpected{std::format("{} line {}: \"{}\" is not valid", section, line + 1, log::untrusted(text, 80))};
+}
+
+// A row of the counts of a map; the table itself refuses one that is out of its order or its limits.
+bool read_count(std::string_view line, sim::MapCounts& counts) {
+    const auto w = words_of(line, 6);
+    const auto kind = w.empty() ? std::nullopt : place_in(kCounts, w[1]);
+    std::array<std::int64_t, 3> values{};  // who, whom, detail
+    sim::MapCount row;
+    if (!kind || !to_number(w[5], row.n)) {
+        return false;
+    }
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        if (!to_number(w[i + 2], values[i]) || values[i] < -1 || values[i] > std::numeric_limits<int>::max()) {
+            return false;
+        }
+    }
+    row.kind = static_cast<sim::MapCountKind>(*kind);
+    row.who = static_cast<int>(values[0]);
+    row.whom = static_cast<int>(values[1]);
+    row.detail = static_cast<int>(values[2]);
+    return counts.take(row);
 }
 
 // The result of a map in the line of a run.
@@ -365,6 +390,13 @@ std::vector<std::string> mission_lines(const sim::MissionState& state) {
     for (const std::int64_t made : state.groups) {
         out.push_back(std::format("group {}", made));
     }
+    for (const std::int64_t n : state.bases) {
+        out.push_back(std::format("start {}", n));
+    }
+    for (const sim::MapCount& row : state.counts.rows()) {
+        out.push_back(std::format("count {} {} {} {} {}", kCounts[static_cast<std::size_t>(row.kind) % kCounts.size()],
+                                  row.who, row.whom, row.detail, row.n));
+    }
     if (!state.result.empty()) {
         out.push_back(std::format("result {}", state.result));
     }
@@ -453,11 +485,17 @@ Expected<sim::MissionState, std::string> parse_mission(std::span<const std::stri
                 out.goals.push_back(g);
                 ok = true;
             }
-        } else if (key == "failure" || key == "variable" || key == "group") {
+        } else if (key == "count") {
+            ok = read_count(line, out.counts);
+        } else if (key == "failure" || key == "variable" || key == "group" || key == "start") {
             const auto w = words_of(line, 2);
             std::int64_t n = 0;
             if (!w.empty() && to_number(w[1], n) && (key == "variable" || n >= 0)) {
-                (key == "failure" ? out.failures_held : key == "group" ? out.groups : out.variables).push_back(n);
+                (key == "failure" ? out.failures_held
+                 : key == "group" ? out.groups
+                 : key == "start" ? out.bases
+                                  : out.variables)
+                    .push_back(n);
                 ok = true;
             }
         } else if (key == "ship" || key == "treaty" || key == "guide") {

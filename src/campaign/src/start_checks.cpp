@@ -98,6 +98,19 @@ private:
             (c.state == sim::GoalState::reached ? never_ : gone_).contains(c.ref)) {
             return turned(false);
         }
+        if (c.kind == sim::ConditionKind::some) {
+            // "Not 2 of 3" is "2 of 3 not".
+            const auto parts = static_cast<std::int64_t>(c.parts.size());
+            const std::int64_t asked = c.amount.at(known_.level.value_or(Level::normal));
+            const std::int64_t least = negated ? parts - asked + 1 : asked;
+            std::int64_t yes = 0, open = 0;
+            for (const Condition& part : c.parts) {
+                const Truth t = can(part, negated);
+                yes += t == Truth::yes ? 1 : 0;
+                open += t == Truth::unknown ? 1 : 0;
+            }
+            return yes >= least ? Truth::yes : yes + open < least ? Truth::no : Truth::unknown;
+        }
         if (c.kind != sim::ConditionKind::all && c.kind != sim::ConditionKind::any) {
             return Truth::yes;
         }

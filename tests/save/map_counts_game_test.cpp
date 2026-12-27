@@ -1,0 +1,574 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The counts of a campaign map (#1814) in whole turns: a battle counts the same whoever fights it and however, every
+// way to lose a ship or a colony is counted as the page for authors says, and in long games a second count, made from
+// the tables before and after each step, comes to the same numbers. Made-up names, no player data.
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../new_game_input.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/sim/map_counts.hpp"
+#include "openmoo2/sim/mission.hpp"
+#include "openmoo2/sim/tactical_campaign.hpp"
+#include "openmoo2/sim/turn.hpp"
+
+using namespace openmoo2;
+using Order = sim::CampaignOrderKind;
+using sim::CampaignOrder;
+using Count = sim::MapCountKind;
+using Kind = sim::ConditionKind;
+
+namespace {
+
+constexpr int kEliminated = 0x24, kControl = 0x28, kHuman = 100, kSpies = 0xE57, kTechnology = 0x117;
+constexpr int kOwner = 0x63, kMode = 0x64, kStar = 0x65, kShipKind = 0x11, kFree = 5, kLost = 8;
+constexpr int kBuildings = 0x136, kOutpost = 6, kPeople = 0x0A;
+constexpr std::array<int, 7> kDefences{40, 8, 41, 47, 26, 27, 42};
+
+const sim::TurnRules& all_rules() {
+    static const sim::TurnRules r = [] {
+        const auto file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
+                                                 content::kClassicRuleSet);
+        REQUIRE(file.has_value());
+        auto rules = sim::TurnRules::from_rule_file(*file);
+        REQUIRE(rules.has_value());
+        return *rules;
+    }();
+    return r;
+}
+
+// A new game; the human is empire 0. Its map counts.
+std::unique_ptr<sim::TurnState> new_game(std::uint32_t seed, std::uint8_t players, std::uint8_t difficulty,
+                                         bool tactical, std::uint8_t size = 0) {
+    sim::NewGameSettings s;
+    s.players = players;
+    s.galaxy_size = size;
+    s.tech_level = 1;
+    s.difficulty = difficulty;
+    s.tactical_combat = tactical;
+    auto built = save::build_new_game_save(test::make_input(s, seed, test::plain_picks()), "counts");
+    REQUIRE(built.has_value());
+    auto state = save::to_turn_state(*built, "counts");
+    REQUIRE(state.has_value());
+    state->hull_names = {"H0", "H1", "H2", "H3", "H4", "H5"};
+    state->colony_ship_name = "Settler";
+    state->transport_name = "Troops";
+    state->counts_for_campaign = true;
+    return std::make_unique<sim::TurnState>(std::move(*state));
+}
+
+int home_colony(const sim::TurnState& s, int empire) {
+    for (int c = 0; c < s.num_colonies; ++c) {
+        if (s.colonies.i8(c, 0) == empire) {
+            return c;
+        }
+    }
+    FAIL("empire " << empire << " has no colony");
+}
+int star_of(const sim::TurnState& s, int colony) {
+    return s.planets.u8(s.colonies.i16(colony, 2), 2);
+}
+
+// A star with neither ships nor colonies.
+int empty_star(const sim::TurnState& s) {
+    for (int k = 0; k < s.num_stars; ++k) {
+        bool empty = s.stars.mask(k, 0x38) == 0;
+        for (int i = 0; i < s.num_ships; ++i) {
+            empty = empty && !(s.ships.u8(i, kMode) == 0 && s.ships.i16(i, kStar) == k);
+        }
+        if (empty) {
+            return k;
+        }
+    }
+    FAIL("no empty star");
+}
+
+// Designs: 0 the player's good warship, 1 a tiny scout, 2 a small ship with one weak beam, 3 a colony ship.
+sim::Mission map_with_ships() {
+    sim::Mission m;
+    m.groups = 2;
+    m.designs.resize(4);
+    m.designs[0].hull = 5;
+    m.designs[0].drive = 6;
+    m.designs[0].armour = 6;
+    m.designs[0].shield = 5;
+    m.designs[0].computer = 5;
+    m.designs[0].weapons[0] = {.weapon = 11, .count = 50, .arc = 16};
+    m.designs[1].hull = 0;
+    m.designs[2].hull = 0;
+    m.designs[2].weapons[0] = {.weapon = 3, .count = 1, .arc = 1};
+    m.designs[3].kind = sim::CampaignDesign::Kind::colony_ship;
+    return m;
+}
+
+CampaignOrder ships(int who, int star, int design, int group, bool hold) {
+    return {.kind = Order::create_ships,
+            .who = who,
+            .star = star,
+            .index = group,
+            .number = design,
+            .amount = 1,
+            .hold = hold};
+}
+
+std::vector<int> group_of(const sim::TurnState& s, int group) {
+    std::vector<int> out;
+    for (int i = 0; i < s.num_ships; ++i) {
+        if (sim::ship_group(s.ships, i) == group) {
+            out.push_back(i);
+        }
+    }
+    return out;
+}
+
+// Two fleets at an empty star, at war: one good ship of the player, and a scout, a weak ship and a colony ship.
+struct Fight {
+    std::unique_ptr<sim::TurnState> game;
+    int star = -1;
+    sim::TurnHooks hooks{};
+
+    Fight(std::uint32_t seed, bool tactical, bool hold) : game(new_game(seed, 2, 0, tactical)) {
+        const sim::Mission m = map_with_ships();
+        sim::MissionState state = sim::start_mission(m, {});
+        star = empty_star(*game);
+        for (const CampaignOrder& o :
+             {CampaignOrder{.kind = Order::declare_war, .who = 0, .whom = 1}, ships(1, star, 1, 0, hold),
+              ships(1, star, 2, 0, hold), ships(1, star, 3, 0, hold), ships(0, star, 0, 1, false)}) {
+            const std::string why = sim::apply_campaign_order(*game, m, state, o, nullptr, &all_rules());
+            INFO(why);
+            REQUIRE(why.empty());
+        }
+        hooks.battle_target = [](sim::TurnState&, sim::EconomyState&, int, int) { return std::pair{1, -1}; };
+        hooks.replace[sim::kStepAiFleetPass] = [](sim::TurnState&) {};  // they stay where they are
+        hooks.replace[sim::kStepAiColonisePass] = [](sim::TurnState&) {};
+        hooks.replace[sim::kStepSupplyRecallPass] = [](sim::TurnState&) {};
+    }
+    sim::MapCounts turn() {
+        const sim::TurnReport report = sim::run_turn(*game, all_rules(), hooks);
+        INFO(report.error);
+        REQUIRE(report.ok);
+        sim::MapCounts out;
+        sim::count_turn(*game, out);
+        game->effects.clear();
+        return out;
+    }
+};
+
+std::int64_t fought(const sim::MapCounts& t, int who, int star = -1) {
+    return t.sum(Count::battle_won, who, -1, star) + t.sum(Count::battle_won, -1, who, star) +
+           t.sum(Count::battle_drawn, who, -1, star) + t.sum(Count::battle_drawn, -1, who, star);
+}
+
+void remove(sim::EconomyState& tables, int ship) {
+    tables.ships.w8(ship, kMode, kFree);
+    tables.ships.w16(ship, kStar, 0xFFFF);
+}
+
+}  // namespace
+
+TEST_CASE("map counts: a battle counts the same by hand, by the computer and broken off (#1814)",
+          "[save][campaign][counts]") {
+    enum class Way { computed, by_auto, by_hand, broken_off };
+    for (const Way way : {Way::computed, Way::by_auto, Way::by_hand, Way::broken_off}) {
+        for (const bool hold : {true, false}) {
+            int gone = 0, stayed = 0, broken = 0;
+            for (std::uint32_t n = 0; n < 12; ++n) {
+                INFO("way " << static_cast<int>(way) << " hold " << hold << " game " << n);
+                Fight f{50U + n * 104729U, way != Way::computed, hold};
+                sim::TurnState& s = *f.game;
+                if (way == Way::by_hand) {  // a screen that plays the rounds itself
+                    f.hooks.tactical_play = [](sim::TurnState& ts, sim::TacticalSetup& setup) -> std::optional<int> {
+                        sim::TacticalBattle battle(setup.state, all_rules().combat, all_rules().tactical,
+                                                   ts.effect_pictures, ts.tactical_options);
+                        battle.on_colony_hits(setup.colony_hits);
+                        return battle.play(1000).result;
+                    };
+                } else if (way == Way::broken_off) {  // the window is closed in the middle of it
+                    f.hooks.tactical_play = [&broken](sim::TurnState&, sim::TacticalSetup&) -> std::optional<int> {
+                        ++broken;
+                        return std::nullopt;
+                    };
+                }
+                REQUIRE(group_of(s, 0).size() == 3);
+                const sim::MapCounts t = f.turn();
+                const auto left = static_cast<std::int64_t>(group_of(s, 0).size());
+                CHECK(fought(t, 0) == 1);
+                CHECK(fought(t, 0, f.star) == 1);
+                CHECK(fought(t, 1) == 1);
+                CHECK(t.sum(Count::battle_won, 0, 1, f.star) == 1);
+                CHECK(t.sum(Count::ship_lost, 1, 0) == 3 - left);
+                CHECK(t.sum(Count::ship_lost, 1, -1) == 3 - left);
+                CHECK(t.sum(Count::ship_lost, 0, -1) == 0);
+                CHECK(group_of(s, 1).size() == 1);
+                gone += static_cast<int>(3 - left);
+                stayed += static_cast<int>(left);
+            }
+            CHECK(gone > 0);
+            CHECK((broken > 0) == (way == Way::broken_off));
+            WARN("way " << static_cast<int>(way) << (hold ? ", held" : ", free") << ": " << gone
+                        << " of 36 ships lost, " << stayed << " got away");
+        }
+    }
+}
+
+TEST_CASE("map counts: shot down, captured, fled, and a battle nobody wins (#1814)", "[save][campaign][counts]") {
+    struct Case {
+        const char* what;
+        int result;
+        std::int64_t won, lost, drawn;
+    };
+    for (const Case& c : {Case{"won", 1, 1, 0, 0}, Case{"lost", -1, 0, 1, 0}, Case{"nobody", 0, 0, 0, 1}}) {
+        INFO(c.what);
+        Fight f{77, true, false};
+        sim::TurnState& s = *f.game;
+        const std::vector<int> enemy = group_of(s, 0);
+        const int mine = group_of(s, 1).front();
+        f.hooks.tactical_battle = [&](sim::TurnState&, sim::EconomyState& tables, const sim::BattleFight&) {
+            remove(tables, enemy[0]);              // the scout is shot down,
+            tables.ships.w8(enemy[1], kOwner, 0);  // the weak ship is boarded,
+            if (c.result < 0) {
+                remove(tables, mine);
+            }
+            return c.result;  // the colony ship flees or stays
+        };
+        const sim::MapCounts t = f.turn();
+        CHECK(t.sum(Count::battle_won, 0, 1, f.star) == c.won);
+        CHECK(t.sum(Count::battle_won, 1, 0, f.star) == c.lost);
+        CHECK(t.sum(Count::battle_drawn, 0, 1, f.star) == c.drawn);
+        CHECK(fought(t, 0) == 1);
+        const std::int64_t settler = s.ships.u8(enemy[2], kMode) == kFree ? 1 : 0;  // no place to flee to
+        CHECK(t.sum(Count::ship_lost, 1, 0) == 2 + settler);
+        CHECK(t.sum(Count::ship_lost, 1, 0, -1, 0) == 2);  // warships
+        CHECK(t.sum(Count::ship_lost, 0, 1) == (c.result < 0 ? 1 : 0));
+    }
+}
+
+TEST_CASE("map counts: ships that have nowhere to go fall to the side that beat them (#1814)",
+          "[save][campaign][counts]") {
+    Fight f{91, true, false};
+    sim::TurnState& s = *f.game;
+    const std::vector<int> enemy = group_of(s, 0);
+    f.hooks.tactical_battle = [&](sim::TurnState&, sim::EconomyState& tables, const sim::BattleFight&) {
+        // Its last colonies go in the same moment: the beaten ships find no way home.
+        for (int c = 0; c < tables.num_colonies; ++c) {
+            if (tables.colonies.i8(c, 0) == 1) {
+                tables.colonies.w8(c, kOutpost, 1);
+                tables.colonies.w8(c, 0, 0xFF);
+            }
+        }
+        return 1;
+    };
+    f.hooks.battles_alone = true;  // the empire stays in the game for the test
+    const sim::MapCounts t = f.turn();
+    for (const int ship : enemy) {
+        CHECK(s.ships.u8(ship, kMode) == kFree);
+    }
+    CHECK(t.sum(Count::ship_lost, 1, 0) == 3);
+}
+
+TEST_CASE("map counts: two people at one computer, each has his own counts (#1814)", "[save][campaign][counts]") {
+    Fight f{77, true, false};
+    sim::TurnState& s = *f.game;
+    s.game_mode = sim::kHotseatMode;
+    s.people_equal = true;
+    s.players.w8(1, kControl, kHuman);
+    const std::vector<int> second = group_of(s, 0);
+    f.hooks.battle_target = [](sim::TurnState&, sim::EconomyState&, int, int human) {
+        return std::pair{1 - human, -1};
+    };
+    int battles = 0;
+    f.hooks.tactical_battle = [&](sim::TurnState&, sim::EconomyState& tables, const sim::BattleFight& b) {
+        ++battles;
+        for (const int ship : second) {
+            remove(tables, ship);
+        }
+        return b.attacker == 0 ? 1 : -1;
+    };
+    const sim::MapCounts t = f.turn();
+    CHECK(battles == 1);
+    CHECK(t.sum(Count::battle_won, 0, 1, f.star) == 1);
+    CHECK(fought(t, 1) == 1);
+    CHECK(t.sum(Count::ship_lost, 1, 0) == 3);
+    CHECK(t.sum(Count::ship_lost, 0, -1) == 0);
+}
+
+TEST_CASE("map counts: an attack nobody can answer is no battle, but its colony is lost (#1814)",
+          "[save][campaign][counts]") {
+    for (const bool tactical : {true, false}) {
+        for (const bool defended : {false, true}) {
+            INFO("tactical " << tactical << " defended " << defended);
+            auto game = new_game(505, 2, 0, tactical);
+            sim::TurnState& s = *game;
+            const sim::Mission m = map_with_ships();
+            sim::MissionState state = sim::start_mission(m, {});
+            const int colony = home_colony(s, 1), star = star_of(s, colony);
+            for (const CampaignOrder& o : {CampaignOrder{.kind = Order::remove_ships, .who = 1},
+                                           CampaignOrder{.kind = Order::declare_war, .who = 0, .whom = 1},
+                                           ships(0, star, 0, 1, false), ships(0, star, 0, 1, false)}) {
+                REQUIRE(sim::apply_campaign_order(s, m, state, o, nullptr, &all_rules()).empty());
+            }
+            for (const int building : kDefences) {
+                s.colonies.w8(colony, kBuildings + building, 0);
+            }
+            if (defended) {
+                s.colonies.w8(colony, kBuildings + 26, 1);
+            }
+            sim::TurnHooks hooks;
+            hooks.battle_target = [colony](sim::TurnState&, sim::EconomyState&, int, int) {
+                return std::pair{-1, colony};
+            };
+            hooks.colony_choice = [](sim::TurnState&, sim::EconomyState&, const sim::ColonyChoice&) { return 1; };
+            const sim::TurnReport report = sim::run_turn(s, all_rules(), hooks);
+            INFO(report.error);
+            REQUIRE(report.ok);
+            sim::MapCounts t;
+            sim::count_turn(s, t);
+            CHECK(t.sum(Count::battle_won, 0, 1, star) == (defended ? 1 : 0));
+            CHECK(fought(t, 0) == (defended ? 1 : 0));
+            CHECK(t.sum(Count::colony_lost, 1, -1) == 1);
+            CHECK(t.sum(Count::colony_lost, 0, -1) == 0);
+        }
+    }
+}
+
+TEST_CASE("map counts: scrapped, refitted and used ships are not lost (#1814)", "[save][campaign][counts]") {
+    auto game = new_game(303, 2, 0, false);
+    sim::TurnState& s = *game;
+    const sim::Mission m = map_with_ships();
+    sim::MissionState state = sim::start_mission(m, {});
+    const int star = star_of(s, home_colony(s, 0));
+    for (int n = 0; n < 4; ++n) {
+        REQUIRE(sim::apply_campaign_order(s, m, state, ships(0, star, 0, 1, false), nullptr, &all_rules()).empty());
+    }
+    const std::vector<int> fleet = group_of(s, 1);
+    REQUIRE(fleet.size() == 4);
+    s.ships.w8(fleet[0], kMode, 7);  // scrapped by an order
+    s.ships.w8(fleet[1], kMode, 6);  // in the dock for a refit
+    s.players.w32(0, 0x32, -5000);   // and what the treasury sells for want of money
+    for (int turn = 0; turn < 5; ++turn) {
+        const sim::TurnReport report = sim::run_turn(s, all_rules());
+        REQUIRE(report.ok);
+    }
+    CHECK(group_of(s, 1).size() < 3);
+    sim::MapCounts t;
+    sim::count_turn(s, t);
+    CHECK(t.sum(Count::ship_lost, -1, -1) == 0);
+}
+
+namespace {
+
+// The second count: what is there before and after a step, whatever the steps have reported.
+class SlowCount {
+public:
+    sim::PerEmpire<std::int64_t> warships{}, colonies{}, spies{}, thefts{}, hungry{};
+    sim::PerEmpire<bool> ended{};  // left the game in this turn: its ships go with it
+
+    void clear() { *this = SlowCount{}; }
+    void before(const sim::TurnState& s, int step) {
+        players_ = s.players;
+        if (step == sim::kStepTurnBattleSearch || step == sim::kStepDetermineEvent ||
+            step == sim::kStepEventTurnEffects || step == sim::kStepSupplyRecallPass) {
+            ships_ = s.ships;
+        }
+        owners_ = owners(s);
+        if (step == sim::kStepTurnColonyStep) {
+            look_for_hunger(s);
+        }
+    }
+    void after(const sim::TurnState& s, int step) {
+        for (int e = 0; e < s.num_players; ++e) {
+            const auto at = static_cast<std::size_t>(e);
+            ended[at] = ended[at] || (s.players.u8(e, kEliminated) != 0 && players_.u8(e, kEliminated) == 0);
+        }
+        switch (step) {
+            case sim::kStepTurnBattleSearch:
+            case sim::kStepDetermineEvent:
+            case sim::kStepEventTurnEffects:
+            case sim::kStepSupplyRecallPass:
+                compare_ships(s);
+                compare_colonies(s);
+                break;
+            case sim::kStepColonyGroundPass:
+                compare_colonies(s);
+                break;
+            case sim::kStepSpyTurn:
+                compare_spies(s);
+                break;
+            default:
+                break;
+        }
+    }
+
+private:
+    static bool there(const sim::RecordTable& ships, int slot) {
+        const int mode = ships.u8(slot, kMode);
+        return mode < kFree || mode == 9;
+    }
+    static std::map<int, int> owners(const sim::TurnState& s) {  // planet -> empire, without outposts
+        std::map<int, int> out;
+        for (int c = 0; c < s.num_colonies; ++c) {
+            if (s.colonies.i8(c, 0) >= 0 && s.colonies.u8(c, kOutpost) == 0) {
+                out[s.colonies.i16(c, 2)] = s.colonies.i8(c, 0);
+            }
+        }
+        return out;
+    }
+    void compare_ships(const sim::TurnState& s) {
+        for (int i = 0; i < std::min(ships_.count(), s.num_ships); ++i) {
+            const int owner = ships_.i8(i, kOwner);
+            if (owner < 0 || owner >= s.num_players || !there(ships_, i) || ships_.u8(i, kShipKind) != 0) {
+                continue;
+            }
+            const int mode = s.ships.u8(i, kMode);
+            if (mode == kFree || mode == kLost || s.ships.i8(i, kOwner) != owner) {
+                ++warships[static_cast<std::size_t>(owner)];
+            }
+        }
+    }
+    void compare_colonies(const sim::TurnState& s) {
+        const std::map<int, int> now = owners(s);
+        for (const auto& [planet, owner] : owners_) {
+            const auto found = now.find(planet);
+            if (found == now.end() || found->second != owner) {
+                ++colonies[static_cast<std::size_t>(owner)];
+            }
+        }
+    }
+    void compare_spies(const sim::TurnState& s) {
+        for (int e = 0; e < s.num_players; ++e) {
+            int had = 0, has = 0, knew = 0, knows = 0;
+            for (int o = 0; o < s.num_players; ++o) {
+                had += players_.u8_of(e, kSpies, o) & 0x3F;
+                has += s.players.u8_of(e, kSpies, o) & 0x3F;
+            }
+            for (int k = 1; k < 212; ++k) {
+                knew += players_.u8(e, kTechnology + k) == 3 ? 1 : 0;
+                knows += s.players.u8(e, kTechnology + k) == 3 ? 1 : 0;
+            }
+            spies[static_cast<std::size_t>(e)] += had > 0 ? had - has : 0;  // the first spy comes in this step
+            thefts[static_cast<std::size_t>(e)] += knows - knew;
+        }
+    }
+    void look_for_hunger(const sim::TurnState& s) {
+        std::array<bool, sim::kMostEmpires> now{};
+        for (int c = 0; c < s.num_colonies; ++c) {
+            const int owner = s.colonies.i8(c, 0);
+            if (owner < 0 || owner >= s.num_players || s.colonies.u8(c, kOutpost) != 0 ||
+                s.colonies.u8(c, kPeople) == 0) {
+                continue;
+            }
+            const int eaten = s.colonies.u8(c, 0xEF), made = s.colonies.i16(c, 0xE7), sent = s.colonies.i16(c, 0xF3);
+            now.at(static_cast<std::size_t>(owner)) |= made + sent < eaten;
+        }
+        for (std::size_t e = 0; e < now.size(); ++e) {
+            hungry[e] += now[e] ? 1 : 0;
+        }
+    }
+
+    sim::RecordTable players_{}, ships_{};
+    std::map<int, int> owners_{};
+};
+
+// Everything a turn can change that a save keeps.
+bool same_game(const sim::TurnState& a, const sim::TurnState& b) {
+    return a.players.bytes() == b.players.bytes() && a.colonies.bytes() == b.colonies.bytes() &&
+           a.planets.bytes() == b.planets.bytes() && a.stars.bytes() == b.stars.bytes() &&
+           a.leaders.bytes() == b.leaders.bytes() && a.events.bytes() == b.events.bytes() &&
+           a.ships.bytes() == b.ships.bytes() && a.rng.seed() == b.rng.seed();
+}
+
+}  // namespace
+
+TEST_CASE("map counts: long games, counted a second time from the tables (#1814)", "[save][campaign][counts]") {
+    std::map<std::string, std::int64_t> seen;
+    std::int64_t battles = 0, destroyed = 0;
+    for (std::uint32_t n = 0; n < 6; ++n) {
+        const auto difficulty = static_cast<std::uint8_t>(n % 2 == 0 ? 4 : 3);
+        const auto players = static_cast<std::uint8_t>(5 + n % 4);
+        const std::uint32_t seed = 4242U + n * 7919U;
+        INFO("seed " << seed << " players " << static_cast<int>(players));
+        auto game = new_game(seed, players, difficulty, n % 3 == 0, 1);
+        auto plain = new_game(seed, players, difficulty, n % 3 == 0, 1);  // the same game without a campaign
+        plain->counts_for_campaign = false;
+        // The player's people all work, so they lack food from the first turns on.
+        for (sim::TurnState* s : {game.get(), plain.get()}) {
+            const int home = home_colony(*s, 0);
+            for (int k = 0; k < s->colonies.u8(home, kPeople); ++k) {
+                const int at = 0x0C + 4 * k;
+                s->colonies.w32(home, at, (s->colonies.u32(home, at) & ~0x180U) | 0x80U);
+            }
+        }
+        SlowCount slow;
+        sim::TurnHooks hooks;
+        hooks.before_step = [&slow](sim::TurnState& s, int step) { slow.before(s, step); };
+        hooks.after_step = [&slow](sim::TurnState& s, const sim::StepRun& run) { slow.after(s, run.step); };
+        sim::MapCounts total;
+        for (int turn = 1; turn <= 150; ++turn) {
+            INFO("turn " << turn);
+            slow.clear();
+            const sim::TurnReport report = sim::run_turn(*game, all_rules(), hooks);
+            INFO(report.error);
+            REQUIRE(report.ok);
+            REQUIRE(sim::run_turn(*plain, all_rules()).ok);
+            REQUIRE(same_game(*game, *plain));  // counting changes nothing
+            REQUIRE(std::ranges::none_of(plain->effects,
+                                         [](const sim::TurnEffect& e) { return e.source == sim::kMapCountEffect; }));
+            sim::MapCounts now;
+            sim::count_turn(*game, now);
+            std::int64_t reported = 0;
+            for (const sim::TurnEffect& e : game->effects) {
+                reported += e.source == "battles" && e.v.at(0) == 1 ? 1 : 0;
+            }
+            for (int e = 0; e < game->num_players; ++e) {
+                const auto at = static_cast<std::size_t>(e);
+                INFO("empire " << e);
+                if (!slow.ended[at]) {
+                    CHECK(now.sum(Count::ship_lost, e, -1, -1, 0) == slow.warships[at]);
+                }
+                CHECK(now.sum(Count::colony_lost, e, -1) == slow.colonies[at]);
+                CHECK(now.sum(Count::spy_lost, e, -1) == slow.spies[at]);
+                CHECK(now.sum(Count::theft, e, -1) == slow.thefts[at]);
+                CHECK(now.sum(Count::hungry_turn, e, -1) == slow.hungry[at]);
+                seen["ships"] += slow.warships[at];
+                seen["colonies"] += slow.colonies[at];
+                seen["spies"] += slow.spies[at];
+                seen["thefts"] += slow.thefts[at];
+                seen["hungry"] += slow.hungry[at];
+            }
+            CHECK(now.sum(Count::battle_won, -1, -1) + now.sum(Count::battle_drawn, -1, -1) <= reported);
+            for (const sim::MapCount& row : now.rows()) {
+                total.add(row.kind, row.who, row.whom, row.detail, row.n);
+            }
+            game->effects.clear();
+            game->notes.clear();
+            plain->effects.clear();
+            plain->notes.clear();
+        }
+        battles += total.sum(Count::battle_won, -1, -1);
+        for (int e = 0; e < game->num_players; ++e) {
+            destroyed += total.sum(Count::ship_lost, -1, e);
+        }
+    }
+    WARN("6 games, 150 turns: " << battles << " battles won, " << destroyed << " ships destroyed; lost: "
+                                << seen["ships"] << " warships, " << seen["colonies"] << " colonies, " << seen["spies"]
+                                << " spies; " << seen["thefts"] << " thefts, " << seen["hungry"] << " hungry turns");
+    CHECK(battles > 0);
+    CHECK(destroyed > 0);
+    for (const auto& [what, count] : seen) {
+        INFO(what);
+        CHECK(count > 0);
+    }
+}

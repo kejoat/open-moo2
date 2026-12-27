@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "openmoo2/sim/design_spec.hpp"
+#include "openmoo2/sim/map_counts.hpp"
 #include "openmoo2/sim/turn.hpp"
 
 namespace openmoo2::sim {
@@ -49,6 +50,25 @@ enum class ConditionKind : std::uint8_t {
     group_alive,  // at least `amount` ships of the group are left
     group_lost,   // the group was there, and no ship of it is left
     group_at,     // at least `amount` ships of the group are in orbit of `star`
+    some,         // at least `amount` parts are true
+    // Counted from the start of the map on (map_counts.hpp); `whom` and `star` may be -1 = any.
+    battle_won,
+    battle_lost,
+    battle_fought,
+    ships_lost,
+    ships_destroyed,
+    colonies_lost,
+    thefts,
+    spies_lost,
+    spies_caught,
+    hungry_turns,
+    // As it is now.
+    technologies,  // known ones; with `since_start` those that came on this map
+    ships,         // anywhere
+    ships_moving,  // under way between stars
+    troops_at,     // units on the ground, `star` = -1 everywhere
+    self_fed,      // every colony makes the food it eats
+    guard_gone,    // no monster and no guardian is at `star`
 };
 
 enum class GoalState : std::uint8_t { open, reached, failed };
@@ -60,10 +80,14 @@ struct MissionCondition {
     int who = -1;   // empire
     int whom = -1;  // the other empire
     int star = -1;
-    int number = -1;          // building, technology or leader
-    int hull = -1;            // ships_at: warships of this hull class or larger, -1 = every ship
-    int index = -1;           // variable (flag, counter), goal or ship group
-    std::int64_t amount = 1;  // the turn, "at least" or count; the level of `difficulty` (0 easy .. 2 hard)
+    int number = -1;           // building, technology or leader
+    std::vector<int> also{};   // building: one of these does as well
+    int hull = -1;             // kinds with ships: warships of this hull class or larger, -1 = every ship
+    int index = -1;            // variable (flag, counter), goal or ship group
+    std::int64_t amount = 1;   // the turn, "at least" or count; the level of `difficulty` (0 easy .. 2 hard)
+    bool of_start = false;     // `amount` is per cent of what it was at the start of the map
+    bool since_start = false;  // only what is more than at the start of the map
+    int base = -1;             // of_start, since_start: the number of the start in MissionState::bases
     GoalState state = GoalState::reached;
     TreatyKind treaty = TreatyKind::non_aggression;
     std::vector<MissionCondition> parts{};
@@ -145,6 +169,7 @@ struct Mission {
     std::vector<MissionGoal> goals{};
     std::vector<MissionFailure> failures{};
     std::vector<MissionTrigger> triggers{};
+    std::vector<MissionCondition> bases{};  // whose values are kept at the start of the map, after `at_start`
 };
 
 // ---- the state of the map, saved with the game ----
@@ -166,6 +191,8 @@ struct MissionState {
     std::vector<TriggerProgress> triggers{};
     std::vector<std::int64_t> variables{};
     std::vector<std::int64_t> groups{};  // ships that were ever put into each group; who is left: campaign_marks.hpp
+    std::vector<std::int64_t> bases{};   // the values of Mission::bases at the start
+    MapCounts counts{};                  // what has happened since the start
     std::string result{};                // empty = the map goes on; "won", "lost" or a name of the author
     friend bool operator==(const MissionState&, const MissionState&) = default;
 };
@@ -212,8 +239,12 @@ enum class UsualEnd : std::uint8_t { none, human_won, human_lost };
 // The number a condition with "at least" compares, for the progress the player sees ("2 of 3"); 1 or 0 for the others.
 [[nodiscard]] std::int64_t condition_value(const TurnState& game, const Mission& mission, const MissionState& state,
                                            const MissionCondition& condition);
-// Whether condition_value() counts up to `amount`.
+// What that number must reach: `amount`, or with `of_start` so much per cent of the start's number, rounded up.
+[[nodiscard]] std::int64_t condition_amount(const MissionState& state, const MissionCondition& condition) noexcept;
+// Whether condition_value() counts up to condition_amount().
 [[nodiscard]] bool counts_up(ConditionKind kind) noexcept;
+// Whether the condition counts what happens on the map, so that it is 0 at its start.
+[[nodiscard]] bool counts_from_start(ConditionKind kind) noexcept;
 [[nodiscard]] bool holds(const TurnState& game, const Mission& mission, const MissionState& state,
                          const MissionCondition& condition);
 
@@ -232,8 +263,9 @@ enum class UsualEnd : std::uint8_t { none, human_won, human_lost };
 // Before the first turn: `at_start`, then the events. Goals and failures are first judged at the end of turn 1.
 MissionStep begin_mission(TurnState& game, const Mission& mission, MissionState& state,
                           const TurnRules* rules = nullptr);
-// After a whole turn: events in their order, goals, failures, the end of the human's empire. When a victory and a
-// defeat fall together the victory counts. Does nothing once the map has a result.
+// After a whole turn: what it has reported is counted (count_turn), then events in their order, goals, failures, the
+// end of the human's empire. When a victory and a defeat fall together the victory counts. Does nothing once the map
+// has a result.
 MissionStep evaluate_mission(TurnState& game, const Mission& mission, MissionState& state,
                              UsualEnd usual = UsualEnd::none, const TurnRules* rules = nullptr);
 

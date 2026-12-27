@@ -1212,6 +1212,13 @@ Expected<std::shared_ptr<const CampaignGame>, std::string> read_campaign_game(co
     if (!sim::fits_mission(out->mission, *state)) {
         return damaged("the goals do not belong to the map");
     }
+    for (const sim::MapCount& row : state->counts.rows()) {
+        // The star behind the last one is the home of the invaders.
+        const bool battle = row.kind == sim::MapCountKind::battle_won || row.kind == sim::MapCountKind::battle_drawn;
+        if (battle && row.detail > static_cast<int>(game.stars.size())) {
+            return damaged(std::format("a battle at star {}, there are {}", row.detail, game.stars.size()));
+        }
+    }
     auto marks = campaign::parse_marks(sidecar.campaign_map, out->mission.groups);
     if (!marks) {
         return damaged(marks.error());
