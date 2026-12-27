@@ -635,7 +635,7 @@ private:
         put_text(ds.players, p, base, in_.colony_ship_name, 16);
         ds.players.w8(p, base + 0x11, 1);  // ship kind 1: colony ship
         ds.players.w8(p, base + 0x13, 1);  // the first drive
-        ds.players.w8(p, base + 0x14, 2);  // no shield
+        ds.players.w8(p, base + 0x14, 2);  // parsecs a turn; +0x12 = 0: no shield
         ds.players.w8(p, base + 0x16, 1);  // the first armour
         ds.players.w8(p, base + 0x18, 0x08);
         ds.players.w8(p, base + 0x5C, 0x2D);
