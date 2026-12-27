@@ -432,3 +432,15 @@ TEST_CASE("tutorial box: its buttons with keys: the first key marks, the next on
     (void)layer.handle(mouse(ui::InputEvent::Type::mouse_move, {5, 5}));
     CHECK_FALSE(layer.marked());
 }
+
+TEST_CASE("tutorial box: a button held when the focus is lost is not clicked later (#1507)", "[ui][tutorial]") {
+    using Type = ui::InputEvent::Type;
+    ui::TutorialLayer layer;
+    layer.show({.title = "T", .text = "text", .buttons = {"a", "b"}}, {640, 480});
+    const render::Point on = middle(layer.layout().value().buttons.front());
+    CHECK(layer.handle(mouse(Type::mouse_down, on)).taken);
+    layer.press_lost();
+    CHECK_FALSE(layer.handle(mouse(Type::mouse_up, on)).button.has_value());
+    CHECK(layer.handle(mouse(Type::mouse_down, on)).taken);  // the next whole click counts
+    CHECK(layer.handle(mouse(Type::mouse_up, on)).button == std::size_t{0});
+}
