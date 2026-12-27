@@ -89,12 +89,20 @@ struct CouncilState {
     int mode = 0;  // game mode byte: 0 single player, 1, 2 / 3 multiplayer
     int suppress_end = 0;
     int star_count = 0;
+    int galaxy_size = 0;  // 0 small .. 3 huge
     int marked_stars = 0;
     int orion_owner = 0xFF;
     std::int64_t stardate = 35000;
     std::vector<PerEmpire<std::uint8_t>> star_marks{};  // per star: hand-over marks by empire
     std::vector<CouncilEffect> effects{};
 };
+
+// The stars of the original's galaxies, small to huge. Not from the rule tables: a mod with more stars in a galaxy is
+// one of those the rule below is for (a test compares them with the original's table).
+inline constexpr std::array<int, 4> kUsualStars{20, 36, 54, 71};
+// How many stars with a colony that the human knows of a meeting needs: half of all (0x168AF), or with
+// opt.council.as_early_as_usual half of those the original's galaxy of this size has, when there are more (#1430).
+[[nodiscard]] int council_stars_needed(int stars, int galaxy_size, bool as_early_as_usual) noexcept;
 
 // The elected human's ceremony (0x169C9): the congratulation (0 .. 13) of the other candidate and of every voter, drawn
 // with the game's generator until one comes that nobody has said yet.

@@ -282,6 +282,35 @@ TEST_CASE("galaxy settings screen: the number of stars is the one of the galaxy 
           "A galaxy holds at most 254 stars. So this one has 254 instead of 278 and is smaller; the distances stay.");
 }
 
+TEST_CASE("galaxy settings screen: says how many settled stars the council waits for (#1430)", "[ui][rules]") {
+    for (const bool early : {false, true}) {
+        std::vector<std::string> rules{"opt.galaxy.shape_32_9"};
+        if (early) {
+            rules.insert(rules.begin(), "opt.council.as_early_as_usual");
+        }
+        Fixture f(rules);
+        CHECK(f.screen.council_note().empty());  // nobody said how large a galaxy is
+        f.screen.follow_dimensions(dimensions());
+        CHECK(f.screen.council_note() == (early ? "The council meets as early as with the original's stars."
+                                                : "The council meets when half of all stars are settled."));
+        f.screen.offer_empires(sim::EmpireRoom{}, 3, [](const sim::EmpireRoom&) {});
+        CHECK(f.screen.council_note() == (early ? "The council meets when 35 stars are settled."
+                                                : "The council meets when 108 stars are settled."));
+        const sim::GalaxySetting* shape = sim::galaxy_setting_of("opt.galaxy.shape_32_9");
+        f.screen.set_step(static_cast<std::size_t>(shape - sim::galaxy_settings().data()), 0);
+        // The original's number: the same with both.
+        CHECK(f.screen.council_note() == "The council meets when 35 stars are settled.");
+        for (const bool random : {false, true}) {  // two empires never have one; a secret number is not told
+            Fixture two(rules);
+            two.screen.follow_dimensions(dimensions());
+            two.screen.offer_empires(sim::EmpireRoom{.wanted = 2, .random = random}, 3, [](const sim::EmpireRoom&) {});
+            CHECK(two.screen.council_note().empty() == !random);
+        }
+        f.screen.no_council();  // several people at one computer
+        CHECK(f.screen.council_note().empty());
+    }
+}
+
 TEST_CASE("galaxy settings screen: says what 32:9 is like (#1083)", "[ui][rules]") {
     Fixture f({"opt.galaxy.shape_21_9"});
     CHECK(f.screen.shape_note().empty());

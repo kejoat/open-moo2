@@ -96,7 +96,10 @@ stars, and both sides of its map are shorter by the same factor: shape and dista
 ("254 of 331 stars", `GalaxyDimensions::stars_wanted`).
 
 **The Galaxy window** shows the number of stars with every change, from the function that also makes the galaxy; opened from the settings, where no size
-is chosen, those of all four sizes.
+is chosen, those of all four sizes. It also says how many settled stars the council waits for.
+
+**The council** (S160): half of 217 stars are 108, which takes most of a game. The rule `opt.council.as_early_as_usual`, on in new games, keeps the number of the original's galaxy of the same size, 35 in a huge one
+([`rule-options.md`](rule-options.md)).
 
 **Measured** with the real generator and the player's data, 1000 seeds a row, 2 to 8 and 13 empires. Here with 5; 8 give the same picture:
 

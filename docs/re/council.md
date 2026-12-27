@@ -41,6 +41,7 @@ when the end-of-game suppression byte 0x1A4E74 is 0 (mode 1 and the multiplayer 
    empires the current empire can see count: the current empire itself and those it has contact with (player byte +0x584 + empire), or everybody
    when the player bytes +0xE75 or +0x8BA of the current empire are set (a debug switch, 0 in normal games). Fleets and outposts without a colony
    do not mark a star. So the meeting needs a game where colonies of the human and of empires he knows cover half of the stars.
+   In the original's galaxies that is 10, 18, 27 or 35 stars. The Remake has larger ones and a rule that keeps these numbers (`opt.council.as_early_as_usual`, #1430).
 
 When it convenes `next_turn` becomes turn + 25 (stored after the meeting returns; *live*: 55 for a meeting at turn 30).
 

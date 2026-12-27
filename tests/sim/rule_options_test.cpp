@@ -290,6 +290,7 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     remake_recommended.emplace_back("opt.combat.special_destroys_with_initiative");
     remake_recommended.emplace_back("opt.newgame.room_for_ships");  // more ships in large games (S152)
     remake_recommended.emplace_back("opt.ui.refit_price_shown");
+    remake_recommended.emplace_back("opt.council.as_early_as_usual");  // more stars, no later council (#1430, S160)
     remake_recommended.emplace_back("opt.events.come_again");  // random events more than once in a game (#1284, S151)
     std::sort(remake_recommended.begin(), remake_recommended.end());
     for (const auto& d : reg) {
@@ -329,6 +330,8 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK(find_rule_option(reg, "opt.research.dearer_late_fields")->recommended == false);
     // Random events can come again (#1284): Remake only, on in new games.
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.events.come_again"}));
+    // The council in galaxies with more stars (S160): Remake only, on in new games.
+    CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.council.as_early_as_usual"}));
     // Planets that computer players destroy (S161): Remake only, off.
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {"opt.combat.computer_destroys_planets"}));
     CHECK(validate_rule_options(reg, RuleMode::remake, {"opt.combat.computer_destroys_planets"}));

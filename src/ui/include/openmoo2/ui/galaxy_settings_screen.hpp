@@ -60,6 +60,10 @@ public:
     // Behind the texts about the stars and the shape: that the galaxy cannot hold as many stars as the settings ask
     // for.
     [[nodiscard]] std::string full_note() const;
+    // Behind the same two texts: how many settled stars the council waits for (#1430). Empty after no_council().
+    [[nodiscard]] std::string council_note() const;
+    // The new game is one of several people at one computer, where no council meets.
+    void no_council() { council_ = false; }
 
 private:
     struct Place {
@@ -93,6 +97,7 @@ private:
     FrameSides sides_;
     std::optional<sim::EmpireRoom> room_{};
     std::uint8_t size_ = 0;  // with room_
+    bool council_ = true;
     std::function<void(const sim::EmpireRoom&)> keep_{};
 };
 
