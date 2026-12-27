@@ -295,6 +295,9 @@ TEST_CASE("mod choice: the rows of the window", "[app][mods]") {
     CHECK(rows[1].text.find("Changes 2 numbers of the rules in 2 tables.") != std::string::npos);
     CHECK(rows[1].text.find("1 of them Title of test.b wants, too") != std::string::npos);
     CHECK(rows[1].details.find("Check number of the file: ") != std::string::npos);
+    // Beside author and version stands the start of that number (#1713).
+    REQUIRE(rows[1].check.size() == 14);
+    CHECK(rows[1].details.find("Check number of the file: " + rows[1].check + " ") != std::string::npos);
     CHECK_FALSE(rows[2].usable);
     CHECK_FALSE(rows[2].on);
     CHECK(rows[2].title == "c.ommod");

@@ -522,6 +522,7 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
                 number += (at == 0 ? "" : " ") + mod.sha256.substr(at, kGroup);
             }
             detail(own("Check number of the file: ", "Prüfnummer der Datei: ") + number);
+            row.check = number.substr(0, 3 * kGroup + 2);  // 12 signs and their two blanks (#1713)
         }
         if (!summary.empty()) {
             detail(own("The author says: ", "Der Autor schreibt: ") + shortened(summary, kLongestSummaryTold));
