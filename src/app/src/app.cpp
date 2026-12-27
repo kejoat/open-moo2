@@ -6149,9 +6149,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                     mouse = render::window_to_logical(p, e.pos);
                     edge_scroll.pointer(e.pos, window.output_size(), kEdgeWindowMargin);
                     m.pos = on_picture(*mouse);
-                    const auto b = mouse_button(one_button.button(
-                        e.button, e.type == platform::EventType::mouse_down, script_ctrl || window.ctrl_held(),
-                        session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic));
+                    const auto b = mouse_button(one_button.button(e.button, e.type == platform::EventType::mouse_down,
+                                                                  script_ctrl || window.ctrl_held(),
+                                                                  session.program_is_classic()));
                     if (e.type != platform::EventType::mouse_move && !b) {
                         break;  // extra mouse buttons: no meaning yet
                     }
