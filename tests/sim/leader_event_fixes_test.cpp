@@ -865,35 +865,29 @@ TEST_CASE("events come again: which slots are freed, and when (#1284)", "[sim][f
 }
 
 TEST_CASE("event fixes: with several people a star's event does not ask whose map it is (#1460)", "[sim][fixes]") {
-    constexpr int kControl = 0x28, kContact = 0x584, kMark = 0x14, kUnseen = 0xFF;
-    // How often every kind comes in 4000 turns with people in empires 0 and 1. Empire 0 has not met empire 2. The map
-    // is that of `who`: he sees the stars of those he knows.
-    const auto kinds = [](const TurnRules& r, int who, bool several, bool met) {
-        std::map<int, int> out;
-        for (std::uint32_t seed = 1; seed <= 4000; ++seed) {
-            auto w = galaxy(seed * 104729U, 300);
-            w->several_people = several;
-            w->players.w8(0, kControl, 100);
-            w->players.w8(1, kControl, 100);
-            w->players.w8(0, kContact + 2, 0);
-            w->players.w8(1, kContact + 2, met ? 1 : 0);
-            w->stars.w8(2, kMark, w->players.u8(who, kContact + 2) != 0 ? 2 : kUnseen);
-            Events(*w, r.events).determine_event();
-            for (int kind = 0; kind < kEventSlotCount; ++kind) {
-                if (w->events.u8(kind, 1) == ev_new) {
-                    ++out[kind];
-                }
-            }
-        }
-        return out;
+    constexpr int kControl = 0x28, kEliminated = 0x24, kContact = 0x584, kMark = 0x14, kUnseen = 0xFF;
+    // The star found for empire 2 on the map of `who`. People play empires 0 and 1; only empire 1 may have met it.
+    const auto found = [](const TurnRules& r, int who, bool several, bool met, bool gone = false) {
+        auto w = galaxy(1, 300);
+        w->several_people = several;
+        w->players.w8(0, kControl, 100);
+        w->players.w8(1, kControl, 100);
+        w->players.w8(1, kEliminated, gone ? 1 : 0);
+        w->players.w8(0, kContact + 2, 0);
+        w->players.w8(1, kContact + 2, met ? 1 : 0);
+        w->stars.w8(2, kMark, w->players.u8(who, kContact + 2) != 0 ? 2 : kUnseen);
+        return Events(*w, r.events).pick_star_owned(2);
     };
     const auto off = with({});
     const auto on = with({"fix.turn.order_of_people"});
-    CHECK(kinds(*off, 0, true, true) != kinds(*off, 1, true, true));  // the original
-    CHECK(kinds(*on, 0, true, true) == kinds(*on, 1, true, true));
-    CHECK(kinds(*on, 0, true, true) == kinds(*off, 1, true, true));    // it is enough that one of them knows the empire
-    CHECK(kinds(*on, 0, true, false) == kinds(*off, 0, true, false));  // nobody knows it: no event, as in the original
-    CHECK(kinds(*on, 0, false, true) == kinds(*off, 0, false, true));  // one person: nothing changes
+    CHECK(found(*off, 0, true, true) == -1);  // the original: it depends on whose map it is
+    CHECK(found(*off, 1, true, true) == 2);
+    CHECK(found(*on, 0, true, true) == 2);  // it is enough that one of them knows the empire
+    CHECK(found(*on, 1, true, true) == 2);
+    CHECK(found(*on, 0, true, false) == -1);       // nobody knows it: no event, as in the original
+    CHECK(found(*on, 1, true, true, true) == -1);  // who is out of the game does not count
+    CHECK(found(*on, 0, false, true) == -1);       // one person: nothing changes
+    CHECK(found(*on, 1, false, true) == 2);
 }
 
 TEST_CASE("event fixes: an insult never makes friends, a marriage no enemies, and each counts once (#819)",
