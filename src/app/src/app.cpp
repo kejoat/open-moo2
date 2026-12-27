@@ -59,6 +59,7 @@
 #include "openmoo2/app/game_menu.hpp"
 #include "openmoo2/app/hall_store.hpp"
 #include "openmoo2/app/hotseat.hpp"
+#include "openmoo2/app/import_texts.hpp"
 #include "openmoo2/app/input_script.hpp"
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/last_save.hpp"
@@ -98,6 +99,7 @@
 #include "openmoo2/platform/audio_stream.hpp"
 #include "openmoo2/platform/platform.hpp"
 #include "openmoo2/platform/window.hpp"
+#include "openmoo2/render/plain_font.hpp"
 #include "openmoo2/render/test_pattern.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/build_screen.hpp"
@@ -204,6 +206,44 @@ public:
         }
         surface.set_palette(vga);
     }
+};
+
+// Instead of the main menu when the data cannot give one (#1442): why, in the program's own letters, because the
+// letters of the game may be what is missing. Any click, Enter and Escape end the program.
+class NoMenuScreen final : public ui::Screen {
+public:
+    NoMenuScreen(std::string text, Language language) : text_(std::move(text)), language_(language) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return "no-menu"; }
+    [[nodiscard]] ui::ClickSound click_sound(render::Point /*at*/) const override { return ui::ClickSound::none; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        const bool ends =
+            e.type == ui::InputEvent::Type::mouse_up ||
+            (e.type == ui::InputEvent::Type::key_down && (e.key == ui::Key::escape || e.key == ui::Key::enter));
+        return ends ? ui::Transition::quit() : ui::Transition::stay();
+    }
+    void draw(ui::Surface& surface) override {
+        constexpr std::uint8_t kText = 1, kHint = 2;
+        constexpr std::int32_t kScale = 2, kLeft = 40, kTop = 120, kHintTop = 400;
+        formats::Vga6Palette palette{};
+        palette[kText] = {60, 60, 56};
+        palette[kHint] = {32, 34, 40};
+        surface.set_palette(palette);
+        surface.clear_clip();
+        surface.fill(0);
+        std::int32_t y = kTop;
+        for (const std::string& line : render::plain_wrap(text_, render::kClassicSize.w - 2 * kLeft, kScale)) {
+            render::draw_plain_text(surface.pixels(), {kLeft, y}, line, kScale, kText);
+            y += render::kPlainLineHeight * kScale;
+        }
+        render::draw_plain_text(surface.pixels(), {kLeft, kHintTop},
+                                language_ == Language::german ? "Escape oder ein Klick beendet das Programm."
+                                                              : "Escape or a click ends the program.",
+                                kScale, kHint);
+    }
+
+private:
+    std::string text_;
+    Language language_;
 };
 
 // SDL button numbers 1-3; other buttons are ignored.
@@ -4986,8 +5026,19 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
         } else {
             OPENMOO2_LOG_INFO("app", "no main menu: {}", menu.error());
-            base = std::make_unique<TestPatternScreen>();
-            bar_index = render::kPatternFiller;
+            if (session.files) {  // there are game data, but they have no menu
+                const std::vector<std::string> missing = content::needed_files_missing(*session.files);
+                const bool german = session.language == Language::german;
+                std::string text = german ? std::format("Das Hauptmenü lässt sich nicht zeigen.\n\n{}", menu.error())
+                                          : std::format("The main menu cannot be shown.\n\n{}", menu.error());
+                if (!missing.empty()) {
+                    text = needed_files_text(missing, session.language, false);
+                }
+                base = std::make_unique<NoMenuScreen>(std::move(text), session.language);
+            } else {
+                base = std::make_unique<TestPatternScreen>();
+                bar_index = render::kPatternFiller;
+            }
         }
     } else {
         // --load: then --order, --turns and the screen switches.

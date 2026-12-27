@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/edition.hpp"
 #include "openmoo2/content/error.hpp"
 #include "openmoo2/content/prepared.hpp"
@@ -27,13 +28,17 @@ namespace openmoo2::content {
 
 // What the data folder holds.
 enum class DataState : std::uint8_t {
-    usable,     // an import manifest and game archives are there
-    no_data,    // the folder does not exist or holds no archives
-    unfinished  // archives but no manifest: an interrupted import
+    usable,      // an import manifest and game archives are there
+    no_data,     // the folder does not exist or holds no archives
+    unfinished,  // archives but no manifest: an interrupted import
+    incomplete   // imported, but files are not there that nobody can play without (#1442)
 };
 // Whether `dir` holds an imported game. A folder without manifest but with the archives of a finished game (the
 // player named an installed game folder) is `usable` only when `require_manifest` is false.
 [[nodiscard]] DataState data_state(const std::filesystem::path& dir, bool require_manifest = true);
+
+// The same for a data folder; empty for one without archives.
+[[nodiscard]] std::vector<std::string> needed_files_missing(const DataFiles& files);
 
 // Discs: the roots of CD and DVD drives with a disc (Windows) or of mounted media (Linux: below /media and
 // /run/media, macOS: /Volumes) that hold game files. Only drives that look like a game are returned.

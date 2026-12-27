@@ -14,6 +14,7 @@
 #include "openmoo2/app/file_notices.hpp"
 #include "openmoo2/app/import_flow.hpp"
 #include "openmoo2/app/import_screen.hpp"
+#include "openmoo2/app/import_texts.hpp"
 #include "openmoo2/app/input_script.hpp"
 #include "openmoo2/app/settings_store.hpp"
 #include "openmoo2/content/error.hpp"
@@ -164,6 +165,7 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
     OPENMOO2_LOG_INFO("app", "import screen: data folder '{}' is {}", log::path_str(data_dir),
                       state == content::DataState::usable       ? "usable (asked for)"
                       : state == content::DataState::unfinished ? "unfinished"
+                      : state == content::DataState::incomplete ? "without files the game needs"
                                                                 : "empty");
 
     platform::Platform platform({.app_name = "OpenMOO2", .headless = options.headless});
@@ -219,6 +221,9 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
     }
     if (options.settings_unread) {
         host.warning = settings_unread_import_text(content::from_utf8(options.settings_file), language);
+    }
+    if (state == content::DataState::incomplete) {
+        host.warning = needed_files_text(content::needed_files_missing(content::DataFiles(data_dir)), language, true);
     }
     if (access != nullptr) {
         host.access = *access;

@@ -85,13 +85,26 @@ struct SourceFile {
     std::string damage{};
 };
 
-// A damaged data file of the best edition (extra files the edition does not use are not listed here).
+// A damaged data file of the best edition (extra files the edition does not use are not listed here), or one that is
+// not there although nobody can play without it (needed_files, #1442).
 struct DamagedFile {
     std::string name{};     // upper case
-    std::string code{};     // see SourceFile::damage_code
+    std::string code{};     // see SourceFile::damage_code; kFileMissing = it is not there
     std::string message{};  // English, with the values
     std::uint64_t size = 0;
 };
+
+inline constexpr std::string_view kFileMissing = "missing";
+
+// The files without which nobody can play: no main menu, no new game, no map, no turn, or a screen of the map does not
+// open (colonies, colony, build, design, planets, fleets, leaders, races, audience, research, GAME menu, battle). Found
+// by leaving out one file after the other (docs/design/first-start.md "Needed files", #1442). Without another one the
+// game goes on and lacks a picture, a sound, a film or the information screen. Names in upper case; not every edition
+// has all of them.
+[[nodiscard]] std::span<const std::string_view> needed_files() noexcept;
+// Those that a set of files lacks (`there`: is this one in it?), and the files of the language its texts are shown in.
+// The files that came with version 1.3 count only when one of them is there.
+[[nodiscard]] std::vector<std::string> needed_files_missing(const std::function<bool(std::string_view)>& there);
 
 // How far the source is from one edition.
 struct ProfileScore {
@@ -130,12 +143,13 @@ struct Detection {
     std::vector<std::string> missing_for_131{};
     std::string english_texts{};  // patch level of the English texts of the best edition ("" if unknown)
     // Files of the edition whose archive structure is broken (cut off, not an archive). Such a copy is not "a different
-    // version": it cannot be imported on its own, a second source with a good file is taken for it (issue #292).
+    // version": it cannot be imported on its own, a second source with a good file is taken for it (issue #292). The
+    // same holds for files of the edition that are not there and are needed_files().
     std::vector<DamagedFile> damaged{};
 
     // Worth importing without --allow-unknown (the edition is recognised; see intact() for damaged files).
     [[nodiscard]] bool importable() const noexcept { return match == Match::exact || match == Match::close; }
-    // No file the edition needs is damaged.
+    // No file the edition needs is damaged, and none is missing that nobody can play without.
     [[nodiscard]] bool intact() const noexcept { return damaged.empty(); }
     // An official patch holds some of the files only: recognised, but never a game of its own.
     [[nodiscard]] bool is_patch() const noexcept { return edition_id.starts_with("patch-"); }

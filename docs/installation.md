@@ -65,7 +65,9 @@ Start OpenMOO2. Without imported game data it opens the **import screen** (also 
    *Damaged* means that a data file is cut off or not an archive (a broken download or copy), which is something else
    than *with differences* (another version, a patch, a modification: that still imports). A damaged copy cannot be
    imported alone: add a second copy that has those files in good order (the disc, another install) and the import
-   takes exactly those files from it; the list says so ("ready, damaged files are replaced").
+   takes exactly those files from it; the list says so ("ready, damaged files are replaced"). *Needed files are missing*
+   means that the game would not start, or one of its main screens would stay shut, without files that are not there
+   (#1442); a second copy that has them helps in the same way.
    **An older copy:** when the selected copy is older than 1.31, the button **Patch 1.31...** (P) appears. Choose the
    archive of the official patch there, or its unpacked folder with **Folder...**; the copy is then marked *ready,
    becomes version 1.31*, and the import lays the patch over it by itself. The patch comes in English and German: the

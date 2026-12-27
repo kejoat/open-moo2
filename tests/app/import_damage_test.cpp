@@ -7,10 +7,16 @@
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <functional>
+#include <set>
+#include <string>
+#include <string_view>
 #include <thread>
+#include <vector>
 
 #include "first_start_fixture.hpp"
 #include "import_pictures.hpp"
+#include "openmoo2/app/first_start.hpp"
 #include "openmoo2/app/import_flow.hpp"
 #include "openmoo2/app/import_screen.hpp"
 #include "openmoo2/app/import_texts.hpp"
@@ -311,6 +317,85 @@ TEST_CASE("missing: a copy without a few files is ready, and the screen and the 
     CHECK(noted(c::import_data(io, table)) == 0);
 }
 
+TEST_CASE("missing: a copy without a file nobody can play without is refused, a second copy gives it (#1442)",
+          "[content][app][damage]") {
+    const fs::path root = fx::scratch("missing-needed");
+    c::EditionTable table = big_table();
+    const std::string needed{c::needed_files().front()};
+    table.files.push_back({needed, big_content(30).size(), openmoo2::sha256_hex(big_content(30)), 1U});
+    make_big(root / "game");  // without the needed file
+    const c::SourceCheck check = c::check_source({c::SourceKind::folder, root / "game", "test"}, table);
+    REQUIRE(check.detection.match == c::Match::close);
+    CHECK_FALSE(check.importable());
+    REQUIRE(check.damaged());
+    CHECK(app::entry_status(check, Language::english) == "needed files are missing");
+    CHECK(app::entry_status(check, Language::german) == "nötige Dateien fehlen");
+    CHECK(app::entry_tone(check) == app::Tone::bad);
+    CHECK(app::describe_entry(check, Language::english).find("the game does not run: " + needed) != std::string::npos);
+    CHECK(app::describe_entry(check, Language::german).find("das Spiel nicht läuft: " + needed) != std::string::npos);
+    CHECK(app::describe_entry(check, Language::english).find("damaged") == std::string::npos);
+    c::ImportOptions io;
+    io.source = root / "game";
+    io.data_dir = root / "data";
+    const c::ImportError refused = import_error(io, table);
+    CHECK(refused.code() == "damaged-files");
+    CHECK(refused.message().key == "needed-files-missing");
+    CHECK_FALSE(fs::exists(root / "data" / "A01.LBX"));
+    // With a second copy that has it both the screen and the import go on.
+    fx::write_file(root / "other" / needed, big_content(30));
+    io.text_sources = {root / "other"};
+    const c::ImportResult done = c::import_data(io, table);
+    CHECK(done.damaged_replaced == std::vector<std::string>{needed});
+    CHECK(std::ranges::count(done.note_messages, std::string{"note-missing-taken"}, &c::Message::key) == 1);
+    CHECK(read_all(root / "data" / needed) == big_content(30));
+    // An imported game that has lost it opens the import screen again, and that says why.
+    for (const std::string_view name : c::needed_files()) {
+        fx::write_file(root / "data" / std::string{name}, kHeader);
+    }
+    CHECK(c::data_state(root / "data") == c::DataState::usable);
+    fs::remove(root / "data" / needed);
+    CHECK(c::data_state(root / "data") == c::DataState::incomplete);
+    CHECK(c::needed_files_missing(c::DataFiles(root / "data")) == std::vector<std::string>{needed});
+    app::Options plain;
+    CHECK(app::first_start_wanted(plain, c::DataState::incomplete, false));
+    CHECK(app::needed_files_text({needed}, Language::english, true).find(needed) != std::string::npos);
+    CHECK(app::needed_files_text({needed}, Language::german, true).find(needed) != std::string::npos);
+}
+
+TEST_CASE("missing: which files are needed depends on the version and the language of the copy (#1442)",
+          "[content][damage]") {
+    std::set<std::string, std::less<>> have;
+    const auto missing = [&have] {
+        return c::needed_files_missing([&have](std::string_view name) { return have.contains(name); });
+    };
+    for (const std::string_view name : c::needed_files()) {
+        have.emplace(name);
+    }
+    CHECK(missing().empty());  // English
+    using Names = std::vector<std::string>;
+    have.erase("EVENTMSE.LBX");
+    CHECK(missing() == Names{"EVENTMSE.LBX"});
+    // German: its own files instead.
+    for (const char* name : {"ESTRGERM.LBX", "HGSTRNGS.LBX", "RSTRING1.LBX", "HERODATG.LBX", "DIPLOMSG.LBX"}) {
+        have.emplace(name);
+    }
+    CHECK(missing() == Names{"EVENTMSG.LBX"});
+    have.emplace("EVENTMSG.LBX");
+    have.emplace("EVENTMSE.LBX");
+    CHECK(missing().empty());
+    have.emplace("FONTSG.LBX");
+    have.erase("ESTRGERM.LBX");
+    CHECK(missing() == Names{"ESTRGERM.LBX"});  // else the German game would go on in English
+    // A version before 1.3 has none of the later files; one of them alone shows a newer game with a gap.
+    for (const char* name : {"FONTSG.LBX", "HGSTRNGS.LBX", "ESTRINGS.LBX", "HESTRNGS.LBX", "KENTEXT1.LBX",
+                             "JIMTEXT2.LBX", "RSTRING0.LBX", "PATCH13.LBX"}) {
+        have.erase(name);
+    }
+    CHECK(missing().empty());
+    have.emplace("PATCH13.LBX");
+    CHECK(missing().size() == 5);
+}
+
 TEST_CASE("german: every sentence the importer writes has a German form with its values", "[content][german]") {
     // key, values -> the German text holds every value and no unfilled "{n}".
     struct Case {
@@ -354,6 +439,8 @@ TEST_CASE("german: every sentence the importer writes has a German form with its
         {"image-bad-name", {"P1", "name"}},
         {"cancelled", {}},
         {"damaged-files", {"P1", "2", "A.LBX, B.LBX"}},
+        {"needed-files-missing", {"P1", "2", "A.LBX, B.LBX"}},
+        {"note-missing-taken", {"A.LBX", "P1", "P2"}},
         {"note-source-no-texts", {"P1", "A.LBX"}},
         {"note-german-old", {"A.LBX"}},
         {"note-pre131", {"cd-1.30", "54", "0", ""}},
