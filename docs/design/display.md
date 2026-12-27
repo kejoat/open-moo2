@@ -19,6 +19,13 @@ with bars.
 - **The window is never smaller than 320x240** (#555), whatever a damaged `window.ini`, `--window` or a drag of its edge says; only a
   monitor with less room gets less.
 
+## A window that stands open (#1850, #1852), both modes
+
+- **The screen may sleep and the PC may lock** by the system's own idle time, also while a turn of many computer players runs. Only while
+  a film or a moving scene is seen the program asks the system to leave the screen on.
+- **A window nobody sees** (minimised; covered on systems that say so) gets no picture at all. Time, music, the sound of a film and the
+  turns go on.
+
 ## Who decides at a start
 
 1. The command line: `--fullscreen`, `--windowed`, `--window WxH` (alone: a window).
@@ -61,6 +68,7 @@ nearest to the old place. Without a name the place and size must be the same.
 | goes away while the game runs (also asleep) | the game waits on the main monitor; the old one stays remembered |
 | comes back | the game goes back to it, unless the player moved or switched the window since |
 | moved, turned, other resolution | the window keeps its distance from the monitor's corner; full screen fills the new shape |
+| the monitor gets smaller than the window | the window is made to fit, also behind full screen and a maximized window (#1851). It keeps that size when the old resolution comes back |
 | other scaling (100 % beside 150 %) | places and sizes are in the system's window coordinates, the height of the title bar follows the scaling |
 | all asleep | nothing until one is back |
 
