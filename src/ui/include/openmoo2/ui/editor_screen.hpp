@@ -61,7 +61,14 @@ struct EditorPlace {
     bool after_victory = false;                         // page "words": which of the two texts
     TextEdit edit{};
 };
+// A desk that goes away writes what is not saved yet, whatever ends it: the editor is left, the program ends, an error.
 struct EditorDesk {
+    EditorDesk() = default;
+    EditorDesk(const EditorDesk&) = delete;
+    EditorDesk& operator=(const EditorDesk&) = delete;
+    EditorDesk(EditorDesk&&) = delete;
+    EditorDesk& operator=(EditorDesk&&) = delete;
+    ~EditorDesk();
     std::unique_ptr<editor::Work> work{};
     EditorPlace place{};
 };
@@ -96,11 +103,6 @@ public:
 
     EditorScreen(std::shared_ptr<const EditorArt> art, std::shared_ptr<const EditorNames> names,
                  std::shared_ptr<EditorDesk> desk, Language language, Host host);
-    EditorScreen(const EditorScreen&) = delete;
-    EditorScreen& operator=(const EditorScreen&) = delete;
-    EditorScreen(EditorScreen&&) = delete;
-    EditorScreen& operator=(EditorScreen&&) = delete;
-    ~EditorScreen() override;
 
     [[nodiscard]] std::string_view name() const noexcept override { return "campaign-editor"; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
@@ -135,8 +137,13 @@ private:
         render::Point at{};
         std::string text{};
     };
+    struct HandGoal {  // a goal written by hand: the whole sentence is one place
+        std::size_t task = 0;
+        render::Rect rect{};
+    };
     struct Sentences {
         std::vector<Field> fields{};
+        std::vector<HandGoal> by_hand{};
         std::vector<SentencePart> words{};
         std::int32_t bottom = 0;
     };
@@ -172,6 +179,7 @@ private:
     void set_field(const editor::Task& value, editor::FieldKind field);
     void typed_digit(int digit);
     void change(Bilingual step, editor::Plan to);
+    void text_is_another();       // after undo and redo
     void tell(std::string text);  // in the line at the bottom, for a while
     [[nodiscard]] std::optional<std::pair<std::string, std::string>> help_of(int id) const;
     // ---- text ----
@@ -212,6 +220,7 @@ private:
     std::optional<int> held_{};  // the button that is held down
     bool inside_ = false;        // and the pointer is on it
     bool leave_anyway_ = false;  // Escape was pressed though nothing could be saved
+    bool play_anyway_ = false;   // the same with PLAY IT
     int digits_ = 0;             // typed into the number so far
     int cursor_star_ = -1;       // the star the arrow keys are at
     int seen_star_ = -1;         // the star under the pointer
@@ -228,6 +237,7 @@ inline constexpr int kBack = 1, kUndo = 2, kPlay = 3, kNext = 4, kRepair = 5, kT
 inline constexpr int kTitle = 10, kSeat = 20, kRemoveRival = 30, kRace = 40, kStrength = 60;
 inline constexpr int kSize = 80, kNewGalaxy = 90, kGalaxyBefore = 91;
 inline constexpr int kMap = 100, kLess = 101, kMore = 102, kStarName = 103, kRemoveTask = 104, kCard = 110;
+inline constexpr int kHandGoal = 160;     // + the goal's number: one written by hand
 inline constexpr int kFieldOfTask = 200;  // + 10 * the goal's number + the number of the field in its sentence
 inline constexpr int kWhich = 120, kArea = 122, kShow = 123;
 }  // namespace editor_spot

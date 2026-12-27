@@ -32,6 +32,11 @@ inline editor::GalaxyFacts made_up_galaxy(const editor::Plan& plan) {
         home.home = static_cast<int>(r) + 1;
         home.bodies = 3;
     }
+    // Number 11 signs no treaties here.
+    out.no_treaties.push_back(plan.race == 11);
+    for (const editor::Rival& r : plan.rivals) {
+        out.no_treaties.push_back(r.race == 11);
+    }
     out.stars[7].spectral = sim::StarClass::black_hole;
     out.stars[7].bodies = 0;
     return out;

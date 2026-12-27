@@ -58,14 +58,13 @@ EditorScreen::EditorScreen(std::shared_ptr<const EditorArt> art, std::shared_ptr
     OPENMOO2_LOG_DEBUG("ui", "campaign editor: page {}", static_cast<int>(place_->page));
 }
 
-// The program ends or another screen comes: what was changed a moment ago is written first.
-EditorScreen::~EditorScreen() {
+EditorDesk::~EditorDesk() {
     try {
-        if (desk_ && desk_->work && desk_->work->lamp() == Lamp::saving) {
-            (void)desk_->work->save_now();
+        if (work && !work->rescue()) {
+            OPENMOO2_LOG_ERROR("ui", "campaign editor: the last changes are lost: {}", work->why().en);
         }
     } catch (const std::exception& e) {
-        OPENMOO2_LOG_ERROR("ui", "campaign editor: not saved at the end: {}", e.what());
+        OPENMOO2_LOG_ERROR("ui", "campaign editor: the last changes are lost: {}", e.what());
     }
 }
 
@@ -214,6 +213,7 @@ EditorScreen::Sentences EditorScreen::sentences() const {
     std::int32_t y = kSentences.y;
     for (const editor::Task& t : plan().tasks) {
         std::int32_t x = kSentences.x;
+        const std::int32_t top = y;
         const auto put = [&](std::int32_t w) {
             if (x > kSentences.x && x + w > kSentences.x + kSentences.w) {
                 x = kSentences.x;
@@ -245,6 +245,10 @@ EditorScreen::Sentences EditorScreen::sentences() const {
                 from = to + 1;
             }
         }
+        if (t.card == Card::by_hand) {
+            out.by_hand.push_back({static_cast<std::size_t>(&t - plan().tasks.data()),
+                                   {kSentences.x - 30, top - 2, kSentences.w + 30, y + kSentencePitch - top}});
+        }
         y += kSentencePitch + kSentenceGap;
     }
     out.bottom = y;
@@ -270,6 +274,13 @@ void EditorScreen::task_spots(std::vector<Spot>& out) const {
         if (out.back().on && f.kind == FieldKind::star) {  // Tab goes from the star to its name
             out.push_back({.id = kStarName, .kind = Spot::Kind::text, .rect = kStarNameField});
         }
+    }
+    for (const HandGoal& goal : all.by_hand) {
+        out.push_back({.id = kHandGoal + static_cast<int>(goal.task),
+                       .kind = Spot::Kind::lamp,
+                       .rect = goal.rect,
+                       .label = say({"a goal written by hand", "ein Ziel von Hand"}),
+                       .on = plan().tasks[goal.task].id == place_->task});
     }
     if (const editor::Task* t = chosen_task()) {
         if (place_->field != FieldKind::star && place_->field != FieldKind::none) {
@@ -321,12 +332,12 @@ void EditorScreen::status_spots(std::vector<Spot>& out) const {
 
 std::string EditorScreen::status() const {
     const auto words = [&](const editor::Words& w) { return german() ? w.de : w.en; };
+    if (!note_.empty()) {
+        return note_;
+    }
     if (work().lamp() == Lamp::outside) {
         return say({"Another program has changed the files of this campaign.",
                     "Ein anderes Programm hat die Dateien dieser Kampagne geändert."});
-    }
-    if (!note_.empty()) {
-        return note_;
     }
     return work().lamp() == Lamp::not_saved ? words(work().why()) : words(work().advice().text);
 }
@@ -359,7 +370,7 @@ void EditorScreen::go(EditorPage page) {
                 place_->task = plan().tasks.empty() ? std::string{} : plan().tasks.front().id;
                 place_->field = FieldKind::none;
             }
-            put_focus(plan().tasks.empty() ? kCard : kFieldOfTask);
+            put_focus(plan().tasks.empty() ? kCard : spots().front().id);
             break;
         case EditorPage::words:
             put_focus(kArea);
@@ -449,6 +460,13 @@ bool EditorScreen::move_focus(int right, int down) {
     return best != 0;
 }
 
+void EditorScreen::text_is_another() {
+    place_->edit = TextEdit{};
+    if (place_->page == EditorPage::words) {
+        show_cursor();
+    }
+}
+
 void EditorScreen::tell(std::string text) {
     note_ = std::move(text);
     note_ticks_ = note_.empty() ? 0 : kNoteTicks;
@@ -456,8 +474,23 @@ void EditorScreen::tell(std::string text) {
 
 void EditorScreen::change(Bilingual step, editor::Plan to) {
     tell({});
+    const std::vector<editor::Task> before = plan().tasks;
     if (std::string fault = desk_->work->change(say(step), std::move(to)); !fault.empty()) {
         tell(std::move(fault));
+        return;
+    }
+    // Another galaxy: a star the author chose may not be there any more.
+    for (const editor::Task& t : before) {
+        const auto now = std::ranges::find(plan().tasks, t.id, &editor::Task::id);
+        if (t.card == Card::settle && now != plan().tasks.end() && now->card == Card::settle && now->star != t.star &&
+            place_->page != EditorPage::tasks) {
+            tell(std::format("{} \"{}\".",
+                             say({"In this galaxy there is another star for",
+                                  "In dieser Galaxie gibt es "
+                                  "einen anderen Stern für"}),
+                             t.name));
+            return;
+        }
     }
 }
 
@@ -698,7 +731,12 @@ Transition EditorScreen::play() {
         tell({});
         return Transition::stay();
     }
-    (void)desk_->work->save_now();
+    if (!desk_->work->save_now() && !std::exchange(play_anyway_, true)) {
+        tell(say({"Not saved yet. Once more starts the test all the same; the editor goes on trying to save.",
+                  "Noch nicht gespeichert. Noch einmal startet den Test trotzdem; der Editor versucht weiter zu "
+                  "speichern."}));
+        return Transition::stay();
+    }
     return host_.play ? host_.play() : Transition::stay();
 }
 
@@ -720,6 +758,7 @@ Transition EditorScreen::back() {
 Transition EditorScreen::press(int id) {
     editor::Work& desk = *desk_->work;
     leave_anyway_ = leave_anyway_ && id == kBack;
+    play_anyway_ = play_anyway_ && id == kPlay;
     if (id != kBack && id != kNext) {
         tell({});
     }
@@ -729,7 +768,7 @@ Transition EditorScreen::press(int id) {
         case kUndo:
             if (const std::string name = desk.undo_name(); desk.undo()) {
                 tell(std::format("{} {}", say({"Taken back:", "Zurückgenommen:"}), name));
-                place_->edit = TextEdit{};
+                text_is_another();
             }
             return Transition::stay();
         case kPlay:
@@ -823,6 +862,9 @@ Transition EditorScreen::press(int id) {
             change({"one opponent more", "ein Gegner mehr"}, std::move(to));
         }
         place_->seat = std::min(seat, plan().rivals.size());
+    } else if (id >= kHandGoal && id < kHandGoal + static_cast<int>(plan().tasks.size())) {
+        place_->task = plan().tasks[static_cast<std::size_t>(id - kHandGoal)].id;
+        place_->field = FieldKind::none;
     } else if (id >= kRace && id < kRace + static_cast<int>(kEditorRaces)) {
         editor::Plan to = plan();
         (place_->seat == 0 ? to.race : to.rivals[std::min(place_->seat, to.rivals.size()) - 1].race) = id - kRace;
@@ -838,7 +880,10 @@ Transition EditorScreen::press(int id) {
     } else if (id >= kCard && id < kCard + static_cast<int>(editor::kCards)) {
         const auto task = editor::new_task(static_cast<Card>(id - kCard), plan(), work().galaxy(), german());
         if (!task) {
-            tell(say({"There is no free star left for that.", "Dafür ist kein Stern mehr frei."}));
+            tell(id == kCard + static_cast<int>(Card::ally)
+                     ? say({"None of these peoples signs a treaty with the other but peace.",
+                            "Keines dieser Völker schließt mit dem anderen einen Vertrag, nur Frieden."})
+                     : say({"There is no free star left for that.", "Dafür ist kein Stern mehr frei."}));
             return Transition::stay();
         }
         editor::Plan to = plan();
@@ -862,7 +907,7 @@ Transition EditorScreen::key(const InputEvent& e) {
         }
         if (const std::string name = desk_->work->redo_name(); desk_->work->redo()) {
             tell(std::format("{} {}", say({"Done again:", "Wiederholt:"}), name));
-            place_->edit = TextEdit{};
+            text_is_another();
         }
         return Transition::stay();
     }
