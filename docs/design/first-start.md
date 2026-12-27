@@ -79,6 +79,10 @@ picture and rules, and before the import there is none; the Classic flag only de
   imported as before and says what is missing. A file counts only when the edition has it.
 - **Imported, but a needed file is gone** (or an older program imported such a copy): `DataState::incomplete` opens the import screen for a person, and its sentence names the files. Where that screen never opens by itself (a named data
   folder, scripts), a screen in the program's own letters stands in place of the main menu (`no-menu`), also when the menu itself could be shown, after a stopped import and in a folder that lacks most files (#1685); a start with a save or a campaign goes on and says it in a box; the test picture is left for a start without any data.
+- **Version 1.1 or 1.2 without the official patch** (#1799): none of the files that came with 1.3 is there, so no main menu button that starts or loads a game
+  can work. The import takes such a copy (the patch can be laid over the imported game later) and says so (`note-unplayable`, the list's state word and the
+  sentence of the entry). `content::older_than_playable` sends every start to the same answer: `DataState::outdated` opens the import screen for a person; a
+  named data folder, `--load` and `--campaign` get the `no-menu` screen with `outdated_data_text`; a run with `--turns` or `--order` ends with that text as its error.
 - **Language of the importer's own sentences**: `ImportError` and the notes carry a `key` and the `args` next to the
   English text (`content::Message`); `content/message_text.*` turns them into German (`localized_text`), the screen asks
   for that. A key it does not know gives the English text. English stays the text the tool prints.
