@@ -26,6 +26,93 @@ std::string json_list(const std::vector<std::string>& texts) {
     return out + "]";
 }
 
+// The folder of the campaign that a command names, by itself or by its campaign.json.
+Expected<fs::path, CommandResult> folder_of(const std::string& name) {
+    fs::path folder = path_from_text(name);
+    std::error_code ec;
+    if (!fs::is_directory(folder, ec)) {
+        if (folder.filename() != "campaign.json") {
+            return Unexpected{
+                usage_error(std::format("{}: name the folder of the campaign or its campaign.json", name))};
+        }
+        folder = folder.has_parent_path() ? folder.parent_path() : fs::path{"."};
+    }
+    if (!fs::exists(folder / "campaign.json", ec)) {
+        return Unexpected{
+            failure("file-not-found", std::format("{}: there is no campaign.json in this folder. Does it lie one "
+                                                  "folder deeper, or is it called campaign.json.txt?",
+                                                  name))};
+    }
+    return folder;
+}
+
+// One line of a list of mistakes.
+std::string told(const campaign::Problem& p, bool german) {
+    const std::string_view kind = p.warning ? (german ? "Hinweis" : "warning") : (german ? "Fehler" : "mistake");
+    return std::format("{}: {}\n", kind, p.sentence(german));
+}
+
+// The `campaign check` command.
+CommandResult run_campaign_check(const CommandContext& ctx) {
+    static constexpr OptionSpec kOptions[] = {{"--language", true}};
+    Args args;
+    if (std::string error = parse_args(ctx.args, kOptions, args); !error.empty()) {
+        return usage_error(std::move(error));
+    }
+    const std::string_view language = args.has("--language") ? args.value("--language") : "en";
+    if (args.positional.size() != 1 || (language != "en" && language != "de")) {
+        return usage_error("expected one campaign: campaign check FOLDER [--language en|de]");
+    }
+    const bool german = language == "de";
+    const std::string name{args.positional[0]};
+    const auto folder = folder_of(name);
+    if (!folder) {
+        return folder.error();
+    }
+    auto files = campaign::read_folder(*folder);
+    if (!files) {
+        return failure("bad-campaign", files.error());
+    }
+    const auto package = campaign::open_package(std::move(*files));
+    if (!package) {
+        // What keeps the campaign from being played comes first.
+        std::vector<campaign::Problem> problems = package.error();
+        std::ranges::stable_partition(problems, [](const campaign::Problem& p) { return !p.warning; });
+        std::string all = german ? "Diese Kampagne ist noch nicht spielbar:" : "this campaign cannot be played yet:";
+        for (const campaign::Problem& p : problems) {
+            all += "\n  " + told(p, german);
+            all.pop_back();
+        }
+        return failure("bad-campaign", std::format("{}: {}", name, all));
+    }
+    const campaign::Campaign& c = (*package)->campaign;
+    CommandResult out;
+    out.data = {{"id", c.id},
+                {"version", c.version},
+                {"title", (*package)->texts.find(c.title, language)},
+                {"stations", std::to_string(c.stations.size())},
+                {"warnings", std::to_string((*package)->warnings.size())},
+                {"sha256", (*package)->sha256}};
+    std::string warnings;
+    for (const campaign::Problem& p : (*package)->warnings) {
+        out.text += told(p, german);
+        warnings +=
+            std::format("{}{{\"file\": {}, \"line\": {}, \"station\": {}, \"text\": {}}}", warnings.empty() ? "" : ", ",
+                        json_quote(p.file), p.line, json_quote(p.station), json_quote(german ? p.text_de : p.text));
+    }
+    out.text +=
+        german ? "Die Kampagne ist spielbar. Drei Dinge sieht erst das Spiel mit seinen Daten: ob ein Sternname zu "
+                 "breit ist, ob\neine Seite der Anleitung zu lang ist und ob es den Stern in der Galaxie gibt.\n"
+               : "The campaign can be played. Three things only the game with its data can tell: whether the name of "
+                 "a star is too wide,\nwhether a page of the guide is too long, and whether the galaxy has the "
+                 "star.\n";
+    out.json_data = std::format(
+        "{{\"id\": {}, \"version\": {}, \"title\": {}, \"stations\": {}, \"sha256\": {}, \"warnings\": [{}]}}",
+        json_quote(c.id), json_quote(c.version), json_quote((*package)->texts.find(c.title, language)),
+        c.stations.size(), json_quote((*package)->sha256), warnings);
+    return out;
+}
+
 // The `campaign format` command.
 CommandResult run_campaign_format(const CommandContext& ctx) {
     static constexpr OptionSpec kOptions[] = {{"--check", false}};
@@ -38,18 +125,11 @@ CommandResult run_campaign_format(const CommandContext& ctx) {
     }
     const std::string name{args.positional[0]};
     const bool look_only = args.has("--check");
-    fs::path folder = path_from_text(name);
-    std::error_code ec;
-    if (!fs::is_directory(folder, ec)) {
-        if (folder.filename() != "campaign.json") {
-            return usage_error(std::format("{}: name the folder of the campaign or its campaign.json", name));
-        }
-        folder = folder.has_parent_path() ? folder.parent_path() : fs::path{"."};
+    const auto folder = folder_of(name);
+    if (!folder) {
+        return folder.error();
     }
-    if (!fs::exists(folder / "campaign.json", ec)) {
-        return failure("file-not-found", std::format("{}: there is no campaign.json", name));
-    }
-    auto opened = editor::Storage::open(folder, std::nullopt);
+    auto opened = editor::Storage::open(*folder, std::nullopt);
     if (!opened) {
         return failure("bad-campaign", campaign::sentences_of(opened.error()));
     }
@@ -63,7 +143,13 @@ CommandResult run_campaign_format(const CommandContext& ctx) {
         for (const std::string& file : changed) {
             all += (all.empty() ? "" : ", ") + file;
         }
-        return failure("not-tidy", std::format("{}: not in the layout of this command: {}", name, all));
+        // Who only looks would else have to let the files be written to hear of the mistakes.
+        std::string found;
+        for (const editor::Finding& f : findings) {
+            found += "\n" + told(f.problem, false);
+            found.pop_back();
+        }
+        return failure("not-tidy", std::format("{}: not in the layout of this command: {}{}", name, all, found));
     }
     if (!look_only) {
         if (const auto saved = opened->storage.save(document, editor::now());
@@ -74,12 +160,11 @@ CommandResult run_campaign_format(const CommandContext& ctx) {
     }
 
     CommandResult out;
-    std::string told, problems;
+    std::string problems;
     std::size_t mistakes = 0;
     for (const editor::Finding& f : findings) {
         const campaign::Problem& p = f.problem;
         mistakes += p.warning ? std::size_t{0} : std::size_t{1};
-        told += std::format("{}: {}\n", p.warning ? "warning" : "mistake", p.sentence());
         problems += std::format(
             "{}{{\"warning\": {}, \"file\": {}, \"line\": {}, \"station\": {}, \"place\": {}, \"text\": {}}}",
             problems.empty() ? "" : ", ", p.warning, json_quote(p.file), p.line, json_quote(p.station),
@@ -94,7 +179,9 @@ CommandResult run_campaign_format(const CommandContext& ctx) {
     for (const std::string& file : changed) {
         out.text += std::format("written: {}\n", file);
     }
-    out.text += told;
+    for (const editor::Finding& f : findings) {
+        out.text += told(f.problem, false);
+    }
     out.json_data = std::format("{{\"campaign\": {}, \"files\": {}, \"changed\": {}, \"problems\": [{}]}}",
                                 json_quote(name), json_list(files), json_list(changed), problems);
     return out;
@@ -103,6 +190,16 @@ CommandResult run_campaign_format(const CommandContext& ctx) {
 }  // namespace
 
 void register_campaign_commands(Tool& tool) {
+    tool.add({.area = "campaign",
+              .action = "check",
+              .summary = "whether the game can play a campaign, and every mistake with file and line",
+              .usage = "FOLDER [--language en|de]",
+              .examples =
+                  "  openmoo2-tool campaign check my-campaign\n"
+                  "  openmoo2-tool campaign check my-campaign --language de\n"
+                  "Reads only and changes nothing. Ends with 1 when there is a mistake; with warnings alone the\n"
+                  "campaign can be played.\n",
+              .run = run_campaign_check});
     tool.add({.area = "campaign",
               .action = "format",
               .summary = "write the files of a campaign tidily, without changing what they say",

@@ -341,7 +341,9 @@ The first run is never changed.
 - Line breaks are free, a line `---` starts a new page. There is no other markup, so nothing has to be escaped or
   trusted.
 - Own texts are drawn with the game's fonts where they fit its screens, composed umlauts included; characters those
-  fonts cannot show are drawn with the font of the editor (see [`campaign-editor.md`](campaign-editor.md)).
+  fonts cannot show (é, ñ, Cyrillic) are a question mark, and the checks warn of them (#1745), until a font for long texts is there (step E4 of
+  [`campaign-editor-steps.md`](campaign-editor-steps.md)). Dashes, quotation marks and an ellipsis are drawn in their simple form. The signs `] [ { } $ # |`
+  look like umlauts with German game data; that is a warning, too.
 
 ## 12. The file format
 
@@ -422,7 +424,8 @@ enough for an ordinary campaign: what many authors would script becomes a new co
 - **Files of the original** in a package: the program does not judge where pictures and sounds come from, as for mods (S103, S111;
   [`campaign-next.md`](campaign-next.md) section 6.5). Archives and saves of the original do not get in all the same: only the format's
   own kinds of files are allowed.
-- Errors are sentences with file, station and value. A campaign with an error cannot be started; one with a warning can.
+- Errors are sentences with file, station and value, in English and German; those that the editor can cause stand in one table for the game, the tool and the
+  editor (`campaign/fault_words`, #1744), those of a slip in the writing of a file in `core/json_words`. A campaign with an error cannot be started; one with a warning can.
 
 ## 14. What has to be built, by layer
 
@@ -434,7 +437,7 @@ enough for an ordinary campaign: what many authors would script becomes a new co
 | `save` | sections `CAMP`, `MISN`, `CDEF`, the `.omrun` file |
 | `ui` | campaign list, briefing box, goals window and tracker, choice, picture and text steps, result, score card, chart of the run; entry points for scenes with foreign texts |
 | `app` | the flow from station to station, the place in `end_turn` (after `sim::run_turn`, before `check_game_end`), map end |
-| `cli` | `openmoo2-tool campaign format` (built, #1498), `check|pack|info|video-help` with `--json`; `check` is the same code as in the editor |
+| `cli` | `openmoo2-tool campaign format` (built, #1498), `check`, `numbers` and `stars` (built, #1748, #1750), `pack|info|video-help`, with `--json`; `check` is the same code as in the editor |
 | `editor`, `editor_ui` (new) | [`campaign-editor.md`](campaign-editor.md) |
 
 **What the simulation lacked when this was written:** built since then are the state of a map and its evaluation, the end of a map
@@ -528,7 +531,8 @@ can.
 - **The game's own victories** are asked and taken back every turn. An accepted ruling of the council is forgotten then,
   or it would end every later turn again; the empires talk to each other as after a meeting that elected nobody (#963).
 - **A goal ended by an event** (`end_goal` with `reached`) has its effects like any other, right after the event's own order.
-- **What the checks tell:** at most 50 mistakes and 50 warnings, each counted for itself. A file in `text/` whose language is not in
+- **What the checks tell:** at most 50 mistakes and 50 warnings, each counted for itself. One slip is one sentence (#1747): of a file of texts with a mistake, and of a
+  language without a file, no single text is told as missing. A file whose name is nearly right (`text/en.json.txt`) is a warning; so is a link behind one that always fits first. A file in `text/` whose language is not in
   `languages` is not used (warning). A placeholder that names a place or an empire its own map does not have, or no variable, is a warning,
   also `{place:first/gate}`, which the game cannot fill yet; an ending knows the places and empires that every map leading to it has. A number behind
   the end of its list (`{race:13}`) is a warning too and stays as it is. So are two rule options that exclude each other.

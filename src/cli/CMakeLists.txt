@@ -5,7 +5,7 @@
 # (LBX commands: #29, src/lbx_commands.cpp; import commands: #30, src/import_commands.cpp).
 openmoo2_add_module(cli SOURCES src/tool.cpp src/lbx_commands.cpp src/import_commands.cpp
                     src/gfx_commands.cpp src/video_commands.cpp src/text_commands.cpp src/png.cpp src/save_commands.cpp
-                    src/picture_commands.cpp src/mod_commands.cpp src/campaign_commands.cpp
+                    src/picture_commands.cpp src/mod_commands.cpp src/campaign_commands.cpp src/campaign_numbers.cpp
                     DEPS openmoo2::core openmoo2::formats openmoo2::content openmoo2::save openmoo2::mods openmoo2::render
                          openmoo2::campaign openmoo2::editor)
 

@@ -10,6 +10,7 @@
 #include <set>
 #include <utility>
 
+#include "openmoo2/core/json_words.hpp"
 #include "openmoo2/core/json_write.hpp"
 #include "openmoo2/core/log.hpp"
 
@@ -168,10 +169,13 @@ Expected<Document, std::vector<Problem>> Document::open(const PackageFiles& file
     }
     Document out;
     out.root_.type = JsonValue::Type::object;
+    out.hand_.passed_over = files.passed_over;
     for (const auto& [name, text] : files.files) {
         JsonParseResult read = parse_json(text);
         if (!read.value) {
-            problems.push_back({.file = name, .line = read.error_line, .text = std::move(read.error)});
+            JsonWords words = json_words(read);
+            problems.push_back(
+                {.file = name, .line = words.line, .text = std::move(words.en), .text_de = std::move(words.de)});
             continue;
         }
         if (text.find("\r\n") != std::string::npos) {
@@ -180,11 +184,8 @@ Expected<Document, std::vector<Problem>> Document::open(const PackageFiles& file
         std::string tidy = out.written(name, *read.value);
         // Our layout can be longer than the author's: such a file could be opened once and never again.
         if (tidy.size() > campaign::kMaxTextFile) {
-            problems.push_back({.file = name,
-                                .text = std::format("written tidily the file has {} bytes, at most {} are allowed",
-                                                    tidy.size(), campaign::kMaxTextFile),
-                                .fault = Fault::file_too_large,
-                                .values = {std::to_string(tidy.size()), std::to_string(campaign::kMaxTextFile)}});
+            problems.push_back(campaign::numbered(
+                Fault::file_too_large, {std::to_string(tidy.size()), std::to_string(campaign::kMaxTextFile)}, name));
             continue;
         }
         out.hand_.of_author.push_back({.as_written = {name, text}, .tidy = tidy});
@@ -283,6 +284,7 @@ PackageFiles Document::files() const {
         out.files.emplace_back(m.key, file_text(m.key));
     }
     std::ranges::sort(out.files);
+    out.passed_over = hand_.passed_over;
     return out;
 }
 
@@ -295,7 +297,7 @@ std::vector<Finding> Document::check() const {
     }
     // The reader names a line, and a line can hold many values. So it reads the same campaign once more with a line for
     // each: the same mistakes come in the same order, now with the place of their value.
-    PackageFiles apart;
+    PackageFiles apart{.passed_over = now.passed_over};
     std::map<std::string, JsonValue, std::less<>> lined, shown;  // the trees with the lines of both writings
     for (const auto& [name, text] : now.files) {
         const JsonValue* tree = root_.find(name);

@@ -8,6 +8,7 @@
 #include <format>
 #include <utility>
 
+#include "openmoo2/core/json_words.hpp"
 #include "openmoo2/core/log.hpp"
 
 namespace openmoo2::package {
@@ -30,9 +31,8 @@ void Fields::warning(std::uint32_t line, std::string en, std::string de) const {
 
 const JsonValue* Fields::object_of(const JsonParseResult& parsed) const {
     if (!parsed.value) {
-        // The reader's words are English; they name line and column.
-        mistake(parsed.error_line, std::format("this is not valid JSON ({})", parsed.error),
-                std::format("das ist kein gültiges JSON ({})", parsed.error));
+        JsonWords words = json_words(parsed);
+        mistake(words.line, std::move(words.en), std::move(words.de));
         return nullptr;
     }
     if (!parsed.value->is_object()) {
