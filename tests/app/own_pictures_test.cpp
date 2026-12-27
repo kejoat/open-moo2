@@ -27,6 +27,7 @@
 #include "../test_tmp.hpp"
 #include "openmoo2/formats/png.hpp"
 #include "openmoo2/render/picture_windows.hpp"
+#include "openmoo2/ui/own_scene.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -249,6 +250,32 @@ TEST_CASE("own pictures: a damaged JPEG gives the usual picture, and the player 
     const auto large = app::take_refused_picture();
     REQUIRE(large);
     CHECK(large->fault == formats::PictureFault::too_large);
+}
+
+TEST_CASE("own pictures: a damaged picture does not keep a good one of its shape from being shown (#1489)",
+          "[app][own]") {
+    const Folders f;
+    app::Session session;
+    session.comforts = ComfortFeatures{};
+    session.game_mode = save::SidecarMode::modern;
+    session.save_dir = f.saves;
+    const fs::path audience = f.root / "pictures" / "audience";
+    fs::create_directories(audience);
+    std::vector<std::uint8_t> half = test::picture_seed("jpeg-hall");  // a broken download
+    half.resize(half.size() / 2);
+    write(audience / "a.jpg", half);
+    write(audience / "b.png", png(test::painted_hall(kSmall, {})));
+    const auto found = app::own_pictures(session, app::OwnPicture::audience);
+    REQUIRE(found != nullptr);
+    REQUIRE(found->halls.size() == 2);
+    ui::OwnScene scene("audience");
+    scene.set_pictures(found);
+    // A window of 1280x720, the 640x480 picture in its middle.
+    CHECK(scene.fit({.area = {1280, 720}, .left = 160, .top = 0, .scale = 1.5}, [] { return ui::ScenePainting{}; }));
+    // The player still hears of the damaged one.
+    const auto refused = app::take_refused_picture();
+    REQUIRE(refused);
+    CHECK(refused->file.filename() == "a.jpg");
 }
 
 TEST_CASE("own pictures: a JPEG whose size stands far behind its beginning (#1177)", "[app][own]") {
