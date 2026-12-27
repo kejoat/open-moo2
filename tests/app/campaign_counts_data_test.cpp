@@ -176,3 +176,58 @@ TEST_CASE("campaign counts: hunger is counted, shown with its numbers, saved and
             [](Lines& l) { std::erase_if(l, [](const std::string& line) { return line.starts_with("start "); }); }));
     }
 }
+
+TEST_CASE(
+    "campaign counts: a battle of the running program reaches the counts, only in a campaign (needs MOO2_LBX_DIR)",
+    "[app][campaign][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const bool campaign : {true, false}) {
+        INFO("campaign " << campaign);
+        Program p{dir, test::unique_root("campaign-counts-battle") / "saves", Language::english};
+        p.start();
+        const auto game = p.session.campaign;
+        // One of the player's two scouts at home belongs to the neighbour now, and the other one attacks it.
+        constexpr std::size_t kKind = 0x11, kOwner = 0x63, kMode = 0x64;
+        auto next = std::make_shared<save::SaveFile>(*p.session.save);
+        std::vector<save::Ship*> scouts;
+        for (save::Ship& ship : next->ships) {
+            if (ship.raw[kOwner] == 0 && ship.raw[kMode] == 0 && ship.raw[kKind] == 0) {
+                scouts.push_back(&ship);
+            }
+        }
+        REQUIRE(scouts.size() >= 2);
+        scouts.front()->raw[kOwner] = 1;
+        p.session.save = std::move(next);
+        if (!campaign) {
+            p.session.campaign.reset();
+        }
+        std::size_t reported = 0;
+        sim::TurnHooks hooks;
+        hooks.battle_target = [](sim::TurnState&, sim::EconomyState&, int, int) { return std::pair{1, -1}; };
+        hooks.after_step = [&reported](sim::TurnState& s, const sim::StepRun& run) {
+            if (run.step == sim::kStepTurnBattleSearch) {
+                for (const sim::TurnEffect& e : s.effects) {
+                    reported += e.source == sim::kMapCountEffect ? std::size_t{1} : std::size_t{0};
+                }
+            }
+        };
+        const std::string error = app::end_turn(p.session, hooks);
+        INFO(error);
+        REQUIRE(error.empty());
+        CHECK((reported > 0) == campaign);
+        if (campaign) {
+            sim::MissionCondition fought;
+            fought.kind = sim::ConditionKind::battle_fought;
+            fought.who = 0;
+            fought.whom = 1;
+            const auto state = std::make_unique<sim::TurnState>();
+            state->num_players = 2;
+            CHECK(sim::condition_value(*state, p.session.campaign->mission, p.session.campaign->state, fought) == 1);
+        } else {
+            CHECK(game->state.counts.rows().empty());
+        }
+    }
+}
