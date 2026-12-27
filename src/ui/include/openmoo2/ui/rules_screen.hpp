@@ -5,6 +5,8 @@
 // "Remake-only screens"): presets, a "Bug fixes" page, a "Rule changes" page (Remake only) and an explanation per
 // option. In the Remake the list has the whole height and one line below it says what the rule under the pointer does
 // (S150); the whole explanation is a help box (right click or E). The window looks the same before a game and in one.
+// It uses the whole width of the canvas (#1448): the presets at the left edge, the list up to the right one, in two
+// columns where both have room.
 // Classic keeps the shorter list with the explanation below it. Rules are chosen here before a game starts; in a
 // running game of the Remake those that do no harm can be changed here, too (#1094). The original has no such screen;
 // it is drawn like the custom race screen, which belongs to the same steps (#233, ui/native_look.hpp).
@@ -80,7 +82,9 @@ public:
     }
     void draw(Surface& surface) override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
-    [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
+    // The Remake draws on the whole canvas; Classic at 640 columns in the middle, with the frame around it.
+    [[nodiscard]] bool wide() const noexcept override { return whole_height(); }
+    [[nodiscard]] const FrameSides* sides() const noexcept override { return whole_height() ? nullptr : &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
     // The option list gets the new rows, so the screen draws them all.
     [[nodiscard]] FrameRows frame_rows() const noexcept override { return {.all = true}; }
@@ -90,7 +94,9 @@ public:
     // The registry entries listed on the current page, in the order of the list (by group, then as registered). A rule
     // with more than two ways (sim::RuleChoice) stands there once, by its first option.
     [[nodiscard]] const std::vector<const sim::RuleOptionDef*>& page_rows() const noexcept { return rows_; }
-    // The line shown at `visible_line`, or null below the end of the list.
+    // The line shown at `visible_line`, or null below the end of the list. With two columns the second one goes on
+    // counting below the first; a heading that would end the first column stands on top of the second instead, and its
+    // place stays empty.
     [[nodiscard]] const RulesLine* line_at(std::size_t visible_line) const noexcept;
     void set_preset(sim::RulePreset preset);
     void toggle(const sim::RuleOptionDef& def);
@@ -138,6 +144,18 @@ private:
     void point_at(render::Point p);
     void move_cursor(std::int32_t step);
     void cursor_in_sight();
+    void show_cursor();
+    void to_other_column(bool right);
+    // The part of the canvas the window is laid out on: Classic keeps 640 columns.
+    [[nodiscard]] render::Size place() const noexcept {
+        return {whole_height() ? canvas_width() : kScreenSize.w, canvas_height()};
+    }
+    void lay_out();
+    // The number of the line at a visible place, and the last line that can be seen now.
+    [[nodiscard]] std::optional<std::size_t> line_number(std::size_t visible_line) const noexcept;
+    [[nodiscard]] std::size_t last_seen() const noexcept;
+    [[nodiscard]] bool heading_moves() const noexcept;  // the one that would end the first column
+    void show_line(std::size_t number);                 // scrolls as far as needed
     void fit_empires();
     [[nodiscard]] bool whole_height() const noexcept { return state_.mode == sim::RuleMode::remake; }
     void look_at_language() {
@@ -197,19 +215,25 @@ private:
 inline constexpr std::size_t kRulesLinesVisible = 18;        // at 480 rows, in Classic
 inline constexpr std::size_t kRulesLinesVisibleRemake = 22;  // the same in the Remake
 inline constexpr std::int32_t kRulesTextWidth = 528;         // of the line at the bottom
-[[nodiscard]] std::size_t rules_lines_visible(std::int32_t rows, sim::RuleMode mode) noexcept;
-[[nodiscard]] std::int32_t rules_bottom_line_y(std::int32_t rows) noexcept;  // of the Remake's line
+[[nodiscard]] std::size_t rules_lines_visible(std::int32_t rows, sim::RuleMode mode) noexcept;  // in one column
+[[nodiscard]] std::int32_t rules_bottom_line_y(std::int32_t rows) noexcept;                     // of the Remake's line
 inline constexpr std::int32_t kRulesLinePitch = 16;
 // 0 none, 1 all, 2 recommended, 3 custom. Remake has no "All" (an empty rectangle), the others close up.
-[[nodiscard]] render::Rect rules_preset_rect(std::size_t index, sim::RuleMode mode) noexcept;
-[[nodiscard]] render::Rect rules_page_rect(std::size_t index) noexcept;  // 0 bug fixes, 1 rule changes
-[[nodiscard]] render::Rect rules_line_rect(std::size_t visible_line) noexcept;
-[[nodiscard]] render::Rect rules_button_rect(std::size_t index,
-                                             std::int32_t rows = kScreenSize.h) noexcept;  // 0 back, 1 accept
-[[nodiscard]] render::Rect rules_scroll_rect(std::int32_t rows,
-                                             sim::RuleMode mode) noexcept;  // the bar with its arrows
-[[nodiscard]] render::Rect rules_galaxy_rect(
-    std::int32_t rows = kScreenSize.h) noexcept;  // the button of the galaxy settings
+// `columns` = those of the canvas; Classic always has 640.
+[[nodiscard]] render::Rect rules_preset_rect(std::size_t index, sim::RuleMode mode,
+                                             std::int32_t columns = kScreenSize.w) noexcept;
+// 0 bug fixes, 1 rule changes
+[[nodiscard]] render::Rect rules_page_rect(std::size_t index, std::int32_t columns = kScreenSize.w) noexcept;
+// How many columns of entries stand beside each other: two from kRulesTwoColumns on.
+inline constexpr std::int32_t kRulesTwoColumns = 942;
+[[nodiscard]] std::size_t rules_list_columns(std::int32_t columns) noexcept;
+[[nodiscard]] render::Rect rules_line_rect(std::size_t visible_line, render::Size canvas = kScreenSize) noexcept;
+// 0 back, 1 accept
+[[nodiscard]] render::Rect rules_button_rect(std::size_t index, render::Size canvas = kScreenSize) noexcept;
+// the bar with its arrows
+[[nodiscard]] render::Rect rules_scroll_rect(render::Size canvas, sim::RuleMode mode) noexcept;
+// the button of the galaxy settings
+[[nodiscard]] render::Rect rules_galaxy_rect(render::Size canvas = kScreenSize) noexcept;
 
 // The text looks of the console windows (the greens of the custom race screen).
 [[nodiscard]] TextLook rules_option_look(const formats::Vga6Palette& palette, bool taken, bool pointed);
