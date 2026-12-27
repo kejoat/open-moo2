@@ -444,21 +444,24 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
     actions.new_game = [&options, &session] {
         const bool for_good = campaign_forbids_saving(session);
         // The original asks whether to give the game up; the Remake keeps it.
-        return question(session,
-                        for_good                   ? campaign_leave_text(session, false)
-                        : as_the_original(session) ? h_text(session, kHNewGame)
-                                                   : own_text(session, "Save this game and start a new one?",
-                                                              "Dieses Spiel speichern und ein neues beginnen?"),
-                        [&options, &session, for_good] {
-                            if (for_good) {
-                                session.campaign.reset();
-                            } else if (!as_the_original(session) && !save_the_game_left(options, session).empty()) {
-                                // The Remake saves as QUIT does; the original loses the game here (#1522).
-                                return question(session, new_game_words(session),
-                                                [&options, &session] { return start_again(options, session); });
-                            }
-                            return start_again(options, session);
-                        });
+        return question(
+            session,
+            for_good                   ? campaign_leave_text(session, false)
+            : as_the_original(session) ? h_text(session, kHNewGame)
+                                       : own_text(session, "Save this game and start a new one?",
+                                                  "Dieses Spiel speichern und ein neues beginnen?"),
+            [&options, &session, for_good] {
+                if (!for_good && !as_the_original(session) && !save_the_game_left(options, session).empty()) {
+                    // The Remake saves as QUIT does; the original loses the game here (#1522).
+                    return question(session, new_game_words(session),
+                                    [&options, &session] { return start_again(options, session); });
+                }
+                ui::Transition next = start_again(options, session);
+                if (for_good && !session.in_game) {  // not when the menu could not be shown
+                    session.campaign.reset();
+                }
+                return next;
+            });
     };
     actions.quit = [&options, &session] {
         // A campaign that keeps nothing ends in the main menu (S78).

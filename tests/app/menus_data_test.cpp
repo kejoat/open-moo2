@@ -656,6 +656,38 @@ TEST_CASE("menus: LOAD that fails shows slot 10 anew, and a mission without savi
     CHECK(p.session.journal.back() == "35001 order 2");
     CHECK(p.session.campaign == nullptr);
     CHECK(test::saves::bytes_of(slot(10)) == ten);
+
+    // NEW GAME while the main menu cannot be shown: he stays in his game, and his mission with him.
+    p.session.campaign = mission;
+    const auto open_data = [&p](const fs::path& folder) {
+        p.session.assets.reset();
+        p.session.files = std::make_unique<content::DataFiles>(folder);
+        app::open_assets(p.session);
+    };
+    auto menu = app::open_game_menu(p.options, p.session, p.game);
+    REQUIRE(menu.has_value());
+    p.stack.push(std::move(*menu));
+    const auto new_game = [&p] {
+        for (int n = 0; n < 60; ++n) {
+            p.stack.tick();
+        }
+        p.key('n');
+        REQUIRE(p.top() == "confirm-box");
+    };
+    new_game();
+    open_data(dir / "start");
+    p.key('y');
+    CHECK(p.session.in_game);
+    CHECK(p.session.campaign == mission);
+    open_data(content::from_utf8(data));
+    if (p.top() != "game-menu") {
+        p.escape();
+    }
+    REQUIRE(p.top() == "game-menu");
+    new_game();
+    p.key('y');
+    CHECK_FALSE(p.session.in_game);
+    CHECK(p.session.campaign == nullptr);
 }
 
 // A save of the original asks for its rules in the Remake. Who closes the program there has answered nothing: slot 10
