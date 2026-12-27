@@ -107,6 +107,11 @@ inline constexpr std::string_view kFileMissing = "missing";
 // Those that a set of files lacks (`there`: is this one in it?), with the files of the language its texts are shown in
 // (language_of_data, never `automatic`). The files that came with version 1.3 count only when one of them is there.
 [[nodiscard]] std::vector<std::string> needed_files_missing(const HasFile& there, DataLanguage language);
+// Whether none of the files that came with version 1.3 is there: the data of version 1.1 or 1.2 without the official
+// patch. No game can be started or loaded from them (#1799).
+[[nodiscard]] bool lacks_version_13_files(const HasFile& there);
+// The same for a whole game: a folder that lacks most of the needed files is something else (a small one for tests).
+[[nodiscard]] bool older_than_playable(const HasFile& there);
 
 // Files that only some games need, or needed late: the game starts without them and the player is told what will fail.
 enum class LateUse : std::uint8_t {
