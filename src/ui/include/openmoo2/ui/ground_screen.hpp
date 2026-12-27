@@ -156,6 +156,8 @@ public:
                  const sim::InvasionResult& replay, Done done, Sound sound = {});
 
     [[nodiscard]] std::string_view name() const noexcept override { return "ground-combat"; }
+    // The fight ends by itself; from then on Enter leaves.
+    [[nodiscard]] std::int64_t shown_page() const override { return model_.fight_over() ? 1 : 0; }
     [[nodiscard]] ScreenHelp help() const override { return places_.ground_help(); }
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLandscapeLargest; }

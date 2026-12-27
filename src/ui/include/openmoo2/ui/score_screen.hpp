@@ -112,6 +112,8 @@ public:
     ScoreScreen(sim::ScoreView view, std::shared_ptr<const ScoreArt> art, std::function<Transition()> next = {},
                 std::string message = {}, EndPageKeys keys = EndPageKeys::any_key);
     [[nodiscard]] std::string_view name() const noexcept override { return "score"; }
+    // The message lies over the score.
+    [[nodiscard]] std::int64_t shown_page() const override { return message_open_ ? 1 : 0; }
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return {held_everywhere()}; }
     Transition tick() override;

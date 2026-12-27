@@ -81,12 +81,12 @@ inline constexpr std::int32_t kMarkRestTicks = 20;
 class PressRest {
 public:
     // Something else has come up: no other key ends this rest early.
-    constexpr void begin(std::int64_t now) noexcept {
+    constexpr void begin(std::int64_t now, bool same = false) noexcept {
         deaf_ = fresh_ = now + kMarkRestTicks;
-        same_ = false;
+        same_ = same;
     }
-    // A press that must not count twice; an arrow ends this rest. `same`: what stands there is known to be the same, so
-    // whoever goes on pressing gets a press per rest time.
+    // A press that must not count twice; an arrow ends this rest. `same`: what stands there is known to be the same, or
+    // is only read (Screen::reads_on), so whoever goes on pressing gets a press per rest time.
     constexpr void pressed(std::int64_t now, bool same = false) noexcept {
         deaf_ = now + kMarkRestTicks;
         same_ = same;
