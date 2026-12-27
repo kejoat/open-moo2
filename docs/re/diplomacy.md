@@ -71,19 +71,19 @@ the player count (0x191998).
    `att >= 0`: divided by `att / 25 + 1`; negative amount and `att > 0`: **doubled**; negative and `att <= 0`: divided by `|att| / 25 + 1`.
    (Good news counts most when the AI dislikes you, bad news most when it likes you; the attitude is pulled toward neutral.)
 3. **Personality**: personality 0: negative x 3/2, positive x 3/4; personality 4: negative x 2. If `other` has race pick +0x8B3: positive x 2,
-   negative / 2. (The unscaled value of step 2 is kept for the fourth component.)
+   negative / 2. (The value before the race pick, with the personality in it, is kept for the fourth component.)
 4. In a war (`treaty` 4 or 5) with kind 1..9 and a negative result: only the fourth component of the pair moves (by `change / 4`, opposite signs
    on the two sides) when `other` is a human, otherwise the change is dropped. Treaty 6: nothing.
-5. Without war: between two AIs after turn 10 (stardate - 35000 > 100) a positive change is doubled and a negative one divided by
+5. Without war: between two AIs after turn 100 (stardate - 35000 > 100, one a turn) a positive change is doubled and a negative one divided by
    `difficulty / 2 + 1`. The attitude gets the change (clamped to -100..100), components 0..2 get the same change on both sides, component 3
-   gets the unscaled value of step 2 (a negative one is divided by 4 and moves the other side oppositely). The strongest event of the turn is kept
+   gets the value kept in step 3 (a negative one is divided by 4 and moves the other side oppositely). The strongest event of the turn is kept
    (`event_*`: replaced when `|change|` is larger). **Without an alliance the attitude is capped at 65.** The other side's attitude is set equal.
 
 Event kinds seen at the call sites: 0 general (treaty upkeep, random), 5 a human colony near the AI, 10 a pact partner attacked, 12 trade, 13
 research, 14 tribute, 15 ally notification (kinds 1..9 are the "bad deed" group of step 4).
 
 **2.2 The four components.** `relation[0..2]` move together with the attitude; `relation[3]` is the threat / fear side. A *refused or
-evaluated proposal* costs all four 10 (`refusal_penalty`, 0x524C3) and one component more (section 5.3). A war sets `relation[0..2]` to -200
+evaluated proposal* costs all four 10 (`refusal_penalty`, 0x524C3) and one component more (section 5.1). A war sets `relation[0..2]` to -200
 and `relation[3]` to -130 (a pact break sets all four to -200). `relation[0]` is kept within -200..120 at the start of the AI message
 step (0x50AD1).
 
@@ -122,9 +122,11 @@ chance `sum % 100` percent). Meaning: at the high levels a human who signs many 
   Races screen became treaty 5 on both sides, `attitude_target` -10, `pending` 0xFF, the declarer's `contacted_flag` 1 and the victim's refusal
   counter +1 after the next turn end; the drift then showed attitude -90 (section 3.1).
 - **`make_peace(a, b)` 524FB.** treaty 3 both sides, attitude +50 capped at 0 (mirrored), `bond` 30, refusals / values cleared.
-- **`break_treaty(a, b)` 5138E**, only when `treaty[a][b] != 0` and the other side is not at war: marks the pair `provoked`, refusal counter up, `bond` 0;
-  reputation +20 / +40 / +40 for a non-aggression pact / alliance / peace (x 3 for personality 4); every third AI with contact to either side
-  and the other empire itself lose 10 `opinion` (20 for personality 4); an alliance also lowers `attitude_target` by the same amount (floor -100);
+- **`break_treaty(a, b)` 5138E**, only when `treaty[a][b] != 0` and the other side is not at war: `provoked` and the refusal counter of `b` about `a` go up, `bond` 0;
+  `a`'s reputation about `b` **+20 / +40 / +40** for a non-aggression pact / alliance / peace (x 3 when `a` has personality 4); every third empire with contact to either side
+  and the other empire itself lose 10 `opinion` of `a` (20 for personality 4); the end of an alliance also **raises** `attitude_target` of both by the same amount (+40, +120 for
+  personality 4), because the original subtracts a negative number. Only -100 is a limit and the value is a signed byte: from 88 on (from 8 on with personality 4) it runs over
+  into the negative and is cut to -100 when it lands below that. (Until 2026-12-27 this said "lowers", #1558; the model and our program had it right.)
   treaty and pact links cleared; all four components of both sides -200.
 - **`end_trade` 519AC, `end_research` 5175B** (flag set and the other side not at war): code 7 / 8 recorded; reputation -5 (-15 for personality 4) and, for
   each other empire, -5; attitude -(rnd(20) + rnd(20)) and `attitude_target` -rnd(20) on both sides. **`end_tribute` 51C02**: reputation -10
@@ -305,7 +307,7 @@ Per AI `i` and human `j` that have met, with no message queued yet (`message` = 
 
 **6.8 Tech swap and peace partner (part 3, #110; verified (oracle) 2026-12-15).**
 
-- **Tech swap (0x252C5)**: for each AI i (not human, no race pick +0x8B2) on the turn where `stardate mod empires = i`, and every other AI j that i has met: with
+- **Tech swap (0x252C5)**: for each AI i (not human, no race pick +0x8B2) on the turn where `stardate mod empires = i`, and every other AI j (without that pick too) that i has met: with
   rnd(100) < attitude + 50 and then rnd(4) <= difficulty both give the other the **most valuable** tech that they have and the other lacks and may get; the
   value is the cost of the tech's research field (x 1000 for techs of kind 0x27), higher wins, equal values keep the first; both sides need one. The gain routine is the
   research model's. **verified (run)** (2026-12-15, start save, difficulty poked to 4, attitude 0x7F, contact and one tech per AI poked): AIs 1 and 2 (stardate 35001 mod 5 = 1)
@@ -326,8 +328,8 @@ control fails). Stand-ins: the colony value sum of an empire (0xE5B17), the star
 - `ask_choice(a, h)` (0x544A1): the score of AI `a` about human `h` starts with attitude / 5 (attitude >= 50) or / 10, and adds: refusal pressure (refusals x -10 /
   `threat_cap` of the personality, only with a reason byte +0x6CF set), a "no" mood that sets -150 (flag +0x60E with control byte 2, or more population than half the
   human's colony sum; personality 3 with rnd(200) <= difficulty + 1; rnd(100) below the food-deficit counter +0x7EC; personality 0 with rnd(400) <= star overlap),
-  personality 1 with a stored war memory (+0x857 >= 200, target +0x837 set, strength ratio >= 100): -memory / 20, byte +0x7EE x 3 / 5, -ratio / 40 for a human that is far
-  stronger (ratio >= 300 or no population; not personality 5), -10 when the AI is the largest of at most two AIs (or the only one), a turn-statistics comparison from turn 100
+  personality 1 with a stored war memory (+0x857 >= 200, target +0x837 set, strength ratio >= 100): -memory / 20, byte +0x7EE x 3 / 5, -ratio / 40 when the **AI** is far
+  stronger than the human (its strength ratio over the human >= 300) or has no population itself (not personality 5; until 2026-12-27 this named the human as the stronger one, #1558), -10 when the AI is the largest of at most two AIs (or the only one), a turn-statistics comparison from turn 100
   (the human's growth over the last 40 turns above the AI's: -(difference) / 2), +10 / +20 for a non-aggression pact / alliance, a personality column (data 0x179080: -10 -5
   -3 0 20 20 -10), +5 / +10 for the human's technology #200 / race pick +0x8B3, the human's best officer, +15, minus difficulty. The chance to speak is `counter / sqrt(s^3 + 5)`
   (s >= 0; counter +0x88F = turns since the last exchange) or `counter x -s` (16 bit), 0 with a treaty and personality value 4; a level is drawn (rnd(3) + ratio / 40 - 1, at least 1)

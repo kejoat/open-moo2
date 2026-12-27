@@ -269,7 +269,8 @@ battle: [`tactical-ai.md`](tactical-ai.md) sections 10 and 17.
   target not the planet slot, not a stack: every shot rolls in the weapon's damage range and counts x (target hull
   class + 1); the sum x ordnance percent / 100 is added to the target's structure damage (+0xc0), capped at the structure
   maximum (+0xaa); this damage goes past shields and armour. 0x23 and 0x2d (web): not at the planet slot: every shot adds a
-  roll between the scaled minimum and maximum (each x ordnance percent / 100) to the target's lasting web damage (+0x43, section 6). 0x25: black hole catch
+  roll between the scaled minimum and maximum (each x ordnance percent / 100) to the target's lasting web damage (+0x43, section 6), then the slot is cleared. At the planet slot
+  nothing is hit, and the shots are cleared only with the effects off (0x1918f6 = 0); with effects they stay. 0x25: black hole catch
   (section 7), not at the planet slot or a stack. 0x26 (all-facings hit): damage = weapon 38 maximum x shots x ordnance
   percent / 100, one normal ship damage on every shield facing (attacker's specials 1 and 32 passed on), also allowed at
   the planet slot; no removal here. 0x27 (hold): target not the planet slot, not a stack, not already held by the ship, and
@@ -507,8 +508,8 @@ end-of-combat message. Result: the 16-bit attacker count minus defender count.
   removes a colony building of the colony slot: hull class 6 -> kind 0x28, 7 -> 8, 8 -> 0x29 (0x145ea). A record with a campaign ship: if the
   side's counter (set by the bonus routine) is above 0, or the owner is below 8 with byte +0x11b = 3 or +0x8b0 non-zero, the
   record's damage and the ship's damage word (+0x7d) become 0; otherwise the ship's damage word is the record's damage
-  (when the byte 0x191cb4 is 1) or the ship helper's structure (0x58387) x (damage x 100 / hit points, truncated) / 100. A living record
-  of a side other than the attacker's adds hull class + 1 to the loss sum. A record with a leader: leader byte +0x37 above 0 (signed): the leader goes back
+  (when the byte 0x191cb4 is 1) or the ship helper's structure (0x58387) x (damage x 100 / hit points, truncated) / 100. A **destroyed** record
+  (state above 0) with a ship, of a side other than the attacker's, adds hull class + 1 to the loss sum (until 2026-12-27 this said "living", #1557). A destroyed record with a leader: leader byte +0x37 above 0 (signed): the leader goes back
   to the pool (0x944a3) and the ship's leader word is cleared; else a leader of a player with byte +0x1ca = 3 waits in a list (the original's list has no bound), any
   other is removed (0x941c6).
 - Both sides players (below 8): a colony in the slot costs the relations of the two (-10000, kind 10, flag 1), and the loss sum x -15 (kind 11, flag 0) (0xf975c).
@@ -652,8 +653,8 @@ result too; with `--bombard real` the original's own routine runs (2026-12-18, s
   surrender mark yet, the star in the attacker's supply range, the defender has another star) and the bombs reach twice the
   population: the star's mark +0x67 + defender becomes attacker + 8 and the two make peace. Otherwise: with pops of the
   attacker's own race in the colony the bombs fall one by one until a trial invasion will succeed (ten trial ground fights,
-  seven must be won, transports arriving next turn count) - a last pop of the own race is spared when the attacker has
-  transports or the mind-control pick; without own pops, when the attacker reaches two of the defender's stars or the
+  seven must be won; with transports arriving next turn the troops grow by four for each of them less two in all, and the fight starts with the infantry) - a last pop
+  of the own race is spared when the attacker's personality (+0x27) is not 1 and it has transports, or the mind-control pick while the owner has not; without own pops, when the attacker reaches two of the defender's stars or the
   defender has only this one, the planet-destroying weapon destroys the colony (cause 2; only the colony: the planet stays and can be settled again, and a
   human victim sees no film, unlike a human's use, which makes it an asteroid field; *static*, 0xE9084) or all hits fall at once; else the
   same hit-by-hit bombing (which stops at the last pop). Then the biological weapons penalty (every other computer empire
@@ -662,8 +663,8 @@ result too; with `--bombard real` the original's own routine runs (2026-12-18, s
 - **Invasion** (`colony_invade`): the ground blocks (`invasion_info`: 4 troops per transport against tanks, infantry and a
   militia of a fifth of the free pops; the troop blocks of section 7c with the commando officer of the fleet and the colony's
   governor) fight rounds until one side has no class left. A winning attacker takes the colony (`colony_change_owner`) and
-  lands (`invasion_landing`: the troops left minus one, one transport per four troops survives, the others are lost; infantry
-  up to the planet's limit); a winning defender keeps its survivors and the transports are lost.
+  lands (`invasion_landing`: one of the troops left becomes the first infantry; then, from the last transport to the first, each one takes four of the rest and survives while at
+  least four are there, the others are lost; what is over joins the infantry, up to the planet's limit. 8 troops left and 3 transports: one transport survives, 4 infantry); a winning defender keeps its survivors and the transports are lost.
 - **Ownership change** (`colony_change_owner`): the old owner's grievance +10 and + the population; the governor leaves when it
   was the last colony there; the home planet moves; the pops of the new owner's race (and natives, androids, and with the
   mind-control pick all) become loyal, pops formerly of the new owner lose the conquered mark, the others get it; two
