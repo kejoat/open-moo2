@@ -393,15 +393,29 @@ struct Session {
         command_count = {};
         new_ships_unread = {};
         remembered_jobs = {};
-        if (program_mode.value_or(game_mode) == save::SidecarMode::modern) {
+        if (program_is_remake()) {
             shown_star = -1;  // a star of another game
         }
     }
+    // Two questions, and every place has to ask the right one (docs/design/modes.md). They differ when Classic loads a
+    // game of the Remake. scripts/ci/check_mode_questions.py lists who may ask the second one or read the fields below.
+    // 1. How does the program look and act: what one sees, hears, presses and is told. In doubt this one.
+    [[nodiscard]] bool program_is_classic() const noexcept {
+        return program_mode.value_or(game_mode) == save::SidecarMode::classic;
+    }
+    [[nodiscard]] bool program_is_remake() const noexcept { return !program_is_classic(); }
+    // 2. What does this game calculate and store: its rules, its file format, its recording.
+    [[nodiscard]] bool game_is_classic() const noexcept { return game_mode == save::SidecarMode::classic; }
+    [[nodiscard]] bool game_is_remake() const noexcept { return !game_is_classic(); }
+    // A new game is one of the program's mode, whatever was loaded before.
+    void game_takes_program_mode() noexcept { game_mode = program_mode.value_or(game_mode); }
+
     // The mode the program runs in (the start parameter): every game starts or is loaded in it, whatever the last one
-    // was. Unset in tests: `game_mode` is used as it stands.
+    // was. Unset in tests: `game_mode` is used as it stands. Set it, but ask program_is_...() above.
     std::optional<save::SidecarMode> program_mode{};
     // The game's mode and the trusted sidecar of the loaded save: a save without sidecar (or with a stale or broken
-    // one) is Classic. Set by open_galaxy_map; a game without a save starts in the mode of the command line.
+    // one) is Classic. Set by open_galaxy_map; a game without a save starts in the mode of the command line. Set it,
+    // but ask game_is_...() above.
     save::SidecarMode game_mode = save::SidecarMode::modern;
     std::optional<save::Sidecar> sidecar{};
     // The rule options chosen in the Rules window for the game being started (sorted ids, ADR 0006); start_new_game

@@ -626,7 +626,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
         return open_or_stay(open_colony_screen(session, to), true);
     };
     screen->set_actions(std::move(actions));
-    screen->set_enter_clicks(session.game_mode == save::SidecarMode::classic);
+    screen->set_enter_clicks(session.program_is_classic());
     if (own) {
         screen->set_opening([visit] {
             return question_on_entry(*visit) ? ask_conquered(visit, [visit] { return entry_notice(visit, true); })

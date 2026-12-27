@@ -1443,10 +1443,10 @@ Transition TacticalScreen::press_auto() {
 // AUTO is switched off. The original takes the key only while a ship waits for its orders.
 Transition TacticalScreen::press_fast() {
     using Kind = sim::TacticalMove::Kind;
+    if ((run_->super_fast_rules || run_->fast_key_waits) && (battle_ ? !waiting() : !run_->wait_for_auto)) {
+        return Transition::stay();
+    }
     if (run_->super_fast_rules) {
-        if (battle_ ? !waiting() : !run_->wait_for_auto) {
-            return Transition::stay();
-        }
         note_move({.kind = Kind::super_fast, .value = 1});
         sim::set_battle_switch(run_->state, Kind::super_fast, true);
         OPENMOO2_LOG_DEBUG("ui", "battle screen: super-fast mode with the original's rules");

@@ -323,8 +323,7 @@ std::string in_the_way_error(const Session& session) {
 
 // Writes `game` over `file` when what stands there may go or is kept (kept_games.hpp); the error text.
 std::string write_over_file(const Session& session, const save::SaveFile& game, const fs::path& file, SaveWriter who) {
-    if (session.game_mode != save::SidecarMode::classic &&
-        save::is_original_save(first_file_bytes(file, save::kOriginalHeadSize))) {
+    if (session.game_is_remake() && save::is_original_save(first_file_bytes(file, save::kOriginalHeadSize))) {
         return write_game_save(session, game, file);  // refuses it (#574), so nothing has to make way
     }
     const FolderLock lock(file.parent_path());  // no other program writes there between the look and the save
@@ -634,7 +633,7 @@ SaveSlot look_again(SaveSlot slot) {
 
 std::vector<SaveList> list_saves(const Session& session) {
     std::vector<SaveList> lists;
-    const bool classic = session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic;
+    const bool classic = session.program_is_classic();
     SaveList own{SaveListKind::own, session.save_dir, {}};
     SaveList second{SaveListKind::own_second, session.save_dir, {}};
     for (int n = 1; n <= kSaveSlots; ++n) {
@@ -747,7 +746,7 @@ std::string default_save_name(Session& session) {
     if (!session.save || session.viewer >= session.save->players.size()) {
         return {};
     }
-    if (session.game_mode == save::SidecarMode::modern && (hotseat_game(session) || human_empires(session) > 1)) {
+    if (session.program_is_remake() && (hotseat_game(session) || human_empires(session) > 1)) {
         // Everybody at this computer reads the list: nothing about the empire of the one who saves (#572).
         constexpr int kFirstStardate = 35000;
         const int date = session.save->header.stardate_x10;
@@ -858,7 +857,7 @@ static std::string not_saved_text(const Session& session, const fs::path& dir, s
                   : std::format("{}. {} holds {}, and a copy of it cannot be made now. So the file stays as it is.",
                                 what, name, there);
     }
-    if (session.game_mode != save::SidecarMode::classic &&
+    if (session.game_is_remake() &&
         save::is_original_save(first_file_bytes(game_save_path(session, dir, stem), save::kOriginalHeadSize))) {
         return std::format("{}. {}", what, original_save_text(session, name));
     }
@@ -894,7 +893,7 @@ std::string turn_not_saved_text(const Session& session) {
 
 std::string kept_question(const Session& session, int number) {
     const InTheWay& w = session.own_files->in_the_way;
-    if (session.game_mode == save::SidecarMode::classic || w.file.empty() || w.why != InTheWay::Why::no_copy) {
+    if (session.program_is_classic() || w.file.empty() || w.why != InTheWay::Why::no_copy) {
         return {};
     }
     const bool de = session.language == Language::german;
@@ -967,7 +966,7 @@ static std::string write_second_place(const Session& session, const fs::path& di
     save::SaveFile copy = *game_to_save(session);
     const bool german = session.language == Language::german;
     copy.header.description = render::utf8_to_font_text(
-        session.game_mode == save::SidecarMode::classic
+        session.program_is_classic()
             ? (german ? "Beim Schließen gespeichert" : "Saved when the window was closed")
             : (german ? "Automatisch, Platz 10 war nicht frei" : "Automatic save, slot 10 was not free"));
     const fs::path file = game_save_path(session, dir, kClosedSaveName);
@@ -997,13 +996,11 @@ std::string write_auto_save(const Session& session) {
     std::string err = write_slot(session, dir, kAutoSaveSlot, std::move(copy), SaveWriter::automatic);
     session.own_files->second_place = false;
     // Classic writes slot 10 alone, as the original, but for the closing of the window.
-    return err.empty() || session.game_mode == save::SidecarMode::classic
-               ? err
-               : write_second_place(session, dir, std::move(err));
+    return err.empty() || session.program_is_classic() ? err : write_second_place(session, dir, std::move(err));
 }
 
 void remember_loaded_state(Session& session, const fs::path& file) {
-    if (session.game_mode == save::SidecarMode::classic || !session.save) {
+    if (session.program_is_classic() || !session.save) {
         return;
     }
     OwnFiles& own = *session.own_files;
@@ -1019,14 +1016,14 @@ bool nothing_played(const Session& session) {
     if (!session.rules_window.expired() && still_holds(session, own.loaded_from)) {
         return true;
     }
-    return session.game_mode != save::SidecarMode::classic && own.loaded_game && own.loaded_settings &&
+    return session.program_is_remake() && own.loaded_game && own.loaded_settings &&
            game_to_save(session) == own.loaded_game && still_holds(session, own.loaded_from) &&
            make_sidecar(session, own.loaded_game.get()) == *own.loaded_settings;
 }
 
 std::string write_closing_save(const Session& session) {
     std::string first = write_auto_save(session);
-    if (first.empty() || !session.save || session.game_mode != save::SidecarMode::classic) {
+    if (first.empty() || !session.save || session.program_is_remake()) {
         return first;
     }
     return write_second_place(session, !session.auto_save_dir.empty() ? session.auto_save_dir : session.save_dir,
@@ -1034,7 +1031,7 @@ std::string write_closing_save(const Session& session) {
 }
 
 ContinueGame continue_slot(const Session& session, SaveSlot slot) {
-    if (session.save_dir.empty() || session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
+    if (session.save_dir.empty() || session.program_is_classic()) {
         return {.slot = std::move(slot)};  // the original continues with slot 10 alone
     }
     const fs::path file =

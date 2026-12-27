@@ -794,7 +794,7 @@ void Comforts::look(bool shift, bool guided) {
                                     : std::string{});
     }
     // The filling of ships: as long as the switch is on, whatever screen was opened before.
-    const bool fill = on.design_fill && session_.game_mode == save::SidecarMode::modern;
+    const bool fill = on.design_fill && session_.program_is_remake();
     if (auto* design = dynamic_cast<ui::ShipDesignScreen*>(stack_.find("ship-design"));
         design != nullptr && design->builds() && design->fills() != fill) {
         design->set_fill(fill ? ui::ShipDesignScreen::Fill{[this](sim::DesignEditor& ship) { fill_ship(ship); }}

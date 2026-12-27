@@ -106,7 +106,7 @@ std::string leave_words(const Session& session) {
 
 // A whole game that needs a mod or rule set this program does not have (#936). Classic keeps the original's mark.
 bool needs_rules(const Session& session, const SaveSlot& slot) {
-    return !slot.needs[0].empty() && session.program_mode != save::SidecarMode::classic;
+    return !slot.needs[0].empty() && session.program_is_remake();
 }
 
 // A slot as the list draws it.
@@ -167,7 +167,7 @@ ui::Transition not_loadable(Session& session, const std::shared_ptr<const ui::Ga
         OPENMOO2_LOG_WARN("app", "save slot {}: {}", slot.number, slot.problem);
         return notice(session, render::utf8_to_font_text(newer_save_text(session, slot.file)));
     }
-    if (slot.state == SlotState::network && session.program_mode != save::SidecarMode::classic) {
+    if (slot.state == SlotState::network && session.program_is_remake()) {
         return notice(session, own_text(session,
                                         "This game was played over a network. All its players can go on at this "
                                         "computer: load it in the main menu under MULTI PLAYER, HOTSEAT.",
@@ -182,7 +182,7 @@ ui::Transition not_loadable(Session& session, const std::shared_ptr<const ui::Ga
                                : slot.state == SlotState::network ? kHNetworkGame
                                                                   : kHDamaged;
     std::string text = h_text(session, number, slot.number);
-    if (session.program_mode != save::SidecarMode::classic) {
+    if (session.program_is_remake()) {
         // The original's text names its own file; here the file may have another name.
         const std::string file = content::to_utf8(
             (slot.file.empty() ? game_save_path(session, {}, std::format("SAVE{}", slot.number)) : slot.file)
@@ -194,7 +194,7 @@ ui::Transition not_loadable(Session& session, const std::shared_ptr<const ui::Ga
     }
     if (slot.state == SlotState::damaged) {
         OPENMOO2_LOG_WARN("app", "save slot {}: {}", slot.number, slot.problem);
-        if (session.program_mode != save::SidecarMode::classic) {
+        if (session.program_is_remake()) {
             const std::string why = render::utf8_to_font_text(unreadable_save_text(session, slot));
             return notice(session, slot.trouble == SaveTrouble::held ? why : std::format("{} {}", text, why));
         }
@@ -254,8 +254,7 @@ ui::Transition not_saved(Session& session, int number, const std::string& name, 
 
 // Whether "Continue" of the Remake says that this file cannot be read just now (#1114). In Classic the button is dark.
 bool told_to_wait(const Session& session, const SaveSlot& slot) {
-    return slot.state == SlotState::damaged && slot.trouble == SaveTrouble::held &&
-           session.program_mode.value_or(session.game_mode) != save::SidecarMode::classic;
+    return slot.state == SlotState::damaged && slot.trouble == SaveTrouble::held && session.program_is_remake();
 }
 
 // From a list of the menus into the game: the picture fades out and the map fades in; a message about a failure does
@@ -442,7 +441,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
     ui::GameMenuState start;
     start.save_shut = campaign_forbids_saving(session);
     start.options = session.options;
-    start.fresh_names = session.program_mode != save::SidecarMode::classic;
+    start.fresh_names = session.program_is_remake();
     if (host.remake_settings) {
         start.more_settings = own_text(session, "Remake settings", "Remake-Einstellungen");
         actions.more_settings = std::move(host.remake_settings);
@@ -603,7 +602,7 @@ struct Continued {
 };
 static Continued look_for_continue(const Session& session, const SaveSlot& ten) {
     Continued out{.base = continue_slot(session, ten)};
-    if (session.save_dir.empty() || session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
+    if (session.save_dir.empty() || session.program_is_classic()) {
         return out;  // the original continues with slot 10 alone
     }
     // Slot 10 is damaged and there is no CLOSED: whatever can be loaded is offered.
@@ -653,7 +652,7 @@ static ui::Transition continue_found(const Options& options, Session& session, c
                         [&options, &session, slot] { return into_game(load_slot(options, session, slot, true)); });
     }
     if (const auto further = further_state(session, slot.file)) {
-        if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
+        if (session.program_is_classic()) {
             OPENMOO2_LOG_INFO("app", "continue: {} is a further state of the same game", log::path_str(further->file));
             return into_game(load_slot(options, session, slot, true));
         }

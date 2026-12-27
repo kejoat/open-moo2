@@ -286,7 +286,7 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
     // The opening lines are drawn at random. In the original and in Classic only when the news are shown; that switch
     // is the player's own, so in the Remake it only shows or hides them and the game stays the same (#939).
     const bool broadcast = session.options.event_news;
-    const bool drawn = broadcast || (session.game_mode == save::SidecarMode::modern && !session.news_drawn_as_shown);
+    const bool drawn = broadcast || (session.game_is_remake() && !session.news_drawn_as_shown);
     const bool every_end = rule_option_on(session, "fix.events.monster_end_told");
     for (const sim::NewsItem& it : sim::collect_news(state.events, state.planets, state.rng, drawn, every_end)) {
         std::string story = message_entry(files, archive, static_cast<std::size_t>(it.story_entry));
@@ -371,7 +371,7 @@ void collect_turn_reports(Session& session, sim::TurnState& state) {
 }
 
 void tell_mind_control(Session& session, const sim::TurnState& state) {
-    if (session.game_mode != save::SidecarMode::modern || !session.save) {
+    if (session.program_is_classic() || !session.save) {
         return;
     }
     constexpr int kEliminated = 0x24, kControl = 0x28, kHuman = 100;
@@ -565,8 +565,7 @@ ui::Transition next_turn_report(Session& session) {
                 // The map fades out, the studio shows at once; its end fades out and the map in.
                 auto news = std::make_unique<ui::NewsScreen>(std::move(*studio), session.options.animations);
                 news->set_own_pictures(own_pictures(session, OwnPicture::news));
-                news->set_original_clicks(session.program_mode.value_or(session.game_mode) ==
-                                          save::SidecarMode::classic);
+                news->set_original_clicks(session.program_is_classic());
                 return ui::Transition::push(std::move(news)).fading(true, false);
             }
             OPENMOO2_LOG_WARN("app", "{}", studio.error());  // the stories are still told, in boxes
@@ -579,7 +578,7 @@ ui::Transition next_turn_report(Session& session) {
             auto shown = std::make_unique<ui::TitledBoxScreen>(
                 *box, *fonts, message_text(session, "JIMTEXT.LBX", kTextNewsTitle), std::move(story),
                 ui::kNoticeTextBaseMap, ui::BoxPlace::map);
-            shown->set_cut_names(session.program_mode.value_or(session.game_mode) != save::SidecarMode::classic);
+            shown->set_cut_names(session.program_is_remake());
             return ui::Transition::push(std::move(shown));
         }
         OPENMOO2_LOG_WARN("app", "news: {}", !box ? box.error() : fonts.error());
