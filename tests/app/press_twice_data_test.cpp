@@ -551,10 +551,12 @@ TEST_CASE("press twice: a second quick Enter does nothing new in any window (nee
                 const int pause = late ? ticks_of(*late) : 0;
                 w.run(pause);
                 if (late && !w.stack.finished()) {
-                    // A blank is written into a name, and with places Shift + Enter explains.
+                    // A blank is written into a name, with places Shift + Enter explains, and in a note it is a new
+                    // line.
                     const ui::Screen& now = *w.stack.top();
                     const Key key = again == Key::space && now.takes_text() ? Key::enter : again;
-                    w.press(key, 0, 0, shift && (now.takes_text() || now.mark_fields().places.empty()));
+                    w.press(key, 0, 0,
+                            shift && !now.takes_lines() && (now.takes_text() || now.mark_fields().places.empty()));
                 }
                 w.run(ticks_of(500) - pause + kSettle);
                 there = w.stack.finished() ? std::string{} : sight(w.stack);
