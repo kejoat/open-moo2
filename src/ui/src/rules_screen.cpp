@@ -35,6 +35,10 @@ constexpr std::int32_t kLineBelowY = 418;  // the Remake's one line, right above
 constexpr std::int32_t kNotesTop = 232;    // its notes below the pages
 constexpr std::int32_t kNotesGap = 7;
 constexpr std::size_t kHelpLines = 6;
+// On a wider canvas the window stands as far from the left edge of the frame as its scroll bar from the right one.
+constexpr std::int32_t kCloser = 10;
+constexpr std::int32_t kColumnGap = 16;     // between two columns of entries
+constexpr std::int32_t kLeastColumn = 320;  // the width a column of entries needs: nearly every name fits
 constexpr std::int32_t kLeaderStep = 4;
 constexpr std::int32_t kLeaderGap = 2;
 constexpr render::Point kNameBarAt{131, 0};
@@ -202,10 +206,30 @@ std::string whole_words(const NativePainter& painter, const TextLook& look, std:
     return text + " ...";
 }
 
+// How far everything at the left moves to the edge of the frame.
+constexpr std::int32_t closer(std::int32_t columns) noexcept {
+    return std::clamp((columns - kScreenSize.w) / 2, 0, kCloser);
+}
+// Where the list begins and ends, and how wide one of its columns is.
+constexpr std::int32_t list_left(std::int32_t columns) noexcept {
+    return kListBoxX - closer(columns);
+}
+constexpr std::int32_t list_right(std::int32_t columns) noexcept {
+    return kListRight + columns - kScreenSize.w;
+}
+constexpr std::int32_t list_width(std::int32_t columns) noexcept {
+    return list_right(columns) - list_left(columns);
+}
+static_assert(list_width(kRulesTwoColumns) >= 2 * kLeastColumn + kColumnGap &&
+              list_width(kRulesTwoColumns - 2) < 2 * kLeastColumn + kColumnGap);
+std::int32_t column_width(std::int32_t columns) noexcept {
+    return rules_list_columns(columns) == 1 ? list_width(columns) : (list_width(columns) - kColumnGap) / 2;
+}
+
 // Field of the n-th line of a choice column.
-render::Rect choice_rect(std::int32_t top, std::size_t index) noexcept {
-    return {kLeftBoxX - 2, top + 19 + static_cast<std::int32_t>(index) * kChoicePitch, kLeftRight - kLeftBoxX + 4,
-            kChoicePitch};
+render::Rect choice_rect(std::int32_t top, std::size_t index, std::int32_t columns) noexcept {
+    return {kLeftBoxX - 2 - closer(columns), top + 19 + static_cast<std::int32_t>(index) * kChoicePitch,
+            kLeftRight - kLeftBoxX + 4, kChoicePitch};
 }
 
 }  // namespace
@@ -255,15 +279,18 @@ Bilingual rules_group_title(std::size_t group) noexcept {
 // ---- layout -----------------------------------------------------------------------------------------------------
 
 // Fields of the preset lines, page lines, list lines, buttons and scroll bar.
-render::Rect rules_preset_rect(std::size_t index, sim::RuleMode mode) noexcept {
+render::Rect rules_preset_rect(std::size_t index, sim::RuleMode mode, std::int32_t columns) noexcept {
     // Remake has no "All": it gets no field and the lines below move up.
     if (mode != sim::RuleMode::classic && index > 0) {
-        return index == 1 ? render::Rect{} : choice_rect(kTop, index - 1);
+        return index == 1 ? render::Rect{} : choice_rect(kTop, index - 1, columns);
     }
-    return choice_rect(kTop, index);
+    return choice_rect(kTop, index, columns);
 }
-render::Rect rules_page_rect(std::size_t index) noexcept {
-    return choice_rect(kPageTop, index);
+render::Rect rules_page_rect(std::size_t index, std::int32_t columns) noexcept {
+    return choice_rect(kPageTop, index, columns);
+}
+std::size_t rules_list_columns(std::int32_t columns) noexcept {
+    return columns >= kRulesTwoColumns ? 2 : 1;
 }
 std::size_t rules_lines_visible(std::int32_t rows, sim::RuleMode mode) noexcept {
     if (mode == sim::RuleMode::remake) {
@@ -275,16 +302,25 @@ std::size_t rules_lines_visible(std::int32_t rows, sim::RuleMode mode) noexcept 
 std::int32_t rules_bottom_line_y(std::int32_t rows) noexcept {
     return kLineBelowY + std::max(rows - kScreenSize.h, 0);
 }
-render::Rect rules_line_rect(std::size_t visible_line) noexcept {
-    return {kListBoxX - 2, kTop + static_cast<std::int32_t>(visible_line) * kRulesLinePitch, kListRight - kListBoxX + 6,
-            kRulesLinePitch};
+render::Rect rules_line_rect(std::size_t visible_line, render::Size canvas) noexcept {
+    const std::int32_t width = column_width(canvas.w);
+    std::int32_t x = list_left(canvas.w);
+    if (rules_list_columns(canvas.w) == 2) {
+        const std::size_t lines = rules_lines_visible(canvas.h, sim::RuleMode::remake);
+        x += visible_line < lines ? 0 : width + kColumnGap;
+        visible_line %= lines;
+    }
+    return {x - 2, kTop + static_cast<std::int32_t>(visible_line) * kRulesLinePitch, width + 6, kRulesLinePitch};
 }
-render::Rect rules_button_rect(std::size_t index, std::int32_t rows) noexcept {
-    return {index == 0 ? 64 : 484, kButtonY + rows - kScreenSize.h, kButtonWidth, kButtonHeight};
+// Under the presets and under the end of the list, on the lower rail.
+render::Rect rules_button_rect(std::size_t index, render::Size canvas) noexcept {
+    return {index == 0 ? 64 : 484 + canvas.w - kScreenSize.w, kButtonY + canvas.h - kScreenSize.h, kButtonWidth,
+            kButtonHeight};
 }
-render::Rect rules_galaxy_rect(std::int32_t rows) noexcept {
+render::Rect rules_galaxy_rect(render::Size canvas) noexcept {
     render::Rect r = console_middle_button();
-    r.y += rows - kScreenSize.h;
+    r.x += (canvas.w - kScreenSize.w) / 2;
+    r.y += canvas.h - kScreenSize.h;
     return r;
 }
 TextLook rules_option_look(const formats::Vga6Palette& palette, bool taken, bool pointed) {
@@ -293,9 +329,9 @@ TextLook rules_option_look(const formats::Vga6Palette& palette, bool taken, bool
 TextLook rules_heading_look(const formats::Vga6Palette& palette) {
     return heading_look(palette);
 }
-render::Rect rules_scroll_rect(std::int32_t rows, sim::RuleMode mode) noexcept {
-    return {kScrollX, kTop + 2, kScrollBarWidth,
-            static_cast<std::int32_t>(rules_lines_visible(rows, mode)) * kRulesLinePitch - 4};
+render::Rect rules_scroll_rect(render::Size canvas, sim::RuleMode mode) noexcept {
+    return {kScrollX + canvas.w - kScreenSize.w, kTop + 2, kScrollBarWidth,
+            static_cast<std::int32_t>(rules_lines_visible(canvas.h, mode)) * kRulesLinePitch - 4};
 }
 
 // ---- the screen -------------------------------------------------------------------------------------------------
@@ -307,7 +343,7 @@ RulesScreen::RulesScreen(std::shared_ptr<const ConsoleArt> art, std::span<const 
       registry_(registry),
       accept_(std::move(accept)),
       language_(language),
-      scroller_(rules_scroll_rect(kScreenSize.h, mode), rules_lines_visible(kScreenSize.h, mode)),
+      scroller_(rules_scroll_rect(kScreenSize, mode), rules_lines_visible(kScreenSize.h, mode)),
       buttons_({rules_button_rect(0), rules_button_rect(1)}),
       // On a wide canvas the backdrop becomes a wider frame.
       sides_(
@@ -330,18 +366,33 @@ RulesScreen::RulesScreen(std::shared_ptr<const ConsoleArt> art, std::span<const 
                        state_.enabled.size());
 }
 
-// More rows: a longer list and bar, the buttons on the lower rail.
+// More rows: a longer list and bar, the buttons on the lower rail. More columns: a wider list, or two beside each
+// other.
 void RulesScreen::canvas_changed() {
-    const std::int32_t rows = canvas_height();
-    scroller_.set_place(rules_scroll_rect(rows, state_.mode), rules_lines_visible(rows, state_.mode));
-    buttons_.move(0, rules_button_rect(0, rows));
+    lay_out();
+    if (whole_height()) {
+        show_cursor();  // else Space would switch a rule nobody sees
+    }
+    buttons_.move(0, rules_button_rect(0, place()));
     if (buttons_.count() > 1) {
-        buttons_.move(1, rules_button_rect(1, rows));
+        buttons_.move(1, rules_button_rect(1, place()));
     }
     if (buttons_.count() > 2) {
-        buttons_.move(2, rules_galaxy_rect(rows));
+        buttons_.move(2, rules_galaxy_rect(place()));
     }
-    OPENMOO2_LOG_DEBUG("ui", "rules screen: {} rows, {} lines of the list", rows, scroller_.visible());
+    OPENMOO2_LOG_DEBUG("ui", "rules screen: {} x {}, {} lines of the list", place().w, place().h, scroller_.visible());
+}
+
+// The bar, how many lines are seen at once and how many there are. Two columns need a line more when the list ends with
+// a heading that moves to the second one: the place it leaves stays empty.
+void RulesScreen::lay_out() {
+    const std::size_t columns = rules_list_columns(place().w);
+    const std::size_t lines = rules_lines_visible(place().h, state_.mode);
+    const std::size_t seen = columns * lines;
+    const bool moved =
+        columns == 2 && lines_.size() >= seen && lines_[lines_.size() - seen + lines - 1].heading.has_value();
+    scroller_.set_place(rules_scroll_rect(place(), state_.mode), seen);
+    scroller_.set_total(lines_.size() + (moved ? 1U : 0U));
 }
 
 // Lists the options of the page's kind by group, with a heading before each group.
@@ -371,22 +422,54 @@ void RulesScreen::show_page(RulesPage page) {
         }
         lines_.push_back({std::nullopt, i});
     }
-    scroller_.set_total(lines_.size());
+    lay_out();
     scroller_.scroll_to(0);
     OPENMOO2_LOG_DEBUG("ui", "rules screen: page {} with {} options", static_cast<int>(page), rows_.size());
 }
 
 // The list line at a visible place.
 const RulesLine* RulesScreen::line_at(std::size_t visible_line) const noexcept {
-    const std::size_t i = scroller_.first() + visible_line;
-    return visible_line < scroller_.visible() && i < lines_.size() ? &lines_[i] : nullptr;
+    const auto number = line_number(visible_line);
+    return number ? &lines_[*number] : nullptr;
+}
+
+// Whether the last line of the first column is a heading: it goes on top of the second one, to its entries.
+bool RulesScreen::heading_moves() const noexcept {
+    if (rules_list_columns(place().w) == 1) {
+        return false;
+    }
+    const std::size_t end = scroller_.first() + scroller_.visible() / 2 - 1;
+    return end < lines_.size() && lines_[end].heading.has_value();
+}
+
+std::optional<std::size_t> RulesScreen::line_number(std::size_t visible_line) const noexcept {
+    std::size_t number = scroller_.first() + visible_line;
+    if (const std::size_t half = scroller_.visible() / 2; heading_moves() && visible_line + 1 >= half) {
+        if (visible_line + 1 == half) {
+            return std::nullopt;
+        }
+        --number;
+    }
+    return visible_line < scroller_.visible() && number < lines_.size() ? std::optional{number} : std::nullopt;
+}
+
+std::size_t RulesScreen::last_seen() const noexcept {
+    const std::size_t end = scroller_.first() + scroller_.visible() - (heading_moves() ? 1U : 0U);
+    return std::max<std::size_t>(std::min(end, lines_.size()), 1) - 1;
+}
+
+void RulesScreen::show_line(std::size_t number) {
+    scroller_.show(number);
+    for (int n = 0; n < 3 && number < lines_.size() && last_seen() < number; ++n) {
+        scroller_.scroll_by(1);  // a heading that moved had taken the place
+    }
 }
 
 // The option, preset or page under a point.
 std::optional<std::size_t> RulesScreen::row_at(render::Point p) const noexcept {
     for (std::size_t v = 0; v < scroller_.visible(); ++v) {
         const RulesLine* line = line_at(v);
-        if (line != nullptr && !line->heading && rules_line_rect(v).contains(p)) {
+        if (line != nullptr && !line->heading && rules_line_rect(v, place()).contains(p)) {
             return line->row;
         }
     }
@@ -395,7 +478,7 @@ std::optional<std::size_t> RulesScreen::row_at(render::Point p) const noexcept {
 
 std::optional<sim::RulePreset> RulesScreen::preset_at(render::Point p) const noexcept {
     for (std::size_t i = 0; i < kPresets.size(); ++i) {
-        if (rules_preset_rect(i, state_.mode).contains(p)) {
+        if (rules_preset_rect(i, state_.mode, place().w).contains(p)) {
             return kPresets[i].preset;
         }
     }
@@ -405,7 +488,7 @@ std::optional<sim::RulePreset> RulesScreen::preset_at(render::Point p) const noe
 std::optional<RulesPage> RulesScreen::page_at(render::Point p) const noexcept {
     const std::size_t pages = state_.mode == sim::RuleMode::remake ? 2 : 1;
     for (std::size_t i = 0; i < pages; ++i) {
-        if (rules_page_rect(i).contains(p)) {
+        if (rules_page_rect(i, place().w).contains(p)) {
             return i == 0 ? RulesPage::fixes : RulesPage::changes;
         }
     }
@@ -420,7 +503,7 @@ void RulesScreen::set_use(RulesUse use) {
             buttons_.enable(1, false);
             buttons_.enable(2, false);
         } else {
-            buttons_ = ButtonRow({rules_button_rect(0, canvas_height())});
+            buttons_ = ButtonRow({rules_button_rect(0, place())});
         }
     }
 }
@@ -632,13 +715,49 @@ void RulesScreen::move_cursor(std::int32_t step) {
     state_.at_preset.reset();
     state_.at_page.reset();
     state_.note.clear();
-    for (std::size_t i = 0; i < lines_.size(); ++i) {
+    show_cursor();
+}
+
+// Scrolls to the marked rule, with the heading right above it.
+void RulesScreen::show_cursor() {
+    for (std::size_t i = 0; state_.cursor && i < lines_.size(); ++i) {
         if (!lines_[i].heading && lines_[i].row == *state_.cursor) {
             if (i > 0 && lines_[i - 1].heading) {
-                scroller_.show(i - 1);  // with the heading above it
+                show_line(i - 1);
             }
-            scroller_.show(i);
+            show_line(i);
         }
+    }
+}
+
+// Left and Right: to the entry beside the marked one, in the other of two columns.
+void RulesScreen::to_other_column(bool right) {
+    if (rules_list_columns(place().w) == 1 || !state_.cursor) {
+        return;
+    }
+    const std::size_t half = scroller_.visible() / 2;
+    const auto option = [this](std::size_t v) {
+        const RulesLine* const line = line_at(v);
+        return line != nullptr && !line->heading ? std::optional{line->row} : std::nullopt;
+    };
+    for (std::size_t v = 0; v < scroller_.visible(); ++v) {
+        if (option(v) != state_.cursor || (v < half) != right) {
+            continue;
+        }
+        // Beside it, else the next one above, and for a heading on top the one below it.
+        const std::size_t top = right ? half : 0;
+        std::size_t beside = right ? v + half : v - half;
+        while (beside > top && !option(beside)) {
+            --beside;
+        }
+        beside = option(beside) ? beside : beside + 1;
+        if (const auto row = option(beside)) {
+            state_.cursor = row;
+            state_.at_preset.reset();
+            state_.at_page.reset();
+            state_.note.clear();
+        }
+        return;
     }
 }
 
@@ -657,9 +776,10 @@ void RulesScreen::cursor_in_sight() {
     }
 }
 
-// Keys: Esc back, Enter accept, g galaxy, e the whole explanation (Remake), arrows, Space, Tab, paging.
+// Keys: Esc back, Enter accept, g galaxy, e the whole explanation (Remake), arrows, Space, Tab, paging. A page goes on
+// with the last line that was seen.
 Transition RulesScreen::key(const InputEvent& e) {
-    const auto page = static_cast<std::int32_t>(scroller_.visible()) - 1;
+    const auto page = static_cast<std::int32_t>(scroller_.visible() - rules_list_columns(place().w));
     switch (e.key) {
         case Key::escape:
             OPENMOO2_LOG_DEBUG("ui", "rules screen: left by Escape");
@@ -679,6 +799,10 @@ Transition RulesScreen::key(const InputEvent& e) {
             break;
         case Key::down:
             move_cursor(1);
+            break;
+        case Key::left:
+        case Key::right:
+            to_other_column(e.key == Key::right);
             break;
         case Key::space:
             if (state_.cursor && *state_.cursor < rows_.size()) {
@@ -845,7 +969,9 @@ void RulesScreen::draw_choices(NativePainter& painter) const {
     const ConsoleArt& art = *art_;
     const Texts& tx = texts_of(language_);
     const TextLook heading = heading_look(art.palette);
-    painter.text(heading, {kLeftBoxX + kHeadingOffset, kTop}, tx.preset);
+    const std::int32_t left = kLeftBoxX - closer(place().w);
+    const std::int32_t right = kLeftRight - closer(place().w);
+    painter.text(heading, {left + kHeadingOffset, kTop}, tx.preset);
     const sim::RulePreset current = sim::detect_preset(registry_, state_.mode, state_.enabled);
     for (std::size_t i = 0; i < kPresets.size(); ++i) {
         const sim::RulePreset preset = kPresets[i].preset;
@@ -855,11 +981,11 @@ void RulesScreen::draw_choices(NativePainter& painter) const {
         // "Custom" cannot be picked: it lights up when single options are switched.
         const Look look =
             preset == current ? Look::taken : (preset == sim::RulePreset::custom ? Look::unavailable : Look::free);
-        const render::Rect r = rules_preset_rect(i, state_.mode);
-        draw_option(painter, art, {kLeftBoxX, r.y + 2}, kLeftRight, look, state_.at_preset == preset,
+        const render::Rect r = rules_preset_rect(i, state_.mode, place().w);
+        draw_option(painter, art, {left, r.y + 2}, right, look, state_.at_preset == preset,
                     kPresets[i].label.in(language_), {});
     }
-    painter.text(heading, {kLeftBoxX + kHeadingOffset, kPageTop}, tx.rules);
+    painter.text(heading, {left + kHeadingOffset, kPageTop}, tx.rules);
     const std::size_t pages = state_.mode == sim::RuleMode::remake ? 2 : 1;
     for (std::size_t i = 0; i < pages; ++i) {
         const RulesPage page = i == 0 ? RulesPage::fixes : RulesPage::changes;
@@ -872,8 +998,8 @@ void RulesScreen::draw_choices(NativePainter& painter) const {
                 on += switched_on(d) ? 1U : 0U;
             }
         }
-        const render::Rect r = rules_page_rect(i);
-        draw_option(painter, art, {kLeftBoxX, r.y + 2}, kLeftRight, state_.page == page ? Look::taken : Look::free,
+        const render::Rect r = rules_page_rect(i, place().w);
+        draw_option(painter, art, {left, r.y + 2}, right, state_.page == page ? Look::taken : Look::free,
                     state_.at_page == page, i == 0 ? tx.fixes : tx.changes, std::format("{}/{}", on, offered));
     }
 }
@@ -939,11 +1065,13 @@ void RulesScreen::draw_list(NativePainter& painter) const {
     for (std::size_t v = 0; v < scroller_.visible(); ++v) {
         const RulesLine* line = line_at(v);
         if (line == nullptr) {
-            break;
+            continue;
         }
-        const render::Rect r = rules_line_rect(v);
+        const render::Rect r = rules_line_rect(v, place());
+        const std::int32_t left = r.x + 2;
+        const std::int32_t right = left + column_width(place().w);
         if (line->heading) {
-            painter.text(heading_look(art.palette), {kListBoxX + kHeadingOffset, r.y},
+            painter.text(heading_look(art.palette), {left + kHeadingOffset, r.y},
                          rules_group_title(*line->heading).in(language_));
             continue;
         }
@@ -956,13 +1084,13 @@ void RulesScreen::draw_list(NativePainter& painter) const {
         const bool pointed = state_.cursor == line->row && !state_.at_preset && !state_.at_page;
         const std::string_view tag = tag_of(d);
         std::string shown{name};
-        if (whole_height() && !tag.empty()) {  // the remark is always there, no text below tells it
+        if (whole_height()) {  // the remark is always there, no text below tells it
             const TextLook used = option_look(art.palette, look, pointed);
             constexpr std::int32_t kApart = 8;
             shown = whole_words(painter, used, shown,
-                                kListRight - kListBoxX - kLabelOffset - kApart - painter.width(used, tag));
+                                right - left - kLabelOffset - (tag.empty() ? 0 : kApart + painter.width(used, tag)));
         }
-        draw_option(painter, art, {kListBoxX, r.y + 2}, kListRight, look, pointed, shown, tag, locked(d));
+        draw_option(painter, art, {left, r.y + 2}, right, look, pointed, shown, tag, locked(d));
     }
 }
 
@@ -1006,14 +1134,14 @@ void RulesScreen::draw_explanation(NativePainter& painter) const {
 void RulesScreen::draw_bottom_line(NativePainter& painter) const {
     const ConsoleArt& art = *art_;
     const TextLook bright = option_look(art.palette, Look::taken, false);
-    constexpr std::int32_t kX = kLeftBoxX + kHeadingOffset;
+    const std::int32_t left = kLeftBoxX + kHeadingOffset - closer(place().w);
     // Every sentence fits; one of a registry that has none is cut between two words.
-    painter.text(bright, {kX, rules_bottom_line_y(canvas_height())},
+    painter.text(bright, {left, rules_bottom_line_y(canvas_height())},
                  whole_words(painter, bright, bottom_line(), kRulesTextWidth));
     std::int32_t y = kNotesTop;
     for (const std::string& note : side_notes()) {
-        for (const std::string& part : painter.wrap(bright, note, kLeftRight - kX)) {
-            painter.line(bright, {kX, y}, part);
+        for (const std::string& part : painter.wrap(bright, note, kLeftRight - kLeftBoxX - kHeadingOffset)) {
+            painter.line(bright, {left, y}, part);
             y += kHelpPitch;
         }
         y += kNotesGap;
@@ -1032,13 +1160,21 @@ void RulesScreen::draw(Surface& s) {
     s.clear_clip();
     s.fill(0);
     NativePainter painter(s, art.palette, art.fonts.get());
-    sides_.paint(s);
-    painter.image(art.name_bar, kNameBarAt);
+    const std::int32_t middle = (place().w - kScreenSize.w) / 2;
+    if (wide()) {
+        sides_.fit(place(), frame_rows());
+    }
+    if (wide() && place() != kScreenSize) {
+        sides_.put_around(s, {});  // the whole frame, the window draws the rest at its places
+    } else {
+        sides_.paint(s);
+    }
+    painter.image(art.name_bar, {kNameBarAt.x + middle, kNameBarAt.y});
     const Texts& tx = texts_of(language_);
     TextLook title = heading_look(art.palette);
     title.outline = 0;
-    painter.text(title, kTitleAt, state_.mode == sim::RuleMode::classic ? tx.title_classic : tx.title_remake,
-                 TextPlace::centre);
+    painter.text(title, {kTitleAt.x + middle, kTitleAt.y},
+                 state_.mode == sim::RuleMode::classic ? tx.title_classic : tx.title_remake, TextPlace::centre);
     draw_choices(painter);
     draw_list(painter);
     if (whole_height()) {
@@ -1048,7 +1184,7 @@ void RulesScreen::draw(Surface& s) {
     }
     draw_scroll_bar(s, art.scroll, scroller_);
     if (buttons_.count() > 2) {
-        draw_console_slot(painter, canvas_height() - kScreenSize.h);
+        draw_console_slot(painter, {middle, canvas_height() - kScreenSize.h});
     }
     for (std::size_t i = 0; i < buttons_.count(); ++i) {
         // Opened from a page of the settings it has the page's words.
