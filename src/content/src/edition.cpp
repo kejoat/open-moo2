@@ -536,6 +536,13 @@ bool lacks_version_13_files(const HasFile& there) {
     return std::ranges::none_of(kLaterFiles, there);
 }
 
+bool unplayable_version(const Detection& detection) {
+    return detection.pre_131 && (detection.english_texts == "1.1" || detection.english_texts == "1.2") &&
+           lacks_version_13_files([&detection](std::string_view name) {
+               return std::ranges::find(detection.files, name, &SourceFile::name) != detection.files.end();
+           });
+}
+
 bool older_than_playable(const HasFile& there) {
     return lacks_version_13_files(there) &&
            needed_files_missing(there, DataLanguage::english).size() * 2 <= needed_files().size();
