@@ -217,6 +217,7 @@ constexpr auto kMarks = std::to_array<Marked>({
     {"opt.galaxy.wide_21_9", M::game_made},
     {"opt.galaxy.wide_32_9", M::game_made},
     {"opt.newgame.post_warp_start", M::game_made},
+    {"opt.newgame.room_for_ships", M::game_made},
     {"opt.research.dearer_late_fields", M::open},
     {"opt.research.keep_surplus", M::open},
     {"opt.tech.cloak_expires_for_all_players", M::open},
