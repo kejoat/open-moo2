@@ -173,6 +173,7 @@ TEST_CASE("campaign stars: the numbers of the stars of a saved game (#1750)", "[
     REQUIRE(game.has_value());
     REQUIRE(game->star_count > 2);
     game->header.header_u32_0 = save::kFormatVersion;
+    game->header.colony_slot_high_water = 10;
     game->stars[1].name = "Needle Eye";
     const fs::path file = folder / "SAVE1.GAM";
     REQUIRE(save::write_original_save_file(file, *game).has_value());
