@@ -384,7 +384,7 @@ TEST_CASE("replay: an order longer than a recording takes is recorded as what it
     s.replay.load(s, {});
     REQUIRE(s.replay.recording());
     sim::SetBuildQueue queue;
-    for (std::uint16_t ship = 0; ship < 25; ++ship) {
+    for (std::uint16_t ship = 0; ship < 100; ++ship) {
         sim::DesignRecordBytes bytes{};
         queue.refits.push_back({.ship = ship, .design = std::nullopt, .kept = bytes});
     }

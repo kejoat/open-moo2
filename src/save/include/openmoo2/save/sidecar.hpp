@@ -24,7 +24,7 @@ namespace openmoo2::save {
 inline constexpr std::uint32_t kSidecarFormatVersion = 4;
 // The newest is `moved-settings` (kMovedSettings in core/game_options.hpp): a game that holds fewer of them takes the
 // others from the player's settings, once, when it is loaded (app/moved_settings.hpp).
-// Longest journal line value: an order names every ship it moves (500 of them). Longer ones: journal_lines().
+// Longest journal line value; an order can be longer (a move of 2000 ships has 10,000): journal_lines() cuts it.
 inline constexpr std::size_t kSidecarCommandMax = 4096;
 // Most `option` and most `overlay` lines of a game, here and in a Remake save: every question about a rule looks
 // through them (#1064). A game names each of our switches once at most, and there are fewer than 200.
