@@ -278,8 +278,9 @@ ForecastWords forecast_words(Session& session, const save::SaveFile& game, const
 }  // namespace
 
 // First the assumption at the end goes to the box at the pointer, then the heading, then the lines at the end.
-ForecastWords fit_rows(const Session& session, ForecastWords words, std::size_t rows) {
-    for (int step = 0; words.lines.size() > rows; ++step) {
+ForecastWords fit_rows(const Session& session, ForecastWords words, std::size_t rows,
+                       const std::function<std::size_t(const std::vector<std::string>&)>& counted) {
+    for (int step = 0; (counted ? counted(words.lines) : words.lines.size()) > rows; ++step) {
         const auto moved = step == 1 ? words.lines.begin() : words.lines.end() - 1;
         words.parts += (words.parts.empty() ? "" : "\n") + data_name(session, *moved);
         words.lines.erase(moved);

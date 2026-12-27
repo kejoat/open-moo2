@@ -612,8 +612,11 @@ void EncyclopediaScreen::draw(Surface& surface) {
         const TextLook& look = shown_[i] == page_ ? metal_list::kLit : metal_list::kLabel;
         const BookPage& entry = book_->pages[shown_[i]];
         std::string name = entry.name;
-        while (!name.empty() && painter.line_width(look, name) > layout_.list.w) {
-            name.pop_back();
+        if (painter.line_width(look, name) > layout_.list.w) {  // dots say that the name goes on (#1843)
+            while (!name.empty() && painter.line_width(look, name + "...") > layout_.list.w) {
+                name.pop_back();
+            }
+            name += "...";
         }
         painter.line(look, {layout_.list.x, layout_.list.y + static_cast<std::int32_t>(v) * kBookRow + 2}, name);
     }
