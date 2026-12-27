@@ -116,9 +116,20 @@ struct Given {
         REQUIRE(save::write_original_save_file(file, *game).has_value());
         return file;
     }
-    // `data`: another data folder, in which a file may be missing; null when the game does not open with it.
+    // As after a first order, so that leaving writes the game (nothing_played).
     [[nodiscard]] std::unique_ptr<Table> open(const fs::path& file, save::SidecarMode mode = save::SidecarMode::modern,
                                               Language language = Language::english, const fs::path& data = {}) const {
+        auto t = just_loaded(file, mode, language, data);
+        if (t) {
+            t->session.own_files->loaded_game.reset();
+        }
+        return t;
+    }
+    // `data`: another data folder, in which a file may be missing; null when the game does not open with it.
+    [[nodiscard]] std::unique_ptr<Table> just_loaded(const fs::path& file,
+                                                     save::SidecarMode mode = save::SidecarMode::modern,
+                                                     Language language = Language::english,
+                                                     const fs::path& data = {}) const {
         auto t = std::make_unique<Table>();
         t->options.data_dir = data.empty() ? dir : content::to_utf8(data);
         t->options.load = content::to_utf8(file);
