@@ -7,7 +7,7 @@ with any text editor while the program is closed, or change the settings in the 
 
 | Line | Means |
 |---|---|
-| `#music_volume = 100` | you have not changed it; this is the default, and a newer version may bring a better one |
+| `#music_volume = auto` | you have not changed it; this is the default, and a newer version may bring a better one |
 | `music_volume = 40` | your own choice; it stays, whatever a newer version brings |
 | `## Music.` | an explanation of the program, with the default of every setting; it is written anew, so write nothing there |
 | `; quieter at night` or `# quieter at night` | your own note, on a line of its own, never behind a value; it stays |
@@ -117,7 +117,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## OpenMOO2: the settings of the game. You can change them in the game (F10 in the Remake) or here.
 ##
 ## HOW THIS FILE WORKS
-##   #music_volume = 100   One # in front: you have not changed this setting. The default counts, and when a
+##   #music_volume = auto  One # in front: you have not changed this setting. The default counts, and when a
 ##                         newer version has a better default, you get it by itself.
 ##   music_volume = 40     No # in front: this is your own choice. It stays, also in newer versions.
 ##
@@ -251,17 +251,17 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 #own_pictures = true
 
 [sound]
-## Volumes in percent, 0 = silent.
+## Volumes in percent, 0 = silent; auto = 100 in the Remake, 50 in Classic as in the original.
 
 ## --- Volume ---
 
 ## Music.
-## Values: a whole number 0 to 100. Default: 100. Example: music_volume = 40
-#music_volume = 100
+## Values: auto, or a whole number 0 to 100. Default: auto. Example: music_volume = 40
+#music_volume = auto
 
 ## Sound effects and videos.
-## Values: a whole number 0 to 100. Default: 100. Example: effects_volume = 80
-#effects_volume = 100
+## Values: auto, or a whole number 0 to 100. Default: auto. Example: effects_volume = 80
+#effects_volume = auto
 
 ## Voices (kept for later: the game has none outside its videos).
 ## Values: a whole number 0 to 100. Default: 100. Example: voice_volume = 80

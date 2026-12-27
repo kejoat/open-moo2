@@ -19,8 +19,10 @@ namespace {
 // Defaults that were changed for new players only. S37 (turn_warning, tooltips) is not among them, by S126: who never
 // changed those two gets the new default. The other way round it would be two lines more: {"turn_warning", "false"} and
 // {"tooltips", "false"}.
-constexpr std::array<OldDefault, 3> kForNewPlayersOnly{{{"widescreen", "crisp"},  // S122, #1055
-                                                        {"run_turns", "true"},    // off since S132, S146
+constexpr std::array<OldDefault, 5> kForNewPlayersOnly{{{"widescreen", "crisp"},  // S122, #1055
+                                                        {"music_volume", "100"},  // #1677: 100 in Classic, too
+                                                        {"effects_volume", "100"},
+                                                        {"run_turns", "true"},  // off since S132, S146
                                                         {"battle_wait_all", "true"}}};
 
 // settings.ini (before #318) names no default. These differ from today's; a test reads such a file.

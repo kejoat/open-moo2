@@ -325,8 +325,8 @@ TEST_CASE("settings pages: Default puts the # back, also before a default typed 
         return text.replace(at, was.size(), now);
     };
     // One changed setting and one default without its '#', both on the page Sound.
-    std::string text = line("\n#music_volume = 100\n", "\nmusic_volume = 100\n");
-    text.replace(text.find("\n#effects_volume = 100\n"), 23, "\neffects_volume = 40\n");
+    std::string text = line("\n#music_volume = auto\n", "\nmusic_volume = auto\n");
+    text.replace(text.find("\n#effects_volume = auto\n"), 24, "\neffects_volume = 40\n");
     Running run("default", text);
     const auto press_default = [](ui::SettingsScreen& page) {
         ui::InputEvent standard = key(ui::Key::character);
@@ -347,7 +347,7 @@ TEST_CASE("settings pages: Default puts the # back, also before a default typed 
     CHECK(bytes(run.file) == format_config({}, app::rule_names()));
 
     // It alone is something to restore on its page, and on no other one.
-    const std::string typed = line("\n#music_volume = 100\n", "\nmusic_volume = 100\n");
+    const std::string typed = line("\n#music_volume = auto\n", "\nmusic_volume = auto\n");
     Running alone("default-alone", typed);
     const auto enabled = [](const ui::SettingsScreen& on) {
         const render::Rect r = on.layout().button(ui::PageButton::standard);

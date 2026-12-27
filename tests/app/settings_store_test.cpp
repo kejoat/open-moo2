@@ -491,7 +491,7 @@ TEST_CASE("configuration store: a start brings defaults and explanations up to d
     const std::string words =
         "## Other words.\n## Values: a whole number 0 to 100. Default: 80. Example: music_volume = 40\n";
     write(file, with(words, "#music_volume = 80\n"));
-    CHECK(app::load_config(file).config.comfort.music_volume == 100);  // also before the file is written
+    CHECK(app::load_config(file).config.comfort.music_volume == kVolumeAuto);  // also before the file is written
     const app::ConfigCreation done = app::refresh_file(file);
     CHECK(done.done.size() == 1);
     CHECK(done.problems.empty());
@@ -499,9 +499,9 @@ TEST_CASE("configuration store: a start brings defaults and explanations up to d
     CHECK(files() == 1);
     CHECK(app::refresh_file(file).done.empty());
     // What the player has chosen stays, also the default of now.
-    write(file, with(words, "music_volume = 100\n"));
+    write(file, with(words, "music_volume = auto\n"));
     CHECK(app::refresh_file(file).done.size() == 1);
-    CHECK(read(file).find("Default: 100. Example: music_volume = 40\nmusic_volume = 100\n") != std::string::npos);
+    CHECK(read(file).find("Default: auto. Example: music_volume = 40\nmusic_volume = auto\n") != std::string::npos);
     CHECK(files() == 1);
 
     // Held, no room, an end in the middle, write-protected: the file of before stays and counts.
@@ -510,7 +510,7 @@ TEST_CASE("configuration store: a start brings defaults and explanations up to d
         "music_volume = 80\neffects_volume = 5\n";
     for (const std::string& before : {with(words, "music_volume = 7\n"), older}) {
         write(file, before);
-        const int volume = before == older ? 100 : 7;
+        const int volume = before == older ? kVolumeAuto : 7;
         {
             const test::HeldFile held(file);
             if (held.holds()) {

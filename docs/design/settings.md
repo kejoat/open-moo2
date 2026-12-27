@@ -31,8 +31,8 @@ a rule option.**
 
 | Key | Values | Default | Effect | Where wired |
 |---|---|---|---|---|
-| `music_volume` | 0..100 % | 100 | the in-game music (#206); 0 = music off | `app::GameSound::set_volumes` (music sink), `audio::GameAudio::set_volumes` |
-| `effects_volume` | 0..100 % | 100 | sound effects (#206) and the sound of videos | `audio::VolumeSink` around the video sink and the effect voices (`app::run`, `app::GameSound`) |
+| `music_volume` | auto, 0..100 % | auto = 100 in the Remake, 50 in Classic as in the original (#1677); a file from before keeps 100 | the in-game music (#206); 0 = music off | `app::GameSound::set_volumes` (music sink), `audio::GameAudio::set_volumes` |
+| `effects_volume` | auto, 0..100 % | as for the music | sound effects (#206) and the sound of videos | `audio::VolumeSink` around the video sink and the effect voices (`app::run`, `app::GameSound`) |
 | `voice_volume` | 0..100 % | 100 | voices; stored now, no effect: the game has no spoken lines outside the videos (docs/re/game-audio.md) | `ComfortSettings` |
 | `fade_speed` | 0 or 25..400 % | 100 | speed of the fades between screens (docs/re/new-game.md "Fades"); 0 = no fades, a transition happens at once | `ui::ScreenStack::set_fade_speed` |
 | `animation_speed` | 25..400 % | 100 | the screen clock (blinking, animations): the top screen gets `speed/100` clock steps per tick; videos keep their own time (`Screen::scales_with_animation_speed`) | `ui::ScreenStack::set_animation_speed` |
@@ -100,7 +100,7 @@ with **Defaults** ([`display.md`](display.md)).
 
 Classic keeps the original's defaults (`effective_comfort_settings(stored, classic = true)`): fade speed, animation
 speed, video scaling, the extra auto-save, the comforts of #234 and every overlay are forced to the original's values whatever the file says. Only the
-device-level comforts apply in Classic, because the original has them too: the volumes, the look of an old monitor (#307: only the finished picture), skipping the start-up videos
+device-level comforts apply in Classic, because the original has them too: the volumes (50 percent as long as the player has set none, #1677), the look of an old monitor (#307: only the finished picture), skipping the start-up videos
 (the original's `/skipintro`) and ship initiative (a setting of the original). The pages do not exist in Classic: `install_settings_pages` sets
 nothing there (test), the game menu keeps the original's own settings page, and the file can still be edited.
 

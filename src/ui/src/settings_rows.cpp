@@ -236,9 +236,11 @@ std::vector<SettingRow> make_rows() {
     rows.push_back(volume_row("music_volume", {"Music", "Musik"},
         {"How loud the music is. With no segment lit it is off.",
          "Lautstärke der Musik. Leuchtet kein Feld, ist sie aus."}, &ComfortSettings::music_volume));
+    rows.back().reset = [](ComfortSettings& v) { v.music_volume = kVolumeAuto; };
     rows.push_back(volume_row("effects_volume", {"Effects and films", "Effekte und Filme"},
         {"How loud clicks, weapons, other effects and the films are.",
          "Lautstärke von Klicks, Waffen, anderen Effekten und den Filmen."}, &ComfortSettings::effects_volume));
+    rows.back().reset = [](ComfortSettings& v) { v.effects_volume = kVolumeAuto; };
 
     rows.push_back({"widescreen", SettingKind::choice, {"Widescreen", "Breitbild"},
         {"The picture uses the whole window. Crisp = whole pixels only: sharp, with wider and higher screens. Fill = as large as possible, a little softer. Off = 4:3 with black bars, as in the original.",
@@ -374,11 +376,9 @@ SettingRow switch_row(std::string_view key, Bilingual label, Bilingual help, boo
 }
 
 SettingRow volume_row(std::string_view key, Bilingual label, Bilingual help, int ComfortSettings::* percent) {
-    return {key,
-            SettingKind::volume,
-            label,
-            help,
-            [=](const ComfortSettings& v) { return v.*percent; },
+    return {key, SettingKind::volume, label, help,
+            // These pages are the Remake's.
+            [=](const ComfortSettings& v) { return volume_in_use(v.*percent, false); },
             [=](ComfortSettings& v, int value) { v.*percent = std::clamp(value, kVolumeMin, kVolumeMax); }};
 }
 

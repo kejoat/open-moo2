@@ -26,7 +26,7 @@ namespace {
 // The first six are the pages of the options, in their order (docs/design/menus.md).
 constexpr std::array<Section, 9> kSections{{
     {"graphics", "The window, the picture and the films."},
-    {"sound", "Volumes in percent, 0 = silent."},
+    {"sound", "Volumes in percent, 0 = silent; auto = 100 in the Remake, 50 in Classic as in the original."},
     {"gameplay", "Rules, battles, saving, the end of the turn and helpers."},
     {"controls", "Mouse and keys."},
     {"interface", "Language, help, and what the map, the lists, the messages and the battles show. No rule changes."},
@@ -67,7 +67,7 @@ constexpr auto kFileHead = std::to_array<std::string_view>({
     "OpenMOO2: the settings of the game. You can change them in the game (F10 in the Remake) or here.",
     "",
     "HOW THIS FILE WORKS",
-    "  #music_volume = 100   One # in front: you have not changed this setting. The default counts, and when a",
+    "  #music_volume = auto  One # in front: you have not changed this setting. The default counts, and when a",
     "                        newer version has a better default, you get it by itself.",
     "  music_volume = 40     No # in front: this is your own choice. It stays, also in newer versions.",
     "",
@@ -216,6 +216,24 @@ Key number_key(std::string_view name, std::string_view meaning, int lo, int hi, 
                     return true;
                 },
             .write = [field](const PlayerConfig& c) { return Lines{std::to_string(field(c))}; }};
+}
+
+// A volume: a number like the others, or auto as long as the player has set none.
+template <class Field>
+Key volume_key(std::string_view name, std::string_view meaning, int example, Field field) {
+    Key out = number_key(name, meaning, kVolumeMin, kVolumeMax, example, field);
+    out.values = std::format("auto, or {}", out.values);
+    out.read = [field, number = std::move(out.read)](PlayerConfig& c, std::string_view text) {
+        if (lower(text) == "auto") {
+            field(c) = kVolumeAuto;
+            return true;
+        }
+        return number(c, text);
+    };
+    out.write = [field](const PlayerConfig& c) {
+        return Lines{field(c) == kVolumeAuto ? std::string{"auto"} : std::to_string(field(c))};
+    };
+    return out;
 }
 
 // `words` in the order of the enumeration's values.
@@ -671,9 +689,8 @@ void add_window_keys(std::vector<Key>& t) {
 }
 
 void add_sound_and_log_keys(std::vector<Key>& t) {
-    t.push_back(number_key("music_volume", "Music.", kVolumeMin, kVolumeMax, 40,
-                           [](auto& c) -> auto& { return c.comfort.music_volume; }));
-    t.push_back(number_key("effects_volume", "Sound effects and videos.", kVolumeMin, kVolumeMax, 80,
+    t.push_back(volume_key("music_volume", "Music.", 40, [](auto& c) -> auto& { return c.comfort.music_volume; }));
+    t.push_back(volume_key("effects_volume", "Sound effects and videos.", 80,
                            [](auto& c) -> auto& { return c.comfort.effects_volume; }));
     t.push_back(number_key("voice_volume", "Voices (kept for later: the game has none outside its videos).", kVolumeMin,
                            kVolumeMax, 80, [](auto& c) -> auto& { return c.comfort.voice_volume; }));

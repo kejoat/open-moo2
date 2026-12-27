@@ -115,7 +115,7 @@ TEST_CASE("configuration file: an update keeps everything of the player's", "[co
     CHECK(has(out, "\r\n\r\n# mine\r\n\r\n[graphics]\r\n"));
     CHECK(has(out, "Example: music_volume = 40\r\n  Music_Volume=60\r\n\r\n"));
     CHECK(
-        has(out, "Example: effects_volume = 80\r\n#effects_volume = 100\r\n; louder\r\neffects_volume = loud\r\n\r\n"));
+        has(out, "Example: effects_volume = 80\r\neffects_volume = 100\r\n; louder\r\neffects_volume = loud\r\n\r\n"));
     CHECK(out.ends_with("[mods]\r\nshiny = yes\r\n"));
     CHECK(count(out, "\n") == count(out, "\r\n"));
     CHECK(has(out, "\r\n#voice_volume = 100\r\n"));              // missing keys came in
