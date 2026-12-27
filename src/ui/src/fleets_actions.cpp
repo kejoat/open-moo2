@@ -712,7 +712,9 @@ Transition FleetsScreen::click_star(std::size_t star) {
         return relocate_all(static_cast<int>(star));
     }
     const std::vector<std::uint16_t> ships = selected_slots();
-    if (ships.empty() || !hooks_.plan || !hooks_.order) {
+    // The original looks at the star before it looks at the ships (0x73980). In the Remake a click without a marked
+    // ship does nothing at any star.
+    if ((ships.empty() && !(hooks_.black_hole_first && mark.black_hole)) || !hooks_.plan || !hooks_.order) {
         OPENMOO2_LOG_DEBUG("ui", "fleets screen: no order: {} ships marked", ships.size());
         return Transition::stay();
     }

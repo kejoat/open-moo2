@@ -259,6 +259,37 @@ TEST_CASE("fleets screen: a black hole in the way does not tell the name of an u
     }
 }
 
+TEST_CASE("fleets screen: a click on a black hole without a marked ship is refused aloud in Classic only (#1776)",
+          "[ui][fleets][classic]") {
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        int told = 0;
+        ui::FleetsHooks hooks;
+        hooks.black_hole_first = classic;
+        hooks.plan = [](const std::vector<std::uint16_t>&, std::size_t) { return std::optional<sim::MovePlan>{}; };
+        hooks.order = [](const sim::Command&) { return sim::CommandResult{}; };
+        hooks.box = [&told](ui::FleetsHooks::Box kind, const std::string&) {
+            CHECK(kind == ui::FleetsHooks::Box::warning);
+            ++told;
+            return ui::Transition::stay();
+        };
+        sim::FleetsView view = order_view();
+        for (auto& star : view.stars) {
+            star.black_hole = false;
+        }
+        view.stars[0].black_hole = true;
+        ui::FleetsScreen screen(view, screen_art(), hooks);
+        REQUIRE(screen.selected_slots().empty());
+        static_cast<void>(screen.send_to(1));  // any other star: nothing in both
+        CHECK(told == 0);
+        static_cast<void>(screen.send_to(0));
+        CHECK(told == (classic ? 1 : 0));
+        screen.handle(press_at(ui::kFleetsAllAt));  // with ships marked both say it
+        static_cast<void>(screen.send_to(0));
+        CHECK(told == (classic ? 2 : 1));
+    }
+}
+
 TEST_CASE("fleets screen: scrapping asks, and NO leaves everything", "[ui][fleets]") {
     ui::FleetsHooks hooks;
     std::vector<sim::Command> orders;
