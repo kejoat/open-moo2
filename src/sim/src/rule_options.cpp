@@ -1057,9 +1057,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      true},
     {"fix.ui.unseen_guard", F, true, true, "Guards in the planets list", "Wächter in der Planetenliste",
      "1.31: with a leader who knows the galaxy, the planets list shows worlds of unvisited stars without their guard. "
-     "Fix: the guard is named, and the question before sending a ship tells of him.",
+     "Fix: the guard is named, also in the questions before a ship is sent and before new ships are relocated.",
      "1.31: Mit einem Anführer, der die Galaxie kennt, zeigt die Planetenliste Welten unbesuchter Sterne ohne ihren "
-     "Wächter. Behoben: Der Wächter wird genannt, und die Frage vor dem Losschicken eines Schiffs weist auf ihn hin."},
+     "Wächter. Behoben: Der Wächter wird genannt, auch in den Fragen vor dem Losschicken eines Schiffs und beim "
+     "Umleiten neuer Schiffe."},
     {"opt.combat.auto_may_retreat", O, false, true, "Ships on AUTO may retreat", "Schiffe auf AUTO dürfen fliehen",
      "1.31: when AUTO plays your ships, they fight a hopeless battle to the end; those of the computer players "
      "retreat. "
