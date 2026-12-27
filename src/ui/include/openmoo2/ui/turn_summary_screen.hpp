@@ -64,6 +64,8 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    // The lines of the page, the arrows that have a page, CLOSE.
+    [[nodiscard]] MarkFields mark_fields() const override;
     void draw(Surface& surface) override;
 
     [[nodiscard]] int page() const noexcept { return page_; }

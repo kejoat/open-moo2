@@ -243,6 +243,10 @@ public:
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
+    // The lines in sight with their ship icons, the sort buttons, restrictions, SEND buttons, RETURN.
+    [[nodiscard]] MarkFields mark_fields() const override;
+    std::int32_t scroll_list(std::int32_t lines) override;
+    bool show_entry(std::int64_t name) override;
     Transition tick() override;
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return bar_hold_.held(); }
     void draw(Surface& surface) override;

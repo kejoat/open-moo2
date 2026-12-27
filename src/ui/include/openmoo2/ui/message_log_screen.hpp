@@ -50,6 +50,11 @@ public:
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     // A row or line counts where the button is let go (docs/re/input-fields.md): the whole screen is one field.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override { return held_list(buttons_, scroller_); }
+    // The messages in sight, the switches of the kinds, the two buttons; a right click closes the log.
+    [[nodiscard]] MarkFields mark_fields() const override;
+    std::int32_t scroll_list(std::int32_t lines) override;
+    bool show_entry(std::int64_t name) override;
+    [[nodiscard]] bool left_by_right_click(render::Point /*at*/) const override { return true; }
     [[nodiscard]] bool drag_from(render::Point press) const override { return scroller_.track().contains(press); }
     void draw(Surface& surface) override;
 
@@ -76,6 +81,7 @@ private:
     std::shared_ptr<const MetalArt> art_;
     std::vector<TurnEvent> all_;
     std::vector<TurnEvent> shown_{};
+    std::vector<std::size_t> shown_at_{};  // where each of them stands in all_
     LiveLanguage language_;
     std::uint8_t mask_;
     Jump jump_;

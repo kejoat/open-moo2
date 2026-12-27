@@ -15,8 +15,9 @@ A window has **places**: what a click may choose or press now. A **mark** stands
 | press the marked place | Enter, Space | A |
 | go back | Escape (not where an answer is needed) | B |
 | turn a page, the next part of a long list | Page Up, Page Down | shoulder buttons |
+| the first and the last line of a long list | Home, End | - |
 | the menu of the game | Escape on the map, F10 | Menu |
-| explain the marked place (a right click today) | open, see step 9 | Y |
+| explain the marked place (a right click today) | Shift + Enter | Y |
 
 - **Nothing looks different until the first of these keys.** In a window with places that key only shows the mark, so nobody presses
   something he has not seen. From then on the mark is there in every window that comes up, on the most likely place.
@@ -45,10 +46,14 @@ window: twice as large in an enlarged box and on a large screen.
 
 ## Long lists and maps
 
-- **A list longer than its window** names the lines in sight. At the last line the arrow down has to scroll by one line and
-  stay, and only the true end goes round; Page Up and Page Down move a whole page and take the mark along (as #1391 did for the
-  settings). The mark belongs to the entry, not to the line: after sorting it is on the same colony. Both need one more function
-  of the window (step 9), not another way.
+- **A list longer than its window** (#1441) names the lines in sight. At the last line the arrow down scrolls by one line and the mark
+  stays at its height; Tab does the same after the last place of a line. Only the true end goes on to what lies below the list, or
+  round to its very first line. Page Up and Page Down move a whole page and take the mark along; when the list is at its end they
+  take it to the last line. On a button they move the list and leave the mark.
+- **The mark belongs to the entry,** not to the line: after sorting or with another filter it is on the same colony, and the list scrolls
+  to it. Is the entry gone, the mark stays at its line. After the wheel of the mouse it comes back at a line in sight.
+- **Shift + Enter** is a right click at the marked place: the help text, the window of a ship, where a leader is. It does nothing where a
+  right click would leave the window (`left_by_right_click`: build screen, message log), Escape does that.
 - **The galaxy map:** stars and fleets in sight are the places. The way to the nearest one in a direction is tested with scattered points:
   every star can be reached. The map moves along when the mark comes near the edge. The arrows move the map today
   ([`widescreen.md`](widescreen.md)); which of the two they do is a question for the owner, with pictures, at step 11.
@@ -65,8 +70,17 @@ window: twice as large in an enlarged box and on a large screen.
 - `TutorialLayer::key`: the same for the box of a guide, which lies over all windows. It has the keys while a step locks everything but its
   place, and in every other step for as long as its frame is shown; there Escape takes the frame away and the window has the keys. Limit: in a
   guide that locks nothing (`"only_marked": false`) the frame never comes by a key, so its NEXT and END GUIDE need the mouse.
+- **Long lists:** `MarkFields::add` gives each place a name (the number of a colony, a ship, a planet), `add_button` one made of its position;
+  the mark stays with the name. `MarkFields::list` and `lines` say where the lines are and how many are in sight, `Screen::scroll_list` moves
+  them, `show_entry` scrolls to one, `list_sorted()` tells that the order is another one. `explained_at` moves the right click to where it
+  explains (a leader's portrait).
 - `Screen::forget_mark()`: another page of the same window opens, the mark begins anew there.
 - A chain of screens (`ScreenChain`) and a screen that shows another one inside do not pass places on; none of the windows below is in one.
+
+What the windows of step 9 leave to later steps: colonists in the colonies list are picked up in step 12, the small maps are chosen from only
+where a click does something (fleets: stars once ships are marked; leaders: own colonies where no list of them stands beside). On the
+races screen a press on a spy takes it with all to its right, as a click does; the next press puts them down in the marked row.
+On the fleets screen Enter presses the mark now; it closed the screen before, as Escape still does.
 
 **Tests** for every window: from the first key to the choice with keys alone; every place can be reached; Classic does nothing and draws the
 same picture. `tests/ui/field_mark_test.cpp` has the common way.
@@ -77,7 +91,7 @@ same picture. `tests/ui/field_mark_test.cpp` has the common way.
 |---|---|---|
 | 1 to 4 | the common way; research (advisor and box, the lists of its columns); next person at the computer; box of the tutorial | built (#1412) |
 | 5 to 8 | new game (galaxy, race, banner, several people), own race and race picks again, GAME menu with load and save, the lists of keys | built (#1420) |
-| 9 | lists: scrolling with the mark, the mark that follows its entry, the key that explains. With them colonies, planets, fleets, leaders, races, turn summary, message log | |
+| 9 | lists: scrolling with the mark, the mark that follows its entry, the key that explains. With them colonies, planets, fleets, leaders, races, turn summary, message log | built (#1441) |
 | 10 | talks: audience, requests, demand of a monster; choice of a battle's target; the boxes of the map (star, planet choice, tax, freighters, command) | |
 | 11 | the map: stars and fleets as places, the fleet panel (single ships, destination, the orders of its buttons) | question to the owner first: arrows |
 | 12 | a colony and what is built: colonists, the build screen, build lists, the box to send colonists | |

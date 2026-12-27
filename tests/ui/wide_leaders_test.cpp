@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "held_walk.hpp"
+#include "key_walk.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
@@ -752,4 +753,21 @@ TEST_CASE("tall leaders: the help areas move and grow with what they explain", "
 TEST_CASE("height change: the leaders screen", "[ui][tall]") {
     openmoo2::test::check_height_change([] { return std::make_unique<ui::LeadersScreen>(view_of(100), art()); },
                                         ui::kLeadersLargest);
+}
+
+TEST_CASE("wide leaders: the mark goes through all posts and the list scrolls with it (#1441)",
+          "[ui][leaders][wide][mark]") {
+    Extras e(view_with_posts(30), 960);
+    const auto& screen = *e.screen;
+    openmoo2::test::KeyWalk walk(std::move(e.screen));
+    walk.stack.set_canvas_width(960);
+    walk.press({ui::Key::tab});
+    const std::vector<std::int16_t> posts = ui::leader_posts(screen.view());
+    for (const std::int16_t post : posts) {
+        CHECK(screen.state().scanned == post);
+        CHECK((post != posts.back() || screen.state().first_post > 0));
+        walk.press({ui::Key::down});
+    }
+    walk.press({ui::Key::home});
+    CHECK(screen.state().first_post == 0);
 }

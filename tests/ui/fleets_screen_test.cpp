@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "held_walk.hpp"
+#include "key_walk.hpp"
 #include "openmoo2/ui/leaders_screen.hpp"
 #include "speed_fixture.hpp"
 
@@ -565,4 +566,78 @@ TEST_CASE("fleets screen: a star of the small map takes the pointer on 12 x 13 p
         CHECK(scan({field.x - 1, field.y + 12}) == -1);  // beside the field: what was scanned last stays
         CHECK(screen.state().hover_icon == 0);
     }
+}
+
+TEST_CASE("fleets screen: ships are marked and sent to a star with keys alone in the Remake (#1441)",
+          "[ui][fleets][mark]") {
+    using ui::Key;
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        std::vector<sim::Command> orders;
+        std::vector<std::uint16_t> windows;
+        ui::FleetsHooks hooks;
+        hooks.plan = [](const std::vector<std::uint16_t>&, std::size_t) { return sim::MovePlan{.ok = true}; };
+        hooks.order = [&](const sim::Command& c) {
+            orders.push_back(c);
+            return sim::CommandResult{};
+        };
+        hooks.ship_window = [&](std::uint16_t ship) {
+            windows.push_back(ship);
+            return ui::Transition::stay();
+        };
+        auto made = std::make_unique<ui::FleetsScreen>(order_view(), screen_art(), hooks);
+        const auto& screen = *made;
+        openmoo2::test::KeyWalk walk(std::move(made), classic);
+        if (classic) {
+            walk.press({Key::tab, Key::down, Key::space, Key::home});
+            walk.explain();
+            CHECK_FALSE(walk.stack.marked_place());
+            CHECK(screen.selected_slots().empty());
+            CHECK(windows.empty());
+            continue;
+        }
+        const std::size_t before = screen.mark_fields().places.size();
+        CHECK(openmoo2::test::arrows_reach_all(screen.mark_fields()));
+        walk.press({Key::down, Key::right, Key::enter});
+        CHECK(screen.selected_slots() == std::vector<std::uint16_t>{7});
+        walk.explain();
+        CHECK(windows == std::vector<std::uint16_t>{7});
+        // Now the stars are places, too, each with a spot of its own.
+        const auto fields = screen.mark_fields();
+        CHECK(fields.places.size() == before + screen.view().stars.size());
+        CHECK(openmoo2::test::arrows_reach_all(fields));
+        for (std::size_t s = 0; s < screen.view().stars.size(); ++s) {
+            orders.clear();
+            const auto at = screen.mark_fields().named(static_cast<std::int64_t>(s));
+            REQUIRE(at);
+            walk.choose(*at);
+            REQUIRE(orders.size() == 1);
+            const auto* move = std::get_if<sim::MoveShips>(&orders.front().order);
+            REQUIRE(move != nullptr);
+            CHECK(move->star == s);
+        }
+    }
+}
+
+TEST_CASE("fleets screen: a large fleet scrolls under the mark row by row (#1441)", "[ui][fleets][mark]") {
+    using ui::Key;
+    sim::FleetsView view = order_view();
+    view.ships[0].clear();
+    for (std::uint16_t i = 0; i < 50; ++i) {
+        view.ships[0].push_back(ship(0, 0, 1));
+        view.ships[0].back().slot = static_cast<std::uint16_t>(100 + i);
+    }
+    auto made = std::make_unique<ui::FleetsScreen>(view, screen_art());
+    const auto& screen = *made;
+    openmoo2::test::KeyWalk walk(std::move(made));
+    walk.press({Key::tab});
+    const std::int32_t columns = screen.layout().columns;
+    for (std::int32_t row = 0; row * columns < 50; ++row) {
+        CHECK(screen.state().hover_ship == row * columns);
+        walk.press({Key::down});
+    }
+    walk.go_to(0);
+    walk.press({Key::home, Key::page_down});
+    CHECK(screen.state().first_row > 0);
+    CHECK(screen.state().hover_ship == screen.state().first_row * columns);
 }
