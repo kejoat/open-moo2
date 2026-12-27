@@ -77,21 +77,7 @@ std::unique_ptr<ui::TacticalRun> battle_run(const sim::TurnRules& rules, const s
     return run;
 }
 
-// The checksum of a battle, and of the game at a question: what the rules have worked out. Texts are left out, so a
-// battle goes on with the game data of another language too.
-std::string check_of(const sim::TacticalState& state) {
-    constexpr int kNameBytes = 0x1E;  // at the start of a combat record
-    sim::TacticalState s = state;
-    for (int i = 0; i < s.combat.ships.count(); ++i) {
-        for (int k = 0; k < kNameBytes; ++k) {
-            s.combat.ships.w8(i, k, 0);
-        }
-    }
-    for (sim::RecordTable* t : {&s.combat.players, &s.combat.leaders, &s.combat.ship_tab}) {
-        *t = sim::RecordTable(1, 1);  // read by the battle; a leader's title is a text of the game data
-    }
-    return sha256_hex(sim::format_tactical_state(s));
-}
+// The checksum of the game at a question: what the rules have worked out (that of a battle: battle_check).
 std::string check_of(const sim::EconomyState& tables) {
     Sha256 sha;
     sha.update(tables.colonies.bytes());
@@ -393,11 +379,11 @@ private:
     // The checksum of what the turn waits with; empty where a save needs none.
     [[nodiscard]] std::string check() const {
         if (state_ == State::battle && answered_ && given_up_.empty()) {
-            return check_of(setup_->state);  // over, its end is still shown (#1118): what it leaves for the turn
+            return battle_check(setup_->state);  // over, its end is still shown (#1118): what it leaves for the turn
         }
         if (state_ == State::battle) {
             const sim::TacticalState* running = record_->steps.back().moves->state;
-            return check_of(running != nullptr ? *running : run_ ? run_->state : setup_->state);
+            return battle_check(running != nullptr ? *running : run_ ? run_->state : setup_->state);
         }
         return state_ == State::question ? check_of(*question_.tables) : std::string{};
     }
@@ -406,13 +392,15 @@ private:
     [[nodiscard]] const TurnStep* next_step() const {
         return again_ && next_ < record_->steps.size() ? &record_->steps[next_] : nullptr;
     }
-    // The turn is where it was saved: from here on the player plays. It must be the same turn.
-    void go_on(const std::string& now) {
+    // The turn is where it was saved: from here on the player plays. It must be the same turn. `older`: the checksum as
+    // a program before #1636 wrote it.
+    void go_on(const std::string& now, const std::string& older = {}) {
         if (!again_) {
             return;
         }
         again_ = record_->replaying = false;
-        if (next_ != record_->steps.size() || (!record_->saved_check.empty() && now != record_->saved_check)) {
+        const std::string& saved = record_->saved_check;
+        if (next_ != record_->steps.size() || (!saved.empty() && now != saved && older != saved)) {
             throw TurnLeft{.lost = std::format("step {} of {}, checksum {} instead of {}", next_, record_->steps.size(),
                                                now, record_->saved_check)};
         }
@@ -421,9 +409,10 @@ private:
     // A battle of the record is over; `end` is the checksum of its end. The game was saved here, while that end was
     // still shown (#1118), when nothing follows in the record and the checksum is this one; programs before #1118 wrote
     // none here. Another checksum belongs to the question that comes next.
-    void battle_over(const std::string& end) {
-        if (next_ == record_->steps.size() && (record_->saved_check.empty() || record_->saved_check == end)) {
-            go_on(end);
+    void battle_over(const std::string& end, const std::string& older) {
+        const std::string& saved = record_->saved_check;
+        if (next_ == record_->steps.size() && (saved.empty() || saved == end || saved == older)) {
+            go_on(end, older);
         }
     }
 
@@ -540,10 +529,10 @@ private:
             ++next_;
             const std::optional<int> result = battle_again(ts, setup, *step);
             if (!run_) {
-                battle_over(check_of(setup.state));
+                battle_over(battle_check(setup.state), battle_check(setup.state, true));
                 return result;
             }
-            go_on(check_of(run_->state));
+            go_on(battle_check(run_->state), battle_check(run_->state, true));
         } else {
             go_on("a battle that was not saved");
             record_->steps.push_back({.kind = TurnStep::Kind::battle, .moves = std::make_shared<sim::TacticalMoves>()});

@@ -103,11 +103,11 @@ turn waits. One entry per line, in this order; the size of the whole section is 
 | `order <order>`, `... xN` | an order ([`../tools/tactical-state.md`](../tools/tactical-state.md)), N times in a row |
 | `stop-auto S`, `missile-warning`, `speed`, `shields`, `legal-boxes`, `grid` `0/1` | AUTO off for side S; the switches |
 | `given-up` | the screen could not end the battle, the auto-resolve fought it |
-| `boxes N` | N result boxes of the last move (boarding, raid, a monster taking a ship) still waited for a click |
+| `boxes N` | N result boxes of the last step or order (boarding, raid, a monster taking a ship) still waited for a click. No upper limit: every shuttle that arrives in a step can bring one (#1623). AUTO switched off or a switch of the panel may follow that step (#1627) |
 | `to-wait S ...` | ships that still get WAIT as they come up, after Shift + W (#1154), only while there are some; an older program does not know the line and begins the turn anew |
 | `camera ...` | what a window larger than 640x480 shows of the battlefield: width, first column, three layers, the battle's column, the current ship and its cell; with more than 480 rows then height, first row, three layers, the battle's row. Another size, or an older save without the rows, begins anew |
 | `told` | the open question has left its line in the message log already |
-| `check <sha256>` | the checksum of what waits: the open battle, the end of a battle that is over (#1118), or the question. None at the council |
+| `check <sha256>` | the checksum of what waits: the open battle, the end of a battle that is over (#1118), or the question. None at the council. A battle's counts the lists of all sides, and hangars that are not full (#1636); that of an older save, without them, is taken as well |
 
 **A turn saved before a question was added** (#870, the leader's speech, kind 10) goes on without it, as it was played: the next answer of
 the record is another one, or the record says `told`, which the older program wrote at the popup after it. The scene of the technologies captured

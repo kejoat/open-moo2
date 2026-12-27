@@ -16,13 +16,14 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/replay_record.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/sha256.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
+#include "openmoo2/sim/tactical.hpp"
 
 namespace openmoo2::app {
 namespace {
 
 constexpr std::size_t kCheckDigits = 64;  // SHA-256 in hex
-constexpr int kMostBoxes = 64;            // result boxes one move of a battle can leave open
 
 // Numbers of ships with a blank between them, each once; none for anything else.
 std::optional<std::vector<int>> ship_numbers(std::string_view text) {
@@ -70,6 +71,32 @@ std::optional<std::array<int, N>> numbers(std::string_view text) {
 }
 
 }  // namespace
+
+// The checksum of a battle: what the rules have worked out. Texts are left out, so a battle goes on with the game data
+// of another language too.
+std::string battle_check(const sim::TacticalState& state, bool older) {
+    constexpr int kNameBytes = 0x1E;  // at the start of a combat record
+    sim::TacticalState s = state;
+    for (int i = 0; i < s.combat.ships.count(); ++i) {
+        for (int k = 0; k < kNameBytes; ++k) {
+            s.combat.ships.w8(i, k, 0);
+        }
+    }
+    for (sim::RecordTable* t : {&s.combat.players, &s.combat.leaders, &s.combat.ship_tab}) {
+        *t = sim::RecordTable(1, 1);  // read by the battle; a leader's title is a text of the game data
+    }
+    const int empires = state.combat.players.count();
+    if (!older && sim::layout_of(state.combat.players).slots != sim::kLayout8.slots) {
+        s.combat.players = sim::RecordTable(1, empires);  // the number says how long the lists per side are
+    }
+    std::string text = sim::format_tactical_state(s);
+    for (const auto& [slot, aboard] : s.combat.fighters_aboard) {
+        if (!older) {
+            text += std::format("hangar {} {} {}\n", slot.first, slot.second, aboard);
+        }
+    }
+    return sha256_hex(text);
+}
 
 std::vector<std::string> turn_record_lines(const Session& session) {
     if (!session.turn || session.game_mode != save::SidecarMode::modern) {
@@ -208,7 +235,7 @@ Expected<TurnRecord, std::string> parse_turn_record(std::span<const std::string>
             battle->given_up = true;
         } else if (word == "boxes" && battle != nullptr) {
             const auto v = numbers<1>(rest);
-            if (!v || (*v)[0] < 1 || (*v)[0] > kMostBoxes) {
+            if (!v || (*v)[0] < 1) {  // no limit: as many as shuttles arrive in one step; what is shown is counted anew
                 return bad("no number of boxes");
             }
             battle->moves->open_boxes = (*v)[0];
