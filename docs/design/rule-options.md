@@ -80,7 +80,7 @@ the same seed without it: that is intended and not a parity matter.
 | `opt.galaxy.no_wormholes` | wormhole pairs; none | the wormhole special is excluded from the pick, so none is counted or placed |
 | `opt.galaxy.star_cluster` | every size has its own map; the stars of the chosen size stand on the map of the next smaller size (small stays) | `galaxy_dimensions`: extents and whole-map scale of the smaller row, placement at three quarters of its scale, the map constants follow the extents. Huge gives the numbers of 1.40b23's "cluster" size (71 stars, scale 15 / 20). Combines with the star steps and the shapes |
 | `opt.galaxy.rich_neighbour_planet` | the planet that a home is guaranteed within 4 parsecs can be small and poor; its first planet becomes at least large and mineral rich | after the neighbour step (found or created), the nearest non-home star with a planet within 4 parsecs gets size >= large, minerals >= rich, gravity and farms from the tables; no draws |
-| `opt.galaxy.richer_home_systems` | a home system gets planets in at most 3 attempts (can end with 2); attempts continue until it has 4 planets | the attempt loop of the home planet step runs until 4 planets exist (bounded at 60 attempts) |
+| `opt.galaxy.richer_home_systems` | a home system gets planets in at most 3 attempts (can end with 1, the home planet); attempts continue until it has 4 planets | the attempt loop of the home planet step runs until 4 planets exist (bounded at 60 attempts) |
 
 The first six are the 1.40b23 start switches ("no wormholes / black holes / nebulae / Orion / splinter worlds", plus the
 monster switch of the community map generator list) re-derived from our own generator model; the last two are
