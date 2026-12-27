@@ -33,8 +33,9 @@ destination" keeps the player's own last destination.
 | fleet panel mark and strip | `app/scout_panel.cpp`, `ui::FleetPanelHooks::footer` / `cell_mark` |
 | save | `core/scouts.*`, Remake save section `xplr` ([`remake-save.md`](remake-save.md)) |
 
-A ship is remembered by its slot in the ship table and a hash of its name, so a new ship in the slot of a lost one does
-not inherit the order.
+A ship is remembered by its slot in the ship table and a hash of its name. All ships of a design have one name, so the list is
+cleaned at the start of every turn, also while the switch is off (#1469): a new ship in the slot of a lost one is under
+construction for at least a turn and does not inherit the order.
 
 Not built: the issue's "a guarded star asks once". Guarded stars are left out without a question; the player can send
 the ship there by hand.
