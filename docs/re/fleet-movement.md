@@ -192,7 +192,8 @@ the lane flags): the old statement "ships are never stopped for range" holds onl
 Called (four callers, all read 2026-12-24) when building 45 is finished or lost and when a colony changes its owner, by surrender or conquest.
 With an empire number it refreshes the others: for every ship of another empire in mode 1 or 2
 (last to first) `trip_left` = the number of one-turn steps from its present position with its own `trip_speed` and nebula flag.
-So the arrival turns shown for fleets follow a speed or building change at once. The movement pass itself is called once from the end-of-turn sequence (0x136b3).
+So the arrival turns shown for fleets follow a speed or building change at once. A ship in a wormhole or a gate (`trip_speed` 0xFF) is counted the same way, so
+a nebula on the straight line gives it too many turns; it still arrives with the next pass (kept, [`original-bugs.md`](original-bugs.md) V204). The movement pass itself is called once from the end-of-turn sequence (0x136b3).
 
 ## Live pairs
 

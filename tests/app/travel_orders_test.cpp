@@ -48,10 +48,12 @@ constexpr int kFromX = 60, kToX = 330, kRow = 200;  // nine parsecs, three turns
 
 enum class Way : std::uint8_t { free, nebula, flux };
 
-// The files of the fixture, with nebula pictures large and dense enough to slow a ship down.
-fs::path travel_data() {
-    const fs::path dir = test::make_galaxy_data("openmoo2-travel");
-    std::vector<formats::Bytes> pictures(54, test::square_picture(40, 250));
+// The files of the fixture, with nebula pictures large and dense enough to slow a ship down. `thin`: pictures the map
+// can draw, but with fewer bytes than cells, which the trip planner cannot use.
+fs::path travel_data(bool thin = false) {
+    const fs::path dir = test::make_galaxy_data(thin ? "openmoo2-travel-thin" : "openmoo2-travel");
+    std::vector<formats::Bytes> pictures(54, thin ? test::make_picture(40, 40, {test::RleFrame(5).run(3, {250}).done()})
+                                                  : test::square_picture(40, 250));
     for (std::size_t k = 0; k < 3; ++k) {
         pictures[k] = test::single_pixel_screen(30, 30, 10);
     }
@@ -433,4 +435,47 @@ TEST_CASE("travel: whoever sits down in Classic leaves the job values of the las
     p->sit();  // his new ship is counted, and with it all his colonies are calculated
     CHECK(app::own_jobs(p->s));
     CHECK(p->s.remembered_jobs.memory.sets[1].colony == p->colony);
+}
+
+TEST_CASE("travel: the last person left keeps the job values the game remembers (#1440)",
+          "[app][travel][hotseat][economy]") {
+    const auto p = trip(Way::free, 2, save::SidecarMode::classic);
+    p->sit();
+    sim::JobMemory memory{};
+    memory.on = true;
+    memory.sets[1].colony = p->colony;
+    memory.sets[1].empire = 0;
+    memory.sets[1].value[0] = std::int8_t{77};  // no calculation of a load gives this
+    app::remember_jobs(p->s, p->s.save, memory);
+    p->edit([](sim::TurnState& t) { t.players.w8(1, 0x24, 1); });  // the other one is out of the game
+    app::remember_jobs(p->s, p->s.save, memory);
+    const auto screen = app::open_next_player(p->s, "travel");
+    INFO((screen ? std::string{} : screen.error()));
+    REQUIRE(screen.has_value());
+    REQUIRE_FALSE(app::hotseat_game(p->s));
+    CHECK(app::own_jobs(p->s));
+    CHECK(p->s.remembered_jobs.memory == memory);
+}
+
+TEST_CASE("travel: nobody sits down with a nebula picture of no use, and it is said (#1432)",
+          "[app][travel][hotseat]") {
+    const auto p = trip(Way::nebula, 2, save::SidecarMode::modern);
+    p->sit();
+    p->s.data_notice.clear();
+    p->s.files = std::make_unique<content::DataFiles>(travel_data(true));
+    REQUIRE(p->s.files->error().empty());
+    app::open_assets(p->s);
+    const auto before = p->s.save;
+    const auto map = app::take_seat(p->s, 1, "travel");
+    REQUIRE_FALSE(map.has_value());
+    INFO(map.error());
+    CHECK(map.error().find("cells need") != std::string::npos);  // the map itself could be drawn
+    CHECK_FALSE(p->s.data_notice.empty());
+    CHECK(p->s.viewer == 0);
+    CHECK(app::human_at_computer(p->s) == std::uint16_t{0});
+    CHECK(p->s.save == before);
+    // With a picture that is right again he sits down.
+    p->s.files = std::make_unique<content::DataFiles>(travel_data());
+    app::open_assets(p->s);
+    CHECK(app::take_seat(p->s, 1, "travel").has_value());
 }
