@@ -220,7 +220,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | Heading | Order | Setting | Key | Before |
 |---|---|---|---|---|
 | Rules | 1 | rules: none, recommended, own | `last_rules_remake` | R |
-|  | 2 | bug fixes: opens the list, 154 today, 153 in the Remake | (opens a window) | R |
+|  | 2 | bug fixes: opens the list, 162 today, 161 in the Remake | (opens a window) | R |
 |  | 3 | rule changes: opens the list, 46 lines today (ship initiative since #940), with the galaxy window | (opens a window) | R |
 | Battles | 4 | fast animations | `battle_fast` | B |
 |  | 5 | ships stop before a missile hits | `battle_missile_warning` | B |
@@ -348,7 +348,7 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 | `battle_panel_own`, `battle_panel_target` | on the page that the row of the battle panel opens |
 | `tutorial`, `tutorial_step`, `battle_specials`, `battle_crew`, `battle_ships_to_move`, `battle_target_systems`, `battle_target_weapons`, `battle_target_crew`, `battle_window_order` | of older versions, only read |
 
-The rule options themselves (154 fixes, 50 changes, two of them ways of one rule and three the wide galaxies of before, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
+The rule options themselves (162 fixes, 50 changes, two of them ways of one rule and three the wide galaxies of before, the galaxy window) are listed in [`rule-options.md`](rule-options.md); they are saved with a
 game, not in the file.
 
 ## Open
