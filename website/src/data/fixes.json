@@ -1848,7 +1848,10 @@
 					"date": "2026-12-27",
 					"event": "changed",
 					"issue": 1519,
-					"note": {"en": "German wording: the peoples are called Volk, not Rasse.", "de": "Deutsche Wortwahl: Volk statt Rasse."}
+					"note": {
+						"en": "German wording: the peoples are called Volk, not Rasse.",
+						"de": "Deutsche Wortwahl: Volk statt Rasse."
+					}
 				}
 			]
 		},
