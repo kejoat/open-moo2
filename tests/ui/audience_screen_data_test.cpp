@@ -182,8 +182,8 @@ TEST_CASE("audience scene: the scene equals DOSBox captures of the original (nee
         }
         auto block = save::read_galaxy_block(*save, save_path);
         REQUIRE(block);
-        auto view =
-            save::to_audience_view(*save, block->current_player, empire, game->diplomacy, game->research, save_path);
+        auto view = save::to_audience_view(*save, block->current_player, empire, game->diplomacy, game->research,
+                                           save_path, sim::ViewOptions{});
         REQUIRE(view);
         {
             const auto rule_file = content::load_rule_set(std::filesystem::path(OPENMOO2_SOURCE_DIR) / "data" / "rules",
