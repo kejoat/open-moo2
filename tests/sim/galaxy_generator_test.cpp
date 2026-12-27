@@ -748,6 +748,107 @@ TEST_CASE("galaxy fixes: every home has a planet nearby that can be settled (#88
     CHECK(same > 200);
 }
 
+TEST_CASE("galaxy options: the stronger neighbour planet can be settled with the repair on (#1485)",
+          "[galaxy][options][fixes]") {
+    // Homes without a star in 4 parsecs that is no home, has no guard and no black hole on the way, and whose first
+    // planet is at least large and rich in minerals.
+    const auto poor_homes = [](const sim::GeneratedGalaxy& g) {
+        const int n = static_cast<int>(g.stars.size());
+        const auto at = [&](int i) -> const sim::GeneratedStar& { return g.stars[static_cast<std::size_t>(i)]; };
+        std::set<int> homes, guarded;
+        for (const auto hp : g.home_planets) {
+            homes.insert(g.planets[static_cast<std::size_t>(hp)].star);
+        }
+        for (const auto& m : g.monster_list) {
+            guarded.insert(m.first);
+        }
+        const auto strong = [&](int b) {
+            for (const auto o : at(b).orbits) {
+                if (o >= 0 && g.planets[static_cast<std::size_t>(o)].kind == 3) {
+                    const auto& p = g.planets[static_cast<std::size_t>(o)];
+                    return p.size >= 3 && p.minerals >= 3;
+                }
+            }
+            return false;
+        };
+        return static_cast<int>(std::ranges::count_if(homes, [&](int h) {
+            for (int b = 0; b < n; ++b) {
+                if (!homes.contains(b) && !guarded.contains(b) && strong(b) && parsecs_between(at(h), at(b)) <= 4 &&
+                    !sim::lane_marked(
+                        n, h, b, 45, [&](int i) { return at(i).x; }, [&](int i) { return at(i).y; },
+                        [&](int i) { return at(i).spectral == sim::StarClass::black_hole; })) {
+                    return false;
+                }
+            }
+            return true;
+        }));
+    };
+    // The galaxy as it was made before, which a campaign's map with a fixed seed still is.
+    const auto made_before = [](std::uint32_t seed, const sim::GalaxyOptions& o, std::uint8_t size, std::uint8_t p) {
+        auto s = settings(seed, size, p);
+        s.difficulty = 4;
+        s.options = o;
+        s.rich_neighbour_any = true;
+        auto g = sim::generate_galaxy(classic_rules(), synthetic_inputs(), s);
+        REQUIRE(g.has_value());
+        return *g;
+    };
+    // A number over the places of the stars and all their planets.
+    const auto add = [](std::uint64_t& sum, const sim::GeneratedGalaxy& g) {
+        const auto put = [&sum](int v) { sum = (sum ^ static_cast<std::uint32_t>(v)) * 1099511628211ULL; };
+        for (const auto& s : g.stars) {
+            put(s.x);
+            put(s.y);
+            put(s.special);
+        }
+        for (const auto& p : g.planets) {
+            for (const int v : {int{p.star}, int{p.kind}, int{p.size}, int{p.minerals}, int{p.gravity}, int{p.farms}}) {
+                put(v);
+            }
+        }
+    };
+    std::uint64_t sum = 14695981039346656037ULL;
+    for (const bool no_orion : {false, true}) {
+        INFO("without the guarded star: " << no_orion);
+        sim::GalaxyOptions both;
+        both.no_orion = no_orion;
+        both.rich_neighbour_planet = both.fix_neighbour_promise = true;
+        int poor_before = 0, homes = 0, same = 0;
+        for (std::uint32_t seed = 1; seed <= 400; ++seed) {
+            const std::uint8_t size = static_cast<std::uint8_t>(seed % 4);
+            const std::uint8_t players = size == 0 ? 3 : 8;
+            const auto old = made_before(seed, both, size, players);
+            const auto now = make(seed, both, size, players);
+            INFO("seed " << seed);
+            CHECK(poor_homes(now) == 0);
+            add(sum, old);
+            poor_before += poor_homes(old);
+            homes += players;
+            if (poor_homes(old) == 0) {  // nothing to mend: the same galaxy
+                CHECK(same_but(old, now, [](sim::GeneratedStar&) {}));
+                ++same;
+            }
+        }
+        WARN("homes without a strong planet they can settle: " << poor_before << " of " << homes << " before, " << same
+                                                               << " of 400 galaxies stay the same");
+        CHECK(poor_before > 0);
+        CHECK(same > 0);
+    }
+    CHECK(sum == 0xb9deb4abc299b961ULL);  // from the program before the repair
+    sim::NewGameSettings campaign;
+    CHECK_FALSE(sim::make_galaxy_settings(campaign, {}, 1).rich_neighbour_any);
+    campaign.drawn_for = std::uint8_t{1};
+    CHECK(sim::make_galaxy_settings(campaign, {}, 1).rich_neighbour_any);
+    // One of the two alone makes the galaxy it always made.
+    for (std::uint32_t seed = 1; seed <= 40; ++seed) {
+        for (const bool rich : {false, true}) {
+            sim::GalaxyOptions one;
+            (rich ? one.rich_neighbour_planet : one.fix_neighbour_promise) = true;
+            CHECK(same_but(made_before(seed, one, 2, 8), make(seed, one, 2, 8), [](sim::GeneratedStar&) {}));
+        }
+    }
+}
+
 TEST_CASE("galaxy options: a star cluster puts the stars on the next smaller map", "[galaxy][options]") {
     const auto rules = classic_rules();
     const auto in = synthetic_inputs();
