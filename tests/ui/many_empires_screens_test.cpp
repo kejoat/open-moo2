@@ -149,7 +149,10 @@ TEST_CASE("many empires: a chosen action and the spies reach the empires of the 
         return ui::Transition::stay();
     });
     std::pair<int, int> spies{-1, -1};
-    screen.set_spy_mode_handler([&](std::uint8_t empire, std::uint8_t mode) { spies = {int{empire}, int{mode}}; });
+    screen.set_spy_mode_handler([&](std::uint8_t empire, std::uint8_t mode) {
+        spies = {int{empire}, int{mode}};
+        return true;
+    });
     screen.handle(press(ui::kRacesButtons[1]));
     screen.handle(key(ui::Key::page_down));
     REQUIRE(screen.state().mode == ui::RacesMode::report);  // it stays chosen

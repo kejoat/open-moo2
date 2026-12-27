@@ -246,7 +246,10 @@ TEST_CASE("wide races: every field moves with its picture", "[ui][races][wide]")
             return ui::Transition::stay();
         });
         std::pair<int, int> spies{-1, -1};
-        screen.set_spy_mode_handler([&](std::uint8_t empire, std::uint8_t mode) { spies = {int{empire}, int{mode}}; });
+        screen.set_spy_mode_handler([&](std::uint8_t empire, std::uint8_t mode) {
+            spies = {int{empire}, int{mode}};
+            return true;
+        });
         screen.set_canvas_width(w);
         const ui::RacesPlaces& p = screen.state().places;
 
@@ -505,7 +508,10 @@ TEST_CASE("tall races: every field moves with its plate", "[ui][races][tall]") {
             return ui::Transition::stay();
         });
         std::pair<int, int> spies{-1, -1};
-        screen.set_spy_mode_handler([&](std::uint8_t empire, std::uint8_t mode) { spies = {int{empire}, int{mode}}; });
+        screen.set_spy_mode_handler([&](std::uint8_t empire, std::uint8_t mode) {
+            spies = {int{empire}, int{mode}};
+            return true;
+        });
         const ui::RacesPlaces& p = screen.state().places;
         std::int32_t end = 44;
         for (std::size_t k = 0; k < 7; ++k) {

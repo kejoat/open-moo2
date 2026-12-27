@@ -60,6 +60,7 @@ std::unique_ptr<ui::RacesScreen> open(sim::RacesView view, Asked& asked) {
     });
     screen->set_spy_mode_handler([&asked](std::uint8_t empire, std::uint8_t mode) {
         asked.all.push_back("task " + std::to_string(empire) + " " + std::to_string(mode));
+        return !asked.refuse;
     });
     screen->set_report_handler([&asked](const sim::RaceRow& row) {
         asked.all.push_back("report " + std::to_string(row.empire));
@@ -175,6 +176,24 @@ TEST_CASE("races screen: 63 spies fit in a row, the rest stays on the pointer (#
     click(*screen, 230, 219);
     CHECK(asked.take() == Words{"send 1 2 5"});
     CHECK(numbers(*screen) == std::array{1, 5, 7, 63, 63, 0});
+}
+
+TEST_CASE("races screen: the spy button shows a task only when the game takes it (#1502)", "[ui][races]") {
+    Asked asked;
+    const auto screen = open(with_spies(), asked);
+    const std::uint8_t before = screen->view().rows[0].spy_mode;
+    REQUIRE(before != 1);
+    asked.refuse = true;
+    screen->handle(mouse(ui::InputEvent::Type::mouse_move, 200, 130));
+    screen->handle(mouse(ui::InputEvent::Type::mouse_down, 200, 130));
+    screen->handle(mouse(ui::InputEvent::Type::mouse_move, 201, 130));  // held: not asked again
+    screen->handle(mouse(ui::InputEvent::Type::mouse_up, 201, 130));
+    CHECK(asked.take() == Words{"task 1 1"});
+    CHECK(screen->view().rows[0].spy_mode == before);
+    asked.refuse = false;
+    click(*screen, 200, 130);
+    CHECK(asked.take() == Words{"task 1 1"});
+    CHECK(screen->view().rows[0].spy_mode == 1);
 }
 
 TEST_CASE("races screen: carried spies go back at every click beside the rows, which does its own work (#935)",

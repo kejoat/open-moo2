@@ -175,8 +175,8 @@ public:
     using Refresh = std::function<std::optional<sim::RacesView>()>;
     void set_refresh(Refresh refresh) { refresh_ = std::move(refresh); }
     // The three spy buttons of a panel and the screen's other mouse fields stay with the original's layout; a click on
-    // a spy mode button of a listed empire goes to this handler (empire, mode 0..2).
-    using SpyModeHandler = std::function<void(std::uint8_t empire, std::uint8_t mode)>;
+    // a spy mode button of a listed empire goes to this handler (empire, mode 0..2); false when the game refuses.
+    using SpyModeHandler = std::function<bool(std::uint8_t empire, std::uint8_t mode)>;
     void set_spy_mode_handler(SpyModeHandler handler) { spy_handler_ = std::move(handler); }
     // Spies put down in another row go there: from, to (empires, the viewer's own number = at home) and how many; false
     // when the game refuses. No handler: the icons only show how many there are.
@@ -198,6 +198,8 @@ private:
     void put_spies_back();
     void press_button(std::size_t b);  // of kRacesButtons
     bool mode_held_ = false;           // the left button went down on a spy mode button
+    // Empire and mode the game refused while the button is held: not asked again at every move of the pointer.
+    std::optional<std::pair<std::uint8_t, std::uint8_t>> refused_mode_{};
     sim::RacesView view_;
     std::shared_ptr<const RacesArt> art_;
     RacesState state_{};

@@ -3557,10 +3557,11 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
                             sim::Command{.player = session.viewer, .order = sim::ToggleIgnore{.other = row.empire}});
         return ui::Transition::stay();
     });
-    screen->set_spy_mode_handler([&session](std::uint8_t empire, std::uint8_t mode) {
+    screen->set_spy_mode_handler([&session](std::uint8_t empire, std::uint8_t mode) -> bool {
         OPENMOO2_LOG_DEBUG("app", "races screen: spies against empire {} set to mode {}", empire, mode);
-        (void)issue_command(
-            session, sim::Command{.player = session.viewer, .order = sim::SetSpyMode{.other = empire, .mode = mode}});
+        return issue_command(session, sim::Command{.player = session.viewer,
+                                                   .order = sim::SetSpyMode{.other = empire, .mode = mode}})
+            .ok();
     });
     screen->set_spy_points(rule_option_on(session, "fix.ui.spy_points"));
     // Spies carried from row to row: one order for each time they are put down.
