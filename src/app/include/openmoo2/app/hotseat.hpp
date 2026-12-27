@@ -48,7 +48,8 @@ struct SeatMemory {
     // While the turn runs: whom its open window speaks to, -1 = nobody alone (what everybody may see, a call to the
     // computer, the main menu); none = no such window, `at_computer` counts.
     std::optional<int> window_for{};
-    std::string notice{};  // for whoever comes next (a failed automatic save)
+    // For whoever comes next (a failed automatic save), in their order; a save keeps them (WaitingWindows::notices).
+    std::vector<std::string> notices{};
     // Remake: the humans who lived when the turn began, and those of them it cost their empire, still to be told
     // (#569); a save keeps the second list (WaitingWindows::fallen).
     std::vector<std::uint16_t> before_turn{};
@@ -97,8 +98,9 @@ void note_humans(Session& session);
 // Marks the turn of the human at the computer as over; true when every human is done.
 [[nodiscard]] bool finish_seat(Session& session);
 
-// Remake: the human `empire` has to come to the computer while the turn runs; null with a log line when the pictures
-// are missing. An `empire` of -1 gives the console alone, which stands behind what everybody may see.
+// Remake: the human `empire` has to come to the computer while the turn runs. An `empire` of -1 gives the console
+// alone, which stands behind what everybody may see. Never null: without its pictures the screen is black, because
+// what it hides must not be seen by the one before.
 [[nodiscard]] std::unique_ptr<ui::Screen> hand_over_screen(
     Session& session, int empire, std::string_view english = "A battle needs your decision.",
     std::string_view german = "Eine Schlacht braucht deine Entscheidung.",
@@ -120,8 +122,8 @@ void begin_seats(save::SaveFile& next);
 // the human of the game (the current player). Without a hot seat only his group counts.
 void restore_seat_logs(Session& session);
 
-// A notice the turn's end left for the human at the computer goes to the one who sits down next.
-void keep_notice(Session& session);
+// What the program has to say about the turn's end waits for the human who sits down next.
+void keep_notices(Session& session, std::vector<std::string> notices);
 
 // The talk with another human at the same computer (docs/re/hotseat.md "Talks of two humans"): the scene names him in
 // its header, and every order first goes to his side of the table, where he answers. Nothing happens with a computer

@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_reports.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/new_game_data.hpp"
@@ -293,15 +294,47 @@ bool tell_data_stop(Session& session, DataStop what, std::string_view error) {
     return true;
 }
 
-void tell_turn_failed(Session& session, std::string_view error, bool ran) {
-    if (!ran && tell_data_stop(session, DataStop::turn, error)) {
+void tell_turn_failed(Session& session, std::string_view error) {
+    if (tell_data_stop(session, DataStop::turn, error)) {
         return;
     }
-    const bool german = session.language == Language::german;
     const std::string_view what =
-        ran ? (german ? "Nach dem Spielzug ging etwas schief" : "Something failed after the turn")
-            : (german ? "Der Spielzug ist nicht gelaufen" : "The turn did not run");
+        session.language == Language::german ? "Der Spielzug ist nicht gelaufen" : "The turn did not run";
     session.data_notice = render::utf8_to_font_text(std::format("{}: {}", what, error));
+}
+
+void tell_after_turn(Session& session, std::string_view error) {
+    const std::string_view what = session.language == Language::german ? "Nach dem Spielzug ging etwas schief"
+                                                                       : "Something failed after the turn";
+    std::string text = render::utf8_to_font_text(std::format("{}: {}", what, error));
+    if (session.game_end) {
+        session.data_notice = std::move(text);  // no window of the turn comes any more
+    } else if (hotseat_game(session)) {
+        keep_notices(session, {std::move(text)});
+    } else {
+        session.pending_reports.insert(session.pending_reports.begin(), std::move(text));
+    }
+}
+
+void tell_lost_window(Session& session, std::string_view what, std::string_view error) {
+    OPENMOO2_LOG_WARN("app", "{} not shown: {}", what, error);
+    if (!stops_the_game(session, error)) {
+        return;
+    }
+    const std::string file = data_file_of(error);
+    session.data_missing = file;  // the next try looks for it
+    if (!session.lost_told.insert(file).second) {
+        return;
+    }
+    session.pending_reports.push_back(render::utf8_to_font_text(
+        session.language == Language::german
+            ? std::format("Ein Fenster dieses Spielzugs lässt sich nicht zeigen: Die Datei {} der Spieldaten ist nicht "
+                          "lesbar. Das Spiel geht weiter.",
+                          file)
+            : std::format(
+                  "A window of this turn cannot be shown: the file {} of the game data cannot be read. The game "
+                  "goes on.",
+                  file)));
 }
 
 bool hold_question(Session& session, std::string_view error) {

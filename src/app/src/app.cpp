@@ -1595,7 +1595,22 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             // A window after the last turn could not be shown for want of a file (#541): it comes first.
             session.windows_held = false;
             session.data_notice.clear();
+            session.idle_colony_shown.reset();  // an answer that was not carried out is asked for again
             look_for_missing_file(session);
+            if (const auto now = session_galaxy_view(session); now && now->stardate_x10 != self->view().stardate_x10) {
+                // This is still the map of the turn before, because the new one could not be shown.
+                auto fresh = build_galaxy_map(session, name);
+                auto* galaxy = fresh ? dynamic_cast<ui::GalaxyMapScreen*>(fresh->get()) : nullptr;
+                if (galaxy == nullptr) {
+                    (void)hold_question(session, fresh ? std::string{} : fresh.error());
+                    session.windows_held = true;
+                    return ui::Transition::stay();
+                }
+                arm_turn_windows(session, *galaxy);
+                arm_campaign_end(session, *galaxy);
+                session.window_rests = session.turn_rests = true;  // as after the turn itself (#1504)
+                return ui::Transition::replace(std::move(*fresh));
+            }
             arm_turn_windows(session, *self);
             return ui::Transition::stay();
         }
@@ -2387,6 +2402,9 @@ ui::Transition turn_prompt(Session& session, ui::GalaxyMapScreen& map) {
     if (windows_stop(session)) {
         return ui::Transition::stay();
     }
+    if (waiting_windows(session)) {
+        return show(ui::Transition::stay());  // a window that could not be shown has left a word about it
+    }
     OPENMOO2_LOG_DEBUG("app", "turn_prompt: no window left, the turn box");
     const bool ships_leave = !session.new_ships_unread.leaving.empty();
     finish_turn_windows(session);
@@ -2911,7 +2929,7 @@ ui::Transition new_colony_screen(Session& session, std::uint16_t colony, const s
     OPENMOO2_LOG_DEBUG("app", "new_colony_screen: colony {}", colony);
     auto screen = open_colony_screen(session, colony);
     if (!screen) {
-        OPENMOO2_LOG_WARN("app", "landing: {}", screen.error());
+        tell_lost_window(session, "screen of a new colony", screen.error());
         return ui::Transition::pop();
     }
     if (auto* colony_screen = dynamic_cast<ui::ColonyScreen*>(screen->get())) {
@@ -2960,12 +2978,6 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
     const std::uint8_t star = p.star;
     const save::Colony& c = session.save->colonies[colony];
     const std::uint8_t climate = c.raw[kColonyClimateOffset];
-    auto art = ui::load_landing_art(*session.assets, climate, p.scenery);
-    auto e = session.assets->e_strings();
-    if (!art || !e) {
-        OPENMOO2_LOG_WARN("app", "landing: {}", !art ? art.error() : e.error());
-        return new_colony_screen(session, colony, planet_display_name(session, star, planet));
-    }
     const std::string planet_name = planet_display_name(session, star, planet);
     ui::LandingFacts facts{.planet_name = planet_name,
                            .race = shown_race(session, *session.save, c.owner),
@@ -2985,7 +2997,6 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
             }
         }
     }
-    ui::LandingTexts texts = ui::landing_texts(**e, facts);
     // The original asks for a name only when the new colony is the star's only colonised body.
     int colonised = 0;
     for (const std::uint16_t number : session.save->stars[star].orbit) {
@@ -3020,13 +3031,26 @@ ui::Transition landing_scene(Session& session, std::uint16_t planet, bool back_t
         auto box = std::make_unique<ui::HomeStarPromptScreen>(*prompt_art, session.save->stars[star].name,
                                                               std::move(accept), ui::kLandingPromptPlace);
         box->set_original_field(session.program_is_classic());
+        if (session.program_is_remake()) {
+            box->set_name_kept(to_colony);  // the same as the scene does when the prompt over it closes
+        }
         return ui::Transition::push(std::move(box));
     };
-    if (!session.options.animations) {
-        ui::Transition next = done();  // over the map: nothing to replace
+    auto art = ui::load_landing_art(*session.assets, climate, p.scenery);
+    auto e = session.assets->e_strings();
+    if (session.options.animations && (!art || !e) && !back_to_map) {
+        tell_lost_window(session, "landing scene", !art ? art.error() : e.error());
+    }
+    if (!session.options.animations || !art || !e) {
+        // Over the map, which has nothing to replace and must not close.
+        ui::Transition next = done();
+        if (next.kind == ui::Transition::Kind::pop) {
+            return ui::Transition::stay();
+        }
         return next.kind == ui::Transition::Kind::replace ? ui::Transition::push(std::move(next.next))
                                                           : std::move(next);
     }
+    ui::LandingTexts texts = ui::landing_texts(**e, facts);
     auto sound = [&session](audio::Effect effect) { session.pending_effects.push_back({.effect = effect}); };
     OPENMOO2_LOG_INFO("app", "landing scene: colony {} on planet {} (climate {}, scenery {}), name prompt {}", colony,
                       planet, climate, p.scenery, colonised == 1 ? "yes" : "no");
@@ -3275,6 +3299,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     }
     session.open_window.reset();
     session.loaded_windows.clear();
+    session.lost_told.clear();
     session.new_ships_unread = {};
     session.undo.end_chain(UndoEnd::turn);  // nothing of this turn comes back, not even a half done one
     auto state = std::move(prepared->state);
@@ -3399,17 +3424,21 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     if (!seats) {  // several humans at one computer: every one's when he sits down (hotseat.cpp)
         collect_turn_reports(session, *state, sim::empires_ended(*state));
     }
-    if (!auto_save_error.empty()) {  // shown like the other reports of the turn, never lost silently
+    std::vector<std::string> notices;  // shown like the other reports of the turn, never lost silently
+    if (!auto_save_error.empty()) {
         OPENMOO2_LOG_WARN("app", "a report box about the failed auto-save is queued: {}", auto_save_error);
-        session.pending_reports.push_back(render::utf8_to_font_text(auto_not_saved_text(session)));
+        notices.push_back(render::utf8_to_font_text(auto_not_saved_text(session)));
     }
     if (tell_turn_save) {
-        session.pending_reports.push_back(render::utf8_to_font_text(turn_not_saved_text(session)));
+        notices.push_back(render::utf8_to_font_text(turn_not_saved_text(session)));
     }
     auto next = std::make_shared<save::SaveFile>(*session.save);
     if (auto err = save::apply_turn_state(*next, *state, session.save_name)) {
         session.game_end.reset();
         session.end_scores.clear();
+        session.pending_reports.clear();  // of a turn that has not happened
+        session.pending_news.clear();
+        session.pending_invaders.reset();
         return err->message;
     }
     decided = store_turn_messages(session, *next, *state) || decided;
@@ -3417,7 +3446,10 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         // Hot seat: the next round of seats begins.
         begin_seats(*next);
         keep_empire_ends(session, *next, *state);
-        keep_notice(session);
+        session.pending_reports.clear();
+        keep_notices(session, std::move(notices));
+    } else {
+        std::ranges::move(notices, std::back_inserter(session.pending_reports));
     }
     if (!end.over) {
         tell_mind_control(session, *state);

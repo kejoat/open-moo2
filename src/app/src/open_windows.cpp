@@ -19,7 +19,7 @@ namespace {
 
 constexpr int kMostKind = 255, kMostLine = 255;
 constexpr int kMostPlanet = 0xFFFE;          // the word behind it means "none"
-constexpr std::size_t kMostEntries = 100;    // far more than a turn has
+constexpr std::size_t kMostNews = 100;       // far more than a turn has
 constexpr std::size_t kLongestText = 1900;   // as written; two of them fit a line of the save (4,096 bytes)
 constexpr std::string_view kEscaped = "%|";  // besides everything that is not printable ASCII
 
@@ -97,18 +97,19 @@ bool parse_line(std::string_view line, WaitingWindows& out) {
         const auto kind = number(take(line, ' '), kMostKind);
         auto intro = unescape(take(line, '|'));
         auto text = unescape(line);
-        if (!kind || !intro || !text || out.news.size() >= kMostEntries) {
+        if (!kind || !intro || !text || out.news.size() >= kMostNews) {
             return false;
         }
         out.news.push_back({.kind = *kind, .intro = std::move(*intro), .text = std::move(*text)});
         return true;
     }
-    if (word == "report") {
+    if (word == "report" || word == "notice") {
+        // As many as there are: a campaign can tell hundreds in one turn, and the section has its own largest size.
         auto text = unescape(line);
-        if (!text || out.reports.size() >= kMostEntries) {
+        if (!text) {
             return false;
         }
-        out.reports.push_back(std::move(*text));
+        (word == "report" ? out.reports : out.notices).push_back(std::move(*text));
         return true;
     }
     if (word == "landing") {
@@ -187,6 +188,9 @@ void format_block(const WaitingWindows& w, std::vector<std::string>& lines) {
     for (const sim::EmpireEnd& end : w.ended) {
         lines.push_back(end.master < 0 ? std::format("ended {} -", end.empire)
                                        : std::format("ended {} {}", end.empire, end.master));
+    }
+    for (const std::string& notice : w.notices) {
+        lines.push_back(std::format("notice {}", escape(notice)));
     }
 }
 
@@ -272,6 +276,8 @@ std::vector<std::string> waiting_window_lines(const Session& session) {
     if (session.seats) {
         const std::vector<std::uint16_t>& fallen = session.seats->fallen;
         own->fallen.insert(own->fallen.end(), fallen.begin(), fallen.end());
+        const std::vector<std::string>& notices = session.seats->notices;
+        own->notices.insert(own->notices.end(), notices.begin(), notices.end());
     }
     return format_waiting_windows(all);
 }

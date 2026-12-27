@@ -41,6 +41,7 @@ TEST_CASE("another game: nothing of the last one stays in the program", "[app][s
         s.loaded_windows.emplace_back();
         s.data_notice = "a file is missing";
         s.data_missing = "A.LBX";
+        s.lost_told = {"A.LBX"};
         s.rules_notice = {"rules", "Regeln"};
         s.windows_held = true;
         s.council_winner = 1;
@@ -86,6 +87,7 @@ TEST_CASE("another game: nothing of the last one stays in the program", "[app][s
         CHECK(s.loaded_windows.empty());
         CHECK(s.data_notice.empty());
         CHECK(s.data_missing.empty());
+        CHECK(s.lost_told.empty());
         CHECK(s.rules_notice[0].empty());
         CHECK(s.rules_notice[1].empty());
         CHECK_FALSE(s.windows_held);
