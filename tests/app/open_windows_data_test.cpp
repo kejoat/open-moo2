@@ -32,6 +32,8 @@
 #include "openmoo2/sim/turn.hpp"
 #include "openmoo2/sim/turn_windows.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
+#include "openmoo2/ui/landing_screen.hpp"
+#include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "save_differences.hpp"
 
@@ -88,6 +90,25 @@ std::unique_ptr<Game> open(const fs::path& file, const std::string& data,
     REQUIRE(map);
     g->stack.push(std::move(*map));
     return g;
+}
+
+// A planet with a colony of the viewer that is the only colonised body of its star.
+std::optional<std::uint16_t> lonely_colony(const app::Session& s) {
+    for (const save::Star& star : s.save->stars) {
+        int bodies = 0;
+        std::optional<std::uint16_t> own;
+        for (const std::uint16_t p : star.orbit) {
+            if (p < s.save->planets.size() && s.save->planets[p].colony < s.save->colonies.size()) {
+                ++bodies;
+                const save::Colony& c = s.save->colonies[s.save->planets[p].colony];
+                own = c.owner == s.viewer ? std::optional{p} : std::nullopt;
+            }
+        }
+        if (bodies == 1 && own) {
+            return own;
+        }
+    }
+    return std::nullopt;
 }
 
 // The first empire that is still in the game besides the viewer.
@@ -351,31 +372,13 @@ TEST_CASE("open windows: the landing of a new colony comes back until its star h
     auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
     REQUIRE(loaded);
     const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
-    // A planet with a colony of the viewer that is the only colonised body of its star.
-    const auto lonely = [](const app::Session& s) -> std::optional<std::uint16_t> {
-        for (const save::Star& star : s.save->stars) {
-            int bodies = 0;
-            std::optional<std::uint16_t> own;
-            for (const std::uint16_t p : star.orbit) {
-                if (p < s.save->planets.size() && s.save->planets[p].colony < s.save->colonies.size()) {
-                    ++bodies;
-                    const save::Colony& c = s.save->colonies[s.save->planets[p].colony];
-                    own = c.owner == s.viewer ? std::optional{p} : std::nullopt;
-                }
-            }
-            if (bodies == 1 && own) {
-                return own;
-            }
-        }
-        return std::nullopt;
-    };
     int games = 0;
     for (const fs::path& path : case_saves(file)) {
         INFO(path.filename().string());
         const fs::path folder = test::unique_root("openmoo2-open-landing");
         fs::create_directories(folder);
         auto g = open(path, data, rules, folder);
-        const auto planet = app::hotseat_game(g->session) ? std::nullopt : lonely(g->session);
+        const auto planet = app::hotseat_game(g->session) ? std::nullopt : lonely_colony(g->session);
         if (!planet || g->session.save->header.stardate_x10 == 35000) {
             fs::remove_all(folder);
             continue;
@@ -417,6 +420,68 @@ TEST_CASE("open windows: the landing of a new colony comes back until its star h
         fs::remove_all(folder);
     }
     CHECK(games > 0);
+}
+
+TEST_CASE("open windows: the landing names the colony as the player has just called its star (#1444)",
+          "[app][reports][open-windows][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    const std::string file = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    if (data.empty() || file.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_BATTLE_SAVE_CASES is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    int games = 0;
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        for (const fs::path& path : case_saves(file)) {
+            INFO(path.filename().string() << ", mode " << static_cast<int>(mode));
+            const fs::path folder = test::unique_root("openmoo2-landing-name");
+            fs::create_directories(folder);
+            auto g = open(path, data, rules, folder);
+            const auto planet = app::hotseat_game(g->session) ? std::nullopt : lonely_colony(g->session);
+            if (!planet || g->session.save->header.stardate_x10 == 35000) {
+                fs::remove_all(folder);
+                continue;
+            }
+            g->session.game_mode = g->session.program_mode.emplace(mode);
+            g->session.pending_landing = planet;
+            auto map = app::build_galaxy_map(g->session, "landing");
+            REQUIRE(map);
+            app::arm_research_prompt(g->session, **map);
+            g->stack.request(ui::Transition::restart(std::move(*map)));
+            REQUIRE(next_window(*g));
+            REQUIRE(g->shown() == "landing");
+            const std::uint8_t star = g->session.save->planets[*planet].star;
+            const std::string before = g->session.save->stars[star].name;
+            g->give("click 320 300");
+            g->run(3);
+            const auto* scene = dynamic_cast<const ui::LandingScreen*>(g->stack.top());
+            REQUIRE(scene != nullptr);
+            REQUIRE(scene->overlay() != nullptr);  // the prompt
+            for (std::size_t n = 0; n < before.size(); ++n) {
+                g->give("key backspace");
+            }
+            for (const char* letter : {"q", "u", "i", "x"}) {
+                g->give(std::string{"key "} + letter);
+            }
+            g->give("key enter");
+            const std::string now = g->session.save->stars[star].name;
+            REQUIRE(now != before);
+            const ui::NoticeBoxScreen* box = nullptr;
+            for (int n = 0; n < 200 && box == nullptr; ++n) {
+                g->run(1);
+                box = dynamic_cast<const ui::NoticeBoxScreen*>(g->stack.top());
+            }
+            REQUIRE(box != nullptr);
+            CHECK(box->text().find(now + " ") != std::string::npos);
+            CHECK(box->text().find(before) == std::string::npos);
+            ++games;
+            fs::remove_all(folder);
+            break;  // one game of each mode
+        }
+    }
+    CHECK(games == 2);
 }
 
 TEST_CASE("open windows: a window open while the program is closed comes back (#554)",
