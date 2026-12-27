@@ -19,6 +19,8 @@
 
 #include "mod_games.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/remake_save.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/sim/economy.hpp"
@@ -377,7 +379,10 @@ TEST_CASE("mods: another size of the galaxy makes a game that can be opened agai
                                   {size(3, kScale, 25), 3, {}},
                                   {size(3, kStars, 40), 3, {"opt.galaxy.shape_21_9"}},
                                   {size(3, kStars, 45), 3, {"opt.galaxy.half_more_stars", "opt.galaxy.shape_32_9"}},
-                                  {size(1, kWidth, 900), 1, {}}};
+                                  {size(1, kWidth, 900), 1, {}},
+                                  {size(3, kStars, 60), 3, {"opt.galaxy.triple_stars", "opt.galaxy.shape_16_9"}},
+                                  {size(3, kStars, 55), 3, {"opt.galaxy.triple_stars", "opt.galaxy.shape_16_9"}}};
+    int higher = 0;
     for (const Game& g : games) {
         INFO("place " << g.change.place << " value " << g.change.value);
         const Tables tables = with_changes({g.change});
@@ -388,7 +393,40 @@ TEST_CASE("mods: another size of the galaxy makes a game that can be opened agai
         INFO(why);
         REQUIRE(game.has_value());
         CHECK(save::to_game_state(*game, "size").has_value());
+        // Saved and opened again. A galaxy above the earlier limits says so in a section of its own (#1683).
+        const auto block = save::read_galaxy_block(*game, "size");
+        REQUIRE(block.has_value());
+        INFO(block->galaxy_width << " x " << block->galaxy_height << " at " << block->whole_galaxy_scale);
+        auto kept = save::from_original_save(*game, std::nullopt, save::kOriginNewGame, "", "size");
+        REQUIRE(kept.has_value());
+        CHECK(kept->map_size.has_value() == (block->galaxy_height > 2160));
+        higher += kept->map_size.has_value() ? 1 : 0;
+        const auto bytes = save::serialize_remake_save(*kept, "size");
+        REQUIRE(bytes.has_value());
+        const auto read = save::parse_remake_save(*bytes, "size");
+        REQUIRE(read.has_value());
+        CHECK(*read == *kept);
+        const auto again = save::to_game_save(*read, "size");
+        REQUIRE(again.has_value());
+        CHECK(*save::serialize_save(*again, "size") == *save::serialize_save(*game, "size"));
+        if (!kept->map_size) {
+            continue;
+        }
+        // A program that does not know the section calls it one of a newer program, and a wrong number is refused.
+        auto other = *bytes;
+        const std::string tag = "SIZE";
+        const auto at = std::search(other.begin(), other.end(), tag.begin(), tag.end());
+        REQUIRE(at != other.end());
+        *(at + 3) = 'X';
+        const auto unknown = save::parse_remake_save(other, "size", save::RemakeReadOptions{.check_integrity = false});
+        REQUIRE_FALSE(unknown.has_value());
+        CHECK(unknown.error().code == save::RemakeErrorCode::unknown_section);
+        ++kept->map_size->height;
+        const auto wrong = save::to_game_save(*kept, "size");
+        REQUIRE_FALSE(wrong.has_value());
+        CHECK(wrong.error().message.find("section SIZE says") != std::string::npos);
     }
+    CHECK(higher == 2);
     // What no save could hold is told to the author at once.
     CHECK(with_changes({size(3, kWidth, 1519)}) == nullptr);
     CHECK(with_changes({size(3, kHeight, 1201)}) == nullptr);
