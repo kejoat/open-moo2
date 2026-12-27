@@ -43,64 +43,10 @@
 			],
 			"recommend": "a",
 			"why": "You wanted wide galaxies to feel the same and only be larger. Without a council one whole way to win is missing."
-		},
-		{
-			"id": "Q115",
-			"when": "now",
-			"issue": 1420,
-			"title": "Playing with keys: how does the game show where you are?",
-			"asked": "2026-12-27",
-			"about": "With the keyboard a mark shows the place that Enter would press. Today it is a plain yellow frame, which looks out of place. The game has its own ways to say \"this one\": the word on a button lights up, a pointed line gets brighter, and a planet under the pointer gets four small corners that fade towards their ends. All three choices are made from these, in the colour of the window: green in research, orange in the save list. Only the Remake has the mark, and it is seen only after the first such key.",
-			"pictures": [
-				{ "title": "Close up", "note": "Three times as large: a head of the research list, a race, a saved game, a switch of a new game.", "images": [
-					{ "file": "q115-1.webp", "label": "A: light only", "alt": "four marked places, A: light only", "width": 1440, "height": 660 },
-					{ "file": "q115-2.webp", "label": "B: light and corners", "alt": "four marked places, B: light and corners", "width": 1440, "height": 660 },
-					{ "file": "q115-3.webp", "label": "C: glow", "alt": "four marked places, C: glow", "width": 1440, "height": 660 }
-				] },
-				{ "title": "Research", "note": "The head CHEMISTRY is marked.", "images": [
-					{ "file": "q115-4.webp", "label": "Now: frame", "alt": "research list, Now: frame", "width": 640, "height": 480 },
-					{ "file": "q115-5.webp", "label": "A: light only", "alt": "research list, A: light only", "width": 640, "height": 480 },
-					{ "file": "q115-6.webp", "label": "B: light and corners", "alt": "research list, B: light and corners", "width": 640, "height": 480 },
-					{ "file": "q115-7.webp", "label": "C: glow", "alt": "research list, C: glow", "width": 640, "height": 480 }
-				] },
-				{ "title": "Choice of the race", "note": "The second race is marked (the first one in the picture of today).", "images": [
-					{ "file": "q115-8.webp", "label": "Now: frame", "alt": "race choice, Now: frame", "width": 640, "height": 480 },
-					{ "file": "q115-9.webp", "label": "A: light only", "alt": "race choice, A: light only", "width": 640, "height": 480 },
-					{ "file": "q115-10.webp", "label": "B: light and corners", "alt": "race choice, B: light and corners", "width": 640, "height": 480 },
-					{ "file": "q115-11.webp", "label": "C: glow", "alt": "race choice, C: glow", "width": 640, "height": 480 }
-				] },
-				{ "title": "List of saved games", "note": "The third line is marked.", "images": [
-					{ "file": "q115-12.webp", "label": "Now: frame", "alt": "save list, Now: frame", "width": 640, "height": 480 },
-					{ "file": "q115-13.webp", "label": "A: light only", "alt": "save list, A: light only", "width": 640, "height": 480 },
-					{ "file": "q115-14.webp", "label": "B: light and corners", "alt": "save list, B: light and corners", "width": 640, "height": 480 },
-					{ "file": "q115-15.webp", "label": "C: glow", "alt": "save list, C: glow", "width": 640, "height": 480 }
-				] },
-				{ "title": "Research, wide window", "note": "The same place at 1720 x 720.", "images": [
-					{ "file": "q115-16.webp", "label": "A: light only", "alt": "research list in a wide window, A: light only", "width": 1720, "height": 720 },
-					{ "file": "q115-17.webp", "label": "B: light and corners", "alt": "research list in a wide window, B: light and corners", "width": 1720, "height": 720 },
-					{ "file": "q115-18.webp", "label": "C: glow", "alt": "research list in a wide window, C: glow", "width": 1720, "height": 720 }
-				] },
-				{ "title": "Choice of the race, wide window", "note": "The same place at 1720 x 720.", "images": [
-					{ "file": "q115-19.webp", "label": "A: light only", "alt": "race choice in a wide window, A: light only", "width": 1720, "height": 720 },
-					{ "file": "q115-20.webp", "label": "B: light and corners", "alt": "race choice in a wide window, B: light and corners", "width": 1720, "height": 720 },
-					{ "file": "q115-21.webp", "label": "C: glow", "alt": "race choice in a wide window, C: glow", "width": 1720, "height": 720 }
-				] },
-				{ "title": "List of saved games, wide window", "note": "The same place at 1720 x 720.", "images": [
-					{ "file": "q115-22.webp", "label": "A: light only", "alt": "save list in a wide window, A: light only", "width": 1720, "height": 720 },
-					{ "file": "q115-23.webp", "label": "B: light and corners", "alt": "save list in a wide window, B: light and corners", "width": 1720, "height": 720 },
-					{ "file": "q115-24.webp", "label": "C: glow", "alt": "save list in a wide window, C: glow", "width": 1720, "height": 720 }
-				] }
-			],
-			"options": [
-				{ "key": "a", "name": "Light only", "means": "No extra drawing: the place lights up as if the pointer were on it. Where the game has no such light, the letters and the ground get brighter. The calmest look, but the hardest to find: from a couch, or when colours look alike, one bright button among others is easily missed (see the race choice)." },
-				{ "key": "b", "name": "Light and corners", "means": "The same light, a little weaker, and four small corners round the place, as the game draws them round a planet. They have a shape of their own, so the place is found without telling colours apart." },
-				{ "key": "c", "name": "Glow", "means": "A soft shine round the place. Seen best from far away, but it is still a closed ring, so nearest to the frame of today, and it covers a little of what stands beside it." }
-			],
-			"recommend": "b",
-			"why": "The corners are the game's own sign for \"this one\", they can be found by their shape and not only by their colour, and they leave what they mark open."
 		}
 	],
 	"solved": [
+		{ "id": "S159", "issue": 1420, "date": "2026-12-27", "title": "Playing with keys: the marked place lights up", "decision": "Only light shows where you are: the marked place lights up in the colour of its window, no frame, no corners, no glow. In a list the whole row lights up, up to its left and right edge.", "effect": "Remake only, seen after the first such key. The row of the save list and every other list lights over its full width. The form with corners that was built first goes." },
 		{ "id": "S158", "issue": 158, "date": "2026-12-27", "title": "Licence of our example mods", "decision": "The licence of the project (AGPL), like the rest of the sources.", "effect": "Whoever builds a mod out of one of our examples passes it on under the AGPL. A mod of one's own can have any licence its author likes." },
 		{ "id": "S157", "issue": 289, "date": "2026-12-26", "title": "Campaign story: the wording of one sentence", "decision": "Wording B, the clearer one.", "effect": "The sentence and the lines beside it are changed in both languages. What it says is a secret of the story." },
 		{ "id": "S156", "issue": 1177, "date": "2026-12-26", "title": "Two faults in the picture library: told to its makers", "decision": "Yes, both reports go out under the owner's GitHub account.", "effect": "The makers of the library know about both weak places. Our own program is safe already; a repair there lets us drop our own way around them later." },
