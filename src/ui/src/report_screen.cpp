@@ -652,6 +652,21 @@ void add_technology_buttons(const ReportArt& art, const ReportState& state, std:
     }
 }
 
+bool technology_button_at(const ReportArt& art, const ReportState& state, render::Point at) {
+    for (std::size_t t = 0; t < kReportTabs; ++t) {
+        if (held_button(art.tabs[t][0], {kTabX[t], kTabY + state.places.down}).field.contains(at)) {
+            return true;
+        }
+    }
+    const render::Point arrows{at.x - state.places.list, at.y};
+    const int page = state.page[state.tab];
+    if (kArrowUp.contains(arrows)) {
+        return page > 1;
+    }
+    return kArrowDown.contains({arrows.x, arrows.y - state.places.down}) &&
+           page < state.places.shown_page(page_report_groups(counts_of(art.lists[state.tab]), state.places.down).pages);
+}
+
 bool click_technology_lists(const ReportArt& art, ReportState& state, render::Point at) {
     const render::Point arrows{at.x - state.places.list, at.y};
     const bool down = kArrowDown.contains({arrows.x, arrows.y - state.places.down});
@@ -822,6 +837,16 @@ std::vector<HeldButton> ReportScreen::held_buttons() const {
         {.field = {at.x, at.y, kReturnField.w, kReturnField.h}, .picture = art_->return_pressed.get(), .at = at});
     add_technology_buttons(*art_, state_, out);
     return out;
+}
+
+// The sounds of the original's fields (docs/re/game-audio.md "The fields of the main screens and their sounds", #1422):
+// RETURN, the tabs and the arrows are buttons; the lines of the list are silent.
+ClickSound ReportScreen::click_sound(render::Point at) const {
+    const bool on_relations =
+        !art_->relations.empty() &&  // the Remake's own arrows beside the allies and enemies
+        std::ranges::any_of(relation_arrows(state_.places.down), [at](render::Rect r) { return r.contains(at); });
+    const bool back = kReturnField.contains({at.x - state_.places.extra, at.y - state_.places.down});
+    return back || on_relations || technology_button_at(*art_, state_, at) ? ClickSound::button : ClickSound::none;
 }
 
 // Escape and the return field close; the pointer chooses entries, clicks turn pages and tabs.

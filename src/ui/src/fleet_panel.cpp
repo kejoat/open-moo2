@@ -784,6 +784,19 @@ std::vector<HeldButton> FleetPanel::held_buttons() const {
     return out;
 }
 
+// The sounds of the original's fields (docs/re/game-audio.md "The fields of the main screens and their sounds", #1422):
+// ALL, the wide buttons and the arrows are buttons, the ships fields; the title and the rest of the box are silent.
+ClickSound FleetPanel::click_sound(render::Point at) const {
+    for (const HeldButton& b : held_buttons()) {
+        if (!b.own && b.field.contains(at)) {
+            return ClickSound::button;
+        }
+    }
+    const auto strip = footer_for(std::nullopt);
+    const bool field = cell_at(at) || (strip && strip->first.open && strip->second.contains(at));
+    return field ? ClickSound::field : ClickSound::none;
+}
+
 // Escape and CLOSE close; else the strip, keys and wheel, the scroll bar, map moves, cells, buttons and stars.
 Transition FleetPanel::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {

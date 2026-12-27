@@ -899,6 +899,17 @@ std::vector<HeldButton> ColonyScreen::held_buttons() const {
     return out;
 }
 
+// The sounds of the original's fields (docs/re/game-audio.md "The fields of the main screens and their sounds", #1422):
+// RETURN, LEADERS, CHANGE and BUY are buttons, the switch of the auto build a field; everything else is silent.
+ClickSound ColonyScreen::click_sound(render::Point at) const {
+    for (const HeldButton& b : held_buttons()) {
+        if (b.field.contains(at)) {
+            return ClickSound::button;
+        }
+    }
+    return moved(kAutobuildField, places_.right_x()).contains(at) ? ClickSound::field : ClickSound::none;
+}
+
 HeldButton ColonyScreen::change_button() const {
     return art_ ? held_button(art_->change_button.pressed, art_->change_button.at) : HeldButton{};
 }

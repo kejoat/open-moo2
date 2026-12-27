@@ -1584,6 +1584,11 @@ PopupHover popup_hover_at(const StarSystemPopupArt& art, render::Point origin, r
     return hover;
 }
 
+bool popup_planet_has_field(const StarSystemPopupArt& art, const PopupHover& on) noexcept {
+    constexpr std::uint8_t kBelt = 1;
+    return on.planet && *on.planet < art.planets.size() && art.planets[*on.planet].kind != kBelt;
+}
+
 std::optional<std::size_t> popup_belt_by_corner(const StarSystemPopupArt& art, render::Point corner,
                                                 render::Point pointer) noexcept {
     constexpr std::uint8_t kBelt = 1;
@@ -1639,6 +1644,21 @@ std::vector<HeldButton> StarSystemPopup::held_buttons() const {
     }
     out.push_back({.field = shown()});
     return out;
+}
+
+// The sounds of the original's fields (docs/re/game-audio.md "The fields of the main screens and their sounds", #1422):
+// CLOSE is a button, planets and fleets are fields; belts, gates, the title and the rest of the box are silent.
+ClickSound StarSystemPopup::click_sound(render::Point at) const {
+    const render::Rect close{origin_.x + kPopupCloseButton.x, origin_.y + kPopupCloseButton.y, kPopupCloseButton.w,
+                             kPopupCloseButton.h};
+    if (close.contains(at)) {
+        return ClickSound::button;
+    }
+    if (footer_.open && footer_.rect.contains(at)) {
+        return ClickSound::field;
+    }
+    const PopupHover on = popup_hover_at(*art_, origin_, at, {});
+    return on.ship || popup_planet_has_field(*art_, on) ? ClickSound::field : ClickSound::none;
 }
 
 render::Rect StarSystemPopup::title() const noexcept {

@@ -763,6 +763,36 @@ std::vector<HeldButton> LeadersScreen::held_buttons() const {
     return out;
 }
 
+// The sounds of the original's fields (docs/re/game-audio.md "The fields of the main screens and their sounds", #1422):
+// the buttons with a pressed picture are buttons, POOL, DISMISS, the tabs, the leaders, planets, ships and stars
+// fields.
+ClickSound LeadersScreen::click_sound(render::Point at) const {
+    const render::Rect map = layout_.map().box;
+    for (const HeldButton& b : held_buttons()) {
+        if (b.field != map && b.field.contains(at)) {
+            return b.picture != nullptr ? ClickSound::button : ClickSound::field;
+        }
+    }
+    bool field = star_at(at) >= 0 || (art_ && fleet_icon_at(view_, *art_, layout_.map(), at) >= 0);
+    if (state_.page == 1) {
+        if (const auto found = art_->systems.find(static_cast<std::uint16_t>(state_.star));
+            found != art_->systems.end()) {
+            const PopupHover on = popup_hover_at(*found->second, kLeadersSystemOrigin,
+                                                 {at.x - layout_.system(), at.y - layout_.system_down()}, {},
+                                                 original_ ? kLeadersBeltShift : render::Point{});
+            field = field || on.ship || popup_planet_has_field(*found->second, on);
+        }
+    } else if (const auto* ships = shown_ships()) {
+        for (std::int32_t cell = 0; cell < layout_.ships(); ++cell) {
+            const auto k = static_cast<std::size_t>(state_.first_row * layout_.columns + cell);
+            const render::Point corner = layout_.cell_at(cell);
+            field = field || (k < ships->size() &&
+                              render::Rect{corner.x, corner.y, kFleetsCellSize, kFleetsCellSize}.contains(at));
+        }
+    }
+    return field ? ClickSound::field : ClickSound::none;
+}
+
 // A click on a star or its row in the list of posts: only one with a colony of the viewer counts.
 void LeadersScreen::choose_star(std::size_t star) {
     if (star >= view_.has_colony.size() || !view_.has_colony[star]) {
