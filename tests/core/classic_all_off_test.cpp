@@ -56,7 +56,8 @@ const std::set<std::string>& kept_in_classic() {
                                               "battle_shields",
                                               "battle_grid",
                                               "game_last_slot",
-                                              "game_declined_states"};  // remembered, Classic never asks
+                                              "game_declined_states",       // remembered, Classic never asks
+                                              "campaign_scripts_allowed"};  // the same
     return kNames;
 }
 

@@ -325,6 +325,7 @@ into its [log](logging.md).
 - The whole format: [`design/campaign.md`](design/campaign.md); section 18 says what this version plays and what comes later (scenes, questions with answers, pictures).
   An editor that knows JSON Schema helps while you type: write `"$schema": "campaign.schema.json"` at the top and put
   [this file](design/campaign-format/campaign.schema.json) beside yours.
+- When goals and events are not enough, a script can calculate: [`modding/scripts.md`](modding/scripts.md).
 - The tool: [`tools/campaign.md`](tools/campaign.md).
 - **To give it to others:** pack the folder `two-roads` as a zip. Whoever gets it unpacks it into the folder `campaigns`, so that `campaigns/two-roads/campaign.json` is there. A
   campaign that is running keeps the files it was begun with, also when you change yours.

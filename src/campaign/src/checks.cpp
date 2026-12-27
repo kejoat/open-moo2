@@ -330,13 +330,15 @@ private:
         }
         guide(m);
         const bool required = std::ranges::any_of(m.goals, &Goal::required);
-        if (!required && !m.usual_victory_wins && !ends_well_) {
+        // What a script does cannot be read out of the file: with one these are no mistakes.
+        const bool script = !c_.script.empty();
+        if (!required && !m.usual_victory_wins && !ends_well_ && !script) {
             problem(s.line, Fault::nothing_wins, {});
         }
         bool won = false;
         for (const Link& l : m.links) {
             won = won || l.on.empty() || l.on == sim::kMissionWon;
-            if (!l.on.empty() && !results_.contains(l.on)) {
+            if (!l.on.empty() && !results_.contains(l.on) && !script) {
                 problem(l.line, Fault::no_such_result, {l.on});
             }
             if (c_.station(l.to) == nullptr) {

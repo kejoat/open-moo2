@@ -10,6 +10,7 @@
 #include <set>
 #include <utility>
 
+#include "openmoo2/campaign/script.hpp"
 #include "openmoo2/core/json_words.hpp"
 #include "openmoo2/core/json_write.hpp"
 #include "openmoo2/core/log.hpp"
@@ -22,6 +23,11 @@ using campaign::PackageFiles;
 using campaign::Problem;
 
 constexpr std::string_view kMain = "campaign.json";
+
+// The script of a campaign is no JSON: in the tree it is one text, in the file the letters themselves (#159).
+bool is_script(std::string_view name) noexcept {
+    return name == campaign::kScriptFile;
+}
 
 // The place of a member in its object, its size when there is none.
 std::size_t member_at(const JsonValue& object, std::string_view key) noexcept {
@@ -171,6 +177,12 @@ Expected<Document, std::vector<Problem>> Document::open(const PackageFiles& file
     out.root_.type = JsonValue::Type::object;
     out.hand_.passed_over = files.passed_over;
     for (const auto& [name, text] : files.files) {
+        if (is_script(name)) {
+            out.hand_.of_author.push_back({.as_written = {name, text}, .tidy = text});
+            out.tidy_.push_back({name, text});
+            out.root_.members.push_back({name, text_value(text)});
+            continue;
+        }
         JsonParseResult read = parse_json(text);
         if (!read.value) {
             JsonWords words = json_words(read);
@@ -256,6 +268,9 @@ std::vector<std::string> Document::file_names() const {
 }
 
 std::string Document::written(std::string_view name, const JsonValue& tree) const {
+    if (is_script(name)) {
+        return tree.string;
+    }
     const std::string text = write_json(tree);
     if (!hand_.windows_ends.contains(name)) {
         return text;
@@ -300,6 +315,10 @@ std::vector<Finding> Document::check() const {
     PackageFiles apart{.passed_over = now.passed_over};
     std::map<std::string, JsonValue, std::less<>> lined, shown;  // the trees with the lines of both writings
     for (const auto& [name, text] : now.files) {
+        if (is_script(name)) {
+            apart.files.emplace_back(name, text);  // its lines are its own
+            continue;
+        }
         const JsonValue* tree = root_.find(name);
         apart.files.emplace_back(name, write_json_lines(*tree));
         lined[name] = parse_json(apart.files.back().second).value.value_or(JsonValue{});
@@ -313,7 +332,7 @@ std::vector<Finding> Document::check() const {
         if (found.problem.line != 0 && shown.contains(name)) {
             found.at = match ? value_in_line(lined[name], name, again[i].line)
                              : value_in_line(shown[name], name, found.problem.line);
-        } else if (shown.contains(name)) {
+        } else if (shown.contains(name) || (is_script(name) && now.find(name) != nullptr)) {
             found.at = {name};
         }
         out.push_back(std::move(found));
@@ -420,7 +439,9 @@ std::string Document::renew(const std::set<std::string>& names) {
         }
         std::string text = written(name, *tree);
         // The reader of the files decides what a value may be: whatever it would not give back does not go in.
-        if (const JsonParseResult read = parse_json(text); !read.value) {
+        if (is_script(name)) {
+            fault = tree->is_string() ? fault : std::format("{}: a script is one text", name);
+        } else if (const JsonParseResult read = parse_json(text); !read.value) {
             fault = std::format("{}: {}", name, read.error);
         } else if (!same_json(*read.value, *tree)) {
             fault = std::format("{}: a value that a file cannot hold", name);

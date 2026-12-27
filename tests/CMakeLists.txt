@@ -29,6 +29,9 @@ target_include_directories(openmoo2_script_refusal_tests PRIVATE "${OPENMOO2_ROO
 target_link_libraries(openmoo2_script_refusal_tests PRIVATE openmoo2::core openmoo2-lua::lua Catch2::Catch2WithMain)
 openmoo2_configure_target(openmoo2_script_refusal_tests)
 catch_discover_tests(openmoo2_script_refusal_tests)
+# What a script gave when it is not what was recorded: into the build, never into the folder the program is started from.
+set_property(SOURCE scripting/room/room_same_result_test.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+             OPENMOO2_TEST_BUILD_DIR="${CMAKE_CURRENT_BINARY_DIR}")
 # The data-gated viewer test reads the reference compositions from docs/.
 target_compile_definitions(openmoo2_tests PRIVATE OPENMOO2_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 catch_discover_tests(openmoo2_tests)
@@ -218,6 +221,9 @@ if(OPENMOO2_BUILD_FUZZERS)
         openmoo2_add_fuzzer(fuzz_replay fuzz/replay_fuzz.cpp LIBS openmoo2::app SEEDS tests/fuzz/replay-seeds)
         openmoo2_add_fuzzer(fuzz_order fuzz/order_fuzz.cpp LIBS openmoo2::sim SEEDS tests/fuzz/order-seeds)
         openmoo2_add_fuzzer(fuzz_campaign fuzz/campaign_fuzz.cpp LIBS openmoo2::campaign SEEDS tests/fuzz/campaign-seeds)
+        openmoo2_add_fuzzer(fuzz_campaign_script fuzz/campaign_script_fuzz.cpp LIBS openmoo2::campaign openmoo2::content
+                            openmoo2::save Catch2::Catch2 SEEDS tests/fuzz/campaign-script-seeds)
+        target_compile_definitions(fuzz_campaign_script PRIVATE OPENMOO2_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
         openmoo2_add_fuzzer(fuzz_mod fuzz/mod_fuzz.cpp LIBS openmoo2::mods SEEDS tests/fuzz/mod-seeds)
         openmoo2_add_fuzzer(fuzz_document fuzz/document_fuzz.cpp LIBS openmoo2::editor SEEDS tests/fuzz/campaign-seeds)
         openmoo2_add_fuzzer(fuzz_text fuzz/text_fuzz.cpp LIBS openmoo2::formats SEEDS tests/fuzz/text-seeds)

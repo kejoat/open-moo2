@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "campaign_boxes.hpp"
+#include "campaign_script.hpp"
 #include "campaign_start.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/campaign_game.hpp"
@@ -182,6 +183,7 @@ ui::Transition start_test(const Options& options, Session& session, const std::s
     auto test = std::make_shared<campaign::Package>(**package);
     test->campaign.saving = campaign::Saving::never;
     const std::string id = test->campaign.id;
+    allow_script(session, *test, false);  // it is the player's own: no question after every change (#159)
     auto started = start_campaign(options, session, std::move(test), campaign::Level::normal);
     if (!started) {
         return tell(started.error());

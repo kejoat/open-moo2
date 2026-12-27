@@ -335,6 +335,7 @@ struct Session {
     // text of its own, since a data notice holds the windows after a turn back.
     std::array<std::string, 2> rules_notice{};  // UTF-8, by Language: which one is known only when the data are open
     std::set<std::string> rules_told{};         // SavedRules::once of what was shown since the program started
+    std::set<std::string> scripts_allowed{};    // marks of the scripts the player said yes to since then (#159)
     // Colonies of humans that had more colonists in the loaded file than places (#1183): the Remake tells each human
     // about his own as soon as he sits at the computer.
     std::vector<save::CrowdedColony> surplus_gone{};

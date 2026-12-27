@@ -406,6 +406,7 @@ ComfortSettings settings_of_page(const ComfortSettings& page, const ComfortSetti
     ComfortSettings out = page;
     out.game.last_slot = stored.game.last_slot;
     out.game.declined_states = stored.game.declined_states;
+    out.game.allowed_scripts = stored.game.allowed_scripts;
     out.game.new_game = stored.game.new_game;
     out.tutorial_offered = stored.tutorial_offered;
     out.data_language_told = stored.data_language_told;

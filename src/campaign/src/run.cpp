@@ -386,8 +386,8 @@ Expected<sim::MissionState, std::string> parse_mission(std::span<const std::stri
                 (key == "failure" ? out.failures_held : key == "group" ? out.groups : out.variables).push_back(n);
                 ok = true;
             }
-        } else if (key == "ship" || key == "treaty" || key == "guide") {
-            ok = true;  // parse_marks and parse_guide_step read them
+        } else if (key == "ship" || key == "treaty" || key == "guide" || key.starts_with("script")) {
+            ok = true;  // parse_marks, parse_guide_step and parse_script read them
         } else if (key == "event") {
             const auto w = words_of(line, 3);
             sim::TriggerProgress t;

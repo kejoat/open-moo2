@@ -96,6 +96,10 @@ struct BattleEnv {
     std::function<void(int attacker, int defender, int colony, int star)> attacked = [](int, int, int, int) {};
     // before it, when a computer empire attacks as planned: its leader says why; the wordings the scene draws with
     std::function<int(int attacker, int defender, int message)> speech = [](int, int, int) { return 0; };
+    // Every battle that happens, whoever fights it and however: before anything of it, and after its effects. No effect
+    // on the simulation.
+    std::function<void(const BattleFight&)> begins = [](const BattleFight&) {};
+    std::function<void(const BattleFight&)> fought = [](const BattleFight&) {};
     // After an auto-resolve battle (Tactical Combat off or no human side) with a human side: the report of the battle,
     // as the original's end-of-combat box shows it.
     std::function<void(const BattleFight&, int result)> auto_battle_done = [](const BattleFight&, int) {};
@@ -247,9 +251,10 @@ struct CampaignCombatEnv {
 };
 
 // The auto-resolve battle (0x40148) on the campaign tables of `state`: the tables move into a CombatState for the
-// battle and back afterwards; the generator is the state's.
+// battle and back afterwards; the generator is the state's. `rounds` gets how many it took.
 int campaign_strategic_combat(EconomyState& state, const BattleFight& fight, int num_stars, int tactical_off,
-                              const CombatRules& combat, const DesignRules& design, const CampaignCombatEnv& env);
+                              const CombatRules& combat, const DesignRules& design, const CampaignCombatEnv& env,
+                              int* rounds = nullptr);
 
 // The bombardment of a beaten colony with Tactical Combat off (0x4257E): the auto-resolve records of the fleet's
 // warships and of the colony, then three volleys (missiles, beams, bombs) of every record against the planet. Returns

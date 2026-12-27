@@ -1,0 +1,12 @@
+on('turn_start', function(e)
+  local sum = 0
+  for _, who in ipairs{'player', 'rival', 'third'} do
+    sum = sum + game.treasury(who) + game.income(who) + game.colonies(who) + game.population(who)
+      + game.systems(who) + game.fleet_strength(who) + game.buildings(who, 35)
+    if game.eliminated(who) or game.owns_star(who, 'gate') or game.explored(who, 'home') then sum = sum + 1 end
+    if game.has_technology(who, 40) or game.has_leader(who, 3) then sum = sum - 1 end
+  end
+  if game.in_contact('player', 'rival') or game.flag('met') then sum = -sum end
+  act.add('trust', math.max(-1000, math.min(1000, sum)))
+  if game.map() .. game.difficulty() ~= 'firstnormal' or game.turn() ~= e.turn then error('x') end
+end)

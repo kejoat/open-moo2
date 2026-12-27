@@ -12,6 +12,8 @@ is the original game and never opens their folder.
 | find the number you want to change | [`rules.md`](rules.md) |
 | see a finished one | [`examples/mods/busy-yards`](../../examples/mods/busy-yards/README.md) |
 
+**A campaign with a script** is no mod but its own thing: [`scripts.md`](scripts.md).
+
 ## What works today
 
 - **Numbers of the rules:** 341 tables with nearly 10,000 numbers: cost and space of parts, damage, buildings, research, growth, chances of

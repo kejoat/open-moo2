@@ -79,6 +79,7 @@ struct GameOptions {
     BattleSwitches battle{};        // not on the settings page: switched in the battle itself
     LastNewGame new_game{};         // nor these: the page before a new game writes them
     std::string declined_states{};  // nor this: the further states "Continue" is not to offer again (#1122)
+    std::string allowed_scripts{};  // nor this: the scripts of campaigns the player has said yes to (#159)
 
     friend bool operator==(const GameOptions&, const GameOptions&) = default;
 };

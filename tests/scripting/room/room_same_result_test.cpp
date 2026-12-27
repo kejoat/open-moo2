@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The same script gives the same lines and the same number of instructions on every system: compared with a recorded
-// file. What came out is in determinism.actual beside the test program.
+// file. When it is another one, what came out is in determinism.actual in the build folder of the tests, for a comparison
+// line by line.
 #include <catch2/catch_test_macros.hpp>
 #include <cfenv>
 #include <clocale>
@@ -56,8 +57,12 @@ std::string run_reference() {
 
 TEST_CASE("script room: the same result as recorded", "[scripting][room][determinism]") {
     const std::string actual = run_reference();
-    std::ofstream("determinism.actual", std::ios::binary) << actual;
     const std::string expected = read_text(OPENMOO2_SOURCE_DIR "/tests/scripting/data/determinism.expected");
+    if (actual != expected) {
+        const std::string file = OPENMOO2_TEST_BUILD_DIR "/determinism.actual";
+        const bool written = static_cast<bool>(std::ofstream(file, std::ios::binary) << actual);
+        UNSCOPED_INFO((written ? "what came out is in " : "what came out could not be written to ") << file);
+    }
     CHECK(actual == expected);
     CHECK(run_reference() == actual);
 }

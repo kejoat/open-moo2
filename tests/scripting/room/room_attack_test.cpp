@@ -10,7 +10,6 @@
 #include <string>
 #include <vector>
 
-#include "../../stack_depth.hpp"
 #include "../attack_scripts.hpp"
 #include "../fake_campaign.hpp"
 #include "compile_attacks.hpp"
@@ -87,11 +86,8 @@ TEST_CASE("script room: endless work ends", "[scripting][room][security]") {
 }
 
 TEST_CASE("script room: memory and depth are limited", "[scripting][room][security]") {
+    // The engine gives every script a stack of its own with a stated size (#159): too deep would end the program.
     check_attacks(scripting::test::kSpaceAndDepth);
-    std::size_t reserved = 0;
-    const std::size_t used = openmoo2::test::stack_used(&reserved);
-    INFO("stack " << used << " of " << reserved);
-    CHECK((reserved == 0 || used < reserved / 4 * 3));
 }
 
 TEST_CASE("script room: texts that are hard to compile end soon", "[scripting][room][security]") {

@@ -24,6 +24,7 @@ openmoo2_add_module(core SOURCES
     src/folder_lock.cpp
     src/rule_file.cpp
     src/rule_changes.cpp
+    src/run_on_stack.cpp
     src/utf8.cpp
     src/read_file.cpp
     src/game_format.cpp

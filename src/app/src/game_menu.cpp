@@ -533,10 +533,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_game_menu(const Options&
         const int last_slot = session.options.last_slot;  // the menu's copy may be older
         const LastNewGame new_game = session.options.new_game;
         std::string declined = std::move(session.options.declined_states);
+        std::string scripts = std::move(session.options.allowed_scripts);
         session.options = values;
         session.options.last_slot = last_slot;
         session.options.new_game = new_game;
         session.options.declined_states = std::move(declined);
+        session.options.allowed_scripts = std::move(scripts);
         if (session.remember_options) {
             session.remember_options(session.options);
         }

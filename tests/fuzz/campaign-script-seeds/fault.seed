@@ -1,0 +1,5 @@
+on('turn_end', function(e)
+  act.give_money('rival', 100)
+  if e.turn == 2 then game.treasury('nobody') end
+end)
+on('battle_round', function(e) for i = 1, e.round * 1000 do game.turn() end end)

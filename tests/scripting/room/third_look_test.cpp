@@ -439,7 +439,7 @@ TEST_CASE("script room third look: a script cannot see that the program had no m
                             {.event = Event::turn_end, .turn = 1}, session, Limits{});
             INFO(call << ", call " << late);
             CHECK(campaign.failed);
-            CHECK(result.fault == Fault::memory);
+            CHECK(result.fault == Fault::machine);  // the PC's fault, not the script's (#159)
             CHECK(session.commands().size() <= static_cast<std::size_t>(late));
         }
     }
@@ -449,6 +449,6 @@ TEST_CASE("script room third look: a script cannot see that the program had no m
         ++lines;
         throw std::bad_alloc();
     });
-    CHECK(room.run("main.lua", "for i = 1, 9 do pcall(print, i) end").fault == Fault::memory);
+    CHECK(room.run("main.lua", "for i = 1, 9 do pcall(print, i) end").fault == Fault::machine);
     CHECK(lines == 1);
 }

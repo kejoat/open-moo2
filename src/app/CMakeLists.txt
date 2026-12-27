@@ -52,6 +52,7 @@ openmoo2_add_module(app
         src/campaign_guide.cpp
         src/campaign_boxes.cpp
         src/campaign_editor.cpp
+        src/campaign_script.cpp
         src/campaign_start.cpp
         src/menus.cpp
         src/mod_choice.cpp

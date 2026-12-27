@@ -8,6 +8,7 @@
 // Numbers only: the campaign's ids, texts and values per difficulty are resolved by the layer above
 // (campaign/campaign.hpp). Nothing here draws random numbers; a game without a campaign never comes here.
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -92,6 +93,7 @@ enum class CampaignOrderKind : std::uint8_t {
     lock_treaty,      // nobody ends the treaty or war between `who` and `whom` for `amount` turns
     change_relation,  // what `who` and `whom` think of each other: + `amount`
     remove_ships,     // every ship of `who` that belongs to no group leaves the game (the normal start ships)
+    give_leader,      // leader `number`, whom nobody has, serves `who` (only scripts, #159)
 };
 
 struct CampaignOrder {
@@ -106,7 +108,8 @@ struct CampaignOrder {
     bool hold = false;
     GoalState state = GoalState::reached;
     TreatyKind treaty = TreatyKind::none;
-    std::string text{};  // a text key or the name of a result; never shown or logged as it is by this layer
+    std::string text{};   // a text key or the name of a result; never shown or logged as it is by this layer
+    bool script = false;  // a script gave it (#159): its message is shown as words of the campaign
 };
 
 // ---- the map's rules ----
@@ -180,11 +183,20 @@ inline constexpr std::int64_t kMissionPeople = 42;  // of a new colony, at most
 
 // Something the player is told, in the order it happened.
 struct MissionNews {
-    enum class Kind : std::uint8_t { message, goal_shown, goal_reached, goal_failed, failure, eliminated };
+    enum class Kind : std::uint8_t {
+        message,
+        goal_shown,
+        goal_reached,
+        goal_failed,
+        failure,
+        eliminated,
+        script_stopped,  // the script of the campaign has ended for this map (campaign/script.hpp says why)
+    };
     Kind kind = Kind::message;
-    int index = -1;      // goal or failure
-    int who = -1;        // message: the empire that speaks
-    std::string text{};  // message: the text key
+    int index = -1;       // goal or failure
+    int who = -1;         // message: the empire that speaks
+    std::string text{};   // message: the text key
+    bool script = false;  // message: an order of the campaign's script, which is shown as such
     friend bool operator==(const MissionNews&, const MissionNews&) = default;
 };
 
@@ -209,6 +221,11 @@ enum class UsualEnd : std::uint8_t { none, human_won, human_lost };
 [[nodiscard]] std::int64_t mission_turn(const TurnState& game) noexcept;
 // Whether the empire has colonies or outposts at the star, and more than any other.
 [[nodiscard]] bool owns_star(const TurnState& game, int empire, int star);
+// The owner of every star in that sense, -1 = nobody or several alike.
+[[nodiscard]] std::vector<int> star_owners(const TurnState& game);
+// The ships of the empire as the graph of the fleets counts them: 20 for the smallest hull, twice as much for each
+// larger one.
+[[nodiscard]] std::int64_t fleet_strength(const TurnState& game, int empire);
 // The number a condition with "at least" compares, for the progress the player sees ("2 of 3"); 1 or 0 for the others.
 [[nodiscard]] std::int64_t condition_value(const TurnState& game, const Mission& mission, const MissionState& state,
                                            const MissionCondition& condition);
@@ -223,6 +240,20 @@ enum class UsualEnd : std::uint8_t { none, human_won, human_lost };
 [[nodiscard]] std::string apply_campaign_order(TurnState& game, const Mission& mission, MissionState& state,
                                                const CampaignOrder& order, MissionStep* step = nullptr,
                                                const TurnRules* rules = nullptr);
+// Why the order would be refused, as far as that can be said without carrying it out; empty = nothing speaks against
+// it. Changes nothing.
+[[nodiscard]] std::string campaign_order_fault(const TurnState& game, const Mission& mission, const MissionState& state,
+                                               const CampaignOrder& order);
+// Whether the order ends the map, itself or through a goal it reaches.
+[[nodiscard]] bool ends_map(const Mission& mission, const CampaignOrder& order);
+// One order with everything that follows from a goal it reaches, as an event has it carried out. A refusal, or an
+// exception, leaves no trace of the order in the game: a script goes on or stops, but never with half of an order.
+[[nodiscard]] std::string carry_out_order(TurnState& game, const Mission& mission, MissionState& state,
+                                          const CampaignOrder& order, MissionStep& step, const TurnRules* rules);
+// set_flag and add alone, which touch nothing of the game: the value inside its limits.
+void change_variable(const Mission& mission, MissionState& state, const CampaignOrder& order);
+// The map ends when an order between two evaluations has closed the last goal it hung on.
+void settle_mission(const Mission& mission, MissionState& state);
 // Whether the building stands in a colony once it is finished; the others change the planet and are used up, so
 // give_building refuses them.
 [[nodiscard]] bool building_stays(int number) noexcept;
@@ -233,8 +264,10 @@ enum class UsualEnd : std::uint8_t { none, human_won, human_lost };
 MissionStep begin_mission(TurnState& game, const Mission& mission, MissionState& state,
                           const TurnRules* rules = nullptr);
 // After a whole turn: events in their order, goals, failures, the end of the human's empire. When a victory and a
-// defeat fall together the victory counts. Does nothing once the map has a result.
+// defeat fall together the victory counts. Does nothing once the map has a result. `first` = orders that a script gave
+// during the battles of the turn: they come before everything else.
 MissionStep evaluate_mission(TurnState& game, const Mission& mission, MissionState& state,
-                             UsualEnd usual = UsualEnd::none, const TurnRules* rules = nullptr);
+                             UsualEnd usual = UsualEnd::none, const TurnRules* rules = nullptr,
+                             std::span<const CampaignOrder> first = {});
 
 }  // namespace openmoo2::sim

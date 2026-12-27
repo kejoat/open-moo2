@@ -1,0 +1,513 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The script of a campaign in the program (#159) without the player's data: its orders with the real rules, battles, a
+// turn that is dropped, saves, the player's yes, and Classic.
+#include "../../src/app/src/campaign_script.hpp"
+
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "../../src/app/src/campaign_boxes.hpp"
+#include "../campaign/campaign_support.hpp"
+#include "../new_game_input.hpp"
+#include "../save/synthetic_save.hpp"
+#include "../test_tmp.hpp"
+#include "../ui/galaxy_fixture.hpp"
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/campaign_game.hpp"
+#include "openmoo2/app/replay_player.hpp"
+#include "openmoo2/app/save_slots.hpp"
+#include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/new_game_state.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/tactical_campaign.hpp"
+
+using namespace openmoo2;
+namespace fs = std::filesystem;
+
+namespace {
+
+struct Game {
+    fs::path root;
+    app::Options options;
+    app::Session session;
+};
+
+// A new game of three empires from made-up names, whose turns can be played with the real rules.
+void running_game(Game& g, const std::string& name) {
+    const fs::path data = test::make_galaxy_data(name + "-data");
+    g.root = test::unique_root(name);
+    fs::create_directories(g.root / "start");
+    auto parsed = save::parse_save(test::loadable_galaxy_save_bytes(7), "s.gam");
+    REQUIRE(parsed.has_value());
+    parsed->header.header_u32_0 = save::kFormatVersion;
+    for (save::Colony& c : parsed->colonies) {
+        c.owner = save::kColonyFreeOwner;
+        c.raw[0] = save::kColonyFreeOwner;
+    }
+    parsed->header.colony_slot_high_water = 10;
+    parsed->header.raw[save::kGameModeOffset] = 0;
+    parsed->header.raw[save::kDifficultyOffset] = 2;
+    parsed->header.stardate_x10 = 35000;
+    parsed->header.raw[save::kStardateHighOffset] = 0;
+    parsed->header.raw[save::kStardateHighOffset + 1] = 0;
+    const fs::path start = g.root / "start" / "START.GAM";
+    REQUIRE(save::write_original_save_file(start, *parsed).has_value());
+    auto rules = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(rules.has_value());
+    g.session.rules = std::make_shared<content::GameRules>(std::move(*rules));
+    g.session.game_mode = g.session.program_mode.emplace(save::SidecarMode::modern);
+    g.session.save_dir = g.root / "saves";
+    g.options.data_dir = data.string();
+    g.options.load = start.string();
+    const auto map = app::open_galaxy_map(g.options, g.session);
+    INFO((map ? std::string{} : map.error()));
+    REQUIRE(map.has_value());
+    sim::NewGameSettings settings;
+    settings.players = 3;
+    settings.galaxy_size = 0;
+    settings.tech_level = 1;
+    settings.tactical_combat = true;
+    auto built = save::build_new_game_save(test::make_input(settings, 1207, test::plain_picks()), "new");
+    REQUIRE(built.has_value());
+    g.session.save = std::make_shared<const save::SaveFile>(std::move(*built));
+}
+
+sim::TurnState state_of(const app::Session& s) {
+    auto state = save::to_turn_state(*s.save, "s");
+    REQUIRE(state.has_value());
+    return std::move(*state);
+}
+
+// The star of the empire's first colony.
+int home_of(const app::Session& s, int empire) {
+    const sim::TurnState state = state_of(s);
+    for (int c = 0; c < state.num_colonies; ++c) {
+        if (state.colonies.i8(c, 0) == empire) {
+            return state.planets.u8(state.colonies.i16(c, 2), 2);
+        }
+    }
+    FAIL("the empire has no colony");
+}
+
+std::shared_ptr<const campaign::Package> package_of(const app::Session& s, std::string script,
+                                                    const std::string& at_start = {}) {
+    std::string json =
+        test::with(test::small_campaign(), ", \"until_turn\": { \"easy\": 30, \"normal\": 20, \"hard\": 10 }", "");
+    json = test::with(json, "\"star\": 3", "\"star\": " + std::to_string(home_of(s, 0)));
+    json = test::with(json, "\"nodes\": [", "\"script\": \"script/main.lua\",\n\"nodes\": [");
+    json = test::with(
+        json, "\"goals\": [",
+        R"("designs": [{ "id": "guard", "name": "title", "hull": 3, "armour": 6, "shield": 5, "weapons": [{ "number": 5, "count": 6, "arc": "all" }] }],
+"at_start": [)" +
+            at_start + "],\n\"goals\": [");
+    campaign::PackageFiles files = test::small_files(json);
+    files.files.emplace_back("script/main.lua", std::move(script));
+    std::ranges::sort(files.files);
+    const auto package = campaign::open_package(files);
+    if (!package) {
+        INFO(campaign::sentences_of(package.error()));
+        REQUIRE(package.has_value());
+    }
+    return *package;
+}
+
+// Puts the campaign on the running game, as a new map does; the news of its start.
+sim::MissionStep put(app::Session& s, const std::shared_ptr<const campaign::Package>& package) {
+    auto game = std::make_shared<save::SaveFile>(*s.save);
+    sim::MissionStep first;
+    auto prepared =
+        app::prepare_campaign_map(s, package, campaign::start_run(*package, campaign::Level::normal, 5), *game, first);
+    INFO((prepared ? std::string{} : prepared.error()));
+    REQUIRE(prepared.has_value());
+    s.save = game;
+    s.campaign = *prepared;
+    s.sidecar = save::Sidecar{.mode = save::SidecarMode::modern};
+    return first;
+}
+
+// Why the script stopped, with its line: what the author reads in the log.
+std::string fault_in_log(const app::Session& s) {
+    if (!s.campaign->script.state.stop) {
+        return {};
+    }
+    for (const std::string& line : log::recent_lines()) {
+        if (line.find("main.lua:") != std::string::npos) {
+            return line;
+        }
+    }
+    return "stopped, and the log says nothing";
+}
+
+void turn(app::Session& s, const sim::TurnHooks& hooks = {}) {
+    const std::string error = app::end_turn(s, hooks);
+    INFO(error);
+    REQUIRE(error.empty());
+}
+
+// The bytes of the game: what a script may never touch without an order.
+save::Bytes bytes_of(const app::Session& s) {
+    auto bytes = save::serialize_save(*s.save, "state");
+    REQUIRE(bytes.has_value());
+    return *bytes;
+}
+
+// A rival whose ship stands over the player's home and attacks every turn.
+constexpr std::string_view kSiege =
+    R"({ "do": "declare_war", "who": "rival", "whom": "player" }, { "do": "create_ships", "who": "rival", "place": "gate", "design": "guard", "count": 3, "group": "siege", "hold": true })";
+
+}  // namespace
+
+TEST_CASE("campaign script in the program: every order does what it says with the real rules",
+          "[app][campaign][script]") {
+    Game g;
+    running_game(g, "script-orders");
+    app::Session& s = g.session;
+    const int free_leader = [&s] {
+        const sim::TurnState state = state_of(s);
+        for (int l = 5; l < 60; ++l) {
+            if (state.leaders.u8(l, 0x39) == 0xFF && state.leaders.i8(l, 0x3A) == -1) {
+                return l;
+            }
+        }
+        return -1;
+    }();
+    REQUIRE(free_leader >= 0);
+    const std::string leader = std::to_string(free_leader);
+    const std::string technology = [&s] {  // one the empire has not
+        const sim::TurnState state = state_of(s);
+        int t = 60;
+        while (state.players.u8(0, 0x117 + t) == 3) {
+            ++t;
+        }
+        return std::to_string(t);
+    }();
+    const auto package = package_of(s, R"lua(
+        local function must(what, name) if not what then error(name) end end
+        on("turn_end", function(e)
+            if e.turn == 1 then
+                money = game.treasury("player")
+                must(not game.has_technology("player", )lua" +
+                                           technology + R"lua(), "technology before")
+                must(game.buildings("player", 35) == 0, "building before")
+                must(not game.has_leader("player", )lua" +
+                                           leader + R"lua(), "leader before")
+                must(act.give_money("player", 777), "money")
+                must(act.give_technology("player", )lua" +
+                                           technology + R"lua(), "technology")
+                must(act.give_building("player", "gate", 35), "building")
+                must(act.give_leader("player", )lua" +
+                                           leader + R"lua(), "leader")
+                must(act.reveal_star("rival", "gate"), "star")
+                must(act.set_treaty("player", "rival", "alliance"), "alliance")
+                must(act.set_treaty("player", "rival", "trade"), "trade")
+                must(act.lock_treaty("player", "rival", 5), "lock")
+                must(act.declare_war("player", "third"), "war")
+                must(act.change_relation("player", "rival", -20), "relation")
+                must(act.end_goal("rich", "failed"), "goal")
+                must(act.set_flag("met", true), "flag")
+                must(act.add("trust", 2), "counter")
+                must(act.message("hello"), "message")
+            end
+        end)
+        on("turn_start", function(e)
+            if e.turn == 2 then
+                must(game.treasury("player") >= 777, "money after")
+                must(game.has_technology("player", )lua" +
+                                           technology + R"lua(), "technology after")
+                must(game.buildings("player", 35) == 1, "building after")
+                must(game.has_leader("player", )lua" +
+                                           leader + R"lua(), "leader after")
+                must(not act.give_leader("rival", )lua" +
+                                           leader + R"lua(), "a leader twice")
+                must(game.explored("rival", "gate"), "star after")
+                must(game.treaty("player", "rival") == "alliance" and game.treaty("rival", "player") == "alliance", "treaty")
+                must(game.in_contact("rival", "player"), "contact")
+                must(game.at_war("third", "player"), "war after")
+                must(game.goal_state("rich") == "failed", "goal after")
+                must(game.flag("met") and game.counter("trust") == 7, "variables")
+                must(game.owns_star("player", "gate") and game.systems("player") == 1, "stars")
+                must(game.colonies("player") >= 1 and game.population("player") >= 1, "people")
+                must(game.fleet_strength("player") > 0 and game.ships_at("player", "gate") > 0, "ships")
+            end
+        end))lua");
+    app::allow_script(s, *package, false);
+    (void)put(s, package);
+    turn(s);
+    REQUIRE(s.campaign);
+    INFO(fault_in_log(s));
+    CHECK(s.campaign->script.end == campaign::ScriptEnd::none);
+    // In the journal like every order of a campaign; the message is marked as words of the campaign.
+    CHECK(std::ranges::any_of(s.journal, [](const std::string& l) { return l.find("give_leader") != l.npos; }));
+    CHECK(std::ranges::any_of(s.pending_reports,
+                              [](const std::string& r) { return r.starts_with("Campaign \"Small\": We, "); }));
+    // The game goes on with all of it.
+    for (int k = 0; k < 5; ++k) {
+        turn(s);
+    }
+    CHECK(s.campaign->script.end == campaign::ScriptEnd::none);
+}
+
+TEST_CASE("campaign script in the program: battles are heard of, also in a turn that is dropped and run again",
+          "[app][campaign][script]") {
+    const std::string script = R"lua(
+        on("battle_start", function(e)
+            if e.place ~= "gate" or e.attacker ~= "rival" or e.defender ~= "player" then error("who") end
+            if e.turn == 1 and (game.systems("player") ~= 1 or game.ships_at("rival", "gate") ~= 3) then error("the tables are away") end
+            act.add("trust", -10)
+            act.set_flag("met", true)
+            act.give_money("player", 5)
+        end)
+        on("battle_round", function(e) act.add("trust", 1) end))lua";
+    Game a, b, c;
+    running_game(a, "script-battle-a");
+    running_game(b, "script-battle-b");
+    running_game(c, "script-battle-c");
+    for (Game* g : {&a, &b, &c}) {
+        const auto package = package_of(g->session, script, std::string{kSiege});
+        app::allow_script(g->session, *package, false);
+        (void)put(g->session, package);
+    }
+    // The second game leaves its turn in the middle, as a player who quits during a battle, and runs it again.
+    struct Left {};
+    sim::TurnHooks leave;
+    leave.battle_attacked = [](sim::TurnState&, sim::EconomyState&, int, int, int, int) { throw Left{}; };
+    int screens = 0;
+    for (int n = 0; n < 3; ++n) {
+        const auto before = b.session.campaign;
+        if (n == 0) {  // later nothing may be left to fight for
+            CHECK_THROWS_AS(app::end_turn(b.session, leave), Left);
+            CHECK(b.session.campaign == before);
+        }
+        // A battle on a screen and one without come to the same number of rounds: here AUTO plays it in the hook.
+        sim::TurnHooks screen;
+        screen.tactical_play = [&](sim::TurnState& ts, sim::TacticalSetup& setup) -> std::optional<int> {
+            ++screens;
+            const auto rules = app::play_rules(c.session);
+            sim::TacticalBattle battle(setup.state, rules->combat, rules->tactical, ts.effect_pictures,
+                                       ts.tactical_options);
+            battle.on_colony_hits(setup.colony_hits);
+            return battle.play(1000).result;
+        };
+        turn(a.session);
+        turn(b.session);
+        turn(c.session, screen);
+        for (const Game* g : {&a, &b, &c}) {
+            INFO(fault_in_log(g->session));
+            CHECK(g->session.campaign->script.end == campaign::ScriptEnd::none);
+        }
+        CHECK(a.session.campaign->state == b.session.campaign->state);
+        CHECK(a.session.campaign->script == b.session.campaign->script);
+        CHECK(bytes_of(a.session) == bytes_of(b.session));
+        CHECK(a.session.campaign->state == c.session.campaign->state);
+        CHECK(bytes_of(a.session) == bytes_of(c.session));
+        if (n == 0) {
+            CHECK(a.session.campaign->state.variables[0] == 1);  // there was a battle
+            CHECK(a.session.campaign->state.variables[1] > 0);   // with rounds
+        }
+    }
+    CHECK(screens > 0);
+}
+
+TEST_CASE("campaign script in the program: a script that only asks changes no byte of the game",
+          "[app][campaign][script]") {
+    Game with, without;
+    running_game(with, "script-same-a");
+    running_game(without, "script-same-b");
+    const auto asks = package_of(with.session, R"lua(
+        local function look() return game.treasury("player") + game.systems("rival") + game.fleet_strength("third") end
+        on("turn_start", look) on("turn_end", look) on("battle_start", look) on("battle_round", look))lua",
+                                 std::string{kSiege});
+    campaign::PackageFiles plain = asks->files;
+    std::erase_if(plain.files, [](const auto& f) { return f.first == "script/main.lua"; });
+    plain.files[0].second = test::with(plain.files[0].second, "\"script\": \"script/main.lua\",\n", "");
+    const auto none = campaign::open_package(plain);
+    REQUIRE(none.has_value());
+    app::allow_script(with.session, *asks, false);
+    (void)put(with.session, asks);
+    (void)put(without.session, *none);
+    for (int n = 0; n < 3; ++n) {
+        turn(with.session);
+        turn(without.session);
+        CHECK(bytes_of(with.session) == bytes_of(without.session));
+    }
+    CHECK(with.session.campaign->script.end == campaign::ScriptEnd::none);
+    // A campaign without a script has nothing of one in its save.
+    const save::Sidecar sidecar = app::make_sidecar(without.session);
+    CHECK(std::ranges::none_of(sidecar.campaign_map, [](const std::string& l) { return l.starts_with("script"); }));
+}
+
+TEST_CASE("campaign script in the program: saved and loaded, the same game comes out",
+          "[app][campaign][script][saves]") {
+    const std::string script = R"lua(
+        on("turn_start", function(e) if e.turn == 1 then act.message("hello") end end)
+        on("turn_end", function(e)
+            act.add("trust", 1)
+            act.give_money("player", 10 * e.turn + game.counter("trust"))
+            if e.turn == 4 then act.nothing() end
+        end))lua";
+    Game a, b;
+    running_game(a, "script-save-a");
+    running_game(b, "script-save-b");
+    for (Game* g : {&a, &b}) {
+        const auto package = package_of(g->session, script);
+        app::allow_script(g->session, *package, false);
+        const sim::MissionStep first = put(g->session, package);
+        CHECK(first.news.size() == 1);
+    }
+    const auto load = [&b] {
+        REQUIRE(app::save_to_slot(b.session, 3, "script").empty());
+        auto map =
+            app::load_into_session(b.options, b.session, app::game_save_path(b.session, b.session.save_dir, "SAVE3"));
+        INFO((map ? std::string{} : map.error()));
+        REQUIRE(map.has_value());
+        REQUIRE(b.session.campaign);
+        CHECK((*map)->name() == "galaxy-map");
+    };
+    // Before the first turn the texts of the start stand in the save.
+    load();
+    CHECK(b.session.campaign->script.first_texts == std::vector<std::string>{"hello"});
+    for (int n = 1; n <= 5; ++n) {
+        INFO("turn " << n);
+        a.session.pending_reports.clear();
+        b.session.pending_reports.clear();
+        turn(a.session);
+        turn(b.session);
+        CHECK(a.session.pending_reports == b.session.pending_reports);
+        const bool told = std::ranges::any_of(b.session.pending_reports, [](const std::string& r) {
+            return r.find("The script of this campaign was stopped at the end of turn 4") != r.npos;
+        });
+        CHECK(told == (n == 4));  // once, also after loading
+        load();
+        CHECK(a.session.campaign->state == b.session.campaign->state);
+        CHECK(a.session.campaign->script == b.session.campaign->script);
+        CHECK(state_of(a.session).players.u32(0, 0x32) == state_of(b.session).players.u32(0, 0x32));
+    }
+    CHECK(b.session.campaign->script.end == campaign::ScriptEnd::fault);
+
+    // Saved with other prices and limits: the game is there, without its script, and says so.
+    save::SaveFile game = *a.session.save;
+    save::Sidecar sidecar = app::make_sidecar(a.session);
+    for (std::string& line : sidecar.campaign_map) {
+        if (line.starts_with("script ")) {
+            line = test::with(line, " " + std::to_string(campaign::kScriptRules) + " runs", " 77 runs");
+        }
+    }
+    std::erase_if(sidecar.campaign_map, [](const std::string& l) { return l.starts_with("script_stop"); });
+    const auto older = app::read_campaign_game(a.session, sidecar, game);
+    REQUIRE(older.has_value());
+    CHECK((*older)->script.ended_now);
+    CHECK((*older)->script.end == campaign::ScriptEnd::other_program);
+}
+
+TEST_CASE("campaign script in the program: nothing of it runs before the player has said yes",
+          "[app][campaign][script]") {
+    Game g;
+    running_game(g, "script-yes");
+    app::Session& s = g.session;
+    const auto package = package_of(s, "on('turn_end', function() act.set_flag('met', true) end)");
+    CHECK_FALSE(app::script_allowed(s, *package));
+    // No map begins, whatever door led here.
+    save::SaveFile game = *s.save;
+    sim::MissionStep first;
+    CHECK_FALSE(
+        app::prepare_campaign_map(s, package, campaign::start_run(*package, campaign::Level::normal, 5), game, first)
+            .has_value());
+
+    app::allow_script(s, *package, false);
+    CHECK(app::script_allowed(s, *package));
+    CHECK(s.options.allowed_scripts.empty());  // only for now
+    (void)put(s, package);
+    REQUIRE(app::save_to_slot(s, 3, "script").empty());
+
+    // The same save on another PC: the question stands before the game, and no turn runs without an answer.
+    s.scripts_allowed.clear();
+    auto map = app::load_into_session(g.options, s, app::game_save_path(s, s.save_dir, "SAVE3"));
+    REQUIRE(map.has_value());
+    CHECK((*map)->name() == "campaign-script");
+    const auto before = s.save;
+    CHECK_FALSE(app::end_turn(s).empty());
+    CHECK(s.save == before);
+    CHECK(s.campaign->state.variables[0] == 0);
+
+    int written = 0;
+    s.remember_options = [&written](const GameOptions&) { ++written; };
+    app::allow_script(s, *package, true);
+    CHECK(written == 1);
+    CHECK(s.options.allowed_scripts.size() == 32);
+    s.scripts_allowed.clear();
+    CHECK(app::script_allowed(s, *package));  // remembered
+    // Another text is another script.
+    CHECK_FALSE(app::script_allowed(s, *package_of(s, "on('turn_end', function() act.set_flag('met', false) end)")));
+    std::string marks;
+    for (int n = 0; n < 60; ++n) {
+        marks = app::with_allowed_script(marks, std::string(30, 'a') + std::to_string(10 + n));
+    }
+    CHECK(std::ranges::count(marks, ' ') == 39);
+    CHECK(marks.ends_with("69"));
+}
+
+TEST_CASE("campaign script in the program: a start with a broken script says where", "[app][campaign][script]") {
+    Game g;
+    running_game(g, "script-broken");
+    app::Session& s = g.session;
+    const auto package = package_of(s, "local a = 1\non('turn_end', function( end)");
+    app::allow_script(s, *package, false);
+    save::SaveFile game = *s.save;
+    sim::MissionStep first;
+    const auto begun =
+        app::prepare_campaign_map(s, package, campaign::start_run(*package, campaign::Level::normal, 5), game, first);
+    REQUIRE_FALSE(begun.has_value());
+    INFO(begun.error());
+    CHECK(begun.error().find("script/main.lua, line 2: ") != std::string::npos);
+}
+
+TEST_CASE("campaign script in the program: the recording takes its turns as they were",
+          "[app][campaign][script][saves]") {
+    Game g;
+    running_game(g, "script-replay");
+    app::Session& s = g.session;
+    s.comforts.replays = true;
+    const auto package =
+        package_of(s, "on('turn_end', function(e) act.give_money('player', 11 * e.turn) end)", std::string{kSiege});
+    app::allow_script(s, *package, false);
+    (void)put(s, package);
+    for (int n = 0; n < 3; ++n) {
+        turn(s);
+    }
+    const app::ReplayBytes image = app::replay_image(*s.save);
+    auto player = app::ReplayPlayer::open(s);
+    INFO((player ? std::string{} : player.error()));
+    REQUIRE(player.has_value());
+    while ((*player)->step()) {
+    }
+    CHECK((*player)->problem().empty());
+    CHECK((*player)->at_end());
+    CHECK(app::replay_image(*(*player)->session().save) == image);
+}
+
+TEST_CASE("campaign script in the program: why it stopped, in both languages", "[app][campaign][script]") {
+    app::Session s;
+    campaign::ScriptRun run{.end = campaign::ScriptEnd::fault};
+    for (std::size_t e = 0; e < scripting::kEventCount; ++e) {
+        for (const auto fault : {scripting::Fault::error, scripting::Fault::instructions, scripting::Fault::memory}) {
+            run.state.stop =
+                scripting::ScriptStop{.fault = fault, .event = static_cast<scripting::Event>(e), .turn = 12};
+            s.language = Language::english;
+            const std::string en = app::script_stopped_text(s, run);
+            s.language = Language::german;
+            const std::string de = app::script_stopped_text(s, run);
+            INFO(en << de);
+            CHECK(en.find("turn 12") != std::string::npos);
+            CHECK(de.find("Spielzug 12") != std::string::npos);
+            CHECK(en.find('{') == std::string::npos);
+            CHECK(de.find('{') == std::string::npos);
+        }
+    }
+}

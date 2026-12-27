@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <format>
+#include <memory>
 #include <set>
 
 #include "mission_orders.hpp"
@@ -51,26 +52,6 @@ void each_colony(const TurnState& game, int empire, F&& f) {
             f(c);
         }
     }
-}
-
-// The star at which each empire is the strongest settler.
-std::vector<int> star_owners(const TurnState& game) {
-    std::vector<PerEmpire<int>> counts(static_cast<std::size_t>(std::max(game.num_stars, 0)));
-    for (int e = 0; e < game.num_players; ++e) {
-        each_colony(game, e, [&](int c) {
-            if (const int star = star_of_colony(game, c); is_star(game, star)) {
-                ++counts[static_cast<std::size_t>(star)][static_cast<std::size_t>(e)];
-            }
-        });
-    }
-    std::vector<int> owners;
-    owners.reserve(counts.size());
-    for (const PerEmpire<int>& at : counts) {
-        const auto best = std::ranges::max_element(at);
-        const bool alone = *best > 0 && std::ranges::count(at, *best) == 1;
-        owners.push_back(alone ? static_cast<int>(best - at.begin()) : -1);
-    }
-    return owners;
 }
 
 std::int64_t count_colonies(const TurnState& game, const MissionCondition& c) {
@@ -297,14 +278,15 @@ void carry_out(TurnState& game, const Mission& mission, MissionState& state, con
     }
 }
 
-// Whether the order ends the map, itself or by a goal it reaches; `seen` = the goals looked at, each once.
-bool ends_map(const Mission& mission, const CampaignOrder& order, std::set<int>& seen) {
+// See ends_map(); `seen` = the goals looked at, each once.
+bool leads_to_end(const Mission& mission, const CampaignOrder& order, std::set<int>& seen) {
     if (order.kind != CampaignOrderKind::end_goal) {
         return order.kind == CampaignOrderKind::end_map;
     }
     const MissionGoal* goal = entry(mission.goals, order.index);
     return order.state == GoalState::reached && goal != nullptr && seen.insert(order.index).second &&
-           std::ranges::any_of(goal->then, [&](const CampaignOrder& next) { return ends_map(mission, next, seen); });
+           std::ranges::any_of(goal->then,
+                               [&](const CampaignOrder& next) { return leads_to_end(mission, next, seen); });
 }
 
 // The events in their order; each at most once per evaluation. Before the first turn (`begins`) an event that ends the
@@ -320,9 +302,7 @@ void run_triggers(TurnState& game, const Mission& mission, MissionState& state, 
         if (!may || !holds(game, mission, state, trigger.when)) {
             continue;
         }
-        std::set<int> seen;
-        if (begins &&
-            std::ranges::any_of(trigger.then, [&](const CampaignOrder& o) { return ends_map(mission, o, seen); })) {
+        if (begins && std::ranges::any_of(trigger.then, [&](const CampaignOrder& o) { return ends_map(mission, o); })) {
             OPENMOO2_LOG_DEBUG("sim", "campaign: event {} ends the map, so it waits for the first turn", i);
             continue;
         }
@@ -401,7 +381,151 @@ bool is_lost(const TurnState& game, const Mission& mission, MissionState& state,
     return lost || (mission.usual_victory_wins && usual == UsualEnd::human_lost);
 }
 
+// Whether the order works on the records of the game and not only on the state of the map.
+bool changes_game(CampaignOrderKind kind) noexcept {
+    switch (kind) {
+        case CampaignOrderKind::message:
+        case CampaignOrderKind::show_goal:
+        case CampaignOrderKind::set_flag:
+        case CampaignOrderKind::add:
+        case CampaignOrderKind::end_map:
+            return false;
+        default:
+            return true;  // end_goal, too: its goal may have orders of its own
+    }
+}
+
 }  // namespace
+
+std::vector<int> star_owners(const TurnState& game) {
+    std::vector<PerEmpire<int>> counts(static_cast<std::size_t>(std::max(game.num_stars, 0)));
+    for (int e = 0; e < game.num_players; ++e) {
+        each_colony(game, e, [&](int c) {
+            if (const int star = star_of_colony(game, c); is_star(game, star)) {
+                ++counts[static_cast<std::size_t>(star)][static_cast<std::size_t>(e)];
+            }
+        });
+    }
+    std::vector<int> owners;
+    owners.reserve(counts.size());
+    for (const PerEmpire<int>& at : counts) {
+        const auto best = std::ranges::max_element(at);
+        const bool alone = *best > 0 && std::ranges::count(at, *best) == 1;
+        owners.push_back(alone ? static_cast<int>(best - at.begin()) : -1);
+    }
+    return owners;
+}
+
+std::int64_t fleet_strength(const TurnState& game, int empire) {
+    constexpr int kLargestHull = 31;  // far above every hull there is: a made-up record must not shift too far
+    std::int64_t sum = 0;
+    for (int s = 0; is_empire(game, empire) && s < std::min(game.num_ships, game.ships.count()); ++s) {
+        if (game.ships.i8(s, kShipOwner) == empire && game.ships.u8(s, kShipMode) <= 1) {
+            sum += std::int64_t{20} << std::min(static_cast<int>(game.ships.u8(s, kShipHull)), kLargestHull);
+        }
+    }
+    return sum;
+}
+
+bool ends_map(const Mission& mission, const CampaignOrder& order) {
+    std::set<int> seen;
+    return leads_to_end(mission, order, seen);
+}
+
+std::string campaign_order_fault(const TurnState& game, const Mission& mission, const MissionState& state,
+                                 const CampaignOrder& order) {
+    switch (order.kind) {
+        case CampaignOrderKind::message:
+            return order.text.empty() ? "a message without a text" : "";
+        case CampaignOrderKind::show_goal:
+        case CampaignOrderKind::end_goal: {
+            const GoalProgress* goal = entry(state.goals, order.index);
+            if (goal == nullptr) {
+                return std::format("there is no goal {}", order.index);
+            }
+            if (goal->state != GoalState::open) {
+                return std::format("goal {} is closed already", order.index);
+            }
+            if (order.kind == CampaignOrderKind::end_goal && order.state == GoalState::open) {
+                return std::format("goal {} cannot be ended as open", order.index);
+            }
+            return {};
+        }
+        case CampaignOrderKind::set_flag:
+        case CampaignOrderKind::add:
+            return entry(state.variables, order.index) == nullptr || entry(mission.variables, order.index) == nullptr
+                       ? std::format("there is no variable {}", order.index)
+                       : std::string{};
+        case CampaignOrderKind::end_map:
+            if (order.text.empty()) {
+                return "the end of the map has no result";
+            }
+            return state.result.empty() ? "" : "the map has ended already";
+        case CampaignOrderKind::give_money:
+            return plays(game, order.who) ? std::string{} : std::format("empire {} is not in the game", order.who);
+        case CampaignOrderKind::reveal_star:
+            return plays(game, order.who) && is_star(game, order.star)
+                       ? std::string{}
+                       : std::format("empire {} cannot explore star {}", order.who, order.star);
+        default:
+            return game_order_fault(game, order);
+    }
+}
+
+std::string carry_out_order(TurnState& game, const Mission& mission, MissionState& state, const CampaignOrder& order,
+                            MissionStep& step, const TurnRules* rules) {
+    // What an order may change is kept until it is through: a refusal can come late, from one of the game's routines.
+    const auto kept = changes_game(order.kind) ? std::make_unique<TurnState>(game) : nullptr;
+    const MissionState kept_state = state;
+    const MissionStep kept_step = step;
+    const auto take_back = [&] {
+        if (kept != nullptr) {
+            game = std::move(*kept);
+        }
+        state = kept_state;
+        step = kept_step;
+    };
+    try {
+        if (std::string why = apply_campaign_order(game, mission, state, order, &step, rules); !why.empty()) {
+            take_back();
+            return why;
+        }
+        if (const MissionGoal* goal = entry(mission.goals, order.index);
+            order.kind == CampaignOrderKind::end_goal && order.state == GoalState::reached && goal != nullptr) {
+            std::size_t done = 0;
+            carry_out(game, mission, state, goal->then, step, done, rules);
+        }
+    } catch (...) {
+        take_back();
+        throw;
+    }
+    return {};
+}
+
+void change_variable(const Mission& mission, MissionState& state, const CampaignOrder& order) {
+    std::int64_t* value = entry(state.variables, order.index);
+    const MissionVariable* limits = entry(mission.variables, order.index);
+    if (value != nullptr && limits != nullptr) {
+        // Both numbers are at most a thousand million (the reader's limit), so the sum fits.
+        const std::int64_t wanted = order.kind == CampaignOrderKind::add ? *value + order.amount : order.amount;
+        *value = std::clamp(wanted, limits->min, limits->max);
+    }
+}
+
+void settle_mission(const Mission& mission, MissionState& state) {
+    if (!state.result.empty()) {
+        return;
+    }
+    if (all_reached(mission, state)) {
+        state.result = kMissionWon;
+        return;
+    }
+    for (std::size_t i = 0; i < mission.goals.size() && i < state.goals.size(); ++i) {
+        if (mission.goals[i].required && state.goals[i].state == GoalState::failed) {
+            state.result = kMissionLost;
+        }
+    }
+}
 
 std::int64_t mission_turn(const TurnState& game) noexcept {
     return game.stardate - kStartStardate;
@@ -481,60 +605,34 @@ std::string apply_campaign_order(TurnState& game, const Mission& mission, Missio
             step->journal.push_back(campaign_order_text(order));
         }
     };
+    if (std::string why = campaign_order_fault(game, mission, state, order); !why.empty()) {
+        return why;
+    }
     switch (order.kind) {
         case CampaignOrderKind::message:
-            if (order.text.empty()) {
-                return "a message without a text";
-            }
-            tell(step, {.kind = MissionNews::Kind::message, .who = order.who, .text = order.text});
+            tell(step,
+                 {.kind = MissionNews::Kind::message, .who = order.who, .text = order.text, .script = order.script});
             return {};
         case CampaignOrderKind::show_goal:
         case CampaignOrderKind::end_goal: {
-            GoalProgress* goal = entry(state.goals, order.index);
-            if (goal == nullptr) {
-                return std::format("there is no goal {}", order.index);
-            }
-            if (goal->state != GoalState::open) {
-                return std::format("goal {} is closed already", order.index);
-            }
             if (order.kind == CampaignOrderKind::show_goal) {
-                if (!goal->shown) {
+                if (GoalProgress* goal = entry(state.goals, order.index); !goal->shown) {
                     goal->shown = true;
                     tell(step, {.kind = MissionNews::Kind::goal_shown, .index = order.index});
                 }
                 return {};
             }
-            if (order.state == GoalState::open) {
-                return std::format("goal {} cannot be ended as open", order.index);
-            }
             close_goal(state, order.index, order.state, step);
             return {};
         }
         case CampaignOrderKind::set_flag:
-        case CampaignOrderKind::add: {
-            std::int64_t* value = entry(state.variables, order.index);
-            const MissionVariable* limits = entry(mission.variables, order.index);
-            if (value == nullptr || limits == nullptr) {
-                return std::format("there is no variable {}", order.index);
-            }
-            // Both numbers are at most a thousand million (the reader's limit), so the sum fits.
-            const std::int64_t wanted = order.kind == CampaignOrderKind::add ? *value + order.amount : order.amount;
-            *value = std::clamp(wanted, limits->min, limits->max);
+        case CampaignOrderKind::add:
+            change_variable(mission, state, order);
             return {};
-        }
         case CampaignOrderKind::end_map:
-            if (order.text.empty()) {
-                return "the end of the map has no result";
-            }
-            if (!state.result.empty()) {
-                return "the map has ended already";
-            }
             state.result = order.text;
             return {};
         case CampaignOrderKind::give_money: {
-            if (!plays(game, order.who)) {
-                return std::format("empire {} is not in the game", order.who);
-            }
             const std::int64_t now = static_cast<std::int32_t>(game.players.u32(order.who, kTreasury));
             // A loss stops at 0; an empire in debt loses nothing more.
             const std::int64_t lowest = std::min<std::int64_t>(now, 0);
@@ -544,9 +642,6 @@ std::string apply_campaign_order(TurnState& game, const Mission& mission, Missio
             return {};
         }
         case CampaignOrderKind::reveal_star:
-            if (!plays(game, order.who) || !is_star(game, order.star)) {
-                return std::format("empire {} cannot explore star {}", order.who, order.star);
-            }
             game.stars.add_to_mask(order.star, kStarExplored, layout_of(game.players).bit(order.who));
             changed();
             return {};
@@ -570,13 +665,20 @@ MissionStep begin_mission(TurnState& game, const Mission& mission, MissionState&
 }
 
 MissionStep evaluate_mission(TurnState& game, const Mission& mission, MissionState& state, UsualEnd usual,
-                             const TurnRules* rules) {
+                             const TurnRules* rules, std::span<const CampaignOrder> first) {
     MissionStep step;
     if (!state.result.empty()) {
         return step;
     }
     std::size_t done = 0;
     tidy_ship_marks(game);
+    for (const CampaignOrder& order : first) {
+        if (const std::string why = carry_out_order(game, mission, state, order, step, rules); !why.empty()) {
+            ++step.refused;
+            OPENMOO2_LOG_WARN("sim", "campaign: order {} of a battle not carried out in turn {}: {}",
+                              static_cast<int>(order.kind), mission_turn(game), why);
+        }
+    }
     run_triggers(game, mission, state, step, done, rules);
     judge_goals(game, mission, state, step, done, rules);
     const bool lost = is_lost(game, mission, state, usual, step);

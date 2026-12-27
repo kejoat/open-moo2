@@ -133,6 +133,10 @@
       }
     },
     "variables": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/variable" } },
+    "script": {
+      "const": "script/main.lua",
+      "description": "The script of the campaign (docs/modding/scripts.md); left out = none"
+    },
     "nodes": {
       "type": "array",
       "minItems": 1,

@@ -420,6 +420,12 @@ struct TurnHooks {
     // colony is gone afterwards when record[0x42] is set). No effect on the simulation.
     std::function<void(TurnState&, EconomyState& tables, int colony, int attacker, const BombRecord& record)>
         colony_bombed{};
+    // Step 25, for the script of a campaign (#159): every battle that happens, whoever fights it, on a screen or by the
+    // rules alone, before anything of it, and after its effects with the number of its rounds (0 = it was over before
+    // the first one). The tables are at home in the state for the call, which must not change them. Never out of a
+    // forecast.
+    std::function<void(const TurnState&, const BattleFight&)> battle_begins{};
+    std::function<void(const TurnState&, const BattleFight&, int rounds)> battle_fought{};
     // A battle with a human side while Tactical Combat is on: returns the original's 16-bit result (> 0 the attacker
     // won). Without a hook the battle is played with AUTO for both sides (run_tactical_battle); where that reaches a
     // path that is not ported, the auto-resolve battle is fought instead and a note is made.
