@@ -48,7 +48,7 @@ and new commands do not change it, so ignore fields you do not know.
 - Entry numbers and string numbers are the identity of an asset. Guessed types (`lbx list`) are only hints.
 - `FILE` is a path to a file of the player's copy. Names with any letters work (UTF-8; Windows 10 1903 or newer).
 - Numbers in `data` are JSON numbers, except where this page says **strings**: the `key: value` commands (`version`,
-  `about`, `import`, `sound track`, `save convert`) give every value as a string.
+  `about`, `import`, `picture windows`, `sound track`, `save convert`, `mod pack`) give every value as a string.
 
 ## What may not be published
 

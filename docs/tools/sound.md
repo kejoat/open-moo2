@@ -16,7 +16,7 @@ usage: openmoo2-tool [--json] sound track TRACK
 - **list**: every entry that is a RIFF/WAVE file with channels, sample rate, bits, length in seconds and chunk facts.
   `SOUND.LBX` entries show their name from the name list (entry 0); `STREAM.LBX` / `STREAMHD.LBX` entries show the music
   track number the game uses.
-- **export**: writes the WAV entries (or one entry) unchanged as `DIR/<NAME>_<entry>[_<sound name>].wav` (the entries
+- **export**: writes the WAV entries (or one entry) unchanged as `DIR/<NAME>_<entry:03>[_<sound name>].wav` (the entry number with at least three digits; the entries
   already are complete 8 bit PCM WAV files). Existing files are an error unless `--force`; `--dry-run` lists the files.
 - **track**: the archive and entry that a music track number plays: tracks 1-100 are `STREAM.LBX` entry TRACK, tracks
   101-200 are `STREAMHD.LBX` entry TRACK - 100.
