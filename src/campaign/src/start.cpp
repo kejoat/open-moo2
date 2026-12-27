@@ -492,7 +492,8 @@ std::string check_choices(const Campaign& campaign, const Choices& choices) {
             if (value != -1) {
                 return std::format("the campaign does not ask for {}", to_string(option));
             }
-        } else if (!campaign.open.at(option).allows(value)) {
+        } else if (const Open& open = campaign.open.at(option);
+                   !open.allows(value) && !(open.drawn && value == kByLot)) {  // drawn when the run begins (check_run)
             return value == -1
                        ? std::format("the answer for {} is missing", to_string(option))
                        : std::format("{} cannot be {} in this campaign", to_string(option), value_text(option, value));

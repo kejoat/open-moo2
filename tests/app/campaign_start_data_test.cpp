@@ -21,6 +21,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
+#include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/rules_screen.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
@@ -796,4 +797,136 @@ TEST_CASE("campaign start: values by race, and the typed name stays (needs MOO2_
     p.click_race(4);
     REQUIRE(p.top() == "ruler-name");
     CHECK(name() != typed);
+}
+
+TEST_CASE("campaign start: a choice that cannot win leads back to the race (needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const std::string goal = R"("when": { "is": "owns_systems", "who": "player", "count": 2 })";
+    const Changes pick{{R"("race": 3)", R"("race": "own", "own_race": { "picks": 50 })"},
+                       {goal, R"("when": { "all": [{ "is": "race_pick", "pick": 17 }, )" + goal.substr(8) + "] }"}};
+    Program p{dir};
+    REQUIRE(p.start_with("one-map", pick).empty());
+    REQUIRE(p.top() == "race-select");
+    p.stack.tick();
+    p.click_race(3);
+    REQUIRE(p.top() == "custom-race");
+    p.press(ui::Key::character, 'c');
+    const render::Point accept{ui::kCustomAcceptAt.x + 10, ui::kCustomAcceptAt.y + 8};
+    p.click(accept);
+    REQUIRE(p.top() == "help-box");
+    CHECK(p.screen<ui::HelpBoxScreen>().title() == "No way to win");
+    p.press(ui::Key::escape);
+    REQUIRE(p.top() == "custom-race");
+    for (const ui::CustomOption& o : ui::custom_options()) {
+        if (o.kind == ui::CustomOptionKind::ability && o.index == 8) {  // pick 17
+            p.click({o.box.x + 5, o.box.y + 5});
+        }
+    }
+    p.click(accept);
+    CHECK(p.top() == "galaxy-map");
+    // The command line says the same.
+    const std::string rest = "/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0";
+    Program q{dir};
+    CHECK(q.start_with("one-map", pick, "picks=2" + rest).find("cannot be won") != std::string::npos);
+}
+
+TEST_CASE("campaign start: an own race that nobody can make is not offered (needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const std::string own =
+        R"(, "own_race": { "picks": 5, "give_back": 0, "closed": [{ "pick": 0, "options": [0, 1] }] })";
+    Program p{dir};
+    CHECK(p.start_with("one-map", {{R"("race": 3)", R"("race": "own")" + own}}).find("no race fits") !=
+          std::string::npos);
+    REQUIRE(p.start_with("one-map", {{R"("race": 3)", R"("race": [3, 5, "own"])" + own}}).empty());
+    REQUIRE(p.top() == "race-select");
+    p.stack.tick();
+    p.click_race(13);
+    CHECK_FALSE(p.screen<ui::RaceSelectScreen>().state().picture_mode);
+    p.click_race(5);
+    CHECK(p.top() == "galaxy-map");
+}
+
+TEST_CASE("campaign start: many later maps are counted while they are checked (needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const auto files = campaign::read_folder(fs::path(OPENMOO2_SOURCE_DIR) / "docs/design/campaign-format/one-map");
+    REQUIRE(files.has_value());
+    std::string text = *files->find("campaign.json");
+    std::erase(text, '\r');
+    const std::string home = "    {\n      \"id\": \"home\"";
+    const std::string link = R"("links": [{ "on": "won", "to": "home" }])";
+    const std::size_t begin = text.find("    {\n      \"id\": \"colony\""), end = text.find(home);
+    REQUIRE((begin != std::string::npos && end != std::string::npos));
+    // Eleven more maps, each behind the one before; the last one may have a fingerprint.
+    const auto many = [&](const std::string& last) {
+        std::string later;
+        for (int n = 1; n <= 11; ++n) {
+            std::string one = text.substr(begin, end - begin);
+            const std::string next = n == 11 ? "home" : "map" + std::to_string(n + 1);
+            const std::string print = n == 11 ? last : "";
+            for (const auto& [from, to] : Changes{{R"("id": "colony")", "\"id\": \"map" + std::to_string(n) + "\""},
+                                                  {R"("seed": 1207)", "\"seed\": " + std::to_string(1207 + n) + print},
+                                                  {link, R"("links": [{ "on": "won", "to": ")" + next + "\" }]"}}) {
+                REQUIRE(one.find(from) != std::string::npos);
+                one.replace(one.find(from), from.size(), to);
+            }
+            later += one;
+        }
+        return Changes{{link, R"("links": [{ "on": "won", "to": "map1" }])"}, {home, later + home}};
+    };
+    const auto wait = [](Program& p) {
+        for (int n = 0; n < 100 && p.top() == "campaign-maps"; ++n) {
+            p.stack.tick();
+        }
+    };
+    Program p{dir};
+    REQUIRE(p.start_with("one-map", many("")).empty());
+    CHECK(p.top() == "campaign-maps");
+    wait(p);
+    REQUIRE(p.top() == "galaxy-map");
+    CHECK(p.session.campaign->run.station == "colony");
+    // Escape and its button leave it, and a wrong map is told.
+    REQUIRE(p.start_with("one-map", many("")).empty());
+    p.press(ui::Key::escape);
+    CHECK(p.top() == "main-menu");
+    REQUIRE(p.start_with("one-map", many("")).empty());
+    p.click({320, 230});  // beside the button
+    CHECK(p.top() == "campaign-maps");
+    p.click({320, 270});
+    CHECK(p.top() == "main-menu");
+    REQUIRE(p.start_with("one-map", many(", \"fingerprint\": \"2-" + std::string(64, 'a') + "\"")).empty());
+    wait(p);
+    CHECK(p.top() == "titled-box");
+    p.press(ui::Key::escape);
+    CHECK(p.top() == "main-menu");
+}
+
+TEST_CASE("campaign start: --campaign-choices with a drawn number of empires (needs MOO2_LBX_DIR)",
+          "[app][campaign][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Changes drawn = all_open();
+    const std::string ask = R"("players": "ask")";
+    REQUIRE(drawn[2].second.find(ask) != std::string::npos);
+    drawn[2].second.replace(drawn[2].second.find(ask), ask.size(),
+                            R"("players": { "from": 3, "to": 6, "drawn": true })");
+    Program p{dir};
+    const std::string error = p.start_with("one-map", drawn, "race=5");
+    INFO(error);
+    REQUIRE(error.empty());
+    CHECK(p.top() == "galaxy-map");
+    CHECK(saved_and_loaded(p, new_folder("campaign-start-drawn")).empty());
 }
