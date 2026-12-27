@@ -805,6 +805,69 @@ TEST_CASE("battle by hand: a click on a frozen ship takes no place behind the en
     CHECK(t.b->unsupported().empty());  // else the program fights the battle once more by itself
 }
 
+// The original's own code with the same clicks (oracle, 2026-12-27): the ship without the device stands behind the end
+// mark and takes orders; T and a click back are all right. DONE, WAIT and the last shot lead it out of its memory.
+TEST_CASE("battle by hand: in the extra turn a ship without the time device can act (#1620)", "[tactical]") {
+    for (const Kind way : {Kind::select, Kind::end_turn, Kind::done, Kind::wait, Kind::retreat, Kind::fire_ship}) {
+        for (const bool frozen : {false, true}) {
+            CAPTURE(way, frozen);
+            Battle t("");
+            TacticalState& s = t.file.state;
+            t.special(1, 0x22);
+            for (const int i : {1, 3}) {
+                t.arm(i, 0, 3, 1);
+            }
+            t.wait();
+            const int side = t.ships().u8(1, sf::owner);
+            const int round = s.round;
+            REQUIRE(t.b->order({Kind::done}) == TacticalRefusal::none);
+            REQUIRE(t.b->order({Kind::done}) == TacticalRefusal::none);  // nobody has fired
+            t.wait();
+            REQUIRE(s.round == round);
+            REQUIRE(turn_order(s) == std::vector<int>{1});  // the extra turn
+            t.ships().w8(3, sf::stasis_by, frozen ? 2 : 0xFF);
+            REQUIRE(t.b->order({Kind::select, 3}) == (frozen ? TacticalRefusal::bad_target : TacticalRefusal::none));
+            CHECK(turn_order(s) == std::vector<int>{1});
+            if (frozen) {
+                CHECK(s.current == 1);
+                continue;
+            }
+            CHECK(s.current == 3);
+            CHECK(s.turn_ptr == 2);
+            CHECK(s.turn_list[2] == 3);
+            t.place(2, 36, 30);
+            t.place(3, 30, 40);
+            CHECK(t.b->order({Kind::fire_ship, 2}) == TacticalRefusal::none);
+            CHECK(t.ships().u8(3, sf::weapon(0, sf::w_shots)) == 0);
+            if (way == Kind::fire_ship) {  // spent: its last step ends its turn by itself
+                int points = 0;
+                do {  // just enough for one square ahead
+                    t.ships().w16(3, sf::moves_left, ++points);
+                    t.b->fill_grid(3);
+                } while (points < 12 && t.b->order_check({Kind::move, 31, 40}) != TacticalRefusal::none);
+                REQUIRE(t.b->order({Kind::move, 31, 40}) == TacticalRefusal::none);
+            } else {
+                REQUIRE(t.b->order({way, 1}) == TacticalRefusal::none);
+            }
+            REQUIRE(t.b->unsupported().empty());
+            CHECK(turn_order(s) == std::vector<int>{1});
+            if (way == Kind::end_turn) {
+                CHECK_FALSE(t.b->waiting());
+            } else {
+                CHECK(s.current == 1);
+                CHECK(t.b->waiting());
+                CHECK(t.ships().u8(s.current, sf::owner) == side);
+                REQUIRE(t.b->order({Kind::done}) == TacticalRefusal::none);
+                CHECK_FALSE(t.b->waiting());  // as in the original: nobody of the list is left
+            }
+            for (int k = 0; k < 20; ++k) {
+                (void)t.b->step();
+            }
+            CHECK(t.b->unsupported().empty());
+        }
+    }
+}
+
 TEST_CASE("battle by hand: a frozen ship takes a free place and gives it back (#1620)", "[tactical]") {
     Battle t("");
     TacticalState& s = t.file.state;

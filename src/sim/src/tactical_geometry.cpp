@@ -59,6 +59,7 @@ TacticalOptions tactical_options_from(const std::vector<std::string>& enabled) {
     o.last_ship_ends_turn = on("fix.combat.last_ship_ends_turn");
     o.modes_hold_fire = on("fix.combat.modes_hold_fire");
     o.fighters_own_target = on("fix.combat.fighters_own_target");
+    o.ships_on_the_map = on("fix.combat.ships_on_the_map");
     return o;
 }
 
