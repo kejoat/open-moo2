@@ -1,22 +1,9 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
-		{
-			"id": "Q123",
-			"when": "later",
-			"issue": 1737,
-			"title": "Shall the computer players count the warships they have already ordered?",
-			"asked": "2026-12-27",
-			"about": "The original's computer players forget the warships that are already being built, so one shipyard after the other builds for the same need. We can mend that. Measured over 300 turns with only computer players: with the repair they end with about a third fewer warships, and with more technologies and spies instead. So they plan more tidily but are weaker in war. The repair is built as a switch in the Rules window and is off for now.",
-			"options": [
-				{ "key": "a", "name": "Leave it off", "means": "The computer players go on ordering many warships, as in the original. Whoever wants it can switch the repair on." },
-				{ "key": "b", "name": "On in new Remake games", "means": "They order only what they need: fewer warships, more technology and spies. Classic stays as it is." }
-			],
-			"recommend": "a",
-			"why": "Computer players that are weaker in war make the game easier and duller; nobody has yet played against them with the repair."
-		}
 	],
 	"solved": [
+		{ "id": "S167", "issue": 1737, "date": "2026-12-27", "title": "Computer players and the warships they have ordered", "decision": "The computer players go on ordering warships as in the original; counting the ordered ones stays a switch that is off at first.", "effect": "The switch is in the rules (Remake only), off in new games." },
 		{ "id": "S166", "issue": 1760, "date": "2026-12-27", "title": "Space monsters: the original's numbers again, more in larger galaxies", "decision": "A normal game of the Remake has about as many space monsters as the original again, and a higher difficulty brings more. The steps from very rare to abundant change that number clearly. Wide galaxies and galaxies with more stars have more monsters in proportion.", "effect": "No repair of the galaxy generator is removed. The third one changes its way: the number is set first, as in the original, and then the monsters are placed as far apart as the map allows, instead of leaving out those that do not keep a fixed distance. Running games stay as they are." },
 		{ "id": "S165", "issue": 1759, "date": "2026-12-27", "title": "Ending trade, research or tribute: who is disliked for it", "decision": "Repaired, too, with the same switch as broken alliances: whoever really ends an agreement is disliked for it, by the partner and by the others.", "effect": "On in the Remake, off in Classic. It holds for trade, research and tribute as for alliances, pacts and peace." },
 		{ "id": "S164", "issue": 1692, "date": "2026-12-27", "title": "Every technology of a field: two settings for the price", "decision": "Two settings: the full price for every further technology of a field, or half the price for every further one.", "effect": "One row in the rules window: off, full price, half price. Off at first, Remake only. With half the price the first technology of a field costs the whole price and every further one half of it." },
