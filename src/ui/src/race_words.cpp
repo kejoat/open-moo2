@@ -21,16 +21,26 @@ constexpr std::size_t kColumn = 7;           // buttons one below the other: the
 // Measured on the painted buttons: where the capitals begin, the middle of the plate, the room of the longest word.
 constexpr std::int32_t kWordTop = 14;
 constexpr std::array<std::int32_t, 2> kWordMiddle{61, 60};  // left and right column
-constexpr std::int32_t kWordRoom = 86;
+constexpr std::int32_t kWordRoom = 86;                      // of a word in ordinary letters
+constexpr std::int32_t kLongRoom = 92;                      // of one that needs narrower letters
 constexpr std::int32_t kMetalWidth = 98;  // between the rims; even the narrowest letters may need more
-constexpr LetterLook kDark{.body = {6, 0, 0}};
-constexpr LetterLook kLit{.body = {53, 38, 0}};
+// The half-tones at the edges are averages over all painted buttons: beside a dark stroke the metal keeps two thirds of
+// its light, beside a lit one it shines a little brighter. The painted lit strokes are a pixel wider than the dark
+// ones.
+constexpr LetterLook kDark{
+    .body = {6, 0, 0},
+    .soft = LetterEdge{.colour = {0, 0, 0}, .left = 33, .right = 30, .above = 20, .below = 28, .most = 58}};
+constexpr LetterLook kLit{
+    .body = {53, 38, 0},
+    .soft = LetterEdge{.colour = {32, 32, 27}, .left = 30, .right = 30, .above = 28, .below = 30, .most = 40}};
 
 // The titles stand in the middle over the two columns.
 constexpr std::int32_t kTitleMiddle = 475;
 constexpr std::int32_t kTitleTop = 53;
 constexpr std::int32_t kTitleRoom = 232;
-constexpr LetterLook kTitleLook{.body = {45, 45, 45}, .lit = formats::Vga6{37, 37, 37}, .ring = formats::Vga6{3, 4, 3}};
+constexpr LetterLook kTitleLook{
+    .body = {45, 45, 45},
+    .soft = LetterEdge{.colour = {45, 45, 45}, .left = 49, .right = 48, .above = 67, .below = 68, .most = 78}};
 
 // The colours our letters may use: those the painted pictures use. The palette of the portrait changes with every
 // people, so an entry only near in colour could turn into another one. `palette` holds a permitted colour everywhere.
@@ -132,11 +142,20 @@ Expected<RaceWords, std::string> german_race_words(Assets& assets) {
             out.buttons[r] = render::font_text_to_utf8(*name, true);
         }
     }
-    out.buttons.back() = "Eigenes Volk";
-    out.last_race = "Letztes Volk";
+    out.buttons.back() = "Eigenes";
+    out.last_race = "Letztes";
     out.title = "VOLK WÄHLEN";
     out.picture_title = "BILD WÄHLEN";
     return out;
+}
+
+std::size_t race_name_tier(std::string_view utf8) {
+    for (std::size_t tier = 0; tier + 1 < kLetterTiers; ++tier) {
+        if (letter_word(utf8, kNameLetters, tier).size.w <= (tier == 0 ? kWordRoom : kLongRoom)) {
+            return tier;
+        }
+    }
+    return kLetterTiers - 1;
 }
 
 std::array<PixelImage, kRaceButtons> bare_race_buttons(const RaceSelectArt& art) {
@@ -249,12 +268,13 @@ std::shared_ptr<const RaceSelectArt> with_race_words(std::shared_ptr<const RaceS
         if (!can_write(text)) {
             return;
         }
-        const LetterWord word = fitted_word(text, kNameLetters, kWordRoom);
+        const LetterWord word = letter_word(text, kNameLetters, race_name_tier(text));
         if (word.size.w > kMetalWidth) {
             return;
         }
         const render::Point at{kWordMiddle[place / kColumn] - word.size.w / 2, kWordTop};
-        button = {written(bare[place], word, kDark, at, colours), written(bare[place], word, kLit, at, colours)};
+        button = {written(bare[place], word, kDark, at, colours),
+                  written(bare[place], heavier_word(word), kLit, at, colours)};
     };
     for (std::size_t b = 0; b < kRaceButtons; ++b) {
         write(out->buttons[b], b, words.buttons[b]);

@@ -167,6 +167,26 @@ TEST_CASE("race words: ours look like the painted ones with the same word (needs
     for (std::size_t k = 0; k < page.size(); ++k) {
         picture(page[k], {0, 0, 506, 332}, 3, "beside-" + std::to_string(k));
     }
+    // Words to choose from for the button of a race of one's own and of the last one (#1682).
+    ui::Surface choices = sheet;
+    constexpr std::array<std::array<const char*, 2>, 4> kPairs{
+        {{"Eigenes", "Letztes"}, {"Frei", "Zuletzt"}, {"Neues", "Voriges"}, {"Eigenes Volk", "Letztes Volk"}}};
+    for (std::size_t k = 0; k < kPairs.size(); ++k) {
+        for (std::size_t n = 0; n < 2; ++n) {
+            ui::RaceWords words;
+            words.buttons.back() = kPairs[k][n];
+            const auto pair = ui::with_race_words(*art, words);
+            for (std::int32_t lit = 0; lit < 2; ++lit) {
+                const render::Point at{2 + (2 * static_cast<std::int32_t>(n) + lit) * 126,
+                                       2 + static_cast<std::int32_t>(k) * 47};
+                choices.draw(*pair->buttons.back()[0], at);
+                if (lit == 1) {
+                    choices.draw(*pair->buttons.back()[1], at);
+                }
+            }
+        }
+    }
+    picture(choices, {0, 0, 506, 190}, 3, "choices");
     ui::Surface titles = sheet;
     titles.draw(*(*art)->title, {10, 10});
     titles.draw(*singular->title, {9, 46});
@@ -231,7 +251,7 @@ TEST_CASE("race words: German data and the Remake only (needs MOO2_LBX_DIR)", "[
         for (const std::string& word : words->buttons) {
             CAPTURE(word);
             CHECK(ui::can_letter(word));
-            CHECK(ui::fitted_word(word, ui::kNameLetters, 86).size.w <= 86);
+            CHECK(ui::race_name_tier(word) <= ui::kNarrowestName);  // none is squeezed (#1682)
         }
     }
 }
