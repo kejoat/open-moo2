@@ -13,7 +13,7 @@ fades the screen (mode 1 also fades the screen out again at the end), centres th
 until **the last frame, a click with the left or right mouse button or any key press** (*verified*: a key stops the intro; keys and both
 buttons stop the endings, 2026-12-23; moving the mouse does not). A clip started with fade mode 0 does not touch the
 palette fades. **Only `INTRO`, `WININFIN` and `GENWINFN` have mode 1** (*read* 2026-12-27 at all nine places): the screen before goes to black,
-the clip comes up from black and goes to black at its end, in steps of 10 percent. Classic has none of it: #1676. There is no "play again" or pause. The currently open stream is a global (`var_smack_handle`, 0x17c5f0,
+the clip comes up from black and goes to black at its end, in steps of 10 percent. The remake does the same (#1676). There is no "play again" or pause. The currently open stream is a global (`var_smack_handle`, 0x17c5f0,
 `+0xc` frame count, `+0x370` current frame): handy to tell which clip runs (*verified*: frame counts 387, 323 and 483
 read during the endings, 13 frames per second).
 
@@ -52,13 +52,14 @@ Called once from the program start, after the sound and video set-up and before 
 4. Then the music starts and the main menu appears.
 
 The first logo comes up in steps of 1 percent and goes in steps of 10; it stays 15 passes after its last frame (*read* 2026-12-27, 0x24ed3, 0x251ef,
-0x2518f). Classic shows neither logo: #1675.
+0x2518f). Timed 2026-12-27 in the running game (brightness at 0x17C608, BIOS clock): 2.8 s up, 16 ticks until the way down, 5 down; the second logo 68 ticks
+(63 frames and 5 passes), 5 down. The second one has no fade-in: 0xC5C44 fades up only while the byte 0x17B19C is not 0, and at the start it is. The remake shows both (#1675).
 
 **Skip rules (verified, English 1.31, 2026-12-13):**
 
 | Input | Effect |
 |---|---|
-| any key, or a click, during the **first logo picture** | skips everything, straight to the main menu (one ESC at ~6 s after DOSBox start gave the menu 2 s later) |
+| any key, or a click, during the **first logo picture**; during the second one the same (*read*, 0x250E2 to 0x25174) | skips everything, straight to the main menu (one ESC at ~6 s after DOSBox start gave the menu 2 s later) |
 | any key or click during the **intro** | ends the intro, main menu follows (ESC at ~17 s) |
 | any key or click during the Simtex clip | ends only that clip; the MicroProse logo and the intro still follow (*static*) |
 | start parameter `/skipintro` (letters as typed, case-insensitive) | nothing of the above is played, the main menu comes up within seconds (*verified*: `orion2 /skipintro` reached the menu in under 6 s). The switch sets the byte at 0x192004 (`var_skip_intro`) in the argument parser. The other parameters the parser knows (`nolog`, `/net=`, `/quickstart`, `/monsters=`, `/date`) do not touch the intro *static* |

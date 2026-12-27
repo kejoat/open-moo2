@@ -732,7 +732,7 @@ creation routine writes them, so the layout is certain.
 |---|---|---|---|
 | +0x10 | u8 | `hull` | hull class |
 | +0x11 | u8 | `ship_kind` | 0 ordinary ship, 1 the start ship that founds the first colony (the colony ship; 427 records), 2 and 4 two more special-purpose kinds (175 and 1 records). Kinds 1 and 4 count as star guards for `controller` / `guard_present_mask`; the economy skips kinds other than 0 in the hull sum and the command points |
-| +0x12 .. +0x16 | u8 | `shield`, `drive`, `parsecs`, `computer`, `armor` | as the design (our save tools still call +0x12 `range_level` and +0x14 `shield`: #1679) |
+| +0x12 .. +0x16 | u8 | `shield`, `drive`, `parsecs`, `computer`, `armor` | as the design (until #1679 our save tools called +0x12 `range_level` and +0x14 `shield`) |
 | +0x17 | 5 x u8 | `specials` | special bits |
 | +0x1C + 8j | 8 slots | `w{j}_id`, `count`, `count2`, `arc`, `mods`, `b6`, `ammo` | as the design weapon slots; `b6` = byte +6 of a slot, role unknown (varies in slots 2 and 3) |
 | +0x5C | u8 | `picture` | picture index = hull class x 8 + a random 0..7 at creation for hull classes 0..3 (checked on the corpus), class 4 the same way, class 5 always 0x2B ([`../ship-design.md`](../ship-design.md), the design routines *verified (oracle)*, #131); copied to the combat record's picture field |
