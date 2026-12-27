@@ -11,6 +11,7 @@
 #include "openmoo2/ui/menu_space.hpp"
 #include "openmoo2/ui/options_screen.hpp"
 #include "openmoo2/ui/wide_paintings.hpp"
+#include "text_edit_draw.hpp"
 
 namespace openmoo2::ui {
 
@@ -313,6 +314,9 @@ void GameMenuScreen::start_edit(std::size_t row) {
     }
     edit.cursor = edit.text.size();
     edit.cursor_lit = true;
+    if (text_tools() != nullptr) {
+        edit.field = TextEdit{true};
+    }
     state_.edit = std::move(edit);
     ticks_ = 0;
     OPENMOO2_LOG_DEBUG("ui", "game menu: name edit of slot row {}", row);
@@ -356,6 +360,42 @@ void GameMenuScreen::type(char c) {
     }
     e.text = std::move(longer);
     ++e.cursor;
+}
+
+render::Rect GameMenuScreen::name_field() const {
+    if (!state_.edit || !state_.edit->field) {
+        return {};
+    }
+    const render::Rect o = game_menu_panel(*art_, state_.page);
+    return {o.x + kSaveNameX - 4, o.y + kRowY + static_cast<std::int32_t>(state_.edit->row) * kRowPitch,
+            kSaveNameWidth + 8, kRowHeight};
+}
+
+bool GameMenuScreen::edit_name(const InputEvent& e) {
+    if (!state_.edit || !state_.edit->field || text_tools() == nullptr) {
+        return false;
+    }
+    SaveNameEdit& edit = *state_.edit;
+    const TextWidth width = name_width(*art_->fonts, game_menu_row_style(*art_, kNameFont, false));
+    bool mine = false;
+    if (e.type == InputEvent::Type::key_down) {
+        const TextRule rule{.signs = text_tools()->names,
+                            .room = [&width](const std::string& name, std::size_t at, std::string_view sign) {
+                                return name.size() < kSaveNameKeys &&
+                                       width(std::string{name}.insert(at, sign)) <= kSaveNameWidth;
+                            }};
+        mine = edit.field->key(edit.text, e, rule, text_tools()) != TextEdit::Did::nothing;
+        edit.touched = edit.touched || mine;
+    } else {
+        const std::int32_t left = game_menu_panel(*art_, state_.page).x + kSaveNameX;
+        mine = edit.field->mouse(e, name_field(), edit.text,
+                                 [&](render::Point at) { return sign_at(edit.text, at.x - left, width); });
+    }
+    if (mine) {
+        ticks_ = 0;
+        edit.cursor_lit = true;
+    }
+    return mine;
 }
 
 // Switches a game option and hands all to the app.
@@ -417,6 +457,9 @@ Transition GameMenuScreen::act(GameMenuButton button) {
 
 // Keys while a save name is typed.
 Transition GameMenuScreen::edit_key(const InputEvent& e) {
+    if (edit_name(e)) {
+        return Transition::stay();
+    }
     SaveNameEdit& edit = *state_.edit;
     switch (e.key) {
         case Key::escape:
@@ -631,6 +674,9 @@ Transition GameMenuScreen::handle(const InputEvent& event) {
     }
     if (closing_ || state_.slide) {
         return Transition::stay();  // while the panel moves
+    }
+    if (event.type != InputEvent::Type::key_down && edit_name(event)) {
+        return Transition::stay();
     }
     switch (event.type) {
         case InputEvent::Type::key_down:

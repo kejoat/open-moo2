@@ -38,6 +38,8 @@ openmoo2_add_module(ui
         src/encyclopedia_screen.cpp
         src/tech_tree_screen.cpp
         src/note_screens.cpp
+        src/text_edit.cpp
+        src/text_edit_draw.cpp
         src/text_input.cpp
         src/map_boxes.cpp
         src/build_screen.cpp

@@ -18,6 +18,7 @@
 #include "openmoo2/ui/live_language.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/screen.hpp"
+#include "openmoo2/ui/text_edit.hpp"
 
 namespace openmoo2::ui {
 
@@ -68,10 +69,13 @@ public:
     Transition tick() override;
     // A row or line counts where the button is let go (docs/re/input-fields.md): the whole screen is one field.
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override {
-        return held_list(buttons_, list_scroll_, page_scroll_);
+        std::vector<HeldButton> out = held_list(buttons_, list_scroll_, page_scroll_);
+        out.insert(out.begin(), HeldButton{.field = search_field(), .own = true});
+        return out;
     }
     [[nodiscard]] bool drag_from(render::Point press) const override {
-        return list_scroll_.track().contains(press) || page_scroll_.track().contains(press);
+        return list_scroll_.track().contains(press) || page_scroll_.track().contains(press) ||
+               search_field().contains(press);
     }
     void draw(Surface& surface) override;
 
@@ -107,6 +111,12 @@ private:
         std::string second{};  // value of a fact
         std::size_t link = 0;
     };
+    // The line of the search, empty before the first draw.
+    [[nodiscard]] render::Rect search_field() const noexcept {
+        return query_at_.x > 0 ? render::Rect{query_at_.x - 4, query_at_.y - 4,
+                                              layout_.search.x + layout_.search.w - query_at_.x + 8, 16}
+                               : render::Rect{};
+    }
     void refilter();
     void mark_open_page();
     void look_at_language();
@@ -134,6 +144,8 @@ private:
     ListScroller page_scroll_;
     BookArea area_ = BookArea::technologies;
     std::string query_{};
+    TextEdit edit_{};
+    render::Point query_at_{};  // where its letters begin (known after a draw)
     std::vector<std::size_t> shown_{};
     std::size_t focus_ = 0;
     std::optional<std::size_t> page_{};

@@ -156,7 +156,8 @@ constexpr bool writes_text(std::uint32_t key) noexcept {
 
 // The keys that may repeat while they are held in a text field.
 constexpr bool edits_text(std::uint32_t key) noexcept {
-    return key == keys::backspace || key == keys::del || key == keys::left || key == keys::right;
+    return key == keys::backspace || key == keys::del || key == keys::left || key == keys::right || key == keys::up ||
+           key == keys::down;
 }
 
 // What stands between a pressed key and the character the system makes of it.
@@ -646,6 +647,20 @@ void Window::take_text(bool on) {
     impl_->text.on = on;
     impl_->text.fresh = impl_->text.mute = impl_->text.extra = false;
     OPENMOO2_LOG_DEBUG("platform", "text input {}", on ? "on" : "off");
+}
+
+std::string Window::copied_text(std::size_t most) const {
+    if (!SDL_HasClipboardText()) {
+        return {};
+    }
+    const std::unique_ptr<char, decltype(&SDL_free)> text{SDL_GetClipboardText(), SDL_free};
+    return text ? std::string(text.get(), SDL_strnlen(text.get(), most)) : std::string{};
+}
+
+void Window::copy_text(const std::string& utf8) {
+    if (!SDL_SetClipboardText(utf8.c_str())) {
+        detail::warn_sdl_error("SDL_SetClipboardText", std::format("{} bytes", utf8.size()));
+    }
 }
 
 // The next poll_events() reports it.

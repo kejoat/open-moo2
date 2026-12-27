@@ -17,6 +17,7 @@
 #include "openmoo2/ui/more_empires_art.hpp"
 #include "openmoo2/ui/native_look.hpp"
 #include "openmoo2/ui/wrapped_text.hpp"
+#include "text_edit_draw.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -1323,6 +1324,12 @@ Expected<std::shared_ptr<const RulerNameArt>, std::string> load_ruler_name_art(A
     return std::shared_ptr<const RulerNameArt>{std::move(art)};
 }
 
+// Pixels from the first letter of a name to the cursor.
+static std::int32_t before_cursor(const render::FontSet& fonts, const render::TextStyle& style,
+                                  const RulerNameState& state) {
+    return render::text_width(fonts, style, std::string_view{state.name}.substr(0, state.edit.cursor(state.name)));
+}
+
 void draw_ruler_name(Surface& surface, const RulerNameArt& art, const RulerNameState& state, const FrameSides* sides) {
     start_screen(surface, art.base_palette, art.pointer_images);
     if (art.frame_palette) {
@@ -1356,9 +1363,10 @@ void draw_ruler_name(Surface& surface, const RulerNameArt& art, const RulerNameS
     field.font = kRulerNameFont;
     const std::uint8_t ink = title_ink;
     field.colours = {nearest_colour(surface.palette(), kRulerTextShade), ink, ink, ink, ink, ink, ink, ink};
+    draw_name_mark(surface, *art.fonts, field, kRulerNameAt, state.name, state.edit);
     render::draw_text(surface.pixels(), *art.fonts, field, kRulerNameAt, state.name, nullptr);
     if (state.cursor_on) {
-        const std::int32_t x = kRulerNameAt.x + render::text_width(*art.fonts, field, state.name);
+        const std::int32_t x = kRulerNameAt.x + before_cursor(*art.fonts, field, state);
         for (std::int32_t dx = 0; dx < kRulerCursorWidth; ++dx) {
             surface.pixels().put({x + dx, kRulerCursorY}, ink);
         }
@@ -1374,6 +1382,28 @@ static std::string finished_name(std::string_view typed) {
 
 static bool on_name_field(const render::Rect& field, render::Point box, render::Point at) {
     return field.contains({at.x - box.x, at.y - box.y});
+}
+
+static render::Rect moved(const render::Rect& field, render::Point box) {
+    return {field.x + box.x, field.y + box.y, field.w, field.h};
+}
+
+// Remake: a key or the mouse in the field of one of the two boxes; true when it was the field's. `room`: whether one
+// more character fits behind the name so far.
+static bool edit_box_name(RulerNameState& state, const InputEvent& e, const TextTools& tools,
+                          const render::FontSet& fonts, const render::Rect& field, std::int32_t left,
+                          const std::function<bool(const std::string&)>& room) {
+    if (e.type == InputEvent::Type::key_down) {
+        const TextRule rule{
+            .signs = tools.names,
+            .room = [&room](const std::string& name, std::size_t, std::string_view) { return room(name); }};
+        return state.edit.key(state.name, e, rule, &tools) != TextEdit::Did::nothing;
+    }
+    render::TextStyle style;
+    style.font = kRulerNameFont;
+    return state.edit.mouse(e, field, state.name, [&](render::Point at) {
+        return sign_at(state.name, at.x - left, name_width(fonts, style));
+    });
 }
 
 // Whether one more character fits the field.
@@ -1402,10 +1432,21 @@ Transition RulerNameScreen::finish() {
     return accept_ ? accept_(name.empty() ? proposed_ : name) : Transition::stay();
 }
 
+bool RulerNameScreen::drag_from(render::Point press) const {
+    return text_tools() != nullptr && on_name_field(kRulerNameField, kRulerDialogAt, press);
+}
+
 Transition RulerNameScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down && e.key == Key::escape && cancel_) {
         OPENMOO2_LOG_DEBUG("ui", "ruler name: Escape, back to the races");
         return cancel_();
+    }
+    if (text_tools() != nullptr &&
+        edit_box_name(state_, e, *text_tools(), *art_->fonts, moved(kRulerNameField, kRulerDialogAt), kRulerNameAt.x,
+                      [this](const std::string& name) { return ruler_name_has_room(*art_, name); })) {
+        ticks_ = kRulerCursorBlinkTicks;  // the cursor is seen where it goes
+        state_.cursor_on = true;
+        return Transition::stay();
     }
     if (e.type == InputEvent::Type::key_down && field_.typing) {
         char c = 0;
@@ -1524,9 +1565,10 @@ void draw_home_prompt(Surface& surface, const HomePromptArt& art, const RulerNam
     render::TextStyle field;
     field.font = kRulerNameFont;
     field.colours = {shade, body, body, body, body, body, body, body};
+    draw_name_mark(surface, *art.fonts, field, name_at, state.name, state.edit);
     render::draw_text(surface.pixels(), *art.fonts, field, name_at, state.name, nullptr);
     if (state.cursor_on) {
-        const std::int32_t x = name_at.x + render::text_width(*art.fonts, field, state.name);
+        const std::int32_t x = name_at.x + before_cursor(*art.fonts, field, state);
         for (std::int32_t dx = 0; dx < kRulerCursorWidth; ++dx) {
             surface.pixels().put({x + dx, at.y + kHomePromptCursorY - kHomePromptAt.y}, body);
         }
@@ -1560,10 +1602,29 @@ Transition HomeStarPromptScreen::finish() {
     return accept_ ? accept_(name) : Transition::stay();
 }
 
+// Whether one more character fits behind the name so far.
+static bool star_name_has_room(const render::FontSet& fonts, const std::string& name) {
+    render::TextStyle field;
+    field.font = kRulerNameFont;
+    return name.size() < kHomePromptMaxChars && render::text_width(fonts, field, name) <= kHomePromptWidthLimit;
+}
+
+bool HomeStarPromptScreen::drag_from(render::Point press) const {
+    return text_tools() != nullptr && on_name_field(kStarNameField, place_.at, press);
+}
+
 Transition HomeStarPromptScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down && e.key == Key::escape) {
         OPENMOO2_LOG_DEBUG("ui", "home star prompt: closed with Escape, the old name stays");
         return Transition::pop();  // closes without renaming (original 1.31, issue #181)
+    }
+    if (text_tools() != nullptr &&
+        edit_box_name(state_, e, *text_tools(), *art_->fonts, moved(kStarNameField, place_.at),
+                      place_.at.x + kHomePromptNameAt.x - kHomePromptAt.x,
+                      [this](const std::string& name) { return star_name_has_room(*art_->fonts, name); })) {
+        ticks_ = kRulerCursorBlinkTicks;  // the cursor is seen where it goes
+        state_.cursor_on = true;
+        return Transition::stay();
     }
     if (e.type == InputEvent::Type::key_down && field_.typing) {
         char c = 0;
@@ -1580,10 +1641,7 @@ Transition HomeStarPromptScreen::handle(const InputEvent& e) {
             return finish();
         }
         field_.first_key = field_.first_key && c == 0;
-        render::TextStyle field;
-        field.font = kRulerNameFont;
-        if (c != 0 && state_.name.size() < kHomePromptMaxChars &&
-            render::text_width(*art_->fonts, field, state_.name) <= kHomePromptWidthLimit) {
+        if (c != 0 && star_name_has_room(*art_->fonts, state_.name)) {
             state_.name.push_back(c);
         }
     } else if (e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left) {
@@ -2057,7 +2115,8 @@ void draw_custom_race(Surface& surface, const CustomRaceArt& art, const CustomRa
     render::TextStyle name_style;
     name_style.font = kCustomNameFont;
     name_style.colours = {122, 157, 150, 150, 150, 150, 150, 150};
-    render::draw_text(surface.pixels(), *art.fonts, name_style, kCustomNameAt, state.name, nullptr);
+    draw_edited_name(surface, *art.fonts, name_style, kCustomNameAt, state.name,
+                     state.editing_name ? state.edit : TextEdit{}, state.editing_name && state.cursor_on);
     if (!state.warning.empty() && art.warning_box) {
         draw_warning_box(surface, *art.warning_box, *art.fonts, state.warning,
                          static_cast<std::size_t>(state.warning_frame));
@@ -2117,10 +2176,53 @@ std::vector<HeldButton> CustomRaceScreen::held_buttons() const {
     for (const CustomOption& o : custom_options()) {
         out.push_back({.field = custom_option_field(o)});
     }
-    out.push_back({.field = kCustomNameField});
+    out.push_back({.field = kCustomNameField, .own = text_tools() != nullptr});  // Remake: the mouse marks letters
     out.push_back({.field = field(0), .picture = art_->pressed_buttons[0].get(), .at = kCustomClearAt});
     out.push_back({.field = field(1), .picture = art_->pressed_buttons[1].get(), .at = kCustomAcceptAt});
     return out;
+}
+
+bool CustomRaceScreen::edit_name(const InputEvent& e) {
+    const TextTools& tools = *text_tools();
+    if (e.type == InputEvent::Type::key_down) {
+        if (!state_.editing_name) {
+            return false;
+        }
+        if (e.key == Key::enter || e.key == Key::escape) {
+            if (e.key == Key::escape) {
+                state_.name = old_name_;
+            }
+            OPENMOO2_LOG_DEBUG("ui", "custom race: the typing of the name ends");
+            state_.editing_name = false;
+            return true;
+        }
+        const TextRule rule{.signs = tools.names,
+                            .room = [this](const std::string& name, std::size_t, std::string_view sign) {
+                                return custom_name_has_room(*art_, name, sign.front());
+                            }};
+        state_.edit.key(state_.name, e, rule, &tools);
+    } else {
+        const bool begins = e.type == InputEvent::Type::mouse_down && e.button == MouseButton::left &&
+                            kCustomNameField.contains(e.pos) && !state_.editing_name;
+        if (begins) {
+            OPENMOO2_LOG_DEBUG("ui", "custom race: the typing of the name begins");
+            state_.editing_name = true;
+            state_.edit = TextEdit{};
+            old_name_ = state_.name;
+        } else if (!state_.editing_name) {
+            return false;
+        }
+        render::TextStyle style;
+        style.font = kCustomNameFont;
+        if (!state_.edit.mouse(e, kCustomNameField, state_.name, [&](render::Point at) {
+                return sign_at(state_.name, at.x - kCustomNameAt.x, name_width(*art_->fonts, style));
+            })) {
+            return false;
+        }
+    }
+    blink_ = 0;
+    state_.cursor_on = true;
+    return true;
 }
 
 Transition CustomRaceScreen::handle(const InputEvent& e) {
@@ -2132,6 +2234,9 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
             state_.warning.clear();
             state_.race = kept_;
         }
+        return Transition::stay();
+    }
+    if (text_tools() != nullptr && edit_name(e)) {
         return Transition::stay();
     }
     if (e.type == InputEvent::Type::key_down) {
@@ -2210,6 +2315,7 @@ Transition CustomRaceScreen::handle(const InputEvent& e) {
 }
 
 Transition CustomRaceScreen::tick() {
+    state_.cursor_on = text_tools() != nullptr && (blink_++ / kRulerCursorBlinkTicks) % 2 == 0;
     if (passes_.tick() && !state_.warning.empty()) {
         // The lights step 0..6 and back, one step per pass (as the planets list's box).
         if (state_.warning_frame == 0) {

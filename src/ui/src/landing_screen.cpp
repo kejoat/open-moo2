@@ -281,6 +281,7 @@ Transition LandingScreen::pass_on(Transition t) {
 
 Transition LandingScreen::handle(const InputEvent& event) {
     if (overlay_) {
+        overlay_->set_text_tools(text_tools());
         InputEvent in_frame = event;
         if (in_frame.type != InputEvent::Type::key_down) {
             in_frame.pos = overlay_->in_frame(event.pos);

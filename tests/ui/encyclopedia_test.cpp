@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
 
+#include "field_stack.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/encyclopedia_screen.hpp"
 #include "openmoo2/ui/key_map.hpp"
@@ -371,4 +372,19 @@ TEST_CASE("live language: an open window follows another choice of the player", 
 
     ui::set_access_look({}, Language::english);
     CHECK(of(english) == Language::english);
+}
+
+TEST_CASE("encyclopedia: the search is a text field; Left goes back only while it is empty (#1459)",
+          "[ui][encyclopedia][text-edit]") {
+    test::FieldStack f(false);
+    auto& s = f.open<ui::EncyclopediaScreen>(nullptr, book(), Language::english, 0);
+    f.type("ac");
+    f.key(ui::Key::left);
+    f.type("b");
+    CHECK(s.query() == "abc");
+    CHECK(f.stack.size() == 1);
+    f.ctrl('a');
+    f.ctrl('x');
+    CHECK(s.query().empty());
+    CHECK(f.clipboard == "abc");
 }
