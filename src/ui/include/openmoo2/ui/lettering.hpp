@@ -25,6 +25,10 @@ inline constexpr std::size_t kLetterTiers = 5;       // widths to choose from, w
 inline constexpr std::int32_t kLetterRowsAbove = 2;  // rows over the capitals, for the dots of umlauts
 inline constexpr std::uint8_t kLetterFull = 16;      // cover of a pixel that is all letter
 
+// The drawings a word is made of. `broad`: heavy and upright with small letters that fill their height, as on the
+// buttons of the race choice; `serif`: the same capitals with little feet, for the titles there.
+enum class LetterFace : std::uint8_t { plain, broad, serif };
+
 // Proportions of the letters. Strokes are in quarter pixels, the rest in pixels.
 struct LetterStyle {
     std::int32_t height = 8;                          // of a capital
@@ -37,6 +41,10 @@ struct LetterStyle {
     std::int32_t round = 4;                           // radius of the corners
     std::int32_t space = 5;                           // pixels of a space
     std::int32_t special = 100;  // percent of what M, W, A ... are wider (E, L ... narrower) than an ordinary letter
+    LetterFace face = LetterFace::plain;
+    std::int32_t small_top = 2;             // rows a small letter is lower than a capital
+    std::int32_t descent = 2;               // rows below the line for the tails of small letters
+    std::int32_t above = kLetterRowsAbove;  // rows over the capitals
 };
 // The buttons of the metal dialogs, those of the new-game screens, the titles of the metal dialogs, the list tabs.
 inline constexpr LetterStyle kMetalLetters{
@@ -69,6 +77,35 @@ inline constexpr LetterStyle kHeadingLetters{.height = 8,
                                              .bar = 5,
                                              .special = 50};
 
+// The names on the buttons of the race choice (#1439) and the title above them.
+inline constexpr LetterStyle kNameLetters{.height = 15,
+                                          .width = 10,
+                                          .stem = {14, 13, 12, 10, 8},
+                                          .shrink = {0, 1, 2, 3, 4},
+                                          .gap = {1, 1, 1, 1, 1},
+                                          .bar = 8,
+                                          .thin = 10,
+                                          .round = 6,
+                                          .space = 5,
+                                          .face = LetterFace::broad,
+                                          .small_top = 4,
+                                          .descent = 3,
+                                          .above = 3};
+inline constexpr LetterStyle kRaceTitleLetters{.height = 27,
+                                               .width = 20,
+                                               .stem = {34, 32, 30, 28, 24},
+                                               .shrink = {0, 1, 2, 3, 5},
+                                               .gap = {1, 1, 1, 1, 1},
+                                               .bar = 18,
+                                               .thin = 20,
+                                               .round = 9,
+                                               .space = 9,
+                                               .special = 150,
+                                               .face = LetterFace::serif,
+                                               .small_top = 7,
+                                               .descent = 5,
+                                               .above = 6};
+
 // Colours of a word. Edges are mixed with what is already on the screen, then matched to the screen's palette.
 struct LetterLook {
     formats::Vga6 body{};
@@ -79,10 +116,11 @@ struct LetterLook {
     std::int32_t glow_percent = 0;          // ... by this much
 };
 
-// A word as cover values 0 .. kLetterFull, row by row; the capitals start `kLetterRowsAbove` rows below the top.
+// A word as cover values 0 .. kLetterFull, row by row; the capitals start `above` rows below the top.
 struct LetterWord {
     render::Size size{};
     std::vector<std::uint8_t> cover{};
+    std::int32_t above = kLetterRowsAbove;
     [[nodiscard]] std::int32_t at(std::int32_t x, std::int32_t y) const noexcept {
         return x < 0 || y < 0 || x >= size.w || y >= size.h
                    ? 0

@@ -10,6 +10,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/ui/assets.hpp"
+#include "openmoo2/ui/race_words.hpp"
 
 namespace openmoo2::app {
 namespace {
@@ -56,6 +57,21 @@ std::vector<std::string> typed_names(const Session& session, bool utf8) {
 }
 
 }  // namespace
+
+std::shared_ptr<const ui::RaceSelectArt> shown_race_buttons(Session& session,
+                                                            std::shared_ptr<const ui::RaceSelectArt> art) {
+    if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic || !session.assets ||
+        session.assets->language() != static_cast<unsigned>(formats::Language::german)) {
+        return art;
+    }
+    const auto words = ui::german_race_words(*session.assets);
+    if (!words) {
+        OPENMOO2_LOG_WARN("app", "race choice: the painted English buttons stay: {}", words.error());
+        return art;
+    }
+    OPENMOO2_LOG_DEBUG("app", "race choice: German words on the buttons");
+    return ui::with_race_words(std::move(art), *words);
+}
 
 bool natural_names(const Session& session) noexcept {
     return session.assets && session.assets->natural_names();

@@ -1,0 +1,274 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#include "openmoo2/ui/race_words.hpp"
+
+#include <algorithm>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "openmoo2/render/text.hpp"
+#include "openmoo2/ui/lettering.hpp"
+#include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/wide_lists.hpp"
+
+namespace openmoo2::ui {
+namespace {
+
+constexpr std::size_t kFirstRaceName = 645;  // E string
+constexpr std::size_t kColumn = 7;           // buttons one below the other: they have the same plate
+
+// Measured on the painted buttons: where the capitals begin, the middle of the plate, the room of the longest word.
+constexpr std::int32_t kWordTop = 14;
+constexpr std::array<std::int32_t, 2> kWordMiddle{61, 60};  // left and right column
+constexpr std::int32_t kWordRoom = 86;
+constexpr std::int32_t kMetalWidth = 98;  // between the rims; even the narrowest letters may need more
+constexpr LetterLook kDark{.body = {6, 0, 0}};
+constexpr LetterLook kLit{.body = {53, 38, 0}};
+
+// The titles stand in the middle over the two columns.
+constexpr std::int32_t kTitleMiddle = 475;
+constexpr std::int32_t kTitleTop = 53;
+constexpr std::int32_t kTitleRoom = 232;
+constexpr LetterLook kTitleLook{.body = {45, 45, 45}, .lit = formats::Vga6{37, 37, 37}, .ring = formats::Vga6{3, 4, 3}};
+
+// The colours our letters may use: those the painted pictures use. The palette of the portrait changes with every
+// people, so an entry only near in colour could turn into another one. `palette` holds a permitted colour everywhere.
+struct SafeColours {
+    formats::Vga6Palette palette{};
+    std::array<std::uint8_t, 256> entry{};
+};
+
+SafeColours safe_colours(const RaceSelectArt& art) {
+    std::array<bool, 256> used{};
+    const auto take = [&](const std::shared_ptr<const render::Sprite>& picture) {
+        if (!picture) {
+            return;
+        }
+        for (const std::int16_t v : to_pixels(*picture).pixels) {
+            if (v > 0) {
+                used[static_cast<std::size_t>(v)] = true;
+            }
+        }
+    };
+    for (const auto& button : art.buttons) {
+        take(button[0]);
+        take(button[1]);
+    }
+    take(art.title);
+    take(art.picture_title);
+    Surface screen;
+    screen.set_palette(art.base_palette);
+    if (art.frame_palette) {
+        screen.apply(*art.frame_palette);
+    }
+    const auto first = static_cast<std::uint8_t>(std::ranges::find(used, true) - used.begin());
+    SafeColours out;
+    for (std::size_t i = 0; i < used.size(); ++i) {
+        out.entry[i] = used[i] ? static_cast<std::uint8_t>(i) : first;
+        out.palette[i] = screen.palette()[out.entry[i]];
+    }
+    return out;
+}
+
+// The ground (nothing = see-through) with a word on it, as a picture; `at` = the upper left corner of the capitals.
+std::shared_ptr<const render::Sprite> written(const PixelImage& ground, const LetterWord& word, const LetterLook& look,
+                                              render::Point at, const SafeColours& colours) {
+    Surface surface;
+    surface.set_palette(colours.palette);
+    NativePainter painter(surface, colours.palette, nullptr);
+    draw_word(painter, word, look, at);
+    // What the word does to black, for see-through places; then on the ground itself.
+    std::vector<std::uint8_t> alone;
+    for (std::int32_t y = 0; y < ground.size.h; ++y) {
+        for (std::int32_t x = 0; x < ground.size.w; ++x) {
+            alone.push_back(surface.pixels().at({x, y}));
+            surface.pixels().put({x, y}, static_cast<std::uint8_t>(std::max<std::int16_t>(ground.at(x, y), 0)));
+        }
+    }
+    draw_word(painter, word, look, at);
+    const auto on = [&](std::uint8_t hole) {
+        render::Framebuffer8 fb(ground.size, hole);
+        std::size_t n = 0;
+        for (std::int32_t y = 0; y < ground.size.h; ++y) {
+            for (std::int32_t x = 0; x < ground.size.w; ++x, ++n) {
+                const std::int16_t below = ground.at(x, y);
+                const std::uint8_t now = surface.pixels().at({x, y});
+                if (below >= 0) {  // an untouched pixel keeps its own number
+                    fb.put({x, y}, now == below ? now : colours.entry[now]);
+                } else if (alone[n] != 0) {
+                    fb.put({x, y}, colours.entry[alone[n]]);
+                }
+            }
+        }
+        return fb;
+    };
+    return std::make_shared<const render::Sprite>(make_holed_sprite(on(0), on(1)));
+}
+
+// A title of our own and where it is drawn.
+std::pair<std::shared_ptr<const render::Sprite>, render::Point> title_picture(const std::string& text,
+                                                                              const SafeColours& colours) {
+    const LetterWord word = fitted_word(text, kRaceTitleLetters, kTitleRoom);
+    const PixelImage ground({word.size.w + 2, word.size.h + 2});
+    return {written(ground, word, kTitleLook, {1, 1 + word.above}, colours),
+            {kTitleMiddle - word.size.w / 2 - 1, kTitleTop - word.above - 1}};
+}
+
+bool can_write(const std::string& text) {
+    return !text.empty() && can_letter(text);
+}
+
+}  // namespace
+
+Expected<RaceWords, std::string> german_race_words(Assets& assets) {
+    const auto strings = assets.e_strings();
+    if (!strings) {
+        return Unexpected<std::string>{strings.error()};
+    }
+    RaceWords out;
+    for (std::size_t r = 0; r + 1 < kRaceButtons; ++r) {
+        if (const auto name = (*strings)->at(kFirstRaceName + r)) {
+            out.buttons[r] = render::font_text_to_utf8(*name, true);
+        }
+    }
+    out.buttons.back() = "Eigenes Volk";
+    out.last_race = "Letztes Volk";
+    out.title = "VOLK WÄHLEN";
+    out.picture_title = "BILD WÄHLEN";
+    return out;
+}
+
+std::array<PixelImage, kRaceButtons> bare_race_buttons(const RaceSelectArt& art) {
+    std::array<PixelImage, kRaceButtons> normal;
+    std::array<std::vector<bool>, kRaceButtons> word;  // the pixels that belong to the word
+    for (std::size_t b = 0; b < kRaceButtons; ++b) {
+        if (!art.buttons[b][0] || !art.buttons[b][1] || art.buttons[b][0]->size != art.buttons[0][0]->size) {
+            return {};
+        }
+        normal[b] = to_pixels(*art.buttons[b][0]);
+        const PixelImage lit = to_pixels(*art.buttons[b][1]);
+        for (std::int32_t y = 0; y < normal[b].size.h; ++y) {
+            for (std::int32_t x = 0; x < normal[b].size.w; ++x) {
+                const std::int16_t v = lit.at(x, y);
+                word[b].push_back(v >= 0 && v != normal[b].at(x, y));
+            }
+        }
+        if (std::ranges::find(word[b], true) == word[b].end()) {
+            return {};  // no lit word: changed pictures, and nobody knows where their words stand
+        }
+    }
+    const render::Size size = normal[0].size;
+    const SafeColours colours = safe_colours(art);
+    const auto light = [&](std::int16_t v) {
+        const formats::Vga6& c = colours.palette[static_cast<std::size_t>(v)];
+        return c.r + c.g + c.b;
+    };
+    const auto index = [&](std::int32_t x, std::int32_t y) {
+        return static_cast<std::size_t>(y) * static_cast<std::size_t>(size.w) + static_cast<std::size_t>(x);
+    };
+    // The word or up to two pixels beside it, which its soft edge may have darkened.
+    const auto near_word = [&](std::size_t b, std::int32_t x, std::int32_t y) {
+        for (std::int32_t v = std::max(y - 2, 0); v <= std::min(y + 2, size.h - 1); ++v) {
+            for (std::int32_t u = std::max(x - 2, 0); u <= std::min(x + 2, size.w - 1); ++u) {
+                if (word[b][index(u, v)]) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    std::array<PixelImage, kRaceButtons> out = normal;
+    for (std::size_t from = 0; from < kRaceButtons; from += kColumn) {
+        // The plate of the column: the brightest colour a button without a word at this place shows.
+        PixelImage plate(size);
+        for (std::int32_t y = 0; y < size.h; ++y) {
+            std::vector<bool> clean(static_cast<std::size_t>(size.w), false);  // seen away from every word
+            for (std::int32_t x = 0; x < size.w; ++x) {
+                for (std::size_t b = from; b < from + kColumn; ++b) {
+                    const std::int16_t v = normal[b].at(x, y);
+                    if (v < 0 || word[b][index(x, y)]) {
+                        continue;
+                    }
+                    if (!near_word(b, x, y)) {
+                        clean[static_cast<std::size_t>(x)] = true;
+                    }
+                    if (plate.at(x, y) < 0 || light(v) > light(plate.at(x, y))) {
+                        plate.set(x, y, v);
+                    }
+                }
+            }
+            // Darker than the clean metal at both sides: the soft edge of a letter, no plate.
+            const auto clean_light = [&](std::int32_t x, std::int32_t step) {
+                while (x >= 0 && x < size.w && !clean[static_cast<std::size_t>(x)]) {
+                    x += step;
+                }
+                return x >= 0 && x < size.w ? light(plate.at(x, y)) : 0;
+            };
+            for (std::int32_t x = 0; x < size.w; ++x) {
+                if (plate.at(x, y) >= 0 && light(plate.at(x, y)) < std::min(clean_light(x, -1), clean_light(x, 1))) {
+                    plate.set(x, y, PixelImage::kClear);
+                }
+            }
+            // Under every word of the column: the nearest bare pixel of the row.
+            const PixelImage known = plate;
+            for (std::int32_t x = 0; x < size.w; ++x) {
+                for (std::int32_t d = 1; d < size.w && plate.at(x, y) < 0; ++d) {
+                    for (const std::int32_t u : {x - d, x + d}) {
+                        if (u >= 0 && u < size.w && known.at(u, y) >= 0) {
+                            plate.set(x, y, known.at(u, y));
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        for (std::size_t b = from; b < from + kColumn; ++b) {
+            for (std::int32_t y = 0; y < size.h; ++y) {
+                for (std::int32_t x = 0; x < size.w; ++x) {
+                    if (near_word(b, x, y) && plate.at(x, y) >= 0 && normal[b].at(x, y) >= 0) {
+                        out[b].set(x, y, plate.at(x, y));
+                    }
+                }
+            }
+        }
+    }
+    return out;
+}
+
+std::shared_ptr<const RaceSelectArt> with_race_words(std::shared_ptr<const RaceSelectArt> art, const RaceWords& words) {
+    const auto bare = bare_race_buttons(*art);
+    if (bare[0].size.w == 0) {
+        return art;  // no pictures, or not those the words belong to
+    }
+    const SafeColours colours = safe_colours(*art);
+    auto out = std::make_shared<RaceSelectArt>(*art);
+    // Both pictures of a button: dark, and lit under the pointer.
+    const auto write = [&](std::array<std::shared_ptr<const render::Sprite>, 2>& button, std::size_t place,
+                           const std::string& text) {
+        if (!can_write(text)) {
+            return;
+        }
+        const LetterWord word = fitted_word(text, kNameLetters, kWordRoom);
+        if (word.size.w > kMetalWidth) {
+            return;
+        }
+        const render::Point at{kWordMiddle[place / kColumn] - word.size.w / 2, kWordTop};
+        button = {written(bare[place], word, kDark, at, colours), written(bare[place], word, kLit, at, colours)};
+    };
+    for (std::size_t b = 0; b < kRaceButtons; ++b) {
+        write(out->buttons[b], b, words.buttons[b]);
+    }
+    if (art->last_race_button[0]) {
+        write(out->last_race_button, kRaceButtons - 1, words.last_race);
+    }
+    if (can_write(words.title)) {
+        std::tie(out->title, out->title_at) = title_picture(words.title, colours);
+    }
+    if (can_write(words.picture_title)) {
+        std::tie(out->picture_title, out->picture_title_at) = title_picture(words.picture_title, colours);
+    }
+    return out;
+}
+
+}  // namespace openmoo2::ui
