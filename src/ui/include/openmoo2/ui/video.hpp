@@ -117,6 +117,9 @@ public:
     VideoSequenceScreen(std::vector<VideoStep> steps, VideoLoader loader, VideoFit fit);
 
     [[nodiscard]] std::string_view name() const noexcept override { return "video"; }
+    // The next clip begins by itself.
+    [[nodiscard]] std::int64_t shown_page() const override { return static_cast<std::int64_t>(finished_); }
+    [[nodiscard]] bool reads_on() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;
     Transition tick() override;
     [[nodiscard]] bool scales_with_animation_speed() const noexcept override { return false; }

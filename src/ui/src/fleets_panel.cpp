@@ -217,6 +217,7 @@ public:
                  std::vector<ScrapReport> reports)
         : box_(std::move(box)), fonts_(std::move(fonts)), reports_(std::move(reports)) {}
     [[nodiscard]] std::string_view name() const noexcept override { return "scrap-report"; }
+    [[nodiscard]] bool reads_on() const noexcept override { return true; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
 
     Transition handle(const InputEvent& e) override {

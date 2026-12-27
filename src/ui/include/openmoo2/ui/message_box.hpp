@@ -167,6 +167,7 @@ public:
     // Called once when the box closes: what the original does only then.
     void set_on_close(std::function<void()> on_close) { on_close_ = std::move(on_close); }
     [[nodiscard]] std::string_view name() const noexcept override { return "notice-box"; }
+    [[nodiscard]] bool reads_on() const noexcept override { return true; }
     [[nodiscard]] bool opaque() const noexcept override { return false; }
     [[nodiscard]] bool renews_map() const noexcept override { return true; }
     Transition handle(const InputEvent& event) override;

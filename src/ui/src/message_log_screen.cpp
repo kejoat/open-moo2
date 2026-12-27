@@ -137,7 +137,7 @@ void MessageLogScreen::refilter() {
     shown_.clear();
     shown_at_.clear();
     for (std::size_t i = 0; i < all_.size(); ++i) {
-        if (((mask_ >> static_cast<unsigned>(all_[i].kind)) & 1U) != 0) {
+        if (((static_cast<unsigned>(mask_) >> static_cast<unsigned>(all_[i].kind)) & 1U) != 0) {
             shown_.push_back(all_[i]);
             shown_at_.push_back(i);
         }
