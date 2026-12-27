@@ -147,6 +147,9 @@ struct RunningGame {
           idle_left_out(s.idle_left_out),
           turn(s.turn),
           seats(s.seats),
+          door(s.door),
+          far_people(s.far_people),
+          person_numbers(s.person_numbers),
           campaign(s.campaign),
           landing(s.pending_landing),
           reports(s.pending_reports),
@@ -205,6 +208,9 @@ struct RunningGame {
         s.idle_left_out = std::move(idle_left_out);
         s.turn = std::move(turn);
         s.seats = std::move(seats);
+        s.door = std::move(door);
+        s.far_people = std::move(far_people);
+        s.person_numbers = std::move(person_numbers);
         s.campaign = std::move(campaign);
         s.pending_landing = landing;
         s.pending_reports = std::move(reports);
@@ -264,6 +270,9 @@ struct RunningGame {
     decltype(Session::idle_left_out) idle_left_out;
     decltype(Session::turn) turn;
     decltype(Session::seats) seats;
+    decltype(Session::door) door;
+    decltype(Session::far_people) far_people;
+    decltype(Session::person_numbers) person_numbers;
     decltype(Session::campaign) campaign;
     decltype(Session::pending_landing) landing;
     decltype(Session::pending_reports) reports;

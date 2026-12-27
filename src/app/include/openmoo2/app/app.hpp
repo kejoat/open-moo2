@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -38,6 +39,7 @@
 #include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/links.hpp"
+#include "openmoo2/save/person_numbers.hpp"
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/council_view.hpp"
@@ -155,6 +157,7 @@ struct EditorTest;     // a test game of the campaign editor (app/campaign_edito
 struct CampaignStart;  // the campaign of the running game (app/campaign_game.hpp)
 struct TurnRecord;     // what the player did in the turn that runs, for a save in its middle (app/turn_record.hpp)
 struct SeatMemory;     // what every human of a game at one computer gets back with his turn (app/hotseat.hpp)
+class Door;            // the computer that decides, for a person at another one (app/door.hpp)
 
 // The game's data while a save is open: the data folder, the decoded pictures and everything the screens keep, for the
 // whole session.
@@ -357,6 +360,13 @@ struct Session {
     std::vector<WaitingWindows> loaded_windows{};
     // Several humans at one computer (docs/re/hotseat.md): per empire what the screens keep from turn to turn.
     std::shared_ptr<SeatMemory> seats{};
+    // The door of docs/design/one-door.md (#1722). Null in every game that this computer decides itself. Set: `save` is
+    // only the copy of the person at this computer, and every change goes through it.
+    std::shared_ptr<Door> door{};
+    // At the computer that decides: who sits at another one, and the numbers each of them knows the records by. Both
+    // empty in every game at one computer.
+    std::set<std::uint16_t> far_people{};
+    std::map<std::uint16_t, save::PersonNumbers> person_numbers{};
     // The campaign the running game belongs to (#620, Remake only); null = none, as in every ordinary game.
     std::shared_ptr<const CampaignGame> campaign{};
     // The one that is being started on the screens of a new game; null = none.
@@ -389,6 +399,9 @@ struct Session {
         build_waits.clear();
         scouts.clear();
         seats.reset();
+        door.reset();
+        far_people.clear();
+        person_numbers.clear();
         campaign.reset();
         pending_landing.reset();
         pending_reports.clear();

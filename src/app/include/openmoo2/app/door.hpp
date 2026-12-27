@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+#pragma once
+// One door for every change of a running game (network play step 2, #1722, docs/design/one-door.md). It has two forms.
+// *Here*: the session holds the game and changes it itself, as always (Session::door is null). *Far*: the session of a
+// person at another computer holds only his copy (save/player_copy.hpp, by his own numbers); what he wants goes as a
+// message to the computer that decides, and the answer brings his new copy. The screens do not know which form it is:
+// issue_command(), the marks of the screens, taking back, the talk with an empire, sitting down and the end of his turn
+// ask Session::door.
+//
+// Nothing here knows a network. A `Line` carries one request and brings its answer; the only one so far is a call
+// inside one program (tests). Requests and answers hold numbers, orders as text and names of the game, never a finished
+// sentence, and nothing that points into the memory of the other side.
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "openmoo2/app/app.hpp"
+#include "openmoo2/app/turn_reports.hpp"
+#include "openmoo2/save/person_numbers.hpp"
+#include "openmoo2/save/save.hpp"
+#include "openmoo2/sim/audience_view.hpp"
+#include "openmoo2/sim/commands.hpp"
+#include "openmoo2/sim/turn.hpp"
+
+namespace openmoo2::app {
+
+struct BattleQuestion;  // battle_questions.hpp
+
+// ---- what a person's program asks ----
+
+// What the screens note in a game without an order (settings_effects.cpp, turn_reports.cpp, home_star.cpp).
+struct ScreenMark {
+    enum class Kind : std::uint8_t {
+        star_opened,        // number = star: the colony of his that opens there is noted
+        colony_opened,      // number = colony
+        colonists_back,     // number = colony, value = the first colonist in hand
+        colony_calculated,  // number = colony
+        notice_read,        // number = colony
+        info_graphs,        // value = a bit for each graph
+        info_page,          // value
+        summary_shown,
+        home_star,  // name = the new name of the star of his capital
+    };
+    Kind kind = Kind::summary_shown;
+    std::uint16_t number = 0;
+    std::uint8_t value = 0;
+    std::string name{};
+    friend bool operator==(const ScreenMark&, const ScreenMark&) = default;
+};
+
+// What belongs to him and not to the game, as the lines of a save: it stays with his program while he plays, and goes
+// into the save of the computer that decides at the end of his turn.
+struct OwnLines {
+    std::vector<std::string> log{}, notes{}, waits{}, scouts{};
+    friend bool operator==(const OwnLines&, const OwnLines&) = default;
+};
+
+struct Request {
+    struct Sit {};  // he sits down for this turn, or comes back to it
+    struct Order {  // the text form of an order (sim::to_text), with his numbers
+        std::string text{};
+    };
+    struct Preview {  // what the answer to an order would be; nothing changes
+        std::string text{};
+    };
+    struct Talk {  // what the talk with an empire offers
+        std::uint8_t other = 0;
+    };
+    struct Mark {
+        ScreenMark mark{};
+    };
+    struct Back {  // the game as it was after request number `to`
+        std::uint32_t to = 0;
+    };
+    struct Keep {  // his own lines, so that they are there when his program ends in the middle of his turn
+        OwnLines own{};
+    };
+    struct Done {  // his turn is over
+        OwnLines own{};
+    };
+    std::uint32_t number = 0;  // counts up from 1; the same one again gets the same answer and changes nothing
+    std::variant<Sit, Order, Preview, Talk, Mark, Back, Keep, Done> what{};
+};
+
+// ---- what the computer that decides answers ----
+
+// What waits for him when he sits down.
+struct SeatNews {
+    bool first_look = false;    // of this turn
+    bool reports_open = false;  // the reports of the turn were not through when he sat down
+    TurnNews news{};
+    std::vector<std::string> reports{};  // lost_planet_words()
+    Session::NewShipsCount new_ships{};
+};
+
+// The part of the talk's view that his copy cannot make: it weighs the thoughts of the other side.
+struct TalkOffer {
+    bool talks = true, dislikes = false;
+    std::uint8_t refusal_message = 0;
+    std::size_t entry_count = sim::kAudienceEntries;
+    std::array<std::uint8_t, sim::kAudienceEntries> messages{};
+    std::array<bool, sim::kAudienceEntries> enabled{};
+    std::array<bool, 5> treaty_enabled{}, break_enabled{};
+    sim::AudienceOffers offers{};
+    friend bool operator==(const TalkOffer&, const TalkOffer&) = default;
+};
+
+struct Answer {
+    enum class Code : std::uint8_t {
+        ok,
+        refused,         // an order: `result` has the reason
+        not_now,         // he does not sit at the game
+        not_understood,  // no such order, empire or state
+    };
+    std::uint32_t number = 0;
+    Code code = Code::ok;
+    sim::CommandResult result{};       // Order, Preview; without anything that tells the state of the luck
+    bool drew = false;                 // the order drew: it cannot be taken back
+    bool all_done = false;             // Done: he was the last one
+    std::vector<std::uint8_t> copy{};  // his new copy as a Remake save; empty = nothing has changed
+    std::optional<SeatNews> news{};    // Sit
+    std::optional<TalkOffer> talk{};
+};
+
+// One request there, its answer back; nullopt = no answer came (the line broke), and the same request may be sent
+// again.
+using Line = std::function<std::optional<Answer>(const Request&)>;
+
+// A question of the turn (battle_questions.hpp) for a person at another computer: its numbers are his, and `copy` is
+// what he may know at this moment, for the window. Two numbers come back.
+struct TurnQuestion {
+    std::shared_ptr<const BattleQuestion> question{};  // numbers only: no tables, nothing to call
+    std::vector<std::uint8_t> copy{};
+};
+using AskPerson = std::function<std::pair<int, int>(const TurnQuestion&)>;
+
+// ---- the two sides ----
+
+// The far form: Session::door of a person at another computer.
+class Door {
+public:
+    explicit Door(Line line, sim::PlayerId person) : line_(std::move(line)), person_(person) {}
+
+    // Every function returns when the answer is there. Without one the game stays as it is, the order is refused as
+    // `unsupported`, and so is everything else until he has sat down again (sit_down_far).
+    [[nodiscard]] sim::CommandResult order(Session& session, const sim::Command& command);
+    [[nodiscard]] sim::CommandResult preview(const Session& session, const sim::Command& command);
+    [[nodiscard]] std::optional<TalkOffer> talk(std::uint8_t other);
+    void mark(Session& session, const ScreenMark& mark);
+    // The game after request `number`; null = it cannot come back.
+    [[nodiscard]] std::shared_ptr<const save::SaveFile> back(const Session& session, std::uint32_t number);
+    // His log, notes, waiting items and exploring ships go into the game's save.
+    void keep(const Session& session);
+    // His turn is over; nullopt = no answer, else whether he was the last one.
+    [[nodiscard]] std::optional<bool> done(const Session& session);
+    // Sits down: the answer with the copy. For sit_down_far().
+    [[nodiscard]] Expected<Answer, std::string> sit();
+
+    // The number of the last request that was answered.
+    [[nodiscard]] std::uint32_t number() const noexcept { return number_; }
+    [[nodiscard]] sim::PlayerId person() const noexcept { return person_; }
+
+private:
+    [[nodiscard]] std::optional<Answer> ask(decltype(Request::what) what);
+    Line line_;
+    sim::PlayerId person_;
+    std::uint32_t number_ = 0;
+    bool lost_ = false;  // a request got no answer: nobody knows whether it was carried out, so he sits down anew
+};
+
+// The person of `session.door` sits down: his copy, his news and what his program orders by itself at the start of a
+// turn. A session that had no game yet takes his log, notes, waiting items and exploring ships from the save of the
+// computer that decides. Returns the error, "" when he sits.
+[[nodiscard]] std::string sit_down_far(Session& session);
+// The same with his map and the windows of the turn, as take_seat() at one computer. Needs the pictures.
+[[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> take_far_seat(Session& session,
+                                                                               const std::string& name);
+
+// The computer that decides: it holds the game in an ordinary session with several humans, and some of them sit at
+// other computers.
+class HostTable {
+public:
+    // The session has to outlive the table.
+    explicit HostTable(Session& session) : session_(session) {}
+
+    // From now on `empire` sits at another computer. `ask` gets the questions of the turn that are his; without it they
+    // are answered with "nothing".
+    void give_away(sim::PlayerId empire, AskPerson ask = {});
+    // He is back at this computer, or goes on alone.
+    void take_back(sim::PlayerId empire);
+    [[nodiscard]] bool far(int empire) const noexcept;
+
+    // The answer to a request that came from the program of `empire`; who it is, the connection says, never the
+    // request.
+    [[nodiscard]] Answer answer(sim::PlayerId empire, const Request& request);
+
+    // The hooks of a turn: questions for a person at another computer go to him, all others to `here`.
+    [[nodiscard]] sim::TurnHooks hooks(const sim::TurnHooks& here);
+
+private:
+    struct Chair {
+        AskPerson ask{};
+        std::uint32_t last = 0;  // the request answered last, and its answer
+        Answer last_answer{};
+        save::SaveFile copy{};  // as he has it now
+        std::optional<SeatNews> news{};
+        std::map<std::uint32_t, UndoHistory::Point> points{};  // the game after his requests, as far as he can go back
+    };
+    [[nodiscard]] Answer sit(Chair& chair, sim::PlayerId empire);
+    [[nodiscard]] Answer order(Chair& chair, sim::PlayerId empire, const std::string& text, bool preview);
+    [[nodiscard]] Answer talk(sim::PlayerId empire, std::uint8_t other);
+    [[nodiscard]] Answer mark(sim::PlayerId empire, const ScreenMark& mark);
+    void keep(sim::PlayerId empire, const OwnLines& own);
+    [[nodiscard]] Answer done(sim::PlayerId empire, const OwnLines& own);
+    [[nodiscard]] Answer dispatch(Chair& chair, sim::PlayerId empire, const Request& request);
+    // Makes his copy anew and puts it into the answer.
+    void send_copy(Chair& chair, sim::PlayerId empire, Answer& answer, bool beside = false);
+    [[nodiscard]] std::pair<int, int> ask(int empire, BattleQuestion question);
+
+    Session& session_;
+    std::map<sim::PlayerId, Chair> chairs_{};
+};
+
+// A copy on its way: the game and, when he sits down, what stands beside it.
+[[nodiscard]] Expected<std::vector<std::uint8_t>, std::string> copy_to_bytes(
+    const save::SaveFile& copy, const std::optional<save::Sidecar>& beside = std::nullopt);
+struct ReceivedCopy {
+    save::SaveFile game{};
+    save::Sidecar beside{};
+};
+[[nodiscard]] Expected<ReceivedCopy, std::string> copy_from_bytes(std::span<const std::uint8_t> bytes);
+
+// The numbers of all people at other computers, as lines of a save, and back after loading (Session::person_numbers).
+[[nodiscard]] std::vector<std::string> person_number_lines(const Session& session);
+void restore_person_numbers(Session& session);
+
+}  // namespace openmoo2::app

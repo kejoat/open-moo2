@@ -53,6 +53,7 @@
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/display_rows.hpp"
 #include "openmoo2/app/display_store.hpp"
+#include "openmoo2/app/door.hpp"
 #include "openmoo2/app/edge_scroll.hpp"
 #include "openmoo2/app/encyclopedia.hpp"
 #include "openmoo2/app/find_notes.hpp"
@@ -889,6 +890,7 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
     sc.map_notes = note_lines(session);
     sc.build_waits = build_wait_lines(session);
     sc.scouts = scout_lines(session);
+    sc.person_numbers = person_number_lines(session);
     sc.turn = turn_record_lines(session);
     if (written == nullptr) {
         written = session.save.get();
@@ -926,6 +928,12 @@ static std::string written(const Session& session, const save::SaveFile& save, c
 }
 
 std::string write_game_save(const Session& session, const save::SaveFile& save, const std::filesystem::path& path) {
+    if (session.door) {
+        OPENMOO2_LOG_DEBUG("app", "save refused, the game is at another computer: {}", log::path_str(path));
+        return session.language == Language::german
+                   ? "Dieses Spiel wird auf dem anderen Computer gespeichert, der es berechnet."
+                   : "This game is saved by the other computer, the one that runs it.";
+    }
     if (campaign_forbids_saving(session)) {
         OPENMOO2_LOG_DEBUG("app", "save refused, the campaign allows none: {}", log::path_str(path));
         return campaign_saving_text(session);
@@ -1355,6 +1363,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         *session.panel_width = *width;  // the first panel stands by the last one before the save (#1758)
     }
     restore_seat_logs(session);  // a hot seat: the log of every human
+    restore_person_numbers(session);
     note_known_fleets(session);  // the first turn after a load must not take known fleets for new ones
     OPENMOO2_LOG_INFO("app", "{}: game of player {} loaded, hot seat={}",
                       log::path_str(content::from_utf8(options.load)), session.viewer, hotseat_game(session));
@@ -1854,9 +1863,35 @@ bool has_new_ships(const sim::TurnState& state, sim::PlayerId empire) {
     }
     return false;
 }
+
+constexpr int kCommandUsed = 0x3C;  // command points an empire uses
+
+// The new ships are counted by an order given while a window after the turn is open.
+void hold_counted_ships(Session& session, int used_before, const sim::RecordTable& ships_before,
+                        const sim::TurnState& after) {
+    if (waiting_windows(session) || turn_windows_wait(session)) {
+        session.new_ships_unread.command_used =
+            static_cast<std::int16_t>(after.players.i16(session.viewer, kCommandUsed) - used_before);
+        session.new_ships_unread.leaving = new_ships_leaving(session.viewer, ships_before, after.ships);
+    }
+}
 }  // namespace
 
+// See turn_windows.hpp.
+void count_new_ships(Session& session, const save::SaveFile& before, const save::SaveFile& after) {
+    const auto was = save::to_turn_state(before, session.save_name);
+    if (!was || !has_new_ships(*was, session.viewer) || session.viewer >= was->num_players) {
+        return;
+    }
+    if (const auto is = save::to_turn_state(after, session.save_name); is && !has_new_ships(*is, session.viewer)) {
+        hold_counted_ships(session, was->players.i16(session.viewer, kCommandUsed), was->ships, *is);
+    }
+}
+
 sim::CommandResult issue_command(Session& session, const sim::Command& command) {
+    if (session.door) {  // the game is at another computer: this session has only a copy
+        return session.door->order(session, command);
+    }
     const std::string text = sim::to_text(command);             // for the journal
     const std::string logged = sim::command_log_text(command);  // the log gets no names (#517)
     OPENMOO2_LOG_SCOPE("app::issue_command", "command={}", logged);
@@ -1906,7 +1941,6 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     const sim::JobMemory jobs_before = jobs_remembered(session, *state, *rules);
     const bool fresh_jobs = !own_jobs(session);
     state->economy_shell.job_memory = jobs_before;
-    constexpr int kCommandUsed = 0x3C;
     const bool new_ships = has_new_ships(*state, session.viewer);
     const int used_before = session.viewer < state->num_players ? state->players.i16(session.viewer, kCommandUsed) : 0;
     const sim::RecordTable ships_before = new_ships ? state->ships : sim::RecordTable{};
@@ -1932,11 +1966,8 @@ sim::CommandResult issue_command(Session& session, const sim::Command& command) 
     remember_jobs(session, session.save, state->economy_shell.job_memory);
     ++session.revision;
     // An answer in the windows after a turn can count the new ships; the map's panel shows it after the last window.
-    if (new_ships && !has_new_ships(*state, session.viewer) &&
-        (waiting_windows(session) || turn_windows_wait(session))) {
-        session.new_ships_unread.command_used =
-            static_cast<std::int16_t>(state->players.i16(session.viewer, kCommandUsed) - used_before);
-        session.new_ships_unread.leaving = new_ships_leaving(session.viewer, ships_before, state->ships);
+    if (new_ships && !has_new_ships(*state, session.viewer)) {
+        hold_counted_ships(session, used_before, ships_before, *state);
     }
     std::ranges::move(save::journal_lines(state->stardate, text), std::back_inserter(session.journal));
     if (look) {
@@ -2284,30 +2315,43 @@ constexpr std::size_t kHStringPrime = 0xA0;            // the word shown instead
 // The planet's name as the original prints it: the star's name and the planet's place among the star's planets (roman
 // numeral; "I" is a word of the H strings), as the build screen does. `first_as_word` = false keeps the numeral "I":
 // the tactical battle names its planet so.
-std::string planet_display_name(Session& session, std::uint16_t star_number, std::uint16_t planet,
-                                bool first_as_word = true) {
-    if (!session.save || !session.assets || star_number >= session.save->stars.size()) {
-        return {};
-    }
-    const save::Star& star = session.save->stars[star_number];
-    std::size_t place = 0;
-    for (const std::uint16_t number : star.orbit) {
-        place += number != 0xFFFFU ? 1 : 0;
-        if (number == planet) {
-            break;
-        }
-    }
-    std::string numeral = save::roman_planet_number(place);
-    if (first_as_word && numeral == "I") {
+std::string planet_name_at(Session& session, const std::string& star, int place, bool first_as_word) {
+    std::string numeral = save::roman_planet_number(static_cast<std::size_t>(place));
+    if (first_as_word && numeral == "I" && session.assets) {
         if (auto h = session.assets->h_strings()) {
             if (auto word = (*h)->at(kHStringPrime)) {
                 numeral = std::string{*word};
             }
         }
     }
-    return std::format("{} {}", star.name, numeral);
+    return std::format("{} {}", star, numeral);
+}
+std::string planet_display_name(Session& session, std::uint16_t star_number, std::uint16_t planet,
+                                bool first_as_word = true) {
+    if (!session.save || !session.assets || star_number >= session.save->stars.size()) {
+        return {};
+    }
+    return planet_name_at(session, session.save->stars[star_number].name, place_of_planet(session, star_number, planet),
+                          first_as_word);
 }
 }  // namespace
+
+int place_of_planet(const Session& session, std::uint16_t star, std::uint16_t planet) {
+    int place = 0;
+    if (session.save && star < session.save->stars.size()) {
+        for (const std::uint16_t number : session.save->stars[star].orbit) {
+            place += number != 0xFFFFU ? 1 : 0;
+            if (number == planet) {
+                break;
+            }
+        }
+    }
+    return place;
+}
+
+std::string planet_label(Session& session, const std::string& star, int place) {
+    return star.empty() && place == 0 ? std::string{} : planet_name_at(session, star, place, true);
+}
 
 // planet_display_name for the files outside this one.
 std::string printed_planet_name(Session& session, std::uint16_t star, std::uint16_t planet) {
@@ -3947,24 +3991,52 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
     return std::unique_ptr<ui::Screen>{std::move(screen)};
 }
 
-// The audience with another empire; what is said goes to the game as commands.
-Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session& session, std::size_t empire) {
-    OPENMOO2_LOG_SCOPE("app::open_audience_screen", "viewer={} empire={}", session.viewer, empire);
-    if (!session.save || !session.assets || !session.rules) {
-        return Unexpected<std::string>{"audience scene: no save, data or rule tables are loaded"};
-    }
+namespace {
+
+// The view of the talk with an empire: its menu weighs what that empire thinks, which only the game itself says.
+Expected<sim::AudienceView, std::string> talk_view(Session& session, std::size_t empire) {
     const auto rules = play_rules(session);
     auto view = save::to_audience_view(*session.save, session.viewer, empire, *rules, session.save_name,
                                        session_view_options(session));
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
-    if (const auto error = save::add_system_offers(*view, *session.save, *play_rules(session), session.save_name,
-                                                   session_view_options(session))) {
+    if (const auto error =
+            save::add_system_offers(*view, *session.save, *rules, session.save_name, session_view_options(session))) {
         return Unexpected<std::string>{error->message};
+    }
+    if (session.door) {
+        auto offer = session.door->talk(static_cast<std::uint8_t>(empire));
+        if (!offer) {
+            return Unexpected<std::string>{std::format("audience with empire {}: no answer", empire)};
+        }
+        view->talks = offer->talks;
+        view->dislikes = offer->dislikes;
+        view->refusal_message = offer->refusal_message;
+        view->entry_count = offer->entry_count;
+        view->messages = offer->messages;
+        view->enabled = offer->enabled;
+        view->treaty_enabled = offer->treaty_enabled;
+        view->break_enabled = offer->break_enabled;
+        view->offers = std::move(offer->offers);
     }
     limit_talk(session, empire, *view);
     show_names(session, *view);
+    return std::move(*view);
+}
+
+}  // namespace
+
+// The audience with another empire; what is said goes to the game as commands.
+Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session& session, std::size_t empire) {
+    OPENMOO2_LOG_SCOPE("app::open_audience_screen", "viewer={} empire={}", session.viewer, empire);
+    if (!session.save || !session.assets || !session.rules) {
+        return Unexpected<std::string>{"audience scene: no save, data or rule tables are loaded"};
+    }
+    auto view = talk_view(session, empire);
+    if (!view) {
+        return Unexpected<std::string>{view.error()};
+    }
     auto art = ui::load_audience_art(*session.assets, *view);
     if (!art) {
         return Unexpected<std::string>{art.error()};
@@ -3988,6 +4060,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
         if (!preview) {
             return issue_command(session, command);
         }
+        if (session.door) {
+            return session.door->preview(session, command);
+        }
         auto result = save::preview_command(*session.save, *play_rules(session), command, session.save_name);
         if (!result) {
             return sim::CommandResult{.refusal = sim::CommandRefusal::unsupported, .message = result.error().message};
@@ -3995,15 +4070,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
         return *result;
     };
     handlers.refresh = [&session, empire]() -> std::optional<sim::AudienceView> {
-        auto fresh = save::to_audience_view(*session.save, session.viewer, empire, *play_rules(session),
-                                            session.save_name, session_view_options(session));
-        if (!fresh || save::add_system_offers(*fresh, *session.save, *play_rules(session), session.save_name,
-                                              session_view_options(session))) {
-            return std::nullopt;
-        }
-        limit_talk(session, empire, *fresh);
-        show_names(session, *fresh);
-        return std::move(*fresh);
+        auto fresh = talk_view(session, empire);
+        return fresh ? std::optional{std::move(*fresh)} : std::nullopt;
     };
     set_talk_handlers(session, empire, handlers);
     screen->set_handlers(std::move(handlers));

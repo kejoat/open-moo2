@@ -13,6 +13,7 @@
 #include <variant>
 #include <vector>
 
+#include "door_seat.hpp"
 #include "game_inputs.hpp"
 #include "job_memory.hpp"
 #include "openmoo2/app/build_lists.hpp"
@@ -121,6 +122,32 @@ void show_view(Session& session, const SeatView& view) {
     session.settlers_wait.clear();
 }
 
+// The map of the human who has sat down, with the windows of the turn. `first_look`: his first one at this turn.
+Expected<std::unique_ptr<ui::Screen>, std::string> map_of_seat(Session& session, const std::string& name,
+                                                               bool first_look) {
+    auto map = build_galaxy_map(session, name);
+    if (map) {
+        arm_loaded_reports(session, **map);
+        if (first_look) {
+            hide_lines_behind_windows(session, **map);
+        }
+        arm_turn_box(session, **map);
+        if (auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(map->get()); galaxy != nullptr && hotseat_game(session)) {
+            show_done_banners(session, *galaxy);
+        }
+    }
+    return map;
+}
+
+// Nobody sits at the computer any more: the last one's view goes into his drawer.
+void leave_seat(Session& session) {
+    store_view(session);
+    SeatMemory& seats = seats_of(session);
+    seats.at_computer.reset();
+    seats.window_for.reset();
+    show_view(session, {});
+}
+
 // The rows of the "next player" screen.
 Expected<std::vector<ui::SeatRow>, std::string> seat_rows(Session& session, const std::vector<save::Seat>& seats) {
     auto state = save::to_turn_state(*session.save, session.save_name);
@@ -165,7 +192,8 @@ Expected<std::vector<ui::SeatRow>, std::string> seat_rows(Session& session, cons
 // What the game does when a human sits down: the stars show what he knows, the news, the wave and the summary of the
 // turn wait for him, his new ships leave. The news draw from the game's generator here, when he looks, as in the
 // original.
-std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
+// `told`: the news as numbers, for a person at another computer.
+std::optional<std::string> begin_seat(Session& session, save::SaveFile& next, SeatNews* told = nullptr) {
     auto state = save::to_turn_state(next, session.save_name);
     if (!state) {
         return state.error().message;
@@ -184,8 +212,13 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
         // luck, so it does not matter who sits down first (#1460).
         const sim::Rng luck = state->rng;
         const auto own = std::ranges::find(session.loaded_windows, session.viewer, &WaitingWindows::empire);
-        collect_turn_reports(session, *state,
-                             own != session.loaded_windows.end() ? own->ended : std::vector<sim::EmpireEnd>{});
+        const auto ended = own != session.loaded_windows.end() ? own->ended : std::vector<sim::EmpireEnd>{};
+        TurnNews of_turn = gather_turn_news(session, *state, ended);
+        session.pending_reports.clear();
+        tell_turn_news(session, *state, of_turn);
+        if (told != nullptr) {
+            told->news = only_what_is_told(session, std::move(of_turn));
+        }
         if (rule_option_on(session, "fix.turn.order_of_people")) {
             state->rng = luck;
         }
@@ -217,6 +250,9 @@ std::optional<std::string> begin_seat(Session& session, save::SaveFile& next) {
                       state->economy_shell.job_memory);  // take_seat() gives them to the new save
     }
     session.pending_summary = waiting && !save::messages_shown(next, session.viewer) && summary_opens(session, next);
+    if (told != nullptr) {
+        told->reports_open = waiting;
+    }
     if (waiting && (waiting_windows(session) || !save::reports_done(next, session.viewer))) {
         hold_new_ships(session, {before, ships_before}, {state->players, state->ships});
     }
@@ -337,6 +373,55 @@ private:
 
 }  // namespace
 
+// See door_seat.hpp. As take_seat(), but his map stands at the other computer, and so do his log and his ships that
+// explore. What the program itself has to say (SeatMemory::notices) stays for whoever sits here.
+Expected<SeatNews, std::string> sit_for_far_person(Session& session, std::uint16_t empire) {
+    OPENMOO2_LOG_SCOPE("app::sit_for_far_person", "empire={}", empire);
+    const auto failed = [empire](const std::string& why) {
+        return Unexpected<std::string>{std::format("player {}: {}", empire, why)};
+    };
+    if (!session.save || empire >= session.save->players.size()) {
+        return failed("not in the game");
+    }
+    look_for_missing_file(session);
+    if (const std::string error = check_report_data(session); !error.empty()) {
+        return failed(error);
+    }
+    auto next = std::make_shared<save::SaveFile>(*session.save);
+    save::set_current_player(*next, empire);
+    SeatMemory& seats = seats_of(session);
+    store_view(session);
+    session.viewer = empire;
+    seats.at_computer = empire;
+    seats.window_for.reset();
+    show_view(session, seats.views[empire % seats.views.size()]);
+    SeatNews out{.first_look = first_look_open(*next, empire)};
+    if (auto error = begin_seat(session, *next, &out)) {
+        leave_seat(session);
+        return failed(*error);
+    }
+    const auto own = std::ranges::find(session.loaded_windows, empire, &WaitingWindows::empire);
+    if (own != session.loaded_windows.end()) {
+        out.reports = std::move(own->reports);
+        session.loaded_windows.erase(own);
+    }
+    out.new_ships = std::exchange(session.new_ships_unread, {});
+    session.pending_news.clear();
+    session.pending_invaders.reset();
+    session.pending_summary = false;
+    session.news_events.clear();
+    const auto before_mark = session.save;
+    session.save = std::move(next);
+    keep_jobs(session, before_mark);
+    ++session.revision;
+    session.undo.end_chain(UndoEnd::turn);
+    return out;
+}
+
+void leave_computer(Session& session) {
+    leave_seat(session);
+}
+
 // A human sits down: stores the last one's view, shows this one's, runs what the turn kept for him, opens the map.
 Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, std::uint16_t empire,
                                                              const std::string& name) {
@@ -396,31 +481,27 @@ Expected<std::unique_ptr<ui::Screen>, std::string> take_seat(Session& session, s
         note_known_fleets(session);  // a game was loaded: what stands there now is not new
         drawer.fleets_noted = true;
     }
-    auto map = build_galaxy_map(session, name);
+    auto map = map_of_seat(session, name, first_look);
     if (map) {
-        arm_loaded_reports(session, **map);
-        if (first_look) {
-            hide_lines_behind_windows(session, **map);
-        }
-        arm_turn_box(session, **map);
-        if (auto* galaxy = dynamic_cast<ui::GalaxyMapScreen*>(map->get()); galaxy != nullptr && hotseat_game(session)) {
-            show_done_banners(session, *galaxy);
-        }
         look.goes_on();
     }
     return map;
 }
 
-namespace {
-
-// Nobody sits at the computer any more: the last one's view goes into his drawer.
-void leave_seat(Session& session) {
-    store_view(session);
-    SeatMemory& seats = seats_of(session);
-    seats.at_computer.reset();
-    seats.window_for.reset();
-    show_view(session, {});
+// The same at another computer.
+Expected<std::unique_ptr<ui::Screen>, std::string> take_far_seat(Session& session, const std::string& name) {
+    look_for_missing_file(session);
+    if (const std::string error = check_report_data(session); !error.empty()) {
+        tell_data_stop(session, DataStop::start, error);
+        return Unexpected<std::string>{error};
+    }
+    if (std::string error = sit_down_far(session); !error.empty()) {
+        return Unexpected<std::string>{std::move(error)};
+    }
+    return map_of_seat(session, name, false);  // the lines are hidden in Classic only, which has no other computer
 }
+
+namespace {
 
 // One human left: a game of one from here on, with the council and everything else of it.
 Expected<std::unique_ptr<ui::Screen>, std::string> go_on_alone(Session& session, std::uint16_t empire,
@@ -607,6 +688,10 @@ void show_done_banners(Session& session, ui::GalaxyMapScreen& map) {
 
 // Marks the viewer's turn as done; true when all are.
 bool finish_seat(Session& session) {
+    if (session.door) {
+        session.undo.end_chain(UndoEnd::turn);
+        return session.door->done(session).value_or(false);
+    }
     auto next = std::make_shared<save::SaveFile>(*session.save);
     save::set_turn_done(*next, session.viewer, true);
     session.undo.end_chain(UndoEnd::turn);
@@ -621,6 +706,11 @@ bool finish_seat(Session& session) {
 
 // The TURN button in a hot seat.
 ui::Transition end_seat(Session& session, const std::string& name) {
+    if (session.door) {  // the turn runs at the other computer: here the console stands until he sits down again
+        (void)finish_seat(session);
+        leave_seat(session);
+        return ui::Transition::replace(hand_over_screen(session, -1)).fading(true, false);
+    }
     if (finish_seat(session)) {
         store_view(session);
         ui::Transition turn = turn_button(session, name);

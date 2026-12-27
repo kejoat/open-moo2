@@ -49,7 +49,7 @@ GAME_ASKED = {
     ("src/save_slots.cpp", "not_saved_text"): (1, "the reason write_over_file refuses"),
     ("src/settings_host.cpp", "shown_rules"): (1, "the rules of the running game"),
     ("src/turn_record.cpp", "turn_record_lines"): (1, "what the save holds"),
-    ("src/turn_reports.cpp", "collect_turn_reports"): (2, "how many random numbers the news draw, how a number is kept"),
+    ("src/turn_reports.cpp", "gather_turn_news"): (2, "how many random numbers the news draw, how a number is kept"),
     ("src/turn_reports.cpp", "keep_empire_ends"): (1, "what the save holds"),
     ("src/turn_run.cpp", "TurnBattlesScreen"): (1, "the rules of a battle played fast"),
 }
