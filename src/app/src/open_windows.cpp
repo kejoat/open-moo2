@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <charconv>
 #include <format>
+#include <iterator>
 #include <string_view>
 #include <utility>
 
@@ -304,6 +305,8 @@ void restore_waiting_windows(Session& session) {
         session.pending_news = std::move(w.news);
     }
     session.pending_reports = std::move(w.reports);
+    // One person: what waited for whoever sits down next is his (several: open_next_player has taken it already).
+    std::ranges::move(w.notices, std::back_inserter(session.pending_reports));
     session.pending_summary = session.pending_summary || w.summary;
     if (w.landing && own_colony_on(session, *w.landing)) {
         OPENMOO2_LOG_INFO("app", "the landing on planet {} was not over in the save", *w.landing);
