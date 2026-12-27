@@ -470,6 +470,21 @@ limit and stands in the middle.
 
 Order: 1, then 2 to 8 in any order or side by side, 9, 10. Step 10 needs the map, grid and limits, not all the others.
 
+## A size of its own (#1726)
+
+The large page of the campaign editor needs room, not large dots. `Screen::own_size` names the smallest canvas it likes (960 x 540) and how many steps finer or larger the player wants it. `app::own_step` then takes the largest whole step
+that gives such a canvas, and the page gets **the whole window** at that step, without the end at 1280 columns. A size chosen by the player ("Step 10") comes before the automatic one. The screens below keep their canvas until they are
+seen again; Classic and a canvas from the command line have none of it.
+
+| Window | All other screens | The page |
+|---|---|---|
+| 1280x720 | 854x480, softened | 1: 1280x720 |
+| 1920x1080 | 2: 960x540, or 854x480 with "Fill" | 2: 960x540 |
+| 2560x1440 | 3: 854x480 | 2: 1280x720 |
+| 3440x1440 | 3: 1148x480 | 2: 1720x720 |
+| 3840x1080 | 2: 1280x540, or 480 rows with "Fill" | 2: 1920x540 |
+| 3840x2160 | 4: 960x540 | 4: 960x540 |
+
 ## Running work in the same files
 
 | Issues | Touches | Advice |

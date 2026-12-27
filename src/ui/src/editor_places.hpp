@@ -5,9 +5,13 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <vector>
 
 #include "metal_list.hpp"
+#include "openmoo2/ui/console_frame.hpp"
 #include "openmoo2/ui/editor_screen.hpp"
+#include "openmoo2/ui/reading_font.hpp"
 #include "text_edit_draw.hpp"
 
 namespace openmoo2::ui::editor_places {
@@ -70,7 +74,39 @@ inline constexpr render::Rect kWordsField{kWordsBox.x + 16, kWordsBox.y + 40, 34
 inline constexpr render::Rect kShowButton{250, 346, 140, 20};
 // What can be changed and what is chosen: the green of the game's boxes, brighter, as wide as the labels.
 inline constexpr TextLook kBright{.font = 2, .shade = {6, 24, 6}, .body = {30, 60, 26}, .hspace = 1};
+inline constexpr TextLook kHeading{.font = 3, .shade = {20, 20, 22}, .body = {41, 41, 44}, .outline = 4};
 inline constexpr TextLook kWordsLook{.font = 3, .shade = {0, 14, 0}, .body = {18, 36, 14}};
+
+// The way to the page "console", on the pages it shows at once.
+inline constexpr render::Rect kConsoleOfTasks{444, 322, 140, 20}, kConsoleOfWords{54, 346, 140, 20};
+
+// Where the parts are that the guide and the page "console" have both. A part that is not in sight has no size.
+struct Places {
+    render::Rect map{};
+    render::Rect sentences{};
+    std::int32_t sentence_pitch = kSentencePitch, sentence_gap = kSentenceGap;
+    std::int32_t field_up = 2, field_height = kSentencePitch - 1;  // of a field, from the top of its words
+    std::array<render::Rect, editor::kCards> cards{};
+    render::Rect less{}, more{}, star_name{};
+    std::array<render::Rect, 2> which{};
+    render::Rect area{};
+    std::int32_t area_pitch = kWordsPitch;
+    std::size_t area_lines = kEditorLines;
+    render::Rect repair = kRepairButton, take = kTakeItButton;
+
+    // Only the page "console": its letters, its frame and the parts nobody clicks.
+    std::optional<ReadingFont> font{};       // of the texts
+    std::optional<ReadingFont> goal_font{};  // smaller where many goals must have room
+    ConsoleFrame frame{};
+    std::vector<render::Rect> tabs{};  // map, goals, words; without the map where that is always in sight
+    render::Rect goals{}, words{};     // the parts of the panel with their headings
+    render::Rect open{};               // what the open field asks, and below it how it is answered
+    render::Rect cards_row{};
+    render::Rect status{};
+    render::Point saved{};  // the right end of the lamp's word
+};
+// The places of a page of the guide.
+[[nodiscard]] Places guide_places(EditorPage page);
 
 // Pixels of a text; without the game's fonts (tests) six for each letter.
 [[nodiscard]] inline TextWidth measure(const MetalArt* art, const TextLook& look = metal_list::kLabel) {

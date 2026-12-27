@@ -1,6 +1,6 @@
 # From the editor's design to its first line of code (issue #288)
 
-Status 2026-12-27: **released with low priority (S154). Built: step E1, typing (#1459, [`text-fields.md`](text-fields.md)), step E2, the document (#1498), section 3.10, and step E3, the guide (#1638), section 3.11.** What it is, looks like and offers is decided and written in
+Status 2026-12-27: **released with low priority (S154). Built: step E1, typing (#1459, [`text-fields.md`](text-fields.md)), step E2, the document (#1498), section 3.10, step E3, the guide (#1638), section 3.11, and step E4, the size (#1726), section 3.12.** What it is, looks like and offers is decided and written in
 [`campaign-editor.md`](campaign-editor.md) (S30, S54, S58, S61, S63). **Decided with this page (2026-12-24):** the font (S101), the guide first (S100), the frame (S99); see section 9. This page fills only the gap to the first line of code: the first ten minutes of
 somebody who has never done this, what is missing in the program, the steps with size and order, and the risks. The campaign itself:
 [`campaign.md`](campaign.md), its next steps: [`campaign-next.md`](campaign-next.md).
@@ -10,7 +10,7 @@ In short:
 - **The first small version is the guide** (decided, S100; design section 2 A), five pages in the size and look the game's dialogs have today. It makes a campaign of one map
   and one ending, and needs nothing of the campaign that is not built. The large console with the chart comes after it and keeps the guide.
 - **The largest gap was not the chart, it was typing.** Closed with step E1: cursor, marking, copying, line breaks, and every sign the game's
-  fonts have. Letters of other languages wait for Inter (E4).
+  fonts have. Letters of other languages can be shown since E4 ([`reading-font.md`](reading-font.md)); fields still take only what the player's box can show.
 - **The document is the file.** The editor keeps the same JSON tree the game reads, writes it after every change and lets the game's own reader judge it. Nothing is
   stored beside it but backups.
 - A long story that exists as text already **is not typed in here** (section 6).
@@ -201,6 +201,28 @@ cannot be pressed now is dimmer than the others, but its word can still be read 
 - **A campaign with more in it** (a second map, events, other effects) is refused with a sentence and stays as it is. So is one with more than five goals on the map. A goal the cards do not know is shown and can be removed, but not changed.
 - **Not in the first version:** the player chooses the people; more than one language; other ages of the galaxy; a name for the ruler. They belong to the console (E5, E6).
 
+### 3.12 What step E4 has built (#1726)
+
+One page of the later editor in the right size: **the whole map at once**, with its goals and its words. ALL AT ONCE on the pages 4 and 5 of the guide opens it, BACK or Escape leads back to the page it came from. It shows and
+changes the same work as the guide, so undo, saving and the test are the same.
+
+| Part | Where |
+|---|---|
+| The frame of the main screen on a canvas of any size, put together from the player's own picture: the title on its plate, the panel at the right, six large keys, ZOOM and PLAY | `ui/console_frame` |
+| Where everything stands, and what only this page does | `ui/editor_console`; what both have in common stays in `editor_screen` and asks `Places` where it is |
+| Its pictures | `ui/editor_console_draw` |
+| The font for long texts | `ui/reading_font`, [`reading-font.md`](reading-font.md) |
+| Dots of a size of its own | `Screen::own_size`, `app::own_step`, [`tall-screens.md`](tall-screens.md) "A size of its own" |
+
+- **Three widths of the canvas.** Below 960 columns one thing at a time, with the tabs MAP, GOALS and WORDS; a goal that asks for a star goes to the map by itself. From 960 on the map with the panel beside it, goals or words. From 1600 on
+  the panel has two columns and shows both. Lines are never longer than about 90 letters.
+- **Letters:** a small x is 7 pixels high, from 1280 columns 8, from 1920 columns 9; with "Larger boxes" one or two more. When many goals have no room, their letters get smaller before anything goes out of sight.
+- **Large keys:** the words are ours, on a dark field in the metal of the key. Measured on the drawn picture in both languages at eight sizes: at least 4.5 to 1, a key that cannot be pressed at least 3 to 1.
+- **Its size:** the largest whole step that gives 960 x 540 dots, also where the rest of the game stands at half steps; a size chosen in the settings counts here, too. ZOOM and Ctrl + Plus or Minus change it while the editor is open. In
+  a window that is too small for that it has the size of all other screens.
+- **Keys:** as in the guide; Page Up and Page Down change between the parts. Light alone shows the place (S159): a field of a goal lights its ground, on the map the star.
+- **Not in it, because it belongs to later steps:** the chart and its stations (E5), goals drawn at their star and events (E6), a list of all mistakes (E7). The choice of ZOOM is not kept when the editor is closed.
+
 ## 4. Windows that were not drawn yet
 
 The drafts of 2026-12-19 have the chart, the goals page, the briefing box and the score card. Missing were:
@@ -248,7 +270,7 @@ S = up to a day, M = a few days, L = a week or more of agent work. In brackets: 
 | E1 | **Typing** (built 2026-12-27, #1459): text events, cursor, marking, copy and paste, several lines | write a name or a note with any sign, everywhere in the Remake | M | nothing |
 | E2 | **The document**: tree, writer, commands, undo, copies, plain words for mistakes; `openmoo2-tool campaign format FILE` | authors who write by hand get a tidy file and undo nothing; the base is proved without a window | M | nothing |
 | E3 | **The guide**: five pages, numbers that fit, texts by themselves, PLAY IT, the way back, the bar (9) | **the ten minutes: one map, built and played** | M to L | nothing: what is built today is enough |
-| E4 | **The size**: a step of its own, the console frame, three widths, the text font | see one page of the later editor in the right size | M | nothing; font and frame are decided (3.9) |
+| E4 | **The size** (built, #1726): a step of its own, the console frame, three widths, the text font | see one page of the later editor in the right size | M | nothing; font and frame are decided (3.9) |
 | E5 | **The chart** in the simple view: stations, ways, panel, templates with more than one map (9) | a story with a choice and two endings | L | step 1 of `campaign-next.md` |
 | E6 | **Goals and events on the star map**, extended view of both (10) | everything a map can do today, without a manual | M | nothing more |
 | E7 | **Checks and texts**: the list with *show me*, the table with two languages, export and import as a table | translate; find what is missing | M | nothing |

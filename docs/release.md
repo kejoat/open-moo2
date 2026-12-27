@@ -23,7 +23,7 @@ Its test (`scripts/ci/test_check_libraries.py`) works without the net.
 | Where our version stands | What it holds |
 |---|---|
 | `vcpkg.json`, `builtin-baseline` | the libraries of the program and everything they bring along on Windows and Linux |
-| `cmake/vcpkg-ports/*/vcpkg.json` | libraries with a recipe of our own (Lua, Wuffs #1177, and `wayland`: the header of libdecor, #1578); one that is a preview is compared with previews |
+| `cmake/vcpkg-ports/*/vcpkg.json` | libraries with a recipe of our own (Lua, Wuffs #1177, the font Inter #1726, and `wayland`: the header of libdecor, #1578); one that is a preview is compared with previews |
 | `PINS` in the script, group `KEPT` | files of others kept in the repository (none today) |
 | `website/package-lock.json` | the website's own packages; what those bring along is not listed |
 | `.github/workflows/`, `packaging/`, `scripts/*.ps1` | actions, download addresses, Python, Node.js, clang-format |
@@ -65,6 +65,7 @@ A batch of its own, nothing else in it, one commit for each group (vcpkg, websit
   tests `picture files` in an optimised build of each compiler, also when only a compiler is new (the server runs them with `windows-checked`,
   the build of the Windows setup with `windows-release`): MSVC once dropped a check
   ([`own-pictures.md`](design/own-pictures.md#a-check-that-the-compiler-dropped)).
+  For Inter: the commit of its release and all three hashes ([`reading-font.md`](design/reading-font.md) "A new version"), then look at the letters in every size.
 - Website: change `package.json`, build the lock file anew, `npm run check`, `npm run build`, and look at the pages.
 - Downloads: change address **and** hash together. Actions: the full commit, with the exact version as comment.
 - `THIRD_PARTY_NOTICES.md` in the same commit: versions, new or changed licences, known notices. The script compares the

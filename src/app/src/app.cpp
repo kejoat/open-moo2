@@ -5916,12 +5916,17 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     struct WantedSize {
         bool fills_height = false;
         int step = 0;
+        std::optional<OwnStep> own{};  // of a screen with a size of its own (#1726)
         bool operator==(const WantedSize&) const = default;
     };
     const auto wanted_size = [&] {
         const auto shows_more = [&](render::Size finer, render::Size than, bool than_automatic) {
             return stack.shows_more(finer, than, than_automatic);
         };
+        if (const auto own = stack.own_size()) {
+            const OwnStep found = own_step(picture_area(), options, comfort.widescreen, comfort.picture_size, *own);
+            return WantedSize{.step = found.step, .own = found};
+        }
         const bool fills_height = stack.fills_height();
         return WantedSize{fills_height, fills_height ? 0
                                                      : picture_step(picture_area(), options, comfort.widescreen,
@@ -5938,15 +5943,19 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         laid_for = wanted_size();
         const render::Presentation now = at_scale(laid_for.fills_height, laid_for.step);
         const bool wide = uses_wide_stage(options, comfort.widescreen);
+        const bool own = laid_for.own && wide;
         // By the finest size of all: a scene can lead to another screen than the one it came from (a landing, the
         // council, the map).
         stack.set_scene_fades(scene_changes_scale(picture_area(), options, comfort.widescreen, comfort.picture_size));
         stack.set_canvas(
-            wide_canvas(options, comfort.widescreen, now),
-            {.now = now.chosen,
+            own ? now.logical : wide_canvas(options, comfort.widescreen, now),
+            {.now = now.chosen || own,
              .box_factor = now.chosen ? box_factor(picture_area(), options, comfort.widescreen, laid_for.step) : 1,
-             .other_canvases = comfort.picture_size > 0 && wide,
+             .other_canvases = (comfort.picture_size > 0 || own) && wide,
              .automatic = wide_canvas(options, comfort.widescreen, at_scale(false, 0))});
+        if (laid_for.own) {
+            stack.own_size_room(laid_for.own->larger, laid_for.own->finer);
+        }
         if (logged_stage != now.logical) {
             logged_stage = now.logical;
             OPENMOO2_LOG_INFO("app", "canvas {}x{}, scale {}, dest {},{} {}x{}", now.logical.w, now.logical.h,
@@ -6001,7 +6010,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     };
     // Before an input: with a chosen size the input before it may have opened a screen at another scale (#454).
     const auto follow_screen = [&] {
-        if (comfort.picture_size > 0 && !(wanted_size() == laid_for)) {
+        if ((comfort.picture_size > 0 || laid_for.own || stack.own_size()) && !(wanted_size() == laid_for)) {
             lay_out_again();
         }
     };
