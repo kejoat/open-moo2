@@ -188,6 +188,7 @@ ui::FleetsHooks fleets_hooks(Session& session) {
     hooks.original_fields = session.program_is_classic();
     hooks.names_unknown_star = hooks.original_fields;
     hooks.english_joint = hooks.original_fields || !session.assets || session.assets->language() == 0;
+    hooks.black_hole_first = hooks.original_fields;
     hooks.fix_relocate_all = rule_option_on(session, "fix.ui.relocate_unexplored");
     hooks.revision = [&session] { return session.revision; };
     hooks.load = [&session]() -> std::optional<std::pair<sim::FleetsView, std::shared_ptr<const ui::FleetsArt>>> {

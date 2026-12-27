@@ -203,6 +203,7 @@ struct FleetsHooks {
     bool fix_scrap_message = true;   // fix.ui.scrap_message: no message without a technology, each named once
     bool fix_scroll_bar = true;      // fix.ui.fleet_scroll_bar: right after another fleet, too
     bool original_fields = false;    // Classic: of two stars close together the first of the table takes the pointer
+    bool black_hole_first = false;   // Classic: a click on a black hole is refused also when no ship is marked (#1776)
     bool names_unknown_star = true;  // Classic: the box about a black hole names the goal also when nobody knows it
     bool english_joint = true;       // the same box joins text and goal with the program's "to"; else the goal is first
     bool fix_relocate_all = true;    // fix.ui.relocate_unexplored: F5 refuses what the RELOCATE button refuses
