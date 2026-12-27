@@ -16,6 +16,7 @@
 #include "openmoo2/core/build_lists.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/scouts.hpp"
+#include "openmoo2/save/before_orders.hpp"
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/fleets.hpp"
@@ -927,10 +928,21 @@ Expected<SaveFile, SaveError> copy_for(const SaveFile& game, sim::PlayerId perso
     // Every part of a game by name: a new one does not compile here before it has a rule. The records and counts are
     // copied below; what a campaign notes is its author's, but for the treaties it keeps as they are.
     [[maybe_unused]] const auto& [header, colonies, planet_count, planets, star_count, stars, star_gap, player_count,
-                                  players, ship_count, ships, tail, wide_tail, campaign_marks] = game;
+                                  players, ship_count, ships, tail, wide_tail, campaign_marks, before_orders] = game;
     if (person >= player_count || person >= players.size()) {
         return Unexpected{refused(SaveErrorCode::count_out_of_range, name,
                                   std::format("empire {} is not one of the {} of the game", person, player_count))};
+    }
+    // What another person's orders have changed in this turn he gets as it was before, and no word about it (#1617).
+    if (view.orders_of_others_hidden && !(before_orders.ships.empty() && before_orders.colonies.empty())) {
+        SaveFile before = as_seen_by(game, person);
+        for (const ColonyBefore& c : before_orders.colonies) {
+            if (c.slot < before.colonies.size() && before.colonies[c.slot].owner != person) {
+                before.colonies[c.slot].population = before.colonies[c.slot].raw[kColonyPopulationOffset] =
+                    c.population;
+            }
+        }
+        return copy_for(before, person, view, journal, name);
     }
     Knows k;
     k.me = person;
@@ -1037,12 +1049,14 @@ std::vector<std::string> lines_of(const std::vector<std::string>& lines, sim::Pl
 
 Sidecar copy_sidecar_for(const Sidecar& sidecar, const SaveFile& game, sim::PlayerId person) {
     // Every part by name, as above. Not told: the check number of the save (whoever guesses the rest could test his
-    // guess with it), the orders of all, a turn that stands in the middle, windows of others, the recording, a
-    // campaign's files, the invaders' prices, and what this program does not understand and so cannot judge.
+    // guess with it), the orders of all, what they changed in this turn, a turn that stands in the middle, windows of
+    // others, the recording, a campaign's files, the invaders' prices, and what this program does not understand and so
+    // cannot judge.
     [[maybe_unused]] const auto& [format_version, remake_version, mode, ruleset, overlays, options, newer_options,
                                   moved_settings, rules_hash, rule_changes, mods, save_sha256, journal, message_log,
-                                  map_notes, build_waits, scouts, turn, windows, replay, campaign_run, campaign_map,
-                                  campaign_files, invader_prices, own_rules, kept, unknown, from_newer] = sidecar;
+                                  map_notes, build_waits, scouts, turn, windows, before_orders, replay, campaign_run,
+                                  campaign_map, campaign_files, invader_prices, own_rules, kept, unknown, from_newer] =
+        sidecar;
     Sidecar out;
     out.format_version = format_version;
     out.remake_version = remake_version;
