@@ -414,14 +414,14 @@ ui::Transition quit_program(Session& session) {
 // Quit: writes the auto-save first and asks when that fails.
 ui::Transition leave_program(const Options& options, Session& session) {
     OPENMOO2_LOG_DEBUG("app", "leave the program: in game={}", session.in_game);
-    if (save_the_game_left(options, session).empty()) {
-        return quit_program(session);
-    }
-    if (!session.assets) {
-        return ui::Transition::quit();
-    }
     // An editor behind this game may have something unsaved, too.
-    return question(session, leave_words(session), [&session] { return quit_program(session); });
+    return leave_saved(options, session, [&session] { return quit_program(session); });
+}
+
+ui::Transition leave_saved(const Options& options, Session& session, const std::function<ui::Transition()>& then) {
+    return save_the_game_left(options, session).empty() || !session.assets
+               ? then()
+               : question(session, leave_words(session), then);
 }
 
 namespace {

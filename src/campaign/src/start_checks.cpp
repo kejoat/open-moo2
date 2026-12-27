@@ -543,14 +543,39 @@ private:
         });
     }
 
+    // The results the orders of a map give, but for a defeat.
+    static std::set<std::string> results_of(const Map& m) {
+        std::set<std::string> out;
+        const auto look = [&](const std::vector<Effect>& list) {
+            for (const Effect& e : list) {
+                if (e.kind == sim::CampaignOrderKind::end_map && e.text != sim::kMissionLost) {
+                    out.insert(e.text);
+                }
+            }
+        };
+        look(m.at_start);
+        for (const Goal& g : m.goals) {
+            look(g.then);
+        }
+        for (const Trigger& t : m.triggers) {
+            look(t.then);
+        }
+        return out;
+    }
+
     // From a map or a sequence a link must lead on whatever happened, for each result that has links at all.
     void leads_on(const Station& s, int race, const KnownAnswers& known) {
-        std::set<std::string> results;
+        std::set<std::string> results, given;  // `given` = by an order of the map, and named by no link
         if (s.kind == StationKind::map) {
             results.insert(std::string{sim::kMissionWon});
             for (const Link& l : s.links) {
                 if (!l.on.empty() && l.on != sim::kMissionLost) {
                     results.insert(l.on);
+                }
+            }
+            for (const std::string& result : results_of(s.map)) {
+                if (results.insert(result).second) {
+                    given.insert(result);
                 }
             }
         } else {
@@ -578,6 +603,8 @@ private:
                          "trifft kein \"when\" dieser Wege zu, hört die Geschichte hier auf: Setze einen letzten Weg "
                          "ohne \"when\" dahinter");
                 }
+            } else if (given.contains(result)) {
+                continue;  // that hangs on the race alone was never a mistake: older campaigns stay playable
             } else if (result.empty()) {
                 tell(s.line, std::format("no link leads on for {}", race_name(race, false)),
                      std::format("für {} führt kein Weg weiter", race_name(race, true)));

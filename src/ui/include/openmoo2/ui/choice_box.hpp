@@ -90,6 +90,7 @@ private:
     void turn(bool forward);
     Transition choose(std::size_t option);
     Transition click(render::Point at);
+    Transition leave();
 
     std::shared_ptr<const NoticeBoxArt> art_;
     std::shared_ptr<const render::FontSet> fonts_;

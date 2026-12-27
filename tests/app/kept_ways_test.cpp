@@ -593,4 +593,14 @@ TEST_CASE("kept games: Continue says that a further state is on another branch (
     // The next map of the same way, and the same map at a later turn.
     CHECK(question(later_b, b, Language::english).find("another way") == std::string::npos);
     CHECK(question(at(*b.run, 40, "b"), b, Language::english).find("another way") == std::string::npos);
+    // The same maps, but another answer at a choice between them (#1778); one answer more is the same way.
+    const auto answered = [&](const Moment& m, std::vector<campaign::Decision> decisions, int turn) {
+        campaign::Run run = *m.run;
+        run.decisions = std::move(decisions);
+        return at(run, turn);
+    };
+    const Moment build = answered(b, {{"fork", "build"}}, 20), wait = answered(b, {{"fork", "wait"}}, 60);
+    CHECK(question(wait, build, Language::english).find("on another way through the campaign") != std::string::npos);
+    const Moment later = answered(later_b, {{"fork", "build"}, {"gate", "open"}}, 3);
+    CHECK(question(later, build, Language::english).find("another way") == std::string::npos);
 }

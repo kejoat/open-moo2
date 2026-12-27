@@ -777,7 +777,8 @@ maps and the texts. In the code a choice is a `Fork`, because `Choices` are the 
 **The box of a choice** (`ui/choice_box`) is the box with a title that the campaign uses everywhere. Options have numbers; one whose `needs` is not true stays, dim, with "-" for its number
 and `needs_text` under it, also when the race decides it. Long texts and options go on further pages with "Back" and "Next"; an option is only parted when it is longer than a page.
 Mouse alone: click, the wheel for the pages, CLOSE to leave. Keyboard alone: arrows and Enter, the numbers 1 to 6, Page Up and Page Down. For a quarter of a second after a page has come nothing
-is taken, so a quick click through the text decides nothing. Escape and CLOSE ask whether the campaign is to be left. "Larger boxes" makes it larger, too.
+is taken, so a quick click through the text decides nothing. Escape and CLOSE ask whether the campaign is to be left; the finished map is
+saved before, as when the window is closed, and the second half of a double click on NO is no answer. "Larger boxes" makes it larger, too.
 
 **A story before the first map** is told over the main menu, after the windows of the start. Nobody has a game then, so its texts can name the ruler and his people, but no place and no
 empire (the checks warn). The windows show what the first map behind it takes; of several the first one, and the number of empires is one that all of them hold.
