@@ -512,7 +512,15 @@ void ScreenStack::pass_on(const InputEvent& event) {
             return;
         }
     }
+    const Screen* const top = screens_.back().get();
+    const bool typing = e.type == InputEvent::Type::key_down && top->takes_text();
     apply(screens_.back()->handle(e));
+    // A key that has led out of a text in the same window lights the place it has come to.
+    if (typing && !by_keys_ && mark_allowed_ && !original() && !finished() && phase_ == Phase::none &&
+        screens_.back().get() == top && !top->takes_text()) {
+        const MarkFields fields = top->mark_fields();
+        by_keys_ = fields.places.empty() && fields.chosen;
+    }
 }
 
 // Playing without a mouse: a key moves the mark or presses the marked place.
