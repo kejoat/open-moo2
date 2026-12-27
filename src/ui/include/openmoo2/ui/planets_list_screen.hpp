@@ -253,6 +253,8 @@ public:
     void draw(Surface& surface) override;
     [[nodiscard]] std::function<void(Surface&)> inner_box() const override;
     void guide_place(const GuideAsk& ask, GuideAnswer& answer) const override;
+    // The planet's picture on line `row` with its name: the middle of the picture is the middle of it (#1812).
+    [[nodiscard]] render::Rect planet_place(std::size_t row) const;
 
     [[nodiscard]] const PlanetsListState& state() const noexcept { return state_; }
     [[nodiscard]] const sim::PlanetsListView& view() const noexcept { return view_; }
