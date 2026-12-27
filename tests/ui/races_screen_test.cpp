@@ -168,6 +168,7 @@ TEST_CASE("races screen: a held spy mode slid onto RETURN does not leave the scr
             mode = {picture, picture};
         }
     }
+    art->return_pressed = picture;  // without its picture RETURN is no button
     int ordered = 0;
     auto screen = std::make_unique<ui::RacesScreen>(two_empires(), art);
     screen->set_spy_mode_handler([&ordered](std::uint8_t, std::uint8_t) {
