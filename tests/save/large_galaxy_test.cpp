@@ -994,6 +994,7 @@ TEST_CASE("wide galaxy: a campaign or a game that names a shape of before gets t
         for (std::uint8_t size = 0; size < 4; ++size) {
             auto gs = galaxy_settings(size, 5, 1430U + size, false);
             gs.options = sim::galaxy_options_from(ids);
+            gs.monsters_as_before = true;  // as a map with a fixed seed asks for it (#1760)
             const auto g = sim::generate_galaxy(rules().galaxy, inputs, gs);
             REQUIRE(g.has_value());
             INFO(ids.back() << ", size " << int{size} << ", " << g->stars.size() << " stars");
