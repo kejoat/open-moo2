@@ -181,6 +181,9 @@ struct ColoniesListState {
     // Classic under the box about a departure: the list in which `carried` are still in hand. They hang where they were
     // put down, with the arrow, and the lines are drawn over them. Null = nobody hangs.
     const sim::ColoniesListView* hanging = nullptr;
+    // Classic, after a drop on a job without a question: the list of before stays and the new lines, icons and growth
+    // are drawn over it without a clean background (#1755). Null = a clean background.
+    const sim::ColoniesListView* under = nullptr;
 };
 
 // Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
@@ -255,7 +258,7 @@ public:
     [[nodiscard]] MarkFields mark_fields() const override;
     std::int32_t scroll_list(std::int32_t lines) override;
     bool show_entry(std::int64_t name) override;
-    void look_back(render::Point pointer) override { pointer_back_ = pointer; }
+    void look_back(render::Point pointer) override;
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override {
         return bar_hold_.held() || state_.carried.has_value();
     }
