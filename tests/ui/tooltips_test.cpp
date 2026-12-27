@@ -148,6 +148,11 @@ TEST_CASE("tooltips: the industry adds up from what is made to what is left (#17
     sim::ColonyView poor;
     poor.production[1] = {.total = 1, .spent = 3, .net = 0};
     CHECK(ui::production_line(poor, 1, Language::english, 0) == "Industry: 1 made\n3 upkeep\n2 missing");
+    CHECK(ui::production_line(poor, 1, Language::german, 1) == "Industrie: 1 erzeugt\n3 Unterhalt\n2 fehlen");
+    poor.production[1].spent = 2;
+    CHECK(ui::production_line(poor, 1, Language::german, 1) == "Industrie: 1 erzeugt\n2 Unterhalt\n1 fehlt");
+    poor.production[1] = {.total = 3, .spent = 2, .net = 0};
+    CHECK(ui::production_line(poor, 1, Language::german, 1) == "Industrie: 3 erzeugt\n2 Unterhalt\n1 bleibt zum Bauen");
     // A blackout: the record keeps the pollution of the turn before, nothing is made and nothing is lost.
     sim::ColonyView dark;
     dark.pollution = 5;
