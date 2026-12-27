@@ -162,6 +162,21 @@ void show_names(const Session& session, sim::ColoniesListView& view) {
     for (std::string& race : view.races) {
         show(session, race);
     }
+    // A star the empire does not know: the data's word for it, as in the other lists (#1475).
+    constexpr std::size_t kHUnexplored = 0x94;
+    std::string unexplored;
+    if (session.assets) {
+        if (const auto h = session.assets->h_strings()) {
+            if (const auto word = (*h)->at(kHUnexplored)) {
+                unexplored = std::string{*word};
+            }
+        }
+    }
+    for (sim::ListMapStar& star : view.stars) {
+        if (!star.known) {
+            star.name = unexplored;
+        }
+    }
 }
 
 void show_names(const Session& session, sim::ColonyPanelView& view) {
