@@ -45,6 +45,9 @@ struct ModFile {
     std::filesystem::path path{};
     std::string name{};  // of the file, for a mod without a title
     mods::ReadMod read{};
+    std::string sha256{};                      // of the file, also of one with a mistake; empty = a folder
+    std::vector<std::string> passed_over{};    // names in a folder that are no files of a mod
+    bool wanted = false;                       // the player has switched it on, also when it cannot be read now
     [[nodiscard]] std::string digits() const;  // as in ModWish
 };
 
@@ -52,12 +55,13 @@ struct ModFile {
 struct ModShelf {
     std::filesystem::path folder{};
     std::vector<ModFile> files{};
+    bool fixed = false;                     // chosen with --mod for this run
     std::vector<bool> on{};                 // by file: switched on, and it can be read
-    std::vector<ModWish> gone{};            // switched on, but not in the folder any more, or changed
+    std::vector<ModWish> gone{};            // switched on, but not in the folder any more, or changed; not told yet
     std::vector<std::size_t> order{};       // files that count for a new game, the first one first
     std::vector<package::Said> left_out{};  // by file: why it does not count although it is on
     std::vector<mods::Contest> contests{};  // places are those in `files`
-    package::Said fault{};                  // why no game can begin with all of them together
+    package::Said fault{};                  // why no game can begin with all of them together, and whose number it is
     NewGameMods game{};                     // what a new game gets
 };
 // Looks into the folder; empty in Classic, which does not open it. Tests count the looks.
@@ -73,6 +77,8 @@ std::string take_mods(const Options& options, Session& session);
 
 // The rows of the window for this shelf.
 [[nodiscard]] std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session);
+// What its switches and arrows do with the shelf; every change is remembered at once.
+[[nodiscard]] ui::ModsScreen::Actions mod_actions(Session& session, const std::shared_ptr<ModShelf>& shelf);
 // The window Mods, from the main menu or the menu of a running game.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_mods(const Options& options, Session& session);
 
