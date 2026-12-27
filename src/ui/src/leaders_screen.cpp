@@ -303,6 +303,15 @@ std::string star_text(const LeadersArt& art, const sim::LeadersStar& star) {
                : format_game_text(art.texts.h_string(star.leader_eta == 1 ? kHStarLeaderEta1 : kHStarLeaderEta), args);
 }
 
+// Whether the player knows a star by name: visited, seen through an ability, or a colony of his own or of an empire he
+// has met stands there.
+bool star_known(const sim::LeadersView& view, std::size_t star) {
+    if (view.fleets.star_facts.size() == view.stars.size()) {
+        return view.fleets.star_facts[star].known;
+    }
+    return view.stars[star].map.explored || (star < view.has_colony.size() && view.has_colony[star]);
+}
+
 // The small map's star markers.
 void draw_map(Surface& surface, const LeadersArt& art, const sim::LeadersView& view, const LeadersLayout& layout) {
     const render::Rect box = layout.map().box;
@@ -688,7 +697,9 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
     // The star line of the colony page: the star's name and its colony leader with the turns until it arrives.
     if (page == 1 && art.fonts && state.star >= 0 && static_cast<std::size_t>(state.star) < view.stars.size()) {
         const sim::LeadersStar& star = view.stars[static_cast<std::size_t>(state.star)];
-        const std::string line = star_text(art, star);
+        const std::string line = state.names_unknown_star || star_known(view, static_cast<std::size_t>(state.star))
+                                     ? star_text(art, star)
+                                     : std::string{art.texts.h_string(kHUnknownStar)};
         const render::TextStyle style = fitted_style(*art.fonts, kNormal, line, 3, 2, 203 + right - left, 1, 0);
         print_centered(surface, *art.fonts, style, kLeaderStarLineAt.x + middle, kLeaderStarLineAt.y + upper, line);
     }
@@ -729,8 +740,7 @@ void draw_leaders(Surface& surface, const LeadersArt& art, const sim::LeadersVie
             std::string line = art.texts.h_string(kHUnknownStar);
             Colours colours{0x21, 0x26, 0x26, 0x26, 0x26, 0x26, 0x26, 0x26};
             const bool colony = index < view.has_colony.size() && view.has_colony[index];
-            // Known: visited, or a colony of an empire the viewer has met (modelled by its own colonies only).
-            if (star.map.explored || colony) {
+            if (star_known(view, index)) {
                 line = colony ? star_text(art, star) : star.map.name;
                 // The star's holder (recomputed from the colonies like the marker colours; the colour of its empire).
                 const bool recomputed = view.fleets.stars.size() == view.stars.size();
