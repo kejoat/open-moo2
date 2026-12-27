@@ -46,6 +46,7 @@ inline constexpr std::size_t kEStringRaceName = 645;  // + race number
 
 // Pictures and texts of the score screen.
 struct ScoreArt {
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the mouse pointer in this screen's colours
     std::optional<formats::PalettePart> palette{};
     std::shared_ptr<const render::Sprite> background{};
     std::shared_ptr<const render::Sprite> cross{};
@@ -70,6 +71,7 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
 
 // Pictures and words of the hall of fame.
 struct HallArt {
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the mouse pointer in this screen's colours
     std::optional<formats::PalettePart> palette{};
     std::shared_ptr<const render::Sprite> background{};
     std::shared_ptr<const render::FontSet> fonts{};

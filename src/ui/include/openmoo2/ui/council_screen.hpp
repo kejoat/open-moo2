@@ -50,6 +50,7 @@ inline constexpr std::size_t kJimOpening = 0x0F, kJimSpeech = 0x10, kJimVoted = 
 
 // Everything the council draws, loaded once.
 struct CouncilArt {
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the mouse pointer in this screen's colours
     std::optional<formats::PalettePart> palette{};
     std::shared_ptr<const render::Sprite> chamber{};
     // Per voter, as seen on his seat (council_seat).

@@ -44,6 +44,7 @@ struct RacesTexts {
 
 // Pictures and texts of the races screen.
 struct RacesArt {
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the mouse pointer in this screen's colours
     std::optional<formats::PalettePart> palette{};
     std::array<formats::BlendColour, formats::kFontBlendCount> blend_colours{};
     std::shared_ptr<const render::Sprite> background{};                 // RACES.LBX 0

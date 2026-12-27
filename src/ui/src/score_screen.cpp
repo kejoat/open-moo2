@@ -11,6 +11,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
+#include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/pop_icons.hpp"
 
 namespace openmoo2::ui {
@@ -18,6 +19,7 @@ namespace {
 
 // Archives, pictures and font of the score screen and the hall of fame.
 constexpr std::string_view kScoreArchive = "SCORE.LBX";
+constexpr std::size_t kScorePointers = 12;  // the palette whose mouse pointers both screens take
 constexpr std::string_view kRaceIconArchive = "RACEICON.LBX";
 constexpr std::string_view kColonyArchive = "COLONY2.LBX";
 constexpr std::size_t kColonyPalettePicture = 50;
@@ -178,6 +180,7 @@ Expected<std::shared_ptr<const ScoreArt>, std::string> load_score_art(Assets& as
         return fail(picture.error());
     }
     art->palette = (*picture)->palette;
+    art->pointer_images = pointer_of_palette(assets, kScorePointers);
     auto background = assets.sprite(kScoreArchive, kScoreBackground);
     if (!background) {
         return fail(background.error());
@@ -305,6 +308,7 @@ void draw_score(Surface& surface, const ScoreArt& art, const sim::ScoreView& vie
                 const render::Framebuffer8* wide) {
     surface.clear_clip();
     surface.fill(0);
+    surface.set_pointer_images(art.pointer_images);
     if (art.palette) {
         surface.apply(*art.palette);
     }
@@ -390,6 +394,7 @@ Expected<std::shared_ptr<const HallArt>, std::string> load_hall_art(Assets& asse
         return fail(picture.error());
     }
     art->palette = (*picture)->palette;
+    art->pointer_images = pointer_of_palette(assets, kScorePointers);
     auto background = assets.sprite(kScoreArchive, kHallBackground);
     if (!background) {
         return fail(background.error());
@@ -465,6 +470,7 @@ void draw_hall(Surface& surface, const HallArt& art, const sim::HallOfFame& hall
                const render::Framebuffer8* wide, const HallGlow& glow) {
     surface.clear_clip();
     surface.fill(0);
+    surface.set_pointer_images(art.pointer_images);
     if (art.palette) {
         surface.apply(*art.palette);
     }

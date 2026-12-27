@@ -11,6 +11,7 @@
 #include "openmoo2/formats/text.hpp"
 #include "openmoo2/render/paragraph.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
+#include "openmoo2/ui/pointer.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -389,6 +390,7 @@ Expected<std::shared_ptr<const CouncilArt>, std::string> load_council_art(Assets
         return fail(picture.error());
     }
     art->palette = (*picture)->palette;
+    art->pointer_images = pointer_of_picture(assets, kCouncilArchive, kCouncilPalette);
     auto chamber = assets.sprite(kCouncilArchive, kCouncilChamber);
     if (!chamber) {
         return fail(chamber.error());
@@ -531,6 +533,7 @@ static void draw_chamber(render::Framebuffer8& out, const CouncilArt& art, const
 // The meeting at this moment: ceremony, or seats, banners, head line and message or menu.
 void draw_council(Surface& surface, const CouncilArt& art, const sim::CouncilView& view, const CouncilState& state) {
     surface.clear_clip();
+    surface.set_pointer_images(art.pointer_images);
     if (art.palette) {
         surface.apply(*art.palette);
     }
@@ -962,6 +965,7 @@ void CouncilScreen::draw(Surface& surface) {
         return;
     }
     surface.clear_clip();
+    surface.set_pointer_images(art_->pointer_images);
     if (art_->palette) {
         surface.apply(*art_->palette);
     }

@@ -62,6 +62,7 @@ struct AudienceRowChange {
 };
 
 struct AudienceArt {
+    std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the mouse pointer in this screen's colours
     std::optional<formats::PalettePart>
         palette{};  // the scene's palette: the palette part of picture `race` of DIPLOMAT.LBX
     // The screen after each frame of the entrance and of the loop (the frames are drawn over each other).

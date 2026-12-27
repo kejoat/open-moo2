@@ -13,14 +13,16 @@
 #include "openmoo2/ui/empire_look.hpp"
 #include "openmoo2/ui/more_overlays.hpp"
 #include "openmoo2/ui/planet_words.hpp"
+#include "openmoo2/ui/pointer.hpp"
 #include "openmoo2/ui/wide_columns.hpp"
 
 namespace openmoo2::ui {
 namespace {
 
 constexpr std::string_view kPlntsum = "PLNTSUM.LBX";
-constexpr std::size_t kEntrySort = 1;    // 1..3
-constexpr std::size_t kEntryFilter = 4;  // 4..8
+constexpr std::size_t kListPointers = 6;  // the palette whose mouse pointers the list takes
+constexpr std::size_t kEntrySort = 1;     // 1..3
+constexpr std::size_t kEntryFilter = 4;   // 4..8
 constexpr std::size_t kEntryColony = 9;
 constexpr std::size_t kEntryOutpost = 10;
 constexpr std::size_t kEntryUp = 11;
@@ -1004,6 +1006,7 @@ Expected<std::shared_ptr<const PlanetsListArt>, std::string> load_planets_list_a
     } else {
         fail(picture.error());
     }
+    art->pointer_images = pointer_of_palette(assets, kListPointers);
     art->new_colours =
         is_new_colour(view.viewer_colour) ||
         std::ranges::any_of(view.stars, [](const auto& s) { return s.marker >= sim::kFirstNewPicture; }) ||
@@ -1097,6 +1100,7 @@ void draw_planets_list(Surface& surface, const PlanetsListArt& art, const sim::P
     surface.clear_clip();
     surface.fill(0);
     surface.set_blend_colours(art.blend_colours);
+    surface.set_pointer_images(art.pointer_images);
     if (art.palette) {
         surface.apply(*art.palette);
     }

@@ -10,6 +10,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/ui/pointer.hpp"
 
 namespace openmoo2::ui {
 namespace {
@@ -136,6 +137,7 @@ Expected<std::shared_ptr<const ScienceArt>, std::string> load_science_art(Assets
     art->room = std::move(*room);
     art->monitor = std::move(*monitor);
     art->palette = (*base)->palette;
+    art->pointer_images = pointer_of_picture(assets, kScience, kEntryPalette);
     art->scientist_palette = (*assets.picture(scientist, 0))->palette;
     art->monitor_loop = (*assets.picture(kScience, kEntryMonitor))->loop_frame;
     // Animation and help text of every application.
@@ -325,6 +327,7 @@ void ScienceScreen::draw(Surface& surface) {
     if (art_->blends) {
         surface.set_blend_colours(*art_->blends);
     }
+    surface.set_pointer_images(art_->pointer_images);
     if (art_->palette) {
         surface.apply(*art_->palette);
     }

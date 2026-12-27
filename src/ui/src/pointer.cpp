@@ -2,6 +2,11 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/ui/pointer.hpp"
 
+#include <algorithm>
+
+#include "openmoo2/core/log.hpp"
+#include "openmoo2/ui/assets.hpp"
+
 namespace openmoo2::ui {
 
 // Draws a mouse pointer of the data; false for an unknown number.
@@ -21,6 +26,40 @@ bool draw_pointer(render::Framebuffer8& target, const formats::PaletteEntry& ima
         }
     }
     return true;
+}
+
+std::shared_ptr<const formats::PaletteEntry> pointer_from(const render::Sprite& picture) {
+    auto out = std::make_shared<formats::PaletteEntry>();
+    constexpr auto kSide = static_cast<std::int32_t>(formats::kCursorSize);
+    render::Framebuffer8 image(picture.size);
+    render::draw_sprite(image, picture, {0, 0}, nullptr);
+    for (auto& cursor : out->cursors) {
+        for (std::int32_t y = 0; y < std::min(image.height(), kSide); ++y) {
+            for (std::int32_t x = 0; x < std::min(image.width(), kSide); ++x) {
+                cursor[static_cast<std::size_t>(y * kSide + x)] = image.at({x, y});
+            }
+        }
+    }
+    return out;
+}
+
+std::shared_ptr<const formats::PaletteEntry> pointer_of_palette(Assets& assets, std::size_t palette) {
+    auto images = assets.font_palette(palette);
+    if (!images) {
+        OPENMOO2_LOG_WARN("ui", "mouse pointer of palette {}: {}", palette, images.error());
+        return nullptr;
+    }
+    return *images;
+}
+
+std::shared_ptr<const formats::PaletteEntry> pointer_of_picture(Assets& assets, std::string_view archive,
+                                                                std::size_t entry) {
+    auto picture = assets.sprite(archive, entry, 0);
+    if (!picture) {
+        OPENMOO2_LOG_WARN("ui", "mouse pointer of {} {}: {}", archive, entry, picture.error());
+        return nullptr;
+    }
+    return pointer_from(**picture);
 }
 
 }  // namespace openmoo2::ui
