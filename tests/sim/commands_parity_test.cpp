@@ -15,9 +15,9 @@
 //                                                 once per hull class from class 0)
 //   skip treasury-after <reason>                 (optional: a known gap of the turn port, named in the output)
 //
-// After the turn the last completed item (+0x123) is not compared: the original's saves after a turn hold -1 there
-// while its production step writes the item (economy.md); something after the step clears it (hypothesis: the turn
-// report of finished production, not ported yet).
+// After the turn the last completed item (+0x123) of the person's colonies may be -1 in the original's save: the
+// colony screen tells it once and clears it (docs/re/colony-screen.md "Notice on entry", #315). Every other colony's is
+// compared as it is.
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <format>
@@ -41,8 +41,9 @@ namespace fs = std::filesystem;
 
 namespace {
 
-constexpr int kStarLeaders = 0x42;   // the leader of each empire at the star, 8 x u8
-constexpr int kPlayerOffer = 0x5A1;  // the leader that waits for an answer
+constexpr int kStarLeaders = 0x42;       // the leader of each empire at the star, 8 x u8
+constexpr int kPlayerOffer = 0x5A1;      // the leader that waits for an answer
+constexpr int kColonyCompleted = 0x123;  // the last completed item, -1 = none or told
 
 // One block of the case file.
 struct OrderCase {
@@ -304,6 +305,14 @@ TEST_CASE("commands: the same orders on the same save give the original's record
             CHECK(queue.empty());
             CHECK(progress.empty());
             CHECK(buildings.empty());
+        }
+        // The last completed item, whose notice waits for the next visit to the colony.
+        for (int col = 0; col < ours.num_colonies; ++col) {
+            const int completed = ours.colonies.i16(col, kColonyCompleted);
+            const int recorded = after.colonies.i16(col, kColonyCompleted);
+            const bool told = recorded == -1 && players.contains(after.colonies.i8(col, 0));
+            INFO("colony " << col << " last completed item " << completed << ", the original's " << recorded);
+            CHECK((told || completed == recorded));
         }
         // The race picks in use and the ones chosen again, for every empire.
         for (int p = 0; p < ours.num_players; ++p) {
