@@ -219,7 +219,7 @@ seeds, medium, mineral rich), compared by the fingerprint the program writes int
 |---|---|---|---|
 | 1.1 with the official patch | English | the same | nothing |
 | 1.1 without the patch | | not measurable: no new game can be started | |
-| 1.2 (the only copy here is cut down), also with the patch | | not measurable: the main menu cannot be shown | |
+| 1.2 | | not measured | |
 | 1.30 | English, German, French, Spanish, Italian | the same | names; in English, French, Spanish and Italian also the leader pool (below) |
 | 1.30 with the official patch (English, German, both) | as the copy stands | the same | names |
 | 1.31 | English, German, French, Spanish, Italian | the same | names |
