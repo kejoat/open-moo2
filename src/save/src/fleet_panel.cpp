@@ -10,6 +10,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/gone_ships.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/commands.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
@@ -89,9 +90,12 @@ sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleet
     }
     v.head_name = sight.head_name;
     // The view shows a foreign ship with orders in orbit (ViewOptions::orders_of_others_hidden): so does its box.
+    // One that is gone for its owner stands there as before.
+    const std::optional<Ship> head = !v.ships.empty() && v.ships.front().slot < save.ships.size()
+                                         ? std::optional{shown_ship(save, v.ships.front().slot)}
+                                         : std::nullopt;
     const bool hidden_orders = !v.own() && sight.star != sim::kNoStar && sight.spot != sim::FleetSpot::star_ordered &&
-                               !v.ships.empty() && v.ships.front().slot < save.ships.size() &&
-                               save.ships[v.ships.front().slot].mode == kOrdered;
+                               head && head->mode == kOrdered;
     if (hidden_orders) {
         v.first_mode = 0;
         v.star = sight.star;
@@ -99,8 +103,8 @@ sim::FleetPanelView make_view(const SaveFile& save, const sim::FleetsView& fleet
         v.first_mode = kInTransit;
         v.goal_hidden = true;
         v.takes_orders = false;
-    } else if (!v.ships.empty() && v.ships.front().slot < save.ships.size()) {
-        const Ship& first = save.ships[v.ships.front().slot];
+    } else if (head) {
+        const Ship& first = *head;
         v.first_mode = first.mode;
         v.transit_eta = first.trip_turns_left;
         if (first.mode == kInTransit) {

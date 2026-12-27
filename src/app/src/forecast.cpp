@@ -16,6 +16,7 @@
 #include "openmoo2/save/colony_state.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/gone_ships.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/sim/battle_forecast.hpp"
@@ -30,8 +31,7 @@ namespace {
 
 constexpr std::size_t kShipKindByte = 0x11;  // 0 = a warship
 constexpr std::uint8_t kFirstWarTreaty = 4;
-constexpr std::uint8_t kBlackHole = 6;      // star class: no planets, its window shows none
-constexpr std::uint8_t kLastShownMode = 2;  // ships on the map (orbit, in transit, ordered)
+constexpr std::uint8_t kBlackHole = 6;  // star class: no planets, its window shows none
 
 // The viewer's sight of a star's fleets, with the ships as slots of the save.
 struct SeenFleet {
@@ -59,7 +59,7 @@ std::optional<StarSight> sight_of(const Session& session, const save::SaveFile& 
     // The view numbers only the ships on the map.
     std::vector<int> slot_of;
     for (std::size_t slot = 0; slot < game.ships.size(); ++slot) {
-        if (game.ships[slot].mode <= kLastShownMode) {
+        if (save::counts_on_map(game, slot)) {
             slot_of.push_back(static_cast<int>(slot));
         }
     }

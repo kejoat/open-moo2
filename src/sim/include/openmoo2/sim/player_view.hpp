@@ -136,7 +136,7 @@ struct ViewOptions {
     bool left_over_production = false;
     // Remake, no option: a ship of somebody else that has orders and leaves with the turn still stands in orbit. Only
     // with several humans at one computer there are such ships while somebody looks (#1185). One between two stars that
-    // still takes orders shows no goal (#1265).
+    // still takes orders shows no goal (#1265), and one that was scrapped or unloaded is still there (#1617).
     bool orders_of_others_hidden = false;
 };
 [[nodiscard]] ViewOptions view_options_from(const std::vector<std::string>& enabled);

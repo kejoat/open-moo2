@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/save/gone_ships.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "same_view_places.hpp"
 #include "secrets.hpp"
@@ -51,6 +52,10 @@ std::unique_ptr<Table> open(const Given& given, Rules rules, const Edit& base, c
     for (const Secret& secret : changes) {
         std::ranges::move(secrets::journal_of(secret, *t->session.save), std::back_inserter(t->session.journal));
     }
+    // The file had no journal: what a load reads out of it comes now.
+    auto loaded = std::make_shared<save::SaveFile>(*t->session.save);
+    save::restore_gone_ships(*loaded, t->session.journal);
+    t->session.save = std::move(loaded);
     t->sit(0);
     for (int n = 0; n < 20 && t->shown() != "galaxy-map"; ++n) {
         same_view::press(*t, ui::Key::escape);

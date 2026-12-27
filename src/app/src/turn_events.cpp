@@ -21,6 +21,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/fleets.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/gone_ships.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/message_queue.hpp"
 #include "openmoo2/save/planets_list.hpp"
@@ -177,7 +178,7 @@ int shown_star(const save::SaveFile& game, const sim::FleetSight& fleet, std::si
     if (fleet.goal_hidden) {
         return -1;
     }
-    return fleet.spot == sim::FleetSpot::in_transit ? star_of_word(game.ships[ship].star_or_trip)
+    return fleet.spot == sim::FleetSpot::in_transit ? star_of_word(save::shown_ship(game, ship).star_or_trip)
                                                     : static_cast<int>(fleet.star);
 }
 
