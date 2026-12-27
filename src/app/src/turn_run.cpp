@@ -223,6 +223,7 @@ public:
             return;
         }
         if (run) {
+            run->on_end = nullptr;  // it holds this worker, which would then never go away (battle_screen sets it anew)
             run_ = std::move(run);
         }
         if (record_->again) {

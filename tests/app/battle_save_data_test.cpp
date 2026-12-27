@@ -78,6 +78,7 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
             continue;  // only questions
         }
         // To the first battle, then: another game, the menu, a damaged record, Classic.
+        std::weak_ptr<const app::TurnRecord> running;  // of the turn that came last; it lives as long as its worker
         const auto to_battle = [&](save::SidecarMode mode, const std::string& from = {}, bool to_question = false,
                                    const std::vector<std::string>& fixes = {}) {
             auto g = open(c.save, from.empty() ? data : from, mode, rules, folder);
@@ -94,6 +95,9 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
             g->end_turn(c);
             std::size_t next = 0;
             for (int n = 0; n < 4000 && g->shown() != "tactical"; ++n) {
+                if (g->session.turn) {
+                    running = g->session.turn;
+                }
                 g->run(10);
                 if (!g->session.data_notice.empty() || (to_question && g->shown() == "battle-target")) {
                     return g;  // the turn was given up, or stands at the first question
@@ -245,6 +249,7 @@ TEST_CASE("battle save: a turn left in the middle of its battles ends like one p
                 CHECK(app::data_file_of(g->session.data_notice) == "COMBAT.LBX");
                 to_map(*g);
                 CHECK_FALSE(g->session.turn);
+                CHECK(running.expired());  // nothing keeps the turn that was given up (#1668)
                 const fs::path plain = folder / "PLAIN.omsave";
                 REQUIRE(app::write_quick_save(g->session, plain).empty());
                 CHECK(lines_of(plain).empty());
