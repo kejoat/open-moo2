@@ -131,7 +131,7 @@ int best_scan_value(const GameState& state, const Empire& viewer_empire, PlayerI
         best = p == 0 ? kSameSpot : std::max(best, range + c.range_bonus - p);
     }
     for (const Ship& s : state.ships) {
-        if (s.owner != viewer) {
+        if (s.owner != viewer || s.gone) {
             continue;
         }
         const int p = parsecs(distance(target.x, target.y, s.x, s.y));
@@ -179,10 +179,14 @@ struct Group {
     std::vector<const Ship*> ships;
 };
 
-// Ships of modes 0..2 that share star/trip number, position and owner form a fleet, in table order.
+// Ships of modes 0..2 that share star/trip number, position and owner form a fleet, in table order; one that is gone
+// belongs to none.
 std::vector<Group> group_ships(const GameState& state) {
     std::vector<Group> groups;
     for (const Ship& s : state.ships) {
+        if (s.gone) {
+            continue;
+        }
         const auto same = [&s](const Group& g) {
             const Ship& h = *g.ships.front();
             return h.star_or_trip == s.star_or_trip && h.x == s.x && h.y == s.y && h.owner == s.owner;
@@ -378,7 +382,7 @@ template <class Counted>
 FleetCounts fleet_counts(const GameState& state, const Ship& head, Counted counted) {
     FleetCounts c;
     for (const Ship& s : state.ships) {
-        if (s.owner != head.owner || s.x != head.x || s.y != head.y || !counted(s)) {
+        if (s.gone || s.owner != head.owner || s.x != head.x || s.y != head.y || !counted(s)) {
             continue;
         }
         switch (s.kind) {
@@ -549,18 +553,21 @@ ViewOptions view_options_from(const std::vector<std::string>& enabled) {
 
 namespace {
 
-// The game with the ordered ships of others back in orbit at the star where they stand, and without the goals of those
-// that can be sent elsewhere on their way; nullopt = there are none.
+// The game with the ordered ships of others back in orbit at the star where they stand, with those they have scrapped
+// or unloaded in this turn, and without the goals of those that can be sent elsewhere on their way; nullopt = there are
+// none.
 std::optional<GameState> without_orders_of_others(const GameState& state, PlayerId viewer) {
     const auto ordered = [viewer](const Ship& s) {
         return s.owner != viewer && s.mode != kModeTransit && s.star_or_trip >= kOrderedBase;
     };
     const auto open = [viewer](const Ship& s) { return s.owner != viewer && s.open_goal; };
-    if (std::ranges::none_of(state.ships, [&](const Ship& s) { return ordered(s) || open(s); })) {
+    const auto gone = [viewer](const Ship& s) { return s.owner != viewer && s.gone; };
+    if (std::ranges::none_of(state.ships, [&](const Ship& s) { return ordered(s) || open(s) || gone(s); })) {
         return std::nullopt;
     }
     GameState out = state;
     for (Ship& s : out.ships) {
+        s.gone = s.gone && s.owner == viewer;
         if (open(s)) {  // also when it has got a new goal in this turn
             s.mode = kModeTransit;
             s.star_or_trip = kHiddenGoal;

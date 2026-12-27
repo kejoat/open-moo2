@@ -10,6 +10,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/gone_ships.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/save/planets_list.hpp"
 #include "openmoo2/sim/empire_fields.hpp"
@@ -167,7 +168,7 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
     std::vector<const Ship*> on_map;
     std::vector<std::uint16_t> slots;
     for (std::size_t k = 0; k < save.ships.size(); ++k) {
-        if (save.ships[k].mode <= kLastOrbitMode) {
+        if (counts_on_map(save, k)) {
             on_map.push_back(&save.ships[k]);
             slots.push_back(static_cast<std::uint16_t>(k));
         }
@@ -196,8 +197,8 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
         sim::sort_fleet_ships(ships);
         out.ships.push_back(std::move(ships));
     }
-    out.own_ships = static_cast<std::uint16_t>(
-        std::count_if(on_map.begin(), on_map.end(), [&](const Ship* s) { return s->owner == viewer; }));
+    out.own_ships = static_cast<std::uint16_t>(std::count_if(
+        on_map.begin(), on_map.end(), [&](const Ship* s) { return s->owner == viewer && s->mode <= kLastOrbitMode; }));
     // The officers button: any ship officer of the viewer who has not left.
     for (std::size_t i = 0; i < kLeaderCount; ++i) {
         const std::size_t at = kLeaderOffset - kStarGapOffset + i * kLeaderRecordSize;
@@ -216,11 +217,13 @@ Expected<sim::FleetsView, SaveError> to_fleets_view(const SaveFile& save, sim::P
 }
 
 std::optional<std::size_t> fleet_of_slot(const SaveFile& save, const sim::GalaxyView& view, std::uint16_t slot) {
-    if (slot >= save.ships.size() || save.ships[slot].mode > kLastOrbitMode) {
+    if (!counts_on_map(save, slot)) {
         return std::nullopt;
     }
-    const auto before = std::ranges::count_if(save.ships.begin(), save.ships.begin() + slot,
-                                              [](const Ship& s) { return s.mode <= kLastOrbitMode; });
+    std::size_t before = 0;
+    for (std::size_t k = 0; k < slot; ++k) {
+        before += counts_on_map(save, k) ? std::size_t{1} : std::size_t{0};
+    }
     return sim::fleet_of_ship(view, static_cast<std::uint16_t>(before));
 }
 
@@ -230,7 +233,7 @@ std::optional<std::uint16_t> slot_of_fleet(const SaveFile& save, const sim::Flee
     }
     std::size_t left = fleet.members.front();
     for (std::size_t slot = 0; slot < save.ships.size(); ++slot) {
-        if (save.ships[slot].mode <= kLastOrbitMode && left-- == 0) {
+        if (counts_on_map(save, slot) && left-- == 0) {
             return static_cast<std::uint16_t>(slot);
         }
     }

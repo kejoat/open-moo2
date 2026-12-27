@@ -16,6 +16,7 @@
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/rules_of_game.hpp"
+#include "openmoo2/save/gone_ships.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -53,10 +54,10 @@ inline void put_ship(save::SaveFile& g, std::size_t slot, std::size_t star, std:
     s.trip_turns_left = s.raw[0x6D] = 0;
     word(0x74, 0xFFFF);  // no officer
 }
-// A copy of ship `like` in a free slot at a star.
+// A copy of ship `like` in a free slot at a star; not in that of a ship scrapped in this turn, which no order can take.
 inline std::size_t add_ship(save::SaveFile& g, std::size_t like, std::size_t star, std::uint8_t owner) {
     std::size_t slot = 0;
-    while (slot < g.ship_count && g.ships[slot].used()) {
+    while (slot < g.ship_count && (g.ships[slot].used() || save::gone_ship(g, slot) != nullptr)) {
         ++slot;
     }
     REQUIRE(slot < g.ships.size());
@@ -154,6 +155,7 @@ inline std::size_t give(const app::RulesOfGame& of_game, save::SaveFile& g, cons
     rules.rules = of_game;
     auto state = save::to_turn_state(g, "test");
     REQUIRE(state.has_value());
+    const save::SaveFile before = g;
     std::size_t taken = 0;
     for (const sim::Command& order : orders) {
         const sim::CommandResult r = sim::apply_command(*state, *app::play_rules(rules), order);
@@ -161,6 +163,9 @@ inline std::size_t give(const app::RulesOfGame& of_game, save::SaveFile& g, cons
         taken += r.ok() ? std::size_t{1} : std::size_t{0};
     }
     REQUIRE_FALSE(save::apply_turn_state(g, *state, "test").has_value());
+    for (const sim::Command& order : orders) {
+        save::note_gone_ships(g, before, order);  // as app::issue_command does
+    }
     return taken;
 }
 
@@ -209,6 +214,9 @@ inline std::vector<Secret> of_the_others(const app::RulesOfGame& rules) {
     by_orders("a fleet that will leave", [](const save::SaveFile& g) -> std::vector<sim::Command> {
         const std::size_t home = star_of_colony(g, colonies_of(g, 1).front());
         return {by_one(sim::MoveShips{.ships = {kWarship}, .star = static_cast<std::uint8_t>(home)})};
+    });
+    by_orders("a fleet that was scrapped", [](const save::SaveFile&) -> std::vector<sim::Command> {
+        return {by_one(sim::ScrapShips{.ships = {kWarship}})};
     });
     by_orders("the other orders of the other person", [](const save::SaveFile& g) -> std::vector<sim::Command> {
         sim::SetBuildQueue trade{.colony = colonies_of(g, 1).front()};

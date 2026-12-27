@@ -92,7 +92,7 @@ struct Empire {
 inline constexpr std::size_t kSpecialBytes = 5;  // ship special bit fields (installed, damaged): bit n = special n
 
 // A ship that is in orbit (mode 0), in transit (1) or ordered to move (2); other modes (free slots, queued ships)
-// are not kept. docs/re/formats/save.md "Ship record".
+// are not kept, except those that are `gone`. docs/re/formats/save.md "Ship record".
 struct Ship {
     std::uint8_t owner = 0;
     std::uint8_t mode = 0;
@@ -103,6 +103,9 @@ struct Ship {
     std::uint8_t trip_turns_left = 0;  // turns until arrival while in transit (ship +0x6D)
     // Between two stars, and its owner, one of several people at the computer, can still give it another goal.
     bool open_goal = false;
+    // Its owner, one of several people at the computer, has scrapped or unloaded it in this turn: only the others see
+    // it, where they do not see each other's orders (ViewOptions::orders_of_others_hidden, #1617).
+    bool gone = false;
     std::uint8_t hull = 0;    // hull class
     std::uint8_t kind = 0;    // ship +0x11: 0 ordinary, 1 colony ship, 2 transport, 4 outpost
     std::string name{};       // ship name (monster fleets are labelled with it)
