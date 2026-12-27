@@ -20,6 +20,7 @@ constexpr std::int32_t kAboutDown = kRuleDown + 9, kLinesDown = kAboutDown + 18;
 constexpr std::int32_t kLinePitch = 14, kLineWidth = 318 + (kWide - 106);
 constexpr std::size_t kLines = 9;
 constexpr std::int32_t kSignsRoom = 170;  // columns the signs of a mod may take
+constexpr std::int32_t kCheckWide = 190, kCheckGap = 12;
 
 // Text colours as in the other added dialogs.
 constexpr TextLook kLabel{.font = 2,
@@ -34,6 +35,13 @@ constexpr TextLook kDim{.font = 2,
                         .outline = 4,
                         .shade_outline = formats::Vga6{8, 8, 9},
                         .hspace = 1};
+// The check number: as dim, in smaller letters (#1713).
+constexpr TextLook kCheck{.font = 1,
+                          .shade = {8, 8, 9},
+                          .body = {34, 34, 36},
+                          .outline = 4,
+                          .shade_outline = formats::Vga6{8, 8, 9},
+                          .hspace = 1};
 constexpr TextLook kChosen{.font = 2, .shade = {0, 14, 0}, .body = {18, 36, 14}};
 
 constexpr std::array<Bilingual, kModsButtons> kButtonWords{
@@ -55,6 +63,11 @@ render::Rect mod_switch_rect(std::size_t visible_row) noexcept {
 render::Rect mods_button_rect(ModsButton button) noexcept {
     constexpr std::int32_t kFirst = 88, kPitch = 113, kWidth = 100;
     return kModsPanel.button(kFirst + static_cast<std::int32_t>(button) * kPitch, kWidth);
+}
+
+render::Rect mods_check_rect() noexcept {
+    return {kModsPanel.at.x + kSwitchLeft + kLineWidth - kCheckWide, kModsPanel.at.y + kAboutDown - 2, kCheckWide,
+            kLinesDown - kAboutDown - 2};
 }
 
 ModsScreen::ModsScreen(std::shared_ptr<const MetalArt> art, std::vector<ModRow> rows, std::string nothing,
@@ -130,6 +143,10 @@ Transition ModsScreen::press(ModsButton button) {
     return Transition::stay();
 }
 
+bool ModsScreen::has_check() const noexcept {
+    return chosen_ && !rows_[*chosen_].check.empty();
+}
+
 std::optional<std::size_t> ModsScreen::row_at(render::Point at) const noexcept {
     for (std::size_t v = 0; v < kModRowsVisible; ++v) {
         const std::size_t i = scroller_.first() + v;
@@ -186,6 +203,11 @@ Transition ModsScreen::handle(const InputEvent& e) {
     if (button_held || buttons_.active() || scroller_.handle(e) || e.type != InputEvent::Type::mouse_down) {
         return Transition::stay();
     }
+    // The short check number opens DETAILS, where the whole one stands, with either button (#1713).
+    if ((e.button == MouseButton::left || e.button == MouseButton::right) && has_check() &&
+        mods_check_rect().contains(e.pos)) {
+        return press(ModsButton::details);
+    }
     if (e.button == MouseButton::right) {
         return Transition::pop();
     }
@@ -206,7 +228,8 @@ ClickSound ModsScreen::click_sound(render::Point at) const {
     if (const auto b = buttons_.at(at)) {
         return buttons_.enabled(*b) ? ClickSound::button : ClickSound::none;
     }
-    const bool field = row_at(at).has_value() || (scroller_.scrolls() && scroller_.bar().contains(at));
+    const bool field = row_at(at).has_value() || (scroller_.scrolls() && scroller_.bar().contains(at)) ||
+                       (has_check() && mods_check_rect().contains(at));
     return field ? ClickSound::field : ClickSound::none;
 }
 
@@ -245,8 +268,15 @@ void ModsScreen::draw(Surface& surface) {
         }
     };
     if (chosen_) {
-        painter.text(kDim, {left, panel.at.y + kAboutDown},
-                     shortened(painter, kDim, rows_[*chosen_].about, kLineWidth));
+        // Author, version and licence, and at the right the check number, which they must not push away.
+        std::int32_t room = kLineWidth;
+        if (const std::string& number = rows_[*chosen_].check; !number.empty()) {
+            constexpr Bilingual kNumber{"Check number ", "Prüfzahl "};
+            const std::string shown = std::string{kNumber.in(language_)} + number;
+            room -= painter.text(kCheck, {left + kLineWidth, panel.at.y + kAboutDown + 2}, shown, TextPlace::right) +
+                    kCheckGap;
+        }
+        painter.text(kDim, {left, panel.at.y + kAboutDown}, shortened(painter, kDim, rows_[*chosen_].about, room));
         paragraph(kLabel, rows_[*chosen_].text);
     } else {
         paragraph(kLabel, nothing_);

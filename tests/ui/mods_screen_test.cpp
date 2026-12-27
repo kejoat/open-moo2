@@ -163,3 +163,17 @@ TEST_CASE("window Mods: an empty list does nothing", "[ui][mods]") {
     CHECK(shelf.calls.empty());
     CHECK(press(screen, ModsButton::back).kind == Transition::Kind::pop);
 }
+
+TEST_CASE("window Mods: the short check number can be clicked for the whole one", "[ui][mods]") {
+    Shelf shelf(2);
+    shelf.rows[0].check = "0123 4567 89ab";
+    ModsScreen screen = shelf.screen();
+    const render::Rect number = mods_check_rect();
+    const render::Point on_it{number.x + 1, number.y + 1};
+    CHECK(screen.click_sound(on_it) == ClickSound::field);
+    CHECK(screen.handle(mouse(InputEvent::Type::mouse_down, number, MouseButton::right)).kind ==
+          Transition::Kind::stay);
+    (void)screen.handle(key(Key::down));  // no number: nothing there, a right click goes back as everywhere
+    CHECK(screen.click_sound(on_it) == ClickSound::none);
+    CHECK(screen.handle(mouse(InputEvent::Type::mouse_down, number, MouseButton::right)).kind == Transition::Kind::pop);
+}
