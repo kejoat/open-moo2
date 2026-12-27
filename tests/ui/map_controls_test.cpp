@@ -880,3 +880,34 @@ TEST_CASE("map zoom: the view goes to the star of a window at once", "[ui][galax
     CHECK(ui::centred_at(view, {380, 300}, galaxy).corner == render::Point{127, 100});
     CHECK(ui::centred_at({}, {514, 37}, galaxy) == ui::MapZoomView{});  // the whole galaxy does not move
 }
+
+TEST_CASE("galaxy map: the picture stands still while it fades out (#1453)", "[ui][galaxy][zoom]") {
+    auto map = screen();
+    ui::GalaxyMapScreen& shown = *map;
+    ui::MapZoomView zoom{.scale = 10, .corner = {100, 100}};
+    int treasury = 50;
+    map->set_zoom(&zoom);
+    map->set_values_source([&treasury] { return std::optional{sim::MapValues{.treasury = treasury}}; });
+    ui::ScreenStack stack;
+    stack.push(std::move(map));
+    ui::Surface surface;
+    stack.draw(surface);
+    REQUIRE(shown.viewport().x == 100);
+    // The view and the numbers belong to somebody else already when the fade begins.
+    zoom = {};
+    treasury = 9;
+    stack.request(ui::Transition::push(std::make_unique<Box>()).fading(true, false));
+    REQUIRE(stack.fading());
+    stack.draw(surface);
+    CHECK(shown.viewport().x == 100);
+    CHECK(shown.viewport().scale == 10);
+    REQUIRE(shown.view().values.has_value());
+    CHECK(shown.view().values->treasury == 50);
+    for (int n = 0; n < 60; ++n) {
+        stack.tick();
+    }
+    REQUIRE_FALSE(stack.fading());
+    stack.draw(surface);  // still there below what has opened: it goes on
+    CHECK(shown.viewport().x == 0);
+    CHECK(shown.view().values->treasury == 9);
+}
