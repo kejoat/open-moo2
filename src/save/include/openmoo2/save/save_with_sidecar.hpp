@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -72,6 +73,11 @@ struct SaveContent {
 // both files as it was written, not read back.
 [[nodiscard]] std::string write_save_with_sidecar(const std::filesystem::path& path, const SaveFile& save,
                                                   Sidecar settings, SaveContent* written = nullptr);
+
+// The same for bytes that are there already: a copy of a save and of its companion text (null = it has none) takes the
+// place of the two files at `path`, which are whole again after any failure. Returns the error text.
+[[nodiscard]] std::string replace_save_files(const std::filesystem::path& path, std::span<const std::uint8_t> bytes,
+                                             const std::string* sidecar);
 
 // When the program ended in the middle of such a saving, the sidecar that belongs to the save on the disk stands at
 // `<path>.openmoo2.old`. This puts it back in its place. Called before anybody replaces, copies or moves the two files;

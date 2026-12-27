@@ -1318,3 +1318,52 @@ TEST_CASE("continue: one remembered NO for each game, ten at most (#1122)", "[ap
     CHECK(again.ends_with(":-36"));
     CHECK(app::with_declined("", "x:1") == "x:1");
 }
+
+TEST_CASE("kept games: a backup that cannot be made leaves the oldest one whole (#1532)", "[app][saves][kept]") {
+    const fs::path root = test::unique_root("openmoo2-backup-whole");
+    fs::remove_all(root);
+    fs::create_directories(root);
+    const fs::path file = root / "SAVE10.GAM";
+    const auto put = [&](const std::string& tag) {
+        std::ofstream(file, std::ios::binary | std::ios::trunc) << "save " << tag << std::string(1000, 's');
+        std::ofstream(save::sidecar_path(file), std::ios::binary | std::ios::trunc) << "companion " << tag;
+    };
+    for (int n = 1; n <= 10; ++n) {
+        put(std::to_string(n));
+        played(file, 100 - n);
+        REQUIRE(app::keep_as_backup(file));
+    }
+    put("11");
+    const auto before = contents(root);
+    REQUIRE(before.size() == 22);
+    {
+        const DiskFullAfter disk(100);  // room for the companion file, not for the save
+        CHECK_FALSE(app::keep_as_backup(file));
+    }
+    CHECK(contents(root) == before);
+    {
+        const test::HeldFile held(root / "SAVE10.GAM.backup-2");  // the oldest that may go
+        // Killed at this moment, the older backup would find its companion file again.
+        std::string beside;
+        const InsteadOfWaiting killed([&] {
+            beside = bytes_of(root / "SAVE10.GAM.openmoo2.backup-2.old");
+            return false;
+        });
+        if (!app::keep_as_backup(file)) {  // only Windows refuses then
+            CHECK(beside == "companion 2");
+            CHECK(bytes_of(root / "SAVE10.GAM.openmoo2.backup-2") == "companion 2");
+            CHECK(contents(root).size() == 22);
+        }
+    }
+    CHECK(app::keep_as_backup(file));
+    CHECK(bytes_of(root / "SAVE10.GAM.openmoo2.backup-2") == "companion 11");
+    CHECK(bytes_of(root / "SAVE10.GAM.openmoo2.backup") == "companion 1");
+    CHECK(contents(root).size() == 22);
+    // One without a companion file takes the older one's away.
+    std::ofstream(file, std::ios::binary | std::ios::trunc) << "save 12";
+    fs::remove(save::sidecar_path(file));
+    REQUIRE(app::keep_as_backup(file));
+    CHECK(bytes_of(root / "SAVE10.GAM.backup-3") == "save 12");
+    CHECK_FALSE(fs::exists(root / "SAVE10.GAM.openmoo2.backup-3"));
+    CHECK(contents(root).size() == 20);
+}
