@@ -255,14 +255,18 @@ void campaigns_row(const fs::path& dir) {
     }
     {
         const test::HeldFolder held(one / "text");  // its words are not taken for missing
-        CHECK(campaign::read_folder(one).error() == "text/: the folder cannot be read now");
+        const auto refused = campaign::read_folder(one);
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(refused.error() == "text/: the folder cannot be read now");
     }
     {
         const test::HeldFolder held(one);
         CHECK(app::campaigns_in(campaigns).size() == 1);
     }
     put_large(one / "campaign.json", std::uint64_t{campaign::kMaxTextFile} + 1);
-    CHECK(says(campaign::read_folder(one, true).error(), "gelesen werden höchstens"));
+    const auto large = campaign::read_folder(one, true);
+    REQUIRE_FALSE(large.has_value());
+    CHECK(says(large.error(), "gelesen werden höchstens"));
     const test::HeldFolder held(campaigns);
     CHECK(app::campaigns_in(campaigns, &unread).empty());
     CHECK(unread);
@@ -426,15 +430,19 @@ TEST_CASE("held files: the table names every kind of file, and each row has its 
 }
 
 TEST_CASE("held files: every row of the table does what it says (#1724)", "[app][files]") {
+    // A section for each row: one that stops early does not hide the others.
     const fs::path root = test::unique_root("held-files");
     if (!can_be_refused(root / "try")) {
         SKIP("this user may read everything");
     }
     int number = 0;
     for (const Row& row : rows()) {
-        if (row.check) {
-            INFO(row.name);
-            const fs::path dir = root / std::to_string(++number);
+        ++number;
+        if (!row.check) {
+            continue;
+        }
+        DYNAMIC_SECTION(row.name) {
+            const fs::path dir = root / std::to_string(number);
             fs::create_directories(dir);
             row.check(dir);
         }
