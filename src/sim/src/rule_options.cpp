@@ -483,7 +483,7 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: where wandering monsters and invaders appear, when they arrive and all luck after that depend on how far "
      "you have zoomed the map. Fix: always as on the map of the whole galaxy.",
      "1.31: Wo wandernde Monster und Eindringlinge auftauchen, wann sie ankommen und alles Glück danach hängen davon "
-     "ab, wie weit du in die Karte hineingezoomt hast. Fix: immer wie auf der Karte der ganzen Galaxie."},
+     "ab, wie weit du in die Karte hineingezoomt hast. Behoben: immer wie auf der Karte der ganzen Galaxie."},
     {"fix.events.diplomatic_events", F, false, true, "Diplomatic events change relations",
      "Diplomatische Ereignisse ändern Beziehungen",
      "1.31: the diplomatic incident and the marriage are always about you and a computer player, and the relation "
@@ -753,11 +753,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.research.repair_tech_offer", F, false, true, "No useless repair technology",
      "Keine nutzlose Reparaturtechnologie",
      "1.31: a race is never offered a technology it cannot use, with one exception: a race whose ships repair "
-     "themselves after a battle may research the technology that does just that. Fix: it is not offered. New games "
-     "only.",
+     "themselves after a battle may research the technology that does just that. Fix: it is not offered. The "
+     "choice is made before a new game.",
      "1.31: Was ein Volk nicht brauchen kann, wird ihm nicht angeboten, mit einer Ausnahme: Ein Volk, dessen Schiffe "
      "sich nach einem Kampf selbst reparieren, darf die Technologie erforschen, die genau das tut. Behoben: Auch sie "
-     "wird nicht angeboten. Nur in neuen Spielen."},
+     "wird nicht angeboten. Gewählt wird vor einem neuen Spiel."},
     {"fix.specials.claimed_system_keeps_planets", F, true, true, "Planets keep their special finds",
      "Planeten behalten ihre besonderen Funde",
      "1.31: when a ship claims the special find of a system, the planets there lose their own finds one turn later. "
