@@ -95,7 +95,8 @@ TEST_CASE("room for ships: only games that no save of the original can hold get 
                                   {5, 0, {"opt.galaxy.half_more_stars"}, false},
                                   {8, 1, {"opt.galaxy.wide"}, true},
                                   {9, 1, {}, true},
-                                  {13, 3, {"opt.galaxy.triple_stars"}, true}};
+                                  {13, 3, {"opt.galaxy.triple_stars"}, true},
+                                  {13, 3, {"opt.galaxy.shape_32_9", "opt.galaxy.triple_stars"}, true}};  // 254 stars
     const sim::TurnRules rules = test::turn_rules();
     for (const Game& g : games) {
         INFO("empires " << int{g.empires} << ", size " << int{g.size} << ", options " << g.galaxy.size());
