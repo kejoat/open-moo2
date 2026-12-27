@@ -335,6 +335,18 @@
    }
   },
   {
+   "id": "look-only",
+   "why": "which screens and keys count as playing, so that a mere look at a save leaves slot 10 alone (#1684); a named data folder without a needed file (#1685)",
+   "tests": [
+    "a look at a save: *",
+    "a named data folder*"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_HOTSEAT_BATTLE_SAVE": "refs:ui-hotseat/files/late2.GAM"
+   }
+  },
+  {
    "id": "classic-same-screens",
    "why": "a save of the Remake in Classic: every window with every key, clicks, wheel and drags looks and sounds as with a save of Classic (#1545, #1546)",
    "tests": [

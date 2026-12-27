@@ -71,6 +71,9 @@ struct OwnFiles {
     std::shared_ptr<const save::SaveFile> loaded_game{};
     std::shared_ptr<const save::Sidecar> loaded_settings{};
     std::filesystem::path loaded_from{};
+    // The game after screens that were only looked at since (note_look), and how many lines its journal had then.
+    std::shared_ptr<const save::SaveFile> looked_at{};
+    std::size_t looked_journal = 0;
     // The save that is loaded next (#1605): as long as it stands here nothing is written over it and it never goes.
     std::filesystem::path spared{};
     std::string declined{};  // the player said NO to this further state; remembered when he plays on
