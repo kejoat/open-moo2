@@ -237,7 +237,7 @@ std::uint8_t spies_before_orders(const Session& session, std::size_t empire, std
     if (session.program_is_classic() || !hotseat_game(session) || empire == session.viewer) {
         return now;
     }
-    const std::string today = std::format("{} ", session.save->header.stardate_x10);
+    const std::string today = std::format("{} ", save::full_stardate(*session.save));
     int spies = now;
     for (auto line = session.journal.rbegin(); line != session.journal.rend() && line->starts_with(today); ++line) {
         const auto command = sim::parse_command(std::string_view{*line}.substr(today.size()));
@@ -435,6 +435,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> go_on_alone(Session& session,
                                                                const std::string& name) {
     const MereLook look(session);
     auto next = std::make_shared<save::SaveFile>(*session.save);
+    if (!hotseat_game(session)) {
+        // A loaded game that was one person's already: the turn has collected its news, only sitting down marks it.
+        save::set_news_shown(*next, empire);
+    }
     save::set_game_mode(*next, save::GameMode::single);
     const auto before = std::exchange(session.save, std::move(next));
     keep_jobs(session, before);  // the same game (#1440)
