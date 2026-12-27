@@ -223,6 +223,10 @@ public:
 
     // ---- empire needs (6b); `strengths` = u16 per ship and empire (AiRows::at, from the ship design routines)
     [[nodiscard]] int mean_ship_strength(const WordTable& strengths, int ship) const;
+    // The same for a ship in the yard, from its design now; and a strength as the plans add it up
+    // (fix.ai.strong_ships).
+    [[nodiscard]] int ordered_ship_strength(int ship);
+    [[nodiscard]] int planned_strength(int strength) const;
     void compute_needs(AiNeeds& nm, int p);
     [[nodiscard]] AiNeeds compute_empire_needs(const WordTable& strengths);
     [[nodiscard]] int war_level(int p) const;
@@ -366,6 +370,8 @@ private:
     bool farmers(int p);
     void sanity(int p);
     [[nodiscard]] int weighted_choice(const std::vector<int>& weights);
+    using PerSlot = std::array<int, wide::kSlots>;
+    [[nodiscard]] int mean_strength(const PerSlot& by_foe, int owner) const;
 
     EconomyState& s_;
     Economy econ_;

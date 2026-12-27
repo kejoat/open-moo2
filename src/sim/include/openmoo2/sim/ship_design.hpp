@@ -173,7 +173,7 @@ public:
     [[nodiscard]] int ai_design_class(int p, int no_design_global);
     [[nodiscard]] bool special_legal(const RecordTable& design, int sid) const;
     [[nodiscard]] int tier_known(int p, int kind) const;
-    [[nodiscard]] int rival() const;
+    [[nodiscard]] int rival(int p) const;  // the empire that `p` arms against
     [[nodiscard]] std::int64_t shield_level_of(int q) const;
     [[nodiscard]] std::int64_t shield_space(int p, int shield, int hull) const;
     [[nodiscard]] std::int64_t add_wishes(int p, RecordTable& d, int& ctr, const std::vector<std::pair<int, int>>& list,

@@ -291,6 +291,10 @@ bool AiFleets::escort(std::vector<int>& own, int star, int eta_limit) {
         }
         return true;
     };
+    // What a ship adds to the group; the original takes the low word signed (fix.ai.strong_ships, #1735).
+    const auto escort_strength = [this, star](int ship) {
+        return ai_.planned_strength(static_cast<int>(ship_strength_at(ship, star) & 0xFFFFU));
+    };
     // Per colony ship: with a fleet at its star, with the ships at its place, or already on the way.
     for (int k = static_cast<int>(own.size()) - 1; k >= 0; --k) {
         const int cs = own[static_cast<std::size_t>(k)];
@@ -310,7 +314,7 @@ bool AiFleets::escort(std::vector<int>& own, int star, int eta_limit) {
                 if (sh.i8(j, 0x63) != p_ || sh.u16(j, 0x65) != (s & 0xFFFF)) {
                     break;
                 }
-                sum_b = s32c(static_cast<std::int64_t>(sum_b) + s16(static_cast<int>(ship_strength_at(j, star))));
+                sum_b = s32c(static_cast<std::int64_t>(sum_b) + escort_strength(j));
                 ++cnt1;
             }
             std::vector<int> group{cs};
@@ -319,7 +323,7 @@ bool AiFleets::escort(std::vector<int>& own, int star, int eta_limit) {
                 if (sh.i8(j, 0x63) != p_ || sh.u16(j, 0x65) != (s & 0xFFFF)) {
                     break;
                 }
-                sum_a = s32c(static_cast<std::int64_t>(sum_a) + s16(static_cast<int>(ship_strength_at(j, star))));
+                sum_a = s32c(static_cast<std::int64_t>(sum_a) + escort_strength(j));
                 group.push_back(j);
                 const auto [os, ot] = trip_via_colony(group, star);
                 if (os == -1 || ot > eta_limit) {
@@ -354,7 +358,7 @@ bool AiFleets::escort(std::vector<int>& own, int star, int eta_limit) {
             std::vector<int> group{cs};
             for (int j = e.num_ships - 1; j >= 0; --j) {
                 if (sh.i8(j, 0x63) == p_ && same_place(j, cs)) {
-                    sum_t = s32c(static_cast<std::int64_t>(sum_t) + s16(static_cast<int>(ship_strength_at(j, star))));
+                    sum_t = s32c(static_cast<std::int64_t>(sum_t) + escort_strength(j));
                     group.push_back(j);
                 }
             }

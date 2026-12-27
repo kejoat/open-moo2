@@ -3,10 +3,17 @@
 # games of 50 turns: the options they were begun with, their beginnings, and a check number after every tenth turn.
 number 8
 rules b2052e7528bd2e65784e1a8bd25ed4353ae23f0f9b8e3d29cea4e24f15482b4a
+recommended fix.ai.better_shield
 recommended fix.ai.character_picks
 recommended fix.ai.colony_worth_flags
+recommended fix.ai.design_rival
 recommended fix.ai.fighter_space
+recommended fix.ai.heavy_mount
 recommended fix.ai.secret_attacks
+recommended fix.ai.settlers_when_behind
+recommended fix.ai.shortage_as_wealth
+recommended fix.ai.spy_groups
+recommended fix.ai.strong_ships
 recommended fix.colony.base_needs_place
 recommended fix.colony.bought_item_locked
 recommended fix.colony.lost_refit_officer
@@ -169,10 +176,17 @@ recommended opt.council.as_early_as_usual
 recommended opt.events.come_again
 recommended opt.newgame.room_for_ships
 recommended opt.ui.refit_price_shown
+none -fix.ai.better_shield
 none -fix.ai.character_picks
 none -fix.ai.colony_worth_flags
+none -fix.ai.design_rival
 none -fix.ai.fighter_space
+none -fix.ai.heavy_mount
 none -fix.ai.secret_attacks
+none -fix.ai.settlers_when_behind
+none -fix.ai.shortage_as_wealth
+none -fix.ai.spy_groups
+none -fix.ai.strong_ships
 none -fix.colony.base_needs_place
 none -fix.colony.bought_item_locked
 none -fix.colony.lost_refit_officer
@@ -342,6 +356,11 @@ alone-recommended-20 eccbc5c9ded010c7e3ac12f135c038bce114d489d2f79b48a4696032951
 alone-recommended-30 90517c10f00bea48bc42e29ed911e267363333442d66438d1394e8cb7741953c
 alone-recommended-40 0b745c7f01c6e58a3fb23723e67b183a0a9bb0d1d5eb51b01a18072dcea4d86d
 alone-recommended-50 a1a9b92b445dad0682854043be9424b59c4f2d2b750fc1c7394f8272799a1d10
+alone-recommended-10 07b0c43012c0ee31763c565e8e5199623cd1f739598fc66622381dbdc2fac265
+alone-recommended-20 1e58c22a5f8bfe1c345a596bc4b0be92dac5a04d39351105839eab5fe768fbf4
+alone-recommended-30 0ecc78a0a6b713d4dcf649c18ae8889f20e6e983c1ad759fb45210d293d000f3
+alone-recommended-40 d58746e649076c0c0d13d5726ae13555a1e3f65d6e1ed1d419981890943f872a
+alone-recommended-50 ec064467146aedc424ae941fdee8469fd438918027850c25b810fac8deb84493
 alone-none-10 3ca7789d9c1370a81c5999bfa1949f22c6b01f3bf82d2b5b866f1db2d2326469
 alone-none-20 d20cedf62954567f3d323b8b86f5688ffe5adbeab40a66cfaff481855aad4b85
 alone-none-30 91e554f481200c0e162c4302644314157e0f62efd6f39460c8dae15f10958875
@@ -352,3 +371,8 @@ two-humans-20 4f6568586ff50947a8760677de2d941512e00e6cbb50f1ff5104e021f9a2baec
 two-humans-30 7ee0a17109d0fcff4900d005025b2e3e121327e8f6358bdc3c902d2e7e9a2bd9
 two-humans-40 4f62acf567cf4d01ba488d1e1b57ffcb024cf28d8d76b40bc2b2e1523500271f
 two-humans-50 174b24a3367e1d15001f082cf4f971a64a709405867346dcae5f123bde50a3c7
+two-humans-10 eaa9ae3278f9067bf4d1dd913d525761523a29c650b2183547e1c786052cce77
+two-humans-20 396e57cf41881e706b2689072187ea694bc7116e72d070db3d5b2f814036c26e
+two-humans-30 87289e1e0e4028c8f5203163cfa9daf9fdeb6a09cff997d77ad2f074c7a7009b
+two-humans-40 bb77ca0a9903ee556b3b118210975affd28f967e03383841f64f2f2d352e1b30
+two-humans-50 19993f3becc890c6236004094700f233432bfa352cbe1a2509f25c8b91ec7037

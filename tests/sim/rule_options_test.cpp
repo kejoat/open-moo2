@@ -100,10 +100,18 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.ui.values_in_sentences"};
     // Remake "Recommended" = every fix; those that change the results of play are not
     // Classic "Recommended" (they change the results of every game) but are in "All".
-    const std::vector<std::string> implemented_fixes{"fix.ai.character_picks",
+    const std::vector<std::string> implemented_fixes{"fix.ai.better_shield",
+                                                     "fix.ai.character_picks",
                                                      "fix.ai.colony_worth_flags",
+                                                     "fix.ai.design_rival",
                                                      "fix.ai.fighter_space",
+                                                     "fix.ai.heavy_mount",
                                                      "fix.ai.secret_attacks",
+                                                     "fix.ai.settlers_when_behind",
+                                                     "fix.ai.ships_on_order",
+                                                     "fix.ai.shortage_as_wealth",
+                                                     "fix.ai.spy_groups",
+                                                     "fix.ai.strong_ships",
                                                      "fix.colony.base_needs_place",
                                                      "fix.colony.bought_item_locked",
                                                      "fix.colony.foreign_outpost_safe",
@@ -272,9 +280,11 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     // Held back: with this fix the computer players ended with fewer colonies (#773). In no "Recommended", but
     // selectable.
     std::erase(remake_recommended, "fix.colony.garrison_limit");
+    std::erase(remake_recommended, "fix.ai.ships_on_order");
     // So is this one: it changes the game, the owner wants it off (#1062). Classic "Recommended" does not have it
     // either.
     std::erase(remake_recommended, "fix.colony.foreign_outpost_safe");
+    CHECK(held_back("fix.ai.ships_on_order"));
     CHECK(held_back("fix.colony.foreign_outpost_safe"));
     CHECK_FALSE(find_rule_option(reg, "fix.colony.foreign_outpost_safe")->recommended);
     CHECK(held_back("fix.colony.garrison_limit"));

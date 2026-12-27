@@ -98,7 +98,7 @@ int Ai::building_score(int c, int bid) const {
     const int f1 = kind == 1 ? 1 : 0;
     const int f3 = kind == 3 ? 1 : 0;
     const auto treasury = static_cast<std::int32_t>(pl.u32(p, 0x32));
-    int n = treasury < 0x5DC ? 0 : isqrt(tdiv(pl.i16(p, 0xB2), 64));
+    int n = treasury < 0x5DC ? 0 : isqrt_of_balance(tdiv(pl.i16(p, 0xB2), 64), r_.fix_shortage_as_wealth);
     // r = the colony's 7 bytes of the data pass, s = the 6 ship counters of the empire at the star.
     const int planet = col.i16(c, 2);
     const int star = pln.u8(planet, 2);
@@ -390,7 +390,7 @@ int Ai::building_score(int c, int bid) const {
             if (col.i16(c, 0xE9) < 0x11 && pop < 5 && n == 0) {
                 return 0;
             }
-            x = isqrt(col.i16(c, 0xE9) - 15);
+            x = isqrt_of_balance(col.i16(c, 0xE9) - 15, r_.fix_shortage_as_wealth);
             break;
         case 44: {
             if (z) {

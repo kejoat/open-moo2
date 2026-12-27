@@ -7,7 +7,7 @@ sidebar:
 
 import PageNotes from '../../../components/PageNotes.astro';
 
-This page holds only what was checked against the original's own decisions. It describes version 1.31.
+This page holds only what was checked against the original's own decisions. It describes version 1.31 and says where the Remake differs.
 
 ## What they get from the difficulty
 
@@ -27,9 +27,14 @@ They never change their tax rate.
 - What to build is chosen partly by chance among the sensible things. Higher levels leave out more of the weak choices.
 - They buy things outright when they have money to spare.
 
+- In the original a colony with less than 15 industry wants the building that trains ship crews before all others, also when you
+  let it build automatically. In the Remake it does not.
+
 ## Settling
 
 - First they send colony ships to the best free planets nobody else can reach.
+- The more colonies a computer empire is behind the largest one, the less often it orders a colony ship. In the original it never does
+  again from 50 colonies on; in the Remake a small chance remains.
 - A planet others can reach too gets a colony ship only with an escort that can beat whatever may arrive.
 
 **So:** a warship near a free planet often keeps their colony ships away.
@@ -46,6 +51,18 @@ They never change their tax rate.
 ## Defending
 
 They look about ten turns ahead, send ships to threatened stars and give up stars they cannot hold.
+
+## Their warships
+
+They want about as much strength as the empires they know. In the original they misjudge it, and the Remake mends that:
+
+- A ship above a certain strength (32767 in the game's own count, only the largest late ones) seemed to them weaker than none, so they stopped
+  arming against it.
+- They designed their ships against the first empire of the list, in a game of one person always against you. In the Remake it is one they
+  have met, an enemy first.
+- An outdated shield made a ship no weaker for them, but a better shield than its owner can build did.
+
+In Classic these repairs are in the [rules window](/open-moo2/remake/modes/#the-rules-window), off with "Recommended".
 
 ## War and talk
 

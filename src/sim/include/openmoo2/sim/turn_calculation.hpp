@@ -31,10 +31,11 @@
 //     truce that a campaign keeps does not run out (#1721), the exchange list of an audience counts the leaders from
 //     its opening on (#1719), whom the end of trade, research, a tribute or a treaty counts against (#1759: under the
 //     switch fix.diplomacy.treaty_end_penalty, which older recordings may hold)
+//  9  2026-12-27, an empire with more than 255 colonies in reach of a star (#1739)
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 8;
+inline constexpr std::uint32_t kTurnCalculation = 9;
 
 }  // namespace openmoo2::sim

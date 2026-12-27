@@ -138,7 +138,7 @@ recalled to zero (modes stay), while the largest spy force **at** it is noted se
    may still get): `tot` = sum of the field costs of the techs `c` knows that the AI may get; if `c` has home spies (`q`): scaled up by
    `(S + rest) / rest` (`S` = all spies others have at `c`), by `(100 - def[c]) / 100`, by `(125 - def[c]) / 100` more when `def[c] >= 25`, divided by `q`;
    times `(rest - q)` when `rest > q`; plus 1. Chunks of at most 63 spies go to the empire drawn by `weighted_pick(weights)` (**the chunk replaces the
-   count there, it does not add**, so a second pick of the same target overwrites). Personality 3 puts a chunk on sabotage with `rnd(8) == 1`,
+   count there, it does not add**, so a second pick of the same target overwrites: with one target 64 spies become 1, original-bugs Q33). Personality 3 puts a chunk on sabotage with `rnd(8) == 1`,
    every other chunk on espionage. When no target has weight the rest goes back to the pool (cap 63).
 Verified (run): at difficulty 0 the plan does not run (poked spies stay until the contact loss); at difficulty 3 the weight draw and the chunk draw match.
 
