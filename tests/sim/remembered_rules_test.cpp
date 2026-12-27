@@ -320,7 +320,14 @@ TEST_CASE("remembered rules: a part of a switch that is off now stays only for w
     // Begun with "None" and ticked by hand: that player wanted it.
     const Ids ticked{"fix.colony.base_needs_place", "fix.ui.lone_repeat", "opt.galaxy.wide"};
     CHECK(holds(read_saved_options(registry, ticked), kPart));
-    CHECK(holds(read_remembered(registry, RuleMode::remake, ticked).enabled, kPart));
+    // The settings file of a program from before this switch names what is left out, the part not yet.
+    Ids written = ticked;
+    for (const std::string& id : today) {
+        if (!holds(ticked, id)) {
+            written.push_back("-" + id);
+        }
+    }
+    CHECK(holds(read_remembered(registry, RuleMode::remake, written).enabled, kPart));
     // The old switch alone brings it back, no other one.
     CHECK_FALSE(holds(read_saved_options(registry, {"fix.ui.lone_repeat"}), kPart));
     CHECK_FALSE(holds(read_saved_options(registry, {}), kPart));
@@ -336,4 +343,48 @@ TEST_CASE("remembered rules: a part of a switch that is off now stays only for w
     }
     CHECK(holds(saved_options(registry, {"fix.colony.base_needs_place"}), "-fix.colony.foreign_outpost_safe"));
     CHECK_FALSE(holds(saved_options(registry, today), "-fix.colony.foreign_outpost_safe"));  // nothing to say
+}
+
+TEST_CASE("remembered rules: a short list written by hand changes \"Recommended\" (#1491)", "[sim][rules]") {
+    const auto registry = rule_option_registry();
+    for (const RuleMode mode : {RuleMode::classic, RuleMode::remake}) {
+        CAPTURE(mode == RuleMode::classic);
+        const Ids recommended = preset_options(registry, mode, RulePreset::recommended);
+        // What can be added: a rule change in the Remake, a repair beyond "Recommended" in Classic.
+        std::string kAdd = "opt.combat.officers_help_fighters";
+        if (mode == RuleMode::classic) {
+            const Ids all = preset_options(registry, mode, RulePreset::all);
+            kAdd = *std::ranges::find_if(all, [&](const std::string& id) { return !holds(recommended, id); });
+        }
+        REQUIRE_FALSE(holds(recommended, kAdd));
+        // One taken out, one added: all other repairs stay.
+        const std::string out = recommended.front();
+        const RememberedRules less = read_remembered(registry, mode, {"-" + out});
+        CHECK(less.enabled == without(recommended, {out}));
+        CHECK(less.in_part);
+        CHECK(less.newer.empty());
+        const RememberedRules more = read_remembered(registry, mode, {kAdd});
+        CHECK(more.enabled.size() == recommended.size() + 1);
+        CHECK(holds(more.enabled, kAdd));
+        CHECK(more.in_part);
+        // Once accepted the program writes it in full, and it means the same.
+        for (const Ids& chosen : {less.enabled, more.enabled}) {
+            const RememberedRules again = read_remembered(registry, mode, remembered_form(registry, mode, chosen));
+            CHECK(again.enabled == chosen);
+            CHECK_FALSE(again.in_part);
+        }
+        // The word of a preset says what the list changes, also "None" for that rule alone.
+        const RememberedRules alone = read_remembered(registry, mode, {"none", kAdd});
+        CHECK(alone.enabled == Ids{kAdd});
+        CHECK_FALSE(alone.in_part);
+        CHECK(read_remembered(registry, mode, {"-" + out, "recommended"}).enabled == less.enabled);
+        // What the program writes for a choice begun with "None" stays that choice.
+        const RememberedRules ticked = read_remembered(registry, mode, remembered_form(registry, mode, Ids{kAdd}));
+        CHECK(ticked.enabled == Ids{kAdd});
+        CHECK_FALSE(ticked.in_part);
+    }
+    CHECK(read_remembered(registry, RuleMode::remake, {"-fix.made.up"}).enabled ==
+          preset_options(registry, RuleMode::remake, RulePreset::recommended));
+    // "None" and one tick of a version before #1027: a repair alone stays alone.
+    CHECK_FALSE(read_remembered(registry, RuleMode::classic, {"fix.design.miniaturization_loop"}).in_part);
 }

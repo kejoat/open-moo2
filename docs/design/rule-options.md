@@ -316,6 +316,10 @@ started in that mode. The next Rules window of that mode starts with it instead 
 - an own choice is its ids, and with a minus before them the recommended ones it leaves out. It stays as it was. What is
   recommended by now and stands in neither form is new (what the Remake always did is not: it is on, see below): the window marks it "new" and says in one line how many there are and
   how to get them. After the next Accept they are known, and the line is gone.
+- **A short list written by hand** (#1491) says what differs from "Recommended": `-fix.ai.secret_attacks` is all recommended rules without this one,
+  `opt.combat.officers_help_fighters` all recommended and this one. The program names every recommended rule, on or with a minus, so a list that says nothing about
+  more than half of the old quiet repairs (`kOldSteps`) is not one of its own; only a plain list of nothing but such repairs stays complete ("None" and a few ticks before #1027). A preset's word in a list says what it changes: `none, opt.x` is that rule alone. The
+  Remake tells once in a box how it reads such a list, the log at every start.
 - Files from before #1027 hold every choice as a plain list, also a preset; an update then left "Recommended" standing at the
   repairs of its day. A list that was a preset in any version since #194 is read as that preset. The table behind it
   (`kOldSteps`) is closed: no new switch needs a line in it. In an own list of that time, what came after its newest id is new.

@@ -5683,6 +5683,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             ? std::string{}
             : lost_save_folder_text(session.save_dir, session.language);
     // Lines of the settings file that are not understood: the Remake says so, once for each change of them (#1092).
+    note_rules_in_part(settings_mistakes, classic_mode ? sim::RuleMode::classic : sim::RuleMode::remake,
+                       classic_mode ? session.last_rules_classic : session.last_rules_remake);
     SettingsNotice settings_lines = settings_notice_at_start(options, classic_mode, std::move(settings_mistakes),
                                                              settings_file, session.hall_file.parent_path());
     // Classic in English on older English texts says so once, wherever the data was imported (#633). A run by a

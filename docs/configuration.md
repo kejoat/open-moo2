@@ -100,7 +100,8 @@ What the command line says is never written into the file.
   say `auto`. What you choose in the settings (F10) counts at the next start in any case: a line that names a value gets the new one.
 - **Rules and bug fixes** are chosen in the Rules window before a new game and are kept in its save. The lines `last_rules_...` only fill in that
   window for the next new game; the explanation above them lists every id. `recommended` stays recommended after an update, with the new repairs; an
-  own choice stays as it is, and the window says when there is something new.
+  own choice stays as it is, and the window says when there is something new. A short list written by hand counts as changes to `recommended`
+  (`-ID` takes one out, `ID` adds one); with `none` in it, only the rules you name are on.
 - **`fullscreen = false`** in a file of an older version is the old default and goes; `fullscreen = true` stays and counts.
   The setting is now `start_as`.
 - **Not in this file**, because it is no setting: the place of the window and whether it is maximized (`window.ini`), the hall of fame
@@ -471,13 +472,15 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    opt.view.cloaked_ships_stay_hidden: Cloaked ships stay hidden on the map
 
 ## The rules of your last new Remake game, offered again before the next one: the name of a preset, or your own
-## choice: ids of the list above, with a minus before the recommended ones you leave out.
+## choice: ids of the list above, with a minus before the recommended ones you leave out. A short list you
+## write yourself counts as changes to the recommended ones; with "none" in it only the rules you name are on.
 ## Values: recommended, none, or ids with commas between them. Default: recommended. Example: last_rules_remake
 ## = none
 #last_rules_remake = recommended
 
 ## The rules of your last new Classic game, offered again before the next one: the name of a preset, or your
-## own choice: ids of the list above, with a minus before the recommended ones you leave out.
+## own choice: ids of the list above, with a minus before the recommended ones you leave out. A short list you
+## write yourself counts as changes to the recommended ones; with "none" in it only the rules you name are on.
 ## Values: recommended, all, none, or ids with commas between them. Default: recommended. Example:
 ## last_rules_classic = none
 #last_rules_classic = recommended
