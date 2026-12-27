@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -69,6 +70,51 @@ void end_turns(app::Session& session, int count) {
 }
 
 }  // namespace
+
+// Numbers that make a galaxy no save holds: a box says it, and the game of before stays, with its automatic save
+// (#1619). For one person and for two at one computer.
+TEST_CASE("game with a mod: a new game nobody could open again does not begin (needs MOO2_LBX_DIR)",
+          "[app][mods][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = test::unique_root("openmoo2-mod-size");
+    fs::create_directories(root);
+    Menu game(dir, save::SidecarMode::modern);
+    app::Session& s = game.session;
+    s.save_dir = root;
+    const std::vector<app::NewGameChoices> people{{0, "ONE", 0, {}}, {1, "TWO", 1, {}}};
+    REQUIRE(app::start_new_game(game.options, s, {.players = 5}, people.front()).has_value());
+    end_turns(s, 1);
+    const auto before = s.save;
+    const auto files = [&root] {
+        std::vector<std::string> out;
+        for (const auto& entry : fs::directory_iterator(root)) {
+            out.push_back(entry.path().filename().string() + bytes_of_file(entry.path()));
+        }
+        std::ranges::sort(out);
+        return out;
+    };
+    const auto written = files();
+    RuleFile numbers = s.rules.base();
+    numbers.tables.at("galaxy.size").values[3 * 6] = 45;  // the stars of the largest size
+    s.new_game_mods.changes = RuleChangeLines{rule_change_lines(s.rules.base(), numbers)};
+    REQUIRE(s.new_game_mods.changes.lines().size() == 1);
+    s.new_game_rule_options = {"opt.galaxy.half_more_stars", "opt.galaxy.shape_32_9"};
+    for (const std::size_t count : {std::size_t{1}, std::size_t{2}}) {
+        CAPTURE(count);
+        s.data_notice.clear();
+        const auto map =
+            app::start_new_game(game.options, s, {.galaxy_size = 3, .players = 5}, std::span{people}.first(count));
+        CHECK_FALSE(map.has_value());
+        CHECK_FALSE(s.data_notice.empty());
+        CHECK(s.save == before);
+        CHECK(s.in_game);
+        CHECK(files() == written);
+    }
+    fs::remove_all(root);
+}
 
 TEST_CASE("game with a mod: from the window to the save, and on without the mod (needs MOO2_LBX_DIR)",
           "[app][mods][data]") {

@@ -362,6 +362,46 @@ TEST_CASE("mods: a race gets only a government that there is", "[mods][rules]") 
     }
 }
 
+// Fewer stars or another size of the map: the game opens again, also with more stars and a wide shape (#1619).
+TEST_CASE("mods: another size of the galaxy makes a game that can be opened again", "[mods][rules][save]") {
+    constexpr std::size_t kColumns = 6, kStars = 0, kWidth = 3, kHeight = 4, kScale = 5;
+    const auto size = [](std::size_t row, std::size_t column, std::int32_t value) {
+        return Change{.table = "galaxy.size", .place = row * kColumns + column, .value = value};
+    };
+    struct Game {
+        Change change{};
+        std::uint8_t size = 0;
+        std::vector<std::string> options{};
+    };
+    const std::vector<Game> games{{size(2, kStars, 40), 2, {"opt.galaxy.half_more_stars"}},
+                                  {size(3, kScale, 25), 3, {}},
+                                  {size(3, kStars, 40), 3, {"opt.galaxy.shape_21_9"}},
+                                  {size(1, kWidth, 900), 1, {}}};
+    for (const Game& g : games) {
+        INFO("place " << g.change.place << " value " << g.change.value);
+        const Tables tables = with_changes({g.change});
+        REQUIRE(tables != nullptr);
+        app::Session session = test::mod_session(tables, g.options);
+        std::string why;
+        const auto game = test::begin_game(session, {.galaxy_size = g.size, .players = 5}, 158, &why);
+        INFO(why);
+        REQUIRE(game.has_value());
+        CHECK(save::to_game_state(*game, "size").has_value());
+    }
+    // What no save could hold is told to the author at once.
+    CHECK(with_changes({size(3, kWidth, 1519)}) == nullptr);
+    CHECK(with_changes({size(3, kHeight, 1201)}) == nullptr);
+    CHECK(with_changes({size(3, kScale, 31)}) == nullptr);
+    CHECK(with_changes({size(0, kScale, 9)}) == nullptr);
+    // Fewer stars on the largest map, half as many more and the widest shape: too wide, so no game begins.
+    app::Session wide =
+        test::mod_session(with_changes({size(3, kStars, 45)}), {"opt.galaxy.half_more_stars", "opt.galaxy.shape_32_9"});
+    std::string why;
+    CHECK_FALSE(test::begin_game(wide, {.galaxy_size = 3, .players = 5}, 158, &why).has_value());
+    INFO(why);
+    CHECK(why.find("galaxy map scale") != std::string::npos);
+}
+
 // Numbers that would leave their 16 or 32 bits, or draw from a range that is none (#1468).
 TEST_CASE("mods: damage has a range, and no product of the council or the score leaves 32 bits", "[mods][rules]") {
     constexpr std::size_t kColumns = 5, kWeapon = 4, kLeast = kWeapon * kColumns + 3, kMost = kLeast + 1;

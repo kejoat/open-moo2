@@ -26,6 +26,17 @@ inline constexpr std::size_t kSpecialKinds = 12;
 inline constexpr std::size_t kDifficulties = 5;
 
 // Numbers of the galaxy generator (galaxy.*).
+// The largest galaxy of the original in galaxy units, and the scales its whole map can have.
+inline constexpr std::int32_t kOriginalWidth = 1518, kOriginalHeight = 1200;
+inline constexpr std::int32_t kLeastMapScale = 10, kOriginalMapScale = 30;
+// Whether a galaxy of this size can stand in a save with the original's tables (save::read_galaxy_block): the
+// original's four scales and those of the steps with more stars. Any other needs a larger star table (#1430).
+[[nodiscard]] constexpr bool fits_original_tables(int width, int height, int scale) noexcept {
+    const bool known =
+        scale == 10 || scale == 12 || scale == 14 || scale == 15 || scale == 18 || scale == 20 || scale == 30;
+    return known && width <= kOriginalWidth && height <= kOriginalHeight;
+}
+
 struct GalaxyRules {
     // per galaxy size: star count, grid columns, grid rows, extent x, extent y, map scale
     RuleMatrix<kGalaxySizes, 6> size{};

@@ -16,13 +16,14 @@ Expected<GalaxyRules, std::string> GalaxyRules::from_rule_file(const RuleFile& f
     GalaxyRules r;
     constexpr std::int32_t kMax = 100000;
     // Star counts and map extents.
-    OPENMOO2_TRY(matrix(f, "galaxy.size", r.size, 1, kMax));
+    OPENMOO2_TRY(matrix(f, "galaxy.size", r.size, 1, kOriginalWidth));
     for (const auto& s : r.size) {
         const std::string name = "galaxy.size";
-        if (s[0] > 72 || s[1] < 1 || s[2] < 1 || s[3] / s[1] < 1 || s[4] / s[2] < 1 || s[5] > 1000) {
+        if (s[0] > 72 || s[1] < 1 || s[2] < 1 || s[3] / s[1] < 1 || s[4] / s[2] < 1 || s[4] > kOriginalHeight ||
+            s[5] < kLeastMapScale || s[5] > kOriginalMapScale) {
             return Unexpected{at(*f.find(name), name) +
                               ": star count must be 1..72, the grid must fit the extent and "
-                              "the scale must be 1..1000"};
+                              "at most 1518 x 1200, the scale must be 10..30"};
         }
     }
     // Nebula counts, placement and weight tables.

@@ -21,6 +21,7 @@
 #include "mod_support.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/core/rule_changes.hpp"
+#include "openmoo2/save/game_state.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
@@ -86,6 +87,9 @@ inline std::optional<save::SaveFile> begin_game(app::Session& session, const sim
     if (!game) {
         return no(game.error().message);
     }
+    if (const auto read = save::to_game_state(*game, "random mods"); !read) {  // refused before it begins
+        return no(read.error().message);
+    }
     session.sidecar = save::Sidecar{};
     session.sidecar->options = session.new_game_rule_options;
     session.sidecar->rule_changes = session.new_game_mods.changes;
@@ -114,6 +118,9 @@ inline bool play_turns(save::SaveFile& game, const app::PlayRules& rules, int tu
         INFO((error ? error->message : std::string{}));
         REQUIRE_FALSE(error.has_value());
     }
+    const auto read = save::to_game_state(game, "random mods");  // whoever has played can load it again
+    INFO((read ? std::string{} : read.error().message));
+    REQUIRE(read.has_value());
     return true;
 }
 

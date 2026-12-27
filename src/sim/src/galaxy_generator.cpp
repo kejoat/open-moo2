@@ -195,8 +195,10 @@ GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, 
         d.map_width = d.extent_x * 10 / d.scale;
         d.map_height = d.extent_y * 10 / d.scale;
     }
-    // A wide map always has a slot more than the original's table, so that no save of it can pass for an original one.
-    d.star_slots = std::max(kOriginalStarSlots + (options.wide() ? 1 : 0), d.stars + 1);
+    // A wide map always has a slot more than the original's table, so that no save of it can pass for an original one;
+    // so has one whose size only the numbers of a mod give.
+    const bool more_slots = options.wide() || !fits_original_tables(d.extent_x, d.extent_y, d.whole_scale);
+    d.star_slots = std::max(kOriginalStarSlots + (more_slots ? 1 : 0), d.stars + 1);
     d.planet_slots = d.star_slots * kOrbitsPerStar;
     OPENMOO2_LOG_TRACE(
         "sim", "galaxy dimensions: size {}, {} stars, grid {}x{}, extent {}x{}, scale {}, planet limit {}",
