@@ -72,9 +72,10 @@ ui::Transition press(Session& session, ui::GalaxyMapScreen& map) {
     }
     ++session.run.done;
     session.turn_confirmed = true;  // start_run asked before the first turn; what comes up later stops the run itself
+    const bool owed = session.map_owed;  // TURN then only brings the map of the last turn (#1534)
     ui::Transition next = map.press_turn();
     session.turn_confirmed = false;
-    if (next.kind != ui::Transition::Kind::replace) {
+    if (owed || next.kind != ui::Transition::Kind::replace) {
         --session.run.done;
         stop_run(session, "a question came up", "Run stopped at a question.", "Durchlauf bei einer Frage angehalten.");
     }
