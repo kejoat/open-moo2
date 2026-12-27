@@ -50,7 +50,8 @@ star system popup.
 
 * **It takes the place of the arrival's star report** (0xC8D56; *read* 2026-12-27, *verified* the same day in two games, #1753): as it opens it clears the empire's bit in the
   star's arrival mask +0x34, so no report of that star follows, whatever the answer is. What the ship found there is told here instead: the box of the find lies over the
-  choice until a click, a leader who waits there joins or leaves with his notice (*read*, not seen). The question about an ordered planet leaves the mask: there the
+  choice (*verified* 2026-12-27 with a star's own special; the arrival mark set in memory). A click anywhere closes it and does nothing else, also one on CLOSE; so does Escape, for that is the
+  letter of the button below; other keys do nothing. A leader who waits there joins or leaves with his notice (*read*, not seen). The question about an ordered planet leaves the mask: there the
   report follows.
 * Click on a body. For a colony it must be a planet (kind 3) without a colony; an **own outpost** there is allowed and becomes the
   colony. For an outpost any body where nothing stands. Any other body: notice box E 0x236 over the choice, which stays open;
@@ -132,7 +133,8 @@ planet}` for the planet choice (planet -1 = close) and `FoundByShip{ship, planet
 figures. The done bits are part of the turn state; the save keeps them for the stars 0 to 71 only (#928). The app opens the boxes after a turn (before the research box):
 `colonise_question`, `star_choice` and `settle_from_panel` in `app.cpp`, `ui::PlanetChoiceScreen` for the choice. A colony opens the
 landing scene, the star name prompt and the colony screen (below); the star report of a first arrival comes last
-(`arrival_window`), unless the planet choice opened for that star: that one reads the arrival itself (`read_arrival_at`, in both modes). Computer players do not use any of this: their ships found colonies in the turn itself
+(`arrival_window`), unless the planet choice opened for that star: that one reads the arrival itself (`read_arrival_at`, in both modes). With `fix.leaders.discovery_first` only the reports
+about a leader come before everything else. In the Remake a save made while the choice is open goes back behind it, so that a find is told again after loading. Computer players do not use any of this: their ships found colonies in the turn itself
 ([`ai-fleet-planner.md`](ai-fleet-planner.md)). The troop choice (E 463) and the choice of a place for a built planet (E 460), which the original builds with the same
 popup, are not part of it.
 

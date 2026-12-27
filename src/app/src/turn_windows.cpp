@@ -406,9 +406,9 @@ Window research_window(Session& session) {
 }
 
 // Check 8.
-Window arrival_window(Session& session) {
+Window arrival_window(Session& session, bool leaders_only) {
     const auto state = open_reports(session);
-    const auto report = state ? sim::next_arrival_report(*state, session.viewer) : std::nullopt;
+    const auto report = state ? sim::next_arrival_report(*state, session.viewer, leaders_only) : std::nullopt;
     if (!report || report->star >= session.save->stars.size()) {
         return std::nullopt;
     }

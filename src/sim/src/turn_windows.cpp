@@ -132,14 +132,17 @@ std::optional<Breakthrough> next_breakthrough(const TurnState& ts, const Researc
     return out;
 }
 
-std::optional<ArrivalReport> next_arrival_report(const TurnState& ts, PlayerId player) {
+std::optional<ArrivalReport> next_arrival_report(const TurnState& ts, PlayerId player, bool leaders_only) {
     if (!plays(ts, player)) {
         return std::nullopt;
     }
     const bool sees_all = ts.players.u8(player, kSeesAll) != 0;
     for (int s = ts.num_stars - 1; s >= 0; --s) {
         if (marked_for(ts, s, player) || (!sees_all && arrived(ts, s, player))) {
-            return report_of(ts, s, player);
+            const ArrivalReport report = report_of(ts, s, player);
+            if (!leaders_only || report.leader >= 0) {
+                return report;
+            }
         }
     }
     return std::nullopt;
