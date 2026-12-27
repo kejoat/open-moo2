@@ -27,10 +27,13 @@
 //     order after many captures (#1622), fighters that wait beside their ship (#1670);
 //     in a battle by hand: the trial of the missile warning for a turn draws and moves nothing (#1632, under the
 //     switch fix.combat.turn_missile_warning, which older recordings may hold), the click on a frozen ship (#1620)
+//  8  2026-12-27, the opinion of an empire about somebody with more than 8 allies stops at its lowest value (#1716), a
+//     truce that a campaign keeps does not run out (#1721), the exchange list of an audience counts the leaders from
+//     its opening on (#1719)
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 7;
+inline constexpr std::uint32_t kTurnCalculation = 8;
 
 }  // namespace openmoo2::sim
