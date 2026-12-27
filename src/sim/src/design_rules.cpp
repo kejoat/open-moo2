@@ -35,20 +35,24 @@ Expected<DesignRules, std::string> DesignRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(read_table(f, "design.unmapped_next", 1, 1, 0, hi,
                             [&r](std::uint32_t, std::uint32_t, std::int32_t v) { r.unmapped_next = v; }));
     // Every id a table names must point into a table, or a lookup would leave it.
-    const auto where = [&f](std::string_view name) { return at(*f.find(name), name); };
     for (int i = 0; i < kDesignAiWishes; ++i) {
         const auto& w = r.ai_wish[static_cast<std::size_t>(i)];
         const int limit = w[2] == 0 ? kDesignSpecials : kDesignWeapons;
-        if (w[1] >= limit || w[2] > 1) {
-            return Unexpected{where("design.ai_wish") + " row " + std::to_string(i + 1) + ": id " +
-                              std::to_string(w[1]) + " kind " + std::to_string(w[2]) + " is outside the tables"};
+        if (w[2] > 1) {
+            return rule_outside(f, "design.ai_wish", static_cast<std::size_t>(i), 2, w[2], 0, 1);
+        }
+        if (w[1] >= limit) {
+            return rule_outside(f, "design.ai_wish", static_cast<std::size_t>(i), 1, w[1], 0, limit - 1);
         }
     }
     for (int i = 0; i < kDesignAiDevices; ++i) {
         const auto& d = r.ai_devices[static_cast<std::size_t>(i)];
-        if (d[1] > 1 || d[0] >= (d[1] == 0 ? kDesignSpecials : kDesignWeapons)) {
-            return Unexpected{where("design.ai_devices") + " row " + std::to_string(i + 1) + ": id " +
-                              std::to_string(d[0]) + " kind " + std::to_string(d[1]) + " is outside the tables"};
+        const int limit = d[1] == 0 ? kDesignSpecials : kDesignWeapons;
+        if (d[1] > 1) {
+            return rule_outside(f, "design.ai_devices", static_cast<std::size_t>(i), 1, d[1], 0, 1);
+        }
+        if (d[0] >= limit) {
+            return rule_outside(f, "design.ai_devices", static_cast<std::size_t>(i), 0, d[0], 0, limit - 1);
         }
     }
     const auto research = ResearchRules::from_rule_file(f);

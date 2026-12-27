@@ -17,8 +17,8 @@ Expected<LeaderRules, std::string> LeaderRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(row(f, "leaders.level_start", r.level_start, 0, 32767));
     for (std::size_t i = 1; i < r.level_start.size(); ++i) {
         if (r.level_start[i] <= r.level_start[i - 1]) {
-            return Unexpected{at(*f.find("leaders.level_start"), "leaders.level_start") + ": column " +
-                              std::to_string(i + 1) + " must be larger than the one before"};
+            return Unexpected{rule_at(f, "leaders.level_start", 0, i) + " must be larger than " +
+                              rule_number(f, "leaders.level_start", 0, i - 1)};
         }
     }
     OPENMOO2_TRY(scalar(f, "leaders.max_experience", r.max_experience, 0, 32766));
@@ -50,11 +50,11 @@ Expected<LeaderRules, std::string> LeaderRules::from_rule_file(const RuleFile& f
     OPENMOO2_TRY(scalar(f, "leaders.shuffle_b_range", r.shuffle_b_range, 1, 67));
     OPENMOO2_TRY(scalar(f, "leaders.offers_per_empire", r.offers_per_empire, 0, 10));
     OPENMOO2_TRY(matrix(f, "leaders.skill", r.skills, 0, 524288));
-    // The value of a skill is divided by column 4 wherever it is worked out: the turn, the battles, the screens.
+    // The value of a skill is divided by its divisor wherever it is worked out: the turn, the battles, the screens.
     for (std::size_t i = 0; i < r.skills.size(); ++i) {
         if (r.skills[i][3] < 1) {
-            return Unexpected{at(*f.find("leaders.skill"), "leaders.skill") + " row " + std::to_string(i + 1) +
-                              " column 4: a skill is divided by this number, so it must be at least 1"};
+            return Unexpected{rule_at(f, "leaders.skill", i, 3) +
+                              ": a skill is divided by this number, so it must be at least 1"};
         }
     }
     OPENMOO2_LOG_TRACE("sim", "leader rules read");

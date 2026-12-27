@@ -41,6 +41,12 @@ struct RuleFile {
     [[nodiscard]] const RuleTable* find(std::string_view name) const;
 };
 
+// The name of one number, as a mod writes it (docs/modding/rules.md): "council.interval", "economy.building_cost.7",
+// "design.hull.2.0", counted from 0 like the comments above the tables. kAnyPlace is written as N.
+inline constexpr std::uint32_t kAnyPlace = 0xFFFF'FFFF;
+[[nodiscard]] std::string rule_place(std::string_view table, std::uint32_t rows, std::uint32_t cols, std::uint32_t row,
+                                     std::uint32_t col);
+
 // SHA-256 (hex) of the resolved values of a rule set: for every table in name order the text
 // "name rows cols v0 v1 ...\n". Independent of file order, comments and spacing (docs/design/save-sidecar.md).
 [[nodiscard]] std::string rule_set_hash(const RuleFile& rules);

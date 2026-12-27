@@ -27,8 +27,8 @@ Expected<TurnSmallRules, std::string> TurnSmallRules::from_rule_file(const RuleF
     OPENMOO2_TRY(row(f, "turn.crew_level_start", r.crew_level_start, 0, 32767));
     for (std::size_t i = 1; i < r.crew_level_start.size(); ++i) {
         if (r.crew_level_start[i] <= r.crew_level_start[i - 1]) {
-            return Unexpected{at(*f.find("turn.crew_level_start"), "turn.crew_level_start") + ": column " +
-                              std::to_string(i + 1) + " must be larger than the one before"};
+            return Unexpected{rule_at(f, "turn.crew_level_start", 0, i) + " must be larger than " +
+                              rule_number(f, "turn.crew_level_start", 0, i - 1)};
         }
     }
     OPENMOO2_TRY(scalar(f, "turn.crew_xp_cap", r.crew_xp_cap, 0, 32766));
