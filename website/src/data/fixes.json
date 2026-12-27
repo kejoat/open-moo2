@@ -7658,6 +7658,15 @@
 						"en": "Covers the picked item as well; this fault was seen in the running original on this day.",
 						"de": "Gilt auch für den aufgenommenen Auftrag; dieser Fehler wurde an diesem Tag im laufenden Original gesehen."
 					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1827,
+					"note": {
+						"en": "Covers YES at the question about endless items as well: the one at the end of the list stays.",
+						"de": "Gilt auch für JA bei der Frage nach endlosen Aufträgen: Der letzte in der Liste bleibt."
+					}
 				}
 			]
 		},

@@ -177,7 +177,9 @@ x 485 to 623, 17 high, 18 apart from y 20; seven slots x 207 to 458, 22 high, 20
 - After every change the empty slots are closed up. **OK:** while trade goods, housing or a repeat marker stand before
   another item, the question of E 0x3B (a format with the item's name twice) is asked for the first of them. YES deletes it with its
   repeat marker and goes on behind the next item; when an endless one is still left before another item, **the question comes
-  again** (*verified* 2026-12-23, #235: housing and trade goods before a building ask twice). NO keeps the queue; the queue is
+  again** (*verified* 2026-12-23, #235: housing and trade goods before a building ask twice). At every endless item the original only asks whether *any* one of the queue still stands before an item (0xB09CE), so
+  with two left it also takes the last one, which could stay: freighters, biospheres, colony ship, repeat, trade goods, housing; one question, YES, and the queue ends with trade goods (*verified*, a recorded game and the code,
+  2026-12-27, #1827). `fix.ui.queue_moves` takes only what stands before an item and asks again. NO keeps the queue; the queue is
   committed either way (*verified* in the running original). The remake sends the working copy as `SetBuildQueue` through the command layer.
 - BUY (`B`) commits the queue and runs the checked buy; a picked line stays picked, so the next click in a list puts its item before the bought one
   (*verified* live 2026-12-24, [`original-bugs.md`](original-bugs.md) R105). The original then stays on the screen, and so does the remake
