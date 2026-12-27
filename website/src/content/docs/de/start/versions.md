@@ -19,7 +19,7 @@ Programmdatei des Spiels, damit das Spiel nicht davon abhängt, welche unterstü
 | Version von GOG oder Steam, Deutsch | `digital-1.31-de` | die offizielle deutsche 1.31 |
 | CD 1.31 aus der Box (in einen Ordner kopiert oder als Abbild) | `cd-1.31` | alle Textsprachen; die englischen Texte auf dieser CD sind noch die von 1.30 (siehe unten) |
 | Englische Installation 1.31, auch mit dem Community-Patch 1.50 | `installed-1.31-en` | der Patch 1.50 bringt eigene Dateien mit und ändert keine Original-Datendatei, daher liest der Import die Originaldaten |
-| CD 1.30 oder 1.1 aus der Box, Installation 1.2 | `cd-1.30`, `cd-1.1`, `installed-1.2-en` | älter als 1.31: Mit dem offiziellen Patch 1.31 wird daraus 1.31 (siehe unten); es geht auch ohne |
+| CD 1.30 oder 1.1 aus der Box, Installation 1.2 | `cd-1.30`, `cd-1.1`, `installed-1.2-en` | älter als 1.31: Mit dem offiziellen Patch 1.31 wird daraus 1.31 (siehe unten). 1.30 geht auch ohne; 1.1 und 1.2 brauchen ihn |
 
 CD-Abbilder lassen sich direkt angeben: ISO, BIN/CUE, IMG/CCD und MDF/MDS. Eine Kopie, die zu keiner dieser Versionen
 gut genug passt, wird nur importiert, wenn du es mit `--allow-unknown` ausdrücklich verlangst.
@@ -52,6 +52,8 @@ Du musst nichts installieren, und deine Kopie selbst wird nie verändert.
 - **Den Patch gibt es auf Englisch und auf Deutsch.** Der englische passt zu jeder älteren Kopie. Der deutsche ist für
   eine Kopie mit deutschen Texten; die CD 1.30 aus der Box kann beide nehmen. Französische, italienische und spanische
   Texte bleiben, wie sie auf deiner Kopie sind, denn der offizielle Patch enthält sie nicht.
+- **Die Versionen 1.1 und 1.2 brauchen den Patch.** Ihnen fehlen Dateien, die erst später kamen, daher lässt sich aus ihnen kein Spiel beginnen oder laden.
+  Der Import nimmt sie und sagt es dir; das Programm sagt es bei jedem Start wieder, bis du den Patch hinzufügst.
 - **Ohne den Patch** wird deine Kopie importiert, wie sie ist. Du kannst den Patch später nachholen: Öffne in den
   Einstellungen (F10) auf der Seite „Anzeige“ die Zeile „Andere Kopie des Spiels...“. Die CD wird dafür nicht mehr gebraucht.
 - **Nur der unveränderte Patch wird benutzt.** Der Import prüft jede seiner Dateien. Fehlt etwas, weicht etwas ab oder

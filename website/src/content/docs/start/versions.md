@@ -19,7 +19,7 @@ you have.
 | GOG or Steam version, German | `digital-1.31-de` | the official German 1.31 |
 | Box CD 1.31 (copied to a folder or as a disc image) | `cd-1.31` | all text languages; the English texts on this CD are still those of 1.30 (see below) |
 | English 1.31 installation, also with the community 1.50 patch | `installed-1.31-en` | the 1.50 patch adds its own files and changes none of the original data files, so the import reads the original data |
-| Box CD 1.30 or 1.1, installation 1.2 | `cd-1.30`, `cd-1.1`, `installed-1.2-en` | older than 1.31: add the official 1.31 patch and it becomes 1.31 (see below); it also works without |
+| Box CD 1.30 or 1.1, installation 1.2 | `cd-1.30`, `cd-1.1`, `installed-1.2-en` | older than 1.31: add the official 1.31 patch and it becomes 1.31 (see below). 1.30 also works without it; 1.1 and 1.2 need it |
 
 Disc images can be given directly: ISO, BIN/CUE, IMG/CCD and MDF/MDS. A copy that matches none of these well enough is
 not imported unless you ask for it with `--allow-unknown`.
@@ -51,6 +51,8 @@ anything, and your copy itself is never changed.
 - **The patch comes in English and German.** The English one fits every older copy. The German one is for a copy with
   German texts; the 1.30 box CD can take both. French, Italian and Spanish texts stay as they are on your copy, since
   the official patch does not have them.
+- **Versions 1.1 and 1.2 need the patch.** They lack files that came with later versions, so no game can be started or loaded from them. The import takes
+  them and tells you; the program says it again at every start until you add the patch.
 - **Without the patch** your copy imports as it is. You can add the patch later: open "Other copy of the game..." on the page
   "Interface" of the settings (F10). The CD is not needed again.
 - **Only the unchanged patch is used.** The import checks each of its files. If something is missing or different, or the
