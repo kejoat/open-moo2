@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "openmoo2/ui/key_sounds.hpp"
 
-#include <algorithm>
 #include <array>
 
 namespace openmoo2::ui {
@@ -46,16 +45,17 @@ ClickSound original_key_sound(std::string_view screen, const InputEvent& event) 
     if (!escape && (event.key != Key::character || event.ctrl || event.alt)) {
         return ClickSound::none;
     }
-    const auto* row = std::ranges::find(kKeySounds, screen, &KeySounds::screen);
-    if (row == kKeySounds.end()) {
-        return ClickSound::none;
-    }
     const char typed = event.character;
     const char letter = typed >= 'A' && typed <= 'Z' ? static_cast<char>(typed - 'A' + 'a') : typed;
     const auto has = [sign = escape ? kEscape : letter](std::string_view keys) {
         return keys.find(sign) != std::string_view::npos;
     };
-    return has(row->buttons) ? ClickSound::button : has(row->fields) ? ClickSound::field : ClickSound::none;
+    for (const KeySounds& row : kKeySounds) {
+        if (row.screen == screen) {
+            return has(row.buttons) ? ClickSound::button : has(row.fields) ? ClickSound::field : ClickSound::none;
+        }
+    }
+    return ClickSound::none;
 }
 
 ClickSound Screen::key_sound(const InputEvent& event) const {
