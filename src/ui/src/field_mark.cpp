@@ -206,6 +206,7 @@ constexpr double kTint = 0.16;         // and takes so much of the light;
 constexpr double kLeast = 8;           // at least so much brighter dark ground must be, of 63: black too;
 constexpr double kGround = 15;         // so bright is dark ground at most, and from twice that on there is no least:
                                        // letters keep their hue where the palette has no brighter one
+constexpr double kStrongTint = 0.35;   // more of it for a strong colour of a single place that cannot get brighter
 constexpr std::int32_t kTiny = 16;     // a place so small (a star) gets twice the light
 
 // How bright an eye sees a colour, 0 to 63.
@@ -213,13 +214,20 @@ double brightness(double r, double g, double b) noexcept {
     return 0.30 * r + 0.59 * g + 0.11 * b;
 }
 
-// The colour a pixel of colour `from` gets under `strong` (1 = all) of the light. The nearest colour of the palette
-// alone could be the old one again, so only brighter ones count; the brightest of all when none is bright enough.
+// The colour a pixel of colour `from` gets under `strong` (1 = all) of the light, `single`: not in a line of a list.
+// The nearest colour of the palette alone could be the old one again, so only brighter ones count; the brightest of all
+// when none is bright enough.
 std::uint8_t lit_colour(const formats::Vga6Palette& palette, std::uint8_t from, const formats::Vga6& light,
-                        double strong) {
+                        double strong, bool single) {
     const formats::Vga6& old = palette.at(from);
     const double up = std::min(1 + kBrighter * strong, 63.0 / std::max({int{old.r}, int{old.g}, int{old.b}, 1}));
-    const double part = kTint * strong;  // at most about a third
+    double part = kTint * strong;
+    if (single) {  // full red or blue is as bright as it can be: it gets paler
+        const int high = std::max({int{old.r}, int{old.g}, int{old.b}, 1});
+        const double pure = static_cast<double>(high - std::min({int{old.r}, int{old.g}, int{old.b}})) / high;
+        part += kStrongTint * pure * (1 - (up - 1) / (kBrighter * strong));
+    }
+    part = std::min(part, 0.6);
     std::array<double, 3> wanted{old.r * up * (1 - part) + light.r * part, old.g * up * (1 - part) + light.g * part,
                                  old.b * up * (1 - part) + light.b * part};
     const double had = brightness(old.r, old.g, old.b);
@@ -252,8 +260,9 @@ std::uint8_t lit_colour(const formats::Vga6Palette& palette, std::uint8_t from, 
 }
 
 // The place as if its lamp were on. `line`: a line of a list or a tiny place, which is lit alike up to its edges.
-void light_place(Surface& surface, const render::Rect& place, const formats::Vga6& light, bool line,
-                 double strong = 1) {
+// `kept`: pixels of a picture that stay as they are, from the place's corner on.
+void light_place(Surface& surface, const render::Rect& place, const formats::Vga6& light, bool line, double strong = 1,
+                 const render::Framebuffer8* kept = nullptr) {
     // The new colour of each old one, per step of the soft edge; made when it is first needed.
     std::array<std::array<std::optional<std::uint8_t>, 256>, kSoftEdge> table{};
     const render::Rect seen = render::intersect(place, {0, 0, surface.width(), surface.height()});
@@ -262,10 +271,13 @@ void light_place(Surface& surface, const render::Rect& place, const formats::Vga
             const std::int32_t edge = std::min(
                 {x - place.x, y - place.y, place.x + place.w - 1 - x, place.y + place.h - 1 - y, kSoftEdge - 1});
             const std::int32_t step = line ? kSoftEdge - 1 : edge;
+            if (kept != nullptr && kept->at({x - place.x, y - place.y}) != 0) {
+                continue;
+            }
             const std::uint8_t old = surface.pixels().at({x, y});
             auto& lit = table.at(static_cast<std::size_t>(step)).at(old);
             if (!lit) {
-                lit = lit_colour(surface.palette(), old, light, strong * (step + 1) / kSoftEdge);
+                lit = lit_colour(surface.palette(), old, light, strong * (step + 1) / kSoftEdge, !line);
             }
             surface.pixels().put({x, y}, *lit);
         }
@@ -289,12 +301,32 @@ void draw_field_mark(Surface& surface, const MarkFields& fields, const render::R
     if (fields.own_light) {
         return;
     }
+    const formats::Vga6& light = kLights.at(static_cast<std::size_t>(fields.light));
+    const auto number = static_cast<std::size_t>(std::ranges::find(fields.places, place) - fields.places.begin());
+    bool parted = false;
+    for (const LitPart& part : fields.parts) {
+        if (part.place != number) {
+            continue;
+        }
+        parted = true;
+        if (!part.keeps) {
+            light_place(surface, part.area, light, false);
+            continue;
+        }
+        constexpr double kGroundOnly = 2;
+        render::Framebuffer8 kept({part.area.w, part.area.h}, 0);
+        render::draw_sprite(kept, *part.keeps, {part.keeps_at.x - part.area.x, part.keeps_at.y - part.area.y}, nullptr);
+        light_place(surface, part.area, light, false, kGroundOnly, &kept);
+    }
+    if (parted) {
+        return;
+    }
     const render::Rect row = fields.row_of(place);
-    if (row == place && std::ranges::find(fields.lit_rows, place) == fields.lit_rows.end()) {
+    const bool line = fields.places.empty() || std::ranges::find(fields.lit_rows, row) != fields.lit_rows.end();
+    if (!line) {
         draw_field_mark(surface, place, fields.light);
         return;
     }
-    const formats::Vga6& light = kLights.at(static_cast<std::size_t>(fields.light));
     light_place(surface, row, light, true);
     constexpr double kPart = 0.5;   // letters stay well apart from their ground
     if (place.w * 5 < row.w * 3) {  // a button or one column of the line: Enter presses only that

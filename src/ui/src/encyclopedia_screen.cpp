@@ -555,10 +555,11 @@ MarkFields EncyclopediaScreen::mark_fields() const {
     out.light = MarkLight::orange;
     if (focus_ < shown_.size() && focus_ >= list_scroll_.first() && focus_ - list_scroll_.first() < layout_.list_rows) {
         const render::Rect& bar = layout_.entry_bar;
-        const std::int32_t left = layout_.panel.list().x;
-        out.chosen =
-            render::Rect{left, layout_.list.y + static_cast<std::int32_t>(focus_ - list_scroll_.first()) * kBookRow,
-                         (list_scroll_.scrolls() ? bar.x : bar.x + bar.w) - left, kBookRow};
+        render::Rect line{layout_.panel.list().x,
+                          layout_.list.y + static_cast<std::int32_t>(focus_ - list_scroll_.first()) * kBookRow, 0,
+                          kBookRow};
+        line.w = (list_scroll_.scrolls() ? bar_edge(list_scroll_, line) : bar.x + bar.w) - line.x;
+        out.chosen = line;
     }
     return out;
 }

@@ -720,7 +720,7 @@ MarkFields BuildListEditScreen::mark_fields() const {
     const render::Rect whole = metal_line(kPanel, own, &scroller);
     const render::Rect bar = all_scroller_.bar();
     const std::int32_t start = all_scroller_.scrolls() ? bar.x + bar.w : own.x;
-    out.chosen = left ? render::Rect{whole.x, own.y, bar.x - whole.x, own.h}
+    out.chosen = left ? render::Rect{whole.x, own.y, bar_edge(all_scroller_, own) - whole.x, own.h}
                       : render::Rect{start, own.y, whole.x + whole.w - start, own.h};
     return out;
 }
