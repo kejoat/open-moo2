@@ -1229,7 +1229,9 @@ render::TextStyle draw_galaxy_map(Surface& surface, const GalaxyMapArt& art, con
     }
     if (!viewport.measuring) {
         draw_gate_marks(surface, painter, art, view, viewport);
-        draw_fleet_lines(surface, painter, art, view, viewport);
+        if (viewport.movement) {
+            draw_fleet_lines(surface, painter, art, view, viewport);
+        }
     }
     if (trip != nullptr) {
         draw_trip_line(surface, painter, art, view, viewport, *trip);
