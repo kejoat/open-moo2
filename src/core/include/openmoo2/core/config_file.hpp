@@ -79,6 +79,7 @@ struct ConfigMistake {
     std::string text{};          // as it stands in the file, without the blanks around it
     bool known_setting = false;  // only its value is wrong: the default counts
     bool switched_off = false;   // a value of the player's behind a '#', where nothing else is chosen (#1060)
+    bool rules_in_part = false;  // understood, but as changes to the recommended rules (#1491)
     friend bool operator==(const ConfigMistake&, const ConfigMistake&) = default;
 };
 

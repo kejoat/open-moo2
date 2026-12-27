@@ -465,7 +465,8 @@ Key rules_key(std::string_view name, std::string_view mode,
         .name = std::string{name},
         .meaning = std::format("The rules of your last new {} game, offered again before the next one: the name of a "
                                "preset, or your own choice: ids of the list above, with a minus before the "
-                               "recommended ones you leave out.",
+                               "recommended ones you leave out. A short list you write yourself counts as changes to "
+                               "the recommended ones; with \"none\" in it only the rules you name are on.",
                                mode),
         .values = mode == "Classic" ? "recommended, all, none, or ids with commas between them"
                                     : "recommended, none, or ids with commas between them",
