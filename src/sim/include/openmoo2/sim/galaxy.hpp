@@ -38,7 +38,8 @@ struct Star {
     PerEmpire<std::uint8_t> colonies{};  // colonies of empire n at the star (from the colony table)
     // Star +0x54: the star where empire n's new ships of this star go, 0xFFFF (or no star's number) = they stay.
     PerEmpire<std::uint16_t> relocation{};
-    bool outposts_only = false;  // every colony at the star is an outpost (and there is one)
+    bool outposts_only = false;          // every colony at the star is an outpost (and there is one)
+    PerEmpire<std::uint8_t> outposts{};  // of `colonies`, those that are outposts
     // Star +0x67 + n: the empire to which empire n has promised the star (docs/re/diplomacy-actions.md), none = no
     // empire.
     PerEmpire<std::uint8_t> promised_to = for_each_empire(kNoOwner);

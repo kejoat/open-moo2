@@ -138,6 +138,10 @@ struct ViewOptions {
     // with several humans at one computer there are such ships while somebody looks (#1185). One between two stars that
     // still takes orders shows no goal (#1265), and one that was scrapped or unloaded is still there (#1617).
     bool orders_of_others_hidden = false;
+    // Remake, no option: nothing tells of colonies, outposts and technologies of empires the viewer has not met: not
+    // the letters of a star's name (#1614), the line of a fleet (#1615), nor the damage bar of a ship (#1616). The
+    // original tells them.
+    bool unmet_hidden = false;
     // Classic: the date as the header's field holds it, 16 bits; the Remake shows all of it (#1464).
     bool low_date = false;
 };
