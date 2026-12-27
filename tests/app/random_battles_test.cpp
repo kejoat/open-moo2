@@ -4,7 +4,9 @@
 // hidden, boarded and leaving ships, ship initiative on and off, AUTO at any moment, monsters, colonies, 13 empires and
 // 99 ships a side. After every order: the battle has not stopped (else the program would fight it once more by itself),
 // the turn order has its end mark and the current ship its place, and at random moments the moves go through the lines
-// of a save and give the same battle again. No game data. The long run: openmoo2_tests "[.random-battles]".
+// of a save and give the same battle again. A watcher looks at what a player would notice (ships, sides, places,
+// marines, damage, the winner), and the same battles with and without the switches of #1518 and #1609 end alike where
+// none of their cases comes up. No game data. The long run: openmoo2_tests "[.random-battles]".
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -37,6 +39,7 @@ using Move = sim::TacticalMove;
 using Random = std::mt19937;
 
 constexpr int kStars = 6, kStar = 3, kHuman = 0x64, kFree = 0xFF, kNoShip = 5;
+constexpr int kShuttle = 28;      // the weapon that boards
 constexpr int kMaxRounds = 1000;  // as the program's
 
 int pick(Random& random, int n) {
@@ -62,7 +65,7 @@ const sim::TurnRules& classic() {
 struct Seen {
     int battles = 0, ended = 0, orders = 0, saves = 0, reports = 0, most_reports = 0, captured = 0, frozen = 0,
         frozen_clicks = 0, hidden = 0, left = 0, chased = 0, monsters = 0, colonies = 0, wide = 0, initiative = 0,
-        full = 0;
+        full = 0, taken_behind = 0, repaired = 0, alike = 0;
 };
 
 // One battle as the campaign hands it over, and the rules it is played with.
@@ -71,11 +74,22 @@ struct Fight {
     sim::CombatRules rules;
     sim::TacticalOptions options;
     sim::EffectPictures pictures{{{240, 8}, {240, 8}, {160, 10}, {240, 12}, {240, 20}}};
+    std::vector<std::string> ids{};
     std::string what{};
 };
 
+// The switches of #1518 and #1609 that a battle by hand reads.
+const std::vector<std::string>& new_switches() {
+    static const std::vector<std::string> ids{"fix.combat.board_once",          "fix.combat.captured_ship_rests",
+                                              "fix.combat.fighters_own_target", "fix.combat.last_ship_ends_turn",
+                                              "fix.combat.lost_colony_retreat", "fix.combat.modes_hold_fire",
+                                              "fix.combat.ships_on_the_map"};
+    return ids;
+}
+
 // A ship of the campaign with random equipment.
-void build_ship(sim::EconomyState& s, Random& random, int ship, int owner, int star) {
+// `calm`: without fighters that go after missiles.
+void build_ship(sim::EconomyState& s, Random& random, int ship, int owner, int star, bool calm) {
     constexpr int kSpecials = 39, kDesigned = 0x1C;
     constexpr std::array<int, 14> kMods{0, 0, 0, 0, 0, 1, 2, 4, 4, 8, 0x20, 0x100, 0x200, 0x2000};
     for (int k = 0; k < s.ships.record_size(); ++k) {
@@ -95,7 +109,9 @@ void build_ship(sim::EconomyState& s, Random& random, int ship, int owner, int s
     for (int slot = 0, n = 1 + pick(random, 5); slot < n; ++slot) {
         const int at = kDesigned + 8 * slot;
         // The weapons an empire can build; boarding shuttles and fighters more often.
-        const int weapon = chance(random, 30) ? 28 + pick(random, 4) : 1 + pick(random, 0x27);
+        constexpr int kInterceptors = 31;
+        const int any = chance(random, 30) ? 28 + pick(random, 4) : 1 + pick(random, 0x27);
+        const int weapon = calm && any == kInterceptors ? kInterceptors - 1 : any;
         const int units = 1 + pick(random, 4);
         s.ships.w16(ship, at, weapon);
         s.ships.w8(ship, at + 2, units);
@@ -114,7 +130,7 @@ void build_ship(sim::EconomyState& s, Random& random, int ship, int owner, int s
 }
 
 // Fight `number`; `size` 0 = a few ships, 1 = 99 on each side.
-std::unique_ptr<Fight> make(unsigned number, int size, Seen& seen) {
+std::unique_ptr<Fight> make(unsigned number, int size, Seen& seen, bool calm = false) {
     Random random(number * 2654435761U + 17U);
     auto fight = std::make_unique<Fight>();
     sim::EconomyState s;
@@ -170,7 +186,7 @@ std::unique_ptr<Fight> make(unsigned number, int size, Seen& seen) {
                        : lay.special(defender) ? 1 + pick(random, 2)
                                                : 1 + pick(random, 7);
     for (int i = 0; i < mine + theirs; ++i) {
-        build_ship(s, random, i, i < mine ? me : defender, star);
+        build_ship(s, random, i, i < mine ? me : defender, star, calm);
         (i < mine ? f.fa : f.fd).push_back(i);
     }
     if (colony) {
@@ -196,6 +212,11 @@ std::unique_ptr<Fight> make(unsigned number, int size, Seen& seen) {
     } else if (choice == 1) {
         std::erase_if(ids, [&](const std::string&) { return chance(random, 50); });
     }
+    if (calm) {
+        std::erase_if(
+            ids, [](const std::string& id) { return std::ranges::find(new_switches(), id) != new_switches().end(); });
+    }
+    fight->ids = ids;
     fight->rules = classic().combat;
     sim::apply_rule_fixes(fight->rules, ids);
     fight->options = sim::tactical_options_from(ids);
@@ -274,6 +295,8 @@ struct Table {
     int reports = 0;
     int rounds = 0;
     int result = 0;
+    bool chased = false;    // a stack has flown at another one
+    bool shuttles = false;  // the last move has launched some
 
     explicit Table(const Fight& f) : fight(f), state(f.state) {
         battle = std::make_unique<sim::TacticalBattle>(state, fight.rules, classic().tactical, fight.pictures,
@@ -282,9 +305,14 @@ struct Table {
         battle->on_colony_hits([](sim::TacticalState&, sim::BombRecord&) {});
     }
     void listen() {
-        battle->on_event([this](const sim::TacticalEvent& event, const sim::TacticalState&) {
+        battle->on_event([this](const sim::TacticalEvent& event, const sim::TacticalState& now) {
             using What = sim::TacticalEvent::Kind;
             reports += event.kind == What::boarding || event.kind == What::raid || event.kind == What::control ? 1 : 0;
+            shuttles = shuttles || (event.kind == What::launch && event.weapon == kShuttle);
+            for (int m = 0; event.kind == What::launch && m < sim::kTacticalStacks; ++m) {
+                chased = chased || (now.combat.stacks.i16(m, mf::weapon) > 0 &&
+                                    now.combat.stacks.u8(m, mf::target_is_stack) != 0);
+            }
         });
     }
     [[nodiscard]] bool over() const { return result != 0 || rounds >= kMaxRounds; }
@@ -319,7 +347,8 @@ std::string fault_of(const Table& t) {
         if (end == s.turn_list.end() || std::ranges::count(s.turn_list, sim::kTurnListEnd) != 1) {
             return "the turn order has lost its end mark";
         }
-        if (s.turn_ptr < 0 || s.turn_ptr >= length ||
+        // Behind the end mark stands a ship that was chosen while no place was free (original-bugs.md L15).
+        if (s.turn_ptr < 0 || s.turn_ptr >= sim::kTacticalTurnList ||
             s.turn_list.at(static_cast<std::size_t>(s.turn_ptr)) != s.current) {
             return std::format("the current ship {} is not at its place {} of {} in the turn order", s.current,
                                s.turn_ptr, length);
@@ -327,6 +356,121 @@ std::string fault_of(const Table& t) {
     }
     return {};
 }
+
+// What a player would notice: looked at after every move, against what it was before.
+class Watcher {
+public:
+    explicit Watcher(const Table& t) : before_(t.state) {}
+    // Empty, or what cannot be. `round_over`: the move has ended a round, in which ships are repaired.
+    std::string look(const Table& t, bool round_over, Seen& seen) {
+        std::string wrong = compare(t, round_over, seen);
+        before_ = t.state;
+        return wrong;
+    }
+    // The winner, when the battle did not end by its last round.
+    static std::string winner(const Table& t) {
+        constexpr int kLastRound = 50, kNobody = 666;
+        const sim::TacticalState& s = t.state;
+        if (t.result == 0 || s.round > kLastRound) {
+            return {};
+        }
+        const sim::RecordTable& S = s.combat.ships;
+        std::array<int, 2> left{};  // attacker, defender
+        for (int i = 1; i < s.combat.count; ++i) {
+            if (S.u8(i, sf::removed) == 0 && S.u8(i, sf::departed) == 0) {
+                ++left.at(S.u8(i, sf::owner) == s.combat.attacker_player ? 0 : 1);
+            }
+        }
+        left[1] += t.battle->colony_defences() != 0 ? 1 : 0;
+        const int right = left[0] == 0 && left[1] == 0 ? kNobody : left[0] == 0 ? -1 : left[1] == 0 ? 1 : 0;
+        return right == t.result
+                   ? std::string{}
+                   : std::format("result {} with {} attackers and {} defenders left", t.result, left[0], left[1]);
+    }
+
+private:
+    static constexpr int kCampaignShip = 0x1E, kRepairSpecial = 3;
+
+    [[nodiscard]] static int cells(int hull) { return hull == 0 ? 1 : hull < 3 ? 2 : 3; }
+    [[nodiscard]] static bool inside(const sim::RecordTable& S, int i) {
+        const int size = cells(S.u8(i, sf::hull_class));
+        return S.u8(i, sf::grid_x) + size <= sim::kTacticalGridW && S.u8(i, sf::grid_y) + size <= sim::kTacticalGridH;
+    }
+    [[nodiscard]] std::string compare(const Table& t, bool round_over, Seen& seen) const {
+        const sim::CombatState& was = before_.combat;
+        const sim::CombatState& now = t.state.combat;
+        const sim::EmpireLayout& lay = sim::layout_of(now.players);
+        if (was.count != now.count) {
+            return std::format("{} ships, before {}", now.count, was.count);
+        }
+        int marines_before = 0;
+        int marines = 0;
+        for (int i = 0; i < now.count; ++i) {
+            const auto told = [&](std::string_view what, int a, int b) {
+                return std::format("ship {}: {} {}, before {}", i, what, b, a);
+            };
+            const sim::RecordTable& A = was.ships;
+            const sim::RecordTable& B = now.ships;
+            if (A.i16(i, kCampaignShip) != B.i16(i, kCampaignShip)) {
+                return told("is campaign ship", A.i16(i, kCampaignShip), B.i16(i, kCampaignShip));
+            }
+            if (A.u8(i, sf::original_owner) != B.u8(i, sf::original_owner)) {
+                return told("was built by", A.u8(i, sf::original_owner), B.u8(i, sf::original_owner));
+            }
+            if (i == 0) {
+                continue;  // the planet
+            }
+            if (const int owner = B.u8(i, sf::owner); owner != now.attacker_player && owner != now.defender_player) {
+                return told("belongs to", A.u8(i, sf::owner), owner);
+            }
+            if (A.u8(i, sf::removed) != 0) {
+                if (B.u8(i, sf::removed) == 0) {
+                    return told("is back, removed", A.u8(i, sf::removed), 0);
+                }
+                continue;
+            }
+            marines_before += A.u8(i, sf::marines);
+            if (B.u8(i, sf::removed) != 0) {
+                continue;
+            }
+            marines += B.u8(i, sf::marines);
+            // Only a ship that is taken gets marines; one can be taken twice in one move.
+            if (B.u8(i, sf::owner) == A.u8(i, sf::owner) && B.u8(i, sf::marines) > A.u8(i, sf::marines) &&
+                t.state.taken - before_.taken < 2) {
+                return told("marines", A.u8(i, sf::marines), B.u8(i, sf::marines));
+            }
+            if (inside(A, i) && !inside(B, i)) {
+                return std::format("ship {} has left the map to {},{}", i, B.u8(i, sf::grid_x), B.u8(i, sf::grid_y));
+            }
+            // Damage goes back only at the end of a round, and only by an engineer, the device or the race.
+            const int hurt = B.i16(i, sf::structure_damage) - A.i16(i, sf::structure_damage);
+            const int armour = B.i16(i, sf::armour) - A.i16(i, sf::armour);
+            if (hurt < 0 || armour > 0) {
+                const int owner = B.u8(i, sf::owner);
+                const bool repairs = t.battle->combat().has_special(i, kRepairSpecial) != 0 ||
+                                     (!lay.special(owner) && now.players.u8(owner, sim::pf::f8b0) != 0);
+                if (!round_over || !repairs) {
+                    return std::format("ship {}: damage {:+}, armour {:+} without a repair", i, hurt, armour);
+                }
+                ++seen.repaired;
+            }
+            if (B.i16(i, sf::structure_damage) < 0) {
+                return told("damage", A.i16(i, sf::structure_damage), B.i16(i, sf::structure_damage));
+            }
+        }
+        // Marines of shuttles are aboard no ship: what arrives can add some.
+        bool shuttles = t.shuttles;
+        for (int m = 0; m < sim::kTacticalStacks; ++m) {
+            shuttles = shuttles || was.stacks.i16(m, mf::weapon) == kShuttle;
+        }
+        if (!shuttles && marines > marines_before) {
+            return std::format("{} marines, before {}", marines, marines_before);
+        }
+        return {};
+    }
+
+    sim::TacticalState before_;
+};
 
 // The moves through the lines of a save and played again: empty, or what differs.
 std::string saved_and_loaded(const Table& t, const std::shared_ptr<sim::TacticalMoves>& moves) {
@@ -471,6 +615,7 @@ std::string play(unsigned number, int size, int orders, int rounds, int save, Se
     Random random(number + 77U);
     Table t(*fight);
     t.listen();
+    Watcher watcher(t);
     const auto moves = std::make_shared<sim::TacticalMoves>();
     const auto switched = [&](Move::Kind which) {
         const Move move{.kind = which, .value = pick(random, 2)};
@@ -484,6 +629,8 @@ std::string play(unsigned number, int size, int orders, int rounds, int save, Se
             return fight->what + ": no end";
         }
         t.reports = 0;
+        t.shuttles = false;
+        const int rounds_before = t.rounds;
         if (!t.battle->waiting()) {
             moves->add({.kind = Move::Kind::step});
             last = "a step of the computer";
@@ -515,6 +662,14 @@ std::string play(unsigned number, int size, int orders, int rounds, int save, Se
         if (const std::string fault = fault_of(t); !fault.empty()) {
             return told(fault);
         }
+        if (const std::string wrong = watcher.look(t, t.rounds != rounds_before, seen); !wrong.empty()) {
+            return told(wrong);
+        }
+        if (const std::string wrong = Watcher::winner(t); !wrong.empty()) {
+            return told(wrong);
+        }
+        const auto end = std::ranges::find(t.state.turn_list, sim::kTurnListEnd) - t.state.turn_list.begin();
+        seen.taken_behind += t.battle->waiting() && t.state.turn_ptr > end ? 1 : 0;
         seen.reports += t.reports;
         seen.most_reports = std::max(seen.most_reports, t.reports);
         if (chance(random, given < orders ? save : 1)) {
@@ -539,17 +694,93 @@ std::string play(unsigned number, int size, int orders, int rounds, int save, Se
     return {};
 }
 
+// Whether one of the new switches would change this order.
+bool changed_by_switch(const Table& t, const Order& order) {
+    constexpr int kBoarded = 2;  // in flag_48
+    const sim::TacticalState& s = t.state;
+    const sim::RecordTable& S = s.combat.ships;
+    switch (order.kind) {
+        case Kind::select:
+            return order.a >= 0 && order.a < s.combat.count && S.u8(order.a, sf::departed) != 0;
+        case Kind::raid:
+        case Kind::capture:
+            return (S.u8(s.current, sf::flag_48) & kBoarded) != 0;
+        case Kind::fire_stack:
+            return s.scan + s.boarding != 0;
+        case Kind::end_turn:
+            return s.initiative != 0 && !t.battle->others_to_act(S.u8(s.current, sf::owner));
+        default:
+            return false;
+    }
+}
+
+// The same battle with the new switches off and on, with the same orders and none that a switch is about: both stay
+// alike, byte for byte, to the end. Returns nothing, or what differs.
+std::string alike(unsigned number, int orders, Seen& seen) {
+    const std::unique_ptr<Fight> off = make(number, 0, seen, true);
+    Fight on = *off;
+    std::vector<std::string> ids = off->ids;
+    ids.insert(ids.end(), new_switches().begin(), new_switches().end());
+    std::ranges::sort(ids);
+    sim::apply_rule_fixes(on.rules, ids);
+    on.options = sim::tactical_options_from(ids);
+    if (on.options == off->options) {
+        return "the switches do nothing";
+    }
+    Random random(number + 99U);
+    Table a(*off);
+    Table b(on);
+    a.listen();
+    b.listen();
+    int given = 0;
+    for (int step = 0; !a.over() && step < 200000; ++step) {
+        std::string last = "a step of the computer";
+        if (!a.battle->waiting()) {
+            for (Table* t : {&a, &b}) {
+                if (t->battle->step() == sim::TacticalBattle::Step::round_over) {
+                    t->result = t->battle->round_result();
+                    ++t->rounds;
+                }
+            }
+        } else {
+            Order order = given < orders ? any_order(a, random, seen) : Order{Kind::auto_play};
+            if (changed_by_switch(a, order)) {
+                order = {Kind::done};
+            }
+            ++given;
+            last = std::format("order {}: {}", given, sim::format_tactical_order(order));
+            const sim::TacticalRefusal one = sim::give_order(*a.battle, order);
+            const sim::TacticalRefusal two = sim::give_order(*b.battle, order);
+            if (one != two) {
+                return std::format("{}\n{}: answer {} without, {} with the switches", off->what, last,
+                                   static_cast<int>(one), static_cast<int>(two));
+            }
+        }
+        if (a.chased) {
+            return {};  // the invaders at home had such fighters: another battle
+        }
+        const std::string differs = sim::compare_tactical_states(b.state, a.state);
+        if (!differs.empty() || a.result != b.result || a.rounds != b.rounds || a.reports != b.reports) {
+            return std::format("{}\n{}: with the switches {}, result {}, without {}", off->what, last, differs,
+                               b.result, a.result);
+        }
+    }
+    seen.alike += a.over() ? 1 : 0;
+    return {};
+}
+
 void all_kinds_seen(const Seen& seen) {
     INFO(
         std::format("{} battles ({} to the end), {} orders, {} saves, {} reports (at most {} at once), captured {}, "
                     "frozen {}, clicks on frozen {}, hidden {}, left {}, monsters {}, colonies {}, 13 empires {}, "
-                    "initiative {}, full {}",
+                    "initiative {}, full {}, behind the end mark {}, repaired {}, alike with and without {}",
                     seen.battles, seen.ended, seen.orders, seen.saves, seen.reports, seen.most_reports, seen.captured,
                     seen.frozen, seen.frozen_clicks, seen.hidden, seen.left, seen.monsters, seen.colonies, seen.wide,
-                    seen.initiative, seen.full));
+                    seen.initiative, seen.full, seen.taken_behind, seen.repaired, seen.alike));
     CHECK(seen.ended * 10 > seen.battles * 7);
     for (const int n : {seen.saves, seen.reports, seen.captured, seen.frozen, seen.frozen_clicks, seen.hidden,
-                        seen.left, seen.monsters, seen.colonies, seen.wide, seen.initiative, seen.full}) {
+                        seen.left, seen.monsters, seen.colonies, seen.wide, seen.initiative, seen.full,
+                        seen.taken_behind, seen.repaired, seen.alike}) {
         CHECK(n > 0);
     }
 }
@@ -575,6 +806,13 @@ TEST_CASE("random battles by hand: none stops, loses its turn order or its save"
     const std::string wrong = play(1, 1, 150, 1, 1, seen);  // 99 ships on each side, the first round
     INFO(wrong);
     CHECK(wrong.empty());
+    Seen pairs;
+    for (unsigned number = 0; number < 25; ++number) {
+        const std::string differs = alike(number, orders_in(number), pairs);
+        INFO(differs);
+        CHECK(differs.empty());
+    }
+    seen.alike = pairs.alike;
     all_kinds_seen(seen);
 }
 
@@ -593,8 +831,16 @@ TEST_CASE("random battles by hand, the long run", "[.random-battles]") {
     }
     for (unsigned number = 1000; number < 1060 && battle(number, 1, 3000); ++number) {
     }
+    Seen pairs;
+    for (unsigned number = 10000; number < 12000 && wrong_ones < 20; ++number) {
+        const std::string differs = alike(number, orders_in(number), pairs);
+        INFO(differs);
+        CHECK(differs.empty());
+        wrong_ones += differs.empty() ? 0 : 1;
+    }
+    seen.alike = pairs.alike;
     all_kinds_seen(seen);
-    WARN(std::format("{} battles, {} to the end, {} orders, {} saves, {} reports (at most {} at once), {} captured",
-                     seen.battles, seen.ended, seen.orders, seen.saves, seen.reports, seen.most_reports,
-                     seen.captured));
+    WARN(std::format(
+        "{} battles, {} to the end, {} orders, {} saves, {} reports (at most {} at once), {} captured, {} alike",
+        seen.battles, seen.ended, seen.orders, seen.saves, seen.reports, seen.most_reports, seen.captured, seen.alike));
 }
