@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -341,69 +343,59 @@ TEST_CASE("mods: every two tables with the same meaning are a pair (#1663)", "[m
     }
 }
 
-// Every check of a table that a mod's own limits do not cover names its number, so that the line of the author is
-// found.
+// Whatever check a reader of the tables has: each column alone at the lowest and the highest value a mod may write, in
+// the first and the last row. What is refused must be found in the mod, so no check can be forgotten.
 TEST_CASE("mods: numbers that do not go together are found in the mod (#1658)", "[mods][rules]") {
     const RuleFile& base = *test::shipped_rules().numbers;
-    const auto today = [&](const char* table, std::uint32_t row, std::uint32_t col) {
-        return base.find(table)->at(row, col);
+    const sim::RuleLimits& limits = test::shipped_limits();
+    // Below it stands a mod that has nothing to do with it.
+    const auto wish_of = [](const std::string& table, std::uint32_t row, std::uint32_t col, std::int32_t value) {
+        const auto bad = std::make_shared<mods::Mod>();
+        bad->numbers = {{.table = "council.interval", .value = 20, .file = "rules/a.json", .line = 1},
+                        {.table = table, .row = row, .col = col, .value = value, .file = "rules/b.json", .line = 7}};
+        const auto other = std::make_shared<mods::Mod>();
+        other->numbers = {{.table = "economy.building_cost", .col = 7, .value = 45, .file = "rules/c.json", .line = 3}};
+        return Wish{bad, other};
     };
-    struct Bad {
-        std::string place;
-        std::int32_t value;
-    };
-    const std::vector<Bad> all{
-        {"combat.weapons.2.0", 6},
-        {"combat.weapons.2.1", 256},
-        {"combat.weapons.2.3", today("combat.weapons", 2, 4) + 1},
-        {"combat.weapons.2.4", today("combat.weapons", 2, 3) - 1},
-        {"combat.weapons.2.4", 30001},
-        {"combat.armour_bonus.3", -100},
-        {"leaders.level_start.1", 0},
-        {"leaders.skill.5.3", 0},
-        {"turn.crew_level_start.2", 0},
-        {"galaxy.size.1.0", 73},
-        {"galaxy.size.1.1", 1518},
-        {"galaxy.size.1.4", 1201},
-        {"galaxy.size.1.5", 31},
-        {"galaxy.nebula_count.1.0", 0},
-        {"galaxy.nebula_count.1.1", 4},
-        {"galaxy.placement.1.2", 6},
-        {"galaxy.size_limits.2", 2},
-        {"galaxy.size_limits.4", 9},
-        {"galaxy.advanced_gravity_factor.0.1", 0},
-        {"race.stat_amount.2.0", 2},
-        {"research.field.3.1", 1000},
-        {"research.app.3.0", 200},
-        {"research.app.3.1", 2},
-        {"research.app.3.2", 255},
-        {"design.ai_wish.3.2", 2},
-        {"design.ai_wish.3.1", 1000},
-        {"design.ai_devices.3.1", 2},
-        {"design.ai_devices.3.0", 1000},
-        {"ai.queue_tech.3.0", 49},
-        {"ai.queue_tech.3.5", 5},
-        {"newgame.race_custom.0.0", 9},
-    };
-    for (const Bad& bad : all) {
-        INFO(bad.place << " = " << bad.value);
-        // Another number on the line before, which has nothing to do with it.
-        const auto mine = test::read_mod(
-            mod_files("test.bad", "\"council.interval\": 20,\n\"" + bad.place + "\": " + std::to_string(bad.value)));
-        CHECK(mistake(mine).empty());
-        REQUIRE(mine.mod);
-        const Wish wish{mine.mod, mod("test.other", R"("economy.building_cost.7": 45)")};
-        const auto changed = mods::apply_mods(base, wish, {0, 1}, test::shipped_limits());
-        const auto read = content::game_rules_of(changed.numbers);
-        REQUIRE_FALSE(read.has_value());
-        const mods::Clash clash = mods::clash_of(read.error(), wish, {0, 1}, test::shipped_limits());
-        INFO(read.error());
-        CHECK(clash.mod == std::size_t{0});
-        CHECK(clash.problem.file == "rules/numbers.json");
-        CHECK(clash.problem.line == 2);
-        CHECK_FALSE(says(clash.problem.text.en, ".rules:"));  // the program's own file
-        CHECK(says(clash.problem.text.en, "'" + bad.place + "'"));
+    std::set<std::string> tables;
+    std::size_t looked = 0;
+    for (const auto& [name, limit] : limits) {
+        for (const std::uint32_t row : std::set<std::uint32_t>{0, limit.rows - 1}) {
+            for (std::uint32_t col = 0; col < limit.cols; ++col) {
+                for (const std::int32_t value : {limit.lowest, limit.highest}) {
+                    const std::string place = mods::place_name(name, limit, row, col);
+                    if (value == base.find(name)->at(row, col) || place == "council.interval" ||
+                        place == "economy.building_cost.7") {
+                        continue;
+                    }
+                    ++looked;
+                    RuleFile numbers = base;
+                    numbers.tables.at(name).values[(std::size_t{row} * limit.cols) + col] = value;
+                    const auto read = content::game_rules_of(std::move(numbers));
+                    if (read) {
+                        continue;
+                    }
+                    tables.insert(name);
+                    const mods::Clash clash =
+                        mods::clash_of(read.error(), wish_of(name, row, col, value), {0, 1}, limits);
+                    INFO(place << " = " << value << ": " << read.error());
+                    CHECK(clash.mod == std::size_t{0});
+                    CHECK(clash.problem.file == "rules/b.json");
+                    CHECK(clash.problem.line == 7);
+                    CHECK_FALSE(says(clash.problem.text.en, ".rules:"));  // the program's own file
+                }
+            }
+        }
     }
+    INFO(looked << " numbers, refused in " << tables.size() << " tables");
+    CHECK(tables.size() >= 18);
+    CHECK(tables.contains("turn.invader_cost"));
+    // Who only stands beside it is not blamed: the first armour may have any value.
+    const Wish two{mod("test.guilty", R"("combat.armour_bonus.3": -100)"),
+                   mod("test.innocent", R"("combat.armour_bonus.0": -50)")};
+    const auto armour = content::game_rules_of(mods::apply_mods(base, two, {0, 1}, limits).numbers);
+    REQUIRE_FALSE(armour.has_value());
+    CHECK(mods::clash_of(armour.error(), two, {0, 1}, limits).mod == std::size_t{0});
     // A whole column of weights: any of them will do.
     std::string zeros;
     for (std::uint32_t r = 0; r < base.find("galaxy.climate_weights")->rows; ++r) {

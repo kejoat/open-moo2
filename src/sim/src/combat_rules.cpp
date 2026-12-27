@@ -43,8 +43,8 @@ Expected<CombatRules, std::string> CombatRules::from_rule_file(const RuleFile& f
     // The damage to a planet is divided by the bonus + 100 of its owner's best armour, which is never "none".
     for (std::size_t i = 1; i < r.armour_bonus.size(); ++i) {
         if (r.armour_bonus[i] <= -100) {
-            return Unexpected{rule_at(f, "combat.armour_bonus", 0, i) + ": only " +
-                              rule_number(f, "combat.armour_bonus", 0, 0) + " (no armour) may be -100"};
+            return Unexpected{rule_at(f, "combat.armour_bonus", 0, i) +
+                              ": only the first number (no armour) may be -100"};
         }
     }
     OPENMOO2_TRY(matrix(f, "combat.hull", r.hull, -1000, 30000));
