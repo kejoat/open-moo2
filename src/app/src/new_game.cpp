@@ -40,6 +40,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/advanced_start.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -769,6 +770,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
         save::Sidecar sc;
         sc.mode = session.game_mode;
         sc.options = session.new_game_rule_options;
+        if (session.game_is_remake()) {
+            sc.options.emplace_back(sim::kOriginalWays);  // where no switch says otherwise, the original's way (#1813)
+        }
         // From here on the game has its numbers itself and needs none of the files (docs/design/mods.md section 7).
         sc.rule_changes = session.new_game_mods.changes;
         sc.mods = session.new_game_mods.mods;
@@ -984,6 +988,9 @@ bool store_import_rules(Session& session, const std::vector<std::string>& chosen
         session.sidecar = save::Sidecar{};
         session.sidecar->mode = save::SidecarMode::modern;
     }
+    // What the window does not show stays: the lines of the game it does not know (#1813).
+    std::ranges::copy_if(session.sidecar->options, std::back_inserter(*valid),
+                         [](const std::string& id) { return id.starts_with('-'); });
     if (session.sidecar->options != *valid) {
         session.sidecar->options = *valid;
         session.replay.load(session, {});  // nothing was played yet: the recording starts with the chosen rules
@@ -1006,11 +1013,13 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_import_rules_screen(Sess
     // An existing game keeps the rules it was played with; only what the Remake always did is on (#203, #1030), and
     // ship initiative when the player has it switched on (take_over_settings). The player may add fixes, and "None"
     // takes these away too.
-    const std::span<const std::string> active = active_rule_options(session);
+    std::vector<std::string> active;  // the switches only: the window does not show the game's other lines
+    std::ranges::copy_if(active_rule_options(session), std::back_inserter(active),
+                         [](const std::string& id) { return !id.starts_with('-'); });
     const auto standing = std::make_shared<int>(0);  // lives as long as the window
     session.rules_window = standing;
     auto window = std::make_unique<ui::RulesScreen>(
-        std::move(*rules_art), registry, sim::RuleMode::remake, std::vector<std::string>{active.begin(), active.end()},
+        std::move(*rules_art), registry, sim::RuleMode::remake, std::move(active),
         [&session, standing](const std::vector<std::string>& chosen) -> ui::Transition {
             return store_import_rules(session, chosen) ? ui::Transition::pop() : ui::Transition::stay();
         },

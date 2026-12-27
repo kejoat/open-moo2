@@ -9,11 +9,18 @@
 #include <cstddef>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "openmoo2/sim/rule_options.hpp"
 
 namespace openmoo2::sim {
+
+// Stands among the options of a Remake game that was begun with this program or a later one, or was taken over from
+// a Classic game or the original (#1813): where no switch says otherwise it goes the original's way. A game without it
+// was begun before and goes on as it was. Written like a switch of a newer program that is off (the minus), so older
+// programs keep the line and say nothing.
+inline constexpr std::string_view kOriginalWays = "-way.original";
 
 // What a remembered choice means today.
 struct RememberedRules {

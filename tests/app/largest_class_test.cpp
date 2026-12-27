@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
-// The largest ship class of a human in a game with simple battles (#834, #1031). A game of the Remake that runs already
-// and does not know the switch keeps exactly what it had: opening the build screen changes nothing and draws nothing,
-// and the order takes the design as it stands in the sixth slot. Only Classic makes the original's design there.
-// Hand-made game without data.
+// The largest ship class of a human in a game with simple battles (#834, #1031, #1818). Classic and a new Remake game
+// make the original's design when the build screen opens; a Remake game begun before keeps the design it has, and only
+// a support ship in the slot gives way to the simple one. In the Remake a support ship never stays in the slot. The
+// screen's own step ends no undo. Hand-made game without data.
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <memory>
@@ -13,11 +13,14 @@
 
 #include "../save/synthetic_save.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/undo.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/research_state.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/build_screen_view.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -140,28 +143,42 @@ std::vector<int> behind_name(const std::vector<int>& design) {
 
 }  // namespace
 
-TEST_CASE("largest class: a running game of the Remake without the switch keeps what it had (#834, #1031)",
+const std::string kNew{sim::kOriginalWays};  // the line of a Remake game begun now
+
+TEST_CASE("largest class: a running game of the Remake without the switch keeps its design (#834, #1818)",
           "[app][commands]") {
-    for (const bool colony_ship : {false, true}) {  // the old fault stays as well: the slot is taken as it is
-        INFO("colony ship " << colony_ship);
-        app::Session s = game(save::SidecarMode::modern, {}, colony_ship);
-        const Made before = slot_of(s);
+    app::Session s = game(save::SidecarMode::modern, {}, false);
+    const Made before = slot_of(s);
+    const Made after = ordered(s);
+    CHECK(after.slot == before.slot);
+    CHECK(after.seed == before.seed);
+    CHECK(after.ship == behind_name(before.slot));
+}
+
+TEST_CASE("largest class: a support ship in the slot of a running game gives way to the simple design (#1818)",
+          "[app][commands]") {
+    app::Session fixed = game(save::SidecarMode::modern, {kSwitch}, true);
+    const Made simple = ordered(fixed);
+    for (const std::vector<std::string>& options : {std::vector<std::string>{}, std::vector<std::string>{kSwitch}}) {
+        app::Session s = game(save::SidecarMode::modern, options, true);
+        const Made start = slot_of(s);
         const Made after = ordered(s);
-        CHECK(after.slot == before.slot);
-        CHECK(after.seed == before.seed);
-        CHECK(after.ship == behind_name(before.slot));
+        CHECK(after.seed == start.seed);
+        CHECK(after.ship.at(0) == 5);  // hull class
+        CHECK(after.ship.at(1) == 0);  // a warship
+        CHECK(after.ship == simple.ship);
+        CHECK(behind_name(after.slot) == simple.ship);
     }
 }
 
-TEST_CASE(
-    "largest class: the switch gives the simple design, Classic makes the original's at the opening (#834, #1031)",
-    "[app][commands]") {
-    app::Session fixed = game(save::SidecarMode::modern, {kSwitch}, true);
+TEST_CASE("largest class: the switch gives the simple design, a new game the original's at the opening (#834, #1818)",
+          "[app][commands]") {
+    app::Session fixed = game(save::SidecarMode::modern, {kSwitch, kNew}, true);
     const Made start = slot_of(fixed);
     const Made simple = ordered(fixed);
     CHECK(simple.seed == start.seed);
-    CHECK(simple.ship.at(0) == 5);  // hull class
-    CHECK(simple.ship.at(1) == 0);  // a warship
+    CHECK(simple.ship.at(0) == 5);
+    CHECK(simple.ship.at(1) == 0);
     app::Session classic = game(save::SidecarMode::classic, {}, true);
     const Made original = ordered(classic);
     CHECK(original.seed == start.seed);  // it draws from numbers of its own (#1972)
@@ -169,4 +186,65 @@ TEST_CASE(
     CHECK(original.ship.at(1) == 0);
     CHECK(original.ship == behind_name(original.slot));
     CHECK(original.ship != simple.ship);
+    for (const bool colony_ship : {false, true}) {
+        app::Session remake = game(save::SidecarMode::modern, {kNew}, colony_ship);
+        const Made made = ordered(remake);
+        CHECK(made.seed == original.seed);
+        CHECK(made.slot == original.slot);
+        CHECK(made.ship == original.ship);
+    }
+}
+
+// The hull classes and kinds of the ships an order of a colony ship and then the largest class makes, in one visit.
+std::vector<std::pair<int, int>> both_in_one_visit(app::Session& s) {
+    (void)app::open_build_screen(s, 0);
+    const auto r = app::issue_command(
+        s,
+        {.player = 0,
+         .order = sim::SetBuildQueue{.colony = 0, .items = {sim::kQueueColonyShip, kLargestItem, -1, -1, -1, -1, -1}}});
+    INFO(r.message);
+    REQUIRE(r.ok());
+    const auto state = save::to_turn_state(*s.save);
+    REQUIRE(state.has_value());
+    std::vector<std::pair<int, int>> out;
+    for (int k = 0; k < state->num_ships; ++k) {
+        out.emplace_back(state->ships.u8(k, kHull), state->ships.u8(k, kShipKind));
+    }
+    return out;
+}
+
+TEST_CASE("largest class: in the Remake a support ship never stays under its name, Classic keeps that (#1818)",
+          "[app][commands]") {
+    for (const std::vector<std::string>& options :
+         {std::vector<std::string>{}, std::vector<std::string>{kNew}, std::vector<std::string>{kSwitch}}) {
+        app::Session s = game(save::SidecarMode::modern, options, false);
+        const auto ships = both_in_one_visit(s);
+        REQUIRE(ships.size() == 2);
+        CHECK(ships[1].first == 5);
+        CHECK(ships[1].second == 0);
+    }
+    app::Session classic = game(save::SidecarMode::classic, {}, false);
+    const auto ships = both_in_one_visit(classic);
+    REQUIRE(ships.size() == 2);
+    CHECK(ships[1].second != 0);  // the original builds the colony ship twice
+}
+
+TEST_CASE("largest class: opening a build screen ends no undo, and an undo makes the design again (#1818)",
+          "[app][commands][undo]") {
+    app::Session s = game(save::SidecarMode::modern, {kNew}, false);
+    s.comforts.undo_orders = true;
+    s.undo.observe(s);
+    const auto before = s.save;
+    REQUIRE(app::issue_command(s, {.player = 0, .order = sim::SetTaxRate{.percent = 20}}).ok());
+    s.undo.observe(s);
+    REQUIRE(s.undo.size() == 1);
+    (void)app::open_build_screen(s, 0);
+    s.undo.observe(s);
+    CHECK(s.undo.size() == 1);
+    const Made shown = slot_of(s);
+    REQUIRE(s.undo.take_back(s).has_value());
+    const Made again = slot_of(s);
+    CHECK(again.slot == shown.slot);  // the same draws from the same generator
+    CHECK(again.seed == shown.seed);
+    CHECK(s.save != before);
 }

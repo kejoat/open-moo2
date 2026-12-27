@@ -307,7 +307,9 @@ struct TalkScene {
 
 // The build screen opens in a game with simple battles: no order of the player, but the original makes the design of
 // the largest ship class afresh then (0xB4041), with the routine of tactical battles and its random numbers, and puts
-// it into the sixth design slot, from which item -16 is built (#1031). Not with fix.design.largest_class_simple.
+// it into the sixth design slot, from which item -16 is built (#1031). With fix.design.largest_class_simple or in a
+// Remake game begun before, only a support ship in that slot gives way to the simple design
+// (TurnState::largest_design).
 // The numbers start from the number of the colony shown before; the game's own generator stays as it was (#1972).
 struct OpenBuildScreen {
     std::uint16_t seed_colony = 0;
@@ -474,6 +476,10 @@ struct CommandResult {
 // colony at): the demand "give me a system" (giver = the empire, taker = the player) and the gift of a system. Changes
 // nothing.
 [[nodiscard]] std::vector<int> systems_to_hand_over(TurnState& state, const TurnRules& rules, int giver, int taker);
+
+// Whether OpenBuildScreen does anything for this empire now (#1031, #1813): with simple battles the original makes the
+// design of the largest class; where the simple design holds, only a support ship in the sixth slot is repaired.
+[[nodiscard]] bool build_screen_makes_design(const TurnState& state, const TurnRules& rules, PlayerId player);
 
 // Validates `command` against `state` and, when it is valid, applies it (then recalculates the colony and its empire's
 // sums as the original's screens do). A refused command leaves `state` unchanged. Only the audience's commands draw

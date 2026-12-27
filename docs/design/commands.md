@@ -140,8 +140,11 @@ only computer players have.
 
 `OpenBuildScreen{seed_colony}` (text form `build-screen P COLONY`, #1031) is no order of the player either: the build screen gives it when it opens in a game with simple
 battles. The original makes the design of the largest ship class afresh then (0xB4041 calls 0x56460, which draws from a generator that starts from the colony shown before; the game's own one is not touched, #1972) and leaves it in the sixth design
-slot, from which item -16 is built; `<` and `>` open the screen anew. Only Classic gives it: the Remake's human always got the simple design. Refused (`unsupported`) with tactical battles and with
-`fix.design.largest_class_simple`, where the simple design needs no draws.
+slot, from which item -16 is built; `<` and `>` open the screen anew. Classic and a new Remake game give it. Where the simple design holds
+(`fix.design.largest_class_simple`, and a Remake game begun before #1818, see [`rule-options.md`](rule-options.md) "Running games") the screen only gives it
+in the Remake when a support ship stands in the sixth slot: the simple design replaces it, without a draw. Refused (`unsupported`) else and with tactical
+battles. The screen's order takes back nothing and ends no undo ([`undo.md`](undo.md)). In the Remake an order for a support ship gives the sixth slot back
+afterwards, so the largest class is never a support ship; Classic keeps the original's way.
 
 `TalkScene{other, opens}` (text form `talk P O 0|1`, #411) is no order of the player: the scene of two humans gives it when it opens (1) and when it changes
 sides (0). It only makes the draws the original's scene makes (three, one) and is refused outside game mode 1 and with a computer player.

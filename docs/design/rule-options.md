@@ -115,7 +115,7 @@ technologies up to 250 research points, 5 of them only with Tactical Combat on, 
 other two levels.
 
 **`opt.newgame.room_for_ships`** (Remake only, on in "Recommended"; decision S152, #1382): a new game that no save of the
-original can hold (72 stars or more, more than 256 planets, another shape, more than eight empires) gets 2000 ship records and a colony record
+original can hold (more stars than the original's for the size, more than 256 planets, another shape, more than eight empires) gets 2000 ship records and a colony record
 for every planet record, and the last free ship records go round all living empires. The switch is read once, when the
 tables are made (`NewGameStateInput::room_for_ships`); after that the size of the tables says it, so it means nothing in a
 running game. Why only in these games: [`large-galaxies.md`](large-galaxies.md).
@@ -475,7 +475,8 @@ original's way. Those have `remake_always` in the registry, 21 today: `fix.colon
   newest id it has tells which switches its program knew (the table of the remembered choice), and one of those that is missing
   was left out on purpose;
 - the options in a recording (#300) and an own choice in the settings file follow the same rule;
-- an original save taken over into the Remake (#203) has them on, and the Rules window that opens then shows them so;
+- an original or Classic save taken over into the Remake (#203) has them on, and the Rules window that opens then shows them so; for a Classic save with its
+  companion file it opens when these switches were added, with one sentence why (#1819);
 - a Classic sidecar taken over (#1982) holds `fix.*` lines only and never says what is off: the game has exactly the ticked repairs and the 21
   (`sim::imported_options`); nothing is guessed from the age or the length of the list;
 - the preset "None" of a new game or in that window switches all of them off, as chosen. `"preset": "none"` of a campaign leaves
@@ -486,9 +487,15 @@ original's way. Those have `remake_always` in the registry, 21 today: `fix.colon
 ship did not get away at all. Without the mark the repair of #988 would have taken ships from running games that were safe there before.
 
 Not of this kind: `fix.economy.job_memory` (without it the Remake always remembered the values within a turn, as the original;
-only between two orders it did not until #718), `fix.combat.fast_ships_without_drive` and the other repairs of battles, colonies
+only between two orders it did not until #718, and its rating of the colonies did not before #1820), `fix.combat.fast_ships_without_drive` and the other repairs of battles, colonies
 and research (the Remake had copied the original before), and the switches of the generator and of the windows before a new game.
 In a battle of the Remake the right button works with every choice of rules: only the Remake has saves from the middle of a battle.
+
+**The mark of the original's way (#1818, #1820).** Where a Remake game of before did something else than the original without a switch, and new games shall not,
+the game says so with one line among its options, `-way.original` (`sim::kOriginalWays`). It is written like a switch of a newer program that is off, so older
+programs keep it and say nothing. New Remake games and games taken over from Classic or the original have it; a game begun before has none and goes on as it
+was. It counts for two things: with simple battles the build screen makes the original's design of the largest class, and the rating of the colonies uses the
+job memory. The Rules window does not show it and keeps it.
 
 **A switch taken apart (#1062):** the refusal of another empire's outpost was a part of `fix.colony.base_needs_place` for some hours (batches 137 to 139) and is
 `fix.colony.foreign_outpost_safe` now, off. A game begun with the old switch loses that part, unless the player had ticked the old switch himself. A list of ids does

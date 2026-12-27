@@ -188,6 +188,14 @@ inline constexpr std::size_t kWideSpyReportSlots = 82;  // of a game for 13 empi
 // The state of one game at the turn boundary. The record tables have the original's byte layout (docs/re/formats/
 // save.md), so every field can be compared with a save. Port shells hold the scalars and hooks of one port; their own
 // tables are empty except while a step runs.
+// Whose design of the largest class a person gets with simple battles (#1813), and whether an order for a support ship
+// gives the sixth slot back afterwards. The app sets it for every order.
+enum class LargestDesign : std::uint8_t {
+    original,             // Classic: the build screen makes the original's design, a support ship stays in the slot
+    remake,               // a new Remake game: the original's design, but never a support ship under its name
+    remake_begun_before,  // a Remake game from before: the simple design, repaired when the slot holds a support ship
+};
+
 struct TurnState {
     RecordTable players{kPlayerRecord, kPlayerSlotCount};
     RecordTable colonies{kColonyRecord, kColonySlotCount};
@@ -263,6 +271,7 @@ struct TurnState {
     TacticalSettings tactical_settings{};
     EffectPictures effect_pictures{};
     TacticalOptions tactical_options{};
+    LargestDesign largest_design = LargestDesign::original;
     // Remake, several humans at one computer: nothing in the turn depends on who of them ended it last. A changed
     // treaty is told to all who know one of the two empires (the original asks first whether that human does, so the
     // others may hear nothing, #598), and whoever attacks the extra star has his ships on the left (#938).

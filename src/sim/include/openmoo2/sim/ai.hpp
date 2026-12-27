@@ -336,6 +336,8 @@ public:
     void load_largest_design(int p);
     // The original's own design of the largest class (it draws) goes into slot 5, as its build screen does (#1031).
     void store_top_class_design(int p);
+    // The simple design of the largest class goes into slot 5, whatever the switch says (#1813).
+    void store_simple_class_design(int p);
     // The build screen's refit of one ship (docs/re/build-screen.md "REFIT"): the design of slot `slot` is copied into
     // the ship record (the 99 design bytes) and into design slot 5, the ship's mode becomes 4 (being refitted) and its
     // cost field the refit price.

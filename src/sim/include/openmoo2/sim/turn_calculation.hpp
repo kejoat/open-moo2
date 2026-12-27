@@ -56,6 +56,9 @@
 //  12 2026-12-28, under a switch which older recordings may hold (fix.diplomacy.only_own_goods): a technology the
 //     taker has or cannot have, and a system the giver has lost, do not change hands (#2047); without a switch, invader
 //     counters that no game can reach are cut at loading (#2045)
+//     Remake (#1813): an order for a support ship gives the sixth design slot back, so the largest class stays a
+//     warship. A game begun from now on also makes the design of the largest class at the build screen and rates its
+//     colonies with the job memory, as the original; a recording holds which way its game goes.
 #include <cstdint>
 
 namespace openmoo2::sim {

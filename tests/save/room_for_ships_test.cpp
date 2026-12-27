@@ -4,8 +4,10 @@
 // colonies and ships, that such a game plays the same when it is saved and loaded, who refuses it, and the section ROOM
 // of the Remake's save. No game data.
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdint>
+#include <cstdio>
 #include <optional>
 #include <string>
 #include <utility>
@@ -92,7 +94,7 @@ TEST_CASE("room for ships: only games that no save of the original can hold get 
         bool more;
     };
     const std::vector<Game> games{{8, 3, {}, false},
-                                  {5, 0, {"opt.galaxy.half_more_stars"}, false},
+                                  {5, 0, {"opt.galaxy.half_more_stars"}, true},
                                   {8, 1, {"opt.galaxy.wide"}, true},
                                   {9, 1, {}, true},
                                   {13, 3, {"opt.galaxy.triple_stars"}, true},
@@ -243,4 +245,104 @@ TEST_CASE("room for ships: a damaged save is refused or read, and what a load wo
     }
     CHECK(refused_files > 100);
     CHECK(played > 10);
+}
+
+// Every size and star step in the original's shape: more stars than the original's get the longer tables with the
+// rule (#1823), and only the original's four maps can be given back to the original (#1822).
+TEST_CASE("room for ships: every size and star step, its tables and whether the original can hold it (#1822, #1823)",
+          "[limits][save]") {
+    struct Step {
+        const char* id;
+        bool more;
+    };
+    constexpr std::array<Step, 8> kSteps{{{"opt.galaxy.half_stars", false},
+                                          {"opt.galaxy.three_quarter_stars", false},
+                                          {"", false},
+                                          {"opt.galaxy.quarter_more_stars", true},
+                                          {"opt.galaxy.half_more_stars", true},
+                                          {"opt.galaxy.three_quarters_more_stars", true},
+                                          {"opt.galaxy.double_stars", true},
+                                          {"opt.galaxy.triple_stars", true}}};
+    for (std::uint8_t size = 0; size < 4; ++size) {
+        for (const Step& step : kSteps) {
+            INFO("size " << int{size} << " " << step.id);
+            auto in = input_of(2, size, *step.id == 0 ? std::vector<std::string>{} : std::vector<std::string>{step.id});
+            in.room_for_ships = true;
+            const auto game = save::build_new_game_save(in, "steps");
+            REQUIRE(game.has_value());
+            CHECK((game->ships.size() > save::kShipSlots) == step.more);
+            CHECK(save::to_original_save(remake_of(*game), "steps").has_value() == !step.more);
+        }
+    }
+}
+
+// A small or medium galaxy with more stars of before #1823 kept the original's tables: its map is refused.
+TEST_CASE("room for ships: a map the original does not have is not exported (#1822)", "[limits][save]") {
+    const auto game = save::build_new_game_save(input_of(2, 0, {}), "map");
+    REQUIRE(game.has_value());
+    save::Bytes bytes = bytes_of(*game);
+    const auto put16 = [&bytes](std::size_t at, int v) {
+        bytes[at] = static_cast<std::uint8_t>(v & 0xFF);
+        bytes[at + 1] = static_cast<std::uint8_t>(v >> 8);
+    };
+    put16(save::kWholeGalaxyScaleOffset, 12);
+    put16(save::kGalaxyWidthOffset, 607);
+    put16(save::kGalaxyHeightOffset, 480);
+    const auto patched = save::parse_save(bytes, "map");
+    REQUIRE(patched.has_value());
+    const auto exported = save::to_original_save(remake_of(*patched), "map");
+    REQUIRE_FALSE(exported.has_value());
+    CHECK(exported.error().code == save::RemakeErrorCode::does_not_fit);
+    CHECK(exported.error().message.find("607 x 480 at scale 12") != std::string::npos);
+}
+
+// Not part of a normal run: prints a number for the map of every size, star step and some seeds, so that a change of
+// the tables is shown to leave the galaxy of a seed as it was (#1823).
+TEST_CASE("room for ships: a number for every map, to compare two programs", "[.galaxy-prints]") {
+    const std::vector<std::string> steps{
+        "opt.galaxy.half_stars",         "opt.galaxy.three_quarter_stars", "",
+        "opt.galaxy.quarter_more_stars", "opt.galaxy.half_more_stars",     "opt.galaxy.three_quarters_more_stars",
+        "opt.galaxy.double_stars",       "opt.galaxy.triple_stars"};
+    for (std::uint8_t size = 0; size < 4; ++size) {
+        for (const std::string& step : steps) {
+            for (const std::uint8_t empires : {std::uint8_t{2}, std::uint8_t{5}, std::uint8_t{8}}) {
+                for (const std::uint32_t seed : {1U, 77U, 0x13572468U, 0xBADF00DU}) {
+                    for (const std::uint8_t tech : {std::uint8_t{0}, std::uint8_t{3}}) {
+                        const auto options = step.empty() ? std::vector<std::string>{} : std::vector<std::string>{step};
+                        auto s = sim::new_game_galaxy_settings(test::make_input(empires, size, tech, seed).settings,
+                                                               test::make_input(empires, size, tech, seed).start,
+                                                               test::rules().leaders, seed);
+                        s.options = sim::galaxy_options_from(options);
+                        const auto g = sim::generate_galaxy(test::rules().galaxy, test::synthetic_inputs(), s);
+                        std::uint64_t h = 1469598103934665603ULL;
+                        const auto add = [&h](std::uint64_t v) { h = (h ^ v) * 1099511628211ULL; };
+                        if (g) {
+                            auto in = test::make_input(empires, size, tech, seed);
+                            in.galaxy = *g;
+                            const auto built = save::build_new_game_save(in, "p");
+                            REQUIRE(built.has_value());
+                            const auto st = save::to_turn_state(*built, "p");
+                            REQUIRE(st.has_value());
+                            add(g->draws);
+                            add(g->rng_after);
+                            add(st->rng.seed());
+                            const auto records = [&](const sim::RecordTable& t, int n, int size_of) {
+                                for (int i = 0; i < n; ++i) {
+                                    for (int k = 0; k < size_of; ++k) {
+                                        add(static_cast<std::uint64_t>(t.u8(i, k)));
+                                    }
+                                }
+                            };
+                            records(st->stars, st->num_stars, 0x71);
+                            records(st->planets, st->num_planets, 0x11);
+                            records(st->colonies, st->num_colonies, 0x169);
+                            records(st->ships, st->num_ships, 0x81);
+                        }
+                        std::printf("PRINT %d %s %d %u %d %d %016llx\n", int{size}, step.c_str(), int{empires}, seed,
+                                    int{tech}, g ? 1 : 0, static_cast<unsigned long long>(h));
+                    }
+                }
+            }
+        }
+    }
 }

@@ -193,6 +193,17 @@ def check_code(register: dict, registry: dict[str, dict], menu: list[dict]) -> l
     return bad
 
 
+def check_running(register: dict, marks: str) -> list[str]:
+    """A switch that can be changed in a running game must not say that it is chosen only before a new one (#1825)."""
+    can_change = set(re.findall(r'\{"((?:fix|opt)\.[a-z0-9._-]+)", M::open\}', marks))
+    words = {"en": ("before a new game", "running"), "de": ("vor einem neuen Spiel", "laufend")}
+    return [f"{e['id']}: says \"{only}\" ({language}), but it can be changed in a running game"
+            for e in register["fixes"] if e["id"] in can_change
+            for language, (only, running) in words.items()
+            for text in ((e.get("repair") or {}).get(language) or "",)
+            if only in text and running not in text]
+
+
 def check_kept(old: dict, new: dict) -> list[str]:
     """What was lost against an older register: entries and history are only added to."""
     bad, now = [], {e["id"]: e for e in new["fixes"]}
@@ -311,6 +322,7 @@ def run(root: Path, base: str | None) -> tuple[list[str], list[str]]:
     bad += [f"{e['id']}: {fault}" for e in register["fixes"] for fault in check_entry(e, groups)]
     bad += check_code(register, read_registry((root / REGISTRY).read_text(encoding="utf-8")),
                       read_groups((root / MENU).read_text(encoding="utf-8")))
+    bad += check_running(register, (root / "src/sim/src/running_rules.cpp").read_text(encoding="utf-8"))
     known = [i["n"] for i in json.loads((root / "website/src/data/issues.json").read_text(encoding="utf-8"))["issues"]]
     wrong, notes = check_references(root, register, known)
     bad += wrong + check_commits(root, register)

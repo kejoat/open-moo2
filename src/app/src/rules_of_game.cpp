@@ -12,6 +12,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_fixes.hpp"
 #include "openmoo2/sim/rule_limits.hpp"
 
@@ -251,6 +252,17 @@ std::span<const std::string> active_rule_options(const Session& session) {
 const RuleChangeLines& active_rule_changes(const Session& session) {
     static const RuleChangeLines kNone;
     return session.sidecar ? session.sidecar->rule_changes : kNone;
+}
+
+bool original_ways(const Session& session) {
+    return session.game_is_classic() || rule_option_on(session, sim::kOriginalWays);
+}
+
+sim::LargestDesign largest_design_of(const Session& session) {
+    if (session.game_is_classic()) {
+        return sim::LargestDesign::original;
+    }
+    return original_ways(session) ? sim::LargestDesign::remake : sim::LargestDesign::remake_begun_before;
 }
 
 bool rule_option_on(const Session& session, std::string_view id) {

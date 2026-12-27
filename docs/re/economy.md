@@ -180,7 +180,7 @@ game begins with that of the lowest colony, as after the load's full pass); view
 The worth pass of step 5 (0xD302E, for every empire and planet in its range) reads the same three routines and so the same memory, there with the
 empire that asks as key. It ends with the lowest colony empire 0 has in range. The planner of a computer player (step 13) calculates other
 colonies and the memory is gone; in a game of people only it lasts until AUTO BUILD calculates that colony in step 22, which then works with the values from before a
-building finished in the same turn (*verified (oracle)*, #927, 2026-12-24: 9 of 15 recorded games without computer players, 0 of 15 with them). C++: `Economy::remembered_job_value` (#975), in Classic only: the Remake's rating never used the memory, with or without the switch (`JobMemory::in_rating`).
+building finished in the same turn (*verified (oracle)*, #927, 2026-12-24: 9 of 15 recorded games without computer players, 0 of 15 with them). C++: `Economy::remembered_job_value` (#975), in Classic and in Remake games with the mark of the original's way (#1820, `JobMemory::in_rating`); a Remake game begun before rates without the memory, with or without the switch.
 
 ## Food shipping (per empire)
 

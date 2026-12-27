@@ -196,3 +196,19 @@ TEST_CASE("running rules: an attack of a monster that was told is not told again
     settle_changed_rules(state, rules, {.on = {"fix.events.monster_news"}});
     CHECK(state.events.i16(kSlot, kToldWord) == 0);
 }
+
+// A switch that only Classic asks changes nothing in a Remake game: locked, and its text says where it counts (#1821).
+TEST_CASE("running rules: what only Classic asks has no effect in the Remake and says so (#1821)", "[sim][rules]") {
+    for (const char* id :
+         {"fix.events.arrival_without_zoom", "fix.ui.load_list_month", "fix.ui.load_slot_number", "fix.ui.map_stays",
+          "fix.ui.race_selection_custom_button", "fix.ui.right_button_after_load"}) {
+        INFO(id);
+        CHECK(sim::running_mark(id) == sim::RunningMark::no_effect);
+        const sim::RuleOptionDef* rule = sim::find_rule_option(sim::rule_option_registry(), id);
+        REQUIRE(rule != nullptr);
+        if (!sim::classic_only(id)) {
+            CHECK(rule->help_en.find("Only in Classic") != std::string_view::npos);
+            CHECK(rule->help_de.find("Nur in Classic") != std::string_view::npos);
+        }
+    }
+}

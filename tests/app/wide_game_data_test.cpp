@@ -48,6 +48,7 @@
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/save/wide_save.hpp"
 #include "openmoo2/sim/new_game.hpp"
+#include "openmoo2/sim/remembered_rules.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "save_differences.hpp"
@@ -871,7 +872,7 @@ TEST_CASE("new game: a wide galaxy has the stars its window names, and can be sa
         REQUIRE(map);
         CHECK(g->session.save->star_count == stars);
         REQUIRE(g->session.sidecar);
-        CHECK(g->session.sidecar->options == std::vector<std::string>{id});
+        CHECK(g->session.sidecar->options == std::vector<std::string>{id, std::string{sim::kOriginalWays}});
         for (int turn = 0; turn < 3; ++turn) {
             end_turn(*g);
         }

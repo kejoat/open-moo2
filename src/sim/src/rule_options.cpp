@@ -1090,9 +1090,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.ui.map_stays", F, true, true, "The map stays where you put it",
      "Die Karte bleibt, wo du sie hingeschoben hast",
      "1.31: with the map zoomed in it moves to the star of a window that opens, for example the tax box or the "
-     "offer of a leader, and stays there. Fix: it does not move.",
+     "offer of a leader, and stays there. Fix: it does not move. Only in Classic: in the Remake it never does.",
      "1.31: Bei vergrößerter Karte rückt diese zum Stern eines Fensters, das aufgeht, zum Beispiel beim "
-     "Steuersatz oder beim Angebot eines Anführers, und bleibt dort. Behoben: Sie bewegt sich nicht.",
+     "Steuersatz oder beim Angebot eines Anführers, und bleibt dort. Behoben: Sie bewegt sich nicht. Nur in "
+     "Classic: Im Remake ist das immer so.",
      true},
     {"fix.ui.message_to_colony", F, true, true, "Message of the information screen leads to its colony",
      "Meldung im Informationsfenster führt zur Kolonie",
@@ -1695,10 +1696,9 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"opt.newgame.room_for_ships", O, true, true, "Room for more ships in large games",
      "Platz für mehr Schiffe in großen Spielen",
      "1.31: all empires together have at most 500 ships and 250 colonies, and the last free places go to you first. "
-     "Option: a new game with 72 stars or more, more than 256 planets, a wide galaxy or more than 8 empires has room "
-     "for 2000 ships and a "
-     "colony on every planet, and the last places go to all empires in turn. Smaller games stay as they are. Remake "
-     "saves only.",
+     "Option: a new game with more stars than the original's for its size, more than 256 planets, a wide galaxy or "
+     "more than 8 empires has room for 2000 ships and a colony on every planet, and the last places go to all empires "
+     "in turn. All other games stay as they are. Remake saves only.",
      "1.31: Alle Reiche zusammen haben höchstens 500 Schiffe und 250 Kolonien, und die letzten freien Plätze bekommst "
      "zuerst du. Option: Ein neues Spiel ab 72 Sternen, mit mehr als 256 Planeten, mit breiter Galaxie oder mehr als 8 "
      "Reichen hat Platz "

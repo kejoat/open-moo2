@@ -1069,6 +1069,15 @@
 						"en": "Without the switch our program forgot the old values between two orders, so a sold building always stopped working at once. The original keeps its effect when this colony was the last one calculated, for example because its build screen was open, until another colony is calculated; right after loading a game the sale counts at once there too. Now both cases are as in the original; with the switch nothing changes.",
 						"de": "Ohne den Schalter vergaß unser Programm die alten Werte zwischen zwei Befehlen, ein verkauftes Gebäude wirkte daher immer sofort nicht mehr. Im Original wirkt es weiter, wenn diese Kolonie zuletzt berechnet wurde, zum Beispiel weil ihr Baubildschirm offen war, bis eine andere Kolonie berechnet wird; gleich nach dem Laden eines Spiels zählt der Verkauf auch dort sofort. Jetzt sind beide Fälle wie im Original; mit dem Schalter ändert sich nichts."
 					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1820,
+					"note": {
+						"en": "Without the switch a new Remake game also uses the old values when it rates the colonies, as the original does; games begun before stay as they are.",
+						"de": "Ohne den Schalter nimmt ein neues Remake-Spiel die alten Werte auch beim Bewerten der Kolonien, wie das Original; früher begonnene Spiele bleiben, wie sie sind."
+					}
 				}
 			]
 		},
@@ -1469,8 +1478,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "The choice of the planet refuses an outpost of another empire. Off in both modes, because it changes the game; it can be switched on before a new game.",
-				"de": "Die Auswahl des Planeten lehnt einen fremden Außenposten ab. In beiden Modi aus, weil es das Spiel ändert; vor einem neuen Spiel lässt es sich einschalten."
+				"en": "The choice of the planet refuses an outpost of another empire. Off in both modes, because it changes the game; it can be switched on before a new game, in the Remake also in a running one.",
+				"de": "Die Auswahl des Planeten lehnt einen fremden Außenposten ab. In beiden Modi aus, weil es das Spiel ändert; vor einem neuen Spiel lässt es sich einschalten, im Remake auch in einem laufenden."
 			},
 			"play": "only_then",
 			"default": {
@@ -7308,6 +7317,15 @@
 					"event": "built",
 					"issue": 818,
 					"commit": null
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1821,
+					"note": {
+						"en": "Marked as without effect in the Remake, where the map never moved; the text says so.",
+						"de": "Als wirkungslos im Remake gekennzeichnet, wo sich die Karte nie bewegt hat; der Text sagt es."
+					}
 				}
 			]
 		},
@@ -14630,6 +14648,15 @@
 					"event": "built",
 					"issue": 834,
 					"commit": null
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1818,
+					"note": {
+						"en": "Without the switch a new Remake game now makes the largest class as the original does; games begun before keep the simple design. A support ship no longer stays under its name in the Remake.",
+						"de": "Ohne den Schalter baut ein neues Remake-Spiel die größte Klasse jetzt wie das Original; früher begonnene Spiele behalten den einfachen Entwurf. Unter ihrem Namen bleibt im Remake kein Versorgungsschiff mehr stehen."
+					}
 				}
 			]
 		},
