@@ -420,22 +420,15 @@ ui::Transition leave_program(const Options& options, Session& session) {
     if (!session.assets) {
         return ui::Transition::quit();
     }
-    return question(session, leave_words(session), [] { return ui::Transition::quit(); });
+    // An editor behind this game may have something unsaved, too.
+    return question(session, leave_words(session), [&session] { return quit_program(session); });
 }
 
-// The X of the window: slot 10, the second place, then the question.
-std::unique_ptr<ui::Screen> close_program(const Options& options, Session& session, bool may_ask,
-                                          std::shared_ptr<void> standing) {
-    // What the campaign editor has not saved yet comes first, also behind its test (#1638).
-    if (const std::string lost = save_open_editor(session); !lost.empty()) {
-        const bool asks = may_ask && !run_by_machine(options) && session.assets != nullptr;
-        OPENMOO2_LOG_ERROR(
-            "app", "the campaign editor is not saved while the window is closed; the player is asked: {}", asks);
-        if (asks) {
-            return question_box(session, render::utf8_to_font_text(lost),
-                                [standing = std::move(standing)] { return ui::Transition::quit(); });
-        }
-    }
+namespace {
+
+// The running game when the window is closed: slot 10, the second place, then the question.
+std::unique_ptr<ui::Screen> close_running_game(const Options& options, Session& session, bool may_ask,
+                                               std::shared_ptr<void> standing) {
     // A campaign that allows no saving (#620) loses nothing the player did not know: no second place and no question.
     if (!session.in_game || campaign_forbids_saving(session)) {
         return nullptr;
@@ -456,6 +449,29 @@ std::unique_ptr<ui::Screen> close_program(const Options& options, Session& sessi
     return asks ? question_box(session, leave_words(session),
                                [standing = std::move(standing)] { return ui::Transition::quit(); })
                 : nullptr;
+}
+
+}  // namespace
+
+// The X of the window: what the campaign editor has not saved yet comes first, also behind its test and behind a game
+// that was loaded from there (#1638); the game is saved in any case.
+std::unique_ptr<ui::Screen> close_program(const Options& options, Session& session, bool may_ask,
+                                          std::shared_ptr<void> standing) {
+    if (const std::string lost = save_open_editor(session); !lost.empty()) {
+        const bool asks = may_ask && !run_by_machine(options) && session.assets != nullptr;
+        OPENMOO2_LOG_ERROR(
+            "app", "the campaign editor is not saved while the window is closed; the player is asked: {}", asks);
+        if (asks) {
+            auto box = question_box(session, render::utf8_to_font_text(lost), [&options, &session, standing] {
+                auto next = close_running_game(options, session, true, standing);
+                return next ? ui::Transition::push(std::move(next)) : ui::Transition::quit();
+            });
+            if (box) {
+                return box;
+            }
+        }
+    }
+    return close_running_game(options, session, may_ask, std::move(standing));
 }
 
 // The GAME menu: load, save, new game, quit, options and volumes.

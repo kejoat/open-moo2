@@ -90,3 +90,38 @@ TEST_CASE("editor: after undo the box of the words shows the text", "[ui][editor
     d.fields.type("x");
     CHECK(d.plan().begin == "xA\nC");
 }
+
+TEST_CASE("editor: DONE on the last page stays there while nothing can be saved, and once more leaves",
+          "[ui][editor][review]") {
+    for (const bool by_mouse : {true, false}) {
+        INFO("with the mouse: " << by_mouse);
+        Desk d;  // with a folder that cannot be made
+        d.desk->work = [] {
+            auto work =
+                editor::Work::begin("en", std::filesystem::path{std::string(4000, 'x')}, 1, test::made_up_look());
+            REQUIRE(work.has_value());
+            return std::move(*work);
+        }();
+        d.fields.type("Mine");
+        for (int n = 0; n < 4; ++n) {
+            d.fields.key(Key::page_down);
+        }
+        REQUIRE(d.screen->page() == EditorPage::words);
+        const auto done = [&] { by_mouse ? d.click(kNext) : d.press(kNext); };
+        done();
+        CHECK(d.left == 0);
+        CHECK(d.screen->page() == EditorPage::words);
+        CHECK(d.screen->status().starts_with("Not saved"));
+        done();
+        CHECK(d.left == 1);
+    }
+    // When it can be saved, the campaign is opened on its first page the next time.
+    Desk d;
+    for (int n = 0; n < 4; ++n) {
+        d.fields.key(Key::page_down);
+    }
+    d.click(kNext);
+    CHECK(d.left == 1);
+    CHECK(d.desk->place.page == EditorPage::name);
+    CHECK(d.desk->place.focus == kTitle);
+}

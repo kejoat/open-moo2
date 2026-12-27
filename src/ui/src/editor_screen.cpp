@@ -741,9 +741,15 @@ Transition EditorScreen::play() {
 
 Transition EditorScreen::back() {
     if (place_->page != EditorPage::name) {
+        leave_anyway_ = false;
         go(static_cast<EditorPage>(static_cast<int>(place_->page) - 1));
         return Transition::stay();
     }
+    return leave();
+}
+
+// To the list, from the first page or by DONE on the last one; the page stays until everything is saved.
+Transition EditorScreen::leave() {
     desk_->work->finish_typing();
     if (!desk_->work->save_now() && !std::exchange(leave_anyway_, true)) {
         tell(say({"Not saved yet. Once more leaves all the same, and the last changes are lost.",
@@ -751,12 +757,15 @@ Transition EditorScreen::back() {
                   "verloren."}));
         return Transition::stay();
     }
+    if (place_->page != EditorPage::name) {
+        go(EditorPage::name);  // where the campaign is opened next time
+    }
     return host_.leave ? host_.leave() : Transition::pop();
 }
 
 Transition EditorScreen::press(int id) {
     editor::Work& desk = *desk_->work;
-    leave_anyway_ = leave_anyway_ && id == kBack;
+    leave_anyway_ = leave_anyway_ && (id == kBack || (id == kNext && place_->page == EditorPage::words));
     play_anyway_ = play_anyway_ && id == kPlay;
     if (id != kBack && id != kNext) {
         tell({});
@@ -774,9 +783,7 @@ Transition EditorScreen::press(int id) {
             return play();
         case kNext:
             if (place_->page == EditorPage::words) {
-                desk.finish_typing();
-                place_->page = EditorPage::name;  // as Escape on the first page: everything is saved
-                return back();
+                return leave();
             }
             go(static_cast<EditorPage>(static_cast<int>(place_->page) + 1));
             return Transition::stay();
