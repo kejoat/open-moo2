@@ -23,7 +23,13 @@ struct ScrollBar {
     std::int32_t previous = -1;  // `position` at the last pass, -1 before the first one
     std::int32_t committed = 0;  // the position `first` was last taken from
     bool loose = false;          // `misplace` put it where it does not fit the first row
+    // A list with more rows than the track has pixels (#1796): the original's bar moves by 0 pixels a row there, and
+    // its height ends at 0. Such a list gets a bar that can be seen, with places and rows in proportion. Only the fleet
+    // panel of Classic, with more than 306 ships at one star, can come so far there and keeps the original's way.
+    bool whole = true;
 
+    static constexpr std::int32_t kLeastHeight = 8;  // of the bar of such a list
+    [[nodiscard]] bool long_list() const noexcept { return whole && total > track && total > visible; }
     [[nodiscard]] std::int32_t height() const noexcept;
     [[nodiscard]] std::int32_t top() const noexcept;  // the bar's upper end, counted down from the track's
     // One drawing pass: a bar moved more than half its height since the last commit moves the list with it, and a

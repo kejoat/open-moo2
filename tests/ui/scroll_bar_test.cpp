@@ -5,6 +5,7 @@
 #include "openmoo2/ui/scroll_bar.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <cstdlib>
 #include <memory>
 
 #include "openmoo2/ui/planets_list_screen.hpp"
@@ -101,6 +102,77 @@ TEST_CASE("scroll bar: the arrows move it by whole steps of the track", "[ui][sc
     other.follow(0, 0);
     other.hold(100);
     CHECK(other.first == 0);
+}
+
+TEST_CASE("scroll bar: a list with more rows than pixels has a bar that is seen and tells the place (#1796)",
+          "[ui][scroll][limits]") {
+    struct List {
+        std::int32_t visible, track, rows;
+    };
+    // The fleet panel with 307, 925, 1998 and 2000 ships, the planets list with 408 and 1275, the fleets with 2000.
+    for (const List& l : {List{3, 102, 103}, List{3, 102, 309}, List{3, 102, 666}, List{3, 102, 667},
+                          List{10, 407, 408}, List{10, 407, 1275}, List{5, 234, 500}}) {
+        INFO(l.rows << " rows on " << l.track << " pixels");
+        ui::ScrollBar bar{.visible = l.visible, .track = l.track};
+        const std::int32_t last = l.rows - l.visible;
+        bar.follow(l.rows, 0);
+        CHECK(bar.height() >= 8);
+        CHECK(bar.top() == 0);
+        // Row by row to the end and back: the bar goes with the list and stays on its track.
+        std::int32_t top = 0;
+        for (std::int32_t row = 1; row <= last; ++row) {
+            bar.scroll(1);
+            REQUIRE(bar.first == row);
+            REQUIRE(bar.top() >= top);
+            REQUIRE(bar.top() + bar.height() <= l.track + 1);
+            top = bar.top();
+            bar.pass();  // drawing it changes nothing
+            REQUIRE(bar.first == row);
+        }
+        CHECK(bar.top() + bar.height() >= l.track - 1);
+        bar.scroll(1);
+        CHECK(bar.first == last);
+        bar.scroll(-l.rows);
+        CHECK(bar.first == 0);
+        CHECK(bar.top() == 0);
+        // Dragged to the middle it shows the middle, dragged to the ends the ends.
+        bar.hold(l.track / 2);
+        CHECK(std::abs(bar.first - last / 2) <= l.rows / l.track + 1);
+        bar.hold(l.track);
+        CHECK(bar.first == last);
+        bar.hold(0);
+        CHECK(bar.first == 0);
+        std::int32_t first = 0;
+        for (std::int32_t y = 0; y <= l.track; ++y) {
+            bar.hold(y);
+            REQUIRE(bar.first >= first);
+            first = bar.first;
+        }
+        CHECK(first == last);
+        // Put there by something else than the bar.
+        ui::ScrollBar other{.visible = l.visible, .track = l.track};
+        other.follow(l.rows, last);
+        CHECK(other.top() + other.height() >= l.track - 1);
+        // Classic keeps the original's way.
+        ui::ScrollBar classic{.visible = l.visible, .track = l.track, .whole = false};
+        classic.follow(l.rows, 0);
+        CHECK(classic.height() == (l.visible * l.track + l.visible - 1) / l.rows);
+        classic.scroll(1);
+        CHECK(classic.first == 1);
+        CHECK(classic.top() == 0);
+    }
+    // Every list with a pixel for each row is as it was.
+    for (const std::int32_t rows : {4, 50, 101, 102}) {
+        ui::ScrollBar now{.visible = 3, .track = 102}, classic{.visible = 3, .track = 102, .whole = false};
+        for (ui::ScrollBar* bar : {&now, &classic}) {
+            bar->follow(rows, 0);
+            bar->scroll(2);
+            bar->hold(60);
+        }
+        CHECK(now.first == classic.first);
+        CHECK(now.position == classic.position);
+        CHECK(now.height() == classic.height());
+    }
 }
 
 TEST_CASE("scroll bar: the lists whose value counts the rows below the window", "[ui][scroll]") {
