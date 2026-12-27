@@ -89,7 +89,7 @@ loader `load_star_system_popup_art`, free draw function `draw_star_system_popup`
 star's screen position, which the map passes to its star handler) -> an own colony's planet icon -> the colony screen; RETURN, Enter and Escape pop. The clicks are handlers (`ColonyScreen::Actions`, filled by `app/src/colony_actions.cpp`): pick up, put down, send, the box
 `ui::ColonySendBox`, sell, LEADERS, another colony, auto build (#245). `openmoo2 --load SAVE --colony N` opens colony slot N directly.
 What the switches of the command line may do (`app/start_screens.hpp`, #1343, #1510): with a window no more than a click could, in both modes. `--colony` opens an own colony only, `--report` and
-`--audience` an empire the player has met. In a save of several people `--order`, `--turns` and every switch that opens a screen are refused with a sentence, because nobody has sat down yet. With `--headless`
+`--audience` an empire the player has met. In a save of several people at one computer `--order`, `--turns` and every switch that opens a screen are refused with a sentence, because nobody has sat down yet. With `--headless`
 (tests) all of them do everything, as before.
 The data-gated test reads `OPENMOO2_COLONY_CASES` (lines `<save> <colony slot> <capture.png> [pointer=x,y] [carrying] [ignore=x,y,w,h]...`).
 Since #244 the test compares the whole picture (only the pointer's 24 x 24 pixels are left out; a word `pointer=x,y`
