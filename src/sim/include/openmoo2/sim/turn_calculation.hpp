@@ -21,10 +21,11 @@
 //     sitting down and after a sale (#1432, #1433), a changed pilot counts before the ships move (#1434: under the
 //     switch fix.leaders.navigator_at_once, which older recordings may hold), the job values of whoever sits down
 //     (#1440)
+//  6  2026-12-27, natives who would join wait while there is no free colony record (#1474)
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 5;
+inline constexpr std::uint32_t kTurnCalculation = 6;
 
 }  // namespace openmoo2::sim

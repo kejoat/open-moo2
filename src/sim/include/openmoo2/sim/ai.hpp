@@ -126,8 +126,16 @@ struct AiDesignEnv {
     int current_player = 0;    // the "current player" global the design cost routines read
     int stardate = 35000;
 };
-// The colony planner of the computer players; works on the economy state's tables.
 
+// What becomes of natives who would join an empire (Ai::join_colony).
+enum class NativesJoin : std::uint8_t {
+    yes,
+    no_planet,  // the star has no planet of them
+    settled,    // somebody has settled there: only after they have waited for a colony slot
+    no_slot,    // every colony slot is taken
+};
+
+// The colony planner of the computer players; works on the economy state's tables.
 class Ai {
 public:
     Ai(EconomyState& state, const EconomyRules& economy_rules, const AiRules& rules)
@@ -276,8 +284,9 @@ public:
     void found_outpost(int planet, int owner);
     // Star special 7 (a discovery): a colony of `owner` joins on the star's first planet whose planet special is 7, in
     // the first colony slot without a planet, with up to three colonists (the planet's largest population for the
-    // owner, at most 3) and a few random growth bits. Returns false when the star has no such planet.
-    bool join_colony(int star, int owner);
+    // owner, at most 3) and a few random growth bits. The original does not ask for a free slot and writes behind
+    // its table when all are taken; here nobody joins then (#1474).
+    NativesJoin join_colony(int star, int owner);
     // Rebuilds the per-empire presence masks (+0x38..+0x40) of a star from its colonies.
     void star_masks(int star);
     // The pass of every AI empire, highest first; returns the ships it took out of service (mode set to free,

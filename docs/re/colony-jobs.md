@@ -52,6 +52,7 @@ free field, *verified* 2026-12-24 for a colony without fields); picking up kind 
 (*verified*). Then a question when the target is full or cannot feed them (0x209, 0x205, 0x203, 0x206, 0x204); NO gives the box
 0xFE / 0xFD / 0xFC. Boxes for a refusal have the title 0x1D6, the report 0x1D5 with the texts 0x1D1 + 0x84 + 0x83 and
 the turns under way. Within one star the colonists move at once, the report still says "0 turns" (a quirk of the original).
+When a later colonist is refused, the report about those who left says "0 turns" as well and leaves out the blockade (*static*, original-bugs R146).
 
 A transport is one of 25 four-byte records of the empire (count +0x40, records from +0x42, freighters owned +0x36, free ones +0x38);
 `sim::send_colonists` writes them like the original.
@@ -63,7 +64,8 @@ become farmers of a world that has some, and the other way round farmers are acc
 routine in the oracle on a save of a recorded game).
 
 In the original the colonists in hand are idle in the game state; the remake keeps them only in the screen (a copy of the game without their work is
-shown) and gives one order when they are put down, so leaving the screen needs no clean-up.
+shown) and gives one order when they are put down, so leaving the screen needs no clean-up. The order names a place in the list, and a sale may mix the
+list meanwhile (building 15): the screen then looks for the same number of like colonists again (`save::last_colonists_like`, #1473).
 
 ## The command
 

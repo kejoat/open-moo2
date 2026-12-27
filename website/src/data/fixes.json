@@ -7888,6 +7888,162 @@
 			]
 		},
 		{
+			"id": "fix.ui.trip_report",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Report about colonists who left",
+				"de": "Bericht über abgereiste Kolonisten"
+			},
+			"sees": {
+				"en": "You send several colonists to another star, and some of them may not go. The report about those who left says 0 turns and does not tell of a blockade.",
+				"de": "Du schickst mehrere Kolonisten zu einem anderen Stern, und einige dürfen nicht mit. Der Bericht über die abgereisten nennt 0 Spielzüge und verschweigt eine Blockade."
+			},
+			"when": {
+				"en": "When the freighters do not suffice for all, 25 colonists are under way already or the last colonist would leave.",
+				"de": "Wenn die Frachter nicht für alle reichen, schon 25 Kolonisten unterwegs sind oder der letzte Kolonist gehen würde."
+			},
+			"right": {
+				"en": "The turns and the blockade of those who left. When all may go, the original tells both.",
+				"de": "Die Spielzüge und die Blockade für die, die abgereist sind. Dürfen alle mit, nennt das Original beides."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The report uses the journey of the last one who left. The journey itself was always right.",
+				"de": "Der Bericht nimmt die Reise des Letzten, der abgereist ist. Die Reise selbst war immer richtig."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R146"
+			},
+			"issue": 1476,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1476
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1476,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.ui.unexplored_star_name",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Name of an unexplored star",
+				"de": "Name eines unerforschten Sterns"
+			},
+			"sees": {
+				"en": "The planets list tells the name of a star that you have not explored.",
+				"de": "Die Planetenliste verrät den Namen eines Sterns, den du nicht erforscht hast."
+			},
+			"when": {
+				"en": "When the list is longer than its window and you click on such a star of the small map.",
+				"de": "Wenn die Liste länger ist als ihr Fenster und du auf der kleinen Karte einen solchen Stern anklickst."
+			},
+			"right": {
+				"en": "The name stays secret, as in the line under the same map.",
+				"de": "Der Name bleibt geheim, wie in der Zeile unter derselben Karte."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "The message only says that the star is unexplored and that none of its planets are listed.",
+				"de": "Die Meldung sagt nur, dass der Stern unerforscht ist und keiner seiner Planeten in der Liste steht."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "on"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R147"
+			},
+			"issue": 1483,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1483
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1483,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "none.specials.join_full_table",
+			"state": "kept",
+			"group": "galaxy",
+			"title": {
+				"en": "Natives who join when no colony is free",
+				"de": "Eingeborene, die sich ohne freien Platz anschließen"
+			},
+			"sees": {
+				"en": "Nothing at first. The original would write the new colony behind the end of its table, over other data.",
+				"de": "Zuerst nichts. Das Original würde die neue Kolonie hinter das Ende seiner Tabelle schreiben, über andere Daten."
+			},
+			"when": {
+				"en": "When all empires together have 250 colonies and outposts and a ship finds natives who want to join.",
+				"de": "Wenn alle Reiche zusammen 250 Kolonien und Außenposten haben und ein Schiff Eingeborene findet, die sich anschließen wollen."
+			},
+			"right": {
+				"en": "Nobody can join without a place. The find must not be lost for that.",
+				"de": "Ohne Platz kann sich niemand anschließen. Der Fund darf dafür nicht verloren gehen."
+			},
+			"basis": "judgement",
+			"reason": {
+				"en": "OpenMOO2 copies this in no mode, like crashes and endless loops of the original. The natives wait: a ship at their star finds them as soon as a place is free. Until 2026-12-27 they were told as joined and were lost.",
+				"de": "OpenMOO2 macht das in keinem Modus nach, wie Abstürze und Endlosschleifen des Originals. Die Eingeborenen warten: Ein Schiff an ihrem Stern findet sie, sobald ein Platz frei ist. Bis zum 27.12.2026 wurden sie als angeschlossen gemeldet und waren verloren."
+			},
+			"play": "only_then",
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R148"
+			},
+			"issue": 1474,
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1474
+				}
+			]
+		},
+		{
 			"id": "fix.ui.settlers_lost",
 			"state": "switch",
 			"group": "screens",

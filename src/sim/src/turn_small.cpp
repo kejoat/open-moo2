@@ -10,6 +10,7 @@
 
 #include "log_support.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/movement.hpp"
@@ -287,8 +288,22 @@ void star_discoveries(TurnState& ts, const TurnSmallRules& r, const StarPresence
             ts.stars.w8(s, kStSpecial, lay.find_mark(r.discovery_marker[2], e));
             if (!effects.join) {
                 ts.notes.emplace_back("star " + std::to_string(s) + ": the joining colony of the special is off");
-            } else if (!effects.join(s, e)) {
-                ts.notes.emplace_back("star " + std::to_string(s) + ": no planet of the joining colony");
+                continue;
+            }
+            switch (effects.join(s, e)) {
+                case NativesJoin::yes:
+                    break;
+                case NativesJoin::no_planet:
+                    ts.notes.emplace_back("star " + std::to_string(s) + ": no planet of the joining colony");
+                    break;
+                case NativesJoin::settled:  // while they waited: the find is over, and nobody is told that they join
+                    ts.stars.w8(s, kStSpecial, 0);
+                    break;
+                case NativesJoin::no_slot:  // the find is not used up: it waits for a free slot (#1474)
+                    OPENMOO2_LOG_INFO("sim", "turn {}: star {}: no free colony slot, the find of empire {} waits",
+                                      turn_text(ts.stardate), s, e);
+                    ts.stars.w8(s, kStSpecial, kSpecialJoinKind);
+                    break;
             }
         } else if (special == 8) {
             ts.stars.w8(s, kStSpecial, lay.find_mark(r.discovery_marker[3], e));

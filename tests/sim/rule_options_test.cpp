@@ -91,7 +91,9 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.ui.spy_points",
                                                      "fix.ui.star_and_planet_icons",
                                                      "fix.ui.system_question_side",
+                                                     "fix.ui.trip_report",
                                                      "fix.ui.troop_numbers",
+                                                     "fix.ui.unexplored_star_name",
                                                      "fix.ui.unseen_guard"};
     // Remake "Recommended" = every fix; those that change the results of play are not
     // Classic "Recommended" (they change the results of every game) but are in "All".
@@ -244,7 +246,9 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
                                                      "fix.ui.spy_points",
                                                      "fix.ui.star_and_planet_icons",
                                                      "fix.ui.system_question_side",
+                                                     "fix.ui.trip_report",
                                                      "fix.ui.troop_numbers",
+                                                     "fix.ui.unexplored_star_name",
                                                      "fix.ui.unseen_guard"};
     // ... and the one rule change the owner wants on (open-decisions 0.1 item 3), and a line in a window (#776).
     std::vector<std::string> remake_recommended = implemented_fixes;
