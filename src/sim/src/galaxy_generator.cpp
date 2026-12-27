@@ -2012,10 +2012,66 @@ private:
                 continue;
             }
             const bool kept = settle_near_star(home) || bring_star(home);
-            if (kept && cfg_.options.rich_neighbour_planet) {
+            if (kept && cfg_.options.rich_neighbour_planet && cfg_.rich_neighbour_any) {
                 strengthen_neighbour(home, R.home_near_planet_parsecs);
             }
             OPENMOO2_LOG_DEBUG("sim", "galaxy: home star {} had no planet nearby to settle, repaired: {}", home, kept);
+        }
+        // Only now: a star brought next to a later home may be the neighbour of an earlier one.
+        for (const int home : home_list_) {
+            if (rich_and_open()) {
+                strengthen_open_neighbour(home);
+            }
+        }
+    }
+
+    // Both switches are on: the improved planet near a home has to be one that can be settled at once.
+    bool rich_and_open() const {
+        return cfg_.options.rich_neighbour_planet && cfg_.options.fix_neighbour_promise && !cfg_.rich_neighbour_any;
+    }
+
+    // Star b is an open neighbour of the home (see open_neighbours) and its first planet is at least large and rich.
+    bool strong_neighbour(int home, int b) const {
+        if (b == home || parsecs(home, b) > R.home_near_planet_parsecs || !has_planet(b) || guarded(b) ||
+            is_home_star(b) || blocked(home, b)) {
+            return false;
+        }
+        const int p = first_planet(b);
+        return p > -1 && pget(p, P_SIZE) >= 3 && pget(p, P_MINERALS) >= 3;
+    }
+
+    // Some home would lose its last strong neighbour with this star.
+    bool last_strong_neighbour(int s) const {
+        return std::ranges::any_of(home_list_, [&](int home) {
+            if (!strong_neighbour(home, s)) {
+                return false;
+            }
+            for (int b = 0; b < star_total_; ++b) {
+                if (b != s && strong_neighbour(home, b)) {
+                    return false;
+                }
+            }
+            return true;
+        });
+    }
+
+    // Unless an open neighbour of the home is strong already, the nearest one becomes it (no random draws).
+    void strengthen_open_neighbour(int home) {
+        int best = -1;
+        for (int b = 0; b < star_total_; ++b) {
+            if (strong_neighbour(home, b)) {
+                return;
+            }
+            if (b == home || is_home_star(b) || guarded(b) || !has_planet(b) || blocked(home, b) ||
+                parsecs(home, b) > R.home_near_planet_parsecs) {
+                continue;
+            }
+            if (best < 0 || dist2(home, b) < dist2(home, best)) {
+                best = b;
+            }
+        }
+        if (best >= 0) {
+            improve_first_planet(best);
         }
     }
 
@@ -2164,24 +2220,36 @@ private:
                 best_d = d;
             }
         }
-        if (best < 0) {
-            return;
+        if (best >= 0) {
+            improve_first_planet(best);
         }
+    }
+
+    // The first body of the star that is a planet, -1 none.
+    int first_planet(int s) const {
         for (int o = 0; o < 5; ++o) {
-            const int p = orbit(best, o);
-            if (p > -1 && pget(p, P_KIND) == KIND_PLANET) {
-                if (pget(p, P_SIZE) < 3) {
-                    pset(p, P_SIZE, 3);
-                    pset(p, P_FARMS, R.farms.at(3));
-                }
-                if (pget(p, P_MINERALS) < 3) {
-                    pset(p, P_MINERALS, 3);
-                }
-                pset(p, P_GRAVITY, R.gravity.at(uz(pget(p, P_MINERALS))).at(uz(pget(p, P_SIZE))));
-                OPENMOO2_LOG_TRACE("sim", "galaxy: the neighbour planet {} at star {} is improved", p, best);
-                return;
+            if (orbit(s, o) > -1 && pget(orbit(s, o), P_KIND) == KIND_PLANET) {
+                return orbit(s, o);
             }
         }
+        return -1;
+    }
+
+    // Makes the first planet of the star at least large and rich in minerals.
+    void improve_first_planet(int s) {
+        const int p = first_planet(s);
+        if (p < 0) {
+            return;
+        }
+        if (pget(p, P_SIZE) < 3) {
+            pset(p, P_SIZE, 3);
+            pset(p, P_FARMS, R.farms.at(3));
+        }
+        if (pget(p, P_MINERALS) < 3) {
+            pset(p, P_MINERALS, 3);
+        }
+        pset(p, P_GRAVITY, R.gravity.at(uz(pget(p, P_MINERALS))).at(uz(pget(p, P_SIZE))));
+        OPENMOO2_LOG_TRACE("sim", "galaxy: the neighbour planet {} at star {} is improved", p, s);
     }
 
     // A star with food within reach of every home that needs food.
@@ -2997,6 +3065,9 @@ private:
                 }
                 if (ok && cfg_.options.fix_neighbour_promise && last_neighbour(s)) {
                     ok = false;  // the only planet near a home that can be settled stays open
+                }
+                if (ok && rich_and_open() && last_strong_neighbour(s)) {
+                    ok = false;  // and so does the strong one
                 }
                 if (ok) {
                     chosen = s;

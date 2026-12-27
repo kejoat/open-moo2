@@ -184,6 +184,9 @@ struct GalaxySettings {
     // ((leader, empire); sim::start_leader_offers). They are not free for the stranded leaders. Empty = no such draws.
     std::function<std::vector<std::pair<std::int32_t, std::int32_t>>(Rng&)> leader_offers{};
     bool secret_players = false;  // a random number of empires (#705): the usual log does not name it (#1263)
+    // With rich_neighbour_planet and fix_neighbour_promise together: the improved planet may be out of reach, as in all
+    // games until 2026-12-27 (#1485). A campaign's map with a fixed seed asks for it, so it stays the map it was.
+    bool rich_neighbour_any = false;
 };
 
 // One star of a new galaxy.
