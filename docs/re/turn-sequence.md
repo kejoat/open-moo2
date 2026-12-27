@@ -583,6 +583,9 @@ turn equal in the C++ loop):
 | `spies` | many spies with random orders (step 21) | 273 |
 | `falls` | empires without a colony, servants of another empire, stars marked for a hand-over (steps 23, 25) | 182 |
 | `bases` | building 11 in colonies of computer empires (step 15) | 182 |
+| `picks` | another race for every empire: government, amounts and all abilities, also both ways of research, all-seeing, cloaked and fast ships, veteran crews (2026-12-27, #1827) | 63 whole turns |
+| `council` with `--council` | a meeting is due; the human votes and answers a ruling by chance (step 46, #1827) | 63 whole turns, 27 meetings, 4 rulings |
+| `late` | the date is turn 344 to 355, four turns in a row, so the lists of the history (351 entries) run full (#1827) | 84 whole turns |
 
 Control: with the steps 4 and 7 switched off the `roles` set fails in exactly these steps (81 and 91 of its 91 turns).
 

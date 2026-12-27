@@ -417,6 +417,16 @@
    }
   },
   {
+   "id": "tactical-setup-systems",
+   "why": "160 whole battles in which every beam, arc, modifier, ship system and officers of every level fight, also against monsters (#1827)",
+   "tests": [
+    "tactical set-up and end*"
+   ],
+   "env": {
+    "OPENMOO2_TACTICAL_SETUP_CASES": "refs:tactical-setup-1827"
+   }
+  },
+  {
    "id": "tactical-battles",
    "why": "",
    "tests": [
@@ -688,6 +698,36 @@
    }
   },
   {
+   "id": "turn-steps-picks",
+   "why": "63 whole turns of empires with other races: every government, amount and ability of the race sheet (--change picks, #1827)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/picks-1827"
+   }
+  },
+  {
+   "id": "turn-steps-council",
+   "why": "63 turns with a council in which the human votes for somebody and accepts or refuses the ruling (--change council --council, #1827)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/council-1827"
+   }
+  },
+  {
+   "id": "turn-steps-late",
+   "why": "84 turns between turn 344 and 359, where the lists of the history are full (--change late, #1827)",
+   "tests": [
+    "turn loop: every step of a turn*"
+   ],
+   "env": {
+    "OPENMOO2_TURN_STEPS": "refs:turn-steps/late-1827"
+   }
+  },
+  {
    "id": "turn-steps-falls",
    "why": "whole turns in which empires fall, serve another one or hand stars over (--change falls)",
    "tests": [
@@ -797,6 +837,111 @@
    "env": {
     "OPENMOO2_TURN_STEPS": "refs:turn-steps/refits-999"
    }
+  },
+  {
+   "id": "recorded-game-player-rest-A1",
+   "why": "a recorded game of 15 turns with a human who gives orders: every byte after the orders and after the turn (#1827)",
+   "tests": [],
+   "recorded": {
+    "tool": "human_cmp.py",
+    "series": "refs:recorded-games/player-rest-A1",
+    "args": [
+     "--jobs",
+     "4"
+    ]
+   }
+  },
+  {
+   "id": "recorded-game-facts-12-A",
+   "why": "30 turns with orders of every kind and talks; the five differences are clicks the original lost (#1827)",
+   "tests": [],
+   "recorded": {
+    "tool": "human_cmp.py",
+    "series": "refs:recorded-games/facts-12-A",
+    "args": [
+     "--known",
+     "0:orders,6:orders,9:orders,21:orders,28:orders",
+     "--jobs",
+     "4"
+    ]
+   },
+   "slow": true,
+   "timeout": 3600
+  },
+  {
+   "id": "recorded-game-facts-12-B",
+   "why": "30 more turns of another game (#1827)",
+   "tests": [],
+   "recorded": {
+    "tool": "human_cmp.py",
+    "series": "refs:recorded-games/facts-12-B",
+    "args": [
+     "--jobs",
+     "4"
+    ]
+   },
+   "slow": true,
+   "timeout": 3600
+  },
+  {
+   "id": "recorded-game-facts-12-C",
+   "why": "20 turns at war with battles on the battlefield (#1827)",
+   "tests": [],
+   "recorded": {
+    "tool": "human_cmp.py",
+    "series": "refs:recorded-games/facts-12-C",
+    "args": [
+     "--jobs",
+     "4"
+    ]
+   },
+   "slow": true,
+   "timeout": 3600
+  },
+  {
+   "id": "recorded-game-facts-12-H20",
+   "why": "a battle played by hand to its end, and the turn after it (#1827)",
+   "tests": [],
+   "recorded": {
+    "tool": "human_cmp.py",
+    "series": "refs:recorded-games/facts-12-H20",
+    "args": [
+     "--jobs",
+     "4"
+    ]
+   }
+  },
+  {
+   "id": "recorded-game-facts-12-H24",
+   "why": "a longer battle played by hand, and the turn after it (#1827)",
+   "tests": [],
+   "recorded": {
+    "tool": "human_cmp.py",
+    "series": "refs:recorded-games/facts-12-H24",
+    "args": [
+     "--jobs",
+     "4"
+    ]
+   },
+   "slow": true,
+   "timeout": 3600
+  },
+  {
+   "id": "recorded-game-player-rest-A2b",
+   "why": "15 turns with the auto build switched on (#1827)",
+   "tests": [],
+   "recorded": {
+    "tool": "human_cmp.py",
+    "series": "refs:recorded-games/player-rest-A2b",
+    "args": [
+     "--known",
+     "11:turn",
+     "--jobs",
+     "4"
+    ]
+   },
+   "slow": true,
+   "timeout": 3600
   },
   {
    "id": "orders",
@@ -1835,8 +1980,8 @@
    "env": {
     "MOO2_LBX_DIR": "game",
     "OPENMOO2_OPTIONS_CASES": "refs:ui-tactical/options-cases.txt"
-    }
-   },
+   }
+  },
   {
    "id": "ui-tactical-options-de",
    "why": "held buttons of the battle panel with the German data (#252)",
@@ -1848,7 +1993,7 @@
     "OPENMOO2_OPTIONS_CASES": "refs:ui-tactical/options-cases-de.txt"
    }
   },
-   {
+  {
    "id": "ui-tactical-de",
    "why": "the same with the German data (#272)",
    "tests": [
