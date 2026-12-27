@@ -214,6 +214,7 @@ struct Window::Impl {
     bool key_repeat = false;
     TextKeys text;
     bool pointer_visible = true;
+    bool ctrl = false;              // Ctrl is down, as far as the events have been read
     bool minimised_unseen = false;  // a test run says that the window is minimised
     std::int32_t wheel_rest = 0;    // 120ths of a row that make no whole row yet
     bool vsync = true;
@@ -505,6 +506,7 @@ std::vector<Event> Window::poll_events() {
                 events.push_back({.type = EventType::quit, .by_system = e.type == SDL_EVENT_QUIT});
                 break;
             case SDL_EVENT_KEY_DOWN: {
+                impl_->ctrl = (e.key.mod & SDL_KMOD_CTRL) != 0;
                 std::uint8_t mods = 0;
                 mods |= (e.key.mod & SDL_KMOD_SHIFT) != 0 ? kModShift : 0;
                 mods |= (e.key.mod & SDL_KMOD_CTRL) != 0 ? kModCtrl : 0;
@@ -529,6 +531,7 @@ std::vector<Event> Window::poll_events() {
                 break;
             }
             case SDL_EVENT_KEY_UP:
+                impl_->ctrl = (e.key.mod & SDL_KMOD_CTRL) != 0;
                 impl_->text.mute = false;
                 break;
             case SDL_EVENT_TEXT_INPUT:
@@ -565,6 +568,7 @@ std::vector<Event> Window::poll_events() {
                     out.pos = {static_cast<std::int32_t>(e.button.x), static_cast<std::int32_t>(e.button.y)};
                     out.button = e.button.button;
                     out.clicks = e.button.clicks;
+                    out.modifiers = out.type == EventType::mouse_down && impl_->ctrl ? kModCtrl : std::uint8_t{0};
                 }
                 events.push_back(out);
                 break;
@@ -592,6 +596,7 @@ std::vector<Event> Window::poll_events() {
             }
             case SDL_EVENT_WINDOW_MOUSE_LEAVE:
             case SDL_EVENT_WINDOW_FOCUS_LOST:
+                impl_->ctrl = impl_->ctrl && e.type != SDL_EVENT_WINDOW_FOCUS_LOST;
                 events.push_back({.type = EventType::mouse_leave});
                 break;
             case SDL_EVENT_RENDER_DEVICE_RESET:
@@ -623,10 +628,6 @@ std::vector<Event> Window::poll_events() {
 
 bool Window::shift_held() const noexcept {
     return SDL_GetKeyboardFocus() == impl_->window.get() && (SDL_GetModState() & SDL_KMOD_SHIFT) != 0;
-}
-
-bool Window::ctrl_held() const noexcept {
-    return SDL_GetKeyboardFocus() == impl_->window.get() && (SDL_GetModState() & SDL_KMOD_CTRL) != 0;
 }
 
 // The next poll_events() reports it, as after a drag.

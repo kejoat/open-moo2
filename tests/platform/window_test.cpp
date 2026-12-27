@@ -402,3 +402,38 @@ TEST_CASE("the wheel: a notch is a row at once, the small steps of a touch pad a
     CHECK(scroll({0.5F, 0.0F, 0.5F}) == Rows{{0, 60}, {1, 60}});
     CHECK(scroll({-0.5F, 0.0F, -0.5F}) == Rows{{0, -60}, {-1, -60}});
 }
+
+// Read late, the queue holds the click and what came after it: the press counts, not the state of now (#1601).
+TEST_CASE("the mouse: a press knows whether Ctrl was down at that moment", "[platform][access]") {
+    platform::Platform platform({.app_name = "openmoo2-test", .headless = true});
+    platform::Window window({.title = "test", .size = {640, 480}, .vsync = false});
+    (void)window.poll_events();
+    const auto ctrl = [](bool down) {
+        SDL_Event e{};
+        e.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+        e.key.key = SDLK_LCTRL;
+        e.key.mod = down ? SDL_KMOD_LCTRL : SDL_KMOD_NONE;
+        e.key.down = down;
+        REQUIRE(SDL_PushEvent(&e));
+    };
+    const auto presses = [&window] {
+        std::vector<bool> out;
+        for (const platform::Event& e : window.poll_events()) {
+            if (e.type == platform::EventType::mouse_down) {
+                out.push_back((e.modifiers & platform::kModCtrl) != 0);
+            }
+        }
+        return out;
+    };
+    ctrl(true);
+    window.click_unseen({100, 50});
+    ctrl(false);
+    window.click_unseen({100, 50});
+    ctrl(true);
+    CHECK(presses() == std::vector{true, false});
+    window.click_unseen({100, 50});  // still held from the look before
+    CHECK(presses() == std::vector{true});
+    ctrl(false);
+    window.click_unseen({100, 50});
+    CHECK(presses() == std::vector{false});
+}

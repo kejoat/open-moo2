@@ -20,7 +20,9 @@
 #include "openmoo2/core/comfort_features.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/tactical_moves.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/tactical_screen.hpp"
 
 using namespace openmoo2;
@@ -472,4 +474,45 @@ TEST_CASE("battle save: Escape opens the game menu in a battle of the Remake onl
         CHECK(ui::comfort_action(screen, f, ComfortFeatures{}) == ui::ComfortAction::quick_load);
         CHECK_FALSE(ui::comfort_action(screen, f, ComfortFeatures::none()));
     }
+}
+
+// Every place of the panel is tried: the click that closes a waiting box must reach none of its buttons (#1600).
+TEST_CASE("battle: the click that closes a waiting result box presses nothing of the panel", "[ui][tactical][access]") {
+    ui::set_access_look({.large_boxes = true, .messages_stay = true});
+    int boxes = 0;
+    for (unsigned number = 0; number < 400 && boxes < 3; ++number) {
+        INFO("battle " << number);
+        ui::ScreenStack stack;
+        stack.push(open_screen(battle(number), 640));
+        auto& screen = dynamic_cast<ui::TacticalScreen&>(*stack.top());
+        Random random(number + 9000);
+        for (int k = 0; k < 150; ++k) {
+            to_box(screen);
+            if (screen.box_waiting() || screen.ended() || !screen.waiting()) {
+                break;
+            }
+            screen.order(k > 60 || pick(random, 4) == 0 ? Order{Order::Kind::auto_play}
+                                                        : any_order(screen.run()->state, random));
+        }
+        if (!screen.box_waiting()) {
+            continue;
+        }
+        ++boxes;
+        const auto held = screen.held_buttons();
+        REQUIRE(held.size() == 1);
+        CHECK(held.front().field == ui::held_everywhere().field);
+        const bool automatic = screen.auto_on();
+        const std::string before = sim::format_tactical_state(screen.run()->state);
+        ui::InputEvent click;
+        click.pos = {300, 373};  // AUTO
+        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            click.type = type;
+            stack.handle(click);
+        }
+        CHECK_FALSE(screen.box_waiting());
+        CHECK(screen.auto_on() == automatic);
+        CHECK(sim::format_tactical_state(screen.run()->state) == before);
+    }
+    CHECK(boxes > 0);
+    ui::set_access_look({});
 }

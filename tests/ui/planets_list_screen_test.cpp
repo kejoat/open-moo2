@@ -10,6 +10,8 @@
 #include <vector>
 
 #include "held_walk.hpp"
+#include "openmoo2/ui/access.hpp"
+#include "openmoo2/ui/screen_stack.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -857,4 +859,42 @@ TEST_CASE("planets list: with the repair the chosen kind of ship stays after an 
     after_order(1);
     CHECK(s.ship_button == 1);  // both dark: the original's way, the choice stays
     CHECK(s.outpost_button == 0);
+}
+
+// Enlarged, the warning covers the list (#1603); small, the click goes on to it as in the original (above).
+TEST_CASE("planets list: with larger boxes the click that closes a warning does nothing else",
+          "[ui][planets][access]") {
+    sim::PlanetsListView view = crowd(12);  // stars 0..5 have planets
+    view.map_scale = 15;
+    for (std::uint16_t i = 0; i < 8; ++i) {
+        sim::PlanetsMapStar star;
+        star.x = static_cast<std::uint16_t>(100 + i * 700);
+        star.y = static_cast<std::uint16_t>(100 + i * 300);
+        view.stars.push_back(star);
+    }
+    ui::set_access_look({.large_boxes = true});
+    ui::ScreenStack stack;
+    auto art = std::make_shared<ui::PlanetsListArt>();
+    art->warning_box = std::make_shared<ui::WarningBoxArt>();
+    art->fonts = std::make_shared<render::FontSet>();
+    stack.push(std::make_unique<ui::PlanetsListScreen>(view, art));
+    const auto& screen = dynamic_cast<const ui::PlanetsListScreen&>(*stack.top());
+    const auto click = [&](render::Point at) {
+        ui::InputEvent e;
+        e.button = ui::MouseButton::left;
+        e.pos = at;
+        for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+            e.type = type;
+            stack.handle(e);
+        }
+    };
+    click(ui::map_star_at(view, 7));
+    REQUIRE(screen.state().warning_open);  // the click that opens it does not close it
+    const auto sort = screen.state().sort;
+    const std::int32_t star = screen.state().scanned_star;
+    click(ui::map_star_at(view, 6));
+    CHECK_FALSE(screen.state().warning_open);
+    CHECK(screen.state().scanned_star == star);
+    CHECK(screen.state().sort == sort);
+    ui::set_access_look({});
 }

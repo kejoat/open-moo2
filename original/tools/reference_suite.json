@@ -278,7 +278,7 @@
   },
   {
    "id": "calm-pictures",
-   "why": "with the switch for calm pictures nothing blinks or pulses on any screen of a game (#1596, #1597)",
+   "why": "with the switch for calm pictures nothing blinks or pulses on the screens of its table (#1596, #1597)",
    "tests": [
     "calm pictures: *"
    ],

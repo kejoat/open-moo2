@@ -1094,7 +1094,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## Only in the Remake.
 #access_large_boxes = false
 
-## A message such as "Game saved" stays until you press a key or click.
+## Messages stay until you press a key or click. A battle on AUTO waits for it, too, after a boarding.
 ## Values: true or false. Default: false. Example: access_messages_stay = true
 ## Only in the Remake.
 #access_messages_stay = false

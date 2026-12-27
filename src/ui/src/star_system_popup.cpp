@@ -1408,9 +1408,13 @@ void draw_star_system_popup(Surface& surface, const StarSystemPopupArt& art, ren
             if (hot && icon.tip) {
                 draw_tip(surface, art, *icon.tip, origin, clip);
             }
-            const render::Sprite& sprite =
-                hot && !icon.frames.empty() ? *icon.frames[hover.icon_frame % icon.frames.size()] : *icon.sprite;
-            surface.draw(sprite, {origin.x + icon.corner.x, origin.y + icon.corner.y});
+            const bool plays = hot && !icon.frames.empty() && !access_look().calm;
+            const render::Sprite& sprite = plays ? *icon.frames[hover.icon_frame % icon.frames.size()] : *icon.sprite;
+            const render::Point at{origin.x + icon.corner.x, origin.y + icon.corner.y};
+            surface.draw(sprite, at);
+            if (hot) {
+                draw_held_mark(surface, {at.x, at.y, sprite.size.w, sprite.size.h});
+            }
             draw_picture_sign(surface, {origin.x + icon.corner.x + 1, origin.y + icon.corner.y + 1}, icon.colour);
         }
         for (const PopupIcon& icon : art.gates) {

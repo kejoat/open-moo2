@@ -1360,7 +1360,8 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
     if (state_.warning_open) {
         // The warning box is modal: any key closes it and nothing else happens; a mouse click closes it and then
         // acts on the list as any click does, except that it opens no new box (the capture after a click on a map
-        // star of a system without listed planets with the box open shows that star scanned and no box, #231).
+        // star of a system without listed planets with the box open shows that star scanned and no box, #231). With
+        // "Larger boxes" nobody sees what lies under the box: there the click only closes it.
         if (event.type == InputEvent::Type::key_down || event.type == InputEvent::Type::mouse_down) {
             state_.warning_open = false;
             state_.warning.clear();
@@ -1368,7 +1369,7 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
             state_.warning_step = 1;
             closed_box = true;
         }
-        if (event.type != InputEvent::Type::mouse_down) {
+        if (event.type != InputEvent::Type::mouse_down || access_look().large_boxes) {
             OPENMOO2_LOG_DEBUG("ui", "planets list: warning box closed");
             return Transition::stay();
         }
