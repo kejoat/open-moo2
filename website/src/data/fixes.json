@@ -13581,16 +13581,16 @@
 			"state": "switch",
 			"group": "events",
 			"title": {
-				"en": "Breaking an alliance costs reputation",
-				"de": "Ein Bündnisbruch kostet Ansehen"
+				"en": "Breaking agreements costs reputation",
+				"de": "Vertragsbruch kostet Ansehen"
 			},
 			"sees": {
-				"en": "You break an alliance, and in the long run the empire you left likes you better than before.",
-				"de": "Du brichst ein Bündnis, und auf lange Sicht mag dich das verlassene Reich lieber als vorher."
+				"en": "You break an alliance, and in the long run the empire you left likes you better than before. End a trade treaty, and nobody minds; if a computer player ends it, it holds that against you.",
+				"de": "Du brichst ein Bündnis, und auf lange Sicht mag dich das verlassene Reich lieber als vorher. Beendest du einen Handelsvertrag, stört es niemanden; beendet ihn ein Computergegner, trägt er es dir nach."
 			},
 			"when": {
-				"en": "Whenever an alliance ends because somebody breaks it or declares war. For computer players also when they break a non-aggression pact or a peace.",
-				"de": "Immer wenn ein Bündnis endet, weil es jemand bricht oder den Krieg erklärt. Bei Computergegnern auch, wenn sie einen Nichtangriffspakt oder einen Frieden brechen."
+				"en": "Whenever an alliance ends because somebody breaks it or declares war. The same mix-up counts for non-aggression pacts, peace, trade, research and tributes, and for what all other empires think of it.",
+				"de": "Immer wenn ein Bündnis endet, weil es jemand bricht oder den Krieg erklärt. Dieselbe Verwechslung gibt es bei Nichtangriffspakt, Frieden, Handel, Forschung und Tribut und bei dem, was alle anderen Reiche davon halten."
 			},
 			"right": {
 				"en": "The game works out a penalty, but takes a negative number away, so it becomes a reward. It asks only for the lowest value, never for the highest. And it notes it for the one who breaks the treaty, not for the one who was left.",
@@ -13598,8 +13598,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "The empire that was left thinks less of whoever really broke the treaty: 40 points for an alliance or a peace, 20 for a pact, for the rest of the game. If a person broke an alliance, its mood falls by as much, too. Nobody is punished for being left.",
-				"de": "Das verlassene Reich hält weniger von dem, der den Vertrag wirklich gebrochen hat: 40 Punkte bei Bündnis oder Frieden, 20 beim Pakt, bis zum Ende des Spiels. Hat ein Mensch ein Bündnis gebrochen, sinkt auch die Stimmung um so viel. Niemand wird dafür bestraft, dass er verlassen wurde."
+				"en": "The empire that was left thinks less of whoever really broke the treaty: 40 points for an alliance or a peace, 20 for a pact, for the rest of the game. If a person broke an alliance, its mood falls by as much, too. For trade and research it is 5 points with all who hear of it, for a tribute 10 with the partner. Nobody is punished for being left.",
+				"de": "Das verlassene Reich hält weniger von dem, der den Vertrag wirklich gebrochen hat: 40 Punkte bei Bündnis oder Frieden, 20 beim Pakt, bis zum Ende des Spiels. Hat ein Mensch ein Bündnis gebrochen, sinkt auch die Stimmung um so viel. Bei Handel und Forschung sind es 5 Punkte bei allen, die davon hören, bei einem Tribut 10 beim Partner. Niemand wird dafür bestraft, dass er verlassen wurde."
 			},
 			"play": "only_then",
 			"default": {
@@ -13642,6 +13642,15 @@
 					"note": {
 						"en": "The same line stands for alliances, pacts and peace, so all three are repaired.",
 						"de": "Dieselbe Zeile steht für Bündnisse, Pakte und Frieden, also sind alle drei behoben."
+					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1759,
+					"note": {
+						"en": "Also for trade, research and tributes and for what the other empires think: whoever really ends an agreement is trusted less. The name changed with it.",
+						"de": "Auch für Handel, Forschung und Tribut und für das, was die anderen Reiche denken: Wer eine Abmachung wirklich beendet, dem traut man weniger. Der Name änderte sich damit."
 					}
 				}
 			]
