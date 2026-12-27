@@ -9,7 +9,8 @@ namespace openmoo2 {
 
 std::string format_game_text(std::string_view format, std::span<const FormatArg> args) {
     std::string out;
-    std::size_t next = 0;
+    std::size_t text = 0;    // from here on the texts of `args` are still to be used
+    std::size_t number = 0;  // and from here on the numbers
     for (std::size_t i = 0; i < format.size(); ++i) {
         const char c = format[i];
         if (c != '%') {
@@ -34,31 +35,31 @@ std::string format_game_text(std::string_view format, std::span<const FormatArg>
             ++j;
         }
         if (j >= format.size()) {
-            out.append(format.substr(i));
-            break;
+            break;  // a sign at the very end prints nothing, as in the original (the Italian colonies list, #1613)
         }
         const char conv = format[j];
         if (conv == '%') {
             out.push_back('%');
-        } else if (conv == 's' || conv == 'd') {
-            const FormatArg* arg = next < args.size() ? &args[next] : nullptr;
-            ++next;
-            if (conv == 's') {
-                if (arg != nullptr) {
-                    if (const auto* s = std::get_if<std::string_view>(arg)) {
-                        out.append(*s);
-                    }
+        } else if (conv == 's') {
+            while (text < args.size() && !std::holds_alternative<std::string_view>(args[text])) {
+                ++text;
+            }
+            if (text < args.size()) {
+                out.append(std::get<std::string_view>(args[text++]));
+            }
+        } else if (conv == 'd') {
+            while (number < args.size() && !std::holds_alternative<std::int32_t>(args[number])) {
+                ++number;
+            }
+            if (number < args.size()) {
+                char buffer[16];
+                const int len = std::snprintf(buffer, sizeof buffer, plus ? "%+d" : "%d",
+                                              static_cast<int>(std::get<std::int32_t>(args[number++])));
+                std::string digits(buffer, static_cast<std::size_t>(len > 0 ? len : 0));
+                while (static_cast<int>(digits.size()) < width) {
+                    digits.insert(digits.begin() + ((plus || digits[0] == '-') ? 1 : 0), zero ? '0' : ' ');
                 }
-            } else if (arg != nullptr) {
-                if (const auto* n = std::get_if<std::int32_t>(arg)) {
-                    char buffer[16];
-                    const int len = std::snprintf(buffer, sizeof buffer, plus ? "%+d" : "%d", static_cast<int>(*n));
-                    std::string digits(buffer, static_cast<std::size_t>(len > 0 ? len : 0));
-                    while (static_cast<int>(digits.size()) < width) {
-                        digits.insert(digits.begin() + ((plus || digits[0] == '-') ? 1 : 0), zero ? '0' : ' ');
-                    }
-                    out.append(digits);
-                }
+                out.append(digits);
             }
         } else {
             out.append(format.substr(i, j - i + 1));  // unknown conversion: kept as written
@@ -66,6 +67,18 @@ std::string format_game_text(std::string_view format, std::span<const FormatArg>
         i = j;
     }
     return out;
+}
+
+std::size_t game_format_places(std::string_view format, char conversion) {
+    std::size_t places = 0;
+    for (std::size_t i = format.find('%'); i != std::string_view::npos; i = format.find('%', i + 1)) {
+        i = format.find_first_not_of("+0123456789", i + 1);
+        if (i == std::string_view::npos) {
+            break;
+        }
+        places += format[i] == conversion ? std::size_t{1} : std::size_t{0};
+    }
+    return places;
 }
 
 }  // namespace openmoo2
