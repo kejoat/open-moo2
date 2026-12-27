@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <format>
 #include <tuple>
 
 #include "openmoo2/content/rule_set.hpp"
@@ -467,4 +468,63 @@ TEST_CASE("fill a ship: it costs no more than it may, but a dear hull gets weapo
     CHECK(none.money);
     CHECK(none.weapons == 0);
     CHECK(own.spec() == before);
+}
+
+namespace {
+
+// Whether a weapon can be fired at ships: everything but bombs and special weapons without damage.
+bool fires(int weapon) {
+    const auto& row = rules().design.weapon[static_cast<std::size_t>(weapon)];
+    return weapon != 0 && row[1] != 3 && (row[1] <= 2 || row[1] == 4 || row[5] > 0);
+}
+
+// Whether a beam or missile fits the ship of a design beside its systems, with all weapons taken out.
+bool room_for_a_weapon(const DesignState& s, int slot, const DesignSpec& d) {
+    DesignState stored = s;
+    store_design(rules().design, stored, 0, slot, d);
+    DesignEditor ship(rules().design, rules().combat, stored, 0, slot);
+    for (int k = 0; k < kDesignPartSlots && ship.weapon_at(0) != 0; ++k) {
+        ship.store_weapon(0, {});
+    }
+    const auto options = ship.weapon_options(0, {.beams = true, .missiles = true, .bombs = false, .specials = false});
+    return std::ranges::any_of(options, [](const DesignWeaponOption& o) { return o.weapon > 0 && o.fits; });
+}
+
+}  // namespace
+
+TEST_CASE("design fill: every filled ship keeps a weapon against ships when one fits (#1607)", "[sim][design_fill]") {
+    int ships = 0;
+    std::vector<std::string> unarmed;
+    for (int tier = 1; tier <= 18; ++tier) {
+        for (std::uint32_t seed = 0; seed < 60; ++seed) {
+            // Technology of every age with holes in it, as the races and their picks leave it, and every theme.
+            DesignState s = empire(tier);
+            std::uint32_t x = (static_cast<std::uint32_t>(tier) * 977U) + seed + 1U;
+            const auto draw = [&x] {
+                x ^= x << 13U;
+                x ^= x >> 17U;
+                x ^= x << 5U;
+                return x;
+            };
+            for (std::size_t app = 1; app < rules().design.app_field.size(); ++app) {
+                if (draw() % 100 < seed % 4 * 20) {
+                    s.players.w8(0, kTechState + static_cast<int>(app), 0);
+                }
+            }
+            s.players.w8(0, 0x205, seed % 7);
+            s.players.w8(0, 0x206, seed / 7 % 7);
+            for (const DesignFill& f : plan(s)) {
+                ++ships;
+                const bool armed =
+                    std::ranges::any_of(f.design.weapons, [](const DesignWeaponSpec& w) { return fires(w.weapon); });
+                CHECK_FALSE(check_design(rules().design, s, 0, f.slot, f.design).has_value());
+                if (!armed && room_for_a_weapon(s, f.slot, f.design)) {
+                    unarmed.push_back(std::format("tier {} seed {}: {}", tier, seed, design_to_text(f.design)));
+                }
+            }
+        }
+    }
+    INFO(ships << " ships, " << unarmed.size() << " without a weapon against ships although one fits, the first: "
+               << (unarmed.empty() ? std::string{} : unarmed.front()));
+    CHECK(unarmed.empty());
 }

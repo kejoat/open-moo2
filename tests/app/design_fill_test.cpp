@@ -11,11 +11,13 @@
 #include <filesystem>
 #include <format>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
 #include "../save/synthetic_save.hpp"
 #include "../test_tmp.hpp"
+#include "openmoo2/app/app.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
@@ -25,6 +27,7 @@
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/design_editor.hpp"
 
 using namespace openmoo2;
 namespace fs = std::filesystem;
@@ -426,4 +429,67 @@ TEST_CASE("fill designs: the player is told what was added and why space is left
     CHECK(rows(true).english == "All weapon rows are taken: use the plus buttons");
     CHECK(rows(true).german.starts_with("Alle Waffenzeilen"));
     CHECK(rows(false).english == "Nothing more fits into this ship");  // the plus buttons are dull, too
+}
+
+TEST_CASE("fill designs: in a new game of every race every filled ship can fire at ships (#1607, needs MOO2_LBX_DIR)",
+          "[app][design_fill][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    std::vector<std::string> unarmed;
+    int ships = 0;
+    for (const std::uint8_t level : {std::uint8_t{1}, std::uint8_t{2}}) {  // average and advanced
+        for (std::uint8_t race = 0; race < 13; ++race) {
+            INFO("technology level " << int{level} << ", race " << int{race});
+            app::Options options;
+            options.headless = true;
+            options.data_dir = dir;
+            options.seed = 1607U + race;
+            app::Session s;
+            s.program_mode = s.game_mode = save::SidecarMode::modern;
+            s.rules = load_rules();
+            s.comforts = ComfortFeatures{};
+            s.language_chosen = true;
+            REQUIRE(app::open_main_menu(options, s).has_value());
+            sim::NewGameSettings settings;
+            settings.players = 2;
+            settings.galaxy_size = 0;
+            settings.tech_level = level;
+            settings.tactical_combat = true;  // without it the game keeps its own designs and nothing is filled
+            const app::NewGameChoices human{.race = race, .ruler_name = "Ada", .banner = 2};
+            REQUIRE(app::start_new_game(options, s, settings, std::span{&human, 1}).has_value());
+            change(s, [](sim::TurnState& ts) {  // all five slots free, also those the game began with
+                for (int b = 0; b < sim::kDesignScreenSlots * kRecord; ++b) {
+                    ts.players.w8(0, kDesigns + b, 0);
+                }
+            });
+            const auto r = app::fill_free_designs(s);
+            REQUIRE(r.stop == Stop::none);
+            REQUIRE(r.filled == sim::kDesignScreenSlots);
+            const auto state = save::to_turn_state(*s.save, "s.gam");
+            REQUIRE(state.has_value());
+            for (int k = 0; k < sim::kDesignScreenSlots; ++k) {
+                sim::DesignState designs;
+                designs.players = state->players;
+                designs.num_players = state->num_players;
+                designs.stardate = static_cast<int>(state->stardate);
+                const auto rules = app::play_rules(s);
+                sim::DesignEditor ship(rules->design, rules->combat, designs, 0, k);
+                bool armed = false;
+                for (int j = 0; j < sim::kDesignPartSlots; ++j) {
+                    const int w = ship.weapon_at(j);
+                    const auto& row = rules->design.weapon[static_cast<std::size_t>(w)];
+                    armed = armed || (w != 0 && row[1] != 3 && (row[1] <= 2 || row[1] == 4 || row[5] > 0));
+                }
+                ++ships;
+                if (!armed) {
+                    unarmed.push_back(std::format("level {} race {} slot {}", int{level}, int{race}, k));
+                }
+            }
+        }
+    }
+    INFO(ships << " ships, " << unarmed.size() << " without a weapon against ships, the first: "
+               << (unarmed.empty() ? std::string{} : unarmed.front()));
+    CHECK(unarmed.empty());
 }
