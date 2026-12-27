@@ -8,6 +8,7 @@
 
 #include "campaign_support.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
+#include "openmoo2/sim/economy.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::campaign;
@@ -151,6 +152,17 @@ TEST_CASE("campaign run: the lines of a save give the same run and map back", "[
     REQUIRE(parse_marks(section, 2));
     CHECK(*parse_marks(section, 2) == marks);
     CHECK_FALSE(parse_marks(section, 1));  // a group the map does not have
+    // A group can hold every ship of the largest game (#1382): the map of such a save is still read.
+    MapMarks all;
+    all.ships.assign(static_cast<std::size_t>(sim::kMostShipSlots), sim::ship_mark(1, true));
+    std::vector<std::string> full = mission_lines(state);
+    const std::vector<std::string> marked = mark_lines(all);
+    REQUIRE(marked.size() == all.ships.size());
+    full.insert(full.end(), marked.begin(), marked.end());
+    REQUIRE(parse_mission(full));
+    CHECK(*parse_mission(full) == state);
+    REQUIRE(parse_marks(full, 2));
+    CHECK(parse_marks(full, 2)->ships == all.ships);
     for (const std::string line : {"ship 2000 0 held", "ship -1 0 held", "ship 2 0 loose", "ship 2 0", "treaty 0 16 5",
                                    "treaty 0 1 0", "treaty 0 1 99999999999"}) {
         CHECK_FALSE(parse_marks(std::vector<std::string>{line}, 2));

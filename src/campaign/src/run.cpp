@@ -21,6 +21,8 @@ constexpr std::array<std::string_view, 4> kMedals{"none", "bronze", "silver", "g
 constexpr std::array<std::string_view, 3> kGoalStates{"open", "reached", "failed"};
 constexpr std::int64_t kHighest = 1'000'000'000'000;
 constexpr std::size_t kMostLines = 2000;
+// A map also has a line for every ship of its groups (mark_lines).
+constexpr std::size_t kMostMapLines = kMostLines + sim::kMostShipSlots;
 
 // The words of a line when it has exactly `count` of them, else nothing.
 std::vector<std::string_view> words_of(std::string_view line, std::size_t count) {
@@ -344,8 +346,8 @@ Expected<int, std::string> parse_guide_step(std::span<const std::string> lines, 
 
 Expected<sim::MissionState, std::string> parse_mission(std::span<const std::string> lines) {
     sim::MissionState out;
-    if (lines.size() > kMostLines) {
-        return Unexpected{std::format("the campaign's map has {} lines, at most {}", lines.size(), kMostLines)};
+    if (lines.size() > kMostMapLines) {
+        return Unexpected{std::format("the campaign's map has {} lines, at most {}", lines.size(), kMostMapLines)};
     }
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const std::string_view line = lines[i];
