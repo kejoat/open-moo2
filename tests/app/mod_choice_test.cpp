@@ -5,11 +5,14 @@
 #include "openmoo2/app/mod_choice.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../held_file.hpp"
@@ -636,7 +639,7 @@ TEST_CASE("mod choice: a folder of mods that cannot be read takes no mod away (#
     // A named folder that is not there is on a drive that is not connected.
     const fs::path away = p.root.parent_path() / (p.root.filename().string() + "-away");
     fs::rename(p.root, away);
-    CHECK(app::take_mods(p.options, p.session).find("cannot be read now") != std::string::npos);
+    CHECK(app::take_mods(p.options, p.session).find("the folder of the mods is not there") != std::string::npos);
     CHECK(p.session.mods == wished);
     fs::rename(away, p.root);
     CHECK(app::take_mods(p.options, p.session).empty());
@@ -653,4 +656,321 @@ TEST_CASE("mod choice: a mod for a newer OpenMOO2 says so and stays switched on 
         CHECK(told.find("99.0.0") != std::string::npos);
         CHECK(p.session.mods == wished);
     }
+}
+
+namespace {
+
+// What has become of a mod since the player chose it. `*_beside`: another version of it lies there, too, which he has
+// never switched on; for a folder that is its packed file.
+enum class Fate : std::uint8_t {
+    there,
+    held,
+    damaged,        // nobody can say whose it is
+    changed,        // a file of another content
+    changed_wrong,  // the same, and it cannot be used
+    beside,
+    held_beside,
+    damaged_beside,
+    gone_beside,
+    gone,
+    count
+};
+bool is(Fate fate, std::initializer_list<Fate> any) {
+    return std::ranges::find(any, fate) != any.end();
+}
+
+// One of the two mods of the walk: how it was chosen, and what lies in the folder.
+struct Subject {
+    std::string name;   // "a": the id test.a, the file a.ommod or the folder a
+    std::string place;  // the number it changes
+    bool folder = false, on = false;
+    Fate fate = Fate::there;
+    std::string wish{};  // its entry, without the minus
+    std::optional<test::HeldFile> held{};
+
+    [[nodiscard]] std::string id() const { return "test." + name; }
+    [[nodiscard]] fs::path path(const Player& p) const { return p.root / (folder ? name : name + ".ommod"); }
+    [[nodiscard]] test::ModFiles files(const std::string& value, const std::string& version) const {
+        return mod_files(id(), "\"" + place + "\": " + value, {}, version);
+    }
+    void choose(const Player& p) {
+        if (folder) {
+            write_folder(path(p), files("45", "1.0.0"));
+            wish = id() + ":folder";
+        } else {
+            test::write_mod(path(p), files("45", "1.0.0"));
+            wish = p.entry(name + ".ommod");
+        }
+    }
+    // Lets it happen.
+    void meet(const Player& p) {
+        if (is(fate, {Fate::damaged, Fate::damaged_beside})) {
+            if (folder) {
+                std::ofstream(path(p) / "mod.json", std::ios::binary | std::ios::trunc) << "{";
+            } else {
+                p.add(name + ".ommod", {{"mod.json", "{"}});
+            }
+        } else if (fate == Fate::changed) {
+            p.add(name + ".ommod", files("46", "2.0.0"));
+        } else if (fate == Fate::changed_wrong) {
+            p.add(name + ".ommod", mod_files(id(), R"("council.nothing": 1)"));
+        } else if (is(fate, {Fate::gone, Fate::gone_beside})) {
+            fs::remove_all(path(p));
+        }
+        if (is(fate, {Fate::beside, Fate::held_beside, Fate::damaged_beside, Fate::gone_beside})) {
+            p.add(name + "-2.ommod", files("46", "2.0.0"));
+        }
+        if (is(fate, {Fate::held, Fate::held_beside})) {
+            held.emplace(folder ? path(p) / "mod.json" : path(p));
+        }
+    }
+    [[nodiscard]] bool counts() const { return on && is(fate, {Fate::there, Fate::beside}); }
+    // Whether a file lies there that does not say whose it is.
+    [[nodiscard]] bool nameless() const {
+        return is(fate, {Fate::held, Fate::held_beside, Fate::damaged, Fate::damaged_beside});
+    }
+};
+
+bool has(const std::vector<std::string>& list, const std::string& entry) {
+    return std::ranges::find(list, entry) != list.end();
+}
+bool says(const std::string& text, const std::string& part) {
+    return text.find(part) != std::string::npos;
+}
+
+// The one rule (docs/design/held-files.md), looked at from outside: what the player has switched on stays so until he
+// switches it off or takes it out of the folder.
+void walk(std::array<Subject, 2>& mods, bool folder_held) {
+    Player p;
+    p.add("z.ommod", mod_files("test.z", R"("council.interval": 20)"));  // always there and on
+    const std::string z = p.entry("z.ommod");
+    for (Subject& s : mods) {
+        s.choose(p);
+    }
+    for (const Subject& s : mods) {
+        p.session.mods.push_back((s.on ? "" : "-") + s.wish);
+    }
+    p.session.mods.push_back(z);
+    for (Subject& s : mods) {
+        s.meet(p);
+    }
+    std::optional<test::HeldFolder> closed;
+    if (folder_held) {
+        closed.emplace(p.root);
+    }
+    const auto open = [&] { return std::make_shared<app::ModShelf>(app::look_at_mods(p.options, p.session)); };
+    // A deleted one is only known to be gone when no other file may be it.
+    const auto known_gone = [&](const Subject& s) {
+        return s.fate == Fate::gone && !folder_held && std::ranges::none_of(mods, [&](const Subject& other) {
+                   return other.folder == s.folder && other.nameless();
+               });
+    };
+    const auto new_game = [&](bool first) {
+        const std::string told = app::take_mods(p.options, p.session);
+        INFO((first ? "first" : "second") << " new game: " << told);
+        const auto rules = app::new_game_rules(p.session);
+        CHECK((rules->council.interval == 20) == !folder_held);
+        bool all_count = !folder_held;
+        for (const Subject& s : mods) {
+            INFO(s.id());
+            const bool counts = s.counts() && !folder_held;
+            const std::string place = s.place.substr(s.place.rfind('.') + 1);
+            CHECK((rules->economy.building_cost[std::stoul(place)] == 45) == counts);
+            CHECK(rules->economy.building_cost[std::stoul(place)] != 46);  // never a version he did not choose
+            CHECK(says(told, s.id() + " is gone") == (s.on && known_gone(s) && first));
+            if (!s.on) {
+                CHECK_FALSE(has(p.session.mods, s.wish));  // never switched on by itself
+                continue;
+            }
+            CHECK(has(p.session.mods, s.wish) == !known_gone(s));
+            all_count = all_count && (counts || (known_gone(s) && !first));
+            if (!counts && !known_gone(s)) {
+                CHECK((says(told, s.id()) || says(told, s.name + ": ")));  // by id, or the folder with its mistake
+                CHECK(says(told, "in the window Mods"));                   // how it ends
+            }
+            const bool version = is(s.fate, {Fate::changed, Fate::changed_wrong, Fate::gone_beside});
+            if (!version && s.fate != Fate::damaged_beside) {
+                CHECK_FALSE(says(told, s.id() + " has changed"));
+            }
+        }
+        CHECK(told.empty() == all_count);
+    };
+    new_game(true);
+    // A look into the window, and a click on another mod: nothing is lost and nothing is switched.
+    {
+        const auto shelf = open();
+        app::make_mods_folder(*shelf, p.session);
+        const auto row = std::ranges::find(shelf->files, "test.z", &app::ModFile::id);
+        REQUIRE(row != shelf->files.end());
+        const auto at = static_cast<std::size_t>(row - shelf->files.begin());
+        const auto actions = app::mod_actions(p.session, shelf);
+        if (!folder_held) {  // what cannot be read can only be switched off
+            (void)actions.toggle(at);
+            (void)actions.toggle(at);
+        }
+        if (at > 0) {
+            (void)actions.move(at, false);
+            (void)actions.move(at - 1, true);
+        }
+        for (const Subject& s : mods) {
+            CHECK(has(p.session.mods, s.wish) == (s.on && !known_gone(s)));
+        }
+    }
+    new_game(false);
+    // Whatever is told before every new game can be ended in the window, with the clicks the window allows.
+    for (const Subject& s : mods) {
+        const auto shelf = open();
+        const auto actions = app::mod_actions(p.session, shelf);
+        for (std::size_t i = 0; i < shelf->files.size(); ++i) {
+            const app::ModFile& f = shelf->files[i];
+            if (f.id() != s.id()) {
+                continue;
+            }
+            if (!app::mod_rows(*shelf, p.session)[i].on) {
+                if (!app::mod_rows(*shelf, p.session)[i].usable) {
+                    continue;
+                }
+                (void)actions.toggle(i);
+            }
+            CHECK_FALSE(actions.toggle(i)[i].on);
+        }
+        CHECK_FALSE(has(p.session.mods, s.wish));
+    }
+    const std::string rest = app::take_mods(p.options, p.session);
+    INFO("after switching off: " << rest);
+    CHECK(rest.empty() == !folder_held);
+    for (Subject& s : mods) {
+        CHECK_FALSE(says(rest, s.id()));
+        s.held.reset();  // before the folder is taken away
+    }
+}
+
+}  // namespace
+
+TEST_CASE("mod choice: what is switched on stays on until the player ends it, in every state of two mods (#1728)",
+          "[app][mods][files]") {
+    {
+        Player p;
+        p.add("try.ommod", mod_files("test.try", R"("council.interval": 20)"));
+        const test::HeldFile file(p.root / "try.ommod");
+        const test::HeldFolder folder(p.root);
+        if (!file.holds() || !folder.holds()) {
+            SKIP("this user may read everything");
+        }
+    }
+    const InsteadOfWaiting at_once([] { return false; });
+    const auto fates = [](bool folder) {
+        std::vector<Fate> out;
+        for (int f = 0; f < static_cast<int>(Fate::count); ++f) {
+            const auto fate = static_cast<Fate>(f);
+            if (!folder || !is(fate, {Fate::changed, Fate::changed_wrong})) {  // a folder is never another one
+                out.push_back(fate);
+            }
+        }
+        return out;
+    };
+    int walked = 0;
+    // Two files, two folders, and one of each.
+    for (const auto& [a_folder, b_folder] : {std::pair{false, false}, std::pair{true, true}, std::pair{true, false}}) {
+        for (const Fate a : fates(a_folder)) {
+            for (const Fate b : fates(b_folder)) {
+                for (int on = 0; on < 4; ++on) {
+                    std::array<Subject, 2> mods{};
+                    mods[0].name = "a";
+                    mods[0].place = "economy.building_cost.7";
+                    mods[0].folder = a_folder;
+                    mods[0].on = (on & 1) != 0;
+                    mods[0].fate = a;
+                    mods[1].name = "b";
+                    mods[1].place = "economy.building_cost.8";
+                    mods[1].folder = b_folder;
+                    mods[1].on = (on & 2) != 0;
+                    mods[1].fate = b;
+                    INFO("a: " << (a_folder ? "folder " : "file ") << static_cast<int>(a) << ", on " << mods[0].on
+                               << "; b: " << (b_folder ? "folder " : "file ") << static_cast<int>(b) << ", on "
+                               << mods[1].on);
+                    walk(mods, false);
+                    ++walked;
+                }
+            }
+        }
+        for (const Fate a : fates(a_folder)) {  // and the folder of the mods cannot be read
+            for (int on = 0; on < 4; ++on) {
+                std::array<Subject, 2> mods{};
+                mods[0].name = "a";
+                mods[0].place = "economy.building_cost.7";
+                mods[0].folder = a_folder;
+                mods[0].on = (on & 1) != 0;
+                mods[0].fate = a;
+                mods[1].name = "b";
+                mods[1].place = "economy.building_cost.8";
+                mods[1].folder = b_folder;
+                mods[1].on = (on & 2) != 0;
+                INFO("the folder is held; a: " << static_cast<int>(a) << ", on " << mods[0].on << "; b on "
+                                               << mods[1].on);
+                walk(mods, true);
+                ++walked;
+            }
+        }
+    }
+    CHECK(walked == 4 * (100 + 64 + 80 + 10 + 8 + 8));
+}
+
+TEST_CASE("mod choice: a look into the window makes no empty folder in the place of one that is away (#1728)",
+          "[app][mods][files]") {
+    Player p;
+    p.add("one.ommod", mod_files("test.one", R"("council.interval": 20)"));
+    const std::vector<std::string> wished{p.entry("one.ommod")};
+    const fs::path away = p.root.parent_path() / (p.root.filename().string() + "-off");
+    fs::rename(p.root, away);
+    // Nothing is remembered: the player is sent to this folder, so it is made.
+    app::make_mods_folder(app::look_at_mods(p.options, p.session), p.session);
+    CHECK(fs::exists(p.root));
+    fs::remove(p.root);
+    p.session.mods = wished;
+    for (int game = 0; game < 2; ++game) {
+        const std::string told = app::take_mods(p.options, p.session);
+        INFO(told);
+        CHECK(told.starts_with("The mod test.one was not found: the folder of the mods is not there."));
+        app::make_mods_folder(app::look_at_mods(p.options, p.session), p.session);
+        CHECK_FALSE(fs::exists(p.root));
+        CHECK(p.session.mods == wished);
+    }
+    fs::rename(away, p.root);
+    CHECK(app::take_mods(p.options, p.session).empty());
+}
+
+TEST_CASE("mod choice: the box says how its notice ends, and every deleted mod is named once (#1728)", "[app][mods]") {
+    Player p;
+    p.add("one.ommod", mod_files("test.one", R"("council.interval": 20)"));
+    p.session.mods = {p.entry("one.ommod")};
+    p.add("one.ommod", mod_files("test.one", R"("council.interval": 21)"));
+    CHECK(says(app::take_mods(p.options, p.session), "switch a changed mod on to use it, and off again to do without"));
+    // It needs a newer program: the reason stands there, and the row can be switched off.
+    p.add("one.ommod", mod_files("test.one", R"("council.interval": 21)", {}, "2.0.0", R"("needs_game": "99.0.0")"));
+    const std::string told = app::take_mods(p.options, p.session);
+    INFO(told);
+    CHECK(told.starts_with("The mod test.one has changed and cannot be used: "));
+    CHECK(says(told, "99.0.0"));
+    CHECK(says(told, "until you switch it off in the window Mods."));
+    p.session.language = Language::german;
+    CHECK(says(app::take_mods(p.options, p.session), "bis du es im Fenster Mods ausschaltest."));
+    p.session.language = Language::english;
+    const auto shelf = std::make_shared<app::ModShelf>(app::look_at_mods(p.options, p.session));
+    CHECK(app::mod_rows(*shelf, p.session)[0].on);
+    CHECK_FALSE(app::mod_actions(p.session, shelf).toggle(0)[0].on);
+    CHECK(app::take_mods(p.options, p.session).empty());
+    // Two versions were on, and the old one is deleted: he has decided already.
+    p.add("one.ommod", mod_files("test.one", R"("council.interval": 20)"));
+    p.session.mods = {p.entry("one.ommod"), "test.one:12345678"};
+    CHECK(app::take_mods(p.options, p.session).starts_with("The mod test.one is gone"));
+    CHECK(app::take_mods(p.options, p.session).empty());
+    // Five are gone: three to a box, and nobody is forgotten unnamed.
+    p.session.mods.clear();
+    for (const char* id : {"a", "b", "c", "d", "e"}) {
+        p.session.mods.push_back("test.gone-" + std::string{id} + ":12345678");
+    }
+    CHECK(says(app::take_mods(p.options, p.session), "test.gone-c is gone"));
+    CHECK(says(app::take_mods(p.options, p.session), "test.gone-e is gone"));
+    CHECK(app::take_mods(p.options, p.session).empty());
 }

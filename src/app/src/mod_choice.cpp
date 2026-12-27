@@ -96,8 +96,10 @@ InFolder files_in(const std::filesystem::path& folder, bool named) {
     }
     if (ec && (named || ec != std::errc::no_such_file_or_directory)) {
         OPENMOO2_LOG_WARN("app", "the folder of the mods cannot be read: {}: {}", log::path_str(folder), ec.message());
-        found.not_all = {"the folder of the mods cannot be read now",
-                         "der Ordner der Mods lässt sich gerade nicht lesen"};
+        found.not_all = ec == std::errc::no_such_file_or_directory
+                            ? Said{"the folder of the mods is not there", "der Ordner der Mods ist nicht da"}
+                            : Said{"the folder of the mods cannot be read now",
+                                   "der Ordner der Mods lässt sich gerade nicht lesen"};
     }
     std::ranges::sort(out);
     return found;
@@ -126,6 +128,11 @@ ModFile read_file(const std::filesystem::path& path, const RulesOfGame& rules, b
     return out;
 }
 
+// Whether the player has switched on another file of this mod than the one that is there now.
+bool is_changed(const ModShelf& shelf, const ModFile& file) {
+    return std::ranges::find(shelf.changed, file.id(), &ModWish::id) != shelf.changed.end();
+}
+
 // Whether nobody can say now what the file is.
 bool held(const ModFile& file) {
     return std::ranges::any_of(file.read.problems, &package::Problem::held);
@@ -149,76 +156,112 @@ ModFile missed_mod(const ModWish& wish, const ModFile* file, const Said& not_all
     return out;
 }
 
+// Which file belongs to which entry of the remembered list; nothing = the entry has none.
+struct Matches {
+    std::vector<std::optional<std::size_t>> file_of{};
+    std::vector<bool> taken{};
+    void take(std::size_t wish, std::size_t file) {
+        file_of[wish] = file;
+        taken[file] = true;
+    }
+};
+
+// First every file that is there as it was. Then the folders whose mod.json cannot be read: they say no id, and are
+// taken for the remembered folders that are missed, so their author hears of the mistake; when there are fewer of them
+// than are missed, nobody knows whose they are. Last another version of a mod.
+Matches matches_of(std::vector<ModFile>& all, const std::vector<ModWish>& wishes) {
+    Matches m{.file_of = std::vector<std::optional<std::size_t>>(wishes.size()),
+              .taken = std::vector<bool>(all.size(), false)};
+    const auto find = [&](std::size_t w, const auto& fits) {
+        for (std::size_t i = 0; i < all.size() && !m.file_of[w]; ++i) {
+            if (!m.taken[i] && fits(all[i])) {
+                m.take(w, i);
+            }
+        }
+    };
+    for (std::size_t w = 0; w < wishes.size(); ++w) {
+        find(w, [&](const ModFile& f) { return f.read.head.id == wishes[w].id && f.digits() == wishes[w].digits; });
+    }
+    std::vector<std::size_t> missed;
+    for (std::size_t w = 0; w < wishes.size(); ++w) {
+        if (!m.file_of[w] && wishes[w].digits == kFolderDigits) {
+            missed.push_back(w);
+        }
+    }
+    const auto unknown = [](const ModFile& f) { return f.folder && f.read.head.id.empty(); };
+    if (static_cast<std::ptrdiff_t>(missed.size()) <= std::ranges::count_if(all, unknown)) {
+        for (const std::size_t w : missed) {
+            find(w, unknown);
+            all[*m.file_of[w]].known_as = wishes[w].id;
+        }
+    }
+    for (std::size_t w = 0; w < wishes.size(); ++w) {
+        find(w, [&](const ModFile& f) { return f.read.head.id == wishes[w].id; });
+    }
+    return m;
+}
+
 // The files in the order of the remembered list, the others behind them; which are on, and which are gone. Another
 // version of a mod stands where the remembered one stood, switched off: the lower one of two wins, so its place counts.
 // One rule for all (docs/design/held-files.md): what the player has switched on stays so until he switches it off or
-// takes it out of the folder. So a mod is only gone when nothing there can be its file.
+// takes it out of the folder. So a mod is only gone when nothing there can be its file, and it has only changed when
+// nothing that is held can be the file he knows.
 void put_in_order(ModShelf& shelf, const std::vector<ModWish>& wishes) {
     std::vector<ModFile> all = std::exchange(shelf.files, {});
-    std::vector<bool> taken(all.size(), false);
-    std::vector<std::optional<std::size_t>> file_of(wishes.size());
-    for (const bool same : {true, false}) {  // first every file that is there as it was
-        for (std::size_t w = 0; w < wishes.size(); ++w) {
-            for (std::size_t i = 0; i < all.size() && !file_of[w]; ++i) {
-                if (!taken[i] && all[i].read.head.id == wishes[w].id &&
-                    (!same || all[i].digits() == wishes[w].digits)) {
-                    taken[i] = true;
-                    file_of[w] = i;
-                }
-            }
+    Matches found = matches_of(all, wishes);
+    std::vector<bool> chosen(all.size(), false);  // by file: switched on as it is
+    for (std::size_t w = 0; w < wishes.size(); ++w) {
+        if (const auto i = found.file_of[w]; i && wishes[w].on && all[*i].digits() == wishes[w].digits) {
+            chosen[*i] = true;
         }
     }
-    // A folder whose mod.json cannot be read says no id. It is taken for a remembered folder that is missed, so its
-    // author hears of the mistake until it is repaired or he switches it off.
+    std::vector<std::optional<ModFile>> missed(wishes.size());
     for (std::size_t w = 0; w < wishes.size(); ++w) {
-        for (std::size_t i = 0; i < all.size() && !file_of[w] && wishes[w].digits == kFolderDigits; ++i) {
-            if (!taken[i] && all[i].folder && all[i].read.head.id.empty()) {
-                taken[i] = true;
-                file_of[w] = i;
-                all[i].known_as = wishes[w].id;
-            }
-        }
-    }
-    std::vector<ModFile> missed;  // by wish; one without an id has a file or is gone
-    for (std::size_t w = 0; w < wishes.size(); ++w) {
-        const bool there = file_of[w] && all[*file_of[w]].digits() == wishes[w].digits;
-        const bool other = std::ranges::any_of(all, [&](const ModFile& f) { return f.id() == wishes[w].id; });
-        missed.emplace_back();
-        if (there || (other && !wishes[w].on)) {
+        const ModWish& wish = wishes[w];
+        if (found.file_of[w] && all[*found.file_of[w]].digits() == wish.digits) {
             continue;
         }
-        if (other) {
-            shelf.changed.push_back(wishes[w]);
-            continue;
-        }
-        // A file with a mistake is of no use to one that is off anyway; one that is held is there again in a moment.
-        const ModFile* maybe = nullptr;
-        for (std::size_t i = 0; i < all.size() && maybe == nullptr; ++i) {
-            if (!taken[i] && all[i].id().empty() && all[i].folder == (wishes[w].digits == kFolderDigits) &&
-                (wishes[w].on || held(all[i]))) {
-                maybe = &all[i];
+        // The files that do not say whose they are, also one that was taken for another folder.
+        const ModFile *in_use = nullptr, *damaged = nullptr;
+        for (const ModFile& f : all) {
+            if (f.read.head.id.empty() && f.folder == (wish.digits == kFolderDigits)) {
+                const ModFile*& first = held(f) ? in_use : damaged;
+                first = first == nullptr ? &f : first;
             }
         }
-        if (maybe != nullptr || !shelf.not_all.en.empty()) {
-            missed.back() = missed_mod(wishes[w], maybe, shelf.not_all);
-        } else if (wishes[w].on) {
-            shelf.gone.push_back(wishes[w]);
+        // Another version, unless it is on, too: then he has decided about it already.
+        bool other = false;
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            other = other || (all[i].read.head.id == wish.id && !chosen[i]);
+        }
+        if (in_use != nullptr || !shelf.not_all.en.empty()) {  // there again in a moment, so one that is off waits, too
+            missed[w] = missed_mod(wish, in_use, shelf.not_all);
+            if (found.file_of[w]) {  // the other version stands behind the list
+                found.taken[*std::exchange(found.file_of[w], std::nullopt)] = false;
+            }
+        } else if (wish.on && other) {
+            shelf.changed.push_back(wish);
+        } else if (wish.on && damaged != nullptr) {
+            missed[w] = missed_mod(wish, damaged, {});
+        } else if (wish.on) {
+            shelf.gone.push_back(wish);
+        } else if (damaged != nullptr) {
+            shelf.unseen.push_back(wish);
         }
     }
     for (std::size_t w = 0; w < wishes.size(); ++w) {
-        const bool there = file_of[w] && all[*file_of[w]].digits() == wishes[w].digits;
-        if (!missed[w].id().empty()) {
+        if (missed[w]) {
             shelf.on.push_back(false);
-            shelf.files.push_back(std::move(missed[w]));
-        } else if (file_of[w]) {
-            ModFile& file = all[*file_of[w]];
-            file.wanted = wishes[w].on && there;
+            shelf.files.push_back(std::move(*missed[w]));
+        } else if (found.file_of[w]) {
+            ModFile& file = all[*found.file_of[w]];
+            file.wanted = wishes[w].on && file.digits() == wishes[w].digits;
             shelf.on.push_back(file.wanted && file.read.mod != nullptr);
             shelf.files.push_back(std::move(file));
         }
     }
     for (std::size_t i = 0; i < all.size(); ++i) {
-        if (!taken[i]) {
+        if (!found.taken[i]) {
             shelf.on.push_back(false);
             shelf.files.push_back(std::move(all[i]));
         }
@@ -297,7 +340,7 @@ std::vector<std::string> wishes_of(const ModShelf& shelf) {
                     .text());
         }
     }
-    for (const std::vector<ModWish>* lost : {&shelf.gone, &shelf.changed}) {
+    for (const std::vector<ModWish>* lost : {&shelf.gone, &shelf.changed, &shelf.unseen}) {
         for (const ModWish& w : *lost) {
             if (out.size() < kMostMods) {
                 out.push_back(w.text());
@@ -430,16 +473,27 @@ std::string take_mods(const Options& options, Session& session) {
         say(german ? std::format("Der Mod {} ist nicht mehr im Ordner der Mods.", w.id)
                    : std::format("The mod {} is gone from the folder of the mods.", w.id));
     }
+    // What is told before every new game, and how that ends.
+    bool decide = false, again = !shelf.fault.en.empty();
     for (const ModWish& w : shelf.changed) {
-        say(german ? std::format("Der Mod {} hat sich geändert, seit du ihn eingeschaltet hast. Schalte ihn im Fenster "
-                                 "Mods wieder ein, damit er zählt.",
-                                 w.id)
-                   : std::format("The mod {} has changed since you switched it on. Switch it on again in the window "
-                                 "Mods to use it.",
-                                 w.id));
+        const auto usable = std::ranges::find_if(
+            shelf.files, [&w](const ModFile& f) { return f.read.head.id == w.id && f.read.mod != nullptr; });
+        if (usable != shelf.files.end()) {
+            decide = true;
+            say(german ? std::format("Der Mod {} hat sich geändert, seit du ihn eingeschaltet hast.", w.id)
+                       : std::format("The mod {} has changed since you switched it on.", w.id));
+            continue;
+        }
+        again = true;
+        const ModFile& f = *std::ranges::find(shelf.files, w.id, [](const ModFile& x) { return x.read.head.id; });
+        const auto mistake = std::ranges::find(f.read.problems, false, &package::Problem::warning);
+        say((german ? std::format("Der Mod {} hat sich geändert und lässt sich nicht verwenden: ", w.id)
+                    : std::format("The mod {} has changed and cannot be used: ", w.id)) +
+            mistake->sentence(session.language));
     }
     for (std::size_t i = 0; i < shelf.files.size(); ++i) {
         const ModFile& f = shelf.files[i];
+        again = again || (f.wanted && !f.read.mod) || !shelf.left_out[i].en.empty();
         if (f.wanted && !f.missed.empty()) {
             const std::string& why = f.read.problems.front().text.in(session.language);
             say(german ? std::format("Der Mod {} wurde nicht gefunden: {}. Er bleibt eingeschaltet.", f.name, why)
@@ -459,9 +513,11 @@ std::string take_mods(const Options& options, Session& session) {
             std::format("{} {}", title_of(shelf.files[i], language), shelf.files[i].read.head.version.text()));
     }
     session.new_game_mods = std::move(shelf.game);
-    // Those that are gone are told once: the window cannot show them, so nobody could switch them off there.
+    // Those that are gone are told once: the window cannot show them, so nobody could switch them off there. Those the
+    // box had no room for wait for the next new game.
     if (!shelf.gone.empty()) {
-        shelf.gone.clear();
+        shelf.gone.erase(shelf.gone.begin(),
+                         shelf.gone.begin() + static_cast<std::ptrdiff_t>(std::min(shelf.gone.size(), kMostTold)));
         session.mods = wishes_of(shelf);
         if (session.remember_mods) {
             session.remember_mods(session.mods);
@@ -469,6 +525,16 @@ std::string take_mods(const Options& options, Session& session) {
     }
     if (more > 0) {
         out += german ? std::format("\nUnd {} weitere.", more) : std::format("\nAnd {} more.", more);
+    }
+    if (decide) {
+        out += german ? "\nDas kommt vor jedem neuen Spiel, bis du im Fenster Mods entscheidest: Schalte einen "
+                        "geänderten Mod ein, damit er zählt, und wieder aus, wenn du ihn nicht willst."
+                      : "\nThis comes before every new game until you decide in the window Mods: switch a changed mod "
+                        "on to use it, and off again to do without it.";
+    }
+    if (again && !shelf.fixed) {
+        out += german ? "\nWas nicht zählt, nennt jedes neue Spiel, bis du es im Fenster Mods ausschaltest."
+                      : "\nEvery new game names what does not count until you switch it off in the window Mods.";
     }
     if (!out.empty()) {
         out +=
@@ -495,7 +561,9 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
     for (std::size_t i = 0; i < shelf.files.size(); ++i) {
         const ModFile& f = shelf.files[i];
         const package::Head& head = f.read.head;
-        ui::ModRow row{.title = title_of(f, language), .on = f.wanted};
+        // A changed one that cannot be used can only be switched off, so it stands there as on.
+        const bool changed = is_changed(shelf, f);
+        ui::ModRow row{.title = title_of(f, language), .on = f.wanted || (changed && !f.read.mod)};
         const std::string author = head.authors.empty() ? std::string{} : head.authors.front().name;
         const auto mistake = std::ranges::find(f.read.problems, false, &package::Problem::warning);
         if (!f.read.mod) {
@@ -509,7 +577,10 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
                 continue;
             }
             row.about = f.name;
-            row.text = own("This mod cannot be used. ", "Dieser Mod lässt sich nicht verwenden. ") +
+            row.text = (changed ? own("This is no longer the file you switched on, and it cannot be used. ",
+                                      "Das ist nicht mehr die Datei, die du eingeschaltet hast, und sie lässt sich "
+                                      "nicht verwenden. ")
+                                : own("This mod cannot be used. ", "Dieser Mod lässt sich nicht verwenden. ")) +
                        (mistake == f.read.problems.end() ? std::string{} : mistake->sentence(session.language));
             constexpr std::size_t kMost = 2 * kMostTold;  // nothing else stands in this box
             for (const package::Problem& p : f.read.problems | std::views::take(kMost)) {
@@ -532,10 +603,11 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
             line(own("Chosen with --mod for this run: switch and order cannot be changed here.",
                      "Mit --mod für diesen Lauf gewählt: Schalter und Reihenfolge lassen sich hier nicht ändern."));
         }
-        if (!row.on && std::ranges::find(shelf.changed, head.id, &ModWish::id) != shelf.changed.end()) {
+        if (!row.on && changed) {
             line(own(
-                "This is no longer the file you switched on. Switch it on again to use it.",
-                "Das ist nicht mehr die Datei, die du eingeschaltet hast. Schalte sie wieder ein, damit sie zählt."));
+                "This is no longer the file you switched on. Switch it on to use it, and off again to do without it.",
+                "Das ist nicht mehr die Datei, die du eingeschaltet hast. Schalte sie ein, damit sie zählt, und wieder "
+                "aus, wenn du sie nicht willst."));
         }
         if (f.sha256.empty() && std::ranges::count_if(shelf.files, [&](const ModFile& other) {
                                     return other.sha256.empty() && other.read.head.id == head.id;
@@ -666,6 +738,15 @@ ui::ModsScreen::Actions mod_actions(Session& session, const std::shared_ptr<ModS
     return actions;
 }
 
+void make_mods_folder(const ModShelf& shelf, const Session& session) {
+    // One that is away for a moment: an empty folder in its place would say that every mod is gone.
+    if (shelf.folder.empty() || (!shelf.not_all.en.empty() && !session.mods.empty())) {
+        return;
+    }
+    std::error_code ec;  // not made: the window names it all the same
+    std::filesystem::create_directories(shelf.folder, ec);
+}
+
 Expected<std::unique_ptr<ui::Screen>, std::string> open_mods(const Options& options, Session& session) {
     if (is_classic(session)) {
         return Unexpected<std::string>{"mods are a part of the Remake; Classic is the original game"};
@@ -678,10 +759,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_mods(const Options& opti
         return Unexpected<std::string>{art.error()};
     }
     const auto shelf = std::make_shared<ModShelf>(look_at_mods(options, session));
-    if (!shelf->folder.empty()) {  // the player is sent there to put a file in
-        std::error_code ec;        // not made: the window names it all the same
-        std::filesystem::create_directories(shelf->folder, ec);
-    }
+    make_mods_folder(*shelf, session);  // the player is sent there to put a file in
     std::string nothing =
         options.no_mods
             ? (is_german(session) ? std::string{"Das Programm wurde mit --no-mods gestartet: Alle Mods sind aus."}

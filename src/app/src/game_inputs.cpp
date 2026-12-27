@@ -291,8 +291,9 @@ bool tell_data_stop(Session& session, DataStop what, std::string_view error) {
 
 ui::Transition cannot_open(Session& session, std::string_view error) {
     OPENMOO2_LOG_WARN("app", "{}", error);
-    if (session.program_is_remake()) {
-        tell_data_stop(session, DataStop::start, error);
+    if (session.program_is_remake() && tell_data_stop(session, DataStop::start, error)) {
+        // One that was missing when the folder was opened may be back: then the next click works, as the box says.
+        (void)session.files->look_again(session.data_missing);
     }
     return ui::Transition::stay();
 }

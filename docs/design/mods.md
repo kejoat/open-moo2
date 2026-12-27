@@ -197,9 +197,10 @@ The rest of B1 stays: order by dependencies, then hints, then the player's order
 
 The choice stands in `openmoo2.ini` under `[remembered]`, line `mods`: ids in order, each with the first eight digits of its number (`folder` for an author's folder), a minus in front of those that are
 switched off. **One rule for all:** what the player has switched on stays switched on until the player switches it off or takes the mod out of the folder; when it does not count,
-every new game says why. So a file with other digits has changed and does not count until it is switched on again; it stands where the old one stood (#1662). A mod with a mistake is
-told until it is repaired (#1657). A mod whose file is not found is only gone when nothing in the folder can be its file: no file that cannot be read now or does not say which mod it
-is, no folder that cannot be listed, and no folder named with `--mods-dir` that is not there. Else it keeps its place in the window, where it can be switched off (#1728,
+every new game says why and how that ends. So a file with other digits has changed and does not count until it is switched on again; it stands where the old one stood (#1662). Switching it on
+and off again does without it; one that cannot be used stands there as on, so that it can be switched off, and is told with its mistake. A mod with a mistake is told until it is repaired (#1657). A mod whose file is not found is only gone when nothing in the folder can be its file: no file that cannot be read now or does not say which mod it
+is, no folder that cannot be listed, and no folder named with `--mods-dir` that is not there (the window makes none in its place). It has only changed when no held file can be the one that
+was switched on. A folder that does not say its id is taken for a missed one when there are at least as many of them as missed folders. Else a mod keeps its place in the window, where it can be switched off. A test walks through every state of two mods, on and off (`mod_choice_test.cpp`; #1728,
 [`held-files.md`](held-files.md)).
 
 ## 7. Saves
