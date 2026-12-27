@@ -23,7 +23,9 @@
 //     (#1440)
 //  6  2026-12-27, battles worked out with more than 500 records (#1621), the news of a beaten monster with more than 8
 //     empires (#1634), where more than about 30 defenders of a colony with an orbital base stand (#1633), the turn
-//     order after many captures (#1622), fighters that wait beside their ship (#1670)
+//     order after many captures (#1622), fighters that wait beside their ship (#1670);
+//     in a battle by hand: the trial of the missile warning for a turn draws and moves nothing (#1632, under the
+//     switch fix.combat.turn_missile_warning, which older recordings may hold), the click on a frozen ship (#1620)
 #include <cstdint>
 
 namespace openmoo2::sim {

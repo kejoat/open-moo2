@@ -116,6 +116,8 @@ constexpr auto kLines = std::to_array<RuleLine>({
      "Kampfeffekte, Tempo und das Verschieben des Bilds ändern keinen Kampf mehr."},
     {"fix.combat.ship_without_shots", "A ship without shots waits for your order when it can still do something.",
      "Ein Schiff ohne Munition wartet auf deinen Befehl, wenn es noch etwas tun kann."},
+    {"fix.combat.ships_on_the_map", "Very large fleets that guard a colony stand on the battlefield with every ship.",
+     "Auch sehr große Flotten an einer Kolonie stehen ganz auf dem Kampffeld."},
     {"fix.combat.sphere_reach", "A weapon that strikes all round can be aimed at exactly the ships it hits.",
      "Rundum wirkende Waffen lassen sich genau auf die Schiffe richten, die sie treffen."},
     {"fix.combat.system_exact_damage", "A device breaks when a hit takes exactly its last points.",

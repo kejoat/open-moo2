@@ -74,6 +74,7 @@ constexpr auto kMarks = std::to_array<Marked>({
     {"fix.combat.repaired_parts_work", M::open},
     {"fix.combat.screen_independent_rules", M::open},
     {"fix.combat.ship_without_shots", M::open},
+    {"fix.combat.ships_on_the_map", M::open},
     {"fix.combat.sphere_reach", M::open},
     {"fix.combat.system_exact_damage", M::open},
     {"fix.combat.turn_missile_warning", M::open},

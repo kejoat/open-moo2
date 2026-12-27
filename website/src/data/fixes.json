@@ -5137,25 +5137,25 @@
 			"state": "kept",
 			"group": "combat",
 			"title": {
-				"en": "A click on a frozen ship",
-				"de": "Ein Klick auf ein eingefrorenes Schiff"
+				"en": "A click on a ship that has no turn",
+				"de": "Ein Klick auf ein Schiff, das nicht an der Reihe ist"
 			},
 			"sees": {
-				"en": "The game crashes.",
-				"de": "Das Spiel stürzt ab."
+				"en": "The game crashes, or some ship gets the turn.",
+				"de": "Das Spiel stürzt ab, oder irgendein Schiff ist an der Reihe."
 			},
 			"when": {
-				"en": "When you click one of your own frozen ships before any of your ships is done in this turn. Not with ship initiative.",
-				"de": "Wenn du ein eigenes eingefrorenes Schiff anklickst, bevor eines deiner Schiffe in dieser Runde fertig ist. Nicht mit Schiffsinitiative."
+				"en": "Before any of your ships is done, not with ship initiative: at once with a frozen ship; in the extra turn of a time device with a ship without that device, as soon as it is done or waits.",
+				"de": "Bevor eines deiner Schiffe fertig ist, nicht mit Schiffsinitiative: sofort bei einem eingefrorenen Schiff; in der Zusatzrunde eines Zeitgeräts bei einem Schiff ohne dieses Gerät, sobald es fertig ist oder wartet."
 			},
 			"right": {
-				"en": "A frozen ship takes no orders: the click does nothing.",
-				"de": "Ein eingefrorenes Schiff nimmt keine Befehle an: Der Klick bewirkt nichts."
+				"en": "A frozen ship takes no orders. Another one may act, and then the next ship follows.",
+				"de": "Ein eingefrorenes Schiff nimmt keine Befehle an. Ein anderes darf handeln, danach folgt das nächste Schiff."
 			},
 			"basis": "program",
 			"reason": {
-				"en": "Repaired in both modes, without a switch, because nobody wants a crash back.",
-				"de": "In beiden Modi behoben, ohne Schalter, denn einen Absturz will niemand zurück."
+				"en": "Repaired in both modes, without a switch, because nobody wants a crash back. That a ship without the device can act in the extra turn stays.",
+				"de": "In beiden Modi behoben, ohne Schalter, denn einen Absturz will niemand zurück. Dass ein Schiff ohne das Gerät in der Zusatzrunde handeln kann, bleibt."
 			},
 			"play": "only_then",
 			"evidence": {
@@ -10171,8 +10171,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "The colony is no longer counted.",
-				"de": "Die Kolonie wird nicht mehr mitgezählt."
+				"en": "The colony is no longer counted. During a hyperspace flux the ships are lost, as after every lost battle.",
+				"de": "Die Kolonie wird nicht mehr mitgezählt. Während eines Hyperraumsturms gehen die Schiffe verloren, wie nach jeder verlorenen Schlacht."
 			},
 			"play": "only_then",
 			"default": {
@@ -10257,6 +10257,62 @@
 					"date": "2026-12-27",
 					"event": "built",
 					"issue": 1628,
+					"commit": null
+				}
+			]
+		},
+		{
+			"id": "fix.combat.ships_on_the_map",
+			"state": "switch",
+			"group": "combat",
+			"title": {
+				"en": "All ships stand on the battlefield",
+				"de": "Alle Schiffe stehen auf dem Kampffeld"
+			},
+			"sees": {
+				"en": "Some defenders stand beyond the edge of the battlefield. Nobody can see or aim at them, and the attack fails when the battle runs out of time.",
+				"de": "Einige Verteidiger stehen jenseits des Randes des Kampffelds. Niemand sieht sie oder kann auf sie zielen, und der Angriff scheitert, wenn die Zeit des Kampfs abläuft."
+			},
+			"when": {
+				"en": "With about 77 or more warships at a colony with a large planet, when the attacker stands on the left.",
+				"de": "Ab etwa 77 Kriegsschiffen an einer Kolonie mit großem Planeten, wenn der Angreifer links steht."
+			},
+			"right": {
+				"en": "Every ship of a battle can be seen and hit.",
+				"de": "Jedes Schiff eines Kampfs ist zu sehen und zu treffen."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Only in such a battle all defenders are placed anew and also use the room above and below the planet.",
+				"de": "Nur in einem solchen Kampf werden alle Verteidiger neu aufgestellt und nutzen auch den Platz über und unter dem Planeten."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "M84"
+			},
+			"issue": 1680,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1633
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1680,
 					"commit": null
 				}
 			]

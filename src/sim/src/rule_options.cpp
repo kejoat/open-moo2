@@ -313,10 +313,11 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
     {"fix.combat.lost_colony_retreat", F, false, true, "Ships leave a colony that is gone",
      "Schiffe verlassen eine zerstörte Kolonie",
      "1.31: when a battle destroys the last colony of a side at a star, its ships that got away stay there all the "
-     "same and may attack again in the same turn. Fix: they withdraw to another star.",
+     "same and may attack again in the same turn. Fix: they withdraw to another star. During a hyperspace flux they "
+     "are lost, as after every lost battle.",
      "1.31: Zerstört ein Kampf die letzte Kolonie einer Seite bei einem Stern, bleiben ihre entkommenen Schiffe "
      "trotzdem dort und können im selben Spielzug noch einmal angreifen. Behoben: Sie ziehen sich zu einem anderen "
-     "Stern zurück."},
+     "Stern zurück. Während eines Hyperraumsturms gehen sie verloren, wie nach jeder verlorenen Schlacht."},
     {"fix.combat.minefield_winner", F, false, true, "Who is left after a minefield wins",
      "Wer nach dem Minenfeld übrig ist, siegt",
      "1.31, automatic battles: attackers who lose a ship to a minefield and then destroy every defender still lose "
@@ -384,6 +385,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "der ganze Zug, obwohl es sich noch zurückziehen, entern oder selbst zerstören könnte. Behoben: Ein Schiff ganz "
      "ohne brauchbare Waffen oder mit einem Gegner, den es entern kann, wartet, bis du es für fertig erklärst. Ändert "
      "keine Regel."},
+    {"fix.combat.ships_on_the_map", F, false, true, "All ships stand on the battlefield",
+     "Alle Schiffe stehen auf dem Kampffeld",
+     "1.31: with about 77 or more warships at a colony with a large planet, the last ones can stand beyond the edge "
+     "of the battlefield: nobody can see or aim at them. Fix: then the ships also use the room above and below the "
+     "planet.",
+     "1.31: Ab etwa 77 Kriegsschiffen an einer Kolonie mit großem Planeten können die letzten jenseits des Randes "
+     "des Kampffelds stehen: Niemand sieht sie oder kann auf sie zielen. Behoben: Dann nutzen die Schiffe auch den "
+     "Platz über und unter dem Planeten."},
     {"fix.combat.sphere_reach", F, false, true, "Aim and blast of sphere weapons", "Zielen und Wirkung der Kugelwaffen",
      "1.31: a weapon that strikes all round the ship also hits ships it cannot be aimed at, and the weakest of them "
      "can be fired at a large ship that its blast does not reach. Fix: it can be aimed at exactly the ships its blast "
