@@ -17,7 +17,7 @@ std::string minefield_help(const sim::CombatRules& rules, const std::array<std::
     for (std::size_t hull = 0; hull < hulls.size(); ++hull) {
         const int chance = std::clamp<int>(rules.net_chance[hull], 0, 100);  // drawn with rnd(100)
         if (chance > 0) {
-            chances += std::format("{}{} {}%", chances.empty() ? "" : ", ", hulls[hull], chance);
+            chances += std::format("{}{} {}{}", chances.empty() ? "" : ", ", hulls[hull], chance, german ? " %" : "%");
         }
     }
     const int least = sim::minefield_blows(sim::kMinefieldPlayed.least);

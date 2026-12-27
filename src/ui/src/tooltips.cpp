@@ -45,9 +45,9 @@ std::string column_line(const sim::ColoniesListRow& row, ColonyColumn what, std:
                       : std::format("Population: {} of at most {}\nGrowth: {:+}k a turn", row.population,
                                     row.max_population, row.growth);
         case ColonyColumn::morale:
-            return government >= kFirstWithoutMorale
-                       ? std::string{de ? "Moral: -" : "Morale: -"}
-                       : std::format("{}: {:+}%", de ? "Moral" : "Morale", row.morale * 5);
+            return government >= kFirstWithoutMorale ? std::string{de ? "Moral: -" : "Morale: -"}
+                   : de                              ? std::format("Moral: {:+} %", row.morale * 5)
+                                                     : std::format("Morale: {:+}%", row.morale * 5);
         case ColonyColumn::food:
             return production_line(row.view, 0, language, data_language);
         case ColonyColumn::industry:

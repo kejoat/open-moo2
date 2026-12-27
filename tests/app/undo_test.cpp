@@ -64,6 +64,11 @@ const sim::Command kTax{.player = 0, .order = sim::SetTaxRate{.percent = 10}};
 
 }  // namespace
 
+TEST_CASE("undo: the queue of a colony is not called a build list, which is something else (#1519)", "[app][undo]") {
+    CHECK(app::undo_what_text(app::UndoWhat::build_list, false) == "build queue");
+    CHECK(app::undo_what_text(app::UndoWhat::build_list, true) == "Bauliste");
+}
+
 TEST_CASE("undo: every order is sorted in, those that tell or answer something end the chain", "[app][undo]") {
     using app::UndoEnd;
     const auto end_of = [](auto order) { return app::undo_end_of({.player = 0, .order = std::move(order)}); };

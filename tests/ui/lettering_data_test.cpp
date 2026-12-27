@@ -147,7 +147,7 @@ TEST_CASE("lettering: our words look like the painted ones beside them (needs MO
         picture(surface, {0, 0, 4 * 150 + 20, at.y + 2}, 3, name + "-3x");
     };
     const std::vector<Label> metal_words{
-        {"Defaults", 92},    {"Accept", 92},        {"Standard", 92},      {"Annehmen", 92},     {"New note", 110},
+        {"Defaults", 92},    {"Accept", 92},        {"Standard", 92},      {"Übernehmen", 92},   {"New note", 110},
         {"Neue Notiz", 110}, {"Close", 110},        {"Schließen", 110},    {"All kinds", 110},   {"Alle Arten", 110},
         {"Tech tree", 110},  {"Encyclopedia", 144}, {"Enzyklopädie", 144}, {"Skip step", 100},   {"End guide", 100},
         {"Auslassen", 100},  {"Beenden", 100},      {"Reset all", 130},    {"Alle zurück", 130}, {"Abbrechen", 100}};
