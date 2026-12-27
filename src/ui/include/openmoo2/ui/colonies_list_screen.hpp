@@ -295,6 +295,9 @@ private:
     void show(Update update);
     // Colonists in hand: put back, or taken and dropped.
     void leave_carried();
+    // The mark goes to the last colonist of a job of that colony, where those that were carried stand now; on its name
+    // when they keep their jobs.
+    void mark_colonists(std::uint16_t colony, std::int8_t job);
     void carry(std::optional<CarriedColonists> colonists);
     // The pointer and clicks on the rows.
     void hover(render::Point at);

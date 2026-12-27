@@ -1392,3 +1392,67 @@ TEST_CASE("colonies list: a planet's note shows half a unit of food with its swi
     row.summary.food_x2 = 4;
     CHECK(line(true).ends_with("2"));
 }
+
+TEST_CASE("colonies list with keys: a colonist goes to another job and to another colony (#1788)",
+          "[ui][colonies][mark]") {
+    using ui::Key;
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        sim::ColoniesListView view = twelve_colonies();
+        for (sim::ColoniesListRow& row : view.rows) {
+            row.view.pops.assign(3, sim::PopSight{.job = 0, .employed = true});
+            row.view.pops[2].job = 1;
+        }
+        std::vector<std::string> asked;
+        auto made = std::make_unique<ui::ColoniesListScreen>(view, test_art(), nullptr);
+        made->set_hidden_features(!classic);
+        made->set_colonist_handlers({
+            .pick_up =
+                [&](const ui::CarriedColonists& c) {
+                    sim::ColoniesListView without = view;
+                    for (sim::ColoniesListRow& row : without.rows) {
+                        if (row.colony == c.colony) {
+                            row.view.pops[c.pop].employed = false;
+                        }
+                    }
+                    return std::optional{ui::ColoniesListScreen::Update{.view = without, .art = test_art()}};
+                },
+            .drop =
+                [&](const ui::CarriedColonists& c, std::uint16_t to, std::int8_t job, const auto& done) {
+                    asked.push_back(std::to_string(c.pop) + " of " + std::to_string(c.colony) + " to " +
+                                    std::to_string(to) + " job " + std::to_string(job));
+                    done(std::nullopt);
+                    return ui::Transition::stay();
+                },
+            .leave = [&](const ui::CarriedColonists&) { asked.push_back("back"); },
+        });
+        const ui::ColoniesListScreen& screen = *made;
+        openmoo2::test::KeyWalk walk(std::move(made), classic);
+        if (classic) {
+            walk.press({Key::tab, Key::right, Key::down, Key::space});
+            CHECK_FALSE(walk.stack.marked_place());
+            CHECK_FALSE(screen.state().carried);
+            continue;
+        }
+        CHECK(openmoo2::test::arrows_reach_all(screen.mark_fields()));
+        walk.press({Key::home, Key::right, Key::enter});
+        REQUIRE(screen.state().carried);
+        CHECK(screen.state().carried->colony == 100);
+        CHECK(openmoo2::test::arrows_reach_all(screen.mark_fields()));
+        walk.press_quickly(Key::enter);  // too soon: he stays in hand
+        CHECK(asked.empty());
+        walk.press({Key::right, Key::right, Key::enter});
+        CHECK(asked == std::vector<std::string>{"0 of 100 to 100 job 2"});
+        CHECK_FALSE(screen.state().carried);
+        asked.clear();
+        walk.press({Key::home, Key::right, Key::enter, Key::down, Key::enter});
+        CHECK(asked == std::vector<std::string>{"0 of 100 to 101 job 0"});
+        asked.clear();
+        walk.press({Key::enter, Key::escape});
+        CHECK(asked == std::vector<std::string>{"back"});
+        CHECK_FALSE(screen.state().carried);
+        CHECK(walk.stack.size() == 1);
+        walk.press({Key::escape});
+        CHECK(walk.stack.finished());
+    }
+}
