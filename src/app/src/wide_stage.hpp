@@ -60,13 +60,24 @@ using ShowsMore = std::function<bool(render::Size canvas, render::Size than, boo
 // During a fade the screen stack passes nothing on, so the news waits for its end.
 class PointerNews {
 public:
-    void size_changed() noexcept { wanted_ = true; }
-    // Every frame, with the pointer's place in the picture as it is now. True: the screen has heard of it.
-    bool tell(ui::ScreenStack& stack, render::Point at);
+    // `window`: the window itself has changed, so the place is a guess until the pointer moves.
+    void size_changed(bool window = false) noexcept {
+        wanted_ = true;
+        guess_ = guess_ || window;
+    }
+    // Every frame, with the pointer's place in the picture as it is now. True: the screen has heard of it. A guess, or
+    // the last place of a pointer `outside` the window, scrolls nothing (ui::Screen::pointer_left).
+    bool tell(ui::ScreenStack& stack, render::Point at, bool outside = false);
 
 private:
     bool wanted_ = false;
+    bool guess_ = false;
 };
+
+// Whether the screens have to hear where a resting pointer is after another layout: with a size of the picture the
+// player has chosen, and in another window with a wide picture (#1556). Classic and "Widescreen: Off" wait for a move.
+[[nodiscard]] bool pointer_has_moved(const render::Presentation& before, const render::Presentation& now,
+                                     bool other_window, bool wide) noexcept;
 
 // Top-left corner of a picture in the middle of a stage.
 [[nodiscard]] render::Point picture_origin(render::Size stage, render::Size picture) noexcept;
