@@ -61,6 +61,11 @@ The original's custom race screen ([`../re/new-game.md`](../re/new-game.md)), pa
 Colours are palette entries of that screen: free 145/149, taken 122/157, not available 137/145 (shade/body), outline 119.
 The row under the pointer is written as bright as a taken one; its box still shows the state.
 
+## The frame of the main screen (`ConsoleFrame`, #1726)
+
+For large pages the original does not have (the campaign editor, S99), on a canvas of any size. The keys are cut as on the wide galaxy map (`MapLayout`), the pipes grow by their own rows, the plate and the panel at the right are as wide as
+asked for. Our words stand on a dark field in the metal, over the painted ones: letters {58,58,62} on {7,7,9}; keep these or lighter ones, a test measures at least 4.5 to 1.
+
 ## Shared parts
 
 - **Buttons** (`ButtonArt`, `draw_button`, `ButtonRow`): the original's buttons carry their word in the picture.

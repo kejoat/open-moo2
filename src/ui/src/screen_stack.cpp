@@ -105,6 +105,16 @@ bool ScreenStack::fills_height() const noexcept {
     return !screens_.empty() && screens_[visible_base()]->fills_height();
 }
 
+std::optional<OwnSize> ScreenStack::own_size() const {
+    return screens_.empty() ? std::nullopt : screens_[visible_base()]->own_size();
+}
+
+void ScreenStack::own_size_room(bool larger, bool finer) {
+    if (!screens_.empty()) {
+        screens_[visible_base()]->own_size_room(larger, finer);
+    }
+}
+
 bool ScreenStack::framed() const noexcept {
     return !screens_.empty() && screens_[visible_base()]->framed();
 }

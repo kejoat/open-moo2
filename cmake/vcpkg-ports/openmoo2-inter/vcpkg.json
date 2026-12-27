@@ -1,0 +1,7 @@
+{
+  "name": "openmoo2-inter",
+  "version": "4.1",
+  "description": "The font Inter, whose letters are made into pictures at build time (docs/design/reading-font.md)",
+  "homepage": "https://github.com/rsms/inter",
+  "license": "OFL-1.1"
+}

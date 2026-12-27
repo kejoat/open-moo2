@@ -41,7 +41,7 @@ A field takes what its font can draw; anything else is not taken. `ui::text_sign
 - The font of the ruler's and the stars' names has no `|` (found by the test over all signs), so no name takes it.
 - So `?`, `!`, quotes and brackets are all there. With German data the seven signs would show as umlauts; up to batch 148 the Remake took them.
 - Curly quotes, long dashes and special blanks become the plain ones, typed or pasted.
-- Letters with other accents, other alphabets and `~` are not taken: the fonts have no picture for them. Inter comes with step E4.
+- Letters with other accents, other alphabets and `~` are not taken: the fonts have no picture for them. Inter has them since step E4 ([`reading-font.md`](reading-font.md)), but what the player reads stands in the game's fonts.
 
 ## Keys
 

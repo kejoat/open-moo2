@@ -13,6 +13,7 @@
 #include "openmoo2/render/framebuffer.hpp"
 #include "openmoo2/render/scaling.hpp"
 #include "openmoo2/ui/backdrop.hpp"
+#include "openmoo2/ui/screen.hpp"
 #include "openmoo2/ui/surface.hpp"
 
 namespace openmoo2::ui {
@@ -38,6 +39,18 @@ namespace openmoo2::app {
 using ShowsMore = std::function<bool(render::Size canvas, render::Size than, bool than_automatic)>;
 [[nodiscard]] int picture_step(render::Size area, const Options& options, Widescreen setting, int chosen,
                                const ShowsMore& shows_more);
+
+// The step for a screen with a size of its own (ui::Screen::own_size, #1726), and whether the window has a larger and a
+// finer one. Without a size chosen by the player (`chosen` 0) it begins with the largest whole step that gives such a
+// canvas; in a window that is too small for it with the automatic size.
+struct OwnStep {
+    int step = 0;  // 0 = the automatic size
+    bool larger = false;
+    bool finer = false;
+    friend bool operator==(const OwnStep&, const OwnStep&) = default;
+};
+[[nodiscard]] OwnStep own_step(render::Size area, const Options& options, Widescreen setting, int chosen,
+                               const ui::OwnSize& wanted);
 
 // The largest picture a wide screen gets in a window with this presentation, columns and rows
 // (docs/design/widescreen.md, tall-screens.md): how much of it a screen uses says ui::Screen::largest_canvas. The

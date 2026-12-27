@@ -7,6 +7,7 @@
 #include "editor_places.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/editor_screen.hpp"
+#include "openmoo2/ui/field_mark.hpp"
 #include "openmoo2/ui/titled_box.hpp"
 
 namespace openmoo2::ui {
@@ -20,7 +21,6 @@ using Lamp = editor::Work::Lamp;
 
 namespace {
 
-constexpr TextLook kHeading{.font = 3, .shade = {20, 20, 22}, .body = {41, 41, 44}, .outline = 4};
 constexpr TextLook kLook{.font = 2, .shade = {30, 30, 4}, .body = {63, 63, 24}, .hspace = 1};
 constexpr TextLook kOnFrame{.font = 2, .shade = {30, 30, 34}, .body = {58, 58, 62}, .outline = 1, .hspace = 1};
 constexpr TextLook kStop{.font = 2, .shade = {30, 6, 2}, .body = {63, 28, 18}, .hspace = 1};
@@ -72,18 +72,21 @@ Expected<std::shared_ptr<const EditorArt>, std::string> load_editor_art(Assets& 
     auto marks = load_tutorial_mark_art(assets);
     auto box = load_notice_box_art(assets);
     auto stars = load_star_map_art(assets);
+    auto frame = load_console_frame_art(assets);
     auto palette = assets.font_palette(kRacesPalette);
-    if (!metal || !marks || !box || !stars || !palette) {
+    if (!metal || !marks || !box || !stars || !frame || !palette) {
         return Unexpected<std::string>{!metal   ? metal.error()
                                        : !marks ? marks.error()
                                        : !box   ? box.error()
                                        : !stars ? stars.error()
+                                       : !frame ? frame.error()
                                                 : palette.error()};
     }
     out->metal = std::move(*metal);
     out->marks = std::move(*marks);
     out->box = std::move(*box);
     out->stars = std::move(*stars);
+    out->frame = std::move(*frame);
     // The portraits of the relations screen, in its colours.
     constexpr std::string_view kArchive = "RACES.LBX";
     constexpr std::size_t kBackground = 0, kFirstPortrait = 32;
@@ -143,9 +146,17 @@ void EditorScreen::draw_map(NativePainter& painter, render::Rect area, bool plac
             names.push_back({t.star, t.name, kPlaceColour, false});
         }
     }
-    draw_recess(painter, {area.x - 1, area.y - 1, area.w + 2, area.h + 2}, {0, 0, 0});
+    if (!console_) {
+        draw_recess(painter, {area.x - 1, area.y - 1, area.w + 2, area.h + 2}, {0, 0, 0});
+    }
     NativePainter stars(painter.surface(), art_->stars.colours, art_->metal->fonts.get());
-    draw_star_map(stars, art_->stars, galaxy, area, names);
+    // The large page has the star field of the main screen, and larger stars where the map has room for them.
+    constexpr std::int32_t kLargeMap = 300, kLargestMap = 480;
+    const StarMapLook look{.larger = !console_ || area.h < kLargeMap ? std::size_t{0}
+                                     : area.h < kLargestMap          ? std::size_t{1}
+                                                                     : std::size_t{2},
+                           .sky = console_};
+    draw_star_map(stars, art_->stars, galaxy, area, names, look);
     // The place that is open, and the star the keys or the pointer are at.
     const auto mark = [&](int star) {
         const render::Point p = star_map_at(galaxy, area, star);
@@ -158,8 +169,11 @@ void EditorScreen::draw_map(NativePainter& painter, render::Rect area, bool plac
     if (const editor::Task* t = chosen_task(); t != nullptr && t->card == editor::Card::settle) {
         mark(t->star);
     }
-    if (const int star = keys_ && place_->focus == kMap ? cursor_star_ : keys_ ? -1 : seen_star_; star >= 0) {
-        mark(star);
+    if (keys_ && place_->focus == kMap && cursor_star_ >= 0) {  // the keys show by light alone
+        const render::Point p = star_map_at(galaxy, area, cursor_star_);
+        draw_field_mark(painter.surface(), {p.x - 11, p.y - 11, 23, 23});
+    } else if (!keys_ && seen_star_ >= 0) {
+        mark(seen_star_);
     }
 }
 
@@ -220,9 +234,20 @@ void EditorScreen::draw_galaxy(NativePainter& painter) {
     lines(painter, kBright, kGalaxyText, editor::galaxy_words(work().galaxy(), german()), kRight - kLeft, 3);
 }
 
+std::string EditorScreen::field_words() const {
+    if (seen_star_ >= 0 && !keys_) {
+        return editor::star_words(work().galaxy(), seen_star_, german());
+    }
+    if (place_->focus == kMap && cursor_star_ >= 0) {
+        return editor::star_words(work().galaxy(), cursor_star_, german());
+    }
+    const editor::Task* t = chosen_task();
+    return t != nullptr ? say(prompt_of(t->card, place_->field)) : std::string{};
+}
+
 void EditorScreen::draw_tasks(NativePainter& painter) {
     draw_map(painter, kTaskMap, true);
-    const Sentences all = sentences();
+    const Sentences all = sentences(places());
     // The switch in front of each goal is lit when it must be reached.
     std::string last;
     for (const Field& f : all.fields) {
@@ -254,15 +279,7 @@ void EditorScreen::draw_tasks(NativePainter& painter) {
     }
     // What is open, below the map.
     const editor::Task* t = chosen_task();
-    std::string prompt;
-    if (seen_star_ >= 0 && !keys_) {
-        prompt = editor::star_words(work().galaxy(), seen_star_, german());
-    } else if (place_->focus == kMap && cursor_star_ >= 0) {
-        prompt = editor::star_words(work().galaxy(), cursor_star_, german());
-    } else if (t != nullptr) {
-        prompt = say(prompt_of(t->card, place_->field));
-    }
-    lines(painter, kBright, kFieldText, prompt, kTaskMap.w, 2);
+    lines(painter, kBright, kFieldText, field_words(), kTaskMap.w, 2);
     if (t != nullptr) {
         if (const auto number = editor::number_of(*t, place_->field)) {
             const std::string text = place_->field == FieldKind::until && number->value == 0
@@ -309,6 +326,15 @@ void EditorScreen::draw_words(NativePainter& painter) {
     }
 }
 
+std::string EditorScreen::lamp_words() const {
+    constexpr std::array<Bilingual, 5> kLamps{{{"", ""},
+                                               {"saved", "gespeichert"},
+                                               {"saving ...", "speichert ..."},
+                                               {"not saved", "nicht gesichert"},
+                                               {"changed outside", "außen geändert"}}};
+    return say(kLamps[static_cast<std::size_t>(work().lamp())]);
+}
+
 // The line at the bottom, the lamp "saved" and the number of the page.
 void EditorScreen::draw_status(NativePainter& painter) {
     const MetalPanel& panel = kEditorPanel;
@@ -327,12 +353,7 @@ void EditorScreen::draw_status(NativePainter& painter) {
                            : kind == Kind::look                   ? kLook
                                                                   : kStop;
     lines(painter, look, {kLeft, kStatusText}, status(), right - kLeft, 2);
-    constexpr std::array<Bilingual, 5> kLamps{{{"", ""},
-                                               {"saved", "gespeichert"},
-                                               {"saving ...", "speichert ..."},
-                                               {"not saved", "nicht gesichert"},
-                                               {"changed outside", "außen geändert"}}};
-    const std::string lamp = say(kLamps[static_cast<std::size_t>(work().lamp())]);
+    const std::string lamp = lamp_words();
     painter.text(trouble ? kStop : kOnFrame, {panel.at.x + 34, panel.at.y + 18}, lamp);
     heard(painter, kDim, lamp, 100);
     const std::string number =
@@ -384,6 +405,7 @@ void EditorScreen::draw_spot(NativePainter& painter, const Spot& s) {
         }
         case Spot::Kind::area:
         case Spot::Kind::map:
+        case Spot::Kind::key:
             break;  // the page has drawn them
     }
 }
@@ -393,6 +415,10 @@ void EditorScreen::draw(Surface& surface) {
         return;
     }
     surface.clear_clip();
+    if (console_) {
+        draw_console(surface);
+        return;
+    }
     const MetalArt& art = *art_->metal;
     NativePainter painter(surface, art.palette, art.fonts.get());
     constexpr std::array<Bilingual, kEditorPages> kTitles{{{"A campaign of your own", "Deine eigene Kampagne"},
@@ -416,6 +442,8 @@ void EditorScreen::draw(Surface& surface) {
             break;
         case EditorPage::words:
             draw_words(painter);
+            break;
+        case EditorPage::console:
             break;
     }
     draw_status(painter);
