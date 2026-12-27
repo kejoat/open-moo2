@@ -164,6 +164,26 @@ std::string needed_files_text(const std::vector<std::string>& missing, Language 
                        names);
 }
 
+std::string outdated_data_text(Language l, bool here) {
+    if (here) {
+        return de(l)
+                   ? "Dein importiertes Spiel ist Version 1.1 oder 1.2, und OpenMOO2 kann es noch nicht spielen: Kein "
+                     "Spiel lässt sich beginnen oder laden. Es hilft der offizielle Patch 1.31: Füge ihn hier hinzu, "
+                     "mit \"Patch 1.31...\" als Archiv, mit \"Ordner...\" entpackt. Deine Kopie wird dabei nicht "
+                     "verändert."
+                   : "Your imported game is version 1.1 or 1.2, and OpenMOO2 cannot play it yet: no game can be "
+                     "started or loaded. What helps is the official patch 1.31: add it here, with \"Patch 1.31...\" "
+                     "as an archive, with \"Folder...\" when it is unpacked. Your copy is not changed by this.";
+    }
+    return de(l) ? "Das Spiel kann nicht starten. Die Spieldaten sind Version 1.1 oder 1.2, und OpenMOO2 kann sie noch "
+                   "nicht spielen: Dateien fehlen, die erst mit späteren Versionen kamen.\n\nEs hilft der offizielle "
+                   "Patch 1.31: Starte das Programm mit --import-screen und füge dein Spiel und den Patch hinzu. Deine "
+                   "Spielstände bleiben."
+                 : "The game cannot start. The game data are version 1.1 or 1.2, and OpenMOO2 cannot play them yet: "
+                   "files that came with later versions are missing.\n\nWhat helps is the official patch 1.31: start "
+                   "the program with --import-screen and add your game and the patch. Your saved games stay.";
+}
+
 std::string folder_files_text(const std::vector<std::string>& missing, Language l) {
     const std::string names = file_list(missing, 3, l);
     return de(l)
@@ -190,8 +210,8 @@ std::string late_files_text(const std::vector<content::LateFile>& missing, Langu
         fails += fails.empty() ? "" : "; ";
         switch (use) {
             case content::LateUse::research:
-                fails += de(l) ? "bei manchen Völkern die Wahl eines Forschungsfelds"
-                               : "the choice of a research field for some races";
+                fails +=
+                    de(l) ? "bei manchen Völkern die Bilder zur Forschung" : "the pictures of research for some races";
                 break;
             case content::LateUse::audience:
                 fails += de(l) ? "Gespräche mit anderen Reichen" : "talks with other empires";
@@ -272,6 +292,27 @@ std::string describe_upgrade(const content::Detection& d, const EntryUpgrade& up
         }
         return out;
     }
+    const auto in_copy = [&d](std::string_view name) {
+        return std::ranges::find(d.files, name, &content::SourceFile::name) != d.files.end();
+    };
+    if (d.pre_131 && content::lacks_version_13_files(in_copy)) {
+        std::string out =
+            de(l) ? std::format(
+                        " Diese Kopie ist Version {}, und OpenMOO2 kann sie noch nicht spielen: Kein Spiel lässt sich "
+                        "beginnen oder laden. Es hilft der offizielle Patch 1.31: Füge ihn hier hinzu, mit \"Patch "
+                        "1.31...\" als Archiv, mit \"Ordner...\" entpackt.",
+                        d.english_texts)
+                  : std::format(
+                        " This copy is version {}, and OpenMOO2 cannot play it yet: no game can be started or loaded. "
+                        "What helps is the official patch 1.31: add it here, with \"Patch 1.31...\" as an archive, "
+                        "with \"Folder...\" when it is unpacked.",
+                        d.english_texts);
+        if (!imported) {
+            out += de(l) ? " Du kannst auch zuerst importieren und den Patch danach hinzufügen."
+                         : " You may also import first and add the patch afterwards.";
+        }
+        return out;
+    }
     if (d.pre_131) {
         const std::string version = d.english_texts.empty() ? std::string{} : " (" + d.english_texts + ")";
         std::string out =
@@ -309,6 +350,13 @@ std::string describe_upgrade(const content::Detection& d, const EntryUpgrade& up
 std::string upgrade_status(const content::SourceCheck& check, const EntryUpgrade& up, Language l) {
     if (!up.given.empty()) {
         return de(l) ? "bereit, wird Version 1.31" : "ready, becomes version 1.31";
+    }
+    const auto in_copy = [&check](std::string_view name) {
+        return std::ranges::find(check.detection.files, name, &content::SourceFile::name) !=
+               check.detection.files.end();
+    };
+    if (check.detection.pre_131 && content::lacks_version_13_files(in_copy)) {
+        return de(l) ? "braucht den Patch 1.31" : "needs the 1.31 patch";
     }
     if (check.source.kind == content::SourceKind::imported) {
         return de(l) ? "schon importiert, Patch 1.31 fehlt" : "imported already, 1.31 patch not added";

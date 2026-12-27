@@ -167,6 +167,7 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
                       state == content::DataState::usable       ? "usable (asked for)"
                       : state == content::DataState::unfinished ? "unfinished"
                       : state == content::DataState::incomplete ? "without files the game needs"
+                      : state == content::DataState::outdated   ? "of a version that cannot be played"
                                                                 : "empty");
 
     platform::Platform platform({.app_name = "OpenMOO2", .headless = options.headless});
@@ -229,6 +230,9 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
         host.warning = settings_refused_import_text(content::from_utf8(options.settings_fault), language);
     } else if (state == content::DataState::no_data) {
         host.warning = data_folder_import_text(data_dir, options.data_dir_from_config, language);
+    }
+    if (state == content::DataState::outdated) {
+        host.warning += (host.warning.empty() ? "" : "\n") + outdated_data_text(language, true);
     }
     if (state == content::DataState::incomplete) {
         content::DataFiles files(data_dir);

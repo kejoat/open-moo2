@@ -1195,6 +1195,9 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
             differ += (differ.empty() ? "" : ", ") + r.detection.differs_from_131[i];
         }
         // First of the notes: it is what the player should know about this copy.
+        const bool unplayable = lacks_version_13_files([&r](std::string_view name) {
+            return std::ranges::find(r.detection.files, name, &SourceFile::name) != r.detection.files.end();
+        });
         Message older{
             differ.empty() ? "note-pre131" : "note-pre131-eg",
             {r.detection.edition_label, std::to_string(r.detection.differs_from_131.size()),
@@ -1205,6 +1208,15 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                         "{} files of an English 1.31 game are missing).",
                         r.detection.edition_label, r.detection.differs_from_131.size(),
                         differ.empty() ? "" : ", for example ", differ, r.detection.missing_for_131.size())};
+        if (unplayable) {
+            // Version 1.1 and 1.2: the import takes the files, but nothing can be played from them (#1799).
+            older = {"note-unplayable",
+                     {r.detection.edition_label},
+                     std::format("Your copy is: {}. OpenMOO2 cannot play it yet: no game can be started or loaded, "
+                                 "for lack of files that came with later versions. What helps is the official patch "
+                                 "1.31: add it as a further source, now or later, and your game becomes version 1.31.",
+                                 r.detection.edition_label)};
+        }
         r.notes.insert(r.notes.begin(), older.text);
         r.note_messages.insert(r.note_messages.begin(), std::move(older));
     }
