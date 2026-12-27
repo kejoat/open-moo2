@@ -782,17 +782,31 @@ the cost of a field stay after a breakthrough and count for the next field. 1.31
 - The event that steals research points can take from what is kept, as from all collected points.
 - Off, nothing changes; on, no draw is added. Tests: `tests/sim/research_surplus_test.cpp`.
 
-**`opt.research.repeat_each_tech`** (#1692; Remake only, off, in no preset): a race without the Free-research pick
-researches a field again until it has all of its technologies. 1.31 gives such a race only the chosen technology and
-marks the field done, so the others are lost ([`../re/research.md`](../re/research.md) 3.2).
+**`opt.research.repeat_each_tech`** (#1692; Remake only, off, in no preset): a field stays open until a race has all of its
+technologies. 1.31 gives a race one technology of a field and closes the field, so the others cannot be researched any more
+([`../re/research.md`](../re/research.md) 3.2).
 
-- **Who:** persons and computer players, in the same routine (`Research::check_breakthrough`, `ResearchRules::repeat_each_tech`).
-  Races with the Free-research pick and the six always-complete research areas are unchanged: they get every technology at once.
-- **How:** while another technology of the field is still open, a breakthrough gives only the chosen one, the field stays
-  the goal and the choice starts over. Each research costs the full field cost again. The last technology closes the field.
-- **Costs and bonuses** are unchanged; balance checks with agent tests follow in their own issue.
-- Off, nothing changes. Tests: `tests/sim/research_repeat_test.cpp`.
-
+- **Who:** every race without the Free-research pick, persons and computer players, in the same routine (`Research::complete_field`,
+  `ResearchRules::repeat_each_tech`). Races with the pick, the six start fields and the repeatable fields stay as they are.
+- **How:** a breakthrough gives the chosen technology and leaves no target, so the empire chooses again: the same field or another one.
+  The next field of the branch opens with the last technology.
+- **Races that cannot choose** (decided by the dispatcher on 2026-12-27, easy to change): they get all of them, too. After each
+  breakthrough the lot reveals the next one (`reveal_app`, the draws 1.31 makes there as well, only that the field is still open) until
+  nothing is hidden. Left out is what the race is never offered at the start of a game: food for a race that eats nothing, cleaning for one
+  without pollution, morale for a unified government (`newgame.excluded_apps`). 1.31 reveals those too.
+- **Costs:** every breakthrough costs as much as the whole field, and nothing else changes in costs or bonuses. How strong the kinds of races are
+  with the rule is a question of its own.
+- **What is shown:** the scientist and the message log name the one new technology after every breakthrough, also after the last
+  (`next_breakthrough`, `Breakthrough::one_by_one`). The encyclopedia's page about a field's technologies follows the rule.
+- **Limits:**
+  - Fields finished before the rule was switched on stay closed; what they left out comes only from others, as before.
+  - The fields an advanced start gives beyond the first six are closed with one technology each.
+  - A chosen technology that arrives by trade, spies or conquest still costs all collected points. The field stays open for the rest.
+  - The event that finishes a field gives a race that cannot choose only the one technology on offer; the field stays open. Other races get
+    the whole field, as in 1.31.
+  - The final score counts a field when it is closed, so a field with one technology missing does not count yet.
+- Off, nothing changes: the same bytes and the same draws. Tests: `tests/sim/research_repeat_test.cpp`, `tests/sim/turn_windows_test.cpp`, with
+  the player's data `tests/app/research_each_data_test.cpp`.
 **`opt.research.dearer_late_fields`** (#1016; decision S139 of 2026-12-25: off at first; Remake only, in no preset): every level of a repeatable field
 costs 10,000 points more, the number the original's window shows and does not ask for (`fix.ui.repeat_cost_shown`). Off at first because late games get longer.
 
