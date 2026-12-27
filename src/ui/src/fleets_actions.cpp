@@ -4,6 +4,7 @@
 // orders with their questions and messages. The drawing is in fleets_screen.cpp and fleets_panel.cpp.
 #include <algorithm>
 #include <format>
+#include <iterator>
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/access.hpp"
@@ -552,7 +553,27 @@ MarkFields FleetsScreen::mark_fields() const {
     for (std::size_t s = 0; s < view_.stars.size(); ++s) {
         fields.push_back(fleets_star_field(view_, s));
     }
+    std::vector<render::Rect> icons;
+    for (std::size_t i = 0; i < view_.icons.size(); ++i) {
+        const auto& pics = art_->small_icons[std::min<std::size_t>(view_.icons[i].picture, kFleetsSmallPictures - 1)];
+        if (pics[0]) {
+            icons.push_back(button(fleets_icon_at(view_, *art_, i), pics[0]->size.w, pics[0]->size.h));
+        }
+    }
+    std::vector<render::Rect> near_fields;  // only what overlaps a star's field counts: 254 stars took 7 ms without
+    std::vector<render::Rect> near_icons;
     for (std::size_t s = 0; s < fields.size(); ++s) {
+        const auto overlaps = [&field = fields[s]](const render::Rect& r) { return !intersect(field, r).empty(); };
+        near_fields.clear();
+        std::int32_t mine = 0;
+        for (std::size_t k = 0; k < fields.size(); ++k) {
+            if (overlaps(fields[k])) {
+                mine = k == s ? static_cast<std::int32_t>(near_fields.size()) : mine;
+                near_fields.push_back(fields[k]);
+            }
+        }
+        near_icons.clear();
+        std::ranges::copy_if(icons, std::back_inserter(near_icons), overlaps);
         // Where fields or a fleet's icon overlap the middle belongs to another: the nearest spot that is this star's.
         const render::Rect& f = fields[s];
         const render::Point middle{f.x + f.w / 2, f.y + f.h / 2};
@@ -563,8 +584,8 @@ MarkFields FleetsScreen::mark_fields() const {
                 const std::int32_t far = std::max(std::abs(x - middle.x), std::abs(y - middle.y));
                 if (const render::Point p{x, y};
                     far < least && kFleetsMapBox.contains(p) &&
-                    star_field_at(fields, p, hooks_.original_fields) == static_cast<std::int32_t>(s) &&
-                    icon_at(p) < 0) {
+                    star_field_at(near_fields, p, hooks_.original_fields) == mine &&
+                    std::ranges::none_of(near_icons, [p](const render::Rect& r) { return r.contains(p); })) {
                     best = p;
                     least = far;
                 }

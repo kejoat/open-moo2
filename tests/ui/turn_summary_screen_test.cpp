@@ -118,11 +118,13 @@ TEST_CASE("turn summary: rows, pages and CLOSE with keys alone in the Remake (#1
         const auto& screen = *made;
         openmoo2::test::KeyWalk walk(std::move(made), classic);
         if (classic) {
-            walk.press({Key::tab, Key::space, Key::enter, Key::home});
-            walk.explain();
+            walk.press({Key::tab, Key::space, Key::home});
             CHECK_FALSE(walk.stack.marked_place());
             CHECK(opened.empty());
             CHECK(screen.page() == 0);
+            walk.press({Key::enter});  // a click where the pointer is, here beside the window: it closes
+            CHECK(walk.stack.finished());
+            CHECK(opened.empty());
             continue;
         }
         CHECK(openmoo2::test::arrows_reach_all(screen.mark_fields()));
