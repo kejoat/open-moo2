@@ -72,17 +72,19 @@ std::string count_words(const ShownRules& rules, sim::RuleOptionKind kind, Langu
     for (const sim::RuleOptionDef& def : sim::rule_option_registry()) {
         if (def.kind == kind && sim::selectable_in(def, rules.mode)) {
             all += sim::has_rule_line(def) ? 1U : 0U;
-            on += std::ranges::binary_search(rules.on, def.id) ? 1U : 0U;
+            const sim::GalaxySetting* const setting = sim::galaxy_setting_of(def.id);
+            const bool idle = setting != nullptr && sim::galaxy_setting_idle(*setting, rules.on);
+            on += std::ranges::binary_search(rules.on, def.id) && !idle ? 1U : 0U;
         }
     }
     return language == Language::german ? std::format("{} von {}", on, all) : std::format("{} of {}", on, all);
 }
 
-// "2 of 10": how many settings of the galaxy are others than the original's.
+// "2 of 11": how many settings of the galaxy are others than the original's.
 std::string galaxy_words(const ShownRules& rules, Language language) {
     const auto settings = sim::galaxy_settings();
     const auto other = std::ranges::count_if(settings, [&rules](const sim::GalaxySetting& setting) {
-        return sim::galaxy_setting_step(setting, rules.on) != setting.original();
+        return sim::galaxy_setting_shown(setting, rules.on) != setting.original();
     });
     return language == Language::german ? std::format("{} von {}", other, settings.size())
                                         : std::format("{} of {}", other, settings.size());

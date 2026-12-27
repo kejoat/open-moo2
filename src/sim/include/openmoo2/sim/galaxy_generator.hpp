@@ -71,18 +71,19 @@ struct GalaxyOptions {
     // The wide shapes as they were made until 2026-12-26: the same stars and area, wider and lower. Only campaigns and
     // games of that time ask for it (sim::earlier_shape).
     bool shape_same_stars = false;
-    // More stars on a map that grows with them (#163, #435): 0 as 1.31, 1 = one and a half times, 2 = twice, 3 = three
-    // times the stars.
-    std::uint8_t star_step = 0;
-    // The stepped settings (sim/galaxy_settings.hpp): -1 less, 0 as 1.31, +1 more.
-    std::int8_t planets = 0;           // bodies per star: the body table's row moved by 3
-    std::int8_t planet_size = 0;       // the size roll moved by 2
-    std::int8_t minerals = 0;          // the mineral table's row moved by 3
-    std::int8_t climate = 0;           // -1 climates without food twice as likely, +1 those with food
-    std::int8_t specials = 0;          // the chance of a special system
-    std::int8_t home_distance = 0;     // -1 half the squared minimum distance, +1 up to 3/2 of it where the map allows
-    bool more_space_monsters = false;  // three times the chance per special roll
-    bool five_planet_homes = false;    // every home system gets 5 planets
+    // The stars in percent of the original's, one of kStarPercents: more of them on a map that grows with them (#163,
+    // #435), fewer on the original's map (#1693).
+    int stars_percent = 100;
+    // The stepped settings (sim/galaxy_settings.hpp): 0 as 1.31, below it less, above it more. Bodies per star, special
+    // systems and space monsters go from -3 (very rare) to +3 (abundant), the others from -1 to +1.
+    std::int8_t planets = 0;         // the body table's row moved
+    std::int8_t planet_size = 0;     // the size roll moved by 2
+    std::int8_t minerals = 0;        // the mineral table's row moved by 3
+    std::int8_t climate = 0;         // -1 climates without food twice as likely, +1 those with food
+    std::int8_t specials = 0;        // the chance of a special system
+    std::int8_t space_monsters = 0;  // the chance of a space monster per star
+    std::int8_t home_distance = 0;   // -1 half the squared minimum distance, +1 up to 3/2 of it where the map allows
+    bool five_planet_homes = false;  // every home system gets 5 planets
     // fix.galaxy.home_planet_minimum (a fix, not a map option): after the 1.31 attempts, further attempts go on until
     // every home system has at least 2 planets; the draws of the 1.31 attempts are unchanged.
     bool home_planet_minimum = false;
@@ -105,9 +106,9 @@ struct GalaxyOptions {
     [[nodiscard]] bool wide() const noexcept { return shape != GalaxyShape::original; }
     [[nodiscard]] bool any() const noexcept {
         return no_wormholes || no_black_holes || no_nebulae || no_orion || no_splinter_worlds || no_space_monsters ||
-               rich_neighbour_planet || richer_home_systems || star_cluster || star_step != 0 || wide() ||
+               rich_neighbour_planet || richer_home_systems || star_cluster || stars_percent != 100 || wide() ||
                planets != 0 || planet_size != 0 || minerals != 0 || climate != 0 || specials != 0 ||
-               home_distance != 0 || more_space_monsters || five_planet_homes || home_planet_minimum ||
+               home_distance != 0 || space_monsters != 0 || five_planet_homes || home_planet_minimum ||
                distinct_nebula_kinds || fix_generator_quirks || fix_advanced_start_lists || fix_lone_wormhole ||
                fix_nebula_mark || fix_neighbour_promise;
     }
@@ -120,7 +121,8 @@ inline constexpr int kOrbitsPerStar = 5;
 
 // A star's number is a byte in the planet and star records, and 0xFF means none.
 inline constexpr int kMostStars = 254;
-inline constexpr std::uint8_t kStarSteps = 4;  // the steps of GalaxyOptions::star_step
+// The steps of GalaxyOptions::stars_percent, in the order the windows show them.
+inline constexpr std::array<int, 8> kStarPercents{50, 75, 100, 125, 150, 175, 200, 300};
 
 // The pixels of the map in the windows the shapes are made for, in the order of GalaxyShape: 640, 854, 1148 and 1280
 // columns (the most the automatic picture size gives) and 480 lines (ui::MapLayout::area, docs/design/widescreen.md).
@@ -128,14 +130,15 @@ inline constexpr std::array<int, 4> kShapeColumns{506, 720, 1014, 1146};
 inline constexpr int kShapeLines = 400;
 
 // The size of the galaxy a new game gets (docs/design/large-galaxies.md): the size table's row of the rule set, or,
-// with `star_step`, more stars on a map 1.2, 1.4 or 1.8 times as wide and high; with `star_cluster` the map is the one
-// of the next smaller size, placed at three quarters of its scale so that the stars fit (1.40b23's "cluster" is this
-// for the largest size: 71 stars on the map of the second largest at scale 15 instead of 20). With a wide
-// `shape` there are 1.44, 1.96 or 3.06 times the stars on a map of as many times the area, so neighbours stand as far
-// apart, and the map has the form of the map window it is made for (kShapeColumns x kShapeLines), so that the outermost
-// stars are as far from the frame on all four sides (#1683). When that gives more than kMostStars, the galaxy has these
-// and gets smaller on both sides, so that the distances stay. `shape_as_high`: as made from 2026-12-26 to 27, as high
-// as the original's map and only wider (GalaxySettings::shape_as_high). Positions are placed at the row's own map scale
+// with `stars_percent`, more stars on a map 1.1 to 1.8 times as wide and high or fewer on the same; with `star_cluster`
+// the map is the one of the next smaller size, placed at three quarters of its scale so that the stars fit (1.40b23's
+// "cluster" is this for the largest size: 71 stars on the map of the second largest at scale 15 instead of 20). With a
+// wide `shape` there are 1.44, 1.96 or 3.06 times the stars on a map of as many times the area, so neighbours stand as
+// far apart, and the map has the form of the map window it is made for (kShapeColumns x kShapeLines), so that the
+// outermost stars are as far from the frame on all four sides (#1683). When that gives more than kMostStars, the galaxy
+// has these and gets smaller on both sides, so that the distances stay. `shape_as_high`: as made from 2026-12-26 to 27,
+// as high as the original's map and only wider (GalaxySettings::shape_as_high). Positions are placed at the row's own
+// map scale
 // (`scale`, so stars keep the original's spacing in pixels); the whole map is shown at `whole_scale`. The star table
 // gets `star_slots` records (the stars plus the free map point record, at least the original's 72) and the planet table
 // five per star slot.
@@ -199,6 +202,9 @@ struct GalaxySettings {
     // A wide galaxy as high as the original's and only wider, as made from 2026-12-26 to 27 (#1430). A campaign's map
     // with a fixed seed asks for it, too (#1683).
     bool shape_as_high = false;
+    // "More" space monsters (GalaxyOptions::space_monsters 1) as in all games until 2026-12-27: three times the chance,
+    // but as far apart as usual, so hardly more of them (#1696). Asked for by the same maps.
+    bool more_monsters_apart = false;
 };
 
 // One star of a new galaxy.

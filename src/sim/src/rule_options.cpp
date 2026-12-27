@@ -1274,6 +1274,19 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Jede Art von Zufallsereignis kommt höchstens einmal in einer Partie. Lange Partien werden still, und ein "
      "Volk mit Glück bekommt keine Geschenke mehr. Option: Eine Art kann 20 Spielzüge nach ihrem Ende wiederkommen, "
      "eine Monsterart nur, wenn keines davon mehr umherfliegt."},
+    {"opt.galaxy.abundant_planets", O, false, true, "Planets in abundance", "Planeten im Überfluss",
+     "1.31: chance decides how many planets a star has. Option: about 80 % more; most stars have four or five.",
+     "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: etwa 80 % mehr; die meisten Sterne haben "
+     "vier oder fünf."},
+    {"opt.galaxy.abundant_space_monsters", O, false, true, "Space monsters in abundance",
+     "Weltraummonster im Überfluss",
+     "1.31: the difficulty gives the chance of a space monster at a system. Option: about one system in three is "
+     "guarded, on the highest difficulty every second one. Every home keeps a neighbour to settle.",
+     "1.31: Die Schwierigkeit bestimmt die Chance auf ein Weltraummonster je System. Option: Etwa jedes dritte System "
+     "ist bewacht, auf der höchsten Schwierigkeit jedes zweite. Jede Heimat behält einen Nachbarn zum Besiedeln."},
+    {"opt.galaxy.abundant_specials", O, false, true, "Special finds in abundance", "Besondere Funde im Überfluss",
+     "1.31: about one system in three holds something special. Option: about nine in ten.",
+     "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa neun von zehn."},
     {"opt.galaxy.closer_homes", O, false, true, "Closer home systems", "Heimatsysteme näher beieinander",
      "1.31: the home systems keep a minimum distance. Option: about 70 % of it, so the empires meet "
      "sooner.",
@@ -1289,8 +1302,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: the home systems keep a minimum distance. Option: a greater one, as far as the map has room.",
      "1.31: Die Heimatsysteme halten einen Mindestabstand. Option: einen größeren, soweit die Karte Platz hat."},
     {"opt.galaxy.fewer_planets", O, false, true, "Fewer planets", "Weniger Planeten",
-     "1.31: chance decides how many planets a star has. Option: fewer on average.",
-     "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: im Mittel weniger."},
+     "1.31: chance decides how many planets a star has. Option: about two thirds as many. Home systems keep theirs.",
+     "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: etwa zwei Drittel davon. Heimatsysteme "
+     "behalten ihre."},
+    {"opt.galaxy.fewer_space_monsters", O, false, true, "Fewer space monsters", "Weniger Weltraummonster",
+     "1.31: the difficulty gives the chance of a space monster at a system. Option: more than half of them are left. "
+     "Orion keeps its guardian.",
+     "1.31: Die Schwierigkeit bestimmt die Chance auf ein Weltraummonster je System. Option: Gut die Hälfte bleibt "
+     "übrig. Orion behält seinen Wächter."},
     {"opt.galaxy.fewer_specials", O, false, true, "Fewer special finds", "Weniger besondere Funde",
      "1.31: about one system in three holds something special. Option: about one in six.",
      "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa jedes sechste."},
@@ -1305,20 +1324,36 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.2 times as wide and high. Remake saves only.",
      "1.31: Eine Galaxie hat 20, 36, 54 oder 71 Sterne (klein bis riesig). Option: um die Hälfte mehr (30, 54, 81, "
      "106) auf einer 1,2-mal so breiten und hohen Karte. Nur Remake-Spielstände."},
+    {"opt.galaxy.half_stars", O, false, true, "Half the stars", "Halb so viele Sterne",
+     "1.31: a galaxy has 20, 36, 54 or 71 stars (small to huge). Option: half as many (10, 18, 27, 35) on a map of the "
+     "same size. The ways are longer, and fewer empires have room.",
+     "1.31: Eine Galaxie hat 20, 36, 54 oder 71 Sterne (klein bis riesig). Option: halb so viele (10, 18, 27, 35) auf "
+     "einer gleich großen Karte. Die Wege sind länger, und weniger Reiche haben Platz."},
     {"opt.galaxy.harsher_climates", O, false, true, "Harsher climates", "Rauere Klimazonen",
      "1.31: chance decides the climate of a planet. Option: climates without food are more common.",
      "1.31: Das Klima eines Planeten bestimmt der Zufall. Option: Klimazonen ohne Nahrung sind häufiger."},
     {"opt.galaxy.larger_planets", O, false, true, "Larger planets", "Größere Planeten",
      "1.31: chance decides how large a planet is. Option: larger on average.",
      "1.31: Wie groß ein Planet ist, bestimmt der Zufall. Option: im Mittel größer."},
+    {"opt.galaxy.lots_of_planets", O, false, true, "Lots of planets", "Viele Planeten",
+     "1.31: chance decides how many planets a star has. Option: about 60 % more.",
+     "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: etwa 60 % mehr."},
+    {"opt.galaxy.lots_of_space_monsters", O, false, true, "Lots of space monsters", "Viele Weltraummonster",
+     "1.31: the difficulty gives the chance of a space monster at a system. Option: three times that chance, and they "
+     "stand closer together. About one system in four is guarded.",
+     "1.31: Die Schwierigkeit bestimmt die Chance auf ein Weltraummonster je System. Option: die dreifache Chance, und "
+     "sie stehen dichter. Etwa jedes vierte System ist bewacht."},
+    {"opt.galaxy.lots_of_specials", O, false, true, "Lots of special finds", "Viele besondere Funde",
+     "1.31: about one system in three holds something special. Option: about three in four.",
+     "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa drei von vier."},
     {"opt.galaxy.more_planets", O, false, true, "More planets", "Mehr Planeten",
-     "1.31: chance decides how many planets a star has. Option: more on average.",
-     "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: im Mittel mehr."},
+     "1.31: chance decides how many planets a star has. Option: about a third more.",
+     "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: etwa ein Drittel mehr."},
     {"opt.galaxy.more_space_monsters", O, false, true, "More space monsters", "Mehr Weltraummonster",
-     "1.31: the difficulty gives the chance of a space monster at a system. Option: three times that "
-     "chance.",
-     "1.31: Die Schwierigkeit bestimmt die Chance auf ein Weltraummonster je System. Option: die dreifache "
-     "Chance."},
+     "1.31: the difficulty gives the chance of a space monster at a system. Option: twice that chance, and they stand "
+     "closer together. About one system in six is guarded.",
+     "1.31: Die Schwierigkeit bestimmt die Chance auf ein Weltraummonster je System. Option: die doppelte Chance, und "
+     "sie stehen dichter. Etwa jedes sechste System ist bewacht."},
     {"opt.galaxy.more_specials", O, false, true, "More special finds", "Mehr besondere Funde",
      "1.31: about one system in three holds something special. Option: about three in five.",
      "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa drei von fünf."},
@@ -1346,6 +1381,24 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: chance decides how rich in minerals a planet is. Option: poorer on average; gravity follows the minerals.",
      "1.31: Wie mineralreich ein Planet ist, bestimmt der Zufall. Option: im Mittel ärmer; die Schwerkraft folgt den "
      "Mineralien."},
+    {"opt.galaxy.quarter_more_stars", O, false, true, "One and a quarter times the stars",
+     "Eineinviertelmal so viele Sterne",
+     "1.31: a galaxy has 20, 36, 54 or 71 stars (small to huge). Option: a quarter more (25, 45, 67, 88) on a map 1.1 "
+     "times as wide and high. Remake saves only.",
+     "1.31: Eine Galaxie hat 20, 36, 54 oder 71 Sterne (klein bis riesig). Option: ein Viertel mehr (25, 45, 67, 88) "
+     "auf einer 1,1-mal so breiten und hohen Karte. Nur Remake-Spielstände."},
+    {"opt.galaxy.rare_planets", O, false, true, "Few planets", "Wenige Planeten",
+     "1.31: chance decides how many planets a star has. Option: about half as many. Home systems keep theirs.",
+     "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: etwa halb so viele. Heimatsysteme behalten "
+     "ihre."},
+    {"opt.galaxy.rare_space_monsters", O, false, true, "Space monsters rare", "Weltraummonster selten",
+     "1.31: the difficulty gives the chance of a space monster at a system. Option: about a third of them is left. "
+     "Orion keeps its guardian.",
+     "1.31: Die Schwierigkeit bestimmt die Chance auf ein Weltraummonster je System. Option: Etwa ein Drittel bleibt "
+     "übrig. Orion behält seinen Wächter."},
+    {"opt.galaxy.rare_specials", O, false, true, "Special finds rare", "Besondere Funde selten",
+     "1.31: about one system in three holds something special. Option: about one in nine.",
+     "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa jedes neunte."},
     {"opt.galaxy.rich_neighbour_planet", O, false, true, "Stronger neighbour planet", "Stärkerer Nachbarplanet",
      "1.31: a star with a planet lies near each home, but it can be small and poor. Option: its first planet is at "
      "least large and rich in minerals.",
@@ -1386,11 +1439,34 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "of the next smaller size. No effect on a small galaxy.",
      "1.31: Jede Galaxiegröße hat ihre eigene Karte. Option: Die Sterne der gewählten Größe stehen dichter, auf der "
      "Karte der nächstkleineren Größe. Keine Wirkung auf eine kleine Galaxie."},
+    {"opt.galaxy.three_quarter_stars", O, false, true, "Three quarters of the stars", "Drei Viertel der Sterne",
+     "1.31: a galaxy has 20, 36, 54 or 71 stars (small to huge). Option: three quarters of them (15, 27, 40, 53) on a "
+     "map of the same size.",
+     "1.31: Eine Galaxie hat 20, 36, 54 oder 71 Sterne (klein bis riesig). Option: drei Viertel davon (15, 27, 40, 53) "
+     "auf einer gleich großen Karte."},
+    {"opt.galaxy.three_quarters_more_stars", O, false, true, "One and three quarter times the stars",
+     "Eindreiviertelmal so viele Sterne",
+     "1.31: a galaxy has 20, 36, 54 or 71 stars (small to huge). Option: three quarters more (35, 63, 94, 124) on a "
+     "map 1.3 times as wide and high. Remake saves only.",
+     "1.31: Eine Galaxie hat 20, 36, 54 oder 71 Sterne (klein bis riesig). Option: drei Viertel mehr (35, 63, 94, 124) "
+     "auf einer 1,3-mal so breiten und hohen Karte. Nur Remake-Spielstände."},
     {"opt.galaxy.triple_stars", O, false, true, "Three times the stars", "Dreimal so viele Sterne",
      "1.31: a galaxy has 20, 36, 54 or 71 stars (small to huge). Option: three times as many (60, 108, 162, 213) on a "
      "map 1.8 times as wide and high. Turns take longer. Remake saves only.",
      "1.31: Eine Galaxie hat 20, 36, 54 oder 71 Sterne (klein bis riesig). Option: dreimal so viele (60, 108, 162, "
      "213) auf einer 1,8-mal so breiten und hohen Karte. Spielzüge dauern länger. Nur Remake-Spielstände."},
+    {"opt.galaxy.very_rare_planets", O, false, true, "Very few planets", "Sehr wenige Planeten",
+     "1.31: chance decides how many planets a star has. Option: about 40 % as many. Home systems keep theirs.",
+     "1.31: Wie viele Planeten ein Stern hat, bestimmt der Zufall. Option: etwa 40 % davon. Heimatsysteme behalten "
+     "ihre."},
+    {"opt.galaxy.very_rare_space_monsters", O, false, true, "Space monsters very rare", "Weltraummonster sehr selten",
+     "1.31: the difficulty gives the chance of a space monster at a system. Option: about one of seven of them is "
+     "left. Orion keeps its guardian.",
+     "1.31: Die Schwierigkeit bestimmt die Chance auf ein Weltraummonster je System. Option: Etwa eines von sieben "
+     "bleibt übrig. Orion behält seinen Wächter."},
+    {"opt.galaxy.very_rare_specials", O, false, true, "Special finds very rare", "Besondere Funde sehr selten",
+     "1.31: about one system in three holds something special. Option: about one in thirty.",
+     "1.31: Etwa jedes dritte System birgt etwas Besonderes. Option: etwa jedes dreißigste."},
     // The wide galaxies as they were made until 2026-12-26 (sim::earlier_shape): in no list, for games and campaigns.
     {"opt.galaxy.wide", O, false, true, "Galaxy for 16:9, few stars", "Galaxie für 16:9, wenige Sterne",
      "1.31: every galaxy has the shape of a 4:3 screen. Option: the wide galaxy of earlier versions, wider and lower "
@@ -1582,8 +1658,11 @@ const RuleChoice* rule_choice_of(std::string_view id) noexcept {
 }
 
 bool has_rule_line(const RuleOptionDef& def) noexcept {
+    if (const GalaxySetting* const setting = galaxy_setting_of(def.id)) {
+        return setting->steps[setting->original() == 0 ? 1 : 0].id == def.id;
+    }
     const RuleChoice* const choice = rule_choice_of(def.id);
-    return (choice == nullptr || choice->ways[1].id == def.id) && !earlier_shape(def.id);
+    return choice == nullptr || choice->ways[1].id == def.id;
 }
 
 std::size_t rule_choice_way(const RuleChoice& choice, const std::vector<std::string>& enabled) noexcept {

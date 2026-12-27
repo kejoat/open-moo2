@@ -370,9 +370,30 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
             const std::string note = ui::empire_note(room, lang);
             INFO(note);
             CHECK(painter.width(body, note) <= 528);
-            CHECK(ui::galaxy_arrow_rect(1).x + 25 + 12 + painter.width(body, ui::empire_room_words(room, lang)) <= 596);
+            const std::string name =
+                std::string{ui::kEmpireTitle.in(lang)} + " (" + ui::empire_room_words(room, lang) + ")";
+            CHECK(painter.width(body, name) <= ui::galaxy_arrow_rect(0).x - 58 - 8);
         }
-        CHECK(painter.width(body, ui::kEmpireTitle.in(lang)) <= ui::galaxy_arrow_rect(0).x - 58 - 8);
+        // The settings of the galaxy (#1693 to #1698): name and longest value on one line of both windows, the help
+        // with its reason, the sentences.
+        for (const sim::GalaxySetting& s : sim::galaxy_settings()) {
+            const bool german = lang == Language::german;
+            const std::string_view name = german ? s.name_de : s.name_en;
+            CHECK(58 + painter.width(body, name) + 8 <= ui::galaxy_row_arrow_rect(0, 0).x);
+            for (std::size_t k = 0; k < s.count; ++k) {
+                const std::string_view value = german ? s.steps.at(k).name_de : s.steps.at(k).name_en;
+                INFO(name << ": " << value);
+                CHECK(painter.width(body, value) + 4 <= ui::galaxy_value_rect(0).w);
+                CHECK(22 + painter.width(body, name) + 8 + painter.width(body, value) <= ui::rules_line_rect(0).w);
+            }
+            CHECK(painter
+                      .wrap(body,
+                            std::string{ui::kGalaxyIdle.in(lang)} + ' ' + std::string{german ? s.help_de : s.help_en},
+                            528)
+                      .size() <= 5);
+            CHECK(painter.width(body, german ? s.line_de : s.line_en) <= ui::kRulesTextWidth);
+        }
+        CHECK(painter.width(body, ui::kGalaxyIdle.in(lang)) <= ui::kRulesTextWidth);
         {
             const auto options = ui::load_new_game_options_art(assets);
             REQUIRE(options);
