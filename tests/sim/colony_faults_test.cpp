@@ -31,6 +31,7 @@ using openmoo2::sim::test::make_state;
 
 namespace {
 
+constexpr int kColonyBaseRefund = 100;  // half the cost of building 11
 constexpr PlayerId kPlayer = 0;
 constexpr PlayerId kOther = 1;
 constexpr int kShipKind = 0x11, kShipOwner = 0x63, kShipMode = 0x64, kShipStar = 0x65;

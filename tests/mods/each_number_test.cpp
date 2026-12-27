@@ -21,6 +21,8 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/save/save.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/leaders.hpp"
 #include "openmoo2/sim/score_view.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/tactical_campaign.hpp"
@@ -356,6 +358,45 @@ TEST_CASE("mods: damage has a range, and no product of the council or the score 
         const sim::RuleLimit& limit = test::shipped_limits().at(factor);
         CHECK(std::max<std::int64_t>(limit.highest, -std::int64_t{limit.lowest}) * kWord < kLargest - 100'000);
     }
+}
+
+// What stood in the code as well, so that a mod made the program disagree with itself (#1520): the experience of the
+// leaders' levels and the discount of a famous one, and what a building 11 that is given up pays.
+TEST_CASE("mods: the economy and the leaders go by the same numbers", "[mods][rules]") {
+    const Tables tables = with_changes({{.table = "leaders.hero_value_a", .value = 700},
+                                        {.table = "leaders.hero_value_b", .value = 1100},
+                                        {.table = "leaders.hero_divisor", .value = 7},
+                                        {.table = "leaders.level_start", .place = 1, .value = 20},
+                                        {.table = "leaders.level_start", .place = 2, .value = 40},
+                                        {.table = "economy.building_cost", .place = 11, .value = 30}});
+    REQUIRE(tables != nullptr);
+    CHECK(tables->economy.base_refund() == 15);
+    CHECK(shipped()->economy.base_refund() == 100);
+    const auto state = save::to_turn_state(late_games().front().game, "game");
+    REQUIRE(state.has_value());
+    sim::EconomyState economy;
+    sim::LeaderState leaders;
+    economy.players = leaders.players = state->players;
+    economy.leaders = leaders.leaders = state->leaders;
+    economy.ships = leaders.ships = state->ships;
+    economy.stars = leaders.stars = state->stars;
+    economy.num_players = leaders.num_players = state->num_players;
+    int differ = 0;
+    for (const Tables& t : {shipped(), tables}) {
+        const sim::Economy one(economy, t->economy);
+        const sim::Leaders other(leaders, t->leaders);
+        for (int player = 0; player < state->num_players; ++player) {
+            CHECK(one.famous_bonus(player) == other.famous_bonus(player));
+            differ +=
+                one.famous_bonus(player) != sim::Economy(economy, shipped()->economy).famous_bonus(player) ? 1 : 0;
+            for (int leader = 0; leader < 4 * state->num_players; ++leader) {
+                INFO("leader " << leader);
+                CHECK(one.officer_level(leader) == other.officer_level(leader));
+                CHECK(one.officer_cost(player, leader) == other.officer_cost(player, leader));
+            }
+        }
+    }
+    CHECK(differ > 0);
 }
 
 // Numbers the hidden tests below found: a battle whose estimate of missiles shot down was divided by 0, and one that

@@ -48,7 +48,7 @@ Expected<NewGameRules, std::string> NewGameRules::from_rule_file(const RuleFile&
     OPENMOO2_TRY(scalar(f, "newgame.custom_first_difficulty", r.custom_first_difficulty, 0, 4));
     OPENMOO2_TRY(scalar(f, "newgame.custom_variants", r.custom_variants, 1, 5));
     OPENMOO2_TRY(scalar(f, "newgame.leader_tech_range", r.leader_tech_range, 1, 255));
-    OPENMOO2_TRY(scalar(f, "newgame.start_stardate_x10", r.start_stardate_x10, 0, 65535));
+    OPENMOO2_TRY(scalar(f, "newgame.start_stardate_x10", r.start_stardate_x10, kFirstStardate, kFirstStardate));
     OPENMOO2_TRY(row(f, "newgame.fleet_average", r.fleet_average, 0, 5));
     OPENMOO2_TRY(scalar(f, "newgame.advanced_cap", r.advanced_cap, 0, 5));
     OPENMOO2_TRY(scalar(f, "newgame.advanced_cap_tech", r.advanced_cap_tech, 0, 5));

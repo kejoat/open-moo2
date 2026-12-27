@@ -415,6 +415,7 @@ private:
     // something else than the game does.
     void pairs() {
         for (const Number& n : mod_->numbers) {
+            only_shown(n);
             for (const Twins& t : kTwins) {
                 for (const auto& [here, there, step] :
                      {std::tuple{t.one, t.other, t.step}, std::tuple{t.other, t.one, -t.step}}) {
@@ -424,6 +425,27 @@ private:
                 }
             }
         }
+    }
+    // The value and the divisor of a leader's skill: what it does is part of the program, but for the two that train
+    // the crews (turn.crew_training_skills), so the table changes no more than the words of a window.
+    void only_shown(const Number& n) {
+        constexpr std::uint32_t kValue = 2, kDivisor = 3;
+        const RuleTable* trains = base_.find("turn.crew_training_skills");
+        if (n.table != "leaders.skill" || (n.col != kValue && n.col != kDivisor) || trains == nullptr ||
+            std::ranges::find(trains->values, static_cast<std::int32_t>(n.row)) != trains->values.end()) {
+            return;
+        }
+        const std::string mine = place_name(n.table, limits_.find(n.table)->second, n.row, n.col);
+        package::tell(out_.problems,
+                      {.warning = true,
+                       .file = n.file,
+                       .line = n.line,
+                       .text = {std::format("\"{}\" changes only what the window of the leaders shows, not what the "
+                                            "skill does",
+                                            mine),
+                                std::format("\"{}\" ändert nur, was das Fenster der Anführer zeigt, nicht, was die "
+                                            "Fähigkeit bewirkt",
+                                            mine)}});
     }
     // Warns when the mod leaves entry `at` of the other column as it is, or gives it another value.
     void twin_of(const Number& n, const Column& there, int at) {
