@@ -43,8 +43,8 @@ In short:
 4. **An unknown field in a file of a newer minor version is only a warning** and is left out; an unknown condition, effect or kind of station is an error.
    So a new field must be harmless when it is missing, and everything else gets a new **name**. As long as no release with campaigns has gone out, the format
    stays 1.0 and may still change.
-5. **The galaxy of a seed was equal in the five languages of version 1.31**; other versions of the player's data are not measured. If one gives another
-   galaxy, every campaign with places is refused there (step 0).
+5. **The galaxy of a seed is the same with every version and language of the player's data** that can start a game (measured, step 0): a campaign with
+   places needs no stars of its own for that.
 
 ## 2. What the format must be able to carry
 
@@ -207,12 +207,55 @@ screen and fill gaps.
 
 ## 5. The steps
 
-### Step 0. One galaxy for everybody
+### Step 0. One galaxy for everybody: done, the galaxy is the same
 
-The seed is only good for others when every player gets the same stars. The program writes the fingerprint of a map into its log already; the same ten
-seeds in every version and language of the data we have, without a window, answer it. **If they differ:** a campaign carries its stars as a file
-(`hand_made`, the list "freeze" of `campaign.md` section 12), written by our tool from a generated galaxy, not drawn by hand; drawing star by star stays after 1.0
-(S55). Then step 10 begins with reading that file and becomes L.
+The seed is only good for others when every player gets the same stars. **Measured 2026-12-27** with the program of batch 151, without a window.
+
+**What was run.** 30 kinds of player data (version, language, with or without the official patch), each with the same ten seeds, medium and huge galaxies, mineral rich
+and organic rich, Classic and Remake, five empires: 2400 new games, each saved and compared with the English 1.31 game. And 300 campaign maps (ten
+seeds, medium, mineral rich), compared by the fingerprint the program writes into its log.
+
+| Version of the data | Languages | Galaxy | What else differs from English 1.31 |
+|---|---|---|---|
+| 1.1 with the official patch | English | the same | nothing |
+| 1.1 without the patch | | not measurable: no new game can be started | |
+| 1.2 (the only copy here is cut down), also with the patch | | not measurable: the main menu cannot be shown | |
+| 1.30 | English, German, French, Spanish, Italian | the same | names; in English, French, Spanish and Italian also the leader pool (below) |
+| 1.30 with the official patch (English, German, both) | as the copy stands | the same | names |
+| 1.31 | English, German, French, Spanish, Italian | the same | names |
+| 1.31 German, its English texts chosen | English | the same | the leader pool |
+| 1.40b23 | English | the same | nothing |
+| 1.50 | English | the same | nothing |
+
+- **The same** means: all 2400 saves are byte for byte equal to the English 1.31 game of the same seed, but for names (empires, ships, designs, leaders, the title of the save) and the two
+  fields of the leader pool below. So stars, planets, names of the stars, finds, wormholes, nebulae, guards, colonies and races are equal. All 300 campaign maps have the fingerprint of English 1.31.
+- **Why:** of the player's data the generator reads the list of star names, the widths of the letters (a star keeps room for its name), the pictures of the nebulae
+  and the picks of the 13 races. The first three are the same everywhere; the picks are the same from 1.30 on. Versions before 1.30 keep them elsewhere and in one
+  race one pick differs, which does not matter as long as such data cannot start a game. All rule values come from our own tables.
+- **The leader pool** is not the same: with the English leader file of 1.30, ten of the 67 leaders are ship officers who are colony leaders in 1.31, some of them with
+  another rating. The galaxy is not touched; who is offered for hire later can differ. A campaign that gives a certain leader (step 9) must not rely on their kind.
+- **A normal game, one thing changed at a time** (English 1.31, Remake, ten seeds, medium and huge, average age; galaxies of 20 that stayed the same):
+
+| Changed | Unchanged galaxies |
+|---|---|
+| number of empires (2, 3, 4, 6, 7 or 8 instead of 5) | 0 |
+| technology at the start: none instead of average | 20 |
+| technology at the start: advanced | 0 |
+| battles by hand; random events off; invaders off | 20 |
+| difficulty 4 instead of the easiest (a campaign's fixed seed is settled, #958) | 0 |
+| rules: start with more technologies | 20 |
+| rules: more space monsters | 12 |
+| rules: no splinter worlds | 3 |
+| rules: no space monsters | 1 |
+| rules: more planets, larger planets, richer minerals, friendlier climates, more finds, richer home systems, stronger neighbour planet, closer homes, no wormholes, no nebulae, no black holes, no Orion, dense cluster | 0 |
+| rules: one and a half times the stars (medium only) | 0 of 10 |
+
+- **An own race** (campaign, ten seeds, medium and huge; compared without the home planets): with a poor home the galaxy is that of a plain own race in 19 of 20,
+  with a rich home in 11 of 20.
+
+**For authors:** a seed and its fingerprint hold for every player, whatever version and language of the game they own. What an author fixes stays as
+[`campaign-start.md`](campaign-start.md) section 5 says: size, age, number of empires, technology level, the rules of the galaxy, and a seed that fits every race that can be chosen.
+A newer program may still make another galaxy (step 10).
 
 ### Step 1. A story that branches
 
@@ -314,7 +357,7 @@ several ways through them must be possible. How it is written and shown stands i
   fingerprints; `change_planet` and `place_guard` do the rest. It offers only seeds that give every race that can be chosen the same stars;
   measured, 20 of 60 did so for the 10 to 12 races tried ([`campaign-start.md`](campaign-start.md) section 5).
   **Player:** sees nothing of it.
-- **What can go wrong:** a seed that depends on the version of the program: the fingerprint says so today. When the generator changes, all fingerprints of official campaigns are
+- **What can go wrong:** a seed that depends on the version of the program (not on the player's data, step 0): the fingerprint says so today. When the generator changes, all fingerprints of official campaigns are
   checked by a test.
 - **Tests:** each change once and at its limits; a changed star looks right in all lists; the found seeds are found again.
 
@@ -478,7 +521,7 @@ number ...; needed is 1.2.0"). It sends no file (#465). Whoever has the wrong on
 
 1. **The first campaign is larger than the system that plays it.** It comes with all peoples at once (S108), so for a long time there is nothing to give away; that is wanted, 1.0 is in no hurry. The danger is another one:
    a gap in the format that shows up only near the end. Answer: each step is tried at once with the maps that ask most of it, whatever people they belong to, and step 13 goes galaxy after galaxy with a table of every map.
-2. **Other galaxies with other versions of the data** (step 0). Cheap to measure, expensive to find out late.
+2. **Another leader pool with older data** (step 0): the galaxy is safe; a campaign must not rely on whether a leader of the game is officer or colony leader.
 3. **Orders for fleets of the computer players** (step 9): the only step that reaches into rules which are proved equal to the original. Answer: only for marked ships, as held ships do it, and the same long tests.
 4. **Strangers' files.** One archive layer, one review, no unpacking, no scripts before their check.
 5. **The date that is only shown:** a place that is forgotten shows 3500. Answer: one function, and a test that looks through all screens of a map with another date.
