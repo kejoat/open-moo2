@@ -32,6 +32,10 @@ struct CombatWeapon {
 // the one of the side that is counted first, which frees the other; both; or the defender's.
 enum class BlackHoleTie : std::uint8_t { as_original, all_lost, defender_lost };
 
+// How much the distance lowers the chance of a beam to hit (#731, #1699): a part of the original's effect, the
+// original's, or more, so that a strong attack can miss from far away, too (Combat::beam_threshold, least_throw).
+enum class DistanceWeight : std::uint8_t { very_weak, weak, as_original, strong, very_strong };
+
 // The combat values of one rule set.
 struct CombatRules {
     friend bool operator==(const CombatRules&, const CombatRules&) = default;
@@ -50,27 +54,27 @@ struct CombatRules {
     RuleMatrix<6, 3> ground_rifle{};
     RuleMatrix<2, 3> ground_shield{};
     // Fixes of the game's rule options, not read from files (false = the original 1.31 behaviour)
-    bool fix_damage_quirks = false;                  // fix.combat.damage_quirks
-    bool fix_out_of_range_shot = false;              // fix.combat.out_of_range_reads
-    DamageFixes fixes{};                             // faults of damage and special weapons
-    bool fix_system_exact_damage = false;            // fix.combat.system_exact_damage
-    bool fix_raid_last_system = false;               // fix.combat.raid_last_system
-    bool fix_capture_crew = false;                   // fix.combat.capture_crew
-    bool fix_broken_weapon_fires = false;            // fix.combat.broken_weapon_fires
-    bool fix_fled_ship_saved = false;                // fix.combat.fled_ship_saved
-    bool fix_initiative_fraction = false;            // fix.combat.initiative_fraction
-    bool fix_troop_numbers = false;                  // fix.ui.troop_numbers: the governor in the troops' boxes
-    bool fix_ship_numbers = false;                   // fix.ui.ship_numbers: screens show what the battle counts with
-    bool fix_bombing_loads = false;                  // fix.combat.bombing_loads (#835)
-    bool fix_minefield_winner = false;               // fix.combat.minefield_winner (#833)
-    bool fix_lost_colony_retreat = false;            // fix.combat.lost_colony_retreat (#1629)
-    bool fix_captured_on_the_way = false;            // fix.leaders.captured_on_the_way (#816)
-    bool fix_monster_news = false;                   // fix.events.monster_news: also when nobody is left (#825)
-    bool fix_waste_for_all = false;                  // fix.events.waste_for_all (#826)
-    bool distance_counts_more = false;               // opt.combat.distance_counts_more (#731)
-    BlackHoleTie black_hole_tie{};                   // opt.combat.black_holes_* (#756)
-    bool computer_destroys_planets = false;          // opt.combat.computer_destroys_planets (#1499)
-    bool officers_help_fighters = false;             // opt.combat.officers_help_fighters (#760)
+    bool fix_damage_quirks = false;        // fix.combat.damage_quirks
+    bool fix_out_of_range_shot = false;    // fix.combat.out_of_range_reads
+    DamageFixes fixes{};                   // faults of damage and special weapons
+    bool fix_system_exact_damage = false;  // fix.combat.system_exact_damage
+    bool fix_raid_last_system = false;     // fix.combat.raid_last_system
+    bool fix_capture_crew = false;         // fix.combat.capture_crew
+    bool fix_broken_weapon_fires = false;  // fix.combat.broken_weapon_fires
+    bool fix_fled_ship_saved = false;      // fix.combat.fled_ship_saved
+    bool fix_initiative_fraction = false;  // fix.combat.initiative_fraction
+    bool fix_troop_numbers = false;        // fix.ui.troop_numbers: the governor in the troops' boxes
+    bool fix_ship_numbers = false;         // fix.ui.ship_numbers: screens show what the battle counts with
+    bool fix_bombing_loads = false;        // fix.combat.bombing_loads (#835)
+    bool fix_minefield_winner = false;     // fix.combat.minefield_winner (#833)
+    bool fix_lost_colony_retreat = false;  // fix.combat.lost_colony_retreat (#1629)
+    bool fix_captured_on_the_way = false;  // fix.leaders.captured_on_the_way (#816)
+    bool fix_monster_news = false;         // fix.events.monster_news: also when nobody is left (#825)
+    bool fix_waste_for_all = false;        // fix.events.waste_for_all (#826)
+    DistanceWeight distance = DistanceWeight::as_original;  // opt.combat.distance_counts_* (#731, #1699)
+    BlackHoleTie black_hole_tie{};                          // opt.combat.black_holes_* (#756)
+    bool computer_destroys_planets = false;                 // opt.combat.computer_destroys_planets (#1499)
+    bool officers_help_fighters = false;                    // opt.combat.officers_help_fighters (#760)
     std::array<std::int32_t, 6> ground_no_player{};  // armour a, b, rifle a, b, shield a, b of a side that is no player
 
     // A weapon's row; an unknown id gives zeros.

@@ -343,8 +343,10 @@ TEST_CASE("rule options: the built-in registry is well formed and has no stubs",
     CHECK_FALSE(find_rule_option(reg, kShipInitiativeRule)->recommended);
     CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {std::string{kShipInitiativeRule}}));
     // Distance, black holes, officers and fighters (#731, #756, #760): Remake only, off by default.
-    for (const char* id : {"opt.combat.distance_counts_more", "opt.combat.black_holes_all_lost",
-                           "opt.combat.black_holes_defender_lost", "opt.combat.officers_help_fighters"}) {
+    for (const char* id :
+         {"opt.combat.distance_counts_more", "opt.combat.distance_counts_less", "opt.combat.distance_counts_much_less",
+          "opt.combat.distance_counts_much_more", "opt.combat.black_holes_all_lost",
+          "opt.combat.black_holes_defender_lost", "opt.combat.officers_help_fighters"}) {
         CAPTURE(id);
         CHECK(validate_rule_options(reg, RuleMode::remake, {id}));
         CHECK_FALSE(validate_rule_options(reg, RuleMode::classic, {id}));
@@ -436,6 +438,26 @@ TEST_CASE("rule options: modified rules", "[sim][rules]") {
     CHECK(rules_modified({"fix.area.a"}));
 }
 
+TEST_CASE("rule options: the effect of the distance has five steps on one line (#1699)", "[options]") {
+    const auto reg = rule_option_registry();
+    const RuleChoice* const choice = rule_choice_of("opt.combat.distance_counts_more");
+    REQUIRE(choice != nullptr);
+    REQUIRE(choice->ways.size() == 5);
+    CHECK(choice->ways[1].id == "opt.combat.distance_counts_more");  // the option of before stands for the line
+    std::vector<std::string> on;
+    std::vector<std::string_view> names;
+    for (std::size_t click = 0; click < 5; ++click) {
+        names.push_back(choice->ways[rule_choice_way(*choice, on)].name_en);
+        CHECK(on.size() == (click == 0 ? 0 : 1));
+        CHECK(validate_rule_options(reg, RuleMode::remake, on));
+        set_rule_choice(on, *choice, (rule_choice_way(*choice, on) + 1) % choice->ways.size());
+    }
+    CHECK(names == std::vector<std::string_view>{"normal", "strong", "very strong", "very weak", "weak"});
+    CHECK(on.empty());  // round again: the original's way
+    CHECK(std::ranges::count_if(
+              reg, [&](const RuleOptionDef& d) { return rule_choice_of(d.id) == choice && has_rule_line(d); }) == 1);
+}
+
 TEST_CASE("rule options: a rule with three ways is one choice (#756)", "[options]") {
     const auto reg = rule_option_registry();
     const std::string all = "opt.combat.black_holes_all_lost", defender = "opt.combat.black_holes_defender_lost";
@@ -445,7 +467,7 @@ TEST_CASE("rule options: a rule with three ways is one choice (#756)", "[options
             CHECK_FALSE(text.empty());
         }
         for (std::size_t k = 1; k < c.ways.size(); ++k) {
-            const RuleOptionDef* const d = find_rule_option(reg, c.ways.at(k).id);
+            const RuleOptionDef* const d = find_rule_option(reg, c.ways[k].id);
             REQUIRE(d != nullptr);
             CHECK(d->kind == RuleOptionKind::opt);  // never offered in Classic
             CHECK(rule_choice_of(d->id) == &c);

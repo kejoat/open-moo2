@@ -170,7 +170,7 @@ TEST_CASE("distance: the chance to hit without and with the rule", "[tactical][b
         CHECK(original.least_throw(diff, -85, 0) == 1);  // nothing is taken away
     }
     CombatRules changed = rules;
-    changed.distance_counts_more = true;
+    changed.distance = DistanceWeight::strong;
     const Combat far(state, changed);
     const auto chance = [&far](int diff, int penalty) { return 101 - far.least_throw(diff, -penalty, 0); };
     // Close by strong attacks hit surely, as in the original; the farther away, the less the surplus helps.
@@ -199,14 +199,88 @@ TEST_CASE("distance: the chance to hit without and with the rule", "[tactical][b
     }
 }
 
+// The chance in percent, counted over all throws, by advantage over the defence and penalty of the range band.
+TEST_CASE("distance: every step of the rule at every distance (#1699)", "[tactical][battle-rules]") {
+    constexpr std::array<int, 7> kPenalty{0, 10, 20, 30, 40, 55, 85};
+    constexpr std::array<DistanceWeight, 5> kSteps{DistanceWeight::very_weak, DistanceWeight::weak,
+                                                   DistanceWeight::as_original, DistanceWeight::strong,
+                                                   DistanceWeight::very_strong};
+    const auto chance = [](DistanceWeight step, int diff, int penalty) {
+        CombatRules rules = classic().combat;
+        rules.distance = step;
+        CombatState state;
+        const Combat c(state, rules);
+        const BeamAim aim{
+            .diff = diff, .threshold = c.beam_threshold(-penalty), .least_throw = c.least_throw(diff, -penalty, 0)};
+        int hits = 0;
+        for (int thrown = 1; thrown <= 100; ++thrown) {
+            hits += Combat::beam_roll(aim, thrown) >= aim.threshold ? 1 : 0;
+        }
+        return hits;
+    };
+    using Line = std::array<int, 7>;
+    const std::array<std::pair<int, std::array<Line, 5>>, 4> table{{
+        {0,
+         {{{61, 58, 55, 51, 48, 43, 43},
+           {61, 55, 48, 41, 35, 25, 25},
+           {61, 51, 41, 31, 21, 6, 6},
+           {61, 51, 41, 31, 21, 6, 5},
+           {61, 49, 36, 24, 11, 5, 5}}}},
+        {60,
+         {{{100, 100, 100, 100, 100, 100, 100},
+           {100, 100, 100, 100, 95, 85, 85},
+           {100, 100, 100, 91, 81, 66, 66},
+           {100, 100, 90, 80, 70, 55, 25},
+           {100, 98, 85, 73, 60, 42, 5}}}},
+        {100,
+         {{{100, 100, 100, 100, 100, 100, 100},
+           {100, 100, 100, 100, 100, 100, 100},
+           {100, 100, 100, 100, 100, 100, 100},
+           {100, 100, 100, 100, 90, 75, 45},
+           {100, 100, 100, 93, 80, 62, 24}}}},
+        {-100,
+         {{{5, 5, 5, 5, 5, 5, 5},
+           {5, 5, 5, 5, 5, 5, 5},
+           {5, 5, 5, 5, 5, 5, 5},
+           {5, 5, 5, 5, 5, 5, 5},
+           {5, 5, 5, 5, 5, 5, 5}}}},
+    }};
+    for (const auto& [diff, lines] : table) {
+        for (std::size_t s = 0; s < kSteps.size(); ++s) {
+            for (std::size_t p = 0; p < kPenalty.size(); ++p) {
+                CAPTURE(diff, s, kPenalty.at(p));
+                CHECK(chance(kSteps.at(s), diff, kPenalty.at(p)) == lines.at(s).at(p));
+            }
+        }
+    }
+    // A stronger step never hits more often, for every advantage and every distance; near by all are the same.
+    for (int diff = -150; diff <= 300; diff += 5) {
+        for (const int penalty : {-25, 0, 5, 10, 18, 28, 30, 55, 85, 110, 170}) {
+            int before = 101;
+            for (const DistanceWeight step : kSteps) {
+                const int now = chance(step, diff, penalty);
+                CAPTURE(diff, penalty, static_cast<int>(step));
+                CHECK(now <= before);
+                CHECK(now >= 5);
+                if (penalty <= 0) {
+                    CHECK(now == chance(DistanceWeight::as_original, diff, penalty));
+                }
+                before = now;
+            }
+        }
+    }
+}
+
 TEST_CASE("distance: shots, the numbers on the screen and the computer's estimate follow the rule",
           "[tactical][battle-rules]") {
     constexpr int kShots = 4000;
     constexpr int kBeam = 3;
-    std::array<int, 2> far_chance{};
-    for (const bool with : {false, true}) {
+    std::array<int, 5> far_chance{};
+    const std::array<std::string, 5> steps{"opt.combat.distance_counts_much_less", "opt.combat.distance_counts_less",
+                                           "", kDistance, "opt.combat.distance_counts_much_more"};
+    for (std::size_t with = 0; with < steps.size(); ++with) {
         for (const int apart : {1, 20, 26}) {
-            Space s(with ? kDistance : "", 2);
+            Space s(steps.at(with), 2);
             RecordTable& S = s.ships();
             S.w8(2, sf::grid_x, S.u8(1, sf::grid_x) + apart);
             S.w16(1, sf::beam_attack, 80);
@@ -224,7 +298,7 @@ TEST_CASE("distance: shots, the numbers on the screen and the computer's estimat
                 CHECK(told.chance == 100);
             }
             if (apart == 26) {
-                far_chance.at(with ? 1 : 0) = told.chance;
+                far_chance.at(with) = told.chance;
             }
             // 100 times the damage of a shot, summed over all throws: what the computer players reckon with.
             const BeamAim aim = s.combat().beam_aim(1, 2, kBeam, 0, 0);
@@ -237,8 +311,7 @@ TEST_CASE("distance: shots, the numbers on the screen and the computer's estimat
                                                          aim.least_throw) == sum);
         }
     }
-    CHECK(far_chance.at(0) == 86);
-    CHECK(far_chance.at(1) == 35);
+    CHECK(far_chance == std::array<int, 5>{100, 100, 86, 35, 14});
 }
 
 TEST_CASE("distance: point defence follows the rule, a volley takes the same random numbers",
