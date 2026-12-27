@@ -1,0 +1,94 @@
+# One door: every change of a game goes through one place (issue #1722, network play step 2)
+
+Status 2026-12-27: **built and tested inside one program; no player meets it yet, and there is no network in it.** It is step 2 of [`network-steps.md`](network-steps.md). The game at one computer is as it was: `Session::door` is empty there, and nothing below runs.
+Remake only.
+
+In short:
+
+- A person at another computer has an ordinary session that holds only **his copy** ([`player-copy.md`](player-copy.md)). What he orders goes as a message to the computer that decides; the answer brings his new copy.
+- The screens do not know it. They call `issue_command` and the other functions they always called; these ask `Session::door`.
+- Every record in his copy has **a number of his own**, so gaps in the numbers tell nothing any more.
+- Test: people at other computers play the same game as at one computer, byte for byte.
+
+## The two sides
+
+| Part | File |
+|---|---|
+| the messages, `Door` (the person's side), `HostTable` (the side that decides) | `app/door.hpp` |
+| the person's side: ask, take the new copy, sit down | `app/src/door_far.cpp` |
+| the side that decides: check, try on the copy, translate, carry out, ask in a turn | `app/src/door_host.cpp` |
+| numbers of his own | `save/person_numbers.hpp` |
+| orders with other numbers | `sim/order_numbers.hpp` |
+
+A `Line` is a function: one request there, its answer back, or nothing when the line broke. Step 3 puts the messages into bytes, step 5 a network behind the function.
+
+| Request | What it does | The answer has |
+|---|---|---|
+| sit | he sits down for this turn, or comes back to it | his copy, his log and notes, the news as numbers |
+| order | the text form of an order, with his numbers | the result, whether luck was drawn, his new copy |
+| preview | the counter-offer to a treaty he would propose | the result |
+| talk | what a talk with an empire offers: menu, technologies, systems, exchanges | the lists |
+| mark | what a screen notes without an order: a colony was opened, a notice read, a page of the information screen, the home star's name | his new copy |
+| back | the game as after request number n: he takes orders back | his new copy |
+| keep | his log, notes, waiting items and exploring ships, for the save of the game | |
+| done | his turn is over; the same lines | whether he was the last one |
+
+In a turn the side that decides asks: kind and numbers of the question, and what he may know at that moment (`TurnQuestion`). Two numbers come back.
+
+**Requests are counted.** The same number again gets the same answer and changes nothing, so a lost answer is no problem: his program sends the request again, five times. After that nobody knows whether it was carried out, so his program refuses everything until he has sat down again, and then gets the game as it is.
+
+## What is checked at the side that decides
+
+- **Who it is** says the connection. The empire inside an order is written over.
+- **Each order is tried on his copy first.** What the copy refuses is refused with the copy's answer; "that belongs to somebody else" would tell that there is something. When the copy agrees and the game does not, he gets the code of the refusal without its sentence.
+  Not tried on the copy: demands, gifts, exchanges and the answer to an empire's request, because they depend on what the other side thinks. The lists he picks from came from the game.
+- **The agreement of another person** is never taken from an order. Until letters exist (step 8) such an order is refused.
+- **Beforehand** he only hears the counter-offer to a treaty he would propose. What any other order would bring tells the luck.
+- **What an empire offers in a talk** he hears only of one he has met.
+- **The answers to questions of a turn:** only a target that is at that star, only a choice the window offers; anything else counts as "nothing".
+- **The number of wordings** of a message is that of the deciding computer, because luck is drawn from it.
+- **No answer has the state of the luck in it.** Where the original's scenes pick a wording with it, a number for show stands instead.
+
+## Numbers of his own
+
+His numbers for planets, colonies and ships are the places in three lists (`PersonNumbers`).
+
+- They follow from what his copies have shown him, and from nothing else. Two games that differ only in something he does not know give the same copy, byte for byte.
+- **A planet** keeps its number for good. New ones come star by star.
+- **A colony** has its number as long as he knows of it. One that is lost and founded again on the same planet in the same turn keeps it.
+- **A ship of a stranger** has its number while he sees it. When he sees it again, it is a new one to him. His own ships keep theirs, also with a new name or after a refit.
+- **A number is given out again, but not in the same turn.** The plan said "never again". That does not work: a table has 500 places, and in a long game one sees more ships than that.
+- New records of one moment are sorted by what he sees of them, not by their place in the game.
+- **Free places** of the tables are in the copy only as far as one order needs them (seven ships, one colony). How many the turn keeps for him would tell about how many ships there are in all.
+- Orders that name several ships are sorted by the numbers of the game, so that his numbers decide nothing there.
+
+The lists are saved with the game (section `nums`, [`remake-save.md`](remake-save.md)), so he finds the same numbers after loading. A game in which nobody sat elsewhere has no such section.
+
+What tells how many there are and stays: his numbers count what he has learned of so far, which he knows.
+
+## The news
+
+The turn's news were finished sentences. Now they are made in two steps: numbers and names of the game first (`gather_turn_news`, which also draws), then the sentences (`tell_turn_news`) in the language of whoever reads them. For a person at another computer everything goes that the
+story does not say (`only_what_is_told`): which values a story uses stands in its text. The box about a lost planet travels as numbers and names, too.
+
+## What is not there yet
+
+| What | When |
+|---|---|
+| the film of a ground battle: it fights the battle again from the state of the luck, which is not sent. The question comes with the result only | step 5 |
+| stopping the bombs one by one: all fall, then he is asked what comes next | step 9 |
+| windows of the questions in the running program at the other side, and the console while he waits | step 5 |
+| the computer that decides crashes while he sits at his turn: after loading he has the game, but the news of that turn do not come again | step 5 |
+| campaigns: their marks and boxes do not go through the door | step 13 |
+| the copy as a difference to the last one | step 3 |
+
+His program orders by itself what waits outside the build lists and sends out exploring ships. It does so by his numbers, so several exploring ships can choose their stars in another order than at one computer.
+
+The rules of a running game are changed only at the computer that decides, and only it saves.
+
+## Tests
+
+| Test | Shows |
+|---|---|
+| `tests/app/one_door_test.cpp`, no data | 12 to 16 turns with two and three people, one or all of them elsewhere: the same bytes after every sitting down, end of a seat and turn, in one of the games after every order, too, with news, battles, talks and all windows after a turn; a line that loses every third request and every fourth answer; coming back after a cut, also with a new program; taking back; orders for others, at the wrong time, nonsense; no place of the program changes the game past the door |
+| `tests/save/person_numbers_test.cpp`, no data | one body, ship and colony more that he does not know: the same copy; all numbers lead where they should over 25 turns; orders there and back do the same at the copy and the game; a lost ship's place taken by another; messages, events, officers and people under way; the lines of a save, also broken ones; 13 empires |
