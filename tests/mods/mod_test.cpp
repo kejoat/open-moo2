@@ -113,7 +113,7 @@ TEST_CASE("mods: a wrong number is told with file, line and what is allowed", "[
     CHECK(says(of_numbers(R"("economy.building_cost.7": 1.5)"), "a whole number"));
     CHECK(says(of_numbers(R"("economy.building_cost.7": "45")"), "a whole number"));
     CHECK(says(of_numbers(R"("economy.building_cost.7": 99999999999999)"), "a whole number"));
-    CHECK(says(of_numbers(R"("economy.building_cost.7": 1, "economy.building_cost.7": 2)"), "not valid JSON"));
+    CHECK(says(of_numbers(R"("economy.building_cost.7": 1, "economy.building_cost.7": 2)"), "for the second time"));
     CHECK(says(of_numbers(R"("../../x": 1)"), "there is no rule"));
     // The same number in two files.
     auto files = mod_files("test.twice", R"("council.interval": 20)");
@@ -136,7 +136,7 @@ TEST_CASE("mods: what is wrong with the other files", "[mods]") {
         }
         return test::read_mod(files);
     };
-    CHECK(says(mistake(changed("mod.json", "{")), "not valid JSON"));
+    CHECK(says(mistake(changed("mod.json", "{")), "is still open"));
     CHECK(says(mistake(changed("mod.json", R"({"format": "openmoo2-campaign", "format_version": "1.0"})")),
                "\"format\" must be"));
     CHECK(says(mistake(changed("text/en.json", "{}")), "the text \"title\" is missing"));

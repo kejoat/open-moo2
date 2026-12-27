@@ -1,0 +1,328 @@
+# Your first campaign in half an hour
+
+[Deutsch](campaign-first.de.md)
+
+A story of two maps, by hand with a text editor: a goal, a neighbour who speaks, a road that parts, two endings. You need OpenMOO2, started once with your copy of the
+game, and no programming. (The game can also build a campaign of one map with you, in five pages: **Campaign**, **Make your own**.)
+
+**On Windows, first let the endings of files be shown:** in the window of any folder "View", "Show", "File name extensions". Without that a file called `campaign.json`
+may really be `campaign.json.txt`. In Notepad choose "All files" as the type when you save, and "UTF-8" as the encoding.
+
+## 1. One map
+
+Make a folder `two-roads` and in it a folder `text`:
+
+```
+two-roads
+├── campaign.json
+└── text
+    └── en.json
+```
+
+`campaign.json` says what happens. Copy it as it is:
+
+```json
+{
+  "format": "openmoo2-campaign",
+  "format_version": "1.0",
+  "package": {
+    "id": "your-name.two-roads",
+    "version": "1.0.0",
+    "title": "title",
+    "summary": "summary",
+    "authors": [{ "name": "Your Name" }],
+    "licence": "CC0-1.0",
+    "languages": ["en"],
+    "default_language": "en"
+  },
+  "start": "valley",
+  "player": { "race": 5 },
+  "nodes": [
+    {
+      "id": "valley",
+      "kind": "map",
+      "title": "valley.title",
+      "galaxy": { "source": "generated", "seed": "random", "size": 0 },
+      "game": { "random_events": false, "invaders": false },
+      "empires": [
+        { "id": "you", "control": "human" },
+        { "id": "neighbour", "control": "computer" }
+      ],
+      "briefing": { "pages": [{ "text": "valley.briefing" }] },
+      "goals": [
+        {
+          "id": "settle",
+          "need": "required",
+          "when": { "is": "owns_systems", "who": "you", "count": 3 },
+          "until_turn": { "easy": 90, "normal": 70, "hard": 50 }
+        }
+      ],
+      "links": [{ "on": "won", "to": "alone" }]
+    },
+    {
+      "id": "alone",
+      "kind": "ending",
+      "title": "alone.title",
+      "result": "victory",
+      "epilogue": [{ "text": "alone.text" }]
+    }
+  ]
+}
+```
+
+`text/en.json` has the words. Wherever `campaign.json` wants a text, it names one of these:
+
+```json
+{
+  "title": "Two roads",
+  "summary": "A small valley of stars, and a neighbour who wants to talk.",
+  "valley.title": "The valley",
+  "valley.briefing": "Your ships have found a quiet valley of stars.\nSettle it before somebody else does.",
+  "alone.title": "Alone",
+  "alone.text": "The valley is yours, and very quiet."
+}
+```
+
+How to read it:
+
+- `nodes` are the **stations** of the story, here a map and an ending. `start` names the first one, `links` say where it goes from there. Every `id` is a name you invent
+  (small letters, digits, `_`), and you use it again wherever you mean the thing.
+- `empires` are who plays on this map: you, and one player of the computer. A race that is not named is drawn by lot.
+- `goals`: you win when you hold 3 star systems by turn 90, 70 or 50, depending on the difficulty. The game writes the sentence about it itself. Miss it, and you may try
+  the map again.
+- `"seed": "random"` makes another galaxy every time.
+
+**Four rules of the writing** (it is called JSON): names and texts stand between straight quotation marks `"`; numbers, `true` and `false` have none; between two entries
+stands a comma, behind the last one none; every `{` and `[` is closed again. A new line inside of a text is written `\n`.
+
+## 2. Check it
+
+Open a terminal in the folder that **holds** `two-roads`, not inside of it.
+
+*Windows:* right-click on an empty place in the window of that folder, "Open in Terminal" (Windows 10: with Shift held, "Open PowerShell window here"). Then these two
+lines; if you chose another folder in the setup, or a portable copy, write that folder instead (installed for all users it is `C:\Program Files\OpenMOO2`):
+
+```powershell
+Set-Alias openmoo2 "$HOME\AppData\Local\Programs\OpenMOO2\openmoo2.exe"
+Set-Alias openmoo2-tool "$HOME\AppData\Local\Programs\OpenMOO2\openmoo2-tool.exe"
+```
+
+*Linux:* the AppImage holds both programs. Write the place and the name of yours:
+
+```sh
+alias openmoo2="'$HOME/Downloads/OpenMOO2-1.0.0-x86_64.AppImage'"
+alias openmoo2-tool="'$HOME/Downloads/OpenMOO2-1.0.0-x86_64.AppImage' --tool"
+```
+
+Then, now and after every change:
+
+```
+openmoo2-tool campaign check two-roads
+```
+
+It says `The campaign can be played`, or names every mistake with file and line ([the most common ones](#when-something-is-wrong)). It changes nothing.
+
+## 3. Play it
+
+```
+openmoo2 --campaign two-roads
+```
+
+Or put the folder `two-roads` into the folder `campaigns` beside your saves (`%APPDATA%\OpenMOO2\campaigns` on Windows, `~/.local/share/OpenMOO2/campaigns` on Linux); then
+it stands in the list **Campaign** of the main menu. The key O on the map shows the goals.
+
+## 4. The neighbour speaks
+
+An **event** waits for something and then does something. Put this into the map, between `goals` and `links`:
+
+```json
+      "triggers": [
+        {
+          "id": "greeting",
+          "when": { "is": "turn_reached", "turn": 2 },
+          "then": [{ "do": "message", "from": "neighbour", "text": "greeting" }]
+        }
+      ],
+```
+
+and this line into `text/en.json` (mind the comma behind the line before it):
+
+```json
+  "greeting": "This valley has room for both of us, {ruler}.\nSign a pact with us, or stay alone."
+```
+
+In turn 2 the neighbour speaks. `{ruler}` becomes the name of the player; there are more such names in the [format](design/campaign.md#11-texts-and-languages).
+What an event can wait for and what it can do: [conditions](design/campaign.md#4-goals-failures-conditions), [effects](design/campaign.md#5-events-and-effects).
+
+## 5. The road parts
+
+The player answers by what happens on the map. With a pact of non-aggression the map ends in peace; without one the player wins alone, and the war comes. Three changes:
+
+1. A second event, `pact`, ends the map with a result you name yourself, here `peace`.
+2. The `links` of the map have a way for each result. **The first one that fits counts.** A way without `on` fits everything but a defeat, so it belongs at the end.
+3. Two more stations: the second map `siege`, and the ending `together`.
+
+The whole `campaign.json` now:
+
+```json
+{
+  "format": "openmoo2-campaign",
+  "format_version": "1.0",
+  "package": {
+    "id": "your-name.two-roads",
+    "version": "1.0.0",
+    "title": "title",
+    "summary": "summary",
+    "authors": [{ "name": "Your Name" }],
+    "licence": "CC0-1.0",
+    "languages": ["en", "de"],
+    "default_language": "en"
+  },
+  "start": "valley",
+  "player": { "race": 5 },
+  "nodes": [
+    {
+      "id": "valley",
+      "kind": "map",
+      "title": "valley.title",
+      "galaxy": { "source": "generated", "seed": "random", "size": 0 },
+      "game": { "random_events": false, "invaders": false },
+      "empires": [
+        { "id": "you", "control": "human" },
+        { "id": "neighbour", "control": "computer" }
+      ],
+      "briefing": { "pages": [{ "text": "valley.briefing" }] },
+      "goals": [
+        {
+          "id": "settle",
+          "need": "required",
+          "when": { "is": "owns_systems", "who": "you", "count": 3 },
+          "until_turn": { "easy": 90, "normal": 70, "hard": 50 }
+        }
+      ],
+      "triggers": [
+        {
+          "id": "greeting",
+          "when": { "is": "turn_reached", "turn": 2 },
+          "then": [{ "do": "message", "from": "neighbour", "text": "greeting" }]
+        },
+        {
+          "id": "pact",
+          "when": { "is": "treaty", "who": "you", "whom": "neighbour", "treaty": "non_aggression" },
+          "then": [{ "do": "end_map", "outcome": "peace" }]
+        }
+      ],
+      "links": [{ "on": "peace", "to": "together" }, { "on": "won", "to": "siege" }]
+    },
+    {
+      "id": "siege",
+      "kind": "map",
+      "title": "siege.title",
+      "galaxy": { "source": "generated", "seed": "random", "size": 0 },
+      "game": { "random_events": false, "invaders": false },
+      "empires": [
+        { "id": "you", "control": "human" },
+        { "id": "neighbour", "control": "computer" }
+      ],
+      "at_start": [
+        { "do": "give_money", "who": "you", "amount": { "easy": 300, "normal": 200, "hard": 100 } },
+        { "do": "declare_war", "who": "neighbour", "whom": "you" }
+      ],
+      "briefing": { "pages": [{ "text": "siege.briefing" }] },
+      "goals": [
+        {
+          "id": "hold",
+          "need": "required",
+          "when": { "is": "owns_systems", "who": "you", "count": 2 },
+          "hold_turns": 20
+        }
+      ],
+      "links": [{ "on": "won", "to": "alone" }]
+    },
+    {
+      "id": "together",
+      "kind": "ending",
+      "title": "together.title",
+      "result": "victory",
+      "epilogue": [{ "text": "together.text" }]
+    },
+    {
+      "id": "alone",
+      "kind": "ending",
+      "title": "alone.title",
+      "result": "victory",
+      "epilogue": [{ "text": "alone.text" }]
+    }
+  ]
+}
+```
+
+The new texts in `text/en.json`:
+
+```json
+  "together.title": "Together",
+  "together.text": "You shared the valley, and nobody ever fired a shot.",
+  "siege.title": "The siege",
+  "siege.briefing": "You gave no answer. Now the {empire:neighbour} are at war with you.\nHold two star systems until help is there."
+```
+
+New here: `at_start` happens before the first turn, and `hold_turns` wants the goal to be true for 20 turns in a row. Without a link for `lost`, the player tries the map
+again after a defeat; `{ "on": "lost", "to": ... }` lets the story go on instead.
+
+**To see the second map at once,** write `"start": "siege"` for a while. The check then warns that nobody gets to `valley` and `together`; put it back at the end.
+
+## 6. Another language
+
+`languages` above already names German, so the check says `There are no texts in the language de at all`. Copy `text/en.json` to `text/de.json` and translate
+what stands behind the colons, never the names before them. A text that is missing there is shown in the `default_language`. The game shows English and
+German; its letters have the signs of these two languages, and the check names every sign that would become a question mark.
+
+The finished campaign: [`two-roads`](design/campaign-format/two-roads/campaign.json).
+
+## Which number is what
+
+Races, technologies, buildings and parts of ships are named by number, for their names belong to your copy of the game. It tells you:
+
+```
+openmoo2-tool campaign numbers race
+openmoo2-tool campaign numbers --find laser
+```
+
+**The number of a star** you need for a goal at a certain place. Give the map a `seed` that is a number, so that it is the same galaxy every time. Start it, save, and let the
+tool list the stars of the save, each with its number and its name (`SAVE` is the file, for example `SAVE3.omsave`):
+
+```
+openmoo2-tool campaign stars SAVE
+```
+
+Then write `"places": [{ "id": "gate", "star": 12 }]` into the map, and the goal `{ "is": "owns_star", "who": "you", "place": "gate" }`. A place may have a `name`, too.
+
+## When something is wrong
+
+A mistake reads `campaign.json, line 31, station valley: ...`. Notepad shows the line of the cursor at the bottom.
+
+| The check says | What helps |
+|---|---|
+| `a comma is missing at the end of this line` | put it behind the last sign of this line |
+| `the last comma before } is one too many` | the last entry has none |
+| `the file ends, but the { of line 20 is still open` | a bracket is missing, most often not at the very end but behind the part you changed last |
+| `only the straight quotation mark " counts here` | a word processor makes curly ones; take a plain text editor |
+| `a map does not know "gaols"; do you mean "goals"?` | a slip in a name of the format |
+| `There is no empire "neighbor" on this map.` | the `id` is written in another way there |
+| `A text is missing: "greeting" (en).` | the line is not in `text/en.json`; if its name is only misspelt, the check says so |
+| `The file text/en.json.txt is not used.` | the ending is hidden: let Windows show it, then rename the file |
+| `is not saved as UTF-8` | save the file again and choose the encoding UTF-8 |
+| `The way to "siege" is never taken` | a link before it fits first: put that one at the end |
+
+The campaign stands dimmed in the list of the game while it has a mistake, and the list says which. What the check only warns of can be played; the game writes it
+into its [log](logging.md).
+
+## Next
+
+- What the player may choose at the start, other ways for other races: [`campaign-start-guide.md`](campaign-start-guide.md).
+- The whole format: [`design/campaign.md`](design/campaign.md); section 18 says what this version plays and what comes later (scenes, questions with answers, pictures).
+  An editor that knows JSON Schema helps while you type: write `"$schema": "campaign.schema.json"` at the top and put
+  [this file](design/campaign-format/campaign.schema.json) beside yours.
+- The tool: [`tools/campaign.md`](tools/campaign.md).
+- **To give it to others:** pack the folder `two-roads` as a zip. Whoever gets it unpacks it into the folder `campaigns`, so that `campaigns/two-roads/campaign.json` is there. A
+  campaign that is running keeps the files it was begun with, also when you change yours.

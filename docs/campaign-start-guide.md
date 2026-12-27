@@ -2,11 +2,12 @@
 
 A campaign can fix everything, leave a few things open, or be as free as a normal new game. This page has the forms and examples; the reasons
 stand in [`design/campaign-start.md`](design/campaign-start.md), the rest of the format in [`design/campaign.md`](design/campaign.md). A campaign to copy from:
-[`three-ways`](design/campaign-format/three-ways/campaign.json).
+[`three-ways`](design/campaign-format/three-ways/campaign.json). **Your first campaign?** Begin with [`campaign-first.md`](campaign-first.md).
 
 **Try it:** put the folder of your campaign into `campaigns` beside your saves, or start it with `openmoo2 --campaign FOLDER`. A mistake is told with file, line and value, in
-English or German; the program goes on only when there is none.
-`openmoo2-tool campaign format FOLDER` writes your files tidily and lists the same mistakes ([`tools/campaign.md`](tools/campaign.md)).
+the language of the game, English or German; the program goes on only when there is none. `openmoo2-tool campaign check FOLDER` tells the same and changes nothing;
+`campaign format` writes your files tidily, too ([`tools/campaign.md`](tools/campaign.md)). Three things only the game itself can tell, with its data: the name of a star that
+is too wide, a page of the guide that is too long for its box, and a star that the galaxy does not have. Which number is which race: `openmoo2-tool campaign numbers`.
 
 ## 1. Fixed, a few, free
 

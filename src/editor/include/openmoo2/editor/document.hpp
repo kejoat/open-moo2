@@ -115,6 +115,7 @@ private:
     struct Handwriting {
         std::vector<OfAuthor> of_author{};
         std::set<std::string, std::less<>> windows_ends{};  // the files whose lines end as on Windows; they go on so
+        std::vector<std::string> passed_over{};             // campaign::PackageFiles::passed_over, for the checks
     };
     // What leads back, in the order of the changes.
     struct Done {

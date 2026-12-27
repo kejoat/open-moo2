@@ -6,6 +6,7 @@
   "additionalProperties": false,
   "required": ["format", "format_version", "package", "start", "player", "nodes"],
   "properties": {
+    "$schema": { "type": "string", "description": "Where this file lies, for editors that help while you type." },
     "format": { "const": "openmoo2-campaign" },
     "format_version": { "type": "string", "pattern": "^1\\.[0-9]{1,3}$" },
     "package": { "$ref": "#/$defs/package" },
@@ -56,7 +57,7 @@
           }
         },
         "banner": { "oneOf": [{ "$ref": "#/$defs/banner" }, { "const": "ask" }, { "type": "array", "minItems": 2, "maxItems": 14, "uniqueItems": true, "items": { "$ref": "#/$defs/banner" } }] },
-        "ruler": { "type": "string", "pattern": "^(ask|[a-z0-9_]+(\\.[a-z0-9_]+)+)$" },
+        "ruler": { "type": "string", "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$", "description": "The name of a text, or \"ask\"." },
         "screens": {
           "enum": ["none", "new_game"],
           "description": "new_game: all windows of a new game are shown before the first map, also those in which nothing is open; the ruler's name and the banner are the player's."
@@ -735,6 +736,7 @@
                 "additionalProperties": false,
                 "required": ["text"],
                 "properties": {
+                  "when": { "$ref": "#/$defs/condition" },
                   "text": { "$ref": "#/$defs/textKey" },
                   "picture": { "$ref": "#/$defs/picture" }
                 }

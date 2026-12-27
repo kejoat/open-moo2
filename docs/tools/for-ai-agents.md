@@ -224,7 +224,22 @@ Files for pictures of the player's own. Page: [`picture.md`](picture.md). Error 
 
 ## campaign
 
-Campaigns that somebody writes by hand; no game data. Page: [`campaign.md`](campaign.md). Error codes: `file-not-found`, `bad-campaign`, `not-tidy`, `io`.
+Campaigns that somebody writes by hand; only `numbers` needs game data. Page: [`campaign.md`](campaign.md). Error codes: `file-not-found`, `bad-campaign`, `not-tidy`, `io`,
+`no-game-data` (3), `bad-game-data`, `bad-save`.
+
+### campaign check
+
+`openmoo2-tool --json campaign check FOLDER [--language en|de]`. Reads only. `data` when the campaign can be played: `id`, `version`, `title`, `stations` (number), `sha256`,
+`warnings` (list of objects: `file`, `line`, `station`, `text`). A mistake is the error `bad-campaign` (exit 1) with every sentence in `message`, one to a line.
+
+### campaign stars
+
+`openmoo2-tool --json campaign stars SAVE [--find NAME] [--language en|de|fr|es|it]`. `data`: `stars` (list of objects: `number`, `name`, `x`, `y`). Reads only.
+
+### campaign numbers
+
+`openmoo2-tool --json campaign numbers [KIND] [--find WORD] [--language LANGUAGE] [--data-dir DIR]`. Without `KIND` and `--find` `data` is `kinds` (list of objects: `kind`, `lowest`, `highest`) and needs no
+game data; else `names` (list of objects: `kind`, `number`, `name`). The names are game data: never publish them.
 
 ### campaign format
 

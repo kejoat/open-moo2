@@ -1,8 +1,58 @@
 # openmoo2-tool campaign
 
-For authors who write a single-player campaign by hand ([`../campaign-start-guide.md`](../campaign-start-guide.md), the format:
-[`../design/campaign.md`](../design/campaign.md)). It needs no game data. Implementation: `src/cli/src/campaign_commands.cpp` on the document of the
-campaign editor (`src/editor`, #1498).
+For authors who write a single-player campaign by hand (the first one: [`../campaign-first.md`](../campaign-first.md); the format:
+[`../design/campaign.md`](../design/campaign.md)). Only `numbers` needs game data. Implementation: `src/cli/src/campaign_commands.cpp` (`format` on the document of the
+campaign editor, `src/editor`, #1498) and `campaign_numbers.cpp`.
+
+## `campaign check`
+
+Says whether the game can play the campaign, and names every mistake and warning with file, line and station. It reads only (#1748).
+
+```
+usage: openmoo2-tool [--json] campaign check FOLDER [--language en|de]
+```
+
+```
+openmoo2-tool campaign check my-campaign                          # the folder, or its campaign.json
+openmoo2-tool campaign check my-campaign --language de            # the sentences in German
+```
+
+- **It ends with 1 when there is a mistake,** with 0 when the campaign can be played, also with warnings. The sentences are those of the game and of the campaign editor.
+- **A warning** is something the player would not see as you mean it: a text that is not translated, a sign the letters of the game do not have, a way nobody ever takes, a file
+  with a wrong name.
+- **Three things only the game itself can tell,** for it needs its data: the name of a star that is too wide, a page of the guide that is too long, a star the galaxy does not have.
+
+With `--json`, `data` of a campaign that can be played is `id`, `version`, `title`, `stations`, `sha256` and `warnings` (a list of `file`, `line`, `station`, `text`).
+
+## `campaign numbers`
+
+A campaign names races, technologies, buildings and parts of ships by number only. This lists which number is what, with the names of **your** copy of the game: for your
+screen, never for publishing.
+
+```
+usage: openmoo2-tool [--json] campaign numbers [KIND] [--find WORD] [--language LANGUAGE] [--data-dir DIR]
+```
+
+```
+openmoo2-tool campaign numbers                                    # the kinds, and where the file uses them (needs no data)
+openmoo2-tool campaign numbers race
+openmoo2-tool campaign numbers --find laser                       # in every kind
+```
+
+`KIND`: `race`, `technology`, `building`, `leader`, `hull`, `weapon`, `special`, `armour`, `shield`, `computer`, `drive`, `star-name` (the names for `{star:12}`; the number of a
+star on a map is another one: `campaign stars`). `--data-dir` is the folder of the imported data, else the usual one; `--language` (`en`, `de`, `fr`, `es`, `it`) another language your copy has.
+With `--json`: `names`, a list of `kind`, `number`, `name`; without a kind `kinds`, a list of `kind`, `lowest`, `highest`.
+
+## `campaign stars`
+
+A place names its star by a number. This lists the stars of a saved game with number, name and place on the map (#1750), also of a game of a campaign, which `save dump` does not
+read. The map needs a number as its `seed`, or the next run has other stars. It reads only.
+
+```
+usage: openmoo2-tool [--json] campaign stars SAVE [--find NAME] [--language LANGUAGE]
+```
+
+With `--json`: `stars`, a list of `number`, `name`, `x`, `y`. `--language` is that of the game data the save was made with (names with an umlaut or accent), else English.
 
 ## `campaign format`
 
@@ -15,7 +65,7 @@ usage: openmoo2-tool [--json] campaign format FILE [--check]
 
 ```
 openmoo2-tool campaign format my-campaign                         # the folder, or its campaign.json
-openmoo2-tool campaign format my-campaign --check                 # writes nothing; ends with 1 when a file is not tidy
+openmoo2-tool campaign format my-campaign --check                 # writes nothing, names the mistakes; ends with 1 when a file is not tidy
 openmoo2-tool --json campaign format my-campaign
 ```
 
@@ -36,4 +86,4 @@ With `--json`, `data` is:
                "place": "campaign.json: nodes[0].places[0].star", "text": "..."}]}
 ```
 
-Error codes: `file-not-found`, `bad-campaign`, `not-tidy` (only with `--check`), `io`.
+Error codes: `file-not-found`, `bad-campaign`, `not-tidy` (only with `--check`), `io`; of `numbers` also `no-game-data` (exit 3) and `bad-game-data`, of `stars` `bad-save`.

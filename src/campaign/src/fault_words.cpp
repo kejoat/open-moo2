@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 kejo.at
+// The table of fault_words.hpp.
+#include "openmoo2/campaign/fault_words.hpp"
+
+#include <algorithm>
+#include <array>
+
+#include "openmoo2/core/log.hpp"
+
+namespace openmoo2::campaign {
+namespace {
+
+// "%1" is the first of the values and "%s" the station, both ids; "%k1" is a value that is none (a key, a name).
+// `file_*`: what somebody who writes the file by hand needs beside it, in brackets; empty = nothing.
+struct Words {
+    Fault fault;
+    std::string_view en, de;
+    std::string_view file_en{}, file_de{};
+};
+constexpr std::array kWords{
+    Words{Fault::no_such_station, "The way leads to \"%1\", and there is no such station. Choose where it goes.",
+          "Der Weg führt zu \"%1\", und diese Station gibt es nicht. Wähle, wohin er führt.",
+          "\"start\" and \"to\" name the \"id\" of a station", "\"start\" und \"to\" nennen die \"id\" einer Station"},
+    Words{Fault::circle, "The way back to \"%1\" makes a circle: the campaign would never end.",
+          "Der Weg zurück zu \"%1\" ist ein Kreis: Die Kampagne hätte kein Ende."},
+    Words{Fault::never_reached, "Nobody ever gets to \"%1\": no way leads there.",
+          "Zu \"%1\" kommt niemand: Kein Weg führt dorthin.", "no \"to\" and no \"start\" names it",
+          "kein \"to\" und kein \"start\" nennt sie"},
+    Words{Fault::link_never_taken,
+          "The way to \"%1\" is never taken: the way to \"%2\" stands before it and fits first.",
+          "Den Weg zu \"%1\" geht niemand: Der Weg zu \"%2\" steht davor und passt schon.",
+          "the first of the \"links\" that fits counts; one without \"on\" fits every result but \"lost\", so it "
+          "belongs at the end",
+          "von den \"links\" zählt der erste, der passt; einer ohne \"on\" passt zu jedem Ergebnis außer \"lost\" und "
+          "gehört darum ans Ende"},
+    Words{Fault::nothing_wins, "The map \"%s\" cannot be won: it needs a goal that must be reached.",
+          "Die Karte \"%s\" ist nicht zu gewinnen: Sie braucht ein Ziel, das erreicht werden muss.",
+          "a goal with \"need\": \"required\", or \"usual_victory\": \"wins_map\", or the effect \"end_map\"",
+          "ein Ziel mit \"need\": \"required\", oder \"usual_victory\": \"wins_map\", oder die Wirkung \"end_map\""},
+    Words{Fault::victory_leads_nowhere, "After a victory on \"%s\" the story stops: it needs a way or an ending.",
+          "Nach einem Sieg auf \"%s\" hört die Geschichte auf: Sie braucht einen Weg oder ein Ende.",
+          "in \"links\": { \"on\": \"won\", \"to\": ... }", "in \"links\": { \"on\": \"won\", \"to\": ... }"},
+    Words{Fault::result_leads_nowhere, "When \"%s\" ends with \"%1\", the story stops: that needs a way, too.",
+          "Endet \"%s\" mit \"%1\", hört die Geschichte auf: Auch das braucht einen Weg.",
+          "in \"links\": { \"on\": \"%1\", \"to\": ... }", "in \"links\": { \"on\": \"%1\", \"to\": ... }"},
+    Words{Fault::no_such_result, "A way waits for the result \"%1\", but nothing on \"%s\" gives it.",
+          "Ein Weg wartet auf das Ergebnis \"%1\", aber nichts auf \"%s\" führt dazu.",
+          "won and lost are always there; others come from { \"do\": \"end_map\", \"outcome\": \"%1\" }",
+          "won und lost gibt es immer; andere kommen von { \"do\": \"end_map\", \"outcome\": \"%1\" }"},
+    Words{Fault::no_such_empire, "There is no empire \"%1\" on this map.",
+          "Auf dieser Karte gibt es kein Reich \"%1\".", "the ids in \"empires\"", "die ids in \"empires\""},
+    Words{Fault::no_such_place, "There is no place \"%1\" on this map.", "Auf dieser Karte gibt es keinen Ort \"%1\".",
+          "the ids in \"places\"", "die ids in \"places\""},
+    Words{Fault::no_such_goal, "There is no goal \"%1\" on this map.", "Auf dieser Karte gibt es kein Ziel \"%1\".",
+          "the ids in \"goals\"", "die ids in \"goals\""},
+    Words{Fault::no_such_variable, "The campaign remembers nothing with the name \"%1\".",
+          "Die Kampagne merkt sich nichts mit dem Namen \"%1\".", "the ids in \"variables\", at the top of the file",
+          "die ids in \"variables\", oben in der Datei"},
+    Words{Fault::no_such_group, "No event of this map brings the ships \"%1\".",
+          "Kein Ereignis dieser Karte bringt die Schiffe \"%1\".",
+          "the effect \"create_ships\" with \"group\": \"%1\" makes them",
+          "die Wirkung \"create_ships\" mit \"group\": \"%1\" macht sie"},
+    Words{Fault::no_such_design, "There is no ship \"%1\" on this map.", "Auf dieser Karte gibt es kein Schiff \"%1\".",
+          "the ids in \"designs\"", "die ids in \"designs\""},
+    Words{Fault::same_empire_twice, "\"%1\" stands on both sides. Choose another empire for one of them.",
+          "\"%1\" steht auf beiden Seiten. Wähle für eine davon ein anderes Reich.", "\"who\" and \"whom\"",
+          "\"who\" und \"whom\""},
+    Words{Fault::race_taken, "The race of \"%2\" is on this map already. Each one can be there once.",
+          "Das Volk von \"%2\" ist schon auf dieser Karte. Jedes kann nur einmal da sein.", "\"race\": %1",
+          "\"race\": %1"},
+    Words{Fault::banner_taken, "The banner of \"%2\" is taken by another empire of this map.",
+          "Das Banner von \"%2\" hat schon ein anderes Reich dieser Karte.", "\"banner\": %1", "\"banner\": %1"},
+    Words{Fault::star_taken, "\"%1\" and \"%3\" are the same star. A star can have one name only.",
+          "\"%1\" und \"%3\" sind derselbe Stern. Ein Stern kann nur einen Namen haben.", "\"star\": %2",
+          "\"star\": %2"},
+    Words{Fault::place_without_galaxy, "A place names a star, but every run has another galaxy. Keep this galaxy.",
+          "Ein Ort nennt einen Stern, aber jedes Mal gibt es eine andere Galaxie. Behalte diese Galaxie.",
+          "\"seed\" is a number then, not \"random\"", "\"seed\" ist dann eine Zahl, nicht \"random\""},
+    Words{Fault::ends_at_once, "The map \"%s\" is over before it has begun.",
+          "Die Karte \"%s\" ist zu Ende, bevor sie begonnen hat.",
+          "\"at_start\" ends it; an event can do that after a turn",
+          "\"at_start\" beendet sie; ein Ereignis kann das nach einem Spielzug"},
+    Words{Fault::hold_of_human, "Only the ships of a computer player can be told to stay.",
+          "Nur den Schiffen eines Computerspielers kann man befehlen zu bleiben.", "\"hold\": true", "\"hold\": true"},
+    Words{Fault::text_missing, "A text is missing: \"%k1\" (%2).", "Ein Text fehlt: \"%k1\" (%2)."},
+    Words{Fault::text_misspelt,
+          "A text is missing: \"%k1\" (%2). There is one with the name \"%k3\", which nothing uses.",
+          "Ein Text fehlt: \"%k1\" (%2). Es gibt einen mit dem Namen \"%k3\", den nichts benutzt."},
+    Words{Fault::translation_missing, "\"%k1\" is not translated yet (%2). The other language is shown.",
+          "\"%k1\" ist noch nicht übersetzt (%2). Gezeigt wird die andere Sprache."},
+    Words{Fault::language_missing, "There are no texts in the language %k1 at all.",
+          "In der Sprache %k1 gibt es noch gar keine Texte.",
+          "the file %k2 is not there; it must have exactly this name",
+          "die Datei %k2 ist nicht da; sie muss genau so heißen"},
+    Words{Fault::file_passed_over, "The file %k1 is not used.", "Die Datei %k1 wird nicht benutzt.",
+          "files of texts are called like text/en.json or text/pt-BR.json; Windows may hide a second ending such as "
+          ".txt",
+          "Dateien mit Texten heißen wie text/de.json oder text/pt-BR.json; Windows versteckt eine zweite Endung wie "
+          ".txt vielleicht"},
+    Words{Fault::star_name,
+          "The star cannot be called \"%k1\": a name has at most %3 letters, digits and simple signs, no blank at an "
+          "end and none of ][{}$#|&<=>`.",
+          "So kann der Stern nicht heißen: \"%k1\". Ein Name hat höchstens %3 Buchstaben, Ziffern und einfache "
+          "Zeichen, kein Leerzeichen am Rand und keines von ][{}$#|&<=>`.",
+          "the place %2", "der Ort %2"},
+    Words{Fault::name_cut, "The name \"%k1\" is too long: only the first %3 letters are shown.",
+          "Der Name \"%k1\" ist zu lang: Nur die ersten %3 Buchstaben sind zu sehen."},
+    Words{Fault::unknown_placeholder, "The text \"%k1\" names something that is not there: the player would see {%k2}.",
+          "Der Text \"%k1\" nennt etwas, das es nicht gibt: Zu lesen wäre {%k2}."},
+    Words{Fault::letters_not_shown,
+          "The text \"%k1\" has signs that the letters of the game do not have: %k2. The player sees a question mark.",
+          "Der Text \"%k1\" enthält Zeichen, die es in der Schrift des Spiels nicht gibt: %k2. Zu lesen ist dort ein "
+          "Fragezeichen."},
+    Words{Fault::signs_of_german_letters,
+          "The text \"%k1\" has %k2. With the German game such a sign looks like an umlaut.",
+          "Der Text \"%k1\" enthält %k2. Mit dem deutschen Spiel sieht so ein Zeichen wie ein Umlaut aus."},
+    Words{Fault::text_too_long, "The text \"%k1\" is too long: at most %2 letters.",
+          "Der Text \"%k1\" ist zu lang: höchstens %2 Buchstaben."},
+    Words{Fault::not_in_languages, "The campaign has texts in the language %1, but does not offer it.",
+          "Die Kampagne hat Texte in der Sprache %1, bietet sie aber nicht an.",
+          "it is missing in \"languages\", so the file is not used",
+          "sie fehlt in \"languages\", darum wird die Datei nicht benutzt"},
+    Words{Fault::no_default_language, "The main language is %1, but the campaign does not offer it.",
+          "Die Hauptsprache ist %1, aber die Kampagne bietet sie nicht an.",
+          "\"default_language\" must be one of \"languages\"", "\"default_language\" muss eine von \"languages\" sein"},
+    Words{Fault::number_out_of_range, "%k4 does not fit here (%1): it is a whole number from %2 to %3.",
+          "%k4 passt hier nicht (%1): Möglich ist eine ganze Zahl von %2 bis %3."},
+    Words{Fault::text_length, "Something must be written here (%1), at most %2 letters.",
+          "Hier muss etwas stehen (%1), höchstens %2 Buchstaben."},
+    Words{Fault::list_length, "There are %2 of them (%1); it can be %3 to %4.",
+          "Es sind %2 davon (%1); möglich sind %3 bis %4.", "a list [ ], with commas between its entries",
+          "eine Liste [ ], mit Kommas zwischen den Einträgen"},
+    Words{Fault::file_too_large, "The campaign has become too large: %1 bytes in one file, at most %2 are possible.",
+          "Die Kampagne ist zu groß geworden: %1 Bytes in einer Datei, höchstens %2 sind möglich."},
+    Words{
+        Fault::newer_format,
+        "A newer version of the program made this campaign (%1). What this one does not know is kept in the file and "
+        "does nothing in the game.",
+        "Eine neuere Version des Programms hat diese Kampagne gemacht (%1). Was diese nicht kennt, bleibt in der Datei "
+        "und tut im Spiel nichts."},
+    Words{Fault::other_format, "This campaign needs another version of the program (%1). It was not touched.",
+          "Diese Kampagne braucht eine andere Version des Programms (%1). Sie wurde nicht angerührt."},
+};
+
+// A value for a line of the screen; a text comes from a stranger's file.
+std::string shown(std::string_view value) {
+    return log::untrusted(value, 60);
+}
+
+}  // namespace
+
+Said fault_words(Fault fault, const std::vector<std::string>& values, std::string_view station,
+                 std::string (*shown_id)(std::string_view)) {
+    const auto value = [&](std::size_t i) { return i < values.size() ? values[i] : std::string{"?"}; };
+    if (fault == Fault::not_playable_yet) {  // the only one whose value is a piece of a sentence itself
+        return {"This version of the game cannot play that yet: " + shown(value(0)) + ".",
+                "Das kann diese Version des Spiels noch nicht spielen: " + shown(value(1)) + "."};
+    }
+    const auto found = std::ranges::find(kWords, fault, &Words::fault);
+    if (found == kWords.end()) {
+        return {};
+    }
+    const auto id = [&](std::string_view text) { return shown(shown_id != nullptr ? shown_id(text) : text); };
+    const auto filled = [&](std::string_view words) {
+        std::string out;
+        for (std::size_t i = 0; i < words.size(); ++i) {
+            if (words[i] != '%' || i + 1 == words.size()) {
+                out += words[i];
+                continue;
+            }
+            ++i;
+            if (words[i] == 's') {
+                out += id(station);
+                continue;
+            }
+            const bool as_it_is = words[i] == 'k';
+            i += as_it_is ? std::size_t{1} : std::size_t{0};
+            const std::string text = value(static_cast<std::size_t>(words[i] - '1'));
+            out += as_it_is ? shown(text) : id(text);
+        }
+        return out;
+    };
+    Said out{filled(found->en), filled(found->de)};
+    if (shown_id == nullptr && !found->file_en.empty()) {
+        out.en += " (" + filled(found->file_en) + ")";
+        out.de += " (" + filled(found->file_de) + ")";
+    }
+    return out;
+}
+
+}  // namespace openmoo2::campaign

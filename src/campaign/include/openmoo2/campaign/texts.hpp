@@ -25,6 +25,10 @@ public:
     // The text in the language, else in the default language, else the key itself.
     [[nodiscard]] std::string find(std::string_view key, std::string_view language) const;
     [[nodiscard]] bool has(std::string_view key, std::string_view language) const;
+    // Whether a file of this language could be read.
+    [[nodiscard]] bool has_language(std::string_view language) const;
+    // The names of all texts of a language, for the time in which none is added.
+    [[nodiscard]] std::vector<std::string_view> keys(std::string_view language) const;
     // The line of the text in its file, 0 = not from a file.
     [[nodiscard]] std::uint32_t line(std::string_view key, std::string_view language) const;
     void set_default_language(std::string_view language) { default_ = language; }

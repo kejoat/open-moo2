@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <atomic>
 
+#include "openmoo2/core/font_letters.hpp"
 #include "openmoo2/core/log.hpp"
 
 namespace openmoo2::render {
@@ -262,59 +263,15 @@ std::string font_text_to_utf8(std::string_view codes, DataLanguage language) {
 
 std::string utf8_to_font_text(std::string_view utf8) {
     std::string out;
-    for (std::size_t i = 0; i < utf8.size();) {
-        const auto b = static_cast<std::uint8_t>(utf8[i]);
-        if (b < 0x80) {
-            const auto own = own_signs ? std::ranges::find(kOwnSigns, utf8[i], &FontLetter::sign) : kOwnSigns.end();
-            out += own != kOwnSigns.end() ? static_cast<char>(own->latin1) : utf8[i];
-            ++i;
-            continue;
+    while (!utf8.empty()) {
+        const std::size_t length = utf8_sign(utf8);
+        const auto own = own_signs ? std::ranges::find(kOwnSigns, utf8.front(), &FontLetter::sign) : kOwnSigns.end();
+        if (own != kOwnSigns.end()) {
+            out += static_cast<char>(own->latin1);
+        } else {
+            out += font_sign(code_point(utf8, length)).value_or("?");
         }
-        const std::size_t len = b >= 0xF0 ? 4 : b >= 0xE0 ? 3 : b >= 0xC0 ? 2 : 1;
-        std::uint32_t cp = len == 4 ? (b & 0x07U) : len == 3 ? (b & 0x0FU) : len == 2 ? (b & 0x1FU) : 0xFFFDU;
-        for (std::size_t k = 1; k < len && i + k < utf8.size(); ++k) {
-            cp = (cp << 6) | (static_cast<std::uint8_t>(utf8[i + k]) & 0x3FU);
-        }
-        i += len;
-        switch (cp) {
-            case 0xC4:
-                out += static_cast<char>(0xC4);
-                break;
-            case 0xD6:
-                out += static_cast<char>(0xD6);
-                break;
-            case 0xDC:
-                out += static_cast<char>(0xDC);
-                break;
-            case 0xE4:
-                out += static_cast<char>(0xE4);
-                break;
-            case 0xF6:
-                out += static_cast<char>(0xF6);
-                break;
-            case 0xFC:
-                out += static_cast<char>(0xFC);
-                break;
-            case 0xDF:
-                out += static_cast<char>(0xDF);
-                break;
-            case 0x2013:
-            case 0x2014:
-                out += '-';
-                break;
-            case 0x2018:
-            case 0x2019:
-                out += '\'';
-                break;
-            case 0x201C:
-            case 0x201D:
-            case 0x201E:
-                out += '"';
-                break;
-            default:
-                out += '?';
-                break;
-        }
+        utf8.remove_prefix(length);
     }
     return out;
 }
