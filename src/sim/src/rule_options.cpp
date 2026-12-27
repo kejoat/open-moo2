@@ -1092,10 +1092,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "mitgezählt.",
      true},
     {"fix.ui.unexplored_star_name", F, true, true, "Name of an unexplored star", "Name eines unerforschten Sterns",
-     "1.31: a click on an unexplored star of the small map in the planets list opens a message that tells the star's "
-     "name. Fix: the message only says that the star is unexplored. Only the display.",
-     "1.31: Ein Klick auf einen unerforschten Stern der kleinen Karte in der Planetenliste öffnet eine Meldung, die "
-     "seinen Namen verrät. Behoben: Die Meldung sagt nur, dass der Stern unerforscht ist. Nur die Anzeige."},
+     "1.31: the message after a click on an unexplored star in the planets list tells the star's name, and so does the "
+     "small map when a monster demands money. Fix: both only say that it is unexplored. Only the display.",
+     "1.31: Die Meldung nach einem Klick auf einen unerforschten Stern in der Planetenliste verrät seinen Namen, "
+     "ebenso "
+     "die kleine Karte, wenn ein Monster Geld verlangt. Behoben: Beide sagen nur, dass er unerforscht ist. Nur die "
+     "Anzeige."},
     {"fix.ui.unseen_guard", F, true, true, "Guards in the planets list", "Wächter in der Planetenliste",
      "1.31: with a leader who knows the galaxy, the planets list shows worlds of unvisited stars without their guard. "
      "Fix: the guard is named, and the question before sending a ship tells of him.",
