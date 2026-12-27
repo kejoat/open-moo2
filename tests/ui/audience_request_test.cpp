@@ -80,7 +80,9 @@ struct Scene {
 TEST_CASE("empire request: greeting, question, answer", "[ui][audience][diplomacy]") {
     Scene s(0x61, 0);
     CHECK(s.screen->state().closing);  // the greeting has no menu
+    CHECK_FALSE(s.screen->binding_question());
     CHECK(s.screen->handle(click_at(60, entry_y(0))).kind == Kind::stay);
+    CHECK(s.screen->binding_question());  // the second half of a double click answers nothing now
     CHECK(s.screen->state().message == "give me");
     CHECK(!s.screen->closing());
     CHECK(s.screen->state().pick.heading == "well?");

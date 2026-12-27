@@ -1153,3 +1153,98 @@ TEST_CASE("screen stack: what the player opens on the map right after a turn tak
     }
     CHECK(closed == 1);
 }
+
+namespace {
+// Opens a question with the press of a click, or with its release when `held`.
+class Opener final : public ui::Screen {
+public:
+    explicit Opener(bool held, int& yes) : held_(held), yes_(yes) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return "opener"; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        if (e.type != ui::InputEvent::Type::mouse_down) {
+            return ui::Transition::stay();
+        }
+        return ui::Transition::push(
+            std::make_unique<ui::ConfirmBoxScreen>(nullptr, nullptr, "?", [this](bool yes) { yes_ += yes ? 1 : 0; }));
+    }
+    [[nodiscard]] std::vector<ui::HeldButton> held_buttons() const override {
+        return held_ ? std::vector{ui::held_everywhere()} : std::vector<ui::HeldButton>{};
+    }
+    void draw(ui::Surface& s) override { s.fill(0); }
+
+private:
+    bool held_;
+    int& yes_;
+};
+
+ui::InputEvent series(ui::InputEvent::Type type, render::Point at, int clicks,
+                      ui::MouseButton button = ui::MouseButton::left) {
+    ui::InputEvent e;
+    e.type = type;
+    e.pos = at;
+    e.button = button;
+    e.clicks = clicks;
+    return e;
+}
+
+void click_as(ui::ScreenStack& stack, render::Point at, int clicks) {
+    stack.handle(series(ui::InputEvent::Type::mouse_down, at, clicks));
+    stack.handle(series(ui::InputEvent::Type::mouse_up, at, clicks));
+}
+}  // namespace
+
+TEST_CASE("screen stack: the second half of a double click answers no question it has opened", "[ui][screens]") {
+    const bool held = GENERATE(false, true);
+    const bool original = GENERATE(false, true);
+    CAPTURE(held, original);
+    int yes = 0;
+    ui::ScreenStack stack;
+    stack.set_original_keys([original] { return original; });
+    stack.push(std::make_unique<Opener>(held, yes));
+    const render::Point on_yes{ui::kConfirmYesField.x + 4, ui::kConfirmYesField.y + 4};
+    click_as(stack, on_yes, 1);
+    REQUIRE(stack.size() == 2);
+    click_as(stack, on_yes, 2);
+    if (original) {
+        CHECK(yes == 1);  // Classic: each click does what it does in the picture that is there
+        return;
+    }
+    CHECK(yes == 0);
+    click_as(stack, on_yes, 3);
+    CHECK(yes == 0);
+    CHECK(stack.size() == 2);
+    click_as(stack, on_yes, 1);  // a click of its own
+    CHECK(yes == 1);
+    CHECK(stack.size() == 1);
+}
+
+TEST_CASE("screen stack: a double click on an answer that was already there answers", "[ui][screens]") {
+    int yes = 0;
+    ui::ScreenStack stack;
+    stack.push(std::make_unique<Opener>(false, yes));
+    stack.push(std::make_unique<ui::ConfirmBoxScreen>(nullptr, nullptr, "?", [&yes](bool y) { yes += y ? 1 : 0; }));
+    // The first click is beside YES and NO, the second on YES: the question was there all the time.
+    click_as(stack, {5, 5}, 1);
+    click_as(stack, {ui::kConfirmYesField.x + 4, ui::kConfirmYesField.y + 4}, 2);
+    CHECK(yes == 1);
+}
+
+TEST_CASE("screen stack: another button pressed while one is held takes no click away", "[ui][screens]") {
+    const bool original = GENERATE(false, true);
+    const ui::MouseButton other = GENERATE(ui::MouseButton::right, ui::MouseButton::middle);
+    ui::ScreenStack stack;
+    stack.set_original_keys([original] { return original; });
+    auto screen = std::make_unique<Buttoned>();
+    Buttoned& s = *screen;
+    stack.push(std::move(screen));
+    using Type = ui::InputEvent::Type;
+    stack.handle(series(Type::mouse_down, {105, 55}, 1));
+    stack.handle(series(Type::mouse_down, {105, 55}, 1, other));
+    stack.handle(series(Type::mouse_up, {105, 55}, 1, other));
+    const std::size_t before = s.clicks.size();
+    stack.handle(series(Type::mouse_up, {105, 55}, 1));
+    if (!original) {
+        CHECK(before == 0);
+        CHECK(s.clicks.size() == 1);
+    }
+}
