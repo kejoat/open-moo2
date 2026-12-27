@@ -150,14 +150,13 @@ private:
     std::function<void()> tip_told_{};
     std::shared_ptr<const save::SaveFile> colonies_of_{};
     std::optional<sim::ColoniesListView> colonies_{};
-    const ui::Screen* marked_map_ = nullptr;  // the map that has the marks of this state
-    std::shared_ptr<const save::SaveFile> marked_save_{};
-    std::filesystem::path load_now_{};                // a quick load the player confirmed: done at the next tick
-    std::weak_ptr<void> load_question_{};             // the question before it stands (#1133)
-    std::optional<std::uint16_t> seat_{};             // the human the two places below belong to
-    std::shared_ptr<const OwnFiles> game_{};          // and the game: every one has its own (#1452)
-    std::optional<std::uint16_t> last_colony_{};      // where Tab was last
-    std::optional<std::uint16_t> last_fleet_star_{};  // where Shift + Tab was last
+    std::shared_ptr<const save::SaveFile> marked_save_{};  // the game whose marks the map has
+    std::filesystem::path load_now_{};                     // a quick load the player confirmed: done at the next tick
+    std::weak_ptr<void> load_question_{};                  // the question before it stands (#1133)
+    std::optional<std::uint16_t> seat_{};                  // the human the two places below belong to
+    std::shared_ptr<const OwnFiles> game_{};               // and the game: every one has its own (#1452)
+    std::optional<std::uint16_t> last_colony_{};           // where Tab was last
+    std::optional<std::uint16_t> last_fleet_star_{};       // where Shift + Tab was last
 };
 
 }  // namespace openmoo2::app
