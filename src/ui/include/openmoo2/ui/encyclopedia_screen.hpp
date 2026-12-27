@@ -89,6 +89,7 @@ public:
     [[nodiscard]] const Book& book() const noexcept { return *book_; }
     [[nodiscard]] std::optional<std::size_t> page() const noexcept { return page_; }
     [[nodiscard]] BookArea area() const noexcept { return area_; }
+    void other_opens() override { edit_.end_drag(); }
     [[nodiscard]] const std::string& query() const noexcept { return query_; }
     [[nodiscard]] const std::vector<std::size_t>& shown() const noexcept { return shown_; }
     [[nodiscard]] std::size_t page_scroll() const noexcept { return page_scroll_.first(); }

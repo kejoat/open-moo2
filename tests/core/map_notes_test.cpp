@@ -60,7 +60,12 @@ TEST_CASE("map notes: line breaks and backslashes come back from the lines of th
         CHECK(read.add_line(lines[0]));
         CHECK(read == notes);
     }
-    MapNotes old;  // a note of an earlier version with a backslash of its own
-    CHECK(old.add_line("5 own a\\b"));
-    CHECK(old.at(5)->text == "a\\b");
+    // A note of an earlier version, which wrote the text as it was.
+    for (const char* text : {"a\\b", "C:\\new", "a\\\\b", "\\\\n"}) {
+        CAPTURE(text);
+        MapNotes old;
+        CHECK(old.add_line(std::string{"5 own "} + text));
+        CHECK(old.at(5)->text == text);
+        CHECK(old.to_lines()[0] == std::string{"5 own "} + text);
+    }
 }

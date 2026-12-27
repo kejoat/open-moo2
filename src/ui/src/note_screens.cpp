@@ -192,7 +192,8 @@ bool NoteEditScreen::move_line(bool down, bool mark) {
     const TextWidth width = look_width(art_ ? art_->fonts.get() : nullptr, metal_list::kLit);
     const std::string_view text = note_.text;
     const std::int32_t x = width(text.substr(all[at].from, cursor - all[at].from));
-    edit_.put(note_.text, to.from + sign_at(text.substr(to.from, to.to - to.from), x, width), mark);
+    edit_.put(note_.text,
+              std::min(to.from + sign_at(text.substr(to.from, to.to - to.from), x, width), last_place(text, to)), mark);
     return true;
 }
 
@@ -202,9 +203,10 @@ std::size_t NoteEditScreen::place_at(render::Point at) const {
     const std::int64_t line = static_cast<std::int64_t>(first_line_) + (at.y < edit_text_rect().y ? -1 : row);
     const TextLine& on =
         all[static_cast<std::size_t>(std::clamp(line, std::int64_t{0}, static_cast<std::int64_t>(all.size()) - 1))];
-    return on.from + sign_at(std::string_view{note_.text}.substr(on.from, on.to - on.from),
-                             at.x - kNotePanel.at.x - kEditTextX,
-                             look_width(art_ ? art_->fonts.get() : nullptr, metal_list::kLit));
+    const std::size_t place = on.from + sign_at(std::string_view{note_.text}.substr(on.from, on.to - on.from),
+                                                at.x - kNotePanel.at.x - kEditTextX,
+                                                look_width(art_ ? art_->fonts.get() : nullptr, metal_list::kLit));
+    return std::min(place, last_place(note_.text, on));
 }
 
 bool NoteEditScreen::drag_from(render::Point press) const {
@@ -250,9 +252,7 @@ Transition NoteEditScreen::handle(const InputEvent& e) {
                 if (several && !e.ctrl) {  // of the line; with Ctrl of the whole text
                     const std::vector<TextLine> all = lines();
                     const TextLine& on = all[line_of(all, edit_.cursor(note_.text))];
-                    const bool cut = on.to < note_.text.size() && note_.text[on.to] != ' ' && note_.text[on.to] != '\n';
-                    const std::size_t last = cut ? previous_sign(note_.text, on.to) : on.to;
-                    edit_.put(note_.text, e.key == Key::home ? on.from : last, e.shift);
+                    edit_.put(note_.text, e.key == Key::home ? on.from : last_place(note_.text, on), e.shift);
                     return Transition::stay();
                 }
                 break;
