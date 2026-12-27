@@ -311,7 +311,7 @@ TEST_CASE("mod choice: a switched-on mod with a mistake is told before every new
     // The author's folder, as it stands in the settings, with a rule that does not exist.
     write_folder(p.root / "often", mod_files("test.often", "\n\"council.intervall\": 10"));
     p.session.mods = {"test.often:folder"};
-    std::string told = app::take_mods(p.options, p.session);
+    const std::string told = app::take_mods(p.options, p.session);
     CHECK(told.starts_with("often: rules/numbers.json, line 2: there is no rule"));
     CHECK(told.ends_with("The new game begins without these changes."));
     CHECK(p.session.new_game_mods.changes.empty());
@@ -332,12 +332,74 @@ TEST_CASE("mod choice: a switched-on mod with a mistake is told before every new
     write_folder(p.root / "often", mod_files("test.often", "\"council.interval\": 10"));
     CHECK(app::take_mods(p.options, p.session).empty());
     CHECK(app::new_game_rules(p.session)->council.interval == 10);
-    // With a mod.json nobody can read there is no id: the box says both.
-    p.session.language = Language::english;
+}
+
+TEST_CASE("mod choice: a switched-on folder whose mod.json cannot be read is told until it is repaired (#1657)",
+          "[app][mods]") {
+    Player p;
+    const auto good = mod_files("test.often", "\"council.interval\": 10");
+    write_folder(p.root / "often", good);
+    p.add("other.ommod", mod_files("test.other", R"("economy.building_cost.7": 45)"));
+    p.add("damaged.ommod", {{"mod.json", "{"}});  // never switched on: nobody has to hear of it
+    const std::vector<std::string> wished{"test.often:folder", p.entry("other.ommod")};
+    p.session.mods = wished;
+    const auto broken = [&](const std::string& what) {
+        INFO(what);
+        for (int game = 0; game < 3; ++game) {
+            const std::string told = app::take_mods(p.options, p.session);
+            INFO(told);
+            CHECK(told.starts_with("often: mod.json"));
+            CHECK(told.find("gone") == std::string::npos);
+            CHECK(told.find("damaged") == std::string::npos);
+            CHECK(app::new_game_rules(p.session)->economy.building_cost[7] == 45);
+        }
+        CHECK(p.session.mods == wished);
+        // A click on another mod changes nothing of it.
+        const auto shelf = std::make_shared<app::ModShelf>(app::look_at_mods(p.options, p.session));
+        REQUIRE(shelf->files[0].name == "often");
+        const auto actions = app::mod_actions(p.session, shelf);
+        CHECK(actions.toggle(1)[0].on);
+        (void)actions.toggle(1);
+        CHECK(p.session.mods == wished);
+        write_folder(p.root / "often", good);
+        CHECK(app::take_mods(p.options, p.session).empty());
+        CHECK(app::new_game_rules(p.session)->council.interval == 10);
+    };
     write_folder(p.root / "often", {{"mod.json", "{\n\"format\": \"openmoo2-mod\"\n\"x\": 1}"}});
-    told = app::take_mods(p.options, p.session);
-    CHECK(told.find("The mod test.often is gone or has changed") != std::string::npos);
-    CHECK(told.find("often: mod.json, line 3: this is not valid JSON") != std::string::npos);
+    broken("a comma is missing");
+    fs::remove(p.root / "often" / "mod.json");
+    broken("the file is missing");
+    write_folder(p.root / "often", mod_files("Often", "\"council.interval\": 10"));
+    broken("no id");
+    // Switched off in the window, it is told no more.
+    write_folder(p.root / "often", {{"mod.json", "{"}});
+    const auto shelf = std::make_shared<app::ModShelf>(app::look_at_mods(p.options, p.session));
+    CHECK_FALSE(app::mod_actions(p.session, shelf).toggle(0)[0].on);
+    CHECK(app::take_mods(p.options, p.session).empty());
+    CHECK(p.session.mods.front() == "-test.often:folder");
+    // A folder that is deleted is told once.
+    p.session.mods = wished;
+    fs::remove_all(p.root / "often");
+    CHECK(app::take_mods(p.options, p.session).find("The mod test.often is gone") != std::string::npos);
+    CHECK(app::take_mods(p.options, p.session).empty());
+}
+
+TEST_CASE("mod choice: with --mod the name of the file does not matter, nor that of a folder (#1659)", "[app][mods]") {
+    Player p;
+    const auto files = mod_files("test.zip", "\"council.interval\": 20");
+    p.add("a.ommod.zip", files);
+    write_folder(p.root / "b.ommod.zip", mod_files("test.b", "\"council.interval\": 21"));
+    for (const char* name : {"a.ommod.zip", "b.ommod.zip"}) {
+        INFO(name);
+        app::Options run = p.options;
+        run.mods = {(p.root / name).string()};
+        CHECK(app::take_mods(run, p.session).empty());
+        CHECK_FALSE(p.session.new_game_mods.changes.empty());
+    }
+    const auto rows = app::mod_rows(app::look_at_mods(p.options, p.session), p.session);
+    REQUIRE(rows.size() == 2);
+    CHECK_FALSE(rows[0].usable);
+    CHECK(rows[1].usable);
 }
 
 TEST_CASE("mod choice: a file that this version cannot read is not called changed (#1657)", "[app][mods]") {

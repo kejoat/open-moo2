@@ -65,13 +65,14 @@ std::vector<std::filesystem::path> files_in(const std::filesystem::path& folder)
         std::error_code one;
         const std::filesystem::file_type kind = it->symlink_status(one).type();
         const auto name = listed_name(it->path());
-        // One that a zip program or a browser has called .ommod.zip, and a folder with mod.json.txt, stand in the list
-        // with their mistake: else the player would look for them in vain.
+        // One that a zip program or a browser has called .ommod.zip, and a folder with mod.json.txt or only the
+        // numbers, stand in the list with their mistake: else the player would look for them in vain.
         const bool file = kind == std::filesystem::file_type::regular && name &&
                           (has_ending(*name, format.ending) || has_ending(*name, kZippedEnding));
         const bool made_here = kind == std::filesystem::file_type::directory && name &&
                                (std::filesystem::exists(it->path() / std::string{format.main_file}, one) ||
-                                std::filesystem::exists(it->path() / (std::string{format.main_file} + ".txt"), one));
+                                std::filesystem::exists(it->path() / (std::string{format.main_file} + ".txt"), one) ||
+                                std::filesystem::is_directory(it->path() / "rules", one));
         if (file || made_here) {
             out.push_back(it->path());
         }
@@ -80,9 +81,11 @@ std::vector<std::filesystem::path> files_in(const std::filesystem::path& folder)
     return out;
 }
 
-ModFile read_file(const std::filesystem::path& path, const RulesOfGame& rules) {
-    ModFile out{.path = path, .name = path_to_text(path.filename())};
-    if (has_ending(out.name, kZippedEnding)) {
+// `named` = chosen with --mod: then its name does not matter.
+ModFile read_file(const std::filesystem::path& path, const RulesOfGame& rules, bool named) {
+    std::error_code ec;
+    ModFile out{.path = path, .name = path_to_text(path.filename()), .folder = std::filesystem::is_directory(path, ec)};
+    if (!named && !out.folder && has_ending(out.name, kZippedEnding)) {
         out.read.problems.push_back({.text = {"the name must end in .ommod, not in .ommod.zip",
                                               "der Name muss auf .ommod enden, nicht auf .ommod.zip"}});
     } else if (auto archive = package::Archive::open(mods::mod_format(), path); !archive) {
@@ -115,6 +118,17 @@ void put_in_order(ModShelf& shelf, const std::vector<ModWish>& wishes) {
                     taken[i] = true;
                     file_of[w] = i;
                 }
+            }
+        }
+    }
+    // A folder whose mod.json cannot be read says no id. It is taken for a remembered folder that is missed, so its
+    // author hears of the mistake until it is repaired or he switches it off.
+    for (std::size_t w = 0; w < wishes.size(); ++w) {
+        for (std::size_t i = 0; i < all.size() && !file_of[w] && wishes[w].digits == kFolderDigits; ++i) {
+            if (!taken[i] && all[i].folder && all[i].read.head.id.empty()) {
+                taken[i] = true;
+                file_of[w] = i;
+                all[i].known_as = wishes[w].id;
             }
         }
     }
@@ -202,11 +216,11 @@ std::vector<ModWish> read_wishes(const std::vector<std::string>& texts) {
 std::vector<std::string> wishes_of(const ModShelf& shelf) {
     std::vector<std::string> out;
     for (std::size_t i = 0; i < shelf.files.size(); ++i) {
-        // A file that cannot be read has no place of its own to remember.
-        if (!shelf.files[i].read.head.id.empty()) {
-            out.push_back(ModWish{
-                .id = shelf.files[i].read.head.id, .digits = shelf.files[i].digits(), .on = shelf.files[i].wanted}
-                              .text());
+        // A file nobody knows an id of has no place of its own to remember.
+        if (!shelf.files[i].id().empty()) {
+            out.push_back(
+                ModWish{.id = shelf.files[i].id(), .digits = shelf.files[i].digits(), .on = shelf.files[i].wanted}
+                    .text());
         }
     }
     for (const ModWish& w : shelf.gone) {
@@ -294,7 +308,7 @@ ModShelf look_at_mods(const Options& options, const Session& session) {
     if (!options.mods.empty()) {  // --mod: just these, all on, in this order
         out.fixed = true;
         for (const std::string& path : options.mods) {
-            out.files.push_back(read_file(content::from_utf8(path), session.rules));
+            out.files.push_back(read_file(content::from_utf8(path), session.rules, true));
             out.files.back().wanted = true;
             out.on.push_back(out.files.back().read.mod != nullptr);
         }
@@ -302,7 +316,7 @@ ModShelf look_at_mods(const Options& options, const Session& session) {
         ++looks;
         out.folder = mods_folder(options);
         for (const std::filesystem::path& path : files_in(out.folder)) {
-            out.files.push_back(read_file(path, session.rules));
+            out.files.push_back(read_file(path, session.rules, false));
         }
         put_in_order(out, read_wishes(session.mods));
     }
@@ -339,13 +353,9 @@ std::string take_mods(const Options& options, Session& session) {
                                  w.id)
                    : std::format("The mod {} is gone or has changed since you switched it on.", w.id));
     }
-    // A folder whose mod.json cannot be read has no id to know it by: perhaps it is the one that is missed.
-    const bool folder_gone =
-        std::ranges::any_of(shelf.gone, [](const ModWish& w) { return w.digits == kFolderDigits; });
     for (std::size_t i = 0; i < shelf.files.size(); ++i) {
         const ModFile& f = shelf.files[i];
-        const bool perhaps = folder_gone && f.read.head.id.empty() && f.sha256.empty();
-        if ((f.wanted || perhaps) && !f.read.mod && !f.read.problems.empty()) {
+        if (f.wanted && !f.read.mod && !f.read.problems.empty()) {
             const auto mistake = std::ranges::find(f.read.problems, false, &package::Problem::warning);
             say(std::format("{}: {}", f.name, mistake->sentence(session.language)));
         } else if (!shelf.left_out[i].en.empty()) {
@@ -483,22 +493,25 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
             }
         };
         for (const package::Author& a : head.authors | std::views::take(kMostTold)) {
-            detail(a.role.empty() ? a.name : std::format("{} ({})", a.name, a.role));
+            detail(shortened(a.role.empty() ? a.name : std::format("{} ({})", a.name, a.role), kLongestNote));
         }
         and_more(head.authors.size());
         detail(own("Licence: ", "Lizenz: ") + head.licence);
         if (!mod.numbers.empty()) {
             detail(own("Changes ", "Ändert ") + numbers_text(mod, german) + ".");
         }
-        for (const package::Problem& p : f.read.problems | std::views::take(kMostTold)) {
-            detail(shortened(p.sentence(session.language), kLongestNote));
+        // Three notes of both kinds together: the box is no higher than the screen.
+        std::vector<std::string> notes;
+        for (const package::Problem& p : f.read.problems) {
+            notes.push_back(p.sentence(session.language));
         }
-        and_more(f.read.problems.size());
-        for (const std::string& name : f.passed_over | std::views::take(kMostTold)) {
-            detail(shortened(own("Left out, no file of a mod: ", "Bleibt weg, keine Datei eines Mods: ") + name,
-                             kLongestNote));
+        for (const std::string& name : f.passed_over) {
+            notes.push_back(own("Left out, no file of a mod: ", "Bleibt weg, keine Datei eines Mods: ") + name);
         }
-        and_more(f.passed_over.size());
+        for (const std::string& note : notes | std::views::take(kMostTold)) {
+            detail(shortened(note, kLongestNote));
+        }
+        and_more(notes.size());
         if (mod.sha256.empty()) {
             detail(own("A folder, which may change at any time.", "Ein Ordner, der sich jederzeit ändern kann."));
         } else {
@@ -536,8 +549,8 @@ ui::ModsScreen::Actions mod_actions(Session& session, const std::shared_ptr<ModS
         ModFile& file = shelf->files[row];
         shelf->on[row] = file.wanted = !file.wanted && file.read.mod != nullptr;
         // Whoever switches the new version has seen that the old one is gone.
-        std::erase_if(shelf->gone, [&file](const ModWish& w) { return w.id == file.read.head.id; });
-        OPENMOO2_LOG_INFO("app", "mod {} {} switched {}", file.read.head.id, file.read.head.version.text(),
+        std::erase_if(shelf->gone, [&file](const ModWish& w) { return w.id == file.id(); });
+        OPENMOO2_LOG_INFO("app", "mod {} {} switched {}", file.id(), file.read.head.version.text(),
                           shelf->on[row] ? "on" : "off");
         return changed();
     };
