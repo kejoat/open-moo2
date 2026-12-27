@@ -52,6 +52,10 @@ void run_step(ui::ScreenStack& stack, const std::string& step) {
         e.type = ui::InputEvent::Type::key_down;
         e.key = value == "esc" ? ui::Key::escape : value == "enter" ? ui::Key::enter : ui::Key::character;
         e.character = value[0];
+        // Enter as somebody presses it who has seen the window (#1420).
+        for (int n = 0; e.key == ui::Key::enter && n < ui::kMarkRestTicks; ++n) {
+            stack.tick();
+        }
         stack.handle(e);
     } else if (step.starts_with("tick:")) {
         for (int n = std::stoi(value); n > 0; --n) {
