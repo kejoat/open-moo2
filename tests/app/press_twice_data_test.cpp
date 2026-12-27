@@ -46,6 +46,8 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/ui/colonies_list_screen.hpp"
+#include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/new_game_screens.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 #include "openmoo2/ui/surface.hpp"
@@ -946,5 +948,60 @@ TEST_CASE("mark light: in every window with a list the whole line lights up, and
             }
             CHECK(found);
         }
+    }
+}
+
+TEST_CASE("press twice: F3 with colonists in hand puts them back and opens the planets at once (needs MOO2_LBX_DIR)",
+          "[app][mark][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string battles = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    const std::string reports = content::environment_variable("OPENMOO2_TURN_WINDOW_CASES");
+    if (dir.empty() || battles.empty() || reports.empty()) {
+        SKIP("MOO2_LBX_DIR, OPENMOO2_BATTLE_SAVE_CASES or OPENMOO2_TURN_WINDOW_CASES is not set");
+    }
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const Files files{.data = dir,
+                      .rules = std::make_shared<const content::GameRules>(std::move(*loaded)),
+                      .battles = read_reports(content::from_utf8(reports)),
+                      .councils = {},
+                      .reports = {},
+                      .folder = test::unique_root("openmoo2-carried-f3")};
+    fs::create_directories(files.folder);
+    for (const std::string_view way : {"c", "c=="}) {  // the list, a colony
+        INFO("way " << way);
+        const std::string_view window = way == "c" ? "colonies-list" : "colony";
+        bool found = false;
+        for (std::size_t n = 0; n < files.battles.size() && !found; ++n) {
+            World w(files, Way{.start = Start::map, .number = n, .steps = steps_of(way)});
+            if (w.stack.finished() || w.stack.top()->name() != window) {
+                continue;
+            }
+            const auto carries = [&w] {
+                const auto* colony = dynamic_cast<const ui::ColonyScreen*>(w.stack.top());
+                const auto* list = dynamic_cast<const ui::ColoniesListScreen*>(w.stack.top());
+                return (colony != nullptr && colony->carrying()) || (list != nullptr && list->state().carried);
+            };
+            const std::size_t places = w.stack.top()->mark_fields().places.size();
+            for (std::size_t i = 0; i < std::min<std::size_t>(places, 30) && !carries(); ++i) {
+                const render::Rect r = w.stack.top()->mark_fields().places[i];
+                if (window == "colony" ? r.w > 30 || r.x < 300 || r.y > 130 : r.w > 40) {
+                    continue;  // no colonist
+                }
+                w.give({.place = i});
+                w.run(ui::kMarkRestTicks);
+                if (w.stack.top()->name() != window) {
+                    break;
+                }
+            }
+            if (!carries()) {
+                continue;
+            }
+            found = true;
+            w.press(Key::function, 0, 3);
+            CHECK(w.stack.top()->name() == "planets-list");
+            CHECK(w.stack.size() == 2);
+        }
+        CHECK(found);
     }
 }

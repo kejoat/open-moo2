@@ -307,9 +307,13 @@ public:
     [[nodiscard]] std::optional<std::int64_t> marked_name() const noexcept { return marked_name_; }
     // Counts the calls of forget_mark(): the same place stands for something else after each.
     [[nodiscard]] std::uint32_t marks_forgotten() const noexcept { return marks_forgotten_; }
-    void set_marked(std::size_t place, std::optional<std::int64_t> name = {}) noexcept {
+    // Where it lay then: is what it stood on gone, the line of a list nearest to it takes its place.
+    [[nodiscard]] const std::optional<render::Rect>& marked_rect() const noexcept { return marked_rect_; }
+    void set_marked(std::size_t place, std::optional<std::int64_t> name = {},
+                    std::optional<render::Rect> rect = {}) noexcept {
         marked_ = place;
         marked_name_ = name;
+        marked_rect_ = rect;
     }
     // A list longer than its window (MarkFields::list): moves it by `lines`, down when positive, and says by how many
     // it has moved; 0 at its end.
@@ -519,6 +523,7 @@ protected:
     void forget_mark() noexcept {
         marked_.reset();
         marked_name_.reset();
+        marked_rect_.reset();
         ++marks_forgotten_;
     }
     // The list has another order now: the mark stays with its entry, and the list scrolls to it.
@@ -536,6 +541,7 @@ private:
     const TextTools* text_tools_ = nullptr;
     std::optional<std::size_t> marked_{};
     std::optional<std::int64_t> marked_name_{};  // MarkFields::names
+    std::optional<render::Rect> marked_rect_{};
     std::uint32_t marks_forgotten_ = 0;
     bool sorted_ = false;
     bool system_pointer_ = false;

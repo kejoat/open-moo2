@@ -24,7 +24,8 @@ A window has **places**: what a click may choose or press now. A **mark** stands
   something he has not seen. From then on the mark is there in every window that comes up, on the most likely place.
 - **The mouse takes it away.** A real movement or click, not a hand that rests while the picture changes its size. There are
   never two marks; the next key brings it back where it was.
-- **It stays** after an order, and when a box over the window has closed. A list that got shorter has it on its last line.
+- **It stays** after an order, and when a box over the window has closed. A list that got shorter has it on its last line. Is what it stood on gone, it never goes
+  to another button by itself: an entry of a list gives way to the nearest line, everything else to the first place of the window, and the keys rest.
 - **Round the edge:** the arrow at the end of a row or column goes to its other end, nowhere else.
 - **Enter and Space press only what has stood there for a third of a second** (`kMarkRestTicks`). A second quick press was meant for what was there
   before, so it does nothing. That holds in every window of the Remake, with places or without (questions, notices, the text field that has
@@ -41,7 +42,7 @@ A window has **places**: what a click may choose or press now. A **mark** stands
   - Letters, Escape, the arrows and the mouse never rest. Classic has none of this.
 - **A window that goes on with a click anywhere** (`MarkFields::anywhere`, so far the landing on a new colony) has no mark; Enter, Space and
   Escape are that click.
-- **An answer that binds** (war, a trade, a request, a hired leader, the money of a monster) has the mark on the refusal first: Enter
+- **An answer that binds** (war, the end of a treaty, a trade, a request, a hired leader, the money of a monster) has the mark on the refusal first: Enter
   alone never agrees, somebody has to go to the YES. The question before an attack that breaks a treaty and the one about too few freighters do the
   same (`ConfirmBoxScreen::set_weighs`); in every other question Enter is YES and Escape NO, as before.
 - **What comes first:** the player's own keys, an open text field, then the mark. A window with places does not get the keys of
@@ -139,7 +140,7 @@ go on beside the light. A new window with a list gets its line there.
 | 5 to 8 | new game (galaxy, race, banner, several people), own race and race picks again, GAME menu with load and save, the lists of keys | built (#1420) |
 | 9 | lists: scrolling with the mark, the mark that follows its entry, the key that explains. With them colonies, planets, fleets, leaders, races, turn summary, message log | built (#1441) |
 | 10 | talks: audience, requests, demand of a monster; choice of a battle's target; the boxes of the map (star, planet choice, tax, freighters, command); with them the beaten colony and the offer of a leader | built (#1786, #1783) |
-| 11 | the map: stars and fleets as places, the fleet panel (single ships, destination, the orders of its buttons) | question to the owner first: arrows (#1801) |
+| 11 | the map: stars and fleets as places, the fleet panel (single ships, destination, the orders of its buttons) | question to the owner first: arrows (#1801, Q124) |
 | 12 | a colony and what is built: colonists, the build screen, the box to send colonists (the build lists had their keys) | built (#1788) |
 | 13 | ship design, refit; information, encyclopedia and technology tree; then the battle map | the battle needs a design of its own |
 | 14 | from the main menu to the end of a game without a mouse: a test, and the page for players | |

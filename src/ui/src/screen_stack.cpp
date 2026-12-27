@@ -28,12 +28,24 @@ namespace {
 // A place no field but one over the whole screen contains (held_everywhere).
 constexpr render::Point kFarOff{-9000, -9000};
 
-// The place of the mark: the one with its name, else its number, else the first.
+// The place of the mark: the one with its name; in windows without names its number; else the first. A name that is
+// gone never leads to whatever has its number now, which could be another button: an entry of a list gives way to the
+// nearest one, where a line has several places to the first of that line, everything else to the first place.
 std::size_t place_of_mark(const Screen& s, const MarkFields& fields) {
     if (s.marked_name() && !fields.names.empty()) {
         if (const auto at = fields.named(*s.marked_name())) {
             return *at;
         }
+        const auto& old = s.marked_rect();
+        const bool entry = *s.marked_name() >= 0 && old && fields.list &&
+                           fields.list->contains(render::Point{old->x + old->w / 2, old->y + old->h / 2});
+        const std::size_t nearest = entry ? fields.nearest_in_list(*old) : 0;
+        if (!entry || !fields.in_list(nearest)) {
+            return std::min(fields.first, fields.places.size() - 1);
+        }
+        const render::Rect line = fields.row_of(fields.places[nearest]);
+        const auto same_line = [&](const render::Rect& place) { return fields.row_of(place) == line; };
+        return static_cast<std::size_t>(std::ranges::find_if(fields.places, same_line) - fields.places.begin());
     }
     return std::min(s.marked().value_or(fields.first), fields.places.size() - 1);
 }
@@ -612,7 +624,8 @@ bool ScreenStack::mark_key(const InputEvent& event) {
 }
 
 void ScreenStack::mark_place(const MarkFields& fields, std::size_t place) {
-    screens_.back()->set_marked(place, fields.names.empty() ? std::nullopt : std::optional{fields.names[place]});
+    screens_.back()->set_marked(place, fields.names.empty() ? std::nullopt : std::optional{fields.names[place]},
+                                fields.places[place]);
 }
 
 // The next place that way. At the last line in sight a longer list moves on by one line; at its true end the mark goes
