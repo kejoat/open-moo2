@@ -76,6 +76,13 @@ Then all tests: every system, the memory check with sanitizers, the comparisons 
 ## 2. Everything else
 
 - [ ] The [release checklist](roadmap/parity-1.0.md#3-release-checklist-c7); `py -3 -I scripts/parity_status.py` counts it.
+- [ ] The tests that need a graphics card, on a Windows PC that has one. No run of CI or `build.ps1` reaches them (their
+      video driver draws without a card). The windows stay hidden; a skipped case is a failure here:
+
+      ```powershell
+      $env:SDL_VIDEO_DRIVER = $null; $env:OPENMOO2_CARD_TESTS = '1'; $env:OPENMOO2_MUTE = '1'; $env:SDL_AUDIO_DRIVER = 'dummy'
+      .\local\build\windows-release\tests\openmoo2_tests.exe "[card]"
+      ```
 - [ ] `main` is green on the server, and the packages were built from exactly this commit and tried once on a clean
       Windows and a clean Linux.
 - [ ] The version in `project(VERSION)` of `CMakeLists.txt` is the new one.

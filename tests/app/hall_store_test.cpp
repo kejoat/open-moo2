@@ -5,12 +5,10 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "../held_file.hpp"
@@ -72,12 +70,9 @@ TEST_CASE("hall of fame: a table another program holds keeps its entries (#1113)
     // Let go of while the program waits: both stand in it.
     {
         test::HeldFile held(file);
-        std::thread other([&held] {
-            std::this_thread::sleep_for(std::chrono::milliseconds(200));
-            held.release();
-        });
+        const test::LetGoAtFirstWait let_go(held);
         CHECK(app::save_hall(file, at_the_end, std::vector{score("Second", 200)}));
-        other.join();
+        CHECK(let_go.waits() >= 1);
     }
     CHECK(has(file, "First"));
     CHECK(has(file, "Second"));

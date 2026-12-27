@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 // The look of an old monitor (#307) on a real graphics card, in a window that is never shown. Skipped where there is no
-// desktop or no card that can do it, so in every ctest run: start the test program with "[monitor]" by hand.
+// desktop or no card that can do it, so in every ctest run: how to start these cases, see card.hpp.
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
@@ -10,6 +10,7 @@
 #include <iostream>
 #include <memory>
 
+#include "card.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/platform/platform.hpp"
 #include "openmoo2/platform/window.hpp"
@@ -73,15 +74,18 @@ Rig open_rig() {
 
 }  // namespace
 
-TEST_CASE("the old monitor look is drawn by the graphics card and can be taken off again", "[platform][monitor]") {
+TEST_CASE("the old monitor look is drawn by the graphics card and can be taken off again",
+          "[platform][monitor][card]") {
     const Rig rig = open_rig();
     if (!rig.window || rig.window->output_size() != kWindow) {
+        REQUIRE_FALSE(test::card_required());
         SKIP("no hidden window of the wanted size here");
     }
     platform::Window& window = *rig.window;
     const render::Rgba32Image grey = flat(128);
     const render::Rgba32Image plain = shown(window, grey, 0);
     if (plain.size != kWindow) {
+        REQUIRE_FALSE(test::card_required());
         SKIP("this renderer cannot read its window back");
     }
     CHECK(red_at(plain, 960, 720) == 128);
@@ -90,6 +94,7 @@ TEST_CASE("the old monitor look is drawn by the graphics card and can be taken o
     window.set_monitor_look({.scanlines = 60});  // switched on while the window is open
     if (window.monitor_state() == platform::MonitorState::unavailable) {
         CHECK(shown(window, grey, 0).bytes == plain.bytes);  // never a black picture
+        REQUIRE_FALSE(test::card_required());
         SKIP("no graphics card with shaders here");
     }
     const render::Rgba32Image lines = shown(window, grey, 0);
@@ -119,14 +124,16 @@ TEST_CASE("the old monitor look is drawn by the graphics card and can be taken o
     CHECK(shown(window, grey, 0).bytes == plain.bytes);  // off again: the very same picture
 }
 
-TEST_CASE("a click on a curved picture hits what is seen under the pointer", "[platform][monitor]") {
+TEST_CASE("a click on a curved picture hits what is seen under the pointer", "[platform][monitor][card]") {
     const Rig rig = open_rig();
     if (!rig.window || rig.window->output_size() != kWindow) {
+        REQUIRE_FALSE(test::card_required());
         SKIP("no hidden window of the wanted size here");
     }
     platform::Window& window = *rig.window;
     window.set_monitor_look({.curve = 100});
     if (window.monitor_state() != platform::MonitorState::on) {
+        REQUIRE_FALSE(test::card_required());
         SKIP("no graphics card with shaders here");
     }
     // Small white squares near the corners and the edges; where the card draws them, the mapping must lead back.

@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <chrono>
 #include <format>
-#include <thread>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
@@ -420,14 +419,12 @@ std::string write_remake_game(const std::filesystem::path& path, const SaveFile&
 
 Expected<LoadedSave, SaveError> load_save_patiently(const std::filesystem::path& path,
                                                     std::optional<SaveContent>* read) {
-    using namespace std::chrono_literals;
-    const auto until = std::chrono::steady_clock::now() + 1s;
+    const auto until = std::chrono::steady_clock::now() + kPatience;
     while (true) {
         auto loaded = load_save_with_sidecar(path, read);
-        if (loaded || loaded.error().code != SaveErrorCode::held || std::chrono::steady_clock::now() >= until) {
+        if (loaded || loaded.error().code != SaveErrorCode::held || !wait_for_next_try(until)) {
             return loaded;
         }
-        std::this_thread::sleep_for(50ms);
     }
 }
 
