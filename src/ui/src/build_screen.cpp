@@ -108,6 +108,9 @@ constexpr std::size_t kPrimeWord = 0xA0;  // H string: shown instead of the nume
 constexpr int kMainTextTradeGoods = 12;
 constexpr int kMainTextHousing = 13;
 
+constexpr std::size_t kTitleFont = 3;      // of the title over the build list, a paragraph of this height:
+constexpr std::int32_t kTitleHeight = 17;  // one line
+
 // A position of the original moved to the right, and down.
 constexpr render::Point moved(render::Point at, std::int32_t dx) {
     return {at.x + dx, at.y};
@@ -144,6 +147,27 @@ void draw_centred(Surface& surface, const render::FontSet& fonts, render::TextSt
     ts = render::squeezed_style(fonts, ts, text, width);
     const std::int32_t w = render::text_width(fonts, ts, text);
     render::draw_text(surface.pixels(), fonts, ts, {centre - w / 2, top}, text, nullptr);
+}
+
+// The title over the build list. The original prints it as a paragraph that has to fit one line (0x1031C6), so a long
+// one is squeezed until the line does not break any more, which leaves it a little wider than the queue's names
+// (#1757).
+void draw_title(Surface& surface, const render::FontSet& fonts, const std::string& title, render::Point top_centre,
+                std::int32_t width) {
+    render::TextStyle ts = make_style(fonts, kTitleFont, kBright);
+    render::ParagraphStyle ps;
+    ps.font = ts.font;
+    ps.outline_style = ts.outline_style;
+    ps.hspace = ts.hspace;
+    ps.space_width = ts.space_width;
+    const render::ParagraphStyle fitted = render::squeeze_paragraph(fonts, ps, title, width, kTitleHeight, true).style;
+    const std::int32_t down = (fonts.faces[ts.font].height - fonts.faces[fitted.font].height) / 2;
+    ts.font = fitted.font;
+    ts.outline_style = fitted.outline_style;
+    ts.hspace = fitted.hspace;
+    ts.space_width = fitted.space_width;
+    render::draw_text(surface.pixels(), fonts, ts,
+                      {top_centre.x - render::text_width(fonts, ts, title) / 2, top_centre.y + down}, title, nullptr);
 }
 
 // Darkens a rectangle to half.
@@ -926,8 +950,9 @@ void draw_build_screen(Surface& surface, const BuildScreenArt& art, const sim::B
     }
     const std::string title = format_game_text(art.texts.e_string(kTitleFormat),
                                                std::array<FormatArg, 1>{std::string_view{art.texts.planet_name(view)}});
-    draw_centred(surface, *art.fonts, make_style(*art.fonts, 3, kBright), kBuildTitleCentreX + layout.landscape_x(),
-                 kBuildTitleTop + layout.bottom_y(), title, kBuildTitleWidth + layout.middle);
+    draw_title(surface, *art.fonts, title,
+               {kBuildTitleCentreX + layout.landscape_x(), kBuildTitleTop + layout.bottom_y()},
+               kBuildTitleWidth + layout.middle);
     draw_lists(surface, art, view, state, editor, layout);
     draw_queue(surface, art, view, editor, state, layout);
     draw_selection(surface, art, view, editor, state, layout);
@@ -1719,7 +1744,9 @@ Transition BuildScreen::handle(const InputEvent& event) {
         return click_ship_list(ships[spot.row]);
     }
     if (spot.field == BuildField::queue && spot.row < sim::kQueueSlots) {
-        return click_queue(static_cast<int>(spot.row));
+        Transition next = click_queue(static_cast<int>(spot.row));
+        hover(event.pos);  // another item may stand in this line now: the panel tells about that one (#1756)
+        return next;
     }
     return Transition::stay();
 }
