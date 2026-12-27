@@ -343,6 +343,15 @@ TEST_CASE("campaign start: an own race within the limits of the sample (needs MO
         }
     }
     CHECK(race().picks_left(app::new_game_race_rules(p.session)) == 6);
+    // Escape keeps the sheet for the same picture (#1784).
+    const int left = race().picks_left(app::new_game_race_rules(p.session));
+    const auto picks = race().to_picks();
+    p.press(ui::Key::escape);
+    REQUIRE(p.top() == "race-select");
+    p.click_race(6);
+    REQUIRE(p.top() == "custom-race");
+    CHECK(race().to_picks() == picks);
+    CHECK(race().picks_left(app::new_game_race_rules(p.session)) == left);
     p.press(ui::Key::escape);  // back to the pictures, then to the races
     REQUIRE(p.top() == "race-select");
     CHECK(p.screen<ui::RaceSelectScreen>().state().picture_mode);
@@ -905,6 +914,17 @@ TEST_CASE("campaign start: values by race, and the typed name stays (needs MOO2_
     p.click_race(4);
     REQUIRE(p.top() == "ruler-name");
     CHECK(name() != typed);
+
+    // Typed and not accepted: Escape back to the races keeps it too (#1784).
+    const std::string other = name();
+    p.press(ui::Key::character, 'Z');
+    const std::string unaccepted = name();
+    REQUIRE(unaccepted != other);
+    p.press(ui::Key::escape);
+    p.stack.tick();
+    p.click_race(4);
+    REQUIRE(p.top() == "ruler-name");
+    CHECK(name() == unaccepted);
 }
 
 TEST_CASE("campaign start: a choice that cannot win leads back to the race (needs MOO2_LBX_DIR)",
