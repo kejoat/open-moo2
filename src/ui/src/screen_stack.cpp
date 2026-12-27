@@ -388,9 +388,10 @@ void ScreenStack::click_at_pointer(InputEvent event) {
     apply(screens_.back()->handle(event));
 }
 
-// Tells every screen what lies on it.
+// Tells every screen what lies on it, and whether the picture fades out.
 void ScreenStack::tell_boxes() {
     for (std::size_t i = 0; i < screens_.size(); ++i) {
+        screens_[i]->set_fading_out(phase_ == Phase::out);
         screens_[i]->set_box_above(i + 1 < screens_.size() ? screens_[i + 1].get() : nullptr);
     }
 }

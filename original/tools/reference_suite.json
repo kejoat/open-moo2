@@ -1391,6 +1391,7 @@
    "why": "the Remake shows no human anything of another one while turns change and battles ask (#291)",
    "tests": [
     "hotseat: the Remake*",
+    "hotseat: Classic's zoomed map*",
     "hotseat: LOAD of the set-up*",
     "hotseat: only Classic opens*",
     "hotseat: who answers in a talk*",
