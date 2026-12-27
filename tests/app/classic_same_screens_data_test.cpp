@@ -723,6 +723,10 @@ TEST_CASE("classic screens: the word to a fallen player waits for the Remake (ne
         writer.viewer = seats.front().empire;
         auto game = std::make_shared<save::SaveFile>(*writer.save);
         if (one_left) {
+            constexpr std::size_t kEliminated = 0x24;
+            for (std::size_t n = 1; n < seats.size(); ++n) {
+                game->players[seats[n].empire].raw[kEliminated] = 1;
+            }
             save::set_game_mode(*game, save::GameMode::single);
         }
         writer.save = game;
