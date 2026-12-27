@@ -171,6 +171,11 @@ struct BuildScreenState {
 [[nodiscard]] std::vector<sim::BuildListEntry> build_ship_list(const sim::BuildScreenView& view,
                                                                const BuildQueueEditor& editor);
 
+// The place of the quiet line below `rows` lines of the ship list: the panel's middle, from the last ship down to the
+// rail; the line stands kFillLineLift rows above it where there is room (#1053, Remake).
+inline constexpr std::int32_t kFillLineLift = 5;
+[[nodiscard]] render::Rect fill_line_place(const BuildLayout& layout, std::size_t rows) noexcept;
+
 // Draws the whole screen (separate from the screen class so tests and the comparison with captures can call it).
 // `wide_frame`: the frame in the layout's size; null = the original's. `wide_ground`: the colony's layers for the
 // layout (colony_landscape_art); made here when it is null and the layout is larger than the original.
