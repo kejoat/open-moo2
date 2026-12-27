@@ -332,7 +332,7 @@ struct BeamAim {
     int shots = 1;        // rolls per mount (three with auto fire)
     int diff = 0;         // added to every roll
     int threshold = 0;    // the smallest roll that hits
-    int least_throw = 1;  // a smaller throw misses whatever the roll (opt.combat.distance_counts_more)
+    int least_throw = 1;  // a smaller throw misses whatever the roll (DistanceWeight::strong and very_strong)
     int low = 0;          // damage of a shot before reflection and shields
     int high = 0;
 };
@@ -370,8 +370,11 @@ public:
     // To-hit of a range band; {to-hit, damage percent} with modifications; one mount fires.
     [[nodiscard]] int range_to_hit(int i, int band) const;
     [[nodiscard]] std::pair<int, int> beam_modifiers(int i, int band, int mods, int weapon) const;
+    // The smallest roll that hits after this to-hit change of the distance; the weaker steps of the rule for the
+    // distance (#1699) take only a part of the way from the threshold near by.
+    [[nodiscard]] int beam_threshold(int to_hit) const noexcept;
     // The smallest throw of 1..100 that can hit with this advantage over the defence and this to-hit change of the
-    // distance: 1, or with opt.combat.distance_counts_more what the rule leaves. `flags`: the weapon's.
+    // distance: 1, or with the stronger steps of that rule what they leave. `flags`: the weapon's.
     [[nodiscard]] int least_throw(int diff, int to_hit, int flags) const noexcept;
     // The aim of a mount of ship a at ship t (or missile stack t); without a target (t < 0) at distance 0.
     [[nodiscard]] BeamAim beam_aim(int a, int t, int weapon, int mods, int at_missile) const;

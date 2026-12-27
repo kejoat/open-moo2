@@ -100,6 +100,7 @@
 {"theme": "mods", "issues": [1439], "en": "German game data: German words on the buttons of the race choice", "de": "Deutsche Spieldaten: deutsche Wörter auf den Knöpfen bei der Wahl des Volkes"},
 {"theme": "import", "issues": [1093], "en": "When the game cannot start, it tells you why", "de": "Wenn das Spiel nicht starten kann, sagt es dir, warum"},
 {"theme": "rules", "issues": [1284], "en": "Random events can come again, a rule you can switch off", "de": "Zufallsereignisse können wiederkommen, eine Regel, die du abschalten kannst"},
+{"theme": "rules", "issues": [1699], "en": "How much distance counts in battles, in five steps", "de": "Wie stark die Entfernung im Kampf zählt, in fünf Stufen"},
 {"theme": "empires", "issues": [1382], "en": "More colonies and ships in the largest games", "de": "Mehr Kolonien und Schiffe in den größten Partien"},
 {"theme": "comfort", "issues": [1524, 1525, 1526], "en": "Hints for your first game: help, research and the rules window", "de": "Hinweise für die erste Partie: Hilfe, Forschung und das Fenster der Regeln"},
 {"theme": "comfort", "issues": [1459], "en": "Typing as usual in every text field: move the cursor, mark, copy and paste", "de": "Tippen wie gewohnt in jedem Textfeld: Schreibmarke bewegen, markieren, kopieren und einfügen"},
