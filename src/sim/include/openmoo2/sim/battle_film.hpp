@@ -19,7 +19,7 @@ namespace openmoo2::sim {
 struct BattleFilm {
     enum class Kind : std::uint8_t {
         guardian_beaten,   // the empire beat the guardian (side 9)
-        planet_destroyed,  // the empire chose to destroy the planet of a beaten colony
+        planet_destroyed,  // the empire chose to destroy the planet of a beaten colony, or lost its own that way
         colony_devoured,   // a monster of side 10 hit something at the empire's colony
         invaders_home,     // a tactical battle at the invaders' home is about to begin (0x47977)
     };

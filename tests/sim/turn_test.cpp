@@ -11,11 +11,13 @@
 #include <filesystem>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "economy_support.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/sim/rule_fixes.hpp"
 
 using namespace openmoo2;
 using namespace openmoo2::sim;
@@ -437,6 +439,109 @@ TEST_CASE("turn: the marks of the stars follow the person who was asked in a bat
     take_seat(t, rules, 0);           // the next person at the computer sees the stars with his own eyes again
     CHECK(t.stars.u8(0, 0x14) == 0xFF);
     CHECK(t.stars.u8(2, 0x14) == 0);
+}
+
+TEST_CASE("turn: the battle step leaves an asteroid field with the rule, and tells whom it concerns (#1499)",
+          "[sim][turn]") {
+    constexpr int kKind = 4, kWeapon = 0x26;
+    for (const bool rule : {false, true}) {
+        CAPTURE(rule);
+        TurnRules rules = classic_rules();
+        apply_rule_fixes(rules, rule ? std::vector<std::string>{"opt.combat.computer_destroys_planets"}
+                                     : std::vector<std::string>{});
+        TurnState t = empty_state();
+        t.num_players = 2;
+        t.num_stars = 2;
+        t.num_planets = 2;
+        t.num_colonies = 2;
+        t.num_ships = 1;
+        t.options.tactical_combat_off = 1;
+        for (int p = 0; p < 2; ++p) {
+            t.players.w8(p, 0x28, p == 0 ? 100 : 3);
+            t.players.w16(p, 0x7C7, 0xFFFF);
+            for (int o = 0; o < 2; ++o) {
+                t.players.w8(p, 0x584 + o, 1);
+            }
+            t.players.w8(p, 0x627 + 1 - p, 5);  // at war
+        }
+        for (int c = 0; c < kColonySlotCount; ++c) {
+            t.colonies.w8(c, 0, 0xFF);
+            t.colonies.w16(c, 2, 0xFFFF);
+        }
+        for (int s = 0; s < 2; ++s) {  // empire s has the one colony of star s
+            for (int k = 0; k < 5; ++k) {
+                t.stars.w16(s, 0x4A + 2 * k, k == 0 ? s : 0xFFFF);
+            }
+            for (int o = 0; o < 8; ++o) {
+                t.stars.w8(s, 0x42 + o, 0xFF);
+                t.stars.w8(s, 0x67 + o, 0xFF);
+            }
+            t.stars.w8(s, 0x38, s + 1);  // its bit
+            t.planets.w16(s, 0, s);
+            t.planets.w8(s, 2, s);
+            t.planets.w8(s, kKind, 3);
+            t.planets.w8(s, 5, 2);
+            t.colonies.w8(s, 0, s);
+            t.colonies.w16(s, 2, s);
+            t.colonies.w8(s, 0x0A, 1);
+            t.colonies.w32(s, 0x0C, static_cast<std::uint32_t>(s | s << 4));
+            for (int k = 0; k < 7; ++k) {
+                t.colonies.w16(s, 0x115 + 2 * k, 0xFFFF);
+            }
+        }
+        for (int i = 0; i < kShipSlotCount; ++i) {
+            t.ships.w8(i, 0x64, 5);
+            t.ships.w16(i, 0x65, 0xFFFF);
+            t.ships.w16(i, 0x74, 0xFFFF);
+        }
+        for (int tech = 1; tech < 204; ++tech) {  // the computer empire knows everything, so its ships are strong
+            t.players.w8(1, 0x117 + tech, 3);
+        }
+        t.num_ships = 6;
+        for (int i = 0; i < t.num_ships; ++i) {  // warships of it with the weapon, at the person's star
+            t.ships.w8(i, 0x10, 3);
+            t.ships.w8(i, 0x13, 1);
+            t.ships.w8(i, 0x63, 1);
+            t.ships.w8(i, 0x64, 0);
+            t.ships.w16(i, 0x65, 0);
+            for (const auto& [slot, weapon] : {std::pair{0, 10}, std::pair{1, 24}, std::pair{7, kWeapon}}) {
+                t.ships.w16(i, 0x1C + 8 * slot, weapon);
+                t.ships.w8(i, 0x1E + 8 * slot, weapon == kWeapon ? 1 : 30);
+                t.ships.w8(i, 0x1F + 8 * slot, weapon == kWeapon ? 1 : 30);
+                t.ships.w8(i, 0x20 + 8 * slot, 0xF);
+                t.ships.w8(i, 0x23 + 8 * slot, 1);
+            }
+        }
+        TurnHooks hooks;
+        for (int step = 1; step <= kTurnStepCount; ++step) {
+            if (step != kStepTurnBattleSearch && step != kStepAiComputeData) {  // the worth of the colonies
+                hooks.replace[static_cast<std::size_t>(step)] = [](TurnState&) {};
+            }
+        }
+        std::vector<std::pair<BattleFilm::Kind, int>> films;
+        hooks.battle_film = [&films](TurnState&, EconomyState&, const BattleFilm& film) {
+            films.emplace_back(film.kind, film.empire);
+        };
+        const TurnReport report = run_turn(t, rules, hooks);
+        REQUIRE(report.ok);
+        for (const TurnEffect& e : t.effects) {
+            UNSCOPED_INFO(e.source << " " << (e.v.empty() ? -1 : e.v[0]));
+        }
+        std::vector<std::vector<std::int64_t>> told;
+        for (const TurnEffect& e : t.effects) {
+            if (e.source == kPlanetDestroyed) {
+                told.push_back(e.v);
+            }
+        }
+        CHECK(t.planets.u16(0, 0) == 0xFFFF);  // the colony is gone either way
+        CHECK(t.planets.u8(0, kKind) == (rule ? 1 : 3));
+        CHECK(t.planets.u8(1, kKind) == 3);
+        CHECK(told ==
+              (rule ? std::vector<std::vector<std::int64_t>>{{0, 0, 1}} : std::vector<std::vector<std::int64_t>>{}));
+        CHECK(films.size() == (rule ? 1 : 0));
+        CHECK(std::ranges::all_of(films,
+                                  [](const auto& f) { return f == std::pair{BattleFilm::Kind::planet_destroyed, 0}; }));
+    }
 }
 
 // Step 14 with a secret plan of empire 1 against a planet of empire 0, where warships stand. Empires 1 and 7 are

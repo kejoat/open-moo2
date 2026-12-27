@@ -632,6 +632,18 @@ kind at most once in a game ([`../re/events.md`](../re/events.md) "Every kind on
   second or later ones; 36 pairs over 600 turns 13.4 and 14.4, 3.8 of them again. It adds few events because the chance of one grows with the turns since the last: one in about 40 turns, whatever kinds are free, and
   28 kinds do not run out. Bad events, lost ships, colonies and money and the time of a turn do not differ measurably; over 600 turns events cost 3.8 instead of 2.4 people a game, of about 1,050.
 
+**`opt.combat.computer_destroys_planets`** (#1499; decision S161 of 2026-12-27; Remake only, off at first, in no preset): the weapon that destroys planets leaves an asteroid field also when a computer player uses it on a
+colony. In 1.31 only the colony goes (0xE9084; [`../re/combat.md`](../re/combat.md) section 7h).
+
+- **When a computer player uses it** does not change: over a beaten colony without people of its own race, when it reaches two stars of the defender or this is the defender's last one, with no mind control and no surrender.
+- **What happens then** is what a person's choice does (`ColonyAttack::break_up`): the planet becomes an asteroid field, a find on it is gone together with its mark at the star. No random number more or less.
+- **What does not:** other colonies and outposts at the star, ships in orbit, build lists of others and relocations go on. The home world of an empire moves to its largest colony as after every lost one. An outpost is shot down in both,
+  its planet stays, as when a person attacks. Monsters and invaders only bomb. The field can take an outpost, and a colony at the star can build a planet out of it.
+- **What the player sees when it was his:** the film that a person sees who destroys a planet, then in the summary the lost colony with the weapon as the cause, as in 1.31, and a box that names the empire and says that
+  only an asteroid field is left (`tell_destroyed_planets`). With several people the box waits for the one it concerns; the film names nobody and is shown as every film. Between computer players nobody is told, as before.
+- **Running games** may switch it both ways. What is destroyed stays destroyed.
+- **Measured:** "Three rules of 2026-12-27" below.
+
 **`opt.research.keep_surplus`** (#706; decision S87 of 2026-12-24: wanted, off at first; Remake only, in no preset): the research points beyond
 the cost of a field stay after a breakthrough and count for the next field. 1.31 sets the collected points to 0
 ([`../re/research.md`](../re/research.md) 3.1, verified in the running original). Off at first because it makes research faster for everybody.

@@ -444,6 +444,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    opt.combat.auto_may_retreat: Ships on AUTO may retreat
 ##    opt.combat.black_holes_all_lost: Black holes: both ships are lost
 ##    opt.combat.black_holes_defender_lost: Black holes: the defender's ship is lost
+##    opt.combat.computer_destroys_planets: Computer players destroy planets, too
 ##    opt.combat.distance_counts_more: Distance has more impact
 ##    opt.combat.officers_help_fighters: Officers strengthen fighters
 ##    opt.combat.one_shot_each: One shot for each special weapon
