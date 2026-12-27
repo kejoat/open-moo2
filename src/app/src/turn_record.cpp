@@ -86,7 +86,8 @@ std::string battle_check(const sim::TacticalState& state, bool older) {
         *t = sim::RecordTable(1, 1);  // read by the battle; a leader's title is a text of the game data
     }
     const int empires = state.combat.players.count();
-    if (!older && sim::layout_of(state.combat.players).slots != sim::kLayout8.slots) {
+    const bool wide = sim::layout_of(state.combat.players).slots != sim::kLayout8.slots;  // not an empire
+    if (!older && wide) {
         s.combat.players = sim::RecordTable(1, empires);  // the number says how long the lists per side are
     }
     std::string text = sim::format_tactical_state(s);
