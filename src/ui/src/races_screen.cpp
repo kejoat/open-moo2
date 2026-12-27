@@ -874,11 +874,16 @@ bool RacesScreen::choose_spy_mode(render::Point at) {
             const auto& sprite = art_->mode_buttons[k][m][0];
             const render::Point corner = mode_button_at(k, m, state_.places);
             if (sprite && render::Rect{corner.x, corner.y, sprite->size.w, sprite->size.h}.contains(at)) {
-                if (!mode_held_ || row.spy_mode != m) {
-                    row.spy_mode = m;  // until the next view: a pointer that moves on it asks once
-                    OPENMOO2_LOG_DEBUG("ui", "races screen: spy mode {} set for empire {}", static_cast<int>(m),
+                const std::pair asked{row.empire, m};
+                if (!mode_held_ || (row.spy_mode != m && refused_mode_ != asked)) {
+                    OPENMOO2_LOG_DEBUG("ui", "races screen: spy mode {} chosen for empire {}", static_cast<int>(m),
                                        static_cast<int>(row.empire));
-                    spy_handler_(row.empire, m);
+                    if (spy_handler_(row.empire, m)) {
+                        row.spy_mode = m;  // until the next view: a pointer that moves on it asks once
+                        refused_mode_.reset();
+                    } else {
+                        refused_mode_ = asked;
+                    }
                 }
                 return true;
             }
