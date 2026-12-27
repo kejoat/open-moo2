@@ -681,18 +681,20 @@ each other and the rules window shows one line. The first id was there before th
   - The final score counts a field when it is closed, so a field with one technology missing does not count yet.
 - Off, nothing changes: the same bytes and the same draws. Tests: `tests/sim/research_repeat_test.cpp`, `tests/sim/turn_windows_test.cpp`, with
   the player's data `tests/app/research_each_data_test.cpp`.
-- **Measured** (2026-12-27, computer players only, 5 empires, 3 seeds, 300 turns each with and without the rule; hidden test in the same file): known
-  technologies on average, all empires counted, also beaten ones with what they had at the end.
+- **Measured** (2026-12-27, computer players only, 5 empires, 3 seeds, 300 turns, with tactical combat, so all technologies are in the game and the computer
+  players design their ships; hidden test in the same file): known technologies on average, off / full price / half price. All empires count, also beaten ones
+  with what they had at the end.
 
-  | Race | Turn 100, off / on | Turn 200, off / on | Turn 300, off / on |
+  | Race | Turn 100 | Turn 200 | Turn 300 |
   |---|---|---|---|
-  | chooses (9) | 27 / 27 | 40 / 41 | 51 / 55 |
-  | cannot choose (3) | 26 / 28 | 35 / 40 | 42 / 53 |
-  | gets everything at once (3) | 35 / 33 | 58 / 55 | 86 / 86 |
+  | chooses (9) | 27 / 29 / 30 | 43 / 42 / 49 | 58 / 57 / 71 |
+  | cannot choose (3) | 27 / 28 / 31 | 45 / 38 / 45 | 58 / 54 / 63 |
+  | gets everything at once (3) | 38 / 37 / 38 | 67 / 63 / 65 | 98 / 90 / 91 |
 
-  Nobody got stuck: no empire was without a target for more than two turns in a row, with or without the rule. The number of technologies
-  hardly changes because each one costs as much as before; what changes is which ones. Races that choose have closed 14 instead of 20 fields at turn 200, so they
-  know more of the early fields and reach the late ones later. Three seeds are few: differences of a few technologies are chance.
+  Nobody got stuck: no empire was without a target for more than two turns in a row, whatever the price. At the full price the number of technologies hardly
+  changes, only which ones: races that choose have closed 12 instead of 20 fields at turn 200, so they know more of the early fields and reach the late ones
+  later. At half the price they know about a fifth more at turn 300 and come nearer to the races that get everything. The same games without tactical combat
+  end at 51 / 55 / 61, 42 / 53 / 53 and 86 / 86 / 84. Three seeds are few: differences of a few technologies are chance.
 
 **`opt.research.dearer_late_fields`** (#1016; decision S139 of 2026-12-25: off at first; Remake only, in no preset): every level of a repeatable field
 costs 10,000 points more, the number the original's window shows and does not ask for (`fix.ui.repeat_cost_shown`). Off at first because late games get longer.
