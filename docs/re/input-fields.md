@@ -87,6 +87,15 @@ Escape; star box and fleet panel Escape beside the keys of the map; GAME menu `S
 new technology Escape; new game and race Escape; own race `A` `C` Escape. The colonies list and the races screen have a last field over the whole screen with the space bar: pressed in the colonies list,
 nothing is seen.
 
+**Open** (nobody has tried it; Classic stays as it was there, #1560):
+- F1 to F10 at the entrance and at a statement of an audience, in its sub-menus, in the answer of another human, the garrison box, the reports after a battle, the turn summary, the demand of a monster, the notices and
+  boxes with a heading, the warning of the planets list and during a ground battle. There is no common rule: each window was tried by itself.
+- What follows in the game when a function key ends the council's question about the ruling. Classic takes it as no answer (neither accepted nor refused).
+- What the hidden keys are for: `D` on the load page, `[` in a battle, `Z` and the space bar in the colonies list, the space bar on the races screen. Pressed, nothing is seen; Classic has none of them.
+- The letters of the battle, the race report, the boxes for ships and special systems and the questions in the German, French, Spanish and Italian programs. The other screens were read there: only AUTO BUILD on
+  the colony screen differs, `U` in Spanish and Italian.
+- Whether Enter clicks in the two boxes of the multi-player set-up; the rank of a colony leader above the first level in the help of REJECT (Classic takes the ranks of ship officers, seen with one leader).
+
 ## Boxes
 
 | Box | Fields |

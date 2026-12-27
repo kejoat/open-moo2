@@ -15,6 +15,7 @@
 #include "colony_panel_fixture.hpp"
 #include "height_change.hpp"
 #include "held_walk.hpp"
+#include "key_walk.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/colony_send_box.hpp"
@@ -879,4 +880,50 @@ TEST_CASE("colony panel: the smallest planets of three climates have each other'
     CHECK(picture(2, 0, true) == 16);
     CHECK(picture(3, 0, true) == 26);
     CHECK(picture(0, 1, true) == 12);
+}
+
+TEST_CASE("colony send box: Classic's has no key, the Remake scrolls and leaves it with keys (#1560)",
+          "[ui][colony][classic]") {
+    using ui::Key;
+    Clicked t("openmoo2-colony-send-keys");
+    std::vector<ui::SendRow> rows;
+    for (std::uint16_t c = 0; c < 9; ++c) {
+        rows.push_back({.colony = c, .name = "C", .pops = {pop(0, 1)}});
+    }
+    const auto art = ui::load_colony_send_art(t.assets, rows, t.art->panel);
+    REQUIRE(art);
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        auto made = std::make_unique<ui::ColonySendBox>(*art, rows, nullptr);
+        const auto& send = *made;
+        test::KeyWalk walk(std::move(made), classic);
+        const std::size_t first = send.first();
+        walk.press({Key::up});
+        CHECK(send.first() == (classic ? first : first - 1));
+        walk.press({Key::escape});
+        CHECK(walk.stack.finished() == !classic);
+    }
+}
+
+TEST_CASE("colony screen: AUTO BUILD has another letter in Classic with Spanish and Italian data (#1560)",
+          "[ui][colony][classic]") {
+    Clicked t("openmoo2-colony-auto-letter");
+    CHECK(t.art->auto_build_key == 'a');
+    auto spanish = std::make_shared<ui::ColonyScreenArt>(*t.art);
+    spanish->auto_build_key = 'u';
+    for (const bool classic : {true, false}) {
+        CAPTURE(classic);
+        int pressed = 0;
+        auto screen = std::make_unique<ui::ColonyScreen>(t.view, spanish, nullptr, nullptr);
+        screen->set_enter_clicks(classic);
+        screen->set_actions({.autobuild = [&pressed](std::uint16_t, bool) {
+            ++pressed;
+            return ui::Transition::stay();
+        }});
+        test::KeyWalk walk(std::move(screen), classic);
+        walk.letter('a');
+        CHECK(pressed == (classic ? 0 : 1));
+        walk.letter('u');
+        CHECK(pressed == 1);
+    }
 }

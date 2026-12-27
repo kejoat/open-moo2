@@ -1152,5 +1152,10 @@ TEST_CASE("audience scene: Classic knows no key but Enter", "[ui][audience][clas
             CHECK(state.cut);
             CHECK(walk.stack.size() == 1);
         }
+        // In the menu a function key is Good Bye in the original (seen 2026-12-27, #1560).
+        walk.wait(2 * ui::AudienceScreen::kTicksPerFrame);
+        walk.function(3);
+        walk.wait(60);  // the fade
+        CHECK(walk.stack.finished() == classic);
     }
 }

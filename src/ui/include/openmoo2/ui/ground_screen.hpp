@@ -162,9 +162,9 @@ public:
     [[nodiscard]] bool wide() const noexcept override { return true; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kLandscapeLargest; }
     Transition handle(const InputEvent& event) override;
-    // Any click and Escape count, letters do not.
+    // Any click and Escape count, letters do not; the function keys leave after the fight (during it nobody has tried).
     [[nodiscard]] KeyUse original_key_use(const InputEvent& key) const override {
-        return key.key == Key::enter ? KeyUse::click : key.key == Key::escape ? KeyUse::own : KeyUse::nothing;
+        return one_field_key(key, model_.fight_over());
     }
     // The original counts a click twice, when the button goes down and when it is let go, unless both fall into one
     // pass: a press during the fight decides it and its release leaves. Off (Remake): such a release does nothing.

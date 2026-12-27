@@ -8,6 +8,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
 #include "openmoo2/ui/leader_offer_screen.hpp"
+#include "openmoo2/ui/titled_box.hpp"
 #include "settings_effects.hpp"
 #include "shown_names.hpp"
 
@@ -58,10 +59,21 @@ std::optional<ui::Transition> leader_offer_prompt(Session& session, std::functio
         }
     }
     const render::Size picture = (*art)->box ? (*art)->box->size : render::Size{};
-    return open_at_star(session, star_of_leader_offer(session), picture,
-                        ui::Transition::push(std::make_unique<ui::LeaderOfferScreen>(
-                            *art, view.row, view.kind, ui::LeaderOfferMode::after_turn, view.treasury, std::move(gifts),
-                            std::move(answer))));
+    auto screen = std::make_unique<ui::LeaderOfferScreen>(*art, view.row, view.kind, ui::LeaderOfferMode::after_turn,
+                                                          view.treasury, std::move(gifts), std::move(answer));
+    if (session.program_mode.value_or(session.game_mode) == save::SidecarMode::classic) {
+        screen->set_reject_help([&session](std::string title, std::string text) -> std::unique_ptr<ui::Screen> {
+            auto box = ui::load_notice_box_art(*session.assets);
+            auto fonts = session.assets->fonts();
+            if (!box || !fonts) {
+                OPENMOO2_LOG_WARN("app", "leader offer: no help box: {}", box ? fonts.error() : box.error());
+                return nullptr;
+            }
+            return std::make_unique<ui::TitledBoxScreen>(std::move(*box), std::move(*fonts), std::move(title),
+                                                         std::move(text), ui::kNoticeTextBaseMap, ui::BoxPlace::map);
+        });
+    }
+    return open_at_star(session, star_of_leader_offer(session), picture, ui::Transition::push(std::move(screen)));
 }
 
 }  // namespace openmoo2::app

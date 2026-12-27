@@ -67,6 +67,7 @@ struct PlacedSprite {
 
 // Everything the colony screen draws for one colony, loaded once (Assets); positions are already worked out.
 struct ColonyScreenArt {
+    char auto_build_key = 'a';                                      // Classic; u with Spanish and Italian data
     ColonyPlaces places{};                                          // what the positions below are for
     formats::Vga6Palette base_palette{};                            // FONTS.LBX palette 1
     std::shared_ptr<const formats::PaletteEntry> pointer_images{};  // the same palette entry: the mouse pointers

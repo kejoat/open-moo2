@@ -806,6 +806,13 @@ std::vector<HeldButton> CouncilScreen::held_buttons() const {
     return out;
 }
 
+Screen::KeyUse CouncilScreen::original_key_use(const InputEvent& key) const {
+    if (council_menu_rows(*art_, view_, state_.stage).empty()) {
+        return key.key == Key::enter ? KeyUse::own : KeyUse::nothing;
+    }
+    return original_letters(key, "", false);
+}
+
 // Menu: pointer, digits, Enter and clicks; else a click or key goes on.
 Transition CouncilScreen::handle(const InputEvent& event) {
     const auto rows = council_menu_rows(*art_, view_, state_.stage);
@@ -820,7 +827,13 @@ Transition CouncilScreen::handle(const InputEvent& event) {
     }
     if (menu) {
         // A digit or a click on a row chooses; Enter takes the highlighted row (the first one by default).
-        // The original takes no key here (Classic).
+        // Classic: Enter arrives as a click; a function key abstains, or ends the meeting without an answer to the
+        // ruling (neither accepted nor refused: what follows then in the original was not looked at).
+        if (event.type == InputEvent::Type::key_down && !remake_ && event.key == Key::function) {
+            constexpr std::size_t kAbstain = 2;
+            constexpr int kNoAnswer = 2;
+            return state_.stage == CouncilStage::vote_menu ? choose(kAbstain) : finish(kNoAnswer);
+        }
         if (event.type == InputEvent::Type::key_down && remake_) {
             if (event.key == Key::enter) {
                 return choose(static_cast<std::size_t>(std::max(0, state_.hover)));
