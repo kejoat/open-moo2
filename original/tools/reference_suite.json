@@ -1402,6 +1402,17 @@
    }
   },
   {
+   "id": "same-view",
+   "why": "two games that differ only in what the player must not know look the same on every screen (#1470)",
+   "tests": [
+    "same view: *"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_HOTSEAT_BATTLE_SAVE": "refs:ui-hotseat/files/late2.GAM"
+   }
+  },
+  {
    "id": "hotseat-turns",
    "why": "the turns of two humans recorded in the original, every byte of the saves (#291)",
    "tests": [
