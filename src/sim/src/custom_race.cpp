@@ -3,6 +3,11 @@
 // The race picks screen's rules (custom_race.hpp): points left, what each option looks like and what a click does.
 #include "openmoo2/sim/custom_race.hpp"
 
+#include <algorithm>
+#include <initializer_list>
+#include <utility>
+#include <vector>
+
 namespace openmoo2::sim {
 namespace {
 
@@ -62,6 +67,44 @@ std::size_t CustomRace::opposite(std::size_t index) noexcept {
         default:
             return kAbilityOptions;
     }
+}
+
+bool any_race_fits(const RaceRules& rules, const RaceLimits& limits) {
+    // What the weak sides can give back in all: one step of each group, one ability of each pair.
+    std::vector<bool> sums(static_cast<std::size_t>(std::max(limits.give_back, 0)) + 1, false);
+    sums[0] = true;
+    const auto add_one_of = [&](std::initializer_list<int> costs) {
+        std::vector<bool> next = sums;
+        for (const int cost : costs) {
+            for (std::size_t at = 0; cost < 0 && at + static_cast<std::size_t>(-cost) < sums.size(); ++at) {
+                next[at + static_cast<std::size_t>(-cost)] = next[at + static_cast<std::size_t>(-cost)] || sums[at];
+            }
+        }
+        sums = std::move(next);
+    };
+    for (std::size_t g = 0; g < kStatGroups; ++g) {
+        const auto cost = [&](std::size_t option) {
+            return bit(limits.stat[g], option) ? 0 : static_cast<int>(rules.stat_cost[g][option]);
+        };
+        add_one_of({cost(0), cost(1), cost(2)});
+    }
+    const auto ability = [&](std::size_t a) {
+        return a >= kAbilityOptions || bit(limits.ability, a) ? 0 : static_cast<int>(rules.ability_cost[a]);
+    };
+    for (std::size_t a = 0; a < kAbilityOptions; ++a) {
+        if (const std::size_t other = CustomRace::opposite(a); other > a) {
+            add_one_of({ability(a), ability(other)});
+        }
+    }
+    for (std::size_t g = 0; g < kGovernments; ++g) {
+        for (std::size_t back = 0; back < sums.size() && !bit(limits.government, g); ++back) {
+            const int cost = rules.government_cost[g], given = static_cast<int>(back) + std::max(-cost, 0);
+            if (sums[back] && given <= limits.give_back && cost - static_cast<int>(back) <= limits.picks) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 void RaceLimits::close(int pick, std::optional<int> option) noexcept {

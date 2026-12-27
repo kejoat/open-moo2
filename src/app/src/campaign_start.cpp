@@ -65,8 +65,25 @@ public:
 
     // The first window, or the campaign itself.
     Expected<ui::Transition, std::string> open() {
+        const campaign::Open& races = c().open.at(StartOption::race);
+        own_fits_ =
+            !races.allows(campaign::kOwnRace) || sim::any_race_fits(session_.rules.race(), race_limits(c().open.own));
+        if (!own_fits_) {
+            OPENMOO2_LOG_WARN("app", "campaign {}: no own race fits {} picks and {} given back", package_->campaign.id,
+                              c().open.own.picks, c().open.own.give_back);
+            if (races.values.size() == 1) {
+                return Unexpected<std::string>{campaign_words(
+                    session_,
+                    "This campaign wants a race of your own, but no race fits what it allows. It cannot be played.",
+                    "Diese Kampagne verlangt ein eigenes Volk, aber keines passt zu dem, was sie erlaubt. Sie ist "
+                    "nicht spielbar.")};
+            }
+        }
         const Step first = next_of(std::nullopt);
         if (first == Step::done) {
+            if (const std::string why = lost(); !why.empty()) {
+                return Unexpected<std::string>{why};
+            }
             return finish();
         }
         auto screen = window(first, false);
@@ -110,6 +127,20 @@ public:
                                           : std::string{};
     }
     ui::Transition finish();
+    // Why these answers lead to a map that cannot be won; empty = they do not.
+    [[nodiscard]] std::string lost() const {
+        const std::string map = c().unsettled ? campaign::lost_map(settled_->campaign, run_.level) : std::string{};
+        if (map.empty()) {
+            return {};
+        }
+        OPENMOO2_LOG_WARN("app", "campaign {}: with these answers nobody can win the map {}", package_->campaign.id,
+                          map);
+        return campaign_words(session_,
+                              "With these choices a map of this campaign cannot be won. Go back and take another race, "
+                              "other picks or another difficulty.",
+                              "Mit dieser Auswahl ist eine Karte dieser Kampagne nicht zu gewinnen. Geh zurück und "
+                              "nimm ein anderes Volk, andere Eigenschaften oder einen anderen Schwierigkeitsgrad.");
+    }
 
 private:
     [[nodiscard]] const campaign::Campaign& c() const noexcept { return package_->campaign; }
@@ -165,6 +196,14 @@ private:
     ui::Transition go_on(Step now) {
         const Step next = next_of(now);
         if (next == Step::done) {
+            // The window stays below the box, so Escape leads back to the race.
+            if (const std::string why = lost(); !why.empty()) {
+                if (auto art = ui::load_console_art(*session_.assets)) {
+                    return ui::Transition::push(std::make_unique<ui::HelpBoxScreen>(
+                        (*art)->help, campaign_words(session_, "No way to win", "Kein Weg zum Sieg"), why));
+                }
+                return stop_campaign_with(session_, why);
+            }
             return finish();
         }
         auto screen = window(next, false);
@@ -382,7 +421,7 @@ private:
         if (!guided_) {
             std::array<bool, ui::kRaceButtons> closed{};
             for (std::size_t r = 0; r < closed.size(); ++r) {
-                closed[r] = !open.allows(static_cast<int>(r));
+                closed[r] = !open.allows(static_cast<int>(r)) || (r == campaign::kOwnRace && !own_fits_);
             }
             screen->set_closed(closed, ui::kRaceNotHere.in(session_.language));
         }
@@ -558,6 +597,7 @@ private:
     // The guide of the first map leads through windows in which nothing is open (the tutorial): it lets only the marked
     // place react and says why, so they look as always.
     bool guided_ = false;
+    bool own_fits_ = true;                           // some own race keeps to the limits
     std::vector<campaign::RacePicks> race_picks_{};  // of the game's races, when a condition asks for them
     std::optional<std::string> ruler_{};
     std::optional<std::string> race_name_{};  // of an own race, as its sheet shows it ...
@@ -614,6 +654,9 @@ Expected<ui::Transition, std::string> begin_campaign_with(const Options& options
     const auto windows = std::make_shared<CampaignWindows>(options, session, std::move(package), level, seed, begin);
     if (const std::string error = windows->answer(std::move(choices)); !error.empty()) {
         return Unexpected<std::string>{std::format("--campaign-choices: {}", error)};
+    }
+    if (const std::string why = windows->lost(); !why.empty()) {
+        return Unexpected<std::string>{std::format("--campaign-choices: {}", why)};
     }
     return windows->finish();
 }
