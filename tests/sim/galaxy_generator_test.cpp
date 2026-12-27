@@ -897,15 +897,26 @@ struct Totals {
     std::int64_t min_home_d2 = 0;
 };
 
-// What one step of one setting gives over 12 galaxies of 5 players (large maps).
-Totals totals(std::size_t setting, std::size_t step) {
+// The setting that has this option as a step.
+const sim::GalaxySetting& setting_with(std::string_view id) {
+    const sim::GalaxySetting* const found = sim::galaxy_setting_of(id);
+    REQUIRE(found != nullptr);
+    return *found;
+}
+
+// What one step of one setting gives over `galaxies` galaxies of 5 players (large maps); `fixed` = with the repairs of
+// the generator a new game of the Remake has.
+Totals totals(std::string_view setting, std::size_t step, bool fixed = false, std::uint32_t galaxies = 12) {
     std::vector<std::string> enabled;
-    sim::set_galaxy_setting(enabled, sim::galaxy_settings()[setting], step);
+    sim::set_galaxy_setting(enabled, setting_with(setting), step);
+    if (fixed) {
+        enabled.insert(enabled.end(), {"fix.galaxy.generator_quirks", "fix.galaxy.neighbour_promise"});
+    }
     const sim::GalaxyOptions options = sim::galaxy_options_from(enabled);
     const auto rules = classic_rules();
     const auto in = synthetic_inputs();
     Totals t;
-    for (std::uint32_t seed = 1; seed <= 12; ++seed) {
+    for (std::uint32_t seed = 1; seed <= galaxies; ++seed) {
         auto s = settings(seed * 7919, 2, 5);
         s.difficulty = 4;
         s.options = options;
@@ -947,7 +958,7 @@ Totals totals(std::size_t setting, std::size_t step) {
 }  // namespace
 
 TEST_CASE("galaxy settings: the ids of the steps map to the generator options", "[galaxy][options]") {
-    REQUIRE(sim::galaxy_settings().size() == 10);
+    REQUIRE(sim::galaxy_settings().size() == 11);
     for (const sim::GalaxySetting& s : sim::galaxy_settings()) {
         std::vector<std::string> enabled;
         CHECK_FALSE(sim::galaxy_options_from(enabled).any());
@@ -961,44 +972,132 @@ TEST_CASE("galaxy settings: the ids of the steps map to the generator options", 
 }
 
 TEST_CASE("galaxy settings: each step does what it says", "[galaxy][options]") {
-    // Settings in the order of the list; steps 0 < 1 < 2.
-    const Totals original = totals(0, 1);
-    CHECK(totals(0, 0).bodies < original.bodies);
-    CHECK(totals(0, 2).bodies > original.bodies);
-    CHECK(totals(1, 0).size_sum < original.size_sum);
-    CHECK(totals(1, 2).size_sum > original.size_sum);
-    CHECK(totals(2, 0).mineral_sum < original.mineral_sum);
-    CHECK(totals(2, 2).mineral_sum > original.mineral_sum);
-    CHECK(totals(3, 0).food < original.food);
-    CHECK(totals(3, 2).food > original.food);
-    CHECK(totals(4, 0).specials < original.specials);
-    CHECK(totals(4, 2).specials > original.specials);
-    CHECK(totals(5, 0).monsters < original.monsters);
-    CHECK(totals(5, 2).monsters > original.monsters);
-    CHECK(totals(6, 1).home_planets > original.home_planets);
-    CHECK(totals(6, 2).home_planets == 12 * 5 * 5);
-    CHECK(totals(7, 0).min_home_d2 < original.min_home_d2);
-    CHECK(totals(7, 2).min_home_d2 >= original.min_home_d2);
+    constexpr std::string_view kSize = "opt.galaxy.larger_planets", kMinerals = "opt.galaxy.richer_minerals",
+                               kClimate = "opt.galaxy.friendlier_climates", kHomes = "opt.galaxy.five_planet_homes",
+                               kDistance = "opt.galaxy.farther_homes", kNone = "opt.galaxy.no_space_monsters";
+    const Totals original = totals(kSize, 1);
+    CHECK(totals(kSize, 0).size_sum < original.size_sum);
+    CHECK(totals(kSize, 2).size_sum > original.size_sum);
+    CHECK(totals(kMinerals, 0).mineral_sum < original.mineral_sum);
+    CHECK(totals(kMinerals, 2).mineral_sum > original.mineral_sum);
+    CHECK(totals(kClimate, 0).food < original.food);
+    CHECK(totals(kClimate, 2).food > original.food);
+    CHECK(totals(kNone, 1).monsters == 12);  // Orion's guardian stays
+    CHECK(totals(kHomes, 1).home_planets > original.home_planets);
+    CHECK(totals(kHomes, 2).home_planets == 12 * 5 * 5);
+    CHECK(totals(kDistance, 0).min_home_d2 < original.min_home_d2);
+    CHECK(totals(kDistance, 2).min_home_d2 >= original.min_home_d2);
+}
+
+TEST_CASE("galaxy settings: very rare to abundant, every step more than the one before (#1694, #1695, #1696)",
+          "[galaxy][options]") {
+    // With and without the repairs: the one for the distance of the monsters must not swallow the steps.
+    for (const bool fixed : {false, true}) {
+        INFO("with the repairs " << fixed);
+        const auto rises = [&](std::string_view id, int Totals::* what, int least, std::uint32_t galaxies) {
+            int before = -1;
+            for (std::size_t step = 0; step < 7; ++step) {
+                const Totals t = totals(id, step, fixed, galaxies);
+                INFO(id << ", step " << step << ": " << t.*what << " after " << before);
+                CHECK(t.*what > before + (step == 0 ? 0 : least));
+                before = t.*what;
+            }
+        };
+        REQUIRE(setting_with("opt.galaxy.more_planets").count == 7);
+        CHECK(setting_with("opt.galaxy.more_planets").original() == 3);
+        rises("opt.galaxy.more_planets", &Totals::planets, 12, 12);
+        rises("opt.galaxy.more_specials", &Totals::specials, 12, 12);
+        rises("opt.galaxy.more_space_monsters", &Totals::monsters, 3, 80);
+    }
+}
+
+TEST_CASE("galaxy settings: with no space monsters their number only waits (#1697)", "[galaxy][options]") {
+    const sim::GalaxySetting& monsters = setting_with("opt.galaxy.more_space_monsters");
+    std::vector<std::string> on{"opt.galaxy.abundant_space_monsters"};
+    CHECK_FALSE(sim::galaxy_setting_idle(monsters, on));
+    CHECK(sim::galaxy_setting_shown(monsters, on) == 6);
+    on.emplace_back("opt.galaxy.no_space_monsters");
+    CHECK(sim::validate_rule_options(sim::rule_option_registry(), sim::RuleMode::remake, on).has_value());
+    CHECK(sim::galaxy_setting_idle(monsters, on));
+    CHECK(sim::galaxy_setting_shown(monsters, on) == monsters.original());
+    CHECK(sim::galaxy_setting_step(monsters, on) == 6);  // and is back when the switch goes off
+    for (const sim::GalaxySetting& other : sim::galaxy_settings()) {
+        CHECK(sim::galaxy_setting_idle(other, on) == (&other == &monsters));
+    }
+    // The same galaxy whatever waits.
+    const auto waiting = make(7, sim::galaxy_options_from(on), 3, 8);
+    const auto none = make(7, sim::galaxy_options_from({"opt.galaxy.no_space_monsters"}), 3, 8);
+    CHECK(waiting.monster_list == none.monster_list);
+    CHECK(waiting.rng_after == none.rng_after);
+    CHECK(none.monster_ships == 1);
+}
+
+TEST_CASE("galaxy settings: the steps that may be chosen (#1693)", "[galaxy][options]") {
+    const sim::GalaxySetting& stars = setting_with("opt.galaxy.double_stars");
+    REQUIRE(stars.count == 8);
+    const auto more = [](std::string_view id) {
+        return id != "opt.galaxy.half_stars" && id != "opt.galaxy.three_quarter_stars";
+    };
+    CHECK(sim::next_galaxy_step(stars, {}, 1, false) == 3);
+    CHECK(sim::next_galaxy_step(stars, {}, -1, false) == 1);
+    CHECK(sim::next_galaxy_step(stars, {}, -1, false, more) == 2);  // there is no other one
+    const std::vector<std::string> most{"opt.galaxy.triple_stars"};
+    CHECK(sim::next_galaxy_step(stars, most, 1, false) == 7);
+    CHECK(sim::next_galaxy_step(stars, most, 1, true) == 0);
+    CHECK(sim::next_galaxy_step(stars, most, 1, true, more) == 2);
+}
+
+TEST_CASE("galaxy settings: more space monsters in the maps of campaigns that exist (#1696)", "[galaxy][options]") {
+    // The step's numbers changed on 2026-12-27; a map with a fixed seed asks for those of before.
+    auto s = settings(11, 3, 8);
+    s.difficulty = 4;
+    s.options = sim::galaxy_options_from({"opt.galaxy.more_space_monsters", "fix.galaxy.generator_quirks"});
+    const auto in = synthetic_inputs();
+    int today = 0, before = 0;
+    for (std::uint32_t seed = 1; seed <= 10; ++seed) {
+        s.seed = seed;
+        s.more_monsters_apart = false;
+        today += sim::generate_galaxy(classic_rules(), in, s)->monster_ships;
+        s.more_monsters_apart = true;
+        before += sim::generate_galaxy(classic_rules(), in, s)->monster_ships;
+    }
+    CHECK(before < 50);
+    CHECK(today > 2 * before);
 }
 
 TEST_CASE("galaxy settings: the extremes together keep a valid galaxy", "[galaxy][options]") {
-    for (const std::size_t end : {std::size_t{0}, std::size_t{2}}) {
-        std::vector<std::string> enabled;
+    for (const bool last : {false, true}) {
+        std::vector<std::string> enabled{"fix.galaxy.generator_quirks", "fix.galaxy.neighbour_promise"};
         for (const sim::GalaxySetting& s : sim::galaxy_settings()) {
-            sim::set_galaxy_setting(enabled, s, end);
+            sim::set_galaxy_setting(enabled, s, last && !s.is_switch() ? s.count - 1 : 0);
         }
         for (const auto seed : kOptionSeeds) {
             for (std::uint8_t size = 0; size < 4; ++size) {
-                const std::uint8_t players = size == 0 ? 4 : 8;
-                const auto g = make(seed, sim::galaxy_options_from(enabled), size, players);
+                const sim::GalaxyOptions options = sim::galaxy_options_from(enabled);
+                const auto players = static_cast<std::uint8_t>(std::min(sim::most_empires(size, options), 8));
+                const auto g = make(seed, options, size, players);
                 CHECK(g.home_planets.size() == players);
+                // Every home has its planets, food in reach and a neighbour nobody guards.
+                for (const std::int32_t home : g.home_planets) {
+                    REQUIRE(home >= 0);
+                    const auto& at = g.stars[g.planets[static_cast<std::size_t>(home)].star];
+                    CHECK(planets_at(g, at) >= 1);
+                    CHECK(std::ranges::any_of(g.stars, [&](const sim::GeneratedStar& star) {
+                        const std::int64_t dx = star.x - at.x, dy = star.y - at.y;
+                        const auto number = static_cast<int>(&star - g.stars.data());
+                        return &star != &at && dx * dx + dy * dy <= 120 * 120 && planets_at(g, star) > 0 &&
+                               std::ranges::none_of(g.monster_list, [&](const auto& m) { return m.first == number; });
+                    }));
+                }
+                CHECK(std::ranges::none_of(g.food_worlds, [](const auto star) { return star < 0; }));
             }
         }
     }
 }
 
 TEST_CASE("galaxy shapes: a choice kept from before becomes a shape of today (#1430)", "[galaxy][options][wide]") {
-    REQUIRE(sim::galaxy_settings()[9].count == 4);  // the original's, 16:9, 21:9, 32:9 and no "Window"
+    const sim::GalaxySetting& shape = setting_with("opt.galaxy.shape_16_9");
+    REQUIRE(shape.count == 4);  // the original's, 16:9, 21:9, 32:9 and no "Window"
     using Ids = std::vector<std::string>;
     const std::vector<std::pair<std::string, std::string>> before{{"opt.galaxy.wide", "opt.galaxy.shape_16_9"},
                                                                   {"opt.galaxy.wide_21_9", "opt.galaxy.shape_21_9"},
@@ -1012,7 +1111,6 @@ TEST_CASE("galaxy shapes: a choice kept from before becomes a shape of today (#1
     }
     // A window that shows a shape of before names its step, and every step takes its place.
     Ids shown{"opt.galaxy.wide_21_9"};
-    const sim::GalaxySetting& shape = sim::galaxy_settings()[9];
     CHECK(sim::galaxy_setting_step(shape, shown) == 2);
     sim::set_galaxy_setting(shown, shape, 3);
     CHECK(shown == Ids{"opt.galaxy.shape_32_9"});

@@ -381,6 +381,9 @@ private:
                 });
                 std::vector<std::string> fewest = rules;
                 for (std::size_t step = 0; open && step < setting.count; ++step) {
+                    if (!setting.steps.at(step).id.empty() && !rule_is_open(c_, setting.steps.at(step).id)) {
+                        continue;
+                    }
                     std::vector<std::string> other = rules;
                     sim::set_galaxy_setting(other, setting, step);
                     if (holds(other) < holds(fewest)) {

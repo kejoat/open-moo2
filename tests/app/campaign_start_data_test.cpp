@@ -491,12 +491,16 @@ fs::path new_folder(const std::string& name) {
     fs::create_directories(root);
     return root;
 }
-// Marks a rule in the window with the arrows and switches it.
+// Marks a rule in the window with the arrows and switches it. A step of a setting of the galaxy: its row is switched on
+// until it shows that step (#1693).
 void switch_rule(Program& p, std::string_view id) {
     const auto rules = [&]() -> const ui::RulesScreen& { return p.screen<ui::RulesScreen>(); };
     for (int page = 0; page < 2; ++page) {
         const auto rows = rules().page_rows();
-        const auto at = std::ranges::find_if(rows, [&](const sim::RuleOptionDef* d) { return d->id == id; });
+        const sim::GalaxySetting* const setting = sim::galaxy_setting_of(id);
+        const auto at = std::ranges::find_if(rows, [&](const sim::RuleOptionDef* d) {
+            return d->id == id || (setting != nullptr && sim::galaxy_setting_of(d->id) == setting);
+        });
         if (at != rows.end()) {
             const auto wanted = static_cast<std::size_t>(at - rows.begin());
             for (std::size_t n = 0; n < 2 * rows.size() && rules().state().cursor != wanted; ++n) {
@@ -505,6 +509,11 @@ void switch_rule(Program& p, std::string_view id) {
             }
             REQUIRE(rules().state().cursor == wanted);
             p.press(ui::Key::space);
+            for (std::size_t n = 0;
+                 setting != nullptr && n < setting->count && std::ranges::count(rules().state().enabled, id) == 0;
+                 ++n) {
+                p.press(ui::Key::space);
+            }
             return;
         }
         p.press(ui::Key::tab);

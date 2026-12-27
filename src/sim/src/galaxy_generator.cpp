@@ -24,7 +24,8 @@
 #include "openmoo2/sim/rng.hpp"
 namespace openmoo2::sim {
 
-// The rule option ids switched on for this game, as generator options; a pair of "less"/"more" ids gives -1, 0 or +1.
+// The rule option ids switched on for this game, as generator options; the steps of a setting count from the original's
+// (0) down and up.
 GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
     const auto on = [&](std::string_view id) { return std::find(enabled.begin(), enabled.end(), id) != enabled.end(); };
     GalaxyOptions o;
@@ -37,10 +38,13 @@ GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
     o.rich_neighbour_planet = on("opt.galaxy.rich_neighbour_planet");
     o.richer_home_systems = on("opt.galaxy.richer_home_systems");
     o.star_cluster = on("opt.galaxy.star_cluster");
-    o.star_step = on("opt.galaxy.triple_stars")      ? std::uint8_t{3}
-                  : on("opt.galaxy.double_stars")    ? std::uint8_t{2}
-                  : on("opt.galaxy.half_more_stars") ? std::uint8_t{1}
-                                                     : std::uint8_t{0};
+    // How far the chosen step of a setting is from the original's; `id` = one of its options.
+    const auto from_original = [&](std::string_view id) {
+        const GalaxySetting& setting = *galaxy_setting_of(id);
+        return static_cast<std::int8_t>(static_cast<int>(galaxy_setting_step(setting, enabled)) -
+                                        static_cast<int>(setting.original()));
+    };
+    o.stars_percent = kStarPercents.at(galaxy_setting_step(*galaxy_setting_of("opt.galaxy.double_stars"), enabled));
     // Of several, which no window allows, the widest.
     for (const GalaxyShape shape : {GalaxyShape::wide_16_9, GalaxyShape::wide_21_9, GalaxyShape::wide_32_9}) {
         const std::string_view id = shape_option(shape);
@@ -53,13 +57,14 @@ GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
     const auto step = [&](std::string_view less, std::string_view more) {
         return static_cast<std::int8_t>(on(more) ? 1 : (on(less) ? -1 : 0));
     };
-    o.planets = step("opt.galaxy.fewer_planets", "opt.galaxy.more_planets");
+    o.planets = from_original("opt.galaxy.more_planets");
     o.planet_size = step("opt.galaxy.smaller_planets", "opt.galaxy.larger_planets");
     o.minerals = step("opt.galaxy.poorer_minerals", "opt.galaxy.richer_minerals");
     o.climate = step("opt.galaxy.harsher_climates", "opt.galaxy.friendlier_climates");
-    o.specials = step("opt.galaxy.fewer_specials", "opt.galaxy.more_specials");
+    o.specials = from_original("opt.galaxy.more_specials");
     o.home_distance = step("opt.galaxy.closer_homes", "opt.galaxy.farther_homes");
-    o.more_space_monsters = on("opt.galaxy.more_space_monsters");
+    // Without monsters the step only waits (galaxy_setting_idle).
+    o.space_monsters = o.no_space_monsters ? std::int8_t{0} : from_original("opt.galaxy.more_space_monsters");
     o.five_planet_homes = on("opt.galaxy.five_planet_homes");
     o.home_planet_minimum = on("fix.galaxy.home_planet_minimum");
     o.distinct_nebula_kinds = on("fix.galaxy.nebula_kind_repeat");
@@ -72,16 +77,45 @@ GalaxyOptions galaxy_options_from(const std::vector<std::string>& enabled) {
 }
 
 namespace {
-// What a step of the star count multiplies: the stars and the planet limit, both sides of the map and its scale (in
-// tenths; every scale 10, 15, 20, 30 stays a whole number) and the columns of the placement grid (thousandths of the
-// root of the first). The area grows about as much as the stars (1.44, 1.96 and 3.24 times).
+// What a step of the star count makes of a galaxy, in the order of kStarPercents: both sides of the map and its scale
+// (in tenths) and the columns of the placement grid (thousandths of the root of the stars). With more stars the area
+// grows about as much as they do (1.21 to 3.24 times); fewer stars stand on the map of the original (#1693).
 struct StarStep {
-    int stars;
     int sides;
     int columns;
 };
-constexpr std::array<StarStep, kStarSteps> kStarStepFactors{
-    {{10, 10, 1000}, {15, 12, 1225}, {20, 14, 1414}, {30, 18, 1732}}};
+constexpr std::array<StarStep, kStarPercents.size()> kStarStepFactors{
+    {{10, 707}, {10, 866}, {10, 1000}, {11, 1118}, {12, 1225}, {13, 1323}, {14, 1414}, {18, 1732}}};
+
+// The step of a number of stars in percent: the largest one that is not above it.
+constexpr std::size_t star_step(int percent) noexcept {
+    std::size_t step = 0;
+    while (step + 1 < kStarPercents.size() && kStarPercents.at(step + 1) <= percent) {
+        ++step;
+    }
+    return step;
+}
+
+// What the steps of three settings do, from three below the original's step (index 0) to three above it. Chosen by
+// counting many galaxies (docs/design/map-generator-options.md).
+constexpr std::size_t kMiddle = 3;
+using Steps = std::array<int, 2 * kMiddle + 1>;
+constexpr int at_step(const Steps& steps, int step) noexcept {
+    return steps.at(static_cast<std::size_t>(std::clamp(step, -3, 3) + static_cast<int>(kMiddle)));
+}
+// Rows the roll for the bodies of a star moves in its table, and how many bodies come on top.
+constexpr Steps kPlanetRows{-8, -5, -3, 0, 3, 6, 9};
+constexpr Steps kMoreBodies{0, 0, 0, 0, 0, 0, 1};
+// Of 100 systems, how many more (or fewer) than usual hold nothing special.
+constexpr Steps kNothingSpecial{33, 25, 18, 0, -24, -38, -54};
+// Fewer space monsters: of 100 that are placed as usual so many stay. More: the chance of one in percent of the usual
+// one (at most kMostMonsterChance), into how many parts the area is cut that they keep between them, and the most of
+// them in percent of the usual most.
+constexpr Steps kMonstersStay{15, 35, 60, 100, 100, 100, 100};
+constexpr Steps kMonsterChance{100, 100, 100, 100, 200, 300, 450};
+constexpr Steps kMonstersCloser{1, 1, 1, 1, 2, 4, 8};
+constexpr Steps kMonstersMost{100, 100, 100, 100, 200, 250, 300};
+constexpr int kMostMonsterChance = 50;
 
 // How much wider a shape is than the original's map of the same area, and as much lower, in the order of GalaxyShape:
 // 1.27, 1.82, 2.48 and 3.87 : 1. Its square is how many more stars the shape has. `columns`: the pixels the map has in
@@ -157,20 +191,31 @@ void fit_window(GalaxyDimensions& d, int columns) {
 namespace {
 // Empires a galaxy holds, by size and step of the star count; then the same with the stars on the next smaller map.
 // Measured (tests/content/empires_held_test.cpp): every one of 1000 seeds gave a map within 50 tries, not so with one
-// more. Only the smallest galaxy would hold 9; it stays at eight (S59).
-using HeldBySize = std::array<std::array<std::uint8_t, kStarSteps>, kGalaxySizes>;
-constexpr HeldBySize kHeld{{{8, 13, 13, 13}, {13, 13, 13, 13}, {13, 13, 13, 13}, {13, 13, 13, 13}}};
-constexpr HeldBySize kHeldCluster{{{8, 13, 13, 13}, {11, 13, 13, 13}, {13, 13, 13, 13}, {13, 13, 13, 13}}};
+// more. Only the smallest galaxy would hold 9; it stays at eight (S59). With fewer stars there are at least 2.5 of them
+// for an empire, as in the smallest galaxy of the original with eight, and every home has its neighbour.
+using HeldBySize = std::array<std::array<std::uint8_t, kStarPercents.size()>, kGalaxySizes>;
+constexpr HeldBySize kHeld{{{3, 6, 8, 10, 13, 13, 13, 13},
+                            {7, 10, 13, 13, 13, 13, 13, 13},
+                            {10, 13, 13, 13, 13, 13, 13, 13},
+                            {13, 13, 13, 13, 13, 13, 13, 13}}};
+constexpr HeldBySize kHeldCluster{{{3, 6, 8, 10, 13, 13, 13, 13},
+                                   {7, 10, 11, 13, 13, 13, 13, 13},
+                                   {10, 13, 13, 13, 13, 13, 13, 13},
+                                   {13, 13, 13, 13, 13, 13, 13, 13}}};
 }  // namespace
 
-// The most empires a galaxy of this size holds. A wide one has at least 1.44 times the room and holds as many as one
-// with one and a half times the stars (measured in the same way); the wide shapes of before have no more room. Homes
-// closer together (GalaxyOptions::home_distance) do not raise the number.
+// The most empires a galaxy of this size holds. A wide one has 1.44 to 3.06 times the room and stars and holds as many
+// as one with that many stars (measured in the same way); the wide shapes of before have no more room. Homes closer
+// together (GalaxyOptions::home_distance) do not raise the number.
 int most_empires(std::uint8_t size, const GalaxyOptions& options) noexcept {
     const HeldBySize& held = options.star_cluster ? kHeldCluster : kHeld;
-    const bool more_room = options.wide() && !options.shape_same_stars;
-    return held[std::min<std::size_t>(size, kGalaxySizes - 1)][std::min<std::size_t>(
-        more_room ? std::max<std::size_t>(options.star_step, 1) : options.star_step, kStarSteps - 1)];
+    int percent = options.stars_percent;
+    if (options.wide() && !options.shape_same_stars) {
+        const ShapeFactor& f = kShapeFactors.at(static_cast<std::size_t>(options.shape));
+        // 1.44 times counts as one and a half.
+        percent = percent * f.num * f.num * (percent < 100 ? 100 : 105) / (f.den * f.den * 100);
+    }
+    return held[std::min<std::size_t>(size, kGalaxySizes - 1)][star_step(percent)];
 }
 
 // The galaxy of a new game of size 0..3: star count, placement grid, map extent and table sizes.
@@ -194,17 +239,20 @@ GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size, 
         d.whole_scale = smaller[5];
         d.scale = std::max(smaller[5] * 3 / 4, 1);  // the scale is divided by
     }
-    const bool more_stars = options.star_step > 0;
-    if (more_stars) {
+    const std::size_t step_number = star_step(options.stars_percent);
+    const int percent = kStarPercents.at(step_number);
+    const bool more_stars = percent > 100;
+    if (percent != 100) {
         // Placement keeps the row's scale, so the stars keep the original's spacing in map pixels.
-        const StarStep& step = kStarStepFactors.at(std::min<std::size_t>(options.star_step, kStarSteps - 1));
-        d.stars = d.stars * step.stars / 10;
+        const StarStep& step = kStarStepFactors.at(step_number);
+        d.stars = d.stars * percent / 100;
         d.extent_x = d.extent_x * step.sides / 10;
         d.extent_y = d.extent_y * step.sides / 10;
-        d.whole_scale = d.whole_scale * step.sides / 10;
+        d.whole_scale = (d.whole_scale * step.sides + 9) / 10;
         d.cols = (d.cols * step.columns + 999) / 1000;
         d.rows = (d.stars + d.cols - 1) / d.cols;
-        d.planet_limit = d.planet_limit * step.stars / 10;
+        // Fewer stars leave the limit: it is what the table of the colonies holds.
+        d.planet_limit = d.planet_limit * std::max(percent, 100) / 100;
     }
     d.even_x = d.extent_x;
     d.even_y = d.extent_y;
@@ -594,6 +642,9 @@ public:
         limit_planets(dims_.planet_limit);
         if (cfg_.options.fix_neighbour_promise) {
             keep_neighbour_promises();
+            if (cfg_.options.stars_percent < 100) {
+                feed_homes();
+            }
         }
         // Black holes count as visited.
         for (int s = 0; s < star_total_; ++s) {
@@ -814,7 +865,9 @@ private:
                     fix_black_holes();
                 }
                 block_lanes(R.lane_block_radius);
-                if (connected()) {
+                // Fewer stars on a large map (#1693): after every hundred maps in vain a way may be a parsec longer.
+                const int longer = cfg_.options.stars_percent < 100 ? static_cast<int>((reach.steps() - 1) / 100) : 0;
+                if (connected(R.lane_join_parsecs + longer)) {
                     break;
                 }
                 place_stars(false, false);
@@ -1185,8 +1238,9 @@ private:
         companion_ = 0;
         int bodies = 0;
         if (cls(i) < BLACK_HOLE) {
-            const int r = std::clamp(rnd(10) - 1 + 3 * cfg_.options.planets, 0, 9);
+            const int r = std::clamp(rnd(10) - 1 + at_step(kPlanetRows, cfg_.options.planets), 0, 9);
             bodies = cls(i) < 6 ? R.body_count.at(uz(r)).at(uz(cls(i))) : 0;
+            bodies = std::min(bodies + at_step(kMoreBodies, cfg_.options.planets), kOrbitsPerStar);
             for (int k = 0; k < bodies; ++k) {
                 add_body(i);
             }
@@ -1328,12 +1382,17 @@ private:
 
     // Rolls whether the system gets a special and whether a monster is counted.
     void star_special(int s) {
-        const int none_limit =
-            R.special_none_limit - (cfg_.options.specials > 0 ? 24 : (cfg_.options.specials < 0 ? -18 : 0));
+        const int none_limit = R.special_none_limit + at_step(kNothingSpecial, cfg_.options.specials);
         if (rnd(100) > none_limit) {
             pick_special(s, true, 0);
         }
-        const int chance = R.monster_chance.at(cfg_.difficulty) * (cfg_.options.more_space_monsters ? 3 : 1);
+        int chance = R.monster_chance.at(cfg_.difficulty);
+        if (more_monsters()) {
+            const int raised = chance * at_step(kMonsterChance, cfg_.options.space_monsters) / 100;
+            chance = std::max(chance, std::min(raised, kMostMonsterChance));
+        } else if (cfg_.options.space_monsters > 0) {
+            chance *= 3;
+        }
         if (rnd(100) - 1 < chance && !cfg_.options.no_space_monsters) {
             ++monster_count_;
         }
@@ -1578,8 +1637,8 @@ private:
         return lane_ext_.at(uz(i * star_slots_ + j)) != 0;
     }
 
-    // Every star reaches every other in jumps of the join distance over unblocked lanes (random union-find).
-    bool connected() {
+    // Every star reaches every other in jumps of at most `join` parsecs over unblocked lanes (random union-find).
+    bool connected(int join) {
         std::vector<int> parent(uz(star_total_), -1);
         const auto root = [&](int a) {
             while (parent[uz(a)] >= 0) {
@@ -1616,7 +1675,7 @@ private:
                 if (cls(j) == BLACK_HOLE || blocked(i, j)) {
                     continue;
                 }
-                if (parsecs(i, j) <= R.lane_join_parsecs) {
+                if (parsecs(i, j) <= join) {
                     unite(i, j);
                 }
             }
@@ -2005,6 +2064,15 @@ private:
         watcom_qsort(
             lst, [](const Pair& a, const Pair& b) { return a.first == b.first ? 0 : (b.first > a.first ? -1 : 1); },
             false);
+        // With fewer stars than the original's a star may be all another home has around it: that one stays (#1693).
+        if (cfg_.options.stars_percent < 100) {
+            std::ranges::stable_partition(lst, [&](const Pair& e) {
+                return e.second < n &&
+                       std::ranges::none_of(
+                           home_list_,
+                           [&](int other) { return other != home && parsecs(other, e.second) <= R.home_food_parsecs; });
+            });
+        }
         int k = 0;
         int s = 0;
         for (;;) {
@@ -2106,6 +2174,36 @@ private:
             if (rich_and_open()) {
                 strengthen_open_neighbour(home);
             }
+        }
+    }
+
+    // With fewer stars (#1693) a home can have had nothing near it when the food worlds were made: the nearest star
+    // that it can settle at once gives food then.
+    void feed_homes() {
+        for (const auto& [owner, home_p] : colonies_) {
+            if (food_worlds_.at(uz(owner)) >= 0 || races_.at(uz(owner)).no_food) {
+                continue;
+            }
+            const int home = pget(home_p, P_STAR);
+            int best = -1;
+            for (int b = 0; b < star_total_; ++b) {
+                if (b != home && !is_home_star(b) && !guarded(b) && has_planet(b) && !blocked(home, b) &&
+                    parsecs(home, b) <= R.home_food_parsecs && (best < 0 || dist2(home, b) < dist2(home, best))) {
+                    best = b;
+                }
+            }
+            if (best < 0) {
+                continue;
+            }
+            const int p = first_planet(best);
+            const int orbit_of = pget(p, P_ORBIT);
+            const int special = pget(p, P_SPECIAL);
+            const int count = std::exchange(bodies_used_, p);
+            make_planet(best, p, orbit_of, true);
+            pset(p, P_SPECIAL, special);
+            bodies_used_ = count;
+            food_worlds_.at(uz(owner)) = best;
+            OPENMOO2_LOG_TRACE("sim", "galaxy: food world of empire {} is star {} after all", owner, best);
         }
     }
 
@@ -3110,17 +3208,27 @@ private:
         }
     }
 
+    // More space monsters than usual, by the numbers of today (GalaxySettings::more_monsters_apart).
+    [[nodiscard]] bool more_monsters() const {
+        return cfg_.options.space_monsters > 0 && !(cfg_.more_monsters_apart && cfg_.options.space_monsters == 1);
+    }
+
     // Marks up to `monster_count_` free stars, spread apart, as guarded.
     void place_monsters() {
-        const int n = std::min(monster_count_, static_cast<int>(R.monster_max));
+        const int step = cfg_.options.space_monsters;
+        const bool closer = more_monsters();
+        const int most = static_cast<int>(R.monster_max) * (closer ? at_step(kMonstersMost, step) : 100) / 100;
+        const int n = std::min(monster_count_, most);
         if (n <= 0) {
             return;
         }
         // The map's diagonal in pixels is compared with distances in galaxy units: on a larger map the monsters keep
-        // a smaller part of it between them. Fix: in units.
-        const std::int64_t wide = cfg_.options.fix_generator_quirks ? dims_.even_x : px(dims_.even_x);
-        const std::int64_t high = cfg_.options.fix_generator_quirks ? dims_.even_y : px(dims_.even_y);
-        const std::int64_t far = wide * wide + high * high;
+        // a smaller part of it between them. Fix: in units, which leaves room for two or three of them. So the steps
+        // with more monsters keep to the pixels, else they would add hardly any.
+        const bool units = cfg_.options.fix_generator_quirks && !closer;
+        const std::int64_t wide = units ? dims_.even_x : px(dims_.even_x);
+        const std::int64_t high = units ? dims_.even_y : px(dims_.even_y);
+        const std::int64_t far = (wide * wide + high * high) / (closer ? at_step(kMonstersCloser, step) : 1);
         std::vector<int> free(uz(star_total_), 0);
         for (int s = 0; s < star_total_; ++s) {
             if (sget(s, S_SPECIAL) == SPECIAL_ORION || is_food_world(s)) {
@@ -3166,13 +3274,21 @@ private:
             }
             if (chosen == -1) {
                 OPENMOO2_LOG_TRACE("sim", "galaxy: {} of {} monsters placed, no star far enough", placed.size(), n);
-                return;
+                break;
             }
             sset(chosen, S_SAVED_SPECIAL, sget(chosen, S_SPECIAL));
             sset(chosen, S_SPECIAL, SPECIAL_MONSTER);
             free[uz(chosen)] = 0;
             placed.push_back(chosen);
             OPENMOO2_LOG_TRACE("sim", "galaxy: monster at star {}", chosen);
+        }
+        // Fewer monsters: some of them leave again. Only this makes fewer of them everywhere, because the distance
+        // between them leaves out most of those that were rolled.
+        for (const int s : placed) {
+            if (step < 0 && rnd(100) > at_step(kMonstersStay, step)) {
+                sset(s, S_SPECIAL, sget(s, S_SAVED_SPECIAL));
+                sset(s, S_SAVED_SPECIAL, 0);
+            }
         }
     }
 

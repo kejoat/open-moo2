@@ -1,6 +1,6 @@
 # Map generator options of the Remake (#169)
 
-Status 2026-12-22. Owner decision of 2026-12-15 (ADR [0013](../decisions/0013-scope-and-phases.md)). Base: the
+Status 2026-12-27. Owner decision of 2026-12-15 (ADR [0013](../decisions/0013-scope-and-phases.md)). Base: the
 generator of 1.31 ([`../re/galaxy-generator.md`](../re/galaxy-generator.md)). Code: `sim/galaxy_settings.*` (the list),
 `sim/galaxy_generator.cpp` (the effects), `ui/galaxy_settings_screen.*` (the window). The on/off switches of the same
 generator are in [`rule-options.md`](rule-options.md). Classic and every "Original" step are the 1.31 generator with the
@@ -16,7 +16,7 @@ same random draws.
 | minerals (and gravity from them) | a 10-row table per colour | Minerals |
 | climate | weights per orbit zone | Climates |
 | special systems | a d100 against a limit (64), then weights | Special finds |
-| space monsters | a percentage per difficulty, at most 20 | Space monsters |
+| space monsters | a percentage per difficulty, at most 20, and a distance between them | Space monsters, No space monsters |
 | home system | at least 3 attempts for planets | Home systems |
 | distance of the homes | a minimum squared distance from the number of players | Home distance |
 
@@ -24,20 +24,35 @@ same random draws.
 
 | Setting | Steps (rule option id) | Effect of a step |
 |---|---|---|
-| Planets per star | fewer (`fewer_planets`), original, more (`more_planets`) | the row of the body table moves 3 rows down or up |
+| Planets | very rare, rare, fewer, normal, more, lots, abundant (`very_rare_`, `rare_`, `fewer_`, none, `more_`, `lots_of_`, `abundant_planets`) | the row of the body table moves by -8, -5, -3, 0, +3, +6, +9; "abundant" adds one body on top (at most 5) |
 | Planet size | smaller (`smaller_planets`), original, larger (`larger_planets`) | the size roll moves 2 down or up |
 | Minerals | poorer (`poorer_minerals`), original, richer (`richer_minerals`) | the row of the mineral table moves 3 down or up |
 | Climates | harsher (`harsher_climates`), original, friendlier (`friendlier_climates`) | weights of climates without (with) food count twice |
-| Special finds | fewer (`fewer_specials`), original, more (`more_specials`) | the limit is 82, 64 or 40 of 100 |
-| Space monsters | none (`no_space_monsters`), original, more (`more_space_monsters`) | no monsters / three times the chance |
+| Special finds | the same seven words (`very_rare_specials` ... `abundant_specials`) | the limit is 97, 89, 82, 64, 40, 26 or 10 of 100 |
+| No space monsters | off, on (`no_space_monsters`) | no monsters; the rolls stay |
+| Space monsters | the same seven words (`very_rare_space_monsters` ... `abundant_space_monsters`) | see "Space monsters" below |
 | Home systems | original, 4 planets (`richer_home_systems`), 5 planets (`five_planet_homes`) | attempts go on until the home star has that many |
 | Home distance | closer (`closer_homes`), original, farther (`farther_homes`) | half the squared distance / up to twice it (mean nearest home: 12.7 / 14.5 / 15.2 parsecs) |
+| Stars (factor) | 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3 (`half_stars`, `three_quarter_stars`, none, `quarter_more_stars`, `half_more_stars`, `three_quarters_more_stars`, `double_stars`, `triple_stars`) | [`large-galaxies.md`](large-galaxies.md) |
+| Galaxy shape | original, 16:9, 21:9, 32:9 (`shape_16_9`, `shape_21_9`, `shape_32_9`) | [`large-galaxies.md`](large-galaxies.md) |
 
-(All ids start with `opt.galaxy.`.) Two more rows of the window: **Number of stars** (original, 1.5 times, twice,
-3 times) and **Shape** (original, 16:9, 21:9, 32:9, the window's), see [`large-galaxies.md`](large-galaxies.md).
+(All ids start with `opt.galaxy.`.) The words and the numbers of stars are the owner's (2026-12-27, #1693 to #1698), the factors behind the words were chosen by counting, below.
+The ids that existed before keep their step: `fewer_` and `more_` for planets and special finds with the same numbers, the three numbers of stars, the shapes.
 
-Every step keeps the number of draws of the step it changes, except where more (or fewer) bodies, specials or home
-planet attempts are the point. The home world itself, its colony, the planet near each home and the food world within
+**Space monsters** (#1696). In the original the monsters keep a distance from each other that is worked out in pixels of the map. The repair `fix.galaxy.generator_quirks`
+works it out in galaxy units, and then only one or two of them have room in any galaxy, whatever was rolled: 1.1 on average, 1.5 in the hugest galaxy on the
+highest difficulty, against 3.1 and 7.5 without the repair. So:
+
+- **Fewer:** everything is rolled and placed as usual, then each monster stays with a chance of 60, 35 or 15 %. A smaller chance at the start would hardly show.
+- **More:** the chance for each system is 2, 3 or 4.5 times the usual one, at most 50 %; the distance is worked out in pixels, also with the repair, and its square is a
+  half, a quarter or an eighth; at most 40, 50 or 60 monsters. Until 2026-12-27 "more" was three times the chance with the usual distance, which gave 2.4 monster ships instead
+  of 2.1 with the repair. A campaign's map with a fixed seed still gets that (`GalaxySettings::more_monsters_apart`), so it stays the map it was.
+- **"Normal"** is untouched: with the original's rules the original's monsters, with the recommended rules the few of today.
+- With `no_space_monsters` the other row is **idle** (`sim::galaxy_setting_idle`, #1697): dimmed, shows "normal", cannot be changed. The chosen step stays in the list of the
+  enabled ids beside the switch and counts again when the switch is off. Until 2026-12-27 "none" was a step of the monsters.
+
+Every step keeps the number of draws of the step it changes, except where more (or fewer) bodies, specials, monsters or
+home planet attempts are the point. The home world itself, its colony, the planet near each home and the food world within
 6 parsecs are made as before, so every empire of the computer players starts on the same footing.
 
 Farther homes: at each spacing the generator first asks for twice the squared distance, then 3/2 of it, then the
@@ -46,23 +61,54 @@ has room.
 
 ## Where it is chosen and kept
 
-A new game of the Remake: options screen, then the Rules window, whose button "Galaxy" (key G) leads to a window
-with one row per setting and its two to five steps (mouse, or arrows / space / Home, Enter and Escape; right click explains).
+A new game of the Remake: options screen, then the Rules window, whose button "Galaxy" (key G) leads to a window of its own for them.
 The button "Rules" (key R) leads back; both windows are two views of one choice with one Accept and one Cancel (#1690, [`rule-options.md`](rule-options.md)). The settings page
-"Gameplay" has a row "Galaxy changes..." that opens it directly (#1691).
-As long as Recommended is chosen, a note at the left of the Rules window says that nothing has to be changed (#1526).
+"Gameplay" has a row "Galaxy changes..." that opens it directly (#1691). Both show a
+setting as **one row with its value at the right** (`sim::GalaxySetting`; #1693 to #1698):
+
+| | Rules window, page "Rule changes" | Window "Galaxy" |
+|---|---|---|
+| Row | box, name, dots, value; the settings stand first under the heading Galaxy | name, dots, value between two arrows |
+| Click | next step, after the last the first | arrow: one step back or on; name or value: next step, after the last the first |
+| Wheel | scrolls the list | over a row: one step on or back |
+| Keys | Space: next step | left and right: one step; Space: next step; Home: all as in the original |
+| Right click | the setting and what the chosen step does | the setting |
+
+An arrow is missing where there is no further step. "No space monsters" is an ordinary switch in the Rules window. In a running game the rows are grey and still show their
+value. As long as Recommended is chosen, a note at the left of the Rules window says that nothing has to be changed (#1526).
 The last row of the window "Galaxy" is the number of empires, whose end follows the settings (#647, [`more-empires.md`](more-empires.md), section 4.6).
-The choice is the ordinary rule option ids: it is listed on the "Rule changes" page of the Rules window (where the steps
-of one setting exclude each other), remembered for the next game, stored in the save and makes the game show as
-"modified rules". No preset contains any of them. The original's screens are unchanged.
+The choice is the ordinary rule option ids (the steps of one setting exclude each other), remembered for the next game, stored in the save and makes the game show as
+"modified rules". No preset contains any of them.
+In a **campaign** each step in "open" opens its whole setting, and one of the two settings of the monsters opens the other. Only the two steps with fewer stars are not opened by
+another step or by "ask", because fewer empires have room then: the campaign has to name one of them (`campaign::rule_is_open`). The original's screens are unchanged.
 
 ## Checks
+
+**The seven words** (2026-12-27): 4000 galaxies per row, every size, age, start and difficulty, 2 to 8 players, with the repairs a new game of the Remake has; means per
+galaxy. "Finds" are systems with something special besides wormholes, "guarded" is the part of the systems with planets that has a guard, Orion's included. "Open near a
+home" are the systems within 6 parsecs that can be settled at once.
+
+| Step | Planets: bodies | planets | open near a home | Finds | systems with a wormhole | Monster ships | guarded | open near a home |
+|---|---|---|---|---|---|---|---|---|
+| very rare | 44 | 34 | 2.1 | 2.9 | 0.6 | 1.2 | 3.8 % | 3.4 |
+| rare | 58 | 41 | 2.5 | 5.0 | 2.1 | 1.4 | 4.5 % | 3.4 |
+| fewer | 75 | 50 | 2.7 | 6.7 | 3.5 | 1.7 | 5.3 % | 3.3 |
+| normal | 116 | 73 | 3.3 | 11.0 | 6.9 | 2.1 | 6.6 % | 3.3 |
+| more | 157 | 95 | 3.7 | 16.6 | 11.5 | 6.3 | 16.6 % | 3.0 |
+| lots | 184 | 110 | 3.9 | 19.9 | 12.6 | 9.1 | 23.5 % | 2.8 |
+| abundant | 212 | 125 | 3.9 | 23.9 | 10.1 | 12.6 | 31.8 % | 2.6 |
+
+- Every galaxy was made, every home had its planets, a world with food within 6 parsecs and at least one open neighbour, also with the lowest and the highest steps of all
+  settings together (1000 galaxies of each size: half the stars with very few planets and monsters in abundance; three times the stars with everything in abundance).
+- On the highest difficulty "abundant" guards 39 % (small) to 50 % (huge) of the systems: the most there is.
+- Wormholes end at 4, 8, 12 or 16 systems by size, as in the original, and need a system without another find: so "abundant" has a few less than "lots".
+- Even with planets in abundance the limit of 250 bodies besides gas giants, which is what the table of the colonies holds, is reached in the hugest galaxies only.
 
 Unit tests with synthetic inputs (`tests/sim/galaxy_generator_test.cpp`, `tests/ui/galaxy_settings_screen_test.cpp`).
 Counts over 200 galaxies per step with a player's data: `tests/content/galaxy_counts_test.cpp` (hidden test
 `[.galaxy-counts]`, see its head comment).
 
-Counts of 2026-12-22 (English 1.31 data; 200 galaxies per row: all sizes, ages and start levels, 2 to 8 players,
+Counts of 2026-12-22, without the repairs and with the three steps of that day (the last step of planets and special finds is the "more" of today; English 1.31 data; 200 galaxies per row: all sizes, ages and start levels, 2 to 8 players,
 difficulty Impossible; means per galaxy; size 0..4, minerals 0..4; "Monster ships" counts the Orion guardian):
 
 | Step | Made | Without home | Bodies (max) | Planets | Mean size | Mean minerals | With food | Specials | Monster ships | Planets at a home | Nearest home (parsecs) |
@@ -78,15 +124,12 @@ difficulty Impossible; means per galaxy; size 0..4, minerals 0..4; "Monster ship
 | Climates: Friendlier | 200 | 0 | 115.4 (max 201) | 72.9 | 2.13 | 2.01 | 37.8 | 19.9 | 5.41 | 2.84 | 14.47 |
 | Special finds: Fewer | 200 | 0 | 116.6 (max 207) | 74.1 | 2.15 | 2.00 | 31.8 | 13.3 | 5.36 | 2.81 | 14.46 |
 | Special finds: More | 200 | 0 | 116.2 (max 211) | 73.3 | 2.12 | 2.01 | 31.6 | 30.1 | 5.24 | 2.81 | 14.47 |
-| Space monsters: None | 200 | 0 | 115.7 (max 198) | 71.4 | 2.06 | 1.91 | 28.8 | 17.1 | 1.00 | 2.82 | 14.47 |
-| Space monsters: More | 200 | 0 | 115.7 (max 198) | 76.2 | 2.25 | 2.15 | 35.7 | 25.2 | 11.65 | 2.82 | 14.47 |
+| No space monsters | 200 | 0 | 115.7 (max 198) | 71.4 | 2.06 | 1.91 | 28.8 | 17.1 | 1.00 | 2.82 | 14.47 |
 | Home systems: 4 planets | 200 | 0 | 120.6 (max 201) | 79.5 | 2.13 | 2.00 | 33.5 | 20.5 | 5.34 | 4.07 | 14.47 |
 | Home systems: 5 planets | 200 | 0 | 123.8 (max 203) | 84.1 | 2.12 | 1.98 | 35.0 | 20.5 | 5.39 | 5.00 | 14.47 |
 | Home distance: Closer | 200 | 0 | 116.1 (max 201) | 73.5 | 2.14 | 2.01 | 31.7 | 20.6 | 5.36 | 2.80 | 12.70 |
 | Home distance: Farther | 200 | 0 | 115.8 (max 198) | 73.3 | 2.14 | 2.01 | 31.7 | 20.5 | 5.29 | 2.82 | 15.16 |
 | all first steps | 200 | 0 | 74.5 (max 142) | 49.0 | 1.45 | 1.34 | 18.7 | 7.7 | 1.00 | 2.61 | 12.73 |
-| all last steps | 200 | 0 | 162.4 (max 273) | 109.1 | 2.77 | 2.64 | 54.8 | 33.8 | 12.18 | 5.00 | 15.15 |
-| all last steps, twice the stars | 200 | 0 | 314.8 (max 526) | 199.9 | 2.75 | 2.61 | 96.4 | 64.1 | 15.19 | 5.00 | 22.32 |
 
 **Shape and number of stars per size** (#432, #435, #1430, #1683), counts of 2026-12-27: 200 galaxies per row (every age, start level
 and 2 to 8 players), with the two generator fixes a new Remake game has. Distances in parsecs. "Home apart" is the

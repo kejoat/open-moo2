@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 kejo.at
 #pragma once
-// The stepped settings of the map generator (issue #169, docs/design/map-generator-options.md): each has three to
-// five steps, one of them the 1.31 generator. A step other than that one is a rule option (`opt.galaxy.*`), so the
-// choice is kept and shown like every rule option; the steps of one setting exclude each other.
+// The stepped settings of the map generator (issues #169, #1693 to #1698, docs/design/map-generator-options.md): each
+// has two to eight steps, one of them the 1.31 generator. A step other than that one is a rule option (`opt.galaxy.*`),
+// so the choice is kept like every rule option; the steps of one setting exclude each other. The rules window and the
+// window of the galaxy show a setting as one row with the chosen step at the right.
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -14,7 +16,7 @@
 
 namespace openmoo2::sim {
 
-inline constexpr std::size_t kGalaxySettingSteps = 5;  // the most steps a setting has
+inline constexpr std::size_t kGalaxySettingSteps = 8;  // the most steps a setting has
 
 // The shape of a galaxy (#432, #1083, #1430, docs/design/large-galaxies.md): a wide one has
 // more stars on as much more room, and the form of a wide window (#1683).
@@ -44,10 +46,14 @@ struct GalaxySetting {
     std::string_view name_de;
     std::string_view help_en;
     std::string_view help_de;
+    std::string_view line_en;  // the one sentence of the rules window while the step is the original's
+    std::string_view line_de;
     std::array<GalaxySettingStep, kGalaxySettingSteps> steps;  // in the order shown
     std::size_t count = 3;                                     // how many of them it has
     // Index of the original's step.
     [[nodiscard]] std::size_t original() const noexcept;
+    // Only on and off: the rules window shows it as an ordinary switch.
+    [[nodiscard]] bool is_switch() const noexcept { return count == 2; }
 };
 
 // All galaxy options.
@@ -57,6 +63,16 @@ struct GalaxySetting {
 // The step a list of enabled ids chooses (the original's when none of the setting's ids is on).
 [[nodiscard]] std::size_t galaxy_setting_step(const GalaxySetting& setting,
                                               const std::vector<std::string>& enabled) noexcept;
+// The setting has no meaning now: how many space monsters while there are none (#1697). Its row is dimmed and cannot be
+// changed; the chosen step stays in the list and counts again afterwards.
+[[nodiscard]] bool galaxy_setting_idle(const GalaxySetting& setting, const std::vector<std::string>& enabled) noexcept;
+// The step a window shows: the chosen one, the original's while the setting is idle.
+[[nodiscard]] std::size_t galaxy_setting_shown(const GalaxySetting& setting,
+                                               const std::vector<std::string>& enabled) noexcept;
+// The next step in a direction (+1, -1) that `open` allows, by its id (the original's always is); with `round` the
+// first one follows the last. The step that is chosen now when there is none.
+[[nodiscard]] std::size_t next_galaxy_step(const GalaxySetting& setting, const std::vector<std::string>& enabled,
+                                           int by, bool round, const std::function<bool(std::string_view)>& open = {});
 // Sets the step: the setting's other ids are removed, the step's id (if it has one) is added; the list stays sorted.
 void set_galaxy_setting(std::vector<std::string>& enabled, const GalaxySetting& setting, std::size_t step);
 
