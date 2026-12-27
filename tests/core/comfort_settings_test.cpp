@@ -5,6 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
+#include <format>
 #include <string>
 #include <utility>
 
@@ -15,8 +16,8 @@ using namespace openmoo2;
 
 TEST_CASE("comfort settings: defaults are the original's behaviour", "[core][settings]") {
     const ComfortSettings d = default_comfort_settings();
-    CHECK(d.music_volume == 100);
-    CHECK(d.effects_volume == 100);
+    CHECK(d.music_volume == kVolumeAuto);  // 50 in Classic, 100 in the Remake (#1677)
+    CHECK(d.effects_volume == kVolumeAuto);
     CHECK(d.voice_volume == 100);
     CHECK(d.fade_speed == 100);
     CHECK(d.animation_speed == 100);
@@ -132,6 +133,8 @@ TEST_CASE("comfort settings: Classic keeps the original's looks and rules, the u
     CHECK(c.animation_speed == 100);
     CHECK_FALSE(c.auto_save_every_turn);
     CHECK_FALSE(c.video_letterbox);
+    s.music_volume = volume_in_use(s.music_volume, false);
+    s.effects_volume = volume_in_use(s.effects_volume, false);
     CHECK(effective_comfort_settings(s, false) == s);
 }
 
@@ -286,6 +289,8 @@ TEST_CASE("comfort settings: the comforts round-trip, stay in their range and ar
     const ComfortParse p = parse_comfort_settings(format_comfort_settings(s));
     CHECK(p.warnings.empty());
     CHECK(p.settings == s);
+    s.music_volume = volume_in_use(s.music_volume, false);
+    s.effects_volume = volume_in_use(s.effects_volume, false);
     CHECK(effective_comfort_settings(s, false) == s);
     const ComfortSettings classic = effective_comfort_settings(s, true);
     CHECK(classic.comforts == ComfortFeatures::none());
@@ -375,6 +380,40 @@ TEST_CASE("comfort settings: a file that does not name widescreen keeps the pres
     CHECK(silent_file_config().comfort.widescreen == Widescreen::crisp);
     CHECK(default_comfort_settings().widescreen == Widescreen::fill);
     CHECK(silent_file_config().program == ProgramSettings{});
+}
+
+TEST_CASE("comfort settings: Classic begins at half the volume like the original, the Remake at the whole one (#1677)",
+          "[core][settings]") {
+    const auto in_use = [](const ComfortSettings& stored, bool classic) {
+        const ComfortSettings s = effective_comfort_settings(stored, classic);
+        return std::pair{s.music_volume, s.effects_volume};
+    };
+    // Nobody has set a volume: a new player.
+    CHECK(in_use({}, true) == std::pair{50, 50});
+    CHECK(in_use({}, false) == std::pair{100, 100});
+    const std::string fresh = format_comfort_settings({});
+    CHECK(fresh.find("\n#music_volume = auto\n") != std::string::npos);
+    CHECK(parse_comfort_settings(fresh).settings == default_comfort_settings());
+    // What the player has set counts in both modes, also the whole volume and silence.
+    for (const int volume : {0, 40, 50, 100}) {
+        CAPTURE(volume);
+        ComfortSettings s;
+        s.music_volume = volume;
+        const std::string text = format_comfort_settings(s);
+        CHECK(text.find(std::format("\nmusic_volume = {}\n", volume)) != std::string::npos);
+        const ComfortSettings back = parse_comfort_settings(text).settings;
+        CHECK(in_use(back, true) == std::pair{volume, 50});
+        CHECK(in_use(back, false) == std::pair{volume, 100});
+    }
+    // A file from before, with or without these lines: nothing changes for that player.
+    const std::string before =
+        "## Music.\n## Values: a whole number 0 to 100. Default: 100. Example: music_volume = 40\n"
+        "#music_volume = 100\n\n";
+    for (const std::string& text : {std::string{}, std::string{"widescreen = fill\n"}}) {
+        CHECK(in_use(parse_comfort_settings(text).settings, true) == std::pair{100, 100});
+    }
+    CHECK(in_use(parse_comfort_settings(before).settings, true).first == 100);
+    CHECK(parse_comfort_settings("music_volume = 101\n").warnings.size() == 1);
 }
 
 TEST_CASE("comfort settings: the picture size is automatic, round-trips and is not in Classic (#454)",

@@ -139,14 +139,14 @@ std::string players_file() {
     text = replaced(text, "\n[graphics]\n", "\n# My own file\n; since May\n\n[graphics]\n");
     text = replaced(text, "\nmusic_volume = 35\n",
                     "\n# quieter at night\nmusic_volume = 35\n; was 50\nfuture_thing = 7\n");
-    text = replaced(text, "\n#effects_volume = 100\n", "\n#effects_volume = 100\n; loud enough\n");
+    text = replaced(text, "\n#effects_volume = auto\n", "\n#effects_volume = auto\n; loud enough\n");
     text = replaced(text, "\n#fade_speed = 100\n", "\nfade_speed = 100\n");               // the default, by hand
     text = replaced(text, "\n#run_limit = 20\n", "\n#run_limit = 20\n#run_limit = 7\n");  // switched off
     text += "\n[mods]\n; about it\nshiny = yes\n";
     text = brought_up_to_date(text);
     for (const char* mine :
          {"\n# My own file\n; since May\n", "\n# quieter at night\nmusic_volume = 35\n; was 50\nfuture_thing = 7\n",
-          "\n#effects_volume = 100\n; loud enough\n", "\nfade_speed = 100\n", "\n#run_limit = 20\n#run_limit = 7\n",
+          "\n#effects_volume = auto\n; loud enough\n", "\nfade_speed = 100\n", "\n#run_limit = 20\n#run_limit = 7\n",
           "\n[mods]\n; about it\nshiny = yes\n", "\nvsync = false\n", "\nkey_colonies = X, none\n",
           "\nbuild_list = none | 1 2 | One\n", "\nlast_rules_remake = fix.a.b, fix.c.d\n",
           "\ndata_dir = D:\\Games\\mine\n"}) {
@@ -193,17 +193,17 @@ TEST_CASE("settings file: its head explains how it works, and what it says is so
         CHECK(std::ranges::all_of(line, [](char c) { return c >= ' ' && c <= '~'; }));
     }
     // Its two example lines are lines of this file.
-    CHECK(has(head, "\n##   #music_volume = 100 "));
-    CHECK(has(fresh, "\n#music_volume = 100\n"));
+    CHECK(has(head, "\n##   #music_volume = auto "));
+    CHECK(has(fresh, "\n#music_volume = auto\n"));
     CHECK(has(head, "\n##   music_volume = 40 "));
     CHECK(has(head, "\n##   ; quieter at night\n"));  // a note on a line of its own
     CHECK(has(head, "openmoo2-old.ini"));
     // "Take the # away, write your value"; "delete your line, the game writes the line with the # again".
-    const std::string mine = replaced(fresh, "\n#music_volume = 100\n", "\nmusic_volume = 40\n");
+    const std::string mine = replaced(fresh, "\n#music_volume = auto\n", "\nmusic_volume = 40\n");
     CHECK(parse_config(mine).config.comfort.music_volume == 40);
     CHECK(brought_up_to_date(mine) == mine);
     CHECK(brought_up_to_date(replaced(mine, "\nmusic_volume = 40\n", "\n")) == fresh);
-    CHECK(brought_up_to_date(replaced(fresh, "\n#music_volume = 100\n", "\n")) == fresh);
+    CHECK(brought_up_to_date(replaced(fresh, "\n#music_volume = auto\n", "\n")) == fresh);
     // Every older file gets it instead of its own.
     for (const char* name : kOldFiles) {
         CHECK(brought_up_to_date(old_file(name)).starts_with(head + "\n[graphics]\n"));
@@ -214,8 +214,8 @@ TEST_CASE("settings file: its head explains how it works, and what it says is so
 TEST_CASE("settings file: a note with two signs is not lost", "[core][config]") {
     const std::string fresh = format_config({});
     // Beside an explanation, below a setting, on its own, in a section of the player, and a line switched off twice.
-    std::string text = replaced(fresh, "\n#music_volume = 100\n",
-                                "\n## quiet at night\n##music_volume = 40\n#music_volume = 100\n## was 50\n");
+    std::string text = replaced(fresh, "\n#music_volume = auto\n",
+                                "\n## quiet at night\n##music_volume = 40\n#music_volume = auto\n## was 50\n");
     text = replaced(text, "\n## Sound effects and videos.\n", "\n## on its own\n\n## Sound effects and videos.\n");
     text += "\n[mods]\n## about it\nshiny = yes\n";
     const std::string now = brought_up_to_date(text);
@@ -233,7 +233,7 @@ TEST_CASE("settings file: a note with two signs is not lost", "[core][config]") 
         for (const std::string& with :
              {replaced(fresh, "\n## Sound effects and videos.\n",
                        "\n" + std::string{mine} + "\n## Sound effects and videos.\n"),
-              replaced(fresh, "\n#music_volume = 100\n", "\n" + std::string{mine} + "#music_volume = 100\n")}) {
+              replaced(fresh, "\n#music_volume = auto\n", "\n" + std::string{mine} + "#music_volume = auto\n")}) {
             const std::string kept = brought_up_to_date(with);
             std::string_view rest = mine;
             while (!rest.empty()) {
@@ -503,7 +503,7 @@ TEST_CASE("settings file: a battle window switched off in an older program stays
     quiet.comfort.music_volume = 40;
     const WrittenConfig written = write_config(between, known, quiet);
     CHECK(written.problem.empty());
-    CHECK(written.text == replaced(brought_up_to_date(between), "\n#music_volume = 100\n", "\nmusic_volume = 40\n"));
+    CHECK(written.text == replaced(brought_up_to_date(between), "\n#music_volume = auto\n", "\nmusic_volume = 40\n"));
     // Everything off was the panel of the original.
     const std::string all = older.save(fresh, {{"battle_specials", "false"},
                                                {"battle_crew", "false"},
@@ -527,8 +527,8 @@ TEST_CASE("settings file: a line written by hand counts, not the one an older pr
         INFO(name);
         const std::string between = test::OlderProgram(old_file(name)).save(fresh, {{"music_volume", "40"}});
         for (const char* mine : {"\nmusic_volume = 70\n", "\nmusic_volume = 100\n"}) {
-            const std::string text = replaced(between, "\n#music_volume = 100\n", mine);
-            CHECK(brought_up_to_date(text) == replaced(fresh, "\n#music_volume = 100\n", mine));
+            const std::string text = replaced(between, "\n#music_volume = auto\n", mine);
+            CHECK(brought_up_to_date(text) == replaced(fresh, "\n#music_volume = auto\n", mine));
             CHECK(std::ranges::any_of(refresh_config(text).taken_out, [](const std::string& line) {
                 return has(line, "'music_volume' is taken out");
             }));
@@ -538,7 +538,7 @@ TEST_CASE("settings file: a line written by hand counts, not the one an older pr
 
 TEST_CASE("settings file: a value behind a # does not count, stays, and is told", "[core][config]") {
     const std::string fresh = format_config({});
-    const std::string text = replaced(fresh, "\n#music_volume = 100\n", "\n#music_volume = 40\n");
+    const std::string text = replaced(fresh, "\n#music_volume = auto\n", "\n#music_volume = 40\n");
     const ConfigParse parsed = parse_config(text);
     CHECK(parsed.config == PlayerConfig{});
     REQUIRE(parsed.mistakes.size() == 1);
@@ -548,13 +548,13 @@ TEST_CASE("settings file: a value behind a # does not count, stays, and is told"
     // It stays, and taking the '#' away is enough.
     const std::string now = brought_up_to_date(text);
     CHECK(has(now, "Example: music_volume = 40\n"));
-    CHECK(has(now, "\n#music_volume = 100\n"));
+    CHECK(has(now, "\n#music_volume = auto\n"));
     CHECK(has(now, "\n#music_volume = 40\n"));
     CHECK(parse_config(now).mistakes.size() == 1);
     CHECK(parse_config(replaced(now, "\n#music_volume = 40\n", "\nmusic_volume = 40\n")).config.comfort.music_volume ==
           40);
     // A note with ';' is a note, whatever it says.
-    CHECK(parse_config(replaced(fresh, "\n#music_volume = 100\n", "\n; music_volume = 40\n#music_volume = 100\n"))
+    CHECK(parse_config(replaced(fresh, "\n#music_volume = auto\n", "\n; music_volume = 40\n#music_volume = auto\n"))
               .mistakes.empty());
     // Beside a line that counts it was switched off on purpose, and a sentence is no setting.
     CHECK(parse_config(replaced(text, "\n#music_volume = 40\n", "\nmusic_volume = 60\n#music_volume = 40\n"))
@@ -566,13 +566,13 @@ TEST_CASE("settings file: a value behind a # does not count, stays, and is told"
 
 TEST_CASE("settings file: a wrong value stays until the setting gets a right one", "[core][config]") {
     const std::string fresh = format_config({});
-    const std::string wrong = replaced(fresh, "\n#music_volume = 100\n", "\nmusic_volume = loud\n");
+    const std::string wrong = replaced(fresh, "\n#music_volume = auto\n", "\nmusic_volume = loud\n");
     const std::string now = brought_up_to_date(wrong);
-    CHECK(now == replaced(fresh, "\n#music_volume = 100\n", "\n#music_volume = 100\nmusic_volume = loud\n"));
+    CHECK(now == replaced(fresh, "\n#music_volume = auto\n", "\n#music_volume = auto\nmusic_volume = loud\n"));
     CHECK(parse_config(now).mistakes.size() == 1);
     PlayerConfig quiet;
     quiet.comfort.music_volume = 40;
-    CHECK(update_config(now, {}, quiet, {}) == replaced(fresh, "\n#music_volume = 100\n", "\nmusic_volume = 40\n"));
+    CHECK(update_config(now, {}, quiet, {}) == replaced(fresh, "\n#music_volume = auto\n", "\nmusic_volume = 40\n"));
     // In an older file, where the setting has another value than today's default without a right line.
     CHECK(has(brought_up_to_date("[graphics]\nwidescreen = yes\n"), "\nwidescreen = crisp\nwidescreen = yes\n"));
     // A list that is not understood stays when the lists are changed.
@@ -585,13 +585,13 @@ TEST_CASE("settings file: a wrong value stays until the setting gets a right one
 
 TEST_CASE("settings file: the default chosen in the game goes behind the #, typed by hand it stays", "[core][config]") {
     const std::string fresh = format_config({});
-    const std::string pinned = replaced(fresh, "\n#music_volume = 100\n", "\nmusic_volume = 100\n");
+    const std::string pinned = replaced(fresh, "\n#music_volume = auto\n", "\nmusic_volume = 100\n");
     CHECK(brought_up_to_date(pinned) == pinned);
     // Another setting is changed, or this one there and back.
     PlayerConfig other;
     other.comfort.effects_volume = 50;
     const std::string more = update_config(pinned, {}, other, {});
-    CHECK(more == replaced(pinned, "\n#effects_volume = 100\n", "\neffects_volume = 50\n"));
+    CHECK(more == replaced(pinned, "\n#effects_volume = auto\n", "\neffects_volume = 50\n"));
     PlayerConfig quiet;
     quiet.comfort.music_volume = 40;
     CHECK(update_config(update_config(pinned, {}, quiet, {}), quiet, {}, {}) == fresh);
@@ -599,7 +599,7 @@ TEST_CASE("settings file: the default chosen in the game goes behind the #, type
     const std::vector<std::string> released{"music_volume", "effects_volume"};
     CHECK(write_config(pinned, {}, {}, {}, released).text == fresh);
     CHECK(write_config(more, other, other, {}, released).text ==
-          replaced(fresh, "\n#effects_volume = 100\n", "\neffects_volume = 50\n"));
+          replaced(fresh, "\n#effects_volume = auto\n", "\neffects_volume = 50\n"));
 }
 
 TEST_CASE("settings file: the lines of a newer version survive this one", "[core][config]") {
@@ -610,5 +610,5 @@ TEST_CASE("settings file: the lines of a newer version survive this one", "[core
     const std::string now = brought_up_to_date(newer);
     CHECK_FALSE(has(now, "brand_new"));  // the newer version writes it again
     CHECK(has(now, "\nalso_new = 8\n"));
-    CHECK(now == replaced(format_config({}), "\n#music_volume = 100\n", "\n#music_volume = 100\nalso_new = 8\n"));
+    CHECK(now == replaced(format_config({}), "\n#music_volume = auto\n", "\n#music_volume = auto\nalso_new = 8\n"));
 }

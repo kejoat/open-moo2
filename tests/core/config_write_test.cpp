@@ -189,7 +189,7 @@ TEST_CASE("older files: line ends, a byte order mark and files made by hand", "[
     CHECK(refresh_config(format_config({})).state == State::up_to_date);
     // A copy is kept when something of the old file is gone; the player's own lines are all in the new one.
     CHECK_FALSE(refresh_config("[sound]\n# mine\nmusic_volume = 7\nfuture = 1\n").copy);
-    CHECK(refresh_config("[sound]\nmusic_volume = 100\n").copy);
+    CHECK(refresh_config("[sound]\nvoice_volume = 100\n").copy);
     CHECK_FALSE(refresh_config(replaced(format_config({}), "\n## Music.\n", "\n## Other words.\n")).copy);
     // In doubt it stays as it is.
     const RefreshedConfig odd = refresh_config(std::string("[window]\nvsync = off\n") + '\0' + "\n");
