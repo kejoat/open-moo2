@@ -5378,6 +5378,62 @@
 			]
 		},
 		{
+			"id": "fix.turn.order_of_people",
+			"state": "switch",
+			"group": "events",
+			"title": {
+				"en": "The order of the players does not count",
+				"de": "Die Reihenfolge der Spieler zählt nicht"
+			},
+			"sees": {
+				"en": "Several people at one computer: a random event at a star comes or stays away, or hits another star, depending on who ended the turn last. And who looks at the news first changes all later luck of the game.",
+				"de": "Mehrere Spieler an einem Computer: Ein Zufallsereignis an einem Stern kommt oder bleibt aus oder trifft einen anderen Stern, je nachdem, wer den Spielzug zuletzt beendet hat. Und wer zuerst die Nachrichten sieht, ändert alles spätere Glück des Spiels."
+			},
+			"when": {
+				"en": "In games of several people at one computer, when they have not all met the same empires, and in the turns in which invaders set out.",
+				"de": "In Spielen mehrerer Personen an einem Computer, wenn nicht alle dieselben Reiche kennen, und in den Spielzügen, in denen Invasoren aufbrechen."
+			},
+			"right": {
+				"en": "The same orders give the same game, whoever sat at the computer first or last.",
+				"de": "Dieselben Befehle ergeben dasselbe Spiel, egal wer zuerst oder zuletzt am Computer saß."
+			},
+			"basis": "judgement",
+			"repair": {
+				"en": "Such an event may hit every empire that at least one of the people knows. Looking at the news no longer uses up luck of the game.",
+				"de": "So ein Ereignis kann jedes Reich treffen, das mindestens eine der Personen kennt. Der Blick in die Nachrichten verbraucht kein Glück des Spiels mehr."
+			},
+			"play": "only_then",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "verified",
+				"how": [
+					"routine"
+				],
+				"date": "2026-12-24",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R145"
+			},
+			"issue": 1460,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-24",
+					"event": "found",
+					"issue": 927
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1460,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.turn.economy_step_first",
 			"state": "switch",
 			"group": "events",
