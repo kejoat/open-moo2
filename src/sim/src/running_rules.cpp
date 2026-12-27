@@ -127,7 +127,7 @@ constexpr auto kMarks = std::to_array<Marked>({
     {"fix.research.ai_quirks", M::open},
     {"fix.research.chain_self_loop", M::open},
     {"fix.research.first_turn_points", M::open},
-    {"fix.research.repair_tech_offer", M::game_made},
+    {"fix.research.repair_tech_offer", M::does_not_fit},
     {"fix.specials.claimed_system_keeps_planets", M::open},
     {"fix.turn.economy_step_first", M::open},
     {"fix.ui.battle_report_names", M::open},

@@ -329,15 +329,15 @@ button of the settings screen keeps it and the language. Headless runs write it 
 
 **Running games (#1030, Remake):** a game keeps the options it was begun with, so a new repair does not reach it. That is wrong for
 one kind of switch: one the Remake did not need, because it was right anyway, and that was made only when Classic learned the
-original's way. Those have `remake_always` in the registry, 19 today: `fix.colony.bought_item_locked`, `fix.combat.fled_ship_saved` (below), `fix.design.refit_value`, `fix.events.monster_end_told`,
-`fix.newgame.mutation_choices`, `fix.ui.battle_report_names`, `fix.ui.captured_label`, `fix.ui.fleet_scroll_bar`, `fix.ui.list_put_back`, `fix.ui.lone_repeat`,
+original's way. Those have `remake_always` in the registry, 21 today: `fix.colony.bought_item_locked`, `fix.combat.fled_ship_saved` (below), `fix.design.refit_value`, `fix.diplomacy.exchange_demanded_tech`, `fix.events.monster_end_told`,
+`fix.newgame.mutation_choices`, `fix.ui.battle_report_names`, `fix.ui.captured_label`, `fix.ui.fleet_scroll_bar`, `fix.ui.list_put_back`, `fix.ui.lone_repeat`, `fix.ui.map_stays`,
 `fix.ui.message_to_colony`, `fix.ui.panel_place`, `fix.ui.planets_both_ships`, `fix.ui.queue_moves`, `fix.ui.refused_boarding_list`, `fix.ui.right_button_after_load`, `fix.ui.score_icons`,
 `fix.ui.scrap_message` and `fix.ui.troop_numbers`. The rule for all of them (`saved_options`, `read_saved_options` in
 `sim/remembered_rules.hpp`):
 
-- a Remake save lists the enabled ids, and with a minus before them those of the 19 that are off (`option -fix.ui.lone_repeat`).
+- a Remake save lists the enabled ids, and with a minus before them those of the 21 that are off (`option -fix.ui.lone_repeat`).
   Older programs keep such a line and read nothing from it: a switch that is off and unknown changes nothing, and nobody is told (#936);
-- one of the 19 that a save names in neither form is on. A save of 2026-12-17 to 2026-12-24 has no lines with a minus; there the
+- one of the 21 that a save names in neither form is on. A save of 2026-12-17 to 2026-12-24 has no lines with a minus; there the
   newest id it has tells which switches its program knew (the table of the remembered choice), and one of those that is missing
   was left out on purpose;
 - the options in a recording (#300) and an own choice in the settings file follow the same rule;
@@ -368,7 +368,7 @@ game is offered first; in a running game it shows that game's rules (`RulesUse`,
 Remake only, status 2026-12-26. In Classic and in campaigns a game keeps the rules it was begun with: the file of a campaign names them, and each new map takes them from there.
 
 **The marks** (`sim::RunningMark`, `src/sim/src/running_rules.cpp`): each switch is `open` (it can be switched both ways, 137 today) or locked with one of three reasons:
-`game_made` (it counts only while a game is made, 40), `does_not_fit` (what the game has already would not fit the other rule, 3), `no_effect` (it changes nothing in the Remake, 11).
+`game_made` (it counts only while a game is made, 39), `does_not_fit` (what the game has already would not fit the other rule, 4), `no_effect` (it changes nothing in the Remake, 11).
 A switch without a mark is locked, and `tests/sim/running_rules_test.cpp` fails for it. Before a switch is marked open, somebody has read every place that asks it: what does it store in the game or in the
 program's memory, does anything count from an earlier moment, is something written by one rule and read by the other, what do computer players in the middle of a plan do, what do a save and a recording say?
 In doubt it is locked. The ways of one rule (`RuleChoice`) have the same mark. The hidden test `[.running-rules]` (below) has to pass.
@@ -378,6 +378,7 @@ In doubt it is locked. The ways of one rule (`RuleChoice`) have the same mark. T
 | `fix.galaxy.nebula_mark` | the marks of the stars come from the making of the galaxy, but flights and battles ask the switch every turn |
 | `opt.galaxy.no_orion` | the council and the score ask it all through the game |
 | `fix.invaders.tables_in_save` | its prices count from the start of the game and are lost with the program otherwise |
+| `fix.research.repair_tech_offer` | the start of a game takes the technology away, but every later reveal of a hidden technology asks the switch, too (#1238) |
 
 **When:** on the galaxy map with nothing else open below the settings (`SettingsHost::over_map`, `only_map_open`: the map is the lowest screen of the game; what began the game, the main menu and the page
 of a new game, may still lie under it), no turn that runs, no window that waits (`rules_fixed_now`). Screens take some rules when they open, so
