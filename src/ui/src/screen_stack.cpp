@@ -769,6 +769,10 @@ std::optional<ScreenStack::Held> ScreenStack::button_at(render::Point at) const 
         return std::nullopt;
     }
     const Screen& top = *screens_.back();
+    // An enlarged message inside the screen covers most of it: a click anywhere belongs to the message alone.
+    if (access_look().large_boxes && top.inner_box()) {
+        return Held{&top, held_everywhere()};
+    }
     if (auto found = search(top)) {
         return found;
     }

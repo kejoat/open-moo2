@@ -1816,6 +1816,9 @@ bool TacticalScreen::drag_from(render::Point press) const {
 // Buttons that look pressed while they are held.
 std::vector<HeldButton> TacticalScreen::held_buttons() const {
     std::vector<HeldButton> out;
+    if (box_waiting() && (access_look().large_boxes || access_look().messages_stay)) {
+        return {held_everywhere()};  // the click that closes the box presses no button of the panel, AUTO goes on
+    }
     if (!playable() || box_waiting()) {
         return out;
     }

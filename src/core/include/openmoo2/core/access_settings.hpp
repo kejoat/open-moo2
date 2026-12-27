@@ -18,7 +18,7 @@ struct AccessSettings {
     bool signs = false;          // a shape beside everything that only the empire's colour tells apart
     bool line_colours = false;   // lines and marks in blue and orange instead of green and red
     bool large_boxes = false;    // small boxes and windows at double size where there is room
-    bool messages_stay = false;  // the program's own messages stay until a key or a click
+    bool messages_stay = false;  // messages, also a boarding's result, stay until a key or a click
     bool calm = false;           // no blinking and pulsing highlights
     bool no_fades = false;       // no fades between screens, whatever the fade speed says
     friend bool operator==(const AccessSettings&, const AccessSettings&) = default;
@@ -45,8 +45,9 @@ inline constexpr std::array<AccessFlag, 6> kAccessFlags{{
      "Questions, help boxes, messages and tooltips two or three times as large where the picture has room.",
      "Fragen, Hilfefenster, Meldungen und Kurzhilfen zwei- bis dreimal so groß, wo im Bild Platz dafür ist."},
     {"access_messages_stay", &AccessSettings::messages_stay, "Messages wait for you", "Meldungen bleiben stehen",
-     "A message such as \"Game saved\" stays until you press a key or click.",
-     "Eine Meldung wie \"Spiel gespeichert\" bleibt, bis du eine Taste drückst oder klickst."},
+     "Messages stay until you press a key or click. A battle on AUTO waits for it, too, after a boarding.",
+     "Meldungen bleiben, bis du klickst oder eine Taste drückst. Auch ein Kampf mit AUTO wartet nach dem Entern "
+     "darauf."},
     {"access_calm", &AccessSettings::calm, "Calm pictures", "Ruhige Anzeige",
      "Highlights and warnings no longer blink or pulse; they stay lit.",
      "Markierungen und Warnungen blinken und pulsieren nicht mehr, sie leuchten ruhig."},

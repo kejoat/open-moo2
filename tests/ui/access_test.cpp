@@ -16,11 +16,19 @@
 #include "colour_sight.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 #include "openmoo2/ui/battle_access.hpp"
+#include "openmoo2/ui/battle_dialogs.hpp"
+#include "openmoo2/ui/bombing_report_screen.hpp"
 #include "openmoo2/ui/box_zoom.hpp"
 #include "openmoo2/ui/colony_panel.hpp"
 #include "openmoo2/ui/comfort_layer.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
+#include "openmoo2/ui/game_menu.hpp"
+#include "openmoo2/ui/garrison_box.hpp"
+#include "openmoo2/ui/help_window.hpp"
+#include "openmoo2/ui/key_help_screen.hpp"
+#include "openmoo2/ui/leader_notice_screen.hpp"
 #include "openmoo2/ui/list_map_box.hpp"
+#include "openmoo2/ui/map_boxes.hpp"
 #include "openmoo2/ui/map_marks.hpp"
 #include "openmoo2/ui/map_values.hpp"
 #include "openmoo2/ui/message_box.hpp"
@@ -701,4 +709,76 @@ TEST_CASE("access: a message inside a screen is enlarged over the whole picture"
     dynamic_cast<Framed&>(*stack.top()).open = false;
     stack.draw(surface);
     CHECK(surface.pixels().at({480, 270}) == 3);
+}
+
+// A click counts where and when it is let go, so it has two ends: neither may reach what a box has covered.
+TEST_CASE("access: the click that closes a box clicks nothing below it, larger or not", "[ui][access]") {
+    struct Below final : ui::Screen {
+        int pressed = 0;
+        [[nodiscard]] std::string_view name() const noexcept override { return "colonies-list"; }
+        [[nodiscard]] std::vector<ui::HeldButton> held_buttons() const override { return {ui::held_everywhere()}; }
+        ui::Transition handle(const ui::InputEvent& e) override {
+            pressed += e.type == ui::InputEvent::Type::mouse_down ? 1 : 0;
+            return ui::Transition::stay();
+        }
+        void draw(ui::Surface& s) override { s.fill(3); }
+    };
+    using Make = std::unique_ptr<ui::Screen> (*)();
+    // Every box of a class of its own that any click closes. Without pictures: only the click counts here.
+    const std::vector<std::pair<std::string, Make>> boxes{
+        {"notice",
+         [] { return std::unique_ptr<ui::Screen>{std::make_unique<ui::NoticeBoxScreen>(nullptr, nullptr, "")}; }},
+        {"warning",
+         [] { return std::unique_ptr<ui::Screen>{std::make_unique<ui::WarningBoxScreen>(nullptr, nullptr, "")}; }},
+        {"titled",
+         [] { return std::unique_ptr<ui::Screen>{std::make_unique<ui::TitledBoxScreen>(nullptr, nullptr, "", "")}; }},
+        {"summary",
+         [] { return std::unique_ptr<ui::Screen>{std::make_unique<ui::SummaryBoxScreen>(nullptr, nullptr, "", "")}; }},
+        {"bombing",
+         [] {
+             return std::unique_ptr<ui::Screen>{
+                 std::make_unique<ui::BombingReportScreen>(nullptr, nullptr, "", std::vector<std::string>{})};
+         }},
+        {"garrison",
+         [] {
+             return std::unique_ptr<ui::Screen>{std::make_unique<ui::GarrisonBox>(
+                 nullptr, ui::GroundTexts{}, std::vector<ui::GroundLine>{}, sim::ground::Block{})};
+         }},
+        {"keys",
+         [] {
+             return std::unique_ptr<ui::Screen>{
+                 std::make_unique<ui::KeyHelpScreen>(nullptr, nullptr, ComfortFeatures{}, Language::english)};
+         }},
+        {"combat",
+         [] {
+             return std::unique_ptr<ui::Screen>{
+                 std::make_unique<ui::CombatReportScreen>(nullptr, nullptr, ui::CombatReport{})};
+         }},
+        {"attacked",
+         [] { return std::unique_ptr<ui::Screen>{std::make_unique<ui::AttackNoticeScreen>(nullptr, nullptr, "")}; }},
+        {"leader",
+         [] {
+             return std::unique_ptr<ui::Screen>{
+                 std::make_unique<ui::LeaderNoticeScreen>(nullptr, sim::LeaderRow{}, "", "")};
+         }},
+        {"help", [] { return std::unique_ptr<ui::Screen>{std::make_unique<ui::HelpWindow>(nullptr, ui::HelpLook{})}; }},
+    };
+    for (const bool larger : {false, true}) {
+        const Switches on({.large_boxes = larger, .messages_stay = larger});
+        for (const auto& [name, make] : boxes) {
+            INFO(name << ", larger " << larger);
+            ui::ScreenStack stack;
+            stack.push(std::make_unique<Below>());
+            const auto& below = dynamic_cast<const Below&>(*stack.top());
+            stack.push(make());
+            ui::InputEvent click;
+            click.pos = {320, 240};
+            for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+                click.type = type;
+                stack.handle(click);
+            }
+            CHECK(stack.size() == 1);
+            CHECK(below.pressed == 0);
+        }
+    }
 }
