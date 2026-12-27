@@ -2584,23 +2584,31 @@ std::unique_ptr<ui::Screen> planet_choice(Session& session, std::uint16_t star, 
         (void)hold_question(session, art.error());
         return nullptr;
     }
-    auto on_pick = [&session, boxes = *boxes, star, outpost, troops = title == kEChooseTroops, pick = std::move(pick)](
-                       ui::PlanetChoiceScreen& self, std::uint8_t orbit) -> ui::Transition {
-        // Orbit 0-4 to the planet; what counts as valid depends on what is chosen.
+    // Whether a planet can be chosen; what counts as valid depends on what is chosen.
+    const auto fits = [&session, outpost, troops = title == kEChooseTroops](std::uint16_t planet) {
         const save::SaveFile& game = *session.save;
-        const std::uint16_t planet = orbit < 5 ? game.stars[star].orbit[orbit] : std::uint16_t{0xFFFF};
-        if (planet >= game.planets.size()) {
-            return ui::Transition::stay();
-        }
         const save::Planet& p = game.planets[planet];
         constexpr std::size_t kOutpostByte = 6;
         const bool on_outpost = p.colony < game.colonies.size() && game.colonies[p.colony].raw[kOutpostByte] != 0 &&
                                 (game.colonies[p.colony].owner == session.viewer ||
                                  !rule_option_on(session, "fix.colony.foreign_outpost_safe"));
-        const bool ok = troops    ? p.colony < game.colonies.size() && game.colonies[p.colony].owner == session.viewer
-                        : outpost ? p.colony == 0xFFFFU
-                                  : p.kind == 3 && (p.colony == 0xFFFFU || on_outpost);
-        if (!ok) {
+        return troops    ? p.colony < game.colonies.size() && game.colonies[p.colony].owner == session.viewer
+               : outpost ? p.colony == 0xFFFFU
+                         : p.kind == 3 && (p.colony == 0xFFFFU || on_outpost);
+    };
+    const auto planet_at = [&session, star](std::uint8_t orbit) {
+        const save::SaveFile& game = *session.save;
+        const std::uint16_t planet = orbit < 5 ? game.stars[star].orbit[orbit] : std::uint16_t{0xFFFF};
+        return planet < game.planets.size() ? std::optional{planet} : std::nullopt;
+    };
+    auto on_pick = [&session, boxes = *boxes, star, outpost, troops = title == kEChooseTroops, fits, planet_at,
+                    pick = std::move(pick)](ui::PlanetChoiceScreen& self, std::uint8_t orbit) -> ui::Transition {
+        const auto chosen = planet_at(orbit);
+        if (!chosen) {
+            return ui::Transition::stay();
+        }
+        const std::uint16_t planet = *chosen;
+        if (!fits(planet)) {
             OPENMOO2_LOG_DEBUG("app", "planet_choice: planet {} at star {} is not allowed", planet, star);
             return ui::Transition::push(std::make_unique<ui::NoticeBoxScreen>(
                 boxes.notice, boxes.fonts, boxes.e(troops ? kECannotDrop : kECannotBuild), ui::kNoticeTextBaseMap));
@@ -2623,8 +2631,15 @@ std::unique_ptr<ui::Screen> planet_choice(Session& session, std::uint16_t star, 
         });
         return ui::Transition::push(std::move(question));
     };
-    return std::make_unique<ui::PlanetChoiceScreen>(std::move(*art), ui::kArrivalReportOrigin, std::move(on_pick),
-                                                    std::move(close));
+    auto choice = std::make_unique<ui::PlanetChoiceScreen>(std::move(*art), ui::kArrivalReportOrigin,
+                                                           std::move(on_pick), std::move(close));
+    for (std::uint8_t orbit = 0; orbit < 5; ++orbit) {
+        if (const auto planet = planet_at(orbit); planet && fits(*planet)) {
+            choice->set_likely(orbit);
+            break;
+        }
+    }
+    return choice;
 }
 
 // The words for bases that were paid back because the star is full (fix.colony.base_needs_place).

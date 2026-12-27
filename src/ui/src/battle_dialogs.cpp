@@ -108,6 +108,24 @@ std::vector<HeldButton> TargetDialog::held_buttons() const {
             held_everywhere()};
 }
 
+// Its planets and fleets, also those that only get a refusal, as for the mouse, then CLOSE.
+MarkFields TargetDialog::mark_fields() const {
+    MarkFields out = popup_mark_fields(*art_, kArrivalReportOrigin, {.ships = true});
+    for (std::size_t i = 0; attackable_ && i < out.names.size(); ++i) {
+        const auto name = static_cast<int>(out.names[i]);
+        const bool ship = name >= kPopupShipName;
+        const TargetPick pick{ship ? TargetPick::Kind::fleet : TargetPick::Kind::planet,
+                              ship ? name - static_cast<int>(kPopupShipName) : name};
+        if (attackable_(pick)) {
+            out.first = i;
+            break;
+        }
+    }
+    out.add_button({kArrivalReportOrigin.x + kPopupCloseButton.x, kArrivalReportOrigin.y + kPopupCloseButton.y,
+                    kPopupCloseButton.w, kPopupCloseButton.h});
+    return out;
+}
+
 Transition TargetDialog::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::mouse_move) {
         hover_ = popup_hover_at(*art_, kArrivalReportOrigin, event.pos, hover_);
@@ -428,6 +446,19 @@ std::vector<HeldButton> ColonyPopup::held_buttons() const {
         out.push_back({.field = r, .picture = held, .at = {r.x, r.y}});
     }
     out.push_back(held_everywhere());
+    return out;
+}
+
+MarkFields ColonyPopup::mark_fields() const {
+    MarkFields out;
+    const sim::ColonyPopupButtons list = buttons();
+    for (int k = 0; k < list.count; ++k) {
+        const ColonyPopupButton b = list.list.at(static_cast<std::size_t>(k));
+        render::Rect place = button_rect(*art_, b, k);
+        place.h = std::min(place.h, kColonyPopupButtonPitch);  // the pictures overlap by a row
+        out.add(place, static_cast<std::int64_t>(b));
+    }
+    begin_mark_at(out, static_cast<std::int64_t>(ColonyPopupButton::cancel));
     return out;
 }
 

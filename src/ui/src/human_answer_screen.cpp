@@ -86,6 +86,29 @@ void HumanAnswerScreen::select(render::Point at) {
     }
 }
 
+MarkFields HumanAnswerScreen::mark_fields() const {
+    MarkFields out;
+    out.light = MarkLight::green;
+    constexpr std::int64_t kFirstName = 10;  // the page lines and the cancel have the numbers below it
+    const std::int32_t width =
+        audience_mark_width(*art_, picker_ ? state_.pick.entries : art_->counter_menu.entries, kEntry.w);
+    for (std::int32_t i = 0; i < entries(); ++i) {
+        const render::Rect line{kEntry.x, kEntryTop + kEntryPitch * i, width, kEntry.h};
+        const std::int64_t value = picker_ ? page_values_[static_cast<std::size_t>(i)] : i;
+        out.add(line, value + kFirstName);
+        out.lit_rows.push_back(line);
+        if (value == -2) {
+            out.page_up = line;
+        } else if (value == -3) {
+            out.page_down = line;
+        }
+    }
+    if (!out.places.empty()) {
+        out.first = picker_ ? out.places.size() - 1 : std::min<std::size_t>(1, out.places.size() - 1);
+    }
+    return out;
+}
+
 // Arrows, Enter and clicks choose; the picker pages its list.
 Transition HumanAnswerScreen::handle(const InputEvent& e) {
     const std::int32_t count = entries();

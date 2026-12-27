@@ -107,7 +107,6 @@ std::optional<std::string> add_audience_request(Assets& assets, const sim::Audie
 }
 
 // The greeting makes room for the request and its answers.
-// The greeting makes room for the request and its answers.
 void AudienceScreen::open_request() {
     OPENMOO2_LOG_DEBUG("ui", "audience: request message {} of empire {} is put to the player", view_.request.message,
                        view_.empire);
@@ -133,6 +132,7 @@ void AudienceScreen::open_request() {
     state_.level = AudienceLevel::request;
     state_.pick = art_->request_menu;
     state_.selected = 1;  // the original starts on the refusal
+    forget_mark();
     select_under_pointer();
 }
 
@@ -201,7 +201,7 @@ Transition AudienceScreen::request_event(const InputEvent& event) {
         const std::int32_t value = page_values_[i];
         if (value == -1 || value == -2) {  // the page before or the next one
             pick_page_ += value == -2 ? 1 : static_cast<std::size_t>(-1);
-            fill_pick_page();
+            fill_pick_page(true);
             return Transition::stay();
         }
         return answer_request(value >= 0, static_cast<std::uint16_t>(std::max(value, 0)));

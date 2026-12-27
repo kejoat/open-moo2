@@ -4,8 +4,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <format>
 #include <limits>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <utility>
@@ -1588,6 +1590,113 @@ PopupHover popup_hover_at(const StarSystemPopupArt& art, render::Point origin, r
     return hover;
 }
 
+namespace {
+
+// A place of `size` pixels round a point: a click on its middle meets that point.
+render::Rect place_round(render::Point at, std::int32_t size) {
+    return {at.x - size / 2, at.y - size / 2, size, size};
+}
+
+// Where a belt answers: a point of its orbit that no planet or icon covers, well away from them if there is one.
+std::optional<render::Point> belt_point(const StarSystemPopupArt& art, std::size_t belt) {
+    constexpr std::int32_t kStep = 15;  // degrees
+    constexpr std::int32_t kApart = 24;
+    std::vector<render::Point> others;
+    for (const PopupPlanet& p : art.planets) {
+        if (p.kind != 1) {
+            others.push_back({p.corner.x + p.dim / 2, p.corner.y + p.dim / 2});
+        }
+    }
+    const auto [rx, ry] = kOrbitRadii.at(std::min<std::size_t>(art.planets[belt].orbit, kOrbitRadii.size() - 1));
+    std::optional<render::Point> any;
+    for (std::int32_t angle = 0; angle < 360; angle += kStep) {
+        const render::Point at{kPopupOrbitCentre.x + round_tenths(scaled_sine(angle + 90, rx)),
+                               kPopupOrbitCentre.y - round_tenths(scaled_sine(angle, ry))};
+        if (popup_hover_at(art, {}, at, {}).planet != belt || at.y <= kPopupTitle.h) {
+            continue;
+        }
+        any = any ? any : std::optional{at};
+        if (std::ranges::all_of(others, [at](const render::Point& o) {
+                return std::max(std::abs(o.x - at.x), std::abs(o.y - at.y)) >= kApart;
+            })) {
+            return at;
+        }
+    }
+    return any;
+}
+
+}  // namespace
+
+MarkFields popup_mark_fields(const StarSystemPopupArt& art, render::Point origin, const PopupMarks& what) {
+    constexpr std::int32_t kBeltPlace = 21;  // some rocks of a belt, as large as a planet
+    constexpr std::int32_t kSmallPlace = 9;  // what is left of a place that another one covers
+    MarkFields out;
+    // The part of a field in which the pointer names `is`: all of it, or a small place round the free point nearest to
+    // its middle. Nothing where the mouse finds nothing.
+    const auto add = [&](const render::Rect& field, std::int64_t name, const auto& is) {
+        const render::Rect seen =
+            render::intersect({field.x + origin.x, field.y + origin.y, field.w, field.h}, what.seen);
+        if (seen.empty()) {
+            return;
+        }
+        const render::Point middle{seen.x + seen.w / 2, seen.y + seen.h / 2};
+        if (is(popup_hover_at(art, origin, middle, {}))) {
+            out.add(seen, name);
+            return;
+        }
+        std::optional<render::Point> best;
+        const auto far = [middle](render::Point p) { return std::abs(p.x - middle.x) + std::abs(p.y - middle.y); };
+        for (std::int32_t y = seen.y; y < seen.y + seen.h; ++y) {
+            for (std::int32_t x = seen.x; x < seen.x + seen.w; ++x) {
+                const render::Point at{x, y};
+                if ((!best || far(at) < far(*best)) && is(popup_hover_at(art, origin, at, {}))) {
+                    best = at;
+                }
+            }
+        }
+        if (best) {
+            out.add(place_round(*best, kSmallPlace), name);
+        }
+    };
+    std::vector<std::size_t> order(art.planets.size());
+    std::iota(order.begin(), order.end(), std::size_t{0});
+    std::ranges::sort(order, {}, [&art](std::size_t k) { return art.planets[k].orbit; });
+    for (const std::size_t k : order) {
+        const PopupPlanet& planet = art.planets[k];
+        const auto is = [k](const PopupHover& on) { return on.planet == k; };
+        if (planet.kind != 1) {
+            const std::size_t before = out.places.size();
+            add(popup_planet_field(art, planet), planet.orbit, is);
+            if (out.places.size() > before && !planet.frames.empty() && planet.frames.front()) {
+                const render::Point at{origin.x + planet.corner.x, origin.y + planet.corner.y};
+                const render::Size size = planet.frames.front()->size;
+                out.parts.push_back({.place = before,
+                                     .area = render::intersect({at.x, at.y, size.w, size.h}, what.seen),
+                                     .keeps = planet.frames.front(),
+                                     .keeps_at = at,
+                                     .only = true});  // the planet lights up, not the sky round it
+            }
+        } else if (const auto at = belt_point(art, k)) {
+            add(place_round(*at, kBeltPlace), planet.orbit, is);
+        }
+    }
+    for (std::size_t k = 0; what.ships && k < art.ships.size(); ++k) {
+        add(art.ships[k].field, kPopupShipName + art.ships[k].owner,
+            [k](const PopupHover& on) { return on.ship == k; });
+    }
+    for (std::size_t k = 0; what.gates && k < art.gates.size(); ++k) {
+        add(art.gates[k].field, kPopupGateName + static_cast<std::int64_t>(k),
+            [k](const PopupHover& on) { return on.gate == k; });
+    }
+    return out;
+}
+
+void begin_mark_at(MarkFields& fields, std::optional<std::int64_t> name) noexcept {
+    if (const auto at = name ? fields.named(*name) : std::nullopt) {
+        fields.first = *at;
+    }
+}
+
 bool popup_planet_has_field(const StarSystemPopupArt& art, const PopupHover& on) noexcept {
     constexpr std::uint8_t kBelt = 1;
     return on.planet && *on.planet < art.planets.size() && art.planets[*on.planet].kind != kBelt;
@@ -1647,6 +1756,22 @@ std::vector<HeldButton> StarSystemPopup::held_buttons() const {
                        .still = true});
     }
     out.push_back({.field = shown()});
+    return out;
+}
+
+MarkFields StarSystemPopup::mark_fields() const {
+    MarkFields out = popup_mark_fields(*art_, origin_, {.seen = shown(), .ships = true, .gates = true});
+    // An own colony is what he most likely wants to open.
+    const auto own = std::ranges::find(art_->planets, true, &PopupPlanet::own);
+    begin_mark_at(out, own != art_->planets.end() ? std::optional<std::int64_t>{own->orbit} : std::nullopt);
+    const render::Rect close{origin_.x + kPopupCloseButton.x, origin_.y + kPopupCloseButton.y, kPopupCloseButton.w,
+                             kPopupCloseButton.h};
+    if (render::intersect(close, shown()) == close) {
+        out.add_button(close);
+    }
+    if (footer_.open) {
+        out.add_button(footer_.rect);
+    }
     return out;
 }
 
@@ -1798,6 +1923,17 @@ void StarSystemPopup::draw(Surface& surface) {
 PlanetChoiceScreen::PlanetChoiceScreen(std::shared_ptr<const StarSystemPopupArt> art, render::Point origin, Pick pick,
                                        Close close)
     : art_(std::move(art)), origin_(origin), pick_(std::move(pick)), close_(std::move(close)) {}
+
+MarkFields PlanetChoiceScreen::mark_fields() const {
+    if (next_.kind != Transition::Kind::stay) {
+        return {};  // a planet is settled already
+    }
+    MarkFields out = popup_mark_fields(*art_, origin_, {});
+    begin_mark_at(out, likely_);
+    out.add_button(
+        {origin_.x + kPopupCloseButton.x, origin_.y + kPopupCloseButton.y, kPopupCloseButton.w, kPopupCloseButton.h});
+    return out;
+}
 
 // Escape or CLOSE gives up; a click on a planet picks its orbit.
 Transition PlanetChoiceScreen::handle(const InputEvent& event) {

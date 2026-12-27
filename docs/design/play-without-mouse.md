@@ -41,6 +41,9 @@ A window has **places**: what a click may choose or press now. A **mark** stands
   - Letters, Escape, the arrows and the mouse never rest. Classic has none of this.
 - **A window that goes on with a click anywhere** (`MarkFields::anywhere`, so far the landing on a new colony) has no mark; Enter, Space and
   Escape are that click.
+- **An answer that binds** (war, a trade, a request, a hired leader, the money of a monster) has the mark on the refusal first: Enter
+  alone never agrees, somebody has to go to the YES. The question before an attack that breaks a treaty and the one about too few freighters do the
+  same (`ConfirmBoxScreen::set_weighs`); in every other question Enter is YES and Escape NO, as before.
 - **What comes first:** the player's own keys, an open text field, then the mark. A window with places does not get the keys of
   the first four lines; its letters stay its own.
 - **A press is a click.** The program sends the window a movement, a press and a release at the middle of the place, with the
@@ -53,12 +56,13 @@ the colour of the window's lettering (`MarkFields::light`: green, orange, or pal
 
 - **In a list the whole line is lit,** from the left to the right edge of its list, up to the scroll bar when there is one, never over a rail
   or the next line. Is the place only a part of the line (the building of a colony, BUY, one of two keys), that part is lit once more, half as strong.
+- **In a talk** the light is as wide as the longest line of the menu, so that it covers little of the ambassador (`audience_mark_width`).
 - **Seen on every ground:** dark ground gets brighter by 8 of 63 or more, black too, pictures (a face, a planet) by three quarters of their
   own brightness, a place as small as a star twice as much. When the palette has
   no such colour near by, a brighter one further off is taken. So it is found by its brightness, without telling colours apart. Letters
   that are bright already may stay as they are, so that they keep their hue; the ground round them changes.
 - **A colour that is chosen by its look stays:** round a banner its recess lights up, the banner keeps its colours (`MarkFields::parts`). Of an
-  option of a new game the picture and the plate light up, not the ground between them. A strong colour that cannot get
+  option of a new game the picture and the plate light up, not the ground between them; of a planet only the planet (`LitPart::only`). A strong colour that cannot get
   brighter (full red, full blue) gets paler.
 - **Windows that take the arrows themselves** (settings, rules, galaxy settings, build lists, encyclopedia, search, notes, list of keys, tiles
   of the battle panel, campaigns, mods) have no places, but their line is lit in the same way while the player goes by keys.
@@ -81,6 +85,10 @@ the colour of the window's lettering (`MarkFields::light`: green, orange, or pal
 - **The galaxy map:** stars and fleets in sight are the places. The way to the nearest one in a direction is tested with scattered points:
   every star can be reached. The map moves along when the mark comes near the edge. The arrows move the map today
   ([`widescreen.md`](widescreen.md)); which of the two they do is a question for the owner, with pictures, at step 11.
+- **The box of a star,** also as the choice of a planet or of a battle's target: its planets by orbit, then fleets, gates, CLOSE. Every
+  planet is a place, also one a click does nothing with, because the mark names it as the pointer does. A place is only where the mouse finds
+  exactly that thing (`popup_mark_fields`): for a belt some of its rocks, for a covered planet what is still free of it. It begins on an own
+  colony, on a planet that can be chosen, on a target that can be attacked.
 - **A battle:** ships are places, and so are the cells a ship can reach. The order of a turn (ship, target, shot) comes first: step 13.
 
 ## In the code
@@ -108,6 +116,10 @@ the colour of the window's lettering (`MarkFields::light`: green, orange, or pal
   the stack that takes an Enter calls `rest_keys()`; a guide that presses itself calls `next_key_counts()` first.
 - A chain of screens (`ScreenChain`) and a screen that shows another one inside do not pass places on; none of the windows below is in one.
 
+What step 10 leaves to later steps: the ways to the boxes of the map. The search (J) opens the box of a star; the boxes of tax, freighters and
+command points are opened with the mouse until the numbers of the map are places (step 11), and the fleet panel behind a fleet's
+icon is step 11, too. In the freighter box Page Up and Page Down click the bar ten further up or down.
+
 What the windows of step 9 leave to later steps: colonists in the colonies list are picked up in step 12, the small maps are chosen from only
 where a click does something (fleets: stars once ships are marked; leaders: own colonies where no list of them stands beside). On the
 races screen a press on a spy takes it with all to its right, as a click does; the next press puts them down in the marked row.
@@ -126,7 +138,7 @@ go on beside the light. A new window with a list gets its line there.
 | 1 to 4 | the common way; research (advisor and box, the lists of its columns); next person at the computer; box of the tutorial | built (#1412) |
 | 5 to 8 | new game (galaxy, race, banner, several people), own race and race picks again, GAME menu with load and save, the lists of keys | built (#1420) |
 | 9 | lists: scrolling with the mark, the mark that follows its entry, the key that explains. With them colonies, planets, fleets, leaders, races, turn summary, message log | built (#1441) |
-| 10 | talks: audience, requests, demand of a monster; choice of a battle's target; the boxes of the map (star, planet choice, tax, freighters, command) | |
+| 10 | talks: audience, requests, demand of a monster; choice of a battle's target; the boxes of the map (star, planet choice, tax, freighters, command); with them the beaten colony and the offer of a leader | built (#1786, #1783) |
 | 11 | the map: stars and fleets as places, the fleet panel (single ships, destination, the orders of its buttons) | question to the owner first: arrows |
 | 12 | a colony and what is built: colonists, the build screen, build lists, the box to send colonists | |
 | 13 | ship design, refit; information, encyclopedia and technology tree; then the battle map | the battle needs a design of its own |

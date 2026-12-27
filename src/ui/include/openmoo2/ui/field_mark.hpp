@@ -33,6 +33,7 @@ struct LitPart {
     // lights up instead, twice as strong.
     std::shared_ptr<const render::Sprite> keeps{};
     render::Point keeps_at{};
+    bool only = false;  // the other way round: the picture alone lights up (a planet before the sky)
 };
 
 // Where the mark can stand on a screen now, in the coordinates of Screen::handle(). A press clicks the middle of the
