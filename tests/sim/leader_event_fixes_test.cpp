@@ -108,6 +108,7 @@ TEST_CASE("leader and event fixes: every switch reaches a rule", "[sim][rules][f
         {"fix.events.monster_news",
          [](const TurnRules& r) { return r.events.fix_monster_news && r.combat.fix_monster_news; }},
         {"fix.events.no_research_field", [](const TurnRules& r) { return r.events.fix_no_research_field; }},
+        {"fix.turn.order_of_people", [](const TurnRules& r) { return r.events.fix_order_of_people; }},
         {"fix.events.monster_leaves_once", [](const TurnRules& r) { return r.movement.fix_monster_leaves_once; }},
         {"fix.events.waste_for_all", [](const TurnRules& r) { return r.combat.fix_waste_for_all; }}};
     const auto none = with({});
@@ -669,6 +670,38 @@ TEST_CASE("event fixes: no event about research for an empire without a field (#
     }
     CHECK(hit(*on, true) == hit(*off, true));  // nobody with a field notices the switch
     CHECK(hit(*on, true)[3] > 0);
+}
+
+TEST_CASE("event fixes: with several people a star's event does not ask whose map it is (#1460)", "[sim][fixes]") {
+    constexpr int kControl = 0x28, kContact = 0x584, kMark = 0x14, kUnseen = 0xFF;
+    // How often every kind comes in 4000 turns with people in empires 0 and 1. Empire 0 has not met empire 2. The map
+    // is that of `who`: he sees the stars of those he knows.
+    const auto kinds = [](const TurnRules& r, int who, bool several, bool met) {
+        std::map<int, int> out;
+        for (std::uint32_t seed = 1; seed <= 4000; ++seed) {
+            auto w = galaxy(seed * 104729U, 300);
+            w->several_people = several;
+            w->players.w8(0, kControl, 100);
+            w->players.w8(1, kControl, 100);
+            w->players.w8(0, kContact + 2, 0);
+            w->players.w8(1, kContact + 2, met ? 1 : 0);
+            w->stars.w8(2, kMark, w->players.u8(who, kContact + 2) != 0 ? 2 : kUnseen);
+            Events(*w, r.events).determine_event();
+            for (int kind = 0; kind < kEventSlotCount; ++kind) {
+                if (w->events.u8(kind, 1) == ev_new) {
+                    ++out[kind];
+                }
+            }
+        }
+        return out;
+    };
+    const auto off = with({});
+    const auto on = with({"fix.turn.order_of_people"});
+    CHECK(kinds(*off, 0, true, true) != kinds(*off, 1, true, true));  // the original
+    CHECK(kinds(*on, 0, true, true) == kinds(*on, 1, true, true));
+    CHECK(kinds(*on, 0, true, true) == kinds(*off, 1, true, true));    // it is enough that one of them knows the empire
+    CHECK(kinds(*on, 0, true, false) == kinds(*off, 0, true, false));  // nobody knows it: no event, as in the original
+    CHECK(kinds(*on, 0, false, true) == kinds(*off, 0, false, true));  // one person: nothing changes
 }
 
 TEST_CASE("event fixes: an insult never makes friends, a marriage no enemies, and each counts once (#819)",
