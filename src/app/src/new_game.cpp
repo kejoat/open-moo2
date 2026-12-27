@@ -722,8 +722,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> start_new_game(const Options&
     session.campaign = std::move(campaign);
     session.origin = std::string{save::kOriginNewGame};
     session.origin_sha256.clear();
-    // The chosen rule options go into the sidecar ("modified rules"); none = no sidecar content beyond the defaults.
-    if (!session.new_game_rule_options.empty()) {
+    // The chosen rule options go into the sidecar ("modified rules"). The Remake has one without any, too: its rules
+    // can be changed while the game runs (#1508).
+    if (session.game_mode == save::SidecarMode::modern || !session.new_game_rule_options.empty()) {
         save::Sidecar sc;
         sc.mode = session.game_mode;
         sc.options = session.new_game_rule_options;
