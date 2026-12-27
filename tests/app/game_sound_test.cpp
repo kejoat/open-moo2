@@ -5,8 +5,11 @@
 #include "../../src/app/src/game_sound.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
+#include <span>
 #include <vector>
 
 #include "../formats/lbx_builder.hpp"
@@ -41,7 +44,94 @@ content::DataFiles data() {
     return content::DataFiles(dir);
 }
 
+// A device that can be taken away; it plays nothing.
+struct FakeDevice final : audio::AudioSink {
+    explicit FakeDevice(const bool& there) : there_(there) {}
+    [[nodiscard]] bool open(const audio::PcmFormat&) override {
+        opened_ = there_;
+        return opened_;
+    }
+    void queue(std::span<const std::uint8_t> s) override { queued_ += s.size(); }
+    [[nodiscard]] std::size_t queued_bytes() const override { return queued_; }
+    [[nodiscard]] bool is_clock() const noexcept override { return opened_; }
+    void close() override {
+        opened_ = false;
+        queued_ = 0;
+    }
+    bool set_gain(int /*percent*/) noexcept override { return true; }
+
+private:
+    const bool& there_;
+    bool opened_ = false;
+    std::size_t queued_ = 0;
+};
+
 }  // namespace
+
+TEST_CASE("game sound: a fade lasts as long at every rate of the pictures (#1674)", "[app][audio]") {
+    using namespace std::chrono_literals;
+    content::DataFiles files = data();
+    REQUIRE(files.error().empty());
+    const bool there = true;
+    for (const std::chrono::microseconds picture : {4167us, 6944us, 16667us, 33333us}) {  // 240, 144, 60, 30 a second
+        CAPTURE(picture.count());
+        app::GameSound out(&files, {.stream = [&there] { return std::make_unique<FakeDevice>(there); }}, 100, 100);
+        REQUIRE(out.start_music(1, true));
+        std::chrono::microseconds time{0};
+        const auto wait_for = [&](int level) {
+            const auto from = time;
+            while (out.music_level() != level && time - from < 5s) {
+                out.pass(picture);
+                time += picture;
+            }
+            return time - from;
+        };
+        const auto near = [&](std::chrono::microseconds took, int steps) {
+            const std::chrono::microseconds wanted = steps * 54'925us;
+            return took >= wanted && took < wanted + 2 * picture;
+        };
+        CHECK(near(wait_for(100), 4));
+        for (int n = 0; n < 50; ++n) {
+            out.pass(picture);
+        }
+        REQUIRE(out.start_music(8, true));
+        CHECK(near(wait_for(10), 3));
+        CHECK(near(wait_for(100), 5));  // one step to silence, four up
+    }
+    // A picture that lasts two seconds (a window held at its title bar) ends the way at once.
+    app::GameSound out(&files, {.stream = [&there] { return std::make_unique<FakeDevice>(there); }}, 100, 100);
+    REQUIRE(out.start_music(1, true));
+    out.pass(2s);
+    CHECK(out.music_level() == 100);
+}
+
+TEST_CASE("game sound: the music is back when a device comes that was gone during a change (#1674)", "[app][audio]") {
+    content::DataFiles files = data();
+    REQUIRE(files.error().empty());
+    bool there = true;
+    app::GameSound out(&files, {.stream = [&there] { return std::make_unique<FakeDevice>(there); }}, 100, 100);
+    audio::GameAudio music(out, [](unsigned) { return 0U; });
+    const auto pass = [&out] {
+        for (int n = 0; n < 60; ++n) {
+            out.pass(std::chrono::microseconds{16'667});
+        }
+    };
+    music.request_music(audio::MusicCue::background);
+    pass();
+    CHECK(out.music_level() == 100);
+    there = false;  // the running stream does not notice
+    music.request_music(audio::MusicCue::ship_design);
+    pass();
+    CHECK_FALSE(out.music_playing());
+    there = true;
+    music.device_came();
+    CHECK(out.music_playing());
+    CHECK(music.current_track() == 8);
+    pass();
+    CHECK(out.music_level() == 100);
+    music.device_came();  // another one: it goes on
+    CHECK(out.music_level() == 100);
+}
 
 TEST_CASE("game sound: background music follows when the jingle of the science room is over", "[app][audio]") {
     const test::SilentDevice device;
