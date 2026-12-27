@@ -443,6 +443,8 @@ public:
     virtual void draw(Surface& surface) = 0;
     // What hangs at the pointer lies over a held button's picture too: drawn once more after it.
     virtual void draw_over_held(Surface& /*surface*/) {}
+    // In the place of draw() while nobody sees the window (#1852): for a screen whose tick() waits for its picture.
+    virtual void pass_unseen() {}
 
     // ---- Widescreen (docs/design/widescreen.md) ----
     // A wide screen uses the canvas up to its largest_canvas(): it draws into a surface of canvas_width() columns and

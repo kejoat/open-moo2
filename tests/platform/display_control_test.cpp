@@ -226,3 +226,38 @@ TEST_CASE("display control: a system that names the monitor but not the place", 
     run.control->toggle();
     CHECK(run.device.now.window == Rect{1920, 0, 2560, 1440});
 }
+
+TEST_CASE("display control: a window that no longer fits a smaller monitor is made to fit (#1851)",
+          "[platform][display]") {
+    auto monitors = test::two_monitors();
+    Run run;
+    run.drag({100, 100, 1600, 900});
+    monitors[0] = test::made_up(1, "Left", {0, 0, 1280, 720});
+    run.monitors(monitors);
+    const Rect inside = monitors[0].usable;
+    const auto whole = [&](Rect w) {
+        return w.x >= inside.x && w.y >= inside.y + monitors[0].title_bar && w.x + w.w <= inside.x + inside.w &&
+               w.y + w.h <= inside.y + inside.h;
+    };
+    CHECK(whole(run.device.now.window));
+
+    SECTION("a window that still fits keeps its size") {
+        run.drag({50, 50, 700, 500});
+        monitors[0] = test::made_up(1, "Left", {0, 0, 1024, 768});
+        run.monitors(monitors);
+        CHECK(run.control->window_size() == Size{700, 500});
+    }
+}
+
+TEST_CASE("display control: after full screen on a monitor that became smaller the window fits (#1851)",
+          "[platform][display]") {
+    auto monitors = test::two_monitors();
+    Run run;
+    run.drag({100, 100, 1600, 900});
+    run.control->toggle();
+    monitors[0] = test::made_up(1, "Left", {0, 0, 1280, 720});
+    run.monitors(monitors);
+    run.control->toggle();
+    CHECK(run.device.now.window.w <= 1280);
+    CHECK(run.device.now.window.h <= 720 - monitors[0].title_bar);
+}
