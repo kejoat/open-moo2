@@ -216,7 +216,7 @@ TEST_CASE("audience view: the menu flags follow the treaties, the greeting kind 
     const auto audience = [&] {
         const auto file = save::parse_save(b, "crafted");
         REQUIRE(file);
-        auto v = save::to_audience_view(*file, 0, 2, rules.diplomacy, rules.research, "crafted");
+        auto v = save::to_audience_view(*file, 0, 2, rules.diplomacy, rules.research, "crafted", sim::ViewOptions{});
         if (!v) {
             FAIL(v.error().message);
         }
@@ -248,7 +248,8 @@ TEST_CASE("audience view: the menu flags follow the treaties, the greeting kind 
         }
         const auto file = save::parse_save(other, "crafted");
         REQUIRE(file);
-        const auto drawn = save::to_audience_view(*file, 0, 2, rules.diplomacy, rules.research, "crafted");
+        const auto drawn =
+            save::to_audience_view(*file, 0, 2, rules.diplomacy, rules.research, "crafted", sim::ViewOptions{});
         REQUIRE(drawn);
         sim::Rng first(seed);
         CHECK(drawn->hostile_theme == 13 + first.rnd(3));
@@ -384,7 +385,8 @@ TEST_CASE("audience view: after a ruling of the council nobody talks to the view
         b[save::kCouncilSessionOffset + 1] = 0;
         const auto file = save::parse_save(b, "crafted");
         REQUIRE(file);
-        const auto v = save::to_audience_view(*file, 0, 2, rules.diplomacy, rules.research, "crafted");
+        const auto v =
+            save::to_audience_view(*file, 0, 2, rules.diplomacy, rules.research, "crafted", sim::ViewOptions{});
         REQUIRE(v);
         CHECK(v->talks == (word < 2));
         CHECK(v->refusal_message == 0x7F);
