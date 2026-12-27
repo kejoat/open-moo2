@@ -43,7 +43,9 @@ there do they take the places of the old ones, the manifest last. A stop, a full
 old import as it was (the next run goes on with the files that wait there; the message of a full disk names what all files
 still to come need); files of another copy that an older version left there go after the exchange (#1302); a fault during the exchange puts the old
 files back; and if the program is killed in the middle of the exchange, the next start of the game or the next import
-ends it. For that time the folder needs room for the changed files twice.
+ends it. For that time the folder needs room for the changed files twice. Replaced files that could not be removed from
+`import-old` go with the next start or import when their successor is in place and right (#1530). While another program
+holds the manifest nothing is imported and nothing moves; the error says `manifest-held` (#1529).
 
 ## Finding the game (`detect`, `run` without `--source`)
 

@@ -364,6 +364,9 @@ Target check_target(const fs::path& dir) {
             (void)read_manifest(dir);
             return Target::ours;
         } catch (const ImportError& e) {
+            if (e.key() == "manifest-held") {
+                throw;  // there and whole, only not to be read now (#1529)
+            }
             OPENMOO2_LOG_WARN("content", "the manifest is damaged, the files decide: {}", e.what());
         }
     }
@@ -638,6 +641,9 @@ std::size_t exchange_data(const fs::path& dir) {
         before = listed_files(read_manifest(dir));
         before_known = true;
     } catch (const ImportError& e) {
+        if (e.key() == "manifest-held") {
+            throw;  // nothing has moved in this call, and without the list nothing could go back (#1529)
+        }
         OPENMOO2_LOG_DEBUG("content", "exchange without an earlier manifest: {}", log::untrusted(e.what()));
     }
     std::error_code ec;
@@ -679,11 +685,35 @@ std::size_t exchange_data(const fs::path& dir) {
         throw;
     }
     fs::remove_all(old, ec);
+    if (ec) {  // drop_replaced takes it away later
+        OPENMOO2_LOG_WARN("content", "cannot remove '{}': {}", log::path_str(old), ec.message());
+    }
     fs::remove_all(stage, ec);
     if (ec) {
         OPENMOO2_LOG_WARN("content", "cannot remove '{}': {}", log::path_str(stage), ec.message());
     }
     return gone;
+}
+
+// Files that an ended exchange could not remove (#1530): a later one that fails would take them for its own and put
+// them back. Only those go whose successor is in its place and right; anything else may be the last copy.
+void drop_replaced(const fs::path& dir) {
+    const fs::path old = dir / std::string(kReplacedFolder);
+    std::error_code ec;
+    if (!fs::is_directory(old, ec)) {
+        return;
+    }
+    try {
+        for (const ManifestFile& f : read_manifest(dir).files) {
+            if (f.name.find_first_of("/\\:") == std::string::npos && fs::is_regular_file(old / f.name, ec) &&
+                file_is(dir / f.name, f.size, f.sha256)) {
+                fs::remove(old / f.name, ec);
+            }
+        }
+    } catch (const std::exception& e) {
+        OPENMOO2_LOG_WARN("content", "the replaced files stay: {}", log::untrusted(e.what()));
+    }
+    fs::remove(old, ec);  // only when it is empty
 }
 
 }  // namespace
@@ -692,6 +722,7 @@ bool finish_staged_import(const fs::path& data_dir) {
     std::error_code ec;
     const fs::path stage = data_dir / std::string(kStagedFolder);
     if (!fs::is_regular_file(stage / std::string(kManifestName), ec)) {
+        drop_replaced(data_dir);
         return false;
     }
     try {
@@ -707,8 +738,27 @@ bool finish_staged_import(const fs::path& data_dir) {
         return false;
     }
     OPENMOO2_LOG_INFO("content", "an exchange of the data in {} was broken off: finishing it", log::path_str(data_dir));
-    (void)exchange_data(data_dir);
+    try {
+        (void)exchange_data(data_dir);
+    } catch (const ImportError& e) {
+        if (e.key() != "manifest-held") {
+            throw;
+        }
+        OPENMOO2_LOG_WARN("content", "the exchange of the data waits: {}", log::untrusted(e.what()));  // as above
+        return false;
+    }
     return true;
+}
+
+// Before an import: an exchange that still waits for a held list must end first, else the new files mix with its
+// (#1529).
+static void finish_or_stop(const fs::path& data_dir) {
+    std::error_code ec;
+    const fs::path waiting = data_dir / std::string(kStagedFolder) / std::string(kManifestName);
+    if (!finish_staged_import(data_dir) && fs::is_regular_file(waiting, ec)) {
+        throw ImportError("io-error", std::format("'{}': the exchange of an earlier import waits", to_utf8(waiting)),
+                          "manifest-held", {to_utf8(waiting)});
+    }
 }
 
 ImportResult import_data(const ImportOptions& options, const EditionTable& table) {
@@ -771,7 +821,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
         }
         if (!game && !check_patches(table, r.detection).empty()) {
             if (!options.dry_run) {
-                finish_staged_import(r.data_dir);
+                finish_or_stop(r.data_dir);
             }
             std::error_code have_ec;
             if (fs::is_regular_file(r.data_dir / std::string(kManifestName), have_ec)) {
@@ -823,6 +873,9 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
         try {
             earlier = read_manifest(r.data_dir);
         } catch (const ImportError& e) {
+            if (e.key() == "manifest-held") {
+                throw;  // there is an import (#1529)
+            }
             OPENMOO2_LOG_DEBUG("content", "the source is the data folder, without an import: {}",
                                log::untrusted(e.what()));
         }
@@ -836,7 +889,7 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                           "target-inside-source", {to_utf8(r.data_dir), to_utf8(root)});
     }
     if (!options.dry_run) {
-        finish_staged_import(r.data_dir);
+        finish_or_stop(r.data_dir);
     }
     const Target target = check_target(r.data_dir);
     OPENMOO2_LOG_DEBUG("content", "data folder {}: {}", log::path_str(r.data_dir),
@@ -1300,7 +1353,15 @@ ImportResult import_data(const ImportOptions& options, const EditionTable& table
                 fs::remove_all(p, ec);
             }
             write_atomically(stage / std::string(kManifestName), manifest_text(m));
-            r.removed = exchange_data(r.data_dir);
+            try {
+                r.removed = exchange_data(r.data_dir);
+            } catch (const ImportError& e) {
+                if (e.key() ==
+                    "manifest-held") {  // nothing has moved: as after every failure nothing goes on by itself
+                    fs::remove(stage / std::string(kManifestName), ec);
+                }
+                throw;
+            }
             // An older version could leave files of another copy that no list names. The new data is in place already.
             try {
                 r.removed += remove_leftovers(r.data_dir, table, plan);

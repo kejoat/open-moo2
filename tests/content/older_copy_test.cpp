@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <iostream>
+#include <memory>
 #include <sstream>
 
 #include "../held_file.hpp"
@@ -398,6 +399,24 @@ TEST_CASE("import: over an earlier import everything or nothing", "[content][imp
             const openmoo2::test::HeldFile lock(stage / c::kManifestName);
             if (lock.holds()) {
                 CHECK_FALSE(c::finish_staged_import(root / "data"));
+                // An import does not go on over the half of an exchange either (#1529).
+                const auto waiting = o::archives(root / "data");
+                std::string why;
+                try {
+                    (void)c::import_data(opt, table);
+                } catch (const c::ImportError& e) {
+                    why = e.key();
+                }
+                CHECK(why == "manifest-held");
+                CHECK(o::archives(root / "data") == waiting);
+            }
+        }
+        {  // the same for the list of the data itself: nothing moves (#1529)
+            const auto waiting = o::archives(root / "data");
+            const openmoo2::test::HeldFile lock(root / "data" / c::kManifestName);
+            if (lock.holds()) {
+                CHECK_FALSE(c::finish_staged_import(root / "data"));
+                CHECK(o::archives(root / "data") == waiting);
             }
         }
         CHECK(fs::exists(stage / c::kManifestName));
@@ -410,6 +429,72 @@ TEST_CASE("import: over an earlier import everything or nothing", "[content][imp
         o::write_file(stage / c::kManifestName, "{ cut off");
         CHECK_FALSE(c::finish_staged_import(root / "data"));
         CHECK(o::archives(root / "data").size() == after.size());
+    }
+    SECTION("another program holds the list: the import says so and changes nothing (#1529)") {
+        o::make_folder(root / "english", o::installed_en());
+        for (const bool begins_later : {false, true}) {
+            INFO("held from the exchange on: " << begins_later);
+            for (const auto& given : {options_for(root, root / "english"), options_for(root, root / "en.zip")}) {
+                c::ImportOptions held = given;
+                std::unique_ptr<openmoo2::test::HeldFile> lock;
+                bool holds = true;
+                const auto hold = [&] {
+                    lock = std::make_unique<openmoo2::test::HeldFile>(root / "data" / c::kManifestName);
+                    holds = lock->holds();
+                };
+                if (begins_later) {
+                    held.progress = [&](std::string_view stage, std::size_t, std::size_t) {
+                        if (stage == "copy" && !lock) {
+                            hold();
+                        }
+                    };
+                } else {
+                    hold();
+                }
+                std::string why;
+                try {
+                    (void)c::import_data(held, table);
+                } catch (const c::ImportError& e) {
+                    why = e.key();
+                }
+                lock.reset();
+                if (!holds) {
+                    SKIP("this user may read everything");
+                }
+                CHECK(why == "manifest-held");
+                CHECK_FALSE(c::finish_staged_import(root / "data"));  // nothing goes on by itself
+                old_is_whole();
+            }
+        }
+        (void)c::import_data(opt, table);
+        CHECK(o::archives(root / "data") == o::expected(after));
+    }
+    SECTION("files an ended import could not remove never come back (#1530)") {
+        (void)c::import_data(opt, table);
+        const fs::path old = root / "data" / c::kReplacedFolder;
+        const auto leave = [&] { o::write_file(old / "HELP.LBX", o::bytes("HELP.LBX", 3)); };
+        const auto data_now = [&] {
+            auto now = o::archives(root / "data");
+            std::erase_if(now, [](const auto& f) { return f.first.find('/') != std::string::npos; });
+            return now;
+        };
+        // The next import fails: IFONTS.LBX cannot be put aside. HELP.LBX was right already.
+        leave();
+        o::write_file(old / "IFONTS.LBX" / "x", "in the way");
+        o::make_folder(root / "english", o::installed_en());
+        CHECK_THROWS_AS(c::import_data(options_for(root, root / "english"), table), c::ImportError);
+        CHECK(data_now() == o::expected(after));
+        CHECK(c::verify_data(root / "data").passed());
+        // The next start tidies up.
+        fs::remove_all(old);
+        leave();
+        CHECK_FALSE(c::finish_staged_import(root / "data"));
+        CHECK_FALSE(fs::exists(old));
+        // What may be the last copy stays.
+        leave();
+        o::write_file(root / "data" / "HELP.LBX", "damaged");
+        CHECK_FALSE(c::finish_staged_import(root / "data"));
+        CHECK(fs::exists(old / "HELP.LBX"));
     }
     SECTION("another edition: files it does not have go") {
         o::make_folder(root / "english", o::installed_en());
