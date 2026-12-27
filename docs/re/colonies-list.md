@@ -117,7 +117,8 @@ whole screen): [`help-areas.md`](help-areas.md), also for the look of the box.
 
 **Never reached in the original** (*static*, tried live): the routine that shows a planet summary (picture and description
 at (229,135)) on a right click of a name, because the help region takes the click first, and the star fields of the small
-map, which react to neither hover nor click. Classic does the same as the original; the Remake offers both
+map, which react to neither hover nor click. Its food, industry and research per colonist are the colony's bytes +0xDD to +0xDF, which hold the
+planet, buildings and technologies, but no race; the Remake counts the viewer's race with `fix.ui.planet_numbers` (#1705). Classic does the same as the original; the Remake offers both
 ([`../design/comfort-features.md`](../design/comfort-features.md)).
 
 ## Moving colonists (*verified* unless marked)

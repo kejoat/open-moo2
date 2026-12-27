@@ -108,6 +108,7 @@ recommended fix.specials.claimed_system_keeps_planets
 recommended fix.turn.economy_step_first
 recommended fix.turn.order_of_people
 recommended fix.ui.battle_report_names
+recommended fix.ui.build_time
 recommended fix.ui.captured_label
 recommended fix.ui.fleet_scroll_bar
 recommended fix.ui.guardian_technologies
@@ -259,6 +260,7 @@ none -fix.specials.claimed_system_keeps_planets
 none -fix.turn.economy_step_first
 none -fix.turn.order_of_people
 none -fix.ui.battle_report_names
+none -fix.ui.build_time
 none -fix.ui.captured_label
 none -fix.ui.fleet_scroll_bar
 none -fix.ui.guardian_technologies

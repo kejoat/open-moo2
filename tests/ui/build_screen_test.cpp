@@ -8,12 +8,16 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <optional>
+#include <set>
+#include <utility>
 #include <vector>
 
+#include "../sim/economy_support.hpp"
 #include "held_walk.hpp"
 #include "lost_press.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/formats/text.hpp"
+#include "openmoo2/sim/build_time.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/refit_popup.hpp"
 
@@ -79,6 +83,114 @@ TEST_CASE("build screen: the build time is cost / industry + 1, once when the in
     CHECK(ui::build_time_turns(7, 6) == 2);
     CHECK(ui::build_time_turns(50, 0) == 10000);
     CHECK(ui::build_time_turns(50, -3) == 10000);
+}
+
+TEST_CASE("build screen: the build time is the turns until the item is done with fix.ui.build_time (#1706)",
+          "[ui][build]") {
+    sim::BuildScreenView v;
+    v.industry = 50;
+    CHECK(ui::shown_build_time(v, 100) == 3);  // the original
+    v.industry_upkeep = 10;
+    CHECK(ui::shown_build_time(v, 149) == 3);  // it does not know the upkeep: with 40 a turn it takes 4
+    v.real_build_time = true;
+    CHECK(ui::shown_build_time(v, 149) == 4);
+    CHECK(ui::shown_build_time(v, 100) == 3);
+    v.industry_upkeep = 0;
+    CHECK(ui::shown_build_time(v, 100) == 2);
+    CHECK(ui::shown_build_time(v, 101) == 3);
+    CHECK(ui::shown_build_time(v, 50) == 1);
+    CHECK(ui::shown_build_time(v, 0) == 1);
+    v.industry_upkeep = 50;
+    CHECK(ui::shown_build_time(v, 1) == 10000);
+    // The same number as "turns left" while nothing is stored.
+    v.industry_upkeep = 7;
+    for (std::int32_t cost = 1; cost < 500; ++cost) {
+        CHECK(ui::shown_build_time(v, cost) == ui::shown_turns_left(v, cost));
+    }
+}
+
+// Every item in every generated colony, with its own industry and with others: the turn in which the production step
+// really finishes it is the number the screens say.
+TEST_CASE("build screen: the time told is the turn in which the item is finished (#1706)", "[ui][build][economy]") {
+    constexpr int kPeopleStay = 0x12F, kPops = 0x0A, kGrowth = 0xC8, kIndustry = 0xE9, kUpkeep = 0xF0, kQueue = 0x115,
+                  kBuilt = 0x123, kProgress = 0x125, kAutobuild = 0x129, kCarry = 0x12C;
+    constexpr int kMostTurns = 400;  // longer ones only cost time
+    const sim::EconomyRules rules = sim::test::classic_economy_rules();
+    std::vector<std::int16_t> items{-7, -11, -12, -15, -17};  // spy, transport, colony ship, freighters, outpost ship
+    for (std::int16_t building = 1; building <= 0x30; ++building) {
+        items.push_back(building);
+    }
+    int looked_at = 0;
+    int original_wrong = 0;
+    std::set<std::int32_t> times;
+    for (const auto& c : sim::economy_cases::all()) {
+        const sim::EconomyState start = [&] {
+            sim::EconomyState s = sim::test::make_state(c);
+            sim::Economy(s, rules).all_colony_calculations();
+            return s;
+        }();
+        const std::vector<int> colonies = [&] {
+            sim::EconomyState s = start;
+            return sim::Economy(s, rules).live_colonies();
+        }();
+        sim::EconomyState s = start;
+        for (const int col : colonies) {
+            if (s.colonies.u8(col, kPops) == 0 || sim::Economy(s, rules).production_blackout(col)) {
+                continue;
+            }
+            const int own = s.colonies.i16(col, kIndustry);
+            const int own_upkeep = s.colonies.u8(col, kUpkeep);
+            for (const auto& [industry, upkeep] : {std::pair{own, own_upkeep}, std::pair{20, 0}, std::pair{50, 4}}) {
+                for (const std::int16_t item : items) {
+                    for (const int stored : {0, 30}) {
+                        // Back to the start: a finished building changes the colony.
+                        s = start;
+                        s.colonies.w16(col, kIndustry, industry);
+                        s.colonies.w8(col, kUpkeep, upkeep);
+                        for (int slot = 0; slot < 7; ++slot) {
+                            s.colonies.w16(col, kQueue + 2 * slot, 0xFFFF);
+                        }
+                        s.colonies.w16(col, kQueue, static_cast<std::uint16_t>(item));
+                        s.colonies.w8(col, kAutobuild, 0);
+                        s.colonies.w16(col, kProgress, stored);
+                        s.colonies.w16(col, kCarry, 0);
+                        s.colonies.w8(col, kPeopleStay, 4);  // nobody is taken away, born or dies: the output stays
+                        for (int kind = 0; kind < 10; ++kind) {
+                            s.colonies.w16(col, kGrowth + 2 * kind, 0);
+                        }
+                        sim::Economy economy(s, rules);
+                        const int cost = economy.item_cost(col, item);
+                        sim::BuildScreenView v;
+                        v.industry = static_cast<std::int16_t>(industry);
+                        v.industry_upkeep = static_cast<std::int16_t>(upkeep);
+                        v.progress = static_cast<std::int16_t>(stored);
+                        v.real_build_time = true;
+                        const std::int32_t told =
+                            stored == 0 ? ui::shown_build_time(v, cost) : ui::shown_turns_left(v, cost);
+                        if (told > kMostTurns) {
+                            CHECK((told < sim::kNoTurns || industry <= upkeep));
+                            continue;
+                        }
+                        std::int32_t turns = 0;
+                        do {
+                            economy.apply_colony_changes(col);
+                            ++turns;
+                        } while (s.colonies.u16(col, kBuilt) == 0xFFFF && turns <= kMostTurns);
+                        INFO(c.name << ", colony " << col << ", item " << item << ", cost " << cost << ", industry "
+                                    << industry << ", upkeep " << upkeep << ", stored " << stored);
+                        REQUIRE(turns == told);
+                        ++looked_at;
+                        times.insert(turns);
+                        v.real_build_time = false;
+                        original_wrong += stored == 0 && ui::shown_build_time(v, cost) != turns ? 1 : 0;
+                    }
+                }
+            }
+        }
+    }
+    CHECK(looked_at > 1000);
+    CHECK(times.size() > 20);
+    CHECK(original_wrong > 0);
 }
 
 TEST_CASE("build screen: names and descriptions of queue codes", "[ui][build]") {

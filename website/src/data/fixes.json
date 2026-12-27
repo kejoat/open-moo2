@@ -5925,6 +5925,62 @@
 			]
 		},
 		{
+			"id": "fix.ui.build_time",
+			"state": "switch",
+			"group": "screens",
+			"title": {
+				"en": "Build time without the extra turn",
+				"de": "Bauzeit ohne Spielzug zu viel"
+			},
+			"sees": {
+				"en": "The build screen says 3 turns for an item of 100 at 50 industry a turn. It is done in 2.",
+				"de": "Der Baubildschirm nennt 3 Spielzüge für einen Auftrag von 100 bei 50 Industrie je Spielzug. Er ist in 2 fertig."
+			},
+			"when": {
+				"en": "Whenever the cost divides evenly by the industry. With colonists who use up industry the time can also be too short.",
+				"de": "Immer, wenn die Kosten glatt durch die Industrie teilbar sind. Verbrauchen Kolonisten Industrie, kann die Zeit auch zu kurz sein."
+			},
+			"right": {
+				"en": "The turns the item takes from nothing, counted as on the colony screen and in the colonies list, which are right in the original.",
+				"de": "Die Spielzüge, die der Auftrag von null an braucht, gezählt wie auf dem Koloniebildschirm und in der Kolonieliste, die im Original stimmen."
+			},
+			"basis": "program",
+			"repair": {
+				"en": "Takes the industry upkeep off and rounds up only when something is left over.",
+				"de": "Zieht den Industrieverbrauch ab und rundet nur auf, wenn ein Rest bleibt."
+			},
+			"play": "no",
+			"default": {
+				"remake": "on",
+				"classic": "off"
+			},
+			"evidence": {
+				"mark": "static",
+				"how": [
+					"reading"
+				],
+				"date": "2026-12-27",
+				"doc": "docs/re/original-bugs.md",
+				"ref": "R150"
+			},
+			"issue": 1706,
+			"commit": null,
+			"built": "2026-12-27",
+			"history": [
+				{
+					"date": "2026-12-27",
+					"event": "found",
+					"issue": 1706
+				},
+				{
+					"date": "2026-12-27",
+					"event": "built",
+					"issue": 1706,
+					"commit": null
+				}
+			]
+		},
+		{
 			"id": "fix.ui.captured_label",
 			"state": "switch",
 			"group": "screens",
@@ -7176,8 +7232,8 @@
 					"event": "changed",
 					"issue": 1705,
 					"note": {
-						"en": "The note of a planet in the colonies list shows half a unit of food, too.",
-						"de": "Auch die Notiz eines Planeten in der Kolonieliste zeigt eine halbe Einheit Nahrung."
+						"en": "The Remake's note of a planet in the colonies list counts the race, too, with half units of food. The original never shows this note.",
+						"de": "Auch die Notiz eines Planeten in der Kolonieliste des Remakes zählt das Volk mit, halbe Einheiten Nahrung inbegriffen. Das Original zeigt diese Notiz nie."
 					}
 				}
 			]

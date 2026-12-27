@@ -390,6 +390,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    fix.turn.economy_step_first: Money is booked before the colonies
 ##    fix.turn.order_of_people: The order of the players does not count
 ##  * fix.ui.battle_report_names: Monster names in the battle report
+##    fix.ui.build_time: Build time without the extra turn
 ##  * fix.ui.captured_label: The word captured in the ship window
 ##  * fix.ui.fleet_scroll_bar: Scroll bar after a change of the fleet
 ##  * fix.ui.guardian_technologies: The prize names every technology

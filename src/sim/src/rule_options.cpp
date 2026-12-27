@@ -809,6 +809,13 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "1.31: Der Bericht eines automatischen Kampfes nennt Monster und Invasoren in jeder Sprache auf Englisch. "
      "Behoben: die Namen in der Sprache des Spiels. Mit englischen Spieldaten ohne Wirkung.",
      true},
+    {"fix.ui.build_time", F, false, true, "Build time without the extra turn", "Bauzeit ohne Spielzug zu viel",
+     "1.31: the build screen counts one turn too many for an item whose cost divides evenly by the industry, and "
+     "forgets the industry that some colonists use up. Fix: the turns the item really takes from nothing, counted as "
+     "on the colony screen and in the colonies list. Only the display.",
+     "1.31: Der Baubildschirm zählt einen Spielzug zu viel, wenn die Kosten glatt durch die Industrie teilbar sind, "
+     "und vergisst die Industrie, die manche Kolonisten verbrauchen. Behoben: die Spielzüge, die der Auftrag von null "
+     "an wirklich braucht, gezählt wie auf dem Koloniebildschirm und in der Kolonieliste. Nur die Anzeige."},
     {"fix.ui.captured_label", F, true, true, "The word captured in the ship window",
      "Das Wort gekapert im Schiffsfenster",
      "1.31: after a captured ship was looked at in a battle, the ship window on the map calls every ship captured."
@@ -929,12 +936,10 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Behoben: immer an derselben Stelle.",
      true},
     {"fix.ui.planet_numbers", F, true, true, "Numbers of a planet", "Zahlen eines Planeten",
-     "1.31: the facts of a planet and its note in the colonies list cut half a unit of food off, the question before a "
-     "colony writes it as .1, both "
+     "1.31: the facts of a planet cut half a unit of food off, the question before a colony writes it as .1, both "
      "call the upkeep on bad climates free for a tolerant race, and the planets list doubles the penalty of little"
      " gravity for a race from a heavy world. Fix: the values the game uses.",
-     "1.31: Die Angaben zu einem Planeten und seine Notiz in der Kolonieliste schneiden eine halbe Einheit Nahrung ab, "
-     "die Frage vor einer Kolonie "
+     "1.31: Die Angaben zu einem Planeten schneiden eine halbe Einheit Nahrung ab, die Frage vor einer Kolonie "
      "schreibt sie als .1, beide nennen den Unterhalt bei schlechtem Klima für ein anpassungsfähiges Volk frei, und "
      "die Planetenliste verdoppelt den Abzug geringer Schwerkraft für ein Volk von einer schweren Welt. Behoben: die "
      "Werte, mit denen das Spiel rechnet."},
