@@ -38,6 +38,12 @@ struct Package {
 // One line per problem.
 [[nodiscard]] std::string sentences_of(const std::vector<Problem>& problems, bool german = false);
 
+// "text/en.json" for "en"; empty when that is no language.
+[[nodiscard]] std::string text_file_name(std::string_view language);
+// Why read_folder would not take these files (a name, a size, their number), whatever they hold; empty = it does. Who
+// writes a campaign asks before, so nothing is written that cannot be opened again.
+[[nodiscard]] std::string fault_of_files(const PackageFiles& files);
+
 // Reads campaign.json and text/*.json of a folder; `path` may also name the campaign.json itself. Other files are
 // left alone, links are not followed out of the folder.
 [[nodiscard]] Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& path);

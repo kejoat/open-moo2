@@ -10,6 +10,7 @@
 #include <iostream>
 #include <set>
 
+#include "openmoo2/cli/campaign_commands.hpp"
 #include "openmoo2/cli/gfx_commands.hpp"
 #include "openmoo2/cli/import_commands.hpp"
 #include "openmoo2/cli/lbx_commands.hpp"
@@ -200,6 +201,7 @@ Tool::Tool() {
     register_import_commands(*this);
     register_save_commands(*this);
     register_picture_commands(*this);
+    register_campaign_commands(*this);
 }
 
 void Tool::add(Command command) {

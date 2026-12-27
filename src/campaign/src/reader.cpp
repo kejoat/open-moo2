@@ -100,11 +100,6 @@ constexpr int kMaxOrbit = 4, kMaxPersonality = 5, kMaxPicture = 7, kMaxDrive = 6
               kMaxComputer = 5, kMaxWeapon = 39, kMaxStack = 99, kMaxSpecial = 38;
 constexpr std::int64_t kMaxMood = 200;
 
-bool is_id(std::string_view s) noexcept {
-    return !s.empty() && s.size() <= kMaxIdLength && s.front() >= 'a' && s.front() <= 'z' &&
-           std::ranges::all_of(s, [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; });
-}
-
 bool is_digits(std::string_view s) noexcept {
     return !s.empty() && s.size() <= 6 && std::ranges::all_of(s, [](char c) { return c >= '0' && c <= '9'; });
 }
@@ -160,6 +155,15 @@ private:
                                  .text = std::move(text)});
         }
     }
+    // One that the author can cause in the editor, too.
+    void problem(std::uint32_t line, std::string text, Fault fault, std::vector<std::string> values,
+                 bool warning = false) {
+        if (room_for(problems_, warning)) {
+            problem(line, std::move(text), warning);
+            problems_.back().fault = fault;
+            problems_.back().values = std::move(values);
+        }
+    }
     // A mistake with its sentence in both languages.
     void both(std::uint32_t line, std::string en, std::string de) {
         if (room_for(problems_, false)) {
@@ -171,7 +175,8 @@ private:
         }
     }
     void later(std::uint32_t line, std::string_view what) {
-        problem(line, std::format("{} is part of the format, but this version of the game cannot play it yet", what));
+        problem(line, std::format("{} is part of the format, but this version of the game cannot play it yet", what),
+                Fault::not_playable_yet, {std::string{what}});
     }
     bool object(const JsonValue& v, std::string_view what) {
         if (!v.is_object()) {
@@ -202,7 +207,8 @@ private:
     std::string text_of(const JsonValue& v, std::string_view key, std::size_t longest) {
         if (!v.is_string() || v.string.empty() || utf8_length(v.string) > longest) {
             problem(v.line,
-                    std::format("\"{}\" must be a text of 1 to {} characters, not {}", key, longest, json_excerpt(v)));
+                    std::format("\"{}\" must be a text of 1 to {} characters, not {}", key, longest, json_excerpt(v)),
+                    Fault::text_length, {std::string{key}, std::to_string(longest)});
             return {};
         }
         return v.string;
@@ -236,8 +242,10 @@ private:
     }
     std::int64_t whole(const JsonValue& v, std::string_view key, std::int64_t low, std::int64_t high) {
         if (!v.is_integer() || v.integer < low || v.integer > high) {
-            problem(v.line, std::format("\"{}\" must be a whole number from {} to {}, not {}", key, low, high,
-                                        json_excerpt(v)));
+            problem(v.line,
+                    std::format("\"{}\" must be a whole number from {} to {}, not {}", key, low, high, json_excerpt(v)),
+                    Fault::number_out_of_range,
+                    {std::string{key}, std::to_string(low), std::to_string(high), json_excerpt(v)});
             return low;
         }
         return v.integer;
@@ -301,7 +309,8 @@ private:
         const JsonValue* m = v.find(key);
         if (m == nullptr) {
             if (least > 0) {
-                problem(v.line, std::format("\"{}\" is missing, it needs at least {}", key, least));
+                problem(v.line, std::format("\"{}\" is missing, it needs at least {}", key, least), Fault::list_length,
+                        {std::string{key}, "0", std::to_string(least), std::to_string(most)});
             }
             return {};
         }
@@ -311,7 +320,9 @@ private:
         }
         if (m->items.size() < least || m->items.size() > most) {
             problem(m->line,
-                    std::format("\"{}\" has {} entries; {} to {} are allowed", key, m->items.size(), least, most));
+                    std::format("\"{}\" has {} entries; {} to {} are allowed", key, m->items.size(), least, most),
+                    Fault::list_length,
+                    {std::string{key}, std::to_string(m->items.size()), std::to_string(least), std::to_string(most)});
             return {};
         }
         return m->items;
@@ -1237,28 +1248,26 @@ private:
         if (f == nullptr) {
             return;
         }
-        const std::size_t dot = f->string.find('.');
-        if (!f->is_string() || dot == std::string::npos || !is_digits(std::string_view{f->string}.substr(0, dot)) ||
-            !is_digits(std::string_view{f->string}.substr(dot + 1))) {
+        const auto numbers = format_version(v);
+        if (!numbers) {
             problem(f->line, std::format("\"format_version\" must be like \"{}.{}\", not {}", kFormatMajor,
                                          kFormatMinor, json_excerpt(*f)));
             return;
         }
-        int major = 0, minor = 0;
-        (void)std::from_chars(f->string.data(), f->string.data() + dot, major);
-        (void)std::from_chars(f->string.data() + dot + 1, f->string.data() + f->string.size(), minor);
+        const auto [major, minor] = *numbers;
         if (major != kFormatMajor) {
             problem(f->line,
                     std::format("the campaign has the format {}, this version of the game reads {}.x: it needs {} "
                                 "version of OpenMOO2",
-                                f->string, kFormatMajor, major > kFormatMajor ? "a newer" : "an older"));
+                                f->string, kFormatMajor, major > kFormatMajor ? "a newer" : "an older"),
+                    Fault::other_format, {f->string});
         } else if (minor > kFormatMinor) {
             newer_ = true;
             problem(f->line,
                     std::format("the campaign has the newer format {}; what this version of the game does not know "
                                 "is left out",
                                 f->string),
-                    true);
+                    Fault::newer_format, {f->string}, true);
         }
     }
 
@@ -1325,7 +1334,8 @@ private:
             out.default_language = language(*m, "default_language");
             if (!out.default_language.empty() &&
                 std::ranges::find(out.languages, out.default_language) == out.languages.end()) {
-                problem(m->line, std::format("the default language {} is not in \"languages\"", out.default_language));
+                problem(m->line, std::format("the default language {} is not in \"languages\"", out.default_language),
+                        Fault::no_default_language, {out.default_language});
             }
         }
         if (const JsonValue* m = p->find("cover")) {
@@ -1586,6 +1596,27 @@ private:
 
 }  // namespace
 
+bool is_id(std::string_view s) noexcept {
+    return !s.empty() && s.size() <= kMaxIdLength && s.front() >= 'a' && s.front() <= 'z' &&
+           std::ranges::all_of(s, [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; });
+}
+
+std::optional<FormatVersion> format_version(const JsonValue& file) {
+    const JsonValue* v = file.find("format_version");
+    const std::size_t dot = v != nullptr && v->is_string() ? v->string.find('.') : std::string::npos;
+    if (dot == std::string::npos) {
+        return std::nullopt;
+    }
+    const std::string_view text = v->string, before = text.substr(0, dot), behind = text.substr(dot + 1);
+    if (!is_digits(before) || !is_digits(behind)) {
+        return std::nullopt;
+    }
+    FormatVersion out;
+    (void)std::from_chars(before.data(), before.data() + before.size(), out.major);
+    (void)std::from_chars(behind.data(), behind.data() + behind.size(), out.minor);
+    return out;
+}
+
 bool is_text_key(std::string_view s) noexcept {
     if (s.empty() || s.size() > kMaxKeyLength || s.front() == '.' || s.back() == '.' ||
         s.find("..") != std::string_view::npos) {
@@ -1638,7 +1669,9 @@ ReadResult read_campaign(std::string_view json, std::string_view file, FilesFrom
     if (json.size() > kMaxTextFile) {
         out.problems.push_back(
             {.file = std::string{file},
-             .text = std::format("the file has {} bytes, at most {} are allowed", json.size(), kMaxTextFile)});
+             .text = std::format("the file has {} bytes, at most {} are allowed", json.size(), kMaxTextFile),
+             .fault = Fault::file_too_large,
+             .values = {std::to_string(json.size()), std::to_string(kMaxTextFile)}});
         return out;
     }
     auto campaign = Reader{file, out.problems, from}.read(json);

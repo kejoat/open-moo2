@@ -84,6 +84,32 @@ std::string sentences_of(const std::vector<Problem>& problems, bool german) {
     return out;
 }
 
+std::string text_file_name(std::string_view language) {
+    return is_language(language) ? std::format("{}{}{}", kTextFolder, language, kTextEnding) : std::string{};
+}
+
+std::string fault_of_files(const PackageFiles& files) {
+    std::size_t total = 0;
+    for (const auto& [name, text] : files.files) {
+        if (name != kMain && !text_language(name)) {
+            return std::format("{} is no file of a campaign", log::untrusted(name, 60));
+        }
+        if (text.size() > kMaxTextFile) {
+            return std::format("{} has {} bytes, at most {} are allowed", name, text.size(), kMaxTextFile);
+        }
+        total += text.size();
+    }
+    if (files.find(kMain) == nullptr) {
+        return std::format("{} is missing", kMain);
+    }
+    if (files.files.size() > kMostTextFiles + 1) {
+        return std::format("more than {} files of texts", kMostTextFiles);
+    }
+    return total > kMaxPackedSize
+               ? std::format("the campaign has {} bytes of text files, at most {} are allowed", total, kMaxPackedSize)
+               : std::string{};
+}
+
 Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& path) {
     std::error_code ec;
     const std::filesystem::path folder = std::filesystem::is_directory(path, ec) ? path : path.parent_path();
@@ -92,7 +118,6 @@ Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& pat
     if (!main) {
         return Unexpected{main.error()};
     }
-    std::size_t total = main->size();
     out.files.emplace_back(kMain, std::move(*main));
     const std::filesystem::path texts = folder / "text";
     for (auto it = std::filesystem::directory_iterator(texts, ec); !ec && it != std::filesystem::directory_iterator();
@@ -109,15 +134,13 @@ Expected<PackageFiles, std::string> read_folder(const std::filesystem::path& pat
         if (!text) {
             return Unexpected{text.error()};
         }
-        total += text->size();
         out.files.emplace_back(name, std::move(*text));
     }
-    if (total > kMaxPackedSize) {
-        return Unexpected{
-            std::format("the campaign has {} bytes of text files, at most {} are allowed", total, kMaxPackedSize)};
+    if (std::string fault = fault_of_files(out); !fault.empty()) {
+        return Unexpected{std::move(fault)};
     }
     std::ranges::sort(out.files);
-    OPENMOO2_LOG_DEBUG("campaign", "{}: {} files, {} bytes", log::path_str(folder), out.files.size(), total);
+    OPENMOO2_LOG_DEBUG("campaign", "{}: {} files", log::path_str(folder), out.files.size());
     return out;
 }
 
@@ -142,7 +165,9 @@ Expected<std::shared_ptr<const Package>, std::vector<Problem>> open_package(Pack
                 problems.push_back(
                     {.warning = true,
                      .file = name,
-                     .text = std::format("the language {} is not in \"languages\": the file is not used", *language)});
+                     .text = std::format("the language {} is not in \"languages\": the file is not used", *language),
+                     .fault = Fault::not_in_languages,
+                     .values = {std::string{*language}}});
             }
             continue;
         }
