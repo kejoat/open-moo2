@@ -3,6 +3,7 @@
 // Another word on a button (#1053), on made-up pictures, and the quiet line beside one.
 #include "openmoo2/ui/button_words.hpp"
 
+#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <memory>
@@ -107,4 +108,43 @@ TEST_CASE("quiet line: small letters, larger ones with larger boxes where they f
         CHECK_FALSE(ui::quiet_text(f, "Shift + W: wait", {width, 100}, false).lines.empty());
     }
     CHECK(ui::quiet_text(f, "", {100, 20}, false).lines.empty());
+}
+
+TEST_CASE("quiet line: in the middle of its place and a little above the lower edge", "[ui][quiet_line]") {
+    render::FontSet f = fonts();  // the small letters: blocks of 3 x 7 pixels
+    for (std::int16_t y = 0; y < 7; ++y) {
+        for (std::int16_t x = 0; x < 3; ++x) {
+            f.faces[1].glyphs['a'].push_back({x, y, 1});
+        }
+    }
+    // The rows and columns the letters take in `room`, without the dark line around them.
+    const auto drawn = [&](const char* text, render::Rect room, std::int32_t lift) {
+        ui::Surface surface;
+        formats::Vga6Palette palette{};
+        palette[7] = {30, 34, 41};
+        surface.set_palette(palette);
+        ui::draw_quiet_line(surface, f, text, room, lift);
+        render::Rect out{640, 480, 0, 0};  // w and h: the last column and row
+        for (std::int32_t y = 0; y < 480; ++y) {
+            for (std::int32_t x = 0; x < 640; ++x) {
+                if (surface.pixels().at({x, y}) == 7) {
+                    out = {std::min(out.x, x), std::min(out.y, y), std::max(out.w, x), std::max(out.h, y)};
+                }
+            }
+        }
+        return out;
+    };
+    const render::Rect one = drawn("aaaa", {100, 100, 60, 40}, 5);
+    CHECK(one.x - 100 == 159 - one.w);
+    CHECK(one.h == 139 - 5);
+    // A full list leaves fewer rows: the line comes down as far as it must and never leaves its place.
+    const render::Rect tight = drawn("aaaa", {100, 130, 60, 9}, 5);
+    CHECK(tight.y == 130);
+    CHECK(tight.h == 136);
+    CHECK(drawn("aaaa", {100, 134, 60, 6}, 5).w == 0);  // no room: no line
+    // Two lines are about equally long.
+    const auto two = ui::quiet_text(f, "aaaa aaaa aaaa aa", {48, 40}, false);
+    REQUIRE(two.lines.size() == 2);
+    CHECK(two.lines[0] == "aaaa aaaa");
+    CHECK(two.lines[1] == "aaaa aa");
 }

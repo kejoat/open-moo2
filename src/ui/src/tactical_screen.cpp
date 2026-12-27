@@ -2154,7 +2154,7 @@ void TacticalScreen::draw_wait_line(Surface& surface, const BattleTilePlan& plan
     const std::int32_t middle =
         (places.on_canvas(kTacticalButtons[0].hit.x1) + places.on_canvas(kTacticalButtons[1].hit.x2)) / 2;
     draw_quiet_line(surface, *run_->panel->fonts, wait_line_,
-                    {middle - kRoom.w / 2, kLowest - kRoom.h + down(), kRoom.w, kRoom.h}, QuietAlign::centre);
+                    {middle - kRoom.w / 2, kLowest - kRoom.h + down(), kRoom.w, kRoom.h});
 }
 
 // Draws an animation frame or the battle's state, then the options panel.
