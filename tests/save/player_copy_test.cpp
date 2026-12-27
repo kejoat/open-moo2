@@ -1032,11 +1032,12 @@ TEST_CASE("player copy: what another person's orders change at once is told when
     };
     const std::uint16_t near = before.planets.at(home_of(0)).star;
     const auto ship =
-        std::ranges::find_if(before.ships, [](const save::Ship& s) { return s.owner == 1 && s.mode == 0; });
+        std::ranges::find_if(before.ships, [](const save::Ship& s) { return s.owner == 2 && s.mode == 0; });
     REQUIRE(ship != before.ships.end());
     const auto slot = static_cast<std::uint16_t>(ship - before.ships.begin());
-    {  // it stands at the capital of the one who looks
+    {  // it is the other person's and stands at the capital of the one who looks
         sim::TurnState state = state_of(before);
+        state.ships.w8(slot, kShipOwner, 1);
         state.ships.w16(slot, 0x65, near);
         state.ships.w16(slot, 0x67, state.stars.u16(near, 0x0F));
         state.ships.w16(slot, 0x69, state.stars.u16(near, 0x11));
