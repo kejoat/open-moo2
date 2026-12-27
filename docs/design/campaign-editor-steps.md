@@ -1,6 +1,6 @@
 # From the editor's design to its first line of code (issue #288)
 
-Status 2026-12-27: **released with low priority (S154). Built: step E1, typing (#1459, [`text-fields.md`](text-fields.md)), and step E2, the document (#1498), section 3.10; nothing else.** What it is, looks like and offers is decided and written in
+Status 2026-12-27: **released with low priority (S154). Built: step E1, typing (#1459, [`text-fields.md`](text-fields.md)), step E2, the document (#1498), section 3.10, and step E3, the guide (#1638), section 3.11.** What it is, looks like and offers is decided and written in
 [`campaign-editor.md`](campaign-editor.md) (S30, S54, S58, S61, S63). **Decided with this page (2026-12-24):** the font (S101), the guide first (S100), the frame (S99); see section 9. This page fills only the gap to the first line of code: the first ten minutes of
 somebody who has never done this, what is missing in the program, the steps with size and order, and the risks. The campaign itself:
 [`campaign.md`](campaign.md), its next steps: [`campaign-next.md`](campaign-next.md).
@@ -170,6 +170,33 @@ cannot be pressed now is dimmer than the others, but its word can still be read 
   `format`. Everything else goes in, and the reader says what it thinks of it.
 - **As long as a file says the same as its author wrote, it keeps the author's bytes**, also after undoing everything, TAKE IT and GO BACK TO among it. `campaign format` is the way to our layout without a change.
 - **Left for the pages:** repairs with a button, the checks that need the galaxy (both 3.3), when to save, the lock on unknown parts (3.5), which only a page can show; the tree keeps them.
+
+### 3.11 What step E3 has built (#1638)
+
+**The way in:** MAKE YOUR OWN in the list of campaigns, and CHANGE for one the player has made. Classic has no list, and the editor refuses to open there.
+
+| Part | Where |
+|---|---|
+| A campaign of one map and one ending as the guide sees it; what differs goes back into the document as one step | `editor/plan` |
+| The galaxy in numbers, made by the same way as the start of a map, so it is the one the player finds | `editor/galaxy_facts`, `app/campaign_editor` |
+| Numbers that fit, the judgement of a galaxy, the program's own texts, goals as sentences with fields, what is certain to go wrong with its repair | `editor/advice` |
+| Document, plan, galaxy, undo and saving together | `editor/work` |
+| The five pages; a page is a list of spots, which the mouse, Tab, the drawing and the tests all use | `ui/editor_screen`, `editor_draw`, `editor_places` |
+| The small star map | `ui/star_map` |
+| The test game, the bar over it, the way back | `app/campaign_editor` |
+
+- **Where campaigns lie:** `work/<name>` in the player's folder of campaigns, their older states in `copies/<name>`. Nothing is written before the first change; a new folder waits three seconds without typing, so that it gets the whole name.
+- **What nobody has touched follows.** A number, a limit or a text that is still the program's own is made anew when the galaxy or a goal changes; the author's own never is. Nothing is stored for that: a value is the program's as long as it is
+  what the program would write.
+- **Weak, equal, strong** change only the start of the opponent: without its first ships, as in every game, with 300 BC and a second colony ship.
+- **A test** is the campaign with `"saving": "never"`: no save, no points, no medals. The bar: to the editor (Ctrl + E), a goal counts as reached (Ctrl + G), ten turns (Ctrl + T, up to the first question), the goals (Ctrl + O or O). It can be
+  folded. The end of the campaign leads back to the desk, too.
+- **The numbers, measured** (2026-12-27, `tests/app/editor_numbers_data_test.cpp`, hidden): the computer in the player's place, which knows nothing of the goal, on 100 small galaxies a new campaign begins with. It held the proposed 3 or 4
+  systems in time in 66, saved 500 BC in 98 and was still there at turn 60 in all 100. The first proposal (up to 5 systems, 20 turns for each) was reached in 8 of 30, so it was made easier. Not measured: the other cards and larger galaxies.
+- **Keys:** Tab and Shift + Tab, arrows to the nearest spot, Enter; Page Up and Page Down turn the pages. In a goal Left and Right change a field, digits write it, Delete removes the goal; on the map the arrows walk from star to star.
+  Ctrl + Z and Ctrl + Y everywhere. A right click explains.
+- **A campaign with more in it** (a second map, events, other effects) is refused with a sentence and stays as it is. A goal the cards do not know is shown and can be removed, but not changed.
+- **Not in the first version:** the player chooses the people; more than one language; other ages of the galaxy; a name for the ruler. They belong to the console (E5, E6).
 
 ## 4. Windows that were not drawn yet
 
