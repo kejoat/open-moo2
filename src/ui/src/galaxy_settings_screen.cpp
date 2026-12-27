@@ -74,7 +74,7 @@ render::Rect galaxy_arrow_rect(std::size_t index) noexcept {
 render::Rect galaxy_button_rect(std::size_t index) noexcept {
     // Where the Rules window has the same ones; Rules stands in the place of its button Galaxy.
     constexpr std::array<std::size_t, 4> kThere{kRulesLeave, kRulesOriginal, kRulesAccept, kRulesGalaxy};
-    return rules_button_rect(index < kThere.size() ? kThere[index] : kRulesLeave);
+    return rules_button_rect(index < kThere.size() ? kThere[index] : std::size_t{kRulesLeave});
 }
 
 // The galaxy settings of a new game, starting from the enabled rule changes.

@@ -119,7 +119,8 @@ std::shared_ptr<const ui::EditorNames> names_of_races(const Session& session) {
     const auto texts = content::load_race_texts(*session.files, session.assets->language());
     if (data && texts && session.rules) {
         for (std::size_t r = 0; r < std::min(data->picks.size(), ui::kEditorRaces); ++r) {
-            out->about[r] = data_name(session, sim::describe_race(data->picks[r], session.rules.race(), *texts));
+            out->about[r] =
+                data_name(session, sim::describe_race(data->picks[r], new_game_race_rules(session), *texts));
         }
     }
     return out;
