@@ -113,6 +113,7 @@ TEST_CASE("session: the leaders of a loaded game have the titles of the data's l
     std::filesystem::copy_file(dir / "HESTRNGS.LBX", dir / "HGSTRNGS.LBX");
     test::write_galaxy_file(dir / "HERODATG.LBX", leader_file("GERMAN", 0));
     app::Session s;
+    s.data_language = DataLanguage::german;  // without a choice the language of the PC would decide between the two
     const auto map = app::open_galaxy_map(o, s);
     INFO((map ? std::string{} : map.error()));
     REQUIRE(map);
