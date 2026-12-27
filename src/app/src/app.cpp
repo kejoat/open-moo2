@@ -2148,6 +2148,7 @@ Expected<std::shared_ptr<const ui::StarSystemPopupArt>, std::string> system_box_
     if (auto now = map_game_state(session, game, session.save_name)) {
         sim::fill_system_fleets(*system, sim::galaxy_view(*now, viewer, session_view_options(session)));
     }
+    save::add_known_guard(*system, game, viewer, session.save_name, session_view_options(session));
     // With the bug-fix option off (Classic "None", Remake all off) the tooltip prints the original's leftover number.
     const bool count_fix =
         session.sidecar &&

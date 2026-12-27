@@ -987,3 +987,38 @@ TEST_CASE("planets list: with larger boxes the click that closes a warning does 
     CHECK(screen.state().sort == sort);
     ui::set_access_look({});
 }
+
+TEST_CASE(
+    "planets list: with the repair a restriction keeps the kind of ship, and no button lights without one "
+    "(#1830, #1831)",
+    "[ui][planets]") {
+    sim::PlanetsListView view = crowd(6);
+    view.colony_ship = true;
+    view.outpost_ship = true;
+    view.ships = {waiting(8, 1, 1), waiting(9, 4, 1)};
+    for (const bool repaired : {false, true}) {
+        CAPTURE(repaired);
+        auto screen = std::make_unique<ui::PlanetsListScreen>(view, std::make_shared<ui::PlanetsListArt>());
+        screen->set_keep_send_choice(repaired);
+        screen->handle(key(ui::Key::character, 'o'));
+        REQUIRE(screen->state().ship_button == 1);
+        // The restrictions one by one until the list is empty, then the last one off again.
+        char last = 0;
+        for (char k = '1'; k <= '5' && !screen->state().list.order.empty(); ++k) {
+            screen->handle(key(ui::Key::character, k));
+            last = k;
+        }
+        REQUIRE(screen->state().list.order.empty());
+        screen->handle(key(ui::Key::character, last));
+        REQUIRE_FALSE(screen->state().list.order.empty());
+        CHECK(screen->state().ship_button == (repaired ? 1 : 0));
+
+        sim::PlanetsListView only = view;
+        only.colony_ship = false;
+        auto lone = std::make_unique<ui::PlanetsListScreen>(only, std::make_shared<ui::PlanetsListArt>());
+        lone->set_keep_send_choice(repaired);
+        lone->handle(key(ui::Key::character, 'o'));  // the choice taken back
+        lone->handle(key(ui::Key::character, 'o'));  // and chosen again
+        CHECK(lone->state().colony_button == (repaired ? 0 : 1));
+    }
+}

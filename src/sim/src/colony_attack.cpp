@@ -363,6 +363,9 @@ void ColonyAttack::run(const std::vector<int>& fleet, int n, int colony, BattleP
         }
         if (rec_[0x42] != 0) {
             destroy_colony(colony, 1);
+            if (r_.combat->fix_lost_colony_retreat) {  // 1.31 goes on counting it
+                colony_count_add(row, defender, -1);
+            }
         }
     } else if (human(attacker)) {
         human_attacker(fleet, n, colony, row);
@@ -629,6 +632,10 @@ void ColonyAttack::computer_attacker(const std::vector<int>& fleet, int n, int c
         }
     }
     if (destroyed || surrendered) {
+        // 1.31 counts a destroyed colony on when a computer player destroyed it (fix.combat.lost_colony_retreat).
+        if (destroyed && r_.combat->fix_lost_colony_retreat) {
+            colony_count_add(row, defender, -1);
+        }
         return;
     }
     ground::Block a{}, b{};

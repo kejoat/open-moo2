@@ -169,7 +169,9 @@ DemandAnswer Diplomacy::demand_answer(int h, int a, int kind, int third, I star_
     const auto bad_mood = [&]() {  // refusal counters up, the human's attitude about the AI -10 (mirrored)
         count8(h, kRefusals, a, 1);
         count8(a, kRefusals, h, 1);
-        set8(h, kAttTarget, a, u8(h, kAttTarget, a) - 10);
+        // fix.diplomacy.relation_overflow: also a value that stands far below the limit does not wrap.
+        const I next = i8(h, kAttTarget, a) - 10;
+        set8(h, kAttTarget, a, r_.fix_relation_overflow ? std::max<I>(next, -100) : next);
         if (i8(h, kAttTarget, a) < -100) {
             set8(h, kAttTarget, a, 0x9C);
         }

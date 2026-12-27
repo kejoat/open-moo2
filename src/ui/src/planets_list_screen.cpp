@@ -1353,6 +1353,16 @@ Transition PlanetsListScreen::handle_input(const InputEvent& event) {
     return transition;
 }
 
+// A list that empties and fills again chooses the colony ship, as the original; with the repair the choice stays.
+void PlanetsListScreen::toggle_filter(PlanetsFilter filter) {
+    const std::int8_t chosen = state_.ship_button;
+    const bool was_empty = state_.list.order.empty();
+    planets_list_toggle_filter(state_, view_, filter);
+    if (keep_send_choice_ && was_empty != state_.list.order.empty()) {
+        planets_list_keep_choice(state_, view_, chosen);
+    }
+}
+
 // A click or key on a SEND button: 0 unavailable, 1 available, 2 chosen.
 void PlanetsListScreen::press_send(bool outpost) {
     std::uint8_t& button = outpost ? state_.outpost_button : state_.colony_button;
@@ -1372,7 +1382,8 @@ void PlanetsListScreen::press_send(bool outpost) {
         return;
     }
     button = 2;
-    other = 1;  // also without such a ship, as in the original
+    // The original lights the other one also without such a ship; with the repair only with one that is free.
+    other = !keep_send_choice_ || (outpost ? view_.colony_ship : view_.outpost_ship) ? 1 : 0;
     state_.ship_button = outpost ? 1 : 0;
     OPENMOO2_LOG_DEBUG("ui", "planets list: SEND choice is now {}", state_.ship_button);
 }
@@ -1475,8 +1486,7 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
         }
         // The digits 1..5 switch the restrictions (the keys of the original; verified), '-' and '+' scroll up and down.
         if (event.key == Key::character && event.character >= '1' && event.character <= '5') {
-            planets_list_toggle_filter(state_, view_,
-                                       static_cast<PlanetsFilter>(static_cast<std::size_t>(event.character - '1')));
+            toggle_filter(static_cast<PlanetsFilter>(static_cast<std::size_t>(event.character - '1')));
             list_sorted();
             store_choices();
         }
@@ -1578,7 +1588,7 @@ Transition PlanetsListScreen::handle_event(const InputEvent& event) {
         }
         for (std::size_t i = 0; i < kPlanetFilterCount; ++i) {
             if (rect_of(art_->filter_off[i], {kPlanetFilterX + dx, kPlanetFilterY[i] + down}).contains(event.pos)) {
-                planets_list_toggle_filter(state_, view_, static_cast<PlanetsFilter>(i));
+                toggle_filter(static_cast<PlanetsFilter>(i));
                 store_choices();
             }
         }

@@ -203,6 +203,32 @@ std::optional<int> known_guard(const SaveFile& save, sim::PlayerId viewer, int s
     return guard != nullptr ? std::optional{int{guard->owner}} : std::nullopt;
 }
 
+void add_known_guard(sim::StarSystemView& view, const SaveFile& save, sim::PlayerId viewer, std::string_view name,
+                     const sim::ViewOptions& options) {
+    if (!options.name_unseen_guards) {
+        return;
+    }
+    const auto owner = known_guard(save, viewer, view.star, name, options);
+    if (!owner || std::ranges::any_of(view.fleets, [&](const sim::SystemFleet& f) { return f.owner == *owner; })) {
+        return;
+    }
+    auto game = to_game_state(save, name);
+    if (!game || viewer >= game->empires.size()) {
+        return;
+    }
+    // The guard's fleet as an all-seeing viewer's box shows it.
+    game->empires[viewer].all_seeing = true;
+    sim::StarSystemView all;
+    all.star = view.star;
+    sim::fill_system_fleets(all, sim::galaxy_view(*game, viewer, options));
+    for (sim::SystemFleet& f : all.fleets) {
+        if (f.owner == *owner) {
+            view.fleets.push_back(std::move(f));
+        }
+    }
+    OPENMOO2_LOG_DEBUG("save", "star {}: the box of empire {} shows the guard of owner {}", view.star, viewer, *owner);
+}
+
 int gravity_penalty(bool light_gravity_race, bool heavy_gravity_race, int gravity, bool fixed) noexcept {
     if (fixed && heavy_gravity_race && gravity == 0) {
         return 25;

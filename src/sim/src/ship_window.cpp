@@ -212,7 +212,7 @@ int planet_structure(const TacticalState& state, const CombatRules& combat, cons
 
 // A ship of a running battle; index 0 is the planet, which adds the garrison and its best armour and shield.
 ShipWindowView combat_ship_window(const TacticalState& state, const CombatRules& combat, const DesignRules& design,
-                                  int index) {
+                                  int index, int fast_ships_bonus) {
     ShipWindowView v;
     v.battle = true;
     const CombatState& c = state.combat;
@@ -226,6 +226,12 @@ ShipWindowView combat_ship_window(const TacticalState& state, const CombatRules&
     // The original takes every record without a drive for a base here too; the battle's switch says which one is.
     fill(v, c.players, c.leaders, design, combat,
          counts_as_base(c, index) ? std::optional{std::max(base_row(c), kSmallestBase)} : std::nullopt);
+    const int ship_owner = v.record.u8(0, sf::owner);
+    // The same parsecs as on the map (#1081): the trait's are flown, too.
+    if (!v.planet && combat.fix_ship_numbers && !layout_of(c.players).special(ship_owner) &&
+        c.players.u8(ship_owner, kPlFast) != 0) {
+        v.drive_parsecs += fast_ships_bonus;
+    }
     if (v.planet) {
         v.garrison = planet_garrison(state);
         const int owner = v.record.u8(0, sf::owner);

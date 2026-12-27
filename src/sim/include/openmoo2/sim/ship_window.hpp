@@ -58,8 +58,9 @@ struct ShipWindowView {
 // The hit points of 100 units of the planet in a battle, with its owner's best armour.
 [[nodiscard]] int planet_structure(const TacticalState& state, const CombatRules& combat, const DesignRules& design);
 
-// Record `index` of a battle; 0 is the planet.
+// Record `index` of a battle; 0 is the planet. `fast_ships_bonus`: the parsecs a race with fast ships flies farther
+// (fix.ui.ship_numbers, as on the map).
 [[nodiscard]] ShipWindowView combat_ship_window(const TacticalState& state, const CombatRules& combat,
-                                                const DesignRules& design, int index);
+                                                const DesignRules& design, int index, int fast_ships_bonus = 0);
 
 }  // namespace openmoo2::sim

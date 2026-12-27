@@ -525,3 +525,39 @@ TEST_CASE("relations: a truce the campaign keeps lasts as long as the lock (#172
         CHECK(p.u8_of(0, dip::kTreaty, 2) == 0);  // nobody keeps this one
     }
 }
+
+TEST_CASE("relations: the lasting mood stays at its limit through several wars (#1832)", "[diplomacy][fixes]") {
+    for (const bool repaired : {false, true}) {
+        CAPTURE(repaired);
+        const auto rules =
+            with(repaired ? std::vector<std::string>{"fix.diplomacy.relation_overflow"} : std::vector<std::string>{});
+        auto s = talks(3, {0});
+        for (const auto& [a, b] : {std::pair{1, 2}, std::pair{2, 1}}) {
+            s->core.players.w8_of(a, dip::kAttTarget, b, 0x9C);  // -100
+        }
+        Diplomacy dip(*s, rules->diplomacy, rules->research);
+        for (int war = 0; war < 3; ++war) {
+            dip.declare_war(1, 2);
+            dip.make_peace(1, 2);
+        }
+        const int mood = static_cast<std::int8_t>(s->core.players.u8_of(1, dip::kAttTarget, 2));
+        CHECK(mood == (repaired ? -100 : 126));
+    }
+}
+
+TEST_CASE("relations: the reputation stays at its limit with the counters' repair (#1832)", "[diplomacy][fixes]") {
+    for (const bool repaired : {false, true}) {
+        CAPTURE(repaired);
+        const auto rules = with(repaired ? std::vector<std::string>{kOverflow} : std::vector<std::string>{});
+        auto s = talks(3, {0});
+        s->core.players.w8_of(1, dip::kTrade, 2, 1);
+        s->core.players.w8_of(2, dip::kTrade, 1, 1);
+        for (const int a : {1, 2}) {
+            s->core.players.w8_of(a, dip::kRep, 0, 0x82);  // -126
+        }
+        Diplomacy dip(*s, rules->diplomacy, rules->research);
+        dip.declare_war(1, 2);
+        const int rep = static_cast<std::int8_t>(s->core.players.u8_of(1, dip::kRep, 0));
+        CHECK(rep == (repaired ? -128 : 125));
+    }
+}

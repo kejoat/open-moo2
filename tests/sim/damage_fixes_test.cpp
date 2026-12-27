@@ -615,6 +615,37 @@ TEST_CASE("damage repairs: defensive fire at the place where the ship is (#765)"
     CHECK(done[1] > 2 * done[0]);
 }
 
+TEST_CASE("damage repairs: missiles that reach a flying ship meet it where it is (#1828)", "[tactical]") {
+    std::vector<int> hit[2];
+    both("fix.combat.defence_range_at_moment", [&](const std::string& id, bool repaired) {
+        Arena a(id);
+        RecordTable& S = a.ships();
+        a.speed(kMe, 40);
+        S.w8(kMe, sf::shield_type, 1);
+        S.w16(kMe, sf::shield_max, 5000);
+        for (int side = 0; side < 4; ++side) {
+            S.w16(kMe, sf::shield_facing + 2 * side, 5000);
+        }
+        a.put(kFoe, 70, 60);
+        a.stack(14, kFoe, kMe, 9);  // missiles close behind, twice as fast as the ship
+        a.stacks().w16(0, mf::x, 30 * 20 - 100);
+        a.stacks().w8(0, mf::speed, 80);
+        a.state().current = kMe;
+        a.battle().fill_grid(kMe);
+        Access::move_ship(a.battle(), kMe, 55, 30);
+        REQUIRE(S.u8(kMe, sf::grid_x) == 55);
+        REQUIRE(a.stacks().u8(0, mf::state) != 1);  // they arrived in flight
+        for (int side = 0; side < 4; ++side) {
+            if (S.i16(kMe, sf::shield_facing + 2 * side) < 5000) {
+                hit[repaired ? 1 : 0].push_back(side);
+            }
+        }
+    });
+    REQUIRE_FALSE(hit[0].empty());
+    REQUIRE_FALSE(hit[1].empty());
+    CHECK(hit[0] != hit[1]);  // behind, not where it took off
+}
+
 TEST_CASE("damage repairs: the speed of the animations does not change a battle (#744, #745, #748)", "[tactical]") {
     both("fix.combat.screen_independent_rules", [](const std::string& id, bool repaired) {
         int different = 0;

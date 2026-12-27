@@ -43,6 +43,10 @@ struct PlanetFactsBox {
 // and fix.ui.unseen_guard is on. The list, its question and the relocations of the fleets screen say the same.
 [[nodiscard]] std::optional<int> known_guard(const SaveFile& save, sim::PlayerId viewer, int star,
                                              std::string_view name, const sim::ViewOptions& options);
+// fix.ui.unseen_guard: adds the guard that known_guard() names to the fleets of the star's box, when the box does not
+// show it. Changes nothing without the switch (options.name_unseen_guards).
+void add_known_guard(sim::StarSystemView& view, const SaveFile& save, sim::PlayerId viewer, std::string_view name,
+                     const sim::ViewOptions& options);
 
 // Production lost by a race on a planet of this gravity. The original's list doubles it for a heavy gravity race on a
 // planet with little gravity; `fixed` gives what the economy takes.

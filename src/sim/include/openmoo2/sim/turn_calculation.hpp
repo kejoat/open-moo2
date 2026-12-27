@@ -31,10 +31,13 @@
 //     truce that a campaign keeps does not run out (#1721), the exchange list of an audience counts the leaders from
 //     its opening on (#1719), whom the end of trade, research, a tribute or a treaty counts against (#1759: under the
 //     switch fix.diplomacy.treaty_end_penalty, which older recordings may hold)
+//  11 2026-12-27, under switches which older recordings may hold: missiles that reach a ship in flight go by where it
+//     is (#1828), a colony a computer player or a monster bombed away counts no more (#1829), the lasting mood and the
+//     reputation stop at their limits (#1832). 9 and 10 are those of the other branches of this batch.
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 8;
+inline constexpr std::uint32_t kTurnCalculation = 11;
 
 }  // namespace openmoo2::sim
