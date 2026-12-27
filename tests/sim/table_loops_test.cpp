@@ -208,9 +208,12 @@ TEST_CASE("galaxy generator: a small planet limit leaves every empire on its hom
 TEST_CASE("galaxy generator: a map too large for the places of its stars is refused with the table (#1563)",
           "[galaxy][rules]") {
     RuleFile file = shipped();
-    numbers(file, "galaxy.size").at(3) = 100'000;  // width of the smallest map
-    const auto rules = sim::GalaxyRules::from_rule_file(file);
+    auto rules = sim::GalaxyRules::from_rule_file(file);
     REQUIRE(rules.has_value());
+    // A table with such a map is refused when it is read (#1468); the generator does not rely on that.
+    rules->size.at(0).at(3) = 100'000;  // width of the smallest map
+    numbers(file, "galaxy.size").at(3) = 100'000;
+    CHECK_FALSE(sim::GalaxyRules::from_rule_file(file).has_value());
     sim::GalaxySettings s;
     s.seed = 1;
     s.size = 0;

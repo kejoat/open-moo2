@@ -19,6 +19,7 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/save/new_game_state.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/sim/commands.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
 #include "openmoo2/ui/screen_stack.hpp"
 
@@ -52,6 +53,11 @@ int turns_of(const std::string& script, bool classic) {
     }
     REQUIRE(field < kFields);
     game->players[0].research_target = static_cast<std::uint8_t>(field);
+    // And something to build: the screen of a colony with an empty list opens after the turn, and these data lack its
+    // pictures.
+    for (save::Colony& colony : game->colonies) {
+        colony.queue[0] = sim::kQueueTradeGoods;
+    }
     const fs::path file = data / "START.GAM";
     REQUIRE(save::write_original_save_file(file, *game).has_value());
     fs::remove(data / "AFTER.GAM");  // of the script before

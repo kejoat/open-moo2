@@ -402,7 +402,7 @@ TEST_CASE("wide colonies list: the tooltips name the added columns", "[ui][colon
     };
     CHECK(text(ui::ColonyColumn::population, Language::english) == "Population: 4 of at most 9\nGrowth: +55k a turn");
     CHECK(text(ui::ColonyColumn::morale, Language::english) == "Morale: -10%");
-    CHECK(text(ui::ColonyColumn::morale, Language::german) == "Moral: -10%");
+    CHECK(text(ui::ColonyColumn::morale, Language::german) == "Moral: -10 %");
     CHECK(text(ui::ColonyColumn::science, Language::english) ==
           ui::production_line(view.rows[0].view, 2, Language::english, 0));
     CHECK(ui::colonies_list_tooltip({layout.pop_x[1] + 5, 45}, state, view, Language::english, 0, layout)
