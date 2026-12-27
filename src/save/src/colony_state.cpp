@@ -153,7 +153,7 @@ Expected<sim::StarSystemView, SaveError> to_star_system_view(const SaveFile& sav
     const Star& star_record = save.stars[star];
     v.name = star_record.name;
     v.star_class = star_record.color;
-    v.stardate_x10 = full_stardate(save);
+    v.stardate_x10 = full_stardate(save);  // the original takes all 32 bits here, too (0xEBEEB, #1604)
     v.gate_first = sim::empire_mask(star_record.raw, kStarGateFirstOffset) != 0;
     v.gate_second = sim::empire_mask(star_record.raw, kStarGateSecondOffset) != 0;
     v.gate_first_empires = static_cast<sim::EmpireMask>(sim::empire_mask(star_record.raw, kStarGateFirstOffset));

@@ -44,7 +44,8 @@ the popup overwrites for the planet sprites (below).
    when the planet of orbit slot 0 has an orbit frame (see below) in 0..2 or 12..15 (static).
 3. **Planets** in the order of ascending sprite y (the table is sorted by it), each: ring, then planet.
    - **Orbit position:** angle `a = ((star * 7 + stardate10) * 5311 / (orbit * 100 + 150 + star)) % 360` (integers,
-     truncating; `stardate10` = stardate x 10, 35001 at 3500.1, star = star number). Radii in tenths of a pixel per
+     truncating; `stardate10` = stardate x 10, 35001 at 3500.1, star = star number). All 32 bits of the date count (*verified*
+     2026-12-27, the original's routine 0xEBEEB in the emulator with dates up to 100000; the Remake and Classic do the same, #1604). Radii in tenths of a pixel per
      orbit 0..4: x 464, 704, 949, 1199, 1423; y 242, 372, 502, 632, 751 (`orbit_radii_table`). `dx = rnd10(cos(a) * rx)`,
      `dy = -rnd10(sin(a) * ry)` with `rnd10(v) = (v + 5) / 10` for v >= 0 and `-((5 - v) / 10)` otherwise (after the
      original's own +5 / -5 bias on cos / sin). The original's sin/cos are table based: `r * round(65536 * sin(a))`

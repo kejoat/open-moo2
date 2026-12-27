@@ -9,6 +9,7 @@
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/colony_panel.hpp"
 #include "openmoo2/save/game_state.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "synthetic_save.hpp"
 
 using namespace openmoo2;
@@ -171,6 +172,17 @@ TEST_CASE("star system view: the orbit slots with their colonies", "[save][colon
     REQUIRE(foreign);
     CHECK_FALSE(foreign->slots[1].own);
     CHECK_FALSE(save::to_star_system_view(s, 99, 0, "test"));
+}
+
+// The planets move by the whole date; the original's routine takes all 32 bits as well (#1604).
+TEST_CASE("star system view: after turn 30,535 the date of the orbits does not begin again", "[save][colony][date]") {
+    save::SaveFile s = parsed(colony_save());
+    s.header.stardate_x10 = 1;
+    s.header.raw[save::kStardateHighOffset] = 1;
+    s.header.raw[save::kStardateHighOffset + 1] = 0;
+    const auto v = save::to_star_system_view(s, kStar, 0, "test");
+    REQUIRE(v);
+    CHECK(v->stardate_x10 == 65537);
 }
 
 TEST_CASE("star system view: the wormhole's other end, and whether the viewer explored it", "[save][colony]") {
