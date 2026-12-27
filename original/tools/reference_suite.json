@@ -289,6 +289,18 @@
    }
   },
   {
+   "id": "classic-same-screens",
+   "why": "a save of the Remake in Classic: every window with every key, clicks, wheel and drags looks and sounds as with a save of Classic (#1545, #1546)",
+   "tests": [
+    "classic screens: *"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "OPENMOO2_SPEECH_SAVE": "refs:battle-save/planned-attack.GAM",
+    "OPENMOO2_HOTSEAT_BATTLE_SAVE": "refs:ui-hotseat/files/late2.GAM"
+   }
+  },
+  {
    "id": "window-order",
    "why": "a leader's offer and an arrival in the same turn: which window comes first, with and without the bug fix (#817)",
    "tests": [

@@ -54,6 +54,9 @@ find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
     # Layer order and SDL3 rule (ADR 0005); also run by CI directly.
     add_test(NAME layer_check COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/scripts/ci/check_layers.py")
+    # Which of the two modes src/app asks (docs/design/modes.md); also run by CI directly.
+    add_test(NAME mode_check
+             COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/scripts/ci/check_mode_questions.py")
     # The C++ field tables of the save layer are generated from the Python reference tool; they must be current.
     add_test(NAME save_field_tables COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/scripts/gen_save_fields.py" --check)
 else()
