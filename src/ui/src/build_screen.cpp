@@ -1597,8 +1597,7 @@ std::vector<HeldButton> BuildScreen::held_buttons() const {
     const std::size_t ships = build_ship_list(view_, editor_).size();
     const auto lines = [&out](const auto& list, std::size_t count) {
         for (std::size_t i = 0; i < count; ++i) {
-            const render::Point at = list.at(i);
-            out.push_back({.field = {at.x, at.y, list.width, list.pitch}});
+            out.push_back({.field = list.field(i)});
         }
     };
     lines(layout_.buildings(buildings), buildings);

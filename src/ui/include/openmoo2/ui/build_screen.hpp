@@ -42,6 +42,7 @@ inline constexpr std::int32_t kBuildLeftX = 13;
 inline constexpr std::int32_t kBuildLeftWidth = 171;
 inline constexpr std::int32_t kBuildRightX = 485;
 inline constexpr std::int32_t kBuildRightWidth = 138;
+inline constexpr std::int32_t kBuildFieldMore = 1;  // a row's field is that much wider than its text may be (#1651)
 inline constexpr std::int32_t kBuildQueueSlotX = 207;
 inline constexpr std::int32_t kBuildQueueSlotWidth = 252;
 inline constexpr std::int32_t kBuildQueueSlotTop = 329;  // mouse field of slot 0: 22 high, 20 apart

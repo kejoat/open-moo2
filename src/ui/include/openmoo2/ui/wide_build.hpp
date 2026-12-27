@@ -34,6 +34,7 @@ struct BuildListPlace {
     std::size_t rows = 0;   // in a column
 
     [[nodiscard]] render::Point at(std::size_t entry) const noexcept;
+    [[nodiscard]] render::Rect field(std::size_t entry) const noexcept;  // where a click counts for the entry
     // The entry at a point of the list's field (it may lie behind the last one), none beside the field.
     [[nodiscard]] std::optional<std::size_t> entry_at(render::Point p) const noexcept;
 };

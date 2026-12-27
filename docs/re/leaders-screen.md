@@ -80,7 +80,7 @@ the two tabs. The buttons that are available are part of the background picture,
 | Portrait | see above | |
 | Tabs | colony (7, 10), ship (160, 10) | the shown page's tab uses frame 1, the other frame 0 |
 | Star map | box x 306..623, y 235..403 (318 x 169) | see "Star map" |
-| HIRE / POOL / DISMISS / RETURN | (313, 441), (388, 441), (463, 441), (538, 441) | dull HIRE when no leader of the page is offered; dull POOL and DISMISS when the page lists nobody |
+| HIRE / POOL / DISMISS / RETURN | (313, 441), (388, 441), (463, 441), (538, 441) | dull HIRE when no leader of the page is offered; dull POOL and DISMISS when the page lists nobody. The fields of POOL and DISMISS are 75 x 28, a pixel wider and higher than the pictures (*verified* 2026-12-27, a click at 462,455 is POOL, #1649) |
 | Star arrows | prev (327, 205), next (568, 205) | in the background; they step through the viewer's colony stars |
 | Star line | centred at x 466, top 210 | page 1 only, see "Texts" |
 

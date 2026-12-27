@@ -54,6 +54,8 @@ inline constexpr render::Rect kLeaderShipTabField{156, 11, 141, 24};
 inline constexpr render::Point kLeaderHireAt{313, 441};
 inline constexpr render::Point kLeaderPoolAt{388, 441};
 inline constexpr render::Point kLeaderDismissAt{463, 441};
+// The fields of POOL and DISMISS: one pixel wider and higher than their pictures, so they touch (#1649).
+inline constexpr render::Size kLeaderPoolField{75, 28};
 inline constexpr render::Point kLeaderReturnAt{538, 441};
 inline constexpr render::Point kLeaderHireBarAt{300, 441};  // HIRE mode: the price bar over HIRE, POOL and DISMISS
 inline constexpr render::Point kLeaderCancelAt{460, 439};

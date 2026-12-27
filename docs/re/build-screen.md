@@ -127,7 +127,8 @@ reached (0xb04fd; *verified* 2026-12-24 with an empty queue and with trade goods
 COLBLDG.LBX 1..6 are the buttons: CANCEL (1, 62 x 19) at (493, 447), OK (3, 64 x 19) at (560, 447), AUTO BUILD (2, 134 x
 22, two frames: off / on) at (490, 342), REPEAT BUILD (6, 113 x 21, two frames) at (503, 411); REFIT (4) at (492, 379) and
 DESIGN (5) at (561, 379) exist only with Tactical Combat **on** (the frame has them dimmed otherwise; see "REFIT and DESIGN"). The mouse fields:
-building list rows x 13..184 from y 20, ship list rows x 485.. from y 20 (pitch as above), queue slot i = x 207..458,
+building list rows 172 wide from x 13, ship list rows 139 wide from x 485, both from y 20 (pitch as above; one pixel wider than the text may be,
+*verified* again 2026-12-27, #1651), queue slot i = x 207..458,
 y 329 + 20 i, 22 high. Hot keys: Escape, `<`, `>`, `B` (BUY), `E` (REPEAT BUILD), `R` (REFIT), `D` (DESIGN). *Verified*: the pictures and positions (every pixel of the
 buttons equal) and the field rectangles (*verified* 2026-12-24, #920, from the table of the click fields in the running game: building rows x 13 to 184, 10 apart from y 20; ship rows
 x 485 to 623, 17 high, 18 apart from y 20; seven slots x 207 to 458, 22 high, 20 apart from y 329).
