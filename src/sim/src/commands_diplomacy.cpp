@@ -1204,6 +1204,10 @@ void hear_empire_message(TurnState& ts, const TurnRules& rules, int player, int 
     } else if (message == 0x60 || message == 0x6B) {
         deliver_offer(ts, rules, empire, player);
     }
+    // The statement has named the treaty the empire ended itself: from now on that is no reason against the player.
+    if (rules.diplomacy.fix_treaty_end_penalty && Diplomacy::names_ended_treaty(message)) {
+        ts.players.w8_of(empire, dip::kV6DF, player, 0);
+    }
 }
 
 namespace {
