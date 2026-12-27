@@ -102,6 +102,7 @@ struct ColoniesListView {
     std::uint8_t government = 0;       // the viewer's, 0..7: from 6 on there is no morale
     std::vector<ListMapStar> stars{};
     std::int16_t map_scale = 10;  // the map's largest scale in tenths (10, 15, 20, 30)
+    bool half_food = false;       // fix.ui.planet_numbers: the planet's note shows half a unit of food per farmer
 };
 
 }  // namespace openmoo2::sim
