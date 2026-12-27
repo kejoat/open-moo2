@@ -6,6 +6,7 @@ stand in [`design/campaign-start.md`](design/campaign-start.md), the rest of the
 
 **Try it:** put the folder of your campaign into `campaigns` beside your saves, or start it with `openmoo2 --campaign FOLDER`. A mistake is told with file, line and value, in
 English or German; the program goes on only when there is none.
+`openmoo2-tool campaign format FOLDER` writes your files tidily and lists the same mistakes ([`tools/campaign.md`](tools/campaign.md)).
 
 ## 1. Fixed, a few, free
 
