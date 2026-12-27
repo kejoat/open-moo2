@@ -107,6 +107,7 @@ stands what the chosen mod does; for a mixed one also what counts at once and wh
 | starts a new game | the window with the rules shows "Mods: Busy Yards 1.0.0"; a box names those that are switched on and do not count, with the reason |
 | loads a game | the list of saves marks a game with numbers of mods with "Mods" behind its date |
 | deletes the file of a mod | nothing breaks (section 7). If it was switched on, the next new game says once that it is gone, and it is forgotten |
+| has a file that cannot be read now (virus scanner, backup, cloud folder), or a damaged one | the mod keeps its place and its switch; every new game and the window say that it was not found and which file may be it (#1728) |
 | cannot get into the game any more because of a mod | cannot happen with numbers: the folder is opened only for the window and for a new game with a switched-on mod. `--no-mods` starts without any. The question after a crash comes with the mods of looks, which are read at the start |
 
 **A mod that does not work** stays in the list, dimmed, with one sentence that says why: needs a newer game, needs another mod, a mistake in file and line. It never stops the game, and no message covers the screen because of it.
@@ -195,8 +196,11 @@ The rest of B1 stays: order by dependencies, then hints, then the player's order
 5. Two files with one id: the list shows both, and only the one that the player has switched on is used, known by its number. A newer version never takes its place by itself.
 
 The choice stands in `openmoo2.ini` under `[remembered]`, line `mods`: ids in order, each with the first eight digits of its number (`folder` for an author's folder), a minus in front of those that are
-switched off. A file with other digits has changed and does not count until it is switched on again; the new game says so, also after a click in the window, and it stands
-where the old one stood (#1662). A mod with a mistake stays switched on and is told before every new game until it is repaired or switched off (#1657).
+switched off. **One rule for all:** what the player has switched on stays switched on until the player switches it off or takes the mod out of the folder; when it does not count,
+every new game says why. So a file with other digits has changed and does not count until it is switched on again; it stands where the old one stood (#1662). A mod with a mistake is
+told until it is repaired (#1657). A mod whose file is not found is only gone when nothing in the folder can be its file: no file that cannot be read now or does not say which mod it
+is, no folder that cannot be listed, and no folder named with `--mods-dir` that is not there. Else it keeps its place in the window, where it can be switched off (#1728,
+[`held-files.md`](held-files.md)).
 
 ## 7. Saves
 

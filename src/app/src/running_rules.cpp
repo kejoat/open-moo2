@@ -8,6 +8,7 @@
 #include <iterator>
 #include <utility>
 
+#include "game_inputs.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/kept_games.hpp"
 #include "openmoo2/app/open_windows.hpp"
@@ -129,11 +130,16 @@ std::string change_running_rules(Session& session, const std::vector<std::string
     if (const auto fixed = rules_fixed_now(session, true)) {
         return std::string{fixed->in(session.language)};
     }
+    // Reasons nobody should meet; they are English.
+    const auto not_changed = [german](const std::string& reason) {
+        return german ? std::format("Die Regeln bleiben, wie sie sind. Technischer Grund: {}", reason)
+                      : std::format("The rules stay as they are. Technical reason: {}", reason);
+    };
     const auto registry = sim::rule_option_registry();
     auto valid = sim::validate_rule_options(registry, sim::RuleMode::remake, wanted);
     if (!valid) {
         OPENMOO2_LOG_WARN("app", "rules of the running game: {}", valid.error());
-        return valid.error();
+        return not_changed(valid.error());
     }
     const std::vector<std::string> before = known_ones(session.sidecar->options);
     const sim::RuleChanges changes = sim::rule_changes(before, *valid);
@@ -153,13 +159,13 @@ std::string change_running_rules(Session& session, const std::vector<std::string
     // The game after the change is made first: when that fails there is no copy without a use.
     auto state = save::to_turn_state(*session.save, session.save_name);
     if (!state) {
-        return state.error().message;
+        return not_changed(state.error().message);
     }
     const auto rules = rules_of_file(session, *valid, active_rule_changes(session));
     sim::settle_changed_rules(*state, *rules, changes);
     auto next = std::make_shared<save::SaveFile>(*session.save);
     if (const auto error = save::apply_turn_state(*next, *state, session.save_name)) {
-        return error->message;
+        return not_changed(error->message);
     }
     const auto copy = keep_before_rules(session);
     if (!copy) {
@@ -211,8 +217,7 @@ ui::Transition ask_before_rules_change(Session& session, const std::vector<std::
                               : Expected<std::shared_ptr<const ui::ConsoleArt>, std::string>{
                                     Unexpected<std::string>{"no data folder is open"}};
     if (!art) {
-        OPENMOO2_LOG_WARN("app", "no warning, so the rules stay: {}", art.error());
-        return ui::Transition::stay();
+        return cannot_open(session, art.error());  // no warning, so the rules stay
     }
     const std::filesystem::path place =
         session.save_dir.empty() ? std::filesystem::path{} : next_kept_file(session.save_dir);

@@ -60,6 +60,7 @@ struct LoadedConfig {
     std::vector<ConfigMistake> mistakes{};  // the lines that are not understood
     bool found = false;                     // the file existed
     std::filesystem::path unread{};         // the file, when it is there and cannot be read now
+    std::filesystem::path refused{};        // the file, when nothing in it can be used: empty, no text, far too large
 };
 
 // A missing file is no problem (defaults, found = false); an unreadable one gives defaults and a warning, after
@@ -73,7 +74,8 @@ inline constexpr std::uint64_t kMostSettingsBytes = 16ULL * 1024 * 1024;
 struct ConfigCreation {
     std::vector<std::string> done{};
     std::vector<std::string> problems{};
-    std::filesystem::path unread{};  // the older file that cannot be read now, so nothing is written yet
+    std::filesystem::path unread{};   // the older file that cannot be read now, so nothing is written yet
+    std::filesystem::path refused{};  // the older file in which nothing can be used; it stays as it is
     // The older file whose settings could not be written to the new place (no room): it counts until that works
     // (#1528).
     std::filesystem::path waiting{};

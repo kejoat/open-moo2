@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "fleet_handlers.hpp"
+#include "game_inputs.hpp"
 #include "openmoo2/app/build_lists.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/data_names.hpp"
@@ -515,7 +516,7 @@ void Comforts::open_book() {
     }
     auto screen = open_encyclopedia(session_, static_cast<std::uint16_t>(record));
     if (!screen) {
-        OPENMOO2_LOG_WARN("app", "{}", screen.error());
+        (void)cannot_open(session_, screen.error());
         return;
     }
     // The boxes with texts of our own (settings, rules) have no page, but give way too.
@@ -586,7 +587,7 @@ void Comforts::open(ui::ComfortAction action) {
         }
     }();
     if (!screen) {
-        OPENMOO2_LOG_WARN("app", "{}", screen.error());
+        (void)cannot_open(session_, screen.error());
         return;
     }
     stack_.push(std::move(*screen));
@@ -744,7 +745,7 @@ void Comforts::jump_to_colony() {
     // The build screen itself, not the colony screen below it: leaving that one fills an empty list.
     auto screen = open_build_screen(session_, *colony);
     if (!screen) {
-        OPENMOO2_LOG_WARN("app", "next idle colony: {}", screen.error());
+        (void)cannot_open(session_, screen.error());
         return;
     }
     stack_.push(std::move(*screen));

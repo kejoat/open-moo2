@@ -43,7 +43,7 @@ The other scenes have folders beside it, need no text file, and are switched off
 - The content decides how a file is read, not its ending: a JPEG named `.png` works.
 - The picture is shown as it is stored. A note "turn me" of a camera and colour profiles are not followed, and transparent places are not see-through (in a GIF they are black).
 - **A picture that cannot be used** is left out: another one of the folder is shown, or the usual painting. The first one in a run of the program is named in a box, in English or German, with the reason and what
-  helps; the log names all of them. The same goes for a damaged PNG.
+  helps; the log names all of them. The same goes for a damaged PNG, and for a picture of the council whose text file is missing or does not say where the windows are (#1733).
 
 ## Which picture, and where
 

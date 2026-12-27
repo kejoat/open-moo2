@@ -804,7 +804,9 @@ TEST_CASE("menus: held files and Continue over the main menu (#1113, #1114, need
             for (const auto& [kind, name] :
                  {std::pair{Kind::settings_unread, "openmoo2.ini"}, std::pair{Kind::settings_not_saved, "openmoo2.ini"},
                   std::pair{Kind::hall_unread, "HOF.M2"}, std::pair{Kind::hall_not_saved, "HOF.M2"},
-                  std::pair{Kind::picture_refused, "16x9.jpg"}}) {
+                  std::pair{Kind::picture_refused, "16x9.jpg"}, std::pair{Kind::places_refused, "16x9.jpg"},
+                  std::pair{Kind::settings_refused, "openmoo2.ini"}, std::pair{Kind::hall_damaged, "HOF-REMAKE.M2"},
+                  std::pair{Kind::race_unread, "last-race.txt"}, std::pair{Kind::race_damaged, "last-race.txt"}}) {
                 p.session.file_notices = {};
                 p.session.file_notices.add(kind, name, formats::PictureFault::unsupported);  // the longest text
                 app::show_file_notice(p.session, p.stack, !classic);

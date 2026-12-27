@@ -50,8 +50,10 @@ struct CampaignStart {
 // The folders the list looks into: --campaign-dir, else `campaigns` in the player's folder; a run by a machine has
 // none without the option.
 [[nodiscard]] std::filesystem::path campaign_folder(const Options& options);
-// The folders of campaigns in it, by name; one whose name is no text is passed over (#1044).
-[[nodiscard]] std::vector<std::filesystem::path> campaigns_in(const std::filesystem::path& folder);
+// The folders of campaigns in it, by name; one whose name is no text is passed over (#1044). `unread`: whether the
+// folder is there and cannot be read to its end.
+[[nodiscard]] std::vector<std::filesystem::path> campaigns_in(const std::filesystem::path& folder,
+                                                              bool* unread = nullptr);
 // The list of the campaigns. Error: Classic, or no game data.
 [[nodiscard]] Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Options& options,
                                                                                     Session& session);

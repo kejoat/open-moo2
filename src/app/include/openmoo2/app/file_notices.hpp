@@ -29,6 +29,11 @@ struct FileNotice {
         hall_unread,         // the hall of fame is opened
         hall_not_saved,      // the score of a finished game
         picture_refused,     // an own picture whose content cannot be used (#1177)
+        places_refused,      // an own picture of the council without its text file, or with a wrong one
+        settings_refused,    // at the start: nothing in the file can be used, the defaults count
+        hall_damaged,        // the hall of fame is opened or filled, and its file is no table
+        race_unread,         // a new game cannot offer the custom race used last: its file is held
+        race_damaged,        // the same, the file is damaged
     };
     Kind kind = Kind::settings_unread;
     std::filesystem::path file{};
@@ -51,6 +56,12 @@ private:
 [[nodiscard]] std::string file_notice_text(const FileNotice& notice, Language language);
 // The same on the window of the first import: the folder of the game data may stand in the file that cannot be read.
 [[nodiscard]] std::string settings_unread_import_text(const std::filesystem::path& file, Language language);
+
+// The same when nothing in the settings file can be used.
+[[nodiscard]] std::string settings_refused_import_text(const std::filesystem::path& file, Language language);
+// Why the game that was imported before is not found: the folder cannot be read, or the settings name one that is not
+// there (`named`). Empty = it is simply not there.
+[[nodiscard]] std::string data_folder_import_text(const std::filesystem::path& folder, bool named, Language language);
 
 // Puts the next one over the open screen; called with every picture. A video and a fade come first. `tells`: a person
 // plays the Remake; else what waits is dropped.

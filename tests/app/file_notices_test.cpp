@@ -94,6 +94,14 @@ TEST_CASE("file notices: the window of the first import names the settings file 
         const std::string text = app::settings_unread_import_text("openmoo2.ini", language);
         CHECK(text.starts_with("openmoo2.ini "));
         CHECK(render::plain_wrap(text, 608, 1).size() <= 4);  // the lines over the list
+        // The same when nothing in it can be used, and about the folder of the game data (#1727, #1731).
+        const std::string refused = app::settings_refused_import_text("openmoo2.ini", language);
+        CHECK(refused.starts_with("openmoo2.ini "));
+        CHECK(render::plain_wrap(refused, 608, 1).size() <= 4);
+        const std::string away =
+            app::data_folder_import_text("Q:/games of mine/openmoo2/the imported data", true, language);
+        CHECK(away.find("the imported data") != std::string::npos);
+        CHECK(render::plain_wrap(away, 608, 1).size() <= 4);
     }
 }
 

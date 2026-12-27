@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "fleet_handlers.hpp"
+#include "game_inputs.hpp"
 #include "home_star.hpp"
 #include "map_boxes.hpp"
 #include "openmoo2/core/game_format.hpp"
@@ -89,8 +90,7 @@ ui::Transition undo_send_flow(Session& session, const sim::PlanetsListShip& ship
     auto art = ui::load_confirm_box_art(*session.assets);
     auto fonts = session.assets->fonts();
     if (!art || !fonts) {
-        OPENMOO2_LOG_WARN("app", "undo of an order: {}", !art ? art.error() : fonts.error());
-        return ui::Transition::stay();
+        return cannot_open(session, !art ? art.error() : fonts.error());
     }
     auto box = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, std::move(question), nullptr,
                                                       ui::box_text_base(ui::kQuestionKindBase, 0));

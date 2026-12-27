@@ -116,6 +116,19 @@ TEST_CASE("last custom race: the picture choice offers it with its picks and nam
             CHECK(game.stack.top()->name() == (taken_away ? "race-select" : "custom-race"));
             CHECK((mode == save::SidecarMode::classic || taken_away));
         }
+        {
+            // A damaged file: no button, and the main loop tells the player why (Classic drops the notice, #1724).
+            in.close();
+            std::ofstream(file, std::ios::binary | std::ios::trunc) << "no race";
+            Menu game(dir, mode);
+            game.session.last_race_file = file;
+            to_races(game, 'n');
+            const auto told = game.session.file_notices.take();
+            REQUIRE(told);
+            CHECK(told->kind == app::FileNotice::Kind::race_damaged);
+            CHECK(told->file == file);
+            CHECK(game.session.file_notices.empty());
+        }
     }
     std::filesystem::remove_all(folder);
 }

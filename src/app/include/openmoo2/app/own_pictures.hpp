@@ -45,6 +45,7 @@ enum class OwnPicture : std::uint8_t { council, audience, news, invaders, invade
 struct RefusedPicture {
     std::filesystem::path file{};
     formats::PictureFault fault = formats::PictureFault::damaged;
+    bool places = false;  // the picture is good, but its text file is missing or does not say where the windows are
 };
 [[nodiscard]] std::optional<RefusedPicture> take_refused_picture();
 
