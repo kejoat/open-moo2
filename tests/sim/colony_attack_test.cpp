@@ -620,6 +620,7 @@ TEST_CASE("colony attack: a colony bombed away by a computer player or a monster
         for (const bool repaired : {false, true}) {
             CAPTURE(attacker, repaired);
             EconomyState s = world(1);
+            s.stars.w8(kStar, 0x38, 1 << 1);  // empire 1's only star: the weapon is used on it
             ship(s, 0, attacker, 0, 1);
             if (attacker == 0) {
                 s.ships.w16(0, 0x1C, kConverter);
