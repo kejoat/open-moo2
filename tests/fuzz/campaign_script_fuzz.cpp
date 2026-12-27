@@ -120,11 +120,11 @@ Played play(const ScriptedMap& map, const std::string& mark, bool pieces) {
             turn(map, for_nothing, number);
             const auto state = parse_mission(mission_lines(p.state));
             const auto run = parse_script(script_lines(p.run), map.package);
-            if (!state || !run || !(*state == p.state) || !(*run == p.run)) {
+            if (!state || !(*state == p.state) || !(run == p.run)) {
                 wrong();
             }
             p.state = *state;
-            p.run = *run;
+            p.run = run;
         }
         turn(map, p, number);
         if (!sim::fits_mission(map.mission, p.state)) {

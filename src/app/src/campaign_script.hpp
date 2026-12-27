@@ -44,8 +44,10 @@ public:
     void listen(sim::TurnHooks& hooks);
     [[nodiscard]] sim::MissionStep end(sim::TurnState& state, sim::UsualEnd usual, const sim::TurnRules& rules);
     [[nodiscard]] const std::shared_ptr<CampaignGame>& after() const noexcept { return after_; }
-    // Why the turn must not count, in the player's language; empty = it does.
-    [[nodiscard]] std::string fault(const Session& session) const;
+    // Why the turn must not count, in the player's language; empty = it does. When this PC could not run the script
+    // twice behind each other, the game goes on without it from then on, and this says so: no script stops a game for
+    // ever.
+    [[nodiscard]] std::string refusal(Session& session) const;
 
 private:
     explicit ScriptedTurn(const Session& session);

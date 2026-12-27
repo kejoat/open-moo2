@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <exception>
 #include <format>
+#include <new>
 #include <utility>
 
 #include "openmoo2/core/log.hpp"
@@ -69,13 +71,14 @@ std::vector<std::string> script_lines(const ScriptRun& run) {
         return out;
     }
     const scripting::ScriptState& s = run.state;
+    // A date before the start of a game (a changed save) gives a turn below 0, which counts nothing.
     out.push_back(std::format("script {} {} {} {} {} {} {}", run.mark, kScriptRules,
-                              run.end == ScriptEnd::other_program ? "ended" : "runs", s.turn, s.instructions,
-                              s.messages, s.commands));
+                              run.end == ScriptEnd::other_program ? "ended" : "runs", std::max<std::int64_t>(s.turn, 0),
+                              s.instructions, s.messages, s.commands));
     if (s.stop) {
         out.push_back(std::format("script_stop {} {} {}",
                                   kFaultNames[static_cast<std::size_t>(s.stop->fault) % kFaultNames.size()],
-                                  to_string(s.stop->event), s.stop->turn));
+                                  to_string(s.stop->event), std::max<std::int64_t>(s.stop->turn, 0)));
     }
     for (const std::string& text : run.first_texts) {
         out.push_back(std::format("script_text {}", text));
@@ -83,10 +86,11 @@ std::vector<std::string> script_lines(const ScriptRun& run) {
     return out;
 }
 
-Expected<ScriptRun, std::string> parse_script(std::span<const std::string> lines, const Package& package) {
+ScriptRun parse_script(std::span<const std::string> lines, const Package& package) {
     constexpr std::int64_t kMostTurns = 1'000'000'000, kMostCount = 1'000'000'000;
     ScriptRun out;
     std::int64_t rules = 0;
+    bool readable = true;
     const std::string* const text = script_of(package);
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const auto w = words_of(lines[i]);
@@ -125,20 +129,24 @@ Expected<ScriptRun, std::string> parse_script(std::span<const std::string> lines
             ok = true;
         }
         if (!ok) {
-            return Unexpected{std::format("map line {}: \"{}\" is not valid", i + 1, log::untrusted(lines[i], 80))};
+            OPENMOO2_LOG_WARN("campaign", "map line {}: \"{}\" is no state of a script", i + 1,
+                              log::untrusted(lines[i], 80));
+            readable = false;
         }
     }
     if (text == nullptr) {
-        return out.mark.empty() ? Expected<ScriptRun, std::string>{ScriptRun{}}
-                                : Unexpected{std::string{"the map has the state of a script that is not there"}};
+        out = {.mark = std::move(out.mark), .end = out.end};  // empty = the campaign has none
     }
     // Another text, or other prices: from here on it would do something else than it did. The game goes on without it.
-    const bool same = out.mark == script_mark(package) && rules == kScriptRules;
-    if (!same || !scripting::check_script_text(*text).empty()) {
+    if (text == nullptr && out.mark.empty()) {
+        return out;
+    }
+    const bool same_text = text != nullptr && out.mark == script_mark(package);
+    if (!readable || !same_text || rules != kScriptRules || !scripting::check_script_text(*text).empty()) {
         OPENMOO2_LOG_WARN("campaign",
-                          "the script of the save ends: its rules have the number {}, here it is {}; text {}", rules,
-                          kScriptRules, out.mark == script_mark(package) ? "the same" : "another one");
-        out.mark = script_mark(package);
+                          "the script of the save ends: its rules have the number {}, here it is {}; text {}, lines {}",
+                          rules, kScriptRules, same_text ? "the same" : "another one", readable ? "good" : "damaged");
+        out.mark = text != nullptr ? script_mark(package) : out.mark;
         out.ended_now = out.end == ScriptEnd::none;
         out.end = out.ended_now ? ScriptEnd::other_program : out.end;
     }
@@ -237,7 +245,8 @@ public:
             sim::change_variable(map_.mission, state_, order);  // the tables of the game are lent to the battles
             return {};
         }
-        return sim::carry_out_order(*open_, map_.mission, state_, order, *step_, rules_);
+        return map_.carry_out ? map_.carry_out(*open_, state_, order, *step_)
+                              : sim::carry_out_order(*open_, map_.mission, state_, order, *step_, rules_);
     }
 
 private:
@@ -314,6 +323,47 @@ struct MapScript::Parts {
         }
     }
 
+    // The script has ended without a word of the host: it did not start, or one of its orders from a battle failed.
+    void end(scripting::Fault fault, Event event, std::int64_t turn) {
+        run.end = ScriptEnd::fault;
+        run.state.stop = scripting::ScriptStop{.fault = fault, .event = event, .turn = turn};
+        host.restore(run.state);  // it hears nothing more
+        stop_to_tell = true;
+    }
+
+    // Tells the player once that the script has ended, before everything else that a step tells.
+    void tell_stop(sim::MissionStep& step) {
+        if (std::exchange(stop_to_tell, false)) {
+            step.news.insert(step.news.begin(), {.kind = sim::MissionNews::Kind::script_stopped});
+        }
+    }
+
+    // The orders the script gave during the battles, each whole or not at all. One that fails ends the script as an
+    // order from any other moment does; want of memory is the PC's, and the turn does not count.
+    void carry_out_kept(sim::TurnState& game, sim::MissionStep& step, const sim::TurnRules* rules) {
+        const std::int64_t turn = sim::mission_turn(game);
+        for (const sim::CampaignOrder& order : std::exchange(access.kept, {})) {
+            try {
+                const std::string why = map.carry_out
+                                            ? map.carry_out(game, state, order, step)
+                                            : sim::carry_out_order(game, map.mission, state, order, step, rules);
+                if (!why.empty()) {
+                    ++step.refused;
+                    OPENMOO2_LOG_WARN("campaign", "script: order {} of a battle not carried out in turn {}: {}",
+                                      static_cast<int>(order.kind), turn, why);
+                }
+            } catch (const std::bad_alloc&) {
+                machine_fault = "this PC has no memory left";
+                return;
+            } catch (const std::exception& error) {
+                OPENMOO2_LOG_ERROR("campaign", "script: order {} of a battle failed in turn {}, the script ends: {}",
+                                   static_cast<int>(order.kind), turn, log::untrusted(error.what(), 300));
+                end(scripting::Fault::error, Event::battle_start, turn);
+                return;
+            }
+        }
+    }
+
     // `goal_reached` for every goal that is reached now and was not before.
     void tell_goals(const std::vector<sim::GoalProgress>& before, std::int64_t turn, sim::TurnState& game,
                     sim::MissionStep& step, const sim::TurnRules* rules, bool begins) {
@@ -373,8 +423,12 @@ MapScript::MapScript(const ScriptedMap& map, sim::MissionState& state, ScriptRun
         p_->start_fault = p_->host.start_fault() == scripting::Fault::machine
                               ? std::format("{}: {}", kScriptFile, words)
                               : script_problem(words).sentence();
-        p_->machine_fault = words;  // in the middle of a map: here it has run before, on this PC or on another one
         OPENMOO2_LOG_ERROR("campaign", "the script does not start: {}", p_->start_fault);
+        if (p_->host.start_fault() == scripting::Fault::machine) {
+            p_->machine_fault = words;
+        } else if (p_->host.start_fault() != scripting::Fault::none) {  // none: Classic
+            p_->end(p_->host.start_fault(), Event::turn_start, run.state.turn);
+        }
         return;
     }
     p_->host.restore(run.state);
@@ -392,6 +446,7 @@ sim::MissionStep MapScript::begin(sim::TurnState& game, const sim::TurnRules* ru
     const std::vector<sim::GoalProgress> before = p_->state.goals;
     sim::MissionStep step = sim::begin_mission(game, p_->map.mission, p_->state, rules);
     const std::int64_t turn = sim::mission_turn(game) + 1;
+    p_->tell_stop(step);
     p_->tell_goals(before, turn, game, step, rules, true);
     p_->tell({.event = Event::turn_start, .turn = turn}, game, &game, &step, rules, true);
     for (const sim::MissionNews& news : step.news) {
@@ -429,11 +484,10 @@ sim::MissionStep MapScript::end_turn(sim::TurnState& game, sim::UsualEnd usual, 
     Parts& p = *p_;
     const bool goes_on = p.state.result.empty();
     const std::vector<sim::GoalProgress> before = p.state.goals;
-    const std::vector<sim::CampaignOrder> kept = std::exchange(p.access.kept, {});
-    sim::MissionStep step = sim::evaluate_mission(game, p.map.mission, p.state, usual, rules, kept);
-    if (std::exchange(p.stop_to_tell, false)) {
-        step.news.insert(step.news.begin(), {.kind = sim::MissionNews::Kind::script_stopped});
-    }
+    sim::MissionStep step =
+        sim::evaluate_mission(game, p.map.mission, p.state, usual, rules,
+                              [&](sim::MissionStep& first) { p.carry_out_kept(game, first, rules); });
+    p.tell_stop(step);
     if (!goes_on) {
         return step;
     }

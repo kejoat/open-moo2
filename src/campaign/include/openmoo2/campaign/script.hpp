@@ -8,6 +8,7 @@
 // Nothing of a script lives between two turns but ScriptRun, plain values that belong to the state of the map: whoever
 // saves, loads, drops a turn or runs it once more does that with these values and gets the same game again.
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -17,7 +18,6 @@
 
 #include "openmoo2/campaign/package.hpp"
 #include "openmoo2/campaign/run.hpp"
-#include "openmoo2/core/expected.hpp"
 #include "openmoo2/scripting/script_host.hpp"
 #include "openmoo2/sim/combat.hpp"
 #include "openmoo2/sim/mission.hpp"
@@ -52,12 +52,15 @@ struct ScriptRun {
     std::vector<std::string> first_texts{};
     bool ended_now = false;  // parse_script() has just ended it: the player is to be told. Not in a save
     [[nodiscard]] bool runs() const noexcept { return !mark.empty() && end == ScriptEnd::none; }
+    // The map had a script and goes on without it: from then on the game's own victories win it, too.
+    [[nodiscard]] bool gone() const noexcept { return !mark.empty() && end != ScriptEnd::none; }
     friend bool operator==(const ScriptRun&, const ScriptRun&) = default;
 };
 // Its lines in a save, further ones of the section of the map: parse_mission passes over them. None without a script.
 [[nodiscard]] std::vector<std::string> script_lines(const ScriptRun& run);
-// Back again. A script that this program would run in another way has ended (other_program).
-[[nodiscard]] Expected<ScriptRun, std::string> parse_script(std::span<const std::string> lines, const Package& package);
+// Back again. A script that this program would run in another way has ended (other_program), and so has one whose lines
+// cannot be read: nothing about a script keeps a game from being loaded.
+[[nodiscard]] ScriptRun parse_script(std::span<const std::string> lines, const Package& package);
 
 // The map a script speaks of, with everything it needs; all of it outlives the MapScript.
 struct ScriptedMap {
@@ -66,6 +69,9 @@ struct ScriptedMap {
     const sim::Mission& mission;
     Level level = Level::normal;
     GameMode mode = GameMode::remake;  // Classic runs no script, whatever else has gone wrong before
+    // For tests, in place of sim::carry_out_order: an order that fails in a way no order of today does.
+    std::function<std::string(sim::TurnState&, sim::MissionState&, const sim::CampaignOrder&, sim::MissionStep&)>
+        carry_out{};
 };
 
 // The script of one map for the length of one turn: made before the turn, thrown away after it. Without a script, or
@@ -80,8 +86,9 @@ public:
     MapScript& operator=(MapScript&&) = delete;
     ~MapScript();
 
-    // Why the script cannot be used, as a sentence for the author with file and line; empty = it can. Only asked at the
-    // start of a map: it is the same text at every other moment.
+    // Why the script cannot be used, as a sentence for the author with file and line; empty = it can. A campaign does
+    // not begin with such a script. In the middle of one the script has ended (ScriptEnd::fault), begin() or end_turn()
+    // tells it, and the game goes on; only a fault of the PC is machine_fault().
     [[nodiscard]] const std::string& start_fault() const noexcept;
 
     // ---- the moments, in the order of a turn ----
@@ -113,7 +120,8 @@ private:
 struct ScriptReport {
     std::vector<Problem> problems{};
     std::vector<std::string> events{};  // the moments it listens to
-    std::uint64_t instructions = 0;     // the most that one event took in the trial
+    std::uint64_t instructions = 0;     // the most that one event took in the trial, at most what it may
+    bool cut_short = false;             // the trial had calculated enough: not every function was tried on every map
     std::size_t trials = 0;
 };
 [[nodiscard]] ScriptReport try_script(const Package& package);

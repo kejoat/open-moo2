@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <clocale>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -400,6 +401,7 @@ TEST_CASE("campaign script in the program: saved and loaded, the same game comes
         }
     }
     std::erase_if(sidecar.campaign_map, [](const std::string& l) { return l.starts_with("script_stop"); });
+    CHECK(app::news_reports(a.session, *a.session.campaign, {}).empty());
     const auto older = app::read_campaign_game(a.session, sidecar, game);
     REQUIRE(older.has_value());
     CHECK((*older)->script.ended_now);
@@ -445,6 +447,12 @@ TEST_CASE("campaign script in the program: nothing of it runs before the player 
     CHECK(app::script_allowed(s, *package));  // remembered
     // Another text is another script.
     CHECK_FALSE(app::script_allowed(s, *package_of(s, "on('turn_end', function() act.set_flag('met', false) end)")));
+    // The yes is for the text of a script, in whatever campaign it stands.
+    campaign::PackageFiles named = package->files;
+    named.files[0].second = test::with(named.files[0].second, "test.small", "test.other");
+    const auto same_text = campaign::open_package(named);
+    REQUIRE(same_text.has_value());
+    CHECK(app::script_allowed(s, **same_text));
     std::string marks;
     for (int n = 0; n < 60; ++n) {
         marks = app::with_allowed_script(marks, std::string(30, 'a') + std::to_string(10 + n));
@@ -509,5 +517,102 @@ TEST_CASE("campaign script in the program: why it stopped, in both languages", "
             CHECK(en.find('{') == std::string::npos);
             CHECK(de.find('{') == std::string::npos);
         }
+    }
+}
+
+TEST_CASE("campaign script in the program: a PC that cannot run it holds one turn back, not the game",
+          "[app][campaign][script][saves]") {
+    // Another sign for the decimal point: on such a PC no room for scripts is made.
+    const auto comma = [] {
+        for (const char* name : {"de-DE", "de_DE.UTF-8", "de_DE.utf8", "de_DE", "fr_FR.UTF-8"}) {
+            if (std::setlocale(LC_NUMERIC, name) != nullptr &&
+                std::string_view{std::localeconv()->decimal_point} == ",") {
+                return true;
+            }
+        }
+        return false;
+    };
+    struct Back {
+        Back() = default;
+        Back(const Back&) = delete;
+        Back& operator=(const Back&) = delete;
+        ~Back() { std::setlocale(LC_ALL, "C"); }
+    } back;
+    Game g;
+    running_game(g, "script-pc");
+    app::Session& s = g.session;
+    const auto package = package_of(s, "on('turn_end', function() act.set_flag('met', true) end)");
+    app::allow_script(s, *package, false);
+    (void)put(s, package);
+    if (!comma()) {
+        SKIP("this system has no language with a decimal comma");
+    }
+    const auto before = s.save;
+    CHECK(app::end_turn(s).find("cannot run the script of the campaign just now") != std::string::npos);
+    CHECK(s.save == before);
+    CHECK(s.campaign->script.runs());  // on another PC it goes on
+    std::setlocale(LC_ALL, "C");
+    turn(s);
+    CHECK(s.campaign->state.variables[0] == 1);
+    // It stays like this: said once more, then the game goes on without the script, also after loading.
+    REQUIRE(comma());
+    CHECK_FALSE(app::end_turn(s).empty());
+    CHECK(app::end_turn(s).find("From now on the game goes on without it") != std::string::npos);
+    CHECK(s.campaign->script.gone());
+    turn(s);
+    REQUIRE(app::save_to_slot(s, 3, "script").empty());
+    REQUIRE(app::load_into_session(g.options, s, app::game_save_path(s, s.save_dir, "SAVE3")).has_value());
+    CHECK(s.campaign->script.gone());
+    turn(s);
+}
+
+TEST_CASE("campaign script in the program: whatever a save says about its script, the game goes on",
+          "[app][campaign][script][saves]") {
+    for (const char* text : {"error('x')", "on(", "while true do end"}) {
+        INFO(text);
+        Game g;
+        running_game(g, "script-hostile");
+        app::Session& s = g.session;
+        const auto package = package_of(s, "on('turn_end', function() act.set_flag('met', true) end)");
+        app::allow_script(s, *package, false);
+        (void)put(s, package);
+        // The files with another script, and its state as if it had run.
+        campaign::PackageFiles files = package->files;
+        for (auto& [name, content] : files.files) {
+            if (name == "script/main.lua") {
+                content = text;
+            }
+        }
+        const auto hostile = campaign::open_package(files);
+        REQUIRE(hostile.has_value());
+        auto changed = std::make_shared<app::CampaignGame>(*s.campaign);
+        changed->package = *hostile;
+        changed->run.sha256 = (*hostile)->sha256;
+        changed->script.mark = campaign::script_mark(**hostile);
+        s.campaign = changed;
+        app::allow_script(s, **hostile, false);
+        REQUIRE(app::save_to_slot(s, 3, "script").empty());
+        REQUIRE(app::load_into_session(g.options, s, app::game_save_path(s, s.save_dir, "SAVE3")).has_value());
+        REQUIRE(s.campaign->script.runs());
+        int told = 0;
+        for (int n = 0; n < 4; ++n) {
+            s.pending_reports.clear();
+            turn(s);
+            told += static_cast<int>(std::ranges::count_if(s.pending_reports, [](const std::string& r) {
+                return r.find("The script of this campaign was stopped") != r.npos;
+            }));
+        }
+        CHECK(told == 1);
+        CHECK(s.campaign->script.gone());
+        CHECK_FALSE(app::campaign_map_ended(s));
+        // Nobody is left but the player: the map is won, though none of its goals is reached.
+        auto alone = std::make_shared<save::SaveFile>(*s.save);
+        auto state = state_of(s);
+        state.players.w8(1, 0x24, 1);
+        state.players.w8(2, 0x24, 1);
+        REQUIRE_FALSE(save::apply_turn_state(*alone, state, "s").has_value());
+        s.save = alone;
+        turn(s);
+        CHECK(s.campaign->state.result == "won");
     }
 }
