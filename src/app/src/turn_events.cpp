@@ -107,6 +107,7 @@ struct Sink {
     CollectedTurn out{};
     int turn = 0;
     void add(EventKind kind, EventPlace place, int number, std::string text, StopCause cause, bool logged = true) {
+        text.erase(0, std::min(text.find_first_not_of(' '), text.size()));  // some texts of the data begin with one
         out.events.push_back({TurnEvent{kind, turn, place, number, std::move(text)}, cause, logged});
     }
     // A reason to stop that is no message.
