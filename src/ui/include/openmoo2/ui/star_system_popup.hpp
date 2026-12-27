@@ -84,7 +84,7 @@ struct PopupPlanet {
     std::shared_ptr<const render::Sprite> marker{};
     render::Point marker_corner{};
     std::uint8_t marker_colour = 0;  // the owner's colour number, for the accessibility sign (#297)
-    bool own = false;
+    bool own = false;                // a colony or an outpost of the viewer: a click on it does something
     std::uint16_t colony = sim::kNoColony;
     std::vector<std::string> info{};        // the hover box's lines (top to bottom)
     std::vector<std::int32_t> info_gaps{};  // extra pixels above each line (same size as info)
@@ -242,8 +242,8 @@ void popup_advance_animation(const StarSystemPopupArt& art, PopupHover& hover) n
 // The box over the galaxy map: hover, CLOSE, clicks on own colonies and fleet icons.
 class StarSystemPopup final : public Screen {
 public:
-    // `open_colony` is called with the colony index of an own colony that was clicked; it returns the transition (the
-    // app pushes the colony screen, or stays when the screen could not be built).
+    // `open_colony` is called with the colony index of an own colony or outpost that was clicked; it returns the
+    // transition (the app pushes the colony screen or the notice of an outpost, or stays when it could not be built).
     using OpenColony = std::function<Transition(std::uint16_t colony)>;
     StarSystemPopup(std::shared_ptr<const StarSystemPopupArt> art, render::Point origin, OpenColony open_colony);
     // A right click on a planet (not a gas giant or asteroid field): the box with the facts of the planet of this
