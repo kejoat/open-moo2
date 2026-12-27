@@ -61,6 +61,13 @@ class HumanPlanTest(unittest.TestCase):
 
 
 class HumanCmpTest(unittest.TestCase):
+    def test_explained_differences(self):
+        self.assertEqual(C.explained('6:orders, 11:turn'), {(6, 'orders'), (11, 'turn')})
+        self.assertEqual(C.explained(''), set())
+        for wrong in ('6', '6:all', 'x:turn'):
+            with self.assertRaises(C.argparse.ArgumentTypeError):
+                C.explained(wrong)
+
     def test_script(self):
         text, end = C.script([('c', 5, 6, 's'), ('k', 'ESC', 0, 'm')])
         self.assertEqual(text.splitlines(), ['at 30 move 5 6', 'at 33 press 5 6', 'at 41 release 5 6', 'at 50 key escape'])

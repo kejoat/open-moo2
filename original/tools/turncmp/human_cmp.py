@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 kejo.at
 """Compares a game recorded by human_rec.py with our program (Classic, no fixes), byte by byte:
 
-    human_cmp.py openmoo2.exe DATA SERIES OUT [--from T] [--to T] [--rules DIR] [--jobs N] [--json]
+    human_cmp.py openmoo2.exe DATA SERIES OUT [--from T] [--to T] [--rules DIR] [--jobs N] [--known LIST] [--json]
 
   orders   the same clicks from tNNN.GAM: the save against oNNN.GAM
   turn     one turn from oNNN.GAM without answers; if it differs, the turn on the screen with the recorded answers; if that
@@ -15,6 +15,8 @@ vote the next save holds.
 
 Not comparable, and named as differences all the same: an audience draws random numbers with every picture of the ambassador, and
 our YES / NO boxes take Escape for NO where the original ignores it. OUT gets the saves, logs and input scripts.
+--known "6:orders,11:turn" names differences somebody has explained (a click the original lost): they are told, but only others
+make the exit code 1.
 """
 from __future__ import annotations
 
@@ -229,6 +231,17 @@ def one(a: argparse.Namespace, rec: dict) -> dict:
     return out
 
 
+def explained(text: str) -> set[tuple[int, str]]:
+    """The differences named by --known: (turn, orders or turn)."""
+    out = set()
+    for part in filter(None, text.split(',')):
+        turn, _, kind = part.strip().partition(':')
+        if not turn.isdigit() or kind not in ('orders', 'turn'):
+            raise argparse.ArgumentTypeError(f"'{part}': write TURN:orders or TURN:turn")
+        out.add((int(turn), kind))
+    return out
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for name in ('exe', 'data', 'series', 'out'):
@@ -237,6 +250,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument('--to', dest='last', type=int, default=9999)
     ap.add_argument('--rules', type=lambda s: Path(s).resolve())
     ap.add_argument('--jobs', type=int, default=4)
+    ap.add_argument('--known', type=explained, default=set(), help='explained differences, e.g. 6:orders,11:turn')
     ap.add_argument('--json', action='store_true', help='one JSON object per turn instead of text')
     a = ap.parse_args(argv[1:])
     os.environ['SDL_VIDEODRIVER'], os.environ['SDL_AUDIODRIVER'] = 'offscreen', 'dummy'
@@ -245,9 +259,11 @@ def main(argv: list[str]) -> int:
     with ThreadPoolExecutor(a.jobs) as pool:
         results = list(pool.map(partial(one, a), recs))
     good_orders = good_turns = 0
+    new = []
     for r in results:
         turn = any(r.get(k) in SAME for k in ('turn', 'replay', 'whole'))
         good_orders, good_turns = good_orders + (r['orders'] in SAME), good_turns + turn
+        new += [x for x, good in (((r['t'], 'orders'), r['orders'] in SAME), ((r['t'], 'turn'), turn)) if not good and x not in a.known]
         if a.json:
             print(json.dumps(r))
             continue
@@ -256,8 +272,9 @@ def main(argv: list[str]) -> int:
         if not turn:
             print(f'{r["t"]:4} turn: {r.get("whole", r.get("replay", r["turn"]))[:300]}')
     if not a.json:
-        print(f'{a.series.name}: {len(results)} turns, equal after the orders {good_orders}, after the turn {good_turns}')
-    return 0 if good_orders == good_turns == len(results) else 1
+        print(f'{a.series.name}: {len(results)} turns, equal after the orders {good_orders}, after the turn {good_turns}'
+              + (f'; not explained: {", ".join(f"{t}:{kind}" for t, kind in new)}' if new else ''))
+    return 1 if new or not results else 0
 
 
 if __name__ == '__main__':
