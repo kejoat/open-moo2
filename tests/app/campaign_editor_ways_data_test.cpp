@@ -12,6 +12,8 @@
 
 #include "editor_program.hpp"
 #include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/reimport.hpp"
+#include "openmoo2/platform/window.hpp"
 #include "openmoo2/ui/message_box.hpp"
 
 using namespace openmoo2;
@@ -210,4 +212,113 @@ TEST_CASE("campaign editor: no way out loses work without a word (needs MOO2_LBX
     }
     CHECK(title_on_disk(root) == kKept);
     CHECK_FALSE(p.session.editor_test);
+}
+
+// A test whose campaign could not be saved, and then a normal game loaded from the menu of the test: the editor waits
+// behind it. The game must be on the disk when the program ends, and nothing goes without a word.
+TEST_CASE(
+    "campaign editor: a real game behind which the editor waits is saved whichever way the program ends (needs "
+    "MOO2_LBX_DIR)",
+    "[app][editor][review][data]") {
+    const std::string dir = data_dir();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = unique_root("campaign-editor-behind");
+    const auto real_game = [&](bool saves_blocked) {
+        auto p = std::make_unique<Program>(dir, root, save::SidecarMode::modern, Language::english);
+        leave_unsaved(*p, root, true, true);
+        p->session.campaign.reset();  // from here on it is a game like any other
+        p->session.journal.emplace_back("35001 something");
+        if (saves_blocked) {
+            std::ofstream(root / "saves") << "in the way";
+        }
+        return p;
+    };
+    const auto saved = [&] { return fs::exists(root / "saves" / "SAVE10.omsave"); };
+    const auto boxes_until_the_end = [](Program& p) {
+        int boxes = 0;
+        while (!p.stack.finished() && p.stack.top()->name() == "confirm-box" && boxes < 9) {
+            ++boxes;
+            p.press(ui::Key::character, 'y');
+        }
+        return boxes;
+    };
+    {
+        INFO("the X of the window");
+        auto p = real_game(false);
+        REQUIRE_FALSE(saved());
+        auto question = app::close_program(p->options, p->session, true);
+        REQUIRE(question != nullptr);  // about the editor
+        p->stack.push(std::move(question));
+        CHECK(boxes_until_the_end(*p) == 1);
+        CHECK(p->stack.finished());
+        CHECK(saved());
+    }
+    {
+        INFO("the X of the window, and the game cannot be saved either");
+        auto p = real_game(true);
+        auto question = app::close_program(p->options, p->session, true);
+        REQUIRE(question != nullptr);
+        p->stack.push(std::move(question));
+        CHECK(boxes_until_the_end(*p) == 2);
+        CHECK(p->stack.finished());
+    }
+    {
+        INFO("the end of Windows: nobody can answer");
+        auto p = real_game(false);
+        CHECK(app::close_program(p->options, p->session, false) == nullptr);
+        CHECK(saved());
+    }
+    for (const bool saves_blocked : {false, true}) {
+        INFO("QUIT in the menu of the game, saves blocked: " << saves_blocked);
+        auto p = real_game(saves_blocked);
+        p->stack.request(app::leave_program(p->options, p->session));
+        CHECK(boxes_until_the_end(*p) == (saves_blocked ? 2 : 1));
+        CHECK(p->stack.finished());
+        CHECK(saved() == !saves_blocked);
+    }
+    {
+        INFO("another copy of the game: the program begins anew");
+        auto p = real_game(false);
+        platform::Window window({.title = "test", .hidden = true});
+        p->stack.request(app::ask_reimport(p->session, p->options, window, [] {}));
+        CHECK(boxes_until_the_end(*p) == 2);
+        CHECK(p->stack.top()->name() == "import");
+        CHECK(saved());
+    }
+}
+
+TEST_CASE(
+    "campaign editor: the bar of a test forgets a held button when the window loses the focus (#1507, needs "
+    "MOO2_LBX_DIR)",
+    "[app][editor][lost-press][data]") {
+    const std::string dir = data_dir();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    const fs::path root = unique_root("campaign-editor-bar-focus");
+    Program p(dir, root, save::SidecarMode::modern, Language::english);
+    auto screen = app::open_campaign_editor(p.options, p.session);
+    REQUIRE(screen.has_value());
+    p.stack.push(std::move(*screen));
+    p.play();
+    (void)p.read_boxes();
+    app::EditorTestBar bar(p.session, p.stack);
+    REQUIRE(bar.visible());
+    const render::Rect goals = app::EditorTestBar::button(3, p.stack.picture_size());
+    const auto event = [](ui::InputEvent::Type type, render::Point at) {
+        ui::InputEvent e;
+        e.type = type;
+        e.pos = at;
+        e.button = ui::MouseButton::left;
+        return e;
+    };
+    using Type = ui::InputEvent::Type;
+    CHECK(bar.mouse(event(Type::mouse_down, {goals.x + 5, goals.y + 5})));
+    CHECK(bar.mouse(event(Type::mouse_move, {300, 300})));  // the held button has the mouse
+    bar.press_lost();
+    CHECK_FALSE(bar.mouse(event(Type::mouse_move, {300, 300})));
+    CHECK_FALSE(bar.mouse(event(Type::mouse_up, {300, 300})));  // the map gets it
+    CHECK(p.stack.top()->name() == "galaxy-map");
 }

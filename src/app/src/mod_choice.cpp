@@ -690,7 +690,7 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
             for (std::size_t at = 0; at < mod.sha256.size(); at += kGroup) {
                 number += (at == 0 ? "" : " ") + mod.sha256.substr(at, kGroup);
             }
-            detail(own("Check number of the file: ", "Prüfnummer der Datei: ") + number);
+            detail(own("Check number of the file: ", "Prüfzahl der Datei: ") + number);
             row.check = number.substr(0, 3 * kGroup + 2);  // 12 signs and their two blanks (#1713)
         }
         if (!summary.empty()) {

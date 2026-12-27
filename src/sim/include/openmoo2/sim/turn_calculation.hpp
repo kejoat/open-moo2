@@ -29,7 +29,8 @@
 //     switch fix.combat.turn_missile_warning, which older recordings may hold), the click on a frozen ship (#1620)
 //  8  2026-12-27, the opinion of an empire about somebody with more than 8 allies stops at its lowest value (#1716), a
 //     truce that a campaign keeps does not run out (#1721), the exchange list of an audience counts the leaders from
-//     its opening on (#1719)
+//     its opening on (#1719), whom the end of trade, research, a tribute or a treaty counts against (#1759: under the
+//     switch fix.diplomacy.treaty_end_penalty, which older recordings may hold)
 #include <cstdint>
 
 namespace openmoo2::sim {
