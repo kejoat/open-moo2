@@ -354,6 +354,7 @@ RememberedRules read_remembered(std::span<const RuleOptionDef> registry, RuleMod
         out.in_part = true;
     }
     if (base) {
+        renew_shapes(changes);  // the wide galaxies of before (#1430)
         out.enabled =
             sanitize_rule_options(registry, mode, changed_preset(registry, mode, *base, changes), &out.dropped);
         OPENMOO2_LOG_DEBUG("sim", "remembered rules: {} changes to preset {}, {} options on", changes.size(),
@@ -362,7 +363,7 @@ RememberedRules read_remembered(std::span<const RuleOptionDef> registry, RuleMod
     }
     // An own choice. A list that knows none of the old ids does not tell when it was written: none of them is new then.
     Entries list = entries_of(remembered);
-    renew_shapes(list.on);  // the wide galaxies of before (#1430)
+    renew_shapes(list.on);
     const bool undated = list.known.empty();
     (void)add_split_off(registry, list);  // first: it looks at what the player ticked
     if (mode == RuleMode::remake) {
