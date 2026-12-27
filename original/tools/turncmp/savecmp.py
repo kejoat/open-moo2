@@ -135,8 +135,8 @@ def _design_fields() -> tuple[Field, ...]:
     out: list[Field] = []
     for k in range(DESIGN_SLOTS):
         b, n = DESIGN_BASE + DESIGN_SIZE * k, f'design{k}_'
-        out += [Field(n + 'name', b, 16, 's'), Field(n + 'hull', b + 0x10, 1), Field(n + 'ship_kind', b + 0x11, 1), Field(n + 'range_level', b + 0x12, 1),
-                Field(n + 'drive', b + 0x13, 1), Field(n + 'shield', b + 0x14, 1),
+        out += [Field(n + 'name', b, 16, 's'), Field(n + 'hull', b + 0x10, 1), Field(n + 'ship_kind', b + 0x11, 1), Field(n + 'shield', b + 0x12, 1),
+                Field(n + 'drive', b + 0x13, 1), Field(n + 'parsecs', b + 0x14, 1),
                 Field(n + 'computer', b + 0x15, 1), Field(n + 'armor', b + 0x16, 1),
                 Field(n + 'specials', b + 0x17, 5), Field(n + 'rating', b + 0x5C, 2), Field(n + 'cost', b + 0x5E, 2),
                 Field(n + 'combat_speed', b + 0x60, 1), Field(n + 'built_x10', b + 0x61, 2)]
@@ -212,8 +212,8 @@ SHIP_COUNT = Region('ship_count', 0x21F56, 2, 1, (Field('ship_count', 0, 2),))
 def _ship_design_fields() -> tuple[Field, ...]:
     """The first 0x63 bytes of a ship record are a copy of a design record (#100: equal to one of the owner's six design
     slots in 1703 of 2518 ship records of the corpus, the others differ by refits); same field offsets as _design_fields."""
-    out = [Field('hull', 0x10, 1), Field('ship_kind', 0x11, 1), Field('range_level', 0x12, 1), Field('drive', 0x13, 1),
-           Field('shield', 0x14, 1), Field('computer', 0x15, 1), Field('armor', 0x16, 1), Field('specials', 0x17, 5, 'h')]
+    out = [Field('hull', 0x10, 1), Field('ship_kind', 0x11, 1), Field('shield', 0x12, 1), Field('drive', 0x13, 1),
+           Field('parsecs', 0x14, 1), Field('computer', 0x15, 1), Field('armor', 0x16, 1), Field('specials', 0x17, 5, 'h')]
     for j in range(8):
         w = 0x1C + 8 * j
         out += [Field(f'w{j}_id', w, 2), Field(f'w{j}_count', w + 2, 1), Field(f'w{j}_count2', w + 3, 1),
