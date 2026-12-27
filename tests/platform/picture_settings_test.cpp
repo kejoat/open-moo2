@@ -9,6 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <fstream>
 #include <memory>
 #include <span>
 #include <string>
@@ -18,6 +19,7 @@
 #include "../../src/app/src/wide_stage.hpp"
 #include "openmoo2/app/options.hpp"
 #include "openmoo2/content/paths.hpp"
+#include "openmoo2/formats/png.hpp"
 #include "openmoo2/platform/platform.hpp"
 #include "openmoo2/platform/window.hpp"
 #include "openmoo2/render/scaling.hpp"
@@ -134,6 +136,38 @@ Missed missed(const render::Rgba32Image& window, const render::Presentation& p) 
     return out;
 }
 
+// For looking at them: an ordinary screen, the same as a scene, and the scene shown as a film, all on grey ground.
+// OPENMOO2_CURVE_DUMP: the folder.
+void write_pictures(platform::Window& window, const render::Presentation& p, const app::SceneArea& area) {
+    const std::string folder = content::environment_variable("OPENMOO2_CURVE_DUMP");
+    if (folder.empty()) {
+        return;
+    }
+    const auto on_grey = [](render::Rgba32Image picture) {
+        std::ranges::transform(picture.bytes, picture.bytes.begin(),
+                               [](std::uint8_t v) { return std::max(v, std::uint8_t{90}); });
+        return picture;
+    };
+    const auto write = [&](const char* name, const render::Rgba32Image& picture) {
+        std::vector<std::uint8_t> rgb;
+        for (std::size_t i = 0; i < picture.bytes.size(); i += 4) {
+            rgb.insert(rgb.end(), {picture.bytes[i], picture.bytes[i + 1], picture.bytes[i + 2]});
+        }
+        const auto png = formats::encode_png_rgb(static_cast<std::uint32_t>(picture.size.w),
+                                                 static_cast<std::uint32_t>(picture.size.h), rgb);
+        std::ofstream file(content::from_utf8(folder) / name, std::ios::binary);
+        for (const std::uint8_t byte : png) {
+            file.put(static_cast<char>(byte));
+        }
+        CHECK(file.good());
+    };
+    const render::Rgba32Image screen = on_grey(screen_with_spots(p.logical));
+    const render::Rgba32Image scene = on_grey(scene_with_spots(area, p.logical));
+    write("screen.png", shown(window, [&] { window.present(screen, p); }));
+    write("scene.png", shown(window, [&] { window.present_scene(scene, area.place, true, p); }));
+    write("scene-as-film.png", shown(window, [&] { window.present_film(&scene, area.place, true); }));
+}
+
 struct Look {
     std::string name;
     MonitorValues values;
@@ -227,6 +261,7 @@ TEST_CASE("picture settings: a click lands on the dot one sees, with every look 
             const app::SceneArea area = app::scene_area(p, size, render::kClassicSize);
             const render::Rgba32Image painted = scene_with_spots(area, p.logical);
             CHECK(missed(shown(window, [&] { window.present_film(&painted, area.place, true); }), p).pixels > 100);
+            write_pictures(window, p, area);
         }
         CHECK(check_all(window, looks) == 375);
     }

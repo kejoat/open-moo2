@@ -1733,6 +1733,7 @@
   "OPENMOO2_COUNT_DATA": "data folder of the hidden counts over many galaxies per step of the generator settings (tests/content/galaxy_counts_test.cpp) and of its repairs (tests/content/galaxy_seeds_test.cpp)",
   "OPENMOO2_DIGEST_FILE": "output of the hidden comparison of the new games of two programs (tests/content/new_game_digest_test.cpp)",
   "OPENMOO2_TURN_PERF_SAVE": "the game of the hidden measurement of the turn time (tests/save/large_galaxy_test.cpp)",
+  "OPENMOO2_CURVE_DUMP": "a folder for pictures of a curved screen and scene, for looking at them (tests/platform/picture_settings_test.cpp)",
   "OPENMOO2_FILM_LOOK": "look of an old monitor for the hidden measurement of a film's cost per picture (tests/platform/film_window_test.cpp)",
   "MOO2_PATCH_CASES": "older copies with the official patch (tests/content/older_copy_test.cpp): the owner's unpacked older editions, run by hand when the importer changes",
   "OPENMOO2_PICTURES_DIR": "writes pictures of the import screen states (synthetic copies, no game data) for looking at them",
