@@ -1069,3 +1069,63 @@ TEST_CASE("tactical screen: the options panel over smaller dots takes its clicks
           boxes.to_whole(render::Point{ui::kOptionsInfoAt.x + 5 + by.x, ui::kOptionsInfoAt.y + 5 + by.y}));
     CHECK_FALSE(screen->options().is_open());
 }
+
+// The moments of an animation are recorded before they are shown: the window may change its size in between (#1556).
+TEST_CASE("wide battle: a moment recorded for another canvas is shown as this one shows it", "[ui][tactical][wide]") {
+    const sim::TacticalState s = two_ships(40, 41);
+    constexpr std::array<render::Size, 5> kCanvases{{{854, 480}, {1280, 480}, {1620, 480}, {1920, 1080}, {960, 720}}};
+    for (const render::Size from : kCanvases) {
+        for (const render::Size to : kCanvases) {
+            INFO(from.w << "x" << from.h << " to " << to.w << "x" << to.h);
+            if ((from.h > 480) != (to.h > 480)) {
+                continue;  // rows begin anew there: below
+            }
+            ui::TacticalCamera c;
+            c.set_size(from);
+            c.look({40, 30}, s);
+            ui::TacticalSetup recorded = ui::tactical_setup_at(s, 0, {}, &c);
+            c.set_size(to);
+            const ui::TacticalSetup now = ui::tactical_setup_at(s, 0, {}, &c);
+            ui::TacticalCamera::fit(recorded, s, to);
+            CHECK(recorded.view_x == now.view_x);
+            CHECK(recorded.view_y == now.view_y);
+            CHECK(recorded.shift == now.shift);
+            CHECK(recorded.layers == now.layers);
+            CHECK(recorded.canvas == to);
+        }
+    }
+    // From and to the battle's own view: always on the field, and back where it was.
+    for (const render::Size to : kCanvases) {
+        INFO(to.w << "x" << to.h);
+        ui::TacticalCamera c;
+        ui::TacticalSetup setup = ui::tactical_setup_at(s, 0, {}, &c);
+        const ui::TacticalSetup before = setup;
+        ui::TacticalCamera::fit(setup, s, ui::kScreenSize);
+        CHECK(setup.view_x == before.view_x);  // nothing to do, as always in Classic
+        CHECK(setup.layers == before.layers);
+        ui::TacticalCamera::fit(setup, s, to);
+        c.set_size(to);
+        CHECK(setup.view_x >= std::min(0, c.max_left() / 2));
+        CHECK(setup.view_x <= std::max(0, c.max_left()));
+        CHECK(setup.view_y >= std::min(0, c.max_top() / 2));
+        CHECK(setup.view_y <= std::max(0, c.max_top()));
+        ui::TacticalCamera::fit(setup, s, ui::kScreenSize);
+        CHECK(setup.view_x == before.view_x);
+        CHECK(setup.view_y == before.view_y);
+        CHECK(setup.shift == before.shift);
+    }
+    // A set-up no camera has placed stays as it is.
+    ui::TacticalSetup plain = ui::tactical_setup_at(s, 0, {});
+    const std::int32_t view = plain.view_x;
+    ui::TacticalCamera::fit(plain, s, {1920, 1080});
+    CHECK(plain.view_x == view);
+}
+
+// F10 over a battle: the tiles, the notices and the refusals read the language anew (#1296).
+TEST_CASE("wide battle: another language counts at once in a battle that runs", "[ui][tactical][wide][language]") {
+    const auto screen = human_screen(1280);
+    ui::set_access_look({}, Language::german);
+    CHECK(static_cast<Language>(screen->run()->language) == Language::german);
+    ui::set_access_look({}, Language::english);
+    CHECK(static_cast<Language>(screen->run()->language) == Language::english);
+}

@@ -106,6 +106,7 @@ struct TacticalSetup {
     // How many pixels the battle's own view starts right of and below this one (a larger canvas): what an animation has
     // placed in that view moves by it.
     render::Point shift{};
+    render::Size canvas{};  // the canvas a TacticalCamera placed the view for; empty = none did
     // Draw offsets of the three background layers (nebula or space, stars, small stars). Without a `layers` line they
     // are the values the original has right after it centred the view: view * (20, 80, 160) wrapped to the picture.
     std::array<std::int32_t, 2 * kTacticalLayerCount> layers{};
