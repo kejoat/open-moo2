@@ -40,6 +40,11 @@ render::Rect rect_of(const std::shared_ptr<const render::Sprite>& s, render::Poi
     return s ? render::Rect{at.x, at.y, s->size.w, s->size.h} : render::Rect{};
 }
 
+// The field of POOL or DISMISS, moved with the picture on a larger canvas.
+render::Rect pool_field(render::Point at, std::int32_t dx, std::int32_t dy) noexcept {
+    return {at.x + dx, at.y + dy, kLeaderPoolField.w, kLeaderPoolField.h};
+}
+
 // A text of the data with its numbers and names filled in.
 std::string text_of(const LeadersTexts& texts, std::size_t number, std::initializer_list<FormatArg> args) {
     return format_game_text(texts.h_string(number), std::vector<FormatArg>{args});
@@ -734,8 +739,8 @@ std::vector<HeldButton> LeadersScreen::held_buttons() const {
     }
     if (acts && !view_.rows[page()].empty()) {
         // POOL and DISMISS never look pressed (fields without a picture in the original, verified 2026-12-23).
-        out.push_back({.field = {kLeaderPoolAt.x + left, kLeaderPoolAt.y + down_rows, 75, 28}});
-        out.push_back({.field = {kLeaderDismissAt.x + left, kLeaderDismissAt.y + down_rows, 75, 28}});
+        out.push_back({.field = pool_field(kLeaderPoolAt, left, down_rows)});
+        out.push_back({.field = pool_field(kLeaderDismissAt, left, down_rows)});
         if (view_.offer_waiting[page()]) {
             add(hire_offer, kLeaderHireAt, left, down_rows);
         }
@@ -932,10 +937,10 @@ Transition LeadersScreen::click(render::Point at) {
         return Transition::stay();
     }
     if (acts && state_.mode != LeadersMode::hire && !rows.empty()) {
-        if (rect_of(art_->dull_pool, low(kLeaderPoolAt, left)).contains(at)) {
+        if (pool_field(kLeaderPoolAt, left, layout_.down()).contains(at)) {
             return press_pool();
         }
-        if (rect_of(art_->dull_dismiss, low(kLeaderDismissAt, left)).contains(at)) {
+        if (pool_field(kLeaderDismissAt, left, layout_.down()).contains(at)) {
             toggle(LeadersMode::dismiss);
             return Transition::stay();
         }
