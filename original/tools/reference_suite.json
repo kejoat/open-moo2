@@ -57,9 +57,10 @@
   },
   {
    "id": "smk-clips",
-   "why": "every video frame and sound against decoded references",
+   "why": "every video frame and sound against decoded references; the films of the start and the endings with their whole sound (#1676)",
    "tests": [
-    "smk: *"
+    "smk: *",
+    "video data: every film*"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",
