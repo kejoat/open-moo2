@@ -19,6 +19,9 @@ class Surface;
 // The colour of the mark: that of the window's own lettering, metal for windows of grey buttons.
 enum class MarkLight : std::uint8_t { metal, green, orange };
 
+// The ways the mark can go.
+enum class MarkStep : std::uint8_t { left, right, up, down, next, previous };
+
 // Where the mark can stand on a screen now, in the coordinates of Screen::handle(). A press clicks the middle of the
 // place, so only what a click may do belongs here.
 struct MarkFields {
@@ -29,16 +32,33 @@ struct MarkFields {
     std::optional<render::Rect> page_down{};
     MarkLight light = MarkLight::metal;
     bool own_light = false;  // the window lights the pointed place itself: only the corners are added
+    // What each place stands for, for windows whose lines move: the mark stays with its name when the list is sorted or
+    // scrolled. Empty = the number of the place counts.
+    std::vector<std::int64_t> names{};
+    // A list that can be longer than its window: the lines in sight lie in `list`; Screen::scroll_list moves them.
+    std::optional<render::Rect> list{};
+    std::int32_t lines = 0;  // so many lines are in sight, a page
     bool anywhere = false;   // no places, a click wherever it is goes on: Enter, Space and Escape do that
-};
 
-// The ways the mark can go.
-enum class MarkStep : std::uint8_t { left, right, up, down, next, previous };
+    // A place of the list, and a button with its position as the name (names of entries are never negative).
+    void add(const render::Rect& place, std::int64_t name);
+    void add_button(const render::Rect& place);
+    [[nodiscard]] bool in_list(std::size_t place) const noexcept;
+    // The place with this name.
+    [[nodiscard]] std::optional<std::size_t> named(std::int64_t name) const noexcept;
+    // No line of the list in sight lies farther that way (Tab: in the order of the places).
+    [[nodiscard]] bool last_line(std::size_t place, MarkStep step) const noexcept;
+    // The place of the first (`down` false) or last line in sight in the column of `from`, and the one nearest to it.
+    [[nodiscard]] std::size_t end_of_list(const render::Rect& from, bool down) const noexcept;
+    [[nodiscard]] std::size_t nearest_in_list(const render::Rect& from) const noexcept;
+};
 
 // What a key means for the mark: arrows, Tab, Shift + Tab; none for every other key and with Ctrl or Alt.
 [[nodiscard]] std::optional<MarkStep> mark_step(const InputEvent& event) noexcept;
 // Enter or Space, without Ctrl or Alt.
 [[nodiscard]] bool mark_presses(const InputEvent& event) noexcept;
+// Shift + Enter: explains the marked place, as a right click does.
+[[nodiscard]] bool mark_explains(const InputEvent& event) noexcept;
 
 // The place the mark goes to from `from`: the nearest in that direction, all those in its row or column before others.
 // With none there it goes round to the far end of the same row or column, and stays when there is none either.

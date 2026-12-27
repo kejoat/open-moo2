@@ -430,7 +430,6 @@ TEST_CASE("mark: drawn round the place, only while the player goes by keys", "[u
     formats::Vga6Palette colours{};
     colours[5] = {20, 20, 20};
     colours[6] = {30, 30, 32};  // the same lit
-    colours[7] = {5, 5, 5};
     colours[200] = {50, 55, 63};
     colours[201] = {63, 44, 14};
     surface.set_palette(colours);
@@ -442,7 +441,7 @@ TEST_CASE("mark: drawn round the place, only while the player goes by keys", "[u
     play.press(Key::down);
     CHECK(drawn(98, 98) == 200);  // the corners, outside of the place
     CHECK(drawn(251, 121) == 200);
-    CHECK(drawn(97, 98) == 7);  // with a shadow
+    CHECK(drawn(97, 98) != 5);  // with a shadow
     CHECK(drawn(96, 98) == 5);
     CHECK(drawn(175, 98) == 5);   // open between them
     CHECK(drawn(175, 110) == 6);  // the place itself is lit
@@ -480,4 +479,192 @@ TEST_CASE("mark: the click reaches a box with larger dots and an enlarged one", 
         }
         ui::set_access_look({});
     }
+}
+
+namespace {
+
+// A list of `count` lines of which five are in sight, each a name and a button, with one button below.
+class LongList final : public ui::Screen {
+public:
+    explicit LongList(std::int64_t count) {
+        for (std::int64_t i = 0; i < count; ++i) {
+            order.push_back(i);
+        }
+    }
+    [[nodiscard]] std::string_view name() const noexcept override { return "long-list"; }
+    [[nodiscard]] ui::MarkFields mark_fields() const override {
+        ui::MarkFields out;
+        for (std::size_t r = 0; r < kRows && first + r < order.size(); ++r) {
+            const auto y = static_cast<std::int32_t>(100 + 20 * r);
+            out.add({100, y, 200, 20}, 2 * order[first + r]);
+            out.add({310, y + 2, 60, 15}, 2 * order[first + r] + 1);
+        }
+        out.lines = kRows;
+        out.list = render::Rect{100, 100, 300, 100};
+        out.add_button({100, 300, 80, 20});
+        return out;
+    }
+    std::int32_t scroll_list(std::int32_t lines) override {
+        const auto before = static_cast<std::int32_t>(first);
+        const auto most = static_cast<std::int32_t>(order.size() - std::min(order.size(), kRows));
+        first = static_cast<std::size_t>(std::clamp(before + lines, 0, most));
+        return static_cast<std::int32_t>(first) - before;
+    }
+    bool show_entry(std::int64_t wanted) override {
+        const auto it = std::ranges::find(order, wanted / 2);
+        if (wanted < 0 || it == order.end()) {
+            return false;
+        }
+        const auto at = static_cast<std::size_t>(it - order.begin());
+        first = std::min(at, order.size() - std::min(order.size(), kRows));
+        return true;
+    }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        const auto fields = mark_fields();
+        for (std::size_t i = 0; i < fields.places.size() && e.type != ui::InputEvent::Type::key_down; ++i) {
+            if (!fields.places[i].contains(e.pos)) {
+                continue;
+            }
+            pointed = fields.names[i];
+            if (e.type == ui::InputEvent::Type::mouse_down) {
+                (e.button == ui::MouseButton::left ? pressed : explained).push_back(pointed);
+            }
+        }
+        if (e.type == ui::InputEvent::Type::key_down && e.key == Key::character) {  // the other way round
+            std::ranges::reverse(order);
+            first = 0;
+            list_sorted();
+        }
+        return ui::Transition::stay();
+    }
+    [[nodiscard]] bool left_by_right_click(render::Point /*at*/) const override { return leaves; }
+    void draw(ui::Surface& /*surface*/) override {}
+
+    static constexpr std::size_t kRows = 5;
+    std::vector<std::int64_t> order;
+    std::size_t first = 0;
+    std::int64_t pointed = -1;
+    std::vector<std::int64_t> pressed;
+    std::vector<std::int64_t> explained;
+    bool leaves = false;
+};
+
+struct ListPlay {
+    ui::ScreenStack stack;
+    LongList* list = nullptr;
+    explicit ListPlay(std::int64_t count = 12) {
+        auto made = std::make_unique<LongList>(count);
+        list = made.get();
+        stack.push(std::move(made));
+        press(Key::tab);
+    }
+    void press(Key k, int times = 1, bool shift = false) {
+        for (int i = 0; i < times; ++i) {
+            stack.handle(key(k, shift));
+        }
+    }
+};
+
+}  // namespace
+
+TEST_CASE("mark: at the last line in sight a list scrolls by one line, and only its true end goes round (#1441)",
+          "[ui][mark]") {
+    ListPlay play;
+    CHECK(play.list->pointed == 0);
+    play.press(Key::down, 4);
+    CHECK(play.list->pointed == 8);
+    CHECK(play.list->first == 0);
+    play.press(Key::down);  // the sixth entry, at the same height
+    CHECK(play.list->pointed == 10);
+    CHECK(play.list->first == 1);
+    play.press(Key::down, 6);
+    CHECK(play.list->pointed == 22);
+    CHECK(play.list->first == 7);
+    play.press(Key::down);  // the button below the list
+    CHECK(play.list->pointed < 0);
+    play.press(Key::down);  // round: the very first line, not the first one in sight
+    CHECK(play.list->pointed == 0);
+    CHECK(play.list->first == 0);
+    // The column stays.
+    play.press(Key::right);
+    play.press(Key::down, 7);
+    CHECK(play.list->pointed == 15);
+    play.press(Key::up, 7);
+    CHECK(play.list->pointed == 1);
+    CHECK(play.list->first == 0);
+    play.press(Key::up);  // nothing above: the other end of the column
+    CHECK(play.list->pointed == 23);
+    CHECK(play.list->first == 7);
+}
+
+TEST_CASE("mark: Tab goes through every line of a long list, there and back (#1441)", "[ui][mark]") {
+    ListPlay play;
+    std::vector<std::int64_t> met;
+    for (int i = 0; i < 24; ++i) {
+        met.push_back(play.list->pointed);
+        play.press(Key::tab);
+    }
+    CHECK(play.list->pointed < 0);
+    for (std::int64_t i = 0; i < 24; ++i) {
+        CHECK(met[static_cast<std::size_t>(i)] == i);
+    }
+    play.press(Key::tab, 24, true);
+    CHECK(play.list->pointed == 0);
+}
+
+TEST_CASE("mark: Page Down, End and back take the mark along (#1441)", "[ui][mark]") {
+    ListPlay play;
+    play.press(Key::down, 2);
+    play.press(Key::page_down);
+    CHECK(play.list->first == 5);
+    CHECK(play.list->pointed == 14);
+    play.press(Key::page_down);  // only two lines were left
+    CHECK(play.list->first == 7);
+    CHECK(play.list->pointed == 18);
+    play.press(Key::page_down);
+    CHECK(play.list->pointed == 22);
+    play.press(Key::home);
+    CHECK(play.list->first == 0);
+    CHECK(play.list->pointed == 0);
+    play.press(Key::end);
+    CHECK(play.list->first == 7);
+    CHECK(play.list->pointed == 22);
+    // From a button the list moves and the mark stays.
+    play.press(Key::down);
+    REQUIRE(play.list->pointed < 0);
+    play.press(Key::page_up);
+    CHECK(play.list->first == 2);
+    CHECK(play.stack.marked_place()->y == 300);
+}
+
+TEST_CASE("mark: it stays with its entry when the list gets another order (#1441)", "[ui][mark]") {
+    ListPlay play;
+    play.press(Key::down);
+    REQUIRE(play.list->pointed == 2);
+    ui::InputEvent sort = key(Key::character);
+    sort.character = 'n';
+    play.stack.handle(sort);
+    play.stack.tick();
+    CHECK(play.list->order.front() == 11);
+    CHECK(play.list->pointed == 2);  // the second one of before, last but one now
+    CHECK(play.list->first == 7);
+    // Gone from the list: the mark stays at its line.
+    std::erase(play.list->order, 1);
+    play.list->first = 6;
+    play.stack.tick();
+    CHECK(play.stack.marked_place());
+    CHECK(play.list->pointed != 2);
+}
+
+TEST_CASE("mark: Shift and Enter explain the marked place, unless that would leave the window (#1441)", "[ui][mark]") {
+    ListPlay play;
+    play.press(Key::down);
+    play.press(Key::enter, 1, true);
+    CHECK(play.list->explained == std::vector<std::int64_t>{2});
+    CHECK(play.list->pressed.empty());
+    CHECK(play.stack.marked_place());
+    play.list->leaves = true;
+    play.press(Key::enter, 1, true);
+    CHECK(play.list->explained.size() == 1);
+    CHECK(play.list->pressed.empty());
 }

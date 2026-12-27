@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "held_walk.hpp"
+#include "key_walk.hpp"
 #include "speed_fixture.hpp"
 
 using namespace openmoo2;
@@ -857,4 +858,59 @@ TEST_CASE("planets list: with the repair the chosen kind of ship stays after an 
     after_order(1);
     CHECK(s.ship_button == 1);  // both dark: the original's way, the choice stays
     CHECK(s.outpost_button == 0);
+}
+
+TEST_CASE("planets list: every planet and button with keys alone in the Remake (#1441)", "[ui][planets][mark]") {
+    using ui::Key;
+    const auto picture = [](std::int32_t w, std::int32_t h) {
+        return std::make_shared<const render::Sprite>(render::Sprite{.size = {w, h}});
+    };
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        auto art = std::make_shared<ui::PlanetsListArt>();
+        art->return_button = picture(70, 20);
+        for (std::size_t i = 0; i < sim::kPlanetsSortCount; ++i) {
+            art->sort_normal[i] = picture(40, 18);
+        }
+        for (std::size_t i = 0; i < ui::kPlanetFilterCount; ++i) {
+            art->filter_off[i] = picture(100, 12);
+        }
+        auto made = std::make_unique<ui::PlanetsListScreen>(crowd(50), art);
+        const auto& screen = *made;
+        openmoo2::test::KeyWalk walk(std::move(made), classic);
+        const auto marked = [&] {
+            const auto row = static_cast<std::size_t>(screen.state().hover_row);
+            return screen.state().hover_row < 0
+                       ? -1
+                       : static_cast<int>(screen.state().list.order[screen.state().first + row]);
+        };
+        if (classic) {
+            walk.press({Key::tab, Key::home, Key::end, Key::space});
+            walk.explain();
+            CHECK_FALSE(walk.stack.marked_place());
+            CHECK(screen.state().first == 0);
+            CHECK(marked() == -1);
+            continue;
+        }
+        CHECK(openmoo2::test::arrows_reach_all(screen.mark_fields()));
+        walk.press({Key::tab});
+        const auto order = screen.state().list.order;
+        for (std::size_t i = 0; i < 20; ++i) {
+            CHECK(marked() == static_cast<int>(order[i]));
+            walk.press({Key::down});
+        }
+        CHECK(screen.state().first == 13);
+        walk.press({Key::end});
+        CHECK(screen.state().first == 42);
+        const int last = marked();
+        CHECK(last == static_cast<int>(order.back()));
+        // A restriction that keeps the planet keeps the mark on it.
+        const bool stays = screen.view().planets[static_cast<std::size_t>(last)].food != 0;
+        walk.letter('3');
+        walk.wait(1);
+        CHECK(screen.state().list.order.size() == 40);
+        CHECK((marked() == last) == stays);
+        walk.press({Key::escape});
+        CHECK(walk.stack.finished());
+    }
 }

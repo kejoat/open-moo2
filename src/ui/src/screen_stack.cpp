@@ -27,6 +27,19 @@ namespace {
 // A place no field but one over the whole screen contains (held_everywhere).
 constexpr render::Point kFarOff{-9000, -9000};
 
+// The place of the mark: the one with its name, else its number, else the first.
+std::size_t place_of_mark(const Screen& s, const MarkFields& fields) {
+    if (s.marked_name() && !fields.names.empty()) {
+        if (const auto at = fields.named(*s.marked_name())) {
+            return *at;
+        }
+    }
+    return std::min(s.marked().value_or(fields.first), fields.places.size() - 1);
+}
+
+// More lines than any list has.
+constexpr std::int32_t kWholeList = 10000;
+
 // The screen draws into all columns of the canvas: itself, or the sides of its frame.
 bool fills_canvas(const Screen& s) {
     return s.wide() || s.sides() != nullptr;
@@ -321,9 +334,11 @@ bool ScreenStack::mark_key(const InputEvent& event) {
     const auto step = mark_step(event);
     const bool presses = mark_presses(event);
     const bool plain = !event.ctrl && !event.alt;
-    const bool pages = plain && (event.key == Key::page_up || event.key == Key::page_down);
+    const bool explains = mark_explains(event);
+    const bool ends = plain && (event.key == Key::home || event.key == Key::end);
+    const bool pages = ends || (plain && (event.key == Key::page_up || event.key == Key::page_down));
     const bool back = plain && event.key == Key::escape;
-    if (!(step || presses || pages || back) || !mark_allowed_ || top.takes_text() || holding_ || slide_) {
+    if (!(step || presses || explains || pages || back) || !mark_allowed_ || top.takes_text() || holding_ || slide_) {
         return false;
     }
     const MarkFields fields = top.mark_fields();
@@ -340,7 +355,16 @@ bool ScreenStack::mark_key(const InputEvent& event) {
     if (back) {
         return false;
     }
+    if (pages && fields.list && !fields.places.empty()) {
+        by_keys_ = true;
+        follow_mark();
+        turn_list(event.key, top.mark_fields());
+        return true;
+    }
     if (pages) {
+        if (ends) {
+            return false;
+        }
         const auto& place = event.key == Key::page_up ? fields.page_up : fields.page_down;
         if (!place) {
             return false;
@@ -364,11 +388,17 @@ bool ScreenStack::mark_key(const InputEvent& event) {
     if (finished() || phase_ != Phase::none || screens_.back().get() != &top) {
         return true;
     }
-    const std::size_t at = std::min(top.marked().value_or(fields.first), fields.places.size() - 1);
+    const std::size_t at = place_of_mark(top, fields);
     if (step) {
         deaf_until_ = 0;
-        screens_.back()->set_marked(next_place(fields.places, at, *step));
-        follow_mark();
+        move_mark(*step);
+    } else if (explains) {
+        const render::Rect& own = fields.places[at];
+        const render::Point spot = top.explained_at({own.x + own.w / 2, own.y + own.h / 2});
+        if (!top.left_by_right_click(spot)) {
+            OPENMOO2_LOG_DEBUG("ui", "screen '{}': key explains place {}", top.name(), at);
+            press_place({spot.x, spot.y, 1, 1}, MouseButton::right);
+        }
     } else if (ticks_ < deaf_until_) {
         deaf_until_ = ticks_ + kMarkRestTicks;  // still the hammering on the window before
     } else {
@@ -378,14 +408,73 @@ bool ScreenStack::mark_key(const InputEvent& event) {
     return true;
 }
 
+void ScreenStack::mark_place(const MarkFields& fields, std::size_t place) {
+    screens_.back()->set_marked(place, fields.names.empty() ? std::nullopt : std::optional{fields.names[place]});
+}
+
+// The next place that way. At the last line in sight a longer list moves on by one line; at its true end the mark goes
+// round, and the list with it.
+void ScreenStack::move_mark(MarkStep step) {
+    Screen& top = *screens_.back();
+    MarkFields fields = top.mark_fields();
+    std::size_t at = place_of_mark(top, fields);
+    const bool down = step == MarkStep::down || step == MarkStep::next;
+    if (step == MarkStep::left || step == MarkStep::right || !fields.list) {
+        mark_place(fields, next_place(fields.places, at, step));
+        follow_mark();
+        return;
+    }
+    if (fields.in_list(at) && fields.last_line(at, step) && top.scroll_list(down ? 1 : -1) != 0) {
+        const render::Rect stood = fields.places[at];
+        const std::int64_t name = fields.names[at];
+        fields = top.mark_fields();
+        if (const auto still = fields.named(name)) {
+            at = next_place(fields.places, *still, step);
+        } else {
+            at = fields.nearest_in_list(stood);  // a list of one line
+        }
+        mark_place(fields, at);
+        follow_mark();
+        return;
+    }
+    const render::Rect from = fields.places[at];
+    at = next_place(fields.places, at, step);
+    const bool round = down ? fields.places[at].y < from.y : fields.places[at].y > from.y;
+    if (round && fields.in_list(at) && step != MarkStep::next && step != MarkStep::previous &&
+        top.scroll_list(down ? -kWholeList : kWholeList) != 0) {
+        fields = top.mark_fields();
+        at = fields.end_of_list(from, !down);
+    }
+    mark_place(fields, at);
+    follow_mark();
+}
+
+// A page or the whole way; the mark stays at its height, and goes to the last line when the list is at its end.
+void ScreenStack::turn_list(Key key, MarkFields fields) {
+    Screen& top = *screens_.back();
+    const bool down = key == Key::page_down || key == Key::end;
+    const bool whole = key == Key::home || key == Key::end;
+    const std::size_t at = place_of_mark(top, fields);
+    const bool on_line = fields.in_list(at);
+    const render::Rect stood = fields.places[at];
+    const std::int32_t lines = whole ? kWholeList : std::max(fields.lines, std::int32_t{1});
+    const std::int32_t moved = top.scroll_list(down ? lines : -lines);
+    OPENMOO2_LOG_DEBUG("ui", "screen '{}': list moved by {} lines", top.name(), moved);
+    if (on_line) {
+        fields = top.mark_fields();
+        mark_place(fields, whole || moved == 0 ? fields.end_of_list(stood, down) : fields.nearest_in_list(stood));
+    }
+    follow_mark();
+}
+
 // Sends the click the way of the mouse, so no rule of a screen has a second way.
-void ScreenStack::press_place(const render::Rect& own) {
+void ScreenStack::press_place(const render::Rect& own, MouseButton button) {
     const std::size_t open = screens_.size();
     const Screen* const clicked = screens_.back().get();
     InputEvent click;
     click.pos = shown_at(clicked->in_picture(render::Point{own.x + own.w / 2, own.y + own.h / 2}));
-    click.button = MouseButton::left;
-    if (mark_press_) {
+    click.button = button;
+    if (mark_press_ && button == MouseButton::left) {
         mark_press_(click.pos);
     }
     clicking_ = true;
@@ -424,7 +513,12 @@ void ScreenStack::follow_mark() {
         return;
     }
     Screen& top = *screens_.back();
-    const MarkFields fields = mark_allowed_ ? top.mark_fields() : MarkFields{};
+    MarkFields fields = mark_allowed_ ? top.mark_fields() : MarkFields{};
+    const bool sorted = top.take_sorted();
+    if (sorted && told_ == &top && top.marked_name() && !fields.places.empty() && !fields.named(*top.marked_name()) &&
+        top.show_entry(*top.marked_name())) {
+        fields = top.mark_fields();
+    }
     if (fields.places.empty()) {
         told_at_ = kFarOff;  // its places come back: it hears of the mark again
         if (std::exchange(told_, &top) != &top) {
@@ -435,16 +529,17 @@ void ScreenStack::follow_mark() {
         }
         return;
     }
-    const std::size_t place = std::min(top.marked().value_or(fields.first), fields.places.size() - 1);
-    top.set_marked(place);
+    const std::size_t place = place_of_mark(top, fields);
+    mark_place(fields, place);
     const render::Rect& own = fields.places[place];
     const render::Point at = shown_at(top.in_picture(render::Point{own.x + own.w / 2, own.y + own.h / 2}));
     if (told_ != &top || told_at_ == kFarOff) {  // another window, or another page of it: its places have come back
         deaf_until_ = ticks_ + kMarkRestTicks;
-    } else if (told_at_ == at) {
+    } else if (!sorted && told_at_ == at && told_name_ == top.marked_name()) {
         return;
     }
     told_ = &top;
+    told_name_ = top.marked_name();
     told_at_ = at;
     point_at(at);
 }
@@ -457,7 +552,7 @@ std::optional<render::Rect> ScreenStack::marked_place() const {
     if (fields.places.empty()) {
         return std::nullopt;
     }
-    return fields.places[std::min(*screens_.back()->marked(), fields.places.size() - 1)];
+    return fields.places[place_of_mark(*screens_.back(), fields)];
 }
 
 // The button at a place: of the top screen, else of the screen below a live box.

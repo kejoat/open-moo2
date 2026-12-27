@@ -176,10 +176,14 @@ private:
     bool holding_ = false;                               // the left button went down on a button and is still held
     void note_kept();
     // The mark (field_mark.hpp).
-    bool mark_key(const InputEvent& event);     // true: the key was the mark's
-    void press_place(const render::Rect& own);  // a whole click on a place of the top screen
-    void follow_mark();                         // the top screen hears where the mark stands
-    void point_at(render::Point at);            // it hears of a pointer there, moved by no hand
+    bool mark_key(const InputEvent& event);  // true: the key was the mark's
+    // A whole click on a place of the top screen; the right button explains it.
+    void press_place(const render::Rect& own, MouseButton button = MouseButton::left);
+    void move_mark(MarkStep step);               // to the next place; a long list scrolls at its last line
+    void turn_list(Key key, MarkFields fields);  // Page Up, Page Down, Home and End in a long list
+    void mark_place(const MarkFields& fields, std::size_t place);
+    void follow_mark();               // the top screen hears where the mark stands
+    void point_at(render::Point at);  // it hears of a pointer there, moved by no hand
     [[nodiscard]] render::Point shown_at(render::Point at) const noexcept;  // the other way of unzoomed()
     bool by_keys_ = false;
     bool mark_allowed_ = true;
@@ -187,7 +191,8 @@ private:
     render::Point hand_{-1, -1};    // where the real pointer is, as handle() got it
     const Screen* told_ = nullptr;  // the screen that has heard of the mark, and where; never read through
     render::Point told_at_{};
-    std::int64_t deaf_until_ = 0;  // the tick from which Enter presses the mark (kMarkRestTicks)
+    std::optional<std::int64_t> told_name_{};  // and what stands there
+    std::int64_t deaf_until_ = 0;              // the tick from which Enter presses the mark (kMarkRestTicks)
     std::function<void(render::Point)> mark_press_{};
     [[nodiscard]] bool original() const { return original_keys_ && original_keys_(); }
     void click_at_pointer(InputEvent event);  // press and release for the screen on top

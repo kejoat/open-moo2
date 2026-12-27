@@ -176,6 +176,29 @@ std::vector<HeldButton> TurnSummaryScreen::held_buttons() const {
     return out;
 }
 
+MarkFields TurnSummaryScreen::mark_fields() const {
+    // As wide as the text, which is wider than the field of its row; the middle lies in the field.
+    constexpr std::int32_t kLeft = kBulletX - 5;
+    MarkFields out;
+    out.light = MarkLight::green;
+    for (std::size_t i = 0; i < rows_.size(); ++i) {
+        if (places_[i].page == page_) {
+            out.add({kLeft, places_[i].y, kTextX + kTextWidth + 2 - kLeft, places_[i].height},
+                    static_cast<std::int64_t>(i));
+        }
+    }
+    if (page_ > 0) {
+        out.page_up = kUpField;
+        out.add_button(kUpField);
+    }
+    if (page_ + 1 < pages()) {
+        out.page_down = kDownField;
+        out.add_button(kDownField);
+    }
+    out.add_button(kCloseField);
+    return out;
+}
+
 // Escape, paging keys and wheel; clicks: close, arrows, a row.
 Transition TurnSummaryScreen::handle(const InputEvent& event) {
     switch (event.type) {

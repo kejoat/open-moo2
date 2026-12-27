@@ -220,6 +220,9 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    // The ships in sight, the buttons, and the stars while a click on one does something.
+    [[nodiscard]] MarkFields mark_fields() const override;
+    std::int32_t scroll_list(std::int32_t lines) override;
     Transition tick() override;
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override {
         return bar_hold_.held() || drag_.has_value();

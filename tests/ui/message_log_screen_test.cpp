@@ -11,6 +11,7 @@
 #include <string>
 #include <utility>
 
+#include "key_walk.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/ui/assets.hpp"
@@ -272,4 +273,43 @@ TEST_CASE("message log window: the paging keys take the mark along (#1348)", "[u
         none.screen.handle(key(k));
     }
     CHECK(none.screen.handle(key(ui::Key::enter)).kind == Kind::pop);
+}
+
+TEST_CASE("message log window: the mark scrolls the list, stays with its message and switches kinds (#1441)",
+          "[ui][log][mark]") {
+    using ui::Key;
+    std::vector<std::string> jumped;
+    auto made = std::make_unique<ui::MessageLogScreen>(nullptr, events(40), Language::english, kAllEventKinds,
+                                                       [&](const TurnEvent& e) {
+                                                           jumped.push_back(e.text);
+                                                           return ui::Transition::stay();
+                                                       });
+    const auto& screen = *made;
+    openmoo2::test::KeyWalk walk(std::move(made));
+    const auto marked = [&] { return screen.focus() ? screen.shown()[*screen.focus()].text : std::string{}; };
+    CHECK(openmoo2::test::arrows_reach_all(screen.mark_fields()));
+    walk.press({Key::tab});
+    for (int i = 0; i < 20; ++i) {
+        CHECK(marked() == "message " + std::to_string(i));
+        walk.press({Key::down});
+    }
+    CHECK(marked() == "message 20");
+    walk.letter('1');  // hides 0, 7, 14, 21: the message that is marked stays marked
+    walk.wait(1);
+    CHECK(marked() == "message 20");
+    walk.wait(ui::kMarkRestTicks);
+    walk.press({Key::enter});
+    CHECK(jumped == std::vector<std::string>{"message 20"});
+    walk.explain();  // a right click would close the log
+    CHECK_FALSE(walk.stack.finished());
+    walk.press({Key::end});
+    CHECK(marked() == "message 39");
+    // The switch of the first kind shows it again.
+    const auto places = screen.mark_fields().places;
+    const auto chip = std::ranges::find(places, ui::log_chip_rect(0));
+    REQUIRE(chip != places.end());
+    walk.choose(static_cast<std::size_t>(chip - places.begin()));
+    CHECK(screen.mask() == kAllEventKinds);
+    walk.press({Key::escape});
+    CHECK(walk.stack.finished());
 }

@@ -519,6 +519,68 @@ Transition FleetsScreen::press(const InputEvent& event) {
 }
 
 // The buttons react on release.
+MarkFields FleetsScreen::mark_fields() const {
+    constexpr std::int64_t kShips = std::int64_t{1} << 32;  // MarkFields::names: stars below it, ships from it on
+    MarkFields out;
+    const std::vector<std::size_t> listed = fleets_listed(view_, state_);
+    if (own_fleet() && state_.mode != FleetsMode::relocate) {
+        const auto& ships = view_.ships[static_cast<std::size_t>(state_.icon)];
+        const auto first = static_cast<std::size_t>(state_.first_row * layout_.columns);
+        for (std::int32_t cell = 0; cell < layout_.ships() && first + static_cast<std::size_t>(cell) < listed.size();
+             ++cell) {
+            const render::Point o = layout_.cell_at(cell);
+            out.add(button(o, kFleetsCellSize + 1, kFleetsCellSize + 1),
+                    kShips + ships[listed[first + static_cast<std::size_t>(cell)]].slot);
+        }
+        out.lines = layout_.grid_rows();
+        const render::Point top = layout_.cell_at(0);
+        const render::Point end = layout_.cell_at(layout_.ships() - 1);
+        out.list = render::Rect{top.x, top.y, end.x - top.x + kFleetsCellSize + 1, end.y - top.y + kFleetsCellSize + 1};
+    }
+    const Buttons b(layout_);
+    for (const HeldButton& held : held_buttons()) {  // those that can be pressed now
+        if (const render::Rect& r = held.field; r != b.up && r != b.down) {
+            out.add_button(r);
+        }
+    }
+    if (state_.mode == FleetsMode::orders && std::ranges::find(state_.selected, true) == state_.selected.end()) {
+        return out;
+    }
+    std::vector<render::Rect> fields;
+    for (std::size_t s = 0; s < view_.stars.size(); ++s) {
+        fields.push_back(fleets_star_field(view_, s));
+    }
+    for (std::size_t s = 0; s < fields.size(); ++s) {
+        // Where fields or a fleet's icon overlap the middle belongs to another: the nearest spot that is this star's.
+        const render::Rect& f = fields[s];
+        const render::Point middle{f.x + f.w / 2, f.y + f.h / 2};
+        std::optional<render::Point> best;
+        std::int32_t least = 1000;
+        for (std::int32_t y = f.y; y < f.y + f.h; ++y) {
+            for (std::int32_t x = f.x; x < f.x + f.w; ++x) {
+                const std::int32_t far = std::max(std::abs(x - middle.x), std::abs(y - middle.y));
+                if (const render::Point p{x, y};
+                    far < least && kFleetsMapBox.contains(p) &&
+                    star_field_at(fields, p, hooks_.original_fields) == static_cast<std::int32_t>(s) &&
+                    icon_at(p) < 0) {
+                    best = p;
+                    least = far;
+                }
+            }
+        }
+        if (best) {
+            out.add(least == 0 ? f : render::Rect{best->x - 2, best->y - 2, 5, 5}, static_cast<std::int64_t>(s));
+        }
+    }
+    return out;
+}
+
+std::int32_t FleetsScreen::scroll_list(std::int32_t lines) {
+    const std::int32_t before = state_.first_row;
+    scroll(lines);
+    return state_.first_row - before;
+}
+
 std::vector<HeldButton> FleetsScreen::held_buttons() const {
     // FleetsArt::pressed.
     enum Picture : std::uint8_t { up, prev, next, down, all, relocate, scrap_, support, combat, leaders, back };

@@ -153,6 +153,8 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    // Spies and spy buttons of the empires, or their panels while a button is lit; the buttons at the bottom.
+    [[nodiscard]] MarkFields mark_fields() const override;
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return state_.carried.has_value(); }
     void draw(Surface& surface) override;
     void draw_over_held(Surface& surface) override;

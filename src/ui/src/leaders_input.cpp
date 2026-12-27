@@ -763,6 +763,99 @@ std::vector<HeldButton> LeadersScreen::held_buttons() const {
     return out;
 }
 
+MarkFields LeadersScreen::mark_fields() const {
+    // MarkFields::names: a leader's record, a ship's slot, a star, each with a range of its own.
+    constexpr std::int64_t kShips = std::int64_t{1} << 32;
+    constexpr std::int64_t kStars = std::int64_t{2} << 32;
+    MarkFields out;
+    const auto& rows = view_.rows[page()];
+    const bool acts = host_.assets != nullptr && host_.preview;
+    const bool free = state_.mode == LeadersMode::none;
+    for (std::size_t s = 0; acts && s < rows.size(); ++s) {
+        out.add(layout_.leader_field(s), rows[s].record);
+    }
+    const std::vector<std::int16_t> posts = leader_posts(view_);
+    const PostsPlaces list = posts_places(layout_, posts.size());
+    if (const auto* ships = shown_ships(); free && state_.page == 0 && ships != nullptr) {
+        const auto first = static_cast<std::size_t>(state_.first_row * layout_.columns);
+        for (std::int32_t cell = 0; cell < layout_.ships() && first + static_cast<std::size_t>(cell) < ships->size();
+             ++cell) {
+            const render::Point o = layout_.cell_at(cell);
+            out.add({o.x, o.y, kFleetsCellSize, kFleetsCellSize},
+                    kShips + (*ships)[first + static_cast<std::size_t>(cell)].slot);
+        }
+        const render::Point top = layout_.cell_at(0);
+        const render::Point end = layout_.cell_at(layout_.ships() - 1);
+        out.list = render::Rect{top.x, top.y, end.x - top.x + kFleetsCellSize, end.y - top.y + kFleetsCellSize};
+        out.lines = layout_.grid_rows();
+    } else if (free && state_.page == 1 && list.visible > 0) {
+        for (std::int32_t r = 0; r < list.visible; ++r) {
+            if (const auto at = static_cast<std::size_t>(state_.first_post + r); at < posts.size()) {
+                out.add(list.row(r), kStars + posts[at]);
+            }
+        }
+        out.list = list.rows;
+        out.lines = list.visible;
+    } else if (free && state_.page == 1) {  // the original's size: the own colonies are chosen on the map
+        for (const std::int16_t star : posts) {
+            const sim::PlanetsMapStar& map = view_.stars[static_cast<std::size_t>(star)].map;
+            const render::Rect field = small_map_star_field(layout_.map(), view_.map_scale, map.x, map.y);
+            if (star_at({field.x + field.w / 2, field.y + field.h / 2}) == star) {
+                out.add(field, kStars + star);
+            }
+        }
+    }
+    // The buttons that do something now; the lists and the map have their places above, the arrows of a list are
+    // not needed.
+    const auto moved = [](render::Point p, std::int32_t dx, std::int32_t dy) {
+        return render::Point{p.x + dx, p.y + dy};
+    };
+    const std::int32_t right = layout_.right();
+    const std::int32_t upper = layout_.upper();
+    const std::vector<render::Rect> left_out{layout_.map().box, list.rows,
+                                             rect_of(art_->scroll_up, moved(kLeaderScrollUpAt, right, 0)),
+                                             rect_of(art_->scroll_down, moved(kLeaderScrollDownAt, right, upper))};
+    const std::vector<render::Rect> cycles{rect_of(art_->prev, moved(kLeaderPrevAt, layout_.rows_growth, upper)),
+                                           rect_of(art_->next, moved(kLeaderNextAt, right, upper))};
+    const auto same_place = [](const render::Rect& r) {
+        return [&r](const render::Rect& o) { return o.x == r.x && o.y == r.y; };
+    };
+    for (const HeldButton& held : held_buttons()) {
+        const render::Rect& r = held.field;
+        bool leader = false;
+        for (std::size_t s = 0; s < rows.size(); ++s) {
+            leader = leader || r == layout_.leader_field(s) || r == layout_.portrait_field(s);
+        }
+        if (!leader && std::ranges::none_of(left_out, same_place(r)) &&
+            (free || std::ranges::none_of(cycles, same_place(r)))) {
+            out.add_button(r);
+        }
+    }
+    return out;
+}
+
+std::int32_t LeadersScreen::scroll_list(std::int32_t lines) {
+    std::int32_t& first = state_.page == 0 ? state_.first_row : state_.first_post;
+    const std::int32_t before = first;
+    if (state_.page == 0) {
+        scroll(lines);
+    } else {
+        scroll_posts(lines);
+    }
+    return first - before;
+}
+
+// A right click asks for a leader at his portrait.
+render::Point LeadersScreen::explained_at(render::Point at) const {
+    for (std::size_t s = 0; s < view_.rows[page()].size(); ++s) {
+        if (layout_.leader_field(s).contains(at)) {
+            const render::Rect r = layout_.portrait_field(s);
+            return {r.x + r.w / 2, r.y + r.h / 2};
+        }
+    }
+    return at;
+}
+
 // A click on a star or its row in the list of posts: only one with a colony of the viewer counts.
 void LeadersScreen::choose_star(std::size_t star) {
     if (star >= view_.has_colony.size() || !view_.has_colony[star]) {
