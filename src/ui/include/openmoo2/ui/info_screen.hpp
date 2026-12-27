@@ -180,6 +180,7 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition tick() override;
     void draw(Surface& surface) override;
 

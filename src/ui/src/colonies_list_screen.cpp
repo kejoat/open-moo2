@@ -1039,6 +1039,31 @@ std::vector<HeldButton> ColoniesListScreen::held_buttons() const {
     return out;
 }
 
+// The sounds of the original's fields (docs/re/game-audio.md "The fields of the main screens and their sounds", #1422):
+// RETURN and the arrows are buttons, the sort choices fields; the rows, the bar and empty places are silent.
+ClickSound ColoniesListScreen::click_sound(render::Point at) const {
+    if (state_.summary) {
+        return ClickSound::field;  // any click closes the box
+    }
+    const auto on = [&](const std::shared_ptr<const render::Sprite>& s, render::Point corner) {
+        return held_button(s, corner).field.contains(at);
+    };
+    if (on(art_->return_button, return_at(layout_)) || on(art_->scroll_up, moved(kListScrollUpAt, layout_.extra())) ||
+        on(art_->scroll_down, scroll_down_at(layout_))) {
+        return ClickSound::button;
+    }
+    if (layout_.extra_sorts && !layout_.sorts_in_one_row() && sort_plate(layout_).contains(at)) {
+        return ClickSound::field;
+    }
+    for (std::size_t i = 0; i < kAllSortCount; ++i) {
+        if (sort_shown(i, layout_, state_.more_sorts) &&
+            on(sort_picture(*art_, i, layout_, false), {layout_.sort_x(i), kListSortY + layout_.down()})) {
+            return ClickSound::field;
+        }
+    }
+    return ClickSound::none;
+}
+
 // A left click: return, scroll arrows, sort buttons, a star of the small map, else a row.
 Transition ColoniesListScreen::click(render::Point at) {
     const auto hit = [&](const std::shared_ptr<const render::Sprite>& s, render::Point corner) {

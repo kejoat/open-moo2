@@ -134,6 +134,9 @@ void set_released_tabs(ReportArt& art, const render::Sprite& background, std::in
 // The four tabs of the lists as buttons (HeldButton), added to `out`.
 void add_technology_buttons(const ReportArt& art, const ReportState& state, std::vector<HeldButton>& out);
 bool click_technology_lists(const ReportArt& art, ReportState& state, render::Point at);
+// One of the four tabs lies there, or an arrow of the list that leads to another page; without one an arrow has no
+// field in the original either.
+[[nodiscard]] bool technology_button_at(const ReportArt& art, const ReportState& state, render::Point at);
 // The pulsing colour of the chosen entry: a round of kListPulseSteps steps, one step a pass of the original's loop (two
 // timer ticks, so a round takes 0.88 s; measured on the information screen, #277). `list_pulse_red` is the red part of
 // the colour at `step` (measured 39, 31, 23, 15, 9, 17, 25, 33, the ends cut at 9 and 39).
@@ -158,6 +161,7 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     void draw(Surface& surface) override;
     Transition tick() override;
 

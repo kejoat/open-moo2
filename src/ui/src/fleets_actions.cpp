@@ -908,16 +908,18 @@ int FleetsScreen::pointer_cursor(render::Point at) const noexcept {
     return bottom_row.contains(at) ? kPointerNormal : kPointerNo;
 }
 
-// Buttons sound like buttons.
+// The sounds of the original's fields (docs/re/game-audio.md "The fields of the main screens and their sounds", #1422):
+// RELOCATE, the two filters, ships, stars and fleets are fields; empty places are silent.
 ClickSound FleetsScreen::click_sound(render::Point at) const {
     const Buttons b(layout_);
-    for (const render::Rect& r :
-         {b.all, b.relocate, b.scrap, b.leaders, b.back, b.support, b.combat, b.up, b.down, kPrevButton, kNextButton}) {
+    for (const render::Rect& r : {b.all, b.scrap, b.leaders, b.back, b.up, b.down, kPrevButton, kNextButton}) {
         if (r.contains(at)) {
             return ClickSound::button;
         }
     }
-    return ClickSound::field;
+    const bool field = b.relocate.contains(at) || b.support.contains(at) || b.combat.contains(at) || cell_at(at) >= 0 ||
+                       star_at(at) >= 0 || icon_at(at) >= 0;
+    return field ? ClickSound::field : ClickSound::none;
 }
 
 // Takes changes, then draws; larger canvases use a picture made for them.

@@ -484,6 +484,31 @@ std::vector<HeldButton> InfoScreen::held_buttons() const {
     return out;
 }
 
+// The sounds of the original's fields (docs/re/game-audio.md "The fields of the main screens and their sounds", #1422):
+// RETURN and the buttons at the bottom of a page are buttons, the five choices fields; the lines are silent.
+ClickSound InfoScreen::click_sound(render::Point at) const {
+    const auto on = [at](const InfoSprite& sprite, render::Point corner) {
+        return sprite && render::Rect{corner.x, corner.y, sprite->size.w, sprite->size.h}.contains(at);
+    };
+    for (std::size_t p = 0; p < sim::kInfoPages; ++p) {
+        if (on(art_->page_buttons[p][0], kPageButtonAt[p])) {
+            return ClickSound::field;
+        }
+    }
+    const std::int32_t down = state_.places.down();
+    bool button = kReturnField.contains({at.x - state_.places.extra(), at.y - down});
+    if (state_.page == InfoPage::history) {
+        for (std::size_t g = 0; g < sim::kHistoryGraphs; ++g) {
+            button = button || on(art_->graph_buttons[g][0], {kGraphButtonX[g], kGraphButtonY + down});
+        }
+    } else if (state_.page == InfoPage::technology) {
+        button = button || technology_button_at(art_->technology, state_.technology, at);
+    } else if (state_.page == InfoPage::races && info::race_pages(view_, state_.places) > 1) {
+        button = button || on(art_->more_button[0], {kMoreAt.x + state_.places.middle(), kMoreAt.y + down});
+    }
+    return button ? ClickSound::button : ClickSound::none;
+}
+
 // A left click: page buttons first, then what the page offers.
 Transition InfoScreen::click(render::Point at) {
     const auto hits = [&](const InfoSprite& sprite, render::Point corner) {

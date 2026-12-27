@@ -201,6 +201,7 @@ public:
     // RETURN (the button, Escape, or Enter unless set_enter_clicks) goes back; BUY calls `buy`.
     Transition handle(const InputEvent& event) override;
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] HeldButton change_button() const;                   // CHANGE with its pressed picture
     [[nodiscard]] std::vector<render::Rect> colonist_places() const;  // of everyone who works, within the rows
     [[nodiscard]] bool drag_from(render::Point /*press*/) const override { return frame_.carrying; }
