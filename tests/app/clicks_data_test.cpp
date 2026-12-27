@@ -248,10 +248,15 @@ TEST_CASE("clicks: in Classic a key sounds as the original's field it presses, i
         std::vector<render::Point> way;  // clicks from the map
         std::string buttons, fields, silent;
     };
-    const std::vector<Keys> screens{{{}, "tcpflri+-", "g", "xz1"},           {{{46, 452}}, "+-", "npfisrb", "\x1bx"},
-                                    {{{114, 452}}, "+-\x1b", "12345c", "x"}, {{{196, 452}}, ",.al\x1b", "ruc", "x"},
-                                    {{{356, 452}}, ",.\x1b", "scpd", "z"},   {{{420, 452}}, "ardi\x1b", "", "x"},
-                                    {{{496, 452}}, "\x1b", "", "x"},         {{{374, 38}}, "t\x1b", "g", "x"},
+    const std::vector<Keys> screens{{{}, "tcpflri+-", "g", "xz1"},
+                                    {{{46, 452}}, "+-", "npfisrb", "\x1bx"},
+                                    {{{114, 452}}, "+-\x1b", "12345c", "x"},
+                                    {{{196, 452}}, ",.al\x1b", "ruc", "x"},
+                                    {{{356, 452}}, ",.\x1b", "scpd", "z"},
+                                    {{{420, 452}}, "ardi\x1b", "", "x"},
+                                    {{{496, 452}}, "\x1b", "", "x"},
+                                    {{{374, 38}}, "t\x1b", "g", "x"},
+                                    {{{46, 452}, {56, 50}}, "lb<", "a\x1b", ">cx"},
                                     {{{270, 14}}, "slnqo\x1b", "", "x"}};
     for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
         const bool classic = mode == save::SidecarMode::classic;
