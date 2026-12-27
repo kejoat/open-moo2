@@ -126,6 +126,29 @@ void draw_star_sign(Surface& surface, render::Point star, std::size_t marker) {
     draw_empire_sign(surface, star, *colour, surface.pixels().at(star));
 }
 
+// Four white corners where the calm look holds a blink.
+void draw_held_mark(Surface& surface, const render::Rect& box) {
+    if (!g_switches.calm) {
+        return;
+    }
+    const std::uint8_t white = closest(surface, {63, 63, 63});
+    const render::ClipRect area = surface.clip() ? *surface.clip() : whole_surface(surface);
+    const auto put = [&](std::int32_t x, std::int32_t y) {
+        if (x >= area.x1 && x <= area.x2 && y >= area.y1 && y <= area.y2) {
+            surface.pixels().put({x, y}, white);
+        }
+    };
+    for (const bool right : {false, true}) {
+        for (const bool low : {false, true}) {
+            const std::int32_t x = right ? box.x + box.w : box.x - 1;
+            const std::int32_t y = low ? box.y + box.h : box.y - 1;
+            put(x, y);
+            put(x + (right ? -1 : 1), y);
+            put(x, y + (low ? -1 : 1));
+        }
+    }
+}
+
 // The text style of what the signs add.
 render::TextStyle access_label(const Surface& surface, std::size_t font) {
     render::TextStyle style;

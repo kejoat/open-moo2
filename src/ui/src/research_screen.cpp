@@ -651,8 +651,9 @@ Transition ResearchBoxScreen::tick() {
     }
     if (pick_ticks_ > 0) {
         --pick_ticks_;
-        // Plain, highlighted, plain, each for four timer ticks; then the choice is made.
-        state_.slot = pick_ticks_ / kTimerTicks4 == 1 ? std::optional{picked_} : std::nullopt;
+        // Plain, highlighted, plain, each for four timer ticks; then the choice is made. In the calm look lit all the
+        // time.
+        state_.slot = access_look().calm || pick_ticks_ / kTimerTicks4 == 1 ? std::optional{picked_} : std::nullopt;
         if (pick_ticks_ == 0) {
             state_.marks = true;
             const sim::ResearchSlot& slot = view_.slots[picked_];

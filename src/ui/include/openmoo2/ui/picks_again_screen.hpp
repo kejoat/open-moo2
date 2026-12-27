@@ -57,6 +57,7 @@ public:
     // The lines that can be changed and ACCEPT; none while the introduction or a warning is open.
     [[nodiscard]] MarkFields mark_fields() const override;
     void draw(Surface& surface) override;
+    [[nodiscard]] std::function<void(Surface&)> inner_box() const override;
     [[nodiscard]] const FrameSides* sides() const noexcept override { return &sides_; }
     [[nodiscard]] render::Size largest_canvas() const noexcept override { return kPipeFrameCanvas; }
     // The name plate stays on the upper rail, the buttons on the lower one.

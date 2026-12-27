@@ -7,6 +7,7 @@
 
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/paragraph.hpp"
+#include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/colour_finder.hpp"
 #include "openmoo2/ui/picture_remap.hpp"
 #include "openmoo2/ui/wrapped_text.hpp"
@@ -404,6 +405,9 @@ Expected<std::shared_ptr<const WarningBoxArt>, std::string> load_warning_box_art
 
 void draw_warning_box(Surface& surface, const WarningBoxArt& art, const render::FontSet& fonts, std::string_view text,
                       std::size_t frame, MenuColours* colours) {
+    if (access_look().calm) {
+        frame = kWarningBoxFrames - 1;  // held; the red light stands in the middle of both sides
+    }
     surface.clear_clip();
     if (frame < art.frames.size() && colours != nullptr) {
         colours->draw(surface, art.frames[frame], kWarningBoxAt);

@@ -655,7 +655,8 @@ void draw_colony_own_mark(Surface& surface, const ColonyPanelArt& art, std::uint
     if (art.own_mark.empty()) {
         return;
     }
-    const auto& mark = art.own_mark[colony_cycle(clock, 50, kOwnMarkFrames) % art.own_mark.size()];
+    const auto& mark =
+        art.own_mark[access_look().calm ? 0U : colony_cycle(clock, 50, kOwnMarkFrames) % art.own_mark.size()];
     if (mark) {
         surface.clear_clip();
         surface.draw(*mark, {kMarkX - mark->size.w / 2,
@@ -780,10 +781,15 @@ void draw_colony_hover_text(Surface& surface, const ColonyPanelArt& art, const s
 void draw_colony_label(Surface& surface, const ColonyPanelArt& art, const std::string& text, bool alarm,
                        render::Point at, std::int32_t width, std::int32_t height) {
     surface.clear_clip();
-    render::draw_paragraph(
-        surface.pixels(), *art.fonts,
-        render::squeeze_paragraph(*art.fonts, paragraph_style(4, alarm ? kRed[0] : kRegular), text, width, height), at,
-        nullptr);
+    // With `signs` an exclamation mark before the name, as on the galaxy map; with `line_colours` orange, not red.
+    Colours colours = alarm ? kRed[0] : kRegular;
+    for (std::size_t i = 0; alarm && i < 3; ++i) {
+        colours[i] = access_shade(surface, false, i == 0 ? 1 : 2, colours[i]);
+    }
+    const std::string shown = alarm && access_signs() ? "! " + text : text;
+    render::draw_paragraph(surface.pixels(), *art.fonts,
+                           render::squeeze_paragraph(*art.fonts, paragraph_style(4, colours), shown, width, height), at,
+                           nullptr);
 }
 
 // The carried colonists at the pointer.

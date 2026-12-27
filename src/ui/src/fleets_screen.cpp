@@ -305,8 +305,11 @@ void fleets_draw_small_icons(Surface& surface, const FleetsArt& art, const sim::
         const auto& pics = art.small_icons[std::min<std::size_t>(view.icons[static_cast<std::size_t>(shown)].picture,
                                                                  kFleetsSmallPictures - 1)];
         const std::size_t frame = std::min<std::size_t>(flash_frame, kFleetsSmallFrames - 1);
-        draw_sprite(surface, pics[pics[frame] ? frame : 0],
-                    fleets_icon_at(view, art, static_cast<std::size_t>(shown), layout));
+        const render::Point at = fleets_icon_at(view, art, static_cast<std::size_t>(shown), layout);
+        draw_sprite(surface, pics[pics[frame] ? frame : 0], at);
+        if (pics[0]) {
+            draw_held_mark(surface, {at.x, at.y, pics[0]->size.w, pics[0]->size.h});
+        }
     }
 }
 
@@ -515,8 +518,11 @@ void draw_fleets(Surface& surface, const FleetsArt& art, const sim::FleetsView& 
         const auto& pics = art.small_icons[std::min<std::size_t>(
             view.icons[static_cast<std::size_t>(state.icon)].picture, kFleetsSmallPictures - 1)];
         const std::size_t frame = std::min<std::size_t>(state.flash_frame, kFleetsSmallFrames - 1);
-        draw_sprite(surface, pics[pics[frame] ? frame : 0],
-                    fleets_icon_at(view, art, static_cast<std::size_t>(state.icon)));
+        const render::Point at = fleets_icon_at(view, art, static_cast<std::size_t>(state.icon));
+        draw_sprite(surface, pics[pics[frame] ? frame : 0], at);
+        if (pics[0]) {
+            draw_held_mark(surface, {at.x, at.y, pics[0]->size.w, pics[0]->size.h});
+        }
     }
 
     // The grid of the shown fleet's ships.

@@ -169,6 +169,20 @@ Transition PicksAgainScreen::tick() {
     return Transition::stay();
 }
 
+// The introduction or the open refusal, for "Larger boxes".
+std::function<void(Surface&)> PicksAgainScreen::inner_box() const {
+    if (!warning_.empty()) {
+        return [this](Surface& to) {
+            draw_warning_box(to, *art_->sheet->warning_box, *art_->sheet->fonts, warning_,
+                             static_cast<std::size_t>(warning_frame_));
+        };
+    }
+    if (introduction_) {
+        return [this](Surface& to) { introduction_->draw(to); };
+    }
+    return {};
+}
+
 // The race sheet with introduction and warning on top.
 void PicksAgainScreen::draw(Surface& surface) {
     const CustomRaceArt& sheet = *art_->sheet;

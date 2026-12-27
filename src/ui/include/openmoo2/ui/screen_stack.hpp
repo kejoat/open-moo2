@@ -282,6 +282,7 @@ private:
     std::optional<render::Point> kept_{};  // the pointer on the last button held that stays chosen (HeldButton::stays)
     void draw_one(Screen& s, Surface& surface);
     void draw_box(Screen& s, Surface& surface);  // the same, or larger with that switch (#297)
+    void draw_inner_box(Surface& surface);
     // The pointer as the top screen sees it while its box is shown enlarged (#297).
     [[nodiscard]] render::Point unzoomed(render::Point at) const noexcept;
     bool plain_boxes_ = false;
