@@ -97,6 +97,12 @@ TEST_CASE("campaign: the example from the list to the main menu (needs MOO2_LBX_
     REQUIRE(list.has_value());
     stack.push(std::move(*list));
     CHECK(stack.top()->name() == "campaign-list");
+    // The check number of the chosen campaign (#1713): D opens the box with the whole one, the list stays behind it.
+    ui::InputEvent number = press(ui::Key::character);
+    number.character = 'd';
+    stack.handle(number);
+    CHECK(read_boxes(stack) == std::vector<std::string>{"Check number"});
+    REQUIRE(stack.top()->name() == "campaign-list");
     stack.next_key_counts();  // no player: the test does not wait
     stack.handle(press(ui::Key::enter));
 
