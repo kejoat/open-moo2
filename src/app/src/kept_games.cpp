@@ -50,6 +50,19 @@ std::optional<campaign::Run> run_of(const save::Sidecar* sidecar) {
     return run ? std::optional{std::move(*run)} : std::nullopt;
 }
 
+// How a campaign has come to the map it is at: the whole run but the attempts at this map. Empty = no campaign.
+std::string way_of(const campaign::Run* run) {
+    std::string out;
+    if (run != nullptr) {
+        campaign::Run entered = *run;
+        entered.attempts = 1;
+        for (const std::string& line : campaign::run_lines(entered)) {
+            out += line + '\n';
+        }
+    }
+    return out;
+}
+
 GameIdentity identity_of(const save::SaveFile& save, const campaign::Run* run) {
     GameIdentity out;
     if (run != nullptr) {
@@ -155,6 +168,8 @@ struct SavedState {
     bool broken = false;          // it is no save any more, or a game that is over
     GameIdentity game{};
     GameProgress progress{};
+    std::string way{};                   // to the map of a campaign (way_of)
+    std::optional<campaign::Run> run{};  // of that campaign, as the file has it
     // Every order of the game, oldest first: "<stardate x 10> <command>"; and what they began with. `whole` = false:
     // there are none (a save of the original), or the oldest are missing.
     bool whole = false;
@@ -178,6 +193,8 @@ SavedState state_of(const fs::path& file, save::LoadedSave& save) {
     out.broken = !out.known;
     out.game = game_identity(save.save, sidecar);
     out.progress = game_progress(save.save, sidecar);
+    out.run = run_of(sidecar);
+    out.way = way_of(out.run ? &*out.run : nullptr);
     if (save.remake) {
         out.origin = save.remake->origin + " " + save.remake->origin_sha256;
     }
@@ -234,11 +251,31 @@ bool before_rules_change(const SavedState& a, const SavedState& b) {
     return i == a.orders.end() && j != b.orders.end() && is_rules_line(*j);
 }
 
-// Whether the orders tell how two states of one game stand to each other: both are whole and began alike, on one map
-// and in one attempt of a campaign.
+// Whether two states of one game belong to one playing of a map: always without a campaign. In one the map was reached
+// in the same way, with the same results and variables, and it is the same attempt; the number of maps alone would take
+// two branches for one (#1575).
+bool same_playing(const SavedState& a, const SavedState& b) {
+    return a.way == b.way && a.progress.attempt == b.progress.attempt;
+}
+
+// Whether two states of a campaign stand on two branches: from some map on each went another way (#1577). Not when
+// one is on an earlier map that the other one has behind it.
+bool other_branch(const SavedState& a, const SavedState& b) {
+    if (!a.run || !b.run) {
+        return false;
+    }
+    const campaign::Run& shorter = a.run->results.size() <= b.run->results.size() ? *a.run : *b.run;
+    const campaign::Run& longer = &shorter == &*a.run ? *b.run : *a.run;
+    const std::size_t maps = shorter.results.size();
+    if (!std::equal(shorter.results.begin(), shorter.results.end(), longer.results.begin())) {
+        return true;
+    }
+    return shorter.station != (maps < longer.results.size() ? longer.results[maps].station : longer.station);
+}
+
+// Whether the orders tell how two states of one game stand to each other: both are whole and began alike.
 bool orders_tell(const SavedState& a, const SavedState& b) {
-    return a.whole && b.whole && a.origin == b.origin && a.progress.maps == b.progress.maps &&
-           a.progress.attempt == b.progress.attempt;
+    return a.whole && b.whole && a.origin == b.origin && same_playing(a, b);
 }
 
 // The date up to which two states went the same way (orders_tell).
@@ -252,18 +289,17 @@ std::int64_t parting(const SavedState& a, const SavedState& b) {
 }
 
 // Whether `a` lies on the way to `b`, so that nothing is lost with it: the orders of `a` are the beginning of those of
-// `b`, and what `b` has more came after it.
+// `b`, and what `b` has more came after it. The whole rule: docs/design/kept-games.md "On the way".
 bool on_the_way(const SavedState& a, const SavedState& b) {
+    if (!same_playing(a, b)) {
+        // The last state of a map is a way of its own: he may want to end that map better. So is another branch, and
+        // an attempt: its number does not tell whether it was lost or is played on from an older save.
+        return false;
+    }
     if (orders_tell(a, b)) {
         const auto [i, j] = std::ranges::mismatch(a.orders, b.orders);
         return a.progress <= b.progress && i == a.orders.end() &&
                (j == b.orders.end() || (date_of_order(*j) >= a.progress.stardate && !is_rules_line(*j)));
-    }
-    if (a.progress.maps != b.progress.maps) {
-        return false;  // the last state of a map is a way of its own: he may want to end that map better
-    }
-    if (a.progress.attempt != b.progress.attempt) {
-        return a.played <= b.played && a.progress <= b.progress;
     }
     // Without orders only the date and the time are left, and they cannot tell two ways apart. But other rules can: the
     // last state with the old ones is a way of its own (#1094).
@@ -287,9 +323,15 @@ Loss loss_beside(const SavedState& s, const SavedState& other) {
     return out;
 }
 
-// Which states of one game stay: the end of every way he has played. Above kStatesOfGame the one goes with which the
-// least is lost beside the others and the running game, counted anew after each; the one written last only when it is
-// worth less than four turns, as after a quick load.
+// Whether a later attempt at the same map of a campaign got as far as `s`: then `s` was lost, or given up.
+bool tried_again(const SavedState& s, const SavedState& other) {
+    return s.way == other.way && s.progress.attempt < other.progress.attempt &&
+           s.progress.stardate <= other.progress.stardate;
+}
+
+// Which states of one game stay: the end of every way he has played. Above kStatesOfGame an attempt goes first that a
+// later one got as far as, then the one with which the least is lost beside the others and the running game, counted
+// anew after each; the one written last only when it is worth less than four turns, as after a quick load.
 std::vector<const SavedState*> ways_that_stay(std::vector<const SavedState*> states, const SavedState* running) {
     // The furthest first, so a state goes only for one that stays itself: whatever times and orders say in a circle, no
     // way is left without its end. Of equal ones the one written last stays.
@@ -311,11 +353,15 @@ std::vector<const SavedState*> ways_that_stay(std::vector<const SavedState*> sta
         }
         return running != nullptr ? std::min(least, loss_beside(*s, *running)) : least;
     };
+    const auto wanted = [&](const SavedState* s) {
+        return std::ranges::none_of(out, [s](const SavedState* other) { return tried_again(*s, *other); }) &&
+               (running == nullptr || !tried_again(*s, *running));
+    };
     constexpr Loss kWorthIt{.turns = 4};
     while (out.size() > kStatesOfGame) {
         const auto first = out.begin() + (loss(out.front()) >= kWorthIt ? 1 : 0);
-        out.erase(std::ranges::min_element(first, out.end(), {},
-                                           [&](const SavedState* s) { return std::pair{loss(s), s->played}; }));
+        out.erase(std::ranges::min_element(
+            first, out.end(), {}, [&](const SavedState* s) { return std::tuple{wanted(s), loss(s), s->played}; }));
     }
     return out;
 }
@@ -548,6 +594,7 @@ bool Keeping::make_way(const fs::path& file) {
         now = {.known = true,
                .game = running_,
                .progress = now_,
+               .way = way_of(session_.campaign ? &session_.campaign->run : nullptr),
                .whole = save::journal_is_whole(session_.journal),
                .origin = origin_of(session_),
                .orders = session_.journal};
@@ -559,8 +606,8 @@ bool Keeping::make_way(const fs::path& file) {
         }
         // Without orders: written after the state this game was loaded from, so another way, however far it is.
         const bool other_way = own.loaded_at && there.played >= *own.loaded_at;
-        if (orders_tell(there, now) || there.progress.maps != now_.maps ? on_the_way(there, now)
-                                                                        : there.progress <= now_ && !other_way) {
+        if (orders_tell(there, now) || !same_playing(there, now) ? on_the_way(there, now)
+                                                                 : there.progress <= now_ && !other_way) {
             return true;
         }
     }
@@ -882,10 +929,11 @@ NewerStates newer_states(const Session& session, const fs::path& chosen) {
         }
         const SavedState state = look_at(file);
         const bool same = mine.known && state.game == mine.game;
-        const bool nothing_new = same && !rescued &&
-                                 (on_the_way(state, mine) ||
-                                  // Written at the same TURN; without all orders on_the_way() cannot tell.
-                                  (state.progress == mine.progress && state.orders == mine.orders));
+        const bool nothing_new =
+            same && !rescued &&
+            (on_the_way(state, mine) ||
+             // Written at the same TURN; without all orders on_the_way() cannot tell.
+             (same_playing(state, mine) && state.progress == mine.progress && state.orders == mine.orders));
         const std::string mark = declined_mark(state.game, state.stamp);
         if (!state.known || (!same && !automatic) || nothing_new || declined_before(session, state, mark)) {
             continue;
@@ -905,6 +953,7 @@ NewerStates newer_states(const Session& session, const fs::path& chosen) {
                                           .progress = state.progress,
                                           .chosen = mine.progress,
                                           .campaign = !state.game.campaign.empty(),
+                                          .other_branch = same && other_branch(state, mine),
                                           .mark = mark},
                                 .same = same,
                                 .ruler = ruler(file),
@@ -947,6 +996,7 @@ std::optional<FurtherState> further_state(const Session& session, const fs::path
                         .progress = best.progress,
                         .chosen = mine.progress,
                         .campaign = !mine.game.campaign.empty(),
+                        .other_branch = other_branch(best, mine),
                         .mark = mark};
 }
 

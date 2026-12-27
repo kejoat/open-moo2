@@ -1153,6 +1153,14 @@ std::string played_words(const Session& session, const fs::path& file) {
                              kMonths.at(static_cast<std::size_t>(t->month) - 1), t->hour, t->minute);
 }
 
+// Behind the words for a state of a campaign that went another way than the save it is compared with (#1577): two maps
+// with one number are not the same map there.
+std::string branch_words(const Session& session, const FurtherState& s) {
+    return !s.other_branch                        ? std::string{}
+           : session.language == Language::german ? ", auf einem anderen Weg der Kampagne"
+                                                  : ", on another way through the campaign";
+}
+
 }  // namespace
 
 std::string newer_state_question(const Session& session, const NewerState& newer, const fs::path& chosen) {
@@ -1160,7 +1168,8 @@ std::string newer_state_question(const Session& session, const NewerState& newer
     const bool de = session.language == Language::german;
     const FurtherState& s = newer.state;
     const std::string file = content::to_utf8(s.file.filename());
-    const std::string state = state_words(session, s.progress, s.campaign, newer.same ? s.chosen : s.progress);
+    const std::string state =
+        state_words(session, s.progress, s.campaign, newer.same ? s.chosen : s.progress) + branch_words(session, s);
     const std::string played = played_words(session, s.file);
     const std::string older = state_words(session, s.chosen, s.campaign && newer.same, s.progress);
     // What NO opens; nothing when that is not known.
@@ -1207,7 +1216,8 @@ std::string newer_state_question(const Session& session, const NewerState& newer
 
 std::string further_state_question(const Session& session, const FurtherState& further) {
     const bool de = session.language == Language::german;
-    const std::string there = state_words(session, further.progress, further.campaign, further.chosen);
+    const std::string there =
+        state_words(session, further.progress, further.campaign, further.chosen) + branch_words(session, further);
     const std::string chosen = state_words(session, further.chosen, further.campaign, further.progress);
     const std::string played = played_words(session, further.file);
     return de ? std::format(
