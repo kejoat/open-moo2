@@ -60,7 +60,7 @@ A right click on an own ship's cell opens the window with all its data ([`ship-w
 
 CLOSE first, then the extra buttons in the order outpost, colonise, engage, transport, attack; each lit by a flag of the
 fleet (static): colonise = an own colony ship at a star the empire alone controls (star +0x37) with a planet of kind "planet" that is free or
-holds an own outpost, outpost likewise with an outpost ship and any free body. The pictures: small order attack, engage, colonise,
+holds an outpost, **whoever owns it** (*verified* 2026-12-27, 1.31 English, headless, prepared: only a foreign outpost at the star, the button is lit; with a foreign colony there it is not), outpost likewise with an outpost ship and any free body. The pictures: small order attack, engage, colonise,
 transport, outpost, close; large order attack, colonise, engage, transport, outpost, close. The colonise and outpost buttons
 open the planet choice and found with the first ship of the kind in the panel, marked or not ([`colonise-question.md`](colonise-question.md) "The fleet
 panel's buttons", *verified* 2026-12-19, #255); afterwards the panel of the remaining ships comes back with no ship marked, also after CLOSE.
@@ -75,7 +75,7 @@ The other three (*verified* 2026-12-19, save bytes equal; #248):
 | Button | Lit when | Effect |
 |---|---|---|
 | engage | a warship is there and the star's hold byte +0x36 has the empire's bit | clears the bit: the fleet no longer holds its fire at this star. The marks stay, the button is gone (`EngageStar`) |
-| transport | the fleet orbits a star with an own colony and has transports | the marked transports land their marines (4 infantry each) in grid order until the barracks are full; each unloaded ship is gone (`UnloadTransports`). More than one own colony there: the planet choice with E 463 as title, a planet that does not fit E 571. No transport marked: H 0x20, the wrong text (option `fix.ui.no_transport_text` shows H 0xE3) |
+| transport | the fleet orbits a star with an own colony and has transports | the marked transports land their marines (4 infantry each) in grid order until the barracks are full (*read* again 2026-12-27, 0x7802A and 0xED6B7; Classic takes the order of the ship table: #1652); each unloaded ship is gone (`UnloadTransports`). More than one own colony there: the planet choice with E 463 as title, a planet that does not fit E 571. No transport marked: H 0x20, the wrong text (option `fix.ui.no_transport_text` shows H 0xE3) |
 | attack | the star's portal byte +0x40 has the empire's bit, the first ship in table order is a warship and not already ordered there | asks with the number of marked ships; YES orders them through the portal to the extra star (`PortalAttack`); NO leaves the marks. Nothing marked: H 0xE6 (*verified* 2026-12-26) |
 
 Black area (*verified* 2026-12-24, #235, with six buttons; it also explains the 28 captures of 2026-12-20): before the pictures the original fills **one** rectangle

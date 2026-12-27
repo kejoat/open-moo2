@@ -132,7 +132,7 @@ names are the tool's own). All offsets from the file start.
 - **Table bases corrected by one byte (2026-12-13, #44):** the in-memory tables (players_ptr / ships_ptr in `labels.csv`) were compared byte for byte with the save (#26): **player records start at 0x1AA0E** (u16 count at 0x1AA0C; the claim's 0x1AA0F was one too high) and **ship records at 0x21F58** (u16 count at 0x21F56 = 0x1AA0E + 8 x 0xEA9; 500 x 0x81 end at 0x31B4C). Absolute file offsets of all fields are unchanged; **player field offsets below are therefore +1 and ship field offsets -1 compared with the earlier text** (e.g. treasury +0x31 -> +0x32, which matches memory). Every table in a 1.31 save is preceded by a u16 count.
 - **Player element:** leader name at +1 and race name at +0x15, both NUL-terminated in 20-byte fields (leader
   and race of the human player and of four AI empires). Hypothesis on the width: confirmed as 20 bytes.
-- **Header:** `u16` at 0x29 = stardate x 10 (35000 = 3500.0, +1 per turn); the 30 bytes at +4 hold the save's
+- **Header:** `u32` at 0x29 = stardate x 10 (35000 = 3500.0, +1 per turn; all four bytes are written and read, *verified* 2026-12-27); the 30 bytes at +4 hold the save's
   description text ("<leader>, <race>, <n> colony"); **the RNG state (`rng_state`, [`rng.md`](../rng.md)) is stored
   as `u32` at 0x257** and the game restores it on load (verified: writing 0x44332211 to the state, saving, searching
   the file found it at 0x257; loading a save put its value back into the state). Bytes 0x2D.. repeat the settings file
@@ -286,7 +286,7 @@ production screen is opened because the sixth design is rebuilt then (no game ef
   first item, 5 with a 20% tax (the tax pays the difference). *Verified.*
 - **Tax rate** (galaxy map: click the treasury box, dialog 0/10/20/30/40/50%): player `tax_percent` (u8 at +0x31, value
   in percent: 20 -> 0x14), and the effect on that same turn: industry_total 6 -> 5, bc_gross 12 -> 13, net income 9 -> 10, the
-  human colony's `tax_bc` (u8 at +0x127) 0 -> 1 (20% of 6 industry = 1.2 -> 1 BC, rounded down, hypothesis); the colony's
+  human colony's `tax_bc` (u8 at +0x127) 0 -> 1 (20% of 6 industry = 1.2 -> 1 BC, rounded down: [`../economy.md`](../economy.md) step 11, *verified (oracle)*); the colony's
   industry and gross BC move by the same amounts. After the turn the treasury was 3010 instead of 3009. *Verified.*
 
 **Leaders**: the former "unknown block after the stars" (0x19A9B..0x1AA0C, 3953 bytes) is **67 records of 59 bytes**
@@ -735,7 +735,7 @@ creation routine writes them, so the layout is certain.
 | +0x12 .. +0x16 | u8 | `range_level`, `drive`, `shield`, `computer`, `armor` | as the design |
 | +0x17 | 5 x u8 | `specials` | special bits |
 | +0x1C + 8j | 8 slots | `w{j}_id`, `count`, `count2`, `arc`, `mods`, `b6`, `ammo` | as the design weapon slots; `b6` = byte +6 of a slot, role unknown (varies in slots 2 and 3) |
-| +0x5C | u8 | `picture` | picture index = hull class x 8 + a random 0..7 at creation for hull classes 0..3 (checked on the corpus), other classes differ (hypothesis); copied to the combat record's picture field |
+| +0x5C | u8 | `picture` | picture index = hull class x 8 + a random 0..7 at creation for hull classes 0..3 (checked on the corpus), class 4 the same way, class 5 always 0x2B ([`../ship-design.md`](../ship-design.md), the design routines *verified (oracle)*, #131); copied to the combat record's picture field |
 | +0x5D / +0x63 | u8 | `builder`, `owner` | equal (2,518 of 2,518) until a ship changes hands; the routines read +0x63, only scrapping compares the two |
 | +0x5E | u16 | `cost` | cost of the ship (0x64 = 100 for the start ships) |
 | +0x60 | u8 | `combat_speed` | 10 at the start |

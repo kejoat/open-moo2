@@ -25,8 +25,8 @@ The remake does all of it (#190, #935).
 
 ## Opening and leaving
 
-- From the galaxy map a left click on the RACES button of the bottom bar opens it (the remake's rectangle x 391..464, y 428..473
-  is read from captures; the click at (420, 446) opened it) *verified (run)*. The map's screen id 0 is the previous screen;
+- From the galaxy map a left click on the RACES button of the bottom bar opens it (field 386,435, 68 x 37: [`input-fields.md`](input-fields.md);
+  the click at (420, 446) opened it) *verified (run)*. The map's screen id 0 is the previous screen;
   leaving writes id 0 back.
 - **RETURN** and the Escape key leave to the map (*verified* DOSBox 2026-12-24). In an **audience** Escape does nothing in the original (*verified* 2026-12-19, #235); Classic does the same, the Remake leaves. Leaving writes the three spy mode buttons of every listed panel back to
   the spy bytes (`spy_mode` of the viewer, [`formats/save.md`](formats/save.md) "Spy settings per race") *verified* (earlier run,
@@ -51,7 +51,7 @@ Panel `k` is the `k`-th listed empire. The panels fill the left column first (pa
 Entry 0 the background (640 x 480 **with a palette part of 256 colours**: the screen palette of this screen is that part, not
 palette 0 of `FONTS.LBX`; it also holds the dimmed spy strips of the empty panels, the BONUSES box, the buttons AUDIENCE / REPORT /
 DECLARE WAR / IGNORE / RETURN in their normal state), 2 the slider knob (25 x 13), 3 the mood bar (8 x 88, a green to red ramp),
-1 (10 x 10) the green mark at the pointer while spies are carried, 4 (24 x 24) the pointer, 5 the pointer while a button is lit, 6..8 and 60 buttons (87 x 17 / 88 x 17, two frames, used by the button fields), 9 the AUDIENCE button
+1 (10 x 10) the green mark at the pointer while spies are carried, 4 (24 x 24) the pointer, 5 the pointer while a button is lit, 6..8 and 60 buttons (87 x 17 / 88 x 17, two frames, used by the button fields; 8 is AUDIENCE), 9 the RETURN button
 (73 x 18, two frames: normal, chosen), 10..16 the ESPIONAGE strip of panel 0..6 (75 x 13 or 14, two frames: normal, chosen),
 17..23 the SABOTAGE strip (72 x 13 / 14), 24..30 the HIDE strip (40 x 13 / 14), 31 the **ELIMINATED overlay** (76 x 88, translucent
 lettering on a transparent picture), 32..45 the **portraits** (76 x 88) of the races 0..13, 46..58 the **spy icons** (28 x 28) of
@@ -123,7 +123,7 @@ in the viewer's ignore mask (+0xE60); an eliminated empire never shows it.
 and for a listed empire that is not met when the viewer sees everything (then the leader name is printed under the portrait too).
 An eliminated empire that is not met is listed for everybody but shows the text only when the viewer sees everything.
 "Sees everything" is in all of these the lore skill flag +0xE75 **or** the race pick byte +0x8BA: the drawing asks
-`empire_sees_all` (*hypothesis* for the pick: read from the program 2026-12-26; the captures used the lore flag).
+`empire_sees_all` (*verified* 2026-12-27, 1.31 English, headless: one empire met, +0xE75 = 0; with +0x8BA = 1 all four stand there with portrait and name; Classic asks for the lore flag only: #1650).
 
 **Spy values** (*verified*): "label + number + %" in font 3, the treaty text colours, centred at x 466 (SPY) and 567 (AGENT), top
 372. The numbers are the espionage port's attack and defence value of the viewer (`spy_skills`, `espionage.md` section 3): tech
@@ -157,7 +157,7 @@ lit: sections "Spies on the way" and "Click fields". Other hovers show nothing b
   empire's technologies with its portrait, name, a personality title, the active spies line, the alliances and wars lists and four
   tabs) *verified (run)*; in the remake since #189 with the left panel pixel-equal and the technology lists since then complete
   ([`diplomacy-report.md`](diplomacy-report.md)).
-- **DECLARE WAR**: the mode and a portrait click ask for confirmation (BILLTEX2 message 0x1A with the leader name: the war starts
+- **DECLARE WAR**: at war already nothing is asked (*verified* 2026-12-27, 1.31 English, headless, treaty byte 5). Else the mode and a portrait click ask for confirmation (BILLTEX2 message 0x1A with the leader name: the war starts
   at the next turn change); on yes, and only while the treaty byte is below 4, `war_pending[o]` (+0x897 + o) is set to 0, the war
   begins at the turn end (diplomacy.md section 4.6) *verified (run)* in #67, and again byte for byte in #190 (the remake's
   `DeclareWar{at_once = false}`).

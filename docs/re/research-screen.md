@@ -186,8 +186,8 @@ stays pressed while it is open.
 
 - **Place**: for a slot of the left column at dialog x + 205, for one of the right column at dialog x + 6, y 31. Below it the
   rectangle of 268 x 419 pixels is filled black. Pictures of `TECHSEL.LBX`, box / advisor dialog: frame 23 / 9, RETURN 24 /
-  10 at (+187, 434), arrow up 25 / 11 at (+247, 77), arrow down 26 / 12 at (+248, 398); the arrows only when there is a page
-  in that direction.
+  10 at (+187, 434), arrow up 25 / 11 at (+247, 77), arrow down 26 / 12 at (+248, 398); **both arrows are always there**, one without a page in its direction is only switched
+  off (*verified* 2026-12-27, 1.31 English, headless: first page of a longer list, the field of the upper arrow has kind -1001 and its picture stands; until then this said that it is missing).
 - **Title**: two messages of `BILLTEXT.LBX` after each other, 64 + branch and 63, font 4, centred at +134, y 47.
 - **Groups**: one per field, from x + 16, y 73 on; a group of n apps is 19 + 15 n + 8 high, and a group that would pass y 424
   starts the next page. Line 0 is the name of the field (a repeatable field has the fixed text), the apps stand 10 pixels to

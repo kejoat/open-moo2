@@ -93,7 +93,7 @@ Picture entries of `PLNTSUM.LBX` (84 entries): 0 background (640 x 480, **carrie
 1 available, 2 chosen), 11 and 12 the scroll arrows (11 x 19, 12 x 19), 13 the scroll bar's frame (13 x 409), 14 RETURN
 (156 x 25), 15..25 the star markers of the map (5 x 5, five frames; frame 0 is drawn unless a star is blinking),
 26..75 the planet pictures (`26 + type * 5 + size`; sizes 0..4 tiny to huge, 18..28 pixels), 76..83 small marker
-pictures by empire colour (the colony and outpost ship icons of the rows, not drawn by the remake).
+pictures by empire colour (the colony and outpost ship icons of the rows).
 
 Drawing order of a pass: clear to 0, the background at (0,0) (column headings, panels), the field buttons (sort,
 restrictions, arrows, RETURN), the planet pictures, the star map, the scroll bar, the row texts, the scanned star's
@@ -212,8 +212,8 @@ opens the warning box, "Warning box", *verified*; with 8 or fewer planets listed
 that the pointer resting on a map star does not scan it). It stays when the pointer leaves, and is cleared when a sort button is pressed or a restriction replaces the
 list. **The row scanned last is remembered** also while the pointer is elsewhere: coming back to that same row scans nothing, so a star picked
 on the map stays scanned until another row is touched (*verified* 2026-12-19, #235: first row, click on a star, first row again: still the clicked star;
-second row: its star). The arrows, the bar and a restriction forget the row, a sort button does not (*static*, the loop of `planets_list_run`); the
-remake lets a sort button forget it too, so that the first row touched after it is always scanned. On opening none is set (the remake); the opening captures of the original show the star of the row the pointer last
+second row: its star). The arrows, the bar and a restriction forget the row, a sort button too (*verified* 2026-12-27, 1.31 English, headless: the same row place touched before and
+after a click on another sort button: scanned again; until then this said, from the code, that it does not). The remake does the same. On opening none is set (the remake); the opening captures of the original show the star of the row the pointer last
 hovered on its way (hypothesis: the pointer moves through the screen), which is why the comparison cases move the
 pointer explicitly. While one is set the map draws a hollow box 9 x 9 around the
 marker (x and y from -4 to +4 around the centre) in colour `0xE2`, or in `0xD4 + 6 * k` when the star is the home star of

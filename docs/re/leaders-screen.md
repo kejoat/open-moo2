@@ -91,7 +91,7 @@ For panel `s`: `top = 34 + 109 s`, `y = top + 4`, left x of the text 92, width 2
 |---|---|---|
 | Name | font 3, spacing 1, outline style 4 (outline colour 0), left = (160 - width) / 2 + 22 + 92, top `y` | rank word + a space + the record's name. Rank word = E string 776 + level (ship officers) or 782 + level (colony leaders), level 0..5 |
 | Cost lines | font 0, colour slot 0 = 0x3B, `y` and `y` + height(font 0) | offered (status 4): "N BC" right-aligned at x 294 + 1, under it H 0x108 right-aligned the same; others: upkeep "N BC" (H 0x10A when it is 0) and under it H 0x109, both **left**-aligned at 294 - width(H 0x109) |
-| Status line | fitted font (start font 2, spacing 2, width < 74, no smaller than font 1, outline style 4), centred at x 49, top = top + 97 + max(0, 12 - (height + 12) / 2) | status 0: H 0x10B; status 2: H 0x10C; status 1: the ship's or star's name; status 4: H 0x10D with 30 - age, colours red |
+| Status line | fitted font (start font 2, spacing 2, width < 74, no smaller than font 1, outline style 4), centred at x 49, top = top + 97 + min(0, 12 - (height + 12) / 2) | status 0: H 0x10B; status 2: H 0x10C; status 1: the ship's or star's name; status 4: H 0x10D with 30 - age, colours red |
 | Arrival turns | font 2 heavy outline (style 5), red colours, centred at x 8 + 83 / 2 on the portrait, top = top + 45 - height / 2 | H 0x12F with the turns left, only status 1 and turns > 0; four horizontal lines the text's width: y - 4 colour 0x81, y - 3 colour 0x4B, y + h colour 0x4B, y + h + 1 colour 0x81 |
 | Skill line k | row y = `y` + 16 + 17 k; icon at (94, row - 4); name at x 116 | name = E string of the skill's row (see "Skill lines") + a space; font 3, spacing 1, outline style 4 |
 | Skill value | right-aligned at x 293 + 1 on the row | the format of the skill's row |
@@ -362,6 +362,9 @@ them on this screen too (#704, [`../design/comfort-features.md`](../design/comfo
 **Titles and language.** The original takes the leaders' titles from its own language data when it loads a save (an English save shows German titles in the German
 edition, *verified*): 0x10E2F calls 0x7AB13 at the end of loading, which copies each title up to its end mark over the record's, so a save written
 then holds them. The remake does the same in both modes (`save::set_leader_titles`, #269), so every place that shows a leader has them. The skill texts and all messages are in the language of the data.
+
+**Draws of the offer** (*verified* 2026-12-26, generator read in the running original, #1399): every opening of the box that offers a leader draws `rnd(1)` to `rnd(n)` for the n colonies of an
+empire without a capitol, here as after a turn. The number of the colony is then taken for a planet's to find the star (*static*, 0xC7ADA); nothing of it is seen.
 
 ## Open
 

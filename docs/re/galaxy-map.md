@@ -316,6 +316,9 @@ every line pixel equal (about 540 pixels per capture). A wormhole whose two ends
 
 ## Stardate readout (verified 2026-12-16, #178)
 
+**The date after turn 30,535:** all 32 bits count, so 6553.5 is followed by 6553.6 (*verified* 2026-12-27, 1.31 English, headless, a copy of a save with the date changed: map, list of saves, bytes of the new save).
+Classic starts again at 0.0: #1639.
+
 The right panel's top box shows the stardate. It is drawn by the panel routine (`galaxy_panel_readouts_draw`) at the end
 of every map pass, after the fleets, with clipping off. Text = the stardate x 10 divided by 10, a separator, the
 remainder (`3500.1` for 35001): `%d%c%d`; the separator is `.` except `,` when the texts' language is German (1) or

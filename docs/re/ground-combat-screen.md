@@ -184,7 +184,8 @@ own colours and pattern (flickering ones draw from the generator, which is put b
 ## 6. Input and what follows (*verified* for the click)
 
 A left click, Enter and Escape count (0xB7664 reads the combined input); letters do nothing and the right button opens the help
-(*verified* 2026-12-23). A held mouse button counts when it goes down and again when it is let go. First input while the
+(*verified* 2026-12-23). During the fight a held mouse button counts when it goes down and again when it is let go; **after the fight only the release counts** (*verified* 2026-12-27, 1.31 English, headless:
+button held for 1.5 seconds, the screen stays; let go, it ends). F1 to F10 count too (F3 pressed after the fight, 2026-12-27). First input while the
 fight runs: fast mode (the fight is decided in the next pass). Input after the fight (or in fast mode once the fight is
 over): the screen ends and the caller goes on (the colony's capture / losses, the notice about captured technologies
 and the star report belong to the caller). *Verified*: after the click the game continues with the news broadcast

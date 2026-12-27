@@ -145,7 +145,7 @@ without them). Result: 412 files (411 + `ORION2.EXE.orig`, the unmodified CD EXE
   `ORION150.EXE`, `150/`, `150.SET`, `CHANGELOG_150.TXT`, runner batches; saves, `MOX.SET`, `ORION2.LOG`).
 
 Boot check (headless DOSBox Staging, instance 41, 2026-12-13): main menu ("Version 1.31") and New Game screen
-(Tutor / Medium / Organic Rich / 5 Players / Average) with the exact English install; screenshots in
+(Tutor / Medium / Organic Rich / 5 Players / Average) with the exact English install (a fresh start of the English 1.31 on 2026-12-27 shows galaxy age **Average**; why this look differed is not known); screenshots in
 `original/capture/headless-41/exact-en-*.png`. Two runs of the tool (`--force`) gave byte-identical manifests.
 
 ### Exact German 1.31 install (issue #22, *verified* 2026-12-13)

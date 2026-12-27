@@ -21,7 +21,7 @@ it again. OpenMOO2: `sim::OpenBuildScreen`.
 
 CHANGE on the colony screen (`COLPUPS.LBX` 1, 62 x 22 at (519, 123)) and a click on the **queue text** of a colony row in
 the colonies list (field x 512..597, the row's height) open it (*verified*: the list opens it, the colony screen's CHANGE
-opens it). OK and CANCEL return to the screen that opened it (the stack's pop). Escape and a right click are CANCEL;
+opens it). OK and CANCEL return to the screen that opened it (the stack's pop). Escape is CANCEL, a right click opens the help ([`build-queue.md`](build-queue.md));
 the hot keys `<` and `>` (other colony, below), `B` (BUY), `E` (REPEAT BUILD, *verified* 2026-12-23), and with Tactical Combat on `R` (REFIT: the choice of the ship opens) and `D` (DESIGN: the pointer asks for the design; both *verified* 2026-12-25, #1036) exist.
 
 ## Drawing order (one full pass, *verified* for the start colony and for an edited queue)
@@ -181,7 +181,7 @@ x 485 to 623, 17 high, 18 apart from y 20; seven slots x 207 to 458, 22 high, 20
   the same owner and colony byte +6 = 0, or it is back at the start. The queue is committed like OK **without** the question
   (auto flag stored, dropped ships released), then the screen reopens for the found colony (the same one when it is the only
   one). The remake: `save::next_colony_of_owner`, the screen commits and replaces itself.
-- **Escape / CANCEL / right click** first leave a mode (picked slot, REPEAT BUILD, DESIGN) and only leave the screen when no mode
+- **Escape / CANCEL** first leave a mode (picked slot, REPEAT BUILD, DESIGN) and only leave the screen when no mode
   is active (*verified* 2026-12-24, #920, with REPEAT BUILD: the first Escape stays on the screen, the second leaves it); the remake does the same.
 - **Androids** (-4 .. -6) the planet has no room for are asked for first, E 0x208: when `population limit <= people + androids in the
   queue + 1` (*verified* both answers). NO adds nothing; with REPEAT BUILD on the original still adds the repeat marker, whatever stands before
