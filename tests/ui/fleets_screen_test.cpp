@@ -465,6 +465,28 @@ TEST_CASE("fleets screen: a refused relocation is not reported as done (#1501)",
     CHECK(boxes == 2);
 }
 
+TEST_CASE("fleets screen: a move that no order was possible for gets no reason of its own (#1503)", "[ui][fleets]") {
+    for (const auto why : {sim::CommandRefusal::unsupported, sim::CommandRefusal::bad_ship}) {
+        CAPTURE(why == sim::CommandRefusal::bad_ship);
+        ui::FleetsHooks hooks;
+        int boxes = 0;
+        hooks.plan = [](const std::vector<std::uint16_t>&, std::size_t) { return sim::MovePlan{.ok = true, .eta = 1}; };
+        hooks.order = [why](const sim::Command&) {
+            sim::CommandResult r;
+            r.refusal = why;
+            return r;
+        };
+        hooks.box = [&](ui::FleetsHooks::Box, const std::string&) {
+            ++boxes;
+            return ui::Transition::stay();
+        };
+        ui::FleetsScreen screen(order_view(), screen_art(), hooks);
+        screen.handle(press_at(ui::fleets_cell_at(0)));
+        screen.send_to(2);
+        CHECK(boxes == (why == sim::CommandRefusal::bad_ship ? 1 : 0));
+    }
+}
+
 TEST_CASE("fleets screen: F5 refuses an unexplored star only with the repair (#867)", "[ui][fleets]") {
     for (const bool fixed : {false, true}) {
         CAPTURE(fixed);

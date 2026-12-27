@@ -103,7 +103,9 @@ ui::Transition undo_send_flow(Session& session, const sim::PlanetsListShip& ship
         const sim::CommandResult r = issue_command(
             session, sim::Command{.player = session.viewer,
                                   .order = sim::MoveShips{.ships = {slot}, .star = static_cast<std::uint8_t>(star)}});
-        return r.ok() ? ui::Transition::stay() : message(session, out_of_reach);
+        // `unsupported`: no order was possible at all, which the program tells itself.
+        return r.ok() || r.refusal == sim::CommandRefusal::unsupported ? ui::Transition::stay()
+                                                                       : message(session, out_of_reach);
     });
     return ui::Transition::push(std::move(box));
 }
