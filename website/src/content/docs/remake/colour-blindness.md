@@ -2,7 +2,7 @@
 title: Colour blindness
 description: How OpenMOO2 helps players who cannot tell some colours apart, where to switch the help on and what each choice changes.
 sidebar:
-  order: 2
+  order: 4
 ---
 
 The original game tells you many things with a colour alone: whose star it is, whose fleet is coming, whether a trip is
