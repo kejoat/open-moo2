@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 
+#include "openmoo2/content/data_files.hpp"
 #include "openmoo2/core/comfort_settings.hpp"
 
 namespace openmoo2::app {
@@ -15,5 +16,10 @@ namespace openmoo2::app {
 // up.
 [[nodiscard]] std::optional<std::string> game_start_texts_notice(const std::filesystem::path& data_dir, bool classic,
                                                                  DataLanguage played, Language words);
+
+// Whoever gets other texts than before an update without having chosen any is told once (#1588): which language now,
+// why, and where to change it. Nothing for a player who has chosen, and where the language stayed. `words` as above.
+[[nodiscard]] std::optional<std::string> changed_texts_notice(const content::DataFiles& files, DataLanguage chosen,
+                                                              bool classic, Language words);
 
 }  // namespace openmoo2::app

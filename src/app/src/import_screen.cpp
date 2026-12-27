@@ -273,6 +273,13 @@ ui::Transition ImportScreen::tick() {
         }
     }
     view_ = flow_.snapshot();
+    if (view_.phase == FlowPhase::done && view_.languages.in_part == host_.data_language) {
+        // The next start would refuse the game for the missing files; the sentence on the page tells it.
+        host_.data_language = DataLanguage::automatic;
+        if (host_.keep_data_language) {
+            host_.keep_data_language(host_.data_language);
+        }
+    }
     if (view_.selected < first_row_) {
         first_row_ = view_.selected;
     } else if (view_.selected >= first_row_ + static_cast<std::size_t>(import_layout::kRows)) {

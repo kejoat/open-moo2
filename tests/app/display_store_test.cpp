@@ -369,3 +369,23 @@ TEST_CASE("the start over again after an import keeps what the player changed in
     CHECK(again.resolution == render::Size{});
     CHECK(again.window_size == render::Size{});
 }
+
+TEST_CASE("the restart after an import keeps the language the player has chosen for the texts (#1588)",
+          "[app][language]") {
+    const app::DisplayStart told{};
+    ComfortSettings stored;
+    app::Options line = started({}, "");  // nothing on the command line
+    app::Options now = line;
+    now.data_language = DataLanguage::automatic;  // what run() took from the file at the start
+    stored.data_language = DataLanguage::french;  // chosen in the settings since
+    CHECK(app::texts_of_next_start(line, now, stored) == DataLanguage::french);
+    CHECK_FALSE(app::options_of_restart(line, now, told, Language::english).data_language);
+    // --data-language goes before the file until the import page is told something else.
+    line = started({"--data-language", "fr"}, "");
+    now = line;
+    stored.data_language = DataLanguage::spanish;
+    CHECK(app::texts_of_next_start(line, now, stored) == DataLanguage::french);
+    CHECK(app::options_of_restart(line, now, told, Language::english).data_language == DataLanguage::french);
+    now.data_language = DataLanguage::german;
+    CHECK(app::options_of_restart(line, now, told, Language::english).data_language == DataLanguage::german);
+}

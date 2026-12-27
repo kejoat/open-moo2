@@ -460,7 +460,16 @@ void ImportFlow::run_import() {
             config_.language == Language::german ? content::UiLanguage::de : content::UiLanguage::en;
         content::DataFiles files(result.data_dir);
         ImportedLanguages languages = languages_of(files, *config_.table, result.detection);
-        files.choose_language(config_.data_language);
+        const auto has = [&files](std::string_view name) { return files.file_path(name).has_value(); };
+        if (const DataLanguage chosen = config_.data_language;
+            chosen != DataLanguage::automatic && chosen != languages.starts_in && content::has_language(has, chosen) &&
+            std::ranges::find(languages.there, chosen) == languages.there.end()) {
+            languages.in_part = chosen;
+            OPENMOO2_LOG_WARN("app", "import: the copy has only a part of the texts in '{}'",
+                              data_language_word(chosen).code);
+        } else {
+            files.choose_language(chosen);
+        }
         std::string warning =
             content::take_classic_texts_warning(result.data_dir, lang, files.language()).value_or(std::string{});
         OPENMOO2_LOG_INFO("app", "import finished: {} files copied, {} already there, data folder '{}'", result.copied,

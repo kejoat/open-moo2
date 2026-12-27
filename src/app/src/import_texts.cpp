@@ -647,6 +647,14 @@ namespace {
 
 // About the language of a game that has several (#1565): one sentence, the button under it changes it.
 std::string texts_sentence(const ImportedLanguages& languages, DataLanguage texts, bool untouched, Language l) {
+    if (languages.in_part && untouched) {
+        const DataLanguageWord& part = data_language_word(*languages.in_part);
+        const DataLanguageWord& now = data_language_word(languages.starts_in);
+        return de(l) ? std::format("Diese Kopie hat die Texte auf {} nur zum Teil, darum zeigt das Spiel sie auf {}.",
+                                   part.german, now.german)
+                     : std::format("This copy has only a part of the texts in {}, so the game shows them in {}.",
+                                   part.english, now.english);
+    }
     if (languages.polish && untouched) {
         return de(l) ? "Das Original gab es nie auf Polnisch. Wähle eine andere Sprache mit dem Knopf unten."
                      : "The original was never translated into Polish. Choose another language with the button below.";
@@ -685,7 +693,7 @@ std::string describe_result(const FlowSnapshot& s, Language l, DataLanguage text
               : std::format("Imported: {} ({} files, {} newly copied, {} already there). Languages of the texts: {}.",
                             r.detection.edition_label, r.files, r.copied, r.skipped,
                             language_names(r.detection.languages, l));
-    if (texts != DataLanguage::automatic && s.languages.there.size() > 1) {
+    if (texts != DataLanguage::automatic && (s.languages.there.size() > 1 || s.languages.in_part)) {
         out += "\n" + texts_sentence(s.languages, texts, untouched, l);
     }
     for (const content::Message& note : r.note_messages) {

@@ -132,6 +132,10 @@ DisplayStart start_display(const Options& o) {
     return start;
 }
 
+DataLanguage texts_of_next_start(const Options& command_line, const Options& now, const ComfortSettings& stored) {
+    return command_line.data_language ? now.data_language.value_or(stored.data_language) : stored.data_language;
+}
+
 Options options_of_restart(Options start, const Options& now, const DisplayStart& told, Language language) {
     start.vsync = now.vsync;
     const bool named = start.pointer && !start.pointer_from_config;  // --pointer: its row goes on saying so
@@ -139,6 +143,9 @@ Options options_of_restart(Options start, const Options& now, const DisplayStart
     start.pointer_from_config = now.pointer.has_value() && !named;
     if (start.language) {
         start.language = language;  // --language, or what the player picked over it
+    }
+    if (start.data_language) {
+        start.data_language = now.data_language;  // --data-language, or what the player picked over it
     }
     if (scripted_run(now)) {
         return start;  // `told` knows nothing of the window

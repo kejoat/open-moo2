@@ -371,6 +371,7 @@ ComfortSettings settings_of_page(const ComfortSettings& page, const ComfortSetti
     out.game.declined_states = stored.game.declined_states;
     out.game.new_game = stored.game.new_game;
     out.tutorial_offered = stored.tutorial_offered;
+    out.data_language_told = stored.data_language_told;
     out.last_rules_classic = stored.last_rules_classic;
     out.build_lists = stored.build_lists;
     out.save_dir = stored.save_dir;
