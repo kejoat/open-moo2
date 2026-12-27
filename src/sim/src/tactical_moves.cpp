@@ -159,9 +159,14 @@ PlayedMoves play_moves(TacticalBattle& battle, const TacticalMoves& moves, int m
         }
         return false;
     };
+    // Only a step or an order brings a report; AUTO switched off or a switch of the panel can come while it waits.
+    const auto acts = std::ranges::find_if(moves.list.rbegin(), moves.list.rend(), [](const TacticalMove& m) {
+        return m.kind == Kind::step || m.kind == Kind::order;
+    });
+    const TacticalMove* const last = acts == moves.list.rend() ? nullptr : &*acts;
     for (const TacticalMove& m : moves.list) {
         for (std::uint32_t n = 0; n < m.times; ++n) {
-            if (before_last && &m == &moves.list.back() && n + 1 == m.times) {
+            if (before_last && &m == last && n + 1 == m.times) {
                 before_last();
             }
             if (played.ended || ++done > kTacticalMaxMoves || !play(m)) {

@@ -318,6 +318,9 @@ std::string compare_tactical_states(const TacticalState& got_c, const TacticalSt
         return "random state is " + std::to_string(got.combat.rng.seed()) + ", want " +
                std::to_string(want.combat.rng.seed());
     }
+    if (got.combat.fighters_aboard != want.combat.fighters_aboard) {
+        return "the half-filled hangars differ";
+    }
     const auto ga = arrays(got);
     const auto wa = arrays(want);
     for (std::size_t a = 0; a < ga.size(); ++a) {
