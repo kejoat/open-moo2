@@ -143,6 +143,7 @@
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/sim/tactical.hpp"
 #include "openmoo2/sim/turn.hpp"
+#include "openmoo2/sim/turn_calculation.hpp"
 #include "openmoo2/ui/access.hpp"
 #include "openmoo2/ui/assets.hpp"
 #include "openmoo2/ui/audience_screen.hpp"
@@ -855,6 +856,7 @@ save::Sidecar make_sidecar(const Session& session, const save::SaveFile* written
         sc.format_version = session.sidecar->format_version;
     }
     sc.moved_settings = session.game_is_remake() ? kMovedSettings : 0;
+    sc.turn_calculation = session.game_is_remake() ? sim::kTurnCalculation : 0;
     const OpenWindow* unread = unread_window(session);  // `written` is then the game before it
     sc.journal = session.journal;
     if (unread != nullptr && unread->journal < sc.journal.size()) {
@@ -1186,6 +1188,10 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
     if (links != 0) {
         OPENMOO2_LOG_WARN("app", "{}: {} numbers of the save led nowhere and were put right", log::path_str(load_path),
                           links);
+    }
+    if (const int back = save::recount_invaders_home(*save_read); back != 0) {
+        OPENMOO2_LOG_INFO("app", "{}: {} invader ships that had left the map are home again (#1766)",
+                          log::path_str(load_path), back);
     }
     // The turn uses these numbers as places in its tables (#689, #714): none may lead out of them.
     if (const auto broken = save::broken_link(save_read->save)) {

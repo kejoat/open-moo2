@@ -43,6 +43,11 @@ struct LoadedSave {
     [[nodiscard]] SidecarMode mode() const noexcept { return sidecar ? sidecar->mode : SidecarMode::classic; }
 };
 
+// A game of the Remake written before invader ships that leave a star counted as home (#1766, turn number 9) gets
+// them back: no size counts more ships as sent out than are on the map. Once, at the load; a game of this version and
+// every other save are left alone. Returns by how many the counts fell.
+int recount_invaders_home(LoadedSave& loaded);
+
 // What a writer put on disk: the bytes of the save and, when it has one, the text of its sidecar.
 struct SaveContent {
     Bytes save{};

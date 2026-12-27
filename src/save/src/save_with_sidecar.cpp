@@ -12,6 +12,8 @@
 #include "openmoo2/core/read_file.hpp"
 #include "openmoo2/core/safe_file.hpp"
 #include "openmoo2/core/utf8.hpp"
+#include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/empire_layout.hpp"
 #include "openmoo2/sim/remembered_rules.hpp"
 
 namespace openmoo2::save {
@@ -437,6 +439,44 @@ Expected<LoadedSave, SaveError> load_save_patiently(const std::filesystem::path&
             return loaded;
         }
     }
+}
+
+// See the header.
+int recount_invaders_home(LoadedSave& loaded) {
+    constexpr std::uint32_t kCountedHomeSince = 9;  // sim::kTurnCalculation of the repair (#1766)
+    constexpr int kShipHull = 0x10, kShipOwner = 0x63, kShipMode = 0x64, kFree = 5;
+    if (!loaded.remake || loaded.mode() != SidecarMode::modern ||
+        loaded.sidecar->turn_calculation >= kCountedHomeSince) {
+        return 0;
+    }
+    auto state = to_turn_state(loaded.save);
+    if (!state) {
+        return 0;  // the load refuses such a file anyway
+    }
+    const sim::EmpireLayout& layout = sim::layout_of(state->players);
+    int back = 0;
+    for (std::size_t size = 0; size < state->invaders.deployed.size(); ++size) {
+        int out = 0;
+        for (int i = 0; i < state->num_ships; ++i) {
+            if (layout.is(sim::SpecialOwner::invaders, state->ships.i8(i, kShipOwner)) &&
+                static_cast<std::size_t>(state->ships.u8(i, kShipHull)) == size &&
+                state->ships.u8(i, kShipMode) != kFree) {
+                ++out;
+            }
+        }
+        auto& deployed = state->invaders.deployed[size];
+        if (deployed > out) {
+            back += deployed - out;
+            deployed = static_cast<std::int16_t>(out);
+        }
+    }
+    if (back != 0) {
+        if (const auto error = apply_turn_state(loaded.save, *state)) {
+            OPENMOO2_LOG_WARN("save", "the invaders' counts could not be put right");
+            return 0;
+        }
+    }
+    return back;
 }
 
 }  // namespace openmoo2::save

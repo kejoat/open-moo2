@@ -134,7 +134,7 @@ battle leave in the same end-of-turn sequence, one turn of the new trip is taken
    lowest slot first: the leader of each is released when its timer byte is above 0, otherwise lost (state 0xFE); the slot becomes
    free (mode 5). Reason code of the message: 2 for no target or not allowed (out of range, blocked lane without bonus, no
    drive), 1 when the planner refused because of the hyperspace flux event.
-3. **Other ships**: an owner 8 ship in orbit is removed (a counter of the monster side falls by one); a ship of owner 10 (always) or 11, 12, 14
+3. **Other ships**: an owner 8 ship in orbit is removed (the invaders' deployed counter 0x19119E of its hull size falls by one: call at 0xE71BF -> 0x6485F, #1766); a ship of owner 10 (always) or 11, 12, 14
    (when rnd(2) = 1) in orbit with the flag +0x14 set is removed (a state update of that monster side follows).
 4. At the end one message record is added per empire (last to first) and star (extra point to star 0) with losses: type 14, star,
    reason, ships lost, leaders lost; the icons are rebuilt.

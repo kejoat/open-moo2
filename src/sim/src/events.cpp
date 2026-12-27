@@ -547,7 +547,7 @@ constexpr int kMonsterGone = 0x14;  // the timer the original writes when a mons
 void monster_deed(RecordTable& events, int k, int planet, int player, int owner) {
     const bool untold_attack =
         events.u8(k, 1) == ev_run_news && events.i16(k, 3) != -1 && events.i16(k, 7) != 0 && events.i16(k, 5) == -1;
-    if (s16(planet) != -1) {  // it bombs a colony: the subject stays empty as without the fix (#1761)
+    if (s16(planet) != -1) {  // it bombs a colony: the subject stays empty as without the fix (#1767)
         events.w8(k, 0, player & 0xFF);
         events.w16(k, 3, planet);
         events.w16(k, 5, kEventNone16);
@@ -1062,7 +1062,7 @@ void Events::quake_step(int k) {
 
 // Whether a wandering monster of the slot's kind is anywhere in the galaxy (guards of a planet do not count).
 bool Events::monster_about(int k) const {
-    constexpr int shWanders = 0x14, kInOrbit = 0, kInFlight = 1, kOrdered = 2;  // ordered: paid to go (#1761)
+    constexpr int shWanders = 0x14, kInOrbit = 0, kInFlight = 1, kOrdered = 2;  // ordered: paid to go (#1769)
     const int owner = layout_of(w_.players).code(SpecialOwner::monster_1) + k - 19;
     for (int i = 0; i < w_.num_ships; ++i) {
         const int mode = w_.ships.u8(i, shMode);
@@ -1122,6 +1122,11 @@ void Events::turn_effects() {
         ev.w8(19, 1, 3);
     }
     for (int k = 0; k < kEventKinds; ++k) {
+        // A save from before #1767: the empire of an attack that was told still stands in the slot.
+        if (r_.fix_monster_news && k >= 19 && k <= 23 && a(k) == -1 &&
+            (st(k) == ev_running || (st(k) == ev_run_news && b(k) == 0))) {
+            ev.w8(k, 0, 0xFF);
+        }
         if (r_.fix_monster_news && k >= 19 && k <= 23 && st(k) == ev_run_news) {
             monster_slot(k);  // written by the battles of this very turn, or told in the last one
             continue;

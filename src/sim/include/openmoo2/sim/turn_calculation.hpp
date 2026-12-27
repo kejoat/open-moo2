@@ -30,10 +30,13 @@
 //  8  2026-12-27, the opinion of an empire about somebody with more than 8 allies stops at its lowest value (#1716), a
 //     truce that a campaign keeps does not run out (#1721), the exchange list of an audience counts the leaders from
 //     its opening on (#1719)
+//  9  2026-12-27, a ship of the invaders that leaves a star is home again (#1766); under switches that older
+//     recordings may hold: the empire a monster bombed can draw a bad event (#1767, fix.events.monster_news),
+//     a paid monster on its way is still about (#1769, opt.events.come_again)
 #include <cstdint>
 
 namespace openmoo2::sim {
 
-inline constexpr std::uint32_t kTurnCalculation = 8;
+inline constexpr std::uint32_t kTurnCalculation = 9;
 
 }  // namespace openmoo2::sim

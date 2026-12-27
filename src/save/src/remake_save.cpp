@@ -720,7 +720,7 @@ private:
         if (auto e = lines(s, pairs)) {
             return e;
         }
-        bool stardate = false, slot = false, description = false, invaders = false;
+        bool stardate = false, slot = false, description = false, invaders = false, turns = false;
         for (const auto& [key, value] : pairs) {
             std::optional<RemakeError> e;
             if (key == "stardate") {
@@ -742,6 +742,11 @@ private:
                     e = bad_key(s, key, value, "not 19 numbers (9 costs, 9 maxima, the cut flag 0 or 1)");
                 }
                 out_.invader_prices = value;
+            } else if (key == "turns") {
+                e = twice(s, key, turns);
+                if (!e && !parse_number(value, out_.turn_calculation)) {
+                    e = bad_key(s, key, value, "not a number 0..4294967295");
+                }
             } else {
                 out_.game_unknown.emplace_back(key, value);
             }
@@ -1497,7 +1502,11 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
         }
         (void)w.text_line(game, "GAME", "invader-prices", save.invader_prices);
     }
-    if (auto pe = pairs(game, "GAME", save.game_unknown, {"stardate", "save-slot", "description", "invader-prices"})) {
+    if (save.turn_calculation != 0) {
+        (void)w.text_line(game, "GAME", "turns", std::to_string(save.turn_calculation));
+    }
+    if (auto pe = pairs(game, "GAME", save.game_unknown,
+                        {"stardate", "save-slot", "description", "invader-prices", "turns"})) {
         return Unexpected{*pe};
     }
     // RAND
@@ -1752,6 +1761,7 @@ Expected<RemakeSave, RemakeError> from_original_save(const SaveFile& save, const
         out.campaign_files = settings->campaign_files;
         out.replay = settings->replay;
         out.invader_prices = settings->invader_prices;
+        out.turn_calculation = settings->turn_calculation;
         out.meta.own_rules = settings->own_rules;
         if (settings->kept) {  // of a newer program: back into the file as it came
             if (out.meta.mods.empty()) {
@@ -2008,6 +2018,7 @@ Sidecar remake_settings_sidecar(const RemakeSave& save) {
     sc.campaign_files = save.campaign_files;
     sc.replay = save.replay;
     sc.invader_prices = save.invader_prices;
+    sc.turn_calculation = save.turn_calculation;
     sc.own_rules = save.meta.own_rules;
     KeptParts kept{.mods = numbers ? std::vector<RemakeMod>{} : save.meta.mods,
                    .meta = save.meta.unknown,

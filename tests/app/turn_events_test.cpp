@@ -109,7 +109,7 @@ TEST_CASE("turn events: a fleet stands at a star only when it is there", "[app][
     }
 }
 
-TEST_CASE("turn events: the invaders are not called a monster (#1761)", "[app][log]") {
+TEST_CASE("turn events: the invaders are not called a monster (#1768)", "[app][log]") {
     app::Session s = game();
     place(s, 0, kHome);
     const auto told = [&s](std::uint8_t owner, Language language) {
