@@ -121,6 +121,7 @@ class TurnRunner(BS.Runner):
         self.grids = [o.alloc(0x10 + max(len(p) for p in pictures)) for _ in range(4)] if pictures else []
         self.entry_text = o.alloc(0x100)
         self.council_text = o.alloc(0x100)
+        self.council_answers: random.Random | None = None
         block = o.alloc(0x2000)
         for k, a in enumerate(TEXT_POINTERS):
             if o.r32(a) == 0:
@@ -230,10 +231,13 @@ class TurnRunner(BS.Runner):
             o.replace(a, lambda oo, r: 0, ret_pop=pop)
         o.replace(F_COUNCIL, lambda oo, r: self.calls.append(("council",)))
 
-        def council_dialog(oo, r):              # the human abstains and refuses a ruling
+        def council_dialog(oo, r):              # the human abstains and refuses a ruling, or what --council draws
             vote = oo.r8(COUNCIL_STATE) != COUNCIL_RESULT
-            self.calls.append(("council_vote" if vote else "council_answer", 2 if vote else 1))
-            return 2 if vote else 1
+            given = 2 if vote else 1
+            if self.council_answers is not None:
+                given = self.council_answers.randrange(3 if vote else 2)
+            self.calls.append(("council_vote" if vote else "council_answer", given))
+            return given
         o.replace(F_COUNCIL_DIALOG, council_dialog, ret_pop=0x28)
 
     def council(self) -> None:
@@ -617,8 +621,69 @@ def vary_bases(save: bytes, rng: random.Random) -> bytes:
     return bytes(b)
 
 
-VARIATIONS = {"bases": vary_bases, "falls": vary_falls, "invaders": vary_invaders, "roles": vary_roles,
-              "small": vary, "spies": vary_spies, "talks": vary_talks}
+# The nine amounts a race can choose, -> data/rules newgame.pick_remap, and the abilities that exclude each other.
+PICK_AMOUNTS = ((-50, 50, 100), (-1, 2, 4), (-1, 1, 2), (-1, 1, 2), (-1, 1, 2), (-20, 25, 50), (-20, 20, 50),
+                (-10, 10, 20), (-10, 10, 20))
+PICK_PAIRS = ((10, 11), (17, 18), (19, 20), (21, 22))
+PICK_HOME, PICK_FIRST_ABILITY, PICKS = 15, 10, 31
+
+
+def vary_picks(save: bytes, rng: random.Random) -> bytes:
+    """Another race for every empire (#1827): a government, some of the nine amounts and any abilities, also the two ways
+    of research, all-seeing, cloaked and fast ships and veteran crews, in both pick blocks."""
+    b = bytearray(save)
+    off, size, _n, _ptr, _cnt, cnt_off = TABLES["player"]
+    for p in range(struct.unpack_from("<h", b, cnt_off)[0]):
+        picks = [rng.choice((0, 2, 4, 6))]
+        picks += [rng.choice(amounts) if rng.random() < 0.4 else 0 for amounts in PICK_AMOUNTS]
+        picks += [int(rng.random() < 0.3) for _ in range(PICK_FIRST_ABILITY, PICKS)]
+        picks[PICK_HOME] = rng.choice((-1, 0, 0, 1))
+        for one, other in PICK_PAIRS:
+            if picks[one] and picks[other]:
+                picks[rng.choice((one, other))] = 0
+        for block in (0x89F, 0x8BE):
+            struct.pack_into(f"<{PICKS}b", b, off + size * p + block, *picks)
+    struct.pack_into("<I", b, 0x257, rng.randrange(1, 1 << 32))
+    return bytes(b)
+
+
+def vary_council(save: bytes, rng: random.Random) -> bytes:
+    """A council is due (#1827): every empire knows the others, and the peoples of some empires are small, so that the
+    human is a candidate in some meetings and an ordinary voter in others, and somebody is elected in some."""
+    b = bytearray(save)
+    off, size, _n, _ptr, _cnt, cnt_off = TABLES["player"]
+    n = struct.unpack_from("<h", b, cnt_off)[0]
+    turn = max(struct.unpack_from("<I", b, 0x29)[0] - 35000, 30)
+    struct.pack_into("<I", b, 0x29, 35000 + turn)
+    struct.pack_into("<H", b, TAIL_OFF[COUNCIL_SESSION], rng.choice((0, 1, 1)))
+    struct.pack_into("<H", b, TAIL_OFF[COUNCIL_SESSION] + 2, turn)
+    for p in range(n):
+        for q in range(n):
+            if p != q:
+                b[off + size * p + 0x584 + q] = 1
+                b[off + size * p + 0x617 + q] = rng.randrange(-100, 101) & 0xFF
+    big = rng.randrange(n) if rng.random() < 0.6 else None      # one empire that can be elected
+    small = [p for p in range(n) if (rng.random() < 0.4 if big is None else p != big)]
+    c_off, c_size = TABLES["colony"][:2]
+    for k in range(struct.unpack_from("<h", b, TABLES["colony"][5])[0]):
+        at = c_off + c_size * k
+        if b[at] in small and b[at + 0xA] > 1:
+            b[at + 0xA] = max(1, b[at + 0xA] // (rng.choice((2, 4)) if big is None else 8))
+    struct.pack_into("<I", b, 0x257, rng.randrange(1, 1 << 32))
+    return bytes(b)
+
+
+def vary_late(save: bytes, rng: random.Random) -> bytes:
+    """A game around turn 350, where the lists of its history are full (#1827)."""
+    b = bytearray(save)
+    struct.pack_into("<I", b, 0x29, 35000 + rng.randrange(344, 356))
+    struct.pack_into("<I", b, 0x257, rng.randrange(1, 1 << 32))
+    return bytes(b)
+
+
+VARIATIONS = {"bases": vary_bases, "council": vary_council, "falls": vary_falls, "invaders": vary_invaders,
+              "late": vary_late, "picks": vary_picks, "roles": vary_roles, "small": vary, "spies": vary_spies,
+              "talks": vary_talks}
 
 
 def main() -> int:
@@ -637,8 +702,11 @@ def main() -> int:
     ap.add_argument("--change", choices=sorted(VARIATIONS), default="",
                     help="what --vary changes: small (steps 32 to 43), invaders (step 3), roles (steps 4, 7, 16 and 49), "
                          "talks (the diplomacy steps 6 to 10 and 42 to 47), spies (step 21), falls (steps 23 and 25), "
-                         "bases (step 15); default: invaders with "
+                         "bases (step 15), picks (other races), council (a meeting is due), late (turn 350); "
+                         "default: invaders with "
                          "--steps 3 3, else small")
+    ap.add_argument("--council", action="store_true",
+                    help="the human votes and answers a ruling by chance (else abstains and refuses)")
     ap.add_argument("--seed", type=int, default=1, help="seed of the injected slots and the changed states")
     ap.add_argument("--chain", type=int, default=0, metavar="N", help="play N turns in a row from each save")
     ap.add_argument("--keep", action="store_true", help="with --chain: go on in memory instead of loading every turn")
@@ -672,6 +740,7 @@ def main() -> int:
             keep = a.keep and k > 0
             if runner is None:
                 runner = TurnRunner(exe, save, pictures, a.bombard)
+                runner.council_answers = rng if a.council else None
                 if a.trace:
                     runner.trace([int(x, 16) for x in a.trace.split(",")])
             turn = f"{name}_t{k:03d}" if a.chain else name
