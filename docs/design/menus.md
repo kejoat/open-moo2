@@ -128,9 +128,9 @@ thick middle 2.5 to 2.7 rows high. Whole numbers only: 800 units a pixel, looked
 - The page of the keys has the same three buttons, the Rules window Cancel and Accept. What they keep still belongs to the page below them.
 - Default sets back the lines of the shown page only. It leaves alone what is the player's work or belongs elsewhere: the player's own keys (their
   page has a Default of its own), the language, the rules, the window (shown as, monitor, resolution), build lists, folders.
-- **Rules.** Three lines: the preset, bug fixes and rule changes with "so many of so many". A click opens the Rules window, which keeps its look and
+- **Rules.** Four lines: the preset, bug fixes, rule changes and the galaxy (#1691) with "so many of so many". A click opens the Rules window, which keeps its look and
   all its options. Outside a game this is what the next new game starts with (`last_rules_remake`); the window is offered again there. In a running
-  game the three lines are dimmed, they show the rules of that game, and the window opens only to read.
+  game the lines show the rules of that game, and those that do no harm can be changed (#1094); the line of the galaxy is locked.
 - **Dimmed, with the reason in place of the explanation:** the rules in a running game; "Watch the game again" without a game; the five switches of a
   battle's own options while a turn runs (the battle changes them itself). A click on a dimmed line changes nothing.
 - F1 on a page says what the keys do. The file is written on Accept, or when the program is closed with the page open (#787).
@@ -173,8 +173,8 @@ The letters are the same in both languages.
 
 ## Every setting
 
-115 rows on six pages: 108 settings of `openmoo2.ini`, six lines that open a window and one that shows the tips again. The player's own keys stand behind "change the keys",
-35 keys have no row of their own (`new_game_*` counted as one). No key, value or effect changed. The one table is `core/setting_places.hpp`; the tests in `tests/app/settings_host_test.cpp` prove that every key of the file stands on
+116 rows on six pages: 108 settings of `openmoo2.ini`, seven lines that open a window and one that shows the tips again. The player's own keys stand behind "change the keys",
+39 keys have no row of their own (`new_game_*` counted as one). No key, value or effect changed. The one table is `core/setting_places.hpp`; the tests in `tests/app/settings_host_test.cpp` prove that every key of the file stands on
 exactly one page or has a reason not to, and that a row writes the line that bears its name.
 
 Before: F = F10 dialog, O = the original's own settings page, B = switches of a battle (they stay there too), K = page of the keys, R = Rules window,
@@ -221,39 +221,40 @@ Before: F = F10 dialog, O = the original's own settings page, B = switches of a 
 |---|---|---|---|---|
 | Rules | 1 | rules: none, recommended, own | `last_rules_remake` | R |
 |  | 2 | bug fixes: opens the list, 162 today, 161 in the Remake | (opens a window) | R |
-|  | 3 | rule changes: opens the list, 46 lines today (ship initiative since #940), with the galaxy window | (opens a window) | R |
-| Battles | 4 | fast animations | `battle_fast` | B |
-|  | 5 | ships stop before a missile hits | `battle_missile_warning` | B |
-|  | 6 | rough estimate before an attack | `battle_forecast` | F |
-|  | 7 | fully cloaked ships stay hidden | `battle_hide_cloaked` | F |
-|  | 8 | all ships of a battle wait (Shift + W), off at first (S132) | `battle_wait_all` | new (#699) |
-| Saving | 9 | slot 10, every fourth turn | `game_auto_save` | O |
-|  | 10 | own file before every turn end | `auto_save_every_turn` | F |
-|  | 11 | how many of these files | `autosave_slots` | F |
-|  | 12 | save and load at once | `quick_save` | F |
-|  | 13 | save during a battle | `save_in_battle` | F |
-| End of the turn | 14 | question about forgotten orders | `turn_warning` | F |
-|  | 15 | wait after every turn | `game_turn_wait` | O |
-|  | 16 | run turns, off at first (S132) | `run_turns` | F |
-|  | 17 | most turns in one run | `run_limit` | F |
-| A run of turns stops at | 18 | arrivals | `stop_arrivals` | F |
-|  | 19 | foreign fleets | `stop_fleets` | F |
-|  | 20 | battles | `stop_battles` | F |
-|  | 21 | diplomacy | `stop_diplomacy` | F |
-|  | 22 | leaders | `stop_leaders` | F |
-|  | 23 | spies | `stop_spies` | F |
-|  | 24 | events | `stop_events` | F |
-|  | 25 | the turn summary | `stop_summary` | F |
-| Helpers | 26 | build lists | `build_lists` | F |
-|  | 27 | ships explore by themselves | `scouts` | F |
-|  | 28 | take back orders | `undo_orders` | F |
-|  | 29 | endless items leave the build queue | `game_drop_endless_items` | O |
-|  | 30 | tips that come once (#1053) | `show_tips` | new |
-|  | 31 | show tips again; dimmed while none has come | (does it at once) | new |
-| Recording | 32 | record the game | `replays` | F |
-|  | 33 | watch the game again: starts the replay; dimmed in the main menu | (opens a window) | F |
+|  | 3 | rule changes: opens the list, 46 lines today (ship initiative since #940) | (opens a window) | R |
+|  | 4 | galaxy: opens the Galaxy window, which leads to the rules | (opens a window) | new (#1691) |
+| Battles | 5 | fast animations | `battle_fast` | B |
+|  | 6 | ships stop before a missile hits | `battle_missile_warning` | B |
+|  | 7 | rough estimate before an attack | `battle_forecast` | F |
+|  | 8 | fully cloaked ships stay hidden | `battle_hide_cloaked` | F |
+|  | 9 | all ships of a battle wait (Shift + W), off at first (S132) | `battle_wait_all` | new (#699) |
+| Saving | 10 | slot 10, every fourth turn | `game_auto_save` | O |
+|  | 11 | own file before every turn end | `auto_save_every_turn` | F |
+|  | 12 | how many of these files | `autosave_slots` | F |
+|  | 13 | save and load at once | `quick_save` | F |
+|  | 14 | save during a battle | `save_in_battle` | F |
+| End of the turn | 15 | question about forgotten orders | `turn_warning` | F |
+|  | 16 | wait after every turn | `game_turn_wait` | O |
+|  | 17 | run turns, off at first (S132) | `run_turns` | F |
+|  | 18 | most turns in one run | `run_limit` | F |
+| A run of turns stops at | 19 | arrivals | `stop_arrivals` | F |
+|  | 20 | foreign fleets | `stop_fleets` | F |
+|  | 21 | battles | `stop_battles` | F |
+|  | 22 | diplomacy | `stop_diplomacy` | F |
+|  | 23 | leaders | `stop_leaders` | F |
+|  | 24 | spies | `stop_spies` | F |
+|  | 25 | events | `stop_events` | F |
+|  | 26 | the turn summary | `stop_summary` | F |
+| Helpers | 27 | build lists | `build_lists` | F |
+|  | 28 | ships explore by themselves | `scouts` | F |
+|  | 29 | take back orders | `undo_orders` | F |
+|  | 30 | endless items leave the build queue | `game_drop_endless_items` | O |
+|  | 31 | tips that come once (#1053) | `show_tips` | new |
+|  | 32 | show tips again; dimmed while none has come | (does it at once) | new |
+| Recording | 33 | record the game | `replays` | F |
+|  | 34 | watch the game again: starts the replay; dimmed in the main menu | (opens a window) | F |
 
-33 rows, 7 headings.
+34 rows, 7 headings.
 
 ### Controls
 
