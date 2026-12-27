@@ -20,6 +20,7 @@
 #include "openmoo2/app/turn_record.hpp"
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/edition.hpp"
+#include "openmoo2/content/first_start.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
@@ -375,7 +376,9 @@ TEST_CASE("app: no missing file of the player's data changes the game (#541)", "
             CHECK((without.bytes == whole.bytes));
         } else {
             CHECK(app::data_file_of(without.error) == name);
-            CHECK(std::ranges::find(content::needed_files(), name) != content::needed_files().end());  // #1442
+            // The start names it, too, whatever the language of the data (#1442, #1588).
+            const auto missing = content::needed_files_missing(content::DataFiles(data));
+            CHECK(std::ranges::find(missing, name) != missing.end());
             ++needed;
         }
     }
