@@ -7,9 +7,9 @@
 			"issue": 1760,
 			"title": "How many space monsters shall a normal game of the Remake have?",
 			"asked": "2026-12-27",
-			"about": "With the recommended rules a new galaxy has only one or two space monsters besides the guardian of Orion, on every difficulty. The original has three in a huge galaxy on an easy level and seven on the highest. The reason is one part of our repair of the galaxy generator: it measures the distance between two monsters in another unit, and then hardly more than two have room. You play with this repair. The new row \"Space monsters\" (batch 152) works with both answers.",
+			"about": "You asked what the repair was. When the original makes a new galaxy, three things go wrong, and our switch \"Faults of the galaxy generator\" (on in the recommended rules) puts all three right: 1. the world that shall feed your home can lie near somebody else's home; 2. in a very full galaxy the wrong planet is taken away; 3. the space monsters. They shall stand far apart, but the original compares two different measures (screen dots with map units), so they may stand closer than its own formula says. We made the measures equal, and since then hardly more than two monsters find room: one or two in a galaxy besides the guardian of Orion, on every difficulty. The original has three in a huge galaxy on an easy level and seven on the highest. So the third part is right by the formula, but it empties the galaxy, and the makers surely tuned their game with the number they saw. The question is only about this third part; the other two stay repaired.",
 			"options": [
-				{ "key": "a", "name": "As in the original", "means": "That part of the repair goes away. Normal games get the original's number again, and a higher difficulty brings more monsters again." },
+				{ "key": "a", "name": "As in the original", "means": "Only the third part of the repair goes away. Normal games get the original's number again, and a higher difficulty brings more monsters again." },
 				{ "key": "b", "name": "As it is today", "means": "Few monsters at \"normal\". Whoever wants more takes \"more\"." }
 			],
 			"recommend": "a",
