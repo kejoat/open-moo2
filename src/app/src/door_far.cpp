@@ -79,9 +79,20 @@ std::optional<Answer> Door::ask(decltype(Request::what) what) {
         return std::nullopt;
     }
     number_ = lost_ ? 0 : number_;  // counted from the beginning again: the other side then knows what this is
-    const Request request{.number = number_ + 1, .what = std::move(what)};
+    Request request{.number = number_ + 1, .what = std::move(what)};
     for (int n = 0; n < kTries; ++n) {
         auto answer = line_ ? line_(request) : std::nullopt;
+        if (answer && answer->number == request.number && answer->code == Code::out_of_step) {
+            // The other computer was started anew, or has forgotten him: only sitting down with number 1 helps.
+            lost_ = true;
+            OPENMOO2_LOG_INFO("app", "request {} does not follow at the other computer", request.number);
+            if (!std::holds_alternative<Request::Sit>(request.what) || request.number == 1) {
+                return std::nullopt;
+            }
+            number_ = 0;
+            request.number = 1;
+            continue;
+        }
         if (answer && answer->number == request.number) {
             number_ = request.number;
             lost_ = false;
@@ -208,7 +219,9 @@ std::string sit_down_far(Session& session) {
         return copy.error();
     }
     const sim::PlayerId person = session.door->person();
-    const bool new_here = !session.save;  // a program that has just joined, or comes back after an end
+    // A program that has just joined or comes back after an end; or the other computer was started anew and may have an
+    // older state of the game, in which his numbers mean something else.
+    const bool new_here = !session.save || answer->first_time;
     session.save = std::make_shared<const save::SaveFile>(std::move(copy->game));
     session.viewer = person;
     session.game_mode = save::SidecarMode::modern;

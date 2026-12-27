@@ -1143,10 +1143,10 @@ private:
 
     // The numbers of people at other computers (#1722): printable ASCII lines, read by save/person_numbers.hpp.
     std::optional<RemakeError> person_numbers(const Section& s) {
-        if (s.payload.size() > kRemakeMaxTextSection) {
+        if (s.payload.size() > kRemakeMaxNumbersSection) {
             return err(
                 RemakeErrorCode::too_large, s.at,
-                std::format("numbers of people of {} bytes, at most {}", s.payload.size(), kRemakeMaxTextSection));
+                std::format("numbers of people of {} bytes, at most {}", s.payload.size(), kRemakeMaxNumbersSection));
         }
         const std::string_view text(reinterpret_cast<const char*>(s.payload.data()),  // NOLINT(*-reinterpret-cast)
                                     s.payload.size());
@@ -1725,8 +1725,8 @@ Expected<Bytes, RemakeError> serialize_remake_save(const RemakeSave& save, std::
          {Lines{"TURN", "a waiting turn", save.turn}, Lines{"jrnl", "a journal", save.journal},
           Lines{"mlog", "a message log", message_log, kRemakeMaxLogSection}, Lines{"note", "map notes", map_notes},
           Lines{"bwai", "waiting build items", save.build_waits}, Lines{"xplr", "exploring ships", save.scouts},
-          Lines{"nums", "numbers of people", save.person_numbers}, Lines{"wind", "waiting windows", save.windows},
-          Lines{"gone", "orders of this turn", save.before_orders}}) {
+          Lines{"nums", "numbers of people", save.person_numbers, kRemakeMaxNumbersSection},
+          Lines{"wind", "waiting windows", save.windows}, Lines{"gone", "orders of this turn", save.before_orders}}) {
         std::string text;
         for (const std::string& line : s.lines) {
             text += line;

@@ -81,13 +81,13 @@ std::optional<std::size_t> capital_star(const Session& session) {
     return star < session.save->stars.size() ? std::optional{star} : std::nullopt;
 }
 
-// For a person at another computer: only at the start of a game, as the prompt.
+// For a person at another computer: only at the start of a game, as the prompt. The characters are those that an order
+// may have in a name; everybody else gets this one on his map.
 bool name_home_star(Session& session, const std::string& name) {
     constexpr std::uint32_t kFirstStardate = 35000;
     const auto star = capital_star(session);
-    const bool text = !name.empty() && name.size() <= kStarNameMax && std::ranges::none_of(name, [](char c) {
-        return static_cast<unsigned char>(c) < 0x20 || c == 0x7F;
-    });
+    const bool text = !name.empty() && name.size() <= kStarNameMax &&
+                      std::ranges::all_of(name, [](char c) { return c >= ' ' && c <= '~'; });
     if (!star || !text || save::full_stardate(*session.save) != kFirstStardate) {
         return false;
     }
