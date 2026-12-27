@@ -133,6 +133,32 @@ TEST_CASE("turn events: a turn without a window tells of foreign fleets, too", "
     CHECK(fleet_lines(s) == std::vector<std::string>{"Blues: a fleet is at Home."});
 }
 
+TEST_CASE("turn events: no line is left out after a turn with very many first arrivals and idle colonies (#1513)",
+          "[app][log]") {
+    constexpr std::uint16_t kIdle = 200;
+    app::Session s = game();
+    auto next = std::make_shared<save::SaveFile>(*s.save);
+    for (std::uint16_t c = 0; c < kIdle; ++c) {
+        save::Colony& colony = next->colonies[c];
+        colony.owner = 0;
+        std::ranges::fill(colony.raw, std::uint8_t{0});
+        colony.planet = c;
+        colony.raw[2] = static_cast<std::uint8_t>(c);
+        colony.queue.fill(-1);
+        for (std::size_t at = 0x115; at < 0x115 + 14; ++at) {
+            colony.raw[at] = 0xFF;  // nothing to build
+        }
+        next->planets[c].colony = c;
+    }
+    next->header.colony_slot_high_water = kIdle;
+    next->planet_count = std::max(next->planet_count, kIdle);
+    s.save = std::move(next);
+    const auto events = app::collect_turn_events(s).events;
+    CHECK(std::ranges::count_if(events, [](const app::CollectedEvent& e) {
+              return e.event.place == EventPlace::colony && e.cause == app::StopCause::question;
+          }) == kIdle);
+}
+
 TEST_CASE("turn events: the line about a sabotage leads to the colony where it happened", "[app][log]") {
     constexpr std::uint16_t kColony = 5, kPlanet = 9;
     app::Session s = game();
