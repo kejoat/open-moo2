@@ -39,13 +39,27 @@ struct ConditionForm {
     bool amount_optional = false;
     bool number = false, hull = false, treaty = false, state = false;
     std::string_view ref{};  // "variable", "goal" or "group"
+    bool whom_optional = false;
+    bool of_start = false;  // "of_start" may stand in the place of the amount
+    bool since = false;     // "since": "start"
 };
 constexpr std::array kConditions{
     ConditionForm{.name = "turn_reached", .kind = ConditionKind::turn_reached, .amount = "turn"},
     ConditionForm{.name = "owns_star", .kind = ConditionKind::owns_star, .who = true, .place = true},
-    ConditionForm{.name = "owns_systems", .kind = ConditionKind::owns_systems, .who = true, .amount = "count"},
-    ConditionForm{.name = "colonies", .kind = ConditionKind::colonies, .who = true, .amount = "count"},
-    ConditionForm{.name = "population", .kind = ConditionKind::population, .who = true, .amount = "at_least"},
+    ConditionForm{
+        .name = "owns_systems", .kind = ConditionKind::owns_systems, .who = true, .amount = "count", .of_start = true},
+    ConditionForm{.name = "colonies",
+                  .kind = ConditionKind::colonies,
+                  .who = true,
+                  .place_optional = true,
+                  .amount = "count",
+                  .of_start = true},
+    ConditionForm{.name = "population",
+                  .kind = ConditionKind::population,
+                  .who = true,
+                  .place_optional = true,
+                  .amount = "at_least",
+                  .of_start = true},
     ConditionForm{.name = "building",
                   .kind = ConditionKind::building,
                   .who = true,
@@ -88,10 +102,91 @@ constexpr std::array kConditions{
                   .amount = "count",
                   .amount_optional = true,
                   .ref = "group"},
+    ConditionForm{.name = "battle_won",
+                  .kind = ConditionKind::battle_won,
+                  .who = true,
+                  .place_optional = true,
+                  .amount = "count",
+                  .amount_optional = true,
+                  .whom_optional = true},
+    ConditionForm{.name = "battle_lost",
+                  .kind = ConditionKind::battle_lost,
+                  .who = true,
+                  .place_optional = true,
+                  .amount = "count",
+                  .amount_optional = true,
+                  .whom_optional = true},
+    ConditionForm{.name = "battle_fought",
+                  .kind = ConditionKind::battle_fought,
+                  .who = true,
+                  .place_optional = true,
+                  .amount = "count",
+                  .amount_optional = true,
+                  .whom_optional = true},
+    ConditionForm{.name = "ships_lost",
+                  .kind = ConditionKind::ships_lost,
+                  .who = true,
+                  .amount = "count",
+                  .amount_optional = true,
+                  .hull = true,
+                  .whom_optional = true},
+    ConditionForm{.name = "ships_destroyed",
+                  .kind = ConditionKind::ships_destroyed,
+                  .who = true,
+                  .amount = "count",
+                  .amount_optional = true,
+                  .hull = true,
+                  .whom_optional = true},
+    ConditionForm{.name = "colonies_lost",
+                  .kind = ConditionKind::colonies_lost,
+                  .who = true,
+                  .amount = "count",
+                  .amount_optional = true},
+    ConditionForm{.name = "thefts",
+                  .kind = ConditionKind::thefts,
+                  .who = true,
+                  .amount = "count",
+                  .amount_optional = true,
+                  .whom_optional = true},
+    ConditionForm{.name = "spies_lost",
+                  .kind = ConditionKind::spies_lost,
+                  .who = true,
+                  .amount = "count",
+                  .amount_optional = true},
+    ConditionForm{.name = "spies_caught",
+                  .kind = ConditionKind::spies_caught,
+                  .who = true,
+                  .amount = "count",
+                  .amount_optional = true},
+    ConditionForm{.name = "hungry_turns",
+                  .kind = ConditionKind::hungry_turns,
+                  .who = true,
+                  .amount = "count",
+                  .amount_optional = true},
+    ConditionForm{
+        .name = "technologies", .kind = ConditionKind::technologies, .who = true, .amount = "count", .since = true},
+    ConditionForm{.name = "ships",
+                  .kind = ConditionKind::ships,
+                  .who = true,
+                  .amount = "count",
+                  .amount_optional = true,
+                  .hull = true},
+    ConditionForm{.name = "ships_moving",
+                  .kind = ConditionKind::ships_moving,
+                  .who = true,
+                  .amount = "count",
+                  .amount_optional = true},
+    ConditionForm{.name = "troops_at",
+                  .kind = ConditionKind::troops_at,
+                  .who = true,
+                  .place_optional = true,
+                  .amount = "count",
+                  .amount_optional = true},
+    ConditionForm{.name = "self_fed", .kind = ConditionKind::self_fed, .who = true},
+    ConditionForm{.name = "guard_gone", .kind = ConditionKind::guard_gone, .place = true},
 };
 // Known to the format, not to this version.
-constexpr std::array<std::string_view, 5> kLaterConditions{"fleet_strength", "battle_won", "ships_lost",
-                                                           "ships_destroyed", "chance"};
+constexpr std::array<std::string_view, 2> kLaterConditions{"fleet_strength", "chance"};
 constexpr std::array<std::string_view, 7> kLaterEffects{"scene",      "give_leader", "hand_over_star", "spawn_monster",
                                                         "game_event", "allow",       "forbid"};
 // The names of the effects, for the one that is misspelt.
@@ -455,6 +550,20 @@ private:
                 return out;
             }
         }
+        if (v.find("some") != nullptr) {
+            only(v, kConditionGroup, {"some", "count"});
+            out.kind = ConditionKind::some;
+            const auto parts = list(v, "some", 1, kMaxParts);
+            for (const JsonValue& part : parts) {
+                out.parts.push_back(condition(part, level + 1));
+            }
+            if (const JsonValue* m = need(v, "count", kConditionGroup)) {
+                // Not more than there are; after a mistake in the list the number has nothing to be held against.
+                const auto most = static_cast<std::int64_t>(parts.empty() ? kMaxParts : parts.size());
+                out.amount = number(*m, "count", 1, most);
+            }
+            return out;
+        }
         if (const JsonValue* part = v.find("not")) {
             only(v, kNotCondition, {"not"});
             out.kind = ConditionKind::negation;
@@ -500,9 +609,11 @@ private:
         // A field that belongs to another condition is a mistake of the author, not to be passed over.
         std::vector<std::string_view> known{"is"};
         for (const auto& [there, name] :
-             {std::pair{form->who, std::string_view{"who"}}, std::pair{form->whom, std::string_view{"whom"}},
+             {std::pair{form->who, std::string_view{"who"}},
+              std::pair{form->whom || form->whom_optional, std::string_view{"whom"}},
               std::pair{form->place || form->place_optional, std::string_view{"place"}},
-              std::pair{!form->amount.empty(), form->amount}, std::pair{form->number, std::string_view{"number"}},
+              std::pair{!form->amount.empty(), form->amount}, std::pair{form->of_start, std::string_view{"of_start"}},
+              std::pair{form->since, std::string_view{"since"}}, std::pair{form->number, std::string_view{"number"}},
               std::pair{form->hull, std::string_view{"hull"}}, std::pair{form->treaty, std::string_view{"treaty"}},
               std::pair{form->state, std::string_view{"state"}}, std::pair{!form->ref.empty(), form->ref},
               std::pair{form->kind == ConditionKind::difficulty, std::string_view{"level"}}}) {
@@ -518,13 +629,23 @@ private:
         if (form->who) {
             out.who = id_in(v, "who", what);
         }
-        if (form->whom) {
+        if (form->whom || (form->whom_optional && v.find("whom") != nullptr)) {
             out.whom = id_in(v, "whom", what);
         }
         if (form->place || (form->place_optional && v.find("place") != nullptr)) {
             out.place = id_in(v, "place", what);
         }
-        if (!form->amount.empty() && !(form->amount_optional && v.find(form->amount) == nullptr)) {
+        const JsonValue* const share = form->of_start ? v.find("of_start") : nullptr;
+        if (share != nullptr) {
+            constexpr std::int64_t kMostPercent = 1000;
+            if (v.find(form->amount) != nullptr) {
+                both(share->line,
+                     std::format("{} has \"{}\" and \"of_start\": only one of them can count", what.en, form->amount),
+                     std::format("{} hat \"{}\" und \"of_start\": Nur eines davon kann zählen", what.de, form->amount));
+            }
+            out.of_start = true;
+            out.amount = number(*share, "of_start", 1, kMostPercent);
+        } else if (!form->amount.empty() && !(form->amount_optional && v.find(form->amount) == nullptr)) {
             if (const JsonValue* m = need(v, form->amount, what)) {
                 const std::int64_t low = form->amount == "at_least" ? -kMaxNumber : 1;
                 out.amount = number(*m, form->amount, low, kMaxNumber);
@@ -535,7 +656,21 @@ private:
             const int high = building                                  ? kMaxBuilding
                              : form->kind == ConditionKind::technology ? kMaxTechnology
                                                                        : kMaxLeader;
-            out.number = need_whole(v, "number", what, building ? 1 : 0, high);
+            if (const JsonValue* m = v.find("number"); building && m != nullptr && m->is_array()) {
+                for (const JsonValue& one : list(v, "number", 1, kMaxParts)) {  // "this one or a better one"
+                    const int read = static_cast<int>(whole(one, "number", 1, high));
+                    if (out.number < 0) {
+                        out.number = read;
+                    } else {
+                        out.also.push_back(read);
+                    }
+                }
+            } else {
+                out.number = need_whole(v, "number", what, building ? 1 : 0, high);
+            }
+        }
+        if (const JsonValue* m = form->since ? v.find("since") : nullptr) {
+            out.since_start = word<bool>(*m, "since", {{"start", true}});
         }
         if (form->hull) {
             out.hull = whole_in(v, "hull", kMaxHull, -1);
@@ -593,7 +728,8 @@ private:
         for (const Condition& part : c.parts) {
             known_only(part, key, knows);
         }
-        if (c.asks != Asks::game || c.kind == all || c.kind == any || c.kind == negation || c.kind == difficulty) {
+        if (c.asks != Asks::game || c.kind == all || c.kind == any || c.kind == negation || c.kind == some ||
+            c.kind == difficulty) {
             return;
         }
         const bool story = c.kind == flag || c.kind == counter;

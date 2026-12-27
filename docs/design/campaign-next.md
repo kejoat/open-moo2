@@ -1,6 +1,6 @@
 # The next steps of the campaign (issues #287, #464, #465)
 
-Status 2026-12-27: **a plan; nothing in this document is built** unless a line says so. **Built: step 1 (#1778) and step 1b (#994).** Everything not marked "decided" is a proposal until the
+Status 2026-12-27: **a plan; nothing in this document is built** unless a line says so. **Built: step 1 (#1778), step 1b (#994) and step 6 (#1814).** Everything not marked "decided" is a proposal until the
 owner has said yes. **Decided 2026-12-24:** the entry in the list, the page of the peoples and the start (S105; step 1b, step 13); all thirteen peoples at once (S108; step 13);
 loading from a link with what the system has (S107; section 6.4). It goes on where [`campaign.md`](campaign.md) stops: that document stays the reference of the model, this one says in which
 order the rest is built, what the format still lacks, and what can go wrong. Starting point: the code of batch 135 (#620, #621, #807), read together with
@@ -29,7 +29,8 @@ In short:
 | Names of places written into the stars | built (#807) |
 | Stations `choice` and `sequence` (steps `text`), links and epilogues with a condition | built (step 1, #1778) |
 | Other steps of a sequence, `map_of`, `bring`, own pictures, own galaxies | in the format, refused with a sentence |
-| Conditions `fleet_strength`, `battle_won`, `ships_lost`, `ships_destroyed`, `chance`; effects `scene`, `give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow`, `forbid`; orders `move`, `attack_star` | in the format, refused |
+| Conditions on what the map counts (section 3.3) | built (step 6, #1814) |
+| Conditions `fleet_strength`, `chance`; effects `scene`, `give_leader`, `hand_over_star`, `spawn_monster`, `game_event`, `allow`, `forbid`; orders `move`, `attack_star` | in the format, refused |
 | A packed file, a run between two maps, "play on", a new difficulty between maps, medals on a card, a best list | not there |
 | A guide on a map, the effect `remove_ships`, the screens of a new game at the start | built (#532) |
 
@@ -60,7 +61,7 @@ written today, but a story of that kind cannot be played yet. These abilities ar
 | a talk with answers, replies and effects in the middle of a map; an answer that leads back to the question; a talk some turns after another one | nothing | 4 |
 | a date of its own for each map; playing on after the last required goal | nothing | 4 |
 | money, ships, leaders, technologies come along, with limits | refused | 5 |
-| goals that count: hunger, thefts by spies, battles, ships lost and destroyed, a share of what one had at the start, "at least so many of these" | nothing | 6 |
+| goals that count: hunger, thefts by spies, battles, ships lost and destroyed, a share of what one had at the start, "at least so many of these" | built (#1814) | 6 |
 | raids of a fixed size, a closed road for a fixed time, fleets that attack a named star or only stand there | nothing | 9 |
 | a star with a certain planet, find or guard near another star | seed and names only | 10 |
 | a council with a fixed date, candidates and extra votes | the game's own | 11 |
@@ -192,7 +193,7 @@ or more of agent work, as in `campaign.md` section 15; its steps are named in br
 | 3 | Rooms: somebody speaks (4) | M | 1 |
 | 4 | Answers, dates, playing on (new) | M | 3 |
 | 5 | What comes along (7) | M | 1 |
-| 6 | The map counts (6) | M | - |
+| 6 (built, #1814) | The map counts (6) | M | - |
 | 7 | Goals window, tracker, recap (2) | M | 4 |
 | 8 | One file, and the list that shows it (8, #465) | M | - |
 | 9 | The map acts: raids, orders, closed road, leaders (6) | L | 4 |
@@ -327,7 +328,10 @@ several ways through them must be possible. How it is written and shown stands i
   with a sentence.
 - **Tests:** three maps behind each other with every kind of thing; limits at 0, exact, above; the same through saves; money never below 0.
 
-### Step 6. The map counts
+### Step 6. The map counts (built, #1814)
+
+How it came out stands in [`campaign.md`](campaign.md) section 22, every case for authors in [`../campaign-start-guide.md`](../campaign-start-guide.md) section 9. Beyond the plan: `whom` of `thefts` may be left out, and
+the check warns of a "not" that is true from the first turn on.
 
 - **Player:** goals such as "lose no ship" or "nobody goes hungry", with their numbers. **Author:** section 3.3.
 - **What can go wrong:** a battle by hand, by the computer and an interrupted one must count the same: they are counted where the turn applies their result. A theft that the turn

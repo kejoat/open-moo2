@@ -1,0 +1,15 @@
+{
+  "title": "The count",
+  "summary": "Two small maps on which everything is counted: meals, battles, ships and spies. For authors, and for a quick game.",
+  "harvest.title": "The harvest",
+  "harvest.briefing": "The scribe sits down beside you, {ruler}, and opens an empty book.\n\n\"I write down every mouth and every meal. Let the people grow, and feed them on the way. A few thin turns I can forgive.\"",
+  "border.title": "The border",
+  "border.briefing": "The book is full, and the scribe has brought a new one.\n\n\"Now there are raiders. A battle, a wreck, a spy in the cellar, a new idea: bring me two of my five entries. And count your ships, for I do.\"",
+  "border.first_loss": "The scribe draws a thin line: the first ship that will not come home.",
+  "closed.title": "The book is closed",
+  "closed.text": "The scribe adds it all up twice, nods, and closes the book.",
+  "closed.nobody_hungry": "On the first page there is one word only: \"Fed.\"",
+  "closed.all_ships_home": "The column of the lost ships is empty. The scribe has framed that page.",
+  "open.title": "The book stays open",
+  "open.text": "Too many lines, and all of them in red. The scribe leaves the book on your table, open."
+}
