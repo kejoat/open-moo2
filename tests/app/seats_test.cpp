@@ -31,6 +31,7 @@ app::Session game_of(int humans, save::SidecarMode mode = save::SidecarMode::mod
         parsed->players[p].raw[save::kSeatEliminatedOffset] = p < 5 ? 0 : 1;
         parsed->players[p].raw[save::kSeatControlOffset] = static_cast<int>(p) < humans ? save::kHumanControl : 0;
     }
+    parsed->header.raw[0x2B] = parsed->header.raw[0x2C] = 0;  // the upper half of the date, noise in the made-up save
     app::Session s;
     s.save = std::make_shared<save::SaveFile>(std::move(*parsed));
     s.game_mode = mode;

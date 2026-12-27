@@ -136,6 +136,7 @@ sim::ViewOptions session_view_options(const Session& session) {
     const auto ids = active_rule_options(session);
     sim::ViewOptions out = sim::view_options_from({ids.begin(), ids.end()});
     out.orders_of_others_hidden = session.game_mode == save::SidecarMode::modern;
+    out.low_date = session.game_mode == save::SidecarMode::classic;
     return out;
 }
 

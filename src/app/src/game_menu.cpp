@@ -133,8 +133,10 @@ ui::SaveRow row_of(const Session& session, const SaveSlot& slot) {
         }
         // A point in every language: the original's own list writes it so, unlike its map (seen with German data,
         // #873).
-        row.stardate =
-            std::format("{}{}.{}", h_text(session, kHStardate), slot.stardate_x10 / 10, slot.stardate_x10 % 10);
+        // Classic: the 16 bits of the header's field, as on its map (#1464).
+        const std::uint32_t date =
+            session.program_mode == save::SidecarMode::classic ? slot.stardate_x10 & 0xFFFFU : slot.stardate_x10;
+        row.stardate = std::format("{}{}.{}", h_text(session, kHStardate), date / 10, date % 10);
         row.icon = std::min<std::uint8_t>(slot.game_mode, 2);
     }
     if (slot.time && slot.time->month >= 1 && slot.time->month <= 12) {

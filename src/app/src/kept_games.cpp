@@ -66,7 +66,7 @@ GameIdentity identity_of(const save::SaveFile& save, const campaign::Run* run) {
 }
 
 GameProgress progress_of(const save::SaveFile& save, const campaign::Run* run) {
-    GameProgress out{.stardate = save.header.stardate_x10};
+    GameProgress out{.stardate = save::full_stardate(save)};
     if (run != nullptr) {
         out.maps = static_cast<std::int64_t>(run->results.size());
         out.attempt = run->attempts;
@@ -76,7 +76,7 @@ GameProgress progress_of(const save::SaveFile& save, const campaign::Run* run) {
 
 // The automatic save the original writes as soon as a new game is made (#990): no name, the first date.
 bool nobody_played(const save::SaveFile& save) {
-    return save.header.description.empty() && save.header.stardate_x10 == kFirstStardate;
+    return save.header.description.empty() && save::full_stardate(save) == kFirstStardate;
 }
 
 // A game that is over for every person in it: older versions wrote one when the window was closed at its end (#1130).
@@ -445,7 +445,7 @@ void look_when_played(const fs::path& dir, std::vector<KeptGame>& games) {
 }
 
 // "3520.0" without the units of the data, for the log.
-std::string date_text(std::uint16_t stardate_x10) {
+std::string date_text(std::uint32_t stardate_x10) {
     return std::format("{}.{}", stardate_x10 / 10, stardate_x10 % 10);
 }
 

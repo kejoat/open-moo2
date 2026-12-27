@@ -210,7 +210,7 @@ std::string ReplayScreen::status() const {
     const Session& s = player_->session();
     const bool de = s.language == Language::german;
     const bool stopped = !player_->problem().empty();
-    const std::uint32_t stardate = s.save ? s.save->header.stardate_x10 : 0;
+    const std::uint32_t stardate = s.save ? save::full_stardate(*s.save) : 0;
     std::string out = std::format("{}: {} {}/{}, {} {}",
                                   stopped ? (de ? "Die Wiederholung steht" : "The replay has stopped")
                                   : de    ? "Wiederholung, nur zum Zusehen"

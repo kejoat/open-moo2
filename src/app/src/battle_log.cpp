@@ -193,7 +193,7 @@ void log_battle(Session& session, const BattleQuestion& q, const save::SaveFile&
         TurnEvent event{.kind = EventKind::fleet,
                         // The battle step runs before the date goes on: the line gets the date of the map the
                         // player reads it on, as every other line of this turn end.
-                        .turn = static_cast<int>(game.header.stardate_x10) + 1 - kFirstStardate,
+                        .turn = static_cast<int>(save::full_stardate(game)) + 1 - kFirstStardate,
                         .place = EventPlace::none,
                         .number = 0,
                         .text = sentence(session, q, game, data_name(session, place), reader)};
@@ -225,7 +225,7 @@ void forget_battle_lines(Session& session) {
     if (!session.save) {
         return;
     }
-    const auto later = [today = static_cast<int>(session.save->header.stardate_x10) -
+    const auto later = [today = static_cast<int>(save::full_stardate(*session.save)) -
                                 kFirstStardate](const TurnEvent& e) { return e.turn > today; };
     const auto forget = [&later](MessageLog& log) {
         if (std::ranges::none_of(log.events(), later)) {

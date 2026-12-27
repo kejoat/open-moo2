@@ -133,7 +133,7 @@ struct GameState {
     EmpireLayout layout{};               // the meaning of the ships' owner codes
     std::vector<Ship> ships{};           // in ship table order (slots in mode 0, 1 or 2)
     std::vector<ColonySite> colonies{};  // colonies in colony table order
-    std::uint16_t stardate_x10 = 0;      // 35000 = stardate 3500.0
+    std::uint32_t stardate_x10 = 0;      // 35000 = stardate 3500.0
     PlayerId current_player = 0;         // the player whose turn it is (the human in single-player games)
     bool hyperspace_flux = false;        // the event that stops the ships is running
 };

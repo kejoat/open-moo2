@@ -190,6 +190,8 @@ TEST_CASE("tool save: info and dump on a synthetic save", "[cli][save]") {
     b[kColonyOffset + kColonySize] = 2;
     b[0x29] = 0xB9;
     b[0x2A] = 0x88;  // 35001
+    b[0x2B] = 0;     // the date has 32 bits
+    b[0x2C] = 0;
     std::ofstream(dir / "S.GAM", std::ios::binary)
         .write(reinterpret_cast<const char*>(b.data()), static_cast<std::streamsize>(b.size()));
     const std::string path = (dir / "S.GAM").generic_string();

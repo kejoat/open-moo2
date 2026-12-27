@@ -2991,7 +2991,7 @@ void arm_loaded_reports(Session& session, ui::Screen& map) {
     if (!session.save || session.viewer >= session.save->players.size() || session.save->tail.size() <= kReportsAt) {
         return;
     }
-    if (session.save->header.stardate_x10 == 35000) {
+    if (save::full_stardate(*session.save) == 35000) {
         // The original asks for the home star's name at turn 0, after a load as well as after a new game. A landing at
         // turn 0 was beside the home world, so it has no name to ask for and does not come again.
         session.pending_landing.reset();

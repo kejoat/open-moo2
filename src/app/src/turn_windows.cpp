@@ -108,7 +108,7 @@ std::uint8_t player_byte(const Session& session, std::size_t player, std::size_t
 
 // The game has no research target yet although field 0 is known: the player has to choose.
 bool needs_first_field(const Session& session) {
-    return session.save && session.save->header.stardate_x10 != kFirstStardate &&
+    return session.save && save::full_stardate(*session.save) != kFirstStardate &&
            session.viewer < session.save->players.size() &&
            player_byte(session, session.viewer, kTargetFieldByte) == 0 &&
            player_byte(session, session.viewer, kFirstFieldStateByte) == kFieldKnown;

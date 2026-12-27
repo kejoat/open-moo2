@@ -601,7 +601,7 @@ SaveSlot read_save_slot(const fs::path& file, int number) {
         const save::Player& player = s.players[seats.empty() ? 0 : seats.front().empire];
         slot.owner = std::format("{}, {}", player.leader, player.race);
     }
-    slot.stardate_x10 = s.header.stardate_x10;
+    slot.stardate_x10 = save::full_stardate(s);
     if (!slot.remake && s.header.header_u32_0 != save::kFormatVersion) {
         slot.state = SlotState::damaged;
         slot.trouble = SaveTrouble::other_version;
@@ -750,7 +750,7 @@ std::string default_save_name(Session& session) {
     if (session.game_mode == save::SidecarMode::modern && (hotseat_game(session) || human_empires(session) > 1)) {
         // Everybody at this computer reads the list: nothing about the empire of the one who saves (#572).
         constexpr int kFirstStardate = 35000;
-        const int date = session.save->header.stardate_x10;
+        const int date = static_cast<int>(save::full_stardate(*session.save));
         return render::utf8_to_font_text(std::format(
             "{} {}, {} {}", session.language == Language::german ? "Spielzug" : "Turn", date - kFirstStardate + 1,
             session.language == Language::german ? "Sternzeit" : "stardate", stardate_text(session, date)));

@@ -461,7 +461,7 @@ void ReplayRecorder::begin_anew(const Session& session, ReplayPart& here) {
 
 void ReplayRecorder::add_part(const Session& session, const ReplayPart& here) {
     record_->entries.push_back({.kind = ReplayEntry::Kind::program,
-                                .stardate = session.save->header.stardate_x10,
+                                .stardate = save::full_stardate(*session.save),
                                 .rng = session.save->header.rng_seed,
                                 .data = encode_replay_part(here)});
 }
@@ -508,7 +508,7 @@ void ReplayRecorder::catch_up(const Session& session) {
     if (ReplayBytes patch = replay_patch(from, to); !patch.empty()) {
         OPENMOO2_LOG_TRACE("app", "replay: change of {} bytes", patch.size());
         record_->entries.push_back({.kind = ReplayEntry::Kind::change,
-                                    .stardate = session.save->header.stardate_x10,
+                                    .stardate = save::full_stardate(*session.save),
                                     .rng = session.save->header.rng_seed,
                                     .data = std::move(patch)});
         player_fresh_ = true;
@@ -527,7 +527,7 @@ void ReplayRecorder::jobs(const Session& session, const sim::JobMemory& before, 
         const std::string text = jobs_text(before);
         OPENMOO2_LOG_TRACE("app", "replay: job values recorded, entry {}: {}", record_->entries.size(), text);
         record_->entries.push_back({.kind = ReplayEntry::Kind::jobs,
-                                    .stardate = session.save->header.stardate_x10,
+                                    .stardate = save::full_stardate(*session.save),
                                     .rng = session.save->header.rng_seed,
                                     .data = {text.begin(), text.end()}});
     }
@@ -552,7 +552,7 @@ void ReplayRecorder::ordered(const Session& session, const sim::Command& command
     }
     OPENMOO2_LOG_TRACE("app", "replay: order recorded, entry {}", record_->entries.size());
     record_->entries.push_back({.kind = ReplayEntry::Kind::order,
-                                .stardate = session.save->header.stardate_x10,
+                                .stardate = save::full_stardate(*session.save),
                                 .rng = session.save->header.rng_seed,
                                 .data = {text.begin(), text.end()}});
     anchor_ = session.save;
@@ -564,7 +564,7 @@ void ReplayRecorder::turned(const Session& session, ReplayEntry entry, const sav
         return;
     }
     const ReplayBytes to = replay_image(*session.save);
-    entry.stardate = before.header.stardate_x10;
+    entry.stardate = save::full_stardate(before);
     entry.rng = session.save->header.rng_seed;
     if (entry.kind == ReplayEntry::Kind::taken) {
         entry.data = replay_patch(replay_image(before), to);
@@ -591,7 +591,7 @@ ReplayBytes ReplayRecorder::encode(const Session& session, const save::SaveFile&
     ReplayRecord r = *record_;
     if (ReplayBytes patch = replay_patch(from, to); !patch.empty()) {
         r.entries.push_back({.kind = ReplayEntry::Kind::change,
-                             .stardate = written.header.stardate_x10,
+                             .stardate = save::full_stardate(written),
                              .rng = written.header.rng_seed,
                              .data = std::move(patch)});
     }

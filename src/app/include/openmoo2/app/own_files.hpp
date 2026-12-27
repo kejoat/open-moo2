@@ -32,7 +32,7 @@ struct GameIdentity {
 struct GameProgress {
     std::int64_t maps = 0;
     std::int64_t attempt = 0;
-    std::uint16_t stardate = 0;  // x 10
+    std::uint32_t stardate = 0;  // x 10
     bool in_turn = false;        // a turn waits in the middle (#439): further than the same date without it
     friend auto operator<=>(const GameProgress&, const GameProgress&) = default;
 };
@@ -54,7 +54,7 @@ struct InTheWay {
     std::filesystem::path file{};
     bool same_game = false;      // a further state of the running game
     std::string ruler{};         // of the game there, UTF-8; empty = no save
-    std::uint16_t stardate = 0;  // of the state there, x 10
+    std::uint32_t stardate = 0;  // of the state there, x 10
 };
 
 struct OwnFiles {

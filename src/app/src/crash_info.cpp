@@ -41,7 +41,7 @@ void note_running_game(const Session& session, std::string_view screen) noexcept
         return;
     }
     g_game.classic = session.game_mode == save::SidecarMode::classic;
-    g_game.stardate_x10 = session.save->header.stardate_x10;
+    g_game.stardate_x10 = save::full_stardate(*session.save);
     g_game.empires = session.save->player_count;
     g_game.viewer = session.viewer;
     g_game.generator = session.save->header.rng_seed;
