@@ -22,7 +22,9 @@ struct Started {
 CampaignListScreen make(Started& started, std::size_t count) {
     std::vector<CampaignRow> rows;
     for (std::size_t i = 0; i < count; ++i) {
-        rows.push_back({.title = "Campaign " + std::to_string(i), .playable = i != 1});
+        rows.push_back({.title = "Campaign " + std::to_string(i),
+                        .playable = i != 1,
+                        .check = i == 1 ? std::string{} : std::string(64, 'a')});
     }
     return {nullptr, std::move(rows), "nothing", Language::english, [&started](std::size_t c, std::size_t l) {
                 started.what = {c, l};
@@ -113,4 +115,33 @@ TEST_CASE("lost press: list of the campaigns (#1507)", "[ui][lost-press]") {
                                                         });
         },
         {.acts = [&acts] { return acts; }});
+}
+
+TEST_CASE("campaign list: the check number is read in groups of four", "[ui][campaign]") {
+    CHECK(grouped_check_number("0123456789abcdef", 12) == "0123 4567 89ab");
+    CHECK(grouped_check_number("0123456789") == "0123 4567 89");
+    CHECK(grouped_check_number("").empty());
+}
+
+TEST_CASE("campaign list: D and a click on the short check number open the whole one", "[ui][campaign]") {
+    Started started;
+    CampaignListScreen list = make(started, 3);
+    std::vector<std::size_t> asked;
+    list.offer_check([&asked](std::size_t campaign) {
+        asked.push_back(campaign);
+        return Transition::stay();
+    });
+    const render::Rect number = campaign_check_rect();
+    (void)list.handle(key(Key::character, 'd'));
+    (void)list.handle(mouse(InputEvent::Type::mouse_down, number));
+    CHECK(list.handle(mouse(InputEvent::Type::mouse_down, number, MouseButton::right)).kind == Transition::Kind::stay);
+    CHECK(asked == std::vector<std::size_t>{0, 0, 0});
+    CHECK(list.click_sound({number.x + 1, number.y + 1}) == ClickSound::field);
+    // A campaign that could not be read has no number: nothing to open, and the right click goes back as everywhere.
+    (void)list.handle(key(Key::down));
+    (void)list.handle(key(Key::character, 'd'));
+    (void)list.handle(mouse(InputEvent::Type::mouse_down, number));
+    CHECK(asked.size() == 3);
+    CHECK(list.click_sound({number.x + 1, number.y + 1}) == ClickSound::none);
+    CHECK(list.handle(mouse(InputEvent::Type::mouse_down, number, MouseButton::right)).kind == Transition::Kind::pop);
 }
