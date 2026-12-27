@@ -1,8 +1,8 @@
-# Files of the player that another program holds
+# Files of the player that cannot be read or used
 
-Status 2026-12-25 (#1113, #1114; saves: #992, #1057, #1061, #1111). A virus scanner, a backup or a cloud folder can hold a file for
-a moment so that nobody else may read it. The file is there and whole. This page is the one rule for every file of the player and the
-list of all of them.
+Status 2026-12-27 (#1113, #1114, #1724; saves: #992, #1057, #1061, #1111). A virus scanner, a backup or a cloud folder can hold a file for
+a moment so that nobody else may read it. The file is there and whole. A power failure or an editor can damage one for good. This page is
+the one rule for every file of the player and the list of all of them.
 
 ## The rule
 
@@ -19,11 +19,38 @@ list of all of them.
    failure leaves the file of before.
 6. **The player reads one plain sentence**, in his language and once a run, when it changes what he sees or keeps (`app/file_notices.*`). Remake
    only: Classic opens no box the original does not have, its log says it. Runs by a machine show none.
+7. **A folder that cannot be listed is not empty.** "There is none" is only said when the folder was read to its end (#1731).
+8. **What the player has switched on or chosen stays so** until the player switches it off or takes it away; that it cannot be used now is told
+   each time it would count (mods, #1728).
 
 A new file the program keeps for the player gets a line in the table and a test that really holds it (`tests/held_file.hpp`) and fills
 the disk (`DiskFullAfter`, `core/safe_file.hpp`).
 
-## All files
+## What happens to each file
+
+`tests/app/held_files_test.cpp` compares the first column with its own list and walks through the rows; the rest of a row has the test it
+names. "Told" = one box in the Remake; Classic only logs it. "Log" = the player loses nothing by it.
+
+| File | Missing | Held by another program | Damaged or empty | Too large | From a newer version | Its folder cannot be read |
+|---|---|---|---|---|---|---|
+| **settings (`openmoo2.ini`), with keys, build lists, chosen rules and mods** | written with the defaults, or from an older place | defaults for this run, told (also on the import screen); nothing is written until it can be read | defaults, told (also on the import screen, #1727); kept as `openmoo2-old.ini` when a new one is written. A single wrong line: its default, told once | over 16 MB: defaults, told; renamed to `openmoo2-old.ini` when a new one is written | lines this version does not know stay | as held |
+| **settings of an older place** | nothing to take over | told; taken over as soon as it can be read | told, and left alone; the next start looks again until a new `openmoo2.ini` is written (#1727) | as damaged | as `openmoo2.ini` | as held |
+| **hall of fame** | empty; the Remake's begins as a copy of Classic's | empty, told at every look; the score of a finished game is not entered, told | empty, told once (#1729); kept as `HOF-REMAKE-old.M2` when the next score is written | over 1 MB: as damaged | has no version | as held |
+| **custom race used last (`last-race.txt`)** | no button, as before the first own race | no button, told (#1734); tried again at the next new game | no button, told (#1734); the next own race replaces it | as damaged | as damaged | as held |
+| **place of the window (`window.ini`)** | the window opens as the first time | the same, log | the same, log; written anew when the window changes | the same, log | the same, log | the same, log |
+| **saves and their companion files, with notes, recording and campaign progress** | the place is empty | named as held in the list and at Continue | named as damaged; before it is written over it gets a `.backup` | as damaged | named as written by another version; stays | told at the start: no saves can be seen, and why (#1731). A named folder that is not there: the same |
+| **kept games** | not in the list | named as held; never written over or taken away | named as damaged; the first to make room | as damaged | named as such; takes no place of a game | as the saves |
+| **mods** | switched on and gone from the folder: told once, then forgotten | told before every new game and in the window; stays switched on in its place (#1728) | the mistake with file and line, before every new game until it is repaired; stays switched on. A file that does not say which mod it is: "was not found, FILE may be its file" | as damaged | which version it needs, before every new game; stays switched on. A file with another content: told until it is switched on again | told; every choice stays (#1728) |
+| **campaigns** | not in the list | in the list with the file that cannot be read | in the list with file and line | in the list with the size | in the list with the reason | a line of the list says so (#1731) |
+| **own pictures** | the usual painting | another picture, log; asked again at the next scene | another picture, told once with the reason (#1177); a council picture without its text file, or with a wrong one: told once (#1733) | as damaged, with the limits | as damaged | the usual painting, log |
+| **rule tables** | the program does not start; a box names the folder | waited for (#1732); then the program does not start, and a box names the file | the program does not start; a box names file and line | the same | the same | the same |
+| **imported game data** | the import screen; a named folder that is not there is named, with what helps (#1731) | tried twice; a turn, an order, a window or a click says which file it was (#541, #1730) | the same | the same | does not happen | the import screen says that it cannot be read and that no import is needed (#1731) |
+| **what the program remembers for itself** | made anew | told or checked once more, log | the same | the same | the same | the same |
+
+The last row: `settings-notice.txt`, `classic-texts-warning.shown`, `edition-check.cache`. A click that fails for any other reason than a file of the
+data only stands in the log (`cannot_open`, `game_inputs.hpp`): such a reason would be a fault of the program.
+
+## Held files in detail
 
 | File | Held while it is read | Held, or the disk is full, while it is written |
 |---|---|---|
@@ -38,7 +65,8 @@ the disk (`DiskFullAfter`, `core/safe_file.hpp`).
 | `import-manifest.json` in the data folder | the folder still counts as imported; what needs the list says that it cannot be read | only an import writes it, which puts back what was there when it fails ([`../tools/import.md`](../tools/import.md)) |
 | saves, their companion files, `CLOSED`, `AUTOSAVE`, `QUICKSAVE` | named as held, not as damaged; never loaded without the companion file | the old game stays; an automatic save goes to `CLOSED` ([`save-games.md`](save-games.md), [`save-sidecar.md`](save-sidecar.md)) |
 | `KEPT1` and so on, `.backup` of older versions | named as held in the load list | never written over; a kept game that has to go goes the next time ([`kept-games.md`](kept-games.md)) |
-| own pictures, campaigns, rule sets, mods | left out with a line that names the file, asked again the next time. A picture whose content cannot be used is no held file: the player is told ([`own-pictures.md`](own-pictures.md)) | never written |
+| own pictures, campaigns, mods | left out, asked again the next time; the table above says what the player reads ([`own-pictures.md`](own-pictures.md)) | never written |
+| rule tables | waited for as every file; then the program does not start, for no game can be played without them | never written |
 | logs and reports of a crash | never read by the game | the game goes on without them |
 
 **No file of their own** have the message log, the notes on the map, ship designs and names, the build items that wait, exploring ships, the
@@ -55,7 +83,7 @@ since; the rest of the player's lines it takes from the file as it is now ([`set
 - a file that was emptied or deleted meanwhile gets everything back the program knows, also mode, folders and window;
 - a file of an older version, in an old encoding or with old line ends, and one that is no text at all, is kept as `openmoo2-old.ini` first (#669, #1045, #1060).
 
-While the file is held at the start, the program also does not know which mode, data folder and save folder it names: it starts the
+While the file is held at the start, or nothing in it can be used, the program also does not know which mode, data folder and save folder it names: it starts the
 Remake with the usual folders, and says so. No file is changed by that, and the next start is right again; a game played in this run is in the usual
 folder of the saves.
 

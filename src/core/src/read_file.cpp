@@ -88,6 +88,20 @@ std::string ReadError::text() const {
     return "the file cannot be read";
 }
 
+std::string ReadError::text_de() const {
+    switch (why) {
+        case Why::missing:
+            return "es gibt diese Datei nicht";
+        case Why::no_file:
+            return "das ist keine gewöhnliche Datei";
+        case Why::too_large:
+            return std::format("sie hat {} Bytes, gelesen werden höchstens {}", size, most);
+        case Why::unreadable:
+            break;
+    }
+    return "die Datei lässt sich gerade nicht lesen";
+}
+
 Expected<std::vector<std::uint8_t>, ReadError> read_file_bytes(const std::filesystem::path& file, std::uint64_t most,
                                                                std::chrono::milliseconds patience) {
     return read_patiently<std::vector<std::uint8_t>>(file, most, patience);

@@ -477,8 +477,9 @@ Listed look_at(const Session& session, const std::filesystem::path& folder, bool
     out.row.about = own ? campaign_words(session, "made by you", "von dir gemacht") : std::string{};
     out.row.title = content::to_utf8(folder.filename());
     out.row.playable = false;
-    auto files = campaign::read_folder(folder);
+    auto files = campaign::read_folder(folder, session.language == Language::german);
     if (!files) {
+        OPENMOO2_LOG_WARN("app", "campaign in {} cannot be played: {}", log::path_str(folder), files.error());
         out.row.summary = files.error();
         return out;
     }
@@ -659,18 +660,29 @@ std::filesystem::path campaign_folder(const Options& options) {
     return saves.empty() ? saves : saves.parent_path() / "campaigns";
 }
 
-std::vector<std::filesystem::path> campaigns_in(const std::filesystem::path& folder) {
+std::vector<std::filesystem::path> campaigns_in(const std::filesystem::path& folder, bool* unread) {
     std::vector<std::filesystem::path> found;
     std::error_code ec;
     if (!folder.empty()) {
         for (auto it = std::filesystem::directory_iterator(folder, ec);
              !ec && it != std::filesystem::directory_iterator() && found.size() < kMostListed; it.increment(ec)) {
             std::error_code one;
-            if (it->is_directory(one) && std::filesystem::exists(it->path() / "campaign.json", one) &&
-                listed_name(it->path())) {
+            // A folder that does not say what is in it stands in the list, too: there the player reads why.
+            const auto may_be_there = [&one](const std::filesystem::path& file) {
+                return std::filesystem::status(file, one).type() != std::filesystem::file_type::not_found;
+            };
+            if (it->is_directory(one) && may_be_there(it->path() / "campaign.json") && listed_name(it->path())) {
                 found.push_back(it->path());
             }
         }
+    }
+    const bool fault = ec && ec != std::errc::no_such_file_or_directory;
+    if (fault) {
+        OPENMOO2_LOG_WARN("app", "the folder of the campaigns cannot be read: {}: {}", log::path_str(folder),
+                          ec.message());
+    }
+    if (unread != nullptr) {
+        *unread = fault;
     }
     std::ranges::sort(found);
     return found;
@@ -690,11 +702,14 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
     const std::filesystem::path folder = campaign_folder(options);
     // Those that come with the program first, then the player's, each by name.
     std::vector<std::filesystem::path> found = campaigns_in(shipped_campaigns(options));
-    const std::vector<std::filesystem::path> theirs = campaigns_in(folder);
+    bool unread = false;
+    const std::vector<std::filesystem::path> theirs = campaigns_in(folder, &unread);
     found.insert(found.end(), theirs.begin(), theirs.end());
     // Those the player has made with the editor stand last.
     const std::size_t first_own = found.size();
-    const std::vector<std::filesystem::path> own = campaigns_in(folder.empty() ? folder : editor::work_folder(folder));
+    const std::filesystem::path work = folder.empty() ? folder : editor::work_folder(folder);
+    bool unread_work = false;
+    const std::vector<std::filesystem::path> own = campaigns_in(work, &unread_work);
     found.insert(found.end(), own.begin(), own.end());
     std::vector<ui::CampaignRow> rows;
     auto packages = std::make_shared<std::vector<std::shared_ptr<const campaign::Package>>>();
@@ -702,6 +717,15 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
         Listed one = look_at(session, found[i], i >= first_own);
         rows.push_back(std::move(one.row));
         packages->push_back(std::move(one.package));
+    }
+    if (unread || unread_work) {  // the player's own are there and not in the list: a line of it says so
+        const std::filesystem::path& held = unread ? folder : work;
+        rows.push_back({.title = content::to_utf8(held.filename()),
+                        .summary = campaign_words(session, "The folder of your campaigns cannot be read now: ",
+                                                  "Der Ordner deiner Kampagnen lässt sich gerade nicht lesen: ") +
+                                   content::to_utf8(held),
+                        .playable = false});
+        packages->emplace_back();
     }
     OPENMOO2_LOG_INFO("app", "{} campaigns in {}", rows.size(), log::path_str(folder));
     std::vector<std::string> titles;  // for the box of the check number
@@ -777,14 +801,16 @@ Expected<ui::Transition, std::string> start_folder(const Options& options, Sessi
                                                    const std::filesystem::path& folder, const std::string& name,
                                                    std::string_view answers) {
     session.editor_test.reset();
-    auto files = campaign::read_folder(folder);
+    const bool german = session.language == Language::german;
+    auto files = campaign::read_folder(folder, german);
     if (!files) {
         return Unexpected<std::string>{std::format("{}: {}", name, files.error())};
     }
     auto package = campaign::open_package(std::move(*files));
     if (!package) {
-        return Unexpected<std::string>{
-            std::format("{}: it cannot be played:\n{}", name, campaign::sentences_of(package.error()))};
+        return Unexpected<std::string>{std::format("{}: {}:\n{}", name,
+                                                   german ? "nicht spielbar" : "it cannot be played",
+                                                   campaign::sentences_of(package.error(), german))};
     }
     for (const campaign::Problem& warning : (*package)->warnings) {
         OPENMOO2_LOG_WARN("app", "campaign: {}", warning.sentence());

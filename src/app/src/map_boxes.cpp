@@ -9,6 +9,7 @@
 #include <string_view>
 #include <utility>
 
+#include "game_inputs.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/turn_state.hpp"
@@ -78,17 +79,17 @@ bool freighter_fix(const Session& session) {
            std::ranges::find(session.sidecar->options, kFreighterFix) != session.sidecar->options.end();
 }
 
-// A box that cannot be shown: logs why.
-ui::Transition failed(std::string_view box, std::string_view why) {
-    OPENMOO2_LOG_WARN("app", "{}: {}", box, why);
-    return ui::Transition::stay();
+// A box that cannot be shown: the log and the player are told why.
+ui::Transition failed(Session& session, std::string_view box, std::string_view why) {
+    OPENMOO2_LOG_DEBUG("app", "not shown: {}", box);
+    return cannot_open(session, why);
 }
 
 // The tax rate box.
 ui::Transition tax_box(Session& session, const sim::TurnState& state) {
     auto art = ui::load_tax_box_art(*session.assets);
     if (!art) {
-        return failed("tax box", art.error());
+        return failed(session, "tax box", art.error());
     }
     auto choose = [&session](int percent) {
         const sim::SetTaxRate order{.percent = static_cast<std::uint8_t>(percent)};
@@ -106,7 +107,7 @@ ui::Transition summary_box(Session& session, sim::TurnState& state, const sim::T
     auto art = ui::load_notice_box_art(*session.assets);
     auto fonts = session.assets->fonts();
     if (!art || !fonts) {
-        return failed("command summary", !art ? art.error() : fonts.error());
+        return failed(session, "command summary", !art ? art.error() : fonts.error());
     }
     const sim::CommandSummary summary = sim::command_summary(state, rules, static_cast<sim::PlayerId>(session.viewer));
     session.command_count = {.of = session.save,
@@ -127,7 +128,7 @@ ui::Transition scrap(Session& session, std::int32_t count, bool replace) {
     auto fonts = session.assets->fonts();
     if (!art || !fonts) {
         order();
-        (void)failed("freighters", !art ? art.error() : fonts.error());
+        (void)failed(session, "freighters", !art ? art.error() : fonts.error());
         return ui::Transition::pop();
     }
     const std::string word = freighter_word(session, count);
@@ -148,7 +149,7 @@ ui::Transition scrap_chosen(Session& session, std::int32_t count, std::int32_t o
     auto art = ui::load_confirm_box_art(*session.assets);
     auto fonts = session.assets->fonts();
     if (!art || !fonts) {
-        (void)failed("freighter question", !art ? art.error() : fonts.error());
+        (void)failed(session, "freighter question", !art ? art.error() : fonts.error());
         return ui::Transition::pop();
     }
     const std::string surplus_word = freighter_word(session, surplus);
@@ -176,14 +177,14 @@ ui::Transition freighter_box(Session& session, const ui::GalaxyMapScreen& map, c
         auto art = ui::load_warning_box_art(*session.assets, map.screen_palette());
         auto fonts = session.assets->fonts();
         if (!art || !fonts) {
-            return failed("freighters", !art ? art.error() : fonts.error());
+            return failed(session, "freighters", !art ? art.error() : fonts.error());
         }
         const std::size_t text = owned < 1 ? kHNoFreighters : (fixed ? kHFreightersInUse : kHNoShipsSelected);
         return ui::Transition::push(std::make_unique<ui::WarningBoxScreen>(*art, *fonts, h_text(session, text)));
     }
     auto art = ui::load_freighter_box_art(*session.assets, map.screen_palette());
     if (!art) {
-        return failed("freighter box", art.error());
+        return failed(session, "freighter box", art.error());
     }
     ui::FreighterBoxScreen::Options options;
     options.text = h_text(session, kHChooseNumber);
@@ -294,7 +295,7 @@ void install_map_boxes(Session& session, ui::GalaxyMapScreen& map, TurnRulesSour
         }
         auto state = save::to_turn_state(*session.save, session.save_name);
         if (!state) {
-            return failed("map boxes", state.error().message);
+            return failed(session, "map boxes", state.error().message);
         }
         switch (box) {
             case ui::ValueBox::money:

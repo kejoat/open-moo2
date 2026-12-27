@@ -222,7 +222,13 @@ FirstStart run_first_start(const Options& options, Language language, AccessSett
         };
     }
     if (options.settings_unread) {
-        host.warning = settings_unread_import_text(content::from_utf8(options.settings_file), language);
+        host.warning = settings_unread_import_text(
+            content::from_utf8(options.settings_fault.empty() ? options.settings_file : options.settings_fault),
+            language);
+    } else if (options.settings_refused) {
+        host.warning = settings_refused_import_text(content::from_utf8(options.settings_fault), language);
+    } else if (state == content::DataState::no_data) {
+        host.warning = data_folder_import_text(data_dir, options.data_dir_from_config, language);
     }
     if (state == content::DataState::incomplete) {
         content::DataFiles files(data_dir);

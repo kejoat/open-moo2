@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "game_inputs.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/game_menu.hpp"
@@ -59,8 +60,7 @@ ui::Transition explain_menu_word(Session& session, ui::MenuWord word) {
     }
     auto metal = ui::load_metal_art(*session.assets);
     if (!metal) {
-        OPENMOO2_LOG_WARN("app", "menus: no help box: {}", metal.error());
-        return ui::Transition::stay();
+        return cannot_open(session, metal.error());
     }
     return ui::Transition::push(
         std::make_unique<ui::HelpBoxScreen>((*metal)->help, std::string{ui::menu_word_title(word).in(session.language)},
@@ -112,8 +112,7 @@ ui::Transition open_menu_of_settings(Session& session, const ui::Screen& top) {
     }
     auto screen = open_options_screen(session);
     if (!screen) {
-        OPENMOO2_LOG_WARN("app", "{}", screen.error());
-        return ui::Transition::stay();
+        return cannot_open(session, screen.error());
     }
     return ui::Transition::push(std::move(*screen));
 }

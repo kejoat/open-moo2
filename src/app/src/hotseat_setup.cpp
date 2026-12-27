@@ -98,13 +98,11 @@ ui::Transition no_network(Session& session) {
 ui::Transition red_notice(Session& session, std::string text) {
     auto base = ui::load_multiplayer_art(*session.assets);
     if (!base) {
-        OPENMOO2_LOG_WARN("app", "{}", base.error());
-        return ui::Transition::stay();
+        return cannot_open(session, base.error());
     }
     auto box = ui::load_warning_box_art(*session.assets, base->palette);
     if (!box) {
-        OPENMOO2_LOG_WARN("app", "{}", box.error());
-        return ui::Transition::stay();
+        return cannot_open(session, box.error());
     }
     return ui::Transition::push(
         std::make_unique<ui::WarningBoxScreen>(*box, base->fonts, std::move(text), std::nullopt));
@@ -151,8 +149,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_multiplayer_setup(const 
                         : classic ? open_multiplayer_load_list(options, session)
                                   : open_load_list(options, session, true);
             if (!next) {
-                OPENMOO2_LOG_WARN("app", "{}", next.error());
-                return ui::Transition::stay();
+                return cannot_open(session, next.error());
             }
             return ui::Transition::push(std::move(*next)).fading(start || classic, false);
         })};
@@ -173,8 +170,7 @@ ui::Transition hotseat_players(const Options& options, Session& session, std::sh
     }
     auto art = ui::load_hotseat_setup_art(*session.assets);
     if (!art) {
-        OPENMOO2_LOG_WARN("app", "{}", art.error());
-        return ui::Transition::stay();
+        return cannot_open(session, art.error());
     }
     return ui::Transition::replace(
                std::make_unique<ui::HotseatSetupScreen>(

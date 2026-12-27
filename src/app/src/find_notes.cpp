@@ -8,6 +8,7 @@
 #include <optional>
 #include <utility>
 
+#include "game_inputs.hpp"
 #include "openmoo2/app/data_names.hpp"
 #include "openmoo2/app/hotseat.hpp"
 #include "openmoo2/app/turn_events.hpp"
@@ -281,8 +282,7 @@ ui::Transition jump_to_place(Session& session, ui::GalaxyMapScreen& map, const T
         case EventPlace::colony: {
             auto screen = open_colony_screen(session, static_cast<std::uint16_t>(event.number));
             if (!screen) {
-                OPENMOO2_LOG_WARN("app", "jump: {}", screen.error());
-                return ui::Transition::stay();
+                return cannot_open(session, screen.error());
             }
             return ui::Transition::push(std::move(*screen));
         }

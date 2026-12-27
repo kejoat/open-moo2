@@ -1197,7 +1197,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_galaxy_map(const Options
         if (const std::string error = calculate_mended(session, *save_read, crowded, mended, options.load);
             !error.empty()) {
             OPENMOO2_LOG_WARN("app", "{}", error);
-            return Unexpected<std::string>{error};
+            return Unexpected<std::string>{damaged_save_text(session, load_path)};
         }
         as_read = std::make_shared<const save::SaveFile>(save_read->save);  // no recording ends like this
     }
@@ -1492,8 +1492,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     map->set_colonies_handler([&session]() -> ui::Transition {
         auto list = open_colonies_list(session);
         if (!list) {
-            OPENMOO2_LOG_WARN("app", "{}", list.error());
-            return ui::Transition::stay();
+            return cannot_open(session, list.error());
         }
         return ui::Transition::push(std::move(*list));
     });
@@ -1501,8 +1500,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     map->set_research_handler([&session]() -> ui::Transition {
         auto box = open_research_screen(session);
         if (!box) {
-            OPENMOO2_LOG_WARN("app", "{}", box.error());
-            return ui::Transition::stay();
+            return cannot_open(session, box.error());
         }
         return ui::Transition::push(std::move(*box));
     });
@@ -1512,8 +1510,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     map->set_planets_handler([&session]() -> ui::Transition {
         auto list = open_planets_list(session);
         if (!list) {
-            OPENMOO2_LOG_WARN("app", "{}", list.error());
-            return ui::Transition::stay();
+            return cannot_open(session, list.error());
         }
         return ui::Transition::push(std::move(*list));
     });
@@ -1524,8 +1521,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
                                                        ? std::optional{static_cast<std::int16_t>(*box)}
                                                        : std::nullopt);
         if (!screen) {
-            OPENMOO2_LOG_WARN("app", "{}", screen.error());
-            return ui::Transition::stay();
+            return cannot_open(session, screen.error());
         }
         return ui::Transition::push(std::move(*screen));
     });
@@ -1533,8 +1529,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     map->set_diplomacy_handler([&session]() -> ui::Transition {
         auto screen = open_diplomacy_screen(session);
         if (!screen) {
-            OPENMOO2_LOG_WARN("app", "{}", screen.error());
-            return ui::Transition::stay();
+            return cannot_open(session, screen.error());
         }
         return ui::Transition::push(std::move(*screen));
     });
@@ -1542,8 +1537,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     map->set_info_handler([&session]() -> ui::Transition {
         auto screen = open_info_screen(session);
         if (!screen) {
-            OPENMOO2_LOG_WARN("app", "{}", screen.error());
-            return ui::Transition::stay();
+            return cannot_open(session, screen.error());
         }
         return ui::Transition::push(std::move(*screen));
     });
@@ -1561,8 +1555,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
     map->set_fleets_handler([&session]() -> ui::Transition {
         auto screen = open_fleets_screen(session);
         if (!screen) {
-            OPENMOO2_LOG_WARN("app", "{}", screen.error());
-            return ui::Transition::stay();
+            return cannot_open(session, screen.error());
         }
         return ui::Transition::push(std::move(*screen));
     });
@@ -1572,8 +1565,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
         map->set_design_handler([&session]() -> ui::Transition {
             auto screen = open_ship_design_screen(session);
             if (!screen) {
-                OPENMOO2_LOG_WARN("app", "{}", screen.error());
-                return ui::Transition::stay();
+                return cannot_open(session, screen.error());
             }
             return ui::Transition::push(std::move(*screen));
         });
@@ -1607,7 +1599,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> build_galaxy_map(Session& ses
             const bool fades = end_begins_with_fade(session);
             auto flow = open_end_of_game(session, session.main_menu);
             if (!flow) {
-                OPENMOO2_LOG_ERROR("app", "{}", flow.error());
+                OPENMOO2_LOG_ERROR("app", "{}", flow.error());  // the player is told (hold_end)
                 return ui::Transition::stay();
             }
             return ui::Transition::replace(std::move(*flow)).fading(fades, false);
@@ -2040,8 +2032,7 @@ ui::Transition open_fleet_panel(Session& session, const std::string& name, ui::G
                                     : std::uint8_t{0};
     auto art = ui::load_fleet_panel_art(*session.assets, *view, colour);
     if (!art) {
-        OPENMOO2_LOG_WARN("app", "{}", art.error());
-        return ui::Transition::stay();
+        return cannot_open(session, art.error());
     }
     // What the panel asks the program to do: look up stars, plan trips, give orders, open windows.
     ui::FleetPanelHooks hooks;
@@ -2181,8 +2172,7 @@ ui::Transition star_popup(Session& session, std::size_t star, render::Point orig
     auto popup_art =
         system_box_art(session, *session.save, static_cast<std::uint16_t>(star), session.viewer, std::move(options));
     if (!popup_art) {
-        OPENMOO2_LOG_WARN("app", "star system popup: {}", popup_art.error());
-        return ui::Transition::stay();
+        return cannot_open(session, popup_art.error());
     }
     session.shown_star = static_cast<std::int16_t>(star);
     auto popup = std::make_unique<ui::StarSystemPopup>(std::move(*popup_art), origin,
@@ -2192,8 +2182,7 @@ ui::Transition star_popup(Session& session, std::size_t star, render::Point orig
                                                            }
                                                            auto screen = open_colony_screen(session, colony);
                                                            if (!screen) {
-                                                               OPENMOO2_LOG_WARN("app", "{}", screen.error());
-                                                               return ui::Transition::stay();
+                                                               return cannot_open(session, screen.error());
                                                            }
                                                            // RETURN on the colony screen comes back to this box
                                                            // (docs/re/star-system-popup.md).
@@ -3717,8 +3706,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
         OPENMOO2_LOG_DEBUG("app", "races screen: audience with empire {}, ignored={}", row.empire, row.ignored);
         auto scene = open_audience_screen(session, row.empire);
         if (!scene) {
-            OPENMOO2_LOG_WARN("app", "{}", scene.error());
-            return ui::Transition::stay();
+            return cannot_open(session, scene.error());
         }
         return ui::Transition::push(std::move(*scene)).fading(true, false);
     });
@@ -3726,8 +3714,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
         OPENMOO2_LOG_DEBUG("app", "races screen: report on empire {}", row.empire);
         auto report = open_report_screen(session, row.empire);
         if (!report) {
-            OPENMOO2_LOG_WARN("app", "{}", report.error());
-            return ui::Transition::stay();
+            return cannot_open(session, report.error());
         }
         return ui::Transition::push(std::move(*report));
     });
@@ -3739,10 +3726,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_diplomacy_screen(Session
         auto text = session.assets->language_message("BILLTEX2.LBX", 0x1A);
         // Treaty 4 or more: already at war, no question.
         if (!confirm_art || !fonts || !text) {
-            OPENMOO2_LOG_WARN("app", "declare war on empire {}: the question's pictures or text are missing",
-                              row.empire);
+            return cannot_open(session, !confirm_art ? confirm_art.error() : !fonts ? fonts.error() : text.error());
         }
-        if (!confirm_art || !fonts || !text || row.treaty >= 4) {
+        if (row.treaty >= 4) {
             return ui::Transition::stay();
         }
         std::string question;
@@ -3855,8 +3841,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_info_screen(Session& ses
         }
         auto opened = open_colony_screen(session, static_cast<std::uint16_t>(colony));
         if (!opened) {
-            OPENMOO2_LOG_WARN("app", "{}", opened.error());
-            return ui::Transition::stay();
+            return cannot_open(session, opened.error());
         }
         return ui::Transition::push(std::move(*opened));
     });
@@ -4288,8 +4273,7 @@ ui::Transition send_flow(Session& session, std::uint16_t ship, std::uint16_t sta
     auto confirm_art = ui::load_confirm_box_art(*session.assets);
     auto fonts = session.assets->fonts();
     if (!confirm_art || !fonts) {
-        OPENMOO2_LOG_WARN("app", "send: {}", !confirm_art ? confirm_art.error() : fonts.error());
-        return ui::Transition::stay();
+        return cannot_open(session, !confirm_art ? confirm_art.error() : fonts.error());
     }
     // The questions are asked one after the other; the chain ends in the order.
     OPENMOO2_LOG_DEBUG("app", "send_flow: {} questions before the order", questions.size());
@@ -4423,8 +4407,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
     auto open = [&session](std::uint16_t colony) -> ui::Transition {
         auto screen = open_colony_screen(session, colony);
         if (!screen) {
-            OPENMOO2_LOG_WARN("app", "{}", screen.error());
-            return ui::Transition::stay();
+            return cannot_open(session, screen.error());
         }
         // RETURN on the colony screen goes back to the list (docs/re/colonies-list.md "Opening and leaving").
         return ui::Transition::push(std::move(*screen));
@@ -4433,8 +4416,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colonies_list(Session& s
     auto open_build = [&session](std::uint16_t c) -> ui::Transition {
         auto screen = open_build_screen(session, c, true);
         if (!screen) {
-            OPENMOO2_LOG_WARN("app", "{}", screen.error());
-            return ui::Transition::stay();
+            return cannot_open(session, screen.error());
         }
         return ui::Transition::push(std::move(*screen));
     };
@@ -4709,7 +4691,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
         auto screen =
             open_build_screen(session, session.save ? save::next_colony_of_owner(*session.save, from, forward) : from);
         if (!screen) {
-            OPENMOO2_LOG_WARN("app", "{}", screen.error());
+            (void)cannot_open(session, screen.error());
             return ui::Transition::pop();
         }
         return ui::Transition::replace(std::move(*screen));
@@ -4726,8 +4708,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
     auto design = [&session, read_designs](int slot) -> ui::Transition {
         auto screen = open_ship_design_screen(session, slot, read_designs);
         if (!screen) {
-            OPENMOO2_LOG_WARN("app", "{}", screen.error());
-            return ui::Transition::stay();
+            return cannot_open(session, screen.error());
         }
         return ui::Transition::push(std::move(*screen));
     };
@@ -4748,8 +4729,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_build_screen(Session& se
     screen->set_refit_design([&session](std::uint16_t ship, ui::BuildScreen::DesignChosen chosen) -> ui::Transition {
         auto next = open_refit_design_screen(session, ship, std::move(chosen));
         if (!next) {
-            OPENMOO2_LOG_WARN("app", "{}", next.error());
-            return ui::Transition::stay();
+            return cannot_open(session, next.error());
         }
         return ui::Transition::push(std::move(*next));
     });
@@ -4815,6 +4795,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_hall_of_fame(Session& se
     LoadedHall loaded = load_hall(session.hall_file, shown);
     if (loaded.unread) {
         session.file_notices.add(FileNotice::Kind::hall_unread, loaded.held);
+    } else if (!loaded.damaged.empty()) {
+        session.file_notices.add(FileNotice::Kind::hall_damaged, loaded.damaged);
     }
     show_names(session, loaded.hall);
     return std::unique_ptr<ui::Screen>{std::make_unique<ui::HallScreen>(
@@ -4909,6 +4891,12 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_end_of_game(Session& ses
     }
     // The Remake's first score waits for the HOF.M2 it is copied from: then that is the file somebody holds.
     const std::filesystem::path in_the_way = loaded.unread ? loaded.held : session.hall_file;
+    if (!loaded.damaged.empty()) {  // why nobody else stands in it; told when the pages of the end are over
+        finish = [&session, damaged = loaded.damaged, finish = std::move(finish)] {
+            session.file_notices.add(FileNotice::Kind::hall_damaged, damaged);
+            return finish ? finish() : ui::Transition::pop();
+        };
+    }
     if (!save_hall(session.hall_file, std::move(loaded), entered)) {
         // Told when the pages of the end are over.
         finish = [&session, in_the_way, finish = std::move(finish)] {
@@ -5056,11 +5044,14 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     const std::filesystem::path& settings_file = settings.path();
     ComfortSettings stored = default_comfort_settings();
     std::vector<ConfigMistake> settings_mistakes;
-    std::filesystem::path settings_unread;  // there, but another program holds it
+    std::filesystem::path settings_unread;   // there, but another program holds it
+    std::filesystem::path settings_refused;  // there, but nothing in it can be used
     if (!settings_file.empty()) {
         LoadedConfig loaded = settings.load();
         settings_mistakes = std::move(loaded.mistakes);
-        settings_unread = cli_options.settings_unread ? settings_file : std::move(loaded.unread);
+        const std::filesystem::path fault = content::from_utf8(cli_options.settings_fault);
+        settings_unread = cli_options.settings_unread ? (fault.empty() ? settings_file : fault) : loaded.unread;
+        settings_refused = cli_options.settings_refused && !loaded.found ? fault : loaded.refused;
         for (const std::string& w : loaded.warnings) {
             OPENMOO2_LOG_WARN("config", "{}", w);
         }
@@ -5072,6 +5063,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     ComfortSettings comfort = effective_comfort_settings(stored, classic_mode);
     Options options = cli_options;
     options.settings_unread = !settings_unread.empty();
+    options.settings_refused = !settings_refused.empty();
+    options.settings_fault = content::to_utf8(options.settings_unread ? settings_unread : settings_refused);
     if (options.monitor_look) {
         comfort.monitor.preset = *options.monitor_look;  // over the file, never written back
     }
@@ -5208,6 +5201,8 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     session.data_language = options.data_language.value_or(DataLanguage::automatic);
     if (!settings_unread.empty()) {
         session.file_notices.add(FileNotice::Kind::settings_unread, settings_unread);
+    } else if (!settings_refused.empty()) {
+        session.file_notices.add(FileNotice::Kind::settings_refused, settings_refused);
     }
     // Callbacks that write a value back into the configuration file.
     const auto settings_not_saved = [&](const std::string& error) {
@@ -5246,8 +5241,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         session.open_mods = [&options, &session]() -> ui::Transition {
             auto window = open_mods(options, session);
             if (!window) {
-                OPENMOO2_LOG_WARN("app", "{}", window.error());
-                return ui::Transition::stay();
+                return cannot_open(session, window.error());
             }
             return ui::Transition::push(std::move(*window));
         };
@@ -5266,8 +5260,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
     session.game_menu = [&options, &session, &menu_host]() -> ui::Transition {
         auto menu = open_game_menu(options, session, menu_host);
         if (!menu) {
-            OPENMOO2_LOG_WARN("app", "{}", menu.error());
-            return ui::Transition::stay();
+            return cannot_open(session, menu.error());
         }
         return ui::Transition::push(std::move(*menu));
     };
@@ -6076,6 +6069,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         classic_mode || run_by_machine(options) || (options.save_dir.empty() && comfort.save_dir.empty())
             ? std::string{}
             : lost_save_folder_text(session.save_dir, session.language);
+    if (lost_folder.empty() && !classic_mode && !run_by_machine(options)) {
+        lost_folder = unread_save_folder_text(session.save_dir, session.language);
+    }
     // Lines of the settings file that are not understood: the Remake says so, once for each change of them (#1092).
     note_rules_in_part(settings_mistakes, classic_mode ? sim::RuleMode::classic : sim::RuleMode::remake,
                        classic_mode ? session.last_rules_classic : session.last_rules_remake);
@@ -6380,7 +6376,9 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             }
         }
         if (const auto refused = take_refused_picture()) {
-            session.file_notices.add(FileNotice::Kind::picture_refused, refused->file, refused->fault);
+            session.file_notices.add(
+                refused->places ? FileNotice::Kind::places_refused : FileNotice::Kind::picture_refused, refused->file,
+                refused->fault);
         }
         show_file_notice(session, stack, !classic_mode && !run_by_machine(options));
         if (!texts_changed.empty() && !stack.empty() && !stack.fading() && !ui::is_film(stack.top()->name())) {

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "battle_questions.hpp"
+#include "game_inputs.hpp"
 #include "openmoo2/core/game_format.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/economy_state.hpp"
@@ -228,17 +229,17 @@ std::string job_text(Lines out, const ColonyOnScreen& at, const sim::JobBreakdow
     return out.take();
 }
 
-// A box that cannot be shown: logs why.
-ui::Transition failed(std::string_view box, std::string_view why) {
-    OPENMOO2_LOG_WARN("app", "{}: {}", box, why);
-    return ui::Transition::stay();
+// A box that cannot be shown: the log and the player are told why.
+ui::Transition failed(Session& session, std::string_view box, std::string_view why) {
+    OPENMOO2_LOG_DEBUG("app", "not shown: {}", box);
+    return cannot_open(session, why);
 }
 
 ui::Transition text_box(Session& session, std::string title, std::string text) {
     auto art = ui::load_notice_box_art(*session.assets);
     auto fonts = session.assets->fonts();
     if (!art || !fonts) {
-        return failed("colony box", !art ? art.error() : fonts.error());
+        return failed(session, "colony box", !art ? art.error() : fonts.error());
     }
     return ui::Transition::push(
         std::make_unique<ui::SummaryBoxScreen>(*art, *fonts, std::move(title), std::move(text), ui::kNoticeTextBase));
@@ -308,7 +309,7 @@ ui::Transition building_box(const ColonyOnScreen& at, std::uint8_t building) {
     OPENMOO2_LOG_DEBUG("app", "colony {}: building box {}", at.colony, building);
     auto text = at.session.assets->help_text(sim::kBuildingHelpRecord[building]);
     if (!text) {
-        return failed("building", text.error());
+        return failed(at.session, "building", text.error());
     }
     return text_box(at.session, at.panel.texts.building_name(building), std::move(*text));
 }
@@ -321,7 +322,7 @@ ui::Transition garrison_box(const ColonyOnScreen& at) {
     auto e = session.assets->e_strings();
     auto names = session.assets->tech_names();
     if (!state || !e || !names) {
-        return failed("garrison", !state ? state.error().message : (!e ? e.error() : names.error()));
+        return failed(session, "garrison", !state ? state.error().message : (!e ? e.error() : names.error()));
     }
     const auto rules = play_rules(session);
     const sim::Economy economy(*state, rules->economy);
@@ -333,7 +334,7 @@ ui::Transition garrison_box(const ColonyOnScreen& at) {
                                  .alt_infantry = state->players.u8(owner, kPlayerAltInfantry) == 3};
     auto art = ui::load_garrison_box(*session.assets, side);
     if (!art) {
-        return failed("garrison", art.error());
+        return failed(session, "garrison", art.error());
     }
     const bool whole = rule_option_on(session, "fix.ui.troop_numbers");
     ui::GroundFacts facts;

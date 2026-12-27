@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "colony_boxes.hpp"
+#include "game_inputs.hpp"
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/colonist_orders.hpp"
 #include "openmoo2/core/game_format.hpp"
@@ -273,8 +274,7 @@ ui::Transition question(const Visit& v, std::string text, std::function<ui::Tran
     auto art = ui::load_confirm_box_art(*v.session.assets);
     auto fonts = v.session.assets->fonts();
     if (!art || !fonts) {
-        OPENMOO2_LOG_WARN("app", "colony screen question: {}", !art ? art.error() : fonts.error());
-        return ui::Transition::stay();
+        return cannot_open(v.session, !art ? art.error() : fonts.error());
     }
     auto box = std::make_unique<ui::ConfirmBoxScreen>(*art, *fonts, std::move(text), [](bool) {});
     box->set_follow_up(std::move(then));
@@ -282,10 +282,9 @@ ui::Transition question(const Visit& v, std::string text, std::function<ui::Tran
     return ui::Transition::push(std::move(box));
 }
 
-ui::Transition open_or_stay(Expected<std::unique_ptr<ui::Screen>, std::string> screen, bool replace) {
+ui::Transition open_or_stay(Session& session, Expected<std::unique_ptr<ui::Screen>, std::string> screen, bool replace) {
     if (!screen) {
-        OPENMOO2_LOG_WARN("app", "{}", screen.error());
-        return ui::Transition::stay();
+        return cannot_open(session, screen.error());
     }
     return replace ? ui::Transition::replace(std::move(*screen)) : ui::Transition::push(std::move(*screen));
 }
@@ -372,8 +371,7 @@ ui::Transition choose_target(const VisitPtr& visit, render::Point pointer) {
     }
     auto art = ui::load_colony_send_art(*v.session.assets, rows, v.art->panel);
     if (!art) {
-        OPENMOO2_LOG_WARN("app", "send box: {}", art.error());
-        return ui::Transition::stay();
+        return cannot_open(v.session, art.error());
     }
     return ui::Transition::push(std::make_unique<ui::ColonySendBox>(
         std::move(*art), std::move(rows), [visit](std::uint16_t to) { return send_to(visit, to, true); }, pointer,
@@ -581,6 +579,7 @@ ui::Transition leaders(Visit& v) {
     v.stale = true;
     *v.session.leaders_page = 1;  // the way from a colony always leads to the colony page, which then stays
     return open_or_stay(
+        v.session,
         open_leaders_screen(v.session, planet < game.planets.size()
                                            ? std::optional{static_cast<std::int16_t>(game.planets[planet].star)}
                                            : std::nullopt),
@@ -603,7 +602,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
     auto change = [visit](std::uint16_t c) {
         visit->layout.reset();  // the buildings are placed again after the build screen
         visit->stale = true;
-        return open_or_stay(open_build_screen(visit->session, c), false);
+        return open_or_stay(visit->session, open_build_screen(visit->session, c), false);
     };
     auto screen = std::make_unique<ui::ColonyScreen>(visit->view, visit->art, std::move(buy), std::move(change));
     ui::ColonyScreen::Actions actions;
@@ -634,7 +633,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
     actions.go_to = [&session](std::uint16_t, std::uint16_t to) {
         note_colony_opened(session, to);
         OPENMOO2_LOG_DEBUG("app", "colony screen: from colony to colony {}", to);
-        return open_or_stay(open_colony_screen(session, to), true);
+        return open_or_stay(session, open_colony_screen(session, to), true);
     };
     actions.next = [&session](std::uint16_t from, bool forward) {
         const std::uint16_t to = save::next_colony_of_owner(*session.save, from, forward);
@@ -642,7 +641,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_colony_screen(Session& s
             return ui::Transition::stay();
         }
         note_colony_opened(session, to);
-        return open_or_stay(open_colony_screen(session, to), true);
+        return open_or_stay(session, open_colony_screen(session, to), true);
     };
     screen->set_actions(std::move(actions));
     screen->set_enter_clicks(session.program_is_classic());
