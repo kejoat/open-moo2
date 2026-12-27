@@ -214,5 +214,7 @@ the command **`NameStar{star, name}`** (text form `name-star P STAR NAME`, refus
 empire's colony, the trimmed name 1..14 printable characters). Then the colony screen replaces the scene and opens the notice of
 the new colony on its first tick (the ColoniseShip command has already cleared the code, as the original's screen does); after
 RETURN the star report of the arrival follows (`Session::pending_star_report`, set for every answer).
+Without animations the Remake goes on to the colony after Escape and an empty name as well (#1542); Classic opens the colony after ACCEPT only, while the original,
+as read above, goes on with the map (hypothesis, #1544).
 Tests: `tests/ui/landing_screen_test.cpp` (clock, sounds, prompt overlay), `tests/sim/commands_test.cpp` (`NameStar`), data-gated
 `tests/ui/landing_data_test.cpp` (`OPENMOO2_LANDING_CASES`: the still scene, the prompt and frames of the animation, four landings).

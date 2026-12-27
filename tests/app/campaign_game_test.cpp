@@ -19,6 +19,7 @@
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/comforts.hpp"
 #include "openmoo2/app/game_menu.hpp"
+#include "openmoo2/app/open_windows.hpp"
 #include "openmoo2/app/reimport.hpp"
 #include "openmoo2/app/replay_player.hpp"
 #include "openmoo2/app/save_slots.hpp"
@@ -198,6 +199,26 @@ TEST_CASE("campaign game: the end of a map belongs to the campaign, not to the g
     end.over = true;
     end.ending = ui::EndingCase::council_won_by_other;
     CHECK(app::campaign_turn(g.session, *state, end, *rules)->after->state.result == "lost");
+}
+
+TEST_CASE("campaign game: a save made at a message of the last turn brings it again (#1541)",
+          "[app][campaign][saves]") {
+    Game g = running_game("campaign-last-message", save::SidecarMode::modern);
+    set_money(g.session, 200);
+    put_campaign(g.session, patient());
+    auto won = std::make_shared<app::CampaignGame>(*g.session.campaign);
+    won->state.result = "won";
+    g.session.campaign = won;
+    g.session.pending_reports = {"the first message", "the second message"};
+    auto map = app::build_galaxy_map(g.session, "end");
+    REQUIRE(map.has_value());
+    app::arm_campaign_end(g.session, **map);
+    ui::ScreenStack stack;
+    stack.push(std::move(*map));
+    stack.tick();
+    const auto waiting = app::parse_waiting_windows(app::waiting_window_lines(g.session));
+    REQUIRE(waiting.size() == 1);
+    CHECK(waiting[0].reports == std::vector<std::string>{"the first message", "the second message"});
 }
 
 TEST_CASE("campaign game: saved in the middle and loaded, it goes on as without", "[app][campaign][saves]") {

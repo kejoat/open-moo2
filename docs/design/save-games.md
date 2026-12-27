@@ -202,7 +202,8 @@ In ordinary play nobody sees a question: leaving writes slot 10 last. The load l
   is added.
 - **Remake:** the first page has a button for every page of the settings ([`menus.md`](menus.md)); the message about a damaged file says what is wrong with it.
 - A save that fails shows a box with the reason and the list stays open. A failing automatic save does not stop the turn; its box comes with the
-  reports of the turn. If the save on leaving fails, the program asks whether to leave anyway.
+  reports of the turn, one for each save that failed; with several people whoever sits down next reads them, also after a load (#1540). The same goes
+  for `--save-to`: the turn has happened, so its windows come (#1534). If the save on leaving fails, the program asks whether to leave anyway.
 - Closing the window during a game writes slot 10 like leaving through the menu; if that fails: "Closing the window" above.
 - The name field of a place with a damaged file starts empty in the Remake, as in an empty place, so the new save gets the usual name (#597). Classic
   goes on behind the mark for a damaged file, as the original does ([`../re/game-menu.md`](../re/game-menu.md)).
