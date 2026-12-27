@@ -544,6 +544,8 @@ can.
   `fix.newgame.advanced_start_lists`). A repair of the generator that comes later is not among them; an author who wants it names it
   in `options`. `tests/campaign/options_test.cpp` turns red when a new one comes, so that somebody decides. All other repairs
   (colonies, battles, screens) are those of today's "recommended", also in such a map. A map with `"seed": "random"` takes today's.
+- **"Stronger neighbour planet"** in a map with a fixed seed may improve a planet that cannot be reached at first, as it did before 2026-12-27; a map
+  with `"seed": "random"` improves one that can be settled (#1485, [`rule-options.md`](rule-options.md) "The planet near each home").
 - **The shape of the galaxy** is named by the author (`opt.galaxy.shape_16_9`, `_21_9`, `_32_9`). The names of before (`opt.galaxy.wide`,
   `_21_9`, `_32_9`) stay valid and give the map of before, with the original's number of stars (#1430).
 - **Loss of money** stops at 0; an empire in debt loses nothing more. **An event's `end_map`** counts before goals and

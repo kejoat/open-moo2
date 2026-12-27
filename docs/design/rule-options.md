@@ -79,7 +79,7 @@ the same seed without it: that is intended and not a parity matter.
 | `opt.galaxy.no_splinter_worlds` | planets with a splinter colony special; none | the special is excluded from the weighted pick (also for monster-guarded planets) |
 | `opt.galaxy.no_wormholes` | wormhole pairs; none | the wormhole special is excluded from the pick, so none is counted or placed |
 | `opt.galaxy.star_cluster` | every size has its own map; the stars of the chosen size stand on the map of the next smaller size (small stays) | `galaxy_dimensions`: extents and whole-map scale of the smaller row, placement at three quarters of its scale, the map constants follow the extents. Huge gives the numbers of 1.40b23's "cluster" size (71 stars, scale 15 / 20). Combines with the star steps and the shapes |
-| `opt.galaxy.rich_neighbour_planet` | the planet that a home is guaranteed within 4 parsecs can be small and poor; its first planet becomes at least large and mineral rich | after the neighbour step (found or created), the nearest non-home star with a planet within 4 parsecs gets size >= large, minerals >= rich, gravity and farms from the tables; no draws |
+| `opt.galaxy.rich_neighbour_planet` | the planet that a home is guaranteed within 4 parsecs can be small and poor; its first planet becomes at least large and mineral rich | after the neighbour step (found or created), the nearest non-home star with a planet within 4 parsecs gets size >= large, minerals >= rich, gravity and farms from the tables; no draws. With `fix.galaxy.neighbour_promise` the improved planet is one that can be settled (below) |
 | `opt.galaxy.richer_home_systems` | a home system gets planets in at most 3 attempts (can end with 1, the home planet); attempts continue until it has 4 planets | the attempt loop of the home planet step runs until 4 planets exist (bounded at 60 attempts) |
 
 The first six are the 1.40b23 start switches ("no wormholes / black holes / nebulae / Orion / splinter worlds", plus the
@@ -536,6 +536,11 @@ the cloud is (`load_movement_nebulae(..., true_place)`). A black hole that touch
 has its place and the number of planets is limited, before the monsters are placed. If it does not hold: the nearest free star in reach that only lacks a planet gets one; else the nearest star that no other
 home needs moves next to the home, to a free place on the map. Then no monster goes to the last such star of a home. Where the promise holds already, nothing is drawn and the galaxy is the same
 in every byte. Advanced start: another empire may have a colony there already. Test over many seeds with a player's data: `tests/content/galaxy_seeds_test.cpp` (hidden).
+
+**Together with `opt.galaxy.rich_neighbour_planet` (#1485):** one such star of every home has a first planet that is at least large and rich in minerals, and no monster goes to the last one. After the
+promise is kept, the nearest star that can be settled is improved, unless one is strong already; nothing is drawn. Before 2026-12-27 the improved planet could lie behind a black hole or under a guard. Either switch
+alone makes the galaxy it always made. Saves and recordings hold the galaxy itself and go on unchanged. The map of a campaign with a fixed seed is still made the way before
+(`GalaxySettings::rich_neighbour_any`, set from `NewGameSettings::drawn_for`), so it stays the map its author saw.
 
 `opt.view.cloaked_ships_stay_hidden` (open-decisions 0.1 item 1) is an optional Remake rule change, off by default and in
 no preset: `sim::ViewOptions` (`view_options_from(ids)`, the third parameter of `galaxy_view`; the app reads it from the
