@@ -18,6 +18,7 @@
 #include "openmoo2/content/data_files.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/formats/text.hpp"
 #include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/ui/campaign_list_screen.hpp"
@@ -92,7 +93,11 @@ struct Program {
         REQUIRE(error.empty());
     }
     [[nodiscard]] std::string top() { return std::string{stack.top()->name()}; }
+    // Enter and Space as somebody presses them who has seen the window (#1420).
     void press(ui::Key k, char character = 0) {
+        for (int n = 0; (k == ui::Key::enter || k == ui::Key::space) && n < ui::kMarkRestTicks; ++n) {
+            stack.tick();
+        }
         ui::InputEvent e;
         e.type = ui::InputEvent::Type::key_down;
         e.key = k;
@@ -259,6 +264,45 @@ TEST_CASE("campaign start: the windows of the sample, there and back (needs MOO2
         CHECK(error.empty());
     }
     CHECK(again.campaign->state == p.session.campaign->state);
+}
+
+// The two windows of a campaign with the peoples on buttons get the German names as those of a new game do (#1439).
+TEST_CASE("campaign start: German data has German names on the buttons of both race windows (needs MOO2_LBX_DIR)",
+          "[app][campaign][race_words][data]") {
+    const std::string dir = data_folder();
+    if (dir.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    Program p{dir};
+    const bool german = p.session.assets->language() == static_cast<unsigned>(formats::Language::german);
+    CAPTURE(german);
+    const auto art = ui::load_race_select_art(*p.session.assets, p.session.rules.race());
+    REQUIRE(art);
+    // How many pixels of the first people's button are not the painted ones.
+    const auto other = [&] {
+        ui::Surface shown;
+        p.stack.draw(shown);
+        ui::Surface painted;
+        ui::draw_race_select(painted, **art, p.screen<ui::RaceSelectScreen>().state());
+        const render::Point at = ui::race_button_origin(4);
+        int n = 0;
+        for (std::int32_t y = at.y; y < at.y + 45; ++y) {
+            for (std::int32_t x = at.x; x < at.x + 123; ++x) {
+                n += shown.pixels().at({x, y}) != painted.pixels().at({x, y}) ? 1 : 0;
+            }
+        }
+        return n;
+    };
+    p.start("three-ways", campaign::Level::easy);
+    p.click(kAcceptOptions);
+    p.press(ui::Key::enter);
+    REQUIRE(p.top() == "race-select");
+    p.stack.tick();
+    CHECK((other() > 0) == german);
+    p.click_race(13);
+    REQUIRE(p.screen<ui::RaceSelectScreen>().state().picture_mode);
+    p.stack.tick();
+    CHECK((other() > 0) == german);
 }
 
 TEST_CASE("campaign start: an own race within the limits of the sample (needs MOO2_LBX_DIR)", "[app][campaign][data]") {
