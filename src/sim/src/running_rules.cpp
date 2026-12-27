@@ -181,6 +181,7 @@ constexpr auto kMarks = std::to_array<Marked>({
     {"opt.combat.auto_may_retreat", M::open},
     {"opt.combat.black_holes_all_lost", M::open},
     {"opt.combat.black_holes_defender_lost", M::open},
+    {"opt.combat.computer_destroys_planets", M::open},
     {"opt.combat.distance_counts_more", M::open},
     {"opt.combat.officers_help_fighters", M::open},
     {"opt.combat.one_shot_each", M::open},

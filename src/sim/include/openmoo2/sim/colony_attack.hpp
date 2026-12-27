@@ -104,13 +104,15 @@ struct ColonyAttackEnv {
     std::function<void(int side, int x, int other)> monster_update = [](int, int, int) {};  // 0xF9711
     std::function<void(int hull)> antaran_restock = [](int) {};                             // 0x6485F
     // screens and clips: "bombing" (0xB4D02), "ground" (0xB7491), "captured_tech" (0x10D0DA), "monster_clip"
-    // (0xC64AB), "planet_destroyed_clip" (0xC6513)
+    // (0xC64AB), "planet_destroyed_clip" (0xC6513; `b` = the human who sees it)
     std::function<void(const char* what, int a, int b)> screen = [](const char*, int, int) {};
     // Just before the "ground" screen: what it replays (both side blocks as they were before the fight and the
     // generator state then). The screen itself never changes the game (#229).
     std::function<void(const InvasionResult&)> ground_replay{};
     // A colony was taken by mind control. The original tells its former owner nothing; the Remake does (#1269).
     std::function<void(int colony, int before, int after)> mind_taken = [](int, int, int) {};
+    // opt.combat.computer_destroys_planets: a computer player destroyed the planet of a colony, too (#1499).
+    std::function<void(int planet, int owner, int attacker)> planet_destroyed = [](int, int, int) {};
     // Just before the "bombing" screen: the record the results box lists (#278).
     std::function<void(const BombRecord&)> bomb_replay{};
     // Just before the "captured_tech" screen: the technologies the human `attacker` got with `colony` (#1196).
@@ -221,6 +223,7 @@ private:
     [[nodiscard]] bool owns_transports(int player) const;                               // 0xE8776
     [[nodiscard]] bool leader_with_skill_at(int player, int skill, int star) const;     // 0xC6052
     void landing(const ground::Block& a, const std::vector<int>& fleet);                // 0xECE05
+    void break_up(int planet);
     // The two kinds of attacker decide differently what happens to the colony.
     void human_attacker(const std::vector<int>& fleet, int n, int colony, std::uint8_t* row);
     void computer_attacker(const std::vector<int>& fleet, int n, int colony, std::uint8_t* row);

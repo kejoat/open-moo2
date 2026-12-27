@@ -68,6 +68,7 @@ struct CombatRules {
     bool fix_waste_for_all = false;                  // fix.events.waste_for_all (#826)
     bool distance_counts_more = false;               // opt.combat.distance_counts_more (#731)
     BlackHoleTie black_hole_tie{};                   // opt.combat.black_holes_* (#756)
+    bool computer_destroys_planets = false;          // opt.combat.computer_destroys_planets (#1499)
     bool officers_help_fighters = false;             // opt.combat.officers_help_fighters (#760)
     std::array<std::int32_t, 6> ground_no_player{};  // armour a, b, rifle a, b, shield a, b of a side that is no player
 

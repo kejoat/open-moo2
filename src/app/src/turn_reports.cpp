@@ -386,6 +386,45 @@ WaitingWindows& waiting_block(Session& session, std::uint16_t empire) {
     return own != session.loaded_windows.end() ? *own : session.loaded_windows.emplace_back(WaitingWindows{empire});
 }
 
+// The words of such a box in one language: between the planet's name and the other empire's race, and behind it.
+struct LossWords {
+    std::string_view between{};
+    std::string_view after{};
+};
+
+// A box for every human who lost a planet by an effect of this source (planet, former owner, the other empire).
+void tell_lost_planets(Session& session, const sim::TurnState& state, std::string_view source, const LossWords& english,
+                       const LossWords& german) {
+    if (session.program_is_classic() || !session.save) {
+        return;
+    }
+    constexpr int kEliminated = 0x24, kControl = 0x28, kHuman = 100;
+    for (const sim::TurnEffect& e : state.effects) {
+        if (e.source != source || e.v.size() != 3) {
+            continue;
+        }
+        const int planet = static_cast<int>(e.v[0]), before = static_cast<int>(e.v[1]),
+                  other = static_cast<int>(e.v[2]);
+        if (before < 0 || before >= state.num_players || other < 0 || other >= state.num_players ||
+            state.players.u8(before, kControl) != kHuman || state.players.u8(before, kEliminated) != 0) {
+            continue;
+        }
+        const LossWords& words = session.language == Language::german ? german : english;
+        // The names are in the letters of the game's fonts already.
+        const std::string text =
+            planet_name(session, state, planet) + render::utf8_to_font_text(words.between) +
+            shown_text(session, session.save->players[static_cast<std::size_t>(other)].race, false) +
+            render::utf8_to_font_text(words.after);
+        OPENMOO2_LOG_DEBUG("app", "empire {} is told that empire {} took planet {} from it ({})", before, other, planet,
+                           source);
+        if (!hotseat_game(session)) {
+            session.pending_reports.push_back(text);
+            continue;
+        }
+        waiting_block(session, static_cast<std::uint16_t>(before)).reports.push_back(text);
+    }
+}
+
 }  // namespace
 
 void keep_empire_ends(Session& session, const save::SaveFile& next, const sim::TurnState& state) {
@@ -400,35 +439,18 @@ void keep_empire_ends(Session& session, const save::SaveFile& next, const sim::T
 }
 
 void tell_mind_control(Session& session, const sim::TurnState& state) {
-    if (session.program_is_classic() || !session.save) {
-        return;
-    }
-    constexpr int kEliminated = 0x24, kControl = 0x28, kHuman = 100;
-    for (const sim::TurnEffect& e : state.effects) {
-        if (e.source != sim::kMindTaken || e.v.size() != 3) {
-            continue;
-        }
-        const int planet = static_cast<int>(e.v[0]), before = static_cast<int>(e.v[1]),
-                  after = static_cast<int>(e.v[2]);
-        if (before < 0 || before >= state.num_players || after < 0 || after >= state.num_players ||
-            state.players.u8(before, kControl) != kHuman || state.players.u8(before, kEliminated) != 0) {
-            continue;
-        }
-        const bool german = session.language == Language::german;
-        // The names are in the letters of the game's fonts already.
-        const std::string text =
-            planet_name(session, state, planet) +
-            render::utf8_to_font_text(german ? " ist verloren: Die Kolonie wurde durch Gedankenkontrolle übernommen ("
-                                             : " is lost: the colony was taken over by mind control (") +
-            shown_text(session, session.save->players[static_cast<std::size_t>(after)].race, false) + ").";
-        OPENMOO2_LOG_DEBUG("app", "empire {} is told that empire {} took its colony on planet {} by mind control",
-                           before, after, planet);
-        if (!hotseat_game(session)) {
-            session.pending_reports.push_back(text);
-            continue;
-        }
-        waiting_block(session, static_cast<std::uint16_t>(before)).reports.push_back(text);
-    }
+    tell_lost_planets(
+        session, state, sim::kMindTaken,
+        {.between = " is lost: the colony was taken over by mind control (", .after = ")."},
+        {.between = " ist verloren: Die Kolonie wurde durch Gedankenkontrolle übernommen (", .after = ")."});
+}
+
+void tell_destroyed_planets(Session& session, const sim::TurnState& state) {
+    tell_lost_planets(session, state, sim::kPlanetDestroyed,
+                      {.between = " is destroyed: the weapon of a computer player (",
+                       .after = ") broke up the whole planet. Only an asteroid field is left."},
+                      {.between = " ist zerstört: Die Waffe eines Computergegners (",
+                       .after = ") hat den ganzen Planeten zerbrochen. Nur ein Asteroidenfeld ist übrig."});
 }
 
 // Puts the turn's messages into the save's queue and decides whether the summary opens.

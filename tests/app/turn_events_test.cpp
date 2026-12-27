@@ -360,6 +360,24 @@ TEST_CASE("turn events: a fleet of monsters in German (#1355)", "[app][log]") {
     CHECK(fleet_lines(s) == std::vector<std::string>{"Monster: Eine Flotte steht bei Home."});
 }
 
+TEST_CASE("destroyed planets: the owner is told what is left, and he alone (#1499)", "[app][log][reports]") {
+    app::Session s = game();
+    s.game_mode = save::SidecarMode::modern;
+    auto state = save::to_turn_state(*s.save);
+    REQUIRE(state.has_value());
+    state->effects.push_back({25, sim::kPlanetDestroyed, {9, 0, 1}});  // a planet of the human, by empire 1
+    state->effects.push_back({25, sim::kPlanetDestroyed, {9, 1, 2}});  // between two computer empires
+    app::tell_mind_control(s, *state);
+    CHECK(s.pending_reports.empty());
+    app::tell_destroyed_planets(s, *state);
+    REQUIRE(s.pending_reports.size() == 1);
+    CHECK(s.pending_reports[0].find("(Blues) broke up the whole planet. Only an asteroid field") != std::string::npos);
+    s.pending_reports.clear();
+    s.game_mode = save::SidecarMode::classic;
+    app::tell_destroyed_planets(s, *state);
+    CHECK(s.pending_reports.empty());
+}
+
 TEST_CASE("mind control: the Remake tells the former owner, and him alone (#1269)", "[app][log][reports]") {
     app::Session s = game();
     s.game_mode = save::SidecarMode::modern;

@@ -3478,6 +3478,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     }
     if (!end.over) {
         tell_mind_control(session, *state);
+        tell_destroyed_planets(session, *state);
     }
     session.council_winner = state->council.winner;
     for (const std::string& note : state->notes) {

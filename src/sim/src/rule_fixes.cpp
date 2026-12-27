@@ -27,6 +27,7 @@ void apply_rule_fixes(CombatRules& rules, std::span<const std::string> enabled) 
     rules.fix_minefield_winner = on("fix.combat.minefield_winner");
     rules.fix_monster_news = on("fix.events.monster_news");
     rules.fix_waste_for_all = on("fix.events.waste_for_all");
+    rules.computer_destroys_planets = on("opt.combat.computer_destroys_planets");
     rules.distance_counts_more = on("opt.combat.distance_counts_more");
     rules.officers_help_fighters = on("opt.combat.officers_help_fighters");
     rules.black_hole_tie = on("opt.combat.black_holes_all_lost")        ? BlackHoleTie::all_lost

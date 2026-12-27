@@ -1140,6 +1140,14 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "Schiff "
      "des Angreifers verloren und das des Verteidigers ist frei. Option: Das Schiff des Verteidigers geht verloren und "
      "das des Angreifers ist frei."},
+    {"opt.combat.computer_destroys_planets", O, false, true, "Computer players destroy planets, too",
+     "Auch Computergegner zerstören Planeten",
+     "1.31: your weapon that destroys planets leaves an asteroid field. A computer player's weapon only takes the "
+     "colony: the planet stays and can be settled again. Option: it leaves an asteroid field, too, and you see it "
+     "when the planet was yours. Computer players rarely get that weapon.",
+     "1.31: Deine Waffe, die Planeten zerstört, lässt ein Asteroidenfeld übrig. Die eines Computergegners nimmt nur "
+     "die Kolonie: Der Planet bleibt und lässt sich neu besiedeln. Option: Auch sie lässt ein Asteroidenfeld übrig, "
+     "und du siehst es, wenn der Planet dir gehörte. Computergegner haben diese Waffe selten."},
     {"opt.combat.distance_counts_more", O, false, true, "Distance has more impact", "Entfernung zählt mehr",
      "1.31: a beam attack far above the defence hits at every distance. Option: what is above a sure hit counts only "
      "half against the distance, so from far away strong ships miss, too. Close by nothing changes. For everybody. "
