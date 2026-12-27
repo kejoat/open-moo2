@@ -154,6 +154,9 @@ source exists.
   all streams, begins a new one and plays the music on where it was; else it asks again, more and more seldom, and opens nothing meanwhile (#1579).
   SDL does not say whether the server ended or a device was pulled out, so each device that goes away, also one the game does not use, leads to
   one new connection: running effects end, the music has a short gap.
+- A change of the music (`app::GameSound`, #1674, both modes): the running track goes down in steps of 30 percent, then the next one comes up in steps of 30; before
+  a film and where a screen has no music it goes down in steps of 25. A step lasts a tick of the 18.2 Hz timer (our choice, the original's was not
+  measured), nothing waits for it. The original goes down in steps of 1 before background and battle music while the game stands still; here that is the same short way.
 - Volumes: the music sink follows `music_volume`, the four effect sinks follow `effects_volume`, both live from the
   settings screen. Music volume 0 = off (the original's 5 % cut-off is not copied; the request is remembered and
   applied when the volume rises).

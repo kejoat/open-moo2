@@ -61,6 +61,60 @@ TEST_CASE("game sound: background music follows when the jingle of the science r
     CHECK(out.music_playing());
 }
 
+TEST_CASE("game sound: a change of the music goes down first, then the next track comes up (#1674)", "[app][audio]") {
+    content::DataFiles files = data();
+    REQUIRE(files.error().empty());
+    for (const int volume : {50, 100}) {
+        CAPTURE(volume);
+        app::GameSound out(&files, true, volume, volume);
+        const auto levels = [&out](int ticks) {  // every level that is heard for a while
+            std::vector<int> seen{out.music_level()};
+            for (int n = 0; n < ticks; ++n) {
+                out.tick();
+                if (out.music_level() != seen.back()) {
+                    seen.push_back(out.music_level());
+                }
+            }
+            return seen;
+        };
+        REQUIRE(out.start_music(1, true));
+        const std::vector<int> up = volume == 50 ? std::vector<int>{0, 30, 50} : std::vector<int>{0, 30, 60, 90, 100};
+        CHECK(levels(60) == up);
+        // Another track: the old one in steps of 30 to silence, then the new one up again.
+        REQUIRE(out.start_music(8, true));
+        CHECK(out.music_playing());
+        CHECK(out.music_level() == volume);
+        std::vector<int> change = volume == 50 ? std::vector<int>{50, 20} : std::vector<int>{100, 70, 40, 10};
+        change.insert(change.end(), up.begin(), up.end());
+        CHECK(levels(60) == change);
+        // The volume is changed while it stands, and while it goes down.
+        out.set_volumes(20, 20);
+        CHECK(out.music_level() == 20);
+        out.set_volumes(volume, volume);
+        // Before a film: down in steps of 25, and nothing after it.
+        out.stop_music();
+        CHECK_FALSE(out.music_playing());
+        const std::vector<int> stop = volume == 50 ? std::vector<int>{50, 25, 0} : std::vector<int>{100, 75, 50, 25, 0};
+        CHECK(levels(60) == stop);
+        // A track asked for on that way still comes; without a track there is silence.
+        REQUIRE(out.start_music(1, true));
+        CHECK(levels(60) == up);
+        out.stop_music();
+        out.tick();
+        REQUIRE(out.start_music(8, true));
+        CHECK(out.music_playing());
+        CHECK(levels(120).back() == volume);
+        CHECK_FALSE(out.start_music(99, true));
+        CHECK_FALSE(out.music_playing());
+        // Switched off: at once.
+        REQUIRE(out.start_music(1, true));
+        CHECK(levels(120).back() == volume);
+        out.set_volumes(0, 0);
+        out.stop_music();
+        CHECK(out.music_level() == 0);
+    }
+}
+
 TEST_CASE("game sound: an effect takes a channel that is free, not one that still sounds", "[app][audio]") {
     const test::SilentDevice device;
     content::DataFiles files = data();
