@@ -119,8 +119,10 @@ private:
         if (const JsonFault other = meant(); other == JsonFault::remark || other == JsonFault::odd_blank) {
             return fail(message, other);
         }
-        const bool next = line_ != end || c == '"' || c == '{' || c == '[';
-        return fail(message, next ? JsonFault::comma_missing : JsonFault::text_after_value, end, sign());
+        if (open == '[' && c == ':') {  // a name with its value: the list was not closed before it
+            return fail(message, JsonFault::bracket_open, begun, "[");
+        }
+        return fail(message, line_ != end ? JsonFault::comma_missing : JsonFault::text_after_value, end, sign());
     }
 
     void skip_ws() {
@@ -201,6 +203,9 @@ private:
                 return fail("expected a quoted property name", JsonFault::never_closed, begun, "{");
             }
             if (text_[pos_] != '"') {
+                if (text_[pos_] == '{') {  // the next entry of a list: this one was not closed
+                    return fail("expected a quoted property name", JsonFault::bracket_open, begun, "{");
+                }
                 const bool behind_comma = text_[pos_] == '}' && !out.members.empty();
                 return fail("expected a quoted property name", behind_comma ? JsonFault::comma_too_many : meant(),
                             before, sign());

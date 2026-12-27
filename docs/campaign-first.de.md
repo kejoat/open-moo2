@@ -305,6 +305,8 @@ Ein Fehler sieht so aus: `campaign.json, Zeile 31, Station valley: ...`. Der Win
 | Die Prüfung sagt | Das hilft |
 |---|---|
 | `am Ende dieser Zeile fehlt ein Komma` | setz es hinter das letzte Zeichen dieser Zeile |
+| `ab Zeichen 24 folgt etwas, das nicht dorthin gehört` | davor fehlt ein Komma; oder mitten im Text steht ein Anführungszeichen: Schreib dort `\"` |
+| `hier beginnt etwas Neues, aber die Klammer { aus Zeile 22 ist noch offen` | der Eintrag davor wurde nicht geschlossen: Setz die `}` oder `]` dahinter, vor das Komma |
 | `das letzte Komma vor } ist zu viel` | der letzte Eintrag hat keines |
 | `die Datei ist zu Ende, aber die Klammer { aus Zeile 20 ist noch offen` | eine Klammer fehlt, meist nicht ganz am Ende, sondern hinter dem Teil, den du zuletzt geändert hast |
 | `Hier gilt nur das gerade Anführungszeichen "` | eine Textverarbeitung macht krumme; nimm einen einfachen Texteditor |

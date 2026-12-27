@@ -304,6 +304,8 @@ A mistake reads `campaign.json, line 31, station valley: ...`. Notepad shows the
 | The check says | What helps |
 |---|---|
 | `a comma is missing at the end of this line` | put it behind the last sign of this line |
+| `from sign 24 on something follows that does not belong there` | a comma is missing before that sign; or a text has a quotation mark in it: write `\"` there |
+| `something new begins here, but the { of line 22 is still open` | the entry before it was not closed: put the `}` or `]` behind it, before the comma |
 | `the last comma before } is one too many` | the last entry has none |
 | `the file ends, but the { of line 20 is still open` | a bracket is missing, most often not at the very end but behind the part you changed last |
 | `only the straight quotation mark " counts here` | a word processor makes curly ones; take a plain text editor |

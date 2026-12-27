@@ -127,6 +127,16 @@ TEST_CASE("campaign check: playable or every mistake, in both languages, and not
     const Run nothing = run({"campaign", "check", name});
     CHECK(nothing.code == 1);
     CHECK(has(nothing.err, "campaign.json.txt?"));
+    const Run nichts = run({"campaign", "check", name, "--language", "de"});
+    CHECK(nichts.code == 1);
+    CHECK(has(nichts.err, "In diesem Ordner gibt es kein campaign.json."));
+    CHECK_FALSE(has(nichts.err, "there is"));
+    std::ofstream(folder / "campaign.json", std::ios::binary) << std::string(std::size_t{1024} * 1024 + 1, ' ');
+    const Run large = run({"campaign", "check", name, "--language", "de"});
+    CHECK(large.code == 1);
+    INFO(large.err);
+    CHECK_FALSE(has(large.err, "bytes"));
+    fs::remove(folder / "campaign.json");
     write(test::small_files());
     const auto before = campaign::read_folder(folder);
     const Run good = run({"campaign", "check", name});
