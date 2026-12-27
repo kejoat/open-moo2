@@ -345,19 +345,52 @@ The original has no such screen; it is drawn like the custom race screen, which 
 [`native-look.md`](native-look.md)). Left: the presets (None, in Classic also All, Recommended, Custom, which lights up when single options
 are switched) and the pages "Bug fixes" and (Remake only) "Rule changes" with the number of options on / available. Right: the options of
 the page, grouped by the area in their id (`rules_group`), with a box each; a remark behind the name tells what is only planned and, in
-Classic, which corrections change how the game plays. Buttons Back and Accept.
-Keys: Up/Down select, Left/Right go to the other column (Remake, where the list has two), Space toggles, Tab switches the page, Page Up/Down, Home and End scroll, Enter accepts, Escape goes back. Mouse:
+Classic, which corrections change how the game plays. Buttons Back and Accept, in the Remake also Original and Galaxy.
+Keys: Up/Down select, Left/Right go to the other column (Remake, where the list has two; Left goes on to the presets), Space toggles, Tab switches the page, Page Up/Down, Home and End scroll, Enter accepts, Escape goes back. Mouse:
 the wheel scrolls by 3 rows, the scroll bar has arrows and a thumb to drag (#197); the right button opens the explanation as a help
 box, beside the options it goes back.
 
 **The Remake (S150, #1094):** the list has the whole height (22 lines at 480 rows, 26 at 540, 60 at 1080) and the whole width, from 942 columns on in two columns ([`widescreen.md`](widescreen.md) "The screens of a new game", #1448). **One line at the very bottom** says what is under the pointer: what the rule
 does in one sentence (`src/sim/src/rule_lines.cpp`), for a locked one why it is locked, after a click that did nothing why, and when nothing is pointed at how to get more. A right click or **E** opens the whole
-explanation as a help box. What is new, why nothing can be changed now, and fewer empires than wanted stand at the left below the pages (`side_notes`). The window is the same before a game, on the page of the
-settings and in a running game: the same places and the same three buttons; what does nothing there is dark (Galaxy in a running game, Accept when it can only be read). Page Up and Page Down take the marked rule
+explanation as a help box. What is new, why nothing can be changed now, fewer empires than wanted and the mods of a new game stand at the left below the pages (`side_notes`). The window is the same before a game, on the page of the
+settings and in a running game: the same places and the same four buttons; what does nothing there is dark (Galaxy in a running game, all but Back when it can only be read), and the line at the bottom says why. Page Up and Page Down take the marked rule
 along. **Classic** keeps the shorter list with six lines of explanation below it (`whole_height`), pixel for pixel.
 
-For playing without a mouse (#1387) the window keeps its own keys for now. Its places are `rules_preset_rect`,
-`rules_page_rect`, `rules_line_rect` of the lines in sight and `button_places()`; E is what "explain the marked place" does here.
+For playing without a mouse (#1387, #1687) the window has keys of its own. Left goes from the list to the column of the presets and begins at the lit one; there Up and
+Down go through the presets, the three places and the two pages, Space is the click, Delete empties a place, Right goes back to the marked rule. G is Galaxy, O is Original, E explains
+what is marked. Its places are `rules_preset_rect`, `rules_place_rect`, `rules_page_rect`, `rules_line_rect` of the lines in sight and `button_places()`.
+
+### Two views of one choice (#1690, #1691, Remake only)
+
+The Rules window and the Galaxy window ([`map-generator-options.md`](map-generator-options.md)) show the same choice. One takes the place of the other (`Transition::replace`),
+so there is never one below the other: `RulesWindowParts` is the working copy (rules, number of empires, page, marked rule, the player's own sets) and goes from window to window.
+
+| Button | Rules window | Galaxy window |
+|---|---|---|
+| left | Back before a new game, Cancel in the settings: closes, nothing is kept | the same word and the same effect |
+| Original (O) | the preset "None": all rules, the galaxy's included | the settings of the galaxy only (also Home) |
+| Galaxy (G) / Rules (R) | to the other window, every change stays | the same |
+| Accept (Enter) | keeps both and closes, or goes on to the choice of the race | the same |
+
+- The buttons stand in the middle 640 columns in both windows, so nothing jumps when they change places. Escape and a right click beside everything are the left button.
+- Escape in the race choice leads to the page of the options, as before, from whichever window ACCEPT came.
+- **Settings page "Gameplay":** the row "Galaxy changes..." opens the Galaxy window first (`open_rules_of_settings(..., galaxy)`); its value says how many settings are not as in the
+  original. In a running game the row is locked: a galaxy is there already.
+- **Where Galaxy is dark:** in a running game, over an imported save, and in a campaign that has set its rules or its stars.
+
+### "Custom" is kept, and three places of the player's own (#1686, #1687, Remake only)
+
+- **"Custom"** is the last own choice. It is the state of the window after the last switch, in the list or in the Galaxy window, that is no preset. Picking a preset or a place does not
+  touch it, a click brings it back exactly. It is dark only as long as there never was one; a click then says how to get one.
+- **"Preset 1" to "Preset 3"** below it: a click on an empty one stores what is set now, a click on a filled one sets it, a right click empties it (Ctrl + left click where one button has
+  to do, #1601). The line at the bottom says which of these a click does and what it has done. A place is lit as long as exactly its rules are set; "Custom" is not lit then, unless it is the same.
+- **Kept with Accept,** like everything in the window; Cancel leaves the places as they were. From the settings they wait for the page's own Accept, too.
+- **In the settings file** `custom_rules` and `own_rules_1` to `own_rules_3`, in the words of the remembered choice below. So a stored preset takes in later repairs, a rule that is gone is
+  left out, and one that came later is off and marked "new" when the set is picked. The words are written again only when the player changes the set: an older program does not lose what
+  only a newer one knows.
+- **Running game:** a set changes the open rules, and the note says how many locked ones stay. "Custom" is there what the game had when the window opened; it does not touch the one of the
+  next new game. The same for an imported save. **Campaign:** only what its author left open. A window that can only be read stores, sets and empties nothing.
+- **Classic** has none of it: "Custom" is only a state there, the window is as it was (`rules_windows_test.cpp`).
 
 **Language and umlauts (#194)**: the window's own texts (and the registry's `name_de` / `help_de`) are UTF-8 in the
 source. The language is the comfort setting `language = auto|en|de` (settings file; default `auto` = that of the game data,
@@ -430,7 +463,7 @@ not say who ticked it, so `sim/remembered_rules.cpp` looks at the rest: every pr
 half of them began with nothing and was ticked by hand; there the new switch is on. A save or an own choice of such a list that has it off says so
 (`option -fix.colony.foreign_outpost_safe`). Classic files hold only `fix.*` lines (an older program would drop the whole file), so there the part is simply off.
 
-**From the settings (#540, Remake):** the page Gameplay opens the same window. Outside a game it changes `last_rules_remake`, so what the next new
+**From the settings (#540, #1691, Remake):** the page Gameplay opens the same window, or the Galaxy window first. Outside a game it changes `last_rules_remake`, so what the next new
 game is offered first; in a running game it shows that game's rules (`RulesUse`, `open_rules_of_settings`).
 
 ## Rules of a running game (#1094, S130)
