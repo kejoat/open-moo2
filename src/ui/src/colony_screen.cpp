@@ -805,8 +805,13 @@ void ColonyScreen::find_buildings() {
         std::vector<render::Point> points{};
     };
     std::vector<Seen> seen;
+    render::Rect portrait = moved(kOfficerField, places_.right_x());  // a click there is the officer's first
+    portrait.y += places_.bottom_y();
     for (std::int32_t y = kColonyPanel.h + kStep; y < places_.rows + kScreenSize.h; y += kStep) {
         for (std::int32_t x = kStep / 2; x < places_.width; x += kStep) {
+            if (view_.officer_assigned && portrait.contains(render::Point{x, y})) {
+                continue;
+            }
             const ColonyHover on = colony_hover_at(*art_, {x, y});
             if (on.kind == ColonyHover::Kind::building) {
                 const std::uint8_t id = art_->layout.cell[on.a][on.b];

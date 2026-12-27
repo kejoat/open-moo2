@@ -188,7 +188,7 @@ std::optional<std::size_t> MultiplayerSetupScreen::button_at(render::Point p) co
 MarkFields MultiplayerSetupScreen::mark_fields() const {
     MarkFields out;
     const auto add = [&out](const render::Sprite& picture, render::Point at) {
-        out.places.push_back({at.x, at.y, picture.size.w, picture.size.h});
+        out.add_button({at.x, at.y, picture.size.w, picture.size.h});  // by its place: buttons come and go
     };
     for (std::size_t m = 0; m < kMultiplayerModes; ++m) {
         add(*art_->modes[m][0], kModeAt[m]);
@@ -611,7 +611,7 @@ MarkFields NextPlayerScreen::mark_fields() const {
     MarkFields out;
     for (std::size_t r = 0; r < rows_.size(); ++r) {
         if (!rows_[r].done) {
-            out.places.push_back(line_of(r));
+            out.add(line_of(r), static_cast<std::int64_t>(r));
             constexpr std::int32_t kFieldLeft = 184, kFieldWidth = 337;  // of the dark field between the rails
             out.lit_rows.push_back({kFieldLeft, out.places.back().y, kFieldWidth, out.places.back().h});
         }

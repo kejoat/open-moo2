@@ -1985,6 +1985,7 @@ MarkFields AudienceScreen::mark_fields() const {
     switch (state_.level) {
         case AudienceLevel::confirm_war:
         case AudienceLevel::confirm_surrender:
+        case AudienceLevel::break_treaty:  // no question follows
         case AudienceLevel::counter:
         case AudienceLevel::exchange_ask:
         case AudienceLevel::system_ask:
@@ -1993,7 +1994,6 @@ MarkFields AudienceScreen::mark_fields() const {
             break;
         case AudienceLevel::main:
         case AudienceLevel::treaty:
-        case AudienceLevel::break_treaty:
         case AudienceLevel::better:
         case AudienceLevel::demand:
         case AudienceLevel::gift:

@@ -1110,3 +1110,32 @@ TEST_CASE("box that sends colonists with keys: the list scrolls with the mark (#
     CHECK_FALSE(walk->stack.marked_place());
     CHECK_FALSE(chosen);
 }
+
+TEST_CASE("colony with keys: a building under the portrait of the officer is marked beside it (#1788)",
+          "[ui][colony][mark]") {
+    Clicked t("openmoo2-colony-key-officer");
+    ui::ColonyLayout layout = t.art->layout;
+    for (auto& column : layout.cell) {
+        column.fill(0);
+    }
+    layout.cell[4][0] = 5;
+    layout.roads.clear();
+    t.view.officer_assigned = true;
+    auto loaded = ui::load_colony_screen_art(t.assets, t.view, &t.numbers, &layout);
+    REQUIRE(loaded);
+    t.fresh = ui::ColonyScreen::Update{.view = t.view, .art = *loaded};
+    ui::Surface s;
+    t.screen->draw(s);
+    std::set<std::string> did;
+    for (const render::Rect& r : t.screen->mark_fields().places) {
+        (void)t.click({r.x + r.w / 2, r.y + r.h / 2});
+        did.insert(t.logged());
+        if (t.screen->carrying()) {
+            (void)t.click(kScientistRow);
+            (void)t.logged();
+            t.fresh = ui::ColonyScreen::Update{.view = t.view, .art = *loaded};
+        }
+    }
+    CHECK(did.contains("sell5 "));
+    CHECK(did.contains("leave leaders "));
+}

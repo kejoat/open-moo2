@@ -1115,3 +1115,90 @@ TEST_CASE("mark: Tab that leads out of a text field into a list lights its line 
     play.stack.draw(surface);
     CHECK(changed(plain, surface.pixels()).area == *play.window->fields_.chosen);
 }
+
+namespace {
+
+// Two columns of a list with a button below each; the test takes away what it likes.
+class Changing final : public ui::Screen {
+public:
+    explicit Changing(std::vector<std::int64_t>& pressed) : pressed_(&pressed) {
+        for (std::int32_t row = 0; row < 3; ++row) {
+            fields.add({100, 100 + 40 * row, 80, 20}, 10 * row);
+            fields.add({200, 100 + 40 * row, 80, 20}, 10 * row + 1);
+        }
+        fields.list = render::Rect{100, 100, 200, 100};
+        fields.lines = 3;
+        fields.add_button({100, 300, 80, 20});
+        fields.add_button({200, 300, 80, 20});
+        fields.add_button({300, 300, 80, 20});
+        fields.first = 6;
+    }
+    [[nodiscard]] std::string_view name() const noexcept override { return "changing"; }
+    [[nodiscard]] ui::MarkFields mark_fields() const override { return fields; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        for (std::size_t i = 0; e.type == ui::InputEvent::Type::mouse_down && i < fields.places.size(); ++i) {
+            if (fields.places[i].contains(e.pos)) {
+                pressed_->push_back(fields.names[i]);
+            }
+        }
+        return ui::Transition::stay();
+    }
+    void draw(ui::Surface& /*surface*/) override {}
+    void take_away(std::size_t place) {
+        fields.places.erase(fields.places.begin() + static_cast<std::ptrdiff_t>(place));
+        fields.names.erase(fields.names.begin() + static_cast<std::ptrdiff_t>(place));
+    }
+    ui::MarkFields fields{};
+
+private:
+    std::vector<std::int64_t>* pressed_;
+};
+
+}  // namespace
+
+TEST_CASE("field mark: what is marked goes away: never on another button by itself, in a list the same column (#1788)",
+          "[ui][mark]") {
+    std::vector<std::int64_t> pressed;
+    auto made = std::make_unique<Changing>(pressed);
+    Changing& window = *made;
+    ui::ScreenStack stack;
+    stack.push(std::move(made));
+    const auto wait = [&stack](int ticks) {
+        for (int n = 0; n < ticks; ++n) {
+            stack.tick();
+        }
+    };
+    wait(1);
+    stack.handle(key(Key::tab));
+    REQUIRE(window.marked() == std::size_t{6});
+    SECTION("a button") {
+        const std::int64_t first = window.fields.names[6];
+        stack.handle(key(Key::tab));
+        window.take_away(7);  // the third button has its number now
+        wait(1);
+        CHECK(window.marked_name() == first);
+        stack.handle(key(Key::enter));
+        CHECK(pressed.empty());  // it stands there for a moment only
+        wait(ui::kMarkRestTicks);
+        stack.handle(key(Key::enter));
+        CHECK(pressed == std::vector<std::int64_t>{first});
+    }
+    SECTION("a button, and Enter before the next step of the clock") {
+        stack.handle(key(Key::tab));
+        wait(2 * ui::kMarkRestTicks);
+        window.take_away(7);
+        stack.handle(key(Key::enter));
+        CHECK(pressed.empty());
+    }
+    SECTION("an entry of a list") {
+        for (int n = 0; n < 6; ++n) {
+            stack.handle(key(Key::tab));  // over the two other buttons to the second line, its second column
+        }
+        REQUIRE(window.marked_name() == std::int64_t{11});
+        window.take_away(2);  // the whole line
+        window.take_away(2);
+        wait(1);
+        const auto name = window.marked_name();
+        CHECK((name == std::int64_t{1} || name == std::int64_t{21}));
+    }
+}
