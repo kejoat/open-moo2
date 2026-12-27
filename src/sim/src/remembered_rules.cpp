@@ -134,28 +134,6 @@ std::optional<RulePreset> named_preset(RuleMode mode, const std::vector<std::str
     return old_preset(mode, remembered);
 }
 
-// Whether the program cannot have written this list as a complete choice: it names every recommended repair, on or
-// with a minus, and this one says nothing about more than half of the old quiet ones that there are (#1491). A list
-// from before #1027 had no minus: one of quiet repairs only is what "None" and a few ticks left, and stays.
-bool written_in_part(std::span<const RuleOptionDef> registry, const std::vector<std::string>& list) {
-    std::size_t quiet = 0;
-    std::size_t named = 0;
-    std::vector<std::string_view> old_quiet;
-    for (const OldStep& step : kOldSteps) {
-        each_id(step.classic, [&](std::string_view id) {
-            old_quiet.push_back(id);
-            if (find_rule_option(registry, id) != nullptr) {
-                ++quiet;
-                named += has(list, id) || has(list, kLeftOut + std::string{id}) ? 1U : 0U;
-            }
-        });
-    }
-    const bool other = std::ranges::any_of(list, [&](const std::string& entry) {
-        return std::ranges::find(old_quiet, std::string_view{entry}) == old_quiet.end();  // also one with a minus
-    });
-    return other && 2 * named < quiet;
-}
-
 // Takes the words of presets out of a list and says which stood there last.
 std::optional<RulePreset> take_preset_words(RuleMode mode, std::vector<std::string>& list) {
     std::optional<RulePreset> out;
@@ -203,6 +181,30 @@ std::vector<std::string> known_to_old_list(const std::vector<std::string>& ids) 
         }
     }
     return known;
+}
+
+// Whether the program cannot have written this list as a complete choice: it names every recommended repair, on or
+// with a minus, and this one says nothing about more than half of the old quiet ones (#1491). A list from before #1027
+// had no minus and knew only the repairs up to its newest one, so it is measured against those; one of quiet repairs
+// only is what "None" and a few ticks left, and stays.
+bool written_in_part(std::span<const RuleOptionDef> registry, const std::vector<std::string>& list) {
+    const std::vector<std::string> known = known_to_old_list(list);  // empty: the list has no date
+    std::size_t quiet = 0;
+    std::size_t named = 0;
+    std::vector<std::string_view> old_quiet;
+    for (const OldStep& step : kOldSteps) {
+        each_id(step.classic, [&](std::string_view id) {
+            old_quiet.push_back(id);
+            if (find_rule_option(registry, id) != nullptr && (known.empty() || has(known, id))) {
+                ++quiet;
+                named += has(list, id) || has(list, kLeftOut + std::string{id}) ? 1U : 0U;
+            }
+        });
+    }
+    const bool other = std::ranges::any_of(list, [&](const std::string& entry) {
+        return std::ranges::find(old_quiet, std::string_view{entry}) == old_quiet.end();  // also one with a minus
+    });
+    return other && 2 * named < quiet;
 }
 
 bool in_table(std::string_view id) {

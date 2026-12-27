@@ -393,3 +393,30 @@ TEST_CASE("remembered rules: a short list written by hand changes \"Recommended\
     // "None" and one tick of a version before #1027: a repair alone stays alone.
     CHECK_FALSE(read_remembered(registry, RuleMode::classic, {"fix.design.miniaturization_loop"}).in_part);
 }
+
+TEST_CASE("remembered rules: an own choice of mid-December is not taken for one written by hand (#1491)",
+          "[sim][rules]") {
+    // The Remake's "Recommended" of about 19 December, one repair switched off: no minus, the version wrote none.
+    const Ids own{"fix.design.miniaturization_loop",
+                  "fix.research.ai_pick_nothing_finishable",
+                  "fix.popup.colony_ship_count",
+                  "fix.research.chain_self_loop",
+                  "fix.specials.claimed_system_keeps_planets",
+                  "fix.combat.screen_independent_rules",
+                  "fix.colony.repeat_cancel_after_purchase",
+                  "fix.fleets.chain_bounds",
+                  "fix.fleets.consumed_ship_revive",
+                  "fix.ui.modem_info_button_disabled",
+                  "fix.ui.no_false_vesa_message",
+                  "fix.ui.no_last_race_button_multiplayer",
+                  "fix.ui.race_selection_custom_button",
+                  "fix.ui.redraw_bounds_checks",
+                  "fix.galaxy.home_planet_minimum",
+                  "fix.turn.economy_step_first",
+                  "fix.combat.immobile_ship_end"};
+    const RememberedRules read = read_remembered(rule_option_registry(), RuleMode::remake, own);
+    CHECK_FALSE(read.in_part);
+    CHECK_FALSE(holds(read.enabled, "fix.combat.explosion_draws"));
+    CHECK(holds(read.enabled, "fix.combat.screen_independent_rules"));
+    CHECK(holds(read.newer, "fix.combat.sphere_reach"));  // what came after is told as new, as before
+}
