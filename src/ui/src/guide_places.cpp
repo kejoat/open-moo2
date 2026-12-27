@@ -5,9 +5,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <limits>
 
+#include "map_star_names.hpp"
 #include "openmoo2/sim/campaign_marks.hpp"
 #include "openmoo2/sim/combat.hpp"
 #include "openmoo2/ui/arrival_report_screen.hpp"
@@ -190,13 +192,25 @@ void GalaxyMapScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
     };
     if (ask.part == GuidePart::star && ask.star >= 0 && static_cast<std::size_t>(ask.star) < view_.stars.size()) {
         const sim::StarSight& star = view_.stars[static_cast<std::size_t>(ask.star)];
+        const auto number = static_cast<std::size_t>(ask.star);
         const render::Point at = viewport_.to_screen(star.x, star.y);
         if (in_sight(at)) {
-            // As wide as in the star box, or as the star needs; the brackets end above the name.
-            const std::int32_t star_half = shown_star_side(viewport_, view_, static_cast<std::size_t>(ask.star)) / 2;
-            const std::int32_t half = std::max(17, star_half + 6);
-            const std::int32_t below = std::max(star_half - star.size, 6);
-            give(out, TutorialMarkKind::star, {at.x - half, at.y - half + 2, 2 * half + 1, half - 2 + below});
+            // The star stands exactly in the middle (#1805): the brackets reach as far to every side as there is room
+            // above the name.
+            constexpr std::int32_t kLeast = 8, kNameTop = 1;
+            const FinePoint exact = growing_place(viewport_, star.x, star.y);
+            const render::Point drawn = viewport_.fine ? render::Point{static_cast<std::int32_t>(std::floor(exact.x)),
+                                                                       static_cast<std::int32_t>(std::floor(exact.y))}
+                                                       : at;
+            const std::int32_t star_half = shown_star_side(viewport_, view_, number) / 2;
+            const std::int32_t half = std::max(kLeast, star_half - star.size - kNameTop);
+            give(out, TutorialMarkKind::star, {drawn.x - half, drawn.y - half, 2 * half + 1, 2 * half + 1});
+            // The box leaves some room round the star, and its name.
+            constexpr std::int32_t kRoom = 17;
+            out.keep.push_back({at.x - kRoom, at.y - kRoom, 2 * kRoom + 1, 2 * kRoom + 1});
+            if (art_ && has_map_name(view_, number)) {
+                out.keep.push_back(map_name_box({canvas_width(), canvas_height()}, *art_, view_, viewport_, number));
+            }
             out.field = {at.x - 8, at.y - 8, 17, 17};
             out.click = at;
         }
