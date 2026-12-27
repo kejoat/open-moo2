@@ -2127,6 +2127,7 @@ void GalaxyMapScreen::apply_held_counters() noexcept {
 void GalaxyMapScreen::set_overlays(const OverlaySettings* settings, sim::MapOverlayView data) {
     overlay_settings_ = settings;
     overlays_.data = std::move(data);
+    has_star_colonies_ = false;
 }
 
 void GalaxyMapScreen::renew_overlays(sim::MapOverlayView data) {
