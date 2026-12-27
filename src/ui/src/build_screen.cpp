@@ -1611,6 +1611,22 @@ std::vector<HeldButton> BuildScreen::held_buttons() const {
     return out;
 }
 
+// The sounds of the original's fields (docs/re/game-audio.md "The fields of the main screens and their sounds", #1422):
+// CANCEL, OK, REFIT, DESIGN and REPEAT are buttons, the auto build, the lines of the lists and the queue fields.
+ClickSound BuildScreen::click_sound(render::Point at) const {
+    if (!art_) {
+        return ClickSound::none;
+    }
+    const std::vector<HeldButton> held = held_buttons();
+    constexpr std::size_t kAutoBuild = 2;  // its place in held_buttons()
+    for (std::size_t k = 0; k < held.size(); ++k) {
+        if (held[k].field.contains(at)) {
+            return held[k].picture != nullptr && k != kAutoBuild ? ClickSound::button : ClickSound::field;
+        }
+    }
+    return ClickSound::none;
+}
+
 // Keys ('<' '>' 'e' 'b' 'r' 'd', Escape) and clicks.
 Transition BuildScreen::handle(const InputEvent& event) {
     uncover();

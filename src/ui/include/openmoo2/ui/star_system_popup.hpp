@@ -224,6 +224,8 @@ void fit_ship_strip(std::vector<PopupIcon>& ships, std::int32_t end);
 // The original's leaders screen looks for belts round (477, 151), the middle of the star box at its place there, not
 // round the sun it draws at (467, 107).
 inline constexpr render::Point kLeadersBeltShift{10, 44};
+// Whether what is pointed at is a planet with a field of its own in the original: a belt has none.
+[[nodiscard]] bool popup_planet_has_field(const StarSystemPopupArt& art, const PopupHover& on) noexcept;
 
 // Classic (#1034): the original looks for a belt under the pointer once before it has drawn the new box, so round the
 // corner of the box it drew last ({0, 0} before the first one). The belt of the new star found there; none: nullopt.
@@ -288,6 +290,7 @@ public:
         return key.key == Key::enter ? KeyUse::click : KeyUse::own;
     }
     [[nodiscard]] std::vector<HeldButton> held_buttons() const override;
+    [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     Transition uncovered() override { return map_.reopen ? map_.reopen() : Transition::stay(); }
     // While the box is dragged the map's background stands still below it, without the mark of the star (0x84DB2).
     [[nodiscard]] std::optional<LiveBox> live_box() const override {
