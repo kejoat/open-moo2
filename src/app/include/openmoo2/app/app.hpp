@@ -316,6 +316,11 @@ struct Session {
     std::string data_notice{};
     std::string data_missing{};         // the file it names, looked for at the next try
     std::set<std::string> lost_told{};  // files the player heard of because a window of this turn could not be shown
+    // The turn has happened, its map could not be shown: the one before still stands there, and TURN brings the new
+    // one.
+    bool map_owed = false;
+    // Stars whose settlers were refused after this turn: they wait and do not ask again before the next one.
+    std::set<int> settlers_wait{};
     // What a loaded game says about its rules (saved_rules.hpp, #936), shown by the main loop as the notice above. A
     // text of its own, since a data notice holds the windows after a turn back.
     std::array<std::string, 2> rules_notice{};  // UTF-8, by Language: which one is known only when the data are open
@@ -373,6 +378,8 @@ struct Session {
         data_notice.clear();
         data_missing.clear();
         lost_told.clear();
+        map_owed = false;
+        settlers_wait.clear();
         rules_notice = {};
         surplus_gone.clear();
         windows_held = false;

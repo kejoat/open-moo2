@@ -110,6 +110,7 @@ void show_view(Session& session, const SeatView& view) {
     session.news_events.clear();
     session.open_window.reset();
     session.lost_told.clear();
+    session.settlers_wait.clear();
 }
 
 // The rows of the "next player" screen.

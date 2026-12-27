@@ -767,7 +767,7 @@ int star_of_colony(const sim::EconomyState& st, int colony) {
 // The screen of one question of the turn; `reply` gets the answer and lets the turn go on.
 Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
     Session& session, const BattleQuestion& q, std::shared_ptr<const save::SaveFile> snapshot,
-    std::shared_ptr<ConfirmedAttacks> confirmed, std::function<void(BattleAnswer)> reply) {
+    std::shared_ptr<ConfirmedAttacks> confirmed, std::function<void(BattleAnswer)> reply, std::string* lost) {
     if (!session.assets || !snapshot || q.tables == nullptr || q.turn == nullptr) {
         return Unexpected<std::string>{"battle question: no game or no pictures are loaded"};
     }
@@ -814,7 +814,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> battle_question_screen(
             return captured_screen(session, q, std::move(reply));
         case BattleQuestion::Kind::film:
             reply(kNoBattleAnswer);  // the turn goes on when the film is over
-            return battle_film_screen(session, film);
+            return battle_film_screen(session, film, lost);
     }
     return Unexpected<std::string>{"battle question: unknown kind"};
 }

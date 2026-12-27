@@ -50,11 +50,14 @@ while a turn runs.
   program works is therefore dropped after a quiet turn too, and TURN works again a sixtieth of a second later. Other keys and clicks on the map may come between two
   windows: the window follows when their screen closes.
 - **A turn that has happened always shows its windows.** What fails after it (a file that cannot be written) is one more report among them (`tell_after_turn`,
-  #1534). A map that cannot be shown keeps them waiting: the old map stays and TURN brings the new one, behind a turn with questions the program tries
-  again after each notice.
+  #1534). A map that cannot be shown keeps them waiting (`Session::map_owed`): the old map stays, takes over the new game with its next tick, and
+  TURN builds the new one, with the end of a campaign's map first. Behind a turn with questions there is no old map: the program tries again after each
+  notice. The notice has words of its own (`tell_no_map`): the turn has run, and what to press.
 - **A window that cannot be shown never ends the chain.** One that only tells counts as read, gives `stay` and not "nothing", so the next one of its kind follows,
-  and a box names the missing file once per turn (`tell_lost_window`, #1539). One that asks waits for TURN (`hold_question`) and counts as shown only when its screen
-  is there (#1538). A window opened as a start prompt never answers `pop`: that would close the map (#1535).
+  and a box names the missing file once per turn (`tell_lost_window`, #1539; a film names its archive, #1611). A window inside the turn that is left out is told
+  after it (`tell_left_out`, #1612), with several people to its own human, and to all when it was for everybody. One that asks waits for TURN (`hold_question`) and counts as shown only when its screen
+  is there (#1538). An answer the rules refuse ends nothing either: settlers without a place
+  wait until the next turn (`settlers_refused`, #1610), the Remake says why. A window opened as a start prompt never answers `pop`: that would close the map (#1535).
 - **What tells is read when it opens, what asks when it is answered.** A new window of the first kind goes through `tell` in `turn_prompt`, or a save loses it.
 - **A loaded turn begins with the switches of its save, the player's settings stay his.** Only a switch he changes in a battle is stored.
 - **From the first screen of the end on the game counts as left** (`Session::in_game`): nothing the program saves by itself touches slot 10.

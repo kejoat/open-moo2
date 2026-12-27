@@ -702,9 +702,10 @@ ui::Transition next_map(Session& session, const std::string& name, const std::st
         }
         stop_run(session, "no map", "Run stopped: the map cannot be shown.",
                  "Durchlauf angehalten: die Karte lässt sich nicht zeigen.");
-        if (session.data_notice.empty() && !hold_question(session, next.error())) {
-            session.data_notice = render::utf8_to_font_text(next.error());
+        if (session.data_notice.empty()) {
+            tell_no_map(session, next.error(), err.empty(), !replace);
         }
+        session.map_owed = !replace;
         session.windows_held = session.windows_held || err.empty();
         return ui::Transition::stay();
     }
@@ -806,6 +807,9 @@ public:
             err.clear();
         }
         failed_ = std::move(err);
+        if (failed_.empty() && !session_.game_end) {
+            tell_left_out(session_, left_out_);
+        }
         return leave();
     }
     // The map behind a dialog follows the size of the canvas, like the map of the turn.
@@ -973,10 +977,14 @@ private:
                 }
             }
         }
+        std::string lost;  // a part of the window that is left out
         auto screen =
-            snapshot ? battle_question_screen(session_, q, *snapshot, confirmed_,
-                                              [w = worker_](BattleAnswer a) { w->reply(a); })
+            snapshot ? battle_question_screen(
+                           session_, q, *snapshot, confirmed_, [w = worker_](BattleAnswer a) { w->reply(a); }, &lost)
                      : Expected<std::unique_ptr<ui::Screen>, std::string>{Unexpected<std::string>{snapshot.error()}};
+        if (!lost.empty()) {
+            left_out_.push_back({human_of(q), std::move(lost)});
+        }
         if (!screen) {
             // The windows that only tell something may be left out; a decision of the player may not (#541), nor the
             // speech, whose texts say how much the turn draws.
@@ -987,6 +995,7 @@ private:
                 return ui::Transition::stay();
             }
             OPENMOO2_LOG_WARN("app", "battle step: {}; the question gets no answer", screen.error());
+            left_out_.push_back({human_of(q), screen.error()});
             worker_->reply(kNoBattleAnswer);
             return ui::Transition::stay();
         }
@@ -1094,8 +1103,9 @@ private:
     Session& session_;
     std::string name_;
     BeforeTurn before_;
-    bool cannot_ask_ = false;  // the turn was given up
-    std::string failed_{};     // why the turn did not happen
+    bool cannot_ask_ = false;          // the turn was given up
+    std::string failed_{};             // why the turn did not happen
+    std::vector<LeftOut> left_out_{};  // windows of this turn that could not be shown, told after it
     std::shared_ptr<TurnWorker> worker_;
     int at_computer_ = -1;    // the human who answered last, -1 = nobody has sat down
     bool private_seats_;      // nothing of one human's game may be seen by another (Remake)
