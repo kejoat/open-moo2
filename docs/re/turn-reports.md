@@ -109,7 +109,9 @@ the archive letter follows the language of the data (E, F, G, I, S, P).
 pictures a second, its first picture is shown once; the story's picture stands at (320, 14) and brings its own colours; text in font 4, colour slots
 0xF8, 0xFE, 0xFD with a black outline, centred on x 331 in 550 pixels; top row = 445 - h / 2 with h = 17 x rows - 1, less 4 above 18, plus 14 above 60 (one to four rows *verified* 2026-12-19, #272, German data). The
 first picture of every page but the first one shows the studio alone (*static*). From the second page on the original does not redraw the pixel row above the text: the top
-outline is missing there and the row of the first page stays. The remake draws the outline. Music: track 0x76.
+outline is missing there and the row of the first page stays, until a page whose text begins higher draws over it, and then only as far to the right as that text reaches (row 436 of the
+captures compared 2026-12-27: equal on the pages 0 to 2 of a broadcast, drawn over on the third; behind a ranking it is left over from x 509 on). Classic does the same (`draw_news_rest`, #1653), the Remake draws the
+outline on every page. Music: track 0x76.
 
 **Fades** (*verified* 2026-12-19, #235, screen grabs with times): the map fades out in the ten steps of new-game.md "Fades", the studio then shows at once; after
 the last page the studio fades out and the map **in** (then the next report opens). No fade between the pages, none with the news switch off.
