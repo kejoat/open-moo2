@@ -59,6 +59,18 @@ foreach ($f in 'docs\THIRD_PARTY_NOTICES.md', 'docs\LICENSE', 'docs\licenses\sdl
 & $exe --headless --mute --frames 3 --window 640x480
 if ($LASTEXITCODE -ne 0) { throw "headless start failed: $LASTEXITCODE" }
 
+# The guide for authors of mods (docs/modding/getting-started.md): the tool stands beside the game and works from any folder.
+$often = Join-Path $env:RUNNER_TEMP 'often-council'
+New-Item -ItemType Directory -Force (Join-Path $often 'text'), (Join-Path $often 'rules') | Out-Null
+Set-Content (Join-Path $often 'mod.json') ('{ "format": "openmoo2-mod", "format_version": "1.0", "package": { "id": "test.often", "version": "1.0.0", ' +
+    '"title": "title", "authors": [{ "name": "Test" }], "licence": "CC0-1.0", "languages": ["en"], "default_language": "en" } }')
+Set-Content (Join-Path $often 'text\en.json') '{ "title": "Often" }'
+Set-Content (Join-Path $often 'rules\council.json') '{ "set": { "council.interval": 10 } }'
+Push-Location $env:RUNNER_TEMP
+$answer = & (Join-Path $dir 'openmoo2-tool.exe') mod check often-council 2>&1 | Out-String
+Pop-Location
+if ($LASTEXITCODE -ne 0 -or -not $answer.Contains('council.interval: 10 instead of')) { throw "the installed tool says about a mod: $answer" }
+
 # ---- update: the folder is found again, the player's files stay, a rule file of an older version goes
 $settings = Join-Path $dir 'openmoo2.ini'
 Set-Content $settings '# of the player'

@@ -12,7 +12,8 @@ busy-yards.ommod
 └── scripts/                     for later: a mod with it is refused
 ```
 
-Anything else in the archive is a mistake, not passed over. In a folder other files are left alone.
+Anything else in the archive is a mistake, not passed over. In a folder other files are left alone, and `mod check`, `mod pack`
+and DETAILS in the window name them.
 
 ## mod.json
 
@@ -46,6 +47,7 @@ Anything else in the archive is a mistake, not passed over. In a folder other fi
 |---|---|
 | the file; everything in it together | 64 MiB; 256 MiB |
 | files in it; a file of words or numbers; a sound or picture | 500; 1 MiB; 32 MiB |
+| mods in the folder `mods` | 200 |
 | growth when unpacked | at most 100 times (files above 64 KiB) |
 | names | small letters, digits, `_`, `-`, one ending; only the folders above |
 | texts | no signs that cannot be seen or turn the direction of the text |
@@ -53,7 +55,9 @@ Anything else in the archive is a mistake, not passed over. In a folder other fi
 ## Check number
 
 The window (DETAILS) and `openmoo2-tool mod check` show the SHA-256 of the file. Two people with the same number have the same mod. A folder has none.
-A file that has changed since it was switched on does not count until the player switches it on again.
+A file that has changed since it was switched on does not count until the player switches it on again; it keeps its place in the list. A folder may
+change at any time and stays switched on. With a mistake in it a switched-on mod does not count, and every new game says which mistake until it is repaired or the mod is
+switched off. Two folders with one `id` cannot be told apart, and the window says so.
 
 ## Messages
 
@@ -62,10 +66,13 @@ Each names the file and the line. The most common:
 | Message | What to do |
 |---|---|
 | `mod.json: the file is missing; it must lie at the top and not in a folder` | pack the content of the folder, not the folder |
+| `mod.json: the file is missing; here lies "mod.json.txt"` | Windows hides the real ending: let it be shown and take `.txt` away |
 | `this file does not belong into the package` | wrong folder or ending, a capital letter or a space in the name |
+| `note: ... is left out` | the same in a folder, where it is no mistake |
+| `the file is saved as UTF-16`, `invalid UTF-8 byte` | save the file as UTF-8, with or without BOM |
 | `this is not valid JSON (line 3, column 5: ...)` | often a comma too many or missing at the end of the line before |
 | `there is no rule "..."` | `openmoo2-tool mod rules` lists all names |
 | `"..." is no place of this table` | the message names the first and the last place |
 | `"..." must be a whole number from 0 to 30000` | no fraction, no quotation marks |
 | `"..." and "..." mean the same number` | a note, not a mistake: [`rules.md`](rules.md) "Pairs" |
-| `these numbers do not go together` | each is allowed, but not all of them at once, for example weights whose sum is 0 |
+| `these numbers do not go together: '...'` | each is allowed, but not all of them at once, for example weights whose sum is 0. The names between the signs `'` are written as in your file, `N` = every row. A mod that needs others gets only a note, because the tool does not see them |
