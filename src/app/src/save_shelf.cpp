@@ -15,7 +15,12 @@
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/core/utf8.hpp"
+#include "openmoo2/save/economy_state.hpp"
+#include "openmoo2/save/player_marks.hpp"
+#include "openmoo2/save/races_screen.hpp"
 #include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/save/seats.hpp"
+#include "openmoo2/sim/empire_fields.hpp"
 
 namespace openmoo2::app {
 namespace fs = std::filesystem;
@@ -81,6 +86,47 @@ SaveHeads::Stamp SaveHeads::stamp_of(const fs::path& file) {
     return out;
 }
 
+// What the page with the playthroughs shows of a game.
+static GameHead head_of(const save::LoadedSave& loaded) {
+    const save::SaveFile& s = loaded.save;
+    GameHead out;
+    out.game = game_identity(s, loaded.sidecar ? &*loaded.sidecar : nullptr);
+    if (s.header.raw.size() > save::kDifficultyOffset) {
+        out.difficulty = s.header.raw[save::kDifficultyOffset];
+    }
+    const std::size_t empires = std::min<std::size_t>(s.player_count, s.players.size());
+    std::optional<std::size_t> human;
+    for (std::size_t e = 0; e < empires; ++e) {
+        if (s.players[e].raw[save::kSeatControlOffset] == save::kHumanControl) {
+            ++out.people;
+            human = human.value_or(e);
+        }
+    }
+    const std::size_t count = std::min<std::size_t>(s.star_count, s.stars.size());
+    out.stars.reserve(count);
+    for (std::size_t i = 0; i < count; ++i) {
+        out.stars.push_back({.x = s.stars[i].x, .y = s.stars[i].y, .colour = s.stars[i].color});
+    }
+    if (out.people > 1 || save::game_mode(s) != save::GameMode::single) {
+        return out;
+    }
+    const std::size_t me = human.value_or(0);
+    for (const save::Colony& c : s.colonies) {
+        if (!c.used() || c.owner != me || c.planet >= s.planets.size() || c.planet >= s.planet_count) {
+            continue;
+        }
+        out.colonies += c.raw[save::kColonyOutpostOffset] == 0 ? 1 : 0;
+        if (const std::size_t star = s.planets[c.planet].star; star < count) {
+            out.stars[star].own = true;
+        }
+    }
+    out.systems = static_cast<int>(std::ranges::count(out.stars, true, &GameHead::Star::own));
+    for (std::size_t e = 0; e < empires && me < empires; ++e) {
+        out.met += e != me && sim::empire_u8(s.players[me].raw, save::kPlayerContactOffset, e) != 0 ? 1 : 0;
+    }
+    return out;
+}
+
 ReadSave SaveHeads::read(const fs::path& file) {
     // A file written again within the same tick of the clock keeps its time: only what is older is remembered.
     constexpr auto kYoung = std::chrono::seconds(3);
@@ -96,11 +142,16 @@ ReadSave SaveHeads::read(const fs::path& file) {
     ReadSave out;
     std::optional<save::LoadedSave> loaded;
     out.slot = read_save_slot(file, 0, &loaded);
+    out.written = stamp.time;
+    if (loaded) {
+        out.head = head_of(*loaded);
+    }
     if (loaded && out.slot.campaign) {
         for (const Language language : {Language::english, Language::german}) {
+            const auto which = static_cast<std::size_t>(language);
             Session words;  // only its language counts
             words.language = language;
-            out.map_words.at(static_cast<std::size_t>(language)) = saved_map_words(words, *loaded);
+            out.map_words.at(which) = saved_map_words(words, *loaded, &out.head.campaign.at(which));
         }
     }
     const auto now = fs::file_time_type::clock::now();
@@ -137,6 +188,8 @@ struct Wanted {
     fs::path file{};
     SaveListKind kind = SaveListKind::others;
     int number = 0;
+    std::size_t place = 0;  // in the list
+    fs::file_time_type written{};
 };
 
 // The saves of a folder, the newest first, and whether it could be read.
@@ -179,7 +232,7 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
             room.change([more](Shelf& s) { s.left_out = more; });
         }
         for (auto& [time, file] : listed.files) {
-            out.push_back({std::move(file), SaveListKind::others, 0});
+            out.push_back({std::move(file), SaveListKind::others, 0, 0, {}});
         }
         return out;
     }
@@ -190,7 +243,7 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
             }
             for (SlotFiles& slot : slot_files(dir, true)) {
                 if (!slot.first.empty()) {
-                    out.push_back({std::move(slot.first), SaveListKind::original, slot.number});
+                    out.push_back({std::move(slot.first), SaveListKind::original, slot.number, 0, {}});
                 }
             }
         }
@@ -204,7 +257,7 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
     if (place == SavePlace::backups) {
         for (const fs::path& dir : dirs) {
             for (fs::path& file : kept_files(dir)) {
-                out.push_back({std::move(file), SaveListKind::kept, 0});
+                out.push_back({std::move(file), SaveListKind::kept, 0, 0, {}});
             }
         }
         return out;
@@ -213,10 +266,10 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
         std::vector<Wanted> older;
         for (SlotFiles& slot : slot_files(folders.own, false)) {
             if (!slot.first.empty()) {
-                out.push_back({std::move(slot.first), SaveListKind::own, slot.number});
+                out.push_back({std::move(slot.first), SaveListKind::own, slot.number, 0, {}});
             }
             if (!slot.second.empty()) {
-                older.push_back({std::move(slot.second), SaveListKind::own_second, slot.number});
+                older.push_back({std::move(slot.second), SaveListKind::own_second, slot.number, 0, {}});
             }
         }
         std::ranges::move(older, std::back_inserter(out));
@@ -235,7 +288,7 @@ std::vector<Wanted> files_of_place(SavePlace place, const SaveFolders& folders, 
     }
     std::ranges::sort(rest, std::ranges::greater{});
     for (auto& [time, file] : rest) {
-        out.push_back({std::move(file), SaveListKind::others, 0});
+        out.push_back({std::move(file), SaveListKind::others, 0, 0, {}});
     }
     return out;
 }
@@ -252,7 +305,14 @@ Errand<Shelf> read_shelf(SavePlace place, SaveFolders folders, std::shared_ptr<S
     OPENMOO2_LOG_DEBUG("app", "saves of place {} are read", static_cast<int>(place));
     return Errand<Shelf>([place, folders = std::move(folders), heads = std::move(heads)](Errand<Shelf>::Room& room) {
         const content::NoDriveBoxes quiet;
-        const std::vector<Wanted> files = files_of_place(place, folders, room);
+        std::vector<Wanted> files = files_of_place(place, folders, room);
+        // The newest first, so that the playthroughs come in the order they were played.
+        for (std::size_t i = 0; i < files.size(); ++i) {
+            std::error_code ec;
+            files[i].place = i;
+            files[i].written = fs::last_write_time(files[i].file, ec);
+        }
+        std::ranges::stable_sort(files, std::ranges::greater{}, &Wanted::written);
         room.change([&](Shelf& s) { s.files = files.size(); });
         for (const Wanted& w : files) {
             if (room.dropped()) {
@@ -261,6 +321,7 @@ Errand<Shelf> read_shelf(SavePlace place, SaveFolders folders, std::shared_ptr<S
             ReadSave save = heads->read(w.file);
             save.kind = w.kind;
             save.slot.number = w.number;
+            save.place = w.place;
             // A copy of something that was no save already is none of the player's games; a kept one says so.
             const bool shown = place != SavePlace::backups || is_kept_game(w.file) ||
                                save.slot.state == SlotState::ready || save.slot.state == SlotState::network;

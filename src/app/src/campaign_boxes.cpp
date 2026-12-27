@@ -334,7 +334,7 @@ ui::Transition show_campaign_boxes(Session& session, const std::vector<CampaignB
     return ui::Transition::push(box_at(*art, *fonts, pages, 0, then));
 }
 
-std::string saved_map_words(const Session& session, const save::LoadedSave& save) {
+std::string saved_map_words(const Session& session, const save::LoadedSave& save, std::string* campaign_title) {
     if (!save.sidecar || save.sidecar->campaign_run.empty()) {
         return {};
     }
@@ -352,9 +352,12 @@ std::string saved_map_words(const Session& session, const save::LoadedSave& save
         return out;
     }
     const auto played = campaign::settled(*package, *run);
+    const Words words{session, *played, *run, run->variables, &save.save};
+    if (campaign_title != nullptr) {
+        *campaign_title = words.say(played->campaign.title);
+    }
     if (const campaign::Station* station = played->campaign.station(run->station); station != nullptr) {
-        if (const std::string title = Words{session, *played, *run, run->variables, &save.save}.say(station->title);
-            !title.empty()) {
+        if (const std::string title = words.say(station->title); !title.empty()) {
             out += ", " + title;
         }
     }

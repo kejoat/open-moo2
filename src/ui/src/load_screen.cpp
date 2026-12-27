@@ -105,6 +105,8 @@ Expected<std::shared_ptr<const LoadArt>, std::string> load_load_art(Assets& asse
 
 LoadRows load_rows(LoadPage page) noexcept {
     switch (page) {
+        case LoadPage::games:
+            return {.pitch = 103, .visible = 3};
         case LoadPage::saves:
             return {.pitch = 31, .visible = 10};
         case LoadPage::places:
@@ -133,7 +135,7 @@ LoadScreen::LoadScreen(std::shared_ptr<const LoadArt> art, std::unique_ptr<LoadH
       language_(language),
       scroller_(scroll_rect(), load_rows(LoadPage::saves).visible),
       buttons_({load_button_rect(0), load_button_rect(1), load_button_rect(2)}) {
-    open(LoadPage::saves);
+    open(host_->first_page());
 }
 
 // ---- pages --------------------------------------------------------------------------------------------------------
@@ -145,17 +147,25 @@ void LoadScreen::open(LoadPage page) {
     scroller_.let_go();
     buttons_.let_go();
     clicked_here_ = false;
+    clicked_.reset();
     scroller_.set_place(scroll_rect(), load_rows(page).visible);
     scroller_.scroll_to(0);
     refresh();
     if (const auto bright = bright_line(); bright && page == LoadPage::saves) {
         scroller_.show(*bright);
     }
+    if (page == LoadPage::games && !games_.games.empty()) {
+        chosen_ = std::min(chosen_, games_.games.size() - 1);  // coming back: the one he was in
+        scroller_.show(chosen_);
+    }
 }
 
 // What the host knows now; the lines in sight stay.
 void LoadScreen::refresh() {
     switch (page_) {
+        case LoadPage::games:
+            games_ = host_->games();
+            break;
         case LoadPage::saves:
             saves_ = host_->saves();
             break;
@@ -168,12 +178,16 @@ void LoadScreen::refresh() {
     }
     scroller_.set_total(line_count());
     const bool folders = page_ == LoadPage::folders;
-    buttons_.enable(0, folders ? folder_.can_take : page_ == LoadPage::saves && bright_line().has_value());
-    buttons_.enable(1, folders ? folder_.has_parent : page_ == LoadPage::saves);
+    buttons_.enable(0, folders                    ? folder_.can_take
+                       : page_ == LoadPage::games ? !games_.games.empty()
+                                                  : page_ == LoadPage::saves && bright_line().has_value());
+    buttons_.enable(1, folders ? folder_.has_parent : page_ != LoadPage::places);
 }
 
 std::size_t LoadScreen::line_count() const noexcept {
     switch (page_) {
+        case LoadPage::games:
+            return games_.games.size();
         case LoadPage::saves:
             return saves_.lines.size();
         case LoadPage::places:
@@ -192,7 +206,11 @@ std::optional<std::size_t> LoadScreen::bright_line() const noexcept {
 
 Transition LoadScreen::tick() {
     if (host_->changed()) {
-        refresh();
+        if (page_ == LoadPage::games && host_->first_page() == LoadPage::saves) {
+            open(LoadPage::saves);  // all is read and there is only one playthrough
+        } else {
+            refresh();
+        }
     }
     return Transition::stay();
 }
@@ -201,10 +219,10 @@ Transition LoadScreen::tick() {
 
 // CANCEL, Escape and the right button: one page back.
 Transition LoadScreen::back() {
-    if (page_ == LoadPage::saves) {
+    if (page_ == LoadPage::games || (page_ == LoadPage::saves && host_->first_page() == LoadPage::saves)) {
         return Transition::pop();
     }
-    open(page_ == LoadPage::folders ? LoadPage::places : LoadPage::saves);
+    open(page_ == LoadPage::saves ? LoadPage::games : page_ == LoadPage::folders ? LoadPage::places : before_places_);
     return Transition::stay();
 }
 
@@ -226,7 +244,8 @@ Transition LoadScreen::press(std::size_t button) {
     if (page_ == LoadPage::folders) {
         if (button == 0) {
             host_->take_folder();
-            open(LoadPage::saves);
+            chosen_ = 0;
+            open(host_->first_page());
         } else {
             host_->leave_folder();
             open(LoadPage::folders);
@@ -234,7 +253,12 @@ Transition LoadScreen::press(std::size_t button) {
         return Transition::stay();
     }
     if (button == 1) {
+        before_places_ = page_;
         open(LoadPage::places);
+        return Transition::stay();
+    }
+    if (page_ == LoadPage::games) {
+        open_game();
         return Transition::stay();
     }
     const auto bright = bright_line();
@@ -243,10 +267,17 @@ Transition LoadScreen::press(std::size_t button) {
 
 Transition LoadScreen::click_row(std::size_t line) {
     switch (page_) {
+        case LoadPage::games:
+            break;  // click_game
         case LoadPage::saves:
             return load(line);
         case LoadPage::places:
-            open(host_->take_place(line));
+            if (const LoadPage next = host_->take_place(line); next == LoadPage::folders) {
+                open(next);
+            } else {
+                chosen_ = 0;
+                open(next);
+            }
             break;
         case LoadPage::folders:
             if (folder_.lines[line].kind == FolderLine::Kind::save) {
@@ -257,6 +288,23 @@ Transition LoadScreen::click_row(std::size_t line) {
             break;
     }
     return Transition::stay();
+}
+
+// A click chooses a playthrough; the second one of a double click opens it, and so does a press by keys, for its mark
+// has chosen already.
+Transition LoadScreen::click_game(std::size_t game, const InputEvent& event) {
+    const bool again = event.clicks > 1 && clicked_ == game;
+    chosen_ = game;
+    clicked_ = game;
+    if (again || event.by_mark) {
+        open_game();
+    }
+    return Transition::stay();
+}
+
+void LoadScreen::open_game() {
+    host_->take_game(chosen_);
+    open(LoadPage::saves);
 }
 
 std::optional<std::size_t> LoadScreen::row_at(render::Point at) const noexcept {
@@ -318,6 +366,9 @@ Transition LoadScreen::handle(const InputEvent& e) {
         return back();
     }
     const auto row = e.button == MouseButton::left ? row_at(e.pos) : std::nullopt;
+    if (row && page_ == LoadPage::games) {
+        return click_game(*row, e);
+    }
     return row ? click_row(*row) : Transition::stay();
 }
 
@@ -339,7 +390,7 @@ MarkFields LoadScreen::mark_fields() const {
     for (std::size_t v = 0; v < scroller_.visible() && scroller_.first() + v < line_count(); ++v) {
         const std::size_t line = scroller_.first() + v;
         const render::Rect row = load_row_rect(page_, v);
-        if (page_ == LoadPage::saves && saves_.lines[line].bright) {
+        if (page_ == LoadPage::games ? line == chosen_ : page_ == LoadPage::saves && saves_.lines[line].bright) {
             out.first = out.places.size();
         }
         out.add(row, static_cast<std::int64_t>(line));
@@ -374,6 +425,75 @@ bool LoadScreen::show_entry(std::int64_t name) {
 }
 
 // ---- drawing ------------------------------------------------------------------------------------------------------
+
+// The small map of a playthrough: its stars in their colours, a frame round those with an own colony.
+// The chosen one has a bright border.
+static void draw_small_map(NativePainter& painter, render::Rect box, const std::vector<LoadGame::Star>& stars,
+                           bool chosen) {
+    // Blue, white, yellow, orange, red, brown, black hole.
+    constexpr std::array<formats::Vga6, 7> kStars{
+        {{24, 36, 63}, {58, 58, 60}, {63, 58, 20}, {63, 38, 8}, {60, 14, 10}, {36, 24, 14}, {22, 18, 30}}};
+    render::Framebuffer8& s = painter.surface().pixels();
+    s.fill_rect(box, painter.colour(chosen ? kLabel.body : formats::Vga6{22, 22, 25}));
+    s.fill_rect({box.x + 1, box.y + 1, box.w - 2, box.h - 2}, painter.colour({0, 0, 0}));
+    const auto [left, right] = std::ranges::minmax(stars, {}, &LoadGame::Star::x);
+    const auto [top, bottom] = std::ranges::minmax(stars, {}, &LoadGame::Star::y);
+    // One scale for both directions, the galaxy in the middle.
+    constexpr std::int32_t kEdge = 6;
+    const std::int32_t wide = std::max(right.x - left.x, 1), high = std::max(bottom.y - top.y, 1);
+    const std::int32_t room_w = box.w - 2 * kEdge, room_h = box.h - 2 * kEdge;
+    const bool by_width = wide * room_h > high * room_w;
+    const std::int32_t of = by_width ? room_w : room_h, per = by_width ? wide : high;
+    const render::Point corner{box.x + (box.w - wide * of / per) / 2, box.y + (box.h - high * of / per) / 2};
+    const auto at = [&](const LoadGame::Star& star) {
+        return render::Point{corner.x + (star.x - left.x) * of / per, corner.y + (star.y - top.y) * of / per};
+    };
+    for (const LoadGame::Star& star : stars) {
+        if (star.own) {
+            const render::Point p = at(star);
+            s.fill_rect({p.x - 2, p.y - 2, 6, 6}, painter.colour({12, 50, 16}));
+            s.fill_rect({p.x - 1, p.y - 1, 4, 4}, painter.colour({0, 0, 0}));
+        }
+    }
+    for (const LoadGame::Star& star : stars) {
+        const render::Point p = at(star);
+        s.fill_rect({p.x, p.y, 2, 2}, painter.colour(kStars.at(std::min<std::size_t>(star.colour, kStars.size() - 1))));
+    }
+}
+
+void LoadScreen::draw_games(NativePainter& painter) const {
+    const render::Rect list = kLoadPanel.list();
+    constexpr std::int32_t kMapDown = 9, kTitleDown = 7, kLinesDown = 24, kLinePitch = 14;
+    constexpr render::Size kMap{100, 80};
+    const std::int32_t left = list.x + kTextLeft + kMap.w + 10, right = list.x + list.w - kTextRight;
+    // Cut at the edge: a ruler and a campaign can have long names.
+    const auto cut = [&painter](const TextLook& look, std::string text, std::int32_t room) {
+        while (!text.empty() && painter.line_width(look, text) > room) {
+            text.pop_back();
+        }
+        return text;
+    };
+    for (std::size_t v = 0; v < scroller_.visible(); ++v) {
+        const std::int32_t y = load_row_rect(page_, v).y;
+        const std::size_t i = scroller_.first() + v;
+        if (i >= games_.games.size()) {
+            painter.line(kDim, {list.x + kTextLeft, y + kTitleDown}, art_->empty_line);
+            continue;
+        }
+        const LoadGame& game = games_.games[i];
+        const TextLook& look = i == chosen_ ? kLit : kLabel;
+        const TextLook& small = i == chosen_ ? kSmallLit : kSmall;
+        if (!game.stars.empty()) {
+            draw_small_map(painter, {list.x + kTextLeft, y + kMapDown, kMap.w, kMap.h}, game.stars, i == chosen_);
+        }
+        painter.line(look, {left, y + kTitleDown}, cut(look, game.title, right - left));
+        for (std::size_t n = 0; n < game.lines.size(); ++n) {
+            painter.line(small, {left, y + kLinesDown + static_cast<std::int32_t>(n) * kLinePitch},
+                         cut(small, game.lines[n], right - left));
+        }
+    }
+    draw_note(painter, {}, games_.note);
+}
 
 void LoadScreen::draw_saves(NativePainter& painter) const {
     const render::Rect list = kLoadPanel.list();
@@ -446,9 +566,11 @@ void LoadScreen::draw(Surface& surface) {
     surface.clear_clip();
     const MetalArt& art = *art_->metal;
     NativePainter painter(surface, art.palette, art.fonts.get());
-    constexpr Bilingual kPlaces{"Folder", "Ordner"}, kFolders{"Choose folder", "Ordner wählen"};
+    constexpr Bilingual kGames{"Select Playthrough", "Partie wählen"}, kPlaces{"Folder", "Ordner"},
+        kFolders{"Choose folder", "Ordner wählen"};
     draw_metal_panel(painter, art, kLoadPanel,
-                     page_ == LoadPage::saves    ? std::string_view{saves_.title}
+                     page_ == LoadPage::games    ? kGames.in(language_)
+                     : page_ == LoadPage::saves  ? std::string_view{saves_.title}
                      : page_ == LoadPage::places ? kPlaces.in(language_)
                                                  : kFolders.in(language_),
                      0);
@@ -461,6 +583,9 @@ void LoadScreen::draw(Surface& surface) {
     }
     draw_metal_rule(painter, art, kLoadPanel, top + kListHeight - 1);
     switch (page_) {
+        case LoadPage::games:
+            draw_games(painter);
+            break;
         case LoadPage::saves:
             draw_saves(painter);
             break;

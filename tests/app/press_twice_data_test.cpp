@@ -761,6 +761,7 @@ std::vector<Listed> windows_with_lists() {
     return {
         {.name = "game-menu", .way = "<s"},
         {.name = "load-list", .way = "<l"},
+        {.name = "load-list", .way = "<l="},
         {.name = "load-list", .way = "<lf"},
         {.name = "load-list", .start = Start::menu, .way = "l"},
         {.name = "colonies-list", .way = "c"},
