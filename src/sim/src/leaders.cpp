@@ -548,10 +548,12 @@ void Leaders::free_heroes_of_fallen() {
         const int star = assigned(lid);
         const bool waits = status(lid) == stMarooned && star >= 0 && star < s_.num_stars;
         const int mark = waits ? s_.stars.i8(star, sSpecial) : 0;
-        const bool found =
-            EmpireLayout::is_find(mark) && lay.find_kind(mark) == kMaroonedLeader && out_of_game(lay.finder(mark));
+        // No special left at his star: the mark of a beaten human went with the next turn, and nobody can find him.
+        const bool found = waits && (EmpireLayout::is_find(mark)
+                                         ? lay.find_kind(mark) == kMaroonedLeader && out_of_game(lay.finder(mark))
+                                         : mark == 0);
         if (found || (status(lid) <= stLimbo && out_of_game(employer(lid)))) {
-            OPENMOO2_LOG_DEBUG("sim", "leader {} would serve a beaten empire and is free", lid);
+            OPENMOO2_LOG_DEBUG("sim", "leader {} waits for or serves a beaten empire and is free", lid);
             release(lid);
         }
     }

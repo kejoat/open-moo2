@@ -329,15 +329,16 @@ TEST_CASE("a hero found by an empire that is beaten in the same turn is not lost
             }
             // As in the original: with the beaten computer empire, or waiting where nobody finds him any more.
             CHECK(hero() == (person ? std::pair{kWaits, kNobody} : std::pair{0, finder}));
-            if (!person) {
-                // The switch in a running game frees him, also from an old save.
-                Program later(data, save::SaveFile(*p.s.save), false, {"fix.leaders.no_offers_to_fallen"});
-                later.end_turn();
-                const auto now = save::to_turn_state(*later.s.save, "ends");
-                REQUIRE(now.has_value());
-                CHECK(now->leaders.u8(kHero, kEmployer) != finder);
-                CHECK((now->leaders.u8(kHero, kStatus) == kFree || now->leaders.u8(kHero, kStatus) == 4));
-            }
+            // The switch in a running game frees him, also from an old save, though the mark at his star is gone.
+            const auto before = save::to_turn_state(*p.s.save, "ends");
+            REQUIRE(before.has_value());
+            REQUIRE(before->stars.u8(star, kSpecial) == 0);
+            Program later(data, save::SaveFile(*p.s.save), false, {"fix.leaders.no_offers_to_fallen"});
+            later.end_turn();
+            const auto now = save::to_turn_state(*later.s.save, "ends");
+            REQUIRE(now.has_value());
+            CHECK(now->leaders.u8(kHero, kEmployer) != finder);
+            CHECK((now->leaders.u8(kHero, kStatus) == kFree || now->leaders.u8(kHero, kStatus) == 4));
         }
     }
 }
