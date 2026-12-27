@@ -136,7 +136,8 @@ stardates) does so only when **none** of the 36 is free, but slot 13 belongs to 
 original's routines in the oracle, 2026-12-25: 1,500 draws with all slots in state 3 start no event, with free slots 687; the emptying routine leaves the slots alone when only
 slot 13 is free, and empties them when none is. In 8,049 recorded saves slot 13 is free in every one. Not watched as such in the running game.
 
-For the player: the longer a game, the quieter the news; the lucky race pick brings at most eight gifts in a whole game (the eight good kinds). The program does the same in both
+For the player: the longer a game, the quieter the news; the lucky race pick brings at most eight gifts in a whole game (the eight good kinds), in practice
+about 1.4 in 300 turns. About one event comes in 40 turns after turn 50: some 7 of the 28 kinds in 300 turns, 13 in 600 (measured 2026-12-26 with our program, whole games of computer players, #1284). The program does the same in both
 modes with the switch off; `Events::periodic_reset` is ported and tested, but nobody calls it, because it could do nothing.
 
 *Read in the routine, never seen to run:* it would have emptied **all** slots at once, in the first turn divisible by 20 in which no slot is free. That includes events that still run

@@ -95,7 +95,7 @@ first, which is one frame of its own.
   hull class (63), not of the shield that is drawn (0xa6eae, 0xa96d2; *verified*). The shield lights up there: ten pictures,
   the middle ones again while beams arrive, then it fades. The pictures are five views (0, 22.5 .. 90 degrees), mirrored for the rest of
   the circle, in a set for each hull size; another set is taken when a shot got through, one picture covers the whole ship for the
-  modification 0x100. Diameters: 25, 46, 63, 76 for the hull sizes, 117, 155, 193, 215 for planets. Sound 38.
+  modification 0x100. Diameters: 25, 46, 63, 76 for the hull sizes, 117, 155, 193, 215 for planets. Sound 38, or 42 while a beam is thrown back ([`game-audio.md`](game-audio.md)).
   The shield is glass of four colours (20 + 3 i percent); the ship, or the planet (0xa9e69), is drawn once more below it, lightened by 30 + 4 k percent.
 - **A stack that is shot at** loses the units a beam has destroyed from the picture after the hit on (0xa8f5d). *Verified.*
 - **Colours:** the palette entries 144..175 of the last beams stay for all pictures that follow, also in the glass over other ships. *Verified.*

@@ -11,8 +11,9 @@ One routine (`video_play`, 0x14df7) plays every clip; it has **9 call sites** an
 name, a fade mode (0 or 1) and an open flags word that the Smacker library receives. It opens the clip, clears and
 fades the screen (mode 1 also fades the screen out again at the end), centres the picture and plays frame by frame
 until **the last frame, a click with the left or right mouse button or any key press** (*verified*: a key stops the intro; keys and both
-buttons stop the endings, 2026-12-23; moving the mouse does not). A clip started with fade mode 0 (the Simtex clip) does not touch the
-palette fades. There is no "play again" or pause. The currently open stream is a global (`var_smack_handle`, 0x17c5f0,
+buttons stop the endings, 2026-12-23; moving the mouse does not). A clip started with fade mode 0 does not touch the
+palette fades. **Only `INTRO`, `WININFIN` and `GENWINFN` have mode 1** (*read* 2026-12-27 at all nine places): the screen before goes to black,
+the clip comes up from black and goes to black at its end, in steps of 10 percent. Classic has none of it: #1676. There is no "play again" or pause. The currently open stream is a global (`var_smack_handle`, 0x17c5f0,
 `+0xc` frame count, `+0x370` current frame): handy to tell which clip runs (*verified*: frame counts 387, 323 and 483
 read during the endings, 13 frames per second).
 
@@ -49,6 +50,9 @@ Called once from the program start, after the sound and video set-up and before 
 3. Then `INTRO` (108 s, fade mode 1) *verified* (played at 13 frames per second; first frames seen about 9 s after
    the DOSBox start).
 4. Then the music starts and the main menu appears.
+
+The first logo comes up in steps of 1 percent and goes in steps of 10; it stays 15 passes after its last frame (*read* 2026-12-27, 0x24ed3, 0x251ef,
+0x2518f). Classic shows neither logo: #1675.
 
 **Skip rules (verified, English 1.31, 2026-12-13):**
 

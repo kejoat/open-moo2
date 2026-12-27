@@ -160,15 +160,15 @@ without ships disappears:
   wins; start games had +0x1CC..: 1, 1, 1 and a colony with building id 40, so the effective range was 4). Colony
   range buildings: building ids 40, 8 and 41 add 2, 4 and 6 (the small, the middle and the large orbital base, [`rule-tables.md`](rule-tables.md); the bytes are read
   at colony +0x136 + id, seen: the start colony has id 40).
-- *Stealth value* of a ship of empire 0..8, or of a monster owner (9 and up) whose design has a shield level (ship
-  +0x14) above 0: owner 8: -5; empires 0..7 whose player byte +0x8BB is 1 (racial stealth): 500; else -hull class when the
+- *Stealth value* of a ship of empire 0..8, or of a monster owner (9 and up) that can move (parsecs a turn, ship
+  +0x14, above 0; the older notes took this byte for the shield, which is +0x12): owner 8: -5; empires 0..7 whose player byte +0x8BB is 1 (racial stealth): 500; else -hull class when the
   ship is in transit, else 0; plus 500 for each of the three special numbers 31, 6 and 23 whose bit is set in the
   **damaged** field (+0x76) - the 1.31 behaviour that fixes-140b23.md item 7 describes (the installed bits do nothing).
   The ship is seen when stealth <= scan value (variants: an owner-1 ship with the racial byte hidden at 3 parsecs
   and seen on the colony's spot; each of the three damaged bits hid a ship, the installed bit did not).
-- A monster (owner 9..14) without a shield is seen only when the viewer has explored the star whose number is in the
+- A monster (owner 9..14) that cannot move (+0x14 = 0: the guardian and all that stand guard) is seen only when the viewer has explored the star whose number is in the
   ship's `star_or_trip` (explored bit n of star +0x33 for empire n). A moving monster has a number of 500 or more,
-  so it is not seen this way (verified: ordered and in-transit monsters without shield were hidden at explored
+  so it is not seen this way (verified: ordered and in-transit monsters with +0x14 = 0 were hidden at explored
   stars; the original then reads far outside the star table, so a stale byte there could show one, hypothesis).
 
 **Icon records.** The icon list is rebuilt from the fleet list in its order (verified with 14 captures: kinds and
