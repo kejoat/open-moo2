@@ -15,6 +15,16 @@ TEST_CASE("game format: %s and %d take their arguments in order", "[core][text]"
     CHECK(format_game_text("100%% sure", {}) == "100% sure");
 }
 
+TEST_CASE("game format: another word order takes the values that fit (#1589)", "[core][text][language]") {
+    const std::array<FormatArg, 3> trip{7, std::string_view{"Somebody"}, std::string_view{"Somewhere"}};
+    CHECK(format_game_text("%d turns for %s to %s", trip) == "7 turns for Somebody to Somewhere");
+    CHECK(format_game_text("%s: %d turns to %s", trip) == "Somebody: 7 turns to Somewhere");
+    CHECK(format_game_text("%s%d hits", std::array<FormatArg, 1>{4}) == "4 hits");
+    CHECK(game_format_places("%s: %+03d%% %d of %s", 's') == 2);
+    CHECK(game_format_places("%s: %+03d%% %d of %s", 'd') == 2);
+    CHECK(game_format_places("tail%", 's') == 0);
+}
+
 TEST_CASE("game format: sign and zero padding", "[core][text]") {
     const std::array<FormatArg, 2> args{12, -3};
     CHECK(format_game_text("%+d %+d", args) == "+12 -3");
@@ -30,7 +40,7 @@ TEST_CASE("game format: missing or mismatched arguments print nothing, unknown c
     CHECK(format_game_text("a%db", std::array<FormatArg, 1>{std::string_view{"s"}}) == "ab");
     CHECK(format_game_text("a%sb", std::array<FormatArg, 1>{7}) == "ab");
     CHECK(format_game_text("a%xb", {}) == "a%xb");
-    CHECK(format_game_text("tail%", {}) == "tail%");
+    CHECK(format_game_text("tail%", {}) == "tail");
 }
 
 TEST_CASE("game format: control codes pass through unchanged", "[core][text]") {

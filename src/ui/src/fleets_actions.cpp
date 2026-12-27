@@ -926,6 +926,15 @@ Transition FleetsScreen::scrap() {
         const sim::FleetsShip* ship = ship_of(fleet, static_cast<std::uint16_t>(slot));
         if (ship != nullptr && ship->details) {
             const std::string officer = fleets_officer_name(t, *ship->details);
+            // Spanish and Italian: rank, name and then the ship; the original gives them the ship first and nothing for
+            // the third place (#1613).
+            if (game_format_places(t.h_string(kHOfficerLeaves), 's') == 3) {
+                const std::string_view all{officer};
+                const std::size_t blank = std::min(all.find(' '), all.size() - 1);
+                questions.push_back(t.format(
+                    kHOfficerLeaves, {all.substr(0, blank), all.substr(blank + 1), std::string_view{ship->name}}));
+                continue;
+            }
             questions.push_back(t.format(kHOfficerLeaves, {std::string_view{ship->name}, std::string_view{officer}}));
         }
     }
