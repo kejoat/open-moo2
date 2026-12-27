@@ -1,6 +1,6 @@
 ---
 title: Settings of the galaxy
-description: Size, age and the ten galaxy settings of the Remake with measured effects, plus the switches for black holes, nebulae, wormholes and more.
+description: Size, age and the eleven galaxy settings of the Remake with measured effects, plus the switches for black holes, nebulae, wormholes and more.
 sidebar:
   order: 4
 ---
@@ -44,30 +44,36 @@ The Remake also puts two small things right that Classic leaves as they were at 
 ## Settings of the Remake
 
 New game, options, then the button **Galaxy** (key G) in the rules window; **Rules** (key R) leads back. For the next game also
-in the settings: F10, page "Gameplay", "Galaxy changes...". "Original" is the generator of 1.31. Right
-click explains a line.
+in the settings: F10, page "Gameplay", "Galaxy changes...". Every setting is one line with its value at the right: an arrow or the mouse
+wheel goes one step back or on, a click on the line takes the next step, a right click explains it. The same lines stand in the rules window under "Rule changes". "Original",
+"normal" and 1 are the generator of 1.31.
 
-<Screenshot shot="galaxy-window" alt="Window with ten galaxy settings, each with three to five steps" caption="The galaxy settings of a new Remake game. The last line sets the number of empires." />
+<Screenshot shot="galaxy-window" alt="Window with the galaxy settings, one line each with its value at the right" caption="The galaxy settings of a new Remake game. The last line sets the number of empires." />
 
 | Setting | Steps | Measured effect |
 | --- | --- | --- |
-| Planets per star | fewer, original, more | about 74, 116, 157 bodies in a galaxy |
+| Planets | very rare, rare, fewer, normal, more, lots, abundant | about 44, 58, 75, 116, 157, 184, 212 bodies in a galaxy; your home system keeps its planets |
 | Planet size | smaller, original, larger | half a size step down or up on average; homes stay as they are |
 | Minerals | poorer, original, richer | half a class down or up on average |
 | Climates | harsher, original, friendlier | about 26, 32, 38 planets with food |
-| Special finds | fewer, original, more | about 13, 20, 30 |
-| Space monsters | none, original, more | with "more" three times the chance |
+| Special finds | the same seven words | about 1 system in 30, 9, 6, 3; then 3 in 5, 3 in 4, 9 in 10 |
+| No space monsters | off, on | none at all; the next line is dark then and comes back with its value |
+| Space monsters | the same seven words | "more": 1 system in 6 is guarded, "lots" 1 in 4, "abundant" 1 in 3; below "normal" about 60, 35 and 15 % are left |
 | Home systems | original, 4 planets, 5 planets | 2.8 planets on average in the original |
 | Home distance | closer, original, farther | nearest rival at about 12.7, 14.5, 15.2 parsecs |
-| Number of stars | original, 1.5 times, twice, 3 times | see below |
-| Shape | original, 16:9, 21:9, 32:9 | a wider map with more stars, see below |
+| Stars (factor) | 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3 | see below |
+| Galaxy shape | original, 16:9, 21:9, 32:9 | a wider map with more stars, see below |
 
-| Size | Original | 1.5 times | Twice | 3 times |
-| --- | --- | --- | --- | --- |
-| Small | 20 | 30 | 40 | 60 |
-| Medium | 36 | 54 | 72 | 108 |
-| Large | 54 | 81 | 108 | 162 |
-| Huge | 71 | 106 | 142 | 213 |
+| Size | 0.5 | 0.75 | 1 | 1.25 | 1.5 | 1.75 | 2 | 3 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Small | 10 | 15 | 20 | 25 | 30 | 35 | 40 | 60 |
+| Medium | 18 | 27 | 36 | 45 | 54 | 63 | 72 | 108 |
+| Large | 27 | 40 | 54 | 67 | 81 | 94 | 108 | 162 |
+| Huge | 35 | 53 | 71 | 88 | 106 | 124 | 142 | 213 |
+
+- **Fewer stars:** the map stays as large, so the ways are longer and you find about half as many systems near your home. Every home still has a neighbour it can settle and a
+  world with food. Fewer empires have room.
+- **More stars:** the map grows with them, so they stand as far apart as before.
 
 ### Shape
 
@@ -83,7 +89,7 @@ simply larger. **Original** keeps the map of 4:3 with its number of stars.
 
 - **More room for everybody:** if you want your rivals as near as usual, choose more empires. A wide galaxy has room for 13 in every size.
 - **32:9 is a long galaxy.** With 5 empires about every seventh has only one neighbour, with 3 two of three. Turns take longer, as with three times the stars.
-- **At most 254 stars:** with "Number of stars" on top some galaxies would get more. Such a galaxy has 254 and is a little smaller; the shape and the distances
+- **At most 254 stars:** with "Stars (factor)" on top some galaxies would get more. Such a galaxy has 254 and is a little smaller; the shape and the distances
   stay. The Galaxy window always shows how many stars there will be, and says so when they are fewer.
 - **The council** meets as early as in the original's galaxy of the same size, not only when half of so many stars are settled. A
   [rule](/open-moo2/rules/diplomacy/#the-council) does that; the Galaxy window names the number.
@@ -101,9 +107,11 @@ Classic has 2 to 8 empires, the Remake up to 13. Every race plays only once.
 
 | Size | Room for |
 | --- | --- |
-| Small | 8, with 1.5 times the stars or more, or in a wide shape, 13 |
+| Small | 8, with 1.25 times the stars 10, with 1.5 times or more, or in a wide shape, 13 |
 | Medium | 13, as a dense star cluster 11 (with more stars or a wide shape 13) |
 | Large, huge | 13 |
+| Three quarters of the stars | small 6, medium 10, large and huge 13 |
+| Half the stars | small 3, medium 7, large 10, huge 13 |
 
 If you choose a galaxy with less room, the number goes down. Point at the number or the galaxy size and the game tells you why. It comes back with a larger galaxy.
 With 13 empires each one has less room, you meet your neighbours sooner, and a turn takes longer.
@@ -112,9 +120,10 @@ After the last number comes a question mark (Remake only): the game draws the nu
 
 Good to know:
 
-- "None" for the monsters also takes away the rich planets they guard. The guardian in the middle stays; it has a switch
+- "No space monsters" also takes away the rich planets they guard, and more monsters bring more of them. The guardian in the middle stays; it has a switch
   of its own, see below.
-- With more stars the map grows too. Your neighbourhood is as full as before, but the rivals are farther away.
+- With "abundant" monsters half of all systems are guarded on the highest difficulty. Every home keeps a neighbour that nobody guards.
+- With more stars your neighbourhood is as full as before, but the rivals are farther away.
 - More stars or another shape: the game can only be saved in the [Remake's format](/open-moo2/play/saving/).
 - In a game with 72 stars or more, another shape or more than 8 empires, all empires together can have 2000 ships and a
   colony on every planet, and the last free places go to all of them in turn. The rule "Room for more ships in large games"
@@ -140,6 +149,7 @@ The choice is fixed when the game starts and is offered again for the next one.
 | --- | --- |
 | Peaceful building | twice the stars, home distance farther, monsters original |
 | Early war | medium, home distance closer, dense star cluster |
-| A rich, dangerous map | more special finds, more monsters |
+| A rich, dangerous map | lots of special finds, lots of monsters |
+| Every planet counts | planets rare, stars 0.75, special finds more |
 
-<PageNotes checked="the original's generator in version 1.31 (2026-12-15); the steps by counting 200 galaxies each (2026-12-22, 2026-12-23), the free star near every home by counting 20,000 (2026-12-24), the shapes by counting 1,000 for every size and number of empires (2026-12-25)." words="map, generator, galaxy size, number of stars, huge map, large map, planets, minerals, monsters, wormhole, nebula, black hole, seed" />
+<PageNotes checked="the original's generator in version 1.31 (2026-12-15); the steps by counting 200 to 4,000 galaxies each (2026-12-22 to 2026-12-27), the free star near every home by counting 20,000 (2026-12-24), the shapes by counting 1,000 for every size and number of empires (2026-12-25)." words="map, generator, galaxy size, number of stars, huge map, large map, planets, minerals, monsters, wormhole, nebula, black hole, seed" />

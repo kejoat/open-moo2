@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 // How many empires a galaxy holds (#585): the measurement behind sim::most_empires, with a player's data. Hidden:
 //   OPENMOO2_COUNT_DATA=<install folder> openmoo2_tests "[.empires-held]"
-// 1000 seeds per size, number of stars, shape and number of empires (9 to 13); the lines go into the table of
-// docs/design/more-empires.md. It fails when a galaxy the table offers is not made.
+// 1000 seeds per size, number of stars, shape and number of empires (9 to 13, with fewer stars from 3 on); the lines go
+// into the table of docs/design/more-empires.md. It fails when a galaxy the table offers is not made.
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -69,7 +69,7 @@ void measure(Row& row, const sim::GalaxyInputs& inputs, const std::vector<sim::P
         gs.options = row.options;
         const auto g = sim::generate_galaxy(test::rules().galaxy, inputs, gs);
         if (!g) {
-            if (g.error() != sim::kNoPlaceForHomes) {
+            if (g.error() != sim::kNoPlaceForHomes && row.empires > 8) {
                 std::printf("size %d empires %d seed %u: %s\n", row.size, row.empires, seed, g.error().c_str());
             }
             continue;
@@ -116,26 +116,27 @@ TEST_CASE("empires held: 1000 galaxies per size, stars, shape and number of empi
     std::vector<Row> rows;
     for (std::size_t kind = 0; kind < kKinds.size(); ++kind) {
         for (std::uint8_t size = 0; size < sim::kGalaxySizes; ++size) {
-            for (std::uint8_t step = 0; step < sim::kStarSteps; ++step) {
-                for (std::uint8_t empires = 9; empires <= sim::kMostPlayers; ++empires) {
+            for (const int percent : sim::kStarPercents) {
+                for (std::uint8_t empires = percent < 100 ? 3 : 9; empires <= sim::kMostPlayers; ++empires) {
                     Row row;
                     row.size = size;
                     row.empires = empires;
                     row.options = fixes;
                     row.kind = kKinds[kind];
-                    row.options.star_step = step;
+                    row.options.stars_percent = percent;
                     row.options.shape =
                         kind == 1 || kind == 4 || kind == 8 ? sim::GalaxyShape::wide_16_9 : sim::GalaxyShape::original;
                     row.options.star_cluster = kind == 2 || kind == 4 || kind == 5;
                     row.options.home_distance = static_cast<std::int8_t>(kind == 3 || kind == 5 ? -1 : 0);
                     if (kind == 6 || kind == 8) {  // every other setting at its first step, then at its last
-                        row.options.planets = row.options.planet_size = row.options.minerals = -1;
-                        row.options.climate = row.options.specials = -1;
+                        row.options.planet_size = row.options.minerals = row.options.climate = -1;
+                        row.options.planets = row.options.specials = -3;
                         row.options.no_space_monsters = true;
                     } else if (kind == 7) {
-                        row.options.planets = row.options.planet_size = row.options.minerals = 1;
-                        row.options.climate = row.options.specials = row.options.home_distance = 1;
-                        row.options.more_space_monsters = row.options.five_planet_homes = true;
+                        row.options.planet_size = row.options.minerals = row.options.climate = 1;
+                        row.options.planets = row.options.specials = row.options.space_monsters = 3;
+                        row.options.home_distance = 1;
+                        row.options.five_planet_homes = true;
                     }
                     rows.push_back(row);
                 }
@@ -155,11 +156,11 @@ TEST_CASE("empires held: 1000 galaxies per size, stars, shape and number of empi
         w.join();
     }
     std::printf(
-        "size | star step | kind | stars | empires | made | at once | mean tries | most tries | "
+        "size | stars in percent | kind | stars | empires | made | at once | mean tries | most tries | "
         "smallest distance | nearest home, mean | without food world | colonies | race or banner twice\n");
     for (const Row& r : rows) {
         std::printf("%d | %d | %s | %d | %d | %d | %d | %.2f | %d | %.2f | %.2f | %d | %lld | %d\n", r.size,
-                    r.options.star_step, r.kind, r.stars, r.empires, r.made, r.first, r.tries, r.most_tries,
+                    r.options.stars_percent, r.kind, r.stars, r.empires, r.made, r.first, r.tries, r.most_tries,
                     r.made > 0 ? r.nearest : 0.0, r.apart, r.no_food, r.colonies, r.twice);
         CHECK(r.twice == 0);
         if (r.empires <= sim::most_empires(r.size, r.options)) {

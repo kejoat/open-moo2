@@ -602,6 +602,29 @@ TEST_CASE("campaign start: the rules a player may change fit together", "[campai
         parse_choices(c, "rule=+opt.galaxy.more_planets,rule=+opt.galaxy.fewer_planets", Level::normal).has_value());
 }
 
+TEST_CASE("campaign start: the rows of the galaxy in campaigns that exist (#1693 to #1698)", "[campaign][rules]") {
+    // Any step opens the whole setting, as each had a line of its own before.
+    for (const std::string id : {"opt.galaxy.more_planets", "opt.galaxy.triple_stars", "opt.galaxy.shape_32_9"}) {
+        const Campaign c = read(with_rules("\"open\": [\"" + id + "\"]"));
+        CHECK(rule_is_open(c, id));
+    }
+    // How many monsters and whether there are any was one setting: whoever opened the one opened both.
+    CHECK(rule_is_open(read(with_rules("\"open\": [\"opt.galaxy.no_space_monsters\"]")),
+                       "opt.galaxy.more_space_monsters"));
+    CHECK(rule_is_open(read(with_rules("\"open\": [\"opt.galaxy.more_space_monsters\"]")),
+                       "opt.galaxy.no_space_monsters"));
+    CHECK_FALSE(
+        rule_is_open(read(with_rules("\"open\": [\"opt.galaxy.more_space_monsters\"]")), "opt.galaxy.more_specials"));
+    // Fewer stars hold fewer empires: only a campaign that names them has them.
+    const Campaign stars = read(with_rules("\"open\": [\"opt.galaxy.double_stars\"]"));
+    CHECK(rule_is_open(stars, "opt.galaxy.quarter_more_stars"));
+    CHECK_FALSE(rule_is_open(stars, "opt.galaxy.half_stars"));
+    CHECK_FALSE(parse_choices(stars, "rule=+opt.galaxy.half_stars", Level::normal).has_value());
+    const Campaign few = read(with_rules("\"open\": [\"opt.galaxy.three_quarter_stars\"]"));
+    CHECK(rule_is_open(few, "opt.galaxy.half_stars"));
+    CHECK(rule_is_open(few, "opt.galaxy.double_stars"));
+}
+
 TEST_CASE("campaign start: a rule that is retired later is no damage to a save", "[campaign][rules]") {
     const Campaign c = read(with_rules("\"open\": [\"opt.galaxy.wide\"]"));
     for (const std::string id : {"fix.events.arrival_without_zoom", "opt.of.another.time"}) {

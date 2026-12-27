@@ -30,7 +30,7 @@ original are limits of the port too, unless a step lifts them. "Where" names the
 
 | Raise | Step | To | What it touches |
 |---|---|---|---|
-| Stars and map size | 1 (done) | 1.5, 2 or 3 times the stars of each size (up to 213) on a map 1.2, 1.4 or 1.8 times as wide and high; wide shapes with up to 254 stars, the most there can be | generator, slot counts of the star and planet tables at run time, lane marks of stars from 72 on, byte reads of star numbers, AI table strides, save layer and Remake save, map scale |
+| Stars and map size | 1 (done) | 1.25 to 3 times the stars of each size (up to 213) on a map 1.1 to 1.8 times as wide and high; wide shapes with up to 254 stars, the most there can be | generator, slot counts of the star and planet tables at run time, lane marks of stars from 72 on, byte reads of star numbers, AI table strides, save layer and Remake save, map scale |
 | Colonies and ships | 3 (done) | one colony slot per planet slot, 2000 ship slots, as a rule for new large games | see "More colonies and ships" below |
 | More players | 4 (done, #434) | up to 13 empires, each race once (decided 2026-12-23) | record layout 2 of the star, player and ship tables (a wider bit per empire, per-empire arrays, new owner codes for the special owners), every AI loop over 8 empires, diplomacy and council, the message queue, banner colours and the screens with one row per empire, the new game screen; Remake save record layout 2, without migration (a game keeps its layout). How many each galaxy holds: [`more-empires.md`](more-empires.md), section 2.6 |
 | More than 254 stars | 5 (only if wanted) | star numbers as words | layout 2 of the planet and star records, the AI caches, the ship location encoding (500 / 1000 bases) |
@@ -40,15 +40,15 @@ original's: the same tables, the same draws, the same saves (the parity tests ru
 
 ## More stars (implemented)
 
-**Options** (Remake only, in no preset, chosen before the game starts, stored like every option): the setting "Number of
-stars" of the galaxy window has four steps (#435): original, 1.5 times (`opt.galaxy.half_more_stars`), twice
-(`opt.galaxy.double_stars`, the first step made, so older settings and saves keep their meaning) and 3 times
-(`opt.galaxy.triple_stars`). They exclude each other. The most a galaxy can have is 254 stars (`sim::kMostStars`: the
+**Options** (Remake only, in no preset, chosen before the game starts, stored like every option): the row "Stars (factor)" of the Rules window
+and the galaxy window has eight steps (#435, #1693, the owner's numbers): 0.5 (`opt.galaxy.half_stars`), 0.75 (`three_quarter_stars`), 1 (the original), 1.25
+(`quarter_more_stars`), 1.5 (`half_more_stars`), 1.75 (`three_quarters_more_stars`), 2 (`double_stars`, the first step made) and 3 (`triple_stars`). The three
+of before are the same maps, so older settings, saves and campaigns keep their meaning. They exclude each other. The most a galaxy can have is 254 stars (`sim::kMostStars`: the
 star number is a byte, 0xFF = none); every step of every size in the original's shape stays below it (at most 213), and the generator refuses more.
 
 **Size** (`sim::galaxy_dimensions`, `galaxy_generator.hpp`): the size row of the rule set gives the original's
-galaxy; a step multiplies the stars and the planet limit by 1.5, 2 or 3, both extents and the whole-map scale by 1.2,
-1.4 or 1.8 (so the area by 1.44, 1.96 or 3.24 and every scale stays a whole number), and the grid gets the columns and
+galaxy; a step above 1 (`GalaxyOptions::stars_percent`) multiplies the stars and the planet limit by 1.25, 1.5, 1.75, 2 or 3, both extents and the whole-map
+scale by 1.1, 1.2, 1.3, 1.4 or 1.8 (so the area by 1.21, 1.44, 1.69, 1.96 or 3.24; a scale that is no whole number is rounded up), and the grid gets the columns and
 rows the stars need. Stars are placed at the row's own scale, so they keep the original's spacing
 in map pixels (label distance, black hole distance); the map pixel constants of the generator (506 x 400, the nebula
 shuffle of 640 x 480, the fallback area) become the larger map's. The values are code constants next to the option
@@ -72,6 +72,34 @@ shuffle of 640 x 480, the fallback area) become the larger map's. The values are
 | huge | 1.5 times | 106 | 1821 x 1440 | 36 | 2185 x 1200 | 44 | 107 / 535 (107 / 535) |
 | huge | twice | 142 | 2125 x 1680 | 42 | 2550 x 1400 | 51 | 143 / 715 (143 / 715) |
 | huge | 3 times | 213 | 2732 x 2160 | 54 | 3278 x 1800 | 65 | 214 / 1070 (214 / 1070) |
+
+The steps of 2026-12-27 (#1693); the grid follows the stars, the slots are the original's 72 and 360 where the map is the original's:
+
+| Size | 0.5 | 0.75 | 1.25 | Its map, scale | 1.75 | Its map, scale |
+|---|---|---|---|---|---|---|
+| small | 10 | 15 | 25 | 556 x 440, 11 | 35 | 657 x 520, 13 |
+| medium | 18 | 27 | 45 | 834 x 660, 17 | 63 | 986 x 780, 20 |
+| large | 27 | 40 | 67 | 1113 x 880, 22 | 94 | 1315 x 1040, 26 |
+| huge | 35 | 53 | 88 | 1669 x 1320, 33 | 124 | 1973 x 1560, 39 |
+
+**Fewer stars** (0.5 and 0.75) stand on the map of the original, so the ways are longer. Measured with 500 to 2000 galaxies a row and the player's data:
+
+| Size | Stars | Nearest star (parsecs), normal | Systems to settle within 6 parsecs of a home, normal | Most empires, normal |
+|---|---|---|---|---|
+| small | 10 / 15 | 3.1 / 2.7, 2.5 | 2.0 / 2.7, 3.5 | 3 / 6, 8 |
+| medium | 18 / 27 | 3.6 / 3.2, 2.9 | 1.9 / 2.8, 3.8 | 7 / 10, 13 |
+| large | 27 / 40 | 3.8 / 3.5, 3.1 | 1.8 / 2.7, 3.6 | 10 / 13, 13 |
+| huge | 35 / 53 | 4.8 / 4.3, 4.0 | 1.2 / 1.7, 2.2 | 13 / 13, 13 |
+
+- **Empires:** at least 2.5 stars for each, as in the original's smallest galaxy with eight; 3 instead of 4 in the smallest with half the stars, because with 4 one home of 700 had no
+  neighbour it could settle. A wide shape brings more stars, and room with them. The number goes down in the windows as with every smaller galaxy.
+- **Every home keeps what it needs:** the original moves the nearest star next to a home that has none, and with few stars that one could be all another home had. It takes another one then, and a
+  home whose world with food is missing gets one when its neighbour is settled (`feed_homes`). Only with fewer stars; no other galaxy changes.
+- **Every star can be reached:** the original asks for ways of at most 8 parsecs and makes the map anew until that is so. Half the stars of the hugest galaxy need 24 maps on average and one
+  galaxy of 500 did not end within the limit of 1000. So after every hundred maps in vain a way may be one parsec longer, only with fewer stars.
+- **With a wide shape** on top (#1683's form) every galaxy was made and every home had its neighbour and its world with food: 2000 of each small, medium and large one, 1000 of each huge one. The hugest at 32:9
+  with half the stars (107) takes the longest, 0.1 s on average and 0.5 s at most.
+- A game with fewer stars in the original's shape fits the tables of the original, so a save can be given back to it.
 
 ## Wide shapes (implemented, #432, #1083, #1430, #1683)
 
@@ -119,7 +147,7 @@ centred, and what is left over lies at two of the sides: with a picture size of 
 more left and right in a medium 16:9 galaxy, 23 in a small one, which is never shown closer than the original's closest scale; at 3840x1080 with "crisp" more above and below. Now and then
 a star at the edge is moved closer to a home afterwards; then that side has a few pixels more.
 
-**The most is 254 stars** (a star's number is a byte). Ten combinations with "more stars" ask for more: with 1.5 times huge at 32:9; with twice
+**The most is 254 stars** (a star's number is a byte). Thirteen combinations with "more stars" ask for more: with 1.25 and 1.5 times huge at 32:9; with 1.75 times large and huge at 32:9; with twice
 large at 32:9, huge at 21:9 and 32:9; with three times medium at 32:9, large at 21:9 and 32:9, huge at every wide shape. Such a galaxy has 254
 stars, and both sides of its map are shorter by the same factor: shape and distances stay, only the galaxy is smaller than chosen. The Galaxy window says so
 ("254 of 331 stars", `GalaxyDimensions::stars_wanted`).

@@ -179,7 +179,8 @@ public:
     [[nodiscard]] const ListScroller& scroller() const noexcept { return scroller_; }
 
     // The registry entries listed on the current page, in the order of the list (by group, then as registered). A rule
-    // with more than two ways (sim::RuleChoice) stands there once, by its first option.
+    // with more than two ways (sim::RuleChoice) and a setting of the galaxy (sim::GalaxySetting) stand there once, by
+    // their first option; the settings of the galaxy come first, in the order of their own window.
     [[nodiscard]] const std::vector<const sim::RuleOptionDef*>& page_rows() const noexcept { return rows_; }
     // The line shown at `visible_line`, or null below the end of the list. With two columns the second one goes on
     // counting below the first; a heading that would end the first column stands on top of the second instead, and its
@@ -303,15 +304,18 @@ private:
     };
     [[nodiscard]] Explained explained() const;
     [[nodiscard]] bool locked(const sim::RuleOptionDef& def) const noexcept;
+    [[nodiscard]] bool idle(const sim::RuleOptionDef& def) const noexcept;  // sim::galaxy_setting_idle
+    // The option that is on behind a line: a setting of the galaxy has one for each step. Null = the original's step.
+    [[nodiscard]] const sim::RuleOptionDef* chosen_step(const sim::GalaxySetting& setting) const noexcept;
     [[nodiscard]] std::string reading_note() const;
     // The remark behind an option in the list: planned, new since the player's own choice, or (Classic) a correction
     // that changes how the game plays.
-    // For a rule with more than two ways: the way that is chosen.
+    // For a rule with more than two ways and a setting of the galaxy: what is chosen.
     [[nodiscard]] std::string_view tag_of(const sim::RuleOptionDef& def) const;
-    // Has a line in the list: an ordinary option, or the wide galaxy of before in a game that has it (#1430).
-    [[nodiscard]] bool listed(const sim::RuleOptionDef& def) const;
+    [[nodiscard]] static bool listed(const sim::RuleOptionDef& def);  // has a line in the list
     [[nodiscard]] bool switched_on(const sim::RuleOptionDef& def) const;
     [[nodiscard]] bool is_open(std::string_view id) const { return !open_ || open_(id); }
+    [[nodiscard]] bool row_is_open(const sim::RuleOptionDef& def) const;  // the row an option stands for
     void draw_choices(NativePainter& painter) const;
     void draw_list(NativePainter& painter) const;
     void draw_explanation(NativePainter& painter) const;  // Classic
@@ -353,6 +357,10 @@ inline constexpr std::int32_t kRulesTwoColumns = 942;
 
 // The text looks of the console windows (the greens of the custom race screen).
 [[nodiscard]] TextLook rules_option_look(const formats::Vga6Palette& palette, bool taken, bool pointed);
+[[nodiscard]] TextLook rules_dark_look(const formats::Vga6Palette& palette);  // of what cannot be changed
 [[nodiscard]] TextLook rules_heading_look(const formats::Vga6Palette& palette);
+// Why the space monsters cannot be changed (sim::galaxy_setting_idle), in both windows.
+inline constexpr Bilingual kGalaxyIdle{"\"No space monsters\" is on, so this cannot be changed now.",
+                                       "\"Keine Weltraummonster\" ist an, darum ist das jetzt nicht änderbar."};
 
 }  // namespace openmoo2::ui

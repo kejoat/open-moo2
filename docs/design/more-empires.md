@@ -335,6 +335,10 @@ every one of 1000 seeds gives a map within 50 tries.
 | medium, stars on the small map ("cluster") | **11** | 13 | 13 | 13 |
 | large, huge (also "cluster") | 13 | 13 | 13 | 13 |
 
+**Other numbers of stars** (#1693, 2026-12-27, 1500 seeds each): half the stars 3, 7, 10 and 13 empires (small to huge), three quarters 6, 10, 13 and 13, one and a quarter times 10 in the
+smallest galaxy, else 13; the same with the stars on the next smaller map. That is at least 2.5 stars for each, and every seed gave a map. With fewer stars than the original's a wide shape counts as the largest number of stars
+in the table that it reaches (half the stars at 16:9 as half, at 21:9 as three quarters, at 32:9 as 1.5 times).
+
 A wide galaxy (#1430; measured again for #1683) holds 13 in every size, also the small one with 29 stars and the medium one on the small map; the wide shapes of before hold what the table says. Homes set closer together would let 13 into every galaxy, but only 2.9 parsecs apart; the number does not rise with that setting.
 
 **Measured (2026-12-24, with the player's data):** 1000 seeds for each size, number of stars, shape or mixture of settings and number of empires (640,000 new
