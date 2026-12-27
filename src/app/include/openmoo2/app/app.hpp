@@ -73,7 +73,8 @@ struct Detection;
 }  // namespace openmoo2::content
 namespace openmoo2::ui {
 class Assets;
-}
+struct EditorDesk;
+}  // namespace openmoo2::ui
 namespace openmoo2::save {
 struct SaveFile;
 }
@@ -345,6 +346,8 @@ struct Session {
     std::shared_ptr<const CampaignStart> campaign_start{};
     // The test game of the campaign editor (#1638); null = none was started. It stays while its map begins again.
     std::shared_ptr<const EditorTest> editor_test{};
+    // The desk of the campaign editor, while it is open or its test runs: what is not saved there is asked for.
+    std::weak_ptr<ui::EditorDesk> editor_desk{};
     // Goes to the station a run stands at: a new map, or the ending (install_campaigns; set by run()).
     std::function<Expected<ui::Transition, std::string>(const std::shared_ptr<const campaign::Package>&,
                                                         const campaign::Run&)>

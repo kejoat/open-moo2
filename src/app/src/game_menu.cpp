@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "openmoo2/app/campaign_editor.hpp"
 #include "openmoo2/app/campaign_game.hpp"
 #include "openmoo2/app/menus.hpp"
 #include "openmoo2/content/paths.hpp"
@@ -324,6 +325,13 @@ ui::Transition start_again(const Options& options, Session& session) {
 
 }  // namespace
 
+ui::Transition quit_program(Session& session) {
+    const std::string lost = save_open_editor(session);
+    return lost.empty() || !session.assets
+               ? ui::Transition::quit()
+               : question(session, render::utf8_to_font_text(lost), [] { return ui::Transition::quit(); });
+}
+
 // Quit: writes the auto-save first and asks when that fails.
 ui::Transition leave_program(const Options& options, Session& session) {
     OPENMOO2_LOG_DEBUG("app", "leave the program: in game={}", session.in_game);
@@ -340,7 +348,7 @@ ui::Transition leave_program(const Options& options, Session& session) {
     const std::string err = write_auto_save(session);
     if (err.empty()) {
         remember_slot(session, kAutoSaveSlot);
-        return ui::Transition::quit();
+        return quit_program(session);
     }
     OPENMOO2_LOG_WARN("app", "leaving the game: {}", err);
     if (!session.assets) {
@@ -352,6 +360,16 @@ ui::Transition leave_program(const Options& options, Session& session) {
 // The X of the window: slot 10, the second place, then the question.
 std::unique_ptr<ui::Screen> close_program(const Options& options, Session& session, bool may_ask,
                                           std::shared_ptr<void> standing) {
+    // What the campaign editor has not saved yet comes first, also behind its test (#1638).
+    if (const std::string lost = save_open_editor(session); !lost.empty()) {
+        const bool asks = may_ask && !run_by_machine(options) && session.assets != nullptr;
+        OPENMOO2_LOG_ERROR(
+            "app", "the campaign editor is not saved while the window is closed; the player is asked: {}", asks);
+        if (asks) {
+            return question_box(session, render::utf8_to_font_text(lost),
+                                [standing = std::move(standing)] { return ui::Transition::quit(); });
+        }
+    }
     // A campaign that allows no saving (#620) loses nothing the player did not know: no second place and no question.
     if (!session.in_game || campaign_forbids_saving(session)) {
         return nullptr;

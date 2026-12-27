@@ -5886,6 +5886,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             comforts.tick();
             tutorial.tick();
             guide.tick();
+            test_bar.tick();
             session.undo.observe(session);
         } else {
             for (int n = pacer.due(Clock::now(), stack.top()); n > 0; --n) {
@@ -5896,6 +5897,7 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 comforts.tick();
                 tutorial.tick();
                 guide.tick();
+                test_bar.tick();
                 session.undo.observe(session);
             }
         }

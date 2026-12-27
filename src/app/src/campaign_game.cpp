@@ -568,7 +568,8 @@ constexpr std::string_view kRemakeOnly = "campaigns are a part of the Remake; Cl
 // ---- for the windows before the first map ----
 
 ui::Transition leave_campaign(Session& session) {
-    const auto test = editor_test_runs(session) ? session.editor_test : nullptr;
+    // Without a map it is a test, too, when one was begun: start_campaign() forgets an older one.
+    const auto test = editor_test_runs(session) || !session.campaign ? session.editor_test : nullptr;
     session.campaign.reset();
     session.campaign_start.reset();
     if (test) {
@@ -723,6 +724,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_campaign_list(const Opti
 Expected<ui::Transition, std::string> start_campaign(const Options& options, Session& session,
                                                      std::shared_ptr<const campaign::Package> package,
                                                      campaign::Level level, std::string_view answers) {
+    session.editor_test.reset();  // the editor names its test after this
     if (is_classic(session)) {
         return Unexpected<std::string>{std::string{kRemakeOnly}};
     }
@@ -753,6 +755,7 @@ Expected<ui::Transition, std::string> start_campaign(const Options& options, Ses
 Expected<ui::Transition, std::string> start_folder(const Options& options, Session& session,
                                                    const std::filesystem::path& folder, const std::string& name,
                                                    std::string_view answers) {
+    session.editor_test.reset();
     auto files = campaign::read_folder(folder);
     if (!files) {
         return Unexpected<std::string>{std::format("{}: {}", name, files.error())};

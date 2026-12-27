@@ -808,7 +808,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_main_menu(const Options&
         std::move(*art), [&options, &session](ui::MenuButton button) -> ui::Transition {
             OPENMOO2_LOG_DEBUG("app", "main menu: button {}", static_cast<int>(button));
             if (button == ui::MenuButton::quit_game) {
-                return ui::Transition::quit();
+                return quit_program(session);
             }
             if (button == ui::MenuButton::hall_of_fame) {
                 auto hall = open_hall_of_fame(session);

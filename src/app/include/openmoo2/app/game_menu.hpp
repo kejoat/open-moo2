@@ -73,6 +73,10 @@ struct MainMenuSaves {
 // save folder.
 [[nodiscard]] ui::Transition leave_program(const Options& options, Session& session);
 
+// QUIT where no game runs: at once, but for a campaign in the editor that could not be saved (#1638), which is asked
+// for.
+[[nodiscard]] ui::Transition quit_program(Session& session);
+
 // The window is closed (#603): the game is saved (write_closing_save). Null = the program ends; else the same question
 // as above, which has to be shown. `may_ask`: somebody can answer it. A run by a machine is never asked, nor when the
 // system ends the program: then the log says what was lost. `standing`: lives as long as the question.
