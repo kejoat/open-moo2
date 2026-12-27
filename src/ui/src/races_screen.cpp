@@ -765,6 +765,61 @@ bool knows_somebody(const sim::RacesView& view) {
 }  // namespace
 
 // Return, the four mode buttons and the spy modes of the listed empires.
+MarkFields RacesScreen::mark_fields() const {
+    // MarkFields::names: the empire times this, then the panel, the three spy buttons, the spies.
+    constexpr std::int64_t kPlacesPerEmpire = 256;
+    constexpr std::int64_t kModes = 1;
+    constexpr std::int64_t kSpies = 4;
+    MarkFields out;
+    const std::size_t pages = races_pages(view_.rows.size());
+    for (std::size_t r = 0; r <= kHomeRow; ++r) {
+        const auto owner = owner_of_row(view_, state_, r);
+        if (!owner) {
+            continue;
+        }
+        const std::int64_t name = *owner * kPlacesPerEmpire;
+        if (state_.mode != RacesMode::none) {
+            if (r != kHomeRow) {
+                out.add(races_lit_field(r, state_.places), name);
+            }
+            continue;
+        }
+        for (std::uint8_t m = 0; m < 3 && r != kHomeRow; ++m) {
+            if (const auto& sprite = art_->mode_buttons[r][m][0]) {
+                const render::Point corner = mode_button_at(r, m, state_.places);
+                out.add({corner.x, corner.y, sprite->size.w, sprite->size.h}, name + kModes + m);
+            }
+        }
+        if (!spies_handler_) {
+            continue;
+        }
+        const render::Rect icons = races_spy_row(r, state_.places, pages > 1);
+        if (state_.carried) {  // they can be put down in every row
+            out.first = state_.carried->from == *owner ? out.places.size() : out.first;
+            out.add(icons, name + kSpies);
+            continue;
+        }
+        // The icon that is pressed is taken with all to its right.
+        const std::int32_t count = spies_at(view_, state_, *owner);
+        const std::int32_t step = spy_icon_step(icons.w, count);
+        for (std::int32_t i = 0; i < count; ++i) {
+            out.add({icons.x + i * step, icons.y, std::max(step, std::int32_t{1}), icons.h}, name + kSpies + i);
+        }
+    }
+    for (const HeldButton& held : held_buttons()) {
+        if (!held.own) {
+            out.add_button(held.field);
+        }
+    }
+    if (pages > 1) {
+        const render::Rect back = races_page_button(0, state_.places);
+        const render::Rect on = races_page_button(1, state_.places);
+        out.page_up = state_.page > 0 ? std::optional{back} : std::nullopt;
+        out.page_down = state_.page + 1 < pages ? std::optional{on} : std::nullopt;
+    }
+    return out;
+}
+
 std::vector<HeldButton> RacesScreen::held_buttons() const {
     std::vector<HeldButton> out{held_button(
         art_->return_pressed, {kRacesReturnAt.x + state_.places.return_x(), kRacesReturnAt.y + state_.places.down()})};
@@ -888,6 +943,7 @@ bool RacesScreen::click_spies(render::Point at) {
         } else if (const std::int32_t count = spies_at(view_, state_, *owner); count > 0) {
             const std::int32_t taken = spies_from(races_spy_row(r, state_.places, pages), count, at.x);
             state_.carried = CarriedSpies{.from = *owner, .count = static_cast<std::uint8_t>(taken)};
+            forget_mark();  // it goes on from this row
             OPENMOO2_LOG_DEBUG("ui", "races screen: {} of {} spies taken from place {}", taken, count, *owner);
         }
         return true;

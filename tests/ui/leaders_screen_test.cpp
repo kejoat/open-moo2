@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "held_walk.hpp"
+#include "key_walk.hpp"
 #include "openmoo2/ui/leader_notice_screen.hpp"
 #include "openmoo2/ui/leader_offer_screen.hpp"
 #include "speed_fixture.hpp"
@@ -436,4 +437,50 @@ TEST_CASE("leaders screen: a star of the small map takes the pointer on 12 x 13 
     screen.handle(mouse(ui::InputEvent::Type::mouse_move, over.x, over.y));
     screen.handle(key('s'));  // another page forgets what was scanned
     CHECK(screen.state().scanned_icon == -1);
+}
+
+TEST_CASE("leaders screen: pages and stars with keys alone in the Remake (#1441)", "[ui][leaders][mark]") {
+    using ui::Key;
+    for (const bool classic : {false, true}) {
+        CAPTURE(classic);
+        sim::LeadersView view = two_leaders();
+        view.map_scale = 15;
+        for (std::int32_t k = 0; k < 3; ++k) {
+            sim::LeadersStar star;
+            star.map.x = static_cast<std::uint16_t>(100 + 200 * k);
+            star.map.y = 100;
+            view.stars.push_back(star);
+        }
+        view.has_colony = {true, false, true};
+        view.capital_star = 0;
+        auto made = std::make_unique<ui::LeadersScreen>(view, std::make_shared<ui::LeadersArt>());
+        const auto& screen = *made;
+        openmoo2::test::KeyWalk walk(std::move(made), classic);
+        const auto fields = screen.mark_fields();
+        if (classic) {
+            walk.press({Key::tab, Key::down, Key::space, Key::home});
+            walk.explain();
+            CHECK_FALSE(walk.stack.marked_place());
+            CHECK(screen.state().star == 0);
+            CHECK(screen.state().page == 1);
+            continue;
+        }
+        CHECK(openmoo2::test::arrows_reach_all(fields));
+        // The stars with an own colony, by their list: here only the second one is another star.
+        for (std::size_t p = 0; p < fields.places.size() && screen.state().star != 2; ++p) {
+            if (fields.names[p] >= 0) {
+                walk.choose(p);
+            }
+        }
+        CHECK(screen.state().star == 2);
+        CHECK(screen.state().chosen == 2);
+        // The tab of the ship officers.
+        for (std::size_t p = 0; p < fields.places.size() && screen.state().page == 1; ++p) {
+            if (fields.names[p] < 0 && fields.places[p].y < 40) {
+                walk.choose(p);
+            }
+        }
+        CHECK(screen.state().page == 0);
+        CHECK(walk.stack.marked_place());
+    }
 }

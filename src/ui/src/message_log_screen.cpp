@@ -135,11 +135,14 @@ MessageLogScreen::MessageLogScreen(std::shared_ptr<const MetalArt> art, std::vec
 // Keeps the messages of the switched-on kinds.
 void MessageLogScreen::refilter() {
     shown_.clear();
-    for (const TurnEvent& e : all_) {
-        if (((mask_ >> static_cast<unsigned>(e.kind)) & 1U) != 0) {
-            shown_.push_back(e);
+    shown_at_.clear();
+    for (std::size_t i = 0; i < all_.size(); ++i) {
+        if (((mask_ >> static_cast<unsigned>(all_[i].kind)) & 1U) != 0) {
+            shown_.push_back(all_[i]);
+            shown_at_.push_back(i);
         }
     }
+    list_sorted();
     scroller_.set_total(shown_.size());
     scroller_.scroll_to(0);
     focus_.reset();
@@ -205,6 +208,41 @@ std::optional<std::size_t> MessageLogScreen::chip_at(render::Point at) const noe
         }
     }
     return std::nullopt;
+}
+
+MarkFields MessageLogScreen::mark_fields() const {
+    MarkFields out;
+    out.light = MarkLight::orange;
+    for (std::size_t v = 0; v < kLogRowsVisible && scroller_.first() + v < shown_.size(); ++v) {
+        out.add(log_row_rect(v), static_cast<std::int64_t>(shown_at_[scroller_.first() + v]));
+    }
+    for (std::size_t k = 0; k < kEventKindCount; ++k) {
+        out.add_button(log_chip_rect(k));
+    }
+    for (std::size_t b = 0; b < 2; ++b) {
+        if (buttons_.enabled(b)) {
+            out.add_button(buttons_.rect(b));
+        }
+    }
+    const render::Rect top = log_row_rect(0);
+    out.lines = static_cast<std::int32_t>(kLogRowsVisible);
+    out.list = render::Rect{top.x, top.y, top.w, out.lines * top.h};
+    return out;
+}
+
+std::int32_t MessageLogScreen::scroll_list(std::int32_t lines) {
+    const auto before = static_cast<std::int32_t>(scroller_.first());
+    scroller_.scroll_by(lines);
+    return static_cast<std::int32_t>(scroller_.first()) - before;
+}
+
+bool MessageLogScreen::show_entry(std::int64_t name) {
+    const auto place = std::ranges::find(shown_at_, name, [](std::size_t i) { return static_cast<std::int64_t>(i); });
+    if (place == shown_at_.end()) {
+        return false;
+    }
+    scroller_.show(static_cast<std::size_t>(place - shown_at_.begin()));
+    return true;
 }
 
 // Moves the marked row; without one the first or the last row that is seen is marked.
