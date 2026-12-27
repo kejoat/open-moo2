@@ -307,6 +307,20 @@ TEST_CASE("colonists put back without a calculation leave the colony's sums with
     CHECK_FALSE(save::with_colony_calculated(*game, *rules, 1, kSlot, "s.gam").has_value());
 }
 
+TEST_CASE("colonies list: half units of food in the planet's note come with their switch only (#1705)",
+          "[save][colonies]") {
+    const save::Bytes bytes = crafted_save();
+    const auto file = save::parse_save(bytes, "crafted");
+    REQUIRE(file);
+    for (const bool on : {false, true}) {
+        sim::ViewOptions options;
+        options.planet_numbers = on;
+        const auto view = save::to_colonies_list_view(*file, 0, classic_rules(), "crafted", options);
+        REQUIRE(view);
+        CHECK(view->half_food == on);
+    }
+}
+
 TEST_CASE("colonies list: a viewer outside the players is an error", "[save][colonies]") {
     const save::Bytes bytes = crafted_save();
     const auto file = save::parse_save(bytes, "crafted");
