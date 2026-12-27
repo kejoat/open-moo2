@@ -13,6 +13,7 @@
 
 #include "../test_tmp.hpp"
 #include "battle_play.hpp"
+#include "new_game_walk.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
@@ -165,7 +166,60 @@ ui::FleetPanel& panel_of(Game& g) {
     return *panel;
 }
 
+// The places of one screen of a new game sound as the original's fields there.
+void check_sounds(ui::ScreenStack& stack, const std::string& name, const std::vector<Field>& fields) {
+    REQUIRE(stack.top()->name() == name);
+    for (const Field& f : fields) {
+        INFO(name << " " << f.at.x << "," << f.at.y);
+        CHECK(stack.click_sound({f.at.x + f.at.w / 2, f.at.y + f.at.h / 2}) == f.sound);
+    }
+}
+
 }  // namespace
+
+TEST_CASE("clicks: the screens of a new game sound as the original's fields do (#1827)", "[app][audio][data]") {
+    const std::string data = content::environment_variable("MOO2_LBX_DIR");
+    if (data.empty()) {
+        SKIP("MOO2_LBX_DIR is not set");
+    }
+    for (const auto mode : {save::SidecarMode::classic, save::SidecarMode::modern}) {
+        INFO("mode " << static_cast<int>(mode));
+        new_game_walk::Menu g(data, mode);
+        g.options.headless = true;
+        check_sounds(g.stack, "main-menu", {{{415, 217, 153, 22}, kField}, {{60, 60, 40, 40}, kNone}});
+        new_game_walk::click(g.stack, {490, 228});
+        check_sounds(g.stack, "new-game-options",
+                     {{{136, 124, 68, 66}, kNone},  // a picture and its plate change without a sound
+                      {{276, 354, 101, 21}, kNone},
+                      {{395, 300, 144, 30}, kField},
+                      {{395, 335, 144, 31}, kField},
+                      {{395, 264, 144, 32}, kField},
+                      {{115, 391, 95, 22}, kButton},
+                      {{433, 392, 95, 23}, kButton},
+                      {{20, 440, 40, 30}, kNone}});
+        new_game_walk::click(g.stack, {480, 403});
+        const std::vector<Field> races{
+            {{351, 90, 123, 45}, kButton}, {{477, 330, 123, 45}, kButton}, {{100, 100, 100, 100}, kNone}};
+        check_sounds(g.stack, "race-select", races);
+        new_game_walk::click(g.stack, {538, 400});
+        check_sounds(g.stack, "race-select", races);  // the choice of a picture
+        new_game_walk::click(g.stack, {410, 110});
+        check_sounds(g.stack, "custom-race",
+                     {{{506, 448, 67, 21}, kButton},
+                      {{76, 448, 68, 21}, kButton},
+                      {{60, 72, 145, 10}, kField},
+                      {{234, 411, 159, 10}, kField},
+                      {{422, 408, 173, 10}, kField},
+                      {{248, 15, 151, 15}, kNone},  // the name
+                      {{600, 460, 30, 15}, kNone}});
+        new_game_walk::click(g.stack, {540, 458});
+        check_sounds(g.stack, "ruler-name",
+                     {{{273, 225, 99, 29}, kButton}, {{211, 179, 103, 27}, kField}, {{320, 300, 40, 40}, kNone}});
+        new_game_walk::click(g.stack, {320, 239});
+        check_sounds(g.stack, "banner-select",
+                     {{{96, 144, 84, 99}, kField}, {{467, 280, 84, 99}, kField}, {{600, 440, 30, 30}, kNone}});
+    }
+}
 
 TEST_CASE("clicks: the screens of a game sound as the original's fields do (#1422)", "[app][audio][data]") {
     const fs::path folder = unique_root("openmoo2-click-sounds");

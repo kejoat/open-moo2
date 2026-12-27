@@ -392,6 +392,10 @@ void draw_main_menu(Surface& surface, const MainMenuArt& art, const MainMenuStat
 MainMenuScreen::MainMenuScreen(std::shared_ptr<const MainMenuArt> art, Action action)
     : art_(std::move(art)), action_(std::move(action)), buttons_(main_menu_buttons(*art_)) {}
 
+ClickSound MainMenuScreen::click_sound(render::Point at) const {
+    return button_at(at) ? ClickSound::field : ClickSound::none;
+}
+
 std::optional<MenuButton> MainMenuScreen::button_at(render::Point p) const {
     const render::Point at{p.x - places_.menu_x(), p.y};
     for (const MainMenuButtonPlace& b : buttons_) {
@@ -1110,6 +1114,14 @@ ScreenHelp NewGameOptionsScreen::help() const {
     return out;
 }
 
+// The sounds of the screens of a new game: those of the original's own click fields (docs/re/game-audio.md, #1827).
+ClickSound NewGameOptionsScreen::click_sound(render::Point at) const {
+    const auto under = [at](const render::Rect& field) { return field.contains(at); };
+    return std::ranges::any_of(kOptionButtonField, under)   ? ClickSound::button
+           : std::ranges::any_of(kOptionSwitchField, under) ? ClickSound::field
+                                                            : ClickSound::none;  // the pictures are silent
+}
+
 std::vector<HeldButton> NewGameOptionsScreen::held_buttons() const {
     std::vector<HeldButton> out;
     for (std::size_t k = 0; k < sim::kOptionKinds; ++k) {
@@ -1465,6 +1477,10 @@ std::optional<std::size_t> RaceSelectScreen::button_at(render::Point p) const {
     return std::nullopt;
 }
 
+ClickSound RaceSelectScreen::click_sound(render::Point at) const {
+    return button_at(at) ? ClickSound::button : ClickSound::none;
+}
+
 std::vector<HeldButton> RaceSelectScreen::held_buttons() const {
     std::vector<HeldButton> out;
     for (std::size_t b = 0; b < buttons(); ++b) {
@@ -1731,6 +1747,12 @@ RulerNameScreen::RulerNameScreen(std::shared_ptr<const RulerNameArt> art, std::s
     state_.name = proposed_;
 }
 
+ClickSound RulerNameScreen::click_sound(render::Point at) const {
+    return on_accept(at)                                        ? ClickSound::button
+           : on_name_field(kRulerNameField, kRulerDialogAt, at) ? ClickSound::field
+                                                                : ClickSound::none;
+}
+
 bool RulerNameScreen::on_accept(render::Point p) const {
     return render::Rect{kRulerAcceptAt.x, kRulerAcceptAt.y, art_->accept->size.w, art_->accept->size.h}.contains(p);
 }
@@ -1899,6 +1921,12 @@ render::Rect HomeStarPromptScreen::accept_field() const {
 }
 
 // ACCEPT lights up while the mouse button is held on it (#954).
+ClickSound HomeStarPromptScreen::click_sound(render::Point at) const {
+    return accept_field().contains(at)                    ? ClickSound::button
+           : on_name_field(kStarNameField, place_.at, at) ? ClickSound::field
+                                                          : ClickSound::none;
+}
+
 std::vector<HeldButton> HomeStarPromptScreen::held_buttons() const {
     const render::Rect field = accept_field();
     return {HeldButton{.field = field, .picture = held_.get(), .at = {field.x, field.y}}};
@@ -2108,6 +2136,10 @@ BannerScreen::BannerScreen(std::shared_ptr<const BannerArt> art, Choose choose)
     : art_(std::move(art)),
       choose_(std::move(choose)),
       sides_(pipe_frame_sides(art_->frame, PipeDevice::plain, art_->frame_cover, kCoverAt)) {}
+
+ClickSound BannerScreen::click_sound(render::Point at) const {
+    return banner_at(at) ? ClickSound::field : ClickSound::none;
+}
 
 std::optional<std::size_t> BannerScreen::banner_at(render::Point p) const {
     for (std::size_t c = 0; c < art_->banners.size(); ++c) {
@@ -2530,6 +2562,15 @@ Transition CustomRaceScreen::accept() {
 render::Rect CustomRaceScreen::field(std::size_t button) const {
     const render::Point at = button == 0 ? kCustomClearAt : kCustomAcceptAt;
     return {at.x, at.y, art_->buttons[button]->size.w, art_->buttons[button]->size.h};
+}
+
+ClickSound CustomRaceScreen::click_sound(render::Point at) const {
+    if (!state_.warning.empty()) {
+        return ClickSound::field;  // any click closes the box
+    }
+    return field(0).contains(at) || field(1).contains(at) ? ClickSound::button
+           : custom_option_at(at) != nullptr              ? ClickSound::field
+                                                          : ClickSound::none;
 }
 
 std::vector<HeldButton> CustomRaceScreen::held_buttons() const {
