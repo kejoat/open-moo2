@@ -544,3 +544,21 @@ TEST_CASE("tall build: the height changes while the screen is open", "[ui][build
     pictures->fonts = std::make_shared<render::FontSet>(plain_fonts());
     test::check_height_change([&] { return std::make_unique<ui::BuildScreen>(view(40), pictures, nullptr); });
 }
+
+TEST_CASE("wide build screen: the quiet line below the ships is in the middle of their panel (#1053)", "[ui][build]") {
+    for (const render::Size canvas : {render::Size{640, 480}, {854, 480}, {1280, 720}, {1280, 960}}) {
+        const auto l = ui::BuildLayout::for_canvas(canvas);
+        for (const std::size_t rows : {std::size_t{3}, std::size_t{12}, std::size_t{17}, std::size_t{30}}) {
+            CAPTURE(canvas.w, canvas.h, rows);
+            const render::Rect place = ui::fill_line_place(l, rows);
+            // The panel lies between the rails: from 480 to 632 on the original's picture.
+            const std::int32_t left = 480 + l.left + l.middle;
+            const std::int32_t right = 632 + l.left + l.middle + l.right;
+            CHECK(2 * place.x + place.w == left + right);
+            // It begins below the last ship and ends at the rail.
+            const auto ships = l.ships(rows);
+            CHECK(place.y >= ships.at(rows - 1).y + ships.pitch);
+            CHECK(place.y + place.h == ui::kBuildShipListBottom + l.rows);
+        }
+    }
+}
