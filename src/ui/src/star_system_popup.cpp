@@ -1229,7 +1229,7 @@ Expected<std::shared_ptr<const StarSystemPopupArt>, std::string> load_star_syste
                 p.bracket_colour = slot.owner_colour;
             }
         }
-        p.own = slot.own && !slot.outpost;
+        p.own = slot.own;
         p.colony = slot.colony;
         art->planets.push_back(std::move(p));
     }
@@ -1742,7 +1742,7 @@ Transition StarSystemPopup::handle(const InputEvent& event) {
                 return panel.next ? Transition::replace(std::move(panel.next)) : Transition::stay();
             }
         }
-        // An own colony opens the colony screen.
+        // An own colony opens the colony screen; for an outpost the program has a notice (#1648).
         for (const PopupPlanet& p : art_->planets) {
             if (p.own && popup_planet_field(*art_, p).contains({event.pos.x - origin_.x, event.pos.y - origin_.y}) &&
                 open_colony_) {

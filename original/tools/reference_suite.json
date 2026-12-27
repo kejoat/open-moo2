@@ -316,6 +316,17 @@
    }
   },
   {
+   "id": "classic-details",
+   "why": "small things of the running original in Classic: the star's name after an outpost, the notice of an outpost, the edges of two buttons, the order of the transports (#1640, #1648, #1649, #1652)",
+   "tests": [
+    "classic details: *"
+   ],
+   "env": {
+    "MOO2_LBX_DIR": "game",
+    "MOO2_SAVE_DIR": "refs:saves"
+   }
+  },
+  {
    "id": "refused-orders",
    "why": "transports that the barracks cannot take are named, and a game in which no order is possible gives no second reason (#1500, #1503)",
    "tests": [
