@@ -125,6 +125,14 @@ bool parse_line(std::string_view line, WaitingWindows& out) {
         }
         return n.has_value();
     }
+    if (word == "ended") {
+        const auto empire = number(take(line, ' '), sim::kMostEmpires - 1);
+        const auto master = line == "-" ? std::optional{-1} : number(line, sim::kMostEmpires - 1);
+        if (empire && master && out.ended.size() < sim::kMostEmpires) {
+            out.ended.push_back({.empire = *empire, .master = *master});
+        }
+        return empire && master;
+    }
     out.summary = out.summary || word == "summary";
     return word == "summary";
 }
@@ -175,6 +183,10 @@ void format_block(const WaitingWindows& w, std::vector<std::string>& lines) {
     }
     for (const std::uint16_t empire : w.fallen) {
         lines.push_back(std::format("fallen {}", empire));
+    }
+    for (const sim::EmpireEnd& end : w.ended) {
+        lines.push_back(end.master < 0 ? std::format("ended {} -", end.empire)
+                                       : std::format("ended {} {}", end.empire, end.master));
     }
 }
 

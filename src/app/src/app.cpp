@@ -3279,7 +3279,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     }
     const bool seats = hotseat_game(session);
     if (!seats) {  // several humans at one computer: every one's when he sits down (hotseat.cpp)
-        collect_turn_reports(session, *state);
+        collect_turn_reports(session, *state, sim::empires_ended(*state));
     }
     if (!auto_save_error.empty()) {  // shown like the other reports of the turn, never lost silently
         OPENMOO2_LOG_WARN("app", "a report box about the failed auto-save is queued: {}", auto_save_error);
@@ -3298,6 +3298,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
     if (seats) {
         // Hot seat: the next round of seats begins.
         begin_seats(*next);
+        keep_empire_ends(session, *next, *state);
         keep_notice(session);
     }
     if (!end.over) {

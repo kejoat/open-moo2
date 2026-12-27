@@ -262,7 +262,11 @@ void Endgame::empire_eliminate(int e) {
     }
     for (int k = leaders_count - 1; k >= 0; --k) {
         if (s_.leaders.i8(k, ldOwner) == s16(e)) {
-            s_.leaders.w8(k, ldState, 0xFE);
+            constexpr int kFree = 0xFF, kOffered = 4, kDead = 0xFE;
+            const int state = s_.leaders.u8(k, ldState);
+            // Who only waits for an answer never served: free again. The original lets him die with the empire.
+            const bool on_offer = r_.fix_no_offers_to_fallen && (state == kOffered || state == kFree);
+            s_.leaders.w8(k, ldState, on_offer ? kFree : kDead);
             const int ref = s_.leaders.i16(k, ldRef);
             s_.leaders.w8(k, ldAux, 0);
             if (ref != -1) {

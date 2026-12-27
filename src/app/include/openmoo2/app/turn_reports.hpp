@@ -5,6 +5,7 @@
 // the turn summary, with the texts of the player's own data.
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -19,8 +20,12 @@ namespace openmoo2::app {
 
 // Fills `session.pending_reports` for `session.viewer` from the state a finished turn left (before the state is written
 // back: the news draws from the generator like the original's screens do). Missing texts are logged, the item is left
-// out.
-void collect_turn_reports(Session& session, sim::TurnState& state);
+// out. `ended`: the empires that left the game in the turn; the Remake tells every one of them, Classic only the one
+// its event slot names (#1437).
+void collect_turn_reports(Session& session, sim::TurnState& state, std::span<const sim::EmpireEnd> ended);
+// Several humans at one computer: keeps the empires that left the game in the turn just ended for every human of
+// `next` until he sits down. Nothing in Classic.
+void keep_empire_ends(Session& session, const save::SaveFile& next, const sim::TurnState& state);
 
 // Puts the records of the turn summary into the message queue of `next`, the save the turn ends in, and notes in the
 // session whether the summary opens by itself.

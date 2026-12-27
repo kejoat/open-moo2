@@ -139,6 +139,8 @@ Code: `app/open_windows.hpp`; the windows are opened in `turn_prompt` (`app.cpp`
 
 - A human whose empire the turn has ended and who has not been told yet stands in the same section (`fallen N`, #599): after loading, the
   console tells him first.
+- Several humans: the empires that left the game in the turn stand there for each human who has not sat down since (`ended N M`, #1437), so
+  his news name all of them after loading, too.
 
 ## Whose map stands behind a window (#606)
 
