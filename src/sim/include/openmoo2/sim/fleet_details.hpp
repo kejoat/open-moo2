@@ -22,10 +22,12 @@ struct ShipHits {
 [[nodiscard]] ShipHits ship_hits(const TurnState& state, const TurnRules& rules, int ship);
 
 // Fills the hit points of every listed warship and the details of the viewer's ships. `state` is borrowed: its tables
-// are the same afterwards.
-void fill_fleet_details(FleetsView& view, TurnState& state, const TurnRules& rules);
+// are the same afterwards. `unmet_hidden`: ViewOptions::unmet_hidden.
+void fill_fleet_details(FleetsView& view, TurnState& state, const TurnRules& rules, bool unmet_hidden = false);
 
-// Only the hit points, for a list of ships (the fleet panel's grid).
-void fill_ship_hits(std::vector<FleetsShip>& ships, const TurnState& state, const TurnRules& rules);
+// Only the hit points, for a list of ships (the fleet panel's grid). `unmet_hidden_from`: the viewer, when what he
+// cannot know of empires he has not met is hidden; -1 = as the original.
+void fill_ship_hits(std::vector<FleetsShip>& ships, const TurnState& state, const TurnRules& rules,
+                    int unmet_hidden_from = -1);
 
 }  // namespace openmoo2::sim

@@ -179,8 +179,10 @@ TEST_CASE("rules of the game: what a view tells follows the switches and the mod
     s.sidecar->options = {"fix.ui.hidden_ship_counts"};
     CHECK(app::session_view_options(s).count_seen_ships);
     CHECK_FALSE(app::session_view_options(s).orders_of_others_hidden);  // no switch: the Remake alone (#1185)
+    CHECK_FALSE(app::session_view_options(s).unmet_hidden);             // the same (#1614, #1615, #1616)
     s.game_mode = save::SidecarMode::modern;
     CHECK(app::session_view_options(s).orders_of_others_hidden);
+    CHECK(app::session_view_options(s).unmet_hidden);
 }
 
 TEST_CASE("rules of the game: no tables, and two threads that ask at once", "[app][rules]") {

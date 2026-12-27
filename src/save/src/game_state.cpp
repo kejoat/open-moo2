@@ -230,6 +230,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
         }
         // Colonies per empire on the star's orbits, and whether all of them are outposts.
         sim::PerEmpire<std::uint8_t> colonies{};
+        sim::PerEmpire<std::uint8_t> outposts_of{};
         std::size_t outposts = 0;
         std::size_t others = 0;
         for (const std::uint16_t planet : s.orbit) {
@@ -239,7 +240,9 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
             const Colony& colony = save.colonies[save.planets[planet].colony];
             if (colony.used() && g.layout.empire(colony.owner)) {
                 ++colonies[colony.owner];
-                ++(colony.raw[kColonyOutpostOffset] != 0 ? outposts : others);
+                const bool outpost = colony.raw[kColonyOutpostOffset] != 0;
+                ++(outpost ? outposts : others);
+                outposts_of[colony.owner] = static_cast<std::uint8_t>(outposts_of[colony.owner] + (outpost ? 1 : 0));
             }
         }
         sim::PerEmpire<std::uint16_t> relocation{};
@@ -258,6 +261,7 @@ Expected<sim::GameState, SaveError> to_game_state(const SaveFile& save, std::str
             .colonies = colonies,
             .relocation = relocation,
             .outposts_only = outposts != 0 && others == 0,
+            .outposts = outposts_of,
             .gate_first_empires = static_cast<sim::EmpireMask>(sim::empire_mask(s.raw, kStarGateFirstOffset)),
             .gate_second_empires = static_cast<sim::EmpireMask>(sim::empire_mask(s.raw, kStarGateSecondOffset))};
         for (std::size_t n = 0; n < slots; ++n) {

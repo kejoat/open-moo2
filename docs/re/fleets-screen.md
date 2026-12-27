@@ -126,7 +126,8 @@ The panel below shows the ship the pointer was on last, only for the viewer's ow
 
 A warship with fewer hit points than a new one of its design has a bar under its picture in the grid, 5 pixels high: the share that is left
 in green, the rest red. The fleet panel and the leaders screen's ship grid draw the same bar. Hit points = structure + armour of the
-design minus ship +0x7B and +0x7D; with Tactical Combat off the strategic value of hull and armour.
+design minus ship +0x7B and +0x7D; with Tactical Combat off the strategic value of hull and armour, with the best armour the owner knows (read in the code). The Remake
+takes the first armour for an empire the viewer has not met, or the bar would tell its technology (#1616).
 
 ## Orders
 
