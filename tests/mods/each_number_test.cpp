@@ -376,6 +376,7 @@ TEST_CASE("mods: another size of the galaxy makes a game that can be opened agai
     const std::vector<Game> games{{size(2, kStars, 40), 2, {"opt.galaxy.half_more_stars"}},
                                   {size(3, kScale, 25), 3, {}},
                                   {size(3, kStars, 40), 3, {"opt.galaxy.shape_21_9"}},
+                                  {size(3, kStars, 45), 3, {"opt.galaxy.half_more_stars", "opt.galaxy.shape_32_9"}},
                                   {size(1, kWidth, 900), 1, {}}};
     for (const Game& g : games) {
         INFO("place " << g.change.place << " value " << g.change.value);
@@ -393,9 +394,11 @@ TEST_CASE("mods: another size of the galaxy makes a game that can be opened agai
     CHECK(with_changes({size(3, kHeight, 1201)}) == nullptr);
     CHECK(with_changes({size(3, kScale, 31)}) == nullptr);
     CHECK(with_changes({size(0, kScale, 9)}) == nullptr);
-    // Fewer stars on the largest map, half as many more and the widest shape: too wide, so no game begins.
-    app::Session wide =
-        test::mod_session(with_changes({size(3, kStars, 45)}), {"opt.galaxy.half_more_stars", "opt.galaxy.shape_32_9"});
+    // Fewer stars on the largest map, three times as many and the widest shape: too wide, so no game begins. (Stars so
+    // far apart are only in reach of each other with a longer join.)
+    app::Session wide = test::mod_session(
+        with_changes({size(3, kStars, 45), Change{.table = "galaxy.lane_join_parsecs", .place = 0, .value = 20}}),
+        {"opt.galaxy.triple_stars", "opt.galaxy.shape_32_9"});
     std::string why;
     CHECK_FALSE(test::begin_game(wide, {.galaxy_size = 3, .players = 5}, 158, &why).has_value());
     INFO(why);

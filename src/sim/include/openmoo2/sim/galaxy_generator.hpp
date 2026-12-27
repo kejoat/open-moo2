@@ -66,7 +66,7 @@ struct GalaxyOptions {
     bool rich_neighbour_planet = false;  // the planet near each home is at least large and mineral rich
     bool richer_home_systems = false;    // every home system is guaranteed 4 planets instead of 3 attempts
     bool star_cluster = false;           // the stars of the size on the map of the next smaller size (#239)
-    // As high and wider, with as many more stars (#432, #1083, #1430).
+    // In the form of a wide window, with more stars on a map larger by as much (#432, #1083, #1430, #1683).
     GalaxyShape shape = GalaxyShape::original;
     // The wide shapes as they were made until 2026-12-26: the same stars and area, wider and lower. Only campaigns and
     // games of that time ask for it (sim::earlier_shape).
@@ -122,15 +122,23 @@ inline constexpr int kOrbitsPerStar = 5;
 inline constexpr int kMostStars = 254;
 inline constexpr std::uint8_t kStarSteps = 4;  // the steps of GalaxyOptions::star_step
 
+// The pixels of the map in the windows the shapes are made for, in the order of GalaxyShape: 640, 854, 1148 and 1280
+// columns (the most the automatic picture size gives) and 480 lines (ui::MapLayout::area, docs/design/widescreen.md).
+inline constexpr std::array<int, 4> kShapeColumns{506, 720, 1014, 1146};
+inline constexpr int kShapeLines = 400;
+
 // The size of the galaxy a new game gets (docs/design/large-galaxies.md): the size table's row of the rule set, or,
 // with `star_step`, more stars on a map 1.2, 1.4 or 1.8 times as wide and high; with `star_cluster` the map is the one
 // of the next smaller size, placed at three quarters of its scale so that the stars fit (1.40b23's "cluster" is this
 // for the largest size: 71 stars on the map of the second largest at scale 15 instead of 20). With a wide
-// `shape` the map is as high and 1.44, 1.96 or 3.06 times as wide, with as many more stars and columns of the grid, so
-// neighbours stand as far apart. When that gives more than kMostStars, the galaxy has these and gets smaller on both
-// sides, so that the distances stay. Positions are placed at the row's own map scale (`scale`, so stars keep the
-// original's spacing in pixels); the whole map is shown at `whole_scale`. The star table gets `star_slots` records (the
-// stars plus the free map point record, at least the original's 72) and the planet table five per star slot.
+// `shape` there are 1.44, 1.96 or 3.06 times the stars on a map of as many times the area, so neighbours stand as far
+// apart, and the map has the form of the map window it is made for (kShapeColumns x kShapeLines), so that the outermost
+// stars are as far from the frame on all four sides (#1683). When that gives more than kMostStars, the galaxy has these
+// and gets smaller on both sides, so that the distances stay. `shape_as_high`: as made from 2026-12-26 to 27, as high
+// as the original's map and only wider (GalaxySettings::shape_as_high). Positions are placed at the row's own map scale
+// (`scale`, so stars keep the original's spacing in pixels); the whole map is shown at `whole_scale`. The star table
+// gets `star_slots` records (the stars plus the free map point record, at least the original's 72) and the planet table
+// five per star slot.
 struct GalaxyDimensions {
     int stars = 0;
     int stars_wanted = 0;  // what the settings ask for; more than `stars` when the galaxy cannot hold them
@@ -147,10 +155,11 @@ struct GalaxyDimensions {
     int star_slots = 0;
     int planet_slots = 0;
     int planet_limit = 0;  // most bodies other than gas giants (the colony table must hold them)
+    int edge = 0;          // units the outermost stars keep from all four sides; 0 = the original's own limits
     friend bool operator==(const GalaxyDimensions&, const GalaxyDimensions&) = default;
 };
 [[nodiscard]] GalaxyDimensions galaxy_dimensions(const GalaxyRules& rules, std::uint8_t size,
-                                                 const GalaxyOptions& options);
+                                                 const GalaxyOptions& options, bool shape_as_high = false);
 // The same with the tables of a game, for the windows before one.
 using DimensionsOf = std::function<GalaxyDimensions(std::uint8_t size, const GalaxyOptions& options)>;
 
@@ -187,6 +196,9 @@ struct GalaxySettings {
     // With rich_neighbour_planet and fix_neighbour_promise together: the improved planet may be out of reach, as in all
     // games until 2026-12-27 (#1485). A campaign's map with a fixed seed asks for it, so it stays the map it was.
     bool rich_neighbour_any = false;
+    // A wide galaxy as high as the original's and only wider, as made from 2026-12-26 to 27 (#1430). A campaign's map
+    // with a fixed seed asks for it, too (#1683).
+    bool shape_as_high = false;
 };
 
 // One star of a new galaxy.

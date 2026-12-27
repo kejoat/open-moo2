@@ -79,10 +79,10 @@ constexpr std::array<GalaxySetting, 10> kSettings{{
      4},
     {"Shape",
      "Form",
-     "A wide galaxy is as high as the original's and wider, with as many more stars: nearly 1.5 times for 16:9, twice "
-     "for 21:9, 3 times for 32:9. The stars stand as far apart as before.",
-     "Eine breite Galaxie ist so hoch wie die des Originals und breiter, mit entsprechend mehr Sternen: knapp "
-     "1,5-mal so viele bei 16:9, doppelt so viele bei 21:9, dreimal bei 32:9. Ihre Abstände bleiben gleich.",
+     "A wide galaxy fills a wide window. It is larger and has more stars: nearly 1.5 times as many for 16:9, twice for "
+     "21:9, 3 times for 32:9. The stars stand as far apart as before.",
+     "Eine breite Galaxie füllt ein breites Fenster. Sie ist größer und hat mehr Sterne: knapp 1,5-mal so viele bei "
+     "16:9, doppelt so viele bei 21:9, dreimal so viele bei 32:9. Ihre Abstände bleiben gleich.",
      {{{"", "Original", "Original"},
        {"opt.galaxy.shape_16_9", "16:9", "16:9", "opt.galaxy.wide"},
        {"opt.galaxy.shape_21_9", "21:9", "21:9", "opt.galaxy.wide_21_9"},
