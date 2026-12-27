@@ -219,7 +219,7 @@ ForecastWords forecast_words(Session& session, const save::SaveFile& game, const
                 words = forecast ? std::format("{}, {}", words, unknown) : std::string{unknown};
             } else if (forecast && !seen.system.explored && seen.system.star_class != kBlackHole &&
                        !layout.special(owner)) {
-                words += de ? ", System nicht erkundet" : ", system unexplored";
+                words += de ? ", System unerforscht" : ", system unexplored";
             }
             std::string target = side_name(session, game, owner);
             if (several) {

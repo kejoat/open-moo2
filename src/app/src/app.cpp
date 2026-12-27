@@ -4322,7 +4322,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_planets_list(Session& se
     if (rule_option_on(session, "fix.ui.unexplored_star_name")) {
         screen->set_unexplored_text(render::utf8_to_font_text(
             session.language == Language::german
-                ? "Dieser Stern ist noch nicht erkundet. Die Liste zeigt keine Planeten von ihm."
+                ? "Dieser Stern ist noch unerforscht. Die Liste zeigt keine Planeten von ihm."
                 : "This star has not been explored yet. The list shows no planets of it."));
     }
     // The list's ship table (free ships, trip times, colonise orders) is rebuilt after a command.
