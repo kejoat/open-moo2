@@ -225,6 +225,7 @@ public:
                                     (e.key == ui::Key::escape || e.key == ui::Key::enter));
         return ends ? ui::Transition::quit() : ui::Transition::stay();
     }
+    void press_lost() override { pressed_ = false; }
     void draw(ui::Surface& surface) override {
         constexpr std::uint8_t kText = 1, kHint = 2;
         constexpr std::int32_t kScale = 2, kLeft = 40, kTop = 120, kHintTop = 400;
