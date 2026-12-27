@@ -6752,7 +6752,7 @@
 				"ref": "141"
 			},
 			"issue": 818,
-			"commit": null,
+			"commit": "c75358fdb",
 			"built": "2026-12-26",
 			"history": [
 				{
@@ -7778,7 +7778,7 @@
 				"ref": "R139"
 			},
 			"issue": 1301,
-			"commit": null,
+			"commit": "f953a227d",
 			"built": "2026-12-26",
 			"history": [
 				{
@@ -10145,7 +10145,7 @@
 				"ref": "M66"
 			},
 			"issue": 731,
-			"commit": null,
+			"commit": "47d54a8ca",
 			"built": "2026-12-26",
 			"history": [
 				{
@@ -11831,7 +11831,7 @@
 				"ref": "R138"
 			},
 			"issue": 1266,
-			"commit": null,
+			"commit": "c32398a5c",
 			"built": "2026-12-26",
 			"history": [
 				{
