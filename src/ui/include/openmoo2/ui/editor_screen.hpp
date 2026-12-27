@@ -113,6 +113,7 @@ public:
     [[nodiscard]] ClickSound click_sound(render::Point at) const override;
     [[nodiscard]] bool drag_from(render::Point press) const override;
     void other_opens() override;
+    void press_lost() override { other_opens(); }
     // The spot the keys are at, as light (#1420). In a text the cursor shows it, on the map the star.
     [[nodiscard]] MarkFields mark_fields() const override;
     [[nodiscard]] std::int64_t shown_page() const override { return static_cast<std::int64_t>(place_->page); }
