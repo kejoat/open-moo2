@@ -175,8 +175,8 @@ LGPL-2.1, result of a source security review).
 - Placement in Classic, and in the Remake with `video_letterbox = false`: unscaled, centred on the 640x480 screen, black
   bars (the first black colour of the clip's palette; index 0 is a key colour in the clips). The Remake's default is
   section 5b.
-- Endings: `ui::ending_steps(EndingCase)` is the table of `docs/re/videos.md` ("Endings"); the turn-end check that calls
-  it comes with the simulation's end-of-turn logic. The event clips are not wired yet.
+- Endings: `ui::ending_steps(EndingCase)` is the table of `docs/re/videos.md` ("Endings"); the end of a turn calls it
+  (`src/app/src/app.cpp`), and the event clips play from `src/app/src/event_films.cpp`.
 - Tests: `tests/ui/video_test.cpp` (synthetic clips, fake sink), data-gated `tests/ui/video_data_test.cpp`
   (`MOO2_LBX_DIR`: the first 60 frames and the sound of every clip found equal the decoder's output).
 - `ui::Screen::tick()` now returns a `Transition` so that a screen can end by itself.

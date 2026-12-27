@@ -20,7 +20,7 @@ same random draws.
 | home system | at least 3 attempts for planets | Home systems |
 | distance of the homes | a minimum squared distance from the number of players | Home distance |
 
-## The eight settings
+## The settings
 
 | Setting | Steps (rule option id) | Effect of a step |
 |---|---|---|
@@ -33,7 +33,8 @@ same random draws.
 | Home systems | original, 4 planets (`richer_home_systems`), 5 planets (`five_planet_homes`) | attempts go on until the home star has that many |
 | Home distance | closer (`closer_homes`), original, farther (`farther_homes`) | half the squared distance / up to twice it (mean nearest home: 12.7 / 14.5 / 15.2 parsecs) |
 
-(All ids start with `opt.galaxy.`.)
+(All ids start with `opt.galaxy.`.) Two more rows of the window: **Number of stars** (original, 1.5 times, twice,
+3 times) and **Shape** (original, 16:9, 21:9, 32:9, the window's), see [`large-galaxies.md`](large-galaxies.md).
 
 Every step keeps the number of draws of the step it changes, except where more (or fewer) bodies, specials or home
 planet attempts are the point. The home world itself, its colony, the planet near each home and the food world within
@@ -46,7 +47,7 @@ has room.
 ## Where it is chosen and kept
 
 A new game of the Remake: options screen, then the Rules window, which has a third button "Galaxy" (key G) for a window
-with one row per setting and its two to four steps (mouse, or arrows / space / Home, Enter and Escape; right click explains).
+with one row per setting and its two to five steps (mouse, or arrows / space / Home, Enter and Escape; right click explains).
 Its last row is the number of empires, whose end follows the settings (#647, [`more-empires.md`](more-empires.md), section 4.6).
 The choice is the ordinary rule option ids: it is listed on the "Rule changes" page of the Rules window (where the steps
 of one setting exclude each other), remembered for the next game, stored in the save and makes the game show as

@@ -30,7 +30,7 @@ destination" keeps the player's own last destination.
 |---|---|
 | choosing the star, known dangers (pure) | `sim/explore.*` |
 | the order, the turn's pass, ending it | `app/scouts.*` |
-| fleet panel mark and strip | `app/scout_panel.cpp`, `ui::FleetPanelHooks::footer` / `cell_mark` |
+| fleet panel mark and strip | `app/src/panel_extras.cpp`, `ui::FleetPanelHooks::footer` / `cell_mark` |
 | save | `core/scouts.*`, Remake save section `xplr` ([`remake-save.md`](remake-save.md)) |
 
 A ship is remembered by its slot in the ship table and a hash of its name. All ships of a design have one name, so the list is
