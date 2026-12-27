@@ -60,7 +60,8 @@ same map of a campaign goes before an older one that got as far.
 **Leaving after a mere look writes nothing** (Remake). When nothing was played or ordered since a save was loaded and its file still holds the same bytes, leaving through the menu or by
 closing the window leaves slot 10 alone (`nothing_played`): everything a save holds is compared with what was loaded, so orders, notes on the map, build lists, exploring ships, names
 and answers in a waiting window count as played, and a loaded turn that waits in the middle and has not run again yet does not (#1118).
-With several people at one computer to sit down, to be told the news and to go on alone as the last one are no moves either (#1451): the file brings them again. While
+With several people at one computer to sit down, to be told the news and to go on alone as the last one are no moves either (#1451): the file brings them again.
+Once another state was saved over the loaded file, nothing is a mere look any more, also when the order is taken back afterwards. While
 the Rules window of an imported save stands, nothing is written either, also with several people at one computer (#1216): slot 10 keeps its game, and the save that is loaded again
 asks again. F5 says there that the rules come first, and choosing another copy of the game data saves nothing either. Classic writes slot 10 as the original.
 
