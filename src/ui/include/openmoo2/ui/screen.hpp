@@ -239,6 +239,9 @@ public:
     // Whether the original's pointer pictures have the dots of this screen, also where boxes have larger ones (#454):
     // in a battle they are as large as its cells and their middle counts.
     [[nodiscard]] virtual bool pointer_in_own_dots() const noexcept { return false; }
+    // By the screen stack, before the first step of a new screen (after its fade): where the mouse stands, also when it
+    // has not moved since the click that opened the screen. For a screen that shows at once what is under the pointer.
+    virtual void first_look(render::Point /*pointer*/) {}
     // The pointer is no longer over the window; the next mouse event brings it back. A screen that does something for
     // as long as the pointer stays at a place (the battle scrolls at its edge) stops then.
     virtual void pointer_left() {}

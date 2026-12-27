@@ -138,6 +138,7 @@ void ScreenStack::set_system_pointer(bool on) {
 }
 
 void ScreenStack::pointer_left() {
+    mouse_at_.reset();
     for (const auto& screen : screens_) {  // also what lies under a box: the box may close by a key
         screen->pointer_left();
     }
@@ -205,6 +206,7 @@ void ScreenStack::push(std::unique_ptr<Screen> screen) {
         below->other_opens();
     }
     screens_.push_back(std::move(screen));
+    fresh_ = screens_.back().get();
     window_changed();
     holding_ = false;
     kept_.reset();
@@ -232,6 +234,9 @@ std::int32_t ScreenStack::fade_level() const noexcept {
 
 // One input. In the Remake Enter and Space must be meant for what stands there now.
 void ScreenStack::handle(const InputEvent& event) {
+    if (event.type != InputEvent::Type::key_down) {
+        mouse_at_ = event.pos;  // also during a fade, which passes nothing on
+    }
     if (event.type == InputEvent::Type::mouse_down) {
         down_.at(static_cast<std::size_t>(event.button)) = true;
     } else if (event.type == InputEvent::Type::mouse_up &&
@@ -902,6 +907,14 @@ void ScreenStack::note_closed() {
     }
 }
 
+// Before its first step a new screen hears where the mouse stands; with keys alone the mark says it (follow_mark).
+void ScreenStack::tell_fresh() {
+    Screen& top = *screens_.back();
+    if (std::exchange(fresh_, nullptr) == &top && mouse_at_ && !by_keys_) {
+        top.first_look(top.in_frame(unzoomed(*mouse_at_)));
+    }
+}
+
 // One clock tick: the fade, else the top screen.
 void ScreenStack::tick() {
     ++ticks_;
@@ -928,6 +941,7 @@ void ScreenStack::tick() {
     if (finished()) {
         return;
     }
+    tell_fresh();
     if (animation_speed_ == 100 || !screens_.back()->scales_with_animation_speed()) {
         tick_under_box();
         apply(screens_.back()->tick());
