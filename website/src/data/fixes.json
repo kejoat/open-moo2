@@ -9070,7 +9070,7 @@
 				"ref": "R141"
 			},
 			"issue": 1284,
-			"commit": null,
+			"commit": "d8bf32ad6",
 			"built": "2026-12-26",
 			"history": [
 				{
@@ -11417,7 +11417,7 @@
 				"note": "The running game from a prepared save, and whole turns of its own routines from a recorded game. The window after the hire is put together from the release (played), the hire (routines) and the window (captures); the whole way was not played."
 			},
 			"issue": 1423,
-			"commit": null,
+			"commit": "927352abd",
 			"built": "2026-12-26",
 			"history": [
 				{
@@ -11480,7 +11480,7 @@
 				"note": "Whole games of the original's own routines, and a save the running original wrote in the turn a person was beaten (2026-12-24)."
 			},
 			"issue": 1425,
-			"commit": null,
+			"commit": "927352abd",
 			"built": "2026-12-26",
 			"history": [
 				{
@@ -11559,7 +11559,7 @@
 				"note": "Both events, calculated by the original's own routines with an officer three turns away."
 			},
 			"issue": 1426,
-			"commit": null,
+			"commit": "927352abd",
 			"built": "2026-12-26",
 			"history": [
 				{
