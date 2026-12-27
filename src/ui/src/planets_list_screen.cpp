@@ -1242,6 +1242,19 @@ std::vector<HeldButton> PlanetsListScreen::held_buttons() const {
     return out;
 }
 
+render::Rect PlanetsListScreen::planet_place(std::size_t row) const {
+    constexpr std::int32_t kHigh = 20, kLeast = 20, kBeside = 9;  // from the middle: up and down, sideways
+    const std::int32_t cell = kNameWidth + layout_.growth[0];
+    const render::Point middle{kPlanetFieldLeft + cell / 2, kPlanetRowTop + layout_.content_delta(row) + 18};
+    std::int32_t half = kLeast;
+    if (const std::size_t at = state_.first + row; art_->fonts && at < state_.list.order.size()) {
+        const std::string& name = view_.planets.at(state_.list.order[at]).name;
+        const render::TextStyle style = fitted_style(*art_->fonts, {}, name, 2, 2, cell, 1);
+        half = std::clamp(render::text_width(*art_->fonts, style, name) / 2 + kBeside, kLeast, cell / 2);
+    }
+    return {middle.x - half, middle.y - kHigh, 2 * half + 1, 2 * kHigh + 1};
+}
+
 namespace {
 constexpr std::int64_t kPlacesPerPlanet = 4;  // MarkFields::names: the planet times this, and 0 line, 1 and 2 its icons
 }  // namespace
