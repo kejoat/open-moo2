@@ -691,9 +691,10 @@ TEST_CASE(
         CHECK(play.over());
         CHECK(won);
         CHECK(crowded.empty());
-        // A click that counts is followed by up to four into the time the game needs: a picked line blinks, a turn
-        // runs.
-        CHECK(most <= 5);
+        // A click that counts is followed by some into the time the game needs: a picked line blinks, a turn runs, and
+        // TURN rests for 20 ticks after each turn (#1504), so of these clicks (every 12 to 16 ticks) one a turn is
+        // lost.
+        CHECK(most <= 8);
         CHECK((large > 0) == (way.chosen.box_factor > 1));
     }
 }
