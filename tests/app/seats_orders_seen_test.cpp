@@ -174,7 +174,7 @@ TEST_CASE("seats: the demands of a talk do not tell that the other one has sent 
     }
     REQUIRE(ship >= 0);
     const auto offered = [&](bool hidden) {
-        return sim::audience_offers(*state, rules.diplomacy, rules.research, 0, 1, hidden).demand[kRemoveFleet];
+        return sim::audience_offers(*state, rules, 0, 1, hidden).demand[kRemoveFleet];
     };
     CHECK_FALSE(offered(true));  // no fleet of his stands there
     CHECK_FALSE(offered(false));

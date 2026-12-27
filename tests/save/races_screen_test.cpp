@@ -9,10 +9,12 @@
 #include <filesystem>
 #include <vector>
 
+#include "../new_game_input.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/seats.hpp"
 #include "openmoo2/save/turn_state.hpp"
+#include "openmoo2/sim/campaign_marks.hpp"
 #include "synthetic_save.hpp"
 
 using namespace openmoo2;
@@ -212,11 +214,11 @@ TEST_CASE("races screen view: a spy leader at the star of a blackout does not co
 TEST_CASE("audience view: the menu flags follow the treaties, the greeting kind the attitude", "[save][audience]") {
     save::Bytes b = crafted_save();
     meet(b, 2);
-    const Rules rules = classic_rules();
+    const sim::TurnRules rules = test::turn_rules();
     const auto audience = [&] {
         const auto file = save::parse_save(b, "crafted");
         REQUIRE(file);
-        auto v = save::to_audience_view(*file, 0, 2, rules.diplomacy, rules.research, "crafted", sim::ViewOptions{});
+        auto v = save::to_audience_view(*file, 0, 2, rules, "crafted", sim::ViewOptions{});
         if (!v) {
             FAIL(v.error().message);
         }
@@ -248,8 +250,7 @@ TEST_CASE("audience view: the menu flags follow the treaties, the greeting kind 
         }
         const auto file = save::parse_save(other, "crafted");
         REQUIRE(file);
-        const auto drawn =
-            save::to_audience_view(*file, 0, 2, rules.diplomacy, rules.research, "crafted", sim::ViewOptions{});
+        const auto drawn = save::to_audience_view(*file, 0, 2, rules, "crafted", sim::ViewOptions{});
         REQUIRE(drawn);
         sim::Rng first(seed);
         CHECK(drawn->hostile_theme == 13 + first.rnd(3));
@@ -375,18 +376,44 @@ TEST_CASE("races screen: the picker's star crosses by star kind and holder", "[s
     CHECK(save::picker_dot_colour(6, true, 4, true) == 9);
 }
 
+TEST_CASE("audience view: when a campaign's lock ends, the treaties can be proposed again (#1720)",
+          "[save][audience][campaign]") {
+    save::Bytes b = crafted_save();
+    meet(b, 2);
+    const sim::TurnRules rules = test::turn_rules();
+    constexpr std::uint32_t kEnd = 35105;
+    constexpr std::size_t kPeace = 2, kPact = 3, kAlliance = 4;  // the places in the menu
+    for (const auto& [treaty, entry] :
+         {std::pair{5, kPeace}, std::pair{0, kPact}, std::pair{3, kPact}, std::pair{1, kAlliance}}) {
+        b[player_at(0) + save::kPlayerTreatyOffset + 2] = static_cast<std::uint8_t>(treaty);
+        b[player_at(2) + save::kPlayerTreatyOffset] = static_cast<std::uint8_t>(treaty);
+        for (const std::uint32_t now : {35000U, kEnd - 1, kEnd, kEnd + 1, kEnd + 200}) {
+            CAPTURE(treaty, now);
+            auto file = save::parse_save(b, "crafted");
+            REQUIRE(file);
+            auto state = save::to_turn_state(*file, "crafted");
+            REQUIRE(state);
+            state->stardate = static_cast<int>(now);
+            sim::lock_treaty(state->players, 0, 2, kEnd);
+            REQUIRE_FALSE(save::apply_turn_state(*file, *state, "crafted"));
+            const auto view = save::to_audience_view(*file, 0, 2, rules, "crafted", sim::ViewOptions{});
+            REQUIRE(view);
+            CHECK(view->treaty_enabled[entry] == (now >= kEnd));
+        }
+    }
+}
+
 TEST_CASE("audience view: after a ruling of the council nobody talks to the viewer (#969)", "[save][audience]") {
     save::Bytes b = crafted_save();
     meet(b, 2);
-    const Rules rules = classic_rules();
+    const sim::TurnRules rules = test::turn_rules();
     for (const int word : {0, 1, 2, 3}) {
         CAPTURE(word);
         b[save::kCouncilSessionOffset] = static_cast<std::uint8_t>(word);
         b[save::kCouncilSessionOffset + 1] = 0;
         const auto file = save::parse_save(b, "crafted");
         REQUIRE(file);
-        const auto v =
-            save::to_audience_view(*file, 0, 2, rules.diplomacy, rules.research, "crafted", sim::ViewOptions{});
+        const auto v = save::to_audience_view(*file, 0, 2, rules, "crafted", sim::ViewOptions{});
         REQUIRE(v);
         CHECK(v->talks == (word < 2));
         CHECK(v->refusal_message == 0x7F);
