@@ -53,6 +53,7 @@ void apply_rule_fixes(ResearchRules& rules, std::span<const std::string> enabled
     rules.fix_repeat_cost_shown = on("fix.ui.repeat_cost_shown");
     rules.fix_turns_shown = on("fix.ui.research_turns");
     rules.keep_surplus = on("opt.research.keep_surplus");
+    rules.repeat_each_tech = on("opt.research.repeat_each_tech");
     rules.dearer_late_fields = on("opt.research.dearer_late_fields");
 }
 

@@ -470,6 +470,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##    opt.newgame.post_warp_start: Start with more technologies
 ##    opt.research.dearer_late_fields: Dearer late technologies
 ##    opt.research.keep_surplus: Surplus research is kept
+##    opt.research.repeat_each_tech: Repeat research for every technology
 ##    opt.tech.cloak_expires_for_all_players: Cloaking wears off for every player
 ##  * opt.ui.refit_price_shown: Refit price in the choice
 ##    opt.view.cloaked_ships_stay_hidden: Cloaked ships stay hidden on the map
