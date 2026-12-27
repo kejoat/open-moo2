@@ -121,6 +121,7 @@ struct Setup {
     std::size_t humans = 2;
     std::uint8_t players = 5, size = 1, level = 1;
     std::vector<std::string> galaxy{};
+    bool room = false;  // opt.newgame.room_for_ships
 };
 
 save::SaveFile new_game(const Setup& with) {
@@ -131,6 +132,7 @@ save::SaveFile new_game(const Setup& with) {
     s.tech_level = with.level;
     const auto humans = std::span{kHumans}.first(with.humans);
     auto input = test::make_input(s, kSeed, test::plain_picks(), humans);
+    input.room_for_ships = with.room;
     if (!with.galaxy.empty()) {
         static const sim::GalaxyInputs inputs = test::synthetic_inputs();
         auto gs = sim::new_game_galaxy_settings(s, input.start, test::rules().leaders, kSeed);
@@ -348,6 +350,12 @@ const std::map<std::string, save::SaveFile>& games() {
             play_turn(large, turn);
         }
         out["the most stars"] = large;
+        save::SaveFile roomy = new_game({.humans = 2, .players = 8, .size = 3, .room = true});
+        REQUIRE(save::SaveLayout::of(roomy).more_room());
+        for (int turn = 0; turn < 6; ++turn) {
+            play_turn(roomy, turn);
+        }
+        out["room for 2000 ships"] = roomy;
         return out;
     }();
     return kGames;
@@ -1393,6 +1401,9 @@ TEST_CASE("player copy: beside the game stand the rules and only his own things"
     all.mode = save::SidecarMode::modern;
     all.options = {"opt.view.cloaked_ships_stay_hidden"};
     all.rules_hash = std::string(64, 'a');
+    all.rule_changes =
+        RuleChangeLines{std::vector<std::string>{"economy.x 1"}};  // the numbers of a mod, which everybody plays by
+    all.mods = {{.id = "example", .version = "1.0.0", .sha256 = std::string(64, 'c')}};
     all.save_sha256 = std::string(64, 'b');
     all.journal = {"35010 tax 1 30"};
     all.message_log = {"@0", "1 colony none 0 mine", "@1", "1 colony none 0 yours"};
@@ -1410,6 +1421,8 @@ TEST_CASE("player copy: beside the game stand the rules and only his own things"
     want.mode = all.mode;
     want.options = all.options;
     want.rules_hash = all.rules_hash;
+    want.rule_changes = all.rule_changes;
+    want.mods = all.mods;
     want.message_log = {"@1", "1 colony none 0 yours"};
     want.map_notes = {"@1", "4 attack here"};
     want.build_waits = {"1 4 8"};
