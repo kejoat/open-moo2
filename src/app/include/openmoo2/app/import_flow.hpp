@@ -79,7 +79,7 @@ struct FlowConfig {
 // A copy of the flow's state for the screen to draw.
 struct FlowSnapshot {
     FlowPhase phase = FlowPhase::choose;
-    bool searching = true;  // the first search for installed copies has not ended yet
+    bool searching = true;  // the program looks for copies: the first search, or in the drives
     std::vector<content::SourceCheck> entries{};
     std::size_t selected = 0;                       // index into entries (the main source of the import)
     std::string busy{};                             // what the worker checks right now (empty = idle)
@@ -157,7 +157,10 @@ private:
     [[nodiscard]] bool earlier_import_whole() const;
     void run_import();
     // The options of a check: the scratch folder, the progress shown on the screen, and the stop button.
-    [[nodiscard]] content::PrepareOptions check_options();
+    // It ends when stops_ is no longer `stops`.
+    [[nodiscard]] content::PrepareOptions check_options(unsigned stops);
+    void check_all(const std::vector<content::Candidate>& places, unsigned stops);
+    [[nodiscard]] bool stopped(unsigned stops) const;
     [[nodiscard]] bool ready_locked(std::size_t index) const;
 
     FlowConfig config_;
@@ -168,6 +171,7 @@ private:
     bool stop_ = false;
     bool running_ = false;  // a task is being executed
     std::atomic<bool> cancel_{false};
+    std::atomic<unsigned> stops_{0};  // counts the calls of cancel()
     FlowSnapshot state_{};
     std::thread worker_;
 };
