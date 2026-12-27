@@ -29,11 +29,14 @@ constexpr std::size_t kMostMapLines = kMostLines + sim::kMostShipSlots + sim::kM
 constexpr std::array<std::string_view, sim::kMapCountKinds> kCounts{
     "battle_won", "battle_drawn", "ship_lost", "colony_lost", "theft", "spy_lost", "spy_caught", "hungry_turn"};
 
-// The words of a line when it has exactly `count` of them, else nothing.
+// The words of a line when it has exactly `count` of them, else nothing. No word is empty: the program writes none.
 std::vector<std::string_view> words_of(std::string_view line, std::size_t count) {
     std::vector<std::string_view> out;
     while (!line.empty() && out.size() <= count) {
         const std::size_t space = std::min(line.find(' '), line.size());
+        if (space == 0) {
+            return {};
+        }
         out.push_back(line.substr(0, space));
         line.remove_prefix(std::min(space + 1, line.size()));
     }

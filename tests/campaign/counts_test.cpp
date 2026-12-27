@@ -328,6 +328,9 @@ TEST_CASE("campaign counts: a map in a save keeps its counts, and a damaged line
         REQUIRE_FALSE(read.has_value());
         CHECK(contains(read.error(), "map line 1"));
     }
+    // Two blanks are no word: the program would write such a run as one it does not read itself.
+    CHECK_FALSE(parse_run(std::vector<std::string>{"campaign a.b 1.0.0  ", "seed 7", "level normal", "station a 1"}));
+    CHECK(parse_run(std::vector<std::string>{"campaign a.b 1.0.0 ff", "seed 7", "level normal", "station a 1"}));
     // Twice the same, or in another order: nobody has written that.
     std::vector<std::string> twice = lines;
     twice.push_back(lines.back());
