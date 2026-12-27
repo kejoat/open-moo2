@@ -17,6 +17,7 @@
 #include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 #include "openmoo2/ui/battle_tiles_view.hpp"
+#include "openmoo2/ui/campaign_note.hpp"
 #include "openmoo2/ui/empire_room.hpp"
 #include "openmoo2/ui/galaxy_settings_screen.hpp"
 #include "openmoo2/ui/key_help_screen.hpp"
@@ -384,7 +385,8 @@ TEST_CASE("native look: every text has room in English and German (needs MOO2_LB
                 const std::string_view value = german ? s.steps.at(k).name_de : s.steps.at(k).name_en;
                 INFO(name << ": " << value);
                 CHECK(painter.width(body, value) + 4 <= ui::galaxy_value_rect(0).w);
-                CHECK(22 + painter.width(body, name) + 8 + painter.width(body, value) <= ui::rules_line_rect(0).w);
+                const std::string marked = std::string{ui::kYourChoice.in(lang)} + ": " + std::string{value};
+                CHECK(22 + painter.width(body, name) + 8 + painter.width(body, marked) <= ui::rules_line_rect(0).w);
             }
             CHECK(painter
                       .wrap(body,
