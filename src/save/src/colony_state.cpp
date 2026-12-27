@@ -132,6 +132,8 @@ Expected<sim::ColonyView, SaveError> to_colony_view(const SaveFile& save, std::u
                            .net = static_cast<std::int16_t>(le16(raw, kColonyNetOffset + 2 * k))};
     }
     v.pollution = static_cast<std::int16_t>(le16(raw, kColonyPollutionOffset));
+    v.replicated = raw[kColonyReplicatedOffset];
+    v.industry_taxed = static_cast<std::int16_t>(le16(raw, kColonyIndustryTaxOffset));
     if (planet.star < save.star_count && planet.star < save.stars.size()) {
         v.officer_assigned = sim::layout_for_slots(save.players.size()).empire(viewer) &&
                              sim::empire_u8(save.stars[planet.star].raw, kStarOfficerOffset, viewer) != 0xFF;

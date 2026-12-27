@@ -5,9 +5,11 @@
 
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <format>
 #include <string>
 #include <string_view>
 
+#include "../sim/economy_support.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/comfort_layer.hpp"
 #include "openmoo2/ui/units.hpp"
@@ -114,7 +116,9 @@ TEST_CASE("tooltips: the rows of the colony screen", "[ui][comforts]") {
     const sim::ColonyView v = colony();
     CHECK(ui::colony_tooltip({150, 40}, v, Language::english, 0) == "Money: 12 BC earned, 3 BC upkeep");
     CHECK(ui::colony_tooltip({150, 70}, v, Language::english, 0) == "Food: 16 made, 15 eaten");
-    CHECK(ui::colony_tooltip({150, 100}, v, Language::english, 0) == "Industry: 9 made\n2 lost to pollution");
+    // 9 are left of 11: the colony's number comes after the pollution (#1701).
+    CHECK(ui::colony_tooltip({150, 100}, v, Language::english, 0) ==
+          "Industry: 11 made\n2 lost to pollution\n9 left to build with");
     CHECK(ui::colony_tooltip({150, 130}, v, Language::german, 1) == "Forschung: 5 Punkte");
     const auto wide = ui::ColonyPlaces::for_width(1066);
     CHECK(ui::colony_tooltip({290 + wide.colonists_x(), 70}, v, Language::english, 0, wide) ==
@@ -124,6 +128,78 @@ TEST_CASE("tooltips: the rows of the colony screen", "[ui][comforts]") {
     CHECK(ui::colony_tooltip({320, 70}, v, Language::english, 0) == "Farmers: 2");  // the unemployed one does not count
     CHECK(ui::colony_tooltip({320, 130}, v, Language::english, 0) == "Scientists: 1");
     CHECK(ui::colony_tooltip({320, 300}, v, Language::english, 0).empty());
+}
+
+TEST_CASE("tooltips: the industry adds up from what is made to what is left (#1701)", "[ui][comforts]") {
+    sim::ColonyView v;
+    v.production[1] = {.total = 9, .spent = 0, .net = 0};
+    CHECK(ui::production_line(v, 1, Language::english, 0) == "Industry: 9 made");
+    v.pollution = 2;
+    v.replicated = 3;
+    v.industry_taxed = 4;
+    v.production[1].spent = 1;
+    CHECK(
+        ui::production_line(v, 1, Language::english, 0) ==
+        "Industry: 21 made\n2 lost to pollution\n6 turned into 3 food\n4 paid as tax\n1 upkeep\n8 left to build with");
+    CHECK(ui::production_line(v, 1, Language::german, 1) ==
+          "Industrie: 21 erzeugt\n2 durch Verschmutzung verloren\n6 in 3 Nahrung umgewandelt\n4 als Steuer gezahlt\n"
+          "1 Unterhalt\n8 bleiben zum Bauen");
+    // Less than the upkeep: what is missing.
+    sim::ColonyView poor;
+    poor.production[1] = {.total = 1, .spent = 3, .net = 0};
+    CHECK(ui::production_line(poor, 1, Language::english, 0) == "Industry: 1 made\n3 upkeep\n2 missing");
+    // A blackout: the record keeps the pollution of the turn before, nothing is made and nothing is lost.
+    sim::ColonyView dark;
+    dark.pollution = 5;
+    CHECK(ui::production_line(dark, 1, Language::english, 0) == "Industry: 0 made");
+}
+
+// The colonies of the generated cases with a tax and with building 16, against the same colonies without anything that
+// takes industry away: what the tooltip calls "made" is what they make then.
+TEST_CASE("tooltips: \"made\" is the industry before pollution, food and tax (#1701)", "[ui][comforts][economy]") {
+    constexpr int kTaxPercent = 0x31, kBuildings = 0x136, kFoodMaker = 16, kNoPollution = 13;
+    const sim::EconomyRules rules = sim::test::classic_economy_rules();
+    int polluted = 0;
+    int replicated = 0;
+    int taxed = 0;
+    for (const auto& c : sim::economy_cases::all()) {
+        const auto calculated = [&](bool takes) {
+            sim::EconomyState s = sim::test::make_state(c);
+            for (int p = 0; p < s.num_players; ++p) {
+                s.players.w8(p, kTaxPercent, takes ? 30 : 0);
+            }
+            for (int col = 0; col < s.num_colonies; ++col) {
+                s.colonies.w8(col, kBuildings + kFoodMaker, takes ? 1 : 0);
+                s.colonies.w8(col, kBuildings + kNoPollution, takes ? 0 : 1);
+            }
+            sim::Economy(s, rules).all_colony_calculations();
+            return s;
+        };
+        sim::EconomyState with = calculated(true);
+        sim::EconomyState without = calculated(false);
+        const sim::Economy economy(with, rules);
+        for (const int col : economy.live_colonies()) {
+            if (with.colonies.u8(col, 0x0A) == 0 || economy.production_blackout(col)) {
+                continue;
+            }
+            INFO(c.name << " colony " << col);
+            sim::ColonyView v;
+            v.production[1].total = static_cast<std::uint16_t>(with.colonies.u16(col, 0xE9));
+            v.production[1].spent = static_cast<std::uint8_t>(with.colonies.u8(col, 0xF0));
+            v.pollution = static_cast<std::int16_t>(with.colonies.i16(col, 0x08));
+            v.replicated = static_cast<std::uint8_t>(with.colonies.u8(col, 0x114));
+            v.industry_taxed = static_cast<std::int16_t>(with.colonies.i16(col, 0x127));
+            polluted += v.pollution > 0 ? 1 : 0;
+            replicated += v.replicated > 0 ? 1 : 0;
+            taxed += v.industry_taxed > 0 ? 1 : 0;
+            const std::string first = std::format("Industry: {} made", without.colonies.i16(col, 0xE9));
+            const std::string text = ui::production_line(v, 1, Language::english, 0);
+            CHECK(text.substr(0, text.find('\n')) == first);
+        }
+    }
+    CHECK(polluted > 0);
+    CHECK(replicated > 0);
+    CHECK(taxed > 0);
 }
 
 TEST_CASE("tooltips: the colonies list follows its scroll position", "[ui][comforts]") {

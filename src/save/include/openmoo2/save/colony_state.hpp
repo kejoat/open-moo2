@@ -15,7 +15,9 @@ namespace openmoo2::save {
 
 // Offsets inside the colony record (raw bytes) that the colony screen reads.
 inline constexpr std::size_t kColonyMoraleOffset = 0x07;
-inline constexpr std::size_t kColonyPollutionOffset = 0x08;  // s16
+inline constexpr std::size_t kColonyPollutionOffset = 0x08;     // s16
+inline constexpr std::size_t kColonyReplicatedOffset = 0x114;   // u8, food made from industry
+inline constexpr std::size_t kColonyIndustryTaxOffset = 0x127;  // u16, industry paid as tax
 inline constexpr std::size_t kColonyPopulationOffset = 0x0A;
 inline constexpr std::size_t kColonyPopOffset = 0x0C;         // u32 per inhabitant
 inline constexpr std::size_t kColonyProductionOffset = 0xE7;  // u16 food, industry, research, BC (gross)

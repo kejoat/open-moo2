@@ -50,6 +50,8 @@ save::Bytes colony_save() {
     b[c + save::kColonySpentOffset + 3] = 3;
     put16(b, c + save::kColonyNetOffset + 6, static_cast<std::uint16_t>(-12));
     put16(b, c + save::kColonyPollutionOffset, 7);
+    b[c + save::kColonyReplicatedOffset] = 5;
+    put16(b, c + save::kColonyIndustryTaxOffset, 300);
     b[c + save::kColonyBuildingFlagsOffset + 41] = 1;
     // planet 5: colony 3, star 2, orbit 1, type 7, scenery 2
     const std::size_t p = save::kPlanetOffset + kPlanet * save::kPlanetSize;
@@ -113,6 +115,8 @@ TEST_CASE("colony view: the fields the colony screen shows", "[save][colony]") {
     CHECK(v->production[3].spent == 3);
     CHECK(v->production[3].net == -12);  // kept as stored: left over after the upkeep, negated
     CHECK(v->pollution == 7);
+    CHECK(v->replicated == 5);
+    CHECK(v->industry_taxed == 300);
     // another viewer sees the officer slot of its own player
     auto other = save::to_colony_view(s, kColony, 1, "test");
     REQUIRE(other);
