@@ -156,7 +156,10 @@ Expected<Document, std::vector<Problem>> Document::open(const PackageFiles& file
             problems.push_back({.file = name, .line = read.error_line, .text = std::move(read.error)});
             continue;
         }
-        std::string tidy = write_json(*read.value);
+        if (text.find("\r\n") != std::string::npos) {
+            out.windows_ends_.insert(name);
+        }
+        std::string tidy = out.written(name, *read.value);
         // Our layout can be longer than the author's: such a file could be opened once and never again.
         if (tidy.size() > campaign::kMaxTextFile) {
             problems.push_back({.file = name,
@@ -220,6 +223,19 @@ std::vector<std::string> Document::file_names() const {
     std::vector<std::string> out;
     for (const JsonMember& m : root_.members) {
         out.push_back(m.key);
+    }
+    return out;
+}
+
+std::string Document::written(std::string_view name, const JsonValue& tree) const {
+    const std::string text = write_json(tree);
+    if (!windows_ends_.contains(name)) {
+        return text;
+    }
+    std::string out;  // inside of a string a line end is written as \n, so every one here is the layout's
+    out.reserve(text.size() + text.size() / 16);
+    for (const char c : text) {
+        out += c == '\n' ? "\r\n" : std::string_view{&c, 1};
     }
     return out;
 }
@@ -380,7 +396,7 @@ std::string Document::renew(const std::vector<Command>& commands) {
             }
             continue;
         }
-        std::string text = write_json(*tree);
+        std::string text = written(name, *tree);
         // The reader of the files decides what a value may be: whatever it would not give back does not go in.
         if (const JsonParseResult read = parse_json(text); !read.value) {
             fault = std::format("{}: {}", name, read.error);
@@ -495,9 +511,13 @@ ChangeResult Document::take(std::string name, const PackageFiles& files) {
     }
     // The author's bytes are those of the other files now, so they are not written again for their layout only.
     std::vector<OfAuthor> before = std::exchange(of_author_, std::move(other->of_author_));
+    std::swap(windows_ends_, other->windows_ends_);
     auto done = change(std::move(name), std::move(commands));
-    if (!done) {
+    if (done) {
+        tidy_ = std::move(other->tidy_);
+    } else {
         of_author_ = std::move(before);
+        std::swap(windows_ends_, other->windows_ends_);
     }
     return done;
 }
