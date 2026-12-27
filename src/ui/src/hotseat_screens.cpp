@@ -520,6 +520,14 @@ Expected<MultiplayerArt, std::string> load_multiplayer_art(Assets& assets, std::
     return art;
 }
 
+// The loader has told the log what is missing.
+MultiplayerArt load_hand_over_art(Assets& assets, std::uint8_t banner) {
+    MultiplayerArt art;
+    Loader l(assets, "hand-over");
+    l.base(art, is_new_colour(banner));
+    return art;
+}
+
 // Enter, Space, Escape or a whole click closes the hand-over, but only what the human who is called can mean by it: not
 // the release of the click that closed the window before, not what the one before him pressed while the turn was
 // calculated or in impatience after it, and no key that is meant for something else (Alt + Tab, the volume, F5).
@@ -549,7 +557,13 @@ Transition HandOverScreen::tick() {
 }
 
 void HandOverScreen::draw(Surface& surface) {
+    if (!art_.console) {
+        surface.fill(0);
+    }
     start_screen(surface, art_, sides_);
+    if (!art_.fonts) {
+        return;
+    }
     const auto centred = [&](const std::string& text, std::int32_t y, std::uint8_t shade, std::uint8_t body) {
         render::TextStyle style;
         style.font = 4;

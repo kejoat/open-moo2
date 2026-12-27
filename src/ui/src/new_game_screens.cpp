@@ -1881,7 +1881,7 @@ Transition HomeStarPromptScreen::finish() {
     const std::string name = finished_name(state_.name);
     OPENMOO2_LOG_DEBUG("ui", "home star prompt: {}", name.empty() ? "empty name, the old one stays" : "name accepted");
     if (name.empty()) {
-        return Transition::pop();
+        return name_kept_ ? name_kept_() : Transition::pop();
     }
     return accept_ ? accept_(name) : Transition::stay();
 }
@@ -1900,7 +1900,7 @@ bool HomeStarPromptScreen::drag_from(render::Point press) const {
 Transition HomeStarPromptScreen::handle(const InputEvent& e) {
     if (e.type == InputEvent::Type::key_down && e.key == Key::escape) {
         OPENMOO2_LOG_DEBUG("ui", "home star prompt: closed with Escape, the old name stays");
-        return Transition::pop();  // closes without renaming (original 1.31, issue #181)
+        return name_kept_ ? name_kept_() : Transition::pop();  // no other name (original 1.31, issue #181)
     }
     if (text_tools() != nullptr &&
         edit_box_name(state_, e, *text_tools(), *art_->fonts, moved(kStarNameField, place_.at),
