@@ -106,6 +106,7 @@ recommended fix.research.first_turn_points
 recommended fix.research.repair_tech_offer
 recommended fix.specials.claimed_system_keeps_planets
 recommended fix.turn.economy_step_first
+recommended fix.turn.order_of_people
 recommended fix.ui.battle_report_names
 recommended fix.ui.captured_label
 recommended fix.ui.fleet_scroll_bar
@@ -238,7 +239,10 @@ none -fix.leaders.mind_reader_guard
 none -fix.leaders.mind_reader_level
 none -fix.leaders.navigator_at_once
 none -fix.leaders.navigator_text
+none -fix.leaders.no_offers_to_fallen
+none -fix.leaders.only_serving
 none -fix.leaders.spy_hunter
+none -fix.leaders.traveller_survives
 none -fix.newgame.advanced_start_lists
 none -fix.newgame.mutation_choices
 none -fix.popup.colony_numbers
@@ -251,6 +255,7 @@ none -fix.research.first_turn_points
 none -fix.research.repair_tech_offer
 none -fix.specials.claimed_system_keeps_planets
 none -fix.turn.economy_step_first
+none -fix.turn.order_of_people
 none -fix.ui.battle_report_names
 none -fix.ui.captured_label
 none -fix.ui.fleet_scroll_bar
@@ -293,6 +298,8 @@ none -fix.ui.system_question_side
 none -fix.ui.troop_numbers
 none -fix.ui.unseen_guard
 none -opt.combat.special_destroys_with_initiative
+none -opt.events.come_again
+none -opt.newgame.room_for_ships
 none -opt.ui.refit_price_shown
 start-one 244e9ed440ca03e9e2b1a5f723f8e5f4c3a7450eba9d7a4eaafa6deb2812631f
 start-two 84a1e55c36f040e8c7bac1b4fbc7371cc5fb6f6aa8ad70c4415f31faac4cb858
