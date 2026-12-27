@@ -74,7 +74,7 @@ other choices" instead of "Set by the campaign".
 }
 ```
 
-`picks` is what it may cost, `give_back` what its weak sides may give back (10 each when left out, 50 at most). Both hold for the whole race, also for what the race of the picture brings along. `closed` takes picks away:
+`picks` is what it may cost, `give_back` what its weak sides may give back (10 each when left out, 50 at most). Both hold for the whole race, also for what the race of the picture brings along. Leave room for a government: when no race fits, the button for an own race stays dark, and a campaign that has nothing else does not begin. `closed` takes picks away:
 
 | `pick` | What it is | `options` |
 |---|---|---|
@@ -105,7 +105,8 @@ the race of its picture.
 
 **Every race needs a way to an ending**, and something that wins every map it comes to: a required goal, an event or a goal with `end_map`, or the usual victory. The reader walks through the
 campaign once for each race and names the station where one is stuck, and a required goal that is there for a race but can never come true for it (a `when` that asks for another race). What hangs on
-picks or on another answer it cannot know: then it only warns.
+picks, on the difficulty or on another answer it cannot know: then it only warns, and the program looks again when the player has chosen. If a map that is still ahead cannot be won with these
+answers, a box says so and the player goes back to the race; `--campaign-choices` ends with the same sentence.
 
 ## 5. Maps with stars of their own
 

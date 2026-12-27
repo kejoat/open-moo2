@@ -127,7 +127,9 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
                 !campaign::check_run(package, *back).empty()) {
                 __builtin_trap();  // the reader has let a campaign through that cannot begin, or not be loaded
             }
-            play_all(campaign::settled(*read.campaign, run.choices, run.level), bytes);
+            const campaign::Campaign now = campaign::settled(*read.campaign, run.choices, run.level);
+            (void)campaign::lost_map(now, run.level);
+            play_all(now, bytes);
             for (std::size_t k = 0; k < campaign::kStartOptions; ++k) {
                 const auto& values = read.campaign->open.options[k].values;
                 const auto option = static_cast<campaign::StartOption>(k);

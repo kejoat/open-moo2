@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <format>
+#include <functional>
 #include <iterator>
 #include <set>
 #include <system_error>
@@ -30,6 +31,7 @@
 #include "openmoo2/ui/campaign_list_screen.hpp"
 #include "openmoo2/ui/message_box.hpp"
 #include "openmoo2/ui/native_look.hpp"
+#include "openmoo2/ui/titled_box.hpp"
 #include "openmoo2/ui/tutorial_layer.hpp"
 #include "shown_names.hpp"
 
@@ -255,10 +257,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> generate_map(const Options& o
                           std::span{&human, 1}, prepare);
 }
 
-// Before a campaign begins: whether the later maps with stars of their own come out as they must with this race. Else
-// the campaign would end after a victory, hours later. Nothing of it is kept. The error is a sentence.
-std::string later_maps(const Options& options, Session& session, const campaign::Package& package,
-                       const campaign::Run& run, const CampaignSeat& seat) {
+// The maps behind the first one that have stars of their own and can still be reached.
+std::vector<std::string> later_maps(const campaign::Package& package, const campaign::Run& run) {
+    std::vector<std::string> out;
     std::set<std::string> seen{run.station};
     std::vector<std::string> open{run.station};
     while (!open.empty()) {
@@ -268,24 +269,7 @@ std::string later_maps(const Options& options, Session& session, const campaign:
             continue;
         }
         if (at->map.seed && at->id != run.station) {
-            campaign::Run there = run;
-            there.station = at->id;
-            bool looked = false;
-            std::string error;
-            const auto map = generate_map(
-                options, session, package, there, seat, [&](save::SaveFile& game) -> PrepareCampaign::result_type {
-                    const auto state = save::to_turn_state(game, "new game");
-                    looked = true;
-                    error = state ? wrong_galaxy(session, *at, *state) : state.error().message;
-                    return Unexpected<std::string>{std::string{"it was only looked at"}};
-                });
-            if (!looked && !map) {
-                error = map.error();
-            }
-            if (!error.empty()) {
-                OPENMOO2_LOG_WARN("app", "campaign {}: the later map {} cannot be played", package.campaign.id, at->id);
-                return error;
-            }
+            out.push_back(at->id);
         }
         for (const campaign::Link& link : at->map.links) {
             if (seen.insert(link.to).second) {
@@ -293,8 +277,104 @@ std::string later_maps(const Options& options, Session& session, const campaign:
             }
         }
     }
-    return {};
+    return out;
 }
+
+// Before a campaign begins: whether a later map comes out as it must with this race. Else the campaign would end after
+// a victory, hours later. Nothing of it is kept. The error is a sentence.
+std::string look_at_later_map(const Options& options, Session& session, const campaign::Package& package,
+                              campaign::Run run, const CampaignSeat& seat, const std::string& id) {
+    run.station = id;
+    bool looked = false;
+    std::string error;
+    const auto map =
+        generate_map(options, session, package, run, seat, [&](save::SaveFile& game) -> PrepareCampaign::result_type {
+            const auto state = save::to_turn_state(game, "new game");
+            looked = true;
+            error = state ? wrong_galaxy(session, *package.campaign.station(id), *state) : state.error().message;
+            return Unexpected<std::string>{std::string{"it was only looked at"}};
+        });
+    if (!looked && !map) {
+        error = map.error();
+    }
+    if (!error.empty()) {
+        OPENMOO2_LOG_WARN("app", "campaign {}: the later map {} cannot be played", package.campaign.id, id);
+    }
+    return error;
+}
+
+// The same for many maps, a few at every step of the clock, with the number of those that are done: 200 large ones
+// take seconds. Escape and CLOSE lead to the main menu.
+class LaterMapsScreen final : public ui::Screen {
+public:
+    using Look = std::function<std::string(std::size_t map)>;
+    using Then = std::function<ui::Transition(const std::string& error)>;
+    LaterMapsScreen(Session& session, std::shared_ptr<const ui::NoticeBoxArt> art,
+                    std::shared_ptr<const render::FontSet> fonts, std::size_t maps, Look look, Then then)
+        : session_(session),
+          art_(std::move(art)),
+          fonts_(std::move(fonts)),
+          maps_(maps),
+          look_(std::move(look)),
+          then_(std::move(then)) {}
+    [[nodiscard]] std::string_view name() const noexcept override { return "campaign-maps"; }
+    [[nodiscard]] bool opaque() const noexcept override { return false; }
+    ui::Transition handle(const ui::InputEvent& e) override {
+        const bool escape = e.type == ui::InputEvent::Type::key_down && e.key == ui::Key::escape;
+        const bool click = e.type == ui::InputEvent::Type::mouse_down && e.button == ui::MouseButton::left &&
+                           close_field().contains(e.pos);
+        return escape || click ? leave_campaign(session_) : ui::Transition::stay();
+    }
+    ui::Transition tick() override {
+        if (!std::exchange(shown_, true) || ended_) {
+            return ui::Transition::stay();  // the box is drawn first
+        }
+        constexpr auto kStep = std::chrono::milliseconds{60};  // the number still runs
+        const auto begin = std::chrono::steady_clock::now();
+        while (done_ < maps_ && std::chrono::steady_clock::now() - begin < kStep) {
+            if (const std::string error = look_(done_++); !error.empty()) {
+                ended_ = true;
+                return then_(error);
+            }
+        }
+        ended_ = done_ == maps_;
+        return ended_ ? then_({}) : ui::Transition::stay();
+    }
+    void draw(ui::Surface& surface) override {
+        if (ended_) {
+            return;  // a box about a wrong map stands here now
+        }
+        ui::draw_titled_box(surface, *art_, *fonts_,
+                            render::utf8_to_font_text(campaign_words(session_, "Campaign", "Kampagne")), text(),
+                            ui::kNoticeTextBase, ui::BoxPlace::screen);
+    }
+
+private:
+    [[nodiscard]] std::string text() const {
+        return render::utf8_to_font_text(
+            session_.language == Language::german
+                ? std::format("Die Karten dieser Kampagne werden geprüft: {} von {}", done_, maps_)
+                : std::format("Checking the maps of this campaign: {} of {}", done_, maps_));
+    }
+    // The CLOSE button of the box, under its text.
+    [[nodiscard]] render::Rect close_field() const {
+        render::ParagraphStyle body;
+        body.font = ui::kNoticeFont;
+        const render::ParagraphLayout lines = render::fitted_paragraph(*fonts_, body, text(), ui::kNoticeTextWidth);
+        const render::Point at =
+            ui::titled_box_layout(static_cast<std::int32_t>(lines.lines.size()) * lines.pitch - 1, ui::BoxPlace::screen)
+                .close_at;
+        return {at.x, at.y, art_->close[0]->size.w, art_->close[0]->size.h};
+    }
+
+    Session& session_;
+    std::shared_ptr<const ui::NoticeBoxArt> art_;
+    std::shared_ptr<const render::FontSet> fonts_;
+    std::size_t maps_ = 0, done_ = 0;
+    Look look_;
+    Then then_;
+    bool shown_ = false, ended_ = false;
+};
 
 // Generates the map of the run's station and puts the briefing on it.
 Expected<ui::Transition, std::string> start_map(const Options& options, Session& session,
@@ -445,11 +525,34 @@ std::string open_data(const Options& options, Session& session) {
 BeginCampaign beginning(const Options& options, Session& session) {
     return [&options, &session](const std::shared_ptr<const campaign::Package>& package, const campaign::Run& run,
                                 const CampaignSeat& seat) {
-        if (const std::string error = later_maps(options, session, *package, run, seat); !error.empty()) {
-            return stop_campaign_with(session, error);
+        const auto then = [&options, &session, package, run, seat](const std::string& error) {
+            if (!error.empty()) {
+                return stop_campaign_with(session, error);
+            }
+            auto entered = enter_station(options, session, package, run, seat);
+            return entered ? std::move(*entered) : stop_campaign_with(session, entered.error());
+        };
+        const std::vector<std::string> maps = later_maps(*package, run);
+        const auto look = [&options, &session, package, run, seat, maps](std::size_t map) {
+            return look_at_later_map(options, session, *package, run, seat, maps[map]);
+        };
+        // The largest maps take 0.03 seconds each: nobody feels a few of them.
+        constexpr std::size_t kAtOnce = 5;
+        if (maps.size() > kAtOnce && session.assets) {
+            auto art = ui::load_notice_box_art(*session.assets);
+            auto fonts = session.assets->fonts();
+            auto menu = open_main_menu(options, session);
+            if (art && fonts && menu) {
+                return ui::Transition::restart(
+                    std::move(*menu),
+                    std::make_unique<LaterMapsScreen>(session, std::move(*art), *fonts, maps.size(), look, then));
+            }
         }
-        auto entered = enter_station(options, session, package, run, seat);
-        return entered ? std::move(*entered) : stop_campaign_with(session, entered.error());
+        std::string error;
+        for (std::size_t map = 0; map < maps.size() && error.empty(); ++map) {
+            error = look(map);
+        }
+        return then(error);
     };
 }
 
