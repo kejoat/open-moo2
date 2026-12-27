@@ -2725,6 +2725,15 @@
 					"date": "2026-12-24",
 					"event": "found",
 					"issue": 785
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1382,
+					"note": {
+						"en": "In large new games of the Remake with room for 2000 ships the whole sum is paid: such a fleet can get there. All other games stay as they were.",
+						"de": "In großen neuen Partien des Remakes mit Platz für 2000 Schiffe wird die ganze Summe gezahlt: Dort kann es solche Flotten geben. Alle anderen Partien bleiben, wie sie waren."
+					}
 				}
 			]
 		},
