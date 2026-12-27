@@ -12,7 +12,7 @@ a save holds. The first start offers the same lines on the page after the import
 | `access_large_boxes` | Larger boxes | small boxes, messages and tooltips at two or three times their size, clicks included |
 | `access_messages_stay` | Messages wait for you | the program's own messages stay until a key or a click |
 | `access_calm` | Calm pictures | no blinking and pulsing highlights |
-| `access_no_fades` | No fades | screens change at once (wins over the fade speed) |
+| `access_no_fades` | No fades | screens change at once (wins over the fade speed, whose row is dimmed then, #1552) |
 
 ## One choice for colour sight (#463)
 
