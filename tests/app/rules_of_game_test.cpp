@@ -70,6 +70,7 @@ TEST_CASE("rules of the game: without a switch every table is the one that was r
     raw->race.government_cost[0] = 1020;
     app::Session s = playing(raw, {});
     s.sidecar.reset();  // a Classic game without a choice has none
+    s.game_mode = save::SidecarMode::classic;
     const auto play = app::play_rules(s);
     const auto fresh = app::new_game_rules(s);
     REQUIRE(play);
@@ -163,11 +164,35 @@ TEST_CASE("rules of the game: every switch arrives as in the turn", "[app][rules
     CHECK(play->battle == sim::tactical_options_from(s.sidecar->options));
     sim::CombatRules combat = raw->combat;
     sim::apply_rule_fixes(combat, s.sidecar->options);
+    combat.whole_numbers = true;  // no switch: a game of the Remake
     CHECK(play->combat == combat);
     CHECK(play->picks_again.fix_owned_price);
     CHECK(play->movement.fix_nebula_mark);
     CHECK(play->small.fix_job_memory);
     CHECK(play->events.fix_pirate_loot);
+}
+
+TEST_CASE("rules of the game: whole numbers are in every game of the Remake and never in Classic (#1777)",
+          "[app][rules]") {
+    app::Session s = playing(tables(), {});
+    s.new_game_rule_options = {};
+    const auto has = [](const app::PlayRules& r) {
+        return std::vector<bool>{r.events.whole_numbers, r.council.whole_numbers, r.research.whole_numbers,
+                                 r.combat.whole_numbers, r.ai.whole_numbers};
+    };
+    // Both modes ask the same tables, one after the other.
+    for (const bool classic : {false, true, false}) {
+        INFO("classic " << classic);
+        s.game_mode = classic ? save::SidecarMode::classic : save::SidecarMode::modern;
+        REQUIRE(s.program_is_classic() == classic);
+        for (const std::vector<std::string>& ids : {std::vector<std::string>{}, every_switch()}) {
+            s.sidecar->options = ids;
+            s.new_game_rule_options = ids;
+            CHECK(has(*app::play_rules(s)) == std::vector<bool>(5, !classic));
+            CHECK(has(*app::new_game_rules(s)) == std::vector<bool>(5, !classic));
+            CHECK(has(*app::rules_of_file(s, ids, {})) == std::vector<bool>(5, !classic));
+        }
+    }
 }
 
 TEST_CASE("rules of the game: what a view tells follows the switches and the mode", "[app][rules]") {
