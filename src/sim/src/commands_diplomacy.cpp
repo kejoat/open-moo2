@@ -1165,9 +1165,9 @@ void deliver_offer(TurnState& ts, const TurnRules& rules, int giver, int taker) 
 
 // The empire ends everything that binds it to the player; the original names the player as the one who does it.
 void end_all_treaties(Diplomacy& dip, int player, int empire) {
-    dip.end_trade(player, empire);
-    dip.end_research(player, empire);
-    dip.end_tribute(player, empire);
+    dip.end_trade(player, empire, Diplomacy::EndedBy::second);
+    dip.end_research(player, empire, Diplomacy::EndedBy::second);
+    dip.end_tribute(player, empire, Diplomacy::EndedBy::second);
     dip.break_treaty(player, empire, Diplomacy::EndedBy::second);
 }
 
