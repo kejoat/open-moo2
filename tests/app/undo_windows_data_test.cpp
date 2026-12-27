@@ -10,11 +10,13 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "openmoo2/app/app.hpp"
 #include "openmoo2/app/replay_player.hpp"
+#include "openmoo2/app/running_rules.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/content/rule_set.hpp"
 #include "openmoo2/save/save.hpp"
@@ -195,6 +197,10 @@ TEST_CASE("undo: orders in the windows after a turn come back on the map (#1229,
         CHECK(s.undo.take_back(s) == app::UndoWhat::research);
         CHECK(given.fields_chosen() == chosen - 1);
         CHECK(s.undo.research_back());
+        // Nothing is open on the map, so the rules say what they wait for (#1094).
+        const auto fixed = app::rules_fixed_now(s, true);
+        REQUIRE(fixed.has_value());
+        CHECK(fixed->en.find("choose your research again") != std::string_view::npos);
         check_recording(s);
         REQUIRE(given.map() != nullptr);
         const auto date = s.save->header.stardate_x10;
