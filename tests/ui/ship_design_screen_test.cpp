@@ -829,3 +829,18 @@ TEST_CASE("ship design screen: the name is a text field in the Remake, in Classi
         CHECK(s.design().name() == "A");
     }
 }
+
+TEST_CASE("ship design screen: marking letters of the name ends when another window opens",
+          "[ui][ship_design][text-edit]") {
+    auto art = std::make_shared<ui::ShipDesignArt>();
+    auto fonts = std::make_shared<render::FontSet>();
+    fonts->faces[4].advance.fill(6);
+    art->fonts = fonts;
+    test::FieldStack f(false);
+    auto& s = f.open<ui::ShipDesignScreen>(editor(), art);
+    f.click({60, 25});
+    f.type("bc");
+    f.lose_release({28, 25}, {28 + 24, 25});
+    f.type("x");
+    CHECK(*s.typing() == "xAbc");
+}

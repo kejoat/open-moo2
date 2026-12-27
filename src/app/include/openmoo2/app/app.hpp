@@ -110,9 +110,14 @@ using FieldText = ui::TextSigns;
 [[nodiscard]] std::optional<ui::InputEvent> typed_event(std::uint32_t character, FieldText field) noexcept;
 // The same press for a screen that has no text field any more: the key with this character.
 [[nodiscard]] ui::InputEvent as_key(ui::InputEvent typed) noexcept;
-// Whether a key belongs to an open text field of the Remake alone: letters, also with Ctrl, and what moves the cursor
-// or takes letters away. No key of the player's own and no shortcut of the program sees it (#1459).
-[[nodiscard]] bool is_field_key(const ui::InputEvent& key) noexcept;
+// Who gets a key press while a text field of the Remake is open on `screen` (#1459).
+enum class TypingKey : std::uint8_t {
+    field,    // the screen with the field alone, whatever the player has bound the key to
+    program,  // the list of keys and the quick save, on a function key: what is typed stays in the field
+    nobody,   // every other function key
+};
+[[nodiscard]] TypingKey key_while_typing(std::string_view screen, const ui::InputEvent& key,
+                                         const ComfortSettings& comfort);
 
 // What differs between the data folder's edition and the one a 1.31 save expects (official 1.31 data): one sentence per
 // difference, empty when the data fits. Only notes, never a refusal.

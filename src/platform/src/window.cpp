@@ -156,8 +156,7 @@ constexpr bool writes_text(std::uint32_t key) noexcept {
 
 // The keys that may repeat while they are held in a text field.
 constexpr bool edits_text(std::uint32_t key) noexcept {
-    return key == keys::backspace || key == keys::del || key == keys::left || key == keys::right || key == keys::up ||
-           key == keys::down;
+    return key == keys::backspace || key == keys::del || key == keys::left || key == keys::right;
 }
 
 // What stands between a pressed key and the character the system makes of it.

@@ -143,6 +143,7 @@
 #include "openmoo2/ui/build_screen.hpp"
 #include "openmoo2/ui/colonies_list_screen.hpp"
 #include "openmoo2/ui/colony_screen.hpp"
+#include "openmoo2/ui/comfort_keys.hpp"
 #include "openmoo2/ui/council_screen.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/fleets_screen.hpp"
@@ -756,22 +757,14 @@ std::optional<ui::InputEvent> typed_event(std::uint32_t character, FieldText fie
     return e;
 }
 
-bool is_field_key(const ui::InputEvent& key) noexcept {
-    switch (key.key) {
-        case ui::Key::character:
-        case ui::Key::space:
-        case ui::Key::backspace:
-        case ui::Key::del:
-        case ui::Key::left:
-        case ui::Key::right:
-        case ui::Key::up:
-        case ui::Key::down:
-        case ui::Key::home:
-        case ui::Key::end:
-            return true;
-        default:
-            return key.key == ui::Key::other && key.character != 0;
+TypingKey key_while_typing(std::string_view screen, const ui::InputEvent& key, const ComfortSettings& comfort) {
+    if (key.key != ui::Key::function) {
+        return TypingKey::field;
     }
+    const auto meant = ui::apply_key_bindings(screen, key, comfort.keys);
+    const auto action = meant ? ui::comfort_action(screen, *meant, comfort.comforts) : std::nullopt;
+    return action == ui::ComfortAction::help || action == ui::ComfortAction::quick_save ? TypingKey::program
+                                                                                        : TypingKey::nobody;
 }
 
 ui::InputEvent as_key(ui::InputEvent typed) noexcept {
@@ -5540,13 +5533,13 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
         }
         const bool typing = !stack.empty() && stack.top()->takes_text() &&
                             session.program_mode.value_or(session.game_mode) != save::SidecarMode::classic;
-        if (typing && is_field_key(ev)) {
-            stack.handle(ev);
-            session.undo.observe(session);
+        if (const auto whose = typing ? key_while_typing(stack.top()->name(), ev, comfort) : TypingKey::program;
+            whose != TypingKey::program) {
+            if (whose == TypingKey::field) {
+                stack.handle(ev);
+                session.undo.observe(session);
+            }
             return;
-        }
-        if (typing && ev.key == ui::Key::function && ev.number != 1) {
-            return;  // saving and loading wait until the text is finished; F1 and F10 stay
         }
         // The player's own keys (#299): from here on the press is the program's own key for that action.
         ui::InputEvent meant = ev;
