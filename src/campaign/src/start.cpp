@@ -128,6 +128,26 @@ Truth together(const Campaign& c, const std::vector<Condition>& parts, const Kno
     return out;
 }
 
+// At least `amount` of them, with `yes` that are true and `open` nobody knows yet.
+Truth enough(std::int64_t yes, std::int64_t open, std::int64_t amount) noexcept {
+    return yes >= amount ? Truth::yes : yes + open < amount ? Truth::no : Truth::unknown;
+}
+Truth some_truth(const Campaign& c, const Condition& condition, const KnownAnswers& known) {
+    std::int64_t yes = 0, open = 0;
+    for (const Condition& part : condition.parts) {
+        const Truth t = truth_of(c, part, known);
+        yes += t == Truth::yes ? 1 : 0;
+        open += t == Truth::unknown ? 1 : 0;
+    }
+    if (known.level) {
+        return enough(yes, open, condition.amount.at(*known.level));
+    }
+    const Truth easy = enough(yes, open, condition.amount.at(Level::easy));
+    const bool alike = std::ranges::all_of(condition.amount.values,
+                                           [&](std::int64_t amount) { return enough(yes, open, amount) == easy; });
+    return alike ? easy : Truth::unknown;
+}
+
 Truth chosen_truth(const Campaign& c, const Condition& condition, const KnownAnswers& known) {
     const auto option = static_cast<StartOption>(condition.number);
     int value = option == StartOption::race && known.race >= 0 ? known.race : -1;
@@ -179,6 +199,20 @@ void decide(const Campaign& c, Condition& condition, const KnownAnswers& known) 
         if (part.asks == Asks::always || part.asks == Asks::never) {
             condition =
                 Condition{.asks = part.asks == Asks::always ? Asks::never : Asks::always, .line = condition.line};
+        }
+        return;
+    }
+    if (condition.kind == Kind::some) {
+        // What is always true counts, what is never true does not: the rest must bring what is still missing.
+        const auto given = std::ranges::count(condition.parts, Asks::always, &Condition::asks);
+        std::erase_if(condition.parts, [](const Condition& part) { return part.asks != Asks::game; });
+        for (std::int64_t& amount : condition.amount.values) {
+            amount -= given;
+        }
+        const auto left = static_cast<std::int64_t>(condition.parts.size());
+        if (const Truth t = enough(0, left, condition.amount.at(known.level.value_or(Level::normal)));
+            t != Truth::unknown) {
+            condition = Condition{.asks = t == Truth::yes ? Asks::always : Asks::never, .line = condition.line};
         }
         return;
     }
@@ -914,6 +948,9 @@ Truth truth_of(const Campaign& campaign, const Condition& condition, const Known
     }
     if (condition.kind == Kind::all || condition.kind == Kind::any) {
         return together(campaign, condition.parts, known, condition.kind == Kind::any);
+    }
+    if (condition.kind == Kind::some) {
+        return some_truth(campaign, condition, known);
     }
     if (condition.kind == Kind::negation) {
         return condition.parts.empty() ? Truth::no : opposite(truth_of(campaign, condition.parts.front(), known));

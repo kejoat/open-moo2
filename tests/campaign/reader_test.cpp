@@ -147,7 +147,8 @@ TEST_CASE("campaign: every mistake is a sentence with its line and station", "[c
         {"\"is\": \"owns_systems\", \"who\": \"player\"", "\"is\": \"owns_systems\", \"who\": \"nobody\"",
          "There is no empire \"nobody\""},
         {"\"is\": \"owns_systems\"", "\"is\": \"dances\"", "there is no condition \"dances\""},
-        {"\"is\": \"owns_systems\"", "\"is\": \"battle_won\"", "cannot play that yet: the condition \"battle_won\""},
+        {"\"is\": \"owns_systems\"", "\"is\": \"fleet_strength\"",
+         "cannot play that yet: the condition \"fleet_strength\""},
         {"\"count\": 3", "\"turn\": 3", "does not know \"turn\""},
         {"\"at_least\": 500", "\"at_least\": \"many\"", "\"at_least\" must be a whole number"},
         {"\"place\": \"gate\"", "\"place\": \"door\"", "There is no place \"door\""},
@@ -749,9 +750,9 @@ TEST_CASE("campaign: what loses a map is written as a fact, not as a task (#1205
     // Every kind has a sentence, both ways and in both languages.
     for (const char* language : {"en", "de"}) {
         context.language = language;
-        for (int k = 0; k <= static_cast<int>(Kind::group_at); ++k) {
+        for (int k = 0; k <= static_cast<int>(Kind::guard_gone); ++k) {
             const auto kind = static_cast<Kind>(k);
-            if (kind == Kind::all || kind == Kind::any || kind == Kind::negation) {
+            if (kind == Kind::all || kind == Kind::any || kind == Kind::negation || kind == Kind::some) {
                 continue;
             }
             INFO(language << " " << k);

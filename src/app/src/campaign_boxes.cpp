@@ -157,6 +157,24 @@ bool about_player(const campaign::Map& map, const campaign::Condition& when, int
     return who.empty() || campaign::empire_number(map, who) == human;
 }
 
+// What has been counted towards a condition: "now 1 of 3". Of "fewer than 3" only the number: "now 1". Empty when there
+// is nothing to count, or when it is about another empire: what a stranger has is not the player's to know.
+std::string count_of(const Session& session, const CampaignGame& game, const sim::TurnState* now,
+                     const sim::MissionCondition& when) {
+    const auto words = [&](std::string_view en, std::string_view de) { return campaign_words(session, en, de); };
+    const bool limit = when.kind == sim::ConditionKind::negation && when.parts.size() == 1 &&
+                       sim::counts_from_start(when.parts.front().kind);
+    const sim::MissionCondition& counted = limit ? when.parts.front() : when;
+    const std::int64_t amount = sim::condition_amount(game.state, counted);
+    if (now == nullptr || !sim::counts_up(counted.kind) || counted.kind == sim::ConditionKind::turn_reached ||
+        amount <= 1) {
+        return {};
+    }
+    const std::int64_t value = std::max<std::int64_t>(sim::condition_value(*now, game.mission, game.state, counted), 0);
+    return limit ? std::format("{} {}", words("now", "jetzt"), value)
+                 : std::format("{} {} {} {}", words("now", "jetzt"), value, words("of", "von"), amount);
+}
+
 // How far a goal is: "now 1 of 2", "2 of 5 turns in a row", "reached".
 std::string progress_of(const Session& session, const CampaignGame& game, const sim::TurnState* now,
                         std::size_t index) {
@@ -172,11 +190,8 @@ std::string progress_of(const Session& session, const CampaignGame& game, const 
     std::string out;
     // What another empire has is not the player's to know: of its goals only the sentence is shown.
     const bool own = about_player(game.station().map, game.station().map.goals[index].when, game.mission.human);
-    if (now != nullptr && own && sim::counts_up(goal.when.kind) && goal.when.kind != sim::ConditionKind::turn_reached &&
-        goal.when.amount > 1) {
-        const std::int64_t value =
-            std::max<std::int64_t>(sim::condition_value(*now, game.mission, game.state, goal.when), 0);
-        out = std::format("{} {} {} {}", words("now", "jetzt"), value, words("of", "von"), goal.when.amount);
+    if (own) {
+        out = count_of(session, game, now, goal.when);
     }
     if (own && goal.hold_turns > 1 && progress.held > 0) {
         out += std::format("{}{} {} {} {}", out.empty() ? "" : ", ", progress.held, words("of", "von"), goal.hold_turns,
@@ -226,8 +241,16 @@ std::string goals_text(const Session& session, const CampaignGame& game, const W
         }
     }
     head("The map is lost when:", "Die Karte ist verloren, wenn:");
-    for (const campaign::Failure& failure : map.failures) {
+    for (std::size_t i = 0; i < map.failures.size(); ++i) {
+        const campaign::Failure& failure = map.failures[i];
         out += "\n- " + campaign::failure_sentence(words.texts, failure, words.context);
+        // How near it is, of what the map counts: "You have lost at least 3 ships (now 1 of 3)".
+        const sim::MissionCondition& when = game.mission.failures.at(i).when;
+        const std::string near =
+            sim::counts_from_start(when.kind) && about_player(map, failure.when, game.mission.human)
+                ? count_of(session, game, now.get(), when)
+                : std::string{};
+        out += near.empty() ? near : std::format(" ({})", near);
     }
     if (std::ranges::any_of(
             map.goals, [&](const campaign::Goal& g) { return g.required && g.until_turn.at(game.run.level) > 0; })) {

@@ -1,0 +1,124 @@
+{
+  "format": "openmoo2-campaign",
+  "format_version": "1.0",
+  "package": {
+    "id": "example.the-count",
+    "version": "1.0.0",
+    "title": "title",
+    "summary": "summary",
+    "authors": [{ "name": "OpenMOO2 project", "role": "author" }],
+    "licence": "CC-BY-4.0",
+    "languages": ["en", "de"],
+    "default_language": "en"
+  },
+  "start": "harvest",
+  "player": { "race": 8 },
+  "variables": [{ "id": "nobody_hungry", "type": "flag" }, { "id": "all_ships_home", "type": "flag" }],
+  "nodes": [
+    {
+      "id": "harvest",
+      "kind": "map",
+      "title": "harvest.title",
+      "at": [0, 0],
+      "galaxy": { "source": "generated", "seed": "random", "size": 0 },
+      "game": { "random_events": false, "invaders": false },
+      "empires": [{ "id": "you", "control": "human" }, { "id": "neighbour", "control": "computer" }],
+      "briefing": { "pages": [{ "text": "harvest.briefing" }] },
+      "goals": [
+        {
+          "id": "grow",
+          "need": "required",
+          "points": 100,
+          "when": { "is": "population", "who": "you", "of_start": { "easy": 130, "normal": 150, "hard": 170 } }
+        },
+        {
+          "id": "nobody_hungry",
+          "need": "optional",
+          "points": 40,
+          "when": { "not": { "is": "hungry_turns", "who": "you" } },
+          "hold_turns": 25,
+          "then": [{ "do": "set_flag", "variable": "nobody_hungry", "value": true }]
+        }
+      ],
+      "failures": [
+        {
+          "id": "hunger",
+          "when": { "is": "hungry_turns", "who": "you", "count": { "easy": 12, "normal": 8, "hard": 5 } }
+        }
+      ],
+      "links": [{ "on": "won", "to": "border" }]
+    },
+    {
+      "id": "border",
+      "kind": "map",
+      "title": "border.title",
+      "at": [1, 0],
+      "galaxy": { "source": "generated", "seed": "random", "size": 0 },
+      "game": { "random_events": false, "invaders": false },
+      "empires": [{ "id": "you", "control": "human" }, { "id": "raider", "control": "computer" }],
+      "at_start": [{ "do": "declare_war", "who": "raider", "whom": "you" }],
+      "briefing": { "pages": [{ "text": "border.briefing" }] },
+      "goals": [
+        {
+          "id": "account",
+          "need": "required",
+          "points": 120,
+          "when": {
+            "some": [
+              { "is": "battle_won", "who": "you" },
+              { "is": "ships_destroyed", "who": "you", "whom": "raider", "count": 3 },
+              { "is": "spies_caught", "who": "you", "count": 2 },
+              { "is": "technologies", "who": "you", "count": 6, "since": "start" },
+              { "is": "troops_at", "who": "you", "count": 12 }
+            ],
+            "count": 2
+          }
+        },
+        {
+          "id": "all_ships_home",
+          "need": "optional",
+          "points": 60,
+          "when": { "not": { "is": "ships_lost", "who": "you" } },
+          "hold_turns": 40,
+          "then": [{ "do": "set_flag", "variable": "all_ships_home", "value": true }]
+        }
+      ],
+      "failures": [
+        { "id": "colonies", "when": { "is": "colonies_lost", "who": "you", "count": 2 } },
+        {
+          "id": "ships",
+          "when": { "is": "ships_lost", "who": "you", "count": { "easy": 12, "normal": 9, "hard": 6 } }
+        }
+      ],
+      "triggers": [
+        {
+          "id": "first_loss",
+          "when": { "is": "ships_lost", "who": "you" },
+          "then": [{ "do": "message", "text": "border.first_loss" }]
+        }
+      ],
+      "links": [{ "on": "won", "to": "closed" }, { "on": "lost", "to": "open" }]
+    },
+    {
+      "id": "closed",
+      "kind": "ending",
+      "title": "closed.title",
+      "at": [2, 0],
+      "result": "victory",
+      "points": 50,
+      "epilogue": [
+        { "text": "closed.text" },
+        { "when": { "is": "flag", "variable": "nobody_hungry" }, "text": "closed.nobody_hungry" },
+        { "when": { "is": "flag", "variable": "all_ships_home" }, "text": "closed.all_ships_home" }
+      ]
+    },
+    {
+      "id": "open",
+      "kind": "ending",
+      "title": "open.title",
+      "at": [2, 1],
+      "result": "defeat",
+      "epilogue": [{ "text": "open.text" }]
+    }
+  ]
+}

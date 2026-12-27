@@ -280,7 +280,10 @@ struct TurnState {
     InvaderState invaders{};
     std::array<std::string, kInvaderDesigns> invader_names{};
     std::string prize_ship_name{};  // the ship the empire that beats the guardian gets (the player's data too)
-    int step = 0;                   // the step that runs (set by run_turn; hooks may read it)
+    // Set by the program before a turn on the map of a campaign (map_counts.hpp): the turn then reports battles, lost
+    // ships and lost colonies in effects of the source kMapCountEffect, too. Not in a save, no effect on the game.
+    bool counts_for_campaign = false;
+    int step = 0;  // the step that runs (set by run_turn; hooks may read it)
     // "Something happened to empire k this turn" flags (save 0x31FC9..0x31FD0; step 18 clears them, the arrival of a
     // ship and a shortfall of an empire at step 31 set them).
     PerEmpire<std::uint8_t> interesting{};

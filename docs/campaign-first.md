@@ -152,7 +152,7 @@ and this line into `text/en.json` (mind the comma behind the line before it):
 ```
 
 In turn 2 the neighbour speaks. `{ruler}` becomes the name of the player; there are more such names in the [format](design/campaign.md#11-texts-and-languages).
-What an event can wait for and what it can do: [conditions](design/campaign.md#4-goals-failures-conditions), [effects](design/campaign.md#5-events-and-effects).
+What an event can wait for and what it can do: [conditions](design/campaign.md#4-goals-failures-conditions), [effects](design/campaign.md#5-events-and-effects); lost ships, battles, hunger and more: [what a map counts](campaign-start-guide.md#9-what-a-map-counts).
 
 ## 5. The road parts
 

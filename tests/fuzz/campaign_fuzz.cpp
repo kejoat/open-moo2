@@ -16,6 +16,7 @@
 #include "openmoo2/campaign/run.hpp"
 #include "openmoo2/campaign/start.hpp"
 #include "openmoo2/campaign/texts.hpp"
+#include "openmoo2/sim/map_counts.hpp"
 #include "openmoo2/sim/mission.hpp"
 #include "openmoo2/sim/rule_options.hpp"
 
@@ -28,6 +29,24 @@ void fill(sim::RecordTable& table, std::span<const std::uint8_t> data) {
     std::size_t at = 0;
     for (std::uint8_t& b : table.bytes()) {
         b = data[at++ % data.size()];
+    }
+}
+
+// What a turn might have reported for the counts of a map (#1814), true or not: any numbers, short and long lists.
+void report(sim::TurnState& game, std::span<const std::uint8_t> data, std::size_t& at) {
+    const auto draw = [&] { return static_cast<std::int64_t>(data[at++ % data.size()]); };
+    game.effects.clear();
+    for (int n = 0; n < 4; ++n) {
+        const std::int64_t of = draw();
+        const char* const source = of % 3 == 0 ? sim::kMapCountEffect : of % 3 == 1 ? "espionage" : "message";
+        std::vector<std::int64_t> v;
+        for (std::int64_t k = of % 3 == 0 ? 4 : draw() % 12; k > 0; --k) {
+            v.push_back(draw() % 32 - (k == 1 ? 1 : 0));
+        }
+        if (of % 3 == 0) {
+            v[0] = v[0] % static_cast<std::int64_t>(sim::kMapCountKinds);  // the turn reports no other
+        }
+        game.effects.push_back({25, source, std::move(v)});
     }
 }
 
@@ -57,8 +76,10 @@ void play(const campaign::Campaign& c, const campaign::Station& station, std::sp
         }
         sim::MissionState state = sim::start_mission(mission, start);
         (void)sim::begin_mission(game, mission, state);
+        std::size_t at = 0;
         for (int turn = 0; turn < 50; ++turn) {
             ++game.stardate;
+            report(game, data, at);
             (void)sim::evaluate_mission(game, mission, state);
             const auto back = campaign::parse_mission(campaign::mission_lines(state));
             if (!sim::fits_mission(mission, state) || !back || !(*back == state)) {
@@ -203,7 +224,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             __builtin_trap();
         }
     }
-    (void)campaign::parse_mission(lines);
+    if (const auto map = campaign::parse_mission(lines)) {
+        const auto again = campaign::parse_mission(campaign::mission_lines(*map));
+        if (!again || !(*again == *map)) {
+            __builtin_trap();
+        }
+    }
     if (const auto marks = campaign::parse_marks(lines, 3)) {
         const auto again = campaign::parse_marks(campaign::mark_lines(*marks), 3);
         if (!again || !(*again == *marks)) {

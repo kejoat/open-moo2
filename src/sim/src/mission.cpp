@@ -21,10 +21,12 @@ constexpr int kEliminated = 0x24, kTreasury = 0x32, kNetBc = 0xB2, kTechState = 
 constexpr int kBeatGuardian = 0x1EF, kBeatInvaders = 0x1F0, kWonCouncil = 0x1F1;
 constexpr int kContact = 0x584, kTreaty = 0x627, kTrade = 0x62F, kResearch = 0x637;
 constexpr int kNonAggression = 1, kAlliance = 2, kFirstWar = 4;  // treaty states; 4 and above are wars
-constexpr int kColonyOwner = 0, kColonyPlanet = 2, kColonyOutpost = 6, kColonyPopulation = 0x0A,
-              kColonyBuildings = 0x136, kBuildings = 49;
+constexpr int kColonyOwner = 0, kColonyPlanet = 2, kColonyOutpost = 6, kColonyPopulation = 0x0A, kColonyFood = 0xE7,
+              kColonyFoodUpkeep = 0xEF, kColonyInfantry = 0x130, kColonyTanks = 0x132, kColonyBuildings = 0x136,
+              kBuildings = 49;
 constexpr int kPlanetStar = 2, kStarExplored = 0x33;
 constexpr int kShipHull = 0x10, kShipKind = 0x11, kShipOwner = 0x63, kShipMode = 0x64, kShipStar = 0x65;
+constexpr int kModeOrbit = 0, kModeMoving = 1, kModeFree = 5, kModeRetreat = 9;  // from 5 to 8: no ship of the map
 constexpr int kLeaderStatus = 0x39, kLeaderEmployer = 0x3A, kIdle = 0, kOnDuty = 1;
 constexpr std::int64_t kStartStardate = 35000;
 
@@ -73,29 +75,92 @@ std::vector<int> star_owners(const TurnState& game) {
     return owners;
 }
 
+// Calls `f(colony)` for those at the star of the condition, or for all without one.
+template <class F>
+void each_colony_of(const TurnState& game, const MissionCondition& c, F&& f) {
+    each_colony(game, c.who, [&](int colony) {
+        if (c.star < 0 || star_of_colony(game, colony) == c.star) {
+            f(colony);
+        }
+    });
+}
+
 std::int64_t count_colonies(const TurnState& game, const MissionCondition& c) {
     std::int64_t n = 0;
-    each_colony(game, c.who, [&](int colony) { n += game.colonies.u8(colony, kColonyOutpost) == 0 ? 1 : 0; });
+    each_colony_of(game, c, [&](int colony) { n += game.colonies.u8(colony, kColonyOutpost) == 0 ? 1 : 0; });
     return n;
 }
 
+std::int64_t count_people(const TurnState& game, const MissionCondition& c) {
+    std::int64_t people = 0;
+    each_colony_of(game, c, [&](int colony) { people += game.colonies.u8(colony, kColonyPopulation); });
+    return people;
+}
+
+std::int64_t count_troops(const TurnState& game, const MissionCondition& c) {
+    std::int64_t units = 0;
+    each_colony_of(game, c, [&](int colony) {
+        units += std::max<int>(game.colonies.i16(colony, kColonyInfantry), 0) +
+                 std::max<int>(game.colonies.i16(colony, kColonyTanks), 0);
+    });
+    return units;
+}
+
+// Colonies with the building, or with one of those that do as well.
 std::int64_t count_buildings(const TurnState& game, const MissionCondition& c) {
-    if (c.number < 1 || c.number >= kBuildings) {
-        return 0;
-    }
     std::int64_t n = 0;
-    each_colony(game, c.who, [&](int colony) {
-        const bool here = c.star < 0 || star_of_colony(game, colony) == c.star;
-        n += here && game.colonies.u8(colony, kColonyBuildings + c.number) != 0 ? 1 : 0;
+    each_colony_of(game, c, [&](int colony) {
+        const auto stands = [&](int number) {
+            return number >= 1 && number < kBuildings && game.colonies.u8(colony, kColonyBuildings + number) != 0;
+        };
+        n += stands(c.number) || std::ranges::any_of(c.also, stands) ? 1 : 0;
     });
     return n;
 }
 
+// The colonies make as much food as is eaten in them; without a colony the empire feeds nobody.
+bool feeds_itself(const TurnState& game, int empire) {
+    int colonies = 0, short_of_food = 0;
+    each_colony(game, empire, [&](int c) {
+        if (game.colonies.u8(c, kColonyOutpost) == 0) {
+            ++colonies;
+            short_of_food += game.colonies.i16(c, kColonyFood) < game.colonies.u8(c, kColonyFoodUpkeep) ? 1 : 0;
+        }
+    });
+    return colonies > 0 && short_of_food == 0;
+}
+
+std::int64_t count_technologies(const TurnState& game, int empire) {
+    std::int64_t n = 0;
+    for (int k = 1; k < kTechnologies; ++k) {
+        n += game.players.u8(empire, kTechState + k) == kTechKnown ? 1 : 0;
+    }
+    return n;
+}
+
+// A monster or the guardian is in orbit of the star.
+bool guarded(const TurnState& game, int star) {
+    const EmpireLayout& lay = layout_of(game.players);
+    for (int s = 0; s < std::min(game.num_ships, game.ships.count()); ++s) {
+        const int owner = game.ships.u8(s, kShipOwner);
+        if (game.ships.u8(s, kShipMode) == kModeOrbit && game.ships.i16(s, kShipStar) == star &&
+            (lay.is(SpecialOwner::guardian, owner) || lay.monster(owner))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Ships in orbit of the condition's star, of the whole map, or between two stars.
 std::int64_t count_ships(const TurnState& game, const MissionCondition& c) {
     std::int64_t n = 0;
     for (int s = 0; s < std::min(game.num_ships, game.ships.count()); ++s) {
-        const bool here = game.ships.u8(s, kShipOwner) == c.who && game.ships.u8(s, kShipMode) == 0 &&
-                          game.ships.i16(s, kShipStar) == c.star;
+        const int mode = game.ships.u8(s, kShipMode);
+        const bool there = c.kind == ConditionKind::ships ? mode < kModeFree || mode == kModeRetreat
+                           : c.kind == ConditionKind::ships_moving
+                               ? mode == kModeMoving
+                               : mode == kModeOrbit && game.ships.i16(s, kShipStar) == c.star;
+        const bool here = game.ships.u8(s, kShipOwner) == c.who && there;
         const bool fits = c.hull < 0 || (game.ships.u8(s, kShipKind) == 0 && game.ships.u8(s, kShipHull) >= c.hull);
         n += here && fits ? 1 : 0;
     }
@@ -111,6 +176,38 @@ std::int64_t count_group(const TurnState& game, const MissionCondition& c, bool 
         n += here && ship_group(game.ships, s) == c.index ? 1 : 0;
     }
     return n;
+}
+
+// What the map has counted since its start. A battle one side has won is one the other side has lost.
+std::int64_t counted(const MapCounts& counts, const MissionCondition& c) {
+    using enum MapCountKind;
+    const auto won = [&] { return counts.sum(battle_won, c.who, c.whom, c.star); };
+    const auto lost = [&] { return counts.sum(battle_won, c.whom, c.who, c.star); };
+    switch (c.kind) {
+        case ConditionKind::battle_won:
+            return won();
+        case ConditionKind::battle_lost:
+            return lost();
+        case ConditionKind::battle_fought:
+            return won() + lost() + counts.sum(battle_drawn, c.who, c.whom, c.star) +
+                   counts.sum(battle_drawn, c.whom, c.who, c.star);
+        case ConditionKind::ships_lost:
+            return counts.sum(ship_lost, c.who, c.whom, -1, c.hull);
+        case ConditionKind::ships_destroyed:
+            return counts.sum(ship_lost, c.whom, c.who, -1, c.hull);
+        case ConditionKind::colonies_lost:
+            return counts.sum(colony_lost, c.who, -1);
+        case ConditionKind::thefts:
+            return counts.sum(theft, c.who, c.whom);
+        case ConditionKind::spies_lost:
+            return counts.sum(spy_lost, c.who, -1);
+        case ConditionKind::spies_caught:
+            return counts.sum(spy_caught, c.who, -1);
+        case ConditionKind::hungry_turns:
+            return counts.sum(hungry_turn, c.who, -1);
+        default:
+            return 0;
+    }
 }
 
 bool has_treaty(const TurnState& game, const MissionCondition& c) {
@@ -154,6 +251,7 @@ bool names_fit(const TurnState& game, const MissionCondition& c) {
         case ConditionKind::all:
         case ConditionKind::any:
         case ConditionKind::negation:
+        case ConditionKind::some:
         case ConditionKind::turn_reached:
         case ConditionKind::flag:
         case ConditionKind::counter:
@@ -163,6 +261,7 @@ bool names_fit(const TurnState& game, const MissionCondition& c) {
         case ConditionKind::group_lost:
             return true;
         case ConditionKind::group_at:
+        case ConditionKind::guard_gone:
             return is_star(game, c.star);
         case ConditionKind::owns_star:
         case ConditionKind::ships_at:
@@ -197,6 +296,8 @@ std::int64_t value_of(const TurnState& game, const Mission& mission, const Missi
             return yes(std::ranges::any_of(c.parts, part_holds));
         case ConditionKind::negation:
             return yes(c.parts.size() == 1 && !part_holds(c.parts.front()));
+        case ConditionKind::some:
+            return std::ranges::count_if(c.parts, part_holds);
         case ConditionKind::turn_reached:
             return mission_turn(game);
         case ConditionKind::owns_star:
@@ -205,11 +306,8 @@ std::int64_t value_of(const TurnState& game, const Mission& mission, const Missi
             return std::ranges::count(star_owners(game), c.who);
         case ConditionKind::colonies:
             return count_colonies(game, c);
-        case ConditionKind::population: {
-            std::int64_t people = 0;
-            each_colony(game, c.who, [&](int colony) { people += game.colonies.u8(colony, kColonyPopulation); });
-            return people;
-        }
+        case ConditionKind::population:
+            return count_people(game, c);
         case ConditionKind::building:
             return count_buildings(game, c);
         case ConditionKind::treasury:
@@ -220,7 +318,30 @@ std::int64_t value_of(const TurnState& game, const Mission& mission, const Missi
             return yes(c.number >= 0 && c.number < kTechnologies &&
                        game.players.u8(c.who, kTechState + c.number) == kTechKnown);
         case ConditionKind::ships_at:
+        case ConditionKind::ships:
+        case ConditionKind::ships_moving:
             return count_ships(game, c);
+        case ConditionKind::troops_at:
+            return count_troops(game, c);
+        case ConditionKind::technologies: {
+            const std::int64_t* start = c.since_start ? entry(state.bases, c.base) : nullptr;
+            return count_technologies(game, c.who) - (start == nullptr ? 0 : *start);
+        }
+        case ConditionKind::self_fed:
+            return yes(feeds_itself(game, c.who));
+        case ConditionKind::guard_gone:
+            return yes(!guarded(game, c.star));
+        case ConditionKind::battle_won:
+        case ConditionKind::battle_lost:
+        case ConditionKind::battle_fought:
+        case ConditionKind::ships_lost:
+        case ConditionKind::ships_destroyed:
+        case ConditionKind::colonies_lost:
+        case ConditionKind::thefts:
+        case ConditionKind::spies_lost:
+        case ConditionKind::spies_caught:
+        case ConditionKind::hungry_turns:
+            return counted(state.counts, c);
         case ConditionKind::leader:
             return yes(serves(game, c));
         case ConditionKind::contact:
@@ -267,7 +388,7 @@ bool holds_at(const TurnState& game, const Mission& mission, const MissionState&
         return false;
     }
     const std::int64_t value = value_of(game, mission, state, c, level);
-    return counts_up(c.kind) ? value >= c.amount : value != 0;
+    return counts_up(c.kind) ? value >= condition_amount(state, c) : value != 0;
 }
 
 void tell(MissionStep* step, MissionNews news) {
@@ -420,10 +541,28 @@ bool counts_up(ConditionKind kind) noexcept {
         case ConditionKind::counter:
         case ConditionKind::group_alive:
         case ConditionKind::group_at:
+        case ConditionKind::some:
+        case ConditionKind::technologies:
+        case ConditionKind::ships:
+        case ConditionKind::ships_moving:
+        case ConditionKind::troops_at:
             return true;
         default:
-            return false;
+            return counts_from_start(kind);
     }
+}
+
+bool counts_from_start(ConditionKind kind) noexcept {
+    return kind >= ConditionKind::battle_won && kind <= ConditionKind::hungry_turns;
+}
+
+std::int64_t condition_amount(const MissionState& state, const MissionCondition& condition) noexcept {
+    if (!condition.of_start) {
+        return condition.amount;
+    }
+    constexpr std::int64_t kWhole = 100;  // per cent
+    const std::int64_t* start = entry(state.bases, condition.base);
+    return start == nullptr ? 0 : (*start * condition.amount + kWhole - 1) / kWhole;
 }
 
 bool owns_star(const TurnState& game, int empire, int star) {
@@ -451,6 +590,7 @@ MissionState start_mission(const Mission& mission, std::vector<std::int64_t> var
     state.failures_held.assign(mission.failures.size(), 0);
     state.triggers.resize(mission.triggers.size());
     state.groups.assign(static_cast<std::size_t>(std::max(mission.groups, 0)), 0);
+    state.bases.assign(mission.bases.size(), 0);
     variables.resize(mission.variables.size(), 0);
     for (std::size_t i = 0; i < variables.size(); ++i) {
         variables[i] = std::clamp(variables[i], mission.variables[i].min, mission.variables[i].max);
@@ -462,7 +602,8 @@ MissionState start_mission(const Mission& mission, std::vector<std::int64_t> var
 bool fits_mission(const Mission& mission, const MissionState& state) noexcept {
     if (state.goals.size() != mission.goals.size() || state.failures_held.size() != mission.failures.size() ||
         state.triggers.size() != mission.triggers.size() || state.variables.size() != mission.variables.size() ||
-        state.groups.size() != static_cast<std::size_t>(std::max(mission.groups, 0))) {
+        state.groups.size() != static_cast<std::size_t>(std::max(mission.groups, 0)) ||
+        state.bases.size() != mission.bases.size()) {
         return false;
     }
     for (std::size_t i = 0; i < state.variables.size(); ++i) {
@@ -565,6 +706,10 @@ MissionStep begin_mission(TurnState& game, const Mission& mission, MissionState&
     MissionStep step;
     std::size_t done = 0;
     carry_out(game, mission, state, mission.at_start, step, done, rules);
+    // What "of the start" and "since the start" mean: the map as its author has made it.
+    for (std::size_t i = 0; i < mission.bases.size() && i < state.bases.size(); ++i) {
+        state.bases[i] = std::max<std::int64_t>(condition_value(game, mission, state, mission.bases[i]), 0);
+    }
     run_triggers(game, mission, state, step, done, rules, true);
     return step;
 }
@@ -576,6 +721,7 @@ MissionStep evaluate_mission(TurnState& game, const Mission& mission, MissionSta
         return step;
     }
     std::size_t done = 0;
+    count_turn(game, state.counts);
     tidy_ship_marks(game);
     run_triggers(game, mission, state, step, done, rules);
     judge_goals(game, mission, state, step, done, rules);

@@ -3503,6 +3503,7 @@ std::string end_turn(Session& session, const sim::TurnHooks& hooks) {
         given_jobs ? jobs_of_game(session, *session.turn->jobs) : jobs_remembered(session, *state, rules);
     const bool fresh_jobs = !given_jobs && !own_jobs(session);
     state->job_memory = jobs_before;
+    state->counts_for_campaign = session.campaign != nullptr;  // its map counts battles and losses (#1814)
     const sim::TurnReport report = sim::run_turn(*state, rules, watched);
     if (session.turn && session.turn->replaying) {
         session.turn->missed = true;  // before anything of this turn reaches the session or a file
