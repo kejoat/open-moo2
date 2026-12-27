@@ -20,6 +20,7 @@
 #include "openmoo2/ui/colony_screen.hpp"
 #include "openmoo2/ui/fleet_panel.hpp"
 #include "openmoo2/ui/galaxy_map.hpp"
+#include "openmoo2/ui/ground_screen.hpp"
 #include "openmoo2/ui/landing_screen.hpp"
 #include "openmoo2/ui/map_growth.hpp"
 #include "openmoo2/ui/map_layout.hpp"
@@ -555,6 +556,11 @@ void AudienceScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
 void LandingScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
     if (!overlay_) {
         out.done = asks(ask, GuideButton::accept);  // it is not there yet: the scene waits for a click
+        // Free stay the title and the facts, the way the two landers come down and the ground they stand on (#1811).
+        const std::int32_t left = places_.middle(), low = places_.rows;
+        out.keep.push_back({0, 0, canvas_width(), 150});
+        out.keep.push_back({200 + left, 0, 270, 330 + low});
+        out.keep.push_back({200 + left, 330 + low, 150, kScreenSize.h - 330});
         return;
     }
     overlay_->guide_place(ask, out);
@@ -614,6 +620,18 @@ void ColonyPopup::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
             give(out, held_buttons(), static_cast<std::size_t>(k));
         }
     }
+}
+
+// The numbers of both sides at the top, and the ground the troops walk and fall on (#1811).
+void GroundScreen::guide_place(const GuideAsk& /*ask*/, GuideAnswer& out) const {
+    const std::int32_t w = canvas_width();
+    out.keep.push_back({0, 0, w, kGroundBoxY + kGroundBoxH});
+    const std::int32_t top = kGroundTroopsTop + places_.rows;
+    out.keep.push_back({0, top, w, canvas_height() - top});
+    out.inside = render::Rect{0, kGroundBoxY + kGroundBoxH, w, top - kGroundBoxY - kGroundBoxH};
+    // "Click to go on": the middle, where most would click, stays free.
+    constexpr std::int32_t kMiddle = 10;
+    out.rather.push_back({w / 2 - kMiddle, 0, 2 * kMiddle, canvas_height()});
 }
 
 void TacticalScreen::guide_place(const GuideAsk& ask, GuideAnswer& out) const {
