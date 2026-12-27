@@ -20,6 +20,7 @@ struct ScoutReport {
     int sent = 0;     // move orders given
     int done = 0;     // ships that found nothing left to explore; they explore no more
     int guarded = 0;  // dangerous stars that were left out for one of those
+    int going = 0;    // after the key: ships of the choice that do explore now, beside those that found nothing
 };
 
 // Whether the ship explores by itself.
