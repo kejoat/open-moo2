@@ -62,6 +62,8 @@ Its own ships and, with AUTO, the player's. *Verified* with a recorded battle (s
   picture then draws the tabs and all buttons over it (0x34921, from the end of 0x2f4ee) if the word 0x191900 is 1: AUTO is on for the current ship.
   The ship order (0x455a4) sets that word only after the first picture of the new ship, so this one still goes by the ship before: the
   player's ship after one of the computer has no tabs in it, the computer's ship after one of the player with AUTO still has them once.
+  **The first ship turn of a battle** has the lit tab also when the computer plays it (*verified* 2026-12-27, #1781, from a fresh load and in a recorded battle; a later turn of the
+  computer in another recorded battle is dark). Why the code does it was not found; the program follows what was seen.
 - **No ring** round the ship.
 - **Radar** (0x2f172): it belongs to the panel, so all blobs keep their places from when the screen was made. Each picture then draws the
   current ship's pulsing blob where the ship is now (0x2f4ee), so after a flight there are two blobs until the screen is made again. The old
