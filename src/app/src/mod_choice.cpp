@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <atomic>
 #include <format>
+#include <ranges>
 #include <system_error>
 #include <utility>
 
@@ -23,6 +24,8 @@ namespace {
 using package::Said;
 
 constexpr std::size_t kMostMods = 200, kDigits = 8;
+// What a box may hold of a stranger's words, so that it always fits the screen: so many lines of a kind, and letters.
+constexpr std::size_t kMostTold = 3, kLongestTold = 200, kLongestSummaryTold = 240, kLongestNote = 120;
 constexpr std::string_view kFolderDigits = "folder";
 std::atomic<int> looks{0};
 
@@ -34,6 +37,19 @@ bool is_german(const Session& session) {
 }
 std::string_view language_of(const Session& session) {
     return is_german(session) ? "de" : "en";
+}
+
+// Whether a file is called NAME.ommod. Small and capital letters are the same: other systems write .OMMOD.
+bool has_ending(std::string_view name, std::string_view ending) {
+    const auto small = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
+    return name.size() > ending.size() &&
+           std::ranges::equal(name.substr(name.size() - ending.size()), ending, {}, small);
+}
+
+// Words of a stranger as one line: a line break in them could pass for a new sentence of the program.
+std::string one_line(std::string text) {
+    std::ranges::replace(text, '\n', ' ');
+    return text;
 }
 
 // Files with the ending of a mod and folders with a mod.json, by name. Links are not followed.
@@ -49,7 +65,7 @@ std::vector<std::filesystem::path> files_in(const std::filesystem::path& folder)
         std::error_code one;
         const std::filesystem::file_type kind = it->symlink_status(one).type();
         const auto name = listed_name(it->path());
-        const bool file = kind == std::filesystem::file_type::regular && name && name->ends_with(format.ending);
+        const bool file = kind == std::filesystem::file_type::regular && name && has_ending(*name, format.ending);
         const bool made_here = kind == std::filesystem::file_type::directory && name &&
                                std::filesystem::exists(it->path() / std::string{format.main_file}, one);
         if (file || made_here) {
@@ -279,7 +295,15 @@ std::string take_mods(const Options& options, Session& session) {
     const bool german = is_german(session);
     const std::string_view language = language_of(session);
     std::string out;
-    const auto say = [&](const std::string& text) { out += (out.empty() ? "" : "\n") + text; };
+    std::size_t more = 0, said = 0;
+    const auto say = [&](const std::string& text) {
+        if (said == kMostTold) {
+            ++more;
+            return;
+        }
+        ++said;
+        out += (out.empty() ? "" : "\n") + shortened(one_line(text), kLongestTold);
+    };
     for (const ModWish& w : shelf.gone) {
         say(german ? std::format("Der Mod {} ist nicht mehr da oder hat sich geändert, seit du ihn eingeschaltet hast.",
                                  w.id)
@@ -302,6 +326,18 @@ std::string take_mods(const Options& options, Session& session) {
             std::format("{} {}", title_of(shelf.files[i], language), shelf.files[i].read.head.version.text()));
     }
     session.new_game_mods = std::move(shelf.game);
+    // Those that are gone are told once: the window cannot show them, so nobody could switch them off there.
+    if (!shelf.gone.empty()) {
+        std::erase_if(session.mods, [&shelf](const std::string& text) {
+            return std::ranges::any_of(shelf.gone, [&text](const ModWish& w) { return w.text() == text; });
+        });
+        if (session.remember_mods) {
+            session.remember_mods(session.mods);
+        }
+    }
+    if (more > 0) {
+        out += german ? std::format("\nUnd {} weitere.", more) : std::format("\nAnd {} more.", more);
+    }
     if (!out.empty()) {
         out +=
             german ? "\nDas neue Spiel beginnt ohne diese Änderungen." : "\nThe new game begins without these changes.";
@@ -335,8 +371,14 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
             row.about = f.name;
             row.text = own("This mod cannot be used. ", "Dieser Mod lässt sich nicht verwenden. ") +
                        (mistake == f.read.problems.end() ? std::string{} : mistake->sentence(session.language));
-            for (const package::Problem& p : f.read.problems) {
-                row.details += (row.details.empty() ? "" : "\n") + p.sentence(session.language);
+            constexpr std::size_t kMost = 2 * kMostTold;  // nothing else stands in this box
+            for (const package::Problem& p : f.read.problems | std::views::take(kMost)) {
+                row.details +=
+                    (row.details.empty() ? "" : "\n") + shortened(p.sentence(session.language), kLongestTold);
+            }
+            if (const std::size_t all = f.read.problems.size(); all > kMost) {
+                row.details +=
+                    german ? std::format("\nund {} weitere", all - kMost) : std::format("\nand {} more", all - kMost);
             }
             out.push_back(std::move(row));
             continue;
@@ -345,9 +387,7 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
         row.signs = signs_of(mod, german);
         row.about = std::format("{}, {} {}, {}", author, own("version", "Version"), head.version.text(), head.licence);
         const auto line = [&row](const std::string& text) { row.text += (row.text.empty() ? "" : "\n") + text; };
-        if (!head.summary.empty()) {
-            line(mod.words.find(head.summary, language, head.default_language));
-        }
+        // First what the program has to say, then the author's words: the window may have no room for all of them.
         if (!shelf.left_out[i].en.empty()) {
             line(own("Switched on, but does not count: ", "Eingeschaltet, zählt aber nicht: ") +
                  shelf.left_out[i].in(session.language) + ".");
@@ -376,20 +416,34 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
                             : std::format("{} of them {} wants, too; this one stands lower and decides.", wins, other));
             }
         }
+        const std::string summary = head.summary.empty()
+                                        ? std::string{}
+                                        : one_line(mod.words.find(head.summary, language, head.default_language));
+        if (!summary.empty()) {
+            line(own("The author says: ", "Der Autor schreibt: ") + summary);
+        }
         const auto detail = [&row](const std::string& text) {
             row.details += (row.details.empty() ? "" : "\n") + text;
         };
         detail(std::format("{} {}", head.id, head.version.text()));
-        for (const package::Author& a : head.authors) {
+        const auto and_more = [&](std::size_t all) {
+            if (all > kMostTold) {
+                detail(german ? std::format("und {} weitere", all - kMostTold)
+                              : std::format("and {} more", all - kMostTold));
+            }
+        };
+        for (const package::Author& a : head.authors | std::views::take(kMostTold)) {
             detail(a.role.empty() ? a.name : std::format("{} ({})", a.name, a.role));
         }
+        and_more(head.authors.size());
         detail(own("Licence: ", "Lizenz: ") + head.licence);
         if (!mod.numbers.empty()) {
             detail(own("Changes ", "Ändert ") + numbers_text(mod, german) + ".");
         }
-        for (const package::Problem& p : f.read.problems) {
-            detail(p.sentence(session.language));
+        for (const package::Problem& p : f.read.problems | std::views::take(kMostTold)) {
+            detail(shortened(p.sentence(session.language), kLongestNote));
         }
+        and_more(f.read.problems.size());
         if (mod.sha256.empty()) {
             detail(own("A folder, which may change at any time.", "Ein Ordner, der sich jederzeit ändern kann."));
         } else {
@@ -400,6 +454,9 @@ std::vector<ui::ModRow> mod_rows(const ModShelf& shelf, const Session& session) 
                 number += (at == 0 ? "" : " ") + mod.sha256.substr(at, kGroup);
             }
             detail(own("Check number of the file: ", "Prüfnummer der Datei: ") + number);
+        }
+        if (!summary.empty()) {
+            detail(own("The author says: ", "Der Autor schreibt: ") + shortened(summary, kLongestSummaryTold));
         }
         out.push_back(std::move(row));
     }

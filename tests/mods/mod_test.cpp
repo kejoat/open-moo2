@@ -232,6 +232,33 @@ TEST_CASE("mods: two that do not go together, and one mod twice", "[mods]") {
     CHECK(says(order.left_out[0].why.en, "version 1.0.0"));
     CHECK(order.left_out[1].mod == 0);
     CHECK(says(order.left_out[1].why.de, "verträgt sich nicht mit Titel von t.b: Titel von t.a"));
+
+    // Both say so: the upper one of the player's order stays.
+    const auto not_with = [](const std::string& id) { return R"("not_with": [{"id": ")" + id + "\"}]"; };
+    Wish both{mod("t.a", "", not_with("t.b")), mod("t.b", "", not_with("t.a"))};
+    CHECK(ids(both, mods::load_order(both)) == std::vector<std::string>{"t.a"});
+    std::swap(both[0], both[1]);
+    CHECK(ids(both, mods::load_order(both)) == std::vector<std::string>{"t.b"});
+    // The upper one does not count for another reason: then the lower one does.
+    both = {mod("t.a", "", R"("not_with": [{"id": "t.b"}, {"id": "t.c"}])"), mod("t.b", "", not_with("t.a")),
+            mod("t.c")};
+    CHECK(ids(both, mods::load_order(both)) == std::vector<std::string>{"t.b", "t.c"});
+}
+
+TEST_CASE("mods: the reason for not going together is one short line", "[mods]") {
+    const auto with_reason = [](const std::string& reason) {
+        test::ModFiles files =
+            test::mod_files("t.a", R"("council.interval": 20)", R"("not_with": [{"id": "t.b", "why": "why"}])");
+        for (auto& [name, text] : files) {
+            if (name.starts_with("text/")) {
+                text = R"({"title": "A", "why": ")" + reason + "\"}";
+            }
+        }
+        return test::read_mod(files).mod != nullptr;
+    };
+    CHECK(with_reason(std::string(200, 'x')));
+    CHECK_FALSE(with_reason(std::string(201, 'x')));
+    CHECK_FALSE(with_reason("one\\ntwo"));
 }
 
 TEST_CASE("mods: no armour of an empire may take away all hit points", "[mods][rules]") {

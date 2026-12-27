@@ -3,6 +3,7 @@
 // A whole game with the example mod (#158): switched on in the window of the main menu, begun, played, saved, and
 // played on without the mod; and without a mod the same game byte for byte, whether there is a folder or not. Needs
 // MOO2_LBX_DIR.
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <fstream>
@@ -14,9 +15,13 @@
 #include "new_game_walk.hpp"
 #include "openmoo2/app/mod_choice.hpp"
 #include "openmoo2/app/replay_player.hpp"
+#include "openmoo2/app/running_rules.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/save/remake_save.hpp"
+#include "openmoo2/save/save_with_sidecar.hpp"
+#include "openmoo2/sim/running_rules.hpp"
 #include "openmoo2/ui/mods_screen.hpp"
+#include "through_the_windows.hpp"
 
 using namespace openmoo2;
 using namespace new_game_walk;
@@ -121,6 +126,45 @@ TEST_CASE("game with a mod: from the window to the save, and on without the mod 
         REQUIRE(read.has_value());
         REQUIRE(read->meta.mods.size() == 1);
         CHECK(read->meta.mods[0].id == "example.busy-yards");
+        // Exported for the original, with the settings file beside it.
+        REQUIRE(save::write_save_with_sidecar(root / "SAVE2.GAM", *game.session.save, *game.session.sidecar).empty());
+    }
+    // The rules of the running game are changed: the numbers of the mod stay, in the game, its copy and its recording.
+    {
+        Menu game(dir, save::SidecarMode::modern);
+        game.options.load = file.string();
+        game.session.save_dir = root / "saves";
+        game.session.comforts.replays = true;
+        REQUIRE(app::open_galaxy_map(game.options, game.session).has_value());
+        test::through_the_windows(game.session);
+        std::vector<std::string> wanted = app::known_ones(game.session.sidecar->options);
+        const auto open =
+            std::ranges::find(wanted, sim::RunningMark::open, [](const auto& id) { return sim::running_mark(id); });
+        REQUIRE(open != wanted.end());
+        wanted.erase(open);
+        const std::string error = app::change_running_rules(game.session, wanted);
+        INFO(error);
+        REQUIRE(error.empty());
+        CHECK(app::play_rules(game.session)->economy.building_cost[7] == 45);
+        CHECK(game.session.sidecar->rule_changes.lines().size() == 9);
+        end_turns(game.session, 1);
+        const auto watched = app::ReplayPlayer::open(game.session);
+        INFO((watched ? std::string{} : watched.error()));
+        REQUIRE(watched.has_value());
+        CHECK((*watched)->go_to((*watched)->turns() - 1));
+        INFO((*watched)->problem());
+        CHECK((*watched)->problem().empty());
+    }
+    // Classic has no mods, so it takes no game with their numbers (rule 0), neither the Remake's file nor the export.
+    for (const fs::path& save : {file, root / "SAVE2.GAM"}) {
+        INFO(save.filename().string());
+        Menu classic(dir, save::SidecarMode::classic);
+        classic.session.program_mode = save::SidecarMode::classic;
+        classic.options.load = save.string();
+        const auto refused = app::open_galaxy_map(classic.options, classic.session);
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(refused.error().find("Classic has no mods") != std::string::npos);
+        CHECK(classic.session.save == nullptr);
     }
     fs::remove_all(root);
 }
