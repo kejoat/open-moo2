@@ -7,6 +7,7 @@
 // the original's arithmetic and order on the economy tables of `Ai` (record_table.hpp); movement orders go through
 // the movement port (movement.hpp). The models are original/tools/ai_fleet*.py; every table keeps the original's
 // layout so it can be compared with them byte for byte.
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -231,8 +232,9 @@ private:
     FlightLoss flight_loss_{};
     // ---- shared helpers (ai_fleets.cpp) ----
     [[nodiscard]] EconomyState& st() { return ai_.state(); }
-    // The "no stop" marker of the stop caches: the star slot count (0x48 in the original), never a star.
-    [[nodiscard]] std::uint8_t no_stop() const { return static_cast<std::uint8_t>(fd_.stars); }
+    // The "no stop" marker of the stop caches: the star slot count (0x48 in the original), never a star. 255 means "not
+    // computed yet" there, so with 254 stars (255 slots) it is 254, the free map point, which is no star either.
+    [[nodiscard]] std::uint8_t no_stop() const { return static_cast<std::uint8_t>(std::min(fd_.stars, 254)); }
     [[nodiscard]] std::array<std::uint8_t, kTripSize> plan_trip(const std::vector<int>& ships, int dest);
     void set_destination(const std::vector<int>& ships, int dest, const std::array<std::uint8_t, kTripSize>& trip);
     [[nodiscard]] int fleet(int p, int star) const;

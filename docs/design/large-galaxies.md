@@ -138,6 +138,17 @@ is chosen, those of all four sizes.
 So a 32:9 galaxy costs what three times the stars already cost: 0.15 s a turn late in the game, against 0.04 s. Other programs ran beside it. The tables of
 colonies and ships were less than half full here; with 13 empires and more turns they can get full (#1382).
 
+The same with 13 empires (12 played by the computer), measured on 2026-12-27:
+
+| Shape | Stars | Turns 1 to 100 | 101 to 200 | 201 to 300 | Colonies, ships after 300 turns (of 250, 500) |
+|---|---|---|---|---|---|
+| 32:9 | 217 | 10 | 20 | 36 | 136, 350 |
+| 32:9, 3 times the stars | 254 | 15 | 18 | 50 | 138, 290 |
+
+These numbers are rough: other programs ran beside it, and the same 100 turns took between 27 and 41 s in three runs. So the largest galaxy with 13 empires costs about half a second a
+turn late in the game. The mended mark of the route table (below, "Numbers and marks in one byte") saves no time that shows (55 and 69 s before it, 50 s after it). The game with 217
+stars is the same with and without it, the one with 254 stars goes another way between turn 200 and 300.
+
 **32:9 needs a map over the whole width.** The automatic picture size ends at 1280 columns ([`widescreen.md`](widescreen.md) "Size and
 scale"): the map's area is 2.85 : 1 at 5120x1440. A picture size chosen by the player (#454) gives all columns: 3.79 : 1 with 2.
 
@@ -170,7 +181,8 @@ the colony table late in a game (the original's refusal applies: no new colony w
 - The slot counts are read from the tables (`RecordTable::count()`), not from constants: turn step 35's claims, the
   movement's star limit (the shell has one record more), the AI's per-star and per-planet tables (`AiData::size_for`,
   `AiFleetData::size_for` and the row strides there), the planner's per-star working arrays, the "no stop" marker of the
-  stop caches (the slot count, 0x48 in the original), the retreat pick's "none" marker.
+  stop caches (the slot count, 0x48 in the original; 254 with 254 stars, see "Numbers and marks in one byte"), the
+  retreat pick's "none" marker.
 - **The rest of the turn** (#475 to #477, 2026-12-23): the battle search with its presence tables, the blockade pass, the
   repair of ships in orbit, the hold marks and the choice of a star for a computer empire's colony leader also take the
   star slots of the game. Until then they stopped at star 71, so nothing of this happened at higher stars.
@@ -188,6 +200,36 @@ the colony table late in a game (the original's refusal applies: no new colony w
 - **Star numbers in bytes** are read unsigned with 0xFF as "none" (`econ::star_byte`): the wormhole partner, the staging
   star, the transport destinations. For the original's stars (below 72) the value equals the signed read.
 - Command texts accept star numbers up to 254 and planets up to 1274 (the command checks them against the game).
+
+### Numbers and marks in one byte
+
+A galaxy with 254 stars has the stars 0 to 253, the free map point 254 and 255 star slots, so the slot count itself is 0xFF. Every byte that holds a
+number of a star, planet, colony, ship or place together with a mark was looked at on 2026-12-27 by reading the code of the simulation, the saves, the
+recordings, the program and the screens, for 254 stars, 1275 planet slots, 250 colonies, 500 ships and 13 empires. **One clash was found and is mended:** the
+"no stop" mark of the computer players' route table.
+
+| Where | Byte holds | Marks | With 254 stars |
+|---|---|---|---|
+| Route table of the computer players (`stop_cache`, `ship_turns2`; three routines) | first stop on the way | 0xFF not worked out yet; "no stop" = slot count | **clash until 2026-12-27:** both were 255, so "no way" was worked out again and could become an order to a star outside the supply range. "No stop" is 254 now, the free map point, never a stop; with fewer stars it is the slot count as before |
+| The same tables, `turns`, `ship_turns`, the turns left of a ship | turns | 0xFF no way | free: the longest way is 180 parsecs and a ship flies at least one parsec a turn |
+| Defence and idle ships (`StarIndex`, `index_of`) | number in a list of stars | 0xFF none | free: at most 254 entries, the last is 253 |
+| Defence (`rec_star`, `via`), transports (`dst_row`) | star | 0xFF none | free |
+| Star record: wormhole partner; empire record: staging star | star | 0xFF none | free, read unsigned (`econ::star_byte`); where only "none or not" is asked, a signed read gives the same |
+| Planet record: its star | star | none | free |
+| Battle search (list of stars with a battle) | star, also the free point and one more | none | free: at most 255 |
+| Message of a ship lost in flight, of retreats, anomalies, monsters | star | none | free, read unsigned |
+| Colony message, colonists under way, spies' report | low 8 bits of a planet | none in the byte | free: three more bits hold the rest, up to 2047 (above) |
+| Damage request, colony attack | colony | none | free with 250 colony slots; **more slots (#1382) need another look here** |
+| Leader in a star or empire record | leader (67) | 0xFF none, 0xFE dead (state) | does not grow |
+| Battle: who holds a ship (three bytes) | ship of this battle | 0xFF none | free: a battle has at most 210 ship records |
+| Offers and gifts of a star, events, orders of ships (star, 500 + star, 1000 + star), home and target planets, rally stars | words | -1 none | free |
+| Orders as text (journal, recordings) | star 0 to 254, planet to 1274, ship to 499 | -1 for "no planet" and "no rally star" | free, the game checks the number |
+| Recording (head) | star and planet slots | none | up to 255 and 1275 |
+| Remake save, sidecar (notes on stars, scouts, build lists) | slot counts, star numbers to 999 | none | free; a save with more than 255 star slots is refused |
+| Screens (map, lists, trip planner) | star, colony | 0xFFFF none, in words | free; the time of a trip is cut at 254, 255 means "cannot fly there" |
+| Campaign: place on a map | star 0 to 253 | none | free |
+
+The test `fleet planner: with 254 stars no way stays no way` holds the mended place with 72, 252, 253 and 254 stars.
 
 **Saves**: the program's game state is a `SaveFile` in the original's layout. `SaveLayout` gives the offsets of a
 `SaveFile` whose star and planet tables have more slots: every 1.31 offset from the star count on moves by the extra
