@@ -188,7 +188,7 @@ again, multi-player set-up, human players, next player, hand-over. They take any
 |---|---|---|
 | nothing set | options, race, name, banner, multi-player set-up, human players, hand-over | all in the middle |
 | `kNamePlateRows` | custom race, race picks chosen again, galaxy settings | 0-45 stay at the top, 440-479 at the bottom, the others in the middle |
-| `all` | Rules, next player | the screen draws every row itself |
+| `all` | Rules, next player | the screen draws every row itself (Rules in the Remake also every column) |
 
 - **Rules:** 18 lines at 480 rows, one more per 16 rows (20, 21, 25 at 525, 540, 600); the bar, paging and End follow. Explanation and buttons stay at the bottom.
 - **Next player:** the box is centred in all rows, so more humans than fit into 480 rows have a place.

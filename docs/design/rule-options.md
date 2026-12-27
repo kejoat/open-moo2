@@ -283,11 +283,11 @@ The original has no such screen; it is drawn like the custom race screen, which 
 are switched) and the pages "Bug fixes" and (Remake only) "Rule changes" with the number of options on / available. Right: the options of
 the page, grouped by the area in their id (`rules_group`), with a box each; a remark behind the name tells what is only planned and, in
 Classic, which corrections change how the game plays. Buttons Back and Accept.
-Keys: Up/Down select, Space toggles, Tab switches the page, Page Up/Down, Home and End scroll, Enter accepts, Escape goes back. Mouse:
+Keys: Up/Down select, Left/Right go to the other column (Remake, where the list has two), Space toggles, Tab switches the page, Page Up/Down, Home and End scroll, Enter accepts, Escape goes back. Mouse:
 the wheel scrolls by 3 rows, the scroll bar has arrows and a thumb to drag (#197); the right button opens the explanation as a help
 box, beside the options it goes back.
 
-**The Remake (S150, #1094):** the list has the whole height (22 lines at 480 rows, 26 at 540, 60 at 1080). **One line at the very bottom** says what is under the pointer: what the rule
+**The Remake (S150, #1094):** the list has the whole height (22 lines at 480 rows, 26 at 540, 60 at 1080) and the whole width, from 942 columns on in two columns ([`widescreen.md`](widescreen.md) "The screens of a new game", #1448). **One line at the very bottom** says what is under the pointer: what the rule
 does in one sentence (`src/sim/src/rule_lines.cpp`), for a locked one why it is locked, after a click that did nothing why, and when nothing is pointed at how to get more. A right click or **E** opens the whole
 explanation as a help box. What is new, why nothing can be changed now, and fewer empires than wanted stand at the left below the pages (`side_notes`). The window is the same before a game, on the page of the
 settings and in a running game: the same places and the same three buttons; what does nothing there is dark (Galaxy in a running game, Accept when it can only be read). Page Up and Page Down take the marked rule

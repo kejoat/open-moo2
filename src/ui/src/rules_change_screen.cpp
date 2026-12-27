@@ -35,7 +35,7 @@ render::Rect scroll_rect(std::int32_t rows) noexcept {
 }  // namespace
 
 render::Rect rules_change_button(bool change, std::int32_t rows) noexcept {
-    return rules_button_rect(change ? 1 : 0, rows);
+    return rules_button_rect(change ? 1 : 0, {kScreenSize.w, rows});
 }
 
 // Makes the list; the names come from the registry in the player's language.

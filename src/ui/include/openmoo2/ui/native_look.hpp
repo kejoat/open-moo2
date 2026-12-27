@@ -314,7 +314,7 @@ void draw_button(NativePainter& painter, const ButtonArt& art, render::Rect r, s
 // A third button of the console windows: its place in the middle of the pipe frame's device, and the dark slot that
 // takes the place of the device's display; draw the slot before the button.
 [[nodiscard]] render::Rect console_middle_button() noexcept;
-void draw_console_slot(NativePainter& painter, std::int32_t down = 0);  // `down`: rows below its place at 480 rows
+void draw_console_slot(NativePainter& painter, render::Point moved = {});  // `moved` from its place at 640x480
 void draw_scroll_bar(Surface& surface, const ScrollBarArt& art, const ListScroller& scroller);
 
 // A help box over any screen: a right click on an option opens it, the next click or key closes it.

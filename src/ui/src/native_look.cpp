@@ -825,8 +825,8 @@ void draw_socket(NativePainter& painter, const MetalArt& art, render::Rect butto
 render::Rect console_middle_button() noexcept {
     return {274, 444, 92, 21};
 }
-void draw_console_slot(NativePainter& painter, std::int32_t down) {
-    const render::Rect slot{206, 442 + down, 228, 26};  // the opening of the device
+void draw_console_slot(NativePainter& painter, render::Point moved) {
+    const render::Rect slot{206 + moved.x, 442 + moved.y, 228, 26};  // the opening of the device
     render::Framebuffer8& s = painter.surface().pixels();
     s.fill_rect(slot, painter.colour({5, 5, 4}));
     s.fill_rect({slot.x, slot.y, slot.w, 1}, painter.colour({2, 2, 2}));  // the shadow of the upper edge
