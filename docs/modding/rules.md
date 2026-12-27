@@ -24,6 +24,9 @@ part of the program and cannot be changed.
 A few places of a table allow less than the table as a whole, and `mod check` says so: the divisor of a skill (`leaders.skill.N.3`) is at least 1, the lowest
 damage of a weapon is not above its highest one (raise `combat.weapons.N.4` together with `.3`), and every armour leaves some hit points.
 
+Two things stand in tables but belong to the program: the date a game begins at (`*.start_stardate`) cannot be changed, and the value of a leader's skill
+(`leaders.skill.N.2` and `.3`) changes only what the window shows, but for the two skills that train crews. `mod check` says both.
+
 Some numbers stand in two tables, one for a screen and one for the battle: the top damage of the weapons (`combat.weapons.N.4` and `design.weapon.N.5`),
 the hit points of the hulls (`design.hull.N.2` and `combat.hull_tactical.N.0`), the speed of the drives, the food of the climates and some more. Change
 both. The check tells you the other name.

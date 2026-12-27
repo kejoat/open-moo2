@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "openmoo2/sim/economy.hpp"
+#include "openmoo2/sim/economy_rules.hpp"
 
 namespace openmoo2::sim::econ {
 
@@ -82,22 +83,16 @@ inline std::int64_t sum_held(const RecordTable& ships, std::int64_t sum) {
     return longer_table(ships) ? std::clamp<std::int64_t>(sum, -0x8000, 0x7FFF) : sum;
 }
 
-// Level from experience: < 60 -> 0, < 150 -> 1, < 300 -> 2, < 500 -> 3, else 4; 5 from 1000 with the famous pick.
-[[nodiscard]] inline int leader_level(int experience, bool famous) {
+// Level from experience (leaders.level_start: 60, 150, 300, 500): 0..4, and 5 from the last start (1000) with the
+// famous pick.
+[[nodiscard]] inline int leader_level(const EconomyRules& rules, int experience, bool famous) {
     const int e = s16(experience);
-    if (e < 60) {
-        return 0;
+    for (int level = 0; level < 4; ++level) {
+        if (e < rules.level_start[static_cast<std::size_t>(level) + 1]) {
+            return level;
+        }
     }
-    if (e < 150) {
-        return 1;
-    }
-    if (e < 300) {
-        return 2;
-    }
-    if (e < 500) {
-        return 3;
-    }
-    return (e >= 1000 && famous) ? 5 : 4;
+    return (e >= rules.level_start[5] && famous) ? 5 : 4;
 }
 
 // Table lookup that clamps a damaged index instead of reading outside the table.

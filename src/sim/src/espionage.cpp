@@ -8,6 +8,7 @@
 #include <algorithm>
 
 #include "diplomacy_math.hpp"
+#include "economy_internal.hpp"
 #include "openmoo2/core/log.hpp"
 
 namespace openmoo2::sim {
@@ -125,20 +126,9 @@ I Espionage::tech_bonus(int p) const {
 I Espionage::leader_level(int lid) const {
     const auto& l = s_.leaders;
     const I e = s16(l.u8(lid, kLExp) | (l.u8(lid, kLExp + 1) << 8));
-    const bool famous = lid != 66 && u8(static_cast<int>(s8(l.u8(lid, kLEmployer))), kPickFamous) != 0;
-    I lv = 0;
-    if (e < 60) {
-        lv = 0;
-    } else if (e < 150) {
-        lv = 1;
-    } else if (e < 300) {
-        lv = 2;
-    } else if (e < 500) {
-        lv = 3;
-    } else {
-        lv = (e >= 1000 && famous) ? 5 : 4;
-    }
-    return std::min<I>(lv, 5);
+    const bool famous =
+        lid != eco_.no_famous_leader && u8(static_cast<int>(s8(l.u8(lid, kLEmployer))), kPickFamous) != 0;
+    return econ::leader_level(eco_, static_cast<int>(e), famous);
 }
 
 // Attack and defence value of an empire: technology, picks, the best leader of each kind, the government.

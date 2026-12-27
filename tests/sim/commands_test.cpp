@@ -34,6 +34,7 @@ TurnRules classic_rules() {
     return *rules;
 }
 
+constexpr int kColonyBaseRefund = 100;  // half the cost of building 11
 constexpr int kColony = 0;
 constexpr int kPlayer = 0;
 

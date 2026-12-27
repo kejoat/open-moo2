@@ -229,11 +229,11 @@ void found(EconomyState& st, const TurnRules& rules, int player, int star, int p
 }
 
 // Every finished base of the empire at the star is given back for half of its cost.
-int refund_bases(EconomyState& st, int player, int star) {
+int refund_bases(EconomyState& st, const EconomyRules& rules, int player, int star) {
     int bc = 0;
     for (int c = base_colony(st, player, star); c != kNone; c = base_colony(st, player, star)) {
         st.colonies.w8(c, kColonyBase, 0);
-        bc += kColonyBaseRefund;
+        bc += rules.base_refund();
     }
     if (bc != 0) {
         st.players.w32(player, kTreasury,
@@ -243,12 +243,12 @@ int refund_bases(EconomyState& st, int player, int star) {
 }
 
 // The base that asks is given back alone (fix.colony.base_needs_place): the question names the price of one.
-int refund_base(EconomyState& st, int player, int colony) {
+int refund_base(EconomyState& st, const EconomyRules& rules, int player, int colony) {
+    const int bc = rules.base_refund();
     st.colonies.w8(colony, kColonyBase, 0);
-    st.players.w32(
-        player, kTreasury,
-        static_cast<std::int64_t>(static_cast<std::int32_t>(st.players.u32(player, kTreasury))) + kColonyBaseRefund);
-    return kColonyBaseRefund;
+    st.players.w32(player, kTreasury,
+                   static_cast<std::int64_t>(static_cast<std::int32_t>(st.players.u32(player, kTreasury))) + bc);
+    return bc;
 }
 
 // The ship is used up by the founding.
@@ -284,13 +284,13 @@ CommandResult answer_star(TurnState& ts, const TurnRules& rules, PlayerId player
             }
         }
         if (planet < 0 && w.base != kNone && rules.small.fix_base_needs_place) {
-            refund = refund_base(st, player, w.base);
+            refund = refund_base(st, rules.economy, player, w.base);
             done = base_colony(st, player, w.star) == kNone;  // the next base asks for itself
             if (done) {
                 st.stars.add_to_mask(w.star, kStarDeclined, layout_of(st.players).bit(player));
             }
         } else if (planet < 0) {
-            refund = refund_bases(st, player, w.star);
+            refund = refund_bases(st, rules.economy, player, w.star);
             st.stars.add_to_mask(w.star, kStarDeclined, layout_of(st.players).bit(player));
         } else {
             found(st, rules, player, w.star, planet, outpost);
@@ -309,7 +309,7 @@ CommandResult answer_star(TurnState& ts, const TurnRules& rules, PlayerId player
             if (!outpost && colonizable_planets(st, player, w.star) == 0) {
                 // With fix.fleets.settlers_together an outpost ship may still have a place.
                 done = !rules.small.fix_settlers_together || free_bodies(st, w.star) == 0;
-                refund = refund_bases(st, player, w.star);
+                refund = refund_bases(st, rules.economy, player, w.star);
             }
         }
     }
