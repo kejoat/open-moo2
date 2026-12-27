@@ -140,7 +140,8 @@ std::optional<std::size_t> ModsScreen::row_at(render::Point at) const noexcept {
     return std::nullopt;
 }
 
-// Keys: arrows choose, with Shift they move the mod, as - and + do; Enter or Space switches it; Escape goes back.
+// Keys: arrows choose, with Shift they move the mod, as - and + do; Enter or Space switches it, D opens
+// its details; Escape goes back.
 Transition ModsScreen::key(const InputEvent& e) {
     switch (e.key) {
         case Key::escape:
@@ -164,6 +165,8 @@ Transition ModsScreen::key(const InputEvent& e) {
         case Key::character:
             if (e.character == '+' || e.character == '-') {
                 move(e.character == '+');
+            } else if (e.character == 'd') {
+                return press(ModsButton::details);
             }
             break;
         default:

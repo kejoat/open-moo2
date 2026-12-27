@@ -59,6 +59,8 @@ struct InputEvent {
     bool off_group = false;
     // mouse_down / mouse_up: which click of a row it is, by the double click time of the player's system (#1406).
     int clicks = 1;
+    // mouse events: the mark of the keyboard presses here, no hand: the spot inside the place says nothing (#1420).
+    bool by_mark = false;
     // mouse_move: the hand rests, the picture under it has another size (app::PointerNews).
     bool rests = false;
 };

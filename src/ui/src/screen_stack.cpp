@@ -611,6 +611,7 @@ void ScreenStack::press_place(const render::Rect& own, MouseButton button) {
     InputEvent click;
     click.pos = shown_at(clicked->in_picture(render::Point{own.x + own.w / 2, own.y + own.h / 2}));
     click.button = button;
+    click.by_mark = true;
     if (mark_press_ && button == MouseButton::left) {
         mark_press_(click.pos);
     }

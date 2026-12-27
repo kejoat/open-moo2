@@ -470,6 +470,10 @@ bool TextEdit::mouse(const InputEvent& e, const render::Rect& field, const std::
                 return false;
             }
             fresh_ = false;
+            if (e.by_mark) {  // no letter was pointed at: the end, as in a field that opens
+                put(text, text.size(), false);
+                return true;
+            }
             put(text, place(e.pos), false);
             if (e.clicks % 2 == 0) {  // the word under the pointer
                 std::size_t from = cursor(text);
