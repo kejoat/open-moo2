@@ -416,6 +416,53 @@ TEST_CASE("fleets screen: a relocation takes two clicks on stars", "[ui][fleets]
     CHECK(orders == std::vector<std::string>{"relocate 1 1 2"});
 }
 
+TEST_CASE("fleets screen: a refused relocation is not reported as done (#1501)", "[ui][fleets]") {
+    ui::FleetsHooks hooks;
+    std::vector<std::string> orders;
+    int boxes = 0;
+    bool takes = false;
+    hooks.order = [&](const sim::Command& c) {
+        orders.push_back(sim::to_text(c));
+        sim::CommandResult r;
+        r.refusal = takes ? sim::CommandRefusal::none : sim::CommandRefusal::unsupported;
+        return r;
+    };
+    hooks.relocation_start = [](int) { return sim::RelocationIssue::none; };
+    hooks.relocation_goal = [](int, int, std::string&) { return sim::RelocationIssue::none; };
+    hooks.box = [&](ui::FleetsHooks::Box, const std::string&) {
+        ++boxes;
+        return ui::Transition::stay();
+    };
+    ui::FleetsScreen screen(order_view(), screen_art(), hooks);
+    const auto star = [&](std::size_t i) {
+        const render::Rect f = ui::fleets_star_field(screen.view(), i);
+        ui::InputEvent e = press_at({f.x, f.y});
+        e.pos = {f.x + 2, f.y + 2};
+        return e;
+    };
+    ui::InputEvent f5;
+    f5.type = ui::InputEvent::Type::key_down;
+    f5.key = ui::Key::function;
+    f5.number = 5;
+    const auto all_to_one = [&] {
+        screen.handle(f5);
+        screen.handle(star(2));
+    };
+    const auto same_star_twice = [&] {
+        screen.handle(press_at(ui::kFleetsRelocateAt));
+        screen.handle(star(1));
+        screen.handle(star(1));
+    };
+    all_to_one();
+    same_star_twice();
+    CHECK(orders.size() == 2);
+    CHECK(boxes == 0);  // the program's own notice says that no order was possible
+    takes = true;
+    all_to_one();
+    same_star_twice();
+    CHECK(boxes == 2);
+}
+
 TEST_CASE("fleets screen: F5 refuses an unexplored star only with the repair (#867)", "[ui][fleets]") {
     for (const bool fixed : {false, true}) {
         CAPTURE(fixed);
