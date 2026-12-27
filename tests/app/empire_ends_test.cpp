@@ -215,7 +215,7 @@ TEST_CASE("empires that fall in one turn: naming them all changes nothing in the
         lose_all(start, 3);
         Program p(data, std::move(start), false);
         if (!all) {
-            p.s.game_mode = save::SidecarMode::classic;  // the same rules (no option is on), only one story
+            p.s.program_mode = save::SidecarMode::classic;  // the same game in the other program: only one story
         }
         p.end_turn();
         CHECK(p.stories("beaten").size() == (all ? 2 : 1));
