@@ -15,6 +15,7 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/economy_state.hpp"
 #include "openmoo2/save/message_queue.hpp"
+#include "openmoo2/save/wide_save.hpp"
 #include "openmoo2/sim/advanced_start.hpp"
 #include "openmoo2/sim/ai.hpp"
 #include "openmoo2/sim/commands.hpp"
@@ -157,6 +158,9 @@ public:
         }
         if (d.planet_slots > static_cast<int>(kPlanetSlots)) {
             layout_.planet_slots = static_cast<std::size_t>(d.planet_slots);
+        }
+        if (in_.room_for_planets) {
+            layout_ = with_room_for_planets(layout_, in_.galaxy.planets.size());
         }
         layout_.wide = in_.settings.players > kPlayerSlots;  // more than 8 empires: record layout 2
         if (in_.room_for_ships && !layout_.original()) {

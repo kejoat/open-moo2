@@ -253,7 +253,11 @@ table a large map can fill it late in a game (the original's refusal applies: no
 - **Planet numbers above a byte**: the original keeps the planet of a colonist under way in 8 bits and that of a colony
   message in one byte. A game with more than 360 planet slots adds the rest of the number in bits 26 to 28 of the
   colonist's word, in byte 8 of the message from bit 1 on (bit 0 is the original's mark of a finished refit, #933) and in
-  byte 8 of the spies' report of a sabotage (#676); with 360 slots all are written as the original does.
+  byte 8 of the spies' report of a sabotage (#676); with 360 slots all are written as the original does. **A galaxy in the original's shape can
+  have more than 256 planets, too** (#1789): the limit of 250 leaves out the gas giants, and the homes' further planets come on top. Until 2026-12-27 it had 360 slots, and colonists
+  for planet 256 flew to planet 0. A game of the Remake with more than 256 planets now has 73 star and 365 planet slots (`save::with_room_for_planets`), a new one from the start, a saved one from
+  its next load on (`save::give_planets_room`; one that waits in the middle of a turn from the load after). What was written before keeps its meaning. Such a game is no save of the original any more, so
+  the export refuses it, and a new one has the longer tables of colonies and ships as well. Classic and every galaxy with fewer planets are as before.
 - **Lane marks**: the star record has room for 72 bits. Stars from 72 on have none: their lane is tested with the
   generator's own test (`sim::lane_marked`: no black hole at either end and the segment within 45 units of a black
   hole), which gives what the bit would hold, since stars and black holes do not move after the generator. The test
@@ -284,7 +288,7 @@ recordings, the program and the screens, for 254 stars, 1275 planet slots, 250 c
 | Planet record: its star | star | none | free |
 | Battle search (list of stars with a battle) | star, also the free point and one more | none | free: at most 255 |
 | Message of a ship lost in flight, of retreats, anomalies, monsters | star | none | free, read unsigned |
-| Colony message, colonists under way, spies' report | low 8 bits of a planet | none in the byte | free: three more bits hold the rest, up to 2047 (above) |
+| Colony message, colonists under way, spies' report | low 8 bits of a planet | none in the byte | free: three more bits hold the rest, up to 2047 (above); with the original's 360 slots only the byte, so the Remake never has these slots with more than 256 planets (#1789) |
 | Damage request, colony attack | colony | none | free with 250 colony slots; in a game with more a second byte holds the rest (#1382, `bomb_record.hpp`) |
 | Leader in a star or empire record | leader (67) | 0xFF none, 0xFE dead (state) | does not grow |
 | Battle: who holds a ship (three bytes) | ship of this battle | 0xFF none | free: a battle has at most 210 ship records |
