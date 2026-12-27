@@ -12789,8 +12789,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Shows the arrival where the hero is found before the offer.",
-				"de": "Zeigt die Ankunft, bei der der Held gefunden wird, vor dem Angebot."
+				"en": "Shows the arrival where the hero is found before the offer. For computer players the offer is still answered first.",
+				"de": "Zeigt die Ankunft, bei der der Held gefunden wird, vor dem Angebot. Bei Computergegnern wird weiter zuerst über das Angebot entschieden."
 			},
 			"play": "only_then",
 			"default": {
@@ -12839,6 +12839,15 @@
 						"en": "All arrivals of the turn came before the offer, so the report of a star came before the question which planet to settle there. Now only an arrival with a hero does.",
 						"de": "Alle Ankünfte des Spielzugs kamen vor dem Angebot, also auch der Bericht über einen Stern vor der Frage, welcher Planet dort besiedelt wird. Jetzt kommt nur noch die Ankunft mit einem Helden zuerst."
 					}
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1838,
+					"note": {
+						"en": "Text completed: computer players.",
+						"de": "Text ergänzt: Computergegner."
+					}
 				}
 			]
 		},
@@ -12864,8 +12873,8 @@
 			},
 			"basis": "program",
 			"repair": {
-				"en": "Picks among all empires the other one knows, and counts the mood of the computer player.",
-				"de": "Wählt unter allen Reichen, die das andere kennt, und zählt die Stimmung des Computergegners."
+				"en": "Picks among all empires the other one knows, and counts the mood of the computer player. Two people at one computer are never named together.",
+				"de": "Wählt unter allen Reichen, die das andere kennt, und zählt die Stimmung des Computergegners. Zwei Personen an einem Computer trifft es nie gemeinsam."
 			},
 			"play": "yes",
 			"default": {
@@ -12896,6 +12905,15 @@
 					"event": "built",
 					"issue": 819,
 					"commit": null
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1836,
+					"note": {
+						"en": "No news names two people any more: nothing followed from them.",
+						"de": "Keine Nachricht nennt mehr zwei Personen: Aus ihr folgte nichts."
+					}
 				}
 			]
 		},
@@ -13271,8 +13289,8 @@
 			},
 			"basis": "judgement",
 			"repair": {
-				"en": "Lets the monster roll once, after the battles.",
-				"de": "Lässt das Monster einmal würfeln, nach den Kämpfen."
+				"en": "Lets the monster roll once, after the battles. One kind of monster still always leaves, and another never does.",
+				"de": "Lässt das Monster einmal würfeln, nach den Kämpfen. Eine Art Monster zieht weiter immer ab, eine andere nie."
 			},
 			"play": "yes",
 			"default": {
@@ -13303,6 +13321,15 @@
 					"event": "built",
 					"issue": 826,
 					"commit": null
+				},
+				{
+					"date": "2026-12-27",
+					"event": "changed",
+					"issue": 1838,
+					"note": {
+						"en": "Text completed: two kinds are not changed.",
+						"de": "Text ergänzt: Zwei Arten ändern sich nicht."
+					}
 				}
 			]
 		},

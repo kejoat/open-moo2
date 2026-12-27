@@ -187,3 +187,16 @@ TEST_CASE("research: what the choices of a game leave out nobody may get", "[res
     CHECK_FALSE(left_out_of_game({}, r, -1));
     CHECK_FALSE(left_out_of_game({}, r, kResearchApps));
 }
+
+TEST_CASE("research surplus: what an event that completes a field leaves over (#1837)", "[research]") {
+    for (const bool keep : {false, true}) {
+        CAPTURE(keep);
+        const ResearchRules r = rules(keep);
+        const int field = ordinary_field(r).first;
+        ResearchState state = researching(r, 1, 0, 0);
+        const Research research(state, r);
+        const int cost = research.field_cost(0, field);
+        CHECK(research.surplus_after(0, field, cost + 20) == (keep ? 20 : 0));
+        CHECK(research.surplus_after(0, field, cost - 1) == 0);
+    }
+}

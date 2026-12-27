@@ -1437,6 +1437,12 @@ void event_step(Ctx& c, bool create) {
         return std::vector<std::uint8_t>(rec.begin(), rec.end());
     };
     h.apply = [&c](const EventEffect& e) { apply_event_effect(c, e); };
+    h.kept_research = [&c](int empire, int field, std::int32_t points) {
+        std::int32_t kept = 0;
+        EventLendBack back(c.ts);
+        with_research(c, [&](Research& r) { kept = r.surplus_after(empire, field, points); });
+        return kept;
+    };
     with_events(c, [create](Events& e) {
         if (create) {
             e.determine_event();
