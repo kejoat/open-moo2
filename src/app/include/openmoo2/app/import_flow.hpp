@@ -62,7 +62,9 @@ struct EntryUpgrade {
 struct ImportedLanguages {
     std::vector<DataLanguage> there{};               // the player can choose among them
     DataLanguage starts_in = DataLanguage::english;  // without a choice of the player's
-    bool known = true;    // false: nobody can tell what the original of this copy starts in, so the player is asked
+    bool known = true;  // false: nobody can tell what the original of this copy starts in, so the player is asked
+    // The language chosen before, when the copy has only a part of its files: the choice cannot stay.
+    std::optional<DataLanguage> in_part{};
     bool polish = false;  // a computer in Polish and a copy with a Polish file, which holds English sentences
 };
 

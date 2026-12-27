@@ -253,7 +253,10 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
             for (const ui::TreeLine& line : branch.lines) {
                 if (line.kind == ui::TreeLineKind::cost) {
                     INFO(line.text);
-                    CHECK(line.text.find(session.assets->language() == 1 ? " FP" : " RP") != std::string::npos);
+                    // The other languages have units of their own.
+                    const bool known = session.assets->language() <= 1;
+                    CHECK((!known ||
+                           line.text.find(session.assets->language() == 1 ? " FP" : " RP") != std::string::npos));
                     ++costs;
                 }
             }
@@ -283,7 +286,9 @@ TEST_CASE("encyclopedia: the book of the player's data (needs MOO2_LBX_DIR)", "[
                     const std::string points = session.assets->language() == 1 ? " RP" : " FP";  // the other's (#876)
                     CHECK(fact.value.find(points) == std::string::npos);
                     const std::string tenths = session.assets->language() == 1 ? "0.5" : "0,5";  // the other's (#873)
-                    CHECK((page.area != ui::BookArea::abilities || fact.label.find(tenths) == std::string::npos));
+                    const bool known = session.assets->language() <= 1;  // the other languages write a comma, too
+                    CHECK((!known || page.area != ui::BookArea::abilities ||
+                           fact.label.find(tenths) == std::string::npos));
                     CHECK_FALSE((page.area == ui::BookArea::ship_parts && fact.value.starts_with("0")));  // free
                     // A building and a part cost industry; money is only their upkeep and the price of buying (#1159).
                     const bool price = fact.label.starts_with("Cost") || fact.label.starts_with("Kosten");

@@ -432,6 +432,7 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ##  * fix.ui.troop_numbers: Numbers of the ground troops
 ##  * fix.ui.unexplored_star_name: Name of an unexplored star
 ##  * fix.ui.unseen_guard: Guards in the planets list
+##  * fix.ui.values_in_sentences: Values in translated sentences
 ##    opt.combat.auto_may_retreat: Ships on AUTO may retreat
 ##    opt.combat.black_holes_all_lost: Black holes: both ships are lost
 ##    opt.combat.black_holes_defender_lost: Black holes: the defender's ship is lost
@@ -1238,6 +1239,11 @@ This is what the program writes at the first start, also printed by `openmoo2 --
 ## example.busy-yards:1a2b3c4d, -example.other:folder
 ## Only in the Remake.
 #mods =
+
+## Whether you were told once that the language of the game's texts can be chosen, when an update has changed
+## it.
+## Values: true or false. Default: true. Example: data_language_told = false
+#data_language_told = true
 
 ## Whether the question about the tutorial at the first start was answered.
 ## Values: true or false. Default: false. Example: tutorial_offered = true

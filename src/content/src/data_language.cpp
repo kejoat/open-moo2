@@ -119,6 +119,10 @@ LanguageAnswer language_of_data(const HasFile& there, DataLanguage chosen, std::
     return {DataLanguage::english, LanguageReason::order};
 }
 
+DataLanguage language_before_the_choice(const HasFile& there) {
+    return language_of_data(there, DataLanguage::automatic, {}, {}).language;
+}
+
 std::optional<DataLanguage> language_of_program(std::span<const std::uint8_t> program) {
     // The routine that reads the installer's file ends: number -> variable, jump over "variable = 0", and then sets the
     // variable to a fixed number (docs/re/setup.md "Language"). The address of the variable differs between the builds,
