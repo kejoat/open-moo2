@@ -81,6 +81,22 @@ MapShift small_map_shift(const GalaxyBlock& block) noexcept {
             .y = static_cast<std::int16_t>(std::max(400 * scale / 10 - block.galaxy_height, 0) / 2)};
 }
 
+std::optional<std::uint16_t> fleet_panel_width(const SaveFile& save) noexcept {
+    constexpr std::array<std::uint16_t, 3> kWidths{198, 200, 217};  // small, none so far, large
+    if (save.tail.size() < kFleetPanelWidthOffset + 2 - kTailOffset) {
+        return std::nullopt;
+    }
+    const std::uint16_t width = u16_at(save, kFleetPanelWidthOffset);
+    return std::ranges::find(kWidths, width) != kWidths.end() ? std::optional{width} : std::nullopt;
+}
+
+void set_fleet_panel_width(SaveFile& save, std::uint16_t width) noexcept {
+    if (save.tail.size() >= kFleetPanelWidthOffset + 2 - kTailOffset) {
+        save.tail[kFleetPanelWidthOffset - kTailOffset] = static_cast<std::uint8_t>(width & 0xFF);
+        save.tail[kFleetPanelWidthOffset + 1 - kTailOffset] = static_cast<std::uint8_t>(width >> 8);
+    }
+}
+
 void show_whole_galaxy(SaveFile& save) noexcept {
     if (save.original_end() < kGalaxyBlockEnd) {
         return;

@@ -62,6 +62,22 @@ TEST_CASE("save: a loaded game shows the whole galaxy, whatever the map showed w
     CHECK(s.tail == cut);
 }
 
+TEST_CASE("save: the file keeps the width of the fleet panel shown last (#1758)", "[save][galaxy]") {
+    save::SaveFile s;
+    CHECK_FALSE(save::fleet_panel_width(s));  // a file that ends before
+    save::set_fleet_panel_width(s, 198);
+    CHECK(s.tail.empty());
+    s.tail.assign(0x100, 0);
+    CHECK_FALSE(save::fleet_panel_width(s));  // no width of a panel
+    for (const std::uint16_t width : {std::uint16_t{198}, std::uint16_t{200}, std::uint16_t{217}}) {
+        save::set_fleet_panel_width(s, width);
+        CHECK(save::fleet_panel_width(s) == width);
+        CHECK(s.tail[0x31B8A - save::kTailOffset] == width);
+    }
+    save::set_fleet_panel_width(s, 199);
+    CHECK_FALSE(save::fleet_panel_width(s));
+}
+
 TEST_CASE("save: to_game_state copies stars and nebulae in table order", "[save][galaxy]") {
     const save::SaveFile s = parsed(test::synthetic_galaxy_save_bytes());
     auto g = save::to_game_state(s, "test.GAM");

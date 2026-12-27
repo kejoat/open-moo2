@@ -18,6 +18,7 @@
 namespace openmoo2::save {
 
 // File offsets of the galaxy block (inside SaveFile::tail, which starts at kTailOffset).
+inline constexpr std::size_t kFleetPanelWidthOffset = 0x31B8A;   // u16, of the fleet panel shown last (box 2 of 5)
 inline constexpr std::size_t kCurrentPlayerOffset = 0x31BE2;     // u16
 inline constexpr std::size_t kWholeGalaxyScaleOffset = 0x31BE4;  // u16
 inline constexpr std::size_t kZoomCapOffset = 0x31BE6;           // s16
@@ -88,6 +89,12 @@ struct MapShift {
 // showed when it was saved (verified 2026-12-13). A monster's place is worked out with this scale. A file that ends
 // before the view stays as it is.
 void show_whole_galaxy(SaveFile& save) noexcept;
+
+// The width of the fleet panel shown last, as the original keeps it in its files: the next panel on the right side of
+// the map stands by it, also the first one after a load (#1758). Nothing when the file holds no width of such a panel
+// (198 or 217, 200 before any). A file that ends before stays as it is.
+[[nodiscard]] std::optional<std::uint16_t> fleet_panel_width(const SaveFile& save) noexcept;
+void set_fleet_panel_width(SaveFile& save, std::uint16_t width) noexcept;
 
 // The simulation records the read-only game needs (stars, nebulae, galaxy size, stardate, current player). Values the
 // original could not draw are errors that name the record, offset and value: a star outside the galaxy, star size

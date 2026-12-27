@@ -92,6 +92,7 @@ struct TargetSetup {
     std::shared_ptr<ConfirmedAttacks> confirmed{};
     std::function<void(BattleAnswer)> reply{};
     ui::TargetFooter forecast{};  // Remake: the battle forecast under the dialog (#303)
+    bool original = false;        // Classic's windows
 };
 
 std::unique_ptr<ui::Screen> target_dialog(const std::shared_ptr<const TargetSetup>& setup);
@@ -172,6 +173,7 @@ std::unique_ptr<ui::Screen> target_dialog(const std::shared_ptr<const TargetSetu
     auto dialog = std::make_unique<ui::TargetDialog>(
         setup->art, [setup](const ui::TargetPick& pick) { return on_pick(setup, pick); });
     dialog->set_footer(setup->forecast);
+    dialog->set_original(setup->original);
     return dialog;
 }
 
@@ -182,6 +184,7 @@ Expected<std::unique_ptr<ui::Screen>, std::string> target_screen(Session& sessio
                                                                  std::function<void(BattleAnswer)> reply) {
     ui::Assets& assets = *session.assets;
     auto s = std::make_shared<TargetSetup>();
+    s->original = session.program_is_classic();
     auto e = assets.e_strings();
     auto r = assets.r_strings();
     auto fonts = assets.fonts();

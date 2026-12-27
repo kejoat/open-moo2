@@ -312,8 +312,9 @@ std::unique_ptr<Game> first_game(const std::string& cases, const fs::path& data,
 }
 
 // Three arrivals wait, and before them a colony ship at a free planet, for which the empire has no colony record left.
-// `ordered`: the ship was sent to that planet; else the player chooses one.
-void put_settlers(Game& g, bool ordered) {
+// `ordered`: the ship was sent to that planet; else the player chooses one. `arrived`: it is the first one at that
+// star, so a report of its arrival waits as well.
+void put_settlers(Game& g, bool ordered, bool arrived = false) {
     app::Session& s = g.session;
     auto next = std::make_shared<save::SaveFile>(*s.save);
     auto state = save::to_turn_state(*next, "settlers");
@@ -336,6 +337,10 @@ void put_settlers(Game& g, bool ordered) {
     }
     state->stars.w8(star, 0x33, state->stars.u8(star, 0x33) | (1 << me));  // visited
     state->stars.w8(star, 0x35, 0);
+    if (arrived) {
+        state->stars.w8(star, 0x28, 0);  // nothing is found there
+        state->stars.w8(star, 0x34, state->stars.u8(star, 0x34) | (1 << me));
+    }
     std::ranges::fill(state->colonise_done, std::uint8_t{0});
     for (int c = 0; c < state->colonies.count(); ++c) {
         if (state->colonies.i8(c, 1) == me) {
@@ -437,6 +442,70 @@ TEST_CASE("window chain: settlers without a place wait, and the other windows fo
             CHECK(g->session.save->header.stardate_x10 == date);
             CHECK_FALSE(app::waiting_windows(g->session));
         }
+    }
+    fs::remove_all(folder);
+}
+
+TEST_CASE("window chain: after the choice of a planet no report of the arrival at that star comes (#1753)",
+          "[app][reports][data]") {
+    const std::string dir = content::environment_variable("MOO2_LBX_DIR");
+    const std::string cases = content::environment_variable("OPENMOO2_BATTLE_SAVE_CASES");
+    if (dir.empty() || cases.empty()) {
+        SKIP("MOO2_LBX_DIR or OPENMOO2_BATTLE_SAVE_CASES is not set");
+    }
+    const fs::path folder = test::unique_root("openmoo2-settlers-report");
+    fs::create_directories(folder);
+    auto loaded = content::load_game_rules(fs::path(OPENMOO2_SOURCE_DIR) / "data" / "rules");
+    REQUIRE(loaded);
+    const auto rules = std::make_shared<const content::GameRules>(std::move(*loaded));
+    // How many reports of an arrival come. The choice is left with Escape, the question about an ordered planet with
+    // NO.
+    const auto reports = [&](save::SidecarMode mode, bool ordered, bool arrived) {
+        auto g = first_game(cases, content::from_utf8(dir), rules, folder, mode);
+        put_settlers(*g, ordered, arrived);
+        std::map<std::string, int> seen;
+        int quiet = 0;
+        for (int n = 0; n < 2000 && quiet < 5; ++n) {
+            g->stack.tick();
+            REQUIRE_FALSE(g->stack.finished());
+            const std::string name{g->stack.top()->name()};
+            if (name == "galaxy-map") {
+                quiet = dynamic_cast<ui::GalaxyMapScreen&>(*g->stack.top()).has_start_prompt() ? 0 : quiet + 1;
+                continue;
+            }
+            if (name == "turn-box") {
+                break;
+            }
+            quiet = 0;
+            ++seen[name];
+            INFO(name);
+            REQUIRE(seen[name] < 10);
+            if (name == "confirm-box") {
+                ui::InputEvent no;
+                no.type = ui::InputEvent::Type::key_down;
+                no.key = ui::Key::character;
+                no.character = 'n';
+                g->stack.handle(no);
+            } else if (name == "arrival-report") {  // Escape shows the facts of its last planet in Classic
+                for (const auto type : {ui::InputEvent::Type::mouse_down, ui::InputEvent::Type::mouse_up}) {
+                    ui::InputEvent click;
+                    click.type = type;
+                    click.button = ui::MouseButton::left;
+                    click.pos = {20, 20};
+                    g->stack.handle(click);
+                }
+            } else {
+                close_window(*g);
+            }
+        }
+        CHECK(seen[ordered ? "confirm-box" : "planet-choice"] == 1);
+        CHECK_FALSE(app::waiting_windows(g->session));
+        return seen["arrival-report"];
+    };
+    for (const auto mode : {save::SidecarMode::modern, save::SidecarMode::classic}) {
+        CAPTURE(mode == save::SidecarMode::classic);
+        CHECK(reports(mode, true, true) == reports(mode, true, false) + 1);  // yes and no tell nothing of the star
+        CHECK(reports(mode, false, true) == reports(mode, false, false));
     }
     fs::remove_all(folder);
 }

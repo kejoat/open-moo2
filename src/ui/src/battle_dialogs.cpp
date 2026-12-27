@@ -110,7 +110,8 @@ std::vector<HeldButton> TargetDialog::held_buttons() const {
 
 Transition TargetDialog::handle(const InputEvent& event) {
     if (event.type == InputEvent::Type::mouse_move) {
-        hover_ = popup_hover_at(*art_, kArrivalReportOrigin, event.pos, hover_);
+        hover_ = original_ ? popup_hover_kept(*art_, kArrivalReportOrigin, event.pos, hover_)
+                           : popup_hover_at(*art_, kArrivalReportOrigin, event.pos, hover_);
         return Transition::stay();
     }
     if (event.type == InputEvent::Type::key_down && event.key == Key::escape) {
@@ -126,14 +127,15 @@ Transition TargetDialog::handle(const InputEvent& event) {
         OPENMOO2_LOG_DEBUG("ui", "battle: target choice closed, nothing picked");
         return pick_({});
     }
-    hover_ = popup_hover_at(*art_, kArrivalReportOrigin, event.pos, hover_);
-    if (hover_.ship) {
-        OPENMOO2_LOG_DEBUG("ui", "battle: target chosen: fleet of side {}", art_->ships.at(*hover_.ship).owner);
-        return pick_({TargetPick::Kind::fleet, art_->ships.at(*hover_.ship).owner});
+    const PopupHover on = popup_hover_at(*art_, kArrivalReportOrigin, event.pos, hover_);
+    hover_ = original_ ? popup_hover_kept(*art_, kArrivalReportOrigin, event.pos, hover_) : on;
+    if (on.ship) {
+        OPENMOO2_LOG_DEBUG("ui", "battle: target chosen: fleet of side {}", art_->ships.at(*on.ship).owner);
+        return pick_({TargetPick::Kind::fleet, art_->ships.at(*on.ship).owner});
     }
-    if (hover_.planet) {
-        OPENMOO2_LOG_DEBUG("ui", "battle: target chosen: planet at orbit {}", art_->planets.at(*hover_.planet).orbit);
-        return pick_({TargetPick::Kind::planet, art_->planets.at(*hover_.planet).orbit});
+    if (on.planet) {
+        OPENMOO2_LOG_DEBUG("ui", "battle: target chosen: planet at orbit {}", art_->planets.at(*on.planet).orbit);
+        return pick_({TargetPick::Kind::planet, art_->planets.at(*on.planet).orbit});
     }
     return Transition::stay();
 }
