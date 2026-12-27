@@ -647,12 +647,12 @@ constexpr auto kRegistry = std::to_array<RuleOptionDef>({
      "wirklich bekommt. Behoben: die Zahl, die zählt. Nur Anzeige."},
     {"fix.leaders.no_offers_to_fallen", F, false, true, "Beaten empires get no offers of leaders",
      "Keine Angebote an besiegte Reiche",
-     "1.31: leaders go on offering themselves to empires that are beaten. Each waits there for up to 30 turns, and "
-     "one who offers himself to a beaten person is lost for good, so leaders become rare. Fix: they offer themselves "
-     "only to empires in the game.",
-     "1.31: Anführer bieten sich weiter Reichen an, die besiegt sind. Jeder wartet dort bis zu 30 Spielzüge, und wer "
-     "sich einem besiegten Mitspieler anbietet, ist für immer verloren, so werden Anführer selten. Behoben: Sie bieten "
-     "sich nur Reichen an, die noch im Spiel sind."},
+     "1.31: leaders offer themselves to beaten empires, too, and wait there for up to 30 turns; with a beaten person "
+     "they are lost for good. Those on offer die when an empire falls. So leaders become rare. Fix: offers only to "
+     "empires in the game; whoever is on offer or was just found is free again.",
+     "1.31: Anführer bieten sich auch besiegten Reichen an und warten dort bis zu 30 Spielzüge, bei einem besiegten "
+     "Mitspieler für immer. Wer nur angeboten ist, stirbt, wenn ein Reich fällt. So werden Anführer selten. Behoben: "
+     "Angebote nur an Reiche im Spiel; wer angeboten oder eben gefunden ist, wird wieder frei."},
     {"fix.leaders.only_serving", F, false, true, "A debt dismisses only leaders in service",
      "Schulden entlassen nur, wer im Dienst ist",
      "1.31: a debt also dismisses dead leaders, who then come back, and leaders who only wait for an answer. Whoever "
