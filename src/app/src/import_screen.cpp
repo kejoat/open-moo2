@@ -602,7 +602,15 @@ void ImportScreen::draw(ui::Surface& surface) {
     const std::vector<std::string> lines = detail_lines();
     const std::int32_t capacity = (box.h - 12) / kBodyLine;
     for (std::int32_t i = 0; i < static_cast<std::int32_t>(lines.size()) && i < capacity; ++i) {
-        text({box.x + 8, box.y + 6 + i * kBodyLine}, lines[static_cast<std::size_t>(i)], kBodyScale,
+        std::string line = lines[static_cast<std::size_t>(i)];
+        if (i + 1 == capacity && static_cast<std::int32_t>(lines.size()) > capacity) {
+            constexpr std::size_t kRoom = 94;  // letters of a line less the dots
+            while (line.size() > kRoom && line.rfind(' ') != std::string::npos) {
+                line.erase(line.rfind(' '));
+            }
+            line += " ...";  // more than the box holds (#1843)
+        }
+        text({box.x + 8, box.y + 6 + i * kBodyLine}, line, kBodyScale,
              view_.phase == FlowPhase::failed ? kCaution : kText, &inner);
     }
 

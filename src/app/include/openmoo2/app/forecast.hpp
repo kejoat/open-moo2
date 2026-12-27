@@ -5,6 +5,7 @@
 // `battle_forecast`, off by default). Reads only: the game and its generator stay untouched.
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <set>
 #include <string>
 #include <vector>
@@ -41,7 +42,9 @@ struct ForecastWords {
                                               const std::set<int>& enemies);
 
 // At most `rows` lines: what does not fit goes to the box at the pointer, first the assumption, then the heading.
-[[nodiscard]] ForecastWords fit_rows(const Session& session, ForecastWords words, std::size_t rows);
+// `counted` = the rows the lines take when drawn; without it one row a line (#1843: a long line takes two).
+[[nodiscard]] ForecastWords fit_rows(const Session& session, ForecastWords words, std::size_t rows,
+                                     const std::function<std::size_t(const std::vector<std::string>&)>& counted = {});
 
 // The words as a strip under a window with its corner at `origin`; empty when there is nothing to say.
 [[nodiscard]] ui::TargetFooter forecast_footer(Session& session, ForecastWords words, render::Point origin);

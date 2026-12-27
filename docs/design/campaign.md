@@ -534,6 +534,7 @@ can.
 - **The game's own victories** are asked and taken back every turn. An accepted ruling of the council is forgotten then,
   or it would end every later turn again; the empires talk to each other as after a meeting that elected nobody (#963).
 - **A goal ended by an event** (`end_goal` with `reached`) has its effects like any other, right after the event's own order.
+- **A long description:** the list of campaigns shows about seven lines of the description (or of the reason a campaign cannot be played). One that does not fit ends in "..." above the line "Click here or press R to read all of it", which opens it in boxes of the game. `campaign check` warns at a description of more than 380 letters (#1843).
 - **What the checks tell:** at most 50 mistakes and 50 warnings, each counted for itself. One slip is one sentence (#1747): of a file of texts with a mistake, and of a
   language without a file, no single text is told as missing. A file whose name is nearly right (`text/en.json.txt`) is a warning; so is a link behind one that always fits first. A file in `text/` whose language is not in
   `languages` is not used (warning). A placeholder that names a place or an empire its own map does not have, or no variable, is a warning,
