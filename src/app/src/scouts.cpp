@@ -190,6 +190,8 @@ ScoutReport toggle_scouts(Session& session, const std::vector<std::uint16_t>& sh
     }
     OPENMOO2_LOG_DEBUG("app", "scouts: {} ships start exploring", report.started);
     send(session, report);
+    report.going = static_cast<int>(
+        std::ranges::count_if(chosen, [&session](std::uint16_t ship) { return is_scout(session, ship); }));
     return report;
 }
 
@@ -243,12 +245,20 @@ std::string scout_words(const Session& session, const ScoutReport& report) {
     const auto ships = [de](int n) {
         return n == 1 ? std::string{de ? "1 Schiff" : "1 ship"} : std::format("{} {}", n, de ? "Schiffe" : "ships");
     };
+    const auto exploring = [&](int n) {
+        return de ? std::format("{} {} selbstständig", ships(n), n == 1 ? "erkundet" : "erkunden")
+                  : std::format("{} exploring by {}", ships(n) + (n == 1 ? " is" : " are"),
+                                n == 1 ? "itself" : "themselves");
+    };
     if (report.done > 0) {
         std::string text = de ? std::format("Erkundung: Für {} ist kein Stern mehr übrig, der sicher erreichbar ist.",
                                             ships(report.done))
                               : std::format("Exploring: no star is left that {} can reach safely.", ships(report.done));
         if (report.guarded > 0) {
             text += de ? " Bewachte Sterne wurden ausgelassen." : " Guarded stars were left out.";
+        }
+        if (report.going > 0) {  // the others of the same key press (#1702)
+            text += std::format(" {}.", exploring(report.going));
         }
         return text;
     }
@@ -257,11 +267,7 @@ std::string scout_words(const Session& session, const ScoutReport& report) {
                   : std::format("{}: exploring ended", ships(report.stopped));
     }
     if (report.started > 0) {
-        if (report.started == 1) {
-            return de ? "1 Schiff erkundet selbstständig" : "1 ship is exploring by itself";
-        }
-        return de ? std::format("{} erkunden selbstständig", ships(report.started))
-                  : std::format("{} are exploring by themselves", ships(report.started));
+        return exploring(report.started);
     }
     return {};
 }
