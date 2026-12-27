@@ -1,22 +1,9 @@
 {
 	"_comment": "The only source of the questions to the owner (issue #428, rules: docs/design/decisions-page.md). open: asked and not answered; solved: answered, newest first. Ids are never used twice.",
 	"open": [
-		{
-			"id": "Q119",
-			"when": "now",
-			"issue": 1578,
-			"title": "Linux: a title bar for the window needs a small part from outside",
-			"asked": "2026-12-27",
-			"about": "On some Linux desktops (GNOME) our window has no title bar: no name, no buttons to close or shrink it, nothing to move it by. Games get one there through a small common helper called libdecor, which the player's system brings along. To be able to use it, our build needs its description file, one header under the MIT licence, fetched from the project's own page with a fixed version and check number. Nothing of it is packed into the game, and without the helper everything works as today. It is a new part from outside, so it is your choice. It is built and tried without a visible window.",
-			"options": [
-				{ "key": "a", "name": "Use it", "means": "GNOME players get a normal title bar. One more line in the list of third parties; the build fetches one more small file." },
-				{ "key": "b", "name": "Without it", "means": "The window stays without a title bar there. It can be closed with the keyboard or from the menu, and full screen looks the same." }
-			],
-			"recommend": "a",
-			"why": "GNOME is the desktop most Linux players have, and a window without a title bar looks broken. The part is small, has a free licence, and nothing of it goes into our package."
-		}
 	],
 	"solved": [
+		{ "id": "S163", "issue": 1578, "date": "2026-12-27", "title": "Linux: a title bar for the window through libdecor", "decision": "Use it: the build fetches the header of libdecor (MIT licence, fixed version and check number), so that the window gets a title bar on GNOME.", "effect": "Nothing of it goes into our package; the player's own system brings the helper. Without it everything works as before. One more line in the list of third parties." },
 		{ "id": "S162", "issue": 1568, "date": "2026-12-27", "title": "Ending an alliance lowers your reputation", "decision": "Repaired in the Remake, as a switch: whoever breaks an alliance is disliked for it.", "effect": "On in new games of the Remake, off in Classic, and it can be switched off. Running games keep their course until the switch is set." },
 		{ "id": "S161", "issue": 1499, "date": "2026-12-27", "title": "The weapon that destroys planets, in the hands of the computer: a setting, off at first", "decision": "An optional setting: the computer's weapon destroys the planet, too, and you see what happened. It is off at first, in the Remake as well.", "effect": "A rule change that is in no recommended set. Without it everything stays as in the original: the colony is gone, the planet stays and can be settled again." },
 		{ "id": "S160", "issue": 1430, "date": "2026-12-27", "title": "Galactic Council in galaxies with more stars: a rule to choose", "decision": "A switch in the rules window: the council meets as early as in the original's galaxy of the same size, or when half of all stars are settled.", "effect": "The switch is part of the recommended set of the Remake, so new games have the early council; off means half of all stars. In galaxies with the original's number of stars both are the same. Classic keeps the original's rule." },
