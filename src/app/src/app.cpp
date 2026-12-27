@@ -75,6 +75,7 @@
 #include "openmoo2/app/settings_keeper.hpp"
 #include "openmoo2/app/settings_notice.hpp"
 #include "openmoo2/app/settings_store.hpp"
+#include "openmoo2/app/start_screens.hpp"
 #include "openmoo2/app/texts_notice.hpp"
 #include "openmoo2/app/turn_events.hpp"
 #include "openmoo2/app/turn_record.hpp"
@@ -3634,8 +3635,8 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
         return Unexpected<std::string>{"audience scene: no save, data or rule tables are loaded"};
     }
     const auto rules = play_rules(session);
-    auto view =
-        save::to_audience_view(*session.save, session.viewer, empire, play_rules(session)->diplomacy, rules->research);
+    auto view = save::to_audience_view(*session.save, session.viewer, empire, play_rules(session)->diplomacy,
+                                       rules->research, session.save_name, session_view_options(session));
     if (!view) {
         return Unexpected<std::string>{view.error().message};
     }
@@ -3675,8 +3676,9 @@ Expected<std::unique_ptr<ui::Screen>, std::string> open_audience_screen(Session&
         return *result;
     };
     handlers.refresh = [&session, empire]() -> std::optional<sim::AudienceView> {
-        auto fresh = save::to_audience_view(*session.save, session.viewer, empire, play_rules(session)->diplomacy,
-                                            play_rules(session)->research);
+        auto fresh =
+            save::to_audience_view(*session.save, session.viewer, empire, play_rules(session)->diplomacy,
+                                   play_rules(session)->research, session.save_name, session_view_options(session));
         if (!fresh || save::add_system_offers(*fresh, *session.save, *play_rules(session), session.save_name,
                                               session_view_options(session))) {
             return std::nullopt;
@@ -5004,6 +5006,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             return 1;
         }
         base = std::move(*screen);
+        if (const std::string why = start_needs_player(options, session); !why.empty()) {
+            report_option_error(why);
+            return 1;
+        }
         if (session.turn && (options.turns > 0 || !options.orders.empty())) {
             OPENMOO2_LOG_WARN("app", "--turns and --order start from before the turn {} was saved in", options.load);
             session.turn.reset();
@@ -5052,6 +5058,10 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
             arm_campaign_end(session, *base);
         }
         // --colony, --research, ... open a screen over the map.
+        if (const std::string why = start_not_shown(options, session); !why.empty()) {
+            report_option_error(why);
+            return 1;
+        }
         if (options.colony >= 0) {
             auto colony_screen = open_colony_screen(session, static_cast<std::uint16_t>(options.colony));
             if (!colony_screen) {
@@ -5091,22 +5101,6 @@ static int run_once(const Options& cli_options, bool& restart_after_import, Opti
                 return 1;
             }
             colony = std::move(*diplomacy_screen);
-        }
-        // The races screen opens both for an empire that is met only; without a window it is a test's own business.
-        for (const int empire : {options.report, options.audience}) {
-            if (empire < 0 || options.headless) {
-                continue;
-            }
-            const auto played = play_rules(session);
-            const auto races = save::to_races_view(*session.save, session.viewer, played->economy, played->research,
-                                                   played->diplomacy, played->espionage);
-            const bool met = races && std::ranges::any_of(races->rows, [empire](const sim::RaceRow& row) {
-                                 return row.empire == empire && row.contact && !row.eliminated;
-                             });
-            if (!met) {
-                report_option_error(std::format("--report and --audience: empire {} is not one you have met", empire));
-                return 1;
-            }
         }
         if (options.report >= 0) {
             auto report = open_report_screen(session, static_cast<std::size_t>(options.report));

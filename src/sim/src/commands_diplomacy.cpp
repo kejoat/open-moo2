@@ -653,7 +653,10 @@ CommandResult send_spies(TurnState& ts, PlayerId player, const SendSpies& o) {
 
 // Star and ship fields of the demand checks.
 constexpr int kStarOwnerMask = 0x38;
-constexpr int kShipOwner = 0x63, kShipMode = 0x64, kShipPlace = 0x65;
+constexpr int kShipOwner = 0x63, kShipMode = 0x64, kShipPlace = 0x65, kShipX = 0x67, kShipY = 0x69;
+constexpr int kStarX = 0x0F, kStarY = 0x11;
+constexpr int kControl = 0x28, kControlHuman = 100;  // player byte: who plays the empire
+constexpr int kShipOrdered = 2;                      // still at its star, leaves when the turn runs
 
 // The list the demand's first three entries pick from (0x1A44D): empires met by both parties, other than both, that
 // are not at war with the partner (kind 0), at war with it (1) or allied with it (2). Not one whose treaty with the
@@ -675,11 +678,23 @@ std::vector<int> demand_empires(const TurnState& ts, int human, int ai, int kind
 }
 
 // "Remove fleet from my system" is usable while a ship of the partner stays in orbit at a star of the human that the
-// partner does not share (0x1009C3).
-bool partner_ship_in_my_system(const TurnState& ts, int human, int ai) {
+// partner does not share (0x1009C3). `with_ordered`: ships another human has sent off in this turn still count where
+// they stand, as the map of the Remake shows them (ViewOptions::orders_of_others_hidden).
+bool partner_ship_in_my_system(const TurnState& ts, int human, int ai, bool with_ordered) {
+    with_ordered = with_ordered && ts.players.u8(ai, kControl) == kControlHuman;
+    const auto star_below = [&ts](int ship) {
+        for (int s = 0; s < ts.num_stars; ++s) {
+            if (ts.stars.u16(s, kStarX) == ts.ships.u16(ship, kShipX) &&
+                ts.stars.u16(s, kStarY) == ts.ships.u16(ship, kShipY)) {
+                return s;
+            }
+        }
+        return -1;
+    };
     for (int i = ts.num_ships - 1; i >= 0; --i) {
-        if (ts.ships.i8(i, kShipOwner) == ai && ts.ships.u8(i, kShipMode) == 0) {
-            const int star = ts.ships.i16(i, kShipPlace);
+        const int mode = ts.ships.u8(i, kShipMode);
+        if (ts.ships.i8(i, kShipOwner) == ai && (mode == 0 || (with_ordered && mode == kShipOrdered))) {
+            const int star = mode == 0 ? int{ts.ships.i16(i, kShipPlace)} : star_below(i);
             if (star < 0 || star >= ts.num_stars) {
                 continue;
             }
@@ -773,7 +788,9 @@ CommandResult demand(TurnState& ts, const TurnRules& rules, PlayerId player, con
             break;
         }
         case 8:
-            if (!partner_ship_in_my_system(ts, h, other)) {
+            // Between two humans the ships he has just sent off count, too: a refusal would tell that he did. Classic's
+            // menu does not offer the demand then, so it never comes here.
+            if (!partner_ship_in_my_system(ts, h, other, true)) {
                 return refuse(CommandRefusal::not_possible,
                               std::format("no ship of empire {} stays at a system of empire {} that it does not share",
                                           other, h));
@@ -1046,7 +1063,7 @@ CommandResult exchange_tech(TurnState& ts, const TurnRules& rules, PlayerId play
 
 // The entries of the audience menus that are usable, and their lists; the game state is left as it was.
 AudienceOffers audience_offers(TurnState& ts, const DiplomacyRules& diplomacy, const ResearchRules& research,
-                               PlayerId player, int other) {
+                               PlayerId player, int other, bool orders_hidden) {
     OPENMOO2_LOG_TRACE("sim", "audience menus of empire {} with empire {}", player, other);
     AudienceOffers out;
     const int h = static_cast<int>(player);
@@ -1092,7 +1109,7 @@ AudienceOffers audience_offers(TurnState& ts, const DiplomacyRules& diplomacy, c
                   !war,
                   !war && !out.demand_techs.empty(),
                   false,  // a system: the hand-over is not modelled
-                  !war && partner_ship_in_my_system(ts, h, other)};
+                  !war && partner_ship_in_my_system(ts, h, other, orders_hidden)};
     out.gift_money = money_gift_options(treasury_of(ts, h));
     out.gift = {tribute_free, tribute_free, !out.gift_techs.empty(), false,
                 treasury_of(ts, h) > 100 && !out.gift_money.empty()};

@@ -59,6 +59,7 @@ openmoo2_add_module(app
         src/planets_undo.cpp
         src/send_here.cpp
         src/scouts.cpp
+        src/start_screens.cpp
         src/screen_music.cpp
         src/scene_stage.cpp
         src/panel_extras.cpp

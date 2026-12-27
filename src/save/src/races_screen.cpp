@@ -114,7 +114,8 @@ Expected<sim::RacesView, SaveError> to_races_view(const SaveFile& save, sim::Pla
 
 Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, sim::PlayerId viewer, std::size_t other,
                                                         const sim::DiplomacyRules& diplomacy,
-                                                        const sim::ResearchRules& research, std::string_view name) {
+                                                        const sim::ResearchRules& research, std::string_view name,
+                                                        const sim::ViewOptions& options) {
     auto turn = to_turn_state(save, name);
     if (!turn) {
         return Unexpected<SaveError>{turn.error()};
@@ -190,7 +191,8 @@ Expected<sim::AudienceView, SaveError> to_audience_view(const SaveFile& save, si
     const auto vote_them = static_cast<std::int8_t>(them.raw[kPlayerCouncilVoteOffset]);
     e[static_cast<std::size_t>(sim::AudienceEntry::surrender)] = vote_me == -1 && vote_them != static_cast<int>(viewer);
     e[static_cast<std::size_t>(sim::AudienceEntry::good_bye)] = true;
-    view.offers = sim::audience_offers(*turn, diplomacy, research, viewer, static_cast<int>(other));
+    view.offers = sim::audience_offers(*turn, diplomacy, research, viewer, static_cast<int>(other),
+                                       options.orders_of_others_hidden);
     // The tech exchange is usable without a war while the exchange lists built when the audience opened are not empty
     // (0x17847).
     e[static_cast<std::size_t>(sim::AudienceEntry::exchange_tech)] = !war_running && !view.offers.exchange.empty();
