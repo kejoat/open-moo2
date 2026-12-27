@@ -47,6 +47,11 @@ struct ArrivalFind {
 // log; empty when the texts cannot be read; its pictures are not needed (#575).
 [[nodiscard]] std::string leader_level_sentence(Session& session, std::uint8_t leader);
 
+// An order took the copy of a person at another computer from `before` to `after` (door_far.cpp): when it counted his
+// new ships while a window after the turn is open, the map's panel shows them after the last window, as at one
+// computer.
+void count_new_ships(Session& session, const save::SaveFile& before, const save::SaveFile& after);
+
 // True while the reports of the viewer's turn are not through (save 0x31FC8) or a research field has to be chosen.
 [[nodiscard]] bool turn_windows_wait(const Session& session);
 // Whether the choice of the next research field is among them.

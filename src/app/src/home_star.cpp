@@ -2,11 +2,13 @@
 // SPDX-FileCopyrightText: 2026 kejo.at
 #include "home_star.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <span>
 #include <utility>
 
+#include "door_seat.hpp"
 #include "job_memory.hpp"
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/save/leaders_screen.hpp"
@@ -25,6 +27,10 @@ void rename_star(Session& session, std::size_t star, const std::string& name) {
     }
     if (session.save->stars[star].name == name.substr(0, kStarNameMax)) {
         return;  // asked after every load on the first turn: the same name is no playing (#1684)
+    }
+    if (session.door) {
+        session.door->mark(session, {.kind = ScreenMark::Kind::home_star, .name = name});
+        return;
     }
     auto next = std::make_shared<save::SaveFile>(*session.save);
     next->stars[star].name = name.substr(0, kStarNameMax);
@@ -73,6 +79,20 @@ std::optional<std::size_t> capital_star(const Session& session) {
     }
     const std::size_t star = session.save->planets[static_cast<std::size_t>(planet)].star;
     return star < session.save->stars.size() ? std::optional{star} : std::nullopt;
+}
+
+// For a person at another computer: only at the start of a game, as the prompt.
+bool name_home_star(Session& session, const std::string& name) {
+    constexpr std::uint32_t kFirstStardate = 35000;
+    const auto star = capital_star(session);
+    const bool text = !name.empty() && name.size() <= kStarNameMax && std::ranges::none_of(name, [](char c) {
+        return static_cast<unsigned char>(c) < 0x20 || c == 0x7F;
+    });
+    if (!star || !text || save::full_stardate(*session.save) != kFirstStardate) {
+        return false;
+    }
+    rename_star(session, *star, name);
+    return true;
 }
 
 // The same prompt for a loaded game.

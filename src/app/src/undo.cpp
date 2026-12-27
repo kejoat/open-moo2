@@ -10,6 +10,7 @@
 
 #include "job_memory.hpp"
 #include "openmoo2/app/app.hpp"
+#include "openmoo2/app/door.hpp"
 #include "openmoo2/core/log.hpp"
 
 namespace openmoo2::app {
@@ -203,7 +204,7 @@ void UndoHistory::end_chain(UndoEnd why) noexcept {
 }
 
 // The parts of the session a step restores.
-UndoHistory::State UndoHistory::state_of(const Session& session) {
+UndoHistory::Point UndoHistory::point_of(const Session& session) {
     return {.save = session.save,
             .journal = session.journal.size(),
             .waits = session.build_waits,
@@ -211,7 +212,24 @@ UndoHistory::State UndoHistory::state_of(const Session& session) {
             .destination = session.last_destination,
             .viewer = session.viewer,
             .replay = session.replay.mark(),
-            .jobs = own_jobs(session) ? std::optional{session.remembered_jobs.memory} : std::nullopt};
+            .jobs = own_jobs(session) ? std::optional{session.remembered_jobs.memory} : std::nullopt,
+            .request = session.door ? session.door->number() : 0};
+}
+
+void UndoHistory::go_to(Session& session, const Point& point) {
+    session.save = point.save;
+    if (point.journal < session.journal.size()) {
+        session.journal.resize(point.journal);
+    }
+    session.build_waits = point.waits;
+    session.scouts = point.scouts;
+    session.last_destination = point.destination;
+    session.replay.back_to(point.replay);
+    session.remembered_jobs = {};
+    if (point.jobs) {
+        remember_jobs(session, session.save, *point.jobs);
+    }
+    ++session.revision;  // the screens build their views again
 }
 
 // Once per tick: a change of the game made by an order becomes a step that can be taken back.
@@ -240,7 +258,7 @@ void UndoHistory::observe(const Session& session) {
                 end_ = UndoEnd::changed;  // only worth telling when an order was lost with it
             }
         }
-        base_ = state_of(session);
+        base_ = point_of(session);
     } else {
         // A screen can calculate a colony after its mark was taken in (calculate_colony).
         base_->jobs = own_jobs(session) ? std::optional{session.remembered_jobs.memory} : std::nullopt;
@@ -255,7 +273,7 @@ void UndoHistory::absorb(const Session& session, Again again) {
         reset();
         return;
     }
-    base_ = state_of(session);
+    base_ = point_of(session);
     noted_.reset();
     if (again && !steps_.empty()) {
         steps_.back().after.push_back(std::move(again));
@@ -268,21 +286,16 @@ std::optional<UndoWhat> UndoHistory::take_back(Session& session) {
     if (steps_.empty()) {
         return std::nullopt;
     }
+    // At another computer the one that decides goes back first, and its copy counts.
+    const auto copy = session.door ? session.door->back(session, steps_.back().before.request) : nullptr;
+    if (session.door && !copy) {
+        end_chain(UndoEnd::changed);
+        return std::nullopt;
+    }
     Step step = std::move(steps_.back());
     steps_.pop_back();
-    session.save = step.before.save;
-    if (step.before.journal < session.journal.size()) {
-        session.journal.resize(step.before.journal);
-    }
-    session.build_waits = step.before.waits;
-    session.scouts = step.before.scouts;
-    session.last_destination = step.before.destination;
-    session.replay.back_to(step.before.replay);
-    session.remembered_jobs = {};
-    if (step.before.jobs) {
-        remember_jobs(session, session.save, *step.before.jobs);
-    }
-    ++session.revision;  // the screens build their views again
+    go_to(session, step.before);
+    session.save = copy ? copy : session.save;
     for (const Again& again : step.after) {
         const auto before_again = session.save;
         again(session);
@@ -291,7 +304,7 @@ std::optional<UndoWhat> UndoHistory::take_back(Session& session) {
     if (!steps_.empty()) {  // it happened after the earlier orders as well
         std::ranges::move(step.after, std::back_inserter(steps_.back().after));
     }
-    base_ = state_of(session);
+    base_ = point_of(session);
     noted_.reset();
     research_back_ = research_back_ || step.what == UndoWhat::research;
     OPENMOO2_LOG_INFO("app", "order taken back ({}), {} more steps", undo_what_text(step.what, false), steps_.size());

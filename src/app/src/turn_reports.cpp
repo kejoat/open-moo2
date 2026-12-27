@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "battle_questions.hpp"
+#include "door_seat.hpp"
 #include "event_films.hpp"
 #include "game_inputs.hpp"
 #include "job_memory.hpp"
@@ -265,22 +266,137 @@ StoryValues story_values(const sim::StoryArgs& g, int viewer, const StoryNames& 
     return v;
 }
 
+namespace {
+
+// The names of the game that one story can need.
+NewsNames names_of(const Session& session, const sim::TurnState& state, const sim::StoryArgs& args) {
+    NewsNames out;
+    const auto& players = session.save->players;
+    const auto empire = [&](std::optional<int> e, auto name) -> std::optional<std::string> {
+        return e && *e >= 0 && static_cast<std::size_t>(*e) < players.size()
+                   ? std::optional<std::string>{name(players[static_cast<std::size_t>(*e)])}
+                   : std::nullopt;
+    };
+    const auto race = [](const save::Player& p) { return p.race; };
+    out.subject_race = empire(args.subject, race);
+    out.second_race = empire(args.second, race);
+    out.leader_of_empire = empire(args.leader_empire, [](const save::Player& p) { return p.leader; });
+    if (args.colony && *args.colony >= 0 && *args.colony < state.colonies.count()) {
+        const int planet = state.colonies.i16(*args.colony, 2);
+        out.colony_star.emplace();
+        if (planet >= 0 && planet < state.planets.count()) {
+            const auto star = static_cast<std::uint16_t>(state.planets.u8(planet, 2));
+            out.colony_star = star_name(session, star);
+            out.colony_place = place_of_planet(session, star, static_cast<std::uint16_t>(planet));
+        }
+    }
+    if (args.star && *args.star >= 0 && static_cast<std::size_t>(*args.star) < session.save->stars.size()) {
+        out.star = star_name(session, *args.star);
+    }
+    if (args.leader_record && *args.leader_record >= 0 && *args.leader_record < state.leaders.count()) {
+        out.leader_record = leader_name(state.leaders, *args.leader_record);
+    }
+    return out;
+}
+
+}  // namespace
+
 // Right after a turn: invader notice and news stories with their draws from the turn's generator.
 void collect_turn_reports(Session& session, sim::TurnState& state, std::span<const sim::EmpireEnd> ended) {
     session.pending_reports.clear();
+    const TurnNews news = gather_turn_news(session, state, ended);
+    tell_turn_news(session, state, news);
+}
+
+TurnNews gather_turn_news(Session& session, sim::TurnState& state, std::span<const sim::EmpireEnd> ended) {
+    TurnNews out;
+    out.invaders = sim::invader_notice(sim::layout_of(state.players), state.ships, state.num_ships, state.stars,
+                                       state.stardate, state.invaders.last_attack, session.viewer, state.rng);
+    OPENMOO2_LOG_DEBUG("app", "gather_turn_news: player {}, invader notice={}", session.viewer,
+                       out.invaders.has_value());
+    if (!session.files || !session.assets || !session.save) {
+        return out;
+    }
+    // The opening lines are drawn at random. In the original and in Classic only when the news are shown; that switch
+    // is the player's own, so in the Remake it only shows or hides them and the game stays the same (#939).
+    const bool drawn = session.options.event_news || (session.game_is_remake() && !session.news_drawn_as_shown);
+    const bool every_end = rule_option_on(session, "fix.events.monster_end_told");
+    std::vector<sim::NewsItem> items =
+        sim::collect_news(state.events, state.planets, state.rng, drawn, every_end, session.game_is_remake());
+    if (session.program_is_remake()) {  // tells more, draws nothing
+        sim::add_empire_ends(items, ended, drawn);
+    }
+    const auto rules = play_rules(session);
+    for (sim::NewsItem& it : items) {
+        NewsTold told{.names = names_of(session, state, it.args)};
+        if (it.kind == sim::kRankingNews && rules) {
+            for (const int empire : sim::news_ranking(state, rules->economy, it.a)) {
+                const bool known = empire >= 0 && static_cast<std::size_t>(empire) < session.save->players.size();
+                told.ranking.push_back(known ? session.save->players[static_cast<std::size_t>(empire)].race
+                                             : std::string{});
+            }
+        }
+        told.item = std::move(it);
+        out.items.push_back(std::move(told));
+    }
+    return out;
+}
+
+TurnNews only_what_is_told(Session& session, TurnNews news) {
+    if (!session.files || !session.assets) {
+        return {.invaders = news.invaders};
+    }
+    const std::string archive = event_archive(session.assets->language());
+    for (NewsTold& told : news.items) {
+        const std::string text =
+            message_entry(*session.files, archive, static_cast<std::size_t>(told.item.story_entry));
+        const auto says = [&text](std::initializer_list<int> codes) {
+            return std::ranges::any_of(codes,
+                                       [&text](int c) { return text.find(static_cast<char>(c)) != std::string::npos; });
+        };
+        const auto drop_unless = [](bool is_told, auto& value) {
+            if (!is_told) {
+                value = {};
+            }
+        };
+        const sim::NewsItem all = std::exchange(told.item, {});
+        told.item.kind = told.item.slot = all.kind;
+        told.item.intro_entry = all.intro_entry;
+        told.item.story_entry = all.story_entry;
+        sim::StoryArgs& args = told.item.args;
+        args = all.args;
+        // 0x8F and 0x91 ("the" or "your") stand before a race.
+        args.subject = says({0x85, 0x8F, 0x90}) ? args.subject : -1;
+        args.second = says({0x8A, 0x91, 0x92}) ? args.second : -1;
+        drop_unless(says({0x80}), args.colony);
+        drop_unless(says({0x81, 0x83, 0x87, 0x8C}), args.n1);
+        drop_unless(says({0x82, 0x84}), args.n2);
+        drop_unless(says({0x86}), args.field);
+        drop_unless(says({0x88}), args.leader_empire);
+        drop_unless(says({0x89}), args.leader_record);
+        drop_unless(says({0x8B}), args.star);
+        drop_unless(says({0x8D}), args.tech1);
+        drop_unless(says({0x8E}), args.tech2);
+        drop_unless(args.subject >= 0, told.names.subject_race);
+        drop_unless(args.second >= 0, told.names.second_race);
+        drop_unless(args.leader_empire.has_value(), told.names.leader_of_empire);
+        drop_unless(args.leader_record.has_value(), told.names.leader_record);
+        drop_unless(args.star.has_value(), told.names.star);
+        drop_unless(args.colony.has_value(), told.names.colony_star);
+        drop_unless(args.colony.has_value(), told.names.colony_place);
+    }
+    return news;
+}
+
+void tell_turn_news(Session& session, const sim::TurnState& state, const TurnNews& news) {
     session.pending_news.clear();
     session.news_events.clear();
-    session.pending_invaders =
-        sim::invader_notice(sim::layout_of(state.players), state.ships, state.num_ships, state.stars, state.stardate,
-                            state.invaders.last_attack, session.viewer, state.rng);
-    OPENMOO2_LOG_DEBUG("app", "collect_turn_reports: player {}, invader notice={}", session.viewer,
-                       session.pending_invaders.has_value());
+    session.pending_invaders = news.invaders;
     if (!session.files || !session.assets || !session.save) {
         return;
     }
     content::DataFiles& files = *session.files;
     const int viewer = session.viewer;
-    // The news first (the probe's second step), with the draws the original makes when its screens open.
     const std::string archive = event_archive(session.assets->language());
     StoryValues values;
     values.viewer_word = message_text(session, "JIMTEXT2.LBX", kTextYour);
@@ -288,17 +404,9 @@ void collect_turn_reports(Session& session, sim::TurnState& state, std::span<con
     values.english = session.assets->language() == 0;
     auto tech_names = session.assets->tech_names();
     auto e_strings = session.assets->e_strings();
-    // The opening lines are drawn at random. In the original and in Classic only when the news are shown; that switch
-    // is the player's own, so in the Remake it only shows or hides them and the game stays the same (#939).
     const bool broadcast = session.options.event_news;
-    const bool drawn = broadcast || (session.game_is_remake() && !session.news_drawn_as_shown);
-    const bool every_end = rule_option_on(session, "fix.events.monster_end_told");
-    std::vector<sim::NewsItem> items =
-        sim::collect_news(state.events, state.planets, state.rng, drawn, every_end, session.game_is_remake());
-    if (session.program_is_remake()) {  // tells more, draws nothing
-        sim::add_empire_ends(items, ended, drawn);
-    }
-    for (const sim::NewsItem& it : items) {
+    for (const NewsTold& told : news.items) {
+        const sim::NewsItem& it = told.item;
         std::string story = message_entry(files, archive, static_cast<std::size_t>(it.story_entry));
         if (story.empty()) {
             continue;
@@ -311,33 +419,6 @@ void collect_turn_reports(Session& session, sim::TurnState& state, std::span<con
             return std::nullopt;
         };
         StoryNames names;
-        names.race = [&](int e) -> std::optional<std::string> {
-            if (!session.save || e < 0 || static_cast<std::size_t>(e) >= session.save->players.size()) {
-                return std::nullopt;
-            }
-            return session.save->players[static_cast<std::size_t>(e)].race;
-        };
-        names.leader_of_empire = [&](int e) -> std::optional<std::string> {
-            if (!session.save || e < 0 || static_cast<std::size_t>(e) >= session.save->players.size()) {
-                return std::nullopt;
-            }
-            return session.save->players[static_cast<std::size_t>(e)].leader;
-        };
-        names.colony = [&](int c) -> std::optional<std::string> {
-            return c >= 0 && c < state.colonies.count()
-                       ? std::optional<std::string>{planet_name(session, state, state.colonies.i16(c, 2))}
-                       : std::nullopt;
-        };
-        names.star = [&](int st) -> std::optional<std::string> {
-            if (!session.save || st < 0 || static_cast<std::size_t>(st) >= session.save->stars.size()) {
-                return std::nullopt;
-            }
-            return star_name(session, st);
-        };
-        names.leader_record = [&](int r) -> std::optional<std::string> {
-            return r >= 0 && r < state.leaders.count() ? std::optional<std::string>{leader_name(state.leaders, r)}
-                                                       : std::nullopt;
-        };
         names.field = [&](int f) { return f >= 0 && f < kResearchFieldCount ? tech(f) : std::nullopt; };
         names.tech = [&](int t) {
             return t >= 0 && t < kApplicationCount ? tech(kResearchFieldCount + t) : std::nullopt;
@@ -349,7 +430,15 @@ void collect_turn_reports(Session& session, sim::TurnState& state, std::span<con
             auto word = (*e_strings)->at(ui::kPlanetMineralWords[static_cast<std::size_t>(r)]);
             return word ? std::optional<std::string>{std::string{*word}} : std::nullopt;
         };
-        const StoryValues v = story_values(it.args, viewer, names, values);
+        StoryValues v = story_values(it.args, viewer, names, values);
+        v.subject_race = told.names.subject_race;
+        v.second_race = told.names.second_race;
+        v.leader_of_empire = told.names.leader_of_empire;
+        v.leader_record = told.names.leader_record;
+        v.star = told.names.star;
+        if (told.names.colony_star) {
+            v.colony = planet_label(session, *told.names.colony_star, told.names.colony_place);
+        }
         const ExpandedStory done = expand_story(story, v);
         if (done.missing_code != 0) {
             OPENMOO2_LOG_WARN("app",
@@ -360,13 +449,13 @@ void collect_turn_reports(Session& session, sim::TurnState& state, std::span<con
         // The ranking behind its headline; the message log has one line, so the names follow each other there.
         std::string shown = done.text;
         std::string logged = done.text;
-        if (const auto rules = play_rules(session); it.kind == sim::kRankingNews && rules) {
-            std::vector<std::string> ranked;
-            for (const int empire : sim::news_ranking(state, rules->economy, it.a)) {
-                ranked.push_back(names.race(empire).value_or(std::string{}));
-                logged += std::format("{}{}. {}", ranked.size() == 1 ? " " : ", ", ranked.size(), ranked.back());
+        if (it.kind == sim::kRankingNews && session.rules) {
+            std::size_t place = 0;
+            for (const std::string& race : told.ranking) {
+                ++place;
+                logged += std::format("{}{}. {}", place == 1 ? " " : ", ", place, race);
             }
-            shown = ui::with_ranking(done.text, ranked);
+            shown = ui::with_ranking(done.text, told.ranking);
         }
         session.news_events.push_back(news_event(session, state, it.args, logged));  // the message log (#293)
         OPENMOO2_LOG_INFO("app", "news: event kind {} (empires {} and {}, colony {}, star {}, field {}, technology {})",
@@ -377,7 +466,7 @@ void collect_turn_reports(Session& session, sim::TurnState& state, std::span<con
              broadcast ? message_entry(files, archive, static_cast<std::size_t>(it.intro_entry)) : std::string{},
              std::move(shown)});
     }
-    OPENMOO2_LOG_DEBUG("app", "collect_turn_reports: {} news stories", session.pending_news.size());
+    OPENMOO2_LOG_DEBUG("app", "tell_turn_news: {} news stories", session.pending_news.size());
 }
 
 namespace {
@@ -394,9 +483,29 @@ struct LossWords {
     std::string_view after{};
 };
 
+constexpr LossWords kTakenEnglish{.between = " is lost: the colony was taken over by mind control (", .after = ")."};
+constexpr LossWords kTakenGerman{.between = " ist verloren: Die Kolonie wurde durch Gedankenkontrolle übernommen (",
+                                 .after = ")."};
+constexpr LossWords kDestroyedEnglish{.between = " is destroyed: the weapon of a computer player (",
+                                      .after = ") broke up the whole planet. Only an asteroid field is left."};
+constexpr LossWords kDestroyedGerman{
+    .between = " ist zerstört: Die Waffe eines Computergegners (",
+    .after = ") hat den ganzen Planeten zerbrochen. Nur ein Asteroidenfeld ist übrig."};
+
+// Such a box as numbers and names, for a person at another computer: "<mark><taken 0|1>|<place>|<star>|<race>".
+constexpr char kLostPlanetMark = '\x01';
+
+// The box in the language of the program. The names are in the letters of the game's fonts already.
+std::string loss_text(Session& session, bool taken, const std::string& planet, const std::string& race) {
+    const bool german = session.language == Language::german;
+    const LossWords& words =
+        taken ? (german ? kTakenGerman : kTakenEnglish) : (german ? kDestroyedGerman : kDestroyedEnglish);
+    return planet + render::utf8_to_font_text(words.between) + shown_text(session, race, false) +
+           render::utf8_to_font_text(words.after);
+}
+
 // A box for every human who lost a planet by an effect of this source (planet, former owner, the other empire).
-void tell_lost_planets(Session& session, const sim::TurnState& state, std::string_view source, const LossWords& english,
-                       const LossWords& german) {
+void tell_lost_planets(Session& session, const sim::TurnState& state, std::string_view source, bool taken) {
     if (session.program_is_classic() || !session.save) {
         return;
     }
@@ -411,12 +520,17 @@ void tell_lost_planets(Session& session, const sim::TurnState& state, std::strin
             state.players.u8(before, kControl) != kHuman || state.players.u8(before, kEliminated) != 0) {
             continue;
         }
-        const LossWords& words = session.language == Language::german ? german : english;
-        // The names are in the letters of the game's fonts already.
-        const std::string text =
-            planet_name(session, state, planet) + render::utf8_to_font_text(words.between) +
-            shown_text(session, session.save->players[static_cast<std::size_t>(other)].race, false) +
-            render::utf8_to_font_text(words.after);
+        const std::string& race = session.save->players[static_cast<std::size_t>(other)].race;
+        std::string text;
+        if (session.far_people.contains(static_cast<std::uint16_t>(before)) && planet >= 0 &&
+            planet < state.planets.count()) {
+            const auto star = static_cast<std::uint16_t>(state.planets.u8(planet, 2));
+            text = std::format("{}{}|{}|{}|{}", kLostPlanetMark, taken ? 1 : 0,
+                               place_of_planet(session, star, static_cast<std::uint16_t>(planet)),
+                               star_name(session, star), race);
+        } else {
+            text = loss_text(session, taken, planet_name(session, state, planet), race);
+        }
         OPENMOO2_LOG_DEBUG("app", "empire {} is told that empire {} took planet {} from it ({})", before, other, planet,
                            source);
         if (!hotseat_game(session)) {
@@ -441,18 +555,28 @@ void keep_empire_ends(Session& session, const save::SaveFile& next, const sim::T
 }
 
 void tell_mind_control(Session& session, const sim::TurnState& state) {
-    tell_lost_planets(
-        session, state, sim::kMindTaken,
-        {.between = " is lost: the colony was taken over by mind control (", .after = ")."},
-        {.between = " ist verloren: Die Kolonie wurde durch Gedankenkontrolle übernommen (", .after = ")."});
+    tell_lost_planets(session, state, sim::kMindTaken, true);
+}
+
+std::string lost_planet_words(Session& session, const std::string& report) {
+    if (report.empty() || report.front() != kLostPlanetMark) {
+        return report;
+    }
+    std::array<std::string, 4> part;  // taken, place, star, race
+    std::size_t n = 0;
+    for (const char c : std::string_view{report}.substr(1)) {
+        if (c == '|' && n + 1 < part.size()) {
+            ++n;
+        } else {
+            part[n] += c;
+        }
+    }
+    const int place = part[1].size() == 1 && part[1][0] >= '0' && part[1][0] <= '9' ? part[1][0] - '0' : 0;
+    return loss_text(session, part[0] == "1", planet_label(session, part[2], place), part[3]);
 }
 
 void tell_destroyed_planets(Session& session, const sim::TurnState& state) {
-    tell_lost_planets(session, state, sim::kPlanetDestroyed,
-                      {.between = " is destroyed: the weapon of a computer player (",
-                       .after = ") broke up the whole planet. Only an asteroid field is left."},
-                      {.between = " ist zerstört: Die Waffe eines Computergegners (",
-                       .after = ") hat den ganzen Planeten zerbrochen. Nur ein Asteroidenfeld ist übrig."});
+    tell_lost_planets(session, state, sim::kPlanetDestroyed, false);
 }
 
 // Puts the turn's messages into the save's queue and decides whether the summary opens.
@@ -533,6 +657,35 @@ std::vector<ui::SummaryRow> settler_rows(Session& session, const sim::TurnState&
     return out;
 }
 
+// Not an order: whoever has read the messages does not get them again.
+void note_summary_shown(Session& session) {
+    session.undo.observe(session);
+    if (session.door) {
+        const ScreenMark mark{.kind = ScreenMark::Kind::summary_shown};
+        session.door->mark(session, mark);
+        session.undo.absorb(session, [mark](Session& s) {
+            if (s.door) {
+                s.door->mark(s, mark);
+            }
+        });
+        return;
+    }
+    const bool look = only_looked(session) && save::messages_shown(*session.save, session.viewer);  // once more
+    auto shown = std::make_shared<save::SaveFile>(*session.save);
+    save::set_messages_shown(*shown, session.viewer);
+    const auto before_mark = session.save;
+    session.save = std::move(shown);
+    keep_jobs(session, before_mark);
+    session.undo.absorb(session, [](Session& s) {
+        auto again = std::make_shared<save::SaveFile>(*s.save);
+        save::set_messages_shown(*again, s.viewer);
+        s.save = std::move(again);
+    });
+    if (look) {
+        note_look(session);
+    }
+}
+
 // The turn summary list; a click on a row about a colony opens it. Showing it marks the messages shown.
 ui::Transition next_turn_summary(Session& session) {
     if (!session.pending_summary || !session.save || !session.assets) {
@@ -570,21 +723,7 @@ ui::Transition next_turn_summary(Session& session) {
         rows.push_back(std::move(row.text));
         colonies.push_back(row.colony);
     }
-    session.undo.observe(session);
-    const bool look = only_looked(session) && save::messages_shown(*session.save, session.viewer);  // once more
-    auto shown = std::make_shared<save::SaveFile>(*session.save);
-    save::set_messages_shown(*shown, session.viewer);
-    const auto before_mark = session.save;
-    session.save = std::move(shown);
-    keep_jobs(session, before_mark);
-    session.undo.absorb(session, [](Session& s) {
-        auto again = std::make_shared<save::SaveFile>(*s.save);
-        save::set_messages_shown(*again, s.viewer);
-        s.save = std::move(again);
-    });
-    if (look) {
-        note_look(session);
-    }
+    note_summary_shown(session);
     OPENMOO2_LOG_INFO("app", "turn summary: {} records", rows.size());
     return ui::Transition::push(std::make_unique<ui::TurnSummaryScreen>(
         *art, std::move(rows), [&session, colonies = std::move(colonies)](std::size_t row) -> ui::Transition {
