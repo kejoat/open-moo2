@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "../../src/app/src/film_stage.hpp"
+#include "card.hpp"
 #include "openmoo2/content/paths.hpp"
 #include "openmoo2/platform/platform.hpp"
 #include "openmoo2/platform/window.hpp"
@@ -74,20 +75,23 @@ TEST_CASE("a film touches the sides of the window, black above and below, and ch
     CHECK(colour(shown(window, [&] { window.present_film(nullptr, {}, false); }), 450, 350) == black);
 }
 
-TEST_CASE("the look of an old monitor lies over a film as over a full screen", "[platform][film][monitor]") {
+TEST_CASE("the look of an old monitor lies over a film as over a full screen", "[platform][film][monitor][card]") {
     if (content::environment_variable("SDL_VIDEO_DRIVER") == "offscreen") {
+        REQUIRE_FALSE(test::card_required());
         SKIP("no graphics card in this run");
     }
     platform::Platform platform({.app_name = "openmoo2-test"});
     platform::Window window(
         {.title = "test", .size = {1920, 1440}, .resizable = false, .vsync = false, .hidden = true});
     if (window.output_size() != render::Size{1920, 1440}) {
+        REQUIRE_FALSE(test::card_required());
         SKIP("no hidden window of the wanted size here");
     }
     const render::Rgba32Image grey = flat({1920, 640}, 128, 128, 128);
     const render::Rect place = render::film_place({480, 160}, window.output_size());
     window.set_monitor_look({.scanlines = 60});
     if (window.monitor_state() == platform::MonitorState::unavailable) {
+        REQUIRE_FALSE(test::card_required());
         SKIP("no graphics card with shaders here");
     }
     const auto film = shown(window, [&] { window.present_film(&grey, place, true); });

@@ -7,9 +7,9 @@
 #include <format>
 #include <fstream>
 #include <system_error>
-#include <thread>
 
 #include "openmoo2/core/log.hpp"
+#include "openmoo2/core/safe_file.hpp"
 
 namespace openmoo2 {
 namespace {
@@ -57,14 +57,13 @@ Expected<Bytes, ReadError> read_whole(const std::filesystem::path& file, std::ui
 template <class Bytes>
 Expected<Bytes, ReadError> read_patiently(const std::filesystem::path& file, std::uint64_t most,
                                           std::chrono::milliseconds patience) {
-    constexpr std::chrono::milliseconds kPause{50};
     const auto start = std::chrono::steady_clock::now();
     const auto waited = [&start] {
         return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
     };
     auto read = read_whole<Bytes>(file, most);
-    while (!read && read.error().why == ReadError::Why::unreadable && waited() < patience) {
-        std::this_thread::sleep_for(kPause);
+    while (!read && read.error().why == ReadError::Why::unreadable && patience > std::chrono::milliseconds::zero() &&
+           wait_for_next_try(start + patience)) {
         read = read_whole<Bytes>(file, most);
         if (read) {
             OPENMOO2_LOG_INFO("core", "'{}' could be read after {} ms", log::path_str(file), waited().count());

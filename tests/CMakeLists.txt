@@ -31,9 +31,24 @@ openmoo2_configure_target(openmoo2_script_refusal_tests)
 catch_discover_tests(openmoo2_script_refusal_tests)
 # The data-gated viewer test reads the reference compositions from docs/.
 target_compile_definitions(openmoo2_tests PRIVATE OPENMOO2_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
-# Catch2 cases are registered at test time, so the silent environment (no sound, no window) is given here.
-catch_discover_tests(openmoo2_tests PROPERTIES ENVIRONMENT_MODIFICATION
-                     "SDL_AUDIO_DRIVER=set:dummy;SDL_AUDIODRIVER=set:dummy;OPENMOO2_MUTE=set:1;SDL_VIDEO_DRIVER=set:offscreen;LSAN_OPTIONS=set:suppressions=${CMAKE_CURRENT_SOURCE_DIR}/lsan.supp:print_suppressions=0")
+catch_discover_tests(openmoo2_tests)
+# Catch2 cases are registered at test time, so the silent environment (no sound, no window, the list of known leaks) is
+# given in a file that ctest reads after their lists: catch_discover_tests cuts a list in PROPERTIES into pieces (#1549).
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/silent_tests.cmake" @ONLY CONTENT [==[
+string(ASCII 2 open)  # Catch2 writes [ and ] of a name in its list like this
+string(ASCII 3 close)
+foreach(name IN LISTS openmoo2_script_refusal_tests_TESTS openmoo2_tests_TESTS)
+    string(REPLACE "${open}" "[" name "${name}")
+    string(REPLACE "${close}" "]" name "${name}")
+    set_tests_properties("${name}" PROPERTIES ENVIRONMENT_MODIFICATION
+        "SDL_AUDIO_DRIVER=set:dummy;SDL_AUDIODRIVER=set:dummy;OPENMOO2_MUTE=set:1;SDL_VIDEO_DRIVER=set:offscreen;LSAN_OPTIONS=set:suppressions=@CMAKE_CURRENT_SOURCE_DIR@/lsan.supp:print_suppressions=0")
+endforeach()
+]==])
+set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES "${CMAKE_CURRENT_BINARY_DIR}/silent_tests.cmake")
+add_test(NAME silent_environment
+         COMMAND "${CMAKE_COMMAND}" "-DCTEST=${CMAKE_CTEST_COMMAND}" "-DBUILD=${CMAKE_CURRENT_BINARY_DIR}" "-DCONFIG=$<CONFIG>"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/silent_env.cmake")
+set_tests_properties(silent_environment PROPERTIES TIMEOUT 120)
 
 # A small program of its own with the tests of core and of the readers of files, the player's own pictures among them
 # (#1401). The server builds it with the preset windows-checked beside its complete debug build, because MSVC once
@@ -59,6 +74,11 @@ if(Python3_FOUND)
              COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/scripts/ci/check_mode_questions.py")
     # The C++ field tables of the save layer are generated from the Python reference tool; they must be current.
     add_test(NAME save_field_tables COMMAND "${Python3_EXECUTABLE}" -I "${PROJECT_SOURCE_DIR}/scripts/gen_save_fields.py" --check)
+    if(WIN32)  # build.ps1 in Windows PowerShell: the Python job of CI runs on Linux and skips these two (#1549)
+        add_test(NAME build_script COMMAND "${Python3_EXECUTABLE}" -I -m unittest discover
+                 -s "${PROJECT_SOURCE_DIR}/scripts/ci" -p test_packaging.py -k BuildScriptTest)
+        set_tests_properties(build_script PROPERTIES TIMEOUT 180 FAIL_REGULAR_EXPRESSION "skipped=;Ran 0 tests")
+    endif()
 else()
     message(WARNING "Python 3 not found: the layer_check test is not registered (CI runs the script itself)")
 endif()
@@ -74,11 +94,14 @@ foreach(mode classic modern)
     set_tests_properties(smoke_openmoo2_${mode} PROPERTIES TIMEOUT 60)
 endforeach()
 # Scripted input end to end through the real program: Escape at tick 2 ends the test picture after the tick-1 shot.
+# --frames is far beyond that: the run has to be ended by the key, not by the number of frames (#1549).
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/smoke-input-script.txt" "at 2 key escape\n")
 add_test(NAME smoke_openmoo2_input_script
-         COMMAND openmoo2 --rules "${OPENMOO2_OWN_RULES}" --headless --mute --skip-intro --log warn --window 640x480
-                 --input-script "${CMAKE_CURRENT_BINARY_DIR}/smoke-input-script.txt" --snap-at 1
-                 "${CMAKE_CURRENT_BINARY_DIR}/smoke-input-script.png")
+         COMMAND "${CMAKE_COMMAND}" "-DEXPECT=left the main loop after [0-9] frames"
+                 "-DMAKES=${CMAKE_CURRENT_BINARY_DIR}/smoke-input-script.png" -P "${CMAKE_CURRENT_SOURCE_DIR}/expect_output.cmake"
+                 -- $<TARGET_FILE:openmoo2> --rules "${OPENMOO2_OWN_RULES}" --headless --mute --skip-intro --log app=info
+                 --frames 2000 --window 640x480 --input-script "${CMAKE_CURRENT_BINARY_DIR}/smoke-input-script.txt"
+                 --snap-at 1 "${CMAKE_CURRENT_BINARY_DIR}/smoke-input-script.png")
 set_tests_properties(smoke_openmoo2_input_script PROPERTIES TIMEOUT 60)
 # A configuration file in the old encoding of Windows, with an umlaut in a folder's name, does not keep the program from
 # starting (#1045).
@@ -95,12 +118,14 @@ add_test(NAME smoke_openmoo2_no_import_screen_headless
          COMMAND openmoo2 --rules "${OPENMOO2_OWN_RULES}" --headless --mute --skip-intro --frames 3 --window 640x480 --log app=info)
 set_tests_properties(smoke_openmoo2_no_import_screen_headless PROPERTIES TIMEOUT 60
                      FAIL_REGULAR_EXPRESSION "import screen: data folder")
+# The line waited for comes after the window, the drawing and the picture; the picture has to be there (#1549).
 add_test(NAME smoke_openmoo2_import_screen_on_request
-         COMMAND openmoo2 --rules "${OPENMOO2_OWN_RULES}" --headless --mute --import-screen --import-source "${CMAKE_CURRENT_BINARY_DIR}/no-such-game"
-                 --data "${CMAKE_CURRENT_BINARY_DIR}/import-screen-data" --language de --frames 3 --window 640x480
-                 --snap "${CMAKE_CURRENT_BINARY_DIR}/import-screen.png" --log app=info)
-set_tests_properties(smoke_openmoo2_import_screen_on_request PROPERTIES TIMEOUT 60
-                     PASS_REGULAR_EXPRESSION "import screen: data folder")
+         COMMAND "${CMAKE_COMMAND}" "-DEXPECT=import screen closed without a game"
+                 "-DMAKES=${CMAKE_CURRENT_BINARY_DIR}/import-screen.png" -P "${CMAKE_CURRENT_SOURCE_DIR}/expect_output.cmake"
+                 -- $<TARGET_FILE:openmoo2> --rules "${OPENMOO2_OWN_RULES}" --headless --mute --import-screen
+                 --import-source "${CMAKE_CURRENT_BINARY_DIR}/no-such-game" --data "${CMAKE_CURRENT_BINARY_DIR}/import-screen-data"
+                 --language de --frames 3 --window 640x480 --snap "${CMAKE_CURRENT_BINARY_DIR}/import-screen.png" --log app=info)
+set_tests_properties(smoke_openmoo2_import_screen_on_request PROPERTIES TIMEOUT 60)
 # The documented way to a crash report (#451): report and small log are written, without folders.
 add_test(NAME smoke_openmoo2_test_crash
          COMMAND "${CMAKE_COMMAND}" "-DGAME=$<TARGET_FILE:openmoo2>" "-DRULES=${OPENMOO2_OWN_RULES}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/test-crash"
@@ -110,11 +135,16 @@ set_tests_properties(smoke_openmoo2_test_crash PROPERTIES TIMEOUT 90)
 add_test(NAME smoke_openmoo2_player_folders
          COMMAND "${CMAKE_COMMAND}" "-DGAME=$<TARGET_FILE:openmoo2>" "-DRULES=${OPENMOO2_OWN_RULES}" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/player-folders"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/player_folders.cmake")
-set_tests_properties(smoke_openmoo2_player_folders PROPERTIES TIMEOUT 90)
-add_test(NAME smoke_openmoo2_viewer_help COMMAND openmoo2-viewer --help)
-set_tests_properties(smoke_openmoo2_viewer_help PROPERTIES PASS_REGULAR_EXPRESSION "--compose")
-add_test(NAME smoke_openmoo2_tool COMMAND openmoo2-tool --json version show)
-set_tests_properties(smoke_openmoo2_tool PROPERTIES PASS_REGULAR_EXPRESSION "\"ok\": true")
+# The test takes about 5 s; the limit is for a computer that is very busy (player_folders.cmake).
+set_tests_properties(smoke_openmoo2_player_folders PROPERTIES TIMEOUT 240)
+add_test(NAME smoke_openmoo2_viewer_help
+         COMMAND "${CMAKE_COMMAND}" "-DEXPECT=--compose" -P "${CMAKE_CURRENT_SOURCE_DIR}/expect_output.cmake"
+                 -- $<TARGET_FILE:openmoo2-viewer> --help)
+set_tests_properties(smoke_openmoo2_viewer_help PROPERTIES TIMEOUT 60)
+add_test(NAME smoke_openmoo2_tool
+         COMMAND "${CMAKE_COMMAND}" "-DEXPECT=\"ok\": true" -P "${CMAKE_CURRENT_SOURCE_DIR}/expect_output.cmake"
+                 -- $<TARGET_FILE:openmoo2-tool> --json version show)
+set_tests_properties(smoke_openmoo2_tool PROPERTIES TIMEOUT 60)
 
 # libFuzzer targets of the parsers (clang only): the linux-clang-sanitize preset builds them; each is also a ctest
 # "fuzz-smoke.<name>" (a short run with a fixed seed from the committed synthetic seed files). Manual campaign:
