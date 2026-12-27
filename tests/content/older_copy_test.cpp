@@ -213,7 +213,7 @@ TEST_CASE("older copy: a patch that does not fit, is changed or is unknown is na
         CHECK(r.detection.edition_id == "cd-1.1");
         CHECK(r.patches.empty());
         CHECK(has_note(r, "note-patch-unfit"));
-        CHECK(has_note(r, "note-pre131-eg"));
+        CHECK(has_note(r, "note-unplayable"));
         // With the English one as well, that one is used and the German one is not, in either order.
         o::make_zip(root / "en.zip", o::patch_en());
         for (const std::vector<fs::path>& both :
@@ -274,8 +274,10 @@ TEST_CASE("older copy: a patch that does not fit, is changed or is unknown is na
         o::make_folder(root / "game", o::cd_11());
         const c::ImportResult r = c::import_data(options_for(root, root / "game"), table);
         CHECK(o::archives(root / "data") == o::expected(o::cd_11()));
-        CHECK(note(r, "note-pre131-eg").find("if you have the official 1.31 patch, add it") != std::string::npos);
-        CHECK(note(r, "note-pre131-eg").find("http") == std::string::npos);
+        // Version 1.1 cannot be played without the patch, and the import says so (#1799).
+        CHECK(note(r, "note-unplayable").find("cannot play it yet") != std::string::npos);
+        CHECK(note(r, "note-unplayable").find("official patch 1.31") != std::string::npos);
+        CHECK(note(r, "note-unplayable").find("http") == std::string::npos);
     }
 }
 
