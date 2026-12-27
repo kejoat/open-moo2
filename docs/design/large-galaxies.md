@@ -196,6 +196,8 @@ Until 2026-12-26 a wide map had the same stars and area, wider and as much lower
   Every reader in the simulation asks `mov::lane_blocked`, never the bits themselves: the movement and, since #515, the
   computer players' range table, travel times and count of rival stars, which until then read other fields of the star
   record as lane bits. The hidden test `[.turn-perf]` measures a turn in the largest galaxy.
+- **The lane test asks every star**, so a search over the own stars asks for the distance first (`near_supply`, `nearest_colony_star`, the planets list, #1516). With 254 stars,
+  80 own ones, an ally and 20 colony ships the planets list opens in 33 ms instead of 240 (hidden test `[.planets-perf]`).
 - **Star numbers in bytes** are read unsigned with 0xFF as "none" (`econ::star_byte`): the wormhole partner, the staging
   star, the transport destinations. For the original's stars (below 72) the value equals the signed read.
 - Command texts accept star numbers up to 254 and planets up to 1274 (the command checks them against the game).
