@@ -228,7 +228,9 @@ TEST_CASE("leaders screen view: a star not visited is known with either way to s
     for (const std::size_t byte : {std::size_t{0}, save::kPlayerAllSeeingOffset, save::kPlayerGalacticLoreOffset}) {
         CAPTURE(byte);
         save::Bytes b = crafted_save({});
-        b[star_at(kStar) + save::kStarExploredOffset] = 0;  // not visited
+        b[star_at(kStar) + save::kStarExploredOffset] = 0;   // not visited
+        b[player_at(0) + save::kPlayerAllSeeingOffset] = 0;  // the crafted record is not empty there
+        b[player_at(0) + save::kPlayerGalacticLoreOffset] = 0;
         if (byte != 0) {
             b[player_at(0) + byte] = 1;
         }
