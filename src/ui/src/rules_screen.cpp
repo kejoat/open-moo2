@@ -700,6 +700,9 @@ Transition RulesScreen::open_galaxy_settings() {
     }
     window->follow_language(language_now_);
     window->follow_dimensions(dimensions_);
+    if (!council_) {
+        window->no_council();
+    }
     return Transition::push(std::move(window));
 }
 

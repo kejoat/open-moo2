@@ -17,6 +17,7 @@
 
 #include "../test_tmp.hpp"
 #include "openmoo2/content/rule_set.hpp"
+#include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/galaxy_settings.hpp"
 #include "openmoo2/sim/new_game.hpp"
 #include "openmoo2/sim/rule_options.hpp"
@@ -859,6 +860,7 @@ TEST_CASE("galaxy options: a star cluster puts the stars on the next smaller map
         const auto d = sim::galaxy_dimensions(rules, size, on);
         const auto smaller = sim::galaxy_dimensions(rules, static_cast<std::uint8_t>(size - 1), {});
         CHECK(d.stars == rules.size[size][0]);
+        CHECK(sim::kUsualStars.at(size) == rules.size[size][0]);  // the council's own copy (#1430)
         CHECK(d.extent_x == smaller.extent_x);
         CHECK(d.extent_y == smaller.extent_y);
         CHECK(d.whole_scale == smaller.whole_scale);

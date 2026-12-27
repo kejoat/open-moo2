@@ -21,7 +21,9 @@
 #include "openmoo2/core/log.hpp"
 #include "openmoo2/render/text.hpp"
 #include "openmoo2/save/research_state.hpp"
+#include "openmoo2/save/turn_state.hpp"
 #include "openmoo2/sim/building_rules.hpp"
+#include "openmoo2/sim/council.hpp"
 #include "openmoo2/sim/design_editor.hpp"
 #include "openmoo2/sim/ship_design.hpp"
 #include "openmoo2/sim/tech_tree.hpp"
@@ -513,6 +515,43 @@ private:
         add(std::move(page));
     }
 
+    // When the council meets, with the numbers of the running game (docs/re/council.md section 2, #1430).
+    void council_rule() {
+        const sim::CouncilRules& c = rules_.council;
+        const int stars = session_.save ? session_.save->star_count : 0;
+        const int size = session_.save ? session_.save->header.raw[save::kGalaxySizeOffset] : 0;
+        std::vector<ui::BookFact> facts;
+        std::string where = "half of all stars";
+        std::string wo = "der Hälfte aller Sterne";
+        std::string why;
+        std::string warum;
+        if (stars > 0) {
+            const int needed = sim::council_stars_needed(stars, size, c.as_early_as_usual);
+            facts.push_back(
+                {tr("Stars it needs:", "Nötige Sterne:"), std::format("{} {} {}", needed, tr("of", "von"), stars)});
+            if (needed < stars / 2) {
+                where = std::format("{} stars", needed);
+                wo = std::format("{} Sternen", needed);
+                why =
+                    " That is half of the stars in the original's galaxy of this size, as the rules of this game say.";
+                warum =
+                    " Das ist die Hälfte der Sterne in der gleich großen Galaxie des Originals, so wollen es die "
+                    "Regeln dieses Spiels.";
+            }
+        }
+        rule("When the council meets", "Wann der Rat tagt",
+             std::format("The council elects a ruler of the galaxy. It meets in turn {} at the earliest, at most every "
+                         "{} turns, and only while at least {} empires live. There must be colonies you know of at {}."
+                         "{} Outposts and fleets do not count. With several people at one computer it never meets.",
+                         c.first_turn, c.interval, c.min_empires, where, why),
+             std::format("Der Rat wählt einen Herrscher der Galaxie. Er tagt frühestens in Spielzug {}, höchstens alle "
+                         "{} Spielzüge und nur, solange mindestens {} Reiche leben. An {} müssen Kolonien liegen, von "
+                         "denen du weißt.{} Außenposten und Flotten zählen nicht. Mit mehreren Leuten an einem "
+                         "Computer tagt er nie.",
+                         c.first_turn, c.interval, c.min_empires, wo, warum),
+             std::move(facts));
+    }
+
     // Our rule pages.
     void own_rules() {
         const sim::EconomyRules& e = rules_.economy;
@@ -542,6 +581,7 @@ private:
              "mehr erforschen: Sie kommen nur durch Handel, Spione, Eroberung, Anführer oder Ereignisse. Ein Volk mit "
              "der passenden Eigenschaft erhält alle. Das letzte Gebiet jedes Zweigs lässt sich immer wieder "
              "erforschen, jedes Mal teurer.");
+        council_rule();
         std::vector<ui::BookFact> upkeep;
         for (std::size_t c = 0; c < e.maintenance_percent.size(); ++c) {
             if (e.maintenance_percent[c] != 0) {

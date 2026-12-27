@@ -37,6 +37,8 @@ struct CouncilRules {
     // opt.galaxy.no_orion (set per game, not read from files, #197): the galaxy has no Orion system, so star 0 is an
     // ordinary star and its planets never give the Orion bonus.
     bool no_orion = false;
+    // opt.council.as_early_as_usual (set per game, #1430): a galaxy with more stars needs no more settled ones.
+    bool as_early_as_usual = false;
     std::int32_t charm_bonus = 0;
     std::int32_t pick_malus = 0;
     std::int32_t government_bonus = 0;

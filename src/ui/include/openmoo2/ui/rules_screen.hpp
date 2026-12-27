@@ -138,6 +138,7 @@ public:
     void follow_language(std::function<Language()> now) { language_now_ = std::move(now); }
     // As GalaxySettingsScreen::follow_dimensions, for the window opened from here.
     void follow_dimensions(sim::DimensionsOf of) { dimensions_ = std::move(of); }
+    void no_council() { council_ = false; }  // as GalaxySettingsScreen::no_council
     // Before a campaign (#994): which rules the player may switch. The others stand as they are and say who has set
     // them; a preset changes the open ones only. The list begins at the first open one when there are few.
     void set_open(std::function<bool(std::string_view id)> open);
@@ -208,6 +209,7 @@ private:
     LiveLanguage language_{};  // unless language_now_ says it
     std::function<Language()> language_now_{};
     sim::DimensionsOf dimensions_{};
+    bool council_ = true;
     RulesState state_{};
     std::vector<std::string> newer_{};
     std::string mods_{};
