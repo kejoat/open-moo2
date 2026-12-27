@@ -4,7 +4,7 @@
    "id": "game-data",
    "why": "the formats, the save round trip and the pictures and texts of the installed game (every other test of the tag skips here and runs in its own run below)",
    "tests": [
-    "[data]~[smk]~[tutorial]"
+    "[data]~[smk]~[tutorial]~[slow]"
    ],
    "env": {
     "MOO2_LBX_DIR": "game",
